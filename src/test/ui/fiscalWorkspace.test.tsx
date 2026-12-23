@@ -133,7 +133,7 @@ describe("registro fiscale reale, senza scritture", () => {
     expect(await screen.findByText("22%")).toBeVisible();
     expect(screen.queryByText("0%")).toBeNull();
     expect(screen.queryByText(/^IVA documentale /)).toBeNull();
-    expect(screen.getByText("0 documenti da verificare")).toBeVisible();
+    expect(screen.getByRole("button", { name: /Da verificare/ })).toHaveTextContent("0");
     // La lettura IVA e il controllo delle fatture scartate avvengono nella stessa RPC.
     expect(new Set(state.calls)).toEqual(
       new Set(["fattura_iva_documenti_protetti", "fatture_ricevute_periodo_iva", "iva_sezionali", "iva_protocolli", "iva_codici"]),

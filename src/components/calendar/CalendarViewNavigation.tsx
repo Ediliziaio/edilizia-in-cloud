@@ -1,106 +1,40 @@
-import {
-  CalendarDays,
-  ChartGantt,
-  Users,
-  ChartNoAxesCombined,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { CalendarDays, ChartGantt, ChartNoAxesCombined, Map as MapIcon, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { isCalendarPlanningView } from "@/lib/calendar/viewModes";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { CalendarViewType } from "@/types/calendar";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function CalendarViewNavigation({
-  view,
-  onViewChange,
-  isMobile,
-  canViewTeam,
-  onToday,
-}: {
+export type SchedaCalendario = "calendario" | "gantt" | "teams" | "heatmap" | "mappa";
+
+/** Le schede del calendario lavori (23/12/2026: prima «Calendario/Mappa» e «Gantt, Squadre, Carico» erano due barre). */
+export function schedeCalendario({ isMobile, canViewTeam, conMappa }: { isMobile: boolean; canViewTeam: boolean; conMappa: boolean }) {
+  return [
+    { id: "calendario", label: "Calendario", icon: CalendarDays },
+    // Da telefono il calendario e la mappa: Gantt, squadre e carico si leggono solo in largo.
+    ...(isMobile ? [] : [
+      { id: "gantt", label: "Gantt", icon: ChartGantt },
+      ...(canViewTeam ? [{ id: "teams", label: "Squadre e persone", icon: Users }] : []),
+      { id: "heatmap", label: "Carico", icon: ChartNoAxesCombined },
+    ]),
+    ...(conMappa ? [{ id: "mappa", label: "Mappa", icon: MapIcon }] : []),
+  ] as { id: SchedaCalendario; label: string; icon: typeof CalendarDays }[];
+}
+
+/** «Oggi» e il periodo mostrato: a destra nella barra dei filtri. Gantt, squadre e carico hanno solo «Oggi». */
+export function PeriodoCalendario({ view, onViewChange, isMobile, onToday, senzaPeriodo }: {
   view: CalendarViewType;
   onViewChange: (view: CalendarViewType) => void;
   isMobile: boolean;
-  canViewTeam: boolean;
-  onToday?: () => void;
+  onToday: () => void;
+  senzaPeriodo?: boolean;
 }) {
   const t = useT();
-  const planning = isCalendarPlanningView(view);
   return (
-    <div
-      className="flex flex-wrap items-center justify-between gap-3"
-      aria-label={t("Modalità e periodo del calendario")}
-    >
-      {!isMobile && (
-        <nav
-          aria-label={t("Strumenti del calendario")}
-          className="flex flex-wrap gap-1 rounded-xl border bg-card p-1"
-        >
-          {(
-            [
-              {
-                view: "month",
-                label: "Calendario",
-                icon: CalendarDays,
-                active: !planning,
-              },
-              {
-                view: "gantt",
-                label: "Gantt",
-                icon: ChartGantt,
-                active: view === "gantt",
-              },
-              ...(canViewTeam
-                ? [
-                    {
-                      view: "teams",
-                      label: "Squadre e persone",
-                      icon: Users,
-                      active: view === "teams",
-                    },
-                  ]
-                : []),
-              {
-                view: "heatmap",
-                label: "Carico",
-                icon: ChartNoAxesCombined,
-                active: view === "heatmap",
-              },
-            ] as const
-          ).map((item) => (
-            <button
-              type="button"
-              key={item.view}
-              aria-pressed={item.active}
-              onClick={() => onViewChange(item.view as CalendarViewType)}
-              className={cn(
-                "flex min-h-7 items-center gap-1.5 rounded-[0.55rem] border px-2.5 text-xs transition-colors max-md:min-h-9",
-                item.active
-                  ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white"
-                  : "border-transparent font-semibold text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
-            >
-              <item.icon className="h-3.5 w-3.5" />
-              {t(item.label)}
-            </button>
-          ))}
-        </nav>
-      )}
-      {!planning && (
-        <Select
-          value={view}
-          onValueChange={(value) => onViewChange(value as CalendarViewType)}
-        >
-          <SelectTrigger
-            className="h-8 w-[170px] text-xs max-md:h-11 max-md:min-w-0 max-md:flex-1 max-md:text-base"
-            aria-label={t("Periodo del calendario")}
-          >
+    <>
+      <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 px-2.5 text-xs max-md:order-last max-md:h-9" onClick={onToday}>{t("Oggi")}</Button>
+      {!senzaPeriodo && (
+        <Select value={view} onValueChange={(value) => onViewChange(value as CalendarViewType)}>
+          <SelectTrigger className="h-8 w-[150px] text-xs max-md:h-9 max-md:min-w-0 max-md:flex-1" aria-label={t("Periodo del calendario")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -115,9 +49,6 @@ export function CalendarViewNavigation({
           </SelectContent>
         </Select>
       )}
-      {isMobile && onToday && (
-        <Button type="button" variant="outline" className="h-11 shrink-0" onClick={onToday}>{t("Oggi")}</Button>
-      )}
-    </div>
+    </>
   );
 }

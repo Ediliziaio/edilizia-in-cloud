@@ -1,6 +1,7 @@
 import { etichettaMetodoCosto } from "@/lib/costi/metodiPagamento";
 import { costoAnnullato, importoOriginale, type CostoForseAnnullato } from "@/lib/costi/annulloCosto";
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { format, addDays, differenceInCalendarDays, parseISO, startOfDay, endOfDay } from "date-fns";
 import { usePagination } from "@/hooks/usePagination";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -9,7 +10,7 @@ import {
   Plus, Check, Pencil, Trash2, Receipt, Repeat,
   Package, ExternalLink, Undo2, CheckSquare,
   MoreHorizontal, X, Copy, AlertCircle, AlertTriangle,
-  Clock, CircleDot, Settings2, ChevronLeft, ChevronRight,
+  Clock, CircleDot, Columns3, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -61,9 +62,8 @@ interface CostsTableProps {
   /** Stato reale dell'uscita per id, dalla vista v_uscite_stato: conosce i
       termini ("60 gg fine mese") che la sola due_date non racconta. */
   statoUscitaById?: Map<string, { data_pagamento: string | null; giorni: number | null; stato: string }>;
-  /** Contenuto a sinistra della riga strumenti (i chip di stato): cosi'
-      filtri e menu Colonne condividono UNA riga invece di due. */
-  leftSlot?: React.ReactNode;
+  /** Il posto di «Colonne» nella barra dei filtri della pagina (`null` finché non c'è). */
+  postoColonne?: HTMLElement | null;
   items: UnifiedCost[];
   type: string;
   selectedIds: Set<string>;
@@ -120,7 +120,7 @@ export function CostsTable({
   costNameCounts,
   onToggleSelect,
   onToggleSelectAll,
-  leftSlot,
+  postoColonne,
   onClearSelection,
   onOpenCreate,
   onOpenEdit,
@@ -358,17 +358,14 @@ export function CostsTable({
     (isColVisible("delay") ? 1 : 0);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* "Aggiungi Costo Fisso" rimosso: doppiava "Nuovo Costo" nella toolbar
           a pochi centimetri. La CTA contestuale resta solo a lista vuota. */}
-      {/* Mobile no: lo stato sta nel pannello dei filtri, le colonne non ci sono. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 max-sm:hidden">
-        <div className="min-w-0 flex-1">{leftSlot}</div>
+      {postoColonne && createPortal(
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="outline" className="gap-1">
-              <Settings2 className="h-4 w-4" />
-              {t("Colonne")}
+            <Button size="icon" variant="outline" className="h-8 w-8" aria-label={t("Colonne")} title={t("Colonne")}>
+              <Columns3 className="h-3.5 w-3.5" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
@@ -388,8 +385,9 @@ export function CostsTable({
                 </DropdownMenuCheckboxItem>
               ))}
           </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+        </DropdownMenu>,
+        postoColonne,
+      )}
 
       {someSelected && (
         <div className="flex items-center gap-2 flex-wrap p-3 rounded-lg bg-muted border max-sm:hidden">

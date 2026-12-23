@@ -27,7 +27,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it("dice chi è fuori da ogni ufficio e ne aggiunge più d'uno con un salvataggio solo, senza togliere chi c'era", () => {
   render(<TabUffici />);
-  fireEvent.click(screen.getByRole("button", { name: "2 fuori da ogni ufficio" }));
+  fireEvent.click(screen.getByRole("button", { name: /Fuori da ogni ufficio\s*2/ }));
   const popup = screen.getByRole("dialog");
   expect(within(popup).queryByText("Anna Rossi")).toBeNull();
   expect(within(popup).getByRole("button", { name: "Aggiungi" })).toBeDisabled();
@@ -42,7 +42,7 @@ it("chi non può modificare vede i nomi ma nessun comando", () => {
   stato.admin = false;
   render(<TabUffici />);
   expect(screen.queryByRole("button", { name: "Nuovo ufficio" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "2 fuori da ogni ufficio" }));
+  fireEvent.click(screen.getByRole("button", { name: /Fuori da ogni ufficio\s*2/ }));
   const popup = screen.getByRole("dialog");
   expect(within(popup).getByText("Bruno Rossi")).toBeInTheDocument();
   expect(within(popup).queryByRole("checkbox")).toBeNull();

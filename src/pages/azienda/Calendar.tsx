@@ -1,6 +1,9 @@
-import { RICERCA_BARRA, BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import type { PropostaCommessaMappa } from "@/components/calendar/mappa/servizio";
-import { useState, useMemo, useEffect, useRef, useCallback, lazy, Suspense } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback, lazy, Suspense, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -60,11 +63,9 @@ import {
 } from "@/components/ui/select";
 import {
   CalendarDays,
-  Map as MapIcon,
   Calendar as CalendarIcon,
   RotateCcw,
   AlertTriangle,
-  Plus,
   RefreshCw,
   SlidersHorizontal,
   Eye,
@@ -96,11 +97,6 @@ import {
   type AppointmentData,
 } from "@/components/appointments/AppointmentDialog";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -111,12 +107,15 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   CercaConFiltri,
   GruppoFiltri,
+  KpiMobili,
   PannelloFiltri,
   SceltaFiltro,
 } from "@/components/mobile/FiltriMobile";
@@ -131,7 +130,7 @@ import {
 } from "@/lib/calendarUtils";
 import { messaggioRata } from "@/lib/orders/rateEventi";
 import { CalendarPlanningResourcePanel } from "@/components/calendar/CalendarPlanningResourcePanel";
-import { CalendarViewNavigation } from "@/components/calendar/CalendarViewNavigation";
+import { PeriodoCalendario, schedeCalendario, type SchedaCalendario } from "@/components/calendar/CalendarViewNavigation";
 import {
   isCalendarPlanningView,
   normalizeCalendarView,
@@ -177,7 +176,7 @@ const isWorkCalendarEmployee = (employee: CalendarEmployee) => {
   return roleType !== "staff_interno";
 };
 
-function CalendarInner() {
+function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
   const tr = useT();
   const navigate = useNavigate();
   const { effectiveCompany, user } = useAuth();
@@ -402,6 +401,20 @@ function CalendarInner() {
     },
     [isMobile, canViewTeam, searchParams, setSearchParams],
   );
+
+  // Una scrittura sola dell'indirizzo: togliere la mappa e cambiare vista in due colpi farebbe perdere il primo.
+  const ultimoPeriodo = useRef<CalendarViewType>(planningView ? vistaPredefinita(isMobile) : view);
+  if (!planningView) ultimoPeriodo.current = view;
+  const cambiaScheda = (scheda: SchedaCalendario) => {
+    if (scheda === "mappa") return impostaVistaMappa("giorno");
+    const vista = normalizeCalendarView(scheda === "calendario" ? ultimoPeriodo.current : scheda, isMobile, canViewTeam);
+    setViewState(vista);
+    const params = new URLSearchParams(searchParams);
+    params.delete("mappa");
+    if (vista === vistaPredefinita(isMobile)) params.delete("view");
+    else params.set("view", vista);
+    setSearchParams(params, { replace: true });
+  };
 
   // Persist layer prefs to localStorage (debounced)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1721,114 +1734,66 @@ function CalendarInner() {
     }
   };
 
+  const vuotoPersonale = !isStatsLoading && !isError && !calendarData.appointments.isError && calendarData.scope === "personal"
+    && !scheduledOrders.length && !filteredAppointments.length && !search && !hasActiveFilters;
+  const collegati = [isGoogleConnected && "Google Sync", isAppleConnected && "Apple Sync", isOutlookConnected && "Outlook Sync"].filter((nome): nome is string => !!nome);
+  const numeroCantieri = isError ? "—" : viewStats.scheduled;
+  const numeroAppuntamenti = calendarData.appointments.isError ? "—" : viewStats.appointments;
+  const spiegaVerifiche = tr("Persone o squadre su più lavori nello stesso giorno con orari che si accavallano (o senza orari), oppure assegnate fuori dalla squadra della commessa. Clicca per l'elenco.");
+  const periodoMappa = (
+    <VisteElenco label={tr("Periodo della mappa")} valore={storicoMappa ? "storico" : "giorno"} onCambia={impostaVistaMappa}
+      viste={[{ id: "giorno", nome: tr("Mappa del giorno") }, { id: "storico", nome: tr("Cantieri conclusi") }]} />
+  );
+
   return (
     <ProgrammazioneCalendarioContext.Provider value={programmazione.data ?? null}>
-    <div className="space-y-3">
-      <header className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">
-            {view === "gantt"
-              ? tr("Gantt lavori")
-              : view === "teams"
-                ? tr("Squadre e persone")
-                : view === "heatmap"
-                  ? tr("Carico lavori")
-                  : tr("Calendario lavori")}
-          </h1>
-          {/* Per i lettori di schermo: in vista era una riga sotto il titolo (25/11/2026). */}
-          <p className="sr-only">
-            {calendarData.scope === "personal"
-              ? planningView
-                ? tr("Le tue commesse e le risorse assegnate")
-                : tr("Commesse assegnate a te · Appuntamenti personali")
-              : tr("Pianificazione del team secondo i tuoi accessi")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            className="hidden size-8 md:inline-flex"
-            aria-label={tr("Aggiorna dati del calendario")}
-            disabled={refreshingCalendar || permissions.isLoading}
-            onClick={aggiornaCalendario}
-          >
-            <RefreshCw
-              className={cn("h-4 w-4", refreshingCalendar && "animate-spin")}
-            />
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={goToToday}
-            className={cn(BOTTONE_SECONDARIO, "hidden md:inline-flex")}
-            aria-label={tr("Oggi")}
-          >
-            <CalendarDays />
-            {tr("Oggi")}
-          </Button>
-
-          {/* In sola lettura il calendario si consulta: la policy su appointments rifiuta le scritture. */}
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingAppointment(null);
-              setAppointmentDialogOpen(true);
+    <PaginaAzienda
+      titolo={tr("Calendario lavori")}
+      icona={CalendarDays}
+      accanto={(sceltaCalendario || canViewTeam) && <div className="flex flex-wrap items-center gap-2">
+        {sceltaCalendario}
+        {canViewTeam && (
+          <VisteElenco
+            label={tr("Visibilità del calendario")}
+            valore={calendarData.scope}
+            onCambia={(value) => {
+              resetFilters();
+              setVisibleEmployeeIds(null);
+              setVisibleTeamIds(null);
+              setRequestedScope(value);
             }}
-            disabled={permissions.solaLettura}
-            title={permissions.solaLettura ? tr("Sei in sola lettura") : undefined}
-            aria-label={tr("Nuovo appuntamento")}
-            // Arancio come tutti i «Nuovo» (era l'unico blu della pagina), 32px da computer.
-            className={cn(BOTTONE_NUOVO, "max-md:h-11", planningView && "hidden")}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span className="md:hidden">{tr("Nuovo")}</span>
-            <span className="hidden md:inline">{tr("Appuntamento")}</span>
-          </Button>
-
-          {/* Bollini «Sync» solo da 1536: altrove rubavano posto alle azioni. */}
-          {isGoogleConnected && (
-            <Badge
-              variant="outline"
-              className="gap-1 text-green-600 border-green-300 hidden 2xl:flex"
-            >
-              <CheckCircle2 className="h-3 w-3" />
-              <span className="text-xs">Google Sync</span>
-            </Badge>
-          )}
-          {isAppleConnected && (
-            <Badge
-              variant="outline"
-              className="gap-1 text-gray-600 border-gray-300 hidden 2xl:flex"
-            >
-              <CheckCircle2 className="h-3 w-3" />
-              <span className="text-xs">Apple Sync</span>
-            </Badge>
-          )}
-          {isOutlookConnected && (
-            <Badge
-              variant="outline"
-              className="gap-1 text-indigo-700 border-indigo-300 hidden 2xl:flex"
-            >
-              <CheckCircle2 className="h-3 w-3" />
-              <span className="text-xs">Outlook Sync</span>
-            </Badge>
-          )}
-
+            viste={[
+              { id: "personal", nome: isMobile ? tr("Il mio") : tr("Il mio calendario"), aria: tr("Il mio calendario") },
+              { id: "team", nome: isMobile ? tr("Team") : tr("Pianificazione team"), aria: tr("Pianificazione team") },
+            ]}
+          />
+        )}
+      </div>}
+      schede={{
+        label: tr("Strumenti del calendario"),
+        voci: schedeCalendario({ isMobile, canViewTeam, conMappa: permissions.canViewOrders }).map((voce) => ({ ...voce, label: tr(voce.label) })),
+        scelta: mostraMappa ? "mappa" : planningView ? view : "calendario",
+        onCambia: (id) => cambiaScheda(id as SchedaCalendario),
+      }}
+      azioni={<>
           {/* Secondary actions dropdown. Mobile no: l'export iCal e la sync
               manuale restano al computer, i livelli si aprono dai filtri. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
-                size="sm"
-                className="h-8 w-8 p-0 max-sm:hidden"
+                size="icon"
+                className="h-8 w-8 max-sm:hidden"
                 aria-label={tr("Altre azioni del calendario")}
               >
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem onSelect={() => void aggiornaCalendario()} disabled={refreshingCalendar || permissions.isLoading} className="gap-2">
+                <RefreshCw className={cn("h-4 w-4", refreshingCalendar && "animate-spin")} />
+                {tr("Aggiorna calendario")}
+              </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link to="/azienda/attivita" className="gap-2">
                   <CalendarDays className="h-4 w-4" />
@@ -1849,7 +1814,7 @@ function CalendarInner() {
                     ? setMobileLayerOpen(true)
                     : setLayerPanelOpen(!layerPanelOpen)
                 }
-                className="gap-2"
+                className="gap-2 md:hidden"
               >
                 <Eye className="h-4 w-4" />
                 {tr("Fonti e risorse")}
@@ -1902,14 +1867,83 @@ function CalendarInner() {
                 <Download className="h-4 w-4" />
                 {tr("Esporta iCal")}
               </DropdownMenuItem>
+              {collegati.length > 0 && <DropdownMenuSeparator />}
+              {collegati.map((nome) => (
+                <DropdownMenuLabel key={nome} className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> {nome}
+                </DropdownMenuLabel>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      </header>
-
+      </>}
+      // In sola lettura il calendario si consulta: la policy su appointments rifiuta le scritture.
+      nuovo={{
+        etichetta: tr("Nuovo appuntamento"),
+        breve: tr("Nuovo"),
+        disabled: permissions.solaLettura,
+        title: permissions.solaLettura ? tr("Sei in sola lettura") : undefined,
+        onClick: () => {
+          setEditingAppointment(null);
+          setAppointmentDialogOpen(true);
+        },
+      }}
+    >
+      <StatoProgrammazione stato={programmazione} />
+      {mostraMappa ? <>
+        <Suspense fallback={<p role="status" className="p-3 text-sm">{tr("Caricamento mappa…")}</p>}>
+          {storicoMappa ? <StoricoCantieriMappa key={`${companyId}:${user?.id}:${calendarData.scope}`} company={companyId} utente={user?.id} scope={calendarData.scope} inBarra={periodoMappa} /> :
+          <MappaOperativa key={`${companyId}:${user?.id}:${calendarData.scope}`} {...statoMappa} ambito="lavori" inBarra={periodoMappa}
+            giorno={giornoMappa} onGiorno={d => setCurrentDate(parseISO(d))}
+            voci={cantieriDelGiorno}
+            personale={calendarData.scope !== "team"}
+            loading={isLoading} erroreDati={isError}
+            registroMezzi={permissions.canViewMezzi} onRiprova={() => void calendarData.orders.refetch()}
+            modifica={permissions.canEditOrders && !permissions.solaLettura}
+            vendite={permissions.canViewMarketingAppointments} lavori={canViewTeam && permissions.canViewPersone}
+            puoProporre={(tipo, _id, voce) => !!voce?.link && !permissions.solaLettura &&
+              (tipo === "operai" ? permissions.canEditOrders : tipo === "squadre" && (permissions.canEditOrders || permissions.canEditOperai))}
+            onProposta={(proposta, { voce }) => {
+              if (!voce?.link || !companyId) return;
+              const propostaMappa: PropostaCommessaMappa = { ...proposta, orderId: voce.id, company: companyId };
+              navigate(`${voce.link}?tab=cantiere&vista_cantiere=lavorazioni`, { state: { propostaMappa } });
+            }}
+            consumo={permissions.isAdmin} />}
+        </Suspense>
+      </> : <>
+      <div className="max-sm:hidden">
+        <OperationalSummary
+          compatto
+          fascia
+          label={tr("Riepilogo del periodo")}
+          title={tr("Riepilogo")}
+          note={tr("Dal {inizio} al {fine}", { inizio: format(new Date(`${visiblePeriod.from}T12:00:00`), "d MMM yyyy", { locale: dateFnsCampo() }), fine: format(new Date(`${visiblePeriod.to}T12:00:00`), "d MMM yyyy", { locale: dateFnsCampo() }) })}
+          icon={CalendarDays}
+          // Calendario personale vuoto: dove andare a guardare, sulla riga dei numeri.
+          destra={vuotoPersonale && (
+            <Link to="/azienda/attivita" title={tr("Non hai commesse o appuntamenti assegnati in questo periodo.")} className="text-xs font-medium text-primary hover:underline">{tr("Apri le mie attività")}</Link>
+          )}
+        >
+          <OperationalSummaryMetric label={tr("Cantieri")} value={numeroCantieri} hint={tr("nel periodo")} isLoading={isStatsLoading} />
+          <OperationalSummaryMetric label={tr("Appuntamenti")} value={numeroAppuntamenti} hint={tr("nel periodo")} isLoading={isStatsLoading} />
+          <OperationalSummaryMetric label={tr("Da pianificare")} value={viewStats.unplanned} tone="orange" onClick={viewStats.unplanned > 0 ? () => setUnplannedOpen(true) : undefined} />
+          <OperationalSummaryMetric label={tr("Da verificare")} value={viewStats.conflicts} hint={spiegaVerifiche} tone="orange" onClick={viewStats.conflicts > 0 ? () => setConflictsOpen(true) : undefined} />
+          <OperationalSummaryMetric label={tr("Senza squadra")} value={viewStats.ordersWithoutTeam} tone="orange" />
+        </OperationalSummary>
+      </div>
+      {/* Telefono: solo ciò che è da fare, e se non c'è niente nessuna riga. */}
+      {(viewStats.unplanned > 0 || viewStats.conflicts > 0) && (
+        <KpiMobili className="sm:hidden" voci={[
+          ...(viewStats.unplanned > 0 ? [{ label: tr("Da pianificare"), valore: String(viewStats.unplanned), tono: "text-orange-700 dark:text-orange-300", onClick: () => setUnplannedOpen(true) }] : []),
+          ...(viewStats.conflicts > 0 ? [{ label: tr("Da verificare"), valore: String(viewStats.conflicts), tono: "text-orange-700 dark:text-orange-300", onClick: () => setConflictsOpen(true) }] : []),
+        ]} />
+      )}
+      <BarraElenco
+        label={tr("Comandi del calendario")}
+        destra={<PeriodoCalendario view={view} onViewChange={setView} isMobile={isMobile} onToday={goToToday} senzaPeriodo={planningView} />}
+        sotto={<>
       {/* Filtri attivi come chip (mobile: il numero è sul bottone dei filtri) */}
-      {hasActiveFilters && (
-        <div className="flex flex-wrap gap-1.5 max-sm:hidden">
+      {hasActiveFilters && !filtersOpen && (
+        <div className="mt-2 flex flex-wrap gap-1.5 max-md:hidden">
           {statusFilter !== "all" && (
             <Badge variant="secondary" className="gap-1 pl-2 pr-1 py-1">
               {tr("Stato:")}{" "}
@@ -1983,144 +2017,122 @@ function CalendarInner() {
           </button>
         </div>
       )}
+          {/* I filtri aperti sono una riga dentro la barra, larghi quanto il testo. */}
+          {filtersOpen && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 max-md:hidden">
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-8 w-auto gap-2 text-xs">
+                  <SelectValue placeholder={tr("Tutti gli stati")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{tr("Tutti gli stati")}</SelectItem>
+                  {statuses.map((status) => (
+                    <SelectItem key={status.id} value={status.id}>
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="w-3 h-3 rounded"
+                          style={{ backgroundColor: status.color }}
+                        />
+                        {status.name}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-      <StatoProgrammazione stato={programmazione} />
-      {permissions.canViewOrders && !mostraMappa && (view === "day" || view === "week" || view === "teams") && (
-        <StrisciaProgrammazione giorno={currentDate} />
-      )}
+              <Select value={customerFilter} onValueChange={setCustomerFilter}>
+                <SelectTrigger className="h-8 w-auto gap-2 text-xs">
+                  <SelectValue placeholder={tr("Tutti i clienti")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{tr("Tutti i clienti")}</SelectItem>
+                  {uniqueCustomers.map((customer) => (
+                    <SelectItem key={customer.id} value={customer.id}>
+                      {customer.last_name} {customer.first_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-      {/* «Il mio calendario / Pianificazione team» e «Calendario / Mappa» sulla stessa riga da computer:
-          erano due righe una sotto l'altra (25/11/2026). */}
-      {(canViewTeam || permissions.canViewOrders) && <div className="flex items-center justify-between gap-1 md:justify-start md:gap-4">
-      {canViewTeam && (
-        <div
-          className="flex items-center gap-1 rounded-xl border bg-card p-1 text-xs"
-          aria-label={tr("Visibilità del calendario")}
-        >
-          {(
-            [
-              ["personal", "Il mio calendario"],
-              ["team", "Pianificazione team"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-label={tr(label)}
-              aria-pressed={calendarData.scope === value}
-              onClick={() => {
-                resetFilters();
-                setVisibleEmployeeIds(null);
-                setVisibleTeamIds(null);
-                setRequestedScope(value);
-              }}
-              className={cn(
-                "rounded-[0.55rem] border px-3 py-1 transition-colors max-md:min-h-9 max-md:px-2.5 max-md:text-sm",
-                calendarData.scope === value
-                  ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white"
-                  : "border-transparent font-semibold text-muted-foreground hover:bg-muted",
-              )}
-            >
-              <span className="md:hidden">{value === "personal" ? tr("Il mio") : tr("Team")}</span>
-              <span className="hidden md:inline">{tr(label)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      {permissions.canViewOrders && <div role="group" aria-label={tr("Vista operativa")} className="flex shrink-0 flex-wrap gap-1">
-        <Button size="sm" className={cn("h-8 px-2.5 text-xs max-md:h-11", !mostraMappa && "max-md:hidden")} variant={mostraMappa ? "ghost" : "scelta"} aria-pressed={!mostraMappa} onClick={() => impostaVistaMappa(null)}><CalendarDays className="size-4" /> {tr("Calendario")}</Button>
-        <Button size="sm" className={cn("h-8 px-2.5 text-xs max-md:h-11", mostraMappa && "max-md:hidden")} variant={mostraMappa ? "scelta" : "ghost"} aria-pressed={mostraMappa} onClick={() => impostaVistaMappa("giorno")}><MapIcon className="size-4" /> {tr("Mappa")}</Button>
-      </div>}
-      </div>}
-      {mostraMappa ? <>
-        <div role="group" aria-label={tr("Periodo della mappa")} className="flex flex-wrap gap-1">
-          <Button size="sm" variant={storicoMappa ? "ghost" : "scelta"} aria-pressed={!storicoMappa}
-            onClick={() => impostaVistaMappa("giorno")}>{tr("Mappa del giorno")}</Button>
-          <Button size="sm" variant={storicoMappa ? "scelta" : "ghost"} aria-pressed={storicoMappa}
-            onClick={() => impostaVistaMappa("storico")}>{tr("Cantieri conclusi")}</Button>
-        </div>
-        <Suspense fallback={<p role="status" className="p-3 text-sm">{tr("Caricamento mappa…")}</p>}>
-          {storicoMappa ? <StoricoCantieriMappa key={`${companyId}:${user?.id}:${calendarData.scope}`} company={companyId} utente={user?.id} scope={calendarData.scope} /> :
-          <MappaOperativa key={`${companyId}:${user?.id}:${calendarData.scope}`} {...statoMappa} ambito="lavori"
-            giorno={giornoMappa} onGiorno={d => setCurrentDate(parseISO(d))}
-            voci={cantieriDelGiorno}
-            personale={calendarData.scope !== "team"}
-            loading={isLoading} erroreDati={isError}
-            registroMezzi={permissions.canViewMezzi} onRiprova={() => void calendarData.orders.refetch()}
-            modifica={permissions.canEditOrders && !permissions.solaLettura}
-            vendite={permissions.canViewMarketingAppointments} lavori={canViewTeam && permissions.canViewPersone}
-            puoProporre={(tipo, _id, voce) => !!voce?.link && !permissions.solaLettura &&
-              (tipo === "operai" ? permissions.canEditOrders : tipo === "squadre" && (permissions.canEditOrders || permissions.canEditOperai))}
-            onProposta={(proposta, { voce }) => {
-              if (!voce?.link || !companyId) return;
-              const propostaMappa: PropostaCommessaMappa = { ...proposta, orderId: voce.id, company: companyId };
-              navigate(`${voce.link}?tab=cantiere&vista_cantiere=lavorazioni`, { state: { propostaMappa } });
-            }}
-            consumo={permissions.isAdmin} />}
-        </Suspense>
-      </> : <>
-      <CalendarViewNavigation
-        view={view}
-        onViewChange={setView}
-        isMobile={isMobile}
-        canViewTeam={canViewTeam}
-        onToday={goToToday}
-      />
-      <CercaConFiltri
-        className="md:hidden"
-        valore={search}
-        onCambia={setSearch}
-        segnaposto={tr("Cerca nel calendario")}
-        filtriAttivi={activeFilterCount + Number(!planningView && sourceMode !== "work")}
-        onApriFiltri={() => setFiltriMobileAperti(true)}
-      />
-      <div
-        className="hidden flex-wrap items-center gap-2 border-b pb-2.5 md:flex"
-        aria-label={tr("Comandi del calendario")}
-      >
-        {planningView ? (
-          <span className="px-1 text-xs font-medium text-muted-foreground">
-            {tr("Lavorazioni e risorse delle commesse")}
-          </span>
-        ) : (
-          <div
-            className="flex shrink-0 gap-1 rounded-xl border bg-card p-1"
-            aria-label={tr("Contenuto del calendario")}
-          >
-            {(
-              [
-                ["work", "Cantieri"],
-                ["appointments", "Appuntamenti"],
-                ["all", "Tutto"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => selectSourceMode(value)}
-                aria-pressed={sourceMode === value}
-                className={cn(
-                  "rounded-[0.55rem] border px-3 py-1 text-xs transition-colors",
-                  sourceMode === value
-                    ? "border-orange-200 bg-orange-50 font-semibold text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
-                    : "border-transparent text-muted-foreground hover:text-foreground",
-                )}
+              <Select value={employeeFilter} onValueChange={setEmployeeFilter}>
+                <SelectTrigger className="h-8 w-auto gap-2 text-xs">
+                  <SelectValue placeholder={tr("Tutti gli operai")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{tr("Tutti gli operai")}</SelectItem>
+                  {workEmployees.map((emp) => (
+                    <SelectItem key={emp.id} value={emp.id}>
+                      {emp.last_name} {emp.first_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={externalTeamFilter}
+                onValueChange={setExternalTeamFilter}
               >
-                {tr(label)}
-              </button>
-            ))}
+                <SelectTrigger className="h-8 w-auto gap-2 text-xs">
+                  <SelectValue placeholder={tr("Tutte le squadre")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{tr("Tutte le squadre")}</SelectItem>
+                  {externalTeams.map((team) => (
+                    <SelectItem key={team.id} value={team.id}>
+                      {team.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={assignedToFilter}
+                onValueChange={setAssignedToFilter}
+              >
+                <SelectTrigger className="h-8 w-auto gap-2 text-xs">
+                  <SelectValue placeholder={tr("Responsabile appuntamenti")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    {tr("Appuntamenti: tutti gli utenti visibili")}
+                  </SelectItem>
+                  {assignableWorkUsers.map((user) => (
+                    <SelectItem key={user.id} value={user.id}>
+                      {user.last_name} {user.first_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {hasActiveFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={resetFilters}
+                  className="gap-1.5"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  {tr("Resetta")}
+                </Button>
+              )}
           </div>
-        )}
-        <div className={cn(RICERCA_BARRA, "max-sm:order-last max-sm:basis-full")}>
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          )}
+        </>}
+      >
+        <CercaConFiltri
+          className="w-full md:hidden"
+          valore={search}
+          onCambia={setSearch}
+          segnaposto={tr("Cerca nel calendario")}
+          filtriAttivi={activeFilterCount + Number(!planningView && sourceMode !== "work")}
+          onApriFiltri={() => setFiltriMobileAperti(true)}
+        />
+        <div className={cn(RICERCA_ELENCO, "max-md:hidden")}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="h-8 min-w-0 bg-background pl-8 pr-8 text-xs"
+            className="h-8 bg-background pl-8 pr-8 text-xs"
             aria-label={tr("Cerca nel calendario")}
-            placeholder={
-              planningView
-                ? tr("Cerca cliente o commessa…")
-                : tr("Cerca cliente, commessa o appuntamento…")
-            }
+            placeholder={planningView ? tr("Cerca cliente o commessa…") : tr("Cerca cliente, commessa o appuntamento…")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -2135,44 +2147,44 @@ function CalendarInner() {
             </button>
           )}
         </div>
+        {!planningView && (
+          <VisteElenco
+            className="max-md:hidden"
+            label={tr("Contenuto del calendario")}
+            valore={sourceMode}
+            onCambia={(mode) => { if (mode !== "custom") selectSourceMode(mode); }}
+            viste={[
+              { id: "work", nome: tr("Cantieri") },
+              { id: "appointments", nome: tr("Appuntamenti") },
+              { id: "all", nome: tr("Tutto") },
+            ]}
+          />
+        )}
         <Button
           variant="outline"
           size="sm"
           className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}
           aria-label={planningView ? tr("Risorse e colori") : tr("Fonti e risorse")}
-          onClick={() =>
-            isMobile ? setMobileLayerOpen(true) : setLayerPanelOpen(true)
-          }
+          onClick={() => isMobile ? setMobileLayerOpen(true) : setLayerPanelOpen(true)}
         >
           <Eye className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">
-            {planningView ? tr("Risorse") : tr("Fonti")}
-          </span>
+          {planningView ? tr("Risorse") : tr("Fonti")}
           {!planningView && sourceMode === "custom" && (
-            <span
-              className="h-1.5 w-1.5 rounded-full bg-primary"
-              title={tr("Fonti personalizzate")}
-            />
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" title={tr("Fonti personalizzate")} />
           )}
         </Button>
-        <Collapsible open={filtersOpen} onOpenChange={setFiltersOpen}>
-          <CollapsibleTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className={cn(BOTTONE_SECONDARIO, "relative")}
-            >
-              <SlidersHorizontal />
-              <span className="hidden sm:inline">{tr("Filtri")}</span>
-              {hasActiveFilters && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
-                  {activeFilterCount}
-                </span>
-              )}
-            </Button>
-          </CollapsibleTrigger>
-        </Collapsible>
-      </div>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-expanded={filtersOpen}
+          className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}
+          onClick={() => setFiltersOpen(!filtersOpen)}
+        >
+          <SlidersHorizontal />
+          {tr("Filtri")}
+          {hasActiveFilters && <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{activeFilterCount}</Badge>}
+        </Button>
+      </BarraElenco>
       {isError && (
         <div
           role="alert"
@@ -2222,84 +2234,9 @@ function CalendarInner() {
           </Button>
         </div>
       )}
-      <div
-        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground"
-        aria-label={tr("Riepilogo del periodo")}
-      >
-        <p
-          className="hidden md:block"
-          title={tr("Dal {inizio} al {fine}", { inizio: format(new Date(`${visiblePeriod.from}T12:00:00`), "d MMM yyyy", { locale: dateFnsCampo() }), fine: format(new Date(`${visiblePeriod.to}T12:00:00`), "d MMM yyyy", { locale: dateFnsCampo() }) })}
-        >
-          {isStatsLoading ? (
-            tr("Caricamento del periodo…")
-          ) : (
-            <>
-              <span className="font-semibold tabular-nums text-foreground">
-                {isError ? "—" : viewStats.scheduled}
-              </span>{" "}
-              {tr("cantieri")}{" "}
-              {planningView ? (
-                tr("nel periodo")
-              ) : (
-                <>
-                  <span className="mx-1.5">·</span>
-                  <span className="font-semibold tabular-nums text-foreground">
-                    {calendarData.appointments.isError
-                      ? "—"
-                      : viewStats.appointments}
-                  </span>{" "}
-                  {tr("appuntamenti nel periodo")}
-                </>
-              )}
-            </>
-          )}
-        </p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {/* Calendario personale vuoto: l'avviso sta su questa riga (26/11/2026), prima era un riquadro sotto. */}
-          {!isStatsLoading &&
-            !isError &&
-            !calendarData.appointments.isError &&
-            calendarData.scope === "personal" &&
-            !scheduledOrders.length &&
-            !filteredAppointments.length &&
-            !search &&
-            !hasActiveFilters && (
-            <span className="inline-flex flex-wrap items-center gap-x-2">
-              <span className="text-foreground">{tr("Non hai commesse o appuntamenti assegnati in questo periodo.")}</span>
-              <Link to="/azienda/attivita" className="font-medium text-primary hover:underline">{tr("Apri le mie attività")}</Link>
-            </span>
-          )}
-          {viewStats.unplanned > 0 && (
-            <button
-              type="button"
-              onClick={() => setUnplannedOpen(true)}
-              className="inline-flex items-center gap-1.5 text-amber-700 hover:underline max-md:min-h-11"
-            >
-              <CalendarIcon className="h-3.5 w-3.5" />
-              {tr("{n} da pianificare", { n: viewStats.unplanned })}
-            </button>
-          )}
-          {viewStats.conflicts > 0 && (
-            <button
-              type="button"
-              onClick={() => setConflictsOpen(true)}
-              className="inline-flex items-center gap-1.5 text-amber-700 hover:underline max-md:min-h-11"
-              title={tr("Persone o squadre su più lavori nello stesso giorno con orari che si accavallano (o senza orari), oppure assegnate fuori dalla squadra della commessa. Clicca per l'elenco.")}
-            >
-              <AlertTriangle className="h-3.5 w-3.5" />
-              {tr("{n} verifiche sulle assegnazioni", { n: viewStats.conflicts })}
-            </button>
-          )}
-          {viewStats.ordersWithoutTeam > 0 && (
-            <span className="hidden sm:inline">
-              {tr(viewStats.ordersWithoutTeam === 1
-                ? "{n} cantiere senza squadra"
-                : "{n} cantieri senza squadra", { n: viewStats.ordersWithoutTeam })}
-            </span>
-          )}
-        </div>
-      </div>
-
+      {permissions.canViewOrders && (view === "day" || view === "week" || view === "teams") && (
+        <StrisciaProgrammazione giorno={currentDate} />
+      )}
 
       {/* Mobile Layer Sheet */}
       {isMobile && (
@@ -2486,131 +2423,6 @@ function CalendarInner() {
           <RefreshCw className={cn("size-4", refreshingCalendar && "animate-spin")} /> {tr("Aggiorna calendario")}
         </Button>
       </PannelloFiltri>
-
-      {/* Pannello filtri collassabile. Da 640 è una riga di filtri senza
-          riquadro, larghi quanto il testo: a 180px l'uno andavano su due righe
-          anche a 1024. */}
-      <Collapsible open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <CollapsibleContent>
-          <div className="rounded-lg border bg-card p-4 space-y-3 sm:space-y-0 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0">
-            <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-3 sm:gap-2">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-full sm:h-9 sm:w-auto sm:gap-2">
-                  <SelectValue placeholder={tr("Tutti gli stati")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{tr("Tutti gli stati")}</SelectItem>
-                  {statuses.map((status) => (
-                    <SelectItem key={status.id} value={status.id}>
-                      <div className="flex items-center gap-2">
-                        <div
-                          className="w-3 h-3 rounded"
-                          style={{ backgroundColor: status.color }}
-                        />
-                        {status.name}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={customerFilter} onValueChange={setCustomerFilter}>
-                <SelectTrigger className="w-full sm:h-9 sm:w-auto sm:gap-2">
-                  <SelectValue placeholder={tr("Tutti i clienti")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{tr("Tutti i clienti")}</SelectItem>
-                  {uniqueCustomers.map((customer) => (
-                    <SelectItem key={customer.id} value={customer.id}>
-                      {customer.last_name} {customer.first_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={employeeFilter} onValueChange={setEmployeeFilter}>
-                <SelectTrigger className="w-full sm:h-9 sm:w-auto sm:gap-2">
-                  <SelectValue placeholder={tr("Tutti gli operai")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{tr("Tutti gli operai")}</SelectItem>
-                  {workEmployees.map((emp) => (
-                    <SelectItem key={emp.id} value={emp.id}>
-                      {emp.last_name} {emp.first_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select
-                value={externalTeamFilter}
-                onValueChange={setExternalTeamFilter}
-              >
-                <SelectTrigger className="w-full sm:h-9 sm:w-auto sm:gap-2">
-                  <SelectValue placeholder={tr("Tutte le squadre")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{tr("Tutte le squadre")}</SelectItem>
-                  {externalTeams.map((team) => (
-                    <SelectItem key={team.id} value={team.id}>
-                      {team.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select
-                value={assignedToFilter}
-                onValueChange={setAssignedToFilter}
-              >
-                <SelectTrigger className="w-full sm:h-9 sm:w-auto sm:gap-2">
-                  <SelectValue placeholder={tr("Responsabile appuntamenti")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">
-                    {tr("Appuntamenti: tutti gli utenti visibili")}
-                  </SelectItem>
-                  {assignableWorkUsers.map((user) => (
-                    <SelectItem key={user.id} value={user.id}>
-                      {user.last_name} {user.first_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {hasActiveFilters && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={resetFilters}
-                  className="gap-1.5"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  {tr("Resetta")}
-                </Button>
-              )}
-            </div>
-
-            {/* Da 640 i due conteggi ripetevano i riquadri «Lavori
-                pianificati» e «Da pianificare» qui sopra. */}
-            <div className="flex items-center gap-2 sm:hidden">
-              <Badge variant="secondary" className="font-normal">
-                {tr(scheduledOrders.length === 1 ? "{n} ordine" : "{n} ordini", { n: scheduledOrders.length })}
-              </Badge>
-              {unplannedOrdersCount > 0 && (
-                <Badge
-                  variant="destructive"
-                  className="gap-1 cursor-pointer"
-                  onClick={() => setUnplannedOpen(true)}
-                >
-                  <AlertTriangle className="h-3 w-3" />
-                  {tr("{n} non pianificati", { n: unplannedOrdersCount })}
-                </Badge>
-              )}
-            </div>
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
 
       <div className="flex gap-4">
         <div className="flex-1 min-w-0">
@@ -3005,12 +2817,12 @@ function CalendarInner() {
           setAppointmentDialogOpen(true);
         }}
       />
-    </div>
+    </PaginaAzienda>
     </ProgrammazioneCalendarioContext.Provider>
   );
 }
 
-export default function Calendar() {
+export default function Calendar({ sceltaCalendario }: { /** Telefono: «Lavori | Commerciali», sotto il titolo. */ sceltaCalendario?: ReactNode } = {}) {
   const t = useT();
   const { user, effectiveCompany } = useAuth();
   const permissions = usePermissions();
@@ -3030,7 +2842,7 @@ export default function Calendar() {
     );
   return (
     <ErrorBoundary title={t("Errore nel calendario")}>
-      <CalendarInner key={`${effectiveCompany.id}:${user.id}`} />
+      <CalendarInner key={`${effectiveCompany.id}:${user.id}`} sceltaCalendario={sceltaCalendario} />
     </ErrorBoundary>
   );
 }

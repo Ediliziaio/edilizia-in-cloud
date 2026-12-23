@@ -1,3 +1,7 @@
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
@@ -21,14 +25,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { AlertCircle, ChevronDown, Download, Loader2 } from "lucide-react";
+import { ChevronDown, Download, Loader2, Search } from "lucide-react";
 import { CercaConFiltri, PannelloFiltri, PilloleFiltro } from "@/components/mobile/FiltriMobile";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -148,8 +151,76 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
     return operaio.includes(normalizedFilter) || cantiere.includes(normalizedFilter);
   });
 
+  // Timbrature dal cantiere rimaste fuori dal registro: chi timbra senza avere un profilo HR non entra nelle ore né nel
+  // cedolino. È l'unica cosa che l'ufficio deve sapere; una seconda tabella con tutte le timbrature le mostrava doppie.
+  const avvisi = <>
+    {!loadingOrfane && orfaneFiltrate.length > 0 && (
+      <AvvisoInRiga largo testo={tr("{n} timbrature senza profilo HR", { n: orfaneFiltrate.length })}>
+        <p>
+          {tr("Queste persone hanno timbrato dall'app di cantiere ma non hanno un profilo HR collegato: le loro ore non entrano nelle presenze né nel cedolino. Creane il profilo in")} <span className="font-medium">{tr("Profili")}</span> {tr("(o collega l'utente al dipendente in anagrafica) e le timbrature successive arriveranno da sole.")}
+        </p>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{tr("Persona")}</TableHead>
+              <TableHead>{tr("Tipo")}</TableHead>
+              <TableHead>{tr("Quando")}</TableHead>
+              <TableHead className="hidden md:table-cell">{tr("Cantiere")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {orfaneFiltrate.map((t) => (
+              <TableRow key={t.id}>
+                <TableCell className="font-medium text-sm">
+                  {`${t.profile?.first_name ?? ""} ${t.profile?.last_name ?? ""}`.trim() || tr("Utente sconosciuto")}
+                </TableCell>
+                <TableCell>
+                  <Badge variant="outline" className="capitalize text-[11px]">
+                    {t.tipo.replace("_", " ")}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-sm">
+                  {new Date(t.timestamp_evento!).toLocaleString(intlCampo(), {
+                    day: "2-digit", month: "2-digit", year: "numeric",
+                    hour: "2-digit", minute: "2-digit",
+                  })}
+                </TableCell>
+                <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
+                  {t.order?.order_code ?? "—"}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </AvvisoInRiga>
+    )}
+    {registro.dal && <AvvisoInRiga testo={tr("Dati parziali")}><p>{tr("Periodo molto lungo: qui ci sono le giornate dal {giorno}. Con «Scarica» le hai tutte.", { giorno: new Date(`${registro.dal}T12:00:00`).toLocaleDateString(intlCampo()) })}</p></AvvisoInRiga>}
+  </>;
+
   return (
-    <div className="space-y-4 max-sm:space-y-3">
+    <div className="space-y-3">
+      <ComandiPagina azioni={
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className={`${BOTTONE_SECONDARIO} max-sm:hidden`} disabled={esportando}>
+              {esportando ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+              {tr("Scarica")}
+              <ChevronDown aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+              {tr("Tutto il periodo ({periodo}), con i filtri scelti", { periodo: rangeFrom === rangeTo ? rangeFrom : `${rangeFrom} → ${rangeTo}` })}
+            </DropdownMenuLabel>
+            <DropdownMenuItem onClick={() => esporta("xlsx")}>{tr("Excel: riepilogo ore + dettaglio")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => esporta("xlsx", "reparto")}>{tr("Excel diviso per reparto")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => esporta("xlsx", "mansione")}>{tr("Excel diviso per ruolo")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => esporta("xlsx", "dipendente")}>{tr("Excel diviso per dipendente")}</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => esporta("csv")}>{tr("CSV (una tabella sola)")}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      } />
       {profilo && <Button variant="outline" size="sm" onClick={() => setProfilo(null)}>{tr("Mostra tutte le persone del giorno")}</Button>}
       {attesi.isError && uscite}
       {attesi.isError ? <HrQueryError label={tr("Presenze live non disponibili")} onRetry={attesi.refetch} />
@@ -170,99 +241,77 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
         onApriFiltri={() => setFiltriMobileAperti(true)}
       />
 
-      {/* Filters */}
-      <div className="space-y-2 max-sm:hidden">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border p-0.5" role="group" aria-label={tr("Periodo")}>
-            {[
-              { k: "oggi", label: tr("Oggi"), da: today, a: today },
-              { k: "ieri", label: tr("Ieri"), da: ieri, a: ieri },
-              { k: "7", label: tr("7 giorni"), da: settimana, a: today },
-              { k: "mese", label: tr("Questo mese"), da: inizioMese(0), a: today },
-              { k: "scorso", label: tr("Mese scorso"), da: inizioMese(-1), a: fineMese(-1) },
-            ].map((p) => (
-              <button
-                key={p.k}
-                type="button"
-                onClick={() => impostaPeriodo(p.da, p.a)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${dateFrom === p.da && dateTo === p.a ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted"}`}
-              >
-                {tr(p.label)}
-              </button>
-            ))}
-          </div>
-          <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-[150px]" aria-label={tr("Dal")} />
-          <span className="text-sm text-muted-foreground" aria-hidden="true">–</span>
-          <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-[150px]" aria-label={tr("Al")} />
-
-          <div className="ml-auto flex items-center gap-2">
-          {giornate.length > 0 && <SceltaColonne colonne={tab.scelta} compatto />}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-1.5" disabled={esportando}>
-                {esportando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                {tr("Scarica")}
-                <ChevronDown className="h-3.5 w-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-64">
-              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                {tr("Tutto il periodo ({periodo}), con i filtri scelti", { periodo: rangeFrom === rangeTo ? rangeFrom : `${rangeFrom} → ${rangeTo}` })}
-              </DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => esporta("xlsx")}>{tr("Excel: riepilogo ore + dettaglio")}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => esporta("xlsx", "reparto")}>{tr("Excel diviso per reparto")}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => esporta("xlsx", "mansione")}>{tr("Excel diviso per ruolo")}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => esporta("xlsx", "dipendente")}>{tr("Excel diviso per dipendente")}</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => esporta("csv")}>{tr("CSV (una tabella sola)")}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          </div>
+      <BarraElenco className="max-sm:hidden" label={tr("Filtri")} destra={<>
+        <span className="flex h-8 items-center text-xs text-muted-foreground tabular-nums">
+          {registro.isLoading ? "" : giornate.length === 1 ? tr("1 giornata") : tr("{n} giornate", { n: giornate.length })}
+        </span>
+        {giornate.length > 0 && <SceltaColonne colonne={tab.scelta} compatto />}
+      </>}>
+        <div className={RICERCA_ELENCO}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input placeholder={tr("Cerca persona o cantiere...")} aria-label={tr("Cerca persona o cantiere...")} value={filterName} onChange={(e) => setFilterName(e.target.value)} className="h-8 pl-8 text-xs" />
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Input placeholder={tr("Cerca persona o cantiere...")} value={filterName} onChange={(e) => setFilterName(e.target.value)} className="max-w-[220px]" />
-          {/* Senza timbrature non c'è niente da filtrare: restano solo date e ricerca. */}
-          {(registro.giornate.length > 0 || nFiltri > 0) && <>
+        <div className="flex h-8 shrink-0 items-center rounded-lg border p-0.5" role="group" aria-label={tr("Periodo")}>
+          {[
+            { k: "oggi", label: tr("Oggi"), da: today, a: today },
+            { k: "ieri", label: tr("Ieri"), da: ieri, a: ieri },
+            { k: "7", label: tr("7 giorni"), da: settimana, a: today },
+            { k: "mese", label: tr("Questo mese"), da: inizioMese(0), a: today },
+            { k: "scorso", label: tr("Mese scorso"), da: inizioMese(-1), a: fineMese(-1) },
+          ].map((p) => (
+            <button
+              key={p.k}
+              type="button"
+              onClick={() => impostaPeriodo(p.da, p.a)}
+              className={`whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors ${dateFrom === p.da && dateTo === p.a ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted"}`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-8 w-[136px] px-2 text-xs" aria-label={tr("Dal")} />
+          <span className="text-xs text-muted-foreground" aria-hidden="true">–</span>
+          <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-8 w-[136px] px-2 text-xs" aria-label={tr("Al")} />
+        </div>
+        {/* Senza timbrature non c'è niente da filtrare: restano solo date e ricerca. */}
+        {(registro.giornate.length > 0 || nFiltri > 0) && <>
           <Select value={filtroReparto} onValueChange={setFiltroReparto}>
-            <SelectTrigger className="h-9 w-[160px]" aria-label={tr("Reparto")}><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs" aria-label={tr("Reparto")}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={TUTTI}>{tr("Tutti i reparti")}</SelectItem>
               {reparti.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={filtroRuolo} onValueChange={setFiltroRuolo}>
-            <SelectTrigger className="h-9 w-[170px]" aria-label={tr("Ruolo")}><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs" aria-label={tr("Ruolo")}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={TUTTI}>{tr("Tutti i ruoli")}</SelectItem>
               {ruoli.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
             </SelectContent>
           </Select>
-          </>}
-          {nFiltri > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => { setFiltroReparto(TUTTI); setFiltroRuolo(TUTTI); }}>
-              {tr("Azzera filtri")}
-            </Button>
-          )}
-          {daControllare > 0 && <Button variant={soloSegnali ? "secondary" : "ghost"} size="sm" className="gap-2 font-normal" aria-pressed={soloSegnali} onClick={() => setVuoleSegnali(!soloSegnali)}>
-            <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />{tr("Da controllare")} · {daControllare}
-          </Button>}
-          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-            {registro.isLoading ? "" : giornate.length === 1 ? tr("1 giornata") : tr("{n} giornate", { n: giornate.length })}
-          </span>
-        </div>
-      </div>
+        </>}
+        {nFiltri > 0 && (
+          <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => { setFiltroReparto(TUTTI); setFiltroRuolo(TUTTI); }}>{tr("Azzera filtri")}</Button>
+        )}
+        {daControllare > 0 && <Button variant={soloSegnali ? "secondary" : "ghost"} size="sm" className="h-8 gap-1 px-2 text-xs font-normal" aria-pressed={soloSegnali} onClick={() => setVuoleSegnali(!soloSegnali)}>
+          {tr("Da controllare")} <b className="tabular-nums text-orange-700 dark:text-orange-300">{daControllare}</b>
+        </Button>}
+        {avvisi}
+      </BarraElenco>
 
-      {daControllare > 0 && <Button variant={soloSegnali ? "secondary" : "ghost"} size="sm" className="min-h-11 gap-2 font-normal sm:hidden" aria-pressed={soloSegnali} onClick={() => setVuoleSegnali(!soloSegnali)}>
-        <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />{tr("Da controllare")} · {daControllare}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden sm:hidden">
+      {daControllare > 0 && <Button variant={soloSegnali ? "secondary" : "ghost"} size="sm" className="h-9 gap-1 font-normal" aria-pressed={soloSegnali} onClick={() => setVuoleSegnali(!soloSegnali)}>
+        {tr("Da controllare")} <b className="tabular-nums text-orange-700 dark:text-orange-300">{daControllare}</b>
       </Button>}
-      {registro.dal && <p className="text-xs text-amber-700">{tr("Periodo molto lungo: qui ci sono le giornate dal {giorno}. Con «Scarica» le hai tutte.", { giorno: new Date(`${registro.dal}T12:00:00`).toLocaleDateString(intlCampo()) })}</p>}
+      {avvisi}
+      </div>
 
       {registro.errore || timbratureTimedOut ? (
         <HrQueryError label={registro.errore ? tr("Timbrature non caricate") : tr("La risposta sta impiegando troppo tempo. Puoi riprovare senza cambiare pagina.")} onRetry={registro.refetch} />
       ) : registro.isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Caricamento...")}</p>
       : giornate.length === 0 ? (
-        <div className="flex flex-col items-center gap-1 rounded-lg border bg-card py-6 text-center max-sm:border-0 max-sm:bg-transparent max-sm:py-1">
+        <div className="flex flex-col items-center gap-1 rounded-xl border bg-card py-6 text-center max-sm:border-0 max-sm:bg-transparent max-sm:py-1">
           <p className="text-sm font-medium max-sm:text-xs max-sm:font-normal max-sm:text-muted-foreground">{tr("Nessuna timbratura trovata")}</p>
           <p className="text-xs text-muted-foreground max-sm:hidden">
             {filterName ? tr("Nessuna timbratura per \"{filterName}\" nel periodo selezionato.", { filterName }) : tr("Non ci sono timbrature nel periodo selezionato. Prova a cambiare le date.")}
@@ -271,62 +320,6 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
             <Button size="sm" variant="outline" className="mt-2 max-sm:min-h-11" onClick={() => impostaPeriodo(settimana, today)}>{tr("Guarda gli ultimi 7 giorni")}</Button>}
         </div>
       ) : <RegistroGiornate giornate={giornate} tab={tab} chiave={`${rangeFrom}|${rangeTo}|${filterName}|${filtroReparto}|${filtroRuolo}|${soloSegnali}`} />}
-
-      {/* Timbrature dal cantiere rimaste fuori dal registro.
-          Prima qui c'era una seconda tabella con TUTTE le timbrature campo: la
-          stessa timbrata compariva due volte (una per tabella) senza che nulla
-          dicesse che era lo stesso evento. Ora il registro è uno solo e qui
-          resta l'unica cosa che l'ufficio deve davvero sapere: chi timbra senza
-          avere un profilo HR, e quindi non entra nelle ore né nel cedolino. */}
-      {!loadingOrfane && orfaneFiltrate.length > 0 && (
-        <Card className="border-amber-300 bg-amber-50/50 dark:bg-amber-950/20">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2 text-amber-900 dark:text-amber-200">
-              <AlertCircle className="h-4 w-4" />
-              {tr("{n} timbrature senza profilo HR", { n: orfaneFiltrate.length })}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {/* Mobile no: la spiegazione (il titolo dice già cosa manca). */}
-            <p className="text-sm text-amber-900/80 dark:text-amber-200/80 max-sm:hidden">
-              {tr("Queste persone hanno timbrato dall'app di cantiere ma non hanno un profilo HR collegato: le loro ore non entrano nelle presenze né nel cedolino. Creane il profilo in")} <span className="font-medium">{tr("Profili")}</span> {tr("(o collega l'utente al dipendente in anagrafica) e le timbrature successive arriveranno da sole.")}
-            </p>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{tr("Persona")}</TableHead>
-                  <TableHead>{tr("Tipo")}</TableHead>
-                  <TableHead>{tr("Quando")}</TableHead>
-                  <TableHead className="hidden md:table-cell">{tr("Cantiere")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orfaneFiltrate.map((t) => (
-                  <TableRow key={t.id}>
-                    <TableCell className="font-medium text-sm">
-                      {`${t.profile?.first_name ?? ""} ${t.profile?.last_name ?? ""}`.trim() || tr("Utente sconosciuto")}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="capitalize text-[11px]">
-                        {t.tipo.replace("_", " ")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      {new Date(t.timestamp_evento!).toLocaleString(intlCampo(), {
-                        day: "2-digit", month: "2-digit", year: "numeric",
-                        hour: "2-digit", minute: "2-digit",
-                      })}
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
-                      {t.order?.order_code ?? "—"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Mobile: il periodo delle timbrature. */}
       <PannelloFiltri

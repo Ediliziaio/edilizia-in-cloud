@@ -10,18 +10,20 @@
  */
 
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, type ReactNode } from "react";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { DaSistemare } from "@/components/shared/DaSistemare";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   useValorizzazione, type ValorizzazioneMethod,
 } from "@/hooks/warehouse/useWarehouseValorizzazione";
 import { riepilogoValore } from "@/lib/magazzino/riepiloghiMagazzino";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
-import { Calculator, TrendingUp, AlertCircle } from "lucide-react";
+import { Calculator, TrendingUp } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { usePermissions } from "@/hooks/usePermissions";
 import { AssegnaUnitaDialog } from "./AssegnaUnitaDialog";
@@ -29,9 +31,11 @@ import { ArticoloMagazzinoDialog } from "./ArticoloMagazzinoDialog";
 
 interface Props {
   warehouseId?: string | null;
+  /** Inventario | Lotti | Valore, a destra nella barra. */
+  sottoViste?: ReactNode;
 }
 
-export function WarehouseValorizzazionePanel({ warehouseId = null }: Props) {
+export function WarehouseValorizzazionePanel({ warehouseId = null, sottoViste }: Props) {
   const t = useT();
   const [method, setMethod] = useState<ValorizzazioneMethod>("media");
   const [assegnaUnita, setAssegnaUnita] = useState(false);
@@ -40,91 +44,54 @@ export function WarehouseValorizzazionePanel({ warehouseId = null }: Props) {
   const q = useValorizzazione(method, warehouseId);
 
   if (q.isLoading) {
-    return <Skeleton className="h-[400px] w-full rounded-2xl" />;
+    return <div className="space-y-3"><Skeleton className="h-11 w-full rounded-xl" /><BarraElenco label={t("Metodo")} destra={sottoViste}>{null}</BarraElenco><Skeleton className="h-[320px] w-full rounded-xl" /></div>;
   }
   if (q.isError) {
     return (
+      <div className="space-y-3"><BarraElenco label={t("Metodo")} destra={sottoViste}>{null}</BarraElenco>
       <Card className="rounded-2xl border-destructive/30 bg-destructive/5">
         <CardContent className="p-4 text-sm text-destructive">
           {t("Impossibile verificare la valorizzazione.")} <Button variant="outline" size="sm" onClick={()=>void q.refetch()}>{t("Riprova valorizzazione")}</Button>
         </CardContent>
-      </Card>
+      </Card></div>
     );
   }
   if (!q.data) return null;
 
   const { kpi, articoli } = q.data;
   const summary = riepilogoValore(articoli);
+  const avvisi = [
+    articoli.some((a) => a.copertura_lotti_incompleta) && t("Valore stimato per gli articoli con lotti incompleti: la quota senza lotto usa il costo medio registrato in magazzino."),
+    articoli.some((a) => a.prezzo_da_definire) && t("Valore parziale: alcuni articoli hanno prezzi ancora da confermare."),
+    kpi.n_articoli > 0 && kpi.n_articoli_con_lotti === 0 && t("La valorizzazione usa il costo unitario dell'anagrafica articoli (fallback). Per un calcolo preciso FIFO/LIFO, registra i carichi via DDT ricezione con costo unitario. In quel modo ogni lotto entra a magazzino col suo prezzo storico."),
+  ].filter((avviso): avviso is string => !!avviso);
 
   return (
-    <div className="space-y-2">
-      {/* 26/11/2026: titolo, spiegazione e metodo su una riga; i quattro numeri in una fascia bassa;
-          l'avviso sui lotti su una riga. Prima la tabella partiva a ~600px dalla barra. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-          <Calculator className="h-4 w-4 text-muted-foreground" />
-          {t("Valorizzazione Magazzino")}
-        </h2>
-        <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={t("Costo dei materiali in giacenza secondo il metodo selezionato. Confluisce nella voce \"Rimanenze\" dello Stato Patrimoniale.")}>
-          {t("Costo dei materiali in giacenza secondo il metodo selezionato. Confluisce nella voce \"Rimanenze\" dello Stato Patrimoniale.")}
-        </p>
-        <ToggleGroup
-          type="single"
-          value={method}
-          onValueChange={(v) => v && setMethod(v as ValorizzazioneMethod)}
-          className="gap-1 [&>button]:h-8 [&>button]:px-2.5 [&>button]:text-xs [&>button[data-state=on]]:border-orange-200 [&>button[data-state=on]]:bg-orange-50 [&>button[data-state=on]]:text-orange-700"
-        >
-          <ToggleGroupItem value="media" variant="outline" size="sm">
-            {t("Costo medio")}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="fifo" variant="outline" size="sm">
-            FIFO
-          </ToggleGroupItem>
-          <ToggleGroupItem value="lifo" variant="outline" size="sm">
-            LIFO
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </div>
-
-      {articoli.some(a=>a.copertura_lotti_incompleta)&&<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs">{t("Valore stimato per gli articoli con lotti incompleti: la quota senza lotto usa il costo medio registrato in magazzino.")}</p>}
-      {articoli.some(a=>a.prezzo_da_definire)&&<p role="status" className="rounded-lg border border-amber-200 px-3 py-1.5 text-xs">{t("Valore parziale: alcuni articoli hanno prezzi ancora da confermare.")}</p>}
-      {/* Numeri */}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <div className="rounded-xl border bg-card px-3 py-2">
-          <p className="text-[11px] text-muted-foreground">{t("Valore totale magazzino")}</p>
-          <p className="text-lg font-bold leading-tight tabular-nums">{formatCurrency(kpi.valore_totale)}</p>
-          <p className="text-[11px] text-muted-foreground">{t("Metodo:")} <strong className="capitalize">{method}</strong></p>
-        </div>
-        <div className="rounded-xl border bg-card px-3 py-2">
-          <p className="text-[11px] text-muted-foreground">{t("Articoli a stock")}</p>
-          <p className="text-lg font-bold leading-tight tabular-nums">{summary.articoli}</p>
-          <p className="text-[11px] text-muted-foreground">{t("{conLotti} con tracciamento lotti", { conLotti: String(summary.conLotti ?? "") })}</p>
-        </div>
-        <div className="rounded-xl border bg-card px-3 py-2">
-          <p className="text-[11px] text-muted-foreground">{t("Quantità per unità")}</p>
-          <div className="flex flex-wrap gap-x-2 text-sm font-bold leading-tight tabular-nums">{summary.quantita.map(([unit, quantity]) => <span key={unit}>{quantity.toLocaleString(intlCampo(), {maximumFractionDigits:6})} {unit}</span>)}</div>
-          {summary.unitaDaVerificare > 0 && <p className="text-[11px] text-amber-800">
+    <div className="space-y-3">
+      {/* 23/12/2026: numeri nella fascia comune, metodo a sinistra e viste a destra nella barra; gli avvisi
+          (prima fino a tre strisce gialle) stanno in «Da sistemare». */}
+      <OperationalSummary compatto fascia label={t("Valorizzazione Magazzino")} title={t("Riepilogo")} icon={Calculator}
+        note={t("Costo dei materiali in giacenza secondo il metodo selezionato. Confluisce nella voce \"Rimanenze\" dello Stato Patrimoniale.")}>
+        <OperationalSummaryMetric label={t("Valore totale magazzino")} value={formatCurrency(kpi.valore_totale)} hint={`${t("Metodo:")} ${method}`} />
+        <OperationalSummaryMetric label={t("Articoli a stock")} value={summary.articoli} hint={t("{conLotti} con tracciamento lotti", { conLotti: String(summary.conLotti ?? "") })} />
+        <OperationalSummaryMetric label={t("Quantità per unità")} value={summary.quantita.length ? summary.quantita.map(([unit, quantity]) => `${quantity.toLocaleString(intlCampo(), { maximumFractionDigits: 6 })} ${unit}`).join(" · ") : "—"} />
+        <OperationalSummaryMetric label={t("Valore senza lotti")} value={formatCurrency(summary.valoreSenzaLotti)} hint={t("calcolato dal costo anagrafico")} />
+        <DaSistemare n={avvisi.length + (summary.unitaDaVerificare > 0 ? 1 : 0)}>
+          {summary.unitaDaVerificare > 0 && <li className="px-3 py-1.5 text-sm">
             {t("{unitaDaVerificare} articoli con unità da verificare", { unitaDaVerificare: String(summary.unitaDaVerificare ?? "") })}
-            {permissions.canEditWarehouse && <Button variant="link" className="ml-1 h-auto p-0 text-[11px] font-semibold text-amber-800" onClick={() => setAssegnaUnita(true)}>{t("Assegna l'unità")}</Button>}
-          </p>}
-          {summary.quantita.length === 0 && !summary.unitaDaVerificare && <p>—</p>}
-        </div>
-        <div className="rounded-xl border bg-card px-3 py-2">
-          <p className="text-[11px] text-muted-foreground">{t("Valore senza lotti")}</p>
-          <p className="text-lg font-bold leading-tight tabular-nums">{formatCurrency(summary.valoreSenzaLotti)}</p>
-          <p className="text-[11px] text-muted-foreground">{t("calcolato dal costo anagrafico")}</p>
-        </div>
-      </div>
+            {permissions.canEditWarehouse && <Button variant="link" className="ml-1 h-auto p-0 text-sm font-semibold" onClick={() => setAssegnaUnita(true)}>{t("Assegna l'unità")}</Button>}
+          </li>}
+          {avvisi.map((avviso) => <li key={avviso} className="px-3 py-1.5 text-sm">{avviso}</li>)}
+        </DaSistemare>
+      </OperationalSummary>
 
-      {/* Avviso se mancano lotti: una riga, la spiegazione intera nel tooltip. */}
-      {kpi.n_articoli > 0 && kpi.n_articoli_con_lotti === 0 && (
-        <div role="status" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900"
-          title={t("La valorizzazione usa il costo unitario dell'anagrafica articoli (fallback). Per un calcolo preciso FIFO/LIFO, registra i carichi via DDT ricezione con costo unitario. In quel modo ogni lotto entra a magazzino col suo prezzo storico.")}>
-          <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-          <span className="shrink-0 whitespace-nowrap font-semibold">{t("Nessun articolo ha lotti tracciati")}</span>
-          <span className="min-w-0 truncate">{t("La valorizzazione usa il costo unitario dell'anagrafica articoli (fallback). Per un calcolo preciso FIFO/LIFO, registra i carichi via DDT ricezione con costo unitario. In quel modo ogni lotto entra a magazzino col suo prezzo storico.")}</span>
-        </div>
-      )}
+      <BarraElenco label={t("Metodo")} destra={sottoViste}>
+        <VisteElenco label={t("Metodo")} valore={method} onCambia={setMethod} viste={[
+          { id: "media", nome: t("Costo medio") },
+          { id: "fifo", nome: "FIFO" },
+          { id: "lifo", nome: "LIFO" },
+        ]} />
+      </BarraElenco>
 
       {assegnaUnita && (
         <AssegnaUnitaDialog
@@ -139,16 +106,13 @@ export function WarehouseValorizzazionePanel({ warehouseId = null }: Props) {
 
       {/* Tabella dettaglio */}
       <Card className="rounded-xl">
-        <CardHeader className="px-3 py-2">
-          <CardTitle className="text-sm">{t("Dettaglio per articolo")}</CardTitle>
-        </CardHeader>
-        <CardContent className="px-3 pb-3">
+        <CardContent className="p-0">
           {articoli.length === 0 ? (
-            <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+            <p className="p-6 text-center text-sm text-muted-foreground">
               {t("Nessun articolo a magazzino.")}
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border">
+            <div className="overflow-x-auto rounded-xl">
               <table className="w-full text-sm">
                 <thead className="bg-muted/40">
                   <tr>

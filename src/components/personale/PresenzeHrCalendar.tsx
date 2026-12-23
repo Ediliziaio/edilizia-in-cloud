@@ -1,6 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Clock3, ListFilter, Search, TriangleAlert, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, ListFilter, Search, TriangleAlert, X } from "lucide-react";
 import { useHrMensile } from "@/hooks/useHrMensile";
 import { useGrigliaMensile } from "@/components/personale/HrMensileGrid";
 import { HrMensileRettifica } from "@/components/personale/HrMensileRettifica";
@@ -45,8 +49,9 @@ const oreCantiere = (row: Giornata) => row.oreCantiere === 0 && row.oreCantiereA
 const percorsoTimbrature = (giorno: string, profilo?: string) =>
   `/azienda/personale?${new URLSearchParams({ tab: "timbrature", hr_giorno: giorno, ...(profilo ? { hr_profilo: profilo } : {}) })}`;
 
-export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato, onAccendiAutomatiche }: { mese: string; oggi: string; giornoSelezionato?: string; onAccendiAutomatiche?: () => void }) {
+export function PresenzeHrCalendar({ periodo, mese, oggi, giornoSelezionato, onAccendiAutomatiche }: { /** Il giorno o il mese da guardare: sta in testa ai filtri. */ periodo?: ReactNode; mese: string; oggi: string; giornoSelezionato?: string; onAccendiAutomatiche?: () => void }) {
   const t = useT();
+  const telefono = useIsMobile(640);
   const [ricerca, setRicerca] = useState("");
   const [reparto, setReparto] = useState("");
   const [stato, setStato] = useState("");
@@ -125,62 +130,72 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato, onAccendiAut
     ricercaRef.current?.focus();
   }
 
-  return (
-    <section aria-label={t("Calendario presenze HR")} className="min-w-0 rounded-xl border bg-white">
-      <header className="grid gap-1 px-3 pb-2 pt-1.5 sm:px-4 lg:flex lg:items-center lg:gap-4 lg:py-2">
-        <div className="flex items-center justify-between gap-2 lg:contents">
-          <h3 className="text-sm font-semibold tracking-tight lg:shrink-0">{t("Giornate rilevate")}</h3>
-          <Link className="inline-flex min-h-11 shrink-0 items-center rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:min-h-8 lg:order-last"
-            to={percorsoTimbrature(giornoSelezionato || giorno || (oggi.startsWith(mese) ? oggi : giorni[0]))}>
-            {t("Apri timbrature")}
-          </Link>
-        </div>
-        <div className="flex min-w-0 items-center gap-2 lg:flex-1">
-          <div className="relative min-w-0 flex-1">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input ref={ricercaRef} type="search" aria-label={t("Cerca persona o mansione")} placeholder={t("Cerca persona o mansione…")}
-              value={ricerca} onChange={event => cambiaFiltro(setRicerca, event.target.value)} className="h-11 pl-9 lg:h-9" />
-          </div>
-          <Button size="sm" variant="outline" aria-expanded={filtriAperti} aria-controls="presenze-filtri"
-            className={cn("h-11 shrink-0 gap-1.5 px-2.5 lg:h-9", campiAttivi > 0 && "border-blue-200 bg-blue-50 text-blue-900")}
-            onClick={() => setFiltriAperti(v => !v)}>
-            <ListFilter aria-hidden="true" className="h-4 w-4" />
-            {campiAttivi ? t("Filtri ({n})", { n: campiAttivi }) : t("Filtri")}
-          </Button>
-        </div>
-      </header>
+  // [nome, valore, c'è da fare?, nota]
+  const numeri: [string, string | number, boolean?, string?][] = [
+    [t("Giornate"), filtered.length],
+    [t("Ore HR"), filtered.some(g => g.consolidata && g.ore_lavorate != null) ? orePresenze(summary.ore) : "—"],
+    [t("Ore di cantiere"), dati.cantiere.allowed ? orePresenze(filtered.reduce((sum, g) => sum + g.oreCantiere, 0)) : "—", false, t("Ore di cantiere approvate")],
+    [t("In attesa"), dati.cantiere.allowed ? orePresenze(filtered.reduce((sum, g) => sum + g.oreCantiereAttesa, 0)) : "—", false, t("Ore di cantiere in attesa")],
+    [t("Ore di assenza"), totaleNoto(filtered.map(g => g.ore_assenza))],
+    [t("Da coprire"), totaleNoto(filtered.map(mancanti))],
+    [t("Da verificare"), summary.anomalie, true],
+  ];
 
-      <div id="presenze-filtri" hidden={!filtriAperti}
-        className={cn("gap-2 border-t border-slate-100 px-3 py-2 sm:px-4", filtriAperti && "grid sm:grid-cols-3 2xl:grid-cols-[1fr_1fr_1fr_auto]")}>
-        {!giornoSelezionato && <UniformSelect aria-label={t("Giorno delle presenze")} value={giorno}
-          onChange={event => cambiaFiltro(setGiorno, event.target.value)} className="h-11 w-full bg-white lg:h-9">
-          <option value="">{t("Tutti i giorni")}</option>
-          {giorni.map(g => <option key={g} value={g}>{dataEstesa(g)}</option>)}
-        </UniformSelect>}
-        <UniformSelect aria-label={t("Reparto presenze")} value={reparto}
-          onChange={event => cambiaFiltro(setReparto, event.target.value)} className="h-11 w-full bg-white lg:h-9">
-          <option value="">{t("Tutti i reparti")}</option>
-          {reparti.map(r => <option key={r} value={r}>{r === "Non indicato" ? t("Non indicato") : r}</option>)}
-        </UniformSelect>
-        <UniformSelect aria-label={t("Causale presenza")} value={stato}
-          onChange={event => cambiaFiltro(setStato, event.target.value)} className="h-11 w-full bg-white lg:h-9">
-          <option value="">{t("Tutte le causali")}</option>
-          {stati.map(s => <option key={s} value={s}>{t(statoPresenzaHr(s).label)}</option>)}
-        </UniformSelect>
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-3 2xl:col-span-1">
-          <Button size="sm" variant="outline" aria-pressed={anomalie}
-            onClick={() => { setAnomalie(v => !v); setPagina(0); }}
-            className={cn("h-11 gap-1.5 lg:h-9", anomalie && "border-amber-300 bg-amber-50 text-amber-900")}>
-            <TriangleAlert aria-hidden="true" className="h-4 w-4" />{t("Solo anomalie")}
+  return (
+    <section aria-label={t("Calendario presenze HR")} className="min-w-0 space-y-3">
+      {/* Se la lettura non riesce, niente numeri a zero. */}
+      {!query.isError && (telefono ? <KpiMobili voci={numeri.filter(([, value]) => value !== "—").map(([label, value, daFare]) => ({
+        label, valore: query.isLoading ? "…" : value, tono: daFare && value ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
+      }))} /> : <OperationalSummary compatto fascia label={t("Riepilogo delle giornate visibili")} title={t("Riepilogo")} icon={CalendarDays}>
+        {numeri.map(([label, value, daFare, nota]) => <OperationalSummaryMetric key={label} tone={daFare ? "orange" : "blue"} label={label} value={value} hint={nota} isLoading={query.isLoading} />)}
+      </OperationalSummary>)}
+      <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap" sotto={
+        <div id="presenze-filtri" hidden={!filtriAperti} className={cn("mt-2 flex-wrap items-center gap-2 border-t pt-2", filtriAperti && "flex")}>
+          {!giornoSelezionato && <UniformSelect aria-label={t("Giorno delle presenze")} value={giorno}
+            onChange={event => cambiaFiltro(setGiorno, event.target.value)} className="h-8 w-auto bg-white text-xs">
+            <option value="">{t("Tutti i giorni")}</option>
+            {giorni.map(g => <option key={g} value={g}>{dataEstesa(g)}</option>)}
+          </UniformSelect>}
+          <UniformSelect aria-label={t("Reparto presenze")} value={reparto}
+            onChange={event => cambiaFiltro(setReparto, event.target.value)} className="h-8 w-auto bg-white text-xs">
+            <option value="">{t("Tutti i reparti")}</option>
+            {reparti.map(r => <option key={r} value={r}>{r === "Non indicato" ? t("Non indicato") : r}</option>)}
+          </UniformSelect>
+          <UniformSelect aria-label={t("Causale presenza")} value={stato}
+            onChange={event => cambiaFiltro(setStato, event.target.value)} className="h-8 w-auto bg-white text-xs">
+            <option value="">{t("Tutte le causali")}</option>
+            {stati.map(s => <option key={s} value={s}>{t(statoPresenzaHr(s).label)}</option>)}
+          </UniformSelect>
+          <Button size="sm" variant={anomalie ? "secondary" : "outline"} aria-pressed={anomalie} className="h-8 gap-1.5 text-xs"
+            onClick={() => { setAnomalie(v => !v); setPagina(0); }}>
+            <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5" />{t("Solo anomalie")}
           </Button>
           {hasFilters && (
-            <Button size="sm" variant="ghost" className="h-11 gap-1 lg:h-9" onClick={reset}>
-              <X aria-hidden="true" className="h-4 w-4" />{t("Azzera filtri")}
+            <Button size="sm" variant="ghost" className="h-8 gap-1 text-xs" onClick={reset}>
+              <X aria-hidden="true" className="h-3.5 w-3.5" />{t("Azzera filtri")}
             </Button>
           )}
         </div>
-      </div>
+      } destra={
+        <Link className="flex h-8 shrink-0 items-center text-xs font-medium text-primary underline-offset-2 hover:underline"
+          to={percorsoTimbrature(giornoSelezionato || giorno || (oggi.startsWith(mese) ? oggi : giorni[0]))}>
+          {t("Apri timbrature")}
+        </Link>
+      }>
+        {periodo}
+        <div className={RICERCA_ELENCO}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input ref={ricercaRef} type="search" aria-label={t("Cerca persona o mansione")} placeholder={t("Cerca persona o mansione…")}
+            value={ricerca} onChange={event => cambiaFiltro(setRicerca, event.target.value)} className="h-8 pl-8 text-xs" />
+        </div>
+        <Button size="sm" variant={campiAttivi > 0 ? "secondary" : "outline"} aria-expanded={filtriAperti} aria-controls="presenze-filtri"
+          className="h-8 shrink-0 gap-1.5 px-2.5 text-xs" onClick={() => setFiltriAperti(v => !v)}>
+          <ListFilter aria-hidden="true" className="h-3.5 w-3.5" />
+          {campiAttivi ? t("Filtri ({n})", { n: campiAttivi }) : t("Filtri")}
+        </Button>
+      </BarraElenco>
 
+      <div className="overflow-hidden rounded-xl border bg-white">
       {query.isError ? (
         <div role="alert" className="p-4">
           <p className="text-sm font-medium">{t("Impossibile caricare le presenze")}</p>
@@ -190,23 +205,6 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato, onAccendiAut
         <p role="status" className="p-5 text-sm text-muted-foreground">{t("Caricamento delle presenze…")}</p>
       ) : (
         <>
-          <dl aria-label={t("Riepilogo delle giornate visibili")}
-            className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-y border-slate-100 bg-slate-50/60 px-3 py-1.5 text-xs sm:px-4">
-            {([
-              [t("Giornate"), filtered.length],
-              [t("Ore HR"), filtered.some(g => g.consolidata && g.ore_lavorate != null) ? orePresenze(summary.ore) : "—"],
-              [t("Ore di cantiere approvate"), dati.cantiere.allowed ? orePresenze(filtered.reduce((sum, g) => sum + g.oreCantiere, 0)) : "—"],
-              [t("Ore di cantiere in attesa"), dati.cantiere.allowed ? orePresenze(filtered.reduce((sum, g) => sum + g.oreCantiereAttesa, 0)) : "—"],
-              [t("Ore di assenza"), totaleNoto(filtered.map(g => g.ore_assenza))],
-              [t("Da coprire"), totaleNoto(filtered.map(mancanti))],
-              [t("Da verificare"), summary.anomalie],
-            ] as const).map(([label, value]) => (
-              <div key={label} className="flex items-baseline gap-1.5">
-                <dt className="text-slate-600">{label}</dt>
-                <dd className="font-semibold tabular-nums text-slate-900">{value}</dd>
-              </div>
-            ))}
-          </dl>
           <AvvisiPresenze onAccendiAutomatiche={onAccendiAutomatiche} avvisi={avvisi} erroreAssenze={dati.assenzeScheda.isError} />
           {filtered.length === 0 ? (
             <p role="status" className="p-4 text-sm text-muted-foreground">
@@ -304,6 +302,7 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato, onAccendiAut
             puoRettificare={dati.puoRettificare && dettaglio.data <= oggi} onChiudi={() => setSelezionata(null)} />
         </DialogContent>}
       </Dialog>
+      </div>
     </section>
   );
 }

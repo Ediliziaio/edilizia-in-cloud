@@ -1,3 +1,4 @@
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 /**
@@ -21,7 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Eye, Loader2, Plus, UserX } from "lucide-react";
+import { Eye, Loader2, UserX } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Firmatario {
@@ -137,20 +138,14 @@ export function FirmatariIdentificati() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border bg-white p-4">
-        <div className="max-w-2xl">
-          <p className="font-semibold text-slate-900">{tr("Chi può firmare con firma avanzata")}</p>
-          <p className="text-sm text-slate-600">
-            {tr("Se hai visto di persona il documento d'identità di un cliente o di un subappaltatore, caricalo qui: al primo documento dovrà solo accettare le condizioni. Altrimenti lo carica lui dalla pagina di firma.")}
-          </p>
-        </div>
-        <Button className="gap-1" onClick={() => setAperto(true)}><Plus className="h-4 w-4" />{tr("Carica documento d'identità")}</Button>
-      </div>
-
+      <ComandiPagina nuovo={{ etichetta: tr("Carica documento d'identità"), breve: tr("Carica"), onClick: () => setAperto(true) }} />
       {isLoading ? (
         <div className="flex justify-center py-8 text-slate-500"><Loader2 className="h-5 w-5 animate-spin" /></div>
       ) : firmatari.length === 0 ? (
-        <p className="rounded-xl border border-dashed bg-white p-6 text-center text-sm text-slate-500">{tr("Nessuno è ancora identificato.")}</p>
+        <div className="rounded-xl border bg-white p-6 text-center text-sm text-slate-500">
+          <p className="font-medium text-foreground">{tr("Nessuno è ancora identificato.")}</p>
+          <p className="mx-auto mt-1 max-w-2xl">{tr("Se hai visto di persona il documento d'identità di un cliente o di un subappaltatore, caricalo qui: al primo documento dovrà solo accettare le condizioni. Altrimenti lo carica lui dalla pagina di firma.")}</p>
+        </div>
       ) : (
         <div className="overflow-hidden rounded-xl border bg-white"><Table aria-label={tr("Firmatari identificati")} className="min-w-[1150px] text-xs [&_td]:px-3 [&_td]:py-2 [&_td]:border-r [&_td]:border-slate-100 [&_th]:px-3"><TableHeader className="bg-slate-50"><TableRow><TableHead>{tr("Firmatario")}</TableHead><TableHead>Email</TableHead><TableHead>{tr("Documento")}</TableHead><TableHead>{tr("Scadenza")}</TableHead><TableHead>{tr("Identificazione")}</TableHead><TableHead>{tr("Condizioni")}</TableHead><TableHead className="text-right">{tr("Azioni")}</TableHead></TableRow></TableHeader><TableBody>{firmatari.map(f => {
           const scaduto = f.documento_scadenza < oggi();

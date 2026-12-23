@@ -18,7 +18,7 @@ import {
   addMonths, endOfMonth, endOfQuarter, endOfYear, format, getQuarter, isWithinInterval,
   parseISO, startOfMonth, startOfQuarter, startOfYear, subMonths,
 } from "date-fns";
-import { AlertTriangle, ChevronLeft, HardHat, ReceiptText, Wallet } from "lucide-react";
+import { ChevronLeft, Wallet } from "lucide-react";
 import {
   Bar,
   CartesianGrid,
@@ -44,7 +44,10 @@ import { useCompanyCostsData, type UnifiedCost } from "@/hooks/useCompanyCostsDa
 import { partiPerCategoria } from "@/lib/costi/partiPerCategoria";
 import { EMPLOYEE_PROJECTION_MONTHS, computeCostiSenzaScadenza } from "@/lib/costsUtils";
 import { MonthPicker, type PeriodMode } from "./MonthPicker";
-import { NavyStatCard } from "@/components/costi/KpiCard";
+import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { VisteElenco } from "@/components/orders/BarraElenco";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { KpiMobili } from "@/components/mobile/FiltriMobile";
 import { COLORI_GRAFICO, PillolaVariazione, StatGrafico, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, idSvg } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
@@ -231,6 +234,7 @@ export function CostsOverviewTab({
   onMonthChange: (m: Date) => void;
 }) {
   const tr = useT();
+  const telefono = useIsMobile(640);
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const data = useCompanyCostsData(companyId, NEUTRAL_FILTERS);
@@ -276,122 +280,84 @@ export function CostsOverviewTab({
 
   if (data.isLoading) {
     return (
-      <div className="space-y-3">
-        <Skeleton className="h-10 w-56" />
-        <div className="grid gap-3 md:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-24 w-full" />
-          ))}
-        </div>
-        <Skeleton className="h-64 w-full" />
-      </div>
+      <>
+        <Skeleton className="h-[50px] w-full rounded-xl" />
+        <Skeleton className="h-64 w-full rounded-xl" />
+      </>
     );
   }
 
-  return (
-    <div className="space-y-4 max-sm:space-y-3">
-      {/* Mobile: solo il mese (via mese/trimestre/anno e il confronto col periodo prima). */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <MonthPicker
-            month={month}
-            mode={mode}
-            onChange={(m) => {
-              setDrillVoce(null);
-              onMonthChange(m);
-            }}
-          />
-          {/* Ampiezza periodo: mese / trimestre / anno */}
-          <div className="flex items-center gap-0.5 rounded-xl border border-border bg-card p-1 shadow-sm max-sm:hidden">
-            {MODE_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => {
-                  setDrillVoce(null);
-                  setMode(opt.id);
-                }}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
-                  mode === opt.id
-                    ? "bg-orange-50 text-orange-700 ring-1 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40"
-                    : "text-muted-foreground hover:bg-muted",
-                )}
-              >
-                {tr(opt.label)}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-      {/* Riepilogo: il periodo scelto in tre card.
-          Mobile: due numeri, nome e cifra (vedi sotto). */}
-      <div className="max-sm:hidden">
-        {/* Senza il titoletto «Panoramica — Dove vanno i soldi · settembre»:
-            il periodo è nel selettore sopra e «Dove vanno i soldi» è il titolo
-            del riquadro subito sotto. */}
-        <div className="eic-riepilogo px-3 py-2">
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-            <NavyStatCard
-              chiaro
-              label={tr("Totale {labelPeriodo}", { labelPeriodo })}
-              value={formatCurrency(totalePeriodo)}
-              sub={tr("{n} categorie · prima {importo}", { n: voci.length, importo: formatCurrency(totalePrec) })}
-              icon={Wallet}
-              tone="text-orange-100"
-              // Costi che salgono: pillola rossa.
-              variazione={totalePrec > 0 ? { pct: ((totalePeriodo - totalePrec) / totalePrec) * 100, piuEMeglio: false, nota: tr("Rispetto al periodo prima") } : undefined}
-            />
-            <NavyStatCard
-              chiaro
-              label={tr("Spese registrate")}
-              value={formatCurrency(registrati)}
-              sub={tr("Per scadenza · IVA esclusa")}
-              icon={ReceiptText}
-              tone="text-emerald-200"
-            />
-            <NavyStatCard
-              chiaro
-              label={tr("Personale stimato")}
-              value={data.personaleIncluso ? formatCurrency(personaleStimato) : "—"}
-              sub={data.personaleIncluso ? tr("Lordo e oneri · esclusi straordinari") : tr("Escluso dai totali per il tuo profilo")}
-              icon={HardHat}
-            />
-            {altriModuli !== 0 && <div className="col-span-full px-2 py-1 text-xs text-muted-foreground">{tr("Nel totale anche costi da altri moduli")} · {formatCurrency(altriModuli)}</div>}
-          </div>
-        </div>
-      </div>
-
-      <ResiduoTesoreria dal={format(periodRange(month,mode).start,"yyyy-MM-dd")} al={format(periodRange(month,mode).end,"yyyy-MM-dd")} />
-      <KpiMobili
-        className="sm:hidden"
-        voci={[
-          { label: tr("Totale {labelPeriodo}", { labelPeriodo }), valore: formatCurrency(totalePeriodo) },
-          { label: tr("Spese registrate"), valore: formatCurrency(registrati) },
-          { label: tr("Personale stimato"), valore: data.personaleIncluso ? formatCurrency(personaleStimato) : tr("Escluso") },
-          ...(altriModuli !== 0 ? [{ label: tr("Altri moduli"), valore: formatCurrency(altriModuli) }] : []),
-        ]}
+  const periodo = (
+    <>
+      <MonthPicker
+        month={month}
+        mode={mode}
+        onChange={(m) => {
+          setDrillVoce(null);
+          onMonthChange(m);
+        }}
       />
+      {/* Ampiezza del periodo: da telefono solo il mese. */}
+      <VisteElenco
+        label={tr("Periodo")}
+        className="max-sm:hidden"
+        valore={mode}
+        onCambia={(m) => {
+          setDrillVoce(null);
+          setMode(m);
+        }}
+        viste={MODE_OPTIONS.map((o) => ({ id: o.id, nome: tr(o.label) }))}
+      />
+    </>
+  );
 
-      {/* Onestà sui limiti dei totali di periodo. Mobile no: sono dati da
-          sistemare al computer (avviso fisso lungo due righe). */}
-      {senzaScadenza.count > 0 && (
-        <button
-          type="button"
-          onClick={vaiAlleSpeseSenzaScadenza}
-          className="flex w-full items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-left transition-colors hover:bg-amber-100/80 max-sm:hidden"
-        >
-          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-          <span className="min-w-0 text-xs text-amber-900">
-            <strong>{tr("{count} costi senza scadenza · {totale}", { count: String(senzaScadenza.count ?? ""), totale: formatCurrency(senzaScadenza.totale) })}</strong> {tr("→ dai una data")}
-          </span>
-        </button>
+  return (
+    <>
+      {telefono ? (
+        <>
+          {periodo}
+          <KpiMobili
+            voci={[
+              { label: tr("Totale {labelPeriodo}", { labelPeriodo }), valore: formatCurrency(totalePeriodo), tono: "text-[color:var(--blu)]" },
+              { label: tr("Spese registrate"), valore: formatCurrency(registrati), tono: "text-[color:var(--blu)]" },
+              { label: tr("Personale stimato"), valore: data.personaleIncluso ? formatCurrency(personaleStimato) : tr("Escluso"), tono: "text-[color:var(--blu)]" },
+              ...(altriModuli !== 0 ? [{ label: tr("Altri moduli"), valore: formatCurrency(altriModuli), tono: "text-[color:var(--blu)]" }] : []),
+            ]}
+          />
+        </>
+      ) : (
+        <OperationalSummary compatto fascia label={tr("Panoramica")} title={tr("Riepilogo")} icon={Wallet} destra={periodo}>
+          <OperationalSummaryMetric
+            label={tr("Totale {labelPeriodo}", { labelPeriodo })}
+            value={<>{formatEuroRiquadro(totalePeriodo)}{totalePrec > 0 && <PillolaVariazione pct={((totalePeriodo - totalePrec) / totalePrec) * 100} piuEMeglio={false} titolo={tr("Rispetto al periodo prima")} className="ml-1.5 align-middle" />}</>}
+            hint={tr("{n} categorie · prima {importo}", { n: voci.length, importo: formatCurrency(totalePrec) })}
+            tone="blue"
+          />
+          <OperationalSummaryMetric label={tr("Spese")} value={formatEuroRiquadro(registrati)} hint={`${tr("Spese registrate")} · ${tr("Per scadenza · IVA esclusa")}`} tone="blue" />
+          <OperationalSummaryMetric
+            label={tr("Personale")}
+            value={data.personaleIncluso ? formatEuroRiquadro(personaleStimato) : "—"}
+            hint={data.personaleIncluso ? `${tr("Personale stimato")} · ${tr("Lordo e oneri · esclusi straordinari")}` : tr("Escluso dai totali per il tuo profilo")}
+            tone="blue"
+          />
+          {altriModuli !== 0 && <OperationalSummaryMetric label={tr("Altri moduli")} value={formatEuroRiquadro(altriModuli)} hint={tr("Nel totale anche costi da altri moduli")} tone="blue" />}
+          <ResiduoTesoreria dal={format(periodRange(month,mode).start,"yyyy-MM-dd")} al={format(periodRange(month,mode).end,"yyyy-MM-dd")} />
+          {senzaScadenza.count > 0 && (
+            <OperationalSummaryMetric
+              label={tr("Senza scadenza")}
+              value={senzaScadenza.count}
+              hint={tr("{count} costi senza scadenza · {totale}", { count: String(senzaScadenza.count), totale: formatCurrency(senzaScadenza.totale) }) + " " + tr("→ dai una data")}
+              tone="orange"
+              onClick={vaiAlleSpeseSenzaScadenza}
+            />
+          )}
+        </OperationalSummary>
       )}
       {oltreOrizzonte && (
         <p className="text-xs text-muted-foreground max-sm:hidden">{tr("Stipendi proiettati fino a {EMPLOYEE_PROJECTION_MONTHS} mesi da oggi.", { EMPLOYEE_PROJECTION_MONTHS: String(EMPLOYEE_PROJECTION_MONTHS ?? "") })}</p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-5">
+      <div className="grid gap-3 lg:grid-cols-5">
         {/* Ripartizione per voce */}
         <Card className="rounded-2xl border-border shadow-sm lg:col-span-3 max-sm:rounded-lg">
           <CardHeader className="pb-2 max-sm:p-3 max-sm:pb-1">
@@ -609,7 +575,7 @@ export function CostsOverviewTab({
           </CardContent>
         </Card>
       </div>
-    </div>
+    </>
   );
 }
 

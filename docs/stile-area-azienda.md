@@ -128,3 +128,50 @@ icona (con il bordo); se non stanno accanto al titolo vanno a capo a sinistra. I
 
 Una vista nuova parte da questi pezzi e non aggiunge classi di aspetto. Niente fondi gialli né viola, neanche per
 l'intelligenza artificiale. Un totale già scritto nella barra non si ripete in fondo all'elenco.
+
+## Tutte le pagine: uno schema solo (23/12/2026)
+
+«Voglio la stessa uniformità quando mi sposto da una pagina all'altra.» Clienti, Manodopera, Magazzino, Calendari, Firma,
+Assistenza, Sicurezza, Fatturazione, Costi, Contabilità, Analisi acquisti, Previsionale, Personale, Contatti e Preventivi
+usano la cornice `PaginaAzienda` (`components/shared/PaginaAzienda.tsx`). Una pagina nuova parte da lì, non da un suo `<h1>`.
+
+1. **Testata**: icona e titolo a sinistra, sempre nello stesso punto. A destra i pulsanti secondari (`BOTTONE_SECONDARIO`),
+   gli strumenti occasionali in «⋯» (`altre`) e per ultimo **un solo** arancione (`nuovo`, con `breve` per il telefono).
+2. **Barra di vetro** con le schede (`schede`), solo se sono più di una. Le sotto-sezioni di una scheda (`VisteElenco`)
+   stanno accanto al titolo, non in una seconda barra; da telefono sotto la barra, che così non scende e risale.
+3. **Numeri**: `OperationalSummary compatto fascia`, titolo «Riepilogo». Da telefono `KpiMobili`, una riga di pillole.
+   Un numero che si tocca filtra l'elenco; un secondo tocco torna a tutti.
+4. **Filtri**: `BarraElenco`, una riga. Poi l'**elenco**.
+
+Fra un blocco e l'altro 12px (`space-y-3`); il contenuto di una scheda è `<TabsContent className="mt-0 space-y-3">`.
+
+| Misure | Computer (1440) | Telefono (390) |
+| --- | --- | --- |
+| Icona | x 249, y 98, 17px | x 21, y 85 |
+| Titolo | x 284, y 94, 20px | x 56, y 82, 17px |
+| Barra delle schede | y 136, alta 48 | y 118–130 (170–174 se la pagina ha una scelta sua sopra, come i magazzini) |
+
+- **Chi comanda cosa.** Una scheda mette i suoi pulsanti in testata con `<ComandiPagina azioni altre nuovo />` e le sue
+  sotto-sezioni con `<AccantoPagina>`, da qualunque profondità: la pagina non deve sapere cosa c'è dentro. Una sola
+  `ComandiPagina` alla volta.
+- **Da telefono** i pulsanti secondari non ci sono: vanno nascosti a mano (`max-sm:hidden`), perché `BOTTONE_SECONDARIO`
+  non lo fa. Se il titolo e il pulsante non stanno su una riga manca `breve`: le schede scenderebbero di 40px.
+- **«Cosa manca» sono due parole da toccare**, arancione scuro e grassetto: senza fondo giallo, senza riga propria. Il clic
+  apre il dettaglio sopra la pagina, che non si sposta. Se conta «quanti» si usa `DaSistemare` (il numero apre l'elenco),
+  altrimenti `AvvisoInRiga` (`components/shared`; `largo` per tabelle ed elenchi con pulsanti). Dove metterlo:
+  nella riga dei numeri se ci sta; se la manderebbe a capo, o se la scheda non ha numeri, accanto al titolo dentro
+  `<AccantoPagina>`; se riguarda un riquadro solo, accanto al titolo di quel riquadro.
+  Una finestra che si apre dal dettaglio si scrive fuori da `AvvisoInRiga`, perché il dettaglio si chiude.
+- **Mai un pulsante che apre una scheda o una sotto-sezione già presente** nella barra o accanto al titolo.
+- **Un dato già scritto nella riga dei numeri, o scelto in testata** (l'esercizio, il periodo), non si ripete a destra.
+- **Un filtro arrivato da un'altra pagina** («solo questo mese», «solo questa fonte») è una riga piccola sotto i filtri con
+  «Mostra tutti», non una fascia colorata.
+- **Le spiegazioni lunghe** stanno in `OperationalHelp` («Come funziona»), non in un riquadro sempre aperto.
+- **Gli importi nella riga dei numeri** sono arrotondati all'euro (`formatEuroRiquadro`): con i centesimi va su due righe.
+- **Cambiando scheda la pagina sta ferma**: `PaginaAzienda` usa la stessa regola della commessa (`lib/ui/paginaFerma.ts`) e
+  dentro `.eic-workspace` i pannelli non sfumano. Mentre i numeri si caricano la riga c'è già (`isLoading`), senza cifre.
+- **Un numero non letto non è zero**: `—`, oppure la riga non si mostra e c'è l'errore con «Riprova».
+- **Riquadri gialli**: dentro `.eic-pagina` un riquadro con `bg-amber-50`/`bg-yellow-50` diventa da solo una scheda bianca
+  con il bordo sottile (`fish-agent-pipeline.css`). Non serve cambiarli uno per uno.
+- **Tante schede**: `fitta` tiene la barra su una riga fra 940 e 1200px; da otto schede in su lì spariscono le icone.
+- **Scuro**: `bg-white` si converte da solo, `max-sm:bg-white` no: sul telefono in scuro resterebbe un campo bianco.

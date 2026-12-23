@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/table";
 import {
   Search, ChevronRight, ChevronLeft, FileText, RectangleVertical, Sun,
-  Inbox, X, Target, TrendingUp, Clock,
+  Inbox, X, Target, TrendingUp, Clock, 
   SlidersHorizontal, Download, Loader2, Hammer, Bath, Home, Wind, Zap, Flame, LayoutGrid, Waves,
   Trash2, MoreHorizontal, ExternalLink, Copy, Calculator } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -96,7 +96,9 @@ import {
   appartieneAllaVista, contaPerStato, eBozzaVuota, eDaSeguire, eInScadenza, etichettaEta, etichettaScadenza, giorniDa,
   vistaDaTesto, type VistaElenco,
 } from "@/lib/preventivi/elencoPreventivi";
-import { CercaConFiltri, DettaglioFiltri, GruppoFiltri, PannelloFiltri, RigaMobile, SceltaFiltro } from "@/components/mobile/FiltriMobile";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { CercaConFiltri, DettaglioFiltri, GruppoFiltri, KpiMobili, PannelloFiltri, RigaMobile, SceltaFiltro } from "@/components/mobile/FiltriMobile";
 import { eRigaDiModulo } from "@/lib/moduli/quoteBridge";
 import { importoPreventivoFv, type ImportoPreventivoFvInput } from "@/lib/fotovoltaico/importoPreventivo";
 import { elencaComputiCloud, type RiepilogoComputoCloud } from "@/lib/computo/cloudComputo";
@@ -254,10 +256,11 @@ function formatDateSafe(s: string | null | undefined): string {
   return format(d, "d MMM yyyy", { locale: dateFnsCampo() });
 }
 
-export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () => void } = {}) {
+export function UnifiedPreventiviList() {
   const tr = useT();
   const navigate = useNavigate();
   const isMobile = useIsMobile(1024);
+  const telefono = useIsMobile(640);
   // Telefono: stato, tipo e ordine in un pannello dal basso (erano una barra
   // con cestino e contatore, una riga di chip e una riga di schede di stato).
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
@@ -1300,13 +1303,48 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   // Intestazione cliccabile: un clic ordina, il secondo inverte.
   const ordinaPer = (primo: UnifiedFilters["sort"], secondo: UnifiedFilters["sort"]) =>
     setFilters({ ...filters, sort: filters.sort === primo ? secondo : primo });
+  // Telefono: nel pannello solo i tipi che ci sono davvero in lista.
+  const tipiPresenti = Array.from(new Set(allRows.map((r) => r.tipo)));
+
   const silvio = <SilvioPreventivi contesto={[tr("Preventivi")+" · "+filtered.length, tr("Da seguire")+" · "+filtered.filter(r=>eDaSeguire(r,adessoElenco)).length,tr("In scadenza")+" · "+filtered.filter(r=>eInScadenza(r,adessoElenco)).length,
         ...filtered.filter(r => eInScadenza(r, adessoElenco) || eDaSeguire(r, adessoElenco))
           .sort((a,b) => (a.scadenza || "9999").localeCompare(b.scadenza || "9999") || a.data.localeCompare(b.data))
           .slice(0,5).map(r => r.numero + " · " + (etichettaScadenza(r, adessoElenco) || tr("Fermo da {n} giorni", { n: giorniDa(r.data, adessoElenco) ?? "" })))
       ].join("\n")} domande={["Quali clienti devo richiamare oggi?","Quali offerte stanno per scadere?"]}/>;
-  // Telefono: nel pannello solo i tipi che ci sono davvero in lista.
-  const tipiPresenti = Array.from(new Set(allRows.map((r) => r.tipo)));
+  const passaStato = (stato: UnifiedStato) => setStatoTab(statoTab === stato ? "all" : stato);
+  const passaVista = (chiave: VistaElenco) => filtriUrl.impostaPiu({ vista: vista === chiave ? "tutte" : chiave, stato: "all", stati: "" });
+  /** I numeri sopra l'elenco: toccati, lo filtrano; ancora un tocco e si torna a tutti. In arancione ciò che aspetta qualcuno. */
+  const numeri: { nome: string; valore: string | number; nota?: string; daFare?: boolean; attivo?: boolean; onClick?: () => void }[] = [
+    { nome: tr("Bozze"), valore: kpi.bozzeCount, nota: tr("da completare"), attivo: statoTab === "bozza", onClick: () => passaStato("bozza") },
+    { nome: tr("In corso"), valore: kpi.inCorsoCount, nota: kpi.pipeline > 0 ? tr("{importo} in trattativa", { importo: formatCurrency(kpi.pipeline) }) : tr("nessuna pipeline"), attivo: statoTab === "in_corso", onClick: () => passaStato("in_corso") },
+    { nome: tr("Vinte"), valore: kpi.vintaCount, nota: kpi.tassoConv !== null ? tr("{tassoConv}% delle chiuse", { tassoConv: String(kpi.tassoConv ?? "") }) : undefined, attivo: statoTab === "vinto", onClick: () => passaStato("vinto") },
+    { nome: tr("Valore vinto"), valore: importoKpi(kpi.ricavoVinte), nota: kpi.vintaCount > 0 ? `${formatCurrency(kpi.ricavoVinte)} · ${tr("ticket medio {ticketMedio}", { ticketMedio: formatCurrency(kpi.ticketMedio) })}` : undefined, attivo: statoTab === "vinto", onClick: () => passaStato("vinto") },
+    { nome: tr("Da seguire"), valore: conteggiVista.da_seguire, daFare: true, attivo: vista === "da_seguire", onClick: () => passaVista("da_seguire") },
+    { nome: tr("In scadenza"), valore: conteggiVista.in_scadenza, daFare: true, attivo: vista === "in_scadenza", onClick: () => passaVista("in_scadenza") },
+    { nome: tr("Bozze vuote"), valore: conteggiVista.bozze_vuote, daFare: true, attivo: vista === "bozze_vuote", onClick: () => passaVista("bozze_vuote") },
+  ];
+  /** Filtri avanzati attivi: compaiono sotto la barra solo quando ci sono. */
+  const filtriAttivi = advancedFiltersCount > 0 && (
+    <div className="flex flex-wrap gap-1.5">
+      {filters.tipi.length > 0 && (
+        <FilterChip label={tr("Tipi: {elenco}", { elenco: filters.tipi.map((t) => tr(TIPO_LABEL[t].label)).join(", ") })} onClear={() => setFilters({ ...filters, tipi: [] })} />
+      )}
+      {filters.commercialeId !== "all" && (
+        <FilterChip
+          label={tr("Comm: {nome}", { nome: filters.commercialeId === "none" ? tr("non assegnato") : commercialeNameById.get(filters.commercialeId) ?? "—" })}
+          onClear={() => setFilters({ ...filters, commercialeId: "all" })}
+        />
+      )}
+      {filters.stati.length > 0 && (
+        <FilterChip label={tr("Stati: {elenco}", { elenco: filters.stati.map((s) => tr(STATO_UNIF_LABEL[s].label)).join(", ") })} onClear={() => setFilters({ ...filters, stati: [] })} />
+      )}
+      {filters.importoMin !== "" && <FilterChip label={tr("Min: €{importoMin}", { importoMin: String(filters.importoMin ?? "") })} onClear={() => setFilters({ ...filters, importoMin: "" })} />}
+      {filters.importoMax !== "" && <FilterChip label={tr("Max: €{importoMax}", { importoMax: String(filters.importoMax ?? "") })} onClear={() => setFilters({ ...filters, importoMax: "" })} />}
+      {filters.dateFrom !== "" && <FilterChip label={tr("Da: {fonti}", { fonti: String(filters.dateFrom ?? "") })} onClear={() => setFilters({ ...filters, dateFrom: "" })} />}
+      {filters.dateTo !== "" && <FilterChip label={tr("A: {data}", { data: filters.dateTo })} onClear={() => setFilters({ ...filters, dateTo: "" })} />}
+      {filters.sort !== "recent" && <FilterChip label={tr("Ordine: {prezzo}", { prezzo: tr(SORT_LABEL[filters.sort]) })} onClear={() => setFilters({ ...filters, sort: "recent" })} />}
+    </div>
+  );
 
   return (
     <div className="min-w-0 space-y-3">
@@ -1314,17 +1352,24 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         {tr("Stato non disponibile.")}{" "}
         <button type="button" className="underline" onClick={() => void rileggiFasi()}>{tr("Riprova")}</button>
       </div>}
-      {(erroreElenco||(fotovoltaicoEnabled&&erroreFirmeFv))&&<div role="alert" className="flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr("Dati incompleti")}<Button size="sm" variant="outline" onClick={()=>void queryClient.invalidateQueries({predicate:q=>q.queryKey[0]==="fv-firme-richieste"||String(q.queryKey[0]).startsWith("unified-prev")})}>{tr("Riprova")}</Button></div>}
-      {/* ─── KPI Hero 4 cards — solo desktop: su mobile i conteggi sono già nei tab
-          di stato qui sotto, e quattro card di numeri piccoli occupano mezzo schermo. ─── */}
-      <div className="hidden items-stretch gap-2 lg:grid lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
-        <KpiCard label={tr("Bozze")} value={kpi.bozzeCount} hint={tr("da completare")} attivo={statoTab === "bozza"} onClick={() => setStatoTab(statoTab === "bozza" ? "all" : "bozza")} tone="slate" />
-        <KpiCard label={tr("In corso")} value={kpi.inCorsoCount} attivo={statoTab === "in_corso"} onClick={() => setStatoTab(statoTab === "in_corso" ? "all" : "in_corso")} hint={[kpi.pipeline > 0 ? tr("{importo} in trattativa", { importo: formatCurrency(kpi.pipeline) }) : tr("nessuna pipeline"), conteggiVista.in_scadenza > 0 ? tr("{n} in scadenza", { n: conteggiVista.in_scadenza }) : null].filter(Boolean).join(" · ")} tone="blue" />
-        <KpiCard label={tr("Vinte")} value={kpi.vintaCount} attivo={statoTab === "vinto"} onClick={() => setStatoTab(statoTab === "vinto" ? "all" : "vinto")} hint={kpi.tassoConv !== null ? tr("{tassoConv}% delle chiuse", { tassoConv: String(kpi.tassoConv ?? "") }) : "—"} tone="emerald" />
-        <KpiCard label={tr("Valore vinto")} attivo={statoTab==="vinto"} onClick={()=>setStatoTab(statoTab==="vinto"?"all":"vinto")} value={importoKpi(kpi.ricavoVinte)} titolo={formatCurrency(kpi.ricavoVinte)} hint={kpi.vintaCount > 0 ? tr("ticket medio {ticketMedio}", { ticketMedio: formatCurrency(kpi.ticketMedio) }) : tr("Nessun risultato")} tone="orange" />
-        <div className="flex items-center">{!isMobile && silvio}</div>
-      </div>
-
+      {(erroreElenco || (fotovoltaicoEnabled && erroreFirmeFv)) && (
+        <p role="alert" className="flex items-center gap-2 px-1 text-xs text-orange-700 dark:text-orange-300">
+          {tr("Dati incompleti")}
+          <button type="button" className="tap-compact font-medium underline underline-offset-2" onClick={()=>void queryClient.invalidateQueries({predicate:q=>q.queryKey[0]==="fv-firme-richieste"||String(q.queryKey[0]).startsWith("unified-prev")})}>{tr("Riprova")}</button>
+        </p>
+      )}
+      {telefono ? (
+        <KpiMobili coda={silvio} voci={numeri.map(({ nome, valore, daFare, attivo, onClick }) => ({
+          label: nome, valore, attivo, onClick,
+          tono: daFare && valore !== 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
+        }))} />
+      ) : (
+        <OperationalSummary compatto fascia label={tr("Riepilogo")} title={tr("Riepilogo")} icon={FileText} destra={silvio}>
+          {numeri.map(({ nome, valore, nota, daFare, attivo, onClick }) => (
+            <OperationalSummaryMetric key={nome} label={nome} value={valore} hint={nota} tone={daFare ? "orange" : "blue"} active={attivo} onClick={onClick} isLoading={isLoading} />
+          ))}
+        </OperationalSummary>
+      )}
       {/* ─── Telefono: ricerca e bottone dei filtri ─── */}
       <CercaConFiltri
         className="lg:hidden [&_input]:h-11 [&_input]:text-base [&_button]:h-11 [&_button]:w-11"
@@ -1379,8 +1424,19 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       </PannelloFiltri>
 
       {/* Ricerca e filtri restano nello stesso posto nelle due viste. */}
-      <div className="hidden flex-wrap items-center gap-2 pb-1 lg:flex">
-        <div className="relative min-w-[215px] flex-1">
+      <div className="max-lg:hidden">
+      <BarraElenco
+        label={tr("Filtri")}
+        sotto={filtriAttivi || undefined}
+        destra={<>
+          <span role="status" className="flex h-8 items-center whitespace-nowrap text-xs text-muted-foreground">{tr("{n} preventivi", { n: filtered.length })}</span>
+          {!isMobile && canExportClients && <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={handleExportExcel} disabled={erroreElenco || isLoading || exporting || !filtered.length} aria-label={tr("Esporta Excel")} title={tr("Esporta Excel")}>{exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}</Button>}
+          <BottoneGrafici aperti={insightsOpen} onCambia={setInsightsOpen} />
+          {visualizzazione === "elenco" && <SceltaColonne colonne={colonne} compatto />}
+          <OperationalViewSwitch value={visualizzazione} onChange={setVisualizzazione} label="Vista preventivi" />
+        </>}
+      >
+        <div className={RICERCA_ELENCO}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input aria-label={tr("Cerca preventivi")} placeholder={tr("Cerca numero, cliente o commerciale…")} value={search} onChange={e => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
         </div>
@@ -1395,15 +1451,13 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         </UniformSelect>
 
         <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setFiltersOpen(true)} aria-label={tr("Filtri")}><SlidersHorizontal className="size-3.5" /> {tr("Filtri")}{advancedFiltersCount > 0 && <Badge className="h-5 px-1.5 text-[10px]">{advancedFiltersCount}</Badge>}</Button>
-        {!isMobile && canExportClients && <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={handleExportExcel} disabled={erroreElenco || isLoading || exporting || !filtered.length} aria-label={tr("Esporta Excel")} title={tr("Esporta Excel")}>{exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}</Button>}
-        {onApriCestino && <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={onApriCestino} aria-label={tr("Cestino")} title={tr("Cestino")}><Trash2 className="size-3.5" /></Button>}
-
-        <BottoneGrafici aperti={insightsOpen} onCambia={setInsightsOpen} />
-        <OperationalViewSwitch value={visualizzazione} onChange={setVisualizzazione} label="Vista preventivi" />
-        {visualizzazione === "elenco" && <SceltaColonne colonne={colonne} compatto />}
-        <span role="status" className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{tr("{n} preventivi", { n: filtered.length })}</span>
+        {(search !== "" || statoTab !== "all" || vista !== "tutte" || advancedFiltersCount > 0) && <Button variant="ghost" size="sm" className="h-8 shrink-0 gap-1 px-2 text-xs" onClick={reset}><X className="size-3.5" /> {tr("Azzera filtri")}</Button>}
+      </BarraElenco>
       </div>
-      <div className="flex items-center justify-between gap-2 lg:hidden">{isMobile && silvio}<OperationalViewSwitch value={visualizzazione} onChange={setVisualizzazione} label="Vista preventivi" /></div>
+      <div className="flex items-center justify-between gap-2 lg:hidden">
+        <span className="px-1 text-xs text-muted-foreground">{tr("{n} preventivi", { n: filtered.length })}</span>
+        <OperationalViewSwitch value={visualizzazione} onChange={setVisualizzazione} label="Vista preventivi" />
+      </div>
       {vista === "bozze_vuote" && puoEliminare && bozzeVuoteVisibili.length > 0 && <Button variant="outline" size="sm" onClick={() => sel.toggleAll(bozzeVuoteVisibili.map(r => `${r.tipo}:${r.id}`))}>{tr(bozzeVuoteVisibili.every(r => sel.isSelected(`${r.tipo}:${r.id}`)) ? "Deseleziona le {n} bozze vuote" : "Seleziona le {n} bozze vuote", { n: bozzeVuoteVisibili.length })}</Button>}
 
       {!isMobile && insightsOpen && <section aria-label={tr("Andamento e statistiche dei preventivi")} className="space-y-4 rounded-xl border bg-card p-4 max-lg:hidden">
@@ -1441,31 +1495,6 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       </Suspense>
 
       </section>}
-
-      {/* ─── Chip filtri attivi (telefono: il numero sta sul bottone) ─── */}
-      {(advancedFiltersCount > 0 || vista !== "tutte") && (
-        <div className="flex flex-wrap items-center gap-1.5 max-lg:hidden">
-          {vista !== "tutte" && <FilterChip label={vista === "da_seguire" ? tr("Da seguire") : vista === "in_scadenza" ? tr("In scadenza") : tr("Bozze vuote")} onClear={() => setVista("tutte")} />}
-          {filters.tipi.length > 0 && (
-            <FilterChip label={tr("Tipi: {elenco}", { elenco: filters.tipi.map((t) => tr(TIPO_LABEL[t].label)).join(", ") })} onClear={() => setFilters({ ...filters, tipi: [] })} />
-          )}
-          {filters.commercialeId !== "all" && (
-            <FilterChip
-              label={tr("Comm: {nome}", { nome: filters.commercialeId === "none" ? tr("non assegnato") : commercialeNameById.get(filters.commercialeId) ?? "—" })}
-              onClear={() => setFilters({ ...filters, commercialeId: "all" })}
-            />
-          )}
-          {filters.stati.length > 0 && (
-            <FilterChip label={tr("Stati: {elenco}", { elenco: filters.stati.map((s) => tr(STATO_UNIF_LABEL[s].label)).join(", ") })} onClear={() => setFilters({ ...filters, stati: [] })} />
-          )}
-          {filters.importoMin !== "" && <FilterChip label={tr("Min: €{importoMin}", { importoMin: String(filters.importoMin ?? "") })} onClear={() => setFilters({ ...filters, importoMin: "" })} />}
-          {filters.importoMax !== "" && <FilterChip label={tr("Max: €{importoMax}", { importoMax: String(filters.importoMax ?? "") })} onClear={() => setFilters({ ...filters, importoMax: "" })} />}
-          {filters.dateFrom !== "" && <FilterChip label={tr("Da: {fonti}", { fonti: String(filters.dateFrom ?? "") })} onClear={() => setFilters({ ...filters, dateFrom: "" })} />}
-          {filters.dateTo !== "" && <FilterChip label={tr("A: {data}", { data: filters.dateTo })} onClear={() => setFilters({ ...filters, dateTo: "" })} />}
-          {filters.sort !== "recent" && <FilterChip label={tr("Ordine: {prezzo}", { prezzo: tr(SORT_LABEL[filters.sort]) })} onClear={() => setFilters({ ...filters, sort: "recent" })} />}
-          <button type="button" className="px-1 text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={reset}>{tr("Azzera filtri")}</button>
-        </div>
-      )}
 
       {/* ─── Tabella ─── */}
       <Card>
@@ -1724,43 +1753,9 @@ const SORT_LABEL: Record<UnifiedFilters["sort"], string> = {
 
 /* ─── Componenti interni ────────────────────────────────────────────────── */
 
-type KpiTone = "slate" | "blue" | "emerald" | "orange";
-/* Riquadri piani, una riga sola: le cifre hanno il blu del marchio, l'arancio segna il valore vinto. */
-const KPI_TONE: Record<KpiTone, { valueColor: string }> = {
-  slate:   { valueColor: "text-[color:var(--blu)]" },
-  blue:    { valueColor: "text-[color:var(--blu)]" },
-  emerald: { valueColor: "text-[color:var(--blu)]" },
-  orange:  { valueColor: "text-orange-600 dark:text-orange-300" },
-};
-
 /** Dal milione in su la cifra intera non entra nel riquadro («19.796.108,5…»): «19,8 mln €», e l'intera al passaggio del mouse. */
 function importoKpi(v: number): string {
   return Math.abs(v) >= 1_000_000 ? `${new Intl.NumberFormat(intlCampo(), { maximumFractionDigits: 1 }).format(v / 1_000_000)} mln €` : formatCurrency(v);
-}
-
-function KpiCard({
-  label, value, hint, tone = "slate", titolo, onClick, attivo,
-}: { label: string; value: string | number; hint?: string; tone?: KpiTone; titolo?: string; onClick?: () => void; attivo?: boolean }) {
-  const c = KPI_TONE[tone];
-  // Con onClick il riquadro filtra l'elenco per quello stato (un secondo clic toglie il filtro).
-  const Tag = onClick ? "button" : "div";
-  return (
-    <Tag
-      type={onClick ? "button" : undefined}
-      onClick={onClick}
-      aria-pressed={onClick ? !!attivo : undefined}
-      className={cn("flex w-full min-w-0 items-center justify-between gap-2 rounded-xl border bg-card px-2.5 py-1.5 text-left",
-        onClick && "transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        attivo && "border-orange-300 bg-orange-50 ring-1 ring-orange-200 dark:bg-orange-500/15")}
-      title={[titolo, hint].filter(Boolean).join(" · ") || undefined}
-    >
-      <span className="min-w-0">
-        <span className="block truncate text-[11px] font-medium leading-tight text-foreground">{label}</span>
-        {hint && <span className="block truncate text-[10px] leading-tight text-muted-foreground">{hint}</span>}
-      </span>
-      <span className={cn("shrink-0 text-sm font-bold tabular-nums", c.valueColor)}>{value}</span>
-    </Tag>
-  );
 }
 
 function AdvKpi({

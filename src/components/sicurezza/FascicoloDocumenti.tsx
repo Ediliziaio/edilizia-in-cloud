@@ -1,3 +1,4 @@
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { addDays, format } from "date-fns";
 import { filtriFascicolo, controlliDocumento, type FiltroFascicolo } from "@/lib/subappaltatori/pianificazioneDitta";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -407,50 +408,50 @@ export function FascicoloDocumenti({
   const classificazione = form
     ? voceCatalogo(form.catalogo_id, form.catalogo_versione)
     : undefined;
+  const aggiungi = () => {
+    apriForm({
+      ...vuoto(orderId, subId),
+      ...(soloSdsAziendali ? { tipo: "sds" } : {}),
+    });
+    setFile(null);
+  };
   return (
     <Card>
+      {/* Nella pagina Sicurezza (SDS) titolo e pulsante stanno già in testata. */}
+      {soloSdsAziendali ? (
+        <ComandiPagina nuovo={scrive ? { etichetta: t("Aggiungi SDS"), onClick: aggiungi } : undefined} />
+      ) : (
       <CardHeader className="flex flex-row items-start justify-between gap-3">
         <div>
           <CardTitle className="flex items-center gap-2 text-base">
             <FileText className="h-4 w-4" />
-            {soloSdsAziendali
-              ? t("SDS aziendali condivise")
-              : t("Fascicolo e richieste documentali")}
+            {t("Fascicolo e richieste documentali")}
           </CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">
-            {soloSdsAziendali
-              ? t("Un solo originale per tutte le commesse della propria impresa. Caricamento, verifica e collegamento ai prodotti sono passaggi distinti.")
-              : t("Documenti per impresa, operaio e cantiere. Caricamento, verifica e firma sono passaggi distinti.")}
+            {t("Documenti per impresa, operaio e cantiere. Caricamento, verifica e firma sono passaggi distinti.")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {!soloSdsAziendali && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setCatalogoAperto(true)}
-            >
-              {t("Catalogo")}
-            </Button>
-          )}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setCatalogoAperto(true)}
+          >
+            {t("Catalogo")}
+          </Button>
           {scrive && (
             <Button
               size="sm"
-              onClick={() => {
-                apriForm({
-                  ...vuoto(orderId, subId),
-                  ...(soloSdsAziendali ? { tipo: "sds" } : {}),
-                });
-                setFile(null);
-              }}
+              onClick={aggiungi}
             >
               <Plus className="mr-1 h-4 w-4" />
-              {soloSdsAziendali ? t("Aggiungi SDS") : t("Aggiungi")}
+              {t("Aggiungi")}
             </Button>
           )}
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      )}
+      <CardContent className={soloSdsAziendali ? "space-y-3 p-2.5" : "space-y-4"}>
         {documentoSelezionato && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
             <p>
@@ -464,7 +465,7 @@ export function FascicoloDocumenti({
 
         <div className="flex flex-wrap items-center gap-2">
           <Input
-            className="max-w-xs"
+            className={soloSdsAziendali ? "h-8 max-w-72 text-xs" : "max-w-xs"}
             aria-label={t("Cerca nel fascicolo")}
             placeholder={t("Cerca documento o referente…")}
             value={cerca}

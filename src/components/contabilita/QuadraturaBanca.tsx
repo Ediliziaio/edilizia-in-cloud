@@ -1,5 +1,5 @@
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
 import { useQuery } from "@tanstack/react-query";
-import { Landmark } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
@@ -45,14 +45,12 @@ export function QuadraturaBanca({ companyId }: { companyId: string | undefined }
   if (quadra && fermi.length === 0 && daRiconciliare === 0) return null;
 
   return (
-    <details open={!quadra} className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">
-      <summary className="flex cursor-pointer items-center gap-2 font-medium">
-        <Landmark className="h-4 w-4" aria-hidden />
+    <AvvisoInRiga testo={<>{tr("Banca")} · {quadra ? tr("Da sistemare") : tr("Da verificare")}</>}>
+      <p className="font-semibold">
         {quadra
           ? tr("Banca: la contabilità quadra con l'estratto, ma c'è da sistemare")
           : tr("Banca: la contabilità non quadra con l'estratto di {differenza}", { differenza: formatCurrency(Math.abs(d.differenza)) })}
-      </summary>
-      <div className="mt-2 space-y-2 text-xs">
+      </p>
         <p>
           {tr("Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.", {
             contabile: formatCurrency(d.contabile), banca: formatCurrency(d.banca),
@@ -77,7 +75,6 @@ export function QuadraturaBanca({ companyId }: { companyId: string | undefined }
           ))}
         </ul>
         <Link to="/azienda/tesoreria" className="inline-block font-medium underline underline-offset-2">{tr("Vai alla Tesoreria")}</Link>
-      </div>
-    </details>
+    </AvvisoInRiga>
   );
 }

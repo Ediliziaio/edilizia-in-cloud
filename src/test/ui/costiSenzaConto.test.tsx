@@ -25,7 +25,7 @@ describe("CostiSenzaConto", () => {
   it("mostra i primi dieci fornitori e apre la conferma sulla fattura giusta, senza salvare da solo", async () => {
     rpc.mockResolvedValue({ data: { fatture: 24, importo: 11922, fornitori: Array.from({ length: 12 }, (_, i) => fornitore(i + 1)) }, error: null });
     apri();
-    expect(await screen.findByText(/24 fatture/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /Conto da scegliere · 24 fatture/ }));
     expect(screen.getByText(/Mezzi/)).toBeTruthy();
     expect(screen.getAllByText("30.06")).toHaveLength(10);
     expect(screen.queryByText("06.01")).toBeNull();

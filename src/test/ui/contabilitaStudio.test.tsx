@@ -100,6 +100,15 @@ vi.mock("@/components/shared/PrintPreviewModal", () => ({ PrintPreviewModal: ({ 
 
 import ContabilitaGenerale from "@/components/contabilita/ContabilitaGenerale";
 
+// jsdom non lo ha, e le tendine lo chiamano aprendosi.
+Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
+
+/** Stampe ed esportazioni stanno nel «…» della testata (23/12/2026). */
+async function dalMenu(voce: string) {
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Altre azioni" }), { key: "Enter", code: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: voce }));
+}
+
 function apri(vista: string) {
   return render(
     <MemoryRouter initialEntries={[`/?anno=2026&vista=${vista}`]}>
@@ -134,20 +143,22 @@ it("il bilancio si legge diviso: stato patrimoniale e conto economico, con l'uti
 
 it("le scritture si filtrano per origine: fatture ricevute, emesse, incassi", async () => {
   apri("scritture");
-  const gruppo = await screen.findByRole("group", { name: "Da dove vengono le scritture" });
-  expect(gruppo.textContent).toContain("Tutte 3");
-  fireEvent.click(screen.getByRole("button", { name: /Fatture ricevute \(costi\)/ }));
+  const origine = () => screen.getByRole("combobox", { name: "Da dove vengono le scritture" });
+  expect(await screen.findByRole("combobox", { name: "Da dove vengono le scritture" })).toHaveTextContent("Tutte 3");
+  fireEvent.click(origine());
+  fireEvent.click(await screen.findByRole("option", { name: /Fatture ricevute \(costi\)/ }));
   await waitFor(() => expect(screen.queryByText("Fattura emessa F1")).toBeNull());
   expect(screen.getByText("Fattura ricevuta A7")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /Fatture emesse \(ricavi\)/ }));
+  fireEvent.click(origine());
+  fireEvent.click(await screen.findByRole("option", { name: /Fatture emesse \(ricavi\)/ }));
   expect(await screen.findByText("Fattura emessa F1")).toBeTruthy();
   expect(screen.queryByText("Incasso F1")).toBeNull();
 });
 
 it("quello che la generazione non sa classificare si vede: «Da guardare»", async () => {
   apri("scritture");
-  const riquadro = await screen.findByText(/Da guardare: 2 avvisi/);
-  fireEvent.click(riquadro);
+  fireEvent.click(await screen.findByRole("button", { name: /Da guardare\s*2/ }));
+  expect(screen.getByText("2 avvisi")).toBeTruthy();
   expect(screen.getByText(/40.00 € fra totale e imponibile più IVA/)).toBeTruthy();
   expect(screen.getByText(/va classificato/)).toBeTruthy();
 });
@@ -195,10 +206,10 @@ it("stampa ed esporta il giornale filtrato conservando solo le scritture cercate
   state.csv.mockClear();
   apri("giornale");
   fireEvent.change(await screen.findByLabelText("Cerca nelle scritture"), { target: { value: "Incasso F1" } });
-  fireEvent.click(screen.getByRole("button", { name: "Esporta vista filtrata" }));
+  await dalMenu("Esporta vista filtrata");
   expect(state.csv).toHaveBeenCalledWith("libro-giornale-2026-filtrato", expect.stringContaining("Incasso F1"));
   expect(state.csv.mock.calls[0][1]).not.toContain("Fattura ricevuta A7");
-  fireEvent.click(screen.getByRole("button", { name: "Stampa vista filtrata" }));
+  await dalMenu("Stampa vista filtrata");
   expect(await screen.findByTestId("stampa")).toHaveTextContent("Incasso F1");
   expect(screen.getByTestId("stampa").textContent).not.toContain("Fattura ricevuta A7");
 });
@@ -207,7 +218,7 @@ it("stampa ed esporta il giornale filtrato conservando solo le scritture cercate
 it("il bilancio al termine scelto esclude le scritture successive dalla stampa", async () => {
   apri("bilancio");
   fireEvent.change(await screen.findByLabelText("Bilancio al"), { target: { value: "2026-01-31" } });
-  fireEvent.click(screen.getByRole("button", { name: "Stampa stato patrimoniale e conto economico" }));
+  await dalMenu("Stampa stato patrimoniale e conto economico");
   expect(await screen.findByTestId("stampa")).toHaveTextContent("31/01/2026");
   expect(screen.getByTestId("stampa")).not.toHaveTextContent("40,00");
 });
@@ -253,7 +264,7 @@ it("un conflitto di generazione mostra un errore e permette un retry esplicito",
 it("l'errore del cron è visibile anche nel riepilogo e non viene presentato come aggiornamento riuscito", async () => {
   state.erroreCron = true;
   apri("riepilogo");
-  expect(await screen.findByText("Aggiornamento contabile non riuscito")).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "Aggiornamento contabile non riuscito" }));
   expect(screen.getByText("Documenti potenzialmente sovrapposti: riepilogo da verificare")).toBeInTheDocument();
   expect(screen.queryByText(/aggiornata alle/)).toBeNull();
   expect(await screen.findByText("Costi contabilizzati")).toBeInTheDocument();
@@ -281,6 +292,7 @@ it("un errore nella seconda pagina non pubblica un totale parziale e il retry ri
 it("se l'anno prima ha scritture ma non è chiuso, dice che i saldi iniziali mancano", async () => {
   state.scrittureAnnoPrima = 12;
   apri("scritture");
+  fireEvent.click(await screen.findByRole("button", { name: /Mancano: Saldi iniziali/ }));
   expect(await screen.findByText(/Mancano i saldi iniziali del 2026: l'esercizio 2025 non è ancora chiuso/)).toBeInTheDocument();
   expect(screen.queryByText(/non ci sono scritture dell'anno prima/)).toBeNull();
 });
@@ -288,6 +300,7 @@ it("se l'anno prima ha scritture ma non è chiuso, dice che i saldi iniziali man
 it("se l'anno prima è vuoto, chiede di registrare i saldi a mano", async () => {
   state.scrittureAnnoPrima = 0;
   apri("scritture");
+  fireEvent.click(await screen.findByRole("button", { name: /Mancano: Saldi iniziali/ }));
   expect(await screen.findByText(/non ci sono scritture dell'anno prima/)).toBeInTheDocument();
 });
 
@@ -295,6 +308,7 @@ it("se l'anno prima è vuoto, chiede di registrare i saldi a mano", async () => 
 it("i saldi iniziali si registrano dal loro pulsante, solo sui conti del patrimonio", async () => {
   state.scrittureAnnoPrima = 0;
   apri("bilancio");
+  fireEvent.click(await screen.findByRole("button", { name: /Mancano: Saldi iniziali/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Registra i saldi iniziali" }));
   const finestra = await screen.findByRole("dialog");
   expect(within(finestra).getByRole("heading", { name: "Saldi iniziali al 01/01/2026" })).toBeInTheDocument();
@@ -306,8 +320,8 @@ it("i saldi iniziali si registrano dal loro pulsante, solo sui conti del patrimo
 it("il bilancio stampato senza saldi iniziali lo scrive sul foglio", async () => {
   state.scrittureAnnoPrima = 0;
   apri("bilancio");
-  await screen.findByRole("button", { name: "Registra i saldi iniziali" });
-  fireEvent.click(screen.getByRole("button", { name: "Stampa bilancio CEE" }));
+  await screen.findByRole("button", { name: /Mancano: Saldi iniziali/ });
+  await dalMenu("Stampa bilancio CEE");
   expect(await screen.findByTestId("stampa")).toHaveTextContent("Manca l'apertura dell'esercizio");
 });
 
@@ -317,6 +331,7 @@ it("chi può solo leggere non vede pulsanti che gli darebbero errore", async () 
   state.scrittureAnnoPrima = 0;
   apri("scritture");
   expect(await screen.findByText(/Hai la sola consultazione/)).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: /Mancano: Saldi iniziali/ }));
   for (const nome of ["Nuova scrittura", "Aggiorna adesso", "Registra i saldi iniziali"]) expect(screen.queryByRole("button", { name: nome })).toBeNull();
   expect(screen.queryByRole("checkbox", { name: "Seleziona le scritture di questa pagina" })).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "Apri scrittura 4/2026" }));

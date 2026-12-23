@@ -24,7 +24,7 @@ describe("qualità schede HR",()=>{
   it("opens the person's archive from a global deadline without a second tab click",async()=>{
     mount(<TabDocumenti/>);fireEvent.click(screen.getByRole("button",{name:"Persona Storica"}));
     await waitFor(()=>expect(screen.getByText("Archivio persona past")).toBeTruthy());
-    expect(screen.getByRole("tab",{name:"Per persona"}).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("button",{name:"Per persona"}).getAttribute("aria-pressed")).toBe("true");
   });
   it("isola gli scaduti, li cerca e torna a tutti quelli da gestire",()=>{
     mount(<TabDocumenti/>);
@@ -44,7 +44,7 @@ describe("qualità schede HR",()=>{
     fireEvent.click(screen.getByRole("button",{name:/Senza data di scadenza/}));
     expect(screen.getByText("Attestato senza data")).toBeTruthy();
     expect(screen.queryByText("Documento prova")).toBeNull();
-    fireEvent.mouseDown(screen.getByRole("tab",{name:"Per persona"}));
+    fireEvent.click(screen.getByRole("button",{name:"Per persona"}));
     const riga=await screen.findByRole("button",{name:/Persona Storica/});
     expect(riga.textContent).toContain("Scaduti: 1");
     expect(riga.textContent).toContain("Senza data: 1");
@@ -64,7 +64,7 @@ describe("qualità schede HR",()=>{
     state.readOnly=true;state.profiles=Array.from({length:53},(_,i)=>({id:String(i),nome:`Persona ${i}`,cognome:"Test",attivo:i!==52,tipo_contratto:"indeterminato"}));
     mount(<TabProfili/>);
     expect(screen.queryByText("Persona 52 Test")).toBeNull();
-    expect(screen.getByRole("button",{name:"Nuovo Profilo"}).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button",{name:"Nuovo profilo"}).hasAttribute("disabled")).toBe(true);
     fireEvent.click(screen.getByRole("button",{name:"Successivi"}));
     expect(screen.getByRole("button",{name:"Apri profilo di Persona 51 Test"})).toBeTruthy();
     expect(screen.queryByRole("button",{name:"Apri profilo di Persona 0 Test"})).toBeNull();

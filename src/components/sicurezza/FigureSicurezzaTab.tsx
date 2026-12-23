@@ -1,3 +1,5 @@
+import { AccantoPagina, ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
 /**
  * Figure della sicurezza dell'impresa: datore di lavoro, direttore tecnico,
  * capocantiere, RSPP, medico competente, RLS o RLST, addetti antincendio e
@@ -5,7 +7,7 @@
  * mansioni di sicurezza diventano la lettera b) dell'Allegato XV.
  */
 import { useState } from "react";
-import { AlertTriangle, Loader2, Pencil, Plus, Trash2, UserCheck } from "lucide-react";
+import { Loader2, Pencil, Trash2, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -76,20 +78,15 @@ export function FigureSicurezzaTab() {
   };
 
   return (
-    <div className="space-y-4">
-      {/* Come nelle altre schede: il bottone a destra, senza la frase di
-          spiegazione (chi manca lo dice l'avviso qui sotto). */}
-      {puoScrivere && (
-        <div className="flex items-center justify-end">
-          <Button size="sm" onClick={() => setModulo(vuota("datore_lavoro"))} className="bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm hover:from-orange-600 hover:to-amber-600"><Plus className="mr-1 h-4 w-4" />{t("Aggiungi figura")}</Button>
-        </div>
-      )}
+    <div className="space-y-3">
+      <ComandiPagina nuovo={puoScrivere ? { etichetta: t("Aggiungi figura"), breve: t("Aggiungi"), onClick: () => setModulo(vuota("datore_lavoro")) } : undefined} />
 
       {!isLoading && !isError && mancano.length > 0 && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{t("Per un POS completo mancano: {mancano}.", { mancano: mancano.join(", ") })}</span>
-        </div>
+        <AccantoPagina>
+          <AvvisoInRiga testo={<>{t("Da completare")}: {mancano.length}</>}>
+            <p>{t("Per un POS completo mancano: {mancano}.", { mancano: mancano.join(", ") })}</p>
+          </AvvisoInRiga>
+        </AccantoPagina>
       )}
 
       {isLoading ? (

@@ -14,13 +14,10 @@ import { format, parseISO } from "date-fns";
 import {
   AlertTriangle,
   ChevronDown,
-  Clock,
-  HardHat,
   Info,
   Scale,
   UserRound,
   Users,
-  Zap,
 } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -37,7 +34,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { NavyStatCard } from "@/components/costi/KpiCard";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { formatCurrency } from "@/lib/formatters";
 import { MonthPicker } from "./MonthPicker";
 import {
@@ -571,13 +570,12 @@ export function PersonnelCostsTab({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <MonthPicker month={month} onChange={onMonthChange} />
-        <Link to="/azienda/personale" className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
-          {t("Contratti in Personale")}
-        </Link>
-      </div>
+    <>
+      <ComandiPagina azioni={(
+        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+          <Link to="/azienda/personale"><Users />{t("Contratti in Personale")}</Link>
+        </Button>
+      )} />
 
       {isError && (
         <Alert className="border-red-200 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
@@ -591,50 +589,31 @@ export function PersonnelCostsTab({
         </Alert>
       )}
 
-      {/* Riepilogo (stesso delle Spese fisse/variabili). */}
-      <div>
-        <div className="eic-riepilogo px-3 py-2">
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-            <NavyStatCard
-              chiaro
-              label={t("Costo personale stimato")}
-              value={formatCurrency(totali.costoTotale)}
-              sub={t("{lordi} lordi + {oneri} oneri", { lordi: formatCurrency(totali.lordoTotale), oneri: formatCurrency(totali.oneriTotali) }) + (totali.costoStraordinari > 0 ? " + " + formatCurrency(totali.costoStraordinari) + " " + t("straordinari") : "")}
-              icon={Users}
-              tone="text-orange-100"
-            />
-            <NavyStatCard
-              chiaro
-              label={t("Ore dichiarate")}
-              value={fmtOre(totali.oreLavorate)}
-              sub={t("{conOre} su {attivi} dipendenti con rapportini", { conOre: totali.dipendentiConOre, attivi: totali.dipendentiAttivi })}
-              icon={Clock}
-            />
-            <NavyStatCard
-              chiaro
-              label={t("Straordinari")}
-              value={fmtOre(totali.oreStraordinario)}
-              sub={
-                totali.costoStraordinari > 0
-                  ? t("≈ {costo} stimati", { costo: formatCurrency(totali.costoStraordinari) })
-                   : totali.oreStraordinario > 0
-                    ? t("costo straordinari da verificare")
-                    : t("nessuno straordinario registrato")
-              }
-              icon={Zap}
-              tone={totali.oreStraordinario > 0 ? "text-amber-200" : "text-blue-100"}
-            />
-            <NavyStatCard
-              chiaro
-              label={t("Dipendenti attivi")}
-              value={String(totali.dipendentiAttivi)}
-              sub={t("in forza nel mese")}
-              icon={HardHat}
-              tone="text-emerald-200"
-            />
-          </div>
-        </div>
-      </div>
+      <OperationalSummary
+        compatto fascia label={t("Personale")} title={t("Riepilogo")} icon={Users}
+        destra={<MonthPicker month={month} onChange={onMonthChange} />}
+      >
+        <OperationalSummaryMetric
+          label={t("Costo personale stimato")}
+          value={formatCurrency(totali.costoTotale)}
+          hint={t("{lordi} lordi + {oneri} oneri", { lordi: formatCurrency(totali.lordoTotale), oneri: formatCurrency(totali.oneriTotali) }) + (totali.costoStraordinari > 0 ? " + " + formatCurrency(totali.costoStraordinari) + " " + t("straordinari") : "")}
+          tone="blue"
+        />
+        <OperationalSummaryMetric label={t("Ore dichiarate")} value={fmtOre(totali.oreLavorate)} hint={t("{conOre} su {attivi} dipendenti con rapportini", { conOre: totali.dipendentiConOre, attivi: totali.dipendentiAttivi })} tone="blue" />
+        <OperationalSummaryMetric
+          label={t("Straordinari")}
+          value={fmtOre(totali.oreStraordinario)}
+          hint={
+            totali.costoStraordinari > 0
+              ? t("≈ {costo} stimati", { costo: formatCurrency(totali.costoStraordinari) })
+              : totali.oreStraordinario > 0
+                ? t("costo straordinari da verificare")
+                : t("nessuno straordinario registrato")
+          }
+          tone={totali.oreStraordinario > 0 ? "orange" : "blue"}
+        />
+        <OperationalSummaryMetric label={t("Dipendenti attivi")} value={totali.dipendentiAttivi} hint={t("in forza nel mese")} tone="blue" />
+      </OperationalSummary>
 
       <DoveVannoLeOre dipendenti={dipendenti} totali={totali} />
 
@@ -708,7 +687,7 @@ export function PersonnelCostsTab({
 
       {/* Interno o sub: il conto si fa sui dati veri della squadra del mese */}
       {dipendenti.length > 0 && <PuntoIndifferenza dipendenti={dipendenti} />}
-    </div>
+    </>
   );
 }
 

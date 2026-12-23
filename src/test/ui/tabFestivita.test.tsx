@@ -30,6 +30,11 @@ const riga = (id: string, data: string, descrizione: string, ricorrente = false)
 const nazionali = () => italianHolidays(anno).map((h, i) => riga(`n${i}`, h.data, h.descrizione, h.ricorrente));
 const scrivi = (nome: string, value: string) => fireEvent.change(screen.getByLabelText(nome), { target: { value } });
 const premi = (nome: string | RegExp) => fireEvent.click(screen.getByRole("button", { name: nome }));
+/** I comandi secondari stanno nel menu «…» della testata. */
+const dalMenu = (nome: string) => {
+  fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: nome }));
+};
 beforeEach(() => { vi.clearAllMocks(); Object.assign(m, { righe: nazionali(), citta: "Milano", automatiche: false, solaLettura: false, richieste: [], profili: [] }); });
 afterEach(cleanup);
 
@@ -72,7 +77,7 @@ it("una chiusura salvata è una riga sola e si toglie tutta insieme, dopo la con
 
 it("propone il patrono della città, da confermare; una volta messo il pulsante sparisce", () => {
   const { rerender } = render(<TabFestivita />);
-  premi("Santo patrono");
+  dalMenu("Santo patrono");
   expect(screen.getByText(/Data proposta per Milano/)).toBeInTheDocument();
   expect(screen.getByLabelText("Giorno")).toHaveValue(`${anno}-12-07`);
   premi("Salva");
@@ -80,13 +85,13 @@ it("propone il patrono della città, da confermare; una volta messo il pulsante 
   premi("Annulla");
   m.righe = [...nazionali(), riga("p", `${anno}-12-07`, "Santo patrono · Sant’Ambrogio", true)];
   rerender(<TabFestivita />);
-  expect(screen.queryByRole("button", { name: "Santo patrono" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Altre azioni" })).toBeNull();
 });
 
 it("città sconosciuta: la data la scrive la persona", () => {
   m.citta = "Carugate";
   render(<TabFestivita />);
-  premi("Santo patrono");
+  dalMenu("Santo patrono");
   expect(screen.getByLabelText("Giorno")).toHaveValue("");
   expect(screen.getByRole("button", { name: "Salva" })).toBeDisabled();
 });

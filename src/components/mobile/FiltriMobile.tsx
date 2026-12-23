@@ -295,7 +295,7 @@ export function PilloleFiltro<T extends string>({
 
 export interface VoceKpiMobile {
   label: string;
-  valore: string;
+  valore: string | number;
   /** Colore del numero (es. text-rose-600) quando segnala qualcosa. */
   tono?: string;
   /** Riquadro cliccabile (filtro veloce). */
@@ -304,7 +304,7 @@ export interface VoceKpiMobile {
 }
 
 /** Riquadri numero su telefono: solo nome e cifra, due per riga. */
-export function KpiMobili({ voci, className }: { voci: VoceKpiMobile[]; className?: string }) {
+export function KpiMobili({ voci, coda, className }: { voci: VoceKpiMobile[]; /** Un pulsante dopo le pillole (es. «Da sistemare»). */ coda?: ReactNode; className?: string }) {
   // Una riga di pillole tonde «numero etichetta» (decisione del founder, 23/11/2026: stesse forme
   // in tutte le pagine; prima riquadri 2×2 alti ~150px). Toccata, la pillola filtra come prima.
   return (
@@ -328,9 +328,11 @@ export function KpiMobili({ voci, className }: { voci: VoceKpiMobile[]; classNam
             {contenuto}
           </button>
         ) : (
-          <div key={v.label} className={cn(base, "border-border bg-background")}>{contenuto}</div>
+          // Da telefono i pulsanti h-9 sono alti 32px (index.css): la pillola che non si tocca resta alla stessa misura.
+          <div key={v.label} className={cn(base, "border-border bg-background max-md:h-8")}>{contenuto}</div>
         );
       })}
+      {coda}
     </div>
   );
 }

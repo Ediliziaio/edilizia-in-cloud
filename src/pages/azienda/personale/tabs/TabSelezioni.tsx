@@ -1,3 +1,7 @@
+import { cn } from "@/lib/utils";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -300,16 +304,28 @@ export function TabSelezioni({ embedded = false }: { embedded?: boolean } = {}) 
   const hasError = candidatesQuery.isError || reportsQuery.isError;
 
   return (
-    <div className="space-y-5">
-      <div className={embedded ? "" : "rounded-2xl border border-orange-200 bg-gradient-to-br from-orange-50 via-white to-slate-50 p-5 shadow-sm"}>
+    <div className={embedded ? "space-y-3" : "space-y-5"}>
+      {embedded && <>
+        <ComandiPagina
+          azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => { candidatesQuery.refetch(); reportsQuery.refetch(); }}><RefreshCcw aria-hidden="true" />{t("Aggiorna")}</Button>}
+          altre={completedWithoutReports.length > 0 ? [{
+            etichetta: autoGenerateMissingReports.isPending ? t("Generazione…") : t("Genera {n} report mancanti", { n: completedWithoutReports.length }), icona: Sparkles,
+            onSelect: () => autoGenerateMissingReports.mutate(completedWithoutReports), disabled: isLoading || hasError || autoGenerateMissingReports.isPending,
+          }] : undefined}
+          nuovo={{ etichetta: t("Invita al test"), breve: t("Invita"), onClick: () => setDialogOpen(true) }}
+        />
+        <OperationalSummary compatto fascia label={t("Test attitudinale")} title={t("Test attitudinale")} icon={BrainCircuit}
+          note={t("— {n} domande, matching su {n2} ruoli", { n: DOMANDE.length, n2: roleNames.length })}>
+          <OperationalSummaryMetric tone="blue" label={t("Candidati")} value={stats.total} isLoading={isLoading} />
+          <OperationalSummaryMetric tone="orange" label={t("Da completare")} value={stats.inProgress} isLoading={isLoading} />
+          <OperationalSummaryMetric tone="blue" label={t("Completati")} value={stats.completed} isLoading={isLoading} />
+          <OperationalSummaryMetric tone="blue" label={t("Attendibili")} value={stats.reliable} isLoading={isLoading} />
+          <OperationalSummaryMetric tone="blue" label={t("Best fit")} value={`${stats.bestFit}%`} isLoading={isLoading} />
+        </OperationalSummary>
+      </>}
+      <div className={embedded ? "hidden" : "rounded-2xl border border-orange-200 bg-gradient-to-br from-orange-50 via-white to-slate-50 p-5 shadow-sm"}>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          {embedded ? (
-            <div className="flex items-center gap-2 text-sm text-slate-600">
-              <BrainCircuit className="h-4 w-4 shrink-0 text-orange-500" />
-              <span className="font-semibold text-slate-900">{t("Test attitudinale")}</span>
-              <span className="hidden sm:inline">{t("— {n} domande, matching su {n2} ruoli", { n: DOMANDE.length, n2: roleNames.length })}</span>
-            </div>
-          ) : (
+          {embedded ? null : (
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-sm shadow-orange-200">
               <BrainCircuit className="h-5 w-5" />
@@ -325,6 +341,7 @@ export function TabSelezioni({ embedded = false }: { embedded?: boolean } = {}) 
           )}
 
           <div className="flex flex-wrap gap-2">
+            {!embedded && <>
             {completedWithoutReports.length > 0 && <Button variant="outline" size="sm"
               disabled={candidatesQuery.isLoading || reportsQuery.isLoading || candidatesQuery.isError || reportsQuery.isError || autoGenerateMissingReports.isPending}
               onClick={() => autoGenerateMissingReports.mutate(completedWithoutReports)}>
@@ -341,13 +358,14 @@ export function TabSelezioni({ embedded = false }: { embedded?: boolean } = {}) 
               <RefreshCcw className="mr-2 h-4 w-4" />
               {t("Aggiorna")}
             </Button>
+            </>}
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-              <DialogTrigger asChild>
+              {!embedded && <DialogTrigger asChild>
                 <Button size="sm" className="bg-orange-600 hover:bg-orange-700">
                   <Plus className="mr-2 h-4 w-4" />
-                  {embedded ? t("Invita al test") : t("Nuovo candidato")}
+                  {t("Nuovo candidato")}
                 </Button>
-              </DialogTrigger>
+              </DialogTrigger>}
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>{t("Nuovo candidato Talent Assessment")}</DialogTitle>
@@ -413,7 +431,7 @@ export function TabSelezioni({ embedded = false }: { embedded?: boolean } = {}) 
       </div>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
+      <div className={cn("grid gap-4 xl:grid-cols-[1fr_360px]", embedded && "gap-3")}>
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <div>

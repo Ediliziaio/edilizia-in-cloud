@@ -438,7 +438,7 @@ describe("Contatti: aggiornamento delle viste dopo un salvataggio", () => {
     stato.contattiTotali = 3;
     await act(async () => { await refreshCrmContacts(client, "azienda-1"); });
     await waitFor(() => expect(chip(/Con email\s*3/)).toBeTruthy());
-    expect(chip(/3 contattabili su 3/)).toBeTruthy();
+    expect(chip(/Contattabili\s*3/)).toBeTruthy();
   });
 
   it("la prima lista creata compare anche nel tab mobile, senza lasciare la pagina", async () => {
@@ -447,11 +447,11 @@ describe("Contatti: aggiornamento delle viste dopo un salvataggio", () => {
     const client = monta(<MarketingContacts />, "/azienda/marketing/contatti");
     await screen.findByRole("heading", { name: "Lead / Potenziali Clienti" });
     await waitFor(() => expect(client.getQueryData(queryKeys.contactLists.count("azienda-1"))).toBe(0));
-    await waitFor(() => expect(screen.getByRole("tab", { name: /Liste/ }).closest('[dir="ltr"]')?.classList.contains("hidden")).toBe(true));
+    // Senza liste c'è una vista sola: la barra delle schede non compare.
+    await waitFor(() => expect(screen.queryByRole("tab", { name: /Liste/ })).toBeNull());
     stato.listeTotali = 1;
     await act(async () => { await client.invalidateQueries({ queryKey: queryKeys.contactLists.list("azienda-1") }); });
-    const tab = await screen.findByRole("tab", { name: /Liste 1/ });
-    expect(tab.closest('[dir="ltr"]')?.classList.contains("hidden")).toBe(false);
+    expect(await screen.findByRole("tab", { name: /Liste 1/ })).toBeVisible();
   });
 });
 

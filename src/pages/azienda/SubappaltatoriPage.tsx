@@ -1,4 +1,7 @@
-import { RICERCA_BARRA, TENDINA_STATO_BARRA, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useState, useMemo } from 'react';
 import { useTabellaAScelta } from '@/components/tabelle/useTabellaAScelta';
 import { SceltaColonne } from '@/components/tabelle/SceltaColonne';
@@ -31,12 +34,11 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import {
-  HardHat, Plus, Search, FileText, FileX2, AlertTriangle, ExternalLink, Loader2, Trash2, CheckCircle2, XCircle, X, Building2,
+  HardHat, Search, FileText, FileX2, ExternalLink, Loader2, Trash2, CheckCircle2, XCircle, X, 
 } from 'lucide-react';
 import type { SubappaltatoreConDashboard } from '@/types/subappaltatori';
 import { formatCurrency } from '@/lib/formatters';
 import { BarraScorrimentoOrizzontale } from '@/components/common/BarraScorrimentoOrizzontale';
-import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
 import { CercaConFiltri, KpiMobili, PannelloFiltri, PilloleFiltro } from '@/components/mobile/FiltriMobile';
 import { DATA_MASSIMA, dataPlausibile } from '@/lib/dataPlausibile';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -80,11 +82,8 @@ function isMissingCampoLinkColumn(error: unknown) {
   );
 }
 
-/**
- * `incorporata`: dentro Manodopera e Mezzi il titolo lo dà la pagina che la
- * contiene; qui restano la frase e il bottone.
- */
-export default function SubappaltatoriPage({ incorporata = false }: { incorporata?: boolean } = {}) {
+/** Scheda di Manodopera e Mezzi: titolo e schede li dà la pagina, i pulsanti salgono in testata. */
+export default function SubappaltatoriPage() {
   const tr = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? '';
@@ -564,73 +563,10 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
   if (isScopriPlan) return <UpgradeScopriWall type="generic" inline />;
 
   return (
-    <div className="space-y-6 max-sm:space-y-3">
-      {/* Header */}
-      {incorporata ? (
-        <div className="flex items-center justify-between gap-3">
-          {/* Le ditte divise per lavoro, zona o cantiere, come gli operai nelle squadre (06/10/2026) */}
-          <div role="group" aria-label={tr("Vista")} className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none dark:border-border dark:bg-card">
-            {visteDisponibili.map(({ v, etichetta }) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={vista === v}
-                onClick={() => cambiaVista(v)}
-                className={cn(
-                  'tap-compact rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:h-9 max-sm:rounded-full max-sm:border max-sm:px-3.5 max-sm:py-0',
-                  vista === v ? 'bg-orange-50 text-orange-700 max-sm:border-orange-200 dark:bg-orange-500/10 dark:text-orange-300 dark:max-sm:border-orange-500/30' : 'text-slate-600 hover:text-slate-900 max-sm:border-border max-sm:bg-background dark:text-muted-foreground dark:hover:text-foreground',
-                )}
-              >
-                {tr(etichetta)}
-              </button>
-            ))}
-          </div>
-          <Button
-            size="sm"
-            onClick={() => setDialogOpen(true)}
-            className={cn(BOTTONE_NUOVO, "ml-auto max-sm:h-9 max-sm:w-9 max-sm:rounded-full max-sm:p-0")}
-            aria-label={tr("Nuovo subappaltatore")}
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">{tr("Nuovo subappaltatore")}</span>
-          </Button>
-        </div>
-      ) : (
-      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-4 py-5 shadow-sm sm:px-6 dark:border-border">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
-              <HardHat className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900 sm:text-2xl dark:text-foreground">{tr("Subappaltatori")}</h1>
-              <p className="mt-0.5 text-sm text-slate-500 dark:text-muted-foreground">{tr("Gestione contratti, SAL, DURC e ritenute operative.")}</p>
-            </div>
-          </div>
-          <Button
-            size="sm"
-            onClick={() => setDialogOpen(true)}
-            className="self-start gap-1.5 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm hover:from-orange-600 hover:to-amber-600 sm:self-auto"
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">{tr("Nuovo Subappaltatore")}</span>
-            <span className="sm:hidden">{tr("Nuovo")}</span>
-          </Button>
-        </div>
-      </div>
-      )}
+    <div className="space-y-3">
+      <ComandiPagina nuovo={{ etichetta: tr("Nuovo subappaltatore"), breve: tr("Nuovo"), onClick: () => setDialogOpen(true) }} />
 
       {/* Mobile: solo i due numeri che chiedono di fare qualcosa, e fanno da filtro. */}
-      {!incorporata && (
-        <div role="group" aria-label={tr("Vista")} className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none dark:border-border dark:bg-card">
-          {visteDisponibili.map(({ v, etichetta }) => (
-            <button key={v} type="button" aria-pressed={vista === v} onClick={() => cambiaVista(v)}
-              className={cn('tap-compact rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:h-9 max-sm:rounded-full max-sm:border max-sm:px-3.5 max-sm:py-0', vista === v ? 'bg-orange-50 text-orange-700 max-sm:border-orange-200 dark:bg-orange-500/10 dark:text-orange-300 dark:max-sm:border-orange-500/30' : 'text-slate-600 hover:text-slate-900 max-sm:border-border max-sm:bg-background dark:text-muted-foreground dark:hover:text-foreground')}>
-              {tr(etichetta)}
-            </button>
-          ))}
-        </div>
-      )}
       <KpiMobili
         className="sm:hidden"
         voci={[
@@ -651,42 +587,48 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
         ]}
       />
 
-      {/* Stats */}
-      {/* I riquadri fanno da filtro, come negli operai: «Attivi» (l'app di cantiere
+      {/* I numeri fanno da filtro, come negli operai: «Attivi» (l'app di cantiere
           accesa) non diceva niente a chi guarda le ditte, e stava quasi sempre a 0. */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 max-sm:hidden">
-        <RiquadroNumero icon={Building2} label={tr("Ditte")} value={stats.ditte} hint={tr("in subappalto")} isLoading={isLoading}
-          active={!soloAlLavoro && !soloDurcInScadenza && filtroDoc === '__all__'} onClick={togliFiltri} />
-        <RiquadroNumero icon={HardHat} label={tr("Al lavoro")} value={stats.alLavoro} hint={tr("con un contratto in corso")} isLoading={isLoading}
-          active={soloAlLavoro} onClick={() => setSoloAlLavoro(v => !v)} />
-        <RiquadroNumero icon={AlertTriangle} label={tr("DURC da controllare")} value={stats.durcScaduti} hint={stats.durcScaduti > 0 ? tr("scaduti, in scadenza o mancanti") : tr("tutti in regola")} attenzione={stats.durcScaduti > 0} isLoading={isLoading}
-          active={soloDurcInScadenza} onClick={() => setSoloDurcInScadenza(v => !v)} />
-        <RiquadroNumero icon={FileX2} label={tr("Fascicolo da completare")} value={stats.senzaDocumenti} hint={stats.senzaDocumenti > 0 ? tr("manca almeno un documento") : tr("tutti in regola")} attenzione={stats.senzaDocumenti > 0} isLoading={isLoading}
-          active={filtroDoc === '__senza__'} onClick={() => setFiltroDoc(filtroDoc === '__senza__' ? '__all__' : '__senza__')} />
+      <div className="max-sm:hidden">
+        <OperationalSummary compatto fascia label={tr("Subappaltatori")} title={tr("Subappaltatori")} icon={HardHat}>
+          <OperationalSummaryMetric label={tr("Ditte")} value={stats.ditte} hint={tr("in subappalto")} isLoading={isLoading}
+            active={!soloAlLavoro && !soloDurcInScadenza && filtroDoc === '__all__'} onClick={togliFiltri} />
+          <OperationalSummaryMetric label={tr("Al lavoro")} value={stats.alLavoro} hint={tr("con un contratto in corso")} isLoading={isLoading}
+            active={soloAlLavoro} onClick={() => setSoloAlLavoro(v => !v)} />
+          <OperationalSummaryMetric label={tr("DURC da controllare")} value={stats.durcScaduti} hint={stats.durcScaduti > 0 ? tr("scaduti, in scadenza o mancanti") : tr("tutti in regola")} tone="orange" isLoading={isLoading}
+            active={soloDurcInScadenza} onClick={() => setSoloDurcInScadenza(v => !v)} />
+          <OperationalSummaryMetric label={tr("Fascicolo da completare")} value={stats.senzaDocumenti} hint={stats.senzaDocumenti > 0 ? tr("manca almeno un documento") : tr("tutti in regola")} tone="orange" isLoading={isLoading}
+            active={filtroDoc === '__senza__'} onClick={() => setFiltroDoc(filtroDoc === '__senza__' ? '__all__' : '__senza__')} />
+        </OperationalSummary>
       </div>
 
-      <CercaConFiltri
-        className="sm:hidden"
-        valore={search}
-        onCambia={setSearch}
-        filtriAttivi={nFiltriMobile}
-        onApriFiltri={() => setFiltriMobileAperti(true)}
-      />
-
-      {/* Filtri */}
-      {/* Filtri sullo sfondo, senza riquadro, come nelle altre liste. */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center max-sm:hidden">
-        <div className={RICERCA_BARRA}>
+      <BarraElenco
+        label={tr("Cerca ditta o subappaltatore")}
+        destra={<>
+          {vista === 'elenco' && filtered.length > 0 && <SceltaColonne colonne={colonneSub.scelta} compatto />}
+          <VisteElenco label={tr("Vista")} valore={vista} onCambia={cambiaVista}
+            viste={visteDisponibili.map(({ v, etichetta }) => ({ id: v, nome: tr(etichetta) }))} className="max-sm:order-first max-sm:[&>button]:h-8" />
+        </>}
+      >
+        <CercaConFiltri
+          className="w-full sm:hidden [&_button]:size-9 [&_input]:h-9 [&_input]:text-sm"
+          valore={search}
+          onCambia={setSearch}
+          filtriAttivi={nFiltriMobile}
+          onApriFiltri={() => setFiltriMobileAperti(true)}
+        />
+        <div className={cn(RICERCA_ELENCO, "max-sm:hidden")}>
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             className="h-8 pl-8 text-xs"
             placeholder={tr("Cerca ditta, referente, contatto o tipo lavori…")}
+            aria-label={tr("Cerca ditta, referente, contatto o tipo lavori…")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
         <Select value={filtroDoc} onValueChange={setFiltroDoc}>
-          <SelectTrigger className={TENDINA_STATO_BARRA}>
+          <SelectTrigger className={cn(TENDINA_STATO_BARRA, "max-sm:hidden")} aria-label={tr("Documenti")}>
             <SelectValue placeholder={tr("Documenti")} />
           </SelectTrigger>
           <SelectContent>
@@ -696,7 +638,7 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
           </SelectContent>
         </Select>
         <Select value={filtroStato} onValueChange={setFiltroStato}>
-          <SelectTrigger className={TENDINA_STATO_BARRA}>
+          <SelectTrigger className={cn(TENDINA_STATO_BARRA, "max-sm:hidden")} aria-label={tr("Stato")}>
             <SelectValue placeholder={tr("Tutti gli stati")} />
           </SelectTrigger>
           <SelectContent>
@@ -710,7 +652,7 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
             <SelectItem value="sospeso">{tr("Sospeso")}</SelectItem>
           </SelectContent>
         </Select>
-      </div>
+      </BarraElenco>
 
       {/* Barra azioni in blocco */}
       {vista === 'elenco' && selected.size > 0 && (
@@ -766,7 +708,6 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
         <Card>
           <CardContent className="p-0">
             {erroreContratti && <div role="alert" className="p-2 text-sm">{tr("Commesse e importi non disponibili.")} <Button variant="link" onClick={() => void rileggiContratti()}>{tr("Riprova")}</Button></div>}
-            <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={colonneSub.scelta} compatto /></div>
             <BarraScorrimentoOrizzontale contenitore={contenitore} className="mx-3" />
             <div>
               <Table wrapperRef={setContenitore} className="whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3">

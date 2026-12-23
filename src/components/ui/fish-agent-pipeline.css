@@ -525,11 +525,21 @@ body:has([data-impersonation-banner]) .eic-barra-fissa { top: 3.25rem; }
   .eic-barra-fissa::-webkit-scrollbar { display: none; }
 }
 
+/* Nelle pagine con la cornice comune (PaginaAzienda) un avviso è un riquadro bianco col filo arancione, mai giallo. */
+.eic-pagina :is(p, div, section, aside, details, li):is([class~="bg-amber-50"], [class~="bg-amber-50/40"], [class~="bg-amber-50/50"], [class~="bg-amber-50/60"], [class~="bg-amber-50/70"], [class~="bg-amber-50/80"], [class~="bg-yellow-50"]):is([class*="rounded-md"], [class*="rounded-lg"], [class*="rounded-xl"]) {
+  background: hsl(var(--card)); border: 1px solid var(--scelta-bordo); color: hsl(var(--foreground));
+}
+
 /* Barra con molte voci: sul tablet perde le icone e resta su una riga sola. */
 @media (min-width: 640px) and (max-width: 939.98px) {
   .eic-barra-fitta > .eic-workspace-tabs { flex-wrap: nowrap; gap: 0; }
   .eic-barra-fitta .eic-workspace-tab { flex: 1 1 auto; padding-inline: 0.4rem; font-size: 0.75rem; }
   .eic-barra-fitta .eic-workspace-tab > svg { display: none; }
+}
+@media (min-width: 940px) and (max-width: 1199.98px) {
+  .eic-barra-fitta > .eic-workspace-tabs { flex-wrap: nowrap; }
+  .eic-pagina .eic-barra-fitta:has(.eic-workspace-tab:nth-of-type(8)) .eic-workspace-tab { padding-inline: 0.55rem; }
+  .eic-pagina .eic-barra-fitta:has(.eic-workspace-tab:nth-of-type(8)) .eic-workspace-tab > svg { display: none; }
 }
 
 /* Riquadri con un numero (components/ui/riquadro-numero.tsx). */
@@ -591,8 +601,10 @@ button.eic-numero[aria-pressed="true"] { border-color: var(--scelta-bordo); back
   .eic-workspace-card:hover { border-color: #cbd5e1; }
 }
 
+/* Cambiando scheda il contenuto cambia e basta: niente dissolvenza (richiesta dell'utente, 23/12/2026). */
+.eic-workspace [role="tabpanel"] { animation: none; }
+
 @media (prefers-reduced-motion: reduce) {
-  .eic-workspace [role="tabpanel"],
   .eic-workspace-dialog { animation: none !important; }
   .eic-workspace-tab { transition: none; }
 }

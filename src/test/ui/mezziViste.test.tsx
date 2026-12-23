@@ -77,7 +77,7 @@ const apri = (cerca = "?per=tipo") =>
   render(
     <MemoryRouter initialEntries={[`/azienda/mezzi${cerca}`]}>
       <Routes>
-        <Route path="/azienda/mezzi" element={<><MezziList incorporata /><Indirizzo /></>} />
+        <Route path="/azienda/mezzi" element={<><MezziList /><Indirizzo /></>} />
       </Routes>
     </MemoryRouter>,
   );

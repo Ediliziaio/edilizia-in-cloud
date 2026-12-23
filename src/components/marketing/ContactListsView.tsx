@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Plus, MoreHorizontal, Pencil, Trash2, Users, List, ArrowLeft, Search, UserPlus, UserMinus, X, RefreshCw } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2, Users, List, ArrowLeft, Search, UserPlus, UserMinus, X, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { filtriRicercaContatti } from "@/lib/ricerca/ricercaContatti";
@@ -20,7 +20,12 @@ import { toast } from "sonner";
 import { CreateListDialog } from "./CreateListDialog";
 import type { ContactFilters } from "./ContactFiltersSheet";
 import { countActiveContactFilters } from "./ContactFiltersSheet";
-import { RigaMobile } from "@/components/mobile/FiltriMobile";
+import { KpiMobili, RigaMobile } from "@/components/mobile/FiltriMobile";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Quanti iscritti mostrare per pagina nel dettaglio di una lista. */
@@ -181,6 +186,7 @@ async function assertContactsBelongToCompany(contactIds: string[], companyId: st
 
 export function ContactListsView({ onApplyDynamic }: { onApplyDynamic?: (filters: ContactFilters) => void } = {}) {
   const t = useT();
+  const telefono = useIsMobile(640);
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
@@ -352,26 +358,28 @@ export function ContactListsView({ onApplyDynamic }: { onApplyDynamic?: (filters
 
   // Lists grid view
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Mobile no: creare e riallineare le liste è lavoro da scrivania. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 max-sm:hidden">
-        <p className="text-sm text-muted-foreground">
-          {listeAutomatiche > 0
-            ? t(lists.length === 1 ? "{n} lista, di cui {listeAutomatiche} che si aggiornano da sole" : "{n} liste, di cui {listeAutomatiche} che si aggiornano da sole", { n: lists.length, listeAutomatiche })
-            : t(lists.length === 1 ? "{n} lista" : "{n} liste", { n: lists.length })}
-        </p>
-        <div className="flex items-center gap-2">
-          {listeAutomatiche > 0 && (
-            <Button size="sm" variant="outline" disabled={riallinea.isPending} onClick={() => riallinea.mutate()}>
-              <RefreshCw className={`h-4 w-4 mr-1 ${riallinea.isPending ? "animate-spin" : ""}`} />
-              {riallinea.isPending ? t("Sto aggiornando…") : t("Aggiorna adesso")}
-            </Button>
-          )}
-          <Button size="sm" onClick={() => { setEditingList(null); setDialogOpen(true); }}>
-            <Plus className="h-4 w-4 mr-1" /> {t("Nuova Lista")}
+      <ComandiPagina
+        azioni={listeAutomatiche > 0 ? (
+          <Button size="sm" variant="outline" className={`${BOTTONE_SECONDARIO} max-sm:hidden`} disabled={riallinea.isPending} onClick={() => riallinea.mutate()}>
+            <RefreshCw className={riallinea.isPending ? "animate-spin" : undefined} />
+            {riallinea.isPending ? t("Sto aggiornando…") : t("Aggiorna adesso")}
           </Button>
-        </div>
-      </div>
+        ) : undefined}
+        nuovo={telefono ? undefined : { etichetta: t("Nuova Lista"), onClick: () => { setEditingList(null); setDialogOpen(true); } }}
+      />
+      {telefono ? (
+        <KpiMobili voci={[
+          { label: t("Liste"), valore: lists.length, tono: "text-[color:var(--blu)]" },
+          { label: t("Automatiche"), valore: listeAutomatiche, tono: "text-[color:var(--blu)]" },
+        ]} />
+      ) : (
+        <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={List}>
+          <OperationalSummaryMetric label={t("Liste")} value={lists.length} tone="blue" icon={List} isLoading={isLoading} />
+          <OperationalSummaryMetric label={t("Automatiche")} hint={t("Si aggiorna da sola")} value={listeAutomatiche} tone="blue" icon={RefreshCw} isLoading={isLoading} />
+        </OperationalSummary>
+      )}
 
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground">{t("Caricamento...")}</div>
@@ -379,9 +387,6 @@ export function ContactListsView({ onApplyDynamic }: { onApplyDynamic?: (filters
         <div className="text-center py-16 space-y-3 max-sm:py-8">
           <List className="h-12 w-12 mx-auto text-muted-foreground/40 max-sm:hidden" />
           <p className="text-muted-foreground max-sm:text-[13px]">{t("Nessuna lista creata")}</p>
-          <Button variant="outline" className="max-sm:hidden" onClick={() => { setEditingList(null); setDialogOpen(true); }}>
-            <Plus className="h-4 w-4 mr-1" /> {t("Crea la tua prima lista")}
-          </Button>
         </div>
       ) : (
         <>
@@ -592,44 +597,27 @@ function ListDetailView({
   const allSelected = filtered.length > 0 && filtered.every(m => selectedMemberIds.has(m.contact_id));
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={onBack}>
+    <div className="space-y-3">
+      <ComandiPagina nuovo={regola ? undefined : { etichetta: t("Aggiungi contatti"), breve: t("Aggiungi"), onClick: () => setAddDialogOpen(true) }} />
+      <BarraElenco
+        label={t("Cerca nella lista...")}
+        destra={<span className="flex h-8 items-center whitespace-nowrap text-xs text-muted-foreground">{t("{totale} contatti", { totale: totale.toLocaleString(intlCampo()) })}</span>}
+        sotto={(listDescription || regola) ? (
+          <div className="space-y-0.5 text-xs text-muted-foreground">
+            {listDescription && <p>{listDescription}</p>}
+            {regola && <p><strong>{t("Questa lista si aggiorna da sola")}</strong> · {t("{regola}. I contatti entrano ed escono appena cambiano, quindi qui non si aggiunge e non si toglie nessuno a mano: al primo aggiornamento tornerebbe come prima.", { regola: String(descriviRegola(regola) ?? "") })}</p>}
+          </div>
+        ) : undefined}
+      >
+        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={t("Indietro")} onClick={onBack}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <div className="flex-1 min-w-0">
-          <h2 className="text-lg font-semibold truncate">{listName}</h2>
-          {listDescription && <p className="text-sm text-muted-foreground">{listDescription}</p>}
+        <h2 className="flex min-h-8 min-w-0 items-center text-sm font-semibold"><span className="truncate">{listName}</span></h2>
+        <div className={RICERCA_ELENCO}>
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder={t("Cerca nella lista...")} className="h-8 w-full pl-8 text-xs" value={memberSearch} onChange={(e) => setMemberSearch(e.target.value)} />
         </div>
-        <Badge variant="secondary">{t("{totale} contatti", { totale: totale.toLocaleString(intlCampo()) })}</Badge>
-        {!regola && (
-          <Button size="sm" onClick={() => setAddDialogOpen(true)}>
-            <UserPlus className="h-4 w-4 mr-1" /> {t("Aggiungi contatti")}
-          </Button>
-        )}
-      </div>
-
-      {regola && (
-        <div className="flex items-start gap-2 rounded-lg border bg-muted/40 px-4 py-3 text-sm">
-          <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-          <div className="min-w-0">
-            <p className="font-medium">{t("Questa lista si aggiorna da sola")}</p>
-            <p className="text-muted-foreground">{t("{regola}. I contatti entrano ed escono appena cambiano, quindi qui non si aggiunge e non si toglie nessuno a mano: al primo aggiornamento tornerebbe come prima.", { regola: String(descriviRegola(regola) ?? "") })}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Search */}
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder={t("Cerca nella lista...")}
-          className="pl-9"
-          value={memberSearch}
-          onChange={(e) => setMemberSearch(e.target.value)}
-        />
-      </div>
+      </BarraElenco>
 
       {/* Bulk actions */}
       {selectedMemberIds.size > 0 && !regola && (

@@ -5,7 +5,8 @@
  * cantiere e cosa, e i totali per materiale. Filtri per cantiere, persona e periodo. È la vista «Ritiri dal
  * cantiere» di Magazzino → Movimenti (prima un riquadro da aprire in cima a ogni pagina del magazzino).
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
 import { useQuery } from "@tanstack/react-query";
 import { format, subDays } from "date-fns";
 import { it } from "date-fns/locale";
@@ -27,7 +28,8 @@ const PERIODI = [{ giorni: 7, label: "7 giorni" }, { giorni: 30, label: "30 gior
 
 const nf = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2 });
 
-export function RitiriDalCantiere() {
+/** `sottoViste`: Registro | Ritiri dal cantiere, a destra nella barra. */
+export function RitiriDalCantiere({ sottoViste }: { sottoViste?: ReactNode }) {
   const { effectiveCompany, profile } = useAuth();
   const companyId = effectiveCompany?.id ?? profile?.company_id ?? null;
   const [giorni, setGiorni] = useState<number>(30);
@@ -68,12 +70,11 @@ export function RitiriDalCantiere() {
 
   // 26/11/2026: non più un riquadro da aprire in cima a ogni pagina del magazzino, ma una vista di
   // «Movimenti» (Registro · Ritiri dal cantiere). Barra come le altre schede, un ritiro per riga.
-  const scelta = "border-orange-200 bg-orange-50 text-orange-700";
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-3">
+      <BarraElenco label="Ritiri dal cantiere" destra={sottoViste}>
         <Select value={cantiere || "tutti"} onValueChange={(v) => setCantiere(v === "tutti" ? "" : v)}>
-          <SelectTrigger aria-label="Cantiere" className="h-8 w-[220px] text-xs"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Cantiere" className="h-8 w-[200px] text-xs"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="tutti">Tutti i cantieri</SelectItem>
             {[...(dati.data?.cantieri ?? new Map<string, string>()).entries()].map(([id, nome]) => <SelectItem key={id} value={id}>{nome}</SelectItem>)}
@@ -92,18 +93,11 @@ export function RitiriDalCantiere() {
             {PERIODI.map(p => <SelectItem key={p.giorni} value={String(p.giorni)}>Ultimi {p.label}</SelectItem>)}
           </SelectContent>
         </Select>
-        <div className="flex gap-1" role="radiogroup" aria-label="Vista">
-          {(["elenco", "totali"] as const).map(v => (
-            <Button key={v} type="button" size="sm" variant="outline" role="radio" aria-checked={vista === v}
-              className={`h-8 px-2.5 text-xs ${vista === v ? scelta : ""}`} onClick={() => setVista(v)}>
-              {v === "elenco" ? "Elenco" : "Totali per materiale"}
-            </Button>
-          ))}
-        </div>
-        <span className="ms-auto text-xs text-muted-foreground tabular-nums">
+        <VisteElenco label="Mostra" valore={vista} onCambia={setVista} viste={[{ id: "elenco", nome: "Elenco" }, { id: "totali", nome: "Totali per materiale" }]} />
+        <span className="text-xs text-muted-foreground tabular-nums">
           {dati.isSuccess ? `${ritiri.length} ${ritiri.length === 1 ? "ritiro" : "ritiri"}` : ""}
         </span>
-      </div>
+      </BarraElenco>
 
       {dati.isLoading && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Carico i ritiri…</p>}
       {dati.isError && <p role="alert" className="text-sm text-destructive">Non riesco a caricare i ritiri. <Button variant="link" className="h-auto p-0" onClick={() => void dati.refetch()}>Riprova</Button></p>}

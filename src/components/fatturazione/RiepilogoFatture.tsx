@@ -11,14 +11,16 @@
  * nativi e importate insieme, come l'elenco. Nessuna query in più, salvo l'anno
  * prima per la variazione, e solo da tablet in su.
  *
- * Sul telefono tre numeri.
+ * Sul telefono tre numeri, in pillole.
  */
 import { useMemo, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { FileText } from "lucide-react";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import { formatCurrency } from "@/lib/formatters";
 import type { MonthSummary } from "@/hooks/billing/useMonthlyTimeline";
-import { AnelloPercentuale, Comparsa, PillolaVariazione } from "@/components/charts/grafici/comune";
+import { AnelloPercentuale, PillolaVariazione } from "@/components/charts/grafici/comune";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Il nome del mese nella lingua scelta («Gennaio» in italiano). */
@@ -77,43 +79,8 @@ export const TESTI_RICEVUTE: TestiRiepilogo = {
   totale: "Ricevuto", incassato: "Pagato", daIncassare: "Da pagare", notaIncassato: "di queste fatture", incassatoBuono: false,
 };
 
-const RIGA = "flex min-h-[34px] flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border bg-card px-3 py-1.5";
-
-/** Una voce della riga: etichetta piccola e cifra; la nota nel titolo (o in vista, se chiesto). */
-function Voce({
-  etichetta, valore, cifra, nota, notaInVista, tono = "neutro", extra,
-}: {
-  etichetta: string;
-  valore?: number;
-  cifra?: string;
-  nota?: string;
-  notaInVista?: boolean;
-  tono?: "neutro" | "buono" | "cattivo";
-  extra?: ReactNode;
-}) {
-  const testo = cifra ?? (valore != null ? formatEuroRiquadro(valore) : "—");
-  const pieno = valore != null && cifra == null ? formatCurrency(valore) : undefined;
-  return (
-    <div className="flex min-w-0 items-center gap-1.5" title={[pieno, nota].filter(Boolean).join(" · ") || undefined}>
-      <span className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{etichetta}</span>
-      <span
-        className={cn(
-          "whitespace-nowrap text-[15px] font-bold tabular-nums leading-tight",
-          tono === "buono" && "text-emerald-600 dark:text-emerald-400",
-          tono === "cattivo" && "text-rose-600 dark:text-rose-400",
-          cifra === "…" && "text-muted-foreground",
-        )}
-      >
-        {testo}
-      </span>
-      {extra}
-      {notaInVista && nota && <span className="whitespace-nowrap text-[11px] text-muted-foreground">{nota}</span>}
-    </div>
-  );
-}
-
 export function RiepilogoFatture({
-  mesi, mesiAnnoPrima, meseScelto, isMobile, etichettaDocumenti = "fatture", testi = TESTI_EMESSE, caricamento, etichettaPeriodo,
+  mesi, mesiAnnoPrima, meseScelto, isMobile, etichettaDocumenti = "fatture", testi = TESTI_EMESSE, caricamento, etichettaPeriodo, destra,
 }: {
   mesi: MonthSummary[];
   mesiAnnoPrima?: MonthSummary[];
@@ -125,6 +92,8 @@ export function RiepilogoFatture({
   caricamento?: boolean;
   /** Al posto dell'anno o del mese: i numeri sono di un elenco filtrato («con i filtri», un periodo). */
   etichettaPeriodo?: string;
+  /** In fondo alla riga dei numeri: ciò che resta da controllare. */
+  destra?: ReactNode;
 }) {
   const t = useT();
   const anno = mesi[0]?.year ?? new Date().getFullYear();
@@ -147,86 +116,54 @@ export function RiepilogoFatture({
 
   const vuoto = s.doc === 0 && !mesi.some(m => m.docCount > 0);
 
-  // Finché i numeri non sono arrivati i riquadri ci sono già, con «…» al posto
-  // della cifra: stessa altezza, così quando arrivano l'elenco sotto non si
-  // sposta (23/11/2026, come il lampo blu delle ricevute). Senza caricamento in
-  // corso restano invisibili: un'azienda senza fatture non deve vedere zeri.
-  if (vuoto && caricamento) {
-    if (isMobile) {
-      return (
-        <section aria-label="Numeri delle fatture" aria-busy="true" className="grid grid-cols-3 gap-2">
-          {[testi.totale, testi.incassato, "Scaduto"].map((e, i) => (
-            <Comparsa key={e} indice={i} className="min-w-0 rounded-xl border bg-card px-2.5 py-2">
-              <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{e}</p>
-              <p className="truncate text-sm font-bold tabular-nums text-muted-foreground">…</p>
-            </Comparsa>
-          ))}
-        </section>
-      );
-    }
-    return (
-      <section aria-label="Numeri delle fatture" aria-busy="true" className={RIGA}>
-        {[`${testi.totale} ${nomePeriodo}`, "Imponibile", "IVA", testi.incassato, testi.daIncassare, "Scaduto"].map((e) => (
-          <Voce key={e} etichetta={e} cifra="…" />
-        ))}
-      </section>
-    );
-  }
+  // Finché i numeri non sono arrivati la riga c'è già, coi segnaposto al posto delle cifre: stessa altezza, così
+  // quando arrivano l'elenco sotto non si sposta (23/11/2026). Senza caricamento in corso resta invisibile:
+  // un'azienda senza fatture non deve vedere zeri.
+  const attesa = vuoto && !!caricamento;
 
   // Con un'etichetta propria (elenco filtrato) gli zeri si mostrano: «niente con questi filtri» è un'informazione.
-  if (vuoto && !etichettaPeriodo) return null;
+  if (vuoto && !attesa && !etichettaPeriodo) return null;
 
+  const scaduto = s.scaduto > 0 ? "orange" : "blue";
   // Telefono: solo i tre numeri che contano, su una riga, per non spingere giù l'elenco.
   if (isMobile) {
     return (
-      <section aria-label={t("Numeri delle fatture")} className="grid grid-cols-3 gap-2">
-        {[
-          { e: t(testi.totale), v: s.totale, c: "" },
-          { e: t(testi.incassato), v: s.incassato, c: testi.incassatoBuono ? "text-emerald-600 dark:text-emerald-400" : "" },
-          { e: t("Scaduto"), v: s.scaduto, c: s.scaduto > 0 ? "text-rose-600 dark:text-rose-400" : "" },
-        ].map((n, i) => (
-          <Comparsa key={n.e} indice={i} className="min-w-0 rounded-xl border bg-card px-2.5 py-2">
-            <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{n.e}</p>
-            <p className={cn("truncate text-sm font-bold tabular-nums", n.c)}>{formatEuroRiquadro(n.v)}</p>
-          </Comparsa>
-        ))}
+      <section aria-label={t("Numeri delle fatture")} aria-busy={attesa}>
+        <KpiMobili voci={[
+          { label: t(testi.totale), valore: attesa ? "…" : formatEuroRiquadro(s.totale), tono: "text-[color:var(--blu)]" },
+          { label: t(testi.incassato), valore: attesa ? "…" : formatEuroRiquadro(s.incassato), tono: "text-[color:var(--blu)]" },
+          { label: t("Scaduto"), valore: attesa ? "…" : formatEuroRiquadro(s.scaduto), tono: s.scaduto > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]" },
+        ]} />
       </section>
     );
   }
 
-  // Da tablet in su (25/11/2026): i sei numeri su UNA riga da 34px, non sei riquadri da 76px.
-  // Le note che stavano sotto ogni cifra («senza IVA», «0,2% dell'imponibile»…) restano nel
-  // titolo di ogni voce; il numero delle fatture resta in vista accanto al fatturato.
+  const cifra = (n: number, extra?: ReactNode) => extra
+    ? <span className="inline-flex items-center gap-1.5">{formatEuroRiquadro(n)}{extra}</span>
+    : formatEuroRiquadro(n);
+  const nota = (n: number, testo?: string) => attesa ? undefined : [formatCurrency(n), testo].filter(Boolean).join(" · ");
+  // I sei numeri su una riga (25/11/2026), come in tutte le pagine (23/12/2026). La cifra intera e la nota
+  // («senza IVA», «22% dell'imponibile»…) stanno nel titolo di ogni voce.
   return (
-    <section aria-label={t("Numeri delle fatture")} className={RIGA}>
-      <Voce
-        etichetta={`${t(testi.totale)} ${nomePeriodo}`}
-        valore={s.totale}
-        nota={`${s.doc} ${t(etichettaDocumenti)}`}
-        notaInVista
-        extra={
+    <OperationalSummary compatto fascia label={t("Numeri delle fatture")} title={t("Riepilogo")} icon={FileText} destra={destra}>
+      <OperationalSummaryMetric
+        isLoading={attesa} tone="blue" label={`${t(testi.totale)} ${nomePeriodo}`} hint={nota(s.totale, `${s.doc} ${t(etichettaDocumenti)}`)}
+        value={cifra(s.totale, variazione == null ? undefined : (
           <PillolaVariazione
             pct={variazione}
             titolo={meseScelto ? t("Rispetto allo stesso mese dell'anno prima") : t("Rispetto allo stesso periodo dell'anno prima")}
           />
-        }
+        ))}
       />
-      <Voce etichetta={t("Imponibile")} valore={s.imponibile} nota={t("senza IVA")} />
-      <Voce etichetta="IVA" valore={s.iva} nota={s.imponibile > 0 ? t("{percentuale}% dell'imponibile", { percentuale: ((s.iva / s.imponibile) * 100).toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) }) : undefined} />
-      <Voce
-        etichetta={t(testi.incassato)}
-        valore={s.incassato}
-        tono={testi.incassatoBuono ? "buono" : "neutro"}
-        nota={daIncassareTot > 0 ? `${Math.round(pctIncassato)}% ${t(testi.notaIncassato)}` : t("di queste fatture")}
-        extra={daIncassareTot > 0 ? <AnelloPercentuale pct={pctIncassato} dimensione={16} /> : undefined}
-      />
-      <Voce etichetta={t(testi.daIncassare)} valore={s.daIncassare} nota={t("di queste fatture")} />
-      <Voce
-        etichetta={t("Scaduto")}
-        valore={s.scaduto}
-        tono={s.scaduto > 0 ? "cattivo" : "neutro"}
-        nota={s.scaduto > 0 ? t("oltre la scadenza") : t("niente in ritardo")}
-      />
-    </section>
+      <OperationalSummaryMetric isLoading={attesa} tone="blue" label={t("Imponibile")} value={cifra(s.imponibile)} hint={nota(s.imponibile, t("senza IVA"))} />
+      <OperationalSummaryMetric isLoading={attesa} tone="blue" label="IVA" value={cifra(s.iva)}
+        hint={nota(s.iva, s.imponibile > 0 ? t("{percentuale}% dell'imponibile", { percentuale: ((s.iva / s.imponibile) * 100).toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) }) : undefined)} />
+      <OperationalSummaryMetric isLoading={attesa} tone="blue" label={t(testi.incassato)}
+        value={cifra(s.incassato, daIncassareTot > 0 ? <AnelloPercentuale pct={pctIncassato} dimensione={16} /> : undefined)}
+        hint={nota(s.incassato, daIncassareTot > 0 ? `${Math.round(pctIncassato)}% ${t(testi.notaIncassato)}` : t("di queste fatture"))} />
+      <OperationalSummaryMetric isLoading={attesa} tone="blue" label={t(testi.daIncassare)} value={cifra(s.daIncassare)} hint={nota(s.daIncassare, t("di queste fatture"))} />
+      <OperationalSummaryMetric isLoading={attesa} tone={scaduto} label={t("Scaduto")} value={cifra(s.scaduto)}
+        hint={nota(s.scaduto, s.scaduto > 0 ? t("oltre la scadenza") : t("niente in ritardo"))} />
+    </OperationalSummary>
   );
 }

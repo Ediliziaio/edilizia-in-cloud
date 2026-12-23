@@ -12,17 +12,20 @@
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
-import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { COLORI_GRAFICO, Comparsa, PillolaVariazione, StatGrafico, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, idSvg } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { useProcurementAnalysis } from "@/hooks/useProcurementAnalysis";
 import { usePermissions } from "@/hooks/usePermissions";
-import { PageHeader } from "@/components/shared/PageHeader";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { OperationalHelp } from "@/components/orders/OperationalHelp";
+import { BarraElenco, ColonneInBarra, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
 import { FattureDaSistemare } from "@/components/fatturazione/FattureDaSistemare";
 import { MisuraAcquisti } from "@/components/acquisti/MisuraAcquisti";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +34,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
 import { formatCurrency, formatCurrencyCompact, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import {
@@ -47,14 +49,20 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  BarChart3,
+  Building2,
   CalendarClock,
   Check,
   ChevronsUpDown,
+  LayoutDashboard,
+  ListChecks,
   PiggyBank,
-  Receipt,
   RefreshCw,
-  ShoppingCart,
+  Search,
+  Tags,
+  Truck,
   X,
+  Zap,
 } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { useGraficiRicordati } from "@/hooks/useGraficiRicordati";
@@ -65,6 +73,19 @@ const eur0 = (v: number) =>
 
 const SCHEDE = ["panoramica", "fornitori", "commesse", "prezzi", "scadenze", "da-sistemare", "automazioni"] as const;
 type Scheda = (typeof SCHEDE)[number];
+
+const NOMI_SCHEDE = {
+  panoramica: ["Panoramica", LayoutDashboard],
+  fornitori: ["Fornitori", Truck],
+  commesse: ["Commesse", Building2],
+  prezzi: ["Prezzi", Tags],
+  scadenze: ["Scadenze", CalendarClock],
+  "da-sistemare": ["Da sistemare", ListChecks],
+  automazioni: ["Automazioni", Zap],
+} as const;
+
+/** Schede che leggono gli stessi numeri e gli stessi filtri: la testa della pagina resta identica. */
+const CON_FILTRI: readonly Scheda[] = ["panoramica", "fornitori", "commesse", "scadenze"];
 
 const PERIODI: Array<{ id: SceltaPeriodo; label: string }> = [
   { id: "anno", label: "Anno in corso" },
@@ -92,7 +113,7 @@ function Errore({ onRiprova }: { onRiprova: () => void }) {
 
 function Vuoto({ titolo, guida }: { titolo: string; guida: string }) {
   return (
-    <div className="rounded-lg border border-dashed px-4 py-8 text-center">
+    <div data-vuoto className="rounded-lg border border-dashed px-4 py-8 text-center">
       <p className="text-sm font-medium">{titolo}</p>
       <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">{guida}</p>
     </div>
@@ -101,7 +122,7 @@ function Vuoto({ titolo, guida }: { titolo: string; guida: string }) {
 
 function Sezione({ titolo, destra, children, className }: { titolo: string; destra?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-xl border bg-card", className)}>
+    <section className={cn("min-w-0 rounded-xl border bg-card", className)}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
         <h2 className="text-sm font-semibold">{titolo}</h2>
         {destra}
@@ -109,6 +130,11 @@ function Sezione({ titolo, destra, children, className }: { titolo: string; dest
       <div className="p-3 sm:p-4">{children}</div>
     </section>
   );
+}
+
+/** L'elenco di una scheda: il titolo sta già nella scheda, qui comincia la tabella. */
+function Elenco({ children }: { children: React.ReactNode }) {
+  return <section className="min-w-0 overflow-hidden rounded-xl border bg-card p-3 sm:p-0 [&_[data-vuoto]]:sm:m-4">{children}</section>;
 }
 
 /** Tabella che scorre dentro il suo riquadro (mai la pagina) sul telefono. */
@@ -144,7 +170,7 @@ function SceltaConRicerca({
   return (
     <Popover open={aperto} onOpenChange={setAperto}>
       <PopoverTrigger asChild>
-        <Button variant="outline" role="combobox" aria-expanded={aperto} className="h-8 w-full justify-between text-xs font-normal sm:w-[200px]">
+        <Button variant="outline" role="combobox" aria-expanded={aperto} className="h-8 w-full justify-between text-xs font-normal sm:w-auto sm:max-w-[200px]">
           <span className={cn("truncate", !scelta && "text-muted-foreground")}>{scelta ?? tutti}</span>
           <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" />
         </Button>
@@ -453,11 +479,10 @@ function inOrdine(chiavi: string[], celle: Record<string, ReactNode>) {
   return chiavi.map((k) => <Fragment key={k}>{celle[k]}</Fragment>);
 }
 
-function TabellaFornitori({ righe, compatta = false }: { righe: FornitoreAnalisi[]; compatta?: boolean }) {
+function TabellaFornitori({ righe, compatta = false, cerca = "", postoColonne }: { righe: FornitoreAnalisi[]; compatta?: boolean; cerca?: string; postoColonne?: HTMLElement | null }) {
   const tr = useT();
   const navigate = useNavigate();
   const [ordine, setOrdine] = useState<{ col: Colonna; giu: boolean }>({ col: "ordinato", giu: true });
-  const [cerca, setCerca] = useState("");
   const [tutti, setTutti] = useState(false);
 
   const ordinate = useMemo(() => {
@@ -488,12 +513,7 @@ function TabellaFornitori({ righe, compatta = false }: { righe: FornitoreAnalisi
 
   return (
     <>
-      {!compatta && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={tr("Cerca fornitore o partita IVA")} className="h-9 sm:max-w-xs" />
-          <SceltaColonne colonne={colonneFornitori} compatto />
-        </div>
-      )}
+      {!compatta && <ColonneInBarra colonne={colonneFornitori} posto={postoColonne ?? null} />}
       <Scorre>
         <Table className="min-w-[640px] [&_td]:px-3 [&_th]:px-3">
           <TableHeader>
@@ -540,7 +560,7 @@ function TabellaFornitori({ righe, compatta = false }: { righe: FornitoreAnalisi
         </Table>
       </Scorre>
       {!compatta && ordinate.length > 10 && (
-        <Button variant="ghost" size="sm" className="mt-2" onClick={() => setTutti((t) => !t)}>
+        <Button variant="ghost" size="sm" className="m-2" onClick={() => setTutti((t) => !t)}>
           {tutti ? tr("Mostra solo i primi 10") : tr("Mostra tutti ({n})", { n: ordinate.length })}
         </Button>
       )}
@@ -564,7 +584,7 @@ function TabellaCommesse({ dati, compatta = false }: { dati: AnalisiAcquistiDati
         </TableHeader>
         <TableBody>
           {righe.map((c) => (
-            <TableRow key={c.orderId ?? NESSUNA} className={cn(!c.orderId && "bg-amber-50 dark:bg-amber-950/30")}>
+            <TableRow key={c.orderId ?? NESSUNA}>
               <TableCell className="max-w-[280px]">
                 {c.orderId ? (
                   <Link to={`/azienda/ordini/${c.orderId}`} className="block truncate font-medium hover:underline">
@@ -572,7 +592,7 @@ function TabellaCommesse({ dati, compatta = false }: { dati: AnalisiAcquistiDati
                   </Link>
                 ) : (
                   <>
-                    <span className="block font-medium text-amber-800 dark:text-amber-300">{t("Senza commessa")}</span>
+                    <span className="block font-medium text-orange-700 dark:text-orange-300">{t("Senza commessa")}</span>
                     <span className="block text-[11px] text-muted-foreground">{t("Ordini senza commessa e fatture non collegate a un ordine")}</span>
                   </>
                 )}
@@ -626,6 +646,10 @@ export default function AnalisiAcquisti() {
   const { analisiQuery, anagraficheQuery, prezziQuery, firmaQuery } = useProcurementAnalysis(periodo, filtri);
   const dati = analisiQuery.data?.analisi;
   const t = dati?.totali;
+  // Con una commessa scelta «Senza commessa» non c'entra: si guarda solo quel lavoro.
+  const senzaCommessa = t && !filtri.commessaId ? t.senzaCommessa : 0;
+  const [cercaFornitore, setCercaFornitore] = useState("");
+  const [postoColonne, setPostoColonne] = useState<HTMLElement | null>(null);
   const benchmarks = prezziQuery.data?.benchmarks ?? [];
   const firma = firmaQuery.data ?? null;
 
@@ -660,155 +684,131 @@ export default function AnalisiAcquisti() {
       contenuto(dati)
     );
 
+  const conFiltri = CON_FILTRI.includes(scheda);
+  const apriScadenze = () => imposta({ scheda: "scadenze" });
+  const periodoScelto = (
+    <Select value={sceltaPeriodo} onValueChange={(v) => imposta({ periodo: v === "anno" ? null : v, ...(v === "personalizzato" ? { dal: periodo.dal, al: periodo.al } : { dal: null, al: null }) })}>
+      <SelectTrigger className="h-8 w-auto gap-1 text-xs" aria-label={tr("Periodo")} title={`${formatDateIt(periodo.dal)} – ${formatDateIt(periodo.al)}`}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {PERIODI.map((p) => (
+          <SelectItem key={p.id} value={p.id}>{tr(p.label)}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  const date = sceltaPeriodo === "personalizzato" && (
+    <div className="flex w-full items-center gap-1.5 sm:w-auto">
+      <Input type="date" aria-label={tr("Dal")} value={periodo.dal} onChange={(e) => e.target.value && imposta({ dal: e.target.value })} className="h-8 flex-1 text-xs sm:w-[130px]" />
+      <span className="text-xs text-muted-foreground">→</span>
+      <Input type="date" aria-label={tr("Al")} value={periodo.al} onChange={(e) => e.target.value && imposta({ al: e.target.value })} className="h-8 flex-1 text-xs sm:w-[130px]" />
+    </div>
+  );
+  const azzera = filtriAttivi && (
+    <Button variant="ghost" size="sm" className="h-8 px-2.5 text-xs" onClick={() => imposta({ periodo: null, dal: null, al: null, fornitore: null, commessa: null, categoria: null })}>
+      <X className="mr-1 h-3.5 w-3.5" /> {tr("Azzera filtri")}
+    </Button>
+  );
+  const caricaNumeri = analisiQuery.isLoading || (!t && !analisiQuery.isError);
+
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title={tr("Analisi Acquisti")}
-        description={isMobile ? undefined : tr("Da chi compri, per quale commessa e quanto devi pagare. Importi senza IVA.")}
-        badge={solaLettura ? <Badge variant="secondary" className="font-normal">{tr("Sola lettura")}</Badge> : undefined}
-      />
+    <PaginaAzienda
+      titolo={tr("Analisi Acquisti")}
+      icona={BarChart3}
+      schede={{
+        label: tr("Analisi Acquisti"),
+        voci: SCHEDE.map((id) => ({ id, label: tr(NOMI_SCHEDE[id][0]), icon: NOMI_SCHEDE[id][1] })),
+        scelta: scheda,
+        onCambia: (v) => imposta({ scheda: v === "panoramica" ? null : v }),
+        fitta: true,
+      }}
+      azioni={(solaLettura || (scheda === "panoramica" && !isMobile)) && <>
+        {solaLettura && <Badge variant="secondary" className="font-normal">{tr("Sola lettura")}</Badge>}
+        {scheda === "panoramica" && !isMobile && <BottoneGrafici aperti={graficiAperti} onCambia={setGraficiAperti} />}
+      </>}
+    >
+      {conFiltri && !analisiQuery.isError && (isMobile ? (
+        <KpiMobili voci={[
+          { label: tr("Ordinato"), valore: t ? formatCurrencyCompact(t.ordinato) : "—", tono: "text-[color:var(--blu)]" },
+          { label: tr("Fatturato"), valore: t ? formatCurrencyCompact(t.fatturato) : "—", tono: "text-[color:var(--blu)]" },
+          { label: tr("Scaduto"), valore: t ? formatCurrencyCompact(t.scaduto) : "—", tono: t && t.scaduto > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]", onClick: apriScadenze },
+          { label: tr("In scadenza 30 gg"), valore: t ? formatCurrencyCompact(t.inScadenza30) : "—", tono: "text-[color:var(--blu)]", onClick: apriScadenze },
+          ...(senzaCommessa > 0.5 ? [{ label: tr("Senza commessa"), valore: formatCurrencyCompact(senzaCommessa), tono: "text-orange-700 dark:text-orange-300", onClick: () => imposta({ scheda: "commesse" }) }] : []),
+        ]} />
+      ) : (
+        <OperationalSummary compatto fascia label={tr("Analisi Acquisti")} title={tr("Riepilogo")} icon={BarChart3}
+          note={tr("Da chi compri, per quale commessa e quanto devi pagare. Importi senza IVA.")} destra={periodoScelto}>
+          <OperationalSummaryMetric label={tr("Ordinato")} tone="blue" isLoading={caricaNumeri}
+            value={t ? <>{eur0(t.ordinato)} <PillolaVariazione pct={pctVar(t.ordinato, t.annoPrima.ordinato)} neutra titolo={tr("Rispetto allo stesso periodo dell'anno prima")} /></> : ""}
+            hint={t ? formatVariazione(variazione(t.ordinato, t.annoPrima.ordinato)) ?? tr("{n} ordini", { n: t.numeroOrdini }) : undefined} />
+          <OperationalSummaryMetric label={tr("Fatturato")} tone="blue" isLoading={caricaNumeri}
+            value={t ? <>{eur0(t.fatturato)} <PillolaVariazione pct={pctVar(t.fatturato, t.annoPrima.fatturato)} neutra titolo={tr("Rispetto allo stesso periodo dell'anno prima")} /></> : ""}
+            hint={t ? formatVariazione(variazione(t.fatturato, t.annoPrima.fatturato)) ?? tr("{n} fatture", { n: t.numeroFatture }) : undefined} />
+          <OperationalSummaryMetric label={tr("Scaduto")} tone="orange" isLoading={caricaNumeri} value={t ? eur0(t.scaduto) : ""} onClick={apriScadenze} active={scheda === "scadenze"}
+            hint={!t ? undefined : t.scadutoConteggio > 0 ? tr("{n} rate · IVA compresa", { n: t.scadutoConteggio }) : tr("Nessuna voce scaduta nello scadenzario")} />
+          <OperationalSummaryMetric label={tr("In scadenza 30 gg")} tone="blue" isLoading={caricaNumeri} value={t ? eur0(t.inScadenza30) : ""} onClick={apriScadenze} active={scheda === "scadenze"}
+            hint={!t ? undefined : t.inScadenza30Conteggio > 0 ? tr("{n} rate · IVA compresa", { n: t.inScadenza30Conteggio }) : tr("Nessuna voce nello scadenzario")} />
+          {senzaCommessa > 0.5 && (
+            <OperationalSummaryMetric label={tr("Senza commessa")} tone="orange" value={eur0(senzaCommessa)} onClick={() => imposta({ scheda: "commesse" })} active={scheda === "commesse"}
+              hint={tr("{importo} di acquisti senza commessa: non finiscono nel margine di nessun lavoro.", { importo: formatCurrency(senzaCommessa) })} />
+          )}
+        </OperationalSummary>
+      ))}
 
-      {/* Il confronto prezzi è aziendale: i filtri delle altre schede restano memorizzati. */}
-      {scheda !== "prezzi" && (
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5">
-        <Select value={sceltaPeriodo} onValueChange={(v) => imposta({ periodo: v === "anno" ? null : v, ...(v === "personalizzato" ? { dal: periodo.dal, al: periodo.al } : { dal: null, al: null }) })}>
-          <SelectTrigger className="h-8 w-full text-xs sm:w-[170px]" aria-label={tr("Periodo")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {PERIODI.map((p) => (
-              <SelectItem key={p.id} value={p.id}>{tr(p.label)}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {sceltaPeriodo === "personalizzato" && (
-          <div className="flex w-full items-center gap-1.5 sm:w-auto">
-            <Input type="date" aria-label={tr("Dal")} value={periodo.dal} onChange={(e) => e.target.value && imposta({ dal: e.target.value })} className="h-8 flex-1 text-xs sm:w-[150px]" />
-            <span className="text-xs text-muted-foreground">→</span>
-            <Input type="date" aria-label={tr("Al")} value={periodo.al} onChange={(e) => e.target.value && imposta({ al: e.target.value })} className="h-8 flex-1 text-xs sm:w-[150px]" />
-          </div>
-        )}
-        {/* Da telefono solo il periodo: i filtri fini sono da scrivania. */}
-        <div className="contents max-md:hidden">
-        <SceltaConRicerca
-          valore={filtri.fornitoreId ?? null}
-          onCambia={(v) => imposta({ fornitore: v })}
-          opzioni={opzioniFornitori}
-          tutti={tr("Tutti i fornitori")}
-          segnaposto={tr("Cerca fornitore")}
-        />
-        <SceltaConRicerca
-          valore={filtri.commessaId ?? null}
-          onCambia={(v) => imposta({ commessa: v })}
-          opzioni={opzioniCommesse}
-          tutti={tr("Tutte le commesse")}
-          segnaposto={tr("Cerca commessa o cliente")}
-          extra={{ id: NESSUNA, label: tr("Senza commessa") }}
-        />
-        </div>
-        {categorie.length > 0 && (
-          <Select value={filtri.categoria ?? "__tutte"} onValueChange={(v) => imposta({ categoria: v === "__tutte" ? null : v })}>
-            <SelectTrigger className="h-8 w-full text-xs max-md:hidden sm:w-[170px]" aria-label={tr("Categoria")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__tutte">{tr("Tutte le categorie")}</SelectItem>
-              {categorie.map((c) => (
-                <SelectItem key={c} value={c}>{c}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        {filtriAttivi && (
-          <Button variant="ghost" size="sm" className="h-8 px-2.5 text-xs" onClick={() => imposta({ periodo: null, dal: null, al: null, fornitore: null, commessa: null, categoria: null })}>
-            <X className="mr-1 h-3.5 w-3.5" /> {tr("Azzera filtri")}
-          </Button>
-        )}
-        <span className="ml-auto hidden text-xs text-muted-foreground lg:inline">
-          {formatDateIt(periodo.dal)} – {formatDateIt(periodo.al)}
-        </span>
-      </div>
-      )}
-
-      <Tabs value={scheda} onValueChange={(v) => imposta({ scheda: v === "panoramica" ? null : v })}>
-        <div className="flex items-center gap-2">
-        <TabsList className="h-auto w-full justify-start overflow-x-auto sm:w-auto [&::-webkit-scrollbar]:hidden">
-          <TabsTrigger value="panoramica">{tr("Panoramica")}</TabsTrigger>
-          <TabsTrigger value="fornitori">{tr("Fornitori")}</TabsTrigger>
-          <TabsTrigger value="commesse">{tr("Commesse")}</TabsTrigger>
-          <TabsTrigger value="prezzi">{tr("Prezzi")}</TabsTrigger>
-          <TabsTrigger value="scadenze">
-            {tr("Scadenze")}
-            {t && t.scadutoConteggio > 0 && <span className="ml-1.5 rounded-full bg-red-600 px-1.5 text-[10px] font-semibold text-white">{t.scadutoConteggio}</span>}
-          </TabsTrigger>
-          <TabsTrigger value="da-sistemare">Da sistemare</TabsTrigger>
-          <TabsTrigger value="automazioni">{tr("Automazioni")}</TabsTrigger>
-        </TabsList>
-        {scheda === "panoramica" && !isMobile && <BottoneGrafici aperti={graficiAperti} onCambia={setGraficiAperti} className="ml-auto" />}
-        </div>
+      {/* Da telefono solo il periodo: i filtri fini sono da scrivania. */}
+      {conFiltri && (isMobile ? (
+        <div className="flex flex-wrap items-center gap-2">{periodoScelto}{azzera}{date}</div>
+      ) : (
+        <BarraElenco label={tr("Filtri")} destra={<>
+          {scheda === "scadenze" && <OperationalHelp>{tr("Questa vista include le voci dello scadenzario. Le rate delle fatture ricevute non ancora riportate qui vanno verificate in «Fatture e debiti» del fornitore.")}</OperationalHelp>}
+          {scheda === "fornitori" && <span ref={setPostoColonne} className="contents" />}
+        </>}>
+          {scheda === "fornitori" && (
+            <div className={RICERCA_ELENCO}>
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input value={cercaFornitore} onChange={(e) => setCercaFornitore(e.target.value)} placeholder={tr("Cerca fornitore o partita IVA")} aria-label={tr("Cerca fornitore o partita IVA")} className="h-8 pl-8 text-xs" />
+            </div>
+          )}
+          {date}
+          <SceltaConRicerca
+            valore={filtri.fornitoreId ?? null}
+            onCambia={(v) => imposta({ fornitore: v })}
+            opzioni={opzioniFornitori}
+            tutti={tr("Tutti i fornitori")}
+            segnaposto={tr("Cerca fornitore")}
+          />
+          <SceltaConRicerca
+            valore={filtri.commessaId ?? null}
+            onCambia={(v) => imposta({ commessa: v })}
+            opzioni={opzioniCommesse}
+            tutti={tr("Tutte le commesse")}
+            segnaposto={tr("Cerca commessa o cliente")}
+            extra={{ id: NESSUNA, label: tr("Senza commessa") }}
+          />
+          {categorie.length > 0 && (
+            <Select value={filtri.categoria ?? "__tutte"} onValueChange={(v) => imposta({ categoria: v === "__tutte" ? null : v })}>
+              <SelectTrigger className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs" aria-label={tr("Categoria")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__tutte">{tr("Tutte le categorie")}</SelectItem>
+                {categorie.map((c) => (
+                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {azzera}
+        </BarraElenco>
+      ))}
 
         {/* ── Panoramica ── */}
-        <TabsContent value="panoramica" className="mt-3 space-y-3">
-          {analisiQuery.isError ? (
-            <Errore onRiprova={() => analisiQuery.refetch()} />
-          ) : (
-            <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-              {analisiQuery.isLoading || !t ? (
-                Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[62px] rounded-xl" />)
-              ) : (
-                <>
-                  <RiquadroNumero
-                    label={tr("Ordinato")}
-                    value={<>{eur0(t.ordinato)} <PillolaVariazione pct={pctVar(t.ordinato, t.annoPrima.ordinato)} neutra titolo={tr("Rispetto allo stesso periodo dell'anno prima")} /></>}
-                    hint={formatVariazione(variazione(t.ordinato, t.annoPrima.ordinato)) ?? tr("{n} ordini", { n: t.numeroOrdini })}
-                    icon={ShoppingCart}
-                  />
-                  <RiquadroNumero
-                    label={tr("Fatturato")}
-                    value={<>{eur0(t.fatturato)} <PillolaVariazione pct={pctVar(t.fatturato, t.annoPrima.fatturato)} neutra titolo={tr("Rispetto allo stesso periodo dell'anno prima")} /></>}
-                    hint={formatVariazione(variazione(t.fatturato, t.annoPrima.fatturato)) ?? tr("{n} fatture", { n: t.numeroFatture })}
-                    icon={Receipt}
-                  />
-                  <RiquadroNumero
-                    label={tr("Scaduto")}
-                    value={eur0(t.scaduto)}
-                    hint={t.scadutoConteggio > 0 ? tr("{n} rate · IVA compresa", { n: t.scadutoConteggio }) : tr("Nessuna voce scaduta nello scadenzario")}
-                    icon={AlertTriangle}
-                    attenzione={t.scaduto > 0}
-                    onClick={() => imposta({ scheda: "scadenze" })}
-                  />
-                  <RiquadroNumero
-                    label={tr("In scadenza 30 gg")}
-                    value={eur0(t.inScadenza30)}
-                    hint={t.inScadenza30Conteggio > 0 ? tr("{n} rate · IVA compresa", { n: t.inScadenza30Conteggio }) : tr("Nessuna voce nello scadenzario")}
-                    icon={CalendarClock}
-                    attenzione={t.inScadenza30 > 0}
-                    onClick={() => imposta({ scheda: "scadenze" })}
-                  />
-                </>
-              )}
-            </div>
-          )}
-
-          {t && t.senzaCommessa > 0.5 && !filtri.commessaId && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950/30">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-              <span className="flex-1">
-                {tr("{importo} di acquisti senza commessa: non finiscono nel margine di nessun lavoro.", { importo: formatCurrency(t.senzaCommessa) })}
-              </span>
-              <Button size="sm" variant="outline" onClick={() => imposta({ scheda: "commesse" })}>{tr("Vedi")}</Button>
-            </div>
-          )}
-
-          {firma && (
-            <p className="text-sm text-muted-foreground">
-              {tr(firma.base === "firma" ? "Dalla firma del preventivo al primo ordine d'acquisto passano in media {giorni} giorni (su {n} commesse degli ultimi 12 mesi)." : "Dalla creazione della commessa al primo ordine d'acquisto passano in media {giorni} giorni (su {n} commesse degli ultimi 12 mesi).", { giorni: firma.mediaGiorni, n: firma.commesse })}
-              {firma.mediaGiorni > 7 && ` ${tr("Ogni giorno di attesa è materiale che arriva tardi e cantiere fermo.")}`}
-            </p>
-          )}
+        <TabsContent value="panoramica" className="mt-0 space-y-3">
+          {analisiQuery.isError && <Errore onRiprova={() => analisiQuery.refetch()} />}
 
           {/* 25/11/2026: prima le tabelle, poi i grafici (col bottone «Grafici»). */}
-          <div className="grid gap-3 lg:grid-cols-2">
+          {!analisiQuery.isError && <div className="grid gap-3 lg:grid-cols-2">
             <Sezione titolo={tr("Primi 5 fornitori")} destra={<Button variant="link" size="sm" className="h-auto p-0" onClick={() => imposta({ scheda: "fornitori" })}>{tr("Tutti")}</Button>}>
               {caricaAnalisi((d) =>
                 d.fornitori.length === 0 ? (
@@ -827,12 +827,19 @@ export default function AnalisiAcquisti() {
                 ),
               )}
             </Sezione>
-          </div>
+          </div>}
+
+          {firma && (
+            <p className="text-xs text-muted-foreground">
+              {tr(firma.base === "firma" ? "Dalla firma del preventivo al primo ordine d'acquisto passano in media {giorni} giorni (su {n} commesse degli ultimi 12 mesi)." : "Dalla creazione della commessa al primo ordine d'acquisto passano in media {giorni} giorni (su {n} commesse degli ultimi 12 mesi).", { giorni: firma.mediaGiorni, n: firma.commesse })}
+              {firma.mediaGiorni > 7 && ` ${tr("Ogni giorno di attesa è materiale che arriva tardi e cantiere fermo.")}`}
+            </p>
+          )}
 
           {/* Spesa mese per mese grande, accanto il riquadro scuro di quanto c'è da pagare.
               Sul telefono restano tutti e due, come prima; da computer col bottone «Grafici». */}
           {(graficiAperti || isMobile) && (
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
             <Comparsa indice={0} className="min-w-0">{caricaAnalisi((d) => <GraficoMesi dati={d} />, "h-72")}</Comparsa>
             {t && (
               <Comparsa indice={1}>
@@ -845,21 +852,21 @@ export default function AnalisiAcquisti() {
         </TabsContent>
 
         {/* ── Fornitori ── */}
-        <TabsContent value="fornitori" className="mt-4">
-          <Sezione titolo={tr("Fornitori (senza IVA)")} destra={<span className="text-xs text-muted-foreground">{tr("Clicca un fornitore per aprire la sua scheda")}</span>}>
+        <TabsContent value="fornitori" className="mt-0">
+          <Elenco>
             {caricaAnalisi((d) =>
               d.fornitori.length === 0 ? (
                 <Vuoto titolo={tr("Nessun fornitore nel periodo")} guida={tr("Prova un periodo più lungo, oppure crea un ordine d'acquisto o importa le fatture ricevute.")} />
               ) : (
-                <TabellaFornitori righe={d.fornitori} />
+                <TabellaFornitori righe={d.fornitori} cerca={cercaFornitore} postoColonne={postoColonne} />
               ),
             )}
-          </Sezione>
+          </Elenco>
         </TabsContent>
 
         {/* ── Commesse ── */}
-        <TabsContent value="commesse" className="mt-4">
-          <Sezione titolo={tr("Spesa per commessa (senza IVA)")}>
+        <TabsContent value="commesse" className="mt-0">
+          <Elenco>
             {caricaAnalisi((d) =>
               d.commesse.length === 0 ? (
                 <Vuoto titolo={tr("Nessun acquisto nel periodo")} guida={tr("Gli ordini d'acquisto collegati a una commessa compaiono qui, con quelli senza commessa in cima.")} />
@@ -867,25 +874,24 @@ export default function AnalisiAcquisti() {
                 <TabellaCommesse dati={d} />
               ),
             )}
-          </Sezione>
+          </Elenco>
         </TabsContent>
 
         {/* ── Prezzi ── */}
-        <TabsContent value="prezzi" className="mt-4">
-          <Sezione
-            titolo={tr("Confronto prezzi dello stesso articolo")}
-            destra={
-              prezziQuery.data && prezziQuery.data.totalSaving > 0 ? (
-                <span className="flex items-center gap-1.5 text-sm">
-                  <PiggyBank className="h-4 w-4 text-emerald-600" />
-                  {tr("Risparmio potenziale")} <strong className="tabular-nums text-emerald-700 dark:text-emerald-400">{eur0(prezziQuery.data.totalSaving)}</strong>
-                </span>
-              ) : undefined
-            }
-          >
-            <p className="mb-3 text-xs text-muted-foreground">
-              {tr("Risparmio potenziale: quanto avresti risparmiato se avessi pagato il prezzo migliore degli ultimi 12 mesi. Prezzi netti di sconto, stesso articolo e stessa unità di misura; le voci «a corpo» e le righe generiche non entrano. Confronto aziendale sugli ultimi 12 mesi: i filtri periodo, commessa, fornitore e categoria delle altre schede non si applicano. Il risparmio mostrato riguarda l’intera azienda.")}
-            </p>
+        <TabsContent value="prezzi" className="mt-0 space-y-3">
+          {prezziQuery.data && (isMobile ? (
+            <KpiMobili voci={[
+              { label: tr("Articoli"), valore: benchmarks.length, tono: "text-[color:var(--blu)]" },
+              { label: tr("Risparmio potenziale"), valore: eur0(prezziQuery.data.totalSaving), tono: "text-[color:var(--blu)]" },
+            ]} />
+          ) : (
+            <OperationalSummary compatto fascia label={tr("Confronto prezzi dello stesso articolo")} title={tr("Riepilogo")} icon={PiggyBank}
+              destra={<OperationalHelp>{tr("Risparmio potenziale: quanto avresti risparmiato se avessi pagato il prezzo migliore degli ultimi 12 mesi. Prezzi netti di sconto, stesso articolo e stessa unità di misura; le voci «a corpo» e le righe generiche non entrano. Confronto aziendale sugli ultimi 12 mesi: i filtri periodo, commessa, fornitore e categoria delle altre schede non si applicano. Il risparmio mostrato riguarda l’intera azienda.")}</OperationalHelp>}>
+              <OperationalSummaryMetric label={tr("Articoli")} value={benchmarks.length} tone="blue" hint={tr("Confronto prezzi dello stesso articolo")} />
+              <OperationalSummaryMetric label={tr("Risparmio potenziale")} value={eur0(prezziQuery.data.totalSaving)} tone="blue" />
+            </OperationalSummary>
+          ))}
+          <Elenco>
             {prezziQuery.isError ? (
               <Errore onRiprova={() => prezziQuery.refetch()} />
             ) : prezziQuery.isLoading ? (
@@ -932,18 +938,12 @@ export default function AnalisiAcquisti() {
                 </Table>
               </Scorre>
             )}
-          </Sezione>
+          </Elenco>
         </TabsContent>
 
         {/* ── Scadenze ── */}
-        <TabsContent value="scadenze" className="mt-4">
-          <Sezione
-            titolo={tr("Scadenzario fornitori (IVA compresa)")}
-            destra={t ? <span className="text-xs text-muted-foreground tabular-nums">{tr("Scaduto {scaduto} · prossimi 30 giorni {inScadenza30}", { scaduto: formatCurrency(t.scaduto), inScadenza30: formatCurrency(t.inScadenza30) })}</span> : undefined}
-          >
-            <p className="mb-3 text-sm text-muted-foreground">
-              {tr("Questa vista include le voci dello scadenzario. Le rate delle fatture ricevute non ancora riportate qui vanno verificate in «Fatture e debiti» del fornitore.")}
-            </p>
+        <TabsContent value="scadenze" className="mt-0">
+          <Elenco>
             {caricaAnalisi((d) =>
               d.scadenze.length === 0 ? (
                 <Vuoto titolo={tr("Nessuna rata scaduta o in scadenza nei prossimi 30 giorni")} guida={tr("Verifica anche le rate in Fatture e debiti del fornitore: potrebbero non essere ancora presenti nello scadenzario.")} />
@@ -984,19 +984,18 @@ export default function AnalisiAcquisti() {
                 </Scorre>
               ),
             )}
-          </Sezione>
+          </Elenco>
         </TabsContent>
 
         {/* ── Fatture da sistemare (23/11/2026) ── */}
-        <TabsContent value="da-sistemare" className="mt-4">
+        <TabsContent value="da-sistemare" className="mt-0 space-y-3">
           {scheda === "da-sistemare" && <FattureDaSistemare />}
         </TabsContent>
 
         {/* ── Automazioni: quanto il ciclo acquisti si chiude da sé (lotto 6, 30/11/2026) ── */}
-        <TabsContent value="automazioni" className="mt-4">
+        <TabsContent value="automazioni" className="mt-0 space-y-3">
           {scheda === "automazioni" && <MisuraAcquisti />}
         </TabsContent>
-      </Tabs>
-    </div>
+    </PaginaAzienda>
   );
 }

@@ -1,3 +1,4 @@
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,12 +37,11 @@ export function CostiSenzaConto({ companyId, anno, conti, puoScrivere = true }: 
   const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
   const costi = conti.filter(c => c.natura === "costo" && c.movimentabile && c.attivo);
   const righe = tutti ? dati.fornitori : dati.fornitori.slice(0, PRIMI);
-  return <details className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-    <summary className="cursor-pointer font-medium">
-      {t("Conto da scegliere: {n} fatture, {importo} registrati come «Acquisto materiali»", { n: dati.fatture, importo: euro(dati.importo) })}
-    </summary>
-    {puoScrivere && <p className="mt-2 text-xs text-muted-foreground">{t("Nessuno ha scelto il conto di queste fatture. Sceglilo per fornitore: prima di salvare vedi quali fatture cambiano.")}</p>}
-    <ul className="mt-2 divide-y">
+  return <>
+    <AvvisoInRiga largo testo={<>{t("Conto da scegliere")} · {t("{n} fatture", { n: dati.fatture })}</>}>
+    <p className="font-semibold">{t("Conto da scegliere: {n} fatture, {importo} registrati come «Acquisto materiali»", { n: dati.fatture, importo: euro(dati.importo) })}</p>
+    {puoScrivere && <p className="text-xs text-muted-foreground">{t("Nessuno ha scelto il conto di queste fatture. Sceglilo per fornitore: prima di salvare vedi quali fatture cambiano.")}</p>}
+    <ul className="divide-y">
       {righe.map(f => <li key={f.fattura_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
         <span className="min-w-0">
           <span className="font-medium">{f.nome || "—"}</span>
@@ -55,7 +55,9 @@ export function CostiSenzaConto({ companyId, anno, conti, puoScrivere = true }: 
     {dati.fornitori.length > PRIMI && <Button variant="link" size="sm" className="px-0" onClick={() => setTutti(v => !v)}>
       {tutti ? t("Mostra meno") : t("Mostra tutti ({n})", { n: dati.fornitori.length })}
     </Button>}
+    </AvvisoInRiga>
+    {/* Fuori dal dettaglio: quando si apre la conferma il dettaglio si chiude, lei resta. */}
     {scelta && <ConfermaContoFattura companyId={companyId} fatturaId={scelta.fattura} conto={scelta.conto} onClose={() => setScelta(null)}
       onSaved={() => { setScelta(null); void lettura.refetch(); }} />}
-  </details>;
+  </>;
 }

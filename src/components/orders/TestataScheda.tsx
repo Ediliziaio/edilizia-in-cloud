@@ -43,7 +43,7 @@ export interface VoceAltre {
   gruppo?: string;
 }
 
-type DatiNuovo = { etichetta: string; onClick: () => void; disabled?: boolean; title?: string };
+type DatiNuovo = { etichetta: string; /** Da telefono, accanto al titolo. */ breve?: string; onClick: () => void; disabled?: boolean; title?: string };
 const sonoDatiNuovo = (n: unknown): n is DatiNuovo => typeof n === "object" && n !== null && !isValidElement(n) && "etichetta" in n;
 
 /** Posto dei comandi quando la testata la disegna già la pagina sopra (`TestataConSezioni`). */
@@ -58,13 +58,31 @@ function TitoloScheda({ titolo, icona: Icona, soloComputer }: { titolo: ReactNod
   </>;
 }
 
+/** Icona e titolo di una pagina a sé (`PaginaAzienda`): gli stessi di Cruscotto e Centralino, visibili anche da telefono. */
+function TitoloPagina({ titolo, icona: Icona }: { titolo: ReactNode; icona?: ElementType }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      {Icona && <span className="eic-workspace-icon eic-icona-pagina"><Icona aria-hidden="true" className="size-5" /></span>}
+      <h1 className="min-w-0 text-xl font-bold leading-tight tracking-tight max-sm:text-lg">{titolo}</h1>
+    </div>
+  );
+}
+
 /**
  * Una scheda divisa in sezioni (Rapportini: Rapportini | Rendiconti | Giornale): titolo e selettore stanno qui e
  * non si muovono; la sezione aperta disegna come sempre la sua `TestataScheda`, che mette solo i comandi a destra.
  */
-export function TestataConSezioni({ titolo, icona, sezioni, children }: { titolo: ReactNode; icona?: ElementType; sezioni?: ReactNode; children: ReactNode }) {
+export function TestataConSezioni({ titolo, icona, sezioni, pagina, children }: { titolo: ReactNode; icona?: ElementType; sezioni?: ReactNode; /** Testata di una pagina a sé: si usa da `PaginaAzienda`. */ pagina?: boolean; children: ReactNode }) {
   const [nodo, setNodo] = useState<HTMLElement | null>(null);
   const posto = useMemo(() => ({ nodo }), [nodo]);
+  if (pagina) return <>
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
+      <TitoloPagina titolo={titolo} icona={icona} />
+      {sezioni && <div className="min-w-0 max-w-full max-sm:order-last max-sm:w-full">{sezioni}</div>}
+      <div ref={setNodo} className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 empty:hidden" />
+    </header>
+    <PostoComandi.Provider value={posto}>{children}</PostoComandi.Provider>
+  </>;
   return <>
     <div className="testata-pagina flex flex-wrap items-center gap-x-2.5 gap-y-2">
       <TitoloScheda titolo={titolo} icona={icona} soloComputer />
@@ -76,7 +94,8 @@ export function TestataConSezioni({ titolo, icona, sezioni, children }: { titolo
 }
 
 export function TestataScheda({ titolo, icona, azioni, altre, nuovo, className, comandiNellePillole }: {
-  titolo: ReactNode;
+  /** Può mancare solo dentro una testata già disegnata dalla pagina (`PaginaAzienda`). */
+  titolo?: ReactNode;
   /** L'icona della scheda, la stessa della barra in alto. */
   icona?: ElementType;
   azioni?: ReactNode;
@@ -119,8 +138,9 @@ export function TestataScheda({ titolo, icona, azioni, altre, nuovo, className, 
           </DropdownMenu>
         )}
         {sonoDatiNuovo(nuovo) ? (
-          <Button size="sm" className={BOTTONE_NUOVO} disabled={nuovo.disabled} title={nuovo.title} onClick={nuovo.onClick}>
-            <Plus className="h-3.5 w-3.5" />{nuovo.etichetta}
+          <Button size="sm" className={BOTTONE_NUOVO} disabled={nuovo.disabled} title={nuovo.title} aria-label={nuovo.breve ? nuovo.etichetta : undefined} onClick={nuovo.onClick}>
+            <Plus className="h-3.5 w-3.5" />
+            {nuovo.breve ? <><span className="sm:hidden">{nuovo.breve}</span><span className="max-sm:hidden">{nuovo.etichetta}</span></> : nuovo.etichetta}
           </Button>
         ) : (nuovo as ReactNode)}
     </>
@@ -128,7 +148,7 @@ export function TestataScheda({ titolo, icona, azioni, altre, nuovo, className, 
   if (ospite) return ospite.nodo ? createPortal(comandi, ospite.nodo) : null;
   return (
     <div className={cn("testata-pagina flex flex-wrap items-center justify-between gap-x-4 gap-y-2", className)}>
-      {icona ? <div className="flex min-w-0 items-center gap-2.5"><TitoloScheda titolo={titolo} icona={icona} /></div> : <TitoloScheda titolo={titolo} />}
+      {icona ? <div className="flex min-w-0 items-center gap-2.5"><TitoloScheda titolo={titolo} icona={icona} /></div> : titolo && <TitoloScheda titolo={titolo} />}
       <div className={cn("flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 max-sm:w-full max-sm:justify-start", comandiNellePillole && "max-lg:hidden")}>
         {comandi}
       </div>

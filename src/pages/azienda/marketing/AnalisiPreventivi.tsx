@@ -3,7 +3,11 @@ import { euroTot } from "@/lib/preventivi/hubAnalisi";
 import { useState, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { ChartColumn, ChevronRight } from "lucide-react";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,7 +43,7 @@ const tempo = (r: RigaAnalisi) =>
     ? (Date.parse(r.viewed_at) - Date.parse(r.sent_at)) / 3600000
     : null;
 const box = "min-w-0 rounded-xl border bg-card p-3";
-const select = "h-9 min-w-0 max-w-full rounded-lg border bg-background px-2 text-xs max-sm:flex-[1_1_45%]";
+const select = "h-8 max-w-full rounded-lg border bg-background px-2 text-xs max-sm:min-w-0 max-sm:flex-1";
 const fuoco = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const APPROVAZIONI: Record<string, string> = {
   not_required: "Normali",
@@ -58,7 +62,7 @@ const STATI: Record<UnifiedStato, [string, string]> = {
   bozza: ["Bozza", "bg-slate-400"],
   in_corso: ["In corso", "bg-blue-500"],
   vinto: ["Vinto", "bg-teal-600"],
-  perso: ["Perso", "bg-rose-500"],
+  perso: ["Perso", "bg-orange-400"],
   altro: ["Altro", "bg-slate-300"],
 };
 const nomeMese = (chiave: string, month: "short" | "long") =>
@@ -219,27 +223,73 @@ function Report({ company, user }: { company: string; user?: string }) {
         />
       ) : (
         <>
-          <Testata filtri={filtri} />
-          <p role="status">{t("Caricamento…")}</p>
+          {/* Stesso posto di quando i numeri arrivano: niente salto. */}
+          <Numeri voci={NUMERI.filter((nome) => canViewMargins || nome !== "Margine mediano").map((nome) => ({ nome, valore: "" }))} inArrivo />
+          <BarraElenco label={t("Filtri")}>{filtri}</BarraElenco>
+          <p role="status" className="px-1 text-sm text-muted-foreground">{t("Caricamento…")}</p>
         </>
       )}
     </div>
   );
 }
 
-function Testata({ filtri, sotto, children }: { filtri?: ReactNode; sotto?: ReactNode; children?: ReactNode }) {
+const NUMERI = ["Preventivi", "Valore vinto", "Tasso conversione", "Valore medio", "Margine mediano", "Sconto medio"];
+type Numero = {
+  nome: string;
+  valore: string;
+  nota?: string;
+  /** Quanto è cambiato rispetto al periodo prima; `bene` manca quando salire o scendere non è né bene né male. */
+  delta?: { su: boolean; testo: string; bene?: boolean } | null;
+  onClick?: () => void;
+};
+
+/** I numeri in una fascia sola, come nelle altre pagine; toccati, aprono l'elenco dei preventivi contati. */
+function Numeri({ voci, inArrivo, destra }: { voci: Numero[]; inArrivo?: boolean; destra?: ReactNode }) {
   const t = useT();
+  const telefono = useIsMobile(640);
+  const freccia = (v: Numero) => (v.delta ? (v.delta.su ? "▲ " : "▼ ") + v.delta.testo : "");
+  if (telefono)
+    return (
+      <KpiMobili
+        coda={destra}
+        voci={voci.map((v) => ({
+          label: [t(v.nome), freccia(v)].filter(Boolean).join(" "),
+          valore: inArrivo ? "…" : v.valore,
+          tono: "text-[color:var(--blu)]",
+          onClick: v.onClick,
+        }))}
+      />
+    );
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="min-w-0">
-        <h1 className="text-xl font-bold tracking-tight">{t("Analisi preventivi")}</h1>
-        {sotto && <p className="text-xs text-muted-foreground">{sotto}</p>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>button]:flex-[1_1_45%]">
-        {filtri}
-        {children}
-      </div>
-    </div>
+    <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={ChartColumn} destra={destra}>
+      {voci.map((v) => (
+        <OperationalSummaryMetric
+          key={v.nome}
+          label={t(v.nome)}
+          value={
+            v.delta ? (
+              <>
+                {v.valore}{" "}
+                <span
+                  className={cn(
+                    "text-[11px] font-semibold",
+                    v.delta.bene == null ? "text-muted-foreground" : v.delta.bene ? "text-emerald-700" : "text-red-700",
+                  )}
+                >
+                  {freccia(v)}
+                </span>
+              </>
+            ) : (
+              v.valore
+            )
+          }
+          hint={v.nota}
+          tone="blue"
+          isLoading={inArrivo}
+          onClick={v.onClick}
+        />
+      ))}
+    </OperationalSummary>
   );
 }
 
@@ -356,31 +406,15 @@ export function Dashboard({
     items: RigaAnalisi[],
     valori: [number | null, number | null, boolean],
     neutro = false,
-  ) => {
+  ): Numero => {
     const delta = confronto(...valori);
-    return (
-      <button
-        type="button"
-        className={cn(
-          "min-w-0 rounded-lg border bg-card px-3 py-2 text-left transition-shadow hover:shadow-sm",
-          fuoco,
-        )}
-        onClick={() => detail(t(title), items)}
-      >
-        <span className="block truncate text-[11px] font-medium text-muted-foreground">{t(title)}</span>
-        <strong className="block truncate text-base leading-6">{value}</strong>
-        <span className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground">
-          {delta && (
-            <span
-              className={cn("font-semibold", !neutro && (delta.su ? "text-emerald-700" : "text-red-700"))}
-            >
-              {delta.su ? "▲" : "▼"} {delta.testo}
-            </span>
-          )}
-          <span className="truncate">{hint}</span>
-        </span>
-      </button>
-    );
+    return {
+      nome: title,
+      valore: value,
+      nota: hint,
+      delta: delta && { ...delta, bene: neutro ? undefined : delta.su },
+      onClick: () => detail(t(title), items),
+    };
   };
   const intero = (n: number | null) => (n == null ? "—" : eur(Math.round(n)).replace(",00", ""));
   const date = (v: string) => new Date(v).toLocaleDateString("it-IT");
@@ -433,65 +467,64 @@ export function Dashboard({
 
   return (
     <>
-      <Testata
-        filtri={filtri}
-        sotto={
-          <>
-            {date(start)} – {date(end)} · {t("Data di creazione")}
-            {previous.length > 0 && <> · ▲▼ {t("rispetto al periodo precedente")}</>}
-          </>
-        }
-      >
-        <SilvioPreventivi
-          contesto={context}
-          domande={["Quali tipi di lavoro rendono di più?", "Dove perdo più margine?", "Quali dati mancano?"]}
-        />
-      </Testata>
-      <div
-        className={cn(
-          "grid grid-cols-2 gap-2 md:grid-cols-3",
-          showMargins ? "xl:grid-cols-6" : "xl:grid-cols-5",
-        )}
-      >
-        {metric(
+      <Numeri
+        voci={[
+        metric(
           "Preventivi",
           String(current.length),
           current.length - stats.closed + " " + t("Aperti").toLowerCase(),
           current,
           [current.length, previous.length, false],
-        )}
-        {metric(
+        ),
+        metric(
           "Valore vinto",
           intero(stats.total),
           won.length + " " + t("Vinti").toLowerCase(),
           won,
           [stats.total, prev.total, false],
-        )}
-        {metric(
+        ),
+        metric(
           "Tasso conversione",
           pct(stats.conversion),
           won.length + "/" + stats.closed + " " + t("Chiusi").toLowerCase(),
           current.filter((r) => vinte(r) || perse(r)),
           [stats.conversion, prev.conversion, true],
-        )}
-        {metric("Valore medio", intero(stats.average), t("Vinti"), won, [stats.average, prev.average, false])}
-        {showMargins &&
-          metric(
+        ),
+        metric("Valore medio", intero(stats.average), t("Vinti"), won, [stats.average, prev.average, false]),
+        ...(showMargins ? [metric(
             "Margine mediano",
             pct(stats.margin),
             missing.length ? t("{n} da verificare", { n: missing.length }) : t("Vinti"),
             stats.coverage ? won.filter((r) => margine(r) != null) : missing,
             [stats.margin, prev.margin, true],
-          )}
-        {metric(
+          )] : []),
+        metric(
           "Sconto medio",
           pct(stats.discount),
           t("Vinti"),
           won.filter((r) => r.discount_percent != null),
           [stats.discount, prev.discount, true],
           true,
-        )}
-      </div>
+        ),
+        ]}
+        destra={
+          <SilvioPreventivi
+            contesto={context}
+            domande={["Quali tipi di lavoro rendono di più?", "Dove perdo più margine?", "Quali dati mancano?"]}
+          />
+        }
+      />
+      <BarraElenco
+        label={t("Filtri")}
+        destra={
+          <span className="flex min-h-8 items-center text-xs text-muted-foreground">
+            {date(start)} – {date(end)} · {t("Data di creazione")}
+            {previous.length > 0 && <> · ▲▼ {t("rispetto al periodo precedente")}</>}
+          </span>
+        }
+      >
+        {filtri}
+      </BarraElenco>
       {!current.length ? (
         <p className={box}>{t("Nessun risultato con i filtri attuali")}</p>
       ) : (
@@ -516,7 +549,7 @@ export function Dashboard({
                 {(
                   [
                     ["Vinti", "bg-teal-600", letto.won.length],
-                    ["Persi", "bg-rose-500", lettoPersi],
+                    ["Persi", "bg-orange-400", lettoPersi],
                     ["Aperti", "bg-slate-300", lettoN - letto.closed],
                   ] as const
                 ).map(([nome, colore, n]) => (
@@ -573,7 +606,7 @@ export function Dashboard({
                             {(
                               [
                                 ["bg-slate-300", n - g.closed],
-                                ["bg-rose-500", persi],
+                                ["bg-orange-400", persi],
                                 ["bg-teal-600", g.won.length],
                               ] as const
                             ).map(
@@ -767,7 +800,7 @@ export function Dashboard({
                           <span className="flex items-center justify-end gap-2">
                             <span className="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-muted sm:block">
                               <span
-                                className={cn("block h-full rounded-full", motivo ? "bg-rose-500" : "bg-teal-600")}
+                                className={cn("block h-full rounded-full", motivo ? "bg-orange-400" : "bg-teal-600")}
                                 style={{ width: (100 * valoreGruppo(g)) / maxGruppo + "%" }}
                               />
                             </span>

@@ -42,7 +42,7 @@ export function BriefingSicurezzaUfficio({ companyId }: { companyId: string }) {
   const cantiere = (id: string) => q.data?.nomi.get(id) ?? t("Cantiere");
 
   return (
-    <div className="mt-4 space-y-4">
+    <div className="mt-3 space-y-3">
       <Card>
         <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><HardHat className="size-4 text-primary" aria-hidden="true" />{t("5 minuti di sicurezza (ultimi 60 giorni)")}</CardTitle></CardHeader>
         <CardContent>

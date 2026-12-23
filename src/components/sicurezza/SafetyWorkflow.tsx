@@ -1,4 +1,4 @@
-import { RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { PipelineCardHeading } from "@/components/orders/PipelineDrag";
 import { isPipelineCardControl } from "@/lib/orders/cardInteraction";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
@@ -6,7 +6,7 @@ import { OperationalHelp } from "@/components/orders/OperationalHelp";
 import { useState, type ReactNode } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Link, useSearchParams } from "react-router-dom";
-import { Search, X, ArrowRight, Loader2 } from "lucide-react";
+import { Search, ArrowRight, Columns3, List, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +26,6 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { OperationalViewSwitch } from "@/components/orders/OperationalViewSwitch";
 import {
   OperationalBoard,
   OperationalPagination,
@@ -35,6 +34,9 @@ import { OperationalTable } from "@/components/orders/OperationalTable";
 import { operationalPage } from "@/lib/orders/operationalFilters";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+/** Larghe quanto la scelta: con i filtri propri della scheda la riga deve restare una. */
+const TENDINA = "h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs";
 
 export interface SafetyStage {
   id: string;
@@ -88,6 +90,7 @@ export function SafetyWorkflow<T extends { id: string }>({
   onTransition?: (item: T, target: string) => SafetyTransition | null;
   canWrite?: boolean;
   note?: string;
+  /** Filtri propri della scheda, dopo quelli comuni. Il «nuovo» va in testata con `ComandiPagina`. */
   toolbarAction?: ReactNode;
   defaultView?: "pipeline" | "elenco";
 }) {
@@ -151,94 +154,102 @@ export function SafetyWorkflow<T extends { id: string }>({
     if (item && getStage(item) !== target)
       setTransition(onTransition?.(item, target) ?? null);
   };
+  const fasi = [{ id: "tutte", label: t("Tutti") }, ...stages].map((s) => ({
+    ...s,
+    n: s.id === "tutte" ? base.length : base.filter((i) => getStage(i) === s.id).length,
+  }));
   return (
     <div className="min-w-0 space-y-3">
-      <section
-        aria-label={t("Filtri {label}", { label: String(label ?? "") })}
-        className="space-y-2 rounded-xl border bg-white p-2.5 shadow-sm dark:bg-white/5"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          {!telefono && (
-            <OperationalViewSwitch
-              value={view}
-              onChange={(v) => update({ vista: v })}
-            />
-          )}
-          <div className={RICERCA_BARRA}>
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label={t("Cerca {cosa}", { cosa: String(label ?? "") })}
-              placeholder={t("Cerca documento, commessa o responsabile…")}
-              value={search}
-              onChange={(e) => update({ cerca: e.target.value })}
-              className="h-8 pl-8 text-xs"
-            />
+      <BarraElenco
+        label={t("Filtri {label}", { label: String(label ?? "") })}
+        destra={!telefono && (
+          <VisteElenco
+            label={t("Vista")}
+            valore={view}
+            onCambia={(v) => update({ vista: v })}
+            viste={[
+              { id: "elenco", nome: t("Elenco"), icona: List },
+              { id: "pipeline", nome: t("Pipeline"), icona: Columns3 },
+            ]}
+          />
+        )}
+        sotto={telefono && (
+          <div
+            role="group"
+            aria-label={t("Fasi {label}", { label: String(label ?? "") })}
+            className="-mx-3 mt-2 flex items-center gap-1.5 overflow-x-auto px-3 [scrollbar-width:none]"
+          >
+            {fasi.map((stage) => (
+              <button
+                key={stage.id}
+                type="button"
+                aria-pressed={phase === stage.id}
+                onClick={() => update({ fase: stage.id })}
+                className={cn(
+                  "tap-compact flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs",
+                  phase === stage.id ? "border-orange-200 bg-orange-50 text-orange-800" : "bg-background text-muted-foreground",
+                )}
+              >
+                <span className="font-semibold tabular-nums">{stage.n}</span>
+                {stage.label}
+              </button>
+            ))}
           </div>
-          <Select value={order} onValueChange={(v) => update({ commessa: v })}>
-            <SelectTrigger
-              className={TENDINA_STATO_BARRA}
-              aria-label={t("Commessa {codice}", { codice: String(label ?? "") })}
-            >
+        )}
+      >
+        <div className={RICERCA_ELENCO}>
+          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label={t("Cerca {cosa}", { cosa: String(label ?? "") })}
+            placeholder={telefono ? t("Cerca") : t("Cerca documento, commessa o responsabile…")}
+            value={search}
+            onChange={(e) => update({ cerca: e.target.value })}
+            className="h-8 pl-8 text-xs"
+          />
+        </div>
+        {!telefono && (
+          <Select value={phase} onValueChange={(v) => update({ fase: v })}>
+            <SelectTrigger className={TENDINA} aria-label={t("Fasi {label}", { label: String(label ?? "") })}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="tutte">{t("Tutte le commesse")}</SelectItem>
-              <SelectItem value="nessuna">{t("Senza commessa")}</SelectItem>
-              {orders
-                .filter((o) => items.some((i) => getOrderId(i) === o.id))
-                .map((o) => (
-                  <SelectItem key={o.id} value={o.id}>
-                    {o.order_code || o.description || t("Commessa")}
-                  </SelectItem>
-                ))}
+              {fasi.map((stage) => (
+                <SelectItem key={stage.id} value={stage.id}>{`${stage.id === "tutte" ? t("Tutte le fasi") : stage.label} (${stage.n})`}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
-          {active && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 px-2.5 text-xs"
-              onClick={() =>
-                update({ cerca: null, commessa: null, fase: null })
-              }
-            >
-              <X className="mr-1 h-3.5 w-3.5" />
-              {t("Azzera")}
-            </Button>
-          )}
-          {note && <OperationalHelp>{note}</OperationalHelp>}
-          {toolbarAction}
-        </div>
-        <div
-          role="group"
-          aria-label={t("Fasi {label}", { label: String(label ?? "") })}
-          className="flex items-center gap-1 overflow-x-auto border-t pt-2"
-        >
-          {[{ id: "tutte", label: t("Tutti") }, ...stages].map((stage) => (
-            <button
-              key={stage.id}
-              type="button"
-              aria-pressed={phase === stage.id}
-              onClick={() => update({ fase: stage.id })}
-              className={cn(
-                "flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium",
-                phase === stage.id
-                  ? "bg-orange-50 text-orange-800 ring-1 ring-inset ring-orange-100"
-                  : "text-muted-foreground hover:bg-slate-50",
-              )}
-            >
-              {stage.label}
-              <span className="rounded-full bg-slate-100 px-1.5 text-[10px] dark:bg-white/10">
-                {stage.id === "tutte"
-                  ? base.length
-                  : base.filter((i) => getStage(i) === stage.id).length}
-              </span>
-            </button>
-          ))}
-          {/* Il conteggio sulla riga delle fasi: prima occupava una riga a sé. */}
-          <p className="ml-auto shrink-0 whitespace-nowrap pl-2 text-[11px] text-muted-foreground">{t("{n} di {n2} {label}", { n: rows.length, n2: items.length, label: label.toLowerCase() })}</p>
-        </div>
-      </section>
+        )}
+        <Select value={order} onValueChange={(v) => update({ commessa: v })}>
+          <SelectTrigger
+            className={cn(TENDINA, "max-sm:w-32")}
+            aria-label={t("Commessa {codice}", { codice: String(label ?? "") })}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="tutte">{t("Tutte le commesse")}</SelectItem>
+            <SelectItem value="nessuna">{t("Senza commessa")}</SelectItem>
+            {orders
+              .filter((o) => items.some((i) => getOrderId(i) === o.id))
+              .map((o) => (
+                <SelectItem key={o.id} value={o.id}>
+                  {o.order_code || o.description || t("Commessa")}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+        {toolbarAction && <div className="contents max-sm:hidden">{toolbarAction}</div>}
+        {active && (
+          <button
+            type="button"
+            className="text-xs font-medium text-primary hover:underline max-sm:hidden"
+            onClick={() => update({ cerca: null, commessa: null, fase: null })}
+          >
+            {t("Azzera")}
+          </button>
+        )}
+        {note && !telefono && <OperationalHelp>{note}</OperationalHelp>}
+      </BarraElenco>
       {!rows.length ? (
         <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
           {active

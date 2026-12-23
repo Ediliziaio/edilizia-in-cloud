@@ -10,7 +10,13 @@ import {
   ripartisciStruttura,
   type CriterioStruttura,
 } from "@/lib/controlloGestione/ripartoStruttura";
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
 import { Button } from "@/components/ui/button";
+import { Building2, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { OperationalHelp } from "@/components/orders/OperationalHelp";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { MesiStruttura } from "./MesiStruttura";
 
 export default function RipartoStruttura({
@@ -179,11 +185,8 @@ function RipartoAzienda({
     .sort((a, b) => b.quota - a.quota);
   const esclusi = riparto?.filter((r) => r.peso === 0).length ?? 0;
   return (
-    <section className="space-y-4 rounded-2xl border bg-card p-4">
-      <h2 className="font-semibold">
-        Ripartizione mensile sui cantieri attivi
-      </h2>
-      <div className="grid gap-3 sm:grid-cols-3">
+    <>
+      <OperationalSummary compatto fascia label="Struttura" title="Riepilogo" icon={Building2}>
         {(
           [
             ["Fissi non imputati", dati.fixedCostsMonthly],
@@ -191,11 +194,70 @@ function RipartoAzienda({
             ["Struttura al mese", dati.monthlyStructure],
           ] as const
         ).map(([nome, n]) => (
-          <div key={nome} className="rounded-xl bg-muted/50 p-3 text-sm">
-            {nome}
-            <strong className="block text-lg tabular-nums">{euro(n)}</strong>
-          </div>
+          <OperationalSummaryMetric key={nome} label={nome} value={euro(n)} tone="blue" />
         ))}
+      </OperationalSummary>
+      <BarraElenco
+        label="Criterio di riparto"
+        destra={
+          <VisteElenco
+            label="Criterio di riparto"
+            className="max-sm:flex-wrap"
+            valore={criterio}
+            onCambia={(k) => {
+              scegli(k);
+              try {
+                if (k !== "manuale" && k !== "misto")
+                  localStorage.setItem(chiave, k);
+                else localStorage.removeItem(chiave);
+              } catch {
+                /* browser senza memoria locale */
+              }
+            }}
+            viste={(Object.keys(criteriStruttura) as CriterioStruttura[])
+              .filter((k) => k !== "fatturato" || puoFatture)
+              .map((k) => ({ id: k, nome: criteriStruttura[k] }))}
+          />
+        }
+      >
+        <div className={RICERCA_ELENCO}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            aria-label="Cerca cantiere nel riparto"
+            placeholder="Cerca cantiere"
+            className="h-8 pl-8 text-xs"
+            value={ricerca}
+            onChange={(e) => cerca(e.target.value)}
+          />
+        </div>
+        <OperationalHelp>
+          Simulazione su {dati.activeOrders} cantieri attivi oggi. I pesi usano i
+          valori cumulati di ogni cantiere. Non modifica contratti, contabilità o
+          cassa.
+        </OperationalHelp>
+      </BarraElenco>
+      <section className="space-y-3 rounded-xl border bg-card p-3">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h2 className="text-sm font-semibold">
+          Ripartizione mensile sui cantieri attivi
+        </h2>
+        {dati.daAttribuire.righe > 0 && (
+          <AvvisoInRiga testo={<>{dati.daAttribuire.righe} spese da attribuire</>}>
+            <p>
+              {dati.daAttribuire.righe} spese da attribuire ai cantieri per{" "}
+              {euro(dati.daAttribuire.totale)}, escluse dalla struttura.
+            </p>
+          </AvvisoInRiga>
+        )}
+        {esclusi > 0 && (
+          <AvvisoInRiga testo={<>{esclusi} cantieri senza base</>}>
+            <p>
+              {esclusi} cantieri senza base positiva ricevono quota zero.
+              Controlla i dati prima di usare la simulazione.
+            </p>
+          </AvvisoInRiga>
+        )}
       </div>
       {!!dati.fissiInPartenza && (
         <p className="rounded-lg bg-muted/50 p-3 text-sm">
@@ -208,42 +270,6 @@ function RipartoAzienda({
         </p>
       )}
       <MesiStruttura dati={dati} />
-      <p className="text-sm">
-        Simulazione su {dati.activeOrders} cantieri attivi oggi. I pesi usano i
-        valori cumulati di ogni cantiere. Non modifica contratti, contabilità o
-        cassa.
-      </p>
-      {dati.daAttribuire.righe > 0 && (
-        <p className="text-sm text-amber-800">
-          {dati.daAttribuire.righe} spese da attribuire ai cantieri per{" "}
-          {euro(dati.daAttribuire.totale)}, escluse dalla struttura.
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {(Object.keys(criteriStruttura) as CriterioStruttura[])
-          .filter((k) => k !== "fatturato" || puoFatture)
-          .map((k) => (
-            <Button
-              type="button"
-              size="sm"
-              key={k}
-              aria-pressed={criterio === k}
-              variant={criterio === k ? "scelta" : "outline"}
-              onClick={() => {
-                scegli(k);
-                try {
-                  if (k !== "manuale" && k !== "misto")
-                    localStorage.setItem(chiave, k);
-                  else localStorage.removeItem(chiave);
-                } catch {
-                  /* browser senza memoria locale */
-                }
-              }}
-            >
-              {criteriStruttura[k]}
-            </Button>
-          ))}
-      </div>
       {criterio === "misto" && (
         <label className="block text-sm">
           {quota}% per costi diretti · {100 - quota}% in quote uguali
@@ -286,13 +312,13 @@ function RipartoAzienda({
         </div>
       )}
       {usaRicavi && (
-        <p className="text-sm">
+        <p className="text-xs text-muted-foreground">
           Imponibili collegati alla commessa, al netto delle note di credito.
           Gli incassi non modificano il peso.
         </p>
       )}
       {!dati.activeOrders ? (
-        <p>Nessun cantiere attivo.</p>
+        <p className="text-sm text-muted-foreground">Nessun cantiere attivo.</p>
       ) : usaRicavi && ricavi.isError ? (
         <Button type="button" onClick={() => void ricavi.refetch()}>
           Fatturato non disponibile. Riprova
@@ -303,33 +329,19 @@ function RipartoAzienda({
         </Button>
       ) : (servonoConsuntivi && lavori.isPending) ||
         (usaRicavi && ricavi.isPending) ? (
-        <p role="status">Leggo i valori delle commesse…</p>
+        <p role="status" className="text-sm text-muted-foreground">Leggo i valori delle commesse…</p>
       ) : base.length !== dati.activeOrders ? (
-        <p role="alert">
+        <p role="alert" className="text-sm">
           Visibili {base.length} cantieri su {dati.activeOrders}. Ripartizione
           sospesa per evitare di sovraccaricare le sole commesse visibili.
         </p>
       ) : !riparto ? (
-        <p role="alert">
+        <p role="alert" className="text-sm">
           Manca la struttura mensile o una base positiva per questo criterio.
           Scegli un altro criterio o verifica le registrazioni.
         </p>
       ) : (
         <>
-          {esclusi > 0 && (
-            <p role="status" className="text-sm text-amber-800">
-              {esclusi} cantieri senza base positiva ricevono quota zero.
-              Controlla i dati prima di usare la simulazione.
-            </p>
-          )}
-          <input
-            type="search"
-            aria-label="Cerca cantiere nel riparto"
-            placeholder="Cerca cantiere"
-            className="w-full rounded-md border bg-background p-2 text-sm sm:max-w-sm"
-            value={ricerca}
-            onChange={(e) => cerca(e.target.value)}
-          />
           <div className="max-h-[55vh] overflow-auto">
             <table className="w-full text-right text-sm tabular-nums">
               <thead className="sticky top-0 bg-muted">
@@ -390,6 +402,7 @@ function RipartoAzienda({
           </p>
         </>
       )}
-    </section>
+      </section>
+    </>
   );
 }
