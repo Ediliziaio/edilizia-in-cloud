@@ -272,6 +272,26 @@ describe("marginalità delle commesse", () => {
     }
   });
 
+  it("se la formula intera smette di controllare da sola chi legge, si ferma invece di mostrare troppo", async () => {
+    await nellaProva(async () => {
+      await db.exec("alter function private.office_order_economics_projection() security invoker");
+      expect(await esito("select * from private.office_order_economics_by_ids(array[public.uid('commessa',5)])")).toMatch(/^42501 .*non controlla più da sola chi legge/);
+    });
+  });
+
+  it("un errore a metà lettura resta un errore: nessuna commessa si conta due volte", async () => {
+    const elenco = "array(select public.uid('commessa',n) from generate_series(1,240) n)";
+    const corpo = await valore<string>("select prosrc from pg_proc where oid='private.office_order_economics_projection()'::regprocedure");
+    await nellaProva(async () => {
+      // Un errore che capita una volta sola, alla trentesima commessa: chi ricominciasse da capo arriverebbe in fondo, con le prime già uscite.
+      await db.exec(`create sequence public.passi; create function public.inciampa(uuid) returns boolean language plpgsql volatile as $$begin
+        if nextval('public.passi')=30 then raise exception 'inciampo' using errcode='42501'; end if; return true; end$$;
+        create or replace function private.office_order_economics_projection() returns setof private.office_order_economics_base language sql stable security definer set search_path to ''
+          as $nuovo$select x.* from (${corpo}) x where public.inciampa(x.id)$nuovo$`);
+      expect(await esito(`select * from private.office_order_economics_by_ids(${elenco})`)).toMatch(/^42501 .*inciampo/);
+    });
+  });
+
   it("i diritti su una commessa sono gli stessi, anche se non si vede o non esiste", async () => {
     const visti = new Set<string>();
     for (const permesso of PERMESSI) {

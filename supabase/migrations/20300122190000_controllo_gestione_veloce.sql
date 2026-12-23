@@ -211,22 +211,37 @@ declare
     c.preventivo_contratto, c.preventivo_totale, c.variazioni_approvate, c.consuntivo, c.costo_acquisti,
     c.costo_errori, c.costo_manodopera, c.margine, c.margine_perc from ';
   v_testo text;
+  v_da_sola boolean;
+  v_uscite integer := 0;
 begin
   -- Le stesse righe, gli stessi conti e gli stessi permessi di private.office_order_economics_projection(), ma solo per
   -- le commesse chieste. Quella funzione non ha parametri: controlla ogni volta le commesse di tutte le aziende. Qui si
   -- esegue il suo testo con il filtro dentro, così Postgres parte dalle commesse chieste. Il testo si legge dal catalogo
   -- apposta: la formula resta scritta una volta sola, e chi la cambia là la cambia anche qui.
-  select rtrim(p.prosrc, E' ;\n\r\t') into v_testo
+  select case when l.lanname = 'sql' and p.prosqlbody is null then rtrim(p.prosrc, E' ;\n\r\t') end, p.prosecdef
+    into v_testo, v_da_sola
     from pg_catalog.pg_proc p
     join pg_catalog.pg_language l on l.oid = p.prolang
-   where p.oid = pg_catalog.to_regprocedure('private.office_order_economics_projection()')
-     and l.lanname = 'sql' and p.prosqlbody is null;
+   where p.oid = pg_catalog.to_regprocedure('private.office_order_economics_projection()');
+  if not v_da_sola then
+    -- Qui si legge da proprietario, come in quella. Se quella passasse alle regole di accesso di chi la chiama, qui quelle
+    -- regole non varrebbero: meglio fermarsi che mostrare troppo.
+    raise exception 'private.office_order_economics_projection() non controlla più da sola chi legge: rivedere private.office_order_economics_by_ids()'
+      using errcode = '42501';
+  end if;
   if v_testo is not null then
     begin
-      return query execute v_colonne || '(' || v_testo || E'\n) c where c.id = any($1)' using p_ids;
+      for id, company_id, order_code, description, cliente_nome, work_start_date, work_end_date, preventivo_contratto,
+          preventivo_totale, variazioni_approvate, consuntivo, costo_acquisti, costo_errori, costo_manodopera, margine, margine_perc
+      in execute v_colonne || '(' || v_testo || E'\n) c where c.id = any($1)' using p_ids loop
+        v_uscite := v_uscite + 1;
+        return next;
+      end loop;
       return;
     exception when syntax_error_or_access_rule_violation then
-      null; -- Se un giorno quel testo non si potesse più eseguire così, decide la funzione intera: più lenta ma giusta.
+      -- Se un giorno quel testo non si potesse più eseguire così, decide la funzione intera: più lenta ma giusta. Se però
+      -- qualche commessa è già uscita l'errore resta: ricominciare da capo la conterebbe due volte.
+      if v_uscite > 0 then raise; end if;
     end;
   end if;
   return query execute v_colonne || 'private.office_order_economics_projection() c where c.id = any($1)' using p_ids;
