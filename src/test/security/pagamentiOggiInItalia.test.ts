@@ -9,6 +9,8 @@
  * compensati letti alla data di ieri, date messe dal database. Il giorno giusto è quello italiano:
  * `(now() at time zone 'Europe/Rome')::date`.
  *
+ * Vale anche per gli orari: un sopralluogo chiesto a Silvio per le 9 finiva alle 10 (d'estate alle 11), a qualunque ora.
+ *
  * Qui si tengono ferme tre cose: nessun'altra migrazione rimette quei confronti, browser e server usano la data italiana
  * e non quella UTC, e le correzioni fanno quello che dicono sui testi veri, d'inverno e d'estate.
  */
@@ -17,6 +19,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { addDaysISO, nextOccurrence, todayISO } from "@/lib/silvio/giorniPromemoria";
 import { richiestaRichiamo } from "../../../supabase/functions/_shared/ediliziaCustomerTools";
+import { dataOraItaliana, istanteItaliano } from "../../../supabase/functions/_shared/oraItaliana";
+import { SILVIO_TOOLS, type ToolContext } from "../../../supabase/functions/_shared/silvioTools";
+import { DbFinto } from "../helpers/dbFinto";
 
 const CARTELLA = "supabase/migrations";
 const CORREZIONE = "20300117131500_pagamenti_oggi_in_italia.sql";
@@ -264,6 +269,67 @@ describe("il server chiede la data italiana per nome: senza il fuso direbbe anco
   it("una fattura detta a Silvio senza scadenza scade oggi in Italia", () => {
     expect(readFileSync("supabase/functions/_shared/silvioTools.ts", "utf8"))
       .toContain('const scadenzaIso = toIso(args?.scadenza) ?? dataIso ?? new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });');
+  });
+});
+
+describe("gli orari detti a Silvio sono quelli italiani", () => {
+  // Il server delle edge function gira in UTC: sul Mac di chi sviluppa il difetto non si vedrebbe.
+  const fuso = process.env.TZ;
+  beforeAll(() => { process.env.TZ = "UTC"; });
+  afterAll(() => { if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso; });
+
+  const chiedi = async (strumento: string, args: Record<string, unknown>) => {
+    const db = new DbFinto({ survey_templates: [{ id: "modello", name: "Rilievo bagno", category: "bagno", company_id: null, is_active: true }] });
+    const contesto = { supabase: db.client, companyId: "azienda", userId: "utente", primaryRole: "company_admin" } as unknown as ToolContext;
+    const { error } = await SILVIO_TOOLS[strumento].executor(args, contesto) as { error?: string };
+    const [surveys, tickets] = [db.righe("surveys"), db.righe("tickets")];
+    return { error, sopralluogo: surveys[0]?.scheduled_at, ticket: tickets[0]?.data_intervento_prevista, scritte: surveys.length + tickets.length };
+  };
+
+  it.each([
+    ["d'inverno", "2026-12-24", "09:00", "2026-12-24T08:00:00.000Z"],
+    ["d'estate", "2026-07-15", "09:00", "2026-07-15T07:00:00.000Z"],
+    ["senza l'ora valgono le nove", "2026-12-24", "", "2026-12-24T08:00:00.000Z"],
+    ["subito dopo mezzanotte il giorno non cambia", "2026-12-24", "00:30", "2026-12-23T23:30:00.000Z"],
+    ["la notte in cui torna l'ora solare", "2026-10-25", "01:30", "2026-10-24T23:30:00.000Z"],
+    ["il giorno in cui torna l'ora legale", "2027-03-28", "09:00", "2027-03-28T07:00:00.000Z"],
+  ])("%s: %s %s", async (_caso, giorno, ora, istante) => {
+    const { sopralluogo } = await chiedi("crea_sopralluogo", { tipo_rilievo: "bagno", data_ora: `${giorno} ${ora}`.trim() });
+    const { ticket } = await chiedi("crea_ticket_assistenza", { oggetto: "Caldaia ferma", data_prevista: giorno, ora_prevista: ora });
+    expect([sopralluogo, ticket]).toEqual([istante, istante]);
+    // Riletto come lo mostra l'app, è l'orario che era stato detto.
+    expect(dataOraItaliana(istante)).toEqual({ data: giorno, ora: ora || "09:00" });
+  });
+
+  it.each([["2026-02-31", "09:00"], ["2026-13-01", "09:00"], ["2026-12-24", "25:00"]])("%s %s non esiste: lo dice e non scrive niente", async (giorno, ora) => {
+    for (const [strumento, args] of [
+      ["crea_sopralluogo", { tipo_rilievo: "bagno", data_ora: `${giorno} ${ora}` }],
+      ["crea_ticket_assistenza", { oggetto: "Caldaia ferma", data_prevista: giorno, ora_prevista: ora }],
+    ] as const) {
+      const { error, scritte } = await chiedi(strumento, args);
+      expect(error, strumento).toMatch(/non valida: usa/);
+      expect(scritte, strumento).toBe(0);
+    }
+  });
+
+  it("senza una data il ticket e il sopralluogo restano senza data", async () => {
+    expect((await chiedi("crea_sopralluogo", { tipo_rilievo: "bagno" })).sopralluogo).toBeNull();
+    expect((await chiedi("crea_ticket_assistenza", { oggetto: "Caldaia ferma", ora_prevista: "09:00" })).ticket).toBeNull();
+  });
+
+  it("andata e ritorno: ogni ora di due anni torna com'era", () => {
+    const sbagliate: string[] = [];
+    for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2028, 0, 1); t += 3_600_000) {
+      const detta = dataOraItaliana(new Date(t).toISOString());
+      const tornato = detta && istanteItaliano(detta.data, detta.ora);
+      // L'ora che a ottobre si ripete ha due istanti giusti: basta che si rilegga uguale.
+      if (tornato !== new Date(t).toISOString() && dataOraItaliana(tornato)?.ora !== detta?.ora) sbagliate.push(`${detta?.data} ${detta?.ora}`);
+    }
+    expect(sbagliate).toEqual([]);
+  });
+
+  it("nessuno strumento di Silvio legge un orario senza dire il fuso", () => {
+    expect(readFileSync("supabase/functions/_shared/silvioTools.ts", "utf8")).not.toMatch(/new Date\(`[^`]*T\$\{[^`]*:00`\)/);
   });
 });
 
