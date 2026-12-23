@@ -2465,6 +2465,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/settings/ModelliDelMarchio.tsx",
     "src/components/settings/AccountantAccessTab.tsx",
     "src/components/settings/AccountantChangeRequestsQueue.tsx",
+    "src/components/settings/StudioCheTiSegue.tsx",
+    "src/components/settings/RichiesteDegliStudi.tsx",
     "src/components/settings/AcquistiMaterialiConfig.tsx",
     "src/components/settings/CampoNumero.tsx",
     "src/components/settings/AnteprimaModelloFasi.tsx",

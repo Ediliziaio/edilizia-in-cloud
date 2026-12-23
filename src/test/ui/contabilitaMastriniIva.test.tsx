@@ -76,8 +76,8 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-finta" } }) }));
-const accesso = vi.hoisted(() => ({ fatturazione: true }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canViewBilling: accesso.fatturazione }) }));
+const accesso = vi.hoisted(() => ({ fatturazione: true, scrive: true }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, isAdmin: accesso.scrive, solaLettura: false, canViewBilling: accesso.fatturazione }) }));
 vi.mock("@/hooks/useFeatureAccess", () => ({ useFeatureAccess: () => ({ isLoading: false, isEnabled: true, isPreview: false }) }));
 // Registro IVA e liquidazione periodica sono quelli di Fatture → Fiscalità, provati nei loro test: qui conta che ci siano.
 vi.mock("@/pages/azienda/fatturazione/RegistroIVA", () => ({

@@ -4,6 +4,8 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -26,7 +28,8 @@ const SCELTE = [
 export function DetraibilitaAcquisti({ company, acquisti }: { company: string; acquisti: FiscalDocument[] }) {
   const tr = useT();
   const qc = useQueryClient();
-  const { isAdmin, solaLettura } = usePermissions();
+  const { solaLettura } = usePermissions();
+  const puoScrivere = useContabilitaPuoScrivere(useEffectiveCompanyId()) && !solaLettura;
   const [aperto, setAperto] = useState(false);
   const [cerca, setCerca] = useState("");
   const [scelte, setScelte] = useState<Set<string>>(new Set());
@@ -86,7 +89,7 @@ export function DetraibilitaAcquisti({ company, acquisti }: { company: string; a
           {" · "}{ridotte.length === 0 ? tr("tutte le fatture al 100%") : tr(ridotte.length === 1 ? "{n} fattura ridotta, le altre al 100%" : "{n} fatture ridotte, le altre al 100%", { n: ridotte.length })}
         </span>
       </p>
-      {isAdmin && !solaLettura && <Button size="sm" variant="outline" onClick={() => setAperto(true)}>{tr("Imposta IVA non detraibile")}</Button>}
+      {puoScrivere && <Button size="sm" variant="outline" onClick={() => setAperto(true)}>{tr("Imposta IVA non detraibile")}</Button>}
 
       <Dialog open={aperto} onOpenChange={setAperto}>
         <DialogContent className="max-w-lg">

@@ -72,6 +72,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { messaggioErrorePersone } from "@/lib/users/erroriPersone";
 import { ACCESS_MODE_OPTIONS, type AccessMode } from "@/lib/commercialista/livelliAccesso";
+import { CosaPuoFareLoStudio } from "@/components/settings/CosaPuoFareLoStudio";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 type AccessStatus = "invited" | "active" | "suspended" | "revoked";
@@ -150,6 +151,12 @@ export function AccountantAccessTab({ soloLettura = false }: { soloLettura?: boo
   const [inviteNotes, setInviteNotes] = useState("");
   const [isInviting, setIsInviting] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
+
+  // Cambio del livello di una delega esistente, con il riepilogo di cosa cambia.
+  const [livelloDi, setLivelloDi] = useState<AccountantAccessRow | null>(null);
+  const [nuovoLivello, setNuovoLivello] = useState<AccessMode>("read_only");
+  const [salvaLivello, setSalvaLivello] = useState(false);
+  const [erroreLivello, setErroreLivello] = useState<string | null>(null);
 
   const activeCount = useMemo(
     () => accesses.filter((a) => a.status === "active").length,
@@ -293,6 +300,28 @@ export function AccountantAccessTab({ soloLettura = false }: { soloLettura?: boo
         ),
         variant: "destructive",
       });
+    }
+  }
+
+  async function cambiaLivello() {
+    if (!livelloDi || nuovoLivello === livelloDi.access_mode) return;
+    setSalvaLivello(true);
+    setErroreLivello(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("update-accountant-company-access", {
+        body: { access_id: livelloDi.access_id, action: "update_permissions", access_mode: nuovoLivello },
+      });
+      if (error) throw error;
+      if (!(data as { success?: boolean })?.success) {
+        throw new Error((data as { error?: string })?.error || t("L'operazione non è riuscita."));
+      }
+      toast({ title: t("Livello aggiornato"), description: t(getAccessModeLabel(nuovoLivello)) });
+      setLivelloDi(null);
+      void loadAccesses();
+    } catch (err) {
+      setErroreLivello(messaggioErrorePersone(await edgeErrorMessage(err, ""), t("Non sono riuscito a farlo. Riprova tra un attimo.")));
+    } finally {
+      setSalvaLivello(false);
     }
   }
 
@@ -485,6 +514,15 @@ export function AccountantAccessTab({ soloLettura = false }: { soloLettura?: boo
                               {t("Riattiva")}
                             </DropdownMenuItem>
                           )}
+                          {(isActive || isInvited || isSuspended) && (
+                            <DropdownMenuItem
+                              onClick={() => { setLivelloDi(access); setNuovoLivello(access.access_mode); setErroreLivello(null); }}
+                              className="gap-2"
+                            >
+                              <Eye className="h-4 w-4" />
+                              {t("Cambia livello")}
+                            </DropdownMenuItem>
+                          )}
                           {isActive && (
                             <DropdownMenuItem
                               onClick={() => void handleAction(access, "suspend")}
@@ -579,6 +617,7 @@ export function AccountantAccessTab({ soloLettura = false }: { soloLettura?: boo
                 </SelectContent>
               </Select>
             </div>
+            <CosaPuoFareLoStudio livello={inviteMode} />
 
             <div className="space-y-2">
               <Label htmlFor="acc-invite-notes">{t("Note (facoltative)")}</Label>
@@ -619,6 +658,42 @@ export function AccountantAccessTab({ soloLettura = false }: { soloLettura?: boo
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!livelloDi} onOpenChange={(o) => { if (!o && !salvaLivello) setLivelloDi(null); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("Cambiare il livello di «{firm_name}»?", { firm_name: String(livelloDi?.firm_name ?? "") })}</DialogTitle>
+            <DialogDescription>{t("Vale da subito: lo studio non può più fare ciò che togli, anche se ha l'azienda aperta.")}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="acc-nuovo-livello">{t("Livello di accesso")}</Label>
+              <Select value={nuovoLivello} onValueChange={(value: AccessMode) => setNuovoLivello(value)}>
+                <SelectTrigger id="acc-nuovo-livello"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {ACCESS_MODE_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>{t(opt.label)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {livelloDi && <CosaPuoFareLoStudio livello={nuovoLivello} prima={livelloDi.access_mode} />}
+            {erroreLivello && (
+              <div role="alert" className="flex gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{erroreLivello}</span>
+              </div>
+            )}
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button type="button" variant="outline" onClick={() => setLivelloDi(null)} disabled={salvaLivello}>{t("Annulla")}</Button>
+            <Button type="button" onClick={() => void cambiaLivello()} disabled={salvaLivello || !livelloDi || nuovoLivello === livelloDi.access_mode} className="gap-2">
+              {salvaLivello && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {t("Salva il nuovo livello")}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

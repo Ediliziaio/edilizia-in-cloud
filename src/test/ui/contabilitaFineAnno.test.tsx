@@ -69,6 +69,8 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
+const permessi = vi.hoisted(() => ({ isAdmin: true, solaLettura: false }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-finta" } }) }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: { ragione_sociale: "Prova srl" } }) }));
 

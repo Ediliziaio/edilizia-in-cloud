@@ -11,7 +11,7 @@ const s = vi.hoisted(() => ({
   riaperte: [] as unknown[],
   righi: {} as Record<string, unknown>,
   f24: [] as Record<string, unknown>[],
-  admin: true,
+  admin: true, puoScrivere: false,
   erroreElenco: null as { code: string; message: string } | null,
 }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
@@ -27,7 +27,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       if (fn === "liquidazioni_iva_anno") return Promise.resolve(s.erroreElenco ? { data: null, error: s.erroreElenco } : { data: s.anno, error: null });
       if (fn === "liquidazioni_iva_riaperte") return Promise.resolve({ data: s.riaperte, error: null });
       if (fn === "liquidazione_iva_righi") return Promise.resolve({ data: s.righi, error: null });
-      if (fn === "contabilita_puo_scrivere") return Promise.resolve({ data: s.admin, error: null });
+      if (fn === "contabilita_puo_scrivere") return Promise.resolve({ data: s.admin || s.puoScrivere, error: null });
       return Promise.resolve({ data: {}, error: null });
     },
   },
@@ -41,7 +41,7 @@ const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryCli
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-20T10:00:00Z"));
-  s.imp = imp; s.rpc = []; s.anno = []; s.riaperte = []; s.f24 = []; s.admin = true; s.erroreElenco = null; s.righi = { calcolabile: true, trimestre: 1, righi }; });
+  s.imp = imp; s.rpc = []; s.anno = []; s.riaperte = []; s.f24 = []; s.admin = true; s.puoScrivere = false; s.erroreElenco = null; s.righi = { calcolabile: true, trimestre: 1, righi }; });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("liquidazione IVA", () => {
@@ -60,6 +60,17 @@ describe("liquidazione IVA", () => {
     await waitFor(() => expect(s.rpc.some((r) => r.fn === "liquidazione_iva_righi" && (r.args.p_manuali as { vp10?: number }).vp10 === 12.5)).toBe(true));
     fireEvent.click(await screen.findByRole("button", { name: "Conferma liquidazione" }));
     await waitFor(() => expect(s.rpc.find((r) => r.fn === "liquidazione_iva_conferma")?.args).toMatchObject({ p_periodo: 1, p_manuali: { vp10: 12.5 } }));
+  });
+
+  it("lo studio con delega operativa conferma, quello in sola lettura guarda soltanto", async () => {
+    s.admin = false;
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    expect((await screen.findAllByText("Versamenti auto F24 elementi identificativi")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Conferma liquidazione" })).toBeNull();
+    cleanup();
+    s.puoScrivere = true;
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "Conferma liquidazione" })).toBeEnabled();
   });
 
   it("periodo non calcolabile: dice il motivo e non si conferma", async () => {

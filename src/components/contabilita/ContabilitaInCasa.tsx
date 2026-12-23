@@ -20,12 +20,12 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const chiave = (companyId: string | undefined) => ["contabilita-generale-attiva", companyId];
 
 /** L'interruttore dell'azienda in uso. `undefined` finché non si sa: il menu mostra la voce solo quando è `true`. */
-export function useContabilitaGeneraleAttiva() {
+export function useContabilitaGeneraleAttiva(leggi = true) {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const lettura = useQuery({
     queryKey: chiave(companyId),
-    enabled: !!companyId,
+    enabled: leggi && !!companyId,
     staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<boolean> => {
       const { data, error } = await supabase.from("companies").select("contabilita_generale_attiva" as never).eq("id", companyId!).maybeSingle();

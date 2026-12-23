@@ -37,8 +37,8 @@ interface ExportXlsxOptions {
   };
 }
 
-/** Genera un file Excel e lo scarica nel browser. */
-export async function exportXlsx(opts: ExportXlsxOptions): Promise<void> {
+/** Genera un file Excel senza scaricarlo: serve a chi ne mette tanti in uno zip. */
+export async function creaXlsx(opts: Omit<ExportXlsxOptions, "filename">): Promise<Blob> {
   // Lazy import per non gonfiare il bundle iniziale
   const ExcelJS = (await import("exceljs")).default;
 
@@ -138,11 +138,15 @@ export async function exportXlsx(opts: ExportXlsxOptions): Promise<void> {
     ws.mergeCells(rowIdx - 1, 1, rowIdx - 1, sheet.columns.length);
   }
 
-  // Genera buffer e scarica
   const buf = await wb.xlsx.writeBuffer();
-  const blob = new Blob([buf], {
+  return new Blob([buf], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
+}
+
+/** Genera un file Excel e lo scarica nel browser. */
+export async function exportXlsx(opts: ExportXlsxOptions): Promise<void> {
+  const blob = await creaXlsx(opts);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
