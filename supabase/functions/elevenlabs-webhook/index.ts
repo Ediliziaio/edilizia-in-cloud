@@ -175,7 +175,7 @@ Deno.serve(async (req) => {
             .insert({
               company_id: companyId,
               title: parameters?.title || "Appuntamento da Agente AI",
-              appointment_date: parameters?.date || new Date().toISOString().split("T")[0],
+              appointment_date: parameters?.date || new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" }),
               appointment_time: parameters?.time || null,
               description: parameters?.note || `Creato da agente AI. Conversazione: ${conversationId}`,
               contact_id: parameters?.contact_id || contactId || null,

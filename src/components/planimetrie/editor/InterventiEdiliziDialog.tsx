@@ -4,11 +4,11 @@ import type { Origine, Punto, StatoPianta } from "../../../../shared/planimetrie
 import { CATALOGO_INTERVENTI_EDILIZI, completezzaInterventoEdilizio, computaInterventiEdilizi, creaInterventoEdilizio, firmaInterventoEdilizio, primitiveInterventiEdilizi, riferimentoEvidenzaSicuro, schedaIntervento, validaInterventiEdilizi, type EvidenzaIntervento, type FamigliaInterventoEdilizio, type GeometriaIntervento, type InterventoEdilizio, type LavorazioneIntervento, type OggettoIntervento, type RiscontroArchivioInstallato } from "../../../../shared/planimetrie/interventiEdilizi.ts";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { oggiIso } from "@/lib/planimetrie/dataPrezzi";
 import { SelettoreInstallatoReale } from "./SelettoreInstallatoReale";
 const classe = "w-full rounded border bg-background px-2 py-1 text-sm";
 const fmt = (v: number | null) => v === null ? "Da misurare" : v.toLocaleString("it-IT", { maximumFractionDigits: 3 });
 const uid = (prefisso: string) => `${prefisso}-${crypto.randomUUID()}`;
-const oggi = () => new Date().toISOString().slice(0, 10);
 function Campo({ nome, valore, onChange, tipo = "text", min }: {
     nome: string;
     valore: string | number;
@@ -54,7 +54,7 @@ export function InterventiEdiliziDialog({ pianta, interventi, solaLettura = fals
     const [evidenzaTipo, setEvidenzaTipo] = useState<EvidenzaIntervento["tipo"]>("foto");
     const [tecnico, setTecnico] = useState(interventi[0]?.riscontro?.tecnico ?? "");
     const [riscontroRef, setRiscontroRef] = useState(interventi[0]?.riscontro?.riferimento ?? "");
-    const [riscontroData, setRiscontroData] = useState(oggi);
+    const [riscontroData, setRiscontroData] = useState(oggiIso);
     const corrente = schede.find(i => i.id === attivo);
     const spec = corrente ? schedaIntervento(corrente.famiglia) : undefined;
     const completezza = corrente ? completezzaInterventoEdilizio(corrente, pianta, contestoArchivio) : undefined;
@@ -199,7 +199,7 @@ export function InterventiEdiliziDialog({ pianta, interventi, solaLettura = fals
             {l.scelta === "prevista" && <><p className="text-sm">{t(fmt(r?.quantita ?? null))} {v.unita}{r?.quantitaIndicativa ? t(" · indicativa / da verificare") : ""}</p><p className="text-xs">{r?.formula} · {r?.fonti.filter(Boolean).join("; ") || "Fonte da indicare"}</p>
               <label className="flex gap-2 text-sm"><input type="checkbox" checked={!!l.misura} onChange={e => cambiaLavorazione(v.id, l => ({ ...l, misura: e.target.checked ? { quantita: r?.quantita || 1, unita: v.unita, origine: "stimata", fonte: "" } : undefined }))}/>{t("Quantit\u00E0 esplicita da rilievo o progetto: ")}{v.nome}</label>
               {l.misura && <div className="grid gap-3 sm:grid-cols-3"><Campo nome={t("Quantit\u00E0 {v0} ({v1})", { v0: v.nome, v1: v.unita })} valore={l.misura.quantita} tipo="number" min={0} onChange={q => cambiaLavorazione(v.id, l => ({ ...l, misura: { ...l.misura!, quantita: Number(q) } }))}/><Campo nome={t("Fonte quantit\u00E0: {v0}", { v0: v.nome })} valore={l.misura.fonte} onChange={fonte => cambiaLavorazione(v.id, l => ({ ...l, misura: { ...l.misura!, fonte } }))}/><OrigineSelect value={l.misura.origine} onChange={origine => cambiaLavorazione(v.id, l => ({ ...l, misura: { ...l.misura!, origine } }))}/></div>}
-              <label className="flex gap-2 text-sm"><input type="checkbox" checked={!!l.prezzo} onChange={e => cambiaLavorazione(v.id, l => ({ ...l, prezzo: e.target.checked ? { valore: 0, fonte: "", data: oggi() } : undefined }))}/>{t("Prezzo unitario documentato: ")}{v.nome}</label>
+              <label className="flex gap-2 text-sm"><input type="checkbox" checked={!!l.prezzo} onChange={e => cambiaLavorazione(v.id, l => ({ ...l, prezzo: e.target.checked ? { valore: 0, fonte: "", data: oggiIso() } : undefined }))}/>{t("Prezzo unitario documentato: ")}{v.nome}</label>
               {l.prezzo && <div className="grid gap-3 sm:grid-cols-3"><Campo nome={t("Prezzo {v0} (\u20AC/ {v1})", { v0: v.nome, v1: v.unita })} valore={l.prezzo.valore} tipo="number" min={0} onChange={v => cambiaLavorazione(l.id, l => ({ ...l, prezzo: { ...l.prezzo!, valore: Number(v) } }))}/><Campo nome={t("Fonte prezzo: {v0}", { v0: v.nome })} valore={l.prezzo.fonte} onChange={fonte => cambiaLavorazione(v.id, l => ({ ...l, prezzo: { ...l.prezzo!, fonte } }))}/><Campo nome={t("Data prezzo: {v0}", { v0: v.nome })} valore={l.prezzo.data} tipo="date" onChange={data => cambiaLavorazione(v.id, l => ({ ...l, prezzo: { ...l.prezzo!, data } }))}/><Campo nome={t("Codice tariffa: {v0}", { v0: v.nome })} valore={l.prezzo.codice ?? ""} onChange={codice => cambiaLavorazione(v.id, l => ({ ...l, prezzo: { ...l.prezzo!, codice } }))}/></div>}
               {!!r?.controlli.length && <p className="text-xs text-amber-800">{r.controlli.join(" · ")}</p>}
             </>}

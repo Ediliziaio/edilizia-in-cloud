@@ -60,6 +60,9 @@ export function normalizzaData(raw: string): string | null {
   return null;
 }
 
+/** Oggi in Italia: chi scrive dopo mezzanotte trova l'UTC ancora a ieri. */
+const oggiInItalia = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
+
 /** "9", "9:30", "09.30" → "09:30" (o null). */
 export function normalizzaOra(raw: string): string | null {
   const m = raw.trim().match(/^(\d{1,2})(?:[:.](\d{2}))?/);
@@ -275,7 +278,7 @@ export async function fissaAppuntamento(
   if (!dataISO) {
     return { risposta: "Per fissare l'appuntamento mi serve il giorno. Quando preferisce?" };
   }
-  if (dataISO < new Date().toISOString().slice(0, 10)) {
+  if (dataISO < oggiInItalia()) {
     return { risposta: "Quella data è già passata. Mi indichi un giorno da domani in poi, per favore." };
   }
   const ora = normalizzaOra(String(params.ora ?? ""));
@@ -386,7 +389,8 @@ export async function richiestaRichiamo(
   const recapito = String(params.recapito ?? ctx.rawPhone ?? "").trim().slice(0, 80);
   const urgente = /urgent|subito|oggi|emergenz/i.test(String(params.urgenza ?? "") + " " + motivo);
 
-  const domani = new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const oggi = oggiInItalia();
+  const domani = new Date(Date.parse(`${oggi}T12:00:00Z`) + 24 * 3600 * 1000).toISOString().slice(0, 10);
   const entry = {
     company_id: companyId,
     created_by: await profiloPerConto(admin, companyId, ctx.fallbackCreatedBy),
@@ -396,7 +400,7 @@ export async function richiestaRichiamo(
       recapito ? `Numero: ${recapito}` : null,
       "Richiesta raccolta dall'assistente AI.",
     ].filter(Boolean).join("\n"),
-    due_date: urgente ? new Date().toISOString().slice(0, 10) : domani,
+    due_date: urgente ? oggi : domani,
     priority: urgente ? "alta" : "normale", // convenzione italiana dei task (vedi TaskDialog)
     status: "da_fare",
     contact_id: contact?.id ?? null,
