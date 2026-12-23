@@ -86,5 +86,16 @@ $n$])
       is distinct from row(dopo.proowner, dopo.proacl, dopo.proconfig, dopo.prosecdef, dopo.proargtypes, dopo.prorettype, dopo.prolang, dopo.provolatile)
    then raise exception 'Contratto di % alterato', f using errcode = '55000'; end if;
   end loop;
+  -- Il testo da cui il controllo commerciale ricostruirebbe la funzione prende il corpo corretto
+  -- (come in 20300120173000): se restasse quello vecchio, un domani la correzione sparirebbe in silenzio.
+  if to_regclass('private.commercial_rpc_versions') is not null then
+   select w.prosrc into strict nuova from pg_catalog.pg_proc w
+    where w.oid = to_regprocedure('private.commercial_raw_rpc_'||numero||passo.argomenti);
+   update private.commercial_rpc_versions v
+      set original_definition = left(v.original_definition, strpos(v.original_definition, 'AS $function$') + 12)
+          || nuova || E'$function$\n'
+    where v.signature = replace(passo.pubblica, 'public.', '')
+      and strpos(v.original_definition, 'AS $function$') > 0 and strpos(v.original_definition, nuova) = 0;
+  end if;
  end loop;
 end $carico$;

@@ -181,6 +181,28 @@ it("su un database ripristinato trova le copie dal nome scritto nella funzione p
   expect(await carichi()).toEqual(Array(2).fill({ tipo: "carico", commessa, riga: null }));
 });
 
+it("il registro da cui il controllo commerciale ricostruirebbe la funzione prende il corpo corretto", async () => {
+  // In produzione quel testo può essere più vecchio delle copie vive: qui lo è apposta.
+  await db.exec("create table private.commercial_rpc_versions(signature text primary key, original_definition text)");
+  const testata = (nome: string) => `CREATE OR REPLACE FUNCTION public.${nome}(…)\n LANGUAGE plpgsql\nAS $function$`;
+  for (const [nome, { argomenti }] of Object.entries(CORPI)) {
+    await db.query("insert into private.commercial_rpc_versions values($1,$2)", [`${nome}(${argomenti})`, `${testata(nome)}testo di mesi fa$function$\n`]);
+  }
+  await db.query("insert into private.commercial_rpc_versions values('altra(uuid)','AS $function$non si tocca$function$')");
+  const registro = async () =>
+    (await db.query<{ s: string; d: string }>("select signature s, original_definition d from private.commercial_rpc_versions order by 1")).rows;
+  await db.exec(MIGRAZIONE);
+  const dopo = await registro();
+  for (const [nome, { argomenti }] of Object.entries(CORPI)) {
+    const [ufficiale] = await copie(nome);
+    const corpo = (await db.query<{ c: string }>("select prosrc c from pg_proc where proname = $1", [ufficiale.split(".")[1]])).rows[0].c;
+    expect(dopo.find((r) => r.s === `${nome}(${argomenti})`)?.d).toBe(`${testata(nome)}${corpo}$function$\n`);
+  }
+  expect(dopo.find((r) => r.s === "altra(uuid)")?.d).toBe("AS $function$non si tocca$function$");
+  await db.exec(MIGRAZIONE);
+  expect(await registro()).toEqual(dopo);
+});
+
 it("si può ripetere, non tocca permessi e proprietario, e si ferma se il codice non è quello atteso", async () => {
   const contratti = async () =>
     (await db.query("select proname, proacl::text, prosecdef, proconfig::text, proowner::int from pg_proc where proname ~ '^commercial_' order by 1")).rows;
