@@ -49,6 +49,27 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261223-preventivo-scaduto",
+    "slug": "preventivo-edile-scaduto-verifica-costi-margine",
+    "title": "Preventivo edile scaduto: cosa ricontrollare prima di riattivarlo",
+    "excerpt": "Verifica lo stato della trattativa, aggiorna costi, squadre e incassi e confronta il margine prima di inviare una nuova offerta per un lavoro edile.",
+    "category": "Commerciale",
+    "tags": [
+      "guida generale",
+      "preventivo edile scaduto",
+      "validità preventivo",
+      "margine commessa"
+    ],
+    "publishedAt": "2026-12-23",
+    "readTime": 12,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/preventivo-edile-scaduto-verifica-costi-margine.jpg"
+  },
+  {
     "id": "eic-20261222-ordine-fornitore-riduzione-conferma",
     "slug": "modificare-ordine-fornitore-quantita-conferma",
     "title": "Ordine al fornitore: cosa controllare prima di ridurre le quantità",

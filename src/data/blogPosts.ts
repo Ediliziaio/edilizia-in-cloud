@@ -53,6 +53,183 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261223-preventivo-scaduto",
+  "slug": "preventivo-edile-scaduto-verifica-costi-margine",
+  "title": "Preventivo edile scaduto: cosa ricontrollare prima di riattivarlo",
+  "excerpt": "Verifica lo stato della trattativa, aggiorna costi, squadre e incassi e confronta il margine prima di inviare una nuova offerta per un lavoro edile.",
+  "category": "Commerciale",
+  "tags": [
+    "guida generale",
+    "preventivo edile scaduto",
+    "validità preventivo",
+    "margine commessa"
+  ],
+  "publishedAt": "2026-12-23",
+  "readTime": 12,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/preventivo-edile-scaduto-verifica-costi-margine.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo di questa guida generato con intelligenza artificiale. L’impresa e i numeri dell’esempio sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "Prima di riattivare un preventivo edile scaduto, verifica che non esista già un accordo vincolante, poi confronta quantità, condizioni dei fornitori, ore di lavoro, disponibilità delle squadre e piano degli incassi con quelli su cui avevi costruito il prezzo. Se il lavoro è ancora fattibile, puoi decidere di confermare l'importo oppure formulare una nuova offerta, distinguendola chiaramente dalla precedente. Non basta cambiare la data sul PDF: un prezzo rimasto fermo mentre il costo di esecuzione è cambiato può ridurre molto il margine, anche quando il cliente non chiede uno sconto. Questa guida riguarda il titolare di un'impresa che riceve una richiesta di riprendere una trattativa non conclusa, non chi vuole modificare unilateralmente un contratto già accettato."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/preventivo-edile-scaduto-verifica-costi-margine.jpg",
+      "alt": "Calcolatrice, campioni di finitura, metro e documenti di preventivo sul tavolo di un ufficio edile.",
+      "caption": "Illustrazione originale generata con IA. Non raffigura un’impresa reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Immagina che il cliente abbia ricevuto un'offerta per rifare alcuni locali di un appartamento a ottobre e richiami a dicembre chiedendo se il lavoro si può fare a gennaio. Nel sistema il preventivo risulta scaduto. Potrebbe essere una buona notizia: una richiesta che sembrava persa torna concreta. Ma l'etichetta visualizzata nel programma commerciale non stabilisce da sola la situazione giuridica. Serve leggere il documento effettivamente trasmesso e verificare ciò che è accaduto dopo, anche nei canali diversi da quello usato per inviarlo.",
+      "heading": "Prima di parlare del nuovo prezzo, ricostruisci lo stato della trattativa"
+    },
+    {
+      "type": "section",
+      "body": "Controlla quale revisione ha ricevuto il cliente, data di invio, termine indicato per l'accettazione, modalità previste, eventuali successive proroghe o comunicazioni, ordini e acconti. Un messaggio arrivato prima della scadenza potrebbe non essere stato registrato nella scheda della trattativa. Può anche esserci un accordo per iscritto su alcune modifiche. Non cancellare nessuna di queste evidenze e non classificare la richiesta come nuova trattativa finché non hai chiarito i passaggi mancanti."
+    },
+    {
+      "type": "section",
+      "body": "Nella disciplina generale della conclusione del contratto, l'[articolo 1326 del Codice civile](https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.codiceRedazionale=042U0262&art.dataPubblicazioneGazzetta=1942-04-04&art.flagTipoArticolo=2&art.idArticolo=1326&art.idGruppo=165&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.progressivo=0&art.versione=1) considera rilevanti la conoscenza dell'accettazione, il termine e l'eventuale forma richiesta; contempla inoltre l'ipotesi dell'accettazione tardiva che il proponente decide di considerare efficace dandone subito avviso. L'[articolo 1329](https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.codiceRedazionale=042U0262&art.dataPubblicazioneGazzetta=1942-04-04&art.flagTipoArticolo=2&art.idArticolo=1329&art.idGruppo=165&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.progressivo=0&art.versione=1) disciplina invece la proposta che si è promesso di mantenere ferma per un periodo. Esistono anche condizioni particolari in cui l'inizio dell'esecuzione assume rilievo, previste dall'[articolo 1327](https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.codiceRedazionale=042U0262&art.dataPubblicazioneGazzetta=1942-04-04&art.flagTipoArticolo=2&art.idArticolo=1327&art.idGruppo=165&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.progressivo=0&art.versione=1). Prima di aggiornare un prezzo in presenza di dubbi sulla validità o su obblighi già assunti, fai esaminare la documentazione dal professionista competente."
+    },
+    {
+      "type": "section",
+      "body": "Nel caso operativo qui considerato, per ipotesi il preventivo non è stato accettato, non sono state assunte obbligazioni per iniziare i lavori e non c'è una proposta da mantenere ancora ferma. Il cliente chiede soltanto una nuova valutazione. Precisare questa premessa consente di discutere come ricostruire il prezzo senza trasformare la guida in un consiglio per sciogliersi da un impegno esistente."
+    },
+    {
+      "type": "section",
+      "body": "Recupera il computo, le misure e le esclusioni della versione originaria. Non partire dal totale. Due preventivi dello stesso importo possono descrivere forniture molto diverse e due documenti con descrizioni apparentemente uguali possono includere un diverso numero di ripristini. L'impresa dovrebbe individuare ciò che intende confermare, ciò che vuole cambiare e ciò che rimane sconosciuto. Questa distinzione permette al commerciale di sapere se può passare alla verifica dei costi oppure deve coinvolgere prima il tecnico.",
+      "heading": "Controlla se stai quotando ancora lo stesso intervento"
+    },
+    {
+      "type": "section",
+      "body": "Prendi il caso di una ristrutturazione interna. Al primo sopralluogo le superfici erano libere da arredi e il cliente aveva scelto di acquistare in proprio alcune finiture. Adesso è previsto di mantenere mobili ingombranti nei locali e la fornitura delle finiture è richiesta all'impresa. Sono differenze che possono incidere sulle lavorazioni, sulle protezioni, sulle tempistiche e sull'approvvigionamento. Chiedere al cliente di confermare la situazione con qualche informazione aggiornata evita di trattare come aumento del prezzo un ampliamento del perimetro."
+    },
+    {
+      "type": "section",
+      "body": "Ci sono anche modifiche che non cambiano necessariamente le quantità: una consegna disponibile soltanto in una fascia ristretta, un accesso che prima era libero, oppure un deposito temporaneo che ora non si può usare. Prima di stimare il lavoro, valuta con chi conosce il luogo se le informazioni raccolte sono sufficienti o se occorre un nuovo rilievo. Non dare per definitiva una soluzione tecnica sulla base del solo fatto che era già descritta nel vecchio preventivo."
+    },
+    {
+      "type": "section",
+      "body": "Per ogni voce significativa mantieni il riferimento della precedente quantità, la nuova quantità se confermata e il motivo del cambiamento. Per i criteri generali di redazione di un’offerta puoi approfondire la [guida ai preventivi professionali](/blog/preventivi-edilizia-guida/). Qui interessa soprattutto confrontare le due versioni dello stesso intervento. Se il cliente non ha ancora scelto il modello di un materiale, indica come saranno definite le alternative. Qualunque importo provvisorio dovrebbe avere un perimetro riconoscibile. Una voce generica che cambia insieme all'intero documento impedisce al cliente di capire quale parte del costo dipende da una scelta effettivamente diversa."
+    },
+    {
+      "type": "section",
+      "body": "La validità commerciale dell'offerta al cliente è distinta da quella delle offerte ricevute dai fornitori. Una proposta di fornitura può avere un periodo più breve, essere riferita a una determinata disponibilità o dipendere da un quantitativo minimo. Non presumere che sia ancora utilizzabile perché il codice del prodotto è lo stesso oppure perché, consultando il listino interno, trovi ancora quel prezzo. Una riga di costo priva della sua fonte è difficile da riconfermare.",
+      "heading": "Metti una data anche alle condizioni di acquisto"
+    },
+    {
+      "type": "section",
+      "body": "Per le voci più pesanti verifica il listino effettivo, l'eventuale sconto, la disponibilità e le spese accessorie. Chiediti se il trasporto iniziale era compreso oppure se prevedeva un ordine insieme ad altri materiali. Anche gli anticipi o le condizioni di pagamento possono essere diversi. Conserva la data del riferimento economico e, quando appropriato, il documento da cui deriva. Se il prezzo non è ancora stato confermato, trattalo come ipotesi di stima, non come costo garantito."
+    },
+    {
+      "type": "section",
+      "body": "Non serve telefonare indistintamente a tutti i fornitori ogni volta che una trattativa torna attiva. In una piccola impresa è più utile individuare le voci che pesano sul risultato e quelle per cui il costo potrebbe essere incerto. Un materiale di valore molto basso e già disponibile può richiedere un controllo rapido; una fornitura su ordinazione che rappresenta una parte importante del prezzo richiede maggiore attenzione. In entrambi i casi conta la disponibilità effettiva nella finestra di lavoro prevista."
+    },
+    {
+      "type": "section",
+      "body": "Considera anche il tempo fra la nuova offerta e l'ordine. Se una fornitura è confermata solo fino a una certa data ma il cliente potrà decidere molto più tardi, il rischio rimane. Non risolverlo scrivendo una scadenza arbitrariamente breve per accelerare la firma. Definisci condizioni commerciali comprensibili e coerenti con le disponibilità che puoi documentare. Dove serve una condizione particolare, falla valutare secondo la natura dell'accordo e chiariscila prima della trasmissione al cliente."
+    },
+    {
+      "type": "section",
+      "body": "Il preventivo originario potrebbe essere stato preparato per una squadra che aveva già lavorato insieme nella stessa zona, con attrezzature disponibili e una sequenza nota. Al momento della ripresa, quella squadra può essere impegnata altrove. Il nuovo incarico va valutato tenendo conto delle risorse che saranno davvero disponibili, non delle risorse che erano state considerate nella stima iniziale. È possibile che il perimetro sia identico ma la stima delle ore sia cambiata.",
+      "heading": "Ricostruisci il costo di manodopera, trasferte e accessi"
+    },
+    {
+      "type": "section",
+      "body": "Se hai uno storico di lavori confrontabili, usa le ore effettivamente registrate come elemento per riconsiderare la stima, verificando che includano attività analoghe. Preparazione, movimentazione, ripristini, attesa e uscita dal cantiere possono essere organizzati diversamente. Se il precedente computo prevedeva già alcune attività preparatorie, non aggiungerle una seconda volta solo perché sono elencate nella pianificazione della squadra."
+    },
+    {
+      "type": "section",
+      "body": "Distingui il costo per ora produttiva dalle ore che puoi realmente vendere. Se la tua valutazione usa un costo orario che include già alcune componenti, non conteggiarle nuovamente nei costi di struttura. Per le lavorazioni affidate all'esterno, verifica il nuovo preventivo del subappaltatore e cosa comprende. Per l'attrezzatura a noleggio, ricalcola il periodo rispetto alle date attuali e controlla che le ipotesi di ritiro e consegna restino plausibili."
+    },
+    {
+      "type": "section",
+      "body": "Una squadra potrebbe eseguire il lavoro in quattro giornate ma non avere quattro giornate consecutive nella finestra che il cliente desidera. Non considerare equivalente una sequenza dispersa fra diversi cantieri senza valutare l'effetto sulle mobilitazioni e sul completamento. Le date richieste diventano una parte concreta della nuova proposta. Se l'impresa può sostenere soltanto una partenza successiva, la comunicazione commerciale dovrebbe rappresentarlo senza promettere la precedente disponibilità."
+    },
+    {
+      "type": "section",
+      "body": "Usiamo un caso fittizio di ristrutturazione interna, con stesso perimetro nelle due revisioni e valori al netto dell'IVA. Il preventivo iniziale è di ventiquattromila euro. I materiali stimati costavano ottomiladuecento euro, le ore di lavoro interne seimilacinquecento, le prestazioni esterne duemilacento e i noleggi e la logistica millecento. Il totale dei costi diretti era €17.900. Il margine diretto atteso era quindi €6.100, pari al 25,42% dei ricavi. Non è un utile netto: mancano ancora i costi generali attribuibili e le eventuali componenti che l'impresa considera nel risultato finale.",
+      "heading": "Un esempio: quanto cambia il margine sul vecchio prezzo?"
+    },
+    {
+      "type": "section",
+      "body": "Quando il cliente richiama, le nuove offerte indicano €8.900 di materiali, la nuova stima di manodopera è €6.950, le prestazioni esterne restano €2.100 e noleggi e logistica salgono a €1.350. Il costo diretto previsto diventa €19.300. Mantenere il prezzo di €24.000 significa prevedere un margine diretto di €4.700, pari al 19,58% dei ricavi. La differenza di €1.400 nei costi si trasferisce interamente sul margine diretto previsto se il prezzo non cambia."
+    },
+    {
+      "type": "section",
+      "body": "Supponiamo che l'impresa imputi allo specifico intervento €2.000 di costi di struttura, con lo stesso criterio e senza duplicare componenti del costo orario. Nel primo scenario restano €4.100 dopo i costi considerati; nel secondo €2.700. Il risultato atteso è cambiato molto più di quanto possa sembrare guardando il solo incremento di alcuni materiali. Questi importi non sono dati di mercato né un bilancio: servono a mostrare il rapporto fra condizioni economiche aggiornate e risultato atteso del lavoro."
+    },
+    {
+      "type": "section",
+      "body": "Se il titolare vuole conservare il margine diretto iniziale in valore assoluto, il nuovo prezzo ipotetico sarebbe €25.400, dato dal costo aggiornato di €19.300 più €6.100. Il margine percentuale sul nuovo ricavo diventerebbe circa il 24,02%, non il 25,42% originario. Per mantenere esattamente la stessa percentuale occorrerebbe dividere il costo aggiornato per il complemento a uno del margine iniziale, utilizzando il rapporto non arrotondato. Il prezzo teorico sarebbe €25.877,09 circa. Nessuno dei due risultati è automaticamente il prezzo giusto da proporre."
+    },
+    {
+      "type": "section",
+      "body": "Questo confronto serve perché il titolare possa decidere intenzionalmente. Può mantenere il vecchio prezzo per ragioni commerciali, accettando un risultato atteso inferiore, può modificare il prezzo della nuova offerta oppure può rinunciare al lavoro se non riesce a conciliare risultato e risorse. Se sceglie una soluzione tecnica diversa, deve essere validata e descritta nel nuovo perimetro; non va presentata come identica pur di ottenere lo stesso margine. Una decisione commerciale deve essere riconoscibile come tale e non come una conseguenza involontaria di dati vecchi."
+    },
+    {
+      "type": "section",
+      "body": "Due incarichi con identico margine diretto previsto possono richiedere quantità diverse di denaro anticipato dall'impresa. Nel caso ipotetico, se il cliente versa un acconto del trenta per cento sul vecchio prezzo di €24.000, l'incasso iniziale imponibile considerato nel modello è €7.200. Se il fornitore richiede ora il pagamento integrale dei materiali, €8.900, prima del primo stato di avanzamento, resta una differenza di €1.700, senza contare altre uscite. Nel confronto dei flussi reali bisognerà includere gli importi effettivamente pagati e incassati, i tempi e gli aspetti fiscali pertinenti.",
+      "heading": "Verifica il piano dei pagamenti insieme alla data di inizio"
+    },
+    {
+      "type": "section",
+      "body": "La domanda non è soltanto se l'impresa può finanziare quella differenza, ma quando deve farlo. Un fornitore può chiedere un pagamento all'ordine prima che il cliente versi l'acconto; una seconda consegna può precedere l'incasso successivo. Verifica le date su una sequenza temporale, distinguendo gli impegni di pagamento dalle somme già presenti sul conto. Il margine calcolato sul prezzo intero non è denaro già disponibile per coprire questi anticipi."
+    },
+    {
+      "type": "section",
+      "body": "Se la nuova finestra di avvio coincide con altre commesse che richiedono acquisti rilevanti, il titolare deve vedere l'effetto complessivo. Spostare la partenza di un lavoro può cambiare sia la pianificazione della squadra sia il momento degli ordini. La stima economica deve consentire di riconoscere questi rapporti. Non promettere condizioni di pagamento che il cliente non ha concordato, né dare per disponibile un finanziamento che non è stato verificato."
+    },
+    {
+      "type": "section",
+      "body": "Una volta verificati i dati, il preventivo aggiornato dovrebbe identificare la richiesta a cui risponde, la data, la nuova revisione e le condizioni applicabili. Mantieni disponibile il documento precedente senza sovrascriverlo: in futuro servirà sapere cosa era stato proposto e a quali condizioni. Collega ogni variazione rilevante al passaggio che l'ha motivata. Il tecnico può così verificare il perimetro, chi segue gli acquisti può ritrovare le condizioni di fornitura e l'amministrazione può ricostruire il piano previsto.",
+      "heading": "Prepara due versioni leggibili e conserva la precedente"
+    },
+    {
+      "type": "section",
+      "body": "Nel messaggio di accompagnamento non serve inserire tutto il foglio interno dei costi. Serve spiegare quali elementi dell'intervento sono rimasti uguali, quali sono cambiati e quale versione è sottoposta alla valutazione del cliente. Se oggi manca ancora una scelta, indicane le conseguenze senza lasciare che il cliente interpreti come inclusa una prestazione non definita. Evita di attribuire tutto a un generico aumento del mercato: puoi spiegare con precisione quali condizioni non sono più le stesse, senza divulgare prezzi riservati o inventare motivazioni."
+    },
+    {
+      "type": "section",
+      "body": "Prima di inviare la nuova proposta, controlla il documento effettivamente prodotto e ogni allegato. Se il riepilogo è aggiornato ma il computo riporta quantità vecchie, o se il piano dei pagamenti appartiene alla versione precedente, l'incoerenza ricompare. Anche il collegamento trasmesso al cliente dovrebbe portare al documento corretto. Nei casi dubbi sullo stato della proposta precedente, sospendi la nuova trasmissione finché non sono state chiarite le conseguenze."
+    },
+    {
+      "type": "section",
+      "body": "Un gestionale per imprese edili è utile se permette di mantenere collegati le offerte, i loro riferimenti economici e le informazioni operative. Per valutare questo processo puoi consultare la [sezione dedicata ai preventivi edilizi](/funzionalita/preventivi-edilizia/) e confrontarla con le esigenze della tua impresa. Una prova ragionata dovrebbe partire da due versioni fittizie dello stesso intervento: prima quella scaduta, poi quella aggiornata. Controlla se riesci a riconoscere le differenze nei costi, a ritrovare il documento effettivamente inviato e a passare alla commessa partendo dalla versione pertinente, senza dover interpretare le informazioni a memoria.",
+      "heading": "Dal nuovo preventivo al lavoro realmente sostenibile"
+    },
+    {
+      "type": "section",
+      "body": "Il controllo finale, prima di riattivare la trattativa, consiste nel rispondere a quattro domande: il motivo per cui l'offerta precedente non è stata conclusa è noto? Il perimetro attuale è definito con fonti aggiornate? L'impresa ha verificato il margine, la disponibilità e il fabbisogno di liquidità? Il cliente riceverà un documento riconoscibile, con condizioni coerenti? Se manca una risposta, assegna la verifica alla persona competente invece di riaprire automaticamente il vecchio preventivo. Il vantaggio commerciale di una richiesta ritrovata non dipende dalla velocità con cui cambi la scadenza, ma dalla possibilità di firmare un nuovo lavoro che l'impresa possa effettivamente sostenere."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Come posso riattivare un preventivo edile scaduto?",
+      "a": "Controlla prima lo stato effettivo della trattativa e gli eventuali impegni già assunti. Se si tratta davvero di una nuova offerta, verifica perimetro, costi, disponibilità e flussi finanziari, conserva la versione precedente e identifica quella aggiornata."
+    },
+    {
+      "q": "Devo sempre aumentare il prezzo del preventivo scaduto?",
+      "a": "No. Nel caso di una trattativa non conclusa, il prezzo si decide dopo aver verificato costi, margini e vincoli. La conferma del prezzo precedente può essere una scelta commerciale consapevole, non una conseguenza automatica del riutilizzo del documento."
+    },
+    {
+      "q": "È sufficiente cambiare la scadenza sul documento?",
+      "a": "No: verifica condizioni dei fornitori, ore, logistica, tempi e piano degli incassi. Se ci sono dubbi sulla validità o su accordi già accettati, chiariscili con il professionista competente prima di inviare una nuova proposta."
+    }
+  ]
+},
+{
   "id": "eic-20261222-ordine-fornitore-riduzione-conferma",
   "slug": "modificare-ordine-fornitore-quantita-conferma",
   "title": "Ordine al fornitore: cosa controllare prima di ridurre le quantità",
