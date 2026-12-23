@@ -31,24 +31,41 @@ function monthShort(m: number): string {
 
 function BreakdownCostiFissi({
   fixedCosts,
-  salariesMonthly,
+  personale,
   avgMarginPercent,
   totalFixedCostsMonthly,
 }: {
   fixedCosts: { category: string; amount: number }[];
-  salariesMonthly: number;
+  personale: { lordo: number; vociEscluse: number; quotaNelleCommesse: number; residuo: number };
   avgMarginPercent: number;
   totalFixedCostsMonthly: number;
 }) {
   const t = useT();
   return (
     <div className="space-y-2">
-      {salariesMonthly > 0 && (
-        <div className="flex items-center justify-between text-sm py-1 border-b">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            {t("👥 Stipendi dipendenti")}
-          </span>
-          <span className="font-medium">{t("{importo}/mese", { importo: formatCurrency(salariesMonthly) })}</span>
+      {/* 21/12/2026: il personale una volta sola (costiFissiPareggio). Il margine è già al
+          netto delle ore interne dei rapportini: qui resta solo lo stipendio che le commesse
+          non hanno già assorbito, e le voci «Stipendi/Personale» non si sommano all'anagrafica. */}
+      {personale.lordo > 0 && (
+        <div className="py-1 border-b">
+          <div className="flex items-center justify-between text-sm">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              {t("👥 Stipendi dipendenti")}
+            </span>
+            <span className="font-medium">{t("{importo}/mese", { importo: formatCurrency(personale.residuo) })}</span>
+          </div>
+          {(personale.quotaNelleCommesse > 0 || personale.vociEscluse > 0) && (
+            <p className="text-[11px] text-muted-foreground leading-snug">
+              {personale.quotaNelleCommesse > 0 && t("{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.", {
+                lordo: formatCurrency(personale.lordo),
+                quota: formatCurrency(personale.quotaNelleCommesse),
+              })}
+              {personale.quotaNelleCommesse > 0 && personale.vociEscluse > 0 && " "}
+              {personale.vociEscluse > 0 && t("Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.", {
+                importo: formatCurrency(personale.vociEscluse),
+              })}
+            </p>
+          )}
         </div>
       )}
       {fixedCosts.map(fc => (
@@ -85,6 +102,8 @@ function StoricoAnniChart({
   }[];
 }) {
   const t = useT();
+  const id = idSvg(useId());
+  const fermo = usePreferisceMenoMovimento();
   if (data.length === 0) {
     return (
       <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
@@ -94,8 +113,6 @@ function StoricoAnniChart({
   }
 
   const maxBE = Math.max(...data.map(d => d.breakEvenAnnual), 1);
-  const id = idSvg(useId());
-  const fermo = usePreferisceMenoMovimento();
 
   const chartData = data.map(d => ({
     anno: String(d.year),
@@ -174,7 +191,7 @@ export function PuntoDiPareggio() {
     isLoading,
     avgMarginPercent,
     fixedCosts,
-    salariesMonthly,
+    personale,
     totalFixedCostsMonthly,
     breakEvenRevenue,
     breakEvenAnnual,
@@ -311,7 +328,7 @@ export function PuntoDiPareggio() {
               <CardContent className="p-3 pt-0">
                 <BreakdownCostiFissi
                   fixedCosts={fixedCosts}
-                  salariesMonthly={salariesMonthly}
+                  personale={personale}
                   avgMarginPercent={avgMarginPercent}
                   totalFixedCostsMonthly={totalFixedCostsMonthly}
                 />

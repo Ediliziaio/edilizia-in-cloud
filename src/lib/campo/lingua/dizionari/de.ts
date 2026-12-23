@@ -75955,5 +75955,7 @@ const dizionario: Dizionario = {
   "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Erfassen Sie auch persönliche Übergaben oder den Versand per WhatsApp. Eine Statusänderung sendet nichts an den Kunden.",
   "Solo il titolare dell'azienda può modificare i venditori.": "Nur der Inhaber des Unternehmens kann die Verkäufer ändern.",
   "Non hai il permesso di modificare le regole provvigioni.": "Du hast keine Berechtigung, die Provisionsregeln zu ändern.",
+  "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} abzüglich {quota} an Stunden, die schon in den Arbeitsberichten der Aufträge stehen (Durchschnitt 12 Monate): Personal zählt nur einmal.",
+  "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "Personalposten der Fixkosten ({importo}) nicht addiert: die Gehälter kommen aus den Mitarbeiterdaten.",
 };
 export default dizionario;

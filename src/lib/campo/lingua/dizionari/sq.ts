@@ -76232,5 +76232,7 @@ const dizionario: Dizionario = {
   "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Regjistro edhe dorëzimet personalisht ose me WhatsApp. Ndryshimi i statusit nuk i dërgon asgjë klientit.",
   "Solo il titolare dell'azienda può modificare i venditori.": "Vetëm pronari i kompanisë mund të ndryshojë shitësit.",
   "Non hai il permesso di modificare le regole provvigioni.": "Nuk ke leje të ndryshosh rregullat e provizioneve.",
+  "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} minus {quota} orë që janë tashmë në raportet e punimeve (mesatarja 12 muaj): personeli llogaritet vetëm një herë.",
+  "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "Zërat e personelit në kostot fikse ({importo}) nuk shtohen: pagat vijnë nga regjistri i punonjësve.",
 };
 export default dizionario;

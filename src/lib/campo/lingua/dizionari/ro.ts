@@ -76252,5 +76252,7 @@ const dizionario: Dizionario = {
   "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Înregistrează și predările personale sau prin WhatsApp. Schimbarea stării nu trimite nimic clientului.",
   "Solo il titolare dell'azienda può modificare i venditori.": "Doar titularul firmei poate modifica vânzătorii.",
   "Non hai il permesso di modificare le regole provvigioni.": "Nu ai permisiunea să modifici regulile de comision.",
+  "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} minus {quota} ore deja în rapoartele de lucru ale comenzilor (medie 12 luni): personalul se socotește o singură dată.",
+  "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "Costurile fixe de personal ({importo}) nu sunt adunate: salariile vin din registrul angajaților.",
 };
 export default dizionario;

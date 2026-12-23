@@ -75955,5 +75955,7 @@ const dizionario: Dizionario = {
   "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "سجّل أيضًا التسليم باليد أو عبر واتساب. تغيير الحالة لا يرسل أي شيء إلى العميل.",
   "Solo il titolare dell'azienda può modificare i venditori.": "غير مول الشركة اللي يقدر يبدل البائعين.",
   "Non hai il permesso di modificare le regole provvigioni.": "ما عندكش الصلاحية تبدل قواعد العمولات.",
+  "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} ناقص {quota} ديال السوايع اللي ديجا كاينين ف التقارير ديال الأوراش (معدل 12 شهر): الخدامة كيتحسبو غير مرة وحدة.",
+  "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "مصاريف الخدامة ف التكاليف الثابتة ({importo}) ما تزادوش: الشهرية كتجي من اللائحة ديال الخدامة.",
 };
 export default dizionario;

@@ -75955,5 +75955,7 @@ const dizionario: Dizionario = {
   "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Record hand deliveries or WhatsApp messages here too. Changing the status sends nothing to the customer.",
   "Solo il titolare dell'azienda può modificare i venditori.": "Only the company owner can edit salespeople.",
   "Non hai il permesso di modificare le regole provvigioni.": "You don't have permission to edit commission rules.",
+  "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} minus {quota} of hours already in the job reports (12-month average): staff costs count only once.",
+  "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "Staff items in fixed costs ({importo}) not added: salaries come from the employee records.",
 };
 export default dizionario;
