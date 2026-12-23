@@ -126,7 +126,7 @@ export function SelettorePeriodo({
                   onChange({ ...periodo, mese: i ? String(i) : "tutti" })
                 }
                 className={
-                  "flex grow shrink-0 basis-auto whitespace-nowrap items-center justify-center gap-1 border-l px-2 h-10 focus-visible:ring-inset focus-visible:ring-2 " +
+                  "flex grow shrink-0 basis-auto whitespace-nowrap items-center justify-center gap-1 border-l px-1.5 h-10 focus-visible:ring-inset focus-visible:ring-2 " +
                   (active
                     ? "bg-blue-50 text-blue-800 shadow-[inset_0_-2px_0_#2563eb]"
                     : "enabled:hover:bg-muted")

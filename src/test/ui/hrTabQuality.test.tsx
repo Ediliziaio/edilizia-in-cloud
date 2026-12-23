@@ -4,27 +4,55 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TabDocumenti } from "@/pages/azienda/personale/tabs/TabDocumenti";
 import { TabProfili } from "@/pages/azienda/personale/tabs/TabProfili";
 import { HrPager } from "@/components/hr/HrPager";
-const state=vi.hoisted(()=>({error:false,readOnly:false,profiles:[] as Record<string,unknown>[],retry:vi.fn()}));
+const state=vi.hoisted(()=>({error:false,readOnly:false,profiles:[] as Record<string,unknown>[],persone:[] as unknown[],retry:vi.fn()}));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:"u"},effectiveCompany:{id:"demo"}})}));
 vi.mock("@/hooks/useEffectiveCompanyId",()=>({useEffectiveCompanyId:()=>"demo"}));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({isAdmin:true,canViewPersone:true,solaLettura:state.readOnly,isLoading:false})}));
 vi.mock("@/hooks/useOrganigramma",()=>({useAllHrProfili:()=>({data:state.profiles,isLoading:false,isError:state.error,refetch:state.retry})}));
 vi.mock("@/hooks/useHrDocumenti",()=>({
-  useHrScadenzeAzienda:()=>({isLoading:false,isError:state.error,refetch:state.retry,data:[{id:"doc",hr_profilo_id:"past",persona:"Persona Storica",categoria:"altro",titolo:"Documento prova",data_scadenza:"2026-01-01",stato:"scaduto"}]}),
+  useHrScadenzeAzienda:()=>({isLoading:false,isError:state.error,refetch:state.retry,data:[{id:"doc",hr_profilo_id:"past",persona:"Persona Storica",categoria:"altro",titolo:"Documento prova",data_scadenza:"2026-01-01",senzaData:false,stato:"scaduto"},{id:"d2",hr_profilo_id:"past",persona:"Persona Storica",categoria:"altro",titolo:"Attestato senza data",data_scadenza:null,senzaData:true,stato:"senza_scadenza"},{id:"d3",hr_profilo_id:"past",persona:"Persona Storica",categoria:"altro",titolo:"Non scade",data_scadenza:null,senzaData:false,stato:"senza_scadenza"}]}),
   useHrScadenzeCounts:()=>({data:new Map(),isError:false}),
 }));
 vi.mock("@/components/hr/HrDocumentiSection",()=>({HrDocumentiSection:({profiloId}:{profiloId:string})=><div>Archivio persona {profiloId}</div>}));
 vi.mock("@/components/hr/PushConsentBanner",()=>({PushConsentBanner:():null=>null}));
 vi.mock("@/components/hr/HrProfiloSheet",()=>({HrProfiloSheet:():null=>null}));
 // A fluent mock for the profile selector, without any network or writes.
-vi.mock("@/integrations/supabase/client",()=>({supabase:{from(){const chain:Record<string,unknown>={};["select","eq","order","range","abortSignal"].forEach(k=>chain[k]=()=>chain);chain.then=(resolve:(v:unknown)=>void)=>resolve({data:[],error:null});return chain;}}}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{from(){const chain:Record<string,unknown>={};["select","eq","order","range","abortSignal"].forEach(k=>chain[k]=()=>chain);chain.then=(resolve:(v:unknown)=>void)=>resolve({data:state.persone,error:null});return chain;}}}));
 function mount(element:React.ReactNode){return render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>{element}</QueryClientProvider>);}
-beforeEach(()=>{state.error=false;state.readOnly=false;state.profiles=[];});afterEach(cleanup);
+beforeEach(()=>{state.error=false;state.readOnly=false;state.profiles=[];state.persone=[];});afterEach(cleanup);
 describe("qualità schede HR",()=>{
   it("opens the person's archive from a global deadline without a second tab click",async()=>{
     mount(<TabDocumenti/>);fireEvent.click(screen.getByRole("button",{name:"Persona Storica"}));
     await waitFor(()=>expect(screen.getByText("Archivio persona past")).toBeTruthy());
     expect(screen.getByRole("tab",{name:"Per persona"}).getAttribute("aria-selected")).toBe("true");
+  });
+  it("isola gli scaduti, li cerca e torna a tutti quelli da gestire",()=>{
+    mount(<TabDocumenti/>);
+    fireEvent.click(screen.getByRole("button",{name:/In scadenza/}));
+    expect(screen.queryByText("Documento prova")).toBeNull();
+    expect(screen.getByText("Nessun documento trovato.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:/In scadenza/}));
+    expect(screen.getByText("Documento prova")).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox"),{target:{value:"inesistente"}});
+    expect(screen.queryByText("Documento prova")).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox"),{target:{value:"storica"}});
+    expect(screen.getByText("Documento prova")).toBeTruthy();
+  });
+  it("mostra i documenti senza data e quanti ne ha ciascuno",async()=>{
+    state.persone=[{id:"past",nome:"Persona",cognome:"Storica",mansione:null,reparto:null,attivo:true}];
+    mount(<TabDocumenti/>);
+    fireEvent.click(screen.getByRole("button",{name:/Senza data di scadenza/}));
+    expect(screen.getByText("Attestato senza data")).toBeTruthy();
+    expect(screen.queryByText("Documento prova")).toBeNull();
+    fireEvent.mouseDown(screen.getByRole("tab",{name:"Per persona"}));
+    const riga=await screen.findByRole("button",{name:/Persona Storica/});
+    expect(riga.textContent).toContain("Scaduti: 1");
+    expect(riga.textContent).toContain("Senza data: 1");
+    expect(riga.textContent).toContain("3 documenti");
+    fireEvent.click(riga);
+    expect(screen.getByText("Archivio persona past")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"Tutte le persone"}));
+    expect(screen.queryByText("Archivio persona past")).toBeNull();
   });
   it("never shows a compliant empty-state when deadlines fail",()=>{
     state.error=true;mount(<TabDocumenti/>);

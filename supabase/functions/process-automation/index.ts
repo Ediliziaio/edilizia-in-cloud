@@ -2853,6 +2853,14 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
           const notifSender = avvisoDiPiattaforma
             ? null
             : await resolveSender(companyId, "marketing", supabase).catch(() => null);
+          // Il mittente condiviso del marketing è quello di riserva verificato su
+          // Elastic (mkt.eic-mail.com). provider.fromDefault è noreply@ediliziaincloud.it,
+          // che Elastic rifiuta: il secondo tentativo falliva sempre e gli avvisi delle
+          // aziende finivano su Resend (135 in trenta giorni, visto il 22/12/2026).
+          const mittenteCondiviso = avvisoDiPiattaforma
+            ? provider.fromDefault
+            : (await resolveSender(null, "marketing", supabase, { senzaSuffisso: true }).catch(() => null))?.from
+              ?? provider.fromDefault;
 
           let deductedNotifCost = 0;
           try {
@@ -2908,7 +2916,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
             // «Azienda via Edilizia in Cloud» serve a chi riceve il lead di un
             // cliente; per i nostri avvisi diventerebbe «Edilizia in Cloud via
             // Edilizia in Cloud», quindi si usa il mittente di piattaforma.
-            from: notifSender?.from ?? (avvisoDiPiattaforma ? provider.fromDefault : conNomeAzienda(provider.fromDefault)),
+            from: notifSender?.from ?? (avvisoDiPiattaforma ? provider.fromDefault : conNomeAzienda(mittenteCondiviso)),
             replyTo: notifSender?.replyTo,
             to: recipients,
             subject: oggetto,
@@ -2935,13 +2943,13 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
           let motivoRipiego: string | null = r.ok ? null : rifiuto(r);
 
           // 2. Il mittente dell'azienda e' stato rifiutato: riprova col condiviso.
-          if (!r.ok && notifSender?.from && notifSender.from !== provider.fromDefault) {
+          if (!r.ok && notifSender?.from && notifSender.from !== mittenteCondiviso) {
             console.warn(
               `[internal_notification] mittente azienda rifiutato (${notifSender.from}), riprovo col condiviso:`,
               JSON.stringify((r as any).body ?? (r as any).error ?? ""),
             );
             r = await sendViaProviderWithFailover("marketing", provider, {
-              from: conNomeAzienda(provider.fromDefault),
+              from: conNomeAzienda(mittenteCondiviso),
               to: recipients,
               subject: oggetto,
               html,
@@ -2986,7 +2994,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
             status: r.ok ? "sent" : "failed",
             provider: r.providerUsed ?? provider.provider,
             stream: streamUsato,
-            from_email: soloIndirizzo(notifSender?.from ?? provider.fromDefault),
+            from_email: soloIndirizzo(ripiego === "mittente_condiviso" ? mittenteCondiviso : notifSender?.from ?? mittenteCondiviso),
             provider_id: r.providerMessageId ?? null,
             error_message: r.ok ? undefined : JSON.stringify(r.body),
             cost_eur: 0,

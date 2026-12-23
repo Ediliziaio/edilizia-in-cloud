@@ -16,10 +16,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { AvvisoDaSistemare, EtichettaStato } from "@/components/settings/SchedaCollegamento";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  AlertCircle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Inbox, Loader2, Mail, Plug, RefreshCw, Server, Settings, Sparkles, Trash2, XCircle,
+  AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Inbox, Loader2, Mail, RefreshCw, Server, Settings, XCircle,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -29,9 +33,8 @@ import { ImapCustomDialog, type CasellaDaRicollegare } from "./ImapCustomDialog"
 import { EmailSignatureEditor } from "./EmailSignatureEditor";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { JSX } from "react";
-import { spiegaErroreCasella } from "@/lib/email/spiegaErroreCasella";
 import { GoogleEmailPrivacyNotice } from "./GoogleEmailPrivacyNotice";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 // Brand SVG icons per Gmail / Outlook / IMAP (no extra deps)
@@ -98,17 +101,10 @@ interface DiagnosticResult {
   next_action: string | null;
 }
 
-const PROVIDER_LABEL: Record<string, { name: string; color: string; Icon: (props: { className?: string }) => JSX.Element }> = {
-  gmail: { name: "Gmail (Google)", color: "bg-rose-100 text-rose-700 border-rose-300", Icon: GmailIcon },
-  outlook: { name: "Outlook (Microsoft)", color: "bg-blue-100 text-blue-700 border-blue-300", Icon: OutlookIcon },
-  imap: { name: "IMAP/SMTP", color: "bg-violet-100 text-violet-700 border-violet-300", Icon: ImapIcon },
-};
-
-const STATUS_BADGE: Record<string, { label: string; color: string; icon: typeof CheckCircle2 }> = {
-  active:  { label: "Collegata",     color: "bg-emerald-100 text-emerald-700 border-emerald-300", icon: CheckCircle2 },
-  expired: { label: "Scaduto",    color: "bg-amber-100 text-amber-700 border-amber-300", icon: AlertCircle },
-  revoked: { label: "Revocato",   color: "bg-slate-100 text-slate-700 border-slate-300", icon: XCircle },
-  error:   { label: "Errore",     color: "bg-rose-100 text-rose-700 border-rose-300", icon: AlertCircle },
+const PROVIDER_LABEL: Record<string, { name: string; Icon: (props: { className?: string }) => JSX.Element }> = {
+  gmail: { name: "Gmail", Icon: GmailIcon },
+  outlook: { name: "Outlook", Icon: OutlookIcon },
+  imap: { name: "Altra casella email", Icon: ImapIcon },
 };
 
 export function EmailOAuthConnectionsCard() {
@@ -129,6 +125,7 @@ export function EmailOAuthConnectionsCard() {
   const dettaglioTecnico = (e: unknown) => (isSuperAdmin ? (messaggioErrore(e)) : undefined);
   const [connecting, setConnecting] = useState<"gmail" | "outlook" | null>(null);
   const [diagOpen, setDiagOpen] = useState(false);
+  const [daScollegare, setDaScollegare] = useState<OAuthConnectionMeta | null>(null);
   const [imapDialogOpen, setImapDialogOpen] = useState(false);
   const [imapDaRicollegare, setImapDaRicollegare] = useState<CasellaDaRicollegare | null>(null);
 
@@ -147,7 +144,7 @@ export function EmailOAuthConnectionsCard() {
     retry: 0,
   });
 
-  const { data: connections = [], isLoading } = useQuery({
+  const { data: connections = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["email-oauth-connections", effectiveCompany?.id, userId],
     enabled: !!effectiveCompany?.id && !!userId,
     queryFn: async (): Promise<OAuthConnectionMeta[]> => {
@@ -241,70 +238,211 @@ export function EmailOAuthConnectionsCard() {
       const { data, error } = await supabase.functions.invoke("email-poll-inbox", {
         body: { source: "manual_force" },
       });
-      if (error) throw new Error(error.message);
+      if (error) {
+        // Se anche una sola casella non si legge la funzione risponde «errore», ma nel corpo dice quale,
+        // e la posta delle altre è arrivata lo stesso.
+        const corpo = await (error as { context?: { json?: () => Promise<unknown> } }).context?.json?.().catch((): null => null);
+        if (Array.isArray((corpo as { errors?: unknown } | null)?.errors)) return corpo;
+        throw new Error(error.message);
+      }
       return data;
     },
     onSuccess: (data) => {
+      for (const chiave of ["email-oauth-connections", "email-client-connections", "email-threads", "email-folder-counts"]) {
+        void qc.invalidateQueries({ queryKey: [chiave] });
+      }
+      const esito = data as { errors?: { connection_id: string }[]; connections_checked?: number } | null;
+      const nonLette = esito?.errors ?? [];
+      if (nonLette.length > 0 || esito?.connections_checked === 0) {
+        const nomi = connections.filter((c) => nonLette.some((e) => e.connection_id === c.id)).map((c) => c.email_address);
+        toast.warning(t("Non siamo riusciti a leggere la posta"), {
+          description: [nomi.join(", "), t("Se continua, ricollega la casella.")].filter(Boolean).join(" — "),
+        });
+        return;
+      }
       const stored = typeof data === "object" && data && "emails_stored" in data
         ? Number((data as { emails_stored?: number }).emails_stored ?? 0)
         : null;
       const pending = emailSyncPending(data);
       const notify = pending ? toast.info : toast.success;
       notify(pending ? t("Recupero email in corso") : t("Email aggiornate"), {
-        description: pending ? t("La pagina disponibile è salvata. Il recupero delle altre email prosegue nei prossimi giri.") : stored == null ? t("Aggiorno la lista email.") : t("{stored} nuove email salvate nel client personale.", { stored: String(stored ?? "") }),
+        description: pending ? t("La pagina disponibile è salvata. Il recupero delle altre email prosegue nei prossimi giri.") : stored == null ? t("Aggiorno la lista email.") : stored === 0 ? t("Nessuna email nuova.") : t("Email nuove: {n}", { n: stored }),
       });
-      void qc.invalidateQueries({ queryKey: ["email-oauth-connections"] });
-      void qc.invalidateQueries({ queryKey: ["email-client-connections"] });
-      void qc.invalidateQueries({ queryKey: ["email-threads"] });
-      void qc.invalidateQueries({ queryKey: ["email-folder-counts"] });
     },
     onError: (e) => toast.error(t("Aggiornamento non riuscito"), {
       description: dettaglioTecnico(e) ?? t("Riprova tra qualche minuto: nel frattempo le email si aggiornano comunque da sole."),
     }),
   });
 
-  return (
-    <Card className="border-violet-200 dark:border-violet-900">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Mail className="h-4 w-4 text-violet-600" />
-          {t("Le mie email collegate")}
-        </CardTitle>
-        <CardDescription className="text-xs">
-          {t("Collega il tuo Gmail, Outlook o un'altra casella (Aruba, Libero, iCloud…): le connessioni sono visibili solo a te. Se un collega collega la stessa casella, avrà una connessione separata sul suo utente.")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {/* Hero AI: cosa fa l'AI con le tue email */}
-        <div className="rounded-lg border border-orange-200 bg-gradient-to-br from-orange-50/60 via-amber-50/40 to-white p-3">
-          <div className="flex items-start gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber-strong shadow-sm">
-              <Sparkles className="h-4 w-4 text-white" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-slate-900">{t("Cosa fa l'AI con le tue email")}</p>
-              <ul className="mt-1 grid gap-0.5 text-[11px] text-slate-600 sm:grid-cols-2">
-                <li className="flex items-start gap-1">
-                  <span className="text-emerald-600">✓</span>
-                  <span>{t("Triage automatico ticket (priorità + categoria)")}</span>
-                </li>
-                <li className="flex items-start gap-1">
-                  <span className="text-emerald-600">✓</span>
-                  <span>{t("Bozze risposta intelligenti")}</span>
-                </li>
-                <li className="flex items-start gap-1">
-                  <span className="text-emerald-600">✓</span>
-                  <span>{t("Riepiloghi thread lunghi")}</span>
-                </li>
-                <li className="flex items-start gap-1">
-                  <span className="text-emerald-600">✓</span>
-                  <span>{t("Task & azioni operative")}</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
+  const postaUrl = window.location.pathname.startsWith("/admin/") ? "/admin/email" : "/azienda/email";
 
+  return (
+    <div className="space-y-5">
+      <Card>
+        <CardHeader className="pb-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-72 space-y-1.5">
+              <CardTitle className="flex items-center gap-2 text-base"><Mail className="h-4 w-4" /> {t("Le mie email collegate")}</CardTitle>
+              <CardDescription>
+                {t("Leggi e invii la tua posta senza uscire dal programma. Le caselle sono visibili solo a te, non ai colleghi.")}
+              </CardDescription>
+            </div>
+            {connections.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => forceSync.mutate()} disabled={forceSync.isPending} variant="outline" className="gap-2">
+                  <RefreshCw className={cn("h-4 w-4", forceSync.isPending && "animate-spin")} />
+                  {t("Controlla adesso")}
+                </Button>
+                <Button asChild className="gap-2">
+                  <Link to={postaUrl}><Inbox className="h-4 w-4" /> {t("Apri la posta")}</Link>
+                </Button>
+              </div>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {isLoading ? (
+            <Skeleton className="h-20 w-full" />
+          ) : isError ? (
+            <AvvisoDaSistemare
+              titolo={t("Non riusciamo a leggere le tue caselle in questo momento.")}
+              azione={<Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button>}
+            />
+          ) : connections.length === 0 ? (
+            <div className="rounded-lg border border-dashed px-4 py-6 text-center">
+              <p className="text-sm font-medium">{t("Nessuna casella ancora collegata")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("Scegli qui sotto dove hai la posta: ci vuole un minuto.")}</p>
+            </div>
+          ) : connections.map((c) => {
+            const provider = PROVIDER_LABEL[c.provider];
+            const ProviderIcon = provider.Icon;
+            // Una casella appena collegata non ha ancora un controllo: si conta da quando è stata aggiunta.
+            const riferimento = new Date(c.last_synced_at ?? c.created_at).getTime();
+            const ferma = c.status === "active"
+              && (!Number.isFinite(riferimento) || adesso - riferimento > Math.max(60, (c.poll_interval_minutes || 15) * 3) * 60_000);
+            const ultimo = c.last_synced_at
+              ? new Date(c.last_synced_at).toLocaleString(intlCampo(), { hour: "2-digit", minute: "2-digit", day: "numeric", month: "long" })
+              : null;
+            const ricollega = () => {
+              if (c.provider === "imap") {
+                setImapDaRicollegare({
+                  id: c.id,
+                  email_address: c.email_address,
+                  imap_host: c.imap_host,
+                  imap_port: c.imap_port,
+                  imap_secure: c.imap_secure,
+                  imap_username: c.imap_username,
+                  smtp_host: c.smtp_host,
+                  smtp_port: c.smtp_port,
+                  smtp_secure: c.smtp_secure,
+                  provider_label: c.provider_label,
+                });
+                setImapDialogOpen(true);
+              } else {
+                startOAuth.mutate(c.provider as "gmail" | "outlook");
+              }
+            };
+            const erroreRecente = c.status === "active" && !ferma && (c.consecutive_errors > 0 || !!c.last_sync_error);
+            const haFirma = !!(c.signature_text?.trim() || c.signature_html?.trim());
+            return (
+              <section key={c.id} aria-label={c.email_address} className="space-y-3 rounded-lg border p-4">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                  <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-lg border bg-white text-slate-700"><ProviderIcon className="h-5 w-5" /></span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h3 className="min-w-0 break-all text-sm font-semibold">{c.email_address}</h3>
+                        {c.status !== "active"
+                          ? <EtichettaStato tono="attenzione">{t("Da ricollegare")}</EtichettaStato>
+                          : ferma
+                            ? <EtichettaStato tono="attenzione">{t("Posta ferma")}</EtichettaStato>
+                            : erroreRecente
+                              ? <EtichettaStato tono="attenzione">{t("Da verificare")}</EtichettaStato>
+                              : <EtichettaStato tono="attivo">{t("Collegata")}</EtichettaStato>}
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {c.provider === "imap" ? (c.provider_label || t("Altra casella email")) : provider.name}
+                        {!ferma && !erroreRecente && ultimo && <> · {t("Ultimo controllo:")} {ultimo}</>}
+                      </p>
+                    </div>
+                  </div>
+                  <Button variant="ghost" className="text-muted-foreground" onClick={() => setDaScollegare(c)} disabled={disconnect.isPending}>
+                    {t("Scollega")}
+                  </Button>
+                </div>
+
+                {ferma && (
+                  <AvvisoDaSistemare
+                    azione={<Button variant="outline" disabled={connecting !== null} onClick={ricollega}>{t("Ricollega")}</Button>}
+                    titolo={ultimo ? t("La posta è ferma al {data}", { data: ultimo }) : t("La posta non è ancora arrivata")}
+                  >
+                    {t("Premi «Controlla adesso». Se resta ferma, ricollega la casella.")}
+                  </AvvisoDaSistemare>
+                )}
+                {erroreRecente && (
+                  <AvvisoDaSistemare titolo={t("L'ultimo controllo non è riuscito")}>
+                    {t("Riproviamo da soli. Se continua, ricollega la casella.")}
+                  </AvvisoDaSistemare>
+                )}
+
+                  {/* Una casella che smette di funzionare non si vede: la posta
+                      semplicemente non arriva più. Due Gmail sono rimaste ferme
+                      da giugno a settembre senza che nessuno se ne accorgesse,
+                      e l'unico modo per rimetterle in piedi era cancellarle e
+                      rifarle. Qui c'è il motivo in italiano e il pulsante. */}
+                  {c.status !== "active" && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/30">
+                      <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
+                        {c.provider === "imap"
+                          ? t("Il server rifiuta le credenziali: di solito è la password, cambiata o scaduta.")
+                          : t("{servizio} non autorizza più Edilizia in Cloud a usare questa casella.", { servizio: c.provider === "outlook" ? "Microsoft" : "Google" })}
+                      </p>
+                      <p className="mt-0.5 text-sm text-amber-900/90 dark:text-amber-300/80">
+                        {t("Finché resta così non arriva posta nuova e non si può inviare da questo indirizzo.")}
+                      </p>
+                      <Button
+                        size="sm"
+                        className="mt-3 h-auto min-h-9 max-w-full gap-1.5 whitespace-normal break-all"
+                        disabled={connecting !== null}
+                        onClick={ricollega}
+                      >
+                        {connecting !== null && c.provider !== "imap" ? (
+                          <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-4 w-4 shrink-0" />
+                        )}
+                        {t("Ricollega")} {c.email_address}
+                      </Button>
+                    </div>
+                  )}
+
+                  <Collapsible>
+                    <CollapsibleTrigger className="group flex min-h-9 items-center gap-1.5 rounded-md text-sm font-medium hover:underline">
+                      <ChevronRight className="h-4 w-4 transition-transform group-data-[state=open]:rotate-90" />
+                      {t("Firma in fondo alle email")}
+                      <span className="font-normal text-muted-foreground">{haFirma ? t("(impostata)") : t("(da scrivere)")}</span>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="mt-2">
+                      <EmailSignatureEditor
+                        connectionId={c.id}
+                        initialHtml={c.signature_html}
+                        initialText={c.signature_text}
+                        emailAddress={c.email_address}
+                      />
+                    </CollapsibleContent>
+                  </Collapsible>
+              </section>
+            );
+          })}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-4">
+          <CardTitle className="text-base">{connections.length > 0 ? t("Aggiungi un'altra casella") : t("Collega una casella")}</CardTitle>
+          <CardDescription>{t("«Altra casella email» va bene per Aruba, Libero, iCloud, Register e tutte le altre.")}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
         {/* 🆕 Setup diagnostic — visibile solo SE setup non completo */}
         {isSuperAdmin && diag && !diag.ready && (
           <div className="rounded-lg border border-amber-300 bg-amber-50/50 dark:bg-amber-950/20 dark:border-amber-900 p-3 space-y-2">
@@ -396,8 +534,6 @@ export function EmailOAuthConnectionsCard() {
           </div>
         )}
 
-        <GoogleEmailPrivacyNotice />
-
         {/* Bottoni connect — disabilita i provider OAuth con secrets mancanti.
             IMAP è sempre disponibile perché usa pgsodium, niente env var. */}
         {(() => {
@@ -442,7 +578,7 @@ export function EmailOAuthConnectionsCard() {
                 ) : (
                   <GmailIcon className="h-4 w-4" />
                 )}
-                {t("Connetti Gmail")}
+                Gmail
               </Button>
               <Button
                 onClick={() => {
@@ -462,7 +598,7 @@ export function EmailOAuthConnectionsCard() {
                 ) : (
                   <OutlookIcon className="h-4 w-4" />
                 )}
-                {t("Connetti Outlook")}
+                Outlook
               </Button>
               <Button
                 onClick={() => setImapDialogOpen(true)}
@@ -476,213 +612,23 @@ export function EmailOAuthConnectionsCard() {
             </div>
           );
         })()}
-        {connections.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/10 dark:border-emerald-900 p-2.5">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-            <div className="text-xs text-emerald-800 dark:text-emerald-300 flex-1">
-              <strong>{connections.length}</strong> {connections.length === 1 ? t("casella connessa") : t("caselle connesse")} ·{" "}
-              <span className="text-emerald-700 dark:text-emerald-400">{t("l'AI legge le tue email per supporto, triage e bozze")}</span>
-            </div>
-            <Button
-              asChild
-              size="sm"
-              variant="default"
-              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
-            >
-              <Link to={typeof window !== "undefined" && window.location.pathname.startsWith("/admin/") ? "/admin/email" : "/azienda/email"}>
-                <Inbox className="h-3.5 w-3.5" />
-                {t("Apri inbox")}
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            </Button>
-            <Button
-              onClick={() => forceSync.mutate()}
-              disabled={forceSync.isPending}
-              variant="ghost"
-              size="sm"
-              className="gap-1.5"
-              title={t("Controlla subito se ci sono email nuove")}
-            >
-              {forceSync.isPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <RefreshCw className="h-3.5 w-3.5" />
-              )}
-              {t("Sync ora")}
-            </Button>
-          </div>
-        )}
+          <p className="text-xs text-muted-foreground">{t("Per tutte le caselle: le funzioni AI attive possono leggere le email per proporti risposte e attività.")}</p>
+          <GoogleEmailPrivacyNotice />
+        </CardContent>
+      </Card>
 
-        {/* Lista connessioni */}
-        {isLoading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-          </div>
-        ) : connections.length === 0 ? (
-          <div className="rounded-lg border-2 border-dashed border-violet-200 bg-violet-50/30 dark:bg-violet-950/10 dark:border-violet-900 py-6 px-4 text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white border border-violet-200 shadow-sm">
-              <Plug className="h-6 w-6 text-violet-600" />
-            </div>
-            <p className="text-sm font-medium text-slate-900">{t("Nessuna casella ancora collegata")}</p>
-            <p className="text-xs mt-1 text-slate-600 max-w-md mx-auto">
-              {t("Collega Gmail, Outlook o un'altra casella:")} <strong>{t("solo tu vedrai le tue email")}</strong>{t(". L'AI Silvio ti aiuterà a smistarle, rispondere e creare attività.")}
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2 justify-center text-[10px] text-slate-500">
-              <span className="rounded-full border border-rose-200 bg-white px-2 py-0.5">Gmail</span>
-              <span className="rounded-full border border-blue-200 bg-white px-2 py-0.5">Outlook</span>
-              <span className="rounded-full border border-violet-200 bg-white px-2 py-0.5">{t("Aruba/Libero/iCloud")}</span>
-              <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5">{t("Altre caselle")}</span>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {connections.map((c) => {
-              const provider = PROVIDER_LABEL[c.provider];
-              const ultimaSincronizzazione = c.last_synced_at ? new Date(c.last_synced_at).getTime() : NaN;
-              const ricezioneDaVerificare = c.status === "active" && (
-                !Number.isFinite(ultimaSincronizzazione) || adesso - ultimaSincronizzazione > Math.max(60, (c.poll_interval_minutes || 15) * 3) * 60_000
-              );
-              const status = STATUS_BADGE[c.status];
-              const StatusIcon = status.icon;
-              const ProviderIcon = provider.Icon;
-              return (
-                <div key={c.id} className="rounded-lg border p-3 space-y-2">
-                  <div className="flex items-start gap-3">
-                    <ProviderIcon className="h-6 w-6 shrink-0 mt-0.5" />
-                    <div className="flex-1 min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-medium truncate">{c.email_address}</span>
-                        <Badge variant="outline" className={cn("text-[10px] gap-1", provider.color)}>
-                          <ProviderIcon className="h-3 w-3" />
-                          {provider.name}
-                        </Badge>
-                        <Badge variant="outline" className={cn("text-[10px] gap-1", status.color)}>
-                          <StatusIcon className="h-2.5 w-2.5" />
-                          {t(status.label)}
-                        </Badge>
-                        {ricezioneDaVerificare && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-800 dark:bg-amber-950 dark:text-amber-200">{t("Ricezione da verificare")}</Badge>}
-                        {(c.signature_html?.trim() || c.signature_text?.trim()) && (
-                          <Badge variant="outline" className="text-[10px] gap-1 border-emerald-200 bg-emerald-50 text-emerald-700">
-                            <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            {t("Firma attiva")}
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground space-x-2">
-                        <span>{t("{emails_fetched_total} email totali", { emails_fetched_total: String(c.emails_fetched_total ?? "") })}</span>
-                        <span>·</span>
-                        <span>
-                          {t("Ultimo controllo:")} {c.last_synced_at
-                            ? new Date(c.last_synced_at).toLocaleString("it-IT", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" })
-                            : t("mai")}
-                        </span>
-                        <span>·</span>
-                        <span>{t("controllo ogni {poll_interval_minutes} min", { poll_interval_minutes: String(c.poll_interval_minutes ?? "") })}</span>
-                      </div>
-                      {c.status === "active" && (
-                        <p className="text-[10px] text-muted-foreground">
-                          {t("Collegata indica che la casella è abilitata. Verifica la data dell’ultimo controllo per sapere se la ricezione è aggiornata.")}
-                        </p>
-                      )}
-                      {c.last_sync_error && c.status === "active" && (
-                        <p
-                          className="text-[10px] text-amber-700 dark:text-amber-500"
-                          title={spiegaErroreCasella(c.last_sync_error, c.provider)}
-                        >
-                          {t("Ultimo tentativo non riuscito, ci riproviamo da soli")}
-                          {c.consecutive_errors >= 3 ? ` ${t("({consecutive_errors} di fila)", { consecutive_errors: String(c.consecutive_errors ?? "") })}` : ""}
-                        </p>
-                      )}
-                    </div>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => {
-                        if (confirm(t("Disconnettere {email_address}? L'AI non leggerà più le email da questo account.", { email_address: String(c.email_address ?? "") }))) {
-                          disconnect.mutate(c.id);
-                        }
-                      }}
-                      disabled={disconnect.isPending}
-                      title={t("Disconnetti")}
-                    >
-                      <Trash2 className="h-4 w-4 text-rose-500" />
-                    </Button>
-                  </div>
-
-                  {/* Una casella che smette di funzionare non si vede: la posta
-                      semplicemente non arriva più. Due Gmail sono rimaste ferme
-                      da giugno a settembre senza che nessuno se ne accorgesse,
-                      e l'unico modo per rimetterle in piedi era cancellarle e
-                      rifarle. Qui c'è il motivo in italiano e il pulsante. */}
-                  {c.status !== "active" && (
-                    <div className="rounded-md border border-amber-300 bg-amber-50 p-2.5 dark:border-amber-700/60 dark:bg-amber-950/30">
-                      <p className="text-[11px] font-medium text-amber-900 dark:text-amber-200">
-                        {c.provider === "imap"
-                          ? t("Il server rifiuta le credenziali: di solito è la password, cambiata o scaduta.")
-                          : t("{servizio} non autorizza più Edilizia in Cloud a usare questa casella.", { servizio: c.provider === "outlook" ? "Microsoft" : "Google" })}
-                      </p>
-                      <p className="mt-0.5 text-[10px] text-amber-800/80 dark:text-amber-300/80">
-                        {t("Finché resta così non arriva posta nuova e non si può inviare da questo indirizzo.")}
-                      </p>
-                      <Button
-                        size="sm"
-                        className="mt-2 h-7 gap-1.5 text-[11px]"
-                        disabled={connecting !== null}
-                        onClick={() => {
-                          if (c.provider === "imap") {
-                            setImapDaRicollegare({
-                              id: c.id,
-                              email_address: c.email_address,
-                              imap_host: c.imap_host,
-                              imap_port: c.imap_port,
-                              imap_secure: c.imap_secure,
-                              imap_username: c.imap_username,
-                              smtp_host: c.smtp_host,
-                              smtp_port: c.smtp_port,
-                              smtp_secure: c.smtp_secure,
-                              provider_label: c.provider_label,
-                            });
-                            setImapDialogOpen(true);
-                          } else {
-                            startOAuth.mutate(c.provider as "gmail" | "outlook");
-                          }
-                        }}
-                      >
-                        {connecting !== null && c.provider !== "imap" ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <RefreshCw className="h-3 w-3" />
-                        )}
-                        {t("Ricollega")} {c.email_address}
-                      </Button>
-                    </div>
-                  )}
-
-                  {/* 2026-05-27: collapsible firma email per ogni account */}
-                  <Collapsible>
-                    <CollapsibleTrigger className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors w-full justify-start group">
-                      <ChevronRight className="h-3 w-3 transition-transform group-data-[state=open]:rotate-90" />
-                      <span className="font-medium">{t("Firma email personale")}</span>
-                      {(c.signature_text?.trim() || c.signature_html?.trim()) && (
-                        <span className="text-[10px] text-emerald-700 ml-1">{t("(impostata)")}</span>
-                      )}
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="mt-2">
-                      <EmailSignatureEditor
-                        connectionId={c.id}
-                        initialHtml={c.signature_html}
-                        initialText={c.signature_text}
-                        emailAddress={c.email_address}
-                      />
-                    </CollapsibleContent>
-                  </Collapsible>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </CardContent>
+      <AlertDialog open={!!daScollegare} onOpenChange={(aperto) => { if (!aperto) setDaScollegare(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Scollegare {nome}?", { nome: daScollegare?.email_address ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("Qui non arriverà più posta nuova da questa casella e la firma scritta qui si cancella. Le email già arrivate restano.")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (daScollegare) disconnect.mutate(daScollegare.id); }}>{t("Scollega")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <ImapCustomDialog
         open={imapDialogOpen}
         onOpenChange={(v) => {
@@ -691,7 +637,7 @@ export function EmailOAuthConnectionsCard() {
         }}
         daRicollegare={imapDaRicollegare}
       />
-    </Card>
+    </div>
   );
 }
 

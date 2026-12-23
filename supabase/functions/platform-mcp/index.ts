@@ -4,6 +4,7 @@ import { moduloAttivo } from "../_shared/moduloAttivo.ts";
 import { assertCommercialServiceSurface } from "../_shared/commercialService.ts";
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
 // 22/12/2026: ripubblicata per planimetria-genera/costruisci (porte vicine a uno spigolo sporgente).
+// 22/12/2026: ripubblicata per shared/planimetrie (stanze, percorsi degli impianti e quantità come nell'editor).
 // ═══════════════════════════════════════════════════════════════════════════
 // platform-mcp — Server MCP nativo di Edilizia in Cloud
 //
@@ -235,7 +236,7 @@ const TOOLS_MANUALI: ToolDef[] = [
       const [contacts, oppOpen, orders] = await Promise.all([
         admin.from("marketing_contacts").select("id", { count: "exact", head: true }).eq("company_id", company.id),
         admin.from("marketing_opportunities").select("id", { count: "exact", head: true }).eq("company_id", company.id).eq("status", "open").is("deleted_at", null),
-        admin.from("orders").select("id", { count: "exact", head: true }).eq("company_id", company.id),
+        admin.from("orders").select("id", { count: "exact", head: true }).eq("company_id", company.id).neq("order_type", "interna"),
       ]);
       for (const query of [contacts, oppOpen, orders]) {
         if (query.error) throw new ToolError(query.error.message);

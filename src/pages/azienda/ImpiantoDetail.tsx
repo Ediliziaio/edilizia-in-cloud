@@ -1,6 +1,7 @@
 import { usePermissions } from "@/hooks/usePermissions";
 import { lazy, Suspense, useRef, useState } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { datiContrattoManutenzione } from "@/lib/contratti/contrattiDaModello";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { NuovoInterventoDialog } from "@/components/interventi/NuovoInterventoDialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,10 +20,12 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, AlertCircle, Plus, Loader2, Wrench, Pencil, Archive, ArchiveRestore, MessageCircle, Mail, History, Camera, Receipt, Settings, FileText, Calendar, LayoutDashboard, Package, Wallet, Users, ClipboardCheck } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { statoManutenzione, etichettaScadenza } from "@/lib/manutenzione/statoManutenzione";
 import { QuickContactSendDialog } from "@/components/contacts/QuickContactSendDialog";
 import { RapportiniIntervento } from "@/components/tickets/RapportiniIntervento";
+import { EntityCustomFieldsSection } from "@/components/shared/EntityCustomFieldsSection";
 import { areaOperativa, listaAreeOperative, listaVisteOperative, vistaOperativa } from "@/components/shared/stileSchedaOperativa";
 import { CreaFatturaAssistenzaDialog } from "@/components/tickets/CreaFatturaAssistenzaDialog";
 import { OrderWorkspaceNav } from "@/components/orders/OrderWorkspaceNav";
@@ -34,7 +37,15 @@ import {
 import { format, differenceInDays } from "date-fns";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { ContrattoDialog } from "@/components/manutenzione/ContrattoDialog";
+import { RinnovaContrattoDialog } from "@/components/manutenzione/RinnovaContrattoDialog";
+import { useAggiornaContratti, useCanoniDaFatturare, useContratto } from "@/hooks/useContrattoManutenzione";
+import { dataIt, FATTURAZIONE, statoRinnovo } from "@/lib/manutenzione/contratto";
+import { costoGaranzia, costoIntervento } from "@/lib/manutenzione/costoIntervento";
+import { useCommessaDellaScheda } from "@/hooks/useManutenzioniNelleCommesse";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+
+const STATI_CONTRATTO: Record<string, string> = { sospeso: "Sospeso", terminato: "Cessato" };
 
 const SchedaIntervento = lazy(() => import("@/pages/azienda/TicketDetail").then((m) => ({ default: m.SchedaTicket })));
 const LavorazioniManutenzione = lazy(() => import("@/components/tickets/LavorazioniAssistenza").then((m) => ({ default: m.LavorazioniAssistenza })));
@@ -42,12 +53,22 @@ const ArticoliIntervento = lazy(() => import("@/components/tickets/ArticoliAssis
 const OfferteIntervento = lazy(() => import("@/components/tickets/RichiesteOffertaAssistenza").then((m) => ({ default: m.RichiesteOffertaAssistenza })));
 const OrdiniIntervento = lazy(() => import("@/components/tickets/TicketMerceCard").then((m) => ({ default: m.TicketMerceCard })));
 const DdtIntervento = lazy(() => import("@/components/tickets/BolleAssistenza").then((m) => ({ default: m.BolleAssistenza })));
+const ContrattoDaModelloDialog = lazy(() => import("@/components/condizioni/ContrattoDaModelloDialog"));
 const FattureCanone = lazy(() => import("@/components/tickets/FattureCanoneManutenzione").then((m) => ({ default: m.FattureCanoneManutenzione })));
 type InterventoImpianto = Pick<Tables<"tickets">, "id" | "subject" | "status" | "priority" | "tipo" | "data_intervento_prevista" | "created_at" | "assigned_to" | "order_id" | "merce_stato" | "merce_mancante"> & Partial<Tables<"tickets">>;
 
 export default function ImpiantoDetail() {
-  const t = useT();
   const { id } = useParams<{ id: string }>();
+  return <SchedaManutenzione id={id} />;
+}
+
+/**
+ * La scheda di una manutenzione. È la stessa nelle due strade: da sola (Assistenza → Manutenzioni) o come
+ * sottocommessa di una commessa «Manutenzioni» (`macro`). Se è in una commessa, si apre sempre lì: una pagina sola.
+ */
+export function SchedaManutenzione({ id, macro = null }: { id: string | undefined; macro?: { id: string; nome: string; clienteId: string | null } | null }) {
+  const t = useT();
+  const { search } = useLocation();
   const permissions = usePermissions();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -63,24 +84,21 @@ export default function ImpiantoDetail() {
   // impianto smantellato restavano lì com'erano, per sempre.
   const [modificaOpen, setModificaOpen] = useState(false);
   const [fatturaOpen, setFatturaOpen] = useState(false);
+  const [contrattoPdfOpen, setContrattoPdfOpen] = useState(false);
   const [contattoCanale, setContattoCanale] = useState<"whatsapp" | "email" | null>(null);
   const [archiviaOpen, setArchiviaOpen] = useState(false);
   const [formImpianto, setFormImpianto] = useState({
     tipo_impianto: "", marca: "", modello: "", matricola: "",
     data_installazione: "", garanzia_scadenza: "", note_tecniche: "",
   });
-  const [modificaContrattoOpen, setModificaContrattoOpen] = useState(false);
-  const [formContratto, setFormContratto] = useState({
-    nome_contratto: "", importo_canone: "", data_inizio: "", data_scadenza: "",
-    stato: "attivo", rinnovo_automatico: false, note: "",
-  });
+  const [contrattoAperto, setContrattoAperto] = useState<"modifica" | "nuovo" | "rinnova" | null>(null);
 
   const { data: impianto, isLoading, isError: impiantoError } = useQuery({
     queryKey: ["impianto", id, effectiveCompany?.id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("impianti_cliente")
-        .select("*, customer:profiles!impianti_cliente_customer_id_fkey(id, first_name, last_name, email, phone)")
+        .select("*, customer:profiles!impianti_cliente_customer_id_fkey(id, first_name, last_name, email, phone, business_name, fiscal_code, vat_number, address, city, postal_code, province)")
         .eq("company_id", effectiveCompany!.id)
         .eq("id", id!)
         .single();
@@ -90,20 +108,19 @@ export default function ImpiantoDetail() {
     enabled: !!id && !!effectiveCompany?.id,
   });
 
-  const { data: contratto } = useQuery({
-    queryKey: ["contratto-impianto", id, effectiveCompany?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("contratti_manutenzione")
-        .select("*")
-        .eq("company_id", effectiveCompany!.id)
-        .eq("impianto_id", id!)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!id && !!effectiveCompany?.id,
-  });
+  // La colonna arriva col tipo «Manutenzioni»: prima non c'è, e la scheda resta qui.
+  const commessaCollegata = (impianto as { commessa_manutenzione_id?: string | null } | undefined)?.commessa_manutenzione_id;
+  const { data: commessaViva } = useCommessaDellaScheda(commessaCollegata, !macro && !!permissions.canViewOrders);
+
+  // Il suo contratto e quello di tutta la commessa: possono esserci tutti e due, e i canoni si sommano.
+  const { data: contratti } = useContratto(id, macro?.id ?? null);
+  const contratto = contratti?.suo ?? null;
+  const comune = contratti?.comune ?? null;
+  // Rinnovo e canoni maturati ci sono solo dove il database li conosce: la colonna lo dice.
+  const conCanoni = !!contratto && "visite_comprese" in contratto;
+  const { data: canoni = [] } = useCanoniDaFatturare(macro?.id ?? null, conCanoni && !!permissions.canViewBilling);
+  const canone = canoni.find((c) => c.contratto_id === contratto?.id);
+  const aggiornaContratti = useAggiornaContratti();
 
   const { data: piani = [], isPending: caricamentoPiani, isError: errorePiani, refetch: ricaricaPiani } = useQuery({
     queryKey: ["piani-impianto", id, effectiveCompany?.id],
@@ -126,7 +143,7 @@ export default function ImpiantoDetail() {
       if (!id || !effectiveCompany?.id) return [];
       const { data, error } = await supabase
         .from("tickets")
-        .select(`id, subject, status, priority, tipo, data_intervento_prevista, created_at, assigned_to, order_id, merce_stato, merce_mancante${permissions.canViewCosts ? ", a_pagamento, motivo_gratuito, pagato, importo_finale, importo_preventivato, costo_materiale, costo_trasferta, costo_orario_applicato, ore_effettive, durata_ore" : ""}`)
+        .select(`id, subject, status, priority, tipo, data_intervento_prevista, created_at, assigned_to, order_id, merce_stato, merce_mancante, piano_visita_id${permissions.canViewCosts ? ", a_pagamento, motivo_gratuito, pagato, importo_finale, importo_preventivato, costo_materiale, costo_trasferta, costo_orario_applicato, ore_effettive, durata_ore" : ""}`)
         .eq("impianto_id", id)
         .eq("company_id", effectiveCompany.id)
         .order("created_at", { ascending: false });
@@ -236,6 +253,20 @@ export default function ImpiantoDetail() {
     onError: (e: Error) => toast.error(e.message || t("Errore nella registrazione")),
   });
 
+  /** La visita vicina diventa un intervento da sola: scelta su ogni ricorrenza, spenta di base. */
+  const preparaVisita = useMutation({
+    mutationFn: async ({ pianoId, attiva }: { pianoId: string; attiva: boolean }) => {
+      if (permissions.solaLettura) throw new Error(t("Modalità di sola lettura"));
+      const { data, error } = await supabase.from("piani_manutenzione")
+        .update({ prepara_intervento: attiva } as never)
+        .eq("id", pianoId).eq("company_id", effectiveCompany!.id).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error(t("Salvataggio non riuscito"));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["piani-impianto", id] }),
+    onError: (e: Error) => toast.error(e.message || t("Salvataggio non riuscito")),
+  });
+
   /** Riempie il modulo di modifica coi dati attuali e lo apre. */
   const apriModificaImpianto = () => {
     if (!impianto) return;
@@ -303,50 +334,7 @@ export default function ImpiantoDetail() {
     onError: (e: Error) => toast.error(e.message || t("Operazione non riuscita")),
   });
 
-  const apriModificaContratto = () => {
-    if (!contratto) return;
-    setFormContratto({
-      nome_contratto: contratto.nome_contratto ?? "",
-      importo_canone: contratto.importo_canone != null ? String(contratto.importo_canone) : "",
-      data_inizio: contratto.data_inizio ?? "",
-      data_scadenza: contratto.data_scadenza ?? "",
-      stato: contratto.stato ?? "attivo",
-      rinnovo_automatico: contratto.rinnovo_automatico === true,
-      note: contratto.note ?? "",
-    });
-    setModificaContrattoOpen(true);
-  };
-
-  const salvaContratto = useMutation({
-    mutationFn: async () => {
-      if (permissions.solaLettura) throw new Error(t("Modalità di sola lettura"));
-      if (!contratto?.id) throw new Error(t("Contratto non disponibile"));
-      if (!formContratto.nome_contratto.trim()) throw new Error(t("Il nome del contratto è obbligatorio"));
-      if (!formContratto.data_inizio) throw new Error(t("La data di inizio è obbligatoria"));
-      const canone = Number(formContratto.importo_canone.replace(",", "."));
-      if (!Number.isFinite(canone) || canone < 0) throw new Error(t("Il canone non è un importo valido"));
-      const { error } = await supabase
-        .from("contratti_manutenzione")
-        .update({
-          nome_contratto: formContratto.nome_contratto.trim(),
-          importo_canone: canone,
-          data_inizio: formContratto.data_inizio,
-          data_scadenza: formContratto.data_scadenza || null,
-          stato: formContratto.stato,
-          rinnovo_automatico: formContratto.rinnovo_automatico,
-          note: formContratto.note.trim() || null,
-        })
-        .eq("id", contratto.id)
-        .eq("company_id", effectiveCompany!.id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast.success(t("Contratto aggiornato"));
-      queryClient.invalidateQueries({ queryKey: ["contratto-impianto", id] });
-      setModificaContrattoOpen(false);
-    },
-    onError: (e: Error) => toast.error(e.message || t("Salvataggio non riuscito")),
-  });
+  const rinnovo = contratto ? statoRinnovo(contratto, new Date().toLocaleDateString("en-CA")) : null;
 
   if (isLoading) return (
     <div className="p-6 space-y-4">
@@ -373,6 +361,8 @@ export default function ImpiantoDetail() {
     </div>
   );
 
+  if (!macro && commessaCollegata && commessaViva) return <Navigate replace to={`/azienda/ordini/${commessaViva}${search}`} />;
+
   const garanziaGiorni = impianto.garanzia_scadenza ? differenceInDays(new Date(impianto.garanzia_scadenza), new Date()) : null;
 
   // ── Quello che la testata deve dire senza far scorrere ───────────────────
@@ -387,10 +377,8 @@ export default function ImpiantoDetail() {
   const importoDi = (iv: any) => Number(iv.importo_finale ?? iv.importo_preventivato ?? 0);
   const incassato = interventiSoldi.filter((iv) => iv.a_pagamento && iv.pagato).reduce((n, iv) => n + importoDi(iv), 0);
   const daIncassare = interventiSoldi.filter((iv) => iv.a_pagamento && !iv.pagato).reduce((n, iv) => n + importoDi(iv), 0);
-  const costoDi = (iv: any) => (Number(iv.ore_effettive ?? iv.durata_ore ?? 0) * Number(iv.costo_orario_applicato ?? 0)) + Number(iv.costo_trasferta ?? 0) + Number(iv.costo_materiale ?? 0);
-  const costoTotale = interventiSoldi.reduce((n, iv) => n + costoDi(iv), 0);
-  // La garanzia è costo puro: nessuno la paga, ma qualcuno la fa.
-  const costoGaranzia = interventiSoldi.filter((iv) => !iv.a_pagamento && iv.motivo_gratuito === "garanzia").reduce((n, iv) => n + costoDi(iv), 0);
+  const costoTotale = interventiSoldi.reduce((n, iv) => n + costoIntervento(iv), 0);
+  const inGaranzia = costoGaranzia(interventiSoldi);
   const margine = incassato + daIncassare - costoTotale;
   const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
   const costiIncompleti = interventiSoldi.filter((iv) => iv.ore_effettive == null || iv.costo_orario_applicato == null || iv.costo_trasferta == null || iv.costo_materiale == null).length;
@@ -436,6 +424,9 @@ export default function ImpiantoDetail() {
   };
 
   const interventoAperto = searchParams.get("intervento_manutenzione");
+  // Quelle preparate da sole non hanno ancora una data: sono visite lo stesso, da programmare.
+  const visiteInArrivo = interventiImpianto.filter((iv) => (iv.data_intervento_prevista || iv.piano_visita_id) && !["risolto", "chiuso", "annullato"].includes(iv.status ?? ""));
+
   const apriIntervento = (ticketId: string, sezione: "panoramica" | "lavoro" | "materiali" | "costi" | "economia" = "panoramica", vista?: string) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -449,6 +440,19 @@ export default function ImpiantoDetail() {
       if (sezione === "materiali" && vista) next.set("vista_materiali", vista);
       return next;
     });
+  };
+
+  /** Se la visita ha già il suo intervento aperto si chiude quello: registrarla qui lo lascerebbe in sospeso. */
+  const segnaVisita = (pianoId: string | null) => {
+    const aperto = permissions.canEditTickets === false ? undefined
+      : visiteInArrivo.find((iv) => iv.piano_visita_id === pianoId && iv.status !== "da_fatturare");
+    if (pianoId && aperto) {
+      toast.info(t("Questa visita ha già il suo intervento: chiudilo da qui."));
+      apriIntervento(aperto.id, "lavoro", "intervento");
+      return;
+    }
+    setSelectedPianoId(pianoId);
+    setEsecuzioneOpen(true);
   };
   const chiudiIntervento = () => {
     void queryClient.invalidateQueries({ queryKey: ["attivita-manutenzione"] });
@@ -490,7 +494,7 @@ export default function ImpiantoDetail() {
           visita, incaricato e canone erano sparsi in fondo alla pagina. ── */}
       <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3 max-sm:py-2.5">
         <div className="flex flex-wrap items-center gap-3 max-sm:flex-nowrap max-sm:gap-2">
-          <Button aria-label={t("Torna alle manutenzioni")} variant="ghost" size="sm" onClick={() => navigate("/azienda/manutenzione")} className="-ml-2 max-sm:hidden">
+          <Button aria-label={macro ? t("Torna a {nome}", { nome: macro.nome }) : t("Torna alle manutenzioni")} variant="ghost" size="sm" onClick={() => navigate(macro ? `/azienda/ordini/${macro.id}` : "/azienda/manutenzione")} className={cn("-ml-2", !macro && "max-sm:hidden")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div className="min-w-0 flex-1">
@@ -500,7 +504,7 @@ export default function ImpiantoDetail() {
               )}
               <h1 className="min-w-0 text-xl font-bold capitalize max-sm:text-base max-sm:leading-tight">{impianto.tipo_impianto?.replace("_", " ")} {impianto.marca && `— ${impianto.marca}`}</h1>
             </div>
-            <p className="mt-0.5 truncate text-sm text-gray-500 max-sm:text-xs">{clienteNome}</p>
+            <p className="mt-0.5 truncate text-sm text-gray-500 max-sm:text-xs">{clienteNome}{macro && <> · <Link to={`/azienda/ordini/${macro.id}`} className="underline-offset-2 hover:underline">{macro.nome}</Link></>}</p>
           </div>
         {/* Barra azioni: secondaria icon-only, CTA che riempie su mobile. */}
         <div className="flex w-full items-center gap-2 sm:w-auto max-sm:w-auto max-sm:shrink-0">
@@ -535,7 +539,7 @@ export default function ImpiantoDetail() {
           </span>
           {contratto && permissions.canViewCosts && (
             <span className="text-muted-foreground">
-              {t("Canone:")} <span className="font-medium text-violet-700">{eur(Number(contratto.importo_canone))}</span> {contratto.tipo_fatturazione}
+              {t("Canone:")} <span className="font-medium text-violet-700">{eur(Number(contratto.importo_canone))}</span> {t(FATTURAZIONE[contratto.tipo_fatturazione ?? "annuale"]?.nome ?? "ogni anno")}
             </span>
           )}
         </div>
@@ -557,7 +561,7 @@ export default function ImpiantoDetail() {
         {(impianto.customer as { phone?: string | null } | null)?.phone && <Button size="sm" variant="outline" className="gap-2 text-emerald-700" onClick={() => setContattoCanale("whatsapp")}><MessageCircle className="h-4 w-4" /> {t("WhatsApp")}</Button>}
         {(impianto.customer as { email?: string | null } | null)?.email && <Button size="sm" variant="outline" className="gap-2 text-blue-700" onClick={() => setContattoCanale("email")}><Mail className="h-4 w-4" /> {t("Email")}</Button>}
         <Button size="sm" variant="outline" className="gap-2" disabled={permissions.solaLettura || errorePiani || piani.length === 0}
-          onClick={() => { setSelectedPianoId(piani[0]?.id ?? null); setEsecuzioneOpen(true); }}>
+          onClick={() => segnaVisita(piani[0]?.id ?? null)}>
           <ClipboardCheck className="h-4 w-4" /> {t("Segna la visita fatta")}
         </Button>
         <Button size="sm" variant="outline" className="gap-2" onClick={() => navigate(`/azienda/impianti/${id}/storico`)}>
@@ -566,19 +570,19 @@ export default function ImpiantoDetail() {
         {permissions.canViewOrders && <Button size="sm" variant="outline" className="gap-2" onClick={() => navigate("/azienda/ordini?tab=programmazione")}><Calendar className="h-4 w-4" /> {t("Programmazione")}</Button>}
       </div>
 
-      {permissions.canViewCosts && <section aria-label={t("La manutenzione in numeri")} className="eic-riepilogo p-4 sm:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{t("La manutenzione in numeri")}</h2><span className="text-xs text-muted-foreground">{t("Valori degli interventi, parziali e da verificare")}</span></div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase text-muted-foreground">{t("Canone contrattuale")}</span><strong className="mt-1 block text-[color:var(--blu)]">{contratto?.importo_canone != null ? eur(Number(contratto.importo_canone)) : t("Da definire")}</strong><span className="text-xs text-muted-foreground">{contratto ? t("{valore} · non equivale all'incassato", { valore: String(contratto.tipo_fatturazione ?? "") }) : t("Nessun contratto collegato")}</span></button>
-          <button type="button" onClick={() => vaiAScheda("costi")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase text-muted-foreground">{t("Costi indicativi interventi")}</span><strong className="mt-1 block text-[color:var(--blu)]">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : costiIndicati ? eur(costoTotale) : t("Da definire")}</strong><span className="text-xs text-muted-foreground">{t("Fatture e stime non ancora riconciliate")}</span></button>
-          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase text-muted-foreground">{t("Corrispettivi interventi")}</span><strong className="mt-1 block text-[color:var(--blu)]">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : ricaviDaDefinire ? t("Dati incompleti") : eur(incassato + daIncassare)}</strong><span className="text-xs text-muted-foreground">{t("Importi indicati, escluso il canone")}</span></button>
+      {permissions.canViewCosts && <section aria-label={t("La manutenzione in numeri")} className="eic-riepilogo p-4 max-sm:p-3 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{t("La manutenzione in numeri")}</h2><span className="text-xs text-muted-foreground max-sm:hidden">{t("Valori degli interventi, parziali e da verificare")}</span></div>
+        <div className="mt-3 grid gap-2 max-sm:mt-2 max-sm:gap-1 sm:grid-cols-3">
+          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-muted-foreground">{t("Canone contrattuale")}</span><strong className="mt-1 block text-[color:var(--blu)] max-sm:mt-0 max-sm:shrink-0">{comune && !contratto ? t("Compreso") : contratto?.importo_canone != null ? eur(Number(contratto.importo_canone)) : t("Da definire")}</strong><span className="text-xs text-muted-foreground max-sm:hidden">{comune && !contratto ? t("Nel contratto della commessa") : contratto ? t("{valore} · non equivale all'incassato", { valore: t(FATTURAZIONE[contratto.tipo_fatturazione ?? "annuale"]?.nome ?? "ogni anno") }) : t("Nessun contratto collegato")}</span></button>
+          <button type="button" onClick={() => vaiAScheda("costi")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-muted-foreground">{t("Costi indicativi interventi")}</span><strong className="mt-1 block text-[color:var(--blu)] max-sm:mt-0 max-sm:shrink-0">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : costiIndicati ? eur(costoTotale) : t("Da definire")}</strong><span className="text-xs text-muted-foreground max-sm:hidden">{t("Fatture e stime non ancora riconciliate")}</span></button>
+          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-muted-foreground">{t("Corrispettivi interventi")}</span><strong className="mt-1 block text-[color:var(--blu)] max-sm:mt-0 max-sm:shrink-0">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : ricaviDaDefinire ? t("Dati incompleti") : eur(incassato + daIncassare)}</strong><span className="text-xs text-muted-foreground max-sm:hidden">{t("Importi indicati, escluso il canone")}</span></button>
         </div>
       </section>}
 
-      <section aria-label={t("Stato della manutenzione")} className="grid overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-3 dark:border-white/15 dark:bg-white/5">
-        <button type="button" onClick={() => vaiAVistaLavoro("interventi", true)} className="border-b p-3 text-left hover:bg-orange-50/60 sm:border-b-0 sm:border-r"><span className="block text-xs uppercase text-slate-500">{t("Interventi aperti")}</span><strong className="mt-1 block">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : String(interventiImpianto.filter((iv) => !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).length)}</strong></button>
-        <button type="button" onClick={() => vaiAScheda("lavoro")} className="border-b p-3 text-left hover:bg-orange-50/60 sm:border-b-0 sm:border-r"><span className="block text-xs uppercase text-slate-500">{t("Prossima visita")}</span><strong className="mt-1 block">{caricamentoPiani ? t("Caricamento…") : errorePiani ? t("Non disponibile") : pianoPrincipale?.prossima_scadenza ? format(new Date(pianoPrincipale.prossima_scadenza), "dd MMM yyyy", { locale: dateFnsCampo() }) : t("Da programmare")}</strong></button>
-        <button type="button" onClick={() => vaiAVistaLavoro("attivita", true)} className="p-3 text-left hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500">{t("Attività da fare")}</span><strong className="mt-1 block">{caricaInterventi || (idsInterventi.length > 0 && caricaAttivita) ? t("Caricamento…") : erroreInterventi || (idsInterventi.length > 0 && erroreAttivita) ? t("Non disponibili") : String(attivitaInterventi.filter((task) => task.status !== "completata").length)}</strong></button>
+      <section aria-label={t("Stato della manutenzione")} className="grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/15 dark:bg-white/5">
+        <button type="button" onClick={() => vaiAVistaLavoro("interventi", true)} className="border-r p-3 text-left max-sm:p-2 hover:bg-orange-50/60 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Interventi aperti")}</span><strong className="mt-1 block max-sm:text-sm">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : String(interventiImpianto.filter((iv) => !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).length)}</strong></button>
+        <button type="button" onClick={() => vaiAScheda("lavoro")} className="border-r p-3 text-left max-sm:p-2 hover:bg-orange-50/60 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Prossima visita")}</span><strong className="mt-1 block max-sm:text-sm">{caricamentoPiani ? t("Caricamento…") : errorePiani ? t("Non disponibile") : pianoPrincipale?.prossima_scadenza ? format(new Date(pianoPrincipale.prossima_scadenza), "dd MMM yyyy", { locale: dateFnsCampo() }) : t("Da programmare")}</strong></button>
+        <button type="button" onClick={() => vaiAVistaLavoro("attivita", true)} className="p-3 text-left max-sm:p-2 hover:bg-orange-50/60 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Attività da fare")}</span><strong className="mt-1 block max-sm:text-sm">{caricaInterventi || (idsInterventi.length > 0 && caricaAttivita) ? t("Caricamento…") : erroreInterventi || (idsInterventi.length > 0 && erroreAttivita) ? t("Non disponibili") : String(attivitaInterventi.filter((task) => task.status !== "completata").length)}</strong></button>
       </section>
 
       {/* ── Quattro schede, come la commessa (26/11/2026) ──────────────────
@@ -641,6 +645,7 @@ export default function ImpiantoDetail() {
                 {impianto.note_tecniche && (
                   <div className="rounded bg-muted/50 p-3 text-sm text-muted-foreground">{impianto.note_tecniche}</div>
                 )}
+                <EntityCustomFieldsSection entityType="impianto" entityId={impianto.id} soloSeConfigurati className="border-t pt-3" />
                 {/* Foto dell'impianto (targa, matricola, posizione). Le foto di ogni
                     intervento stanno nei rapportini. */}
                 {Array.isArray((impianto as { foto_urls?: string[] | null }).foto_urls) &&
@@ -694,10 +699,25 @@ export default function ImpiantoDetail() {
                               {piano.ultima_esecuzione && t(" · Ultima: {valore}", { valore: format(new Date(piano.ultima_esecuzione), "dd MMM yyyy", { locale: dateFnsCampo() }) })}
                             </div>
                           </div>
-                          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={permissions.solaLettura} onClick={() => { setSelectedPianoId(piano.id); setEsecuzioneOpen(true); }}>
+                          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={permissions.solaLettura} onClick={() => segnaVisita(piano.id)}>
                             {t("Esegui")}
                           </Button>
                         </div>
+                        {/* Senza la colonna (migrazione non ancora applicata) la scelta non compare. */}
+                        {"prepara_intervento" in piano && (!(contratto || comune) || contratto?.stato === "attivo" || comune?.stato === "attivo") && (
+                          <label className="mt-2 flex items-center justify-between gap-3 border-t pt-2 text-xs">
+                            <span>{t("Prepara l'intervento {n} giorni prima", { n: (piano as { giorni_anticipo?: number }).giorni_anticipo ?? 14 })}</span>
+                            <Switch
+                              checked={(piano as { prepara_intervento?: boolean }).prepara_intervento === true}
+                              disabled={permissions.solaLettura || preparaVisita.isPending}
+                              onCheckedChange={(v) => preparaVisita.mutate({ pianoId: piano.id, attiva: v })}
+                              aria-label={t("Prepara da solo l'intervento di {titolo}", { titolo: piano.titolo })}
+                            />
+                          </label>
+                        )}
+                        {(piano as { prepara_intervento?: boolean }).prepara_intervento && piano.prossima_scadenza && piano.prossima_scadenza < new Date().toLocaleDateString("en-CA") && (
+                          <p className="mt-1 text-xs text-amber-700">{t("Questa visita è in ritardo: programmala tu, le prossime si preparano da sole.")}</p>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -723,30 +743,48 @@ export default function ImpiantoDetail() {
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                   <FileText className="h-4 w-4 text-muted-foreground" /> {t("Contratto")}
                 </h3>
-                {!contratto ? (
-                  <p className="text-sm text-muted-foreground">{t("Nessun contratto collegato a questa manutenzione.")}</p>
+                {comune && (
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{comune.nome_contratto}{STATI_CONTRATTO[comune.stato ?? ""] && <span className="font-normal text-muted-foreground"> · {t(STATI_CONTRATTO[comune.stato!])}</span>}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{t("Vale per tutte le manutenzioni della commessa")}</p>
+                    </div>
+                    <Button asChild variant="outline" size="sm" className="shrink-0"><Link to={`/azienda/ordini/${macro!.id}`}>{t("Apri la commessa")}</Link></Button>
+                  </div>
+                )}
+                {!contratto ? !comune && (
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm text-muted-foreground">{t("Nessun contratto")}</p>
+                    <Button variant="outline" size="sm" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setContrattoAperto("nuovo")}>{t("Aggiungi")}</Button>
+                  </div>
                 ) : (
                   <div className="space-y-3 text-sm">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-semibold">{contratto.nome_contratto}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">{t("{tipo_fatturazione} · Inizio {valore}", { tipo_fatturazione: String(contratto.tipo_fatturazione ?? ""), valore: format(new Date(contratto.data_inizio), "dd/MM/yyyy") })}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {contratto.data_scadenza ? t("Dal {dal} al {al}", { dal: dataIt(contratto.data_inizio), al: dataIt(contratto.data_scadenza) }) : t("Dal {dal}", { dal: dataIt(contratto.data_inizio) })}
+                        </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        {permissions.canViewCosts && <div className="text-lg font-bold text-violet-700">{eur(Number(contratto.importo_canone))}</div>}
-                        <Badge className={cn("text-xs capitalize", contratto.stato === "attivo" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600")}>{contratto.stato}</Badge>
+                        {permissions.canViewCosts && <div className="font-bold">{eur(Number(contratto.importo_canone))} <span className="text-xs font-normal text-muted-foreground">{t(FATTURAZIONE[contratto.tipo_fatturazione ?? "annuale"]?.nome ?? "ogni anno")}</span></div>}
+                        {contratto.stato !== "attivo" && <Badge className="bg-slate-100 text-xs text-slate-600">{t(STATI_CONTRATTO[contratto.stato ?? ""] ?? contratto.stato ?? "")}</Badge>}
                       </div>
                     </div>
-                    {contratto.rinnovo_automatico && <Badge className="bg-blue-100 text-blue-800 text-xs">{t("Rinnovo automatico")}</Badge>}
+                    {rinnovo && <p className={cn("text-xs font-medium", rinnovo === "scaduto" ? "text-red-700" : "text-amber-700")}>{rinnovo === "scaduto" ? t("Scaduto il {data}", { data: dataIt(contratto.data_scadenza!) }) : t("Scade il {data}", { data: dataIt(contratto.data_scadenza!) })}</p>}
                     {contratto.note && <p className="rounded bg-muted/50 p-2 text-muted-foreground">{contratto.note}</p>}
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <Button variant="outline" size="sm" className="w-full gap-2 sm:flex-1" disabled={permissions.solaLettura} onClick={apriModificaContratto}>
-                        <Pencil className="h-4 w-4" /> {t("Modifica")}
-                      </Button>
-                      <Button variant="outline" size="sm" className="w-full gap-2 sm:flex-1" disabled={permissions.solaLettura || !permissions.canViewBilling} onClick={() => setFatturaOpen(true)}>
-                        <Receipt className="h-4 w-4" /> {t("Fattura canone")}
-                      </Button>
-                    </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button variant="outline" size="sm" className="gap-2" onClick={() => setContrattoPdfOpen(true)}>
+                          <FileText className="h-4 w-4" /> {t("Contratto da firmare")}
+                        </Button>
+                        {conCanoni && rinnovo && permissions.canViewCosts && <Button size="sm" disabled={permissions.solaLettura} onClick={() => setContrattoAperto("rinnova")}>{t("Rinnova")}</Button>}
+                        <Button variant="outline" size="sm" className="gap-2" disabled={permissions.solaLettura} onClick={() => setContrattoAperto("modifica")}>
+                          <Pencil className="h-4 w-4" /> {t("Modifica")}
+                        </Button>
+                        <Button variant="outline" size="sm" className="gap-2" disabled={permissions.solaLettura || !permissions.canViewBilling} onClick={() => setFatturaOpen(true)}>
+                          <Receipt className="h-4 w-4" /> {t("Fattura canone")}
+                        </Button>
+                      </div>
                   </div>
                 )}
               </CardContent>
@@ -810,7 +848,7 @@ export default function ImpiantoDetail() {
             </Card>
             </div>
             <div hidden={vistaLavoro !== "visite"}>
-            <Card className="mb-4"><CardContent className="space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{t("Visite programmate")}</h3><p className="text-sm text-muted-foreground">{t("Date pianificate negli interventi collegati alla manutenzione.")}</p></div><Button size="sm" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo intervento")}</Button></div>{caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert" className="text-sm">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : interventiImpianto.filter((iv) => iv.data_intervento_prevista && !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">{t("Nessuna visita programmata negli interventi aperti.")}</p> : interventiImpianto.filter((iv) => iv.data_intervento_prevista && !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).map((iv) => <button key={iv.id} type="button" onClick={() => apriIntervento(iv.id, "lavoro", "intervento")} className="flex w-full flex-wrap justify-between gap-2 rounded-lg border p-3 text-left text-sm hover:bg-slate-50"><strong>{iv.subject}</strong><span>{format(new Date(iv.data_intervento_prevista!), "dd MMM yyyy, HH:mm", { locale: dateFnsCampo() })}</span></button>)}</CardContent></Card>
+            <Card className="mb-4"><CardContent className="space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{t("Visite programmate")}</h3><p className="text-sm text-muted-foreground">{t("Date pianificate negli interventi collegati alla manutenzione.")}</p></div><Button size="sm" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo intervento")}</Button></div>{caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert" className="text-sm">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : visiteInArrivo.length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">{t("Nessuna visita programmata negli interventi aperti.")}</p> : visiteInArrivo.map((iv) => <button key={iv.id} type="button" onClick={() => apriIntervento(iv.id, "lavoro", "intervento")} className="flex w-full flex-wrap justify-between gap-2 rounded-lg border p-3 text-left text-sm hover:bg-slate-50"><strong>{iv.subject}</strong><span>{iv.data_intervento_prevista ? format(new Date(iv.data_intervento_prevista), "dd MMM yyyy, HH:mm", { locale: dateFnsCampo() }) : t("Da programmare")}</span></button>)}</CardContent></Card>
             <Card>
               <CardContent className="space-y-2 p-4">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -929,7 +967,7 @@ export default function ImpiantoDetail() {
               </div>
 
               <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("Riepilogo parziale degli interventi: gli importi segnati incassati non sono riconciliati con le fatture. I costi possono includere ore previste; canoni, fatture e incassi del contratto non sono inclusi.")} {costiIncompleti > 0 && t("{n} interventi hanno dati di costo mancanti.", { n: String(costiIncompleti) })} {ricaviDaDefinire > 0 && t("{n} interventi a pagamento non hanno un importo.", { n: String(ricaviDaDefinire) })}</p>
-              {scheda === "costi" ? <Card><CardContent className="space-y-2 p-4"><h3 className="font-semibold">{t("Costi indicati per intervento")}</h3><p className="text-sm text-muted-foreground">{t("Apri un intervento per controllare manodopera, materiali e fatture fornitore collegate.")}</p>{interventiSoldi.length === 0 ? <p className="py-4 text-center text-sm text-muted-foreground">{t("Nessun intervento registrato.")}</p> : interventiSoldi.map((iv) => <button key={iv.id} type="button" onClick={() => apriIntervento(iv.id, "costi")} className="flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left text-sm hover:bg-muted/50"><span>{iv.subject}</span><strong>{iv.ore_effettive != null || iv.durata_ore != null || iv.costo_trasferta != null || iv.costo_materiale != null ? eur(costoDi(iv)) : t("Da definire")}</strong></button>)}</CardContent></Card> : <Card>
+              {scheda === "costi" ? <Card><CardContent className="space-y-2 p-4"><h3 className="font-semibold">{t("Costi indicati per intervento")}</h3><p className="text-sm text-muted-foreground">{t("Apri un intervento per controllare manodopera, materiali e fatture fornitore collegate.")}</p>{interventiSoldi.length === 0 ? <p className="py-4 text-center text-sm text-muted-foreground">{t("Nessun intervento registrato.")}</p> : interventiSoldi.map((iv) => <button key={iv.id} type="button" onClick={() => apriIntervento(iv.id, "costi")} className="flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left text-sm hover:bg-muted/50"><span>{iv.subject}</span><strong>{iv.ore_effettive != null || iv.durata_ore != null || iv.costo_trasferta != null || iv.costo_materiale != null ? eur(costoIntervento(iv)) : t("Da definire")}</strong></button>)}</CardContent></Card> : <Card>
                 <CardContent className="space-y-2 p-4">
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
                     <Receipt className="h-4 w-4 text-muted-foreground" /> {t("Interventi a pagamento")}
@@ -956,11 +994,11 @@ export default function ImpiantoDetail() {
                 </CardContent>
               </Card>}
 
-              {costoGaranzia > 0 && (
+              {inGaranzia > 0 && (
                 <Card>
                   <CardContent className="p-4">
                     <h3 className="text-sm font-semibold">{t("Quanto ci costa la garanzia")}</h3>
-                    <p className="mt-1 text-xl font-bold tabular-nums">{eur(costoGaranzia)}</p>
+                    <p className="mt-1 text-xl font-bold tabular-nums">{eur(inGaranzia)}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{t("Interventi che nessuno paga: ore, trasferte e materiale a nostro carico.")}</p>
                   </CardContent>
                 </Card>
@@ -1024,67 +1062,24 @@ export default function ImpiantoDetail() {
         </DialogContent>
       </Dialog>
 
-      {/* Modifica contratto */}
-      <Dialog open={modificaContrattoOpen} onOpenChange={setModificaContrattoOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{t("Modifica contratto")}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="ctr-nome">{t("Nome contratto *")}</Label>
-              <Input id="ctr-nome" value={formContratto.nome_contratto} onChange={(e) => setFormContratto((f) => ({ ...f, nome_contratto: e.target.value }))} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="ctr-canone">{t("Canone (€)")}</Label>
-                <Input id="ctr-canone" inputMode="decimal" value={formContratto.importo_canone} onChange={(e) => setFormContratto((f) => ({ ...f, importo_canone: e.target.value }))} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ctr-stato">{t("Stato")}</Label>
-                <Select value={formContratto.stato} onValueChange={(v) => setFormContratto((f) => ({ ...f, stato: v }))}>
-                  <SelectTrigger id="ctr-stato"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="attivo">{t("Attivo")}</SelectItem>
-                    <SelectItem value="sospeso">{t("Sospeso")}</SelectItem>
-                    <SelectItem value="cessato">{t("Cessato")}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="ctr-inizio">{t("Data inizio *")}</Label>
-                <Input id="ctr-inizio" type="date" value={formContratto.data_inizio} onChange={(e) => setFormContratto((f) => ({ ...f, data_inizio: e.target.value }))} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ctr-scadenza">{t("Data scadenza")}</Label>
-                <Input id="ctr-scadenza" type="date" value={formContratto.data_scadenza} onChange={(e) => setFormContratto((f) => ({ ...f, data_scadenza: e.target.value }))} />
-              </div>
-            </div>
-            <label className="flex items-center gap-2 rounded-lg border p-3 text-sm">
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-border"
-                checked={formContratto.rinnovo_automatico}
-                onChange={(e) => setFormContratto((f) => ({ ...f, rinnovo_automatico: e.target.checked }))}
-              />
-              {t("Rinnovo automatico")}
-            </label>
-            <div className="space-y-1.5">
-              <Label htmlFor="ctr-note">{t("Note")}</Label>
-              <Textarea id="ctr-note" rows={3} value={formContratto.note} onChange={(e) => setFormContratto((f) => ({ ...f, note: e.target.value }))} />
-            </div>
-          </div>
-          <DialogFooter className="flex-col gap-2 sm:flex-row">
-            <Button variant="outline" className="w-full sm:w-auto max-sm:hidden" onClick={() => setModificaContrattoOpen(false)}>{t("Annulla")}</Button>
-            <Button className="w-full sm:w-auto" onClick={() => salvaContratto.mutate()} disabled={permissions.solaLettura || salvaContratto.isPending}>
-              {salvaContratto.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("Salvataggio...")}</> : t("Salva")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
+      {(contrattoAperto === "modifica" || contrattoAperto === "nuovo") && (
+        <ContrattoDialog
+          contratto={contrattoAperto === "nuovo" ? null : contratto ?? null}
+          clienteId={impianto.customer_id}
+          macroId={macro?.clienteId ? macro.id : null}
+          cose={[{ id: impianto.id, nome: impianto.tipo_impianto?.replace(/_/g, " ") || t("questa manutenzione") }]}
+          onClose={() => setContrattoAperto(null)}
+        />
+      )}
+      {contrattoAperto === "rinnova" && contratto?.data_scadenza && <RinnovaContrattoDialog contratto={contratto} onClose={() => setContrattoAperto(null)} />}
+      {/* Il contratto di manutenzione, dal modello di «Contratti e condizioni» (22/12/2026) */}
+      {contrattoPdfOpen && contratto && (
+        <Suspense fallback={null}>
+          <ContrattoDaModelloDialog ambito="manutenzione" onChiudi={() => setContrattoPdfOpen(false)} nomeFile={`Contratto ${contratto.nome_contratto}`}
+            {...datiContrattoManutenzione({ contratto, impianto, conImporto: !!permissions.canViewCosts })} />
+        </Suspense>
+      )}
+      
       {/* Archivia / ripristina impianto */}
       <AlertDialog open={archiviaOpen} onOpenChange={setArchiviaOpen}>
         <AlertDialogContent>
@@ -1194,12 +1189,14 @@ export default function ImpiantoDetail() {
         open={fatturaOpen && !permissions.solaLettura && !!permissions.canViewBilling && !!contratto?.id}
         onOpenChange={setFatturaOpen}
         contrattoId={contratto?.id}
+        periodo={canone && { dal: canone.dal, al: canone.al }}
+        onCreated={aggiornaContratti}
         customerId={(impianto.customer as { id?: string } | null)?.id ?? null}
         customerName={[(impianto.customer as { first_name?: string | null } | null)?.first_name, (impianto.customer as { last_name?: string | null } | null)?.last_name].filter(Boolean).join(" ") || "Cliente"}
         defaultDescrizione={contratto?.nome_contratto
           ? `Canone manutenzione — ${contratto.nome_contratto}`
           : `Manutenzione ${impianto.tipo_impianto ?? ""}`.trim()}
-        defaultImporto={Number(contratto?.importo_canone ?? 0)}
+        defaultImporto={Number(canone?.importo ?? contratto?.importo_canone ?? 0)}
         defaultNota={contratto?.nome_contratto ? `Rif. contratto ${contratto.nome_contratto}` : "Rif. manutenzione"}
       />
     </div>

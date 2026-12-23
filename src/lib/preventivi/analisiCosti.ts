@@ -68,6 +68,13 @@ export function numeroCosto(testo: string): number | null {
   return Number.isFinite(n) && n <= 999_999_999 ? n : null;
 }
 
+/** «1.500» scritto a mano sono millecinquecento, non uno e mezzo: il punto seguito da tre cifre separa le migliaia. */
+export const senzaPuntiMigliaia = (testo: string) => {
+  const s = testo.trim().replace(/\s/g, "");
+  return /^[1-9]\d{0,2}(?:\.\d{3})+$/.test(s) ? s.replaceAll(".", "") : testo;
+};
+export const numeroScritto = (testo: string) => numeroCosto(senzaPuntiMigliaia(testo));
+
 // Corregge i confini a mezzo centesimo prima di arrotondare i valori monetari.
 export const centesimiCosto = (euro: number) => Math.sign(euro) * Math.round((Math.abs(euro) + Number.EPSILON * Math.max(1, Math.abs(euro))) * 100);
 export const soldi = (centesimi: number) => centesimi / 100;
@@ -208,3 +215,11 @@ export function budgetAnalisi(calcolo: ReturnType<typeof analizzaPreventivo>) {
 }
 
 export const euroAnalisi = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", useGrouping: true });
+
+export const FONTE_RICARICO = "Stima dal ricarico";
+export const costoDalRicarico = (risorse: readonly RisorsaCosto[] | undefined) => risorse?.length === 1 && risorse[0].fonte.startsWith(FONTE_RICARICO);
+/** I costi ricavati dal ricarico restituiscono sempre lo stesso margine: se sono la maggior parte, il margine è solo indicativo. */
+export function costiDalRicarico(calcolo: ReturnType<typeof analizzaPreventivo>) {
+  const voci = calcolo.righe.filter(r => r.voce.inclusa && costoDalRicarico(r.dettaglio.righe.map(x => x.risorsa)));
+  return { voci, prevalente: calcolo.costo > 0 && voci.reduce((t, r) => t + (r.costo ?? 0), 0) >= calcolo.costo / 2 };
+}

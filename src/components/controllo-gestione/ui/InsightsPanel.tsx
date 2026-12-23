@@ -17,10 +17,10 @@ const ICONS: Record<Severity, React.ComponentType<{ className?: string }>> = {
 };
 
 const VARIANTS: Record<Severity, string> = {
-  success: "border-emerald-300 bg-emerald-50 text-emerald-900",
-  info: "border-blue-300 bg-blue-50 text-blue-900",
-  warning: "border-amber-300 bg-amber-50 text-amber-900",
-  danger: "border-red-300 bg-red-50 text-red-900",
+  success: "[&>svg]:text-emerald-600",
+  info: "[&>svg]:text-muted-foreground",
+  warning: "[&>svg]:text-amber-600",
+  danger: "[&>svg]:text-red-600",
 };
 
 const ORDER: Record<Severity, number> = { danger: 0, warning: 1, info: 2, success: 3 };
@@ -39,12 +39,12 @@ export function InsightsPanel({ insights, max = 6, title }: Props) {
 
   return (
     <div className="space-y-2">
-      {title && <h3 className="text-sm font-semibold text-slate-700">{title}</h3>}
+      {title && <h3 className="text-sm font-semibold text-foreground">{title}</h3>}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {sorted.map((insight) => {
           const Icon = ICONS[insight.severity];
           return (
-            <Alert key={insight.id} className={VARIANTS[insight.severity]}>
+            <Alert key={insight.id} className={cn("rounded-xl", VARIANTS[insight.severity])}>
               <Icon className="h-4 w-4" />
               <AlertTitle className="text-sm font-semibold leading-tight">{insight.title}</AlertTitle>
               <AlertDescription className="mt-1 text-sm leading-relaxed">

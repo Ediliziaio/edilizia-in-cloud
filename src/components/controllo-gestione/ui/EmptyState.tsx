@@ -1,6 +1,6 @@
 import { Inbox } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { ReactNode } from "react";
+import { Button } from "@/components/controllo-gestione/ui/stile";
 
 interface EmptyStateProps {
   title: string;
@@ -12,12 +12,12 @@ interface EmptyStateProps {
 
 export function EmptyState({ title, description, ctaLabel, onCta, icon }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-muted/20 p-8 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center">
+      <div className="flex items-center justify-center text-muted-foreground [&_svg]:h-5 [&_svg]:w-5">
         {icon ?? <Inbox className="h-6 w-6 text-muted-foreground" />}
       </div>
       <div className="space-y-1">
-        <h3 className="text-base font-semibold">{title}</h3>
+        <h3 className="text-sm font-semibold">{title}</h3>
         {description && (
           <p className="max-w-md text-sm text-muted-foreground">{description}</p>
         )}

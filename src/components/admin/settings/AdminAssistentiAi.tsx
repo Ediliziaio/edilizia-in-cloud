@@ -57,7 +57,7 @@ const rpc = supabase as unknown as RpcLibera;
 type UntypedFrom = { from: (t: string) => any };
 
 const CHIAVE = ["admin", "assistenti-ai"] as const;
-const NOME: Record<AssistenteAi, string> = { claude: "Claude", chatgpt: "ChatGPT" };
+const NOME: Record<AssistenteAi, string> = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini" };
 const LIVELLO: Record<string, string> = { operativo: "Operativo", proponi: "Propone", consulente: "Consulente" };
 
 function quando(iso: string | null): string {
@@ -70,9 +70,9 @@ function quando(iso: string | null): string {
   return d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "2-digit" });
 }
 
-/** Un client sconosciuto si vede da Claude, come nel popup dell'azienda: altrimenti non si potrebbe revocare. */
+/** Chi non è ChatGPT (un client sconosciuto, o Gemini che qui non ha una scheda) si vede da Claude: altrimenti non si potrebbe revocare. */
 function appartieneA(assistente: AssistenteAi, nome: string | null): boolean {
-  return (assistenteDelClient(nome) ?? "claude") === assistente;
+  return (assistenteDelClient(nome) === "chatgpt" ? "chatgpt" : "claude") === assistente;
 }
 
 /** Stato di un assistente nell'area superadmin: scheda e popup dicono la stessa cosa. */

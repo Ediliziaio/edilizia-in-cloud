@@ -26,6 +26,7 @@ const linked = [
   'logic/whatsappSceltaCantiere.test.ts',
   'ui/assegnazioniFasi.test.tsx',
   'ui/campoRottePerRuolo.test.tsx',
+  'ui/mioProgramma.test.tsx',
   'ui/pianificaAssegnazione.test.tsx',
   'ui/ruoloCantiereCampo.test.tsx',
   'ui/settingsNotificationsSafety.test.tsx',

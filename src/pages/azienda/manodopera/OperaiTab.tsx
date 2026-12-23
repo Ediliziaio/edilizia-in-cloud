@@ -20,7 +20,7 @@ import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorriment
 import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
 import { KpiMobili, RigaMobile } from "@/components/mobile/FiltriMobile";
 import { AvatarOperaio } from "@/components/manodopera/AvatarOperaio";
-import { LinkAccessoDialog } from "@/components/manodopera/LinkAccessoDialog";
+import { DaiAppDialog } from "@/components/manodopera/DaiAppDialog";
 import { OperaioDialog } from "@/components/manodopera/OperaioDialog";
 import { SquadraDialog } from "@/components/manodopera/SquadraDialog";
 import { SquadraCommessaDialog } from "@/components/manodopera/SquadraCommessaDialog";
@@ -60,7 +60,6 @@ export default function OperaiTab() {
     () => (operai ?? []).filter((o) => o.attivo && stati?.[o.id]?.stato === "mai_dato" && !!o.employee_id),
     [operai, stati],
   );
-  const idsSenzaApp = useMemo(() => senzaApp.map((o) => o.employee_id as string), [senzaApp]);
 
   const cambiaVista = (v: Vista) => {
     const next = new URLSearchParams(searchParams);
@@ -135,7 +134,8 @@ export default function OperaiTab() {
       {vista === "squadre" && <SquadreOperai puoModificare={puoModificare} onNuova={() => setNuovaSquadra(true)} />}
       {vista === "elenco" && <ElencoOperai onNuovo={puoModificare ? () => setNuovoAperto(true) : undefined} />}
 
-      {linkAperto && <LinkAccessoDialog aperto onAperto={setLinkAperto} employeeIds={idsSenzaApp} />}
+      {linkAperto && <DaiAppDialog onClose={() => setLinkAperto(false)}
+        persone={senzaApp.map((o) => ({ id: o.id, employee_id: o.employee_id as string, nome: `${o.cognome} ${o.nome}`.trim(), mansione: o.mansione, telefono: o.telefono }))} />}
       <OperaioDialog
         aperto={nuovoAperto}
         onAperto={setNuovoAperto}

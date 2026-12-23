@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 /**
  * Numerazione degli ordini ai fornitori: la riga dell'azienda in
@@ -61,12 +62,11 @@ export function useNumerazioneOda() {
       toast.success("Numerazione degli ordini salvata");
     },
     onError: (e: unknown) => {
-      const messaggio = (e as { message?: string } | null)?.message;
-      toast.error("Non riesco a salvare la numerazione", { description: messaggio ?? String(e) });
+      toast.error("Non riesco a salvare la numerazione", { description: messaggioErrore(e) });
     },
   });
 
-  return { numerazione: query.data ?? null, isLoading: query.isLoading, salva };
+  return { numerazione: query.data ?? null, isLoading: query.isLoading, isError: query.isError, refetch: query.refetch, salva };
 }
 
 /** Il prossimo numero che prenderebbe un ordine (al fornitore, se dato), senza consumarlo. */

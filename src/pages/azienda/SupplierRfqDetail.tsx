@@ -63,10 +63,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { type ComposeContext } from "@/pages/azienda/email/components/EmailComposeDialog";
 import { EstraiOffertaAIDialog, type RigaEstratta, type PropostaEstratta } from "@/components/rdo/EstraiOffertaAIDialog";
 import { DocumentoEmailDialog } from "@/components/documentiOperativi/DocumentoEmailDialog";
-import { recapitiFornitore } from "@/lib/documentiOperativi/fornitore";
+import { documentoDaRichiestaOfferta } from "@/lib/documentiOperativi/daRichiestaOfferta";
 import { nomeFileDocumento, type DocumentoOperativo } from "@/lib/documentiOperativi/modello";
 import { buildRdoEmailBody, buildRdoEmailSubject } from "@/lib/rdoEmail";
-import { descrizioneConMisure } from "@/lib/acquisti/misureSuDocumenti";
 import { ControlloDocumentoCard } from "@/components/orders/ControlloDocumentoCard";
 import {
   RDO_STATUS_LABELS, RDO_STATUS_COLORS,
@@ -243,14 +242,8 @@ export default function SupplierRfqDetail() {
     };
   };
 
-  const documentoInvio = (f: RfqSupplier): DocumentoOperativo => ({
-    tipo:"richiesta",numero:rfq.rfq_number,data:rfq.created_at?.slice(0,10),
-    ...recapitiFornitore({...(anagrafiche.find(s=>s.id===f.supplier_id) ?? suppliers.find(s=>s.id===f.supplier_id)),id:f.supplier_id,name:f.suppliers?.name || "Fornitore",email:(anagrafiche.find(s=>s.id===f.supplier_id) ?? suppliers.find(s=>s.id===f.supplier_id))?.email || f.suppliers?.email}),
-    pagamento:f.condizioni_pagamento || recapitiFornitore({...(anagrafiche.find(s=>s.id===f.supplier_id) ?? suppliers.find(s=>s.id===f.supplier_id)),id:f.supplier_id,name:f.suppliers?.name || "Fornitore"}).pagamento,
-    commessa:rfq.orders?.order_code,luogo:rfq.orders?.work_address,indirizzoCantiere:rfq.orders?.work_address,destinazioneTipo:rfq.order_id ? "cantiere" : "magazzino", consegna:rfq.data_fabbisogno,scadenzaOfferta:rfq.scadenza_offerte,
-    note:[rfq.descrizione,rfq.note].filter(Boolean).join("\n"),
-    righe:items.map(i=>({descrizione:descrizioneConMisure(i.descrizione,i.misure_testo,i.note),unita:i.unita_misura || "pz",quantita:Number(i.quantita),prezzo: null as number | null})),
-  });
+  const documentoInvio = (f: RfqSupplier): DocumentoOperativo => documentoDaRichiestaOfferta(rfq, items, f,
+    anagrafiche.find(s=>s.id===f.supplier_id) ?? suppliers.find(s=>s.id===f.supplier_id));
   const downloadPdf=async(f:RfqSupplier)=>{
     if(!effectiveCompany || downloadingFor)return;
     setDownloadingFor(f.id);

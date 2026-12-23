@@ -9,6 +9,7 @@
  * Il pannello "Dettagli" per voce è quello già comune agli otto preventivatori
  * edili (`VoceDettagli`): non si duplica, si richiama così com'è.
  */
+import { NotaMisuraPasso2 } from "@/components/preventivatore/MisurePasso2";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, Copy, HardHat, Package, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -378,6 +379,7 @@ export default function ComputoCapitoliClimatizzazione({ value, onChange, emptyC
                                             )}
                                           </div>
                                         )}
+                                        <NotaMisuraPasso2 voce={voce} />
                                         {/* Costi e margine della riga: solo con il permesso. Senza, la riga non li mostra e non li fa scrivere. */}
                                         {conCosti && (
                                           <Collapsible open={costoAperto.has(voce.id)} onOpenChange={(open) => setCostoAperto((prev) => { const next = new Set(prev); if (open) next.add(voce.id); else next.delete(voce.id); return next; })}>

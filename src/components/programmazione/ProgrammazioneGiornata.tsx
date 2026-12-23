@@ -508,7 +508,7 @@ export default function ProgrammazioneGiornata() {
       const r = await dati.pubblica();
       if (!r) return;
       if(comunica) {setSchedaRiepilogo("persone"); setCondivisione({scope:scopeCondivisione,modo:"riepilogo"});}
-      const pezzi = [
+      const pezzi = giorno < oggiR ? ["Giornata passata: nessun avviso agli operai"] : [
         r.avvisati ? `${r.avvisati} ${r.avvisati === 1 ? "persona avvisata" : "persone avvisate"}` : "nessun cambio da avvisare",
         r.tolti ? `${r.tolti} ${r.tolti === 1 ? "tolta dal programma" : "tolte dal programma"}` : null,
         r.senza_app ? `${r.senza_app} senza app: avvisale tu` : null,
@@ -1303,7 +1303,7 @@ function StatoGiornata({ nelDatabase, salvataggio, server, erroreServer, onRicar
       )}
       {server?.stato === "pubblicata" && (
         server.modificata_dopo
-          ? <span className="font-medium text-amber-700">Cambiata dopo la pubblicazione{ora ? ` (${ora})` : ""}: ripubblica per avvisare chi è toccato</span>
+          ? <span className="font-medium text-amber-700">Cambiata dopo la pubblicazione: nell'app gli operai vedono ancora quella{ora ? ` del ${ora}` : " pubblicata"}. Ripubblica per aggiornarla.</span>
           : <span className="text-emerald-700">Pubblicata{ora ? ` il ${ora}` : ""}<span className="max-sm:hidden">: gli operai la vedono nell'app</span></span>
       )}
     </div>

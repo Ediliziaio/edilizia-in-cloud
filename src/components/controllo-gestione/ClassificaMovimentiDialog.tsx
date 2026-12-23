@@ -18,7 +18,6 @@ import { ArrowDownLeft, ArrowUpRight, CheckCheck, ExternalLink, Loader2, Sparkle
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +29,7 @@ import { ScegliVoceCassa } from "@/components/tesoreria/ScegliVoceCassa";
 import { euroIntero } from "@/lib/controlloGestione/formatoCG";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { Button } from "@/components/controllo-gestione/ui/stile";
 
 export interface MovimentoDaClassificare {
   id: string;

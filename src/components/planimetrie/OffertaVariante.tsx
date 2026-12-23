@@ -1,9 +1,11 @@
 import { ConfrontoVisteVarianti } from "./ConfrontoVisteVarianti";
 import { BudgetOfferta } from "./BudgetOfferta";
 import { leggiPrezzoEuro } from "@/lib/planimetrie/preventivoDaPianta";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { Planimetria } from "../../../shared/planimetrie/modello";
-import { studioVariante } from "@/lib/planimetrie/studioImmobiliare";
+import { studioVariante, type RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
+import { useFontiPrezzi } from "@/lib/planimetrie/fontiPrezzi";
+import { conPrezziProposti, tipiDaCercare } from "@/lib/planimetrie/prezziProposti";
 import { nomiAmbienti } from "@/lib/planimetrie/nomiAmbienti";
 import { offertaVariante } from "@/lib/planimetrie/offertaVariante";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -21,6 +23,8 @@ type Props = {
   cliente?: string | null;
   modifica: boolean;
   mostraMargini?: boolean;
+  /** L'azienda della pianta: con questa le voci senza prezzo nascono quotate dal listino o dal prezzario, come nell'editor. */
+  companyId?: string;
   verificato: boolean;
   verifica: () => void;
   scegli: (id:string) => void;
@@ -36,7 +40,11 @@ export function OffertaVariante(p:Props) {
   const [limiti, imposta] = useState<Record<string,string>>({});
   const testoBudget = limiti[ambito] ?? "";
   const limite = leggiPrezzoEuro(testoBudget);
-  const studio = useMemo(()=>studioVariante(p.documento,p.variante),[p.documento,p.variante]);
+  const grezzo = useMemo(()=>studioVariante(p.documento,p.variante),[p.documento,p.variante]);
+  const tipi = useMemo(()=>tipiDaCercare(grezzo.righe),[grezzo]);
+  const { fonti } = useFontiPrezzi(p.companyId, tipi, !!p.companyId);
+  const quota = useCallback((righe:RigaStudio[])=>p.companyId ? conPrezziProposti(righe,fonti) : righe,[p.companyId,fonti]);
+  const studio = useMemo(()=>({...grezzo,righe:quota(grezzo.righe)}),[grezzo,quota]);
   const dati = useMemo(()=>{
     const nomi = new Map<string,string>();
     const varianti = new Map<string,string>();
@@ -62,10 +70,10 @@ export function OffertaVariante(p:Props) {
     const v = id===p.variante ? studio : studioVariante(p.documento,id);
     const proposta = dati.piano?.proposte.find(pr=>pr.id===id);
     const presente = ambito==="tutto" || (ambito==="piano" ? !!proposta : proposta?.locali.some(l=>l.id===p.locale));
-    return {id,nome,presente,...offertaVariante(v.righe,scelta?.filtro ?? {},dati.nomi)};
-  }) : [],[confronto,dati,studio,p.documento,p.variante,ambito,p.locale,scelta]);
+    return {id,nome,presente,...offertaVariante(quota(v.righe),scelta?.filtro ?? {},dati.nomi)};
+  }) : [],[confronto,dati,studio,quota,p.documento,p.variante,ambito,p.locale,scelta]);
   if (!scelta) return <p role="alert">{t("Seleziona un ambiente presente nella variante.")}</p>;
-  const {righe,totale,mancanti,escluse,fuori} = offerta;
+  const {righe,totale,mancanti,daConfermare,escluse,fuori} = offerta;
   const blocco = !p.verificato || !!studio.bagniDaRivedere.length || !!studio.cucineDaRivedere.length;
   const parziale = mancanti + escluse.length > 0;
   const titolo = [p.titolo,dati.varianti.get(p.variante),ambito==="locale" && dati.piano?.nome,scelta.nome,"v"+p.versione].filter(Boolean).join(" · ");
@@ -82,7 +90,7 @@ export function OffertaVariante(p:Props) {
         <p className="text-xs text-muted-foreground">{parziale?t("Imponibile parziale"):t("Imponibile della selezione")}</p>
         <strong className="text-xl tabular-nums">{righe.length>mancanti ? euro(totale) : t("Da definire")}</strong>
       </div>
-      <p>{t("Con prezzo")} <b>{righe.length-mancanti}</b> · {t("Da quotare")} <b>{mancanti}</b> · {t("Escluse")} <b>{escluse.length}</b> · {t("Fuori selezione")} <b>{fuori}</b></p>
+      <p>{t("Con prezzo")} <b>{righe.length-mancanti}</b> · {t("Da quotare")} <b>{mancanti}</b>{!!daConfermare && <> · {t("Prezzi da confermare")} <b>{daConfermare}</b></>} · {t("Escluse")} <b>{escluse.length}</b> · {t("Fuori selezione")} <b>{fuori}</b></p>
       {blocco ? <Button variant="outline" onClick={p.verifica}>{t("Verifica il progetto")}</Button> :
         p.modifica && <Button disabled={!righe.length} onClick={()=>apri(true)}>{t("Controlla e crea offerta")}</Button>}
     </div>
@@ -102,7 +110,7 @@ export function OffertaVariante(p:Props) {
       <summary className="cursor-pointer font-medium">{t("Verifica quantità ed esclusioni")}</summary>
       <ul className="mt-2 max-h-64 divide-y overflow-auto text-xs">
         {righe.map(r=><li className="flex flex-wrap justify-between gap-2 py-2" key={r.chiave}>
-          <span>{r.stanza} · {r.nome}{r.stimata && " · "+t("Quantità stimata")}</span>
+          <span>{r.stanza} · {r.nome}{r.stimata && " · "+t("Quantità stimata")}{r.fonte && <span className="block text-muted-foreground">{r.fonte}</span>}</span>
           <span className="tabular-nums">{r.quantita.toLocaleString(intlCampo())} {r.unita} · {r.inclusa ? euro(r.prezzo)+" = "+euro(r.prezzo*r.quantita) : t("Da quotare")}</span>
         </li>)}
         {escluse.map(({voce,motivo},i)=><li className="py-2 text-amber-700" key={i}>{voce.piano} · {voce.descrizione} — {t(motivo)}</li>)}

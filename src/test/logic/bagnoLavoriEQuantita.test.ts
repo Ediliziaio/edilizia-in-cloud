@@ -7,9 +7,10 @@ import { disegnoProspetto } from "@/lib/planimetrie/disegnoProspettoInterno";
 import { schedeMestiere } from "@/lib/planimetrie/schedeMestiere";
 import { buildSeedRows } from "@/lib/bagni/seedListino";
 import {
-  campiElementiDallaPianta, chiaveElemento, collegamentoArea, datiBagnoDalRilievo, differenzeLocale, misureDelLocale, mqRivestimento, quantitaDalLocale,
+  campiElementiDallaPianta, chiaveElemento, collegamentoArea, datiBagnoDalRilievo, differenzeLocale, misureDelLocale, mqRivestimento,
   riempiBagnoVuoto, CHIAVE_PIANTA_AREA, type MisureBagno,
 } from "@/lib/bagni/catenaSopralluogo";
+import { misuraDellaVoce, misurePasso2 } from "@/lib/preventivatore/misurePasso2";
 import modelloBagno from "@/test/fixtures/modelloSopralluogoBagno.json";
 import type { TemplateSchema } from "@/types/surveys";
 import type { Muro, Planimetria, Punto } from "../../../shared/planimetrie/modello.ts";
@@ -131,6 +132,9 @@ describe("m² di rivestimento uguali fra preventivo e schede", () => {
     const schede = schedeMestiere(locale, stato).rivestimentoNettoMq;
     expect(Math.abs(mqRivestimento(m.perimetroMl, 1.2, m.aperture, m.zoneRivestimento).nettoMq - schede)).toBeLessThanOrEqual(0.02);
     expect(mqRivestimento(m.perimetroMl, 1.2, m.aperture).nettoMq).toBeLessThan(schede - 0.5);
+    // La misura che arriva nel computo è la stessa: comprende la doccia più alta.
+    const nelComputo = misurePasso2("bagni", { immobile_superficie_mq: 4, perimetro_ml: m.perimetroMl, altezza_rivestimento_m: 1.2 }, { aperture: m.aperture, zone: m.zoneRivestimento }).valori.rivestimento!.valore;
+    expect(Math.abs(nelComputo - schede)).toBeLessThanOrEqual(0.02);
   });
 });
 
@@ -138,8 +142,9 @@ describe("le quantità del computo", () => {
   it("dal listino di serie prende solo pavimento e rivestimento: non la pittura, le guaine o le demolizioni", () => {
     const righe = buildSeedRows("azienda");
     const voci = righe.voci.map((v, i) => ({ id: `${i}`, descrizione: v.descrizione, unita_misura: v.unita_misura, quantita: 0, capitolo_nome: righe.capitoli.find(c => c.id === v.capitolo_id)?.nome }));
-    const scelte = quantitaDalLocale(voci, { pavimentoMq: 5, rivestimentoMq: 16 });
-    expect(scelte.map(q => [voci[Number(q.id)].descrizione, q.quantita])).toEqual([
+    const misure = misurePasso2("bagni", { immobile_superficie_mq: 5, perimetro_ml: 8, altezza_rivestimento_m: 2 });
+    const scelte = voci.flatMap(v => { const m = misuraDellaVoce(v, misure); return m ? [[v.descrizione, m.valore]] : []; });
+    expect(scelte).toEqual([
       ["Fornitura e posa pavimento in gres porcellanato 60x60", 5],
       ["Fornitura e posa rivestimento a parete fino a h 2,20 m", 16],
     ]);

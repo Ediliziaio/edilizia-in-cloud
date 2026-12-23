@@ -29,10 +29,10 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
-function profilo() {
-  render(<QueryClientProvider client={new QueryClient()}><AssistenteAiPersonale /></QueryClientProvider>);
+function connettore(assistente: "claude" | "chatgpt" = "claude") {
+  render(<QueryClientProvider client={new QueryClient()}><AssistenteAiPersonale assistente={assistente} /></QueryClientProvider>);
 }
-describe("Gli assistenti nel profilo personale", () => {
+describe("I propri assistenti in Integrazioni, per chi non amministra", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     db.rpc.mockResolvedValue({data:true});
@@ -41,9 +41,9 @@ describe("Gli assistenti nel profilo personale", () => {
     db.role="salesperson";
   });
   it("filtra per azienda e utente, revoca solo il client selezionato", async () => {
-    profilo();
+    connettore();
     const claude=await screen.findByText("Claude");
-    expect(screen.getByText("ChatGPT")).toBeTruthy();
+    expect(screen.queryByText("ChatGPT")).toBeNull();
     expect(db.eq).toHaveBeenCalledWith("user_id","utente");
     expect(db.eq).toHaveBeenCalledWith("company_id","azienda");
     const riga=within(claude.closest("li")!);
@@ -53,15 +53,14 @@ describe("Gli assistenti nel profilo personale", () => {
     expect(db.rpc).toHaveBeenCalledWith("mcp_revoca_collegamento",{p_id:"a"});
     expect(db.revokeGrant).toHaveBeenCalledTimes(1);
   });
-  it("l'amministratore può collegare il proprio client anche con l'accesso staff spento", async () => {
-    db.role="company_admin";
+  it("se l'azienda non li ha abilitati dice a chi chiederlo", async () => {
     db.ammessi=false;
-    profilo();
-    expect(await screen.findByRole("button",{name:"Copia"})).toBeTruthy();
+    connettore();
+    expect(await screen.findByText(/Chiedi all’amministratore/)).toBeTruthy();
   });
   it("non annuncia un successo e non revoca il client se il consenso non esiste", async () => {
     db.rpc.mockResolvedValueOnce({data:false});
-    profilo();
+    connettore();
     const riga = within((await screen.findByText("Claude")).closest("li")!);
     fireEvent.click(riga.getByRole("button",{name:/Revoca/}));
     await waitFor(()=>expect(toast.error).toHaveBeenCalled());
@@ -70,7 +69,7 @@ describe("Gli assistenti nel profilo personale", () => {
   });
   it("distingue la revoca EIC da un errore del provider", async () => {
     db.revokeGrant.mockResolvedValueOnce({error:new Error("offline")});
-    profilo();
+    connettore("chatgpt");
     const riga = within((await screen.findByText("ChatGPT")).closest("li")!);
     fireEvent.click(riga.getByRole("button",{name:/Revoca/}));
     await waitFor(()=>expect(toast.info).toHaveBeenCalled());

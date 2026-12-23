@@ -395,8 +395,6 @@ const COMMERCIALISTA_ALLOWED_URLS = new Set([
   "/azienda/previsionale",
   // Persone & HR
   "/azienda/personale",
-  // NB: "/azienda/personale/portale" rimosso — la gestione Portale corsi richiede
-  // ora canManagePortal (il commercialista esterno non deve gestirla).
 ]);
 
 /* Dal 30/11/2026 il giornale dei lavori non ha più una voce sua: sta dentro
@@ -412,11 +410,8 @@ function appendSearchToAziendaUrl(url: string, search: string) {
   return `${url}${separator}${normalizedSearch}`;
 }
 
-// Tutti gli URL di navigazione (config statica completa), usati per la logica
-// "esiste una voce più specifica?" in isActive. Va valutata CROSS-AREA, non solo
-// dentro l'area corrente: es. "Portale" (/azienda/personale/portale) vive in
-// "Formazione" ma è annidato sotto l'URL di "Personale & HR" (/azienda/personale).
-// Senza questo, su /azienda/personale/portale si accendeva ANCHE Personale & HR.
+// Tutti gli URL di navigazione, per sapere in isActive se esiste una voce più specifica. Si guarda in tutte le aree, non solo
+// in quella corrente: una voce può stare in un'area e avere l'indirizzo annidato sotto quello di un'altra.
 const ALL_NAV_URLS: string[] = macroAreas.flatMap(a => a.items.map(i => i.url));
 
 function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange, isScopriPlan = false, isFeaturePreview, isModuleDemo, toHref = (url) => url }: {

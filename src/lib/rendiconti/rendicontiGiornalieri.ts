@@ -122,7 +122,12 @@ export interface RigaRendiconto {
   viaggio: ViaggioRendiconto | null;
   /** Solo in editor: la voce scelta ha un'unità diversa da quella del generale (non va al database). */
   avviso_unita?: string | null;
+  /** Solo in editor: i numeri di questa riga com'è stato battuto il testo (non va al database). */
+  testi?: Partial<Record<CampoNumericoRiga, string>>;
 }
+
+/** I numeri di una riga che si scrivono a mano. */
+export type CampoNumericoRiga = "quantita" | "prezzo_unitario" | "maggiorazione_pct";
 
 /** Una voce del listino del committente, come la dà `rendiconto_listino_committente`. */
 export interface VoceListinoCommittente {

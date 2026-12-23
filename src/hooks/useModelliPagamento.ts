@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { userErrorMessage } from "@/lib/userErrorMessage";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { traduciMessaggio } from "@/lib/campo/lingua/traduciMessaggio";
 import {
   assemblaModelliPagamento,
   modelliPagamentoDaOffrire,
@@ -59,6 +61,7 @@ export function useModelliPagamento() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
+  const t = useT();
 
   const query = useQuery({
     queryKey: chiaveModelliPagamento(companyId),
@@ -116,7 +119,7 @@ export function useModelliPagamento() {
 
   const riparti = () =>
     qc.invalidateQueries({ queryKey: chiaveModelliPagamento(companyId) });
-  const onError = (e: unknown) => toast.error(messaggioModelloPagamento(e));
+  const onError = (e: unknown) => toast.error(traduciMessaggio(messaggioModelloPagamento(e), t));
 
   const salva = useMutation({
     mutationFn: async (modello: PayloadModelloPagamento): Promise<string> => {
@@ -190,8 +193,8 @@ export function useModelliPagamento() {
       // dell'azienda, anche per quelle già aperte (SalTab la legge quando mostra ogni rata).
       toast.success(
         valori.salMatura !== undefined
-          ? "Fatto: vale subito per tutte le commesse."
-          : "Fatto: vale da subito per le commesse nuove.",
+          ? t("Fatto: vale subito per tutte le commesse.")
+          : t("Fatto: vale da subito per le commesse nuove."),
       );
       if(valori.salMatura!==undefined){
         void qc.invalidateQueries({queryKey:["sal-matura",companyId]});

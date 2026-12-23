@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { useBozzaScheda } from "@/components/hr/scheda/bozze";
 import { toast } from "sonner";
 import { numeroWhatsAppOperativo as numero } from "../../../supabase/functions/_shared/telefonoE164";
 
@@ -34,6 +35,7 @@ function Editor({ azienda, id, iniziale, telefono, account, attivo }: {
   const [input, cambia] = useState(iniziale ?? "");
   const [busy, attendi] = useState(false);
   const n = numero(input);
+  useBozzaScheda(input !== (iniziale ?? ""), "WhatsApp operativo", "accessi");
   const invalido = !!input.trim() && !n;
   async function salva() {
     if (busy || invalido) return;
@@ -57,9 +59,9 @@ function Editor({ azienda, id, iniziale, telefono, account, attivo }: {
     } catch { toast.error("Salvataggio non riuscito. Riapri la scheda e controlla i permessi."); }
     finally { attendi(false); }
   }
-  return <section className="mt-3 space-y-2 rounded-xl border bg-muted/20 p-3 text-sm">
-    <strong>WhatsApp operativo · Meta e Locale</strong>
-    <p className="text-xs">{!attivo ? "Dipendente non attivo" : account ? "Account collegato" : "Può inviare DDT e rapportini anche senza account."}</p>
+  return <section className="mt-3 space-y-2 rounded-lg border p-3 text-sm">
+    <h3 className="text-sm font-semibold text-foreground">WhatsApp operativo</h3>
+    <p className="text-xs text-muted-foreground">{!attivo ? "Dipendente non attivo" : account ? "Account collegato" : "Può inviare DDT e rapportini anche senza account."}</p>
     <div className="flex flex-wrap gap-2">
       <Input type="tel" className="min-w-36 flex-1" aria-label="Numero WhatsApp operativo" placeholder="+39 333 1234567"
         value={input} disabled={busy} onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} onChange={e => cambia(e.target.value)} />
@@ -109,9 +111,9 @@ export function VerificaWhatsApp({ azienda, profili, apri }: {
   const u = data?.utenti[0];
   const persona = profili.find(p => d ? p.employee_id === d.id : u && p.user_id === u.id);
   const conflitto = data && (data.dip.length > 1 || data.utenti.length > 1 || (d && u && d.user_id !== u.id));
-  return <details className="rounded-xl border bg-background p-3 text-sm">
+  return <details className="rounded-lg border bg-background p-3 text-sm">
     <summary className="cursor-pointer font-medium">WhatsApp operativo · Verifica un numero</summary>
-    <p className="my-2 text-muted-foreground">Cerca nelle schede dipendenti e negli account visibili. Nessun messaggio inviato. Silvio verifica anche i permessi alla ricezione.</p>
+    <p className="my-2 text-xs text-muted-foreground">Cerca nelle schede dipendenti e negli account visibili. Nessun messaggio inviato. Silvio verifica anche i permessi alla ricezione.</p>
     <div className="flex flex-wrap gap-2">
       <Input type="tel" className="max-w-xs" aria-label="Numero da verificare" placeholder="+39 333 1234567" value={valore}
         onChange={e => { modifica(e.target.value); cerca(""); }} />

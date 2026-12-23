@@ -718,9 +718,9 @@ export default function MarketingCalendarsConfig() {
   };
 
   const calendarTypeMeta = (type: string) => {
-    if (type === "team") return { label: t("Team"), variant: "default" as const };
+    if (type === "team") return { label: t("Team"), variant: "outline" as const };
     if (type === "event") return { label: t("Evento"), variant: "outline" as const };
-    return { label: t("Commerciale"), variant: "secondary" as const };
+    return { label: t("Commerciale"), variant: "outline" as const };
   };
 
   // 2026-05-26: la sede NON è più richiesta come warning. Molti calendari

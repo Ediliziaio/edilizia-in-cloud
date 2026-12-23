@@ -1,3 +1,4 @@
+import { eImmobiliare, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
 import { ALIQUOTE_IVA, riepilogoIvaVendite } from "@/lib/orders/generali/pianoIva";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -79,7 +80,7 @@ export function Rendimenti({
   );
 }
 
-export function FiltriQuadro({ pref, modello, compatto = false }: { pref: Preferenze; modello: string; compatto?: boolean }) {
+export function FiltriQuadro({ pref, modello, compatto = false }: { pref: Preferenze; modello: ModelloGenerale; compatto?: boolean }) {
   const { scelte: s, cambia } = pref;
   const [salva, setSalva] = useState(false);
   const stile = compatto ? "w-full rounded-md border bg-background p-2 text-sm" : "min-h-10 max-w-full py-2 rounded-md border border-input bg-background px-2 text-sm";
@@ -139,7 +140,7 @@ export function FiltriQuadro({ pref, modello, compatto = false }: { pref: Prefer
             <option value="costi">Margine sui costi</option>
             <option value="ricavi">Margine sui ricavi</option>
           </select>
-          {s.iva && modello !== "appalto" && (
+          {s.iva && eImmobiliare(modello) && (
             <select
               className={stile}
               aria-label="Simulazione IVA sulle vendite senza aliquota di questa commessa"

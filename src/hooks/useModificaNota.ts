@@ -33,6 +33,7 @@ export function useModificaNota() {
       queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });
       toast.success("Nota modificata");
     },
+    meta: { silent: true }, // l'avviso è quello qui sotto: senza, ne comparivano due
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Nota non modificata"),
   });
 }

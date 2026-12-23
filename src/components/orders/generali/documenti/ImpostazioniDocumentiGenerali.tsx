@@ -16,17 +16,18 @@ import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazio
 import { useImpostazioniCommesseGenerali } from "@/hooks/useCommesseGenerali";
 import { messaggioDocumenti, useModificaVoceDocumento, useVociDocumentiAzienda, type ModificaVoce } from "@/hooks/useGeneraleDocumenti";
 import { usePermissions } from "@/hooks/usePermissions";
-import { DEFINIZIONI_MODELLI, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { DEFINIZIONI_MODELLI, modelliAMano, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
 import { etichettaAmbito, vociDelModello, type AmbitoVoce, type VoceDocumento } from "@/lib/orders/generali/documenti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function ImpostazioniDocumentiGenerali() {
-  const { modelli } = useImpostazioniCommesseGenerali();
+export function ImpostazioniDocumentiGenerali({ evidenziata = false }: { evidenziata?: boolean }) {
+  const { modelli: accesi } = useImpostazioniCommesseGenerali();
+  const modelli = modelliAMano(accesi);
   if (modelli.length === 0) return null;
-  return <Elenco modelli={modelli} />;
+  return <Elenco modelli={modelli} evidenziata={evidenziata} />;
 }
 
-function Elenco({ modelli }: { modelli: ModelloGenerale[] }) {
+function Elenco({ modelli, evidenziata }: { modelli: ModelloGenerale[]; evidenziata: boolean }) {
   const t = useT();
   const permissions = usePermissions();
   const { righe, isLoading, isError, refetch } = useVociDocumentiAzienda();
@@ -63,6 +64,7 @@ function Elenco({ modelli }: { modelli: ModelloGenerale[] }) {
   return (
     <SezioneImpostazione
       id="documenti-generali"
+      evidenziata={evidenziata}
       titolo={t("Documenti richiesti nelle commesse generali")}
       descrizione={t("La checklist della scheda Documenti di ogni commessa generale. Un file caricato nella generale o in una sua commessa spunta la voce giusta.")}
       ambito={<Badge variant="secondary">{t("{n} voci", { n: attive.length })}</Badge>}

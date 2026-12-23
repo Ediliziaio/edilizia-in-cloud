@@ -1,22 +1,6 @@
-import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 const stringi = (valore: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(valore)));
-
-/** La misura scelta resta per la prossima volta; 0 vuol dire colonna chiusa. */
-export function useMisuraColonna(chiave: string, base: number, min: number, max: number) {
-  const [misura, setMisura] = useState(() => {
-    try {
-      const salvata = localStorage.getItem(chiave);
-      if (salvata === null || !Number.isFinite(Number(salvata))) return base;
-      return Number(salvata) === 0 ? 0 : stringi(Number(salvata), min, max);
-    } catch { return base; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem(chiave, String(misura)); } catch { /* Preferenza facoltativa. */ }
-  }, [chiave, misura]);
-  return [misura, setMisura] as const;
-}
 
 /** La riga tra due colonne: si trascina o si sposta con le frecce; il doppio clic rimette la misura di partenza. */
 export function DivisorioColonne({ valore, min, max, base, onChange, etichetta, className }: {

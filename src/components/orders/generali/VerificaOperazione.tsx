@@ -3,13 +3,13 @@ import { useGeneraleInvestitori } from "@/hooks/useGeneraleInvestitori";
 import { useUnitaGenerale } from "@/hooks/useGeneraleUnita";
 import { useChecklistGenerale } from "@/hooks/useGeneraleDocumenti";
 import { useCassaOperazione } from "@/hooks/useCassaOperazione";
-import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
+import { eImmobiliare, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { verificheVendite } from "@/lib/orders/generali/verificaOperazione";
 import { previsione13Settimane } from "@/lib/orders/generali/decisioniOperazione";
 import { euroPreciso as euro } from "./unita/aspetto";
 
 export default function VerificaOperazione({ r, telefono }: { r: RiepilogoGenerale; telefono: boolean }) {
-  if (!r.permessi.margini || !r.permessi.costi || !r.permessi.importi || r.generale.modello === "appalto") return null;
+  if (!r.permessi.margini || !r.permessi.costi || !r.permessi.importi || !eImmobiliare(r.generale.modello)) return null;
   return <Controlli r={r} telefono={telefono} />;
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ALTEZZA_RIVESTIMENTO_DI_SERIE_M, campiAreaDallaPianta, campiElementiDallaPianta, valoriElementiDallaPianta, collegamentoArea, datiBagnoDalRilievo, differenzeLocale,
   indicazioniRenderDalPreventivo, leggiCollegamentoBagno, misureDelLocale, mqRivestimento, percorsoNuovoBagno,
-  piantaDellArea, quantitaDalLocale, riempiBagnoVuoto, valoriAreaDallaPianta, type MisureBagno,
+  piantaDellArea, riempiBagnoVuoto, valoriAreaDallaPianta, type MisureBagno,
 } from "@/lib/bagni/catenaSopralluogo";
 import { ambientiDaAppunti, ambientiDaAreeSalvate, bozzaDaAmbienti, pianteLetteDelleAree } from "@/lib/planimetrie/avvioGuidato";
 import { percorsoRenderDalPreventivo, preventivoDelRender, giaTraIMedia, nomeMediaCollegato } from "@/lib/bagni/collegamentoBagno";
@@ -310,33 +310,6 @@ describe("Modello nuovo del sopralluogo bagno: le misure stanno negli elementi",
     expect(con({ forma_locale: "irregolare", parete_a_lunghezza: 167, parete_b_lunghezza: 232 })).toMatchObject({ immobile_superficie_mq: null, perimetro_ml: null });
     // I metri quadri scritti nei «Rivestimenti» vincono sul conto A × B.
     expect(con({ forma_locale: "rettangolare", ...quattro }, [{ element_type: "rivestimenti", values: { pavimento_mq: "3,9" } }]).immobile_superficie_mq).toBe(3.9);
-  });
-});
-
-describe("Locale → quantità del computo", () => {
-  const voce = (id: string, descrizione: string, extra: Record<string, unknown> = {}) => ({ id, descrizione, capitolo_nome: "Opere", unita_misura: "mq", quantita: 0, ...extra });
-  it("riempie pavimento e rivestimento solo dove la quantità manca", () => {
-    const voci = [
-      voce("a", "Posa pavimento in gres 60×60"),
-      voce("b", "Posa rivestimento pareti in gres", { quantita: null }),
-      voce("c", "Demolizione rivestimento esistente", { quantita: 12 }),
-      voce("d", "Massetto autolivellante"),
-      voce("e", "Fornitura piastrelle", { capitolo_nome: "Rivestimenti" }),
-    ];
-    expect(quantitaDalLocale(voci, { pavimentoMq: 5.04, rivestimentoMq: 16.7 })).toEqual([
-      { id: "a", tipo: "pavimento", quantita: 5.04 }, { id: "b", tipo: "rivestimento", quantita: 16.7 },
-      { id: "d", tipo: "pavimento", quantita: 5.04 }, { id: "e", tipo: "rivestimento", quantita: 16.7 },
-    ]);
-  });
-  it("non tocca le voci ambigue, quelle non a m² e quelle di cui non sa niente", () => {
-    const voci = [
-      voce("a", "Posa pavimento e rivestimento"),
-      voce("b", "Battiscopa a pavimento", { unita_misura: "ml" }),
-      voce("c", "Tinteggiatura soffitto"),
-      voce("d", "Posa pavimento"),
-    ];
-    expect(quantitaDalLocale(voci, { pavimentoMq: null, rivestimentoMq: 16.7 })).toEqual([]);
-    expect(quantitaDalLocale(voci, { pavimentoMq: 5 }).map((q) => q.id)).toEqual(["d"]);
   });
 });
 

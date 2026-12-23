@@ -63,6 +63,7 @@ export function useCompanyStructure(enabled = true) {
           .from("orders")
           .select("id, order_code, description, status, percentuale_avanzamento, work_start_date, work_end_date, fulfillment_status, current_status_id", { count: "exact" })
           .eq("company_id", companyId!)
+          .neq("order_type", "interna") // la struttura la pagano i lavori venduti
           .is("deleted_at", null)
           .order("id").range(da, a)),
         supabase

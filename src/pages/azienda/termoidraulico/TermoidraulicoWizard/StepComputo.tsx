@@ -34,6 +34,8 @@ import ComputoEditor from "@/components/termoidraulico/ComputoEditor/ComputoEdit
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
 import { LavorazioniDelModello } from "@/components/moduli/InterventoScelto";
 import type { StatoSalvataggio } from "@/components/preventivatore";
+import { MisureNelComputo, MisurePasso2Provider } from "@/components/preventivatore/MisurePasso2";
+import { segnaVociNuove, type MisurePasso2 } from "@/lib/preventivatore/misurePasso2";
 import { dettagliPerSalvataggio } from "@/lib/computo/vociDettagli";
 import { EnergyQuoteImport } from "@/components/sopralluoghi/EnergyQuoteImport";
 import { energyComputoRows, energySurveyOrigin } from "@/lib/surveys/energyQuote";
@@ -53,11 +55,13 @@ interface Props {
   model?: SalesIntervention;
   /** Foto e allegati già caricati nel progetto (StepMedia): l'AI li legge senza un nuovo upload. */
   media?: IdrProgettoMedia[];
+  /** Le misure scritte al passo 2: quantità proposte alle voci, mai scritte da sole. */
+  misure: MisurePasso2;
 }
 
 const LISTINO_SETTINGS_HREF = percorsoManodoperaDelModulo("idr");
 
-export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media }: Props) {
+export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media, misure }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const saveMut = useSaveComputo(progettoId);
@@ -75,7 +79,9 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
   const listino = useListinoVociSearch("");
   const listinoVuoto = !listino.isLoading && (listino.data?.length ?? 0) === 0;
 
-  const handleChange = (next: IdrComputoVoce[]) => {
+  const handleChange = (righe: IdrComputoVoce[]) => {
+    // Le voci appena aggiunte con la quantità del passo 2 se lo ricordano; le altre restano come arrivano.
+    const next = segnaVociNuove(computo, righe, misure);
     setComputo(next);
     setDirty(true);
     onVociChange?.(next);
@@ -260,6 +266,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
 
       {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}
       {companyId ? (
+        <MisurePasso2Provider misure={misure} voci={computo}>
         <ComputoEditor
           kitDove="termoidraulico"
           value={computo}
@@ -276,7 +283,9 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
               </Button>
             </>
           }
+          avvisi={(cambia) => <MisureNelComputo voci={computo} onCambia={cambia} />}
         />
+        </MisurePasso2Provider>
       ) : (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-10 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> {t("Caricamento azienda…")}

@@ -102,3 +102,12 @@ it("conserva tutte le pagine componenti FV e rimuove la firma dall'estratto", ()
   expect(r).toContain("4 / 4");
   expect(() => estrattoFotovoltaico("<html></html>", "rapida")).toThrow();
 });
+
+it("la versione tecnica del fotovoltaico elenca la fornitura senza il totale", () => {
+  const pagina = (id: string, corpo = "") => `<div class="page"><div data-fv-section="${id}">${corpo}</div></div>`;
+  const html = pagina("cover") + pagina("componenti", 'Inverter 6 kW<div class="forn-tot">9.768 €</div>') + pagina("investimento", "9.768 €");
+  const tecnica = estrattoFotovoltaico(html, "tecnica");
+  expect(tecnica).toContain("Inverter 6 kW");
+  expect(tecnica).not.toContain("9.768");
+  expect(estrattoFotovoltaico(html, "rapida")).toContain("9.768");
+});

@@ -51,8 +51,15 @@ export function useImpostazioniAcquisti() {
     },
   });
 
+  // Le funzioni SQL scrivono più campi insieme: chi salva manda solo quello che ha cambiato, il resto si prende
+  // dai valori salvati nel momento in cui tocca a lui (uno alla volta, `scope`). Così due modifiche di fila non si
+  // annullano, e un salvataggio fallito non viene riscritto di nascosto da quello dopo.
   const salva = useMutation({
-    mutationFn: async (nuove: ImpostazioniAcquisti) => {
+    scope: { id: `acquisti-impostazioni-${companyId}` },
+    mutationFn: async (cambi: Partial<ImpostazioniAcquisti>) => {
+      const nuove: ImpostazioniAcquisti = {
+        ...IMPOSTAZIONI_ACQUISTI_PREDEFINITE, ...qc.getQueryData<ImpostazioniAcquisti>(chiaveImpostazioniAcquisti(companyId)), ...cambi,
+      };
       const { error } = await db.rpc("acquisti_impostazioni_salva", {
         p_company: companyId,
         p_validazione_obbligatoria: nuove.validazione_obbligatoria,
@@ -62,8 +69,11 @@ export function useImpostazioniAcquisti() {
       if (error) throw error;
       return nuove;
     },
-    onSuccess: (nuove) => {
-      qc.setQueryData(chiaveImpostazioniAcquisti(companyId), nuove);
+    onSuccess: ({ validazione_obbligatoria, giorni_consegna_predefiniti, promemoria_attivo }) => {
+      // Solo i tre campi scritti: quelli della conferma li salva l'altra funzione.
+      qc.setQueryData(chiaveImpostazioniAcquisti(companyId), (prima: ImpostazioniAcquisti | undefined) => ({
+        ...IMPOSTAZIONI_ACQUISTI_PREDEFINITE, ...prima, validazione_obbligatoria, giorni_consegna_predefiniti, promemoria_attivo,
+      }));
       toast.success("Impostazioni degli acquisti salvate");
     },
     onError: (e: unknown) => {
@@ -72,14 +82,20 @@ export function useImpostazioniAcquisti() {
   });
 
   const salvaConferma = useMutation({
-    mutationFn: async (nuove: { giorni: number; tolleranza: number }) => {
+    scope: { id: `acquisti-conferma-${companyId}` },
+    mutationFn: async (cambi: { giorni?: number; tolleranza?: number }) => {
+      const salvate = { ...IMPOSTAZIONI_ACQUISTI_PREDEFINITE, ...qc.getQueryData<ImpostazioniAcquisti>(chiaveImpostazioniAcquisti(companyId)) };
+      const nuove = { giorni: salvate.conferma_giorni_promemoria ?? 3, tolleranza: salvate.conferma_tolleranza_mm ?? 5, ...cambi };
       const { error } = await db.rpc("acquisti_conferma_impostazioni_salva", {
         p_company: companyId, p_giorni: nuove.giorni, p_tolleranza: nuove.tolleranza,
       });
       if (error) throw new Error(error.message);
+      return nuove;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: chiaveImpostazioniAcquisti(companyId) });
+    onSuccess: (nuove) => {
+      qc.setQueryData(chiaveImpostazioniAcquisti(companyId), (prima: ImpostazioniAcquisti | undefined) => ({
+        ...IMPOSTAZIONI_ACQUISTI_PREDEFINITE, ...prima, conferma_giorni_promemoria: nuove.giorni, conferma_tolleranza_mm: nuove.tolleranza,
+      }));
       toast.success("Impostazioni degli acquisti salvate");
     },
     onError: (e: unknown) => {
@@ -90,6 +106,8 @@ export function useImpostazioniAcquisti() {
   return {
     impostazioni: query.data ?? IMPOSTAZIONI_ACQUISTI_PREDEFINITE,
     isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
     salva,
     salvaConferma,
   };
@@ -188,7 +206,10 @@ export function useSalvaSoglieQuadratura() {
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (nuove: { attiva: boolean; pct: number | null; euro: number | null }) => {
+    scope: { id: `acquisti-quadratura-${companyId}` },
+    mutationFn: async (cambi: { attiva?: boolean; pct?: number | null; euro?: number | null }) => {
+      const s = qc.getQueryData<SoglieQuadratura>(chiaveSoglieQuadratura(companyId));
+      const nuove = { attiva: s?.attiva ?? true, pct: s?.sua_pct ?? null, euro: s?.sua_euro ?? null, ...cambi };
       const { data, error } = await db.rpc("quadratura_impostazioni_salva", {
         p_company: companyId,
         p_avvisi: nuove.attiva,
@@ -244,8 +265,11 @@ export function useSalvaSoglieDiscordanze() {
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
   return useMutation({
+    scope: { id: `acquisti-discordanze-${companyId}` },
     // La funzione scrive tutte e tre: null riporta quella di piattaforma.
-    mutationFn: async (nuove: { pct: number | null; euro: number | null; giorni: number | null }) => {
+    mutationFn: async (cambi: { pct?: number | null; euro?: number | null; giorni?: number | null }) => {
+      const s = qc.getQueryData<SoglieDiscordanze>(chiaveSoglieDiscordanze(companyId));
+      const nuove = { pct: s?.sua_pct ?? null, euro: s?.sua_euro ?? null, giorni: s?.sue_giorni ?? null, ...cambi };
       const { data, error } = await db.rpc("discordanze_impostazioni_salva", {
         p_company: companyId,
         p_scarto_pct: nuove.pct,

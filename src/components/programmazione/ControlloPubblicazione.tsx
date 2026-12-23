@@ -1,5 +1,6 @@
 import {useState} from "react";
 import { operativa } from "@/hooks/useModalitaProgrammazione";
+import { oggiRoma } from "@/hooks/useOperai";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
@@ -96,10 +97,10 @@ export function ControlloPubblicazione(p: {
         <DialogTitle>Controlla la giornata del {p.g.giorno.split("-").reverse().join("/")}</DialogTitle>
         <DialogDescription>
           {p.g.interventi.length} {p.g.interventi.length===1?"intervento":"interventi"} ·{" "}
-          {persone} {persone===1?"persona":"persone"}. La
-          pubblicazione aggiorna Campo e avvisa chi è interessato dalle
-          variazioni. Per WhatsApp scegli i destinatari nel passaggio
-          successivo.
+          {persone} {persone===1?"persona":"persone"}.{" "}
+          {p.g.giorno<oggiRoma()
+            ? "La giornata è passata: la pubblicazione aggiorna Campo senza avvisare nessuno."
+            : "La pubblicazione aggiorna Campo e avvisa chi è interessato dalle variazioni. Per WhatsApp scegli i destinatari nel passaggio successivo."}
         </DialogDescription>
         <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-slate-50 p-3 text-sm">
           <span>{mezzi} {mezzi===1?"mezzo":"mezzi"}</span>

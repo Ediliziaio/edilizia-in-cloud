@@ -120,6 +120,16 @@ describe("Impostazioni → Automazioni: soglie", () => {
     await waitFor(() => expect(stato.upsert[0]).toMatchObject({ company_id: "az", banca_differenza_max: 2.5, acquisti_prezzo_toll_perc: 0.5 }));
   });
 
+  it("se le soglie non si leggono lo dice e fa riprovare", async () => {
+    stato.errori.azienda_soglie_automazioni = { message: "rete" };
+    avvolgi(<SoglieCollegamentiCard companyId="az" puoModificare />);
+    expect(await screen.findByText(/Non riesco a leggere le soglie/)).toBeTruthy();
+    delete stato.errori.azienda_soglie_automazioni;
+    stato.rpc.azienda_soglie_automazioni = {};
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(await screen.findByLabelText("Banca: differenza ammessa")).toBeTruthy();
+  });
+
   it("chi non è amministratore vede e non cambia", async () => {
     stato.rpc.azienda_soglie_automazioni = {};
     avvolgi(<SoglieCollegamentiCard companyId="az" puoModificare={false} />);

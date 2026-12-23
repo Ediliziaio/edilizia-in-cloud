@@ -1,9 +1,9 @@
 /**
- * Integrazioni del superadmin: dal 22/12/2026 la stessa pagina dell'azienda (griglia, popup, «Da sistemare»).
+ * Integrazioni del superadmin: dal 22/12/2026 la stessa pagina dell'azienda (griglia, avvisi nelle schede, popup).
  *
  * Tiene fermo:
  *   · una scheda per integrazione, con lo stato vero; niente moduli con le chiavi dei servizi (stanno nel Vault);
- *   · quello che non va sta in «Da sistemare» e il pulsante apre il punto giusto;
+ *   · quello che non va si legge nella sua scheda, che sta davanti alle altre, e il pulsante apre il punto giusto;
  *   · gli assistenti collegati all'area superadmin si vedono come tali, quelli legati a un'azienda col suo nome;
  *   · la revoca chiude il collegamento nel registro e poi il consenso OAuth.
  */
@@ -130,20 +130,23 @@ async function premi(dove: ParentNode, testo: string) {
   await act(async () => { b.click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 }
-const daSistemare = () => host.querySelector<HTMLElement>('section[aria-labelledby="da-sistemare-titolo"]');
+const nomi = () => [...host.querySelectorAll("h3")].map((h) => h.textContent);
+const gruppi = () => [...host.querySelectorAll("h2")].map((h) => h.textContent);
+const avvisi = (dove: ParentNode = host) => [...dove.querySelectorAll("p.text-amber-800")].map((p) => p.textContent);
 
 describe("Integrazioni superadmin", () => {
-  it("una scheda per integrazione, senza le chiavi dei servizi; se va tutto bene niente «Da sistemare»", async () => {
+  it("una scheda per integrazione, senza le chiavi dei servizi; se va tutto bene nessun avviso", async () => {
     await disegna();
-    expect([...host.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
-      "Claude", "ChatGPT", "Caselle email", "WhatsApp Business", "WhatsApp dal telefono", "Calendari", "Facebook e Instagram", "Analytics e Search Console",
-      "Stripe", "Conti bancari", "Google Maps",
+    expect(gruppi()).toEqual(["In uso 3", "Da collegare 8"]);
+    expect(nomi()).toEqual([
+      "Claude", "Stripe", "Google Maps",
+      "ChatGPT", "Caselle email", "WhatsApp Business", "WhatsApp dal telefono", "Calendari", "Facebook e Instagram", "Analytics e Search Console", "Conti bancari",
     ]);
     for (const via of ["Secret Key", "Publishable Key", "Meta App Secret", "Verify Token", "Policy Google Calendar"]) {
       expect(host.textContent).not.toContain(via);
     }
     expect(host.querySelectorAll("input[type=password]")).toHaveLength(0);
-    expect(daSistemare()).toBeNull();
+    expect(avvisi()).toEqual([]);
     expect(popup()).toBeNull();
   });
 
@@ -154,25 +157,25 @@ describe("Integrazioni superadmin", () => {
     expect(scheda("ChatGPT").textContent).toContain("Non collegato");
     expect(scheda("Calendari").textContent).toContain("Non verificabile");
     expect(scheda("Calendari").textContent).toContain("Riprova");
-    expect(host.textContent).toContain("3 di 11 collegate");
+    expect(gruppi()).toEqual(["In uso 4", "Da collegare 7"]);
     await premi(scheda("ChatGPT"), "Collega");
     expect(popup()!.textContent).toContain("Demo Azienda");
     expect(popup()!.textContent).toContain("oggi è collegato a un'azienda");
     expect(popup()!.textContent).not.toContain("12 chiamate/24h");
   });
 
-  it("«Da sistemare»: un problema per riga, e il pulsante apre il punto giusto", async () => {
+  it("il problema si legge nella sua scheda, davanti alle altre, e il pulsante apre il punto giusto", async () => {
     meta = { id: "i1", status: "token_expired" };
     caselle = [{ id: "m1", status: "expired", email_address: "posta@marchio.it" }];
     telefoni = [{ id: "n1", stato: "connected", display_name: "Flo" }, { id: "n2", stato: "disconnected", display_name: "Flo 2" }];
     inAttesa = [{ id: "a1", tool_name: "proroga_prova", args: {}, stato: "in_attesa", creato_il: new Date().toISOString(), scadenza: new Date().toISOString() }];
     await disegna();
-    const righe = [...daSistemare()!.querySelectorAll("li")];
-    expect(righe.map((r) => r.querySelector("p")!.textContent)).toEqual(["Facebook e Instagram", "Assistenti AI", "Caselle email", "WhatsApp dal telefono"]);
-    expect(righe[3].textContent).toContain("Flo 2: scollegato");
-    await premi(righe[0], "Ricollega");
+    expect(nomi().slice(0, 4)).toEqual(["Claude", "Caselle email", "WhatsApp dal telefono", "Facebook e Instagram"]);
+    expect(avvisi(scheda("WhatsApp dal telefono"))[0]).toContain("Flo 2: scollegato");
+    expect(avvisi(scheda("Caselle email"))[0]).toContain("posta@marchio.it");
+    await premi(scheda("Facebook e Instagram"), "Ricollega");
     expect(host.querySelector("[data-testid=meta]")!.textContent).toBe("oauth|false|false");
-    await premi(righe[1], "Vedi");
+    await premi(scheda("Claude"), "Vedi");
     expect(popup()!.textContent).toContain("proroga_prova");
   });
 
@@ -181,14 +184,14 @@ describe("Integrazioni superadmin", () => {
     banche = [{ company_id: "a", status: "linked" }, { company_id: "a", status: "error" }, { company_id: "b", status: "expired" }];
     await disegna();
     expect(scheda("Stripe").textContent).toContain("Controllo non riuscito");
-    expect(daSistemare()).toBeNull();
+    expect(avvisi()).toEqual([]);
     expect(scheda("Google Maps").textContent).toContain("Manca la chiave");
     expect(scheda("Conti bancari").textContent).toContain("1 azienda · 1 da ricollegare");
     await act(async () => { root.unmount(); });
     controlli = [controllo("supabase"), controllo("stripe", "degraded"), controllo("stripe", "degraded", 12)];
     await disegna();
-    expect(daSistemare()!.textContent).toContain("Chiave rifiutata");
-    await premi(daSistemare()!.querySelector("li")!, "Vedi");
+    expect(avvisi(scheda("Stripe"))[0]).toContain("Chiave rifiutata");
+    await premi(scheda("Stripe"), "Vedi");
     expect(popup()!.textContent).toContain("Ricontrolla ora");
     expect(popup()!.querySelectorAll("li")).toHaveLength(2);
     // «Ricontrolla ora» fa partire il controllo e rilegge: la riga nuova compare senza ricaricare.
@@ -218,17 +221,17 @@ describe("Integrazioni superadmin", () => {
     expect(scheda("Facebook e Instagram").textContent).toContain("1 modulo attivo · 14 contatti in 7 giorni");
   });
 
-  it("siti Google: senza ID nessun allarme; con ID in errore scheda e riquadro dicono la stessa cosa", async () => {
+  it("siti Google: senza ID nessun allarme; con ID in errore la scheda dice quale sito", async () => {
     const sito = { id: "s1", nome: "Il Fatto Edile", attivo: true, ultimo_errore: "Manca la chiave", ga4_property_id: null as string | null, gsc_site_url: null as string | null };
     siti = { siti: [sito], chiave_google: false, siti_collegati: 0 };
     await disegna();
-    expect(daSistemare()).toBeNull();
+    expect(avvisi()).toEqual([]);
     expect(scheda("Analytics e Search Console").textContent).toContain("Nessun sito collegato");
     await act(async () => { root.unmount(); });
     siti = { siti: [{ ...sito, ga4_property_id: "123" }], chiave_google: false, siti_collegati: 1 };
     await disegna();
     expect(scheda("Analytics e Search Console").textContent).toContain("Errore");
-    expect(daSistemare()!.textContent).toContain("Il Fatto Edile");
+    expect(avvisi(scheda("Analytics e Search Console"))[0]).toContain("Il Fatto Edile");
   });
 
   it("pausa attiva e coda illeggibile si vedono senza aprire niente, e il popup dice che è in pausa", async () => {
@@ -236,12 +239,12 @@ describe("Integrazioni superadmin", () => {
     const normale = rpc.getMockImplementation()!;
     rpc.mockImplementation((fn: string) => fn === "agente_azioni_lista" ? Promise.resolve({ data: null, error: { message: "giù" } }) : normale(fn));
     await disegna();
-    expect(daSistemare()!.textContent).toContain("Non riesco a leggere le approvazioni");
-    expect(daSistemare()!.textContent).toContain("Assistenti AI in pausa");
+    expect(avvisi(scheda("Claude"))[0]).toContain("Assistenti AI in pausa");
+    expect(avvisi(scheda("Claude"))[1]).toContain("Non riesco a leggere le approvazioni");
     expect(scheda("Claude").textContent).toContain("In pausa");
     expect(scheda("ChatGPT").textContent).toContain("Non collegato");
-    await premi(scheda("Claude"), "Risolvi");
-    expect(popup()!.textContent).toContain("In pausa: si riattiva da Approvazioni");
+    await premi(scheda("Claude"), "Vedi");
+    expect(popup()!.querySelector('[role="tab"][data-state="active"]')!.textContent).toContain("Approvazioni");
   });
 
   it("la revoca chiude il registro e poi il consenso del client", async () => {

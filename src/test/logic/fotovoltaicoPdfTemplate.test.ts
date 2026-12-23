@@ -994,6 +994,16 @@ describe("fotovoltaico PDF — numeri che tornano fra le pagine", () => {
     expect(html).toMatch(/kWp con accumulo da [\d,]+ kWh per Via Roma 1/);
   });
 
+  it("senza indirizzo la copertina non lascia preposizioni o puntini appesi", () => {
+    const base = basePdfData();
+    const cliente = { ...base.cliente, indirizzo: "", comune: "", cap: "", provincia: "" };
+    const con = (testo: string) => renderFvPdfHtml({ ...base, cliente, template: { ...base.template, pdf_cover_subhero_template: testo } });
+    const html = con("Impianto fotovoltaico {potenza_kwp} {accumulo_kwh} per {indirizzo}.");
+    expect(html).toMatch(/con accumulo da [\d,]+ kWh\./);
+    expect(html).not.toMatch(/client-meta"> · /);
+    expect(con("Tetto a {comune}, {indirizzo}: {numero_pannelli} pannelli")).toMatch(/Tetto: \d+ pannelli/);
+  });
+
   it("niente promesse né previsioni senza fonte", () => {
     const html = renderFvPdfHtml(basePdfData());
     for (const frase of ["per sempre.", "puro profitto", "Breakeven", "Solo materiali", "durare 25+ anni", "in crescita del 15-25%", "L'investimento di", "Inflazione attesa: 3%"]) {

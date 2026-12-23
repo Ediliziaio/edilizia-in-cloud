@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import SettingsSopralluoghi, { TemplateDetailDialog } from "@/pages/azienda/impostazioni/SettingsSopralluoghi";
+import SettingsSopralluoghi from "@/pages/azienda/impostazioni/SettingsSopralluoghi";
 
 /**
  * Impostazioni → Sopralluoghi: i modelli con cui si fa un sopralluogo (10/10/2026).
@@ -31,6 +31,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("sonner", () => ({ toast: { success: state.toastOk, error: state.toastErr } }));
 vi.mock("@/hooks/useFeatureFlags", () => ({ useFeatureFlags: () => ({ isFeatureEnabled: () => state.moduloAttivo }) }));
+vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "az-1" }));
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ isAdmin: state.admin, isLoading: false, canEditSettingsCustomization: state.edit }),
 }));
@@ -127,7 +128,7 @@ const scrivi = (etichetta: string | RegExp, valore: string) => {
   fireEvent.change(screen.getByLabelText(etichetta), { target: { value: valore } });
 };
 /** La riga (la carta) di un modello, per cercare i suoi pulsanti. */
-const riga = (nome: string) => within(screen.getByText(nome).closest(".rounded-lg") as HTMLElement);
+const riga = (nome: string) => within(screen.getByText(nome).closest("[data-modello]") as HTMLElement);
 const clic = (nome: string, pulsante: string) => fireEvent.click(riga(nome).getByRole("button", { name: pulsante }));
 
 const PAROLE_VIETATE = [/template/i, /JSON schema/i, /read-only/i, /\bClona\b/i, /\bClonazione\b/i, /\bReplica/i];
@@ -172,7 +173,7 @@ describe("Sopralluoghi: chi può solo consultare", () => {
     }
     // Restano la consultazione: l'anteprima e i campi, anche per un modello tuo.
     expect(screen.getAllByRole("button", { name: "Anteprima" })).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: "Vedi i campi" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Vedi i campi" })).toBeNull();
   });
 
   it("l'interruttore spento non chiama il database", async () => {
@@ -182,14 +183,14 @@ describe("Sopralluoghi: chi può solo consultare", () => {
     expect(state.toggle).not.toHaveBeenCalled();
   });
 
-  it("il dettaglio di un modello tuo non offre la modifica avanzata", async () => {
+  it("l'anteprima di un modello tuo mostra tutti i campi, senza niente da salvare", async () => {
     apri();
     await screen.findByText("Rilievo Infissi");
-    clic("Rilievo bagno nostro", "Vedi i campi");
-    const finestra = within(await screen.findByRole("dialog"));
-    expect(finestra.getByText("Sezioni iniziali (1)")).toBeInTheDocument();
-    expect(finestra.queryByText(/Modifica avanzata/)).toBeNull();
-    expect(finestra.queryByRole("textbox")).toBeNull();
+    clic("Rilievo bagno nostro", "Anteprima");
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Tutti i campi" }), { button: 0, ctrlKey: false });
+    expect(await screen.findByText("Sezioni iniziali (1)")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Salva/ })).toBeNull();
   });
 
   it("chi modifica non vede la frase e ha tutti i comandi", async () => {
@@ -201,7 +202,6 @@ describe("Sopralluoghi: chi può solo consultare", () => {
     expect(screen.getAllByRole("button", { name: "Copia" })).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: "Modifica" })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Elimina" })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Vedi i campi" })).toHaveLength(1);
     for (const interruttore of screen.getAllByRole("switch")) expect(interruttore).toBeEnabled();
   });
 
@@ -339,35 +339,32 @@ describe("Sopralluoghi: titolo, riepilogo e parole", () => {
   it("una riga sola di riepilogo al posto delle quattro tessere", async () => {
     apri();
     await screen.findByText("Rilievo Infissi");
-    expect(screen.getByText("1 attivo su 2 · 1 tuo")).toBeInTheDocument();
+    expect(screen.getByText("1 attivo su 2")).toBeInTheDocument();
     for (const vecchia of ["Attivi", "Disponibili", "Sistema", "Personalizzati"]) {
       expect(screen.queryByText(vecchia), vecchia).toBeNull();
     }
   });
 
-  it("il riepilogo conta attivi, totale e modelli tuoi", async () => {
+  it("il riepilogo conta attivi e totale", async () => {
     state.lista.mockResolvedValue([
       DI_SERIE, modello({ id: "t-bagno", name: "Rilievo Bagno" }), TUO, modello({ id: "t-mio2", name: "Altro nostro", is_system: false }),
     ]);
     apri();
     await screen.findByText("Rilievo Bagno");
-    expect(screen.getByText("3 attivi su 4 · 2 tuoi")).toBeInTheDocument();
+    expect(screen.getByText("3 attivi su 4")).toBeInTheDocument();
   });
 
-  it("senza modelli tuoi il riepilogo non nomina i «tuoi»", async () => {
-    state.lista.mockResolvedValue([DI_SERIE, modello({ id: "t-bagno", name: "Rilievo Bagno", enabled_for_company: false })]);
-    apri();
-    await screen.findByText("Rilievo Bagno");
-    expect(screen.getByText("1 attivo su 2")).toBeInTheDocument();
-  });
-
-  it("i cartellini si chiamano «Di serie» e «Tuo»", async () => {
+  it("i tuoi modelli stanno sopra, quelli di serie sotto; senza modelli tuoi il primo gruppo non c'è", async () => {
     apri();
     await screen.findByText("Rilievo Infissi");
-    expect(riga("Rilievo Infissi").getByText("Di serie")).toBeInTheDocument();
-    expect(riga("Rilievo bagno nostro").getByText("Tuo")).toBeInTheDocument();
-    expect(screen.queryByText("Sistema")).toBeNull();
-    expect(screen.queryByText("Personalizzato")).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["I tuoi modelli", "Modelli di serie"]);
+    expect(within(screen.getByRole("region", { name: "I tuoi modelli" })).getByText("Rilievo bagno nostro")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Modelli di serie" })).getByText("Rilievo Infissi")).toBeInTheDocument();
+    cleanup();
+    state.lista.mockResolvedValue([DI_SERIE]);
+    apri();
+    await screen.findByText("Rilievo Infissi");
+    expect(screen.queryByText("I tuoi modelli")).toBeNull();
   });
 
   it("senza modelli dice cosa dovrebbe esserci", async () => {
@@ -450,16 +447,20 @@ describe("Sopralluoghi: titolo, riepilogo e parole", () => {
     // Anteprima
     clic("Rilievo Infissi", "Anteprima");
     await screen.findByText(/^Anteprima — /);
-    expect(screen.getByRole("button", { name: "Mostra i dati inseriti" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Azzera" })).toBeInTheDocument();
-    expect(screen.getByText("Prova: non si salva niente")).toBeInTheDocument();
+    expect(screen.getByText(/non si salva niente/)).toBeInTheDocument();
     controlla("anteprima");
     for (const inglese of [/\bstate\b/i, /show_if/i, /\bReset\b/, /validation/i, /rendering/i, /\bHeader\b/, /Audio note/i]) {
       expect(testoVisibile(), `anteprima: ${inglese}`).not.toMatch(inglese);
     }
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Riepilogo" }), { button: 0, ctrlKey: false });
-    expect(await screen.findByText("Sezioni iniziali")).toBeInTheDocument();
-    controlla("anteprima, riepilogo");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Tutti i campi" }), { button: 0, ctrlKey: false });
+    expect(await screen.findByText("Sezioni iniziali (1)")).toBeInTheDocument();
+    expect(screen.getByText("Definizione Stanze")).toBeInTheDocument();
+    expect(screen.getByText("Tipologie elementi (1)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Dati del cliente/ }));
+    // Il tipo del campo si legge a parole.
+    expect(screen.getByText("Scelta singola")).toBeInTheDocument();
+    controlla("anteprima, tutti i campi");
     fireEvent.click(screen.getByRole("button", { name: "Chiudi anteprima" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
@@ -470,14 +471,15 @@ describe("Sopralluoghi: titolo, riepilogo e parole", () => {
       expect(screen.getByRole("tab", { name: nome }), nome).toBeInTheDocument();
     }
     expect(screen.getByLabelText("Nome del modello")).toHaveValue("Rilievo bagno nostro");
-    expect(screen.getByLabelText("Nome dell'area al singolare")).toBeInTheDocument();
+    // Il nome dell'area si chiede una volta sola, nella scheda «Aree».
+    expect(screen.queryByLabelText("Nome dell'area al singolare")).toBeNull();
     controlla("editor, generale");
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Dati iniziali (1)" }), { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByRole("button", { name: /Dati del cliente/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Dati del cliente/ }));
     const nomiCampi = await screen.findAllByText("Nome");
     expect(nomiCampi.length).toBeGreaterThan(0);
     expect(screen.getAllByText("Testo di esempio nel campo").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Scelte possibili (una per riga, nel formato codice|nome da mostrare)").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Scelte possibili (una per riga)").length).toBeGreaterThan(0);
     // La chiave tecnica c'è ancora, dentro «Per i tecnici», chiuso.
     const chiave = screen.getAllByText("Chiave tecnica (snake_case, no spazi)")[0];
     const perITecnici = chiave.closest("details") as HTMLDetailsElement;
@@ -489,103 +491,12 @@ describe("Sopralluoghi: titolo, riepilogo e parole", () => {
     controlla("editor, dati iniziali");
   });
 
-  it("il dettaglio di un modello di serie dice «Di serie: si può solo copiare» e usa «Sezioni iniziali»", async () => {
-    // Con la modifica non c'è la frase di sola lettura, che nomina il permesso «Personalizzazione».
-    state.edit = true;
-    apri();
-    await screen.findByText("Rilievo Infissi");
-    clic("Rilievo Infissi", "Vedi i campi");
-    const finestra = within(await screen.findByRole("dialog"));
-    expect(finestra.getByText("Di serie: si può solo copiare")).toBeInTheDocument();
-    expect(finestra.getByText("Sezioni iniziali (1)")).toBeInTheDocument();
-    expect(finestra.getByText("Definizione Stanze")).toBeInTheDocument();
-    expect(finestra.getByText("Nome al singolare:")).toBeInTheDocument();
-    expect(finestra.getByText("Nome al plurale:")).toBeInTheDocument();
-    expect(finestra.getByText("Tipologie elementi (1)")).toBeInTheDocument();
-    fireEvent.click(finestra.getByRole("button", { name: /Dati del cliente/ }));
-    // Il tipo del campo si legge a parole.
-    expect(finestra.getByText("Scelta singola")).toBeInTheDocument();
-    expect(finestra.queryByText("select")).toBeNull();
-    for (const parola of PAROLE_VIETATE) expect(testoVisibile(), String(parola)).not.toMatch(parola);
-  });
-
   it("i pulsanti dell'elenco hanno le parole nuove e i suggerimenti", async () => {
     state.edit = true;
     apri();
     await screen.findByText("Rilievo Infissi");
     expect(riga("Rilievo Infissi").getByRole("button", { name: "Anteprima" })).toHaveAttribute("title", "Prova il modello come lo vede il tecnico");
     expect(riga("Rilievo Infissi").getByRole("button", { name: "Copia" })).toHaveAttribute("title", "Fai una copia che puoi modificare");
-  });
-});
-
-describe("Sopralluoghi: la modifica avanzata", () => {
-  const apriDettaglio = (onClose = vi.fn(), puoModificare = true) => {
-    cliente = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-    render(
-      <QueryClientProvider client={cliente}>
-        <TemplateDetailDialog template={TUO as never} puoModificare={puoModificare} onClose={onClose} />
-      </QueryClientProvider>,
-    );
-    return onClose;
-  };
-  // Il pulsante «Chiudi» del piede (il primo: la «x» in alto a destra ha lo stesso nome ed è l'ultima).
-  const piede = () => screen.getAllByRole("button", { name: "Chiudi" })[0];
-
-  it("senza il permesso di modifica il blocco non c'è, nemmeno per un modello tuo", () => {
-    apriDettaglio(vi.fn(), false);
-    expect(screen.getByText("Sezioni iniziali (1)")).toBeInTheDocument();
-    expect(screen.queryByText(/Modifica avanzata/)).toBeNull();
-    expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Salva modifica avanzata/ })).toBeNull();
-  });
-
-  it("ha parole da tecnici dichiarate e non dice «JSON schema»", () => {
-    apriDettaglio();
-    expect(screen.getByText("Modifica avanzata (solo per tecnici)")).toBeInTheDocument();
-    expect(screen.getByText(/Per chi conosce la struttura del modello: modifica direttamente il suo schema \(JSON\)\./)).toBeInTheDocument();
-    expect(screen.getByText(/Un errore di sintassi blocca il salvataggio\. Per vedere come è fatto, copia un modello di serie\./)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Salva modifica avanzata" })).toBeInTheDocument();
-    for (const parola of PAROLE_VIETATE) expect(testoVisibile(), String(parola)).not.toMatch(parola);
-  });
-
-  it("salva lo schema e lo dice con «Modifica avanzata salvata»", async () => {
-    apriDettaglio();
-    const campo = screen.getByRole("textbox", { name: "Schema del modello" });
-    fireEvent.change(campo, { target: { value: JSON.stringify({ version: 1, header_schema: [] }) } });
-    fireEvent.click(screen.getByRole("button", { name: "Salva modifica avanzata" }));
-    await waitFor(() => expect(state.toastOk).toHaveBeenCalledWith("Modifica avanzata salvata"));
-    expect(state.aggiorna).toHaveBeenCalledWith("t-mio", { schema: { version: 1, header_schema: [] } });
-  });
-
-  it("un errore di sintassi non salva niente e lo dice in italiano", async () => {
-    apriDettaglio();
-    fireEvent.change(screen.getByRole("textbox", { name: "Schema del modello" }), { target: { value: "{ non è un JSON" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salva modifica avanzata" }));
-    expect(await screen.findByText(/^Errore di sintassi: controlla virgole, parentesi e virgolette\. Nulla è stato salvato\./)).toBeInTheDocument();
-    expect(state.aggiorna).not.toHaveBeenCalled();
-    expect(state.toastErr.mock.calls[0][0]).toBe("Modifica avanzata non salvata");
-  });
-
-  it("chiudere dopo aver scritto chiede conferma; dopo il salvataggio no", async () => {
-    const chiuso = apriDettaglio();
-    const campo = screen.getByRole("textbox", { name: "Schema del modello" });
-    fireEvent.click(piede());
-    expect(window.confirm).not.toHaveBeenCalled();
-    expect(chiuso).toHaveBeenCalledTimes(1);
-
-    chiuso.mockClear();
-    fireEvent.change(campo, { target: { value: JSON.stringify({ version: 2 }) } });
-    vi.mocked(window.confirm).mockReturnValue(false);
-    fireEvent.click(piede());
-    expect(window.confirm).toHaveBeenCalledTimes(1);
-    expect(chiuso).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Salva modifica avanzata" }));
-    await waitFor(() => expect(state.toastOk).toHaveBeenCalledWith("Modifica avanzata salvata"));
-    vi.mocked(window.confirm).mockClear();
-    fireEvent.click(piede());
-    expect(window.confirm).not.toHaveBeenCalled();
-    expect(chiuso).toHaveBeenCalledTimes(1);
   });
 });
 

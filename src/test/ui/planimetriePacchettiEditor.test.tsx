@@ -28,3 +28,14 @@ it("il pannello della stanza applica il pacchetto al locale selezionato e consen
   fireEvent.keyDown(window,{key:"z",ctrlKey:true});
   await waitFor(()=>expect(onChange.mock.calls.at(-1)?.[0].livelli[0].proposte[0].pacchettiLocali).toBeUndefined());
 });
+it("dal totale si arriva ai lavori della stanza, anche partendo da com’è oggi",async()=>{
+  vi.stubGlobal("ResizeObserver",class {observe(){} unobserve(){} disconnect(){}});
+  const controlli=createRef<ControlliEditorPlanimetria>();
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <EditorPlanimetria piantaIniziale={piantaCollaudoConVariante()} propostaIniziale="A" livelloIniziale="pt" vistaIniziale="fatto" controlli={controlli}/>
+  </QueryClientProvider></MemoryRouter>);
+  expect(screen.queryByLabelText("Ambiente di progetto")).toBeNull();
+  act(()=>controlli.current!.apriLavori());
+  // i lavori sono del progetto: si passa lì da soli, con una stanza già scelta
+  expect((await screen.findByLabelText<HTMLSelectElement>("Ambiente di progetto")).value).not.toBe("");
+});

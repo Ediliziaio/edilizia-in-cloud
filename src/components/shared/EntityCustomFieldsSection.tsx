@@ -1,10 +1,11 @@
 /**
  * Componente generico che renderizza i campi personalizzati per qualsiasi entità.
- * Usato da: OdVSection, GiornaleLavori, SicurezzaCantiere.
+ * Gli oggetti collegati sono in RENDERED_OBJECT_TYPES (lib/custom-fields/objects.ts); chi può leggerli
+ * e scriverli lo decide `cf_target` nel database.
  *
  * Props:
- *  - entityType: 'ordini_variazione' | 'giornale_lavori' | 'pos_document' | 'duvri_document'
  *  - entityId: UUID dell'istanza specifica
+ *  - soloSeConfigurati: senza campi (o senza permesso) la sezione non occupa spazio
  */
 import { CustomFieldValueEditor } from "./CustomFieldValueEditor";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -15,12 +16,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Settings2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { cn } from "@/lib/utils";
 
 interface EntityCustomFieldsSectionProps {
   entityType: string;
   entityId: string;
   disabled?: boolean;
   definitionType?: string;
+  soloSeConfigurati?: boolean;
+  className?: string;
 }
 
 type EntityCustomFieldDefinition = {
@@ -28,9 +32,11 @@ type EntityCustomFieldDefinition = {
   name: string;
   field_type: string;
   options: string[] | null;
+  is_required?: boolean | null;
+  help_text?: string | null;
 };
 
-export function EntityCustomFieldsSection({ entityType, entityId, definitionType = entityType, disabled = false }: EntityCustomFieldsSectionProps) {
+export function EntityCustomFieldsSection({ entityType, entityId, definitionType = entityType, disabled = false, soloSeConfigurati = false, className = "" }: EntityCustomFieldsSectionProps) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const p = usePermissions();
@@ -43,14 +49,19 @@ export function EntityCustomFieldsSection({ entityType, entityId, definitionType
     giornale_lavori: p.canEditGiornaleLavori,
     duvri_document: p.canViewSicurezzaCantiere,
     order: p.canEditOrders,
+    supplier: p.canEditSettingsSuppliers,
+    subappaltatore: p.canViewSubappaltatori,
+    impianto: p.canViewManutenzione,
+    ticket: p.canEditTickets,
   };
   const canEdit = !disabled && !p.isLoading && !p.solaLettura && !!(p.isAdmin || (definitionType === "quote" ? p.canEditPreventivi : rights[entityType]));
-  const view: Record<string, boolean> = { appointment: p.canViewCalendar || p.canViewMarketingAppointments, task: p.canViewMarketingActivities || p.canViewOrders, employee: p.canViewSettingsPeople, warehouse: p.canViewWarehouse, ordini_variazione: p.canViewOrders, giornale_lavori: p.canViewGiornaleLavori, duvri_document: p.canViewSicurezzaCantiere, order: p.canViewOrders };
+  const view: Record<string, boolean> = { appointment: p.canViewCalendar || p.canViewMarketingAppointments, task: p.canViewMarketingActivities || p.canViewOrders, employee: p.canViewSettingsPeople, warehouse: p.canViewWarehouse, ordini_variazione: p.canViewOrders, giornale_lavori: p.canViewGiornaleLavori, duvri_document: p.canViewSicurezzaCantiere, order: p.canViewOrders, supplier: p.canViewSettingsSuppliers, subappaltatore: p.canViewSubappaltatori, impianto: p.canViewManutenzione, ticket: p.canViewTickets };
   const canRead = !p.isLoading && !!(p.isAdmin || (definitionType === "quote" ? p.canViewPreventivi : view[entityType]));
   const { data: fieldDefs = [], isLoading: defsLoading, isError: defsError, refetch: refetchDefs } = useEntityCustomFields(definitionType, canRead);
   const { data: fieldValues = [], isLoading: valsLoading, isError: valsError, refetch: refetchValues } = useEntityFieldValues(entityType, entityId, canRead && fieldDefs.length > 0);
   const upsert = useUpsertEntityFieldValues();
 
+  if (soloSeConfigurati && (p.isLoading || defsLoading || !canRead || (!defsError && fieldDefs.length === 0))) return null;
   if (p.isLoading || defsLoading || valsLoading) {
     return (
       <div className="space-y-2 pt-2">
@@ -85,7 +96,7 @@ export function EntityCustomFieldsSection({ entityType, entityId, definitionType
   };
 
   return (
-    <div className="space-y-0.5 pt-2">
+    <div className={cn("space-y-2 pt-2", className)}>
       <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5">
         {t("Campi personalizzati")}
       </p>
@@ -97,6 +108,8 @@ export function EntityCustomFieldsSection({ entityType, entityId, definitionType
           value={getVal(field.id)}
           type={field.field_type}
           options={field.options}
+          required={!!field.is_required}
+          helpText={field.help_text}
           disabled={!canEdit}
           onSave={(val) => handleSave(field.id, val)}
         />

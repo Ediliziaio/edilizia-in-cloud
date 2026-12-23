@@ -87,7 +87,7 @@ export function titoloGiaNelTesto(titolo: string, testo: string): boolean {
  * contratto intero importato (una clausola sola) che si apre col suo titolo: «Condizioni generali»
  * sopra «Condizioni contrattuali» è il titolo doppio che si vedeva nel PDF (07/11/2026).
  */
-function siStampaIlTitolo(c: ClausolaArchivio, quante: number): boolean {
+export function siStampaIlTitolo(c: ClausolaArchivio, quante: number): boolean {
   const titolo = (c.titolo ?? "").trim();
   const testo = (c.testo ?? "").trim();
   if (!haParole(titolo)) return false;

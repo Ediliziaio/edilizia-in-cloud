@@ -1,3 +1,4 @@
+import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
 import { costoExtra as costoDelleVoci } from "@/lib/orders/extraOperativo";
 import { PrevisioneExtra } from "./PrevisioneExtra";
 import { useState } from "react";
@@ -239,6 +240,8 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
         <div className="rounded-md bg-muted/30 p-3"><p className="text-xs font-medium">{t("Valgono per ogni variante e stanno già nel PDF")}</p>
           <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-xs text-muted-foreground">{CONDIZIONI_STANDARD_VARIANTE.map(c => <li key={c}>{c}</li>)}</ol></div>
         <Label htmlFor="variation-terms">{t("Condizioni specifiche di questa variante")}</Label><Textarea id="variation-terms" rows={3} value={draft.additionalTerms ?? ""} onChange={e => set("additionalTerms", e.target.value)} placeholder={t("Si aggiungono a quelle sopra")} />
+        <CompilaCampiNelTesto testo={draft.additionalTerms} onTesto={(testo) => set("additionalTerms", testo)}
+          dati={{ company: { name: context.companyName }, quote: { client_name: context.customerName }, cantiere: { indirizzo: context.siteAddress } }} />
         <Label htmlFor="variation-heading">{t("Titolo del documento PDF")}</Label><Input id="variation-heading" maxLength={120} value={draft.documentHeading ?? ""} onChange={e => set("documentHeading", e.target.value)} placeholder="Variante al contratto" />
         <Label htmlFor="variation-intro">{t("Introduzione del documento")}</Label><Textarea id="variation-intro" rows={2} value={draft.documentIntro ?? ""} onChange={e => set("documentIntro", e.target.value)} />
       </div></details>

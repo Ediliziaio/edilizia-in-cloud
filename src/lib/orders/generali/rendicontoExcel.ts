@@ -231,6 +231,7 @@ export async function creaExcelDossier(d: DatiDossier): Promise<ArrayBuffer> {
       ["Venduto (compromessi e rogiti)", u.conteggi.compromesso + u.conteggi.rogitata, u.venduto],
       ["Prenotate", u.conteggi.prenotata, u.prenotato],
       ["Libere (a listino)", u.conteggi.libera, u.inVendita],
+      ...(u.affittate ? [["In affitto (canoni al mese)", u.affittate, u.canoni ?? null] as [string, number, number | null]] : []),
       ["Incassato dagli acquirenti", null, u.incassato],
       ["Da incassare sul venduto", null, u.daIncassare],
     ]);

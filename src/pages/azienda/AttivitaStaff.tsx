@@ -1,3 +1,4 @@
+import { useViewPreference } from "@/hooks/useViewPreference";
 import { describeTaskChanges, logTaskActivity } from "@/lib/taskActivityLog";
 import { getTaskStatusEventType, getTaskStatusTransitionDescription } from "@/lib/taskStatuses";
 import { TaskCorrelationPicker, type RelatedPatch } from "@/components/attivita/TaskCorrelationPicker";
@@ -6,7 +7,7 @@ import {TaskWorkspaceDialog,TaskWindowTools} from "@/components/attivita/TaskWor
 import { filtroScelto, segmento, taskViewButton, tendina } from "@/components/attivita/taskViewStyles";
 import { useTaskDraft } from "@/lib/attivita/useTaskDraft";
 import {TaskCommands} from "@/components/attivita/TaskCommands";
-import { DivisorioColonne, useMisuraColonna } from "@/components/attivita/DivisorioColonne";
+import { DivisorioColonne } from "@/components/attivita/DivisorioColonne";
 import {useTaskRefresh} from "@/hooks/useTaskRefresh";
 import {TaskExtras} from "@/components/attivita/TaskExtras";
 import {TaskSection, taskRow} from "@/components/attivita/TaskSection";
@@ -40,6 +41,7 @@ import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { Fragment, lazy, Suspense, useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   format, isToday, isBefore, startOfDay, addDays, differenceInCalendarDays,
@@ -942,27 +944,27 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     flushSync(() => setAggiuntaAperta(true));
     quickAddRef.current?.focus();
   };
-  const [priorityFilter, setPriorityFilter] = useState(initial?.priorityFilter ?? "all");
+  const [priorityFilter, setPriorityFilter] = useViewPreference<string>("agenda.priority", "all", undefined, initial?.priorityFilter);
   const [searchQuery, setSearchQuery] = useState(initial?.searchQuery ?? "");
   const [taskToDelete, setTaskToDelete] = useState<{ id: string; updated_at?: string } | null>(null);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
-  const [compact, setCompact] = useState(initial?.compact ?? (vista === "elenco" || vista==="agenda"));
+  const [compact, setCompact] = useViewPreference<boolean>("agenda.compact", vista === "elenco" || vista==="agenda", undefined, initial?.compact);
   // Modalità selezione multipla: di default la card mostra SOLO il cerchio
   // "completa"; il checkbox di selezione compare unicamente in questa modalità,
   // così l'utente non vede mai due controlli (cerchio + quadrato) insieme.
   const [selectionMode, setSelectionMode] = useState(false);
-  const [groupBy, setGroupBy] = useState<GroupBy>(initial?.groupBy ?? "none");
+  const [groupBy, setGroupBy] = useViewPreference<GroupBy>("agenda.group", "none", GROUP_OPTIONS.map(g => g.value), initial?.groupBy);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   // Mobile: le opzioni di raggruppamento stanno in un pannello.
   const [filtriAperti, setFiltriAperti] = useState(false);
 
   const canLinkOrder = !platform && (isAdmin || canEditOrders);
 
-  const [areaView, setAreaView] = useState(initial?.areaView ?? "all");
+  const [areaView, setAreaView] = useViewPreference<string>("agenda.area", "all", undefined, initial?.areaView);
   const draft = useTaskDraft(JSON.stringify([scope,areaView,calendarDate,solaLettura]));
   const {text:quickAddTitle, edit:setQuickAddTitle} = draft;
-  const [ordering, setOrdering] = useState(initial?.ordering ?? "priority");
+  const [ordering, setOrdering] = useViewPreference<string>("agenda.order", "priority", ["priority","due","order"], initial?.ordering);
   const [lastFocus, setLastFocus] = useState(focusRequest);
   if (lastFocus !== focusRequest) {
     setLastFocus(focusRequest);
@@ -1826,7 +1828,7 @@ export function TabAttivita({ openTeam, teamContent }: {
   const tr = useT();
   const [addTaskDate, setAddTaskDate] = useState<AddTaskRequest | null>(null);
   const [calendarDate, setCalendarDate] = useState<string | null>(initial?.calendarDate ?? null);
-  const [taskFilter, setTaskFilter] = useState<TaskFilter>(initial?.filter ?? "tutte");
+  const [taskFilter, setTaskFilter] = useViewPreference<TaskFilter>("agenda.filter", "tutte", ["tutte","oggi","scadute","settimana","senza-data","completate","attesa","revisione"], initial?.filter);
   const [openTaskRequest, setOpenTaskRequest] = useState<{ id: string; requestId: number } | null>(null);
   const [paramsVista, cambiaVista] = useSearchParams();
   const viste = [
@@ -1849,9 +1851,11 @@ export function TabAttivita({ openTeam, teamContent }: {
     next.set("vista", mode);
     cambiaVista(next);
   };
-  const [calendarWidth, setCalendarWidth] = useMisuraColonna("attivita:calendario:larghezza", 34, 30, 48);
+  // Larghezza e apertura del calendario restano a ogni persona, azienda per azienda; 0 vuol dire chiuso.
+  const [calendarWidth, setCalendarWidth] = useViewPreference<number>("agenda.width", 34, n => n === 0 || (n >= 30 && n <= 48));
+  const [lastWidth, setLastWidth] = useViewPreference<number>("agenda.lastWidth", 34, n => n >= 30 && n <= 48);
   // Dove il calendario sta sopra l'elenco (telefono e tablet) nasce chiuso: prima le attività.
-  const [mobileAgenda, setMobileAgenda] = useState(false);
+  const [mobileAgenda, setMobileAgenda] = useViewPreference<boolean>("agenda.mobile", false);
   const [approvareAperto, setApprovareAperto] = useState(false);
   const requestSequence = useRef(0);
   const taskQuery = useDashboardTasks();
@@ -1918,7 +1922,7 @@ export function TabAttivita({ openTeam, teamContent }: {
         {/* Largo: il calendario sta accanto all'elenco. Tablet e telefono: si apre sopra. */}
         {vista === "agenda" && <>
           <button type="button" className={cn(taskViewButton, "ms-auto hidden xl:inline-flex")} aria-expanded={calendarWidth > 0}
-            onClick={() => setCalendarWidth(w => w ? 0 : 34)}><CalendarDays className="size-4"/>{tr("Calendario")}</button>
+            onClick={() => setCalendarWidth(w => w ? 0 : lastWidth)}><CalendarDays className="size-4"/>{tr("Calendario")}</button>
           <button type="button" className={cn(taskViewButton, "ms-auto gap-1 max-sm:[&>svg]:!block xl:hidden")} aria-label={tr("Calendario")} aria-expanded={mobileAgenda}
             onClick={() => setMobileAgenda(v => !v)}><CalendarDays className="size-4"/><span className="max-sm:hidden">{tr("Calendario")}</span><ChevronDown className={cn("size-3.5 transition-transform", mobileAgenda && "rotate-180")}/></button>
         </>}
@@ -1986,7 +1990,7 @@ export function TabAttivita({ openTeam, teamContent }: {
           />
         </div>
         {vista==="agenda" && calendarWidth > 0 && <DivisorioColonne className="hidden xl:flex" etichetta={tr("Larghezza calendario")}
-          valore={calendarWidth} min={30} max={48} base={34} onChange={setCalendarWidth} />}
+          valore={calendarWidth} min={30} max={48} base={34} onChange={misura => { setCalendarWidth(misura); setLastWidth(misura); }} />}
         {vista==="agenda" && <aside className={cn("min-w-0 space-y-3 max-xl:order-first xl:sticky xl:top-4 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto", !mobileAgenda && "max-xl:hidden", !calendarWidth && "xl:hidden")}>
           <DashboardAgenda
             onTaskDrop={date => {
@@ -2206,6 +2210,9 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
   const seesRegia = isAdmin || (!permessiInCaricamento && canViewTeamTasks);
   const vedeEccezioni = isAdmin || (!permessiInCaricamento && (canViewOrders || canManageSuppliers || canManagePayments));
   const [searchParams, setSearchParams] = useSearchParams();
+  useOperationalViewMemory("attivita", [
+    "tab", "vista", "di", "vistaPersonale", "vistaRegia", "attivita", "commenti", "scheda", "progetto", "persona", "giorno",
+  ], { nonRicordare: ["attivita", "commenti", "scheda", "progetto", "persona", "giorno"] });
   const accesso = useQuery({
     queryKey: ["registro-accesso", companyId, user?.id, role],
     enabled: role === "company_staff" && !!user?.id,
@@ -2240,7 +2247,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
   const handleTabChange = (tab: string) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      // Rientrando nelle attività personali si riparte sempre dall’agenda.
+      // Mantieni distinta la vista personale da quella del team.
       if (activeTab === "attivita" || activeTab === "regia") {
         const saved = activeTab === "attivita" ? "vistaPersonale" : "vistaRegia";
         if (prev.has("vista")) next.set(saved, prev.get("vista")!);
@@ -2249,8 +2256,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
       }
       if (tab === "attivita" || tab === "regia") {
         const saved = tab === "attivita" ? "vistaPersonale" : "vistaRegia";
-        if (tab==="attivita") next.set("vista","agenda");
-        else if (next.has(saved)) next.set("vista", next.get(saved)!);
+        if (next.has(saved)) next.set("vista", next.get(saved)!);
         else next.delete("vista");
         next.delete(saved);
       }

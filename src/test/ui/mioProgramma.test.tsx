@@ -95,6 +95,18 @@ describe("Il tuo programma (app di cantiere)", () => {
     expect(screen.getByText("Fai il rapportino").closest("a")?.getAttribute("href")).toBe("/campo/lavoro/c1/rapportino?data=2026-11-26");
   });
 
+  it("dopo un cambio dice cosa è cambiato, una volta per giornata; dove non è cambiato niente non scrive niente", async () => {
+    const cambiato = ["orario", "nota"];
+    stato.programma = {
+      "2026-11-26": [uscita({ giorno: "2026-11-26", cambiato: null })],
+      "2026-11-27": [uscita({ cambiato }), uscita({ id: "i2", orderId: "c2", titolo: "Monza", cambiato })],
+    };
+    mostra();
+    expect(await screen.findByText("orario, nota")).toBeTruthy();
+    expect(screen.getByText("Oggi sei a")).toBeTruthy();
+    expect(screen.getAllByText(/Cambiato:/)).toHaveLength(1);
+  });
+
   it("la commissione di stasera dice «Dopo il cantiere»", async () => {
     stato.programma = { "2026-11-27": [uscita(), uscita({ id: "i2", orderId: null, titolo: "Ritiro merce", inizio: null, fine: null, momento: "dopo", capo: false, compagni: [], mezzi: [] })] };
     mostra();

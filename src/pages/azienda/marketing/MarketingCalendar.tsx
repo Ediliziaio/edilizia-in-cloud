@@ -1,3 +1,4 @@
+import { useViewPreference } from "@/hooks/useViewPreference";
 import { useMarketingSelection } from "@/hooks/useMarketingSelection";
 import { AgendaRichiami } from "@/components/opportunities/AgendaRichiami";
 import { calendarSummary } from "@/lib/marketing/calendarSummary";
@@ -197,20 +198,20 @@ export default function MarketingCalendar() {
 
   const [searchParams] = useSearchParams();
   const [wide, setWide] = useState(false);
-  const [hideFilters, setHideFilters] = useState(false);
+  const [hideFilters, setHideFilters] = useViewPreference<boolean>("calendar.hideFilters", false);
   useEffect(() => {
     if (!wide) return;
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setWide(false); };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
   }, [wide]);
-  const [activeTab, setActiveTab] = useState<TabKey>(() => searchParams.get("mappa") === "giorno" ? "map" : "calendar");
+  const [activeTab, setActiveTab] = useViewPreference<TabKey>("calendar.tab", "calendar", ["calendar","list","map","team","stats"], searchParams.get("mappa") === "giorno" ? "map" : undefined);
   // 2026-05-27: ripristinato lo switcher Day/Week/Month dopo bug in cui mancava
   // il setter — la vista era hardcoded "month" e i tasti non facevano nulla.
   // Da telefono si apre sul giorno: il commerciale cerca gli appuntamenti di oggi, che sotto
   // la griglia del mese finivano fuori schermo (collaudo 23/11/2026). Da computer il mese.
-  const [calendarView, setCalendarView] = useState<CalendarView>(() =>
-    typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? "day" : "month");
+  const [calendarView, setCalendarView] = useViewPreference<CalendarView>("calendar.period",
+    typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? "day" : "month", ["day","week","month"]);
   const [currentDate, setCurrentDate] = useDataMappaCalendario(companyId, user?.id, "vendite");
   const statoMappa = useMappaCalendario(companyId, user?.id, permissions.onlyAssigned ? "vendite:personale" : "vendite:team");
   const [datePickerOpen, setDatePickerOpen] = useState(false);

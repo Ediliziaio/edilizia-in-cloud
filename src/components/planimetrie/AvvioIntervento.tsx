@@ -37,12 +37,12 @@ export function AvvioIntervento({scelta,cambia,apri}:{
   const valore=/^\d{1,3}([.,]\d{1,2})?$/.test(sfrido.trim())?Number(sfrido.replace(",",".")):NaN;
   const valido=!campioni.length || (valore>=0 && valore<=100);
   return <section aria-label={t("Tipo di intervento")} className="space-y-3">
-    <h2 className="text-lg font-semibold">{t("Che cosa vuoi realizzare?")}</h2>
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <h2 className="text-base font-semibold">{t("Che lavoro è?")} <span className="text-sm font-normal text-muted-foreground">{t("Facoltativo")}</span></h2>
+    <div className="flex flex-wrap gap-2">
       {interventi.map(([chiave,nome,Icona])=><button type="button" key={chiave} aria-pressed={chiave===id}
         onClick={()=>cambia(chiave)}
-        className="flex min-h-20 flex-col items-start justify-between gap-2 rounded-xl border bg-card p-3 text-left text-sm font-medium hover:border-primary aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-primary/5">
-        <Icona aria-hidden="true" className="size-5 text-primary"/>{t(nome)}
+        className="flex h-9 items-center gap-2 rounded-lg border bg-card px-3 text-sm font-medium hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-primary/5">
+        <Icona aria-hidden="true" className="size-4 text-primary"/>{t(nome)}
       </button>)}
     </div>
     {scelta && <div className="space-y-3 rounded-xl border bg-muted/30 p-4">
@@ -73,6 +73,5 @@ export function AvvioIntervento({scelta,cambia,apri}:{
         try { apri(avvioStanza(x,y,nome,tipo,campioni,valore)); }
         catch(e){segnala(t(e instanceof Error?e.message:"Controlla le misure."));}
       }}/>}
-    <h2 className="pt-2 text-base font-semibold">{t("Da dove vuoi partire?")}</h2>
   </section>;
 }

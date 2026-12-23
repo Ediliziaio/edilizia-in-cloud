@@ -10,7 +10,6 @@ import {
   usePurchaseNumber,
   useReleaseNumber,
 } from "@/hooks/usePhoneNumbers";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -42,19 +41,15 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Phone, Plus, Search, Trash2, MessageSquare, PhoneCall, Loader2, Download, Bot, Link2, AlertTriangle } from "lucide-react";
+import { Plus, Search, Trash2, Loader2, Download } from "lucide-react";
 import { Link } from "react-router-dom";
 import { TelephonyComplianceCard } from "@/components/telephony/TelephonyComplianceCard";
 import { NumberConnectionGuide } from "@/components/telephony/NumberConnectionGuide";
+import { ScelteNonLette } from "@/components/impostazioni/ScelteNonLette";
+import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
+import { useVaiASezione } from "@/hooks/useVaiASezione";
+import { MessaggioPerUtente, motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
+import { senzaSpazi, type NumeroDisponibile } from "@/lib/telefonia/numeri";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 type PurchaseStep = "search" | "results" | "confirm";
@@ -68,19 +63,10 @@ const alMese = (importo: string | number, valuta?: string) =>
 const FUNZIONALITA: Record<string, string> = { sms: "SMS", voice: "Voce", mms: "MMS", fax: "Fax" };
 const funzionalita = (f: string) => FUNZIONALITA[f] ?? f;
 
-/** I due badge «SMS» e «Voce» di un numero aziendale: stanno in una colonna a parte e, sul telefono, sotto il numero. */
-function funzionalitaDelNumero(num: { capabilities?: unknown }, t: (testo: string) => string) {
-  const capacita = num.capabilities as { sms?: boolean; voice?: boolean } | null | undefined;
-  return (
-    <div className="flex flex-wrap gap-1">
-      {capacita?.sms && (
-        <Badge variant="secondary" className="text-xs"><MessageSquare className="h-3 w-3 mr-1" />SMS</Badge>
-      )}
-      {capacita?.voice && (
-        <Badge variant="secondary" className="text-xs"><PhoneCall className="h-3 w-3 mr-1" />{t("Voce")}</Badge>
-      )}
-    </div>
-  );
+/** «SMS · Voce» di un numero dell'azienda. */
+function funzioniDelNumero(capabilities: unknown): string[] {
+  const c = capabilities as { sms?: boolean; voice?: boolean } | null | undefined;
+  return [c?.sms && "sms", c?.voice && "voice"].filter((f): f is string => !!f);
 }
 
 export default function SettingsPhoneNumbers() {
@@ -93,7 +79,7 @@ export default function SettingsPhoneNumbers() {
   // pulsanti a chi il salvataggio lo rifiuterebbe comunque.
   const { isAdmin } = usePermissions();
 
-  const { data: numbers, isLoading, isError: isErrorNumbers } = usePhoneNumbers(companyId);
+  const { data: numbers, isLoading, isError: isErrorNumbers, refetch: rileggiNumeri } = usePhoneNumbers(companyId);
   const { results, isSearching, search, setResults } = useSearchAvailableNumbers();
   const purchaseMutation = usePurchaseNumber(companyId);
   const releaseMutation = useReleaseNumber(companyId);
@@ -101,7 +87,7 @@ export default function SettingsPhoneNumbers() {
 
   // Numeri per le chiamate AI (voce) — pool ai_phone_numbers_v2. Gestiti qui in
   // Telefonia; l'assegnazione a un agente avviene in Agenti AI → Telefonia.
-  const { data: aiNumbers = [], isError: erroreNumeriAi } = useQuery({
+  const { data: aiNumbers = [], isPending: caricaNumeriAi, isError: erroreNumeriAi, refetch: rileggiNumeriAi } = useQuery({
     queryKey: ["ai-phone-numbers-v2", companyId],
     enabled: !!companyId,
     queryFn: async () => {
@@ -115,21 +101,30 @@ export default function SettingsPhoneNumbers() {
     },
   });
 
-  const norm = (s: string) => (s || "").replace(/\s+/g, "");
   const importTelnyx = useMutation({
     mutationFn: async () => {
-      if (!companyId) throw new Error(t("Azienda non disponibile"));
-      const existing = new Set(aiNumbers.map((n) => norm(n.numero)));
-      const found: { numero: string; etichetta: string | null }[] = [];
-      const vpn = await supabase.from("virtual_phone_numbers").select("phone_number, friendly_name, is_active").eq("company_id", companyId).eq("is_active", true);
-      (vpn.data ?? []).forEach((r: { phone_number?: string | null; friendly_name?: string | null }) => { if (r.phone_number) found.push({ numero: r.phone_number, etichetta: r.friendly_name ?? null }); });
-      const sms = await supabase.from("sms_telnyx_numbers").select("numero_e164, numero_display, stato").eq("company_id", companyId).eq("stato", "attivo");
-      (sms.data ?? []).forEach((r: { numero_e164?: string | null; numero_display?: string | null }) => { if (r.numero_e164) found.push({ numero: r.numero_e164, etichetta: r.numero_display ?? null }); });
+      if (!companyId) throw new MessaggioPerUtente(t("Azienda non disponibile"));
+      const existing = new Set(aiNumbers.map((n) => senzaSpazi(n.numero)));
+      const [vpn, sms] = await Promise.all([
+        supabase.from("virtual_phone_numbers").select("phone_number, friendly_name, capabilities").eq("company_id", companyId).eq("is_active", true),
+        supabase.from("sms_telnyx_numbers").select("numero_e164, numero_display").eq("company_id", companyId).eq("stato", "attivo"),
+      ]);
+      // Una lettura fallita non è «nessun numero nuovo».
+      if (vpn.error) throw vpn.error;
+      if (sms.error) throw sms.error;
+      const found: { numero: string; etichetta: string | null; capacita: string[] }[] = [
+        ...(vpn.data ?? []).map((r) => ({
+          numero: r.phone_number,
+          etichetta: r.friendly_name,
+          capacita: funzioniDelNumero(r.capabilities).map((f) => (f === "voice" ? "voce" : f)),
+        })),
+        ...(sms.data ?? []).map((r) => ({ numero: r.numero_e164, etichetta: r.numero_display, capacita: ["voce", "sms"] })),
+      ].filter((r) => !!r.numero);
       const seen = new Set<string>();
       const toInsert = found
-        .filter((s) => !existing.has(norm(s.numero)))
-        .filter((s) => { const k = norm(s.numero); if (seen.has(k)) return false; seen.add(k); return true; })
-        .map((s) => ({ company_id: companyId, numero: s.numero, nome_etichetta: s.etichetta, provider: "telnyx", capacita: ["voce", "sms"], attivo: true }));
+        .filter((s) => !existing.has(senzaSpazi(s.numero)))
+        .filter((s) => { const k = senzaSpazi(s.numero); if (seen.has(k)) return false; seen.add(k); return true; })
+        .map((s) => ({ company_id: companyId, numero: s.numero, nome_etichetta: s.etichetta, provider: "telnyx", capacita: s.capacita, attivo: true }));
       if (toInsert.length === 0) return { inserted: 0 };
       const { error } = await supabase.from("ai_phone_numbers_v2" as never).insert(toInsert as never);
       if (error) throw error;
@@ -140,11 +135,11 @@ export default function SettingsPhoneNumbers() {
       if (r.inserted > 0) toast.success(r.inserted === 1 ? t("1 numero portato nelle chiamate AI") : t("{inserted} numeri portati nelle chiamate AI", { inserted: String(r.inserted ?? "") }));
       else toast.info(t("Nessun numero nuovo da portare qui"));
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("Non sono riuscito a portare qui i numeri. Riprova.")),
+    onError: (e: unknown) => toast.error(t(motivoDelRifiuto(e, t("Non sono riuscito a portare qui i numeri. Riprova.")))),
   });
 
   // Stato normativo: l'acquisto di numeri IT è bloccato finché non è approvato.
-  const { data: complianceStato, isLoading: caricaStatoNormativo, isError: erroreStatoNormativo } = useQuery({
+  const { data: complianceStato, isLoading: caricaStatoNormativo, isError: erroreStatoNormativo, refetch: rileggiStatoNormativo } = useQuery({
     queryKey: ["telephony-compliance-stato", companyId],
     enabled: !!companyId,
     queryFn: async () => {
@@ -160,7 +155,7 @@ export default function SettingsPhoneNumbers() {
   const canBuyNumbers = complianceStato === "approvato";
 
   // Consuntivo chiamate (costo per l'azienda; wholesale+margine solo super_admin).
-  const { data: voiceConsuntivo } = useQuery({
+  const { data: voiceConsuntivo, isError: erroreConsuntivo, refetch: rileggiConsuntivo } = useQuery({
     queryKey: ["voice-consuntivo", companyId],
     enabled: !!companyId,
     queryFn: async () => {
@@ -177,7 +172,7 @@ export default function SettingsPhoneNumbers() {
   const [step, setStep] = useState<PurchaseStep>("search");
   const [searchCountry, setSearchCountry] = useState("IT");
   const [searchPrefix, setSearchPrefix] = useState("");
-  const [selectedNumber, setSelectedNumber] = useState<any>(null);
+  const [selectedNumber, setSelectedNumber] = useState<NumeroDisponibile | null>(null);
   const [purchaseLabel, setPurchaseLabel] = useState("");
 
   const resetPurchase = () => {
@@ -190,45 +185,51 @@ export default function SettingsPhoneNumbers() {
   };
 
   const handleSearch = async () => {
-    await search({ country_code: searchCountry, prefix: searchPrefix });
-    setStep("results");
+    const trovati = await search({ country_code: searchCountry, prefix: searchPrefix });
+    if (trovati) setStep("results");
   };
 
-  const handleConfirmPurchase = async () => {
+  const handleConfirmPurchase = () => {
     if (!selectedNumber) return;
-    await purchaseMutation.mutateAsync({
-      phone_number: selectedNumber.phone_number,
-      monthly_cost: selectedNumber.monthly_cost?.amount ? parseFloat(selectedNumber.monthly_cost.amount) : 0,
-      label: purchaseLabel || undefined,
-      country_code: searchCountry,
-      number_type: selectedNumber.phone_number_type || "local",
-      capabilities: {
-        sms: selectedNumber.features?.includes("sms") ?? true,
-        voice: selectedNumber.features?.includes("voice") ?? false,
-      },
-    });
-    setPurchaseOpen(false);
-    resetPurchase();
+    purchaseMutation.mutate(
+      { scelto: selectedNumber, etichetta: purchaseLabel.trim(), paese: searchCountry },
+      // Anche se va male si chiude: il numero potrebbe essere già comprato, e il motivo è nell'avviso.
+      { onSettled: () => { setPurchaseOpen(false); resetPurchase(); } },
+    );
   };
 
-  // Finché i dati normativi non sono approvati la scheda che li chiede sta in cima, sopra le tabelle: è quella che sblocca
-  // l'acquisto. Approvati, scende in fondo alla pagina. Si disegna solo a stato noto, per non vederla saltare da un posto all'altro.
-  const schedaNormativaInCima = !caricaStatoNormativo && !canBuyNumbers;
-  const schedaNormativaInFondo = !caricaStatoNormativo && canBuyNumbers;
+  const { evidenziata } = useVaiASezione(!caricaStatoNormativo);
+  const chiamate = Number(voiceConsuntivo?.chiamate ?? 0);
+  const prezzo = (n: NumeroDisponibile) => n.costo
+    ? t("{importo} al mese", { importo: alMese(n.costo.importo, n.costo.valuta) })
+    : t("Prezzo non disponibile");
+  const funzioni = (elenco: string[]) => elenco.map((f) => t(funzionalita(f))).join(" · ");
+  // Approvati, i dati scendono in fondo; finché non lo sono stanno in cima, perché sbloccano l'acquisto.
+  // Se fallisce una rilettura il modulo resta: dentro può esserci quello che si sta scrivendo.
+  const datiNormativi = isAdmin && !caricaStatoNormativo && (complianceStato !== undefined || !erroreStatoNormativo) && (
+    <TelephonyComplianceCard evidenziata={evidenziata === "dati-normativi"} />
+  );
 
   return (
-    <div className="space-y-6">
-      <NumberConnectionGuide />
-      {/* Il titolo «Telefonia» c'è già nella testata delle Impostazioni: qui solo cosa si fa in questa pagina. */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="min-w-0 flex-1 text-muted-foreground">
-          {t("Numeri per SMS, chiamate e agenti vocali. Per comprare un numero italiano servono prima i dati dell'azienda, approvati.")}
-        </p>
+    <div className="space-y-4">
+      {!canBuyNumbers && datiNormativi}
+
+      <SezioneImpostazione
+        id="numeri"
+        titolo={t("Numeri aziendali (SMS e voce)")}
+        descrizione={isAdmin && !caricaStatoNormativo && !canBuyNumbers && !erroreStatoNormativo
+          ? t("Per comprare un numero servono prima i dati dell'azienda, approvati.")
+          : <>
+            {t("Dove li usi:")}{" "}
+            <Link to="/azienda/centralino" className="font-medium text-foreground underline">{t("Centralino")}</Link>{" · "}
+            <Link to="/azienda/impostazioni/abbonamento?tab=portafoglio" className="font-medium text-foreground underline">{t("Crediti")}</Link>
+          </>}
+        azione={<>
         {isAdmin && (
-        <Dialog open={purchaseOpen} onOpenChange={(open) => { setPurchaseOpen(open); if (!open) resetPurchase(); }}>
+        <Dialog open={purchaseOpen} onOpenChange={(open) => { if (purchaseMutation.isPending) return; setPurchaseOpen(open); if (!open) resetPurchase(); }}>
           <DialogTrigger asChild>
-            <Button disabled={!canBuyNumbers} className="max-md:h-11 max-md:w-full">
-              <Plus className="mr-2 h-4 w-4" />{t("Acquista un numero")}
+            <Button size="sm" disabled={!canBuyNumbers} className="max-md:h-11">
+              <Plus className="mr-1.5 h-4 w-4" />{t("Acquista un numero")}
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
@@ -240,8 +241,8 @@ export default function SettingsPhoneNumbers() {
               </DialogTitle>
               <DialogDescription>
                 {step === "search" && t("Scegli il paese e, se vuoi, il prefisso: ti mostriamo i numeri che puoi acquistare.")}
-                {step === "results" && t("{n} numeri trovati. Seleziona quello desiderato.", { n: results.length })}
-                {step === "confirm" && t("Conferma l'acquisto del numero selezionato.")}
+                {step === "results" && (results.length > 0 ? t("Tocca quello che vuoi.") : t("Prova con un altro prefisso."))}
+                {step === "confirm" && t("Il canone parte subito e si rinnova ogni mese.")}
               </DialogDescription>
             </DialogHeader>
 
@@ -284,34 +285,19 @@ export default function SettingsPhoneNumbers() {
               <div className="space-y-4 py-4">
                 {results.length === 0 ? (
                   <p className="text-center text-muted-foreground py-8">
-                    {t("Nessun numero trovato. Prova con filtri diversi.")}
+                    {t("Nessun numero trovato.")}
                   </p>
                 ) : (
                   <div className="max-h-80 overflow-y-auto space-y-2">
-                    {results.map((num: any, i: number) => (
+                    {results.map((num) => (
                       <button
-                        key={i}
+                        key={num.numero}
+                        type="button"
                         onClick={() => { setSelectedNumber(num); setStep("confirm"); }}
-                        className={`w-full text-left p-3 rounded-lg border transition-colors hover:bg-muted max-md:min-h-11 ${
-                          selectedNumber?.phone_number === num.phone_number ? "border-primary bg-primary/5 shadow-sm" : "border-slate-300 bg-white shadow-sm hover:border-primary/60"
-                        }`}
+                        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-lg border p-3 text-left transition-colors hover:bg-muted"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono font-medium">{num.phone_number}</span>
-                          <div className="flex gap-1">
-                            {num.features?.includes("sms") && (
-                              <Badge variant="secondary" className="text-xs"><MessageSquare className="h-3 w-3 mr-1" />SMS</Badge>
-                            )}
-                            {num.features?.includes("voice") && (
-                              <Badge variant="secondary" className="text-xs"><PhoneCall className="h-3 w-3 mr-1" />{t("Voce")}</Badge>
-                            )}
-                          </div>
-                        </div>
-                        {num.monthly_cost?.amount && (
-                          <p className="text-xs text-muted-foreground mt-1">
-                            {t("{importo} al mese", { importo: alMese(num.monthly_cost.amount, num.monthly_cost.currency) })}
-                          </p>
-                        )}
+                        <span className="font-mono font-medium">{num.numero}</span>
+                        <span className="text-xs text-muted-foreground">{[funzioni(num.funzioni), prezzo(num)].filter(Boolean).join(" · ")}</span>
                       </button>
                     ))}
                   </div>
@@ -324,28 +310,18 @@ export default function SettingsPhoneNumbers() {
 
             {step === "confirm" && selectedNumber && (
               <div className="space-y-4 py-4">
-                <Card>
-                  <CardContent className="pt-4 space-y-2">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">{t("Numero")}</span>
-                      <span className="font-mono font-medium">{selectedNumber.phone_number}</span>
+                <dl className="divide-y rounded-lg border text-sm">
+                  {[
+                    [t("Numero"), <span key="n" className="font-mono font-medium">{selectedNumber.numero}</span>],
+                    [t("Costo"), prezzo(selectedNumber)],
+                    [t("Funzionalità"), funzioni(selectedNumber.funzioni) || "—"],
+                  ].map(([nome, valore], i) => (
+                    <div key={i} className="flex justify-between gap-3 px-3 py-2">
+                      <dt className="text-muted-foreground">{nome}</dt>
+                      <dd className="text-right">{valore}</dd>
                     </div>
-                    {selectedNumber.monthly_cost?.amount && (
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">{t("Costo")}</span>
-                        <span>{t("{importo} al mese", { importo: alMese(selectedNumber.monthly_cost.amount, selectedNumber.monthly_cost.currency) })}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">{t("Funzionalità")}</span>
-                      <div className="flex gap-1">
-                        {selectedNumber.features?.map((f: string) => (
-                          <Badge key={f} variant="outline" className="text-xs">{t(funzionalita(f))}</Badge>
-                        ))}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                  ))}
+                </dl>
                 <div className="space-y-2">
                   <Label htmlFor="tel-etichetta">{t("Etichetta (facoltativa)")}</Label>
                   <Input
@@ -357,7 +333,7 @@ export default function SettingsPhoneNumbers() {
                   />
                 </div>
                 <DialogFooter>
-                  <Button variant="outline" onClick={() => setStep("results")} className="max-md:h-11">{t("Indietro")}</Button>
+                  <Button variant="outline" onClick={() => setStep("results")} disabled={purchaseMutation.isPending} className="max-md:h-11">{t("Indietro")}</Button>
                   <Button onClick={handleConfirmPurchase} disabled={purchaseMutation.isPending} className="max-md:h-11">
                     {purchaseMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {t("Conferma l'acquisto")}
@@ -368,239 +344,126 @@ export default function SettingsPhoneNumbers() {
           </DialogContent>
         </Dialog>
         )}
-      </div>
-
-      {/* Perché «Acquista un numero» è spento: lo dice una riga, con il collegamento alla scheda che lo sblocca (il title non si vede su tablet). */}
-      {isAdmin && !caricaStatoNormativo && !canBuyNumbers && (
-        <p className="text-sm text-amber-700 dark:text-amber-400">
-          {erroreStatoNormativo
-            ? t("Non riesco a controllare i dati normativi dell'azienda: riprova tra poco.")
-            : <>{t("Prima compila e fai approvare «Dati normativi azienda»:")} <a href="#dati-normativi" className="font-medium underline">{t("vai alla scheda")}</a>.</>}
-        </p>
-      )}
-
-      {/* Dove si usano i numeri: gestione qui, uso altrove. Una riga sola al posto delle due scorciatoie e del riquadro. */}
-      <p className="text-sm text-muted-foreground">
-        {t("Dove li usi:")}{" "}
-        <Link to="/azienda/centralino" className="font-medium text-foreground underline max-md:inline-block max-md:py-2.5">{t("Centralino")}</Link>
-        {" · "}
-        <Link to="/azienda/agenti-ai?tab=telefonia" className="font-medium text-foreground underline max-md:inline-block max-md:py-2.5">{t("Agenti AI → Telefonia")}</Link>.
-        {" "}{t("I numeri sono gestiti da Telnyx per conto della piattaforma; il credito SMS è in")}{" "}
-        <Link to="/azienda/impostazioni/abbonamento?tab=portafoglio" className="font-medium text-foreground underline max-md:inline-block max-md:py-2.5">{t("Crediti")}</Link>.
-      </p>
-
-      {schedaNormativaInCima && (
-        <div id="dati-normativi" className="scroll-mt-28">
-          <TelephonyComplianceCard />
-        </div>
-      )}
-
-
-      {/* Numbers table */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Phone className="h-5 w-5" />
-            {t("Numeri aziendali (SMS e voce)")}
-          </CardTitle>
-          <CardDescription>
-            {numbers?.length === 1 ? t("1 numero attivo") : t("{n} numeri attivi", { n: numbers?.length || 0 })} {t("· acquisto, etichetta e rilascio")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : isErrorNumbers ? (
-            <Alert variant="destructive">
-              <AlertTriangle className="h-4 w-4" />
-              <AlertDescription>{t("Errore nel caricamento dei numeri. Riprova.")}</AlertDescription>
-            </Alert>
-          ) : !numbers?.length ? (
-            <p className="text-center text-muted-foreground py-8">
-              {t("Nessun numero virtuale attivo. Acquista il primo numero per iniziare.")}
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="max-sm:px-2">{t("Numero")}</TableHead>
-                  <TableHead className="hidden sm:table-cell">{t("Etichetta")}</TableHead>
-                  <TableHead className="hidden sm:table-cell">{t("Funzionalità")}</TableHead>
-                  <TableHead className="text-right max-sm:px-2">{t("Costo al mese (€)")}</TableHead>
-                  {isAdmin && <TableHead className="max-sm:px-2" />}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {numbers.map((num: any) => (
-                  <TableRow key={num.id}>
-                    <TableCell className="max-sm:px-2">
-                      <span className="font-mono whitespace-nowrap">{num.phone_number}</span>
-                      {/* Sul telefono le colonne «Etichetta» e «Funzionalità» non entrano: stanno sotto il numero. */}
-                      <div className="mt-1 space-y-1 sm:hidden">
-                        <p className="text-sm text-muted-foreground">{num.friendly_name || "—"}</p>
-                        {funzionalitaDelNumero(num, t)}
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">{num.friendly_name || "—"}</TableCell>
-                    <TableCell className="hidden sm:table-cell">{funzionalitaDelNumero(num, t)}</TableCell>
-                    <TableCell className="text-right max-sm:px-2">{Number(num.monthly_cost_eur || 0).toLocaleString(intlCampo(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</TableCell>
-                    {isAdmin && (
-                      <TableCell className="max-sm:px-2">
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button variant="ghost" size="icon" aria-label={t("Rilascia il numero {phone_number}", { phone_number: String(num.phone_number ?? "") })} className="text-destructive hover:text-destructive max-md:h-11 max-md:w-11">
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>{t("Rilasciare il numero?")}</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                {t("Stai per rilasciare il numero")} <strong>{num.phone_number}</strong>{t(". Non si può annullare: il numero non sarà più disponibile.")}
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel className="max-md:h-11">{t("Annulla")}</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => releaseMutation.mutate({ id: num.id, telnyx_phone_id: num.telnyx_phone_id })}
-                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90 max-md:h-11"
-                              >
-                                {t("Rilascia il numero")}
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </TableCell>
-                    )}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Numeri per le chiamate AI (voce) — pool ai_phone_numbers_v2 */}
-      <Card>
-        <CardHeader className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Bot className="h-5 w-5 text-primary" /> {t("Numeri per chiamate AI (voce)")}
-            </CardTitle>
-            <CardDescription>
-              {t("Numeri abilitati alle chiamate degli agenti vocali. L'assegnazione a un agente si fa in")}{" "}
-              <Link to="/azienda/agenti-ai?tab=telefonia" className="underline font-medium">{t("Agenti AI → Telefonia")}</Link>.
-            </CardDescription>
+        </>}
+      >
+        {isAdmin && erroreStatoNormativo && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+            {t("Non riesco a controllare i dati normativi dell'azienda: riprova tra poco.")}
+            <Button type="button" size="sm" variant="outline" className="max-md:h-11" onClick={() => void rileggiStatoNormativo()}>{t("Riprova")}</Button>
           </div>
-          {isAdmin && (
-            <Button variant="outline" size="sm" onClick={() => importTelnyx.mutate()} disabled={importTelnyx.isPending} className="shrink-0 max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:text-left">
-              {importTelnyx.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Download className="h-4 w-4 mr-1.5 shrink-0" />}
-              {t("Porta qui i numeri che usi già per gli SMS")}
-            </Button>
-          )}
-        </CardHeader>
-        <CardContent>
-          {erroreNumeriAi ? (
-            <Alert variant="destructive">
-              <AlertTriangle className="h-4 w-4" />
-              <AlertDescription>{t("Non riesco a leggere i numeri per le chiamate AI. Riprova tra poco.")}</AlertDescription>
-            </Alert>
-          ) : aiNumbers.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8 text-sm">
-              {isAdmin
-                ? <>{t("Nessun numero per le chiamate AI. Premi")} <strong>{t("Porta qui i numeri che usi già per gli SMS")}</strong> {t("per aggiungere quelli che hai.")}</>
-                : t("Nessun numero per le chiamate AI.")}
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="max-sm:px-2">{t("Numero")}</TableHead>
-                  <TableHead className="hidden sm:table-cell">{t("Etichetta")}</TableHead>
-                  <TableHead className="max-sm:px-2">{t("Pronto per chiamate AI")}</TableHead>
-                  <TableHead className="max-sm:px-2">{t("Stato")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {aiNumbers.map((n) => (
-                  <TableRow key={n.id}>
-                    <TableCell className="max-sm:px-2">
-                      <span className="font-mono text-sm">{n.numero}</span>
-                      <p className="mt-1 text-sm text-muted-foreground sm:hidden">{n.nome_etichetta || "—"}</p>
-                    </TableCell>
-                    <TableCell className="hidden text-sm text-muted-foreground sm:table-cell">{n.nome_etichetta || "—"}</TableCell>
-                    <TableCell className="max-sm:px-2">
-                      {n.elevenlabs_phone_id ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-primary"><Link2 className="h-3.5 w-3.5" /> {t("Collegato")}</span>
-                      ) : n.agent_id ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-amber-600">{t("Da collegare in Agenti AI")}</span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">{t("Nessun agente assegnato")}</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="max-sm:px-2">
-                      <Badge variant={n.attivo ? "secondary" : "outline"} className="text-xs">{n.attivo ? t("Attivo") : t("Disattivo")}</Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Consuntivo chiamate — costo per l'azienda (+ margine se super_admin) */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <PhoneCall className="h-5 w-5 text-primary" /> {t("Consuntivo chiamate")}
-          </CardTitle>
-          <CardDescription>
-            {t("Riepilogo delle chiamate effettuate dal Centralino e relativo costo.")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {!voiceConsuntivo || Number(voiceConsuntivo.chiamate) === 0 ? (
-            <p className="text-center text-muted-foreground py-6 text-sm">
-              {t("Nessuna chiamata registrata. Il consuntivo comparirà qui dopo le prime chiamate.")}
-            </p>
-          ) : (
-            <div className="space-y-3">
-              <div className="grid grid-cols-3 gap-3">
-                <div className="rounded-lg border p-3">
-                  <p className="text-2xl font-bold tabular-nums">{Number(voiceConsuntivo.chiamate)}</p>
-                  <p className="text-xs text-muted-foreground">{t("Chiamate")}</p>
-                </div>
-                <div className="rounded-lg border p-3">
-                  <p className="text-2xl font-bold tabular-nums">{Number(voiceConsuntivo.minuti)}</p>
-                  <p className="text-xs text-muted-foreground">{t("Minuti")}</p>
-                </div>
-                <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-                  <p className="text-2xl font-bold tabular-nums text-primary">{euro(Number(voiceConsuntivo.costo_cliente))}</p>
-                  <p className="text-xs text-muted-foreground">{t("Costo chiamate")}</p>
-                </div>
+        )}
+        {isLoading ? (
+          <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+        ) : isErrorNumbers ? (
+          <ScelteNonLette onRiprova={() => void rileggiNumeri()} />
+        ) : !numbers?.length ? (
+          <p className="px-4 py-3 text-sm text-muted-foreground">{t("Nessun numero.")}</p>
+        ) : numbers.map((num) => {
+          const gemelliAi = aiNumbers.filter((n) => n.attivo && senzaSpazi(n.numero) === senzaSpazi(num.phone_number));
+          return (
+            <div key={num.id} data-numero={num.id} className="flex items-center gap-3 px-4 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">
+                  <span className="whitespace-nowrap font-mono">{num.phone_number}</span>
+                  {num.friendly_name && <span className="ml-2 font-normal">{num.friendly_name}</span>}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {[funzioni(funzioniDelNumero(num.capabilities)), num.monthly_cost_eur ? t("{importo} al mese", { importo: euro(Number(num.monthly_cost_eur)) }) : ""].filter(Boolean).join(" · ")}
+                </p>
               </div>
-              {/* Solo super_admin: wholesale + margine piattaforma */}
-              {voiceConsuntivo.costo_wholesale != null && (
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg border border-dashed bg-muted/30 px-3 py-2 text-xs">
-                  <span className="font-semibold text-muted-foreground">{t("Vista piattaforma")}</span>
-                  <span>{t("Costo Telnyx:")} <strong>{euro(Number(voiceConsuntivo.costo_wholesale))}</strong></span>
-                  <span className="text-emerald-700">{t("Margine:")} <strong>{euro(Number(voiceConsuntivo.margine ?? 0))}</strong></span>
-                </div>
+              {isAdmin && (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="ghost" size="icon" disabled={releaseMutation.isPending || caricaNumeriAi || erroreNumeriAi} aria-label={t("Rilascia il numero {phone_number}", { phone_number: num.phone_number })} className="h-9 w-9 text-muted-foreground hover:text-destructive max-md:h-11 max-md:w-11">
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>{t("Rilasciare il numero?")}</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {t("{numero} non sarà più tuo e chi lo chiama non ti troverà. Non si può annullare.", { numero: num.phone_number })}
+                        {gemelliAi.some((n) => n.agent_id) && <> {t("Lo usa anche un agente AI, che smetterà di rispondere.")}</>}
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel className="max-md:h-11">{t("Annulla")}</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={() => releaseMutation.mutate({ id: num.id, telnyx_phone_id: num.telnyx_phone_id, idChiamateAi: gemelliAi.map((n) => n.id) })}
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90 max-md:h-11"
+                      >
+                        {t("Rilascia il numero")}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               )}
             </div>
-          )}
-        </CardContent>
-      </Card>
+          );
+        })}
+      </SezioneImpostazione>
 
-      {/* Dati normativi compilati dall'azienda (responsabilità sua): approvati, scendono in fondo. */}
-      {schedaNormativaInFondo && (
-        <div id="dati-normativi" className="scroll-mt-28">
-          <TelephonyComplianceCard />
-        </div>
+      <SezioneImpostazione
+        id="chiamate-ai"
+        titolo={t("Numeri per chiamate AI (voce)")}
+        descrizione={<>{t("L'agente che risponde si sceglie in")}{" "}<Link to="/azienda/agenti-ai?tab=telefonia" className="font-medium text-foreground underline">{t("Agenti AI → Telefonia")}</Link>.</>}
+        azione={isAdmin && (
+          <Button variant="outline" size="sm" onClick={() => importTelnyx.mutate()} disabled={importTelnyx.isPending || caricaNumeriAi || erroreNumeriAi} className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:text-left">
+            {importTelnyx.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4 shrink-0" />}
+            {t("Aggiungi i numeri che hai già")}
+          </Button>
+        )}
+      >
+        {erroreNumeriAi ? (
+          <ScelteNonLette onRiprova={() => void rileggiNumeriAi()} />
+        ) : caricaNumeriAi ? (
+          <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+        ) : aiNumbers.length === 0 ? (
+          <p className="px-4 py-3 text-sm text-muted-foreground">{t("Nessun numero per le chiamate AI.")}</p>
+        ) : aiNumbers.map((n) => (
+          <div key={n.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 text-sm">
+            <p className="font-medium">
+              <span className="whitespace-nowrap font-mono">{n.numero}</span>
+              {n.nome_etichetta && senzaSpazi(n.nome_etichetta) !== senzaSpazi(n.numero) && <span className="ml-2 font-normal">{n.nome_etichetta}</span>}
+            </p>
+            <Badge variant={n.attivo && n.elevenlabs_phone_id ? "secondary" : "outline"} className="text-xs font-normal">
+              {!n.attivo ? t("Disattivo")
+                : n.elevenlabs_phone_id ? t("Collegato")
+                : n.agent_id ? t("Da collegare in Agenti AI")
+                : t("Nessun agente assegnato")}
+            </Badge>
+          </div>
+        ))}
+      </SezioneImpostazione>
+
+      {/* Il consumo del Centralino: compare con la prima chiamata. */}
+      {(erroreConsuntivo || chiamate > 0) && (
+        <SezioneImpostazione id="consuntivo" titolo={t("Consuntivo chiamate")}>
+          {erroreConsuntivo || !voiceConsuntivo ? (
+            <ScelteNonLette onRiprova={() => void rileggiConsuntivo()} />
+          ) : (
+            <>
+              <dl className="flex flex-wrap gap-x-8 gap-y-2 px-4 py-3 text-sm">
+                <div><dt className="text-xs text-muted-foreground">{t("Chiamate")}</dt><dd className="font-semibold tabular-nums">{chiamate}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">{t("Minuti")}</dt><dd className="font-semibold tabular-nums">{Number(voiceConsuntivo.minuti)}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">{t("Costo chiamate")}</dt><dd className="font-semibold tabular-nums">{euro(Number(voiceConsuntivo.costo_cliente))}</dd></div>
+              </dl>
+              {/* Solo super_admin: wholesale + margine piattaforma */}
+              {voiceConsuntivo.costo_wholesale != null && (
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 text-xs text-muted-foreground">
+                  <span className="font-semibold">{t("Vista piattaforma")}</span>
+                  <span>{t("Costo Telnyx:")} <strong>{euro(Number(voiceConsuntivo.costo_wholesale))}</strong></span>
+                  <span>{t("Margine:")} <strong>{euro(Number(voiceConsuntivo.margine ?? 0))}</strong></span>
+                </div>
+              )}
+            </>
+          )}
+        </SezioneImpostazione>
       )}
+
+      {canBuyNumbers && datiNormativi}
+
+      <NumberConnectionGuide />
     </div>
   );
 }

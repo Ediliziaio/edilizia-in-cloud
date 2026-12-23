@@ -5,21 +5,20 @@ import { StatoSalvataggio } from "@/components/impostazioni/StatoSalvataggio";
  *
  * Il software si adatta all'azienda, non il contrario: qui l'azienda sceglie
  * come lavorano i suoi cantieri e l'app degli operai e dei capocantiere si
- * comporta di conseguenza. Le tre scelte sono affiancate da una prova del flusso
- * e dai collegamenti alle risorse operative; senza scelte l'app funziona come sempre.
+ * comporta di conseguenza. Senza scelte l'app funziona come sempre.
  *
  * Il titolo della pagina lo mette il layout delle Impostazioni. Le scelte si salvano insieme, con «Salva modifiche»
  * (il salvataggio compare in basso solo quando c’è qualcosa da salvare), e uscire con una scelta cambiata chiede conferma.
  */
-import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { ArrowUpRight, Info, Loader2, Users, CalendarDays, ListChecks, ClipboardCheck } from "lucide-react";
+import { useId, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { Info, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRegoleAzienda, useSalvaRegoleAzienda } from "@/hooks/useRegoleCampo";
 import { InterventiCampoConfig } from "@/components/settings/InterventiCampoConfig";
-import { AvvisoDomaniConfig } from "@/components/settings/AvvisoDomaniConfig";
+import { AvvisoDomaniConfig, TimbraturaAppConfig } from "@/components/settings/AvvisoDomaniConfig";
 import { PosizioneTimbratureConfig } from "@/components/settings/PosizioneTimbratureConfig";
 import { useVaiASezione } from "@/hooks/useVaiASezione";
 import { RegoleCampoAnteprima } from "@/components/settings/RegoleCampoAnteprima";
@@ -54,30 +53,27 @@ const SCHEDE: Array<{ id: Scheda; etichetta: string; soloScrivania?: boolean }> 
   { id: "moduli", etichetta: "Cosa si scrive" },
   { id: "voci", etichetta: "Voci e costi", soloScrivania: true },
   { id: "verbali", etichetta: "Verbali" },
-  { id: "giornale", etichetta: "Giornale" },
+  { id: "giornale", etichetta: "Giornale e interventi" },
 ];
 const SCHEDA_DI_ANCORA: Record<string, Scheda> = {
-  "chi-fa-cosa": "compila", "chi-scrive": "compila", "cantieri-non-assegnati": "compila", "in-pratica": "compila", ore: "ore", avviso: "ore", giorni: "ore",
-  parti: "moduli", "campi-propri": "moduli", "voci-rapportino": "voci", verbali: "verbali", "bozza-giornale": "giornale", "avviso-domani": "giornale",
+  "chi-fa-cosa": "compila", "chi-scrive": "compila", "cantieri-non-assegnati": "compila", "in-pratica": "compila", ore: "ore", avviso: "ore", giorni: "ore", "timbratura-dall-app": "ore", "posizione-timbrature": "ore",
+  parti: "moduli", "campi-propri": "moduli", "voci-rapportino": "voci", verbali: "verbali", "bozza-giornale": "giornale", "avviso-domani": "giornale", "interventi-brevi": "giornale",
 };
 
 function Opzione({
-  value, titolo, descrizione, scelta, disabilitata,
-}: { value: string; titolo: string; descrizione: string; scelta: boolean; disabilitata: boolean }) {
-  const id = `regola-${value}`;
+  value, titolo, descrizione, disabilitata,
+}: { value: string; titolo: string; descrizione: string; disabilitata: boolean }) {
+  // Un id per riga, non per valore: «capo» sta sia in «chi scrive» sia in «ore», e toccare una scritta cambiava l'altra scelta.
+  const id = useId();
   return (
     <Label
       htmlFor={id}
-      className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal transition-colors",
-        scelta ? "border-primary bg-primary/5" : "hover:bg-muted/50",
-        disabilitata && "cursor-not-allowed opacity-70",
-      )}
+      className={cn("flex cursor-pointer items-start gap-3 rounded-md px-2 py-2 font-normal leading-normal hover:bg-muted/50", disabilitata && "cursor-not-allowed opacity-70")}
     >
-      <RadioGroupItem id={id} value={value} disabled={disabilitata} className="mt-1 shrink-0" />
+      <RadioGroupItem id={id} value={value} disabled={disabilitata} className="mt-0.5 shrink-0" />
       <span className="min-w-0">
-        <span className="block text-sm font-semibold">{titolo}</span>
-        <span className="mt-0.5 block text-sm text-muted-foreground">{descrizione}</span>
+        <span className="block text-sm font-medium">{titolo}</span>
+        <span className="block text-xs text-muted-foreground">{descrizione}</span>
       </span>
     </Label>
   );
@@ -218,13 +214,6 @@ function RegoleAzienda() {
   // Il database accetta anche soglie personalizzate: non mostrare un campo vuoto per una scelta già salvata.
   const soglie = [...new Set<number>([...SCOSTAMENTI_PROPOSTI, ...(regole.avvisoScostamentoMinuti == null ? [] : [regole.avvisoScostamentoMinuti])])].sort((a, b) => a - b);
   const esempio = scostamento(9, 8, regole.avvisoScostamentoMinuti);
-  const collegamenti = [
-    { titolo: t("Operai e squadre"), descrizione: t("Persone, composizione e responsabile delle squadre interne."), to: "/azienda/manodopera?tab=operai&vista=squadre", icona: Users, visibile: isAdmin || permissions.canViewOperai },
-    { titolo: t("Squadre e calendari lavori"), descrizione: t("Disponibilità e calendari delle risorse: usa le stesse squadre."), to: "/azienda/impostazioni/calendari-lavori?tab=squadre", icona: CalendarDays, visibile: isAdmin || permissions.canViewSettingsOrders },
-    { titolo: t("Commesse e rapportini"), descrizione: t("Assegna persone e responsabili alla commessa; qui l’ufficio controlla e approva i rapportini."), to: "/azienda/ordini", icona: ClipboardCheck, visibile: isAdmin || permissions.canViewOrders },
-    { titolo: t("Fasi e avanzamento"), descrizione: t("Modelli delle fasi e chi può spuntare le sottofasi nell’app."), to: "/azienda/impostazioni/modelli-fasi#regole", icona: ListChecks, visibile: isAdmin || permissions.canViewSettingsOrders },
-  ].filter((link) => link.visibile);
-
   if (!companyId) return <Alert><AlertDescription>{t("Seleziona un’azienda per consultare le regole dei rapportini.")}</AlertDescription></Alert>;
   if (isLoading || (!data && !isError)) {
     return <div className="space-y-4" role="status" aria-label={t("Caricamento delle scelte")}><Skeleton className="h-40 w-full" /><Skeleton className="h-40 w-full" /></div>;
@@ -252,15 +241,17 @@ function RegoleAzienda() {
       )}
       {!permissions.isLoading && !puoModificare && <AvvisoSolaLetturaImpostazioni permesso="Configurazione Ordini" />}
 
-      {puoModificare && <GuidaCampo regole={regole} modulo={statoRapportino?.guida}
-        avanzate={() => setScheda("moduli")} applica={cambia} disabled={inCorso} riepilogo={r => inPratica(r, t)} />}
-      <div role="tablist" aria-label={t("Argomenti")} className="flex min-w-0 w-fit max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1">
+      <div className="flex items-center justify-between gap-2">
+      <div role="tablist" aria-label={t("Argomenti")} className="flex w-fit min-w-0 max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1">
         {SCHEDE.filter((x) => !(mobile && x.soloScrivania)).map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={scheda === x.id} onClick={() => setScheda(x.id)}
             className={cn("tap-compact shrink-0 rounded-[0.55rem] border px-3 py-1.5 text-sm font-semibold transition-colors", scheda === x.id ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground")}>
             {t(x.etichetta)}
           </button>
         ))}
+      </div>
+      {puoModificare && <GuidaCampo regole={regole} modulo={statoRapportino?.guida}
+        avanzate={() => setScheda("moduli")} applica={cambia} disabled={inCorso} riepilogo={r => inPratica(r, t)} />}
       </div>
 
       {/* Compare solo con qualcosa da salvare; su telefono sta sopra la barra di navigazione. */}
@@ -288,27 +279,27 @@ function RegoleAzienda() {
           titolo={t("Chi scrive il rapportino?")}
           descrizione={t("Vale per tutti i cantieri. Dove manca il capocantiere, ognuno scrive il suo.")}
         >
-          <div className="px-4 py-4">
+          <div className="px-4 py-2">
             <RadioGroup
               aria-labelledby="chi-scrive-titolo"
               value={regole.chiCompila}
               onValueChange={(v) => cambia({ chiCompila: v as ChiCompila })}
-              className="grid gap-3"
+              className="-mx-2 gap-0"
             >
               <Opzione
                 value="ognuno" titolo={t("Ogni operaio scrive il suo")}
                 descrizione={t("Ognuno scrive ore, lavori e foto della sua giornata.")}
-                scelta={regole.chiCompila === "ognuno"} disabilitata={bloccato}
+                disabilitata={bloccato}
               />
               <Opzione
                 value="capo" titolo={t("Scrive tutto il capocantiere")}
                 descrizione={t("Il capocantiere scrive il rapportino della squadra, con le ore di ognuno. Gli operai timbrano e basta.")}
-                scelta={regole.chiCompila === "capo"} disabilitata={bloccato}
+                disabilitata={bloccato}
               />
               <Opzione
                 value="ore_proprie" titolo={t("Il capocantiere scrive i lavori, ognuno le sue ore")}
                 descrizione={t("Il capocantiere racconta cosa si è fatto, con foto e avanzamento. Ogni operaio manda solo le sue ore.")}
-                scelta={regole.chiCompila === "ore_proprie"} disabilitata={bloccato}
+                disabilitata={bloccato}
               />
             </RadioGroup>
           </div>
@@ -320,22 +311,22 @@ function RegoleAzienda() {
           titolo={t("Chi lavora su un cantiere dove non è in squadra?")}
           descrizione={t("Capita quando nessuno ha assegnato le persone alla commessa. Vale per l’app e per WhatsApp.")}
         >
-          <div className="space-y-4 px-4 py-4">
+          <div className="space-y-1 px-4 py-2">
             <RadioGroup
               aria-labelledby="cantieri-non-assegnati-titolo"
               value={regole.cantieriNonAssegnati ?? "solo_ufficio"}
               onValueChange={(v) => cambia({ cantieriNonAssegnati: v as CantieriNonAssegnati })}
-              className="grid gap-3"
+              className="-mx-2 gap-0"
             >
               <Opzione
                 value="solo_ufficio" titolo={t("Lo assegna l’ufficio")}
                 descrizione={t("Si possono mandare rapportini, ore, bolle e foto solo dei cantieri a cui si è assegnati.")}
-                scelta={(regole.cantieriNonAssegnati ?? "solo_ufficio") === "solo_ufficio"} disabilitata={bloccato}
+                disabilitata={bloccato}
               />
               <Opzione
                 value="si_aggiunge" titolo={t("Si aggiunge da solo, l’ufficio viene avvisato")}
                 descrizione={t("Dice o scrive in quale cantiere ha lavorato e, con un Sì, si aggiunge alla squadra per quel giorno. L’ufficio riceve l’avviso e può togliere l’assegnazione.")}
-                scelta={regole.cantieriNonAssegnati === "si_aggiunge"} disabilitata={bloccato}
+                disabilitata={bloccato}
               />
             </RadioGroup>
             {regole.cantieriNonAssegnati === "si_aggiunge" && (
@@ -343,17 +334,17 @@ function RegoleAzienda() {
                 aria-label={t("Chi può aggiungersi da solo")}
                 value={regole.autoassegnazioneChi ?? "capi"}
                 onValueChange={(v) => cambia({ autoassegnazioneChi: v as AutoassegnazioneChi })}
-                className="grid gap-3 sm:grid-cols-2"
+                className="-mx-2 gap-0 border-l pl-4"
               >
                 <Opzione
                   value="capi" titolo={t("Solo capisquadra e capocantiere")}
                   descrizione={t("Gli altri operai chiedono al capo o all’ufficio.")}
-                  scelta={(regole.autoassegnazioneChi ?? "capi") === "capi"} disabilitata={bloccato}
+                disabilitata={bloccato}
                 />
                 <Opzione
                   value="tutti" titolo={t("Tutti gli operai")}
                   descrizione={t("Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.")}
-                  scelta={regole.autoassegnazioneChi === "tutti"} disabilitata={bloccato}
+                disabilitata={bloccato}
                 />
               </RadioGroup>
             )}
@@ -375,35 +366,35 @@ function RegoleAzienda() {
         }}
       />
 
-            <RegoleCampoAnteprima regole={regole} modificato={modificato} dettagli={inPratica(regole, t)} evidenziata={evidenziata === "in-pratica"} />
+            <RegoleCampoAnteprima dettagli={inPratica(regole, t)} aperta={hash === "#in-pratica"} />
           </div>
         </details>
         </div>
 
         <div className={pannello("ore")}>
-        {flussoMisto && <p role="status" className="rounded-lg border bg-muted/30 px-4 py-3 text-sm">{t("Ogni persona manda le proprie ore: il capocantiere non le scrive per gli altri, quindi non c’è altro da impostare qui oltre ai giorni indietro.")}</p>}
+        {flussoMisto && <p role="status" className="px-1 text-sm text-muted-foreground">{t("Ogni persona manda le proprie ore: il capocantiere non le scrive per gli altri.")}</p>}
         <div className={flussoMisto ? "hidden" : "space-y-4"}>
         <SezioneImpostazione
           id="ore"
           evidenziata={evidenziata === "ore"}
           titolo={t("Il capocantiere come segna le ore della squadra?")}
         >
-          <div className="px-4 py-4">
+          <div className="px-4 py-2">
             <RadioGroup
               aria-labelledby="ore-titolo"
               value={regole.oreDalle}
               onValueChange={(v) => cambia({ oreDalle: v as OreDalle })}
-              className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2"
+              className="-mx-2 gap-0 sm:grid-cols-2"
             >
               <Opzione
                 value="capo" titolo={t("Le scrive a mano")}
                 descrizione={t("Per ogni persona che era in cantiere.")}
-                scelta={regole.oreDalle === "capo"} disabilitata={bloccato || flussoMisto}
+                disabilitata={bloccato || flussoMisto}
               />
               <Opzione
                 value="timbrature" titolo={t("Partono dalle timbrature")}
                 descrizione={t("Le controlla, corregge e aggiunge chi non ha timbrato.")}
-                scelta={regole.oreDalle === "timbrature"} disabilitata={bloccato || flussoMisto}
+                disabilitata={bloccato || flussoMisto}
               />
             </RadioGroup>
           </div>
@@ -414,7 +405,7 @@ function RegoleAzienda() {
           evidenziata={evidenziata === "avviso"}
           titolo={t("Avviso se le ore non tornano con le timbrature")}
         >
-          <div className="space-y-3 px-4 py-4">
+          <div className="space-y-3 px-4 py-3">
             <div className="flex items-center gap-3">
               <Switch
                 id="avviso-scostamento"
@@ -446,13 +437,9 @@ function RegoleAzienda() {
               </div>
             )}
             {!flussoMisto && regole.avvisoScostamentoMinuti != null && (
-              <div className="rounded-lg border bg-muted/30 p-3 text-xs" role="region" aria-label={t("Esempio del controllo ore")}>
-                <p className="font-medium">{t("Esempio: 8 h timbrate · 9 h registrate")}</p>
-                <p className={cn("mt-1", esempio?.fuori ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
-                  {esempio?.fuori ? t("Il capo vede un avviso: la differenza di 1 h supera la soglia scelta.") : t("Nessun avviso: la differenza di 1 h non supera la soglia scelta.")}
-                </p>
-                <p className="mt-1 text-muted-foreground">{t("Se manca una timbratura, il confronto non è disponibile. La prova non registra ore.")}</p>
-              </div>
+              <p className="pl-12 text-xs text-muted-foreground" role="region" aria-label={t("Esempio del controllo ore")}>
+                {t("Esempio: 8 h timbrate · 9 h registrate")}. {esempio?.fuori ? t("Il capo vede un avviso: la differenza di 1 h supera la soglia scelta.") : t("Nessun avviso: la differenza di 1 h non supera la soglia scelta.")}
+              </p>
             )}
           </div>
         </SezioneImpostazione>
@@ -464,7 +451,7 @@ function RegoleAzienda() {
           titolo={t("Fino a quanti giorni indietro dal cantiere?")}
           descrizione={t("Oltre, sistema l’ufficio.")}
         >
-          <div className="flex flex-wrap items-center gap-2 px-4 py-4 text-sm">
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
             <span className="text-muted-foreground">{t("Si può mandare")}</span>
             <Select
               value={String(giorniIndietroValidi(regole.giorniIndietro))}
@@ -488,40 +475,21 @@ function RegoleAzienda() {
         </div>
         </fieldset>
 
+        <div className={pannello("ore")}>
+          <TimbraturaAppConfig companyId={companyId} canEdit={puoModificare} evidenziata={evidenziata === "timbratura-dall-app"} />
+          {isAdmin && <PosizioneTimbratureConfig companyId={companyId} />}
+        </div>
+
         {/* Fuori dal fieldset: è una colonna dell'azienda, con un permesso diverso, e si salva subito. */}
         <div className={pannello("giornale")}>
           <BozzaGiornaleSerale companyId={companyId} canEdit={isAdmin || permissions.canEditSettingsProfile} evidenziata={evidenziata === "bozza-giornale"} />
           <AvvisoDomaniConfig companyId={companyId} canEdit={puoModificare} evidenziata={evidenziata === "avviso-domani"} />
           <InterventiCampoConfig companyId={companyId} canEdit={puoModificare} />
-          {isAdmin && <PosizioneTimbratureConfig companyId={companyId} />}
         </div>
-
-        <details className={scheda === "compila" ? "group" : "hidden"} aria-label={t("Collegamenti")}>
-          <summary className="cursor-pointer px-1 text-sm font-medium text-muted-foreground">{t("Persone, squadre e incarichi")}</summary>
-          <div className="mt-3 space-y-4">
-          {collegamenti.length > 0 && <section className="rounded-lg border bg-card" aria-labelledby="collegamenti-campo-titolo">
-            <header className="border-b px-4 py-3">
-              <h2 id="collegamenti-campo-titolo" className="text-base font-semibold">{t("Completa l’organizzazione del cantiere")}</h2>
-              <p className="mt-1 text-xs text-muted-foreground">{t("Queste regole usano persone, squadre e incarichi già presenti nel gestionale.")}</p>
-            </header>
-            <div className="divide-y">
-              {collegamenti.map(({ titolo, descrizione, to, icona: Icona }) => (
-                <Link key={to} to={to} className="group flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-                  <Icona className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                  <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{titolo}</span><span className="mt-0.5 block text-xs text-muted-foreground">{descrizione}</span></span>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
-                </Link>
-              ))}
-            </div>
-          </section>}
-          <p className="px-1 text-xs text-muted-foreground">{t("Le ore approvate alimentano la manodopera della commessa secondo i costi delle persone e degli incarichi. Le tariffe di vendita del listino servono invece a preparare i preventivi.")}</p>
-          {(isAdmin || permissions.canViewSettingsOrders) && <p className="px-1 text-xs text-muted-foreground">{t("Altre regole dell’app:")} <Link to="/azienda/impostazioni/modelli-fasi#regole" className="font-medium text-primary underline">{t("chi può spuntare le sottofasi")}</Link>.</p>}
-          </div>
-        </details>
       </div>
 
       <div className={pannello("moduli")}><ModuliCantiereConfig bloccatoDaPagina={inCorso} tipo="rapportino" regole={regole} onStato={setStatoRapportino} evidenziate={{ parti: evidenziata === "parti", "campi-propri": evidenziata === "campi-propri" }} /></div>
-      <div className={pannello("voci")}><div id="voci-rapportino"><VociRapportinoConfig /></div></div>
+      <div className={pannello("voci")}><VociRapportinoConfig /></div>
       <div className={pannello("verbali")}><ModuliCantiereConfig bloccatoDaPagina={inCorso} tipo="verbale" onStato={setStatoVerbale} evidenziate={{ verbali: evidenziata === "verbali" }} /></div>
     </div>
   );

@@ -12,7 +12,7 @@
  * già la regola giusta dal suo audit: qui allineiamo i due helper.
  */
 import { describe, expect, it } from "vitest";
-import { parseDecimalIT, parseDecimalITStrict, formatDecimalIT } from "@/lib/parseDecimalIT";
+import { parseDecimalIT, parseDecimalITStrict, formatDecimalIT, numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { parseListinoNumber } from "@/lib/catalogo/listinoParser";
 import { orderSchema } from "@/lib/orderSchema";
 
@@ -22,6 +22,21 @@ describe("importi da validare prima del salvataggio", () => {
   });
   it.each([["0",0],["1.500",1500],["1.234,56",1234.56],["€ 9,50",9.5],["-2,50",-2.5],["-1.500",-1500],["+1.500",1500],["-0.500",-0.5]])("legge %s come %s", (testo, valore) => {
     expect(parseDecimalITStrict(testo)).toBe(valore);
+  });
+});
+
+describe("il numero di un campo in cui si scrive una quantità o un prezzo", () => {
+  it.each([["", null], ["  ", null], ["12,", 12], ["12,5", 12.5], ["0,05", 0.05], ["12.5", 12.5],
+    ["1.020", 1020], ["1.020,5", 1020.5]])("«%s» vale %s", (testo, valore) => {
+    expect(numeroScritto(testo)).toBe(valore);
+  });
+  it.each(["12a", "1,2,3", "-5", "-", ","])("«%s» non si legge: chi salva si ferma", testo => {
+    expect(numeroScritto(testo)).toBeNaN();
+  });
+  it("il numero del database, scritto nel campo e riletto, è lo stesso", () => {
+    for (const n of [0, 0.05, 0.5, 1.02, 12.5, 1020, 1020.5, 1234.567, 1020000]) expect(numeroScritto(testoDelNumero(n))).toBe(n);
+    expect(testoDelNumero(1020.5)).toBe("1020,5");
+    expect([null, undefined].map(testoDelNumero)).toEqual(["", ""]);
   });
 });
 

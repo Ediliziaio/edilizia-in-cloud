@@ -734,7 +734,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             for (const c of contratti || []) {
               // Uno cessato o sospeso non va rinnovato.
               const stato = String(c.stato || "").toLowerCase();
-              if (["cessato", "annullato", "sospeso", "scaduto"].includes(stato)) continue;
+              if (["terminato", "cessato", "annullato", "sospeso", "scaduto"].includes(stato)) continue;
               const giorni = Math.max(0, Math.ceil((new Date(c.data_scadenza).getTime() - Date.now()) / 86400000));
               const emitted = await emitForTrigger(supabase, flow.company_id, "contratto_manut_expiring", c.id, "contratto_manutenzione", {
                 contratto_id: c.id, nome: c.nome_contratto, canone: c.importo_canone,

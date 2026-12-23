@@ -1,5 +1,5 @@
 import { jsPDF } from "jspdf";
-import { categorieCosto, centesimiCosto, costoCompletoVoce, euroAnalisi, quoteCostiComuni, soldi, type analizzaPreventivo, type AnalisiCosti } from "./analisiCosti";
+import { categorieCosto, centesimiCosto, costoCompletoVoce, euroAnalisi, quoteCostiComuni, soldi, type analizzaPreventivo, type AnalisiCosti, costiDalRicarico, costoDalRicarico } from "./analisiCosti";
 
 import { formatoDataStima, stimaTempiAggiornata } from "./stimaTempistiche";
 
@@ -69,7 +69,7 @@ export function pdfAnalisiCosti(
   tabella(["Costo stimato", "Vendita netta", "Margine", "Margine %", "Ricarico %", "Stato"],
     [[euro(analisi.costo), analisi.righe.some(r => r.voce.inclusa && r.voce.vendita === null) ? "Da completare" : euroAnalisi.format(analisi.imponibile), euro(analisi.incompleto ? null : analisi.margine),
       percentuale(analisi.incompleto ? null : analisi.percentuale), percentuale(analisi.incompleto ? null : analisi.ricarico),
-      analisi.incompleto ? "Parziale" : "Completo"]],
+      analisi.incompleto ? "Parziale" : costiDalRicarico(analisi).prevalente ? "Indicativo" : "Completo"]],
     [34, 34, 34, 28, 28, 24]);
 
   function sezione(titoloSezione: string, head: string[], body: string[][]) {
@@ -94,7 +94,7 @@ export function pdfAnalisiCosti(
       const margine = costo === null || r.voce.vendita == null ? null : centesimiCosto(r.voce.vendita) - costo;
       return [titoloVoce(r.voce), r.voce.quantita == null ? "—" : `${r.voce.quantita} ${r.voce.unita}`,
         euro(costo), r.voce.vendita == null ? "—" : euroAnalisi.format(r.voce.vendita), euro(margine),
-        !r.voce.inclusa ? "Fuori dal totale" : costo === null || r.voce.vendita === null ? "Da completare" : "Inclusa"];
+        !r.voce.inclusa ? "Fuori dal totale" : costo === null || r.voce.vendita === null ? "Da completare" : costoDalRicarico(r.dettaglio.righe.map(x => x.risorsa)) ? "Dal ricarico" : "Inclusa"];
     }));
 
   const tempi = analisi.righe.flatMap(({ voce }) => {

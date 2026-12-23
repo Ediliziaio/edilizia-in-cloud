@@ -1,9 +1,9 @@
 /**
  * Integrazioni del superadmin.
  *
- * Dal 22/12/2026 è la pagina dell'azienda (SettingsIntegrations.tsx) con le integrazioni della piattaforma: stesso
- * riquadro «Da sistemare» in cima, solo se serve; stessa griglia con una scheda per integrazione; i pannelli nel popup
- * della loro scheda. Prima erano tre sezioni aperte una sotto l'altra.
+ * Dal 22/12/2026 è la pagina dell'azienda (SettingsIntegrations.tsx) con le integrazioni della piattaforma: stessa
+ * griglia con una scheda per integrazione, i problemi scritti dentro la loro scheda col pulsante che li risolve, i
+ * pannelli nel popup. Prima erano tre sezioni aperte una sotto l'altra.
  *
  * Si guarda sempre il CRM della piattaforma, mai l'azienda in cui si sta lavorando: ci pensa PlatformCompanyProvider,
  * montato dalla pagina.
@@ -12,19 +12,16 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Bot, PauseCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { COLONNE_STATO_WHATSAPP, statoWhatsAppDaiNumeri, type NumeroPerStato } from "@/lib/impostazioni/statoWhatsAppIntegrazione";
-import IntegrationsGrid, { type IntegrationStatusMap, type PopupAperto } from "@/components/integrations/IntegrationsGrid";
-import { IntegrazioniDaSistemare, type VoceDaSistemare } from "@/components/integrations/IntegrazioniDaSistemare";
+import IntegrationsGrid, { type AvvisoScheda, type IntegrationStatusMap, type PopupAperto } from "@/components/integrations/IntegrationsGrid";
 import { CalendariPopup, CaselleEmailPopup } from "@/components/integrations/PopupIntegrazioniTeam";
 import { calendarioDaRicollegare, useCalendariDelTeam } from "@/components/integrations/CompanyCalendarsOverview";
 import { casellaDaRicollegare, useCaselleDelTeam } from "@/components/integrations/CompanyEmailsOverview";
 import { useAutenticazioneDomini } from "@/components/integrations/EmailDomainAuthPanel";
 import { useAzioniInAttesa } from "@/components/integrations/ApprovazioniAgente";
 import { usePausaCollegamenti } from "@/components/integrations/PausaCollegamentiAi";
-import { CalendariLogo, CartaLogo, EmailLogo, GoogleLogo, MetaAssetLogo, WhatsAppLogo } from "@/components/integrations/brand-logos";
 import { useModuliLeadMeta } from "@/hooks/useModuliLeadMeta";
 import { useSitiGoogleMetriche } from "@/hooks/useSitiGoogleMetriche";
 import type { MetaWizardStep } from "@/types/integrations";
@@ -233,87 +230,89 @@ export default function AdminSettingsIntegrations() {
   statuses["google-maps"] = statoControllo("google_maps");
   statuses.banche = conti.isError ? NON_VERIFICABILE : conti.isLoading ? VERIFICA : statoContiAziende(conti.data ?? []);
 
-  // Con Stripe guasto la scheda apre gli ultimi controlli, come la riga in «Da sistemare».
+  // Con Stripe guasto la scheda apre gli ultimi controlli, come il suo avviso.
   const stripeGuasto = statuses.stripe.status === "error" || statuses.stripe.status === "warning";
   const schede = stripeGuasto
     ? INTEGRAZIONI_ADMIN.map((s) => (s.id === "stripe" ? { ...s, gestisciMode: "popup" as const } : s))
     : INTEGRAZIONI_ADMIN;
 
-  // ── Da sistemare: un problema per riga, dal più grave ─────────────────────
-  const voci: VoceDaSistemare[] = [];
+  // ── Avvisi: cosa non va, scritto nella scheda a cui appartiene ────────────
+  const avvisi: AvvisoScheda[] = [];
   if (meta?.status === "token_expired") {
-    voci.push({
-      id: "meta", Logo: MetaAssetLogo, titolo: "Facebook e Instagram",
+    avvisi.push({
+      scheda: "meta",
       messaggio: "Meta ha chiuso il collegamento: i contatti delle inserzioni non arrivano finché non lo ricolleghi.",
       azione: "Ricollega", onAzione: () => setPassoMeta("oauth"),
     });
   } else if (meta?.status === "error") {
-    voci.push({
-      id: "meta", Logo: MetaAssetLogo, titolo: "Facebook e Instagram",
+    avvisi.push({
+      scheda: "meta",
       messaggio: "Il collegamento non funziona più: i contatti delle inserzioni non arrivano.",
       azione: "Risolvi", onAzione: () => setProblemiMeta(true),
     });
   }
   if (statuses.stripe.status === "error") {
-    voci.push({
-      id: "stripe", Logo: CartaLogo, titolo: "Stripe",
+    avvisi.push({
+      scheda: "stripe",
       messaggio: `${statuses.stripe.detail} da più di un'ora: i pagamenti con carta potrebbero non funzionare.`,
       azione: "Vedi", onAzione: () => setPopup({ id: "stripe" }),
     });
   }
+  // Approvazioni e pausa valgono per tutti gli assistenti: si leggono sulla prima scheda, quella di Claude.
+  const approvazioni = () => setPopup({ id: "claude", scheda: "approvazioni" });
   const inAttesa = (azioni.data ?? []).filter((a) => a.stato === "in_attesa").length;
   if (inAttesa > 0) {
-    voci.push({
-      id: "approvazioni", Logo: Bot, titolo: "Assistenti AI",
+    avvisi.push({
+      scheda: "claude",
       messaggio: inAttesa === 1 ? "Un'azione aspetta la tua approvazione." : `${inAttesa} azioni aspettano la tua approvazione.`,
-      azione: "Vedi", onAzione: () => setPopup({ id: "claude", scheda: "approvazioni" }),
+      azione: "Vedi", onAzione: approvazioni,
+    });
+  }
+  if (inPausa) {
+    avvisi.push({
+      scheda: "claude",
+      messaggio: "Assistenti AI in pausa: Claude e ChatGPT non leggono e non scrivono nell'area superadmin finché non togli la pausa.",
+      azione: "Vedi", onAzione: approvazioni,
     });
   }
   if (azioni.isError || pausa.isError) {
-    voci.push({
-      id: "approvazioni-illeggibili", Logo: Bot, titolo: "Assistenti AI",
+    avvisi.push({
+      scheda: "claude",
       messaggio: "Non riesco a leggere le approvazioni in attesa e la pausa: potrebbe esserci qualcosa da approvare.",
       azione: "Riprova", onAzione: () => void riprova(),
     });
   }
-  if (inPausa) {
-    voci.push({
-      id: "pausa", Logo: PauseCircle, titolo: "Assistenti AI in pausa",
-      messaggio: "Claude e ChatGPT non possono leggere né scrivere nell'area superadmin finché non togli la pausa.",
-      azione: "Vedi", onAzione: () => setPopup({ id: "claude", scheda: "approvazioni" }),
-    });
-  }
   if (caselleGuaste.length > 0) {
-    voci.push({
-      id: "caselle", Logo: EmailLogo, titolo: "Caselle email",
+    avvisi.push({
+      scheda: "email",
       messaggio: `${caselleGuaste.map((c) => c.email_address).join(", ")}: il collegamento si è interrotto, la posta non arriva più.`,
       azione: "Vedi", onAzione: () => setPopup({ id: "email", scheda: "caselle" }),
     });
   }
+  if (domini.daSistemare.length > 0) {
+    avvisi.push({
+      scheda: "email",
+      messaggio: `${domini.daSistemare.map((d) => d.dominio).join(", ")}: mancano record DNS (SPF, DKIM o DMARC), le email rischiano di finire in spam.`,
+      azione: "Vedi i record", onAzione: () => setPopup({ id: "email", scheda: "dominio" }),
+    });
+  }
   if (calendariGuasti.length > 0) {
-    voci.push({
-      id: "calendari", Logo: CalendariLogo, titolo: "Calendari",
+    avvisi.push({
+      scheda: "calendari",
       messaggio: `${conta(calendariGuasti.length, "calendario", "calendari")} da ricollegare (${[...new Set(calendariGuasti.map((c) => c.nome))].join(", ")}): gli appuntamenti non arrivano.`,
       azione: "Vedi", onAzione: () => setPopup({ id: "calendari" }),
     });
   }
   if (numeriFermi.length > 0) {
-    voci.push({
-      id: "telefoni", Logo: WhatsAppLogo, titolo: "WhatsApp dal telefono",
+    avvisi.push({
+      scheda: "whatsapp-telefono",
       messaggio: `${numeriFermi.map((n) => n.display_name || n.numero || "Un numero").join(", ")}: ${numeriFermi.length === 1 ? "scollegato, non riceve e non invia" : "scollegati, non ricevono e non inviano"} messaggi.`,
       azione: "Apri", onAzione: () => navigate("/admin/marketing/whatsapp-locale/numeri"),
     });
   }
-  if (domini.daSistemare.length > 0) {
-    voci.push({
-      id: "domini", Logo: EmailLogo, titolo: "Dominio delle email",
-      messaggio: `${domini.daSistemare.map((d) => d.dominio).join(", ")}: mancano record DNS (SPF, DKIM o DMARC), le email rischiano di finire in spam.`,
-      azione: "Vedi i record", onAzione: () => setPopup({ id: "email", scheda: "dominio" }),
-    });
-  }
   if (sitiInErrore.length > 0) {
-    voci.push({
-      id: "siti", Logo: GoogleLogo, titolo: "Analytics e Search Console",
+    avvisi.push({
+      scheda: "siti-google",
       messaggio: `${sitiInErrore.slice(0, 3).map((s) => s.nome).join(", ")}${sitiInErrore.length > 3 ? ` e altri ${sitiInErrore.length - 3}` : ""}: l'ultimo aggiornamento da Google non è riuscito.`,
       azione: "Apri", onAzione: () => navigate("/admin/siti"),
     });
@@ -321,10 +320,10 @@ export default function AdminSettingsIntegrations() {
 
   return (
     <div className="space-y-5">
-      <IntegrazioniDaSistemare voci={voci} />
       <IntegrationsGrid
         items={schede}
         statuses={statuses}
+        avvisi={avvisi}
         canManage
         popupRegistry={POPUP}
         onDisconnect={(item) => {

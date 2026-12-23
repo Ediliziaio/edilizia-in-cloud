@@ -39,7 +39,10 @@ grant select, insert, update (phase_id) on public.warehouse_movements to authent
 -- I corpi sono due e uguali: quello con RLS (non definer) e quello legacy (definer). Si
 -- sostituiscono entrambi, senza toccare la firma: `p_righe` è JSON, quindi l'`order_item_id`
 -- nuovo entra per riga senza rifare la catena delle guardie.
-create or replace function private.commercial_raw_rpc_1152717(p_order_id uuid, p_righe jsonb)
+do $migr$ begin
+  -- Il numero è l'OID della funzione pubblica: cambia da database a database, quindi si calcola.
+  execute replace($def$
+create or replace function private.commercial_raw_rpc_@ID@(p_order_id uuid, p_righe jsonb)
 returns integer language plpgsql security definer set search_path to '' as $fn$
 declare
   v_company uuid; v_riga record; v_mat record; ws public.warehouse_stock; v_mov uuid; n integer := 0;
@@ -92,9 +95,14 @@ begin
   end loop;
   return n;
 end;
-$fn$;
+$fn$
+$def$, '@ID@', ('public.materiali_scarica_magazzino(uuid,jsonb)'::regprocedure::oid)::text);
+end $migr$;
 
-create or replace function private.commercial_rls_rpc_1152717(p_order_id uuid, p_righe jsonb)
+do $migr$ begin
+  -- Il numero è l'OID della funzione pubblica: cambia da database a database, quindi si calcola.
+  execute replace($def$
+create or replace function private.commercial_rls_rpc_@ID@(p_order_id uuid, p_righe jsonb)
 returns integer language plpgsql set search_path to '' as $fn$
 declare
   v_company uuid; v_riga record; v_mat record; ws public.warehouse_stock; v_mov uuid; n integer := 0;
@@ -144,4 +152,6 @@ begin
   end loop;
   return n;
 end;
-$fn$;
+$fn$
+$def$, '@ID@', ('public.materiali_scarica_magazzino(uuid,jsonb)'::regprocedure::oid)::text);
+end $migr$;

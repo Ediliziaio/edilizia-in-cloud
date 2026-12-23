@@ -6,20 +6,22 @@ import { formatCurrency } from "@/lib/formatters";
 import {
   baseRata,
   controllaPiano,
-  quandoRataModello,
-  quantoRata,
   rateDaModello,
   type ModelloPagamento,
 } from "@/lib/orders/modelliPagamento";
 import { totaleAnteprimaPagamento } from "@/lib/orders/totaleAnteprimaPagamento";
+import { quandoSiPaga, quantoSiPaga } from "./testiPagamento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function AnteprimaModelloPagamento({
   modello,
   bozza = false,
+  inFinestra = false,
 }: {
   modello: Pick<ModelloPagamento, "nome" | "descrizione" | "righe">;
   bozza?: boolean;
+  /** Il nome del modello è già il titolo della finestra: qui non si ripete. */
+  inFinestra?: boolean;
 }) {
   const t = useT();
   const id = useId();
@@ -47,35 +49,30 @@ export default function AnteprimaModelloPagamento({
   return (
     <section
       aria-label={bozza ? t("Anteprima della bozza") : t("Anteprima del modello")}
-      className="min-w-0 space-y-4 rounded-xl border bg-muted/20 p-4"
+      className={inFinestra ? "min-w-0 space-y-3" : "min-w-0 space-y-3 rounded-lg border bg-card p-4"}
     >
-      <div>
-        <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <Calculator className="h-4 w-4 text-primary" />
-          {t("Anteprima del piano")}
-        </h3>
-        <p className="mt-2 break-words text-sm font-medium">
-          {modello.nome || t("Modello da completare")} · {modello.righe.length}{" "}
-          {modello.righe.length === 1 ? t("rata") : t("rate")}
-        </p>
-        {modello.descrizione && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {modello.descrizione}
+      {!inFinestra && <div>
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <Calculator className="h-4 w-4 text-primary" />
+            {t("Anteprima del piano")}
+          </h3>
+          <p className="mt-1 break-words text-sm">
+            {modello.nome || t("Modello da completare")} · {modello.righe.length}{" "}
+            {modello.righe.length === 1 ? t("rata") : t("rate")}
           </p>
-        )}
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor={id}>{t("Totale di esempio IVA inclusa")}</Label>
-        <div className="relative">
+        </div>}
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">{t("Totale di esempio IVA inclusa")}</Label>
+        <div className="relative w-32 shrink-0">
           <Input
             id={id}
             inputMode="decimal"
             value={totale}
             onChange={(e) => setTotale(e.target.value)}
-            className="pr-8"
+            className="h-9 pr-7 text-right tabular-nums"
           />
           <span
-            className="absolute right-3 top-2.5 text-sm text-muted-foreground"
+            className="absolute right-2.5 top-2 text-sm text-muted-foreground"
             aria-hidden
           >
             €
@@ -111,13 +108,13 @@ export default function AnteprimaModelloPagamento({
               />
             ))}
           </div>
-          <ol className="space-y-3">
+          <ol className="divide-y">
             {rate.map((r, i) => (
               <li
                 key={i}
-                className="flex gap-3 border-b pb-3 last:border-0 last:pb-0"
+                className="flex gap-2 py-2 first:pt-0"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-background text-[11px] font-medium">
+                <span className="w-4 shrink-0 pt-0.5 text-xs tabular-nums text-muted-foreground">
                   {i + 1}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -127,17 +124,15 @@ export default function AnteprimaModelloPagamento({
                       {formatCurrency(r.amount)}
                     </strong>
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {quantoRata(modello.righe[i])} · {quandoRataModello(modello.righe[i])}
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {quantoSiPaga(modello.righe[i], t)} · {quandoSiPaga(modello.righe[i], t)}
                     {r.importo_da_misurare && (
                       <span className="ml-1 text-amber-700">· {t("previsione")}</span>
                     )}
-                  </p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    {t("Preavviso:")}{" "}
+                    {" · "}
                     {r.giorni_preavviso === 0
-                      ? t("alla scadenza")
-                      : t("{giorni_preavviso} giorni prima", { giorni_preavviso: String(r.giorni_preavviso ?? "") })}
+                      ? t("avviso alla scadenza")
+                      : t("avviso {giorni} giorni prima", { giorni: r.giorni_preavviso })}
                   </p>
                 </div>
               </li>
@@ -148,7 +143,7 @@ export default function AnteprimaModelloPagamento({
               {t("Con questo totale gli importi fissi superano il totale: il saldo resta a zero.")}
             </p>
           )}
-          <p className="flex justify-between gap-3 border-t pt-3 text-sm">
+          <p className="flex justify-between gap-3 border-t pt-2 text-sm">
             <span>{t("Totale IVA inclusa")}</span>
             <strong className="tabular-nums">
               {formatCurrency(rate.reduce((s, r) => s + r.amount, 0))}
@@ -156,9 +151,6 @@ export default function AnteprimaModelloPagamento({
           </p>
         </>
       )}
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
-        {t("Importi di esempio. Le date effettive si definiscono nella commessa; il saldo include gli eventuali arrotondamenti. Le rate a misura si dividono quello che le rate fisse lasciano: è una previsione.")}
-      </p>
     </section>
   );
 }

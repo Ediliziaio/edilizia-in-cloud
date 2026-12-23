@@ -22,6 +22,8 @@ type Props = {
   documento: Planimetria;
   variante: string;
   righe: RigaStudio[];
+  /** Le stesse righe coi prezzi proposti: servono al totale della variante, che così è quello del resto della pagina. */
+  quotate?: RigaStudio[];
   salva: (doc: Planimetria, r: RigaStudio) => Promise<void>;
 };
 
@@ -87,6 +89,7 @@ function Dettaglio({
   documento,
   variante,
   righe,
+  quotate = righe,
   salva,
   r,
   fornitura,
@@ -131,7 +134,7 @@ function Dettaglio({
       : null;
   const lavoro = posa === null ? null : Math.round(mq * posa * 100) / 100;
   const altre = importiLavorazioni(
-    righe.filter((l) => l !== r && l !== fornitura && !l.aParte),
+    quotate.filter((l) => ![r, fornitura].some((x) => x?.id === l.id && x.livelloId === l.livelloId) && !l.aParte),
   );
   const totale = Math.round(((altre.importo ?? 0) + (acquisto ?? 0) + (lavoro ?? 0)) * 100) / 100;
   const quotato = altre.importo !== null || acquisto !== null || lavoro !== null;

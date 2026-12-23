@@ -95,7 +95,7 @@ describe("Fasi e avanzamento: l'ordine e i titoli", () => {
   it("la regola «chi spunta» parla in parole del cantiere, senza il database", () => {
     apri();
     const regole = document.getElementById("regole") as HTMLElement;
-    expect(regole).toHaveTextContent("L'ufficio spunta sempre. Questa regola vale per chi lavora in cantiere (operai, squadre, ditte) e vale subito, anche per chi ha l'app già aperta.");
+    expect(regole).toHaveTextContent("L'ufficio spunta sempre. Questa regola vale per chi lavora in cantiere: operai, squadre, ditte.");
     expect(regole.textContent).not.toMatch(/database/i);
   });
 

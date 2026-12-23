@@ -1,13 +1,8 @@
 /**
- * Formazione — Portale lato DIPENDENTE.
+ * «La mia formazione»: i corsi da seguire, per chiunque in azienda (anche chi li crea).
  *
- * A differenza di /azienda/personale/portale (gestione corsi, solo HR/admin),
- * questa pagina è accessibile a QUALSIASI utente azienda loggato: mostra i corsi
- * pubblicati, l'avanzamento REALE dell'utente (portal_course_enrollments) e
- * permette di consumare moduli/materiali salvando il progresso su DB.
- *
- * È il pezzo che finalmente popola le iscrizioni reali (prima vuote perché non
- * esisteva un consumo lato dipendente).
+ * È l'unico posto dove si seguono i corsi: mostra quelli pubblicati e l'avanzamento
+ * vero della persona (portal_course_enrollments). Si creano in «Crea corsi».
  *
  * Nessuna migration: usa solo tabelle/funzioni esistenti in portalLearningApi.
  * - listPortalCourses(companyId)            → catalogo (filtro: pubblicato)
@@ -37,8 +32,6 @@ import {
   Loader2,
   PlayCircle,
   Search,
-  ShieldAlert,
-  UserCheck,
   CalendarClock,
   AlertTriangle,
   RefreshCw,
@@ -71,6 +64,10 @@ import {
   type PortalLearningEnrollment,
 } from "@/lib/portalLearningApi";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { VisoreContenuto } from "@/components/formazione/VisoreContenuto";
+import { usePermissions } from "@/hooks/usePermissions";
+import { supabase } from "@/integrations/supabase/client";
+import { TIPI_CONTENUTO, contenutiGenerali, corsoVisibile, gruppoPersona, haFile, siApre, tipoVero } from "@/lib/formazione/corsi";
 
 // ─── Helpers locali ──────────────────────────────────────────────────────────
 
@@ -78,26 +75,15 @@ const AREA_META: Record<PortalArea, { label: string; className: string }> = {
   sicurezza: { label: "Sicurezza", className: "border-red-200 bg-red-50 text-red-700" },
   procedure: { label: "Procedure", className: "border-amber-200 bg-amber-50 text-amber-700" },
   commerciale: { label: "Commerciale", className: "border-violet-200 bg-violet-50 text-violet-700" },
-  onboarding: { label: "Onboarding", className: "border-blue-200 bg-blue-50 text-blue-700" },
+  onboarding: { label: "Nuovi assunti", className: "border-blue-200 bg-blue-50 text-blue-700" },
   tecnica: { label: "Tecnica", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
 };
 
 /** In edilizia i corsi di sicurezza/procedure sono di fatto obbligatori
- *  (stessa convenzione di PortalePage → sezione "Percorsi obbligatori"). */
+ *  (stessa regola della pagina utente del Superadmin). */
 function isMandatoryArea(area: PortalArea): boolean {
   return area === "sicurezza" || area === "procedure";
 }
-
-const ASSET_TYPE_LABEL: Record<PortalAssetType, string> = {
-  video: "Video",
-  pdf: "PDF",
-  procedura: "Procedura",
-  quiz: "Quiz",
-  link: "Link",
-  testo: "Testo",
-  immagine: "Immagine",
-  documento: "Documento",
-};
 
 function AssetTypeIcon({ type, className }: { type: PortalAssetType; className?: string }) {
   switch (type) {
@@ -119,7 +105,7 @@ function AssetTypeIcon({ type, className }: { type: PortalAssetType; className?:
 }
 
 // Moduli spuntati e avanzamento: regola e chiave del browser stanno in
-// lib/formazione/avanzamentoCorsi, condivise col Portale.
+// lib/formazione/avanzamentoCorsi.
 const lsKey = chiaveModuliSpuntati;
 
 /** Materiali "visti" del corso (per auto-completamento modulo). */
@@ -187,18 +173,41 @@ export default function FormazioneDipendente() {
     staleTime: 30_000,
   });
 
-  const published = useMemo(
-    () => (coursesQuery.data ?? []).filter((c) => c.status === "pubblicato"),
-    [coursesQuery.data],
-  );
-
   const enrollmentByCourse = useMemo(() => {
     const map = new Map<string, PortalLearningEnrollment>();
     for (const e of enrollmentsQuery.data ?? []) map.set(e.courseId, e);
     return map;
   }, [enrollmentsQuery.data]);
 
-  // Stessa regola del Portale (lib/formazione/avanzamentoCorsi): il massimo tra
+  // «Per chi» di un corso (operai, ufficio…) prima si sceglieva ma non cambiava niente: ognuno vedeva tutto. La propria
+  // mansione ognuno la può leggere; se manca, o se la lettura fallisce, non si nasconde nulla.
+  const { canManagePortal, canCreateCourses } = usePermissions();
+  const gestisce = canManagePortal || canCreateCourses;
+  const gruppoQuery = useQuery({
+    queryKey: ["formazione-gruppo", companyId, userId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("hr_profili")
+        .select("mansione, reparto")
+        .eq("company_id", companyId as string)
+        .eq("user_id", userId as string)
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data ? gruppoPersona(data) : null;
+    },
+    enabled: !!companyId && !!userId && !gestisce,
+    staleTime: 5 * 60_000,
+  });
+  const gruppo = gruppoQuery.data ?? null;
+
+  const published = useMemo(
+    () => (coursesQuery.data ?? []).filter((c) =>
+      c.status === "pubblicato" && corsoVisibile(c, { gruppo, iscritto: enrollmentByCourse.has(c.id), gestisce })),
+    [coursesQuery.data, enrollmentByCourse, gruppo, gestisce],
+  );
+
+  // Regola comune (lib/formazione/avanzamentoCorsi): il massimo tra
   // i moduli spuntati su questo dispositivo e l'avanzamento salvato. `selectedId`
   // tra le dipendenze: tornando dal corso i moduli spuntati sono cambiati.
   const avanzamentoPerCorso = useMemo(() => {
@@ -225,18 +234,6 @@ export default function FormazioneDipendente() {
     );
   }, [published, search]);
 
-  const stats = useMemo(() => {
-    let completed = 0;
-    let inProgress = 0;
-    for (const c of published) {
-      const e = enrollmentByCourse.get(c.id);
-      const p = avanzamentoPerCorso.get(c.id) ?? 0;
-      if (p >= 100 || e?.status === "completato") completed += 1;
-      else if (p > 0 || e?.status === "in_corso") inProgress += 1;
-    }
-    return { total: published.length, completed, inProgress };
-  }, [published, enrollmentByCourse, avanzamentoPerCorso]);
-
   const selected = selectedId ? published.find((c) => c.id === selectedId) ?? null : null;
 
   const onProgressSaved = () => {
@@ -259,7 +256,7 @@ export default function FormazioneDipendente() {
     );
   }
 
-  const loading = coursesQuery.isLoading || (!!userId && enrollmentsQuery.isLoading);
+  const loading = coursesQuery.isLoading || (!!userId && enrollmentsQuery.isLoading) || gruppoQuery.isLoading;
 
   // "Assegnati a te": corsi che un admin ti ha assegnato (enrollment.assignedBy)
   // e non ancora completati → priorità massima, ordinati per scadenza.
@@ -296,37 +293,22 @@ export default function FormazioneDipendente() {
     });
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 max-sm:space-y-3">
-      {/* Mobile: solo il titolo; niente riquadro, spiegazione e contatori. */}
-      <header className="eic-riepilogo px-3 py-2.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-        <div className="flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300 max-sm:hidden">
-            <GraduationCap className="h-6 w-6" />
+    <div className="mx-auto w-full max-w-5xl space-y-4 max-sm:space-y-3">
+      <header className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-xl font-bold max-sm:w-full max-sm:text-lg">{t("La mia formazione")}</h1>
+        {published.length > 0 && (
+          <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("Cerca corso o procedura")}
+              aria-label={t("Cerca corso o procedura")}
+              className="h-8 pl-8 text-xs"
+            />
           </div>
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold leading-tight text-foreground max-sm:text-lg">{t("La mia formazione")}</h1>
-            <p className="sr-only">
-              {t("Corsi, procedure e materiali assegnati. Il tuo avanzamento viene salvato automaticamente.")}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-2 grid grid-cols-3 gap-2 max-sm:hidden">
-          <StatCard icon={BookOpen} label={t("Corsi")} value={stats.total} tone="blue" />
-          <StatCard icon={Loader2} label={t("In corso")} value={stats.inProgress} tone="amber" />
-          <StatCard icon={CheckCircle2} label={t("Completati")} value={stats.completed} tone="emerald" />
-        </div>
+        )}
       </header>
-
-      <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t("Cerca corso o procedura")}
-          className="h-8 pl-8 text-xs"
-        />
-      </div>
 
       {loading ? (
         <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-slate-500">
@@ -370,17 +352,19 @@ export default function FormazioneDipendente() {
         </div>
       ) : (
         <div className="space-y-6 max-sm:space-y-4">
-          {assignedTodo.length > 0 && (
-            <section className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-              <div className="mb-3 flex items-center gap-2 max-sm:mb-2">
-                <UserCheck className="h-5 w-5 text-blue-600" />
-                <h2 className="font-bold text-slate-950">{t("Assegnati a te")}</h2>
-                <Badge variant="outline" className="border-blue-200 bg-white text-blue-700">
-                  {assignedTodo.length}
-                </Badge>
-              </div>
+          {[
+            { titolo: t("Assegnati a te"), corsi: assignedTodo },
+            { titolo: t("Obbligatori da completare"), corsi: mandatoryTodo },
+            { titolo: assignedTodo.length + mandatoryTodo.length > 0 ? t("Altri corsi") : null, corsi: rest },
+          ].filter((sezione) => sezione.corsi.length > 0).map((sezione) => (
+            <section key={sezione.titolo ?? "corsi"}>
+              {sezione.titolo && (
+                <h2 className="mb-2 text-sm font-semibold">
+                  {sezione.titolo} <span className="font-normal text-muted-foreground">{sezione.corsi.length}</span>
+                </h2>
+              )}
               <div className={ELENCO_CORSI}>
-                {assignedTodo.map((course) => (
+                {sezione.corsi.map((course) => (
                   <CourseCard
                     key={course.id}
                     course={course}
@@ -393,51 +377,7 @@ export default function FormazioneDipendente() {
                 ))}
               </div>
             </section>
-          )}
-
-          {mandatoryTodo.length > 0 && (
-            <section className="rounded-2xl border border-red-200 bg-red-50/40 p-4 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-              <div className="mb-3 flex items-center gap-2 max-sm:mb-2">
-                <ShieldAlert className="h-5 w-5 text-red-600" />
-                <h2 className="font-bold text-slate-950">{t("Obbligatori da completare")}</h2>
-                <Badge variant="outline" className="border-red-200 bg-white text-red-700">
-                  {mandatoryTodo.length}
-                </Badge>
-              </div>
-              <div className={ELENCO_CORSI}>
-                {mandatoryTodo.map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    enrollment={enrollmentByCourse.get(course.id)}
-                    progress={avanzamentoDi(course.id)}
-                    mandatory
-                    now={nowTs}
-                    onOpen={() => setSelectedId(course.id)}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {rest.length > 0 && (
-            <div>
-              {mandatoryTodo.length > 0 && <h2 className="mb-3 font-bold text-slate-950 max-sm:mb-2">{t("Tutti i corsi")}</h2>}
-              <div className={ELENCO_CORSI}>
-                {rest.map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    enrollment={enrollmentByCourse.get(course.id)}
-                    progress={avanzamentoDi(course.id)}
-                    mandatory={isMandatoryArea(course.area)}
-                    now={nowTs}
-                    onOpen={() => setSelectedId(course.id)}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
+          ))}
         </div>
       )}
     </div>
@@ -470,7 +410,6 @@ function CourseCard({
   const area = AREA_META[course.area];
   const st = statusTone(progress, enrollment);
   const materials = course.assets.length;
-  const assigned = !!enrollment?.assignedBy;
   const dueAt = enrollment?.dueAt ?? null;
   const overdue = !!dueAt && progress < 100 && new Date(dueAt).getTime() < now;
   return (
@@ -494,7 +433,7 @@ function CourseCard({
         <span className={cn("block truncate text-xs text-slate-500", overdue && "font-medium text-red-600")}>
           {t("{n} moduli · {percentuale}%", { n: course.modules.length, percentuale: progress })}
           {dueAt &&
-            ` · ${overdue ? "scaduto" : "entro"} ${new Date(dueAt).toLocaleDateString(intlCampo(), { day: "2-digit", month: "short" })}`}
+            ` · ${overdue ? t("Scaduto") : t("Scadenza")} ${new Date(dueAt).toLocaleDateString(intlCampo(), { day: "2-digit", month: "short" })}`}
         </span>
       </span>
       <span className="shrink-0 text-xs font-semibold text-blue-700 sm:hidden">{t(ctaLabel(progress))}</span>
@@ -506,11 +445,6 @@ function CourseCard({
           {mandatory && (
             <Badge variant="outline" className="w-fit border-red-200 bg-red-50 text-red-700">
               {t("Obbligatorio")}
-            </Badge>
-          )}
-          {assigned && (
-            <Badge variant="outline" className="w-fit border-blue-200 bg-blue-50 text-blue-700">
-              {t("Assegnato a te")}
             </Badge>
           )}
         </div>
@@ -542,37 +476,9 @@ function CourseCard({
           <span>{progress}%</span>
           <span className="font-medium text-blue-700">{t(ctaLabel(progress))} →</span>
         </div>
-        <Progress value={progress} className="h-2" />
+        <Progress value={progress} className="h-2 bg-slate-200" />
       </div>
     </button>
-  );
-}
-
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  tone,
-}: {
-  icon: typeof BookOpen;
-  label: string;
-  value: number;
-  tone: "blue" | "amber" | "emerald";
-}) {
-  const toneClass =
-    tone === "emerald"
-      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-      : tone === "amber"
-        ? "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
-        : "bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300";
-  return (
-    <div className="rounded-xl border bg-slate-50/70 px-3 py-2 dark:bg-white/5">
-      <div className={cn("flex h-7 w-7 items-center justify-center rounded-lg", toneClass)}>
-        <Icon className="h-3.5 w-3.5" />
-      </div>
-      <p className="mt-1 text-lg font-bold leading-none text-[color:var(--blu)]">{value}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{label}</p>
-    </div>
   );
 }
 
@@ -598,7 +504,7 @@ function CoursePlayer({
   // I moduli spuntati stanno nel browser: su un altro dispositivo (il
   // telefono) non ci sono, e il corso nell'elenco al 67% si apriva a «0/3 ·
   // 0%». Si riparte dall'avanzamento salvato, coi primi moduli spuntati (regola
-  // comune col Portale: moduliDaMostrare).
+  // comune: moduliDaMostrare).
   const [completed, setCompleted] = useState<string[]>(() =>
     moduliDaMostrare(
       leggiModuliSpuntati(companyId, userId, course.id),
@@ -620,7 +526,7 @@ function CoursePlayer({
   const progress = avanzamentoCorso(totalModules, completed.length, avanzamentoSalvato);
 
   const area = AREA_META[course.area];
-  const courseAssets = course.assets.filter((a) => !a.moduleId);
+  const courseAssets = contenutiGenerali(course);
 
   const persist = async (ids: string[]) => {
     salvaModuliSpuntati(companyId, userId, course.id, ids);
@@ -675,18 +581,18 @@ function CoursePlayer({
 
   const openAsset = async (asset: PortalLearningAsset, siblings: PortalLearningAsset[] = [asset]) => {
     const index = Math.max(0, siblings.findIndex((a) => a.id === asset.id));
-    // Testo/procedura: nessun file, mostra il contenuto direttamente nel visore.
-    if (asset.type === "testo") {
+    const raw = haFile(asset) ? asset.downloadUrl || asset.source || "" : "";
+    // Nessun file: si legge il testo scritto nel corso, qualunque sia il tipo (procedura, domande, testo).
+    if (!raw) {
+      if (!siApre(asset)) {
+        toast.error(t("Materiale non ancora disponibile."));
+        return;
+      }
       markViewed(asset);
       setViewer({ asset, url: null, siblings, index });
       if (companyId) {
         void logPortalCourseActivity(companyId, course.id, "asset_open", { assetId: asset.id, title: asset.title });
       }
-      return;
-    }
-    const raw = asset.downloadUrl || asset.source || "";
-    if (!raw || raw.startsWith("locale/")) {
-      toast.error(t("Materiale non ancora disponibile."));
       return;
     }
     let url: string | null = raw;
@@ -748,7 +654,7 @@ function CoursePlayer({
               {progress}%
             </span>
           </div>
-          <Progress value={progress} className="h-2.5" />
+          <Progress value={progress} className="h-2.5 bg-slate-200" />
         </div>
       </header>
 
@@ -835,6 +741,17 @@ function CoursePlayer({
               </section>
             );
           })}
+          {/* I materiali fuori dai moduli: prima si vedevano solo nei corsi senza moduli, cioè mai. */}
+          {courseAssets.length > 0 && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm max-sm:rounded-xl max-sm:p-3">
+              <h3 className="font-bold text-slate-950 max-sm:text-sm">{t("Materiali del corso")}</h3>
+              <div className="mt-3 space-y-2 max-sm:mt-2 max-sm:space-y-1.5">
+                {courseAssets.map((asset) => (
+                  <AssetRow key={asset.id} asset={asset} viewed={viewed.includes(asset.id)} onOpen={() => openAsset(asset, courseAssets)} />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
 
@@ -860,7 +777,7 @@ function CoursePlayer({
                   <span className="truncate">{viewer.asset.title}</span>
                 </DialogTitle>
               </DialogHeader>
-              <MaterialViewer asset={viewer.asset} url={viewer.url} />
+              <VisoreContenuto asset={viewer.asset} url={viewer.url} />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   {viewer.siblings.length > 1 && (
@@ -920,100 +837,6 @@ function CoursePlayer({
   );
 }
 
-// ─── Visore materiali IN-PLACE (video / PDF / immagine / testo) ──────────────
-function youTubeId(url: string): string | null {
-  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([\w-]{11})/);
-  return m ? m[1] : null;
-}
-function vimeoId(url: string): string | null {
-  const m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
-  return m ? m[1] : null;
-}
-
-// iOS (Safari/WKWebView) renderizza i PDF in iframe mostrando SOLO la prima pagina,
-// senza scroll (limite WebKit) → su iPhone/iPad i materiali multi-pagina vanno aperti
-// esternamente. Guard typeof per il prerender Node; Macintosh+maxTouchPoints = iPadOS 13+.
-const IS_IOS =
-  typeof navigator !== "undefined" &&
-  (/iP(hone|ad|od)/.test(navigator.userAgent) ||
-    (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1));
-
-function MaterialViewer({ asset, url }: { asset: PortalLearningAsset; url: string | null }) {
-  const t = useT();
-  if (asset.type === "testo") {
-    return (
-      <div className="max-h-[55dvh] overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-700 sm:max-h-[70dvh]">
-        {asset.content || t("Nessun contenuto.")}
-      </div>
-    );
-  }
-  if (!url) return <p className="py-8 text-center text-sm text-slate-500">{t("Materiale non disponibile.")}</p>;
-
-  if (asset.type === "immagine") {
-    return <img src={url} alt={asset.title} className="mx-auto max-h-[72vh] rounded-lg object-contain" />;
-  }
-
-  if (asset.type === "video") {
-    const yt = youTubeId(url);
-    const vm = vimeoId(url);
-    if (yt) {
-      return (
-        <div className="aspect-video w-full overflow-hidden rounded-lg bg-black">
-          <iframe
-            className="h-full w-full"
-            src={`https://www.youtube.com/embed/${yt}`}
-            title={asset.title}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
-      );
-    }
-    if (vm) {
-      return (
-        <div className="aspect-video w-full overflow-hidden rounded-lg bg-black">
-          <iframe
-            className="h-full w-full"
-            src={`https://player.vimeo.com/video/${vm}`}
-            title={asset.title}
-            allow="autoplay; fullscreen; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
-      );
-    }
-    return <video src={url} controls playsInline className="max-h-[60dvh] w-full rounded-lg bg-black sm:max-h-[72dvh]" />;
-  }
-
-  if (asset.type === "pdf" || asset.type === "documento" || asset.type === "procedura") {
-    if (IS_IOS) {
-      return (
-        <div className="rounded-lg bg-slate-50 p-8 text-center">
-          <p className="text-sm text-slate-600">{t("Su iPhone e iPad il documento si apre a schermo intero.")}</p>
-          <a href={url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block">
-            <Button className="gap-2">
-              <ExternalLink className="h-4 w-4" /> {t("Apri il documento")}
-            </Button>
-          </a>
-        </div>
-      );
-    }
-    return <iframe src={url} title={asset.title} className="h-[60dvh] w-full rounded-lg border border-slate-200 sm:h-[72dvh]" />;
-  }
-
-  // link / quiz / altro non embeddabile → apri esterno
-  return (
-    <div className="rounded-lg bg-slate-50 p-8 text-center">
-      <p className="text-sm text-slate-600">{t("Questo materiale si apre in una nuova scheda.")}</p>
-      <a href={url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block">
-        <Button className="gap-2">
-          <ExternalLink className="h-4 w-4" /> {t("Apri il materiale")}
-        </Button>
-      </a>
-    </div>
-  );
-}
-
 function AssetRow({
   asset,
   viewed,
@@ -1024,9 +847,7 @@ function AssetRow({
   onOpen: () => void;
 }) {
   const t = useT();
-  const hasContent = asset.type === "testo" && !!asset.content;
-  const hasFile = !!(asset.downloadUrl || asset.source) && !(asset.source ?? "").startsWith("locale/");
-  const canOpen = hasFile || hasContent;
+  const canOpen = siApre(asset), type = tipoVero(asset);
   return (
     <button
       type="button"
@@ -1041,20 +862,21 @@ function AssetRow({
       {viewed ? (
         <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
       ) : (
-        <AssetTypeIcon type={asset.type} className="h-4 w-4 shrink-0 text-blue-600" />
+        <AssetTypeIcon type={type} className="h-4 w-4 shrink-0 text-blue-600" />
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-slate-900">{asset.title}</p>
         <p className="text-xs text-slate-500">
-          {t(ASSET_TYPE_LABEL[asset.type])}
-          {asset.duration ? ` · ${asset.duration}` : ""}
+          {t(TIPI_CONTENUTO[type])}
+          {/* «12 pagine» o «18 min» su un contenuto che ha solo un testo non è vero. */}
+          {asset.duration && type === asset.type ? ` · ${asset.duration}` : ""}
           {viewed ? ` ${t("· visto")}` : ""}
         </p>
       </div>
       {canOpen && (
         <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-blue-700">
-          {asset.type === "video" ? <PlayCircle className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          {viewed ? t("Rivedi") : asset.type === "video" ? t("Guarda") : t("Apri")}
+          {type === "video" ? <PlayCircle className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          {viewed ? t("Rivedi") : type === "video" ? t("Guarda") : t("Apri")}
         </span>
       )}
     </button>

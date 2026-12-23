@@ -1,3 +1,4 @@
+import { useViewPreference } from "@/hooks/useViewPreference";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -58,7 +59,7 @@ export function DashboardAgenda({ onTaskDrop, tasks, tasksLoading, tasksError, o
   const mobile = useIsMobile();
   const [cursor, setCursor] = useState(new Date());
   // Si parte da «Giorno»: chi apre Attività vede subito cosa deve fare oggi.
-  const [view, setView] = useState<Vista>("giorno");
+  const [view, setView] = useViewPreference<Vista>("agenda.period", "giorno", ["giorno", "settimana", "mese"]);
   const prefKey = `agenda-dashboard-personal-v3:${effectiveCompany?.id}:${user?.id}`;
   const [layers, setLayers] = useState(() => {
     try { return readAgendaLayers(localStorage.getItem(prefKey)); } catch { return readAgendaLayers(null); }

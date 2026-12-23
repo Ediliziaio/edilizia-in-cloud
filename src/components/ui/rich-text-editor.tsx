@@ -62,6 +62,8 @@ export interface RichTextEditorProps {
   /** Modalità readonly (anteprima). */
   readOnly?: boolean;
   documentMode?: boolean;
+  /** Mostra i campi {{…}} come etichette leggibili (22/12/2026). Nel testo salvato restano `{{…}}`. */
+  campi?: (tag: string) => string;
   /** Niente scelta di dimensione e carattere: il documento li decide da solo, uguali per tutti. */
   senzaFont?: boolean;
 }
@@ -92,7 +94,22 @@ const DocumentSpacing = Extension.create({
     spaceAfter: { default:null, parseHTML:el=>el.style.marginBottom||null, renderHTML:a=>a.spaceAfter?{style:`margin-bottom:${a.spaceAfter}`} : {} },
   }}]; },
 });
-const MergeField = Node.create({
+const MergeField = Node.create<{ etichetta: ((tag: string) => string) | null }>({
+  addOptions() { return { etichetta: null }; },
+  addNodeView() {
+    const etichetta = this.options.etichetta;
+    if (!etichetta) return null;
+    return ({ node }) => {
+      const dom = document.createElement('span');
+      const tag = String(node.attrs.value);
+      dom.textContent = etichetta(tag);
+      dom.title = tag;
+      dom.contentEditable = 'false';
+      dom.className = tag.includes('contratto.')
+        ? 'rounded bg-amber-100 px-1 text-amber-900 ring-1 ring-amber-300' : 'rounded bg-sky-50 px-1 text-sky-800 ring-1 ring-sky-200';
+      return { dom };
+    };
+  },
   name:'mergeField', inline:true, group:'inline', atom:true, selectable:true,
   addAttributes() { return { value:{default:'',parseHTML:el=>el.getAttribute('data-merge-field')??el.textContent} }; },
   parseHTML() { return [{tag:'span[data-merge-field]'}]; },
@@ -105,7 +122,7 @@ function protectFields(html: string): string {
   const walker=doc.createTreeWalker(doc.body,4);
   while(walker.nextNode()) if(!(walker.currentNode.parentElement?.closest('[data-merge-field]'))) texts.push(walker.currentNode as Text);
   for(const text of texts) {
-    const value=text.textContent??''; const re=/\{\{[a-zA-Z_][\w.]*\}\}/g;
+    const value=text.textContent??''; const re=/\{\{\s*[a-zA-Z_][\w.]*\s*\}\}/g;
     if(!re.test(value)) continue;
     re.lastIndex=0; const fragment=doc.createDocumentFragment(); let pos=0; let m:RegExpExecArray|null;
     while((m=re.exec(value))) { fragment.append(doc.createTextNode(value.slice(pos,m.index)));const span=doc.createElement('span');span.setAttribute('data-merge-field',m[0]);span.textContent=m[0];fragment.append(span);pos=re.lastIndex; }
@@ -113,6 +130,9 @@ function protectFields(html: string): string {
   }
   return doc.body.innerHTML;
 }
+
+/** Nel testo salvato il campo è solo `{{…}}`: l'etichetta serve a chi scrive, non a chi compone il documento. */
+const campiInTesto = (html: string): string => html.replace(/<span[^>]*data-merge-field="([^"]*)"[^>]*>[^<]*<\/span>/g, '$1');
 
 const FONT_FAMILIES = [
   { value: "Inter, system-ui, sans-serif",       label: "Sans (predefinito)" },
@@ -142,8 +162,9 @@ function sanitize(html: string): string {
 }
 
 export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor({
-  value, onChange, placeholder, minHeight = 120, className, readOnly = false, documentMode = false, senzaFont = false,
+  value, onChange, placeholder, minHeight = 120, className, readOnly = false, documentMode = false, senzaFont = false, campi,
 }, ref) {
+  const conCampi = documentMode || !!campi;
   const writing = useContext(StudioWriting) && !documentMode && !readOnly;
   const [expanded, setExpanded] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
@@ -165,7 +186,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       }),
       Underline,
       DocumentSpacing,
-      ...(documentMode ? [MergeField] : []),
+      ...(conCampi ? [MergeField.configure({ etichetta: campi ?? null })] : []),
       TextStyle,
       FontSize,
       FontFamily.configure({ types: ["textStyle"] }),
@@ -176,10 +197,10 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         HTMLAttributes: { rel: "noopener noreferrer", target: "_blank", class: "text-orange-600 underline" },
       }),
     ],
-    content: documentMode ? protectFields(value ?? '') : value ?? "",
+    content: conCampi ? protectFields(value ?? '') : value ?? "",
     editable: !readOnly,
     onUpdate: ({ editor }) => {
-      const html = sanitize(editor.getHTML());
+      const html = campi ? campiInTesto(sanitize(editor.getHTML())) : sanitize(editor.getHTML());
       lastEmitRef.current = html;
       onChange(html);
     },
@@ -208,15 +229,18 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     if (incoming === lastEmitRef.current) return;
     const current = editor.getHTML();
     if (current === incoming) return;
-    editor.commands.setContent(documentMode ? protectFields(incoming) : incoming, { emitUpdate: false });
+    editor.commands.setContent(conCampi ? protectFields(incoming) : incoming, { emitUpdate: false });
     lastEmitRef.current = incoming;
-  }, [value, editor, documentMode]);
+  }, [value, editor, conCampi]);
 
   // API imperativa per i wrapper (es. inserimento variabili al cursore).
   useImperativeHandle(ref, () => ({
-    insertContent: (text: string) => { editor?.chain().focus().insertContent(text).run(); },
+    insertContent: (text: string) => {
+      const campo = conCampi && /^\{\{[^{}]+\}\}$/.test(text);
+      editor?.chain().focus().insertContent(campo ? { type: 'mergeField', attrs: { value: text } } : text).run();
+    },
     focus: () => { editor?.chain().focus().run(); },
-  }), [editor]);
+  }), [editor, conCampi]);
 
   if (!editor) {
     return (

@@ -18,7 +18,6 @@ import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Plus, Tags } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -50,6 +49,7 @@ import { GRUPPI_CASSA, VOCE_PER_CHIAVE, type GruppoCassa, type VoceCassa } from 
 import { qualitaClassificazione, righeEsportazioneCategorie, totaliPerChiave, vistaPerCategorie, type AreaCassa } from "@/lib/controlloGestione/rendicontoCategorie";
 import { useCatalogoCassa } from "@/lib/finance/cassaVoci";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { AVVISO, Button, StrisciaNumeri, FISSA_FORTE } from "@/components/controllo-gestione/ui/stile";
 
 interface Props {
   anno: number;
@@ -64,8 +64,8 @@ const ETICHETTA_COLONNA: Record<TipoColonna, string> = {
 };
 const SFONDO_COLONNA: Record<TipoColonna, string> = {
   consuntivo: "",
-  "in-corso": "bg-amber-50/70",
-  previsione: "bg-sky-50/70",
+  "in-corso": "bg-primary/5",
+  previsione: "bg-muted/40",
 };
 
 /** Stessa soglia di attenzione della pagina Previsionale (salvata su questo dispositivo). */
@@ -185,7 +185,7 @@ export function TabCashFlow({ anno }: Props) {
             <span className="text-muted-foreground">{t("Previsionale")} · {t("Aggiornamento in corso")}</span>
           </div>
           {bancaForseDoppi.numero > 0 && (
-            <p role="alert" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+            <p role="alert" className={AVVISO}>
               {t("{numero} movimenti da verificare per una possibile doppia registrazione (netto {cents}). I totali includono entrambe le righe fino al collegamento.", { numero: String(bancaForseDoppi.numero ?? ""), cents: euro(bancaForseDoppi.cents) })}
             </p>
           )}
@@ -289,9 +289,9 @@ export function TabCashFlow({ anno }: Props) {
   return (
     <div className="space-y-4">
       {q.data.fontiNonLette.length > 0 && (
-        <p role="alert" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{t("Non è stato possibile leggere: {fontiNonLette}. I numeri riguardano solo il resto.", { fontiNonLette: q.data.fontiNonLette.join(", ") })}</p>
+        <p role="alert" className={AVVISO}>{t("Non è stato possibile leggere: {fontiNonLette}. I numeri riguardano solo il resto.", { fontiNonLette: q.data.fontiNonLette.join(", ") })}</p>
       )}
-      {q.data.avvisoSaldo && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{q.data.avvisoSaldo}</p>}
+      {q.data.avvisoSaldo && <p role="alert" className={AVVISO}>{q.data.avvisoSaldo}</p>}
 
       <Riquadri r={r} haPrevisione={haPrevisione} dopo={q.data.saldoDopoMovimenti ? { cents: q.data.saldoDopoCents ?? 0, n: q.data.saldoDopoMovimenti, banca: q.data.saldoBancaCents ?? null } : null} />
 
@@ -299,7 +299,7 @@ export function TabCashFlow({ anno }: Props) {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {haPrevisione ? (
-          <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
             <legend className="sr-only">{t("Ipotesi della previsione")}</legend>
             <Interruttore
               id="cf-incassi-scaduti"
@@ -325,14 +325,14 @@ export function TabCashFlow({ anno }: Props) {
         )}
         <div className="flex flex-wrap gap-2">
           {perCategorie && !isMobile && (
-            <div role="group" aria-label={t("Come leggere la tabella")} className="inline-flex rounded-md border p-0.5">
+            <div role="group" aria-label={t("Come leggere la tabella")} className="inline-flex rounded-lg bg-muted p-0.5">
               {([["categorie", "Per categorie"], ["riassunto", "Riassunto"]] as const).map(([k, label]) => (
                 <button
                   key={k}
                   type="button"
                   aria-pressed={vistaAttiva === k}
                   onClick={() => setVista(k)}
-                  className={cn("rounded px-2.5 py-1 text-xs font-medium", vistaAttiva === k ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:bg-accent")}
+                  className={cn("h-7 rounded-md px-3 text-xs font-medium transition-colors", vistaAttiva === k ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:text-foreground")}
                 >
                   {t(label)}
                 </button>
@@ -346,7 +346,7 @@ export function TabCashFlow({ anno }: Props) {
               onClick={() => setClassifica(true)}
               title={t("Assegna le categorie ai movimenti di banca")}
             >
-              <Tags className="mr-2 h-4 w-4" />
+              <Tags className="h-4 w-4" />
               {t("Classifica movimenti")}
               {r.nonClassificati.numero > 0 && (
                 <span className="ml-2 rounded-full bg-background/20 px-1.5 text-xs tabular-nums">{r.nonClassificati.numero}</span>
@@ -355,17 +355,17 @@ export function TabCashFlow({ anno }: Props) {
           )}
           <Button asChild variant="outline" size="sm">
             <Link to={linkPrevisionale}>
-              <ExternalLink className="mr-2 h-4 w-4" />
+              <ExternalLink className="h-4 w-4" />
               {t("Apri il previsionale completo")}
             </Link>
           </Button>
-          <span className="max-sm:hidden">
+          <span className="contents max-sm:hidden">
             <ExportButton onExport={esporta} />
             <EsportaMenu anno={anno} sezioni={[]} titolo="Rendiconto di cassa" tabelleExtra={tabelleCassa} />
           </span>
           {haPrevisione && (
             <Button size="sm" variant="outline" onClick={() => setEditorOpen(true)} className="max-sm:hidden">
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus className="h-4 w-4" />
               {t("Voci manuali")}
             </Button>
           )}
@@ -432,7 +432,7 @@ function Riquadri({ r, haPrevisione, dopo }: { r: RendicontoCassa; haPrevisione:
         : t("Manca il saldo dei conti");
   const sottoSoglia = kpi.minimo != null && kpi.minimo.cents < r.sogliaCents;
   return (
-    <div className="grid grid-cols-2 gap-3 max-sm:gap-2 lg:grid-cols-4">
+    <StrisciaNumeri className="grid-cols-2 lg:grid-cols-4">
       <Riquadro label={t("Saldo di cassa oggi")} value={euro(kpi.saldoOggi)} sub={fonte} />
       <Riquadro
         label={t("Flusso operativo {anno}", { anno: String(r.anno ?? "") })}
@@ -454,7 +454,7 @@ function Riquadri({ r, haPrevisione, dopo }: { r: RendicontoCassa; haPrevisione:
         sub={saldo.ricostruito && !haPrevisione ? t("Ricostruito dal saldo di oggi") : undefined}
         tone={kpi.saldoFineAnno != null && kpi.saldoFineAnno < 0 ? "red" : "neutral"}
       />
-    </div>
+    </StrisciaNumeri>
   );
 }
 
@@ -462,12 +462,11 @@ function Riquadro({ label, value, sub, tone = "neutral" }: { label: string; valu
   return (
     <div
       className={cn(
-        "min-w-0 rounded-xl border p-3 sm:p-4",
-        tone === "red" ? "border-rose-200 bg-rose-50" : tone === "amber" ? "border-amber-200 bg-amber-50" : "bg-card",
+        "min-w-0 px-3 py-3 sm:px-4",
       )}
     >
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 break-words text-lg font-bold tabular-nums sm:text-xl", tone === "red" && "text-rose-700")}>{value}</p>
+      <p className={cn("mt-1 break-words text-lg font-semibold tabular-nums sm:text-xl", tone === "red" && "text-red-700 dark:text-red-400", tone === "amber" && "text-amber-700 dark:text-amber-400")}>{value}</p>
       {sub && <p className="mt-0.5 text-[11px] text-muted-foreground">{sub}</p>}
     </div>
   );
@@ -590,8 +589,8 @@ function TabellaRendiconto({ r, chiusi, onToggle, onApri }: {
     </tr>
   );
   const rigaSaldo = (label: string, valori: (number | null)[], totaleAnno: number | null, fine = false) => (
-    <tr className={cn(fine ? "border-t-2 border-foreground/30 font-bold" : "border-t font-semibold", "bg-muted/40")}>
-      <th scope="row" className={cn(prima, "bg-muted")}>{t(label)}</th>
+    <tr className={cn(fine ? "border-t-2 border-foreground/30 font-semibold" : "border-t font-semibold", "bg-muted/60")}>
+      <th scope="row" className={cn(prima, FISSA_FORTE)}>{t(label)}</th>
       {r.colonne.map((c, i) => {
         const v = valori[i];
         return (
@@ -599,7 +598,7 @@ function TabellaRendiconto({ r, chiusi, onToggle, onApri }: {
             key={c.mese}
             className={cn(
               td(c.tipo),
-              v != null && v < 0 ? "bg-rose-100 text-rose-800" : v != null && fine && v < r.sogliaCents ? "bg-amber-100 text-amber-900" : "",
+              v != null && v < 0 ? "font-medium text-red-700 dark:text-red-400" : v != null && fine && v < r.sogliaCents ? "text-amber-700 dark:text-amber-400" : "",
             )}
             title={v == null ? r.saldo.avviso ?? undefined : undefined}
           >
@@ -646,7 +645,7 @@ function TabellaRendiconto({ r, chiusi, onToggle, onApri }: {
                       type="button"
                       onClick={() => onToggle(g.key)}
                       aria-expanded={aperto}
-                      className="sticky left-0 flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-foreground/80 hover:text-foreground"
+                      className="sticky left-0 flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-foreground/80 hover:text-foreground"
                     >
                       <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", !aperto && "-rotate-90")} aria-hidden />
                       {g.label}
@@ -657,18 +656,18 @@ function TabellaRendiconto({ r, chiusi, onToggle, onApri }: {
                   voci.map((v) => (
                     <Fragment key={v}>
                       {VOCE_PER_CHIAVE.get(v)?.daClassificare
-                        ? rigaImporti(`⚠ ${etichettaVoce(v)}`, r.righe[v], [v], "bg-amber-50/80 dark:bg-amber-950/40", "bg-amber-50 pl-7 font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200")
+                        ? rigaImporti(`⚠ ${etichettaVoce(v)}`, r.righe[v], [v], "", "bg-card pl-7 font-medium text-amber-700 dark:text-amber-200")
                         : rigaImporti(etichettaVoce(v), r.righe[v], [v], "", "bg-card pl-7")}
                     </Fragment>
                   ))}
-                {rigaImporti(g.totale, r.gruppi[g.key], vociDelGruppo(g.key), "bg-muted/30", "bg-muted font-semibold", true)}
+                {rigaImporti(g.totale, r.gruppi[g.key], vociDelGruppo(g.key), "bg-muted/60", cn(FISSA_FORTE, "font-semibold"), true)}
                 {g.key === "uscite" &&
                   rigaImporti(
                     "Flusso della gestione operativa",
                     r.flussoOperativo,
                     [...vociDelGruppo("incassi"), ...vociDelGruppo("uscite")],
-                    "border-t-2 bg-primary/5",
-                    "bg-muted font-bold",
+                    "border-t bg-muted/60",
+                    cn(FISSA_FORTE, "font-semibold"),
                     true,
                   )}
               </Fragment>
@@ -678,8 +677,8 @@ function TabellaRendiconto({ r, chiusi, onToggle, onApri }: {
             "Flusso netto del mese",
             r.flussoNetto,
             GRUPPI_CASSA.flatMap((g) => vociDelGruppo(g.key)),
-            "border-t-2 bg-primary/5",
-            "bg-muted font-bold",
+            "border-t bg-muted/60",
+            cn(FISSA_FORTE, "font-semibold"),
             true,
           )}
           {rigaSaldo("Saldo di cassa a fine mese", r.saldoFine, r.saldoFine[11], true)}
@@ -696,14 +695,14 @@ function QualitaClassificazione({ q, onClassifica }: { q: { precisa: number; sti
   const t = useT();
   const pct = (x: number) => Math.round((x / q.totale) * 100);
   const parti = [
-    { k: "precisa", label: t("con voce precisa"), v: q.precisa, classe: "bg-emerald-500" },
-    { k: "stimata", label: t("stimato dalla prima nota"), v: q.stimata, classe: "bg-sky-400" },
-    { k: "da", label: t("da classificare"), v: q.daClassificare, classe: "bg-amber-400" },
+    { k: "precisa", label: t("con voce precisa"), v: q.precisa, classe: "bg-primary" },
+    { k: "stimata", label: t("stimato dalla prima nota"), v: q.stimata, classe: "bg-primary/40" },
+    { k: "da", label: t("da classificare"), v: q.daClassificare, classe: "bg-amber-500" },
   ];
   return (
     <section aria-label={t("Qualità della classificazione del consuntivo")} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-3 py-2 text-xs">
       <span className="font-medium">{t("Consuntivo classificato")}</span>
-      <div className="flex h-2 w-40 overflow-hidden rounded-full bg-muted" role="img" aria-label={parti.map((p) => `${pct(p.v)}% ${p.label}`).join(", ")}>
+      <div className="flex h-1.5 w-40 overflow-hidden rounded-full bg-muted" role="img" aria-label={parti.map((p) => `${pct(p.v)}% ${p.label}`).join(", ")}>
         {parti.map((p) => p.v > 0 && <span key={p.k} className={p.classe} style={{ width: `${(p.v / q.totale) * 100}%` }} />)}
       </div>
       {parti.map((p) => (
@@ -784,14 +783,14 @@ function TabellaCategorie({ r, aree, chiuse, onToggle, onApri, confronto = null 
     </>
   );
   const saldo = (label: string, valori: (number | null)[], totaleAnno: number | null, fine = false) => (
-    <tr className={cn(fine ? "border-t-2 border-foreground/30 font-bold" : "border-t font-semibold", "bg-muted/40")}>
-      <th scope="row" className={cn(prima, "bg-muted")}>{t(label)}</th>
+    <tr className={cn(fine ? "border-t-2 border-foreground/30 font-semibold" : "border-t font-semibold", "bg-muted/60")}>
+      <th scope="row" className={cn(prima, FISSA_FORTE)}>{t(label)}</th>
       {r.colonne.map((c, i) => {
         const v = valori[i];
         return (
           <td
             key={c.mese}
-            className={cn(td(c.tipo), v != null && v < 0 ? "bg-rose-100 text-rose-800" : v != null && fine && v < r.sogliaCents ? "bg-amber-100 text-amber-900" : "")}
+            className={cn(td(c.tipo), v != null && v < 0 ? "font-medium text-red-700 dark:text-red-400" : v != null && fine && v < r.sogliaCents ? "text-amber-700 dark:text-amber-400" : "")}
             title={v == null ? r.saldo.avviso ?? undefined : undefined}
           >
             <span className="tabular-nums">{euro(v)}</span>
@@ -840,7 +839,7 @@ function TabellaCategorie({ r, aree, chiuse, onToggle, onApri, confronto = null 
                       type="button"
                       onClick={() => onToggle(a.chiave)}
                       aria-expanded={aperta}
-                      className="sticky left-0 flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-foreground/80 hover:text-foreground"
+                      className="sticky left-0 flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-foreground/80 hover:text-foreground"
                     >
                       <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", !aperta && "-rotate-90")} aria-hidden />
                       {a.nome}
@@ -853,8 +852,8 @@ function TabellaCategorie({ r, aree, chiuse, onToggle, onApri, confronto = null 
                     const espansa = aperte.has(c.chiave);
                     return (
                       <Fragment key={c.chiave}>
-                        <tr className={cn("border-t", c.daClassificare && "bg-amber-50/80 dark:bg-amber-950/40")}>
-                          <th scope="row" className={cn(prima, "font-normal", c.daClassificare ? "bg-amber-50 font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200" : "bg-card")}>
+                        <tr className={cn("border-t", c.daClassificare && "text-amber-700 dark:text-amber-400")}>
+                          <th scope="row" className={cn(prima, "font-normal", c.daClassificare ? "bg-card font-medium text-amber-700 dark:text-amber-400" : "bg-card")}>
                             <span className="flex items-center gap-1.5 pl-3">
                               {dettagliabile ? (
                                 <button
@@ -890,15 +889,15 @@ function TabellaCategorie({ r, aree, chiuse, onToggle, onApri, confronto = null 
                       </Fragment>
                     );
                   })}
-                <tr className="border-t bg-muted/30">
-                  <th scope="row" className={cn(prima, "bg-muted font-semibold")}>{t("Totale {nome}", { nome: a.nome.toLocaleLowerCase("it-IT") })}</th>
+                <tr className="border-t bg-muted/60">
+                  <th scope="row" className={cn(prima, FISSA_FORTE, "font-semibold")}>{t("Totale {nome}", { nome: a.nome.toLocaleLowerCase("it-IT") })}</th>
                   {celle(t("Totale {nome}", { nome: a.nome }), a.valori, a.categorie.flatMap((c) => c.dettagli), false, true, confronto?.totali.get(`area:${a.chiave}`))}
                 </tr>
               </Fragment>
             );
           })}
-          <tr className="border-t-2 bg-primary/5">
-            <th scope="row" className={cn(prima, "bg-muted font-bold")}>{t("Flusso netto del mese")}</th>
+          <tr className="border-t bg-muted/60">
+            <th scope="row" className={cn(prima, FISSA_FORTE, "font-semibold")}>{t("Flusso netto del mese")}</th>
             {celle("Flusso netto del mese", r.flussoNetto, tutte, false, true, confronto?.netto)}
           </tr>
           {saldo("Saldo di cassa a fine mese", r.saldoFine, r.saldoFine[11], true)}
@@ -966,7 +965,7 @@ function VistaMese({ r, onApri }: { r: RendicontoCassa; onApri: (titolo: string,
           </Fragment>
         ))}
         {riga("Flusso netto del mese", r.flussoNetto[i], GRUPPI_CASSA.flatMap((g) => vociDelGruppo(g.key)), true)}
-        <li className={cn("flex items-center justify-between gap-3 px-3 py-2.5 font-bold", fine != null && fine < 0 ? "bg-rose-100 text-rose-800" : "bg-muted/60")}>
+        <li className={cn("flex items-center justify-between gap-3 px-3 py-2.5 font-semibold", fine != null && fine < 0 ? "font-medium text-red-700 dark:text-red-400" : "bg-muted/60")}>
           <span>{t("Saldo a fine mese")}</span>
           <span className="tabular-nums">{euro(fine)}</span>
         </li>
@@ -999,7 +998,7 @@ function DettaglioSheet({ r, selezione, onClose, onClassifica }: { r: Rendiconto
         </SheetHeader>
         {onClassifica && (selezione?.daClassificare || selezione?.voci.some((v) => VOCE_PER_CHIAVE.get(v)?.daClassificare)) && righe.some((d) => d.bankTransactionId) && (
           <Button size="sm" className="mt-3" onClick={onClassifica}>
-            <Tags className="mr-2 h-4 w-4" /> {t("Classifica questi movimenti")}
+            <Tags className="h-4 w-4" /> {t("Classifica questi movimenti")}
           </Button>
         )}
         {righe.length === 0 ? (

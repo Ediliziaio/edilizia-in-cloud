@@ -28,12 +28,14 @@ const leggi = (percorso: string) =>
 const FUORI_TABELLA = new Set<string>([]);
 
 describe("Nuovo profilo HR: niente campi persi alla creazione", () => {
-  const modulo = leggi("src/components/hr/HrProfiloSheet.tsx");
+  // Dal 22/12/2026 il modulo è diviso in una scheda per file; gli interruttori passano da setValue, non da register.
+  const modulo = ["HrProfiloSheet", "OrarioPersonaFields", "scheda/SchedaAnagrafica", "scheda/SchedaRuolo", "scheda/SchedaContratto", "scheda/SchedaAccessi"]
+    .map((f) => leggi(`src/components/hr/${f}.tsx`)).join("\n");
   const creazione = leggi("src/hooks/useCreateHrProfilo.ts");
 
   const campiModulo = [
     ...new Set(
-      [...modulo.matchAll(/register\("([a-z_]+)"/g)].map((m) => m[1]),
+      [...modulo.matchAll(/(?:register|setValue|cambia)\("([a-z_]+)"/g)].map((m) => m[1]),
     ),
   ].filter((c) => !FUORI_TABELLA.has(c));
 

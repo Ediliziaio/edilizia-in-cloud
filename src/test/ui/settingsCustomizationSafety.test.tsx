@@ -36,7 +36,8 @@ describe("Personalizzazione: accessi, errori e bozze", () => {
   });
   it("pipeline in errore: Riprova, non una falsa lista vuota", async () => {
     state.error = true; mount(<PipelinesConfig />);
-    await screen.findByText("Pipeline non disponibili");
+    await screen.findByText(/Non riesco a leggere queste scelte/);
+    expect(screen.getByRole("button", { name: "Riprova" })).toBeInTheDocument();
     expect(screen.queryByText("Nessuna pipeline creata")).not.toBeInTheDocument(); expect(state.writes).not.toHaveBeenCalled();
   });
   it("campo modificato resta aperto se si annulla l'uscita", async () => {

@@ -1,6 +1,7 @@
 // src/hooks/useModelliFasi.ts
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { userErrorMessage } from "@/lib/userErrorMessage";
@@ -40,6 +41,7 @@ export function useModelliFasi() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
+  const t = useT();
 
   const query = useQuery({
     queryKey: chiaveModelliFasi(companyId),
@@ -63,7 +65,7 @@ export function useModelliFasi() {
   });
 
   const riparti = () => qc.invalidateQueries({ queryKey: chiaveModelliFasi(companyId) });
-  const onError = (e: unknown) => toast.error(messaggioModello(e));
+  const onError = (e: unknown) => toast.error(t(messaggioModello(e)));
 
   const salva = useMutation({
     mutationFn: async (modello: PayloadModello): Promise<string> => {

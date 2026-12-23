@@ -1,5 +1,6 @@
 import { useFasiCommerciali } from "./FaseCommerciale";
-import { fasi, situazioneCommerciale } from "@/lib/preventivi/faseCommerciale";
+import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
+import { fasi, situazioneCommerciale, statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
 import { leggiPagine } from "@/lib/preventivi/hubAnalisi";
 import { AnteprimaHub } from "./AnteprimaHub";
 import { SilvioPreventivi } from "./SilvioPreventivi";
@@ -35,6 +36,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useModuliVendita } from "@/lib/moduli-vendita";
+import { SALES_AREAS } from "@/lib/moduli-vendita/areas";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -58,6 +60,8 @@ import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorriment
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PreventiviPipeline } from "./PreventiviPipeline";
+import type { SpostamentoPreventivo } from "@/lib/preventivi/spostamentoPipeline";
+import { conFirmaDigitale, NOME_VINTA } from "@/lib/preventivi/contrattoFirmato";
 import { salvaSpostamentoPreventivo } from "@/lib/preventivi/salvaSpostamentoPipeline";
 import { BottoneGrafici } from "@/components/shared/BottoneGrafici";
 import { useGraficiRicordati } from "@/hooks/useGraficiRicordati";
@@ -126,29 +130,41 @@ export interface UnifiedRow {
   commerciale_id: string | null;
   commerciale_nome: string | null;
   fase?: keyof typeof fasi;
+  /** Fotovoltaico: quando è stata chiesta la firma al cliente (gli altri mestieri lo tengono nel documento). */
+  inviatoIl?: string | null;
+  /** Fotovoltaico: chi guarda non può sapere se la firma è stata chiesta. */
+  firmaIgnota?: boolean;
   stato_unif: UnifiedStato;
   stato_raw: string;
   /** Vinto senza la firma del cliente nel sistema (accordo a voce, contratto fuori dall'app). */
   senzaFirma?: boolean;
+  /** Vinto: firmato nel sistema (digitale o dal link). Un contratto su carta caricato non lo è. */
+  firmaDigitale?: boolean;
   /** Lo stato prima che una fase commerciale scelta a mano lo spostasse «In corso» (per il popup). */
   statoBase?: UnifiedStato;
   /** «Perso» perché è passata la validità: si legge «Scaduto», come nella pagina del preventivo. */
   scaduto?: boolean;
   totale: number | null;
   data: string;
+  /** Quando è stato creato. */
+  creato?: string | null;
+  /** Il modello del preventivatore usato (Finestre, Da vasca a doccia…), quando c'è. */
+  modello?: string | null;
   href: string;
 }
 
-const SCADUTO = { label: "Scaduto", className: "bg-amber-100 text-amber-800 border-amber-200" };
-const targaStato = (r: UnifiedRow) => r.senzaFirma && r.stato_unif === "vinto" ? { ...STATO_UNIF_LABEL.vinto, label: "Vinto senza firma" } : r.fase ? { ...STATO_UNIF_LABEL.in_corso, label: fasi[r.fase] } : (r.scaduto && r.stato_unif === "perso" ? SCADUTO : STATO_UNIF_LABEL[r.stato_unif]);
+export const targaStato = (r: UnifiedRow) => r.stato_unif === "vinto" ? { ...STATO_UNIF_LABEL.vinto, label: r.firmaDigitale ? NOME_VINTA.digitale : NOME_VINTA.senza } : r.fase ? { ...STATO_UNIF_LABEL.in_corso, label: fasi[r.fase] } : STATO_UNIF_LABEL[r.stato_unif];
 
 /** Stato di un preventivo di modulo: comanda il documento di firma, altrimenti il progetto. */
-function statoModulo(progetto: UnifiedStato, grezzo: string, firma?: { status: string; sent_at: string | null }) {
+function statoModulo(progetto: UnifiedStato, grezzo: string, firma?: FirmaModulo) {
   const stato_unif = statoConFirma(progetto, firma);
-  return { stato_unif, scaduto: normalizzaStatoPreventivo(stato_unif === progetto ? grezzo : firma?.status) === "scaduta" };
+  // La stessa fase automatica del popup e della testata del preventivo.
+  const fase = stato_unif === "in_corso" ? situazioneCommerciale(statoDocumentoModulo(grezzo, firma)).fase : undefined;
+  return { stato_unif, ...(fase ? { fase } : {}), scaduto: normalizzaStatoPreventivo(stato_unif === progetto ? grezzo : firma?.status) === "scaduta", firmaDigitale: conFirmaDigitale(firma) };
 }
 
-const FIRME_VUOTE = new Map<string, { status: string; sent_at: string | null }>();
+type FirmaModulo = { status: string; sent_at: string | null; signed_at?: string | null; firma_modo?: string | null };
+const FIRME_VUOTE = new Map<string, FirmaModulo>();
 
 export const TIPO_LABEL: Record<PreventivoTipo, { label: string; className: string; color: string; Icon: React.ComponentType<{ className?: string }> }> = {
   classico:         { label: "Storico",         className: "bg-slate-100 text-slate-700 border-slate-200",   color: "#64748b", Icon: FileText },
@@ -178,17 +194,32 @@ export const STATO_UNIF_LABEL: Record<UnifiedStato, { label: string; className: 
 // source rispecchiata dalla vista DB v_preventivi_unificati.
 
 const PAGE_SIZE = 50;
+
+/** Il nome del modello come lo mostra la scelta del modello (Finestre e portefinestre, Da vasca a doccia…). */
+const NOMI_MODELLO = new Map<string, string>(
+  SALES_AREAS.flatMap((area) => area.interventions.map((i) => [`${area.sourceModule}/${i.id}`, i.title] as const)),
+);
+export function nomeModello(tipo: string, id: string | null | undefined): string | null {
+  if (!id) return null;
+  const nome = NOMI_MODELLO.get(`${tipo}/${id}`) ?? SALES_AREAS.flatMap((a) => a.interventions).find((i) => i.id === id)?.title;
+  if (nome) return nome;
+  const leggibile = id.replace(/[-_]+/g, " ").trim();
+  return leggibile ? leggibile.charAt(0).toLocaleUpperCase("it") + leggibile.slice(1) : null;
+}
+// Di serie tutto su una riga, con tipo e modello in colonna (22/12/2026): chi vuole meno colonne le spegne.
 const COLONNE_PREVENTIVI = [
   { chiave: "numero", etichetta: "Numero", fissa: true },
   { chiave: "cliente", etichetta: "Cliente" },
-  { chiave: "oggetto", etichetta: "Oggetto", spentaDiSerie: true },
-  { chiave: "tipo", etichetta: "Tipo", spentaDiSerie: true },
-  { chiave: "commerciale", etichetta: "Commerciale", spentaDiSerie: true },
+  { chiave: "oggetto", etichetta: "Oggetto" },
+  { chiave: "tipo", etichetta: "Tipo" },
+  { chiave: "modello", etichetta: "Modello" },
+  { chiave: "commerciale", etichetta: "Commerciale" },
   { chiave: "stato", etichetta: "Stato" },
   { chiave: "totale", etichetta: "Totale" },
   { chiave: "situazione", etichetta: "Situazione" },
-  { chiave: "scadenza", etichetta: "Scadenza", spentaDiSerie: true },
-  { chiave: "aggiornato", etichetta: "Aggiornato", spentaDiSerie: true },
+  { chiave: "scadenza", etichetta: "Scadenza" },
+  { chiave: "creato", etichetta: "Creato", spentaDiSerie: true },
+  { chiave: "aggiornato", etichetta: "Aggiornato" },
   { chiave: "referente", etichetta: "Referente", spentaDiSerie: true },
   { chiave: "fiscale", etichetta: "Dati fiscali", spentaDiSerie: true },
 ];
@@ -236,7 +267,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   const queryClient = useQueryClient();
   const sel = useTableSelection();
   const { moduli } = useModuliVendita();
-  const colonne = useColonneTabella("preventivi", COLONNE_PREVENTIVI);
+  const colonne = useColonneTabella("preventivi-v2", COLONNE_PREVENTIVI);
   const [scrollTabella, setScrollTabella] = useState<HTMLDivElement | null>(null);
   const [selectedPreview,mostra]=useState<UnifiedRow|null>(null);
   const [clienteCorrelato, setClienteCorrelato] = useState<UnifiedRow | null>(null);
@@ -390,7 +421,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       const convertiti = preventiviConvertitiInModulo(companyId!);
       const data = await leggiPagine((from,to)=>supabase
         .from("quotes")
-        .select("id, quote_number, title, description, client_name, client_company, client_email, client_phone, client_tipo, client_fiscal_code, client_vat_number, expires_at, viewed_at, signed_at, status, total, salesperson_id, created_at, updated_at, revision_number, source")
+        .select("id, quote_number, title, description, client_name, client_company, client_email, client_phone, client_tipo, client_fiscal_code, client_vat_number, expires_at, viewed_at, signed_at, firma_modo, status, total, salesperson_id, created_at, updated_at, revision_number, source")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -401,7 +432,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // faceva comparire due volte, una come «Classico» vuoto.
       return (data as Array<{
         id: string; quote_number: string; title?: string | null; description?: string | null; client_name: string | null; client_company?: string | null; client_email?: string | null; client_phone?: string | null; client_tipo?: string | null; client_fiscal_code?: string | null; client_vat_number?: string | null; expires_at?: string | null; viewed_at?: string | null; signed_at?: string | null;
-        status: string; total: number | null; salesperson_id: string | null;
+        firma_modo?: string | null; status: string; total: number | null; salesperson_id: string | null;
         created_at: string; updated_at: string | null;
         revision_number: number | null; source: string | null;
       // La bozza classica diventata un progetto di modulo (Bagni da WhatsApp…) la mostra già
@@ -411,12 +442,13 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   });
 
   // Lo stato dei preventivi di modulo lo dice il loro documento di firma, come nella pagina del preventivo.
+  const { richieste: firmeFv, ignota: firmeFvIgnote, inCaricamento: loadingFirmeFv, errore: erroreFirmeFv } = useFirmeFvRichieste(companyId);
   const { data: firme = FIRME_VUOTE } = useQuery({
     queryKey: ["unified-prev-firme-moduli", companyId],
     enabled: !!companyId,
     queryFn: async () => {
-      const righe = await leggiPagine((from,to)=>supabase.from("quotes").select("source, status, sent_at").eq("company_id", companyId!).like("source", "modulo:%").is("deleted_at", null).order("id").range(from,to));
-      return new Map((righe as Array<{ source: string; status: string; sent_at: string | null }>).map(q => [q.source.slice("modulo:".length), q]));
+      const righe = await leggiPagine((from,to)=>supabase.from("quotes").select("source, status, sent_at, signed_at, firma_modo").eq("company_id", companyId!).like("source", "modulo:%").is("deleted_at", null).order("id").range(from,to));
+      return new Map((righe as Array<FirmaModulo & { source: string }>).map(q => [q.source.slice("modulo:".length), q]));
     },
   });
 
@@ -429,9 +461,9 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     queryFn: async () => {
       const [cloud, firme] = await Promise.all([
         elencaComputiCloud(companyId!).catch((): RiepilogoComputoCloud[] => []),
-        leggiPagine((from,to)=>supabase.from("quotes").select("source, quote_number, status, total, updated_at").eq("company_id", companyId!).like("source", "modulo:computo:%").is("deleted_at", null).order("id").range(from,to)),
+        leggiPagine((from,to)=>supabase.from("quotes").select("source, quote_number, status, total, updated_at, signed_at, firma_modo").eq("company_id", companyId!).like("source", "modulo:computo:%").is("deleted_at", null).order("id").range(from,to)),
       ]);
-      const firma = new Map(((firme ?? []) as Array<{ source: string; quote_number: string | null; status: string; total: number | null; updated_at: string | null }>).map(q => [q.source.slice("modulo:computo:".length), q]));
+      const firma = new Map(((firme ?? []) as Array<{ source: string; quote_number: string | null; status: string; total: number | null; updated_at: string | null; signed_at: string | null; firma_modo: string | null }>).map(q => [q.source.slice("modulo:computo:".length), q]));
       const visti = new Set(cloud.map(c => c.id));
       const locali = user?.id ? (() => { try { return elencaComputiPreventivo(localStorage, companyId!, user.id).filter(l => !visti.has(l.id)); } catch { return []; } })() : [];
       return [
@@ -454,7 +486,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("sr_progetti")
-        .select("id, code, intervento_titolo, cantiere_indirizzo, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale_min, totale_max, consulente_id, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, intervento_titolo, cantiere_indirizzo, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale_min, totale_max, consulente_id, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -479,7 +511,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("fv_progetti")
         .select(`
-          id, numero, stato, indirizzo, prezzo_vendita_iva_inclusa, prezzo_vendita_manuale, kit_bundle_id, kit_prezzo, iva_aliquota,
+          id, numero, modello:modello_snapshot->>modelId, stato, indirizzo, firmato_il, firma_modo, prezzo_vendita_iva_inclusa, prezzo_vendita_manuale, kit_bundle_id, kit_prezzo, iva_aliquota,
           created_by, created_at, updated_at, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva,
           cliente:marketing_contacts(first_name, last_name)
         `)
@@ -490,7 +522,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         .order("id").range(from,to));
       type ClienteJoin = { first_name: string | null; last_name: string | null } | null;
       type Row = ImportoPreventivoFvInput & {
-        id: string; numero: string; stato: string; indirizzo?: string | null;
+        id: string; numero: string; stato: string; indirizzo?: string | null; firmato_il?: string | null; firma_modo?: string | null;
         prezzo_vendita_iva_inclusa: number | null;
         created_by: string | null;
         created_at: string; updated_at: string | null;
@@ -500,9 +532,11 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       return ((data ?? []) as Row[]).map((r) => ({
         id: r.id,
         numero: r.numero,
+        modello: (r as { modello?: string | null }).modello ?? null,
         indirizzo: r.indirizzo,
         email: r.cliente_email, telefono: r.cliente_telefono,
         stato: r.stato,
+        firmato_il: r.firmato_il ?? null, firma_modo: r.firma_modo ?? null,
         // Il totale come lo dice la pagina del preventivo: la bozza col prezzo a corpo o col kit non ha ancora il
         // totale calcolato (lo scrive solo il calcolo finanziario) e l'elenco mostrava «—».
         importo: importoPreventivoFv(r),
@@ -529,7 +563,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("rst_progetti")
-        .select("id, code, tipo_intervento, cantiere_indirizzo, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, tipo_intervento, cantiere_indirizzo, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -551,7 +585,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("bgn_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -572,7 +606,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("tet_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -593,7 +627,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("clm_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -614,7 +648,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("ele_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -635,7 +669,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("idr_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -656,7 +690,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("pav_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         // La colonna deleted_at c'è dal 30/08/2026 (20280248000000_pav_progetti_cestino): senza
         // il filtro un progetto pavimenti spostato nel Cestino restava in elenco e nei KPI.
@@ -679,7 +713,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("pis_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -736,6 +770,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const q of quotesData) {
       rows.push({
         id: q.id, tipo: "classico",
+        creato: q.created_at ?? null,
         numero: (q.quote_number ?? "—") + (q.revision_number ? ` · Rev. ${q.revision_number}` : ""),
         titolo: q.title?.trim() || q.description?.trim() || null,
         // Un'azienda o un ente pubblico in colonna col suo nome (un preventivo di prima con l'azienda scritta conta come azienda).
@@ -744,6 +779,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         referente: q.client_tipo !== "privato" && q.client_company?.trim() ? q.client_name : null,
         scadenza: q.expires_at ?? null, apertoIl: q.viewed_at ?? null,
         senzaFirma: mapClassicoStato(q.status) === "vinto" && !q.signed_at,
+        firmaDigitale: conFirmaDigitale(q),
         ...(() => {
           // Un preventivo di prima senza tipo è un'azienda se ha ragione sociale o partita IVA, come nel preventivo.
           const t = q.client_tipo ? tipoCliente(q.client_tipo) : q.client_company?.trim() || q.client_vat_number?.trim() ? "azienda" : "privato";
@@ -766,6 +802,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         : null;
       rows.push({
         id: s.id, tipo: "serramenti",
+        creato: s.created_at ?? null,
+        modello: nomeModello("serramenti", (s as { modello?: string | null }).modello),
         numero: s.code ?? "—",
         titolo: [s.intervento_titolo, s.cantiere_indirizzo].filter(Boolean).join(" · ") || null,
         cliente: nomeClienteRiga(s), referente: referenteRiga(s), fiscale: fiscaleRiga(s), clienteTipo: tipoCliente(s.cliente_tipo),
@@ -782,6 +820,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const f of fvData) {
       rows.push({
         id: f.id, tipo: "fotovoltaico",
+        creato: f.created_at ?? null,
+        modello: nomeModello("fotovoltaico", (f as { modello?: string | null }).modello),
         numero: f.numero ?? "—",
         titolo: f.indirizzo?.trim() || null,
         cliente: f.cliente_nome ?? "—", referente: f.referente, fiscale: f.fiscale, clienteTipo: f.clienteTipo,
@@ -789,6 +829,10 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         commerciale_id: f.created_by,
         commerciale_nome: f.created_by ? commercialeNameById.get(f.created_by) ?? null : null,
         stato_unif: mapFotovoltaicoStato(f.stato),
+        ...(mapFotovoltaicoStato(f.stato) === "in_corso" ? { fase: situazioneCommerciale(statoDocumentoFv(f.stato, firmeFv?.get(f.id), firmeFvIgnote)).fase } : {}),
+        inviatoIl: firmeFv?.get(f.id) ?? null,
+        firmaIgnota: f.stato === "emesso" && firmeFvIgnote,
+        firmaDigitale: conFirmaDigitale({ signed_at: f.firmato_il, firma_modo: f.firma_modo }),
         stato_raw: f.stato,
         totale: f.importo != null ? Number(f.importo) : null,
         data: f.updated_at ?? f.created_at,
@@ -798,6 +842,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const r of ristrutturazioneData) {
       rows.push({
         id: r.id, tipo: "ristrutturazione",
+        creato: r.created_at ?? null,
+        modello: nomeModello("ristrutturazione", (r as { modello?: string | null }).modello),
         numero: r.code ?? "—",
         titolo: [r.tipo_intervento, r.cantiere_indirizzo].filter(Boolean).join(" · ") || null,
         cliente: nomeClienteRiga(r), referente: referenteRiga(r), fiscale: fiscaleRiga(r), clienteTipo: tipoCliente(r.cliente_tipo),
@@ -814,6 +860,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const b of bagniData) {
       rows.push({
         id: b.id, tipo: "bagni",
+        creato: b.created_at ?? null,
+        modello: nomeModello("bagni", (b as { modello?: string | null }).modello),
         numero: b.code ?? "—",
         cliente: nomeClienteRiga(b), referente: referenteRiga(b), fiscale: fiscaleRiga(b), clienteTipo: tipoCliente(b.cliente_tipo),
         email: b.cliente_email, telefono: b.cliente_telefono,
@@ -829,6 +877,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const t of tettiData) {
       rows.push({
         id: t.id, tipo: "tetti",
+        creato: t.created_at ?? null,
+        modello: nomeModello("tetti", (t as { modello?: string | null }).modello),
         numero: t.code ?? "—",
         cliente: nomeClienteRiga(t), referente: referenteRiga(t), fiscale: fiscaleRiga(t), clienteTipo: tipoCliente(t.cliente_tipo),
         email: t.cliente_email, telefono: t.cliente_telefono,
@@ -844,6 +894,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const c of climatizzazioneData) {
       rows.push({
         id: c.id, tipo: "climatizzazione",
+        creato: c.created_at ?? null,
+        modello: nomeModello("climatizzazione", (c as { modello?: string | null }).modello),
         numero: c.code ?? "—",
         cliente: nomeClienteRiga(c), referente: referenteRiga(c), fiscale: fiscaleRiga(c), clienteTipo: tipoCliente(c.cliente_tipo),
         email: c.cliente_email, telefono: c.cliente_telefono,
@@ -859,6 +911,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const e of elettricoData) {
       rows.push({
         id: e.id, tipo: "elettrico",
+        creato: e.created_at ?? null,
+        modello: nomeModello("elettrico", (e as { modello?: string | null }).modello),
         numero: e.code ?? "—",
         cliente: nomeClienteRiga(e), referente: referenteRiga(e), fiscale: fiscaleRiga(e), clienteTipo: tipoCliente(e.cliente_tipo),
         email: e.cliente_email, telefono: e.cliente_telefono,
@@ -874,6 +928,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const td of termoidraulicoData) {
       rows.push({
         id: td.id, tipo: "termoidraulico",
+        creato: td.created_at ?? null,
+        modello: nomeModello("termoidraulico", (td as { modello?: string | null }).modello),
         numero: td.code ?? "—",
         cliente: nomeClienteRiga(td), referente: referenteRiga(td), fiscale: fiscaleRiga(td), clienteTipo: tipoCliente(td.cliente_tipo),
         email: td.cliente_email, telefono: td.cliente_telefono,
@@ -889,6 +945,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const pv of pavimentiData) {
       rows.push({
         id: pv.id, tipo: "pavimenti",
+        creato: pv.created_at ?? null,
+        modello: nomeModello("pavimenti", (pv as { modello?: string | null }).modello),
         numero: pv.code ?? "—",
         cliente: nomeClienteRiga(pv), referente: referenteRiga(pv), fiscale: fiscaleRiga(pv), clienteTipo: tipoCliente(pv.cliente_tipo),
         email: pv.cliente_email, telefono: pv.cliente_telefono,
@@ -904,6 +962,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const ps of piscineData) {
       rows.push({
         id: ps.id, tipo: "piscine",
+        creato: ps.created_at ?? null,
+        modello: nomeModello("piscine", (ps as { modello?: string | null }).modello),
         numero: ps.code ?? "—",
         cliente: nomeClienteRiga(ps), referente: referenteRiga(ps), fiscale: fiscaleRiga(ps), clienteTipo: tipoCliente(ps.cliente_tipo),
         email: ps.cliente_email, telefono: ps.cliente_telefono,
@@ -926,6 +986,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         commerciale_id: null, commerciale_nome: null,
         ...situazioneCommerciale(c.firma?.status ?? "bozza", fasiSalvate?.get(c.id)),
         scaduto: normalizzaStatoPreventivo(c.firma?.status) === "scaduta",
+        senzaFirma: mapClassicoStato(c.firma?.status) === "vinto" && !c.firma?.signed_at,
+        firmaDigitale: conFirmaDigitale(c.firma),
         stato_raw: c.firma?.status ?? "bozza",
         totale: c.firma?.total != null ? Number(c.firma.total) : c.importo,
         data: c.data,
@@ -935,18 +997,25 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const r of rows) {
       if (r.tipo === "classico" || r.tipo === "computo" || !["bozza","in_corso"].includes(r.stato_unif)) continue;
       const fase = fasiSalvate?.get(r.id);
-      if (fase && fase !== "automatico") {
+      if (fase && fase !== "automatico" && !(r.fase === "inviato" && fase === "pronto")) {
         r.statoBase = r.stato_unif;
         r.fase = fase;
         r.stato_unif = "in_corso";
       }
     }
+    // «Scaduto» non è uno stato (decisione del founder, 22/12/2026): la validità passata è un'informazione,
+    // il preventivo resta aperto e lo stato si cambia come per gli altri (vinto, perso, riapertura).
+    for (const r of rows) {
+      if (!r.scaduto || r.stato_unif !== "perso") continue;
+      r.stato_unif = "in_corso";
+      r.fase = situazioneCommerciale("inviata", fasiSalvate?.get(r.id)).fase;
+    }
     return rows;
-  }, [fasiSalvate, canEditPreventivi, firme, computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
+  }, [fasiSalvate, canEditPreventivi, firme, firmeFv, firmeFvIgnote, computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
   /** Stessa mossa della pipeline: usata dalla pipeline e dal popup del preventivo. */
-  const spostaPreventivo = async (riga: UnifiedRow, destinazione: UnifiedStato) => {
+  const spostaPreventivo = async (riga: UnifiedRow, destinazione: UnifiedStato, piano?: SpostamentoPreventivo) => {
     if (!companyId || !canEditPreventivi) throw new Error(tr("Spostamento non disponibile"));
-    try { await salvaSpostamentoPreventivo(companyId, riga, destinazione); }
+    try { await salvaSpostamentoPreventivo(companyId, riga, destinazione, piano); }
     catch (error) {
       toast.error(tr("Spostamento non riuscito"), { description: error instanceof Error ? tr(error.message) : tr("Lo stato è cambiato o non hai i permessi. Aggiorna l’elenco.") });
       void queryClient.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith("unified-prev") });
@@ -1203,7 +1272,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   };
 
   const erroreElenco=errloadingQuotes || errloadingComputi || errloadingSerramenti || errloadingFv || errloadingRistrutturazione || errloadingBagni || errloadingTetti || errloadingClimatizzazione || errloadingElettrico || errloadingTermoidraulico || errloadingPavimenti || errloadingPiscine;
-  const isLoading = loadingComputi || loadingQuotes || loadingSerramenti || loadingFv || loadingRistrutturazione || loadingBagni || loadingTetti || loadingClimatizzazione || loadingElettrico || loadingTermoidraulico || loadingPavimenti || loadingPiscine;
+  // Con le firme in arrivo, un fotovoltaico inviato mostrerebbe per un attimo lo stato sbagliato.
+  const isLoading = (fotovoltaicoEnabled && loadingFirmeFv) || loadingComputi || loadingQuotes || loadingSerramenti || loadingFv || loadingRistrutturazione || loadingBagni || loadingTetti || loadingClimatizzazione || loadingElettrico || loadingTermoidraulico || loadingPavimenti || loadingPiscine;
 
   const tabCounts = {
     all: allRows.length,
@@ -1253,7 +1323,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         {tr("Stato non disponibile.")}{" "}
         <button type="button" className="underline" onClick={() => void rileggiFasi()}>{tr("Riprova")}</button>
       </div>}
-      {erroreElenco&&<div role="alert" className="flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr("Dati incompleti")}<Button size="sm" variant="outline" onClick={()=>void queryClient.invalidateQueries({predicate:q=>String(q.queryKey[0]).startsWith("unified-prev")})}>{tr("Riprova")}</Button></div>}
+      {(erroreElenco||(fotovoltaicoEnabled&&erroreFirmeFv))&&<div role="alert" className="flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr("Dati incompleti")}<Button size="sm" variant="outline" onClick={()=>void queryClient.invalidateQueries({predicate:q=>q.queryKey[0]==="fv-firme-richieste"||String(q.queryKey[0]).startsWith("unified-prev")})}>{tr("Riprova")}</Button></div>}
       {/* ─── KPI Hero 4 cards — solo desktop: su mobile i conteggi sono già nei tab
           di stato qui sotto, e quattro card di numeri piccoli occupano mezzo schermo. ─── */}
       <div className="hidden lg:grid lg:grid-cols-4 gap-2 sm:gap-3">
@@ -1458,11 +1528,11 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
               {visualizzazione === "pipeline" ? (
                 <PreventiviPipeline righe={filtered} selezionata={sel.isSelected} alterna={sel.toggle} correlati={setClienteCorrelato}
                   puoModificare={canEditPreventivi} puoEliminare={puoEliminare} puoDuplicare={sapDuplicare} inDuplicazione={inDuplicazione}
-                  duplica={r => void duplica(r)} cestina={setDaCestinare} sposta={spostaPreventivo} />
+                  duplica={r => void duplica(r)} cestina={setDaCestinare} sposta={spostaPreventivo} apri={mostra} />
               ) : (
               <div className="hidden lg:block">
                 <BarraScorrimentoOrizzontale contenitore={scrollTabella} className="mx-3 my-2" />
-                <Table wrapperRef={setScrollTabella} className="w-full text-xs [&_td]:px-3 [&_th]:px-3 [&_td]:py-2">
+                <Table wrapperRef={setScrollTabella} className="w-full text-xs [&_td]:px-2 [&_th]:px-2 [&_td]:py-2">
                   <TableHeader><TableRow className="bg-slate-50/60">
                     <TableHead className="w-10"><Checkbox checked={pageRows.length > 0 && pageRows.every(r => sel.isSelected(`${r.tipo}:${r.id}`))} onCheckedChange={() => sel.toggleAll(pageRows.map(r => `${r.tipo}:${r.id}`))} aria-label={tr("Seleziona pagina")} /></TableHead>
                     {colonne.colonne.map(col => {
@@ -1472,23 +1542,26 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
                         {ordine ? <button type="button" onClick={() => ordinaPer(...ordine)}>{tr(col.etichetta)}{freccia(...ordine)}</button> : tr(col.etichetta)}
                       </TableHead>;
                     })}
-                    <TableHead className="w-10"><span className="sr-only">{tr("Azioni")}</span></TableHead>
+                    <TableHead className="sticky right-0 w-10 bg-slate-50 dark:bg-card"><span className="sr-only">{tr("Azioni")}</span></TableHead>
                   </TableRow></TableHeader>
                   <TableBody>{pageRows.map(r => {
                     const tipo = TIPO_LABEL[r.tipo];
                     const stato = targaStato(r);
                     const nCorrelati = perNominativo.get(nominativo(r))?.length ?? 0;
-                    const situazione = ["vinto","perso"].includes(r.stato_unif) ? "—" : r.stato_unif==="bozza"?tr("Da completare"): eInScadenza(r,adessoElenco) ? etichettaScadenza(r,adessoElenco)??"—" : eDaSeguire(r, adessoElenco) ? tr("Fermo da {n} giorni", { n: giorniDa(r.data, adessoElenco) ?? "" }) : eBozzaVuota(r) ? tr("Da completare") : (!["vinto","perso","bozza"].includes(r.stato_unif)&&etichettaScadenza(r, adessoElenco)) || (r.stato_unif === "in_corso" && r.tipo === "classico" && mapClassicoStato(r.stato_raw) === "in_corso" ? (r.apertoIl ? tr("Aperto dal cliente") : tr("Non ancora aperto")) : "—");
+                    const situazioneCalcolata = ["vinto","perso"].includes(r.stato_unif) ? "—" : r.stato_unif==="bozza"?tr("Da completare"): eInScadenza(r,adessoElenco) ? etichettaScadenza(r,adessoElenco)??"—" : eDaSeguire(r, adessoElenco) ? tr("Fermo da {n} giorni", { n: giorniDa(r.data, adessoElenco) ?? "" }) : eBozzaVuota(r) ? tr("Da completare") : (!["vinto","perso","bozza"].includes(r.stato_unif)&&etichettaScadenza(r, adessoElenco)) || (r.stato_unif === "in_corso" && r.tipo === "classico" && mapClassicoStato(r.stato_raw) === "in_corso" ? (r.apertoIl ? tr("Aperto dal cliente") : tr("Non ancora aperto")) : "—");
+                    const situazione = situazioneCalcolata === "—" && r.scaduto && r.stato_unif === "in_corso" ? tr("Validità scaduta") : situazioneCalcolata;
                     return <TableRow key={`${r.tipo}:${r.id}`} className="cursor-pointer hover:bg-orange-50/40" onClick={() => mostra(r)}>
                       <TableCell onClick={e => e.stopPropagation()}><Checkbox checked={sel.isSelected(`${r.tipo}:${r.id}`)} onCheckedChange={() => sel.toggle(`${r.tipo}:${r.id}`)} aria-label={tr("Seleziona {nome}", { nome: r.numero })} /></TableCell>
                       {colonne.colonne.map(col => {
                         const values: Record<string, React.ReactNode> = {
-                          numero: <div className="max-w-[155px]"><button type="button" className="block max-w-full truncate font-semibold hover:underline" onClick={e=>{e.stopPropagation();mostra(r)}} title={r.numero}>{r.numero}</button>{essentials&&<span className="text-muted-foreground">{tr(tipo.label)}</span>}</div>,
-                          cliente: <div className="flex max-w-[240px] items-center gap-2"><div className="min-w-0"><span className="block truncate font-medium" title={r.cliente}>{r.cliente}</span>{noTitle&&r.titolo&&<span className="block truncate text-muted-foreground" title={r.titolo}>{r.titolo}</span>}</div>{nCorrelati > 1 && <button type="button" className="shrink-0 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 hover:underline" onClick={e => { e.stopPropagation(); setClienteCorrelato(r); }} aria-label={tr("{n} preventivi con il nome {nome}", { n: nCorrelati, nome: r.cliente })}>{nCorrelati}</button>}</div>,
-                          oggetto: <span className="block max-w-[260px] truncate" title={r.titolo ?? undefined}>{r.titolo || "—"}</span>,
+                          numero: <div className="max-w-[155px] max-2xl:max-w-[120px]"><button type="button" className="block max-w-full truncate font-semibold hover:underline" onClick={e=>{e.stopPropagation();mostra(r)}} title={r.numero}>{r.numero}</button>{essentials&&<span className="block truncate text-xs text-muted-foreground">{tr(tipo.label)}</span>}</div>,
+                          cliente: <div className="flex max-w-[240px] items-center gap-2 max-2xl:max-w-[165px]"><div className="min-w-0"><span className="block truncate font-medium" title={r.cliente}>{r.cliente}</span>{noTitle&&r.titolo&&<span className="block truncate text-muted-foreground" title={r.titolo}>{r.titolo}</span>}</div>{nCorrelati > 1 && <button type="button" className="shrink-0 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 hover:underline" onClick={e => { e.stopPropagation(); setClienteCorrelato(r); }} aria-label={tr("{n} preventivi con il nome {nome}", { n: nCorrelati, nome: r.cliente })}>{nCorrelati}</button>}</div>,
+                          oggetto: <span className="block max-w-[240px] truncate max-2xl:max-w-[125px]" title={r.titolo ?? undefined}>{r.titolo || "—"}</span>,
                           tipo: <Badge variant="outline" className={cn("whitespace-nowrap font-medium", tipo.className)}>{tr(tipo.label)}</Badge>,
-                          commerciale: r.commerciale_nome ?? "—",
-                          stato: <Badge variant="outline" className={cn("whitespace-nowrap font-medium", stato.className)}>{tr(stato.label)}</Badge>,
+                          modello: <span className="block max-w-[180px] truncate max-2xl:max-w-[95px]" title={r.modello ?? undefined}>{r.modello ? tr(r.modello) : "—"}</span>,
+                          creato: formatDateSafe(r.creato),
+                          commerciale: <span className="block max-w-[150px] truncate max-2xl:max-w-[110px]" title={r.commerciale_nome ?? undefined}>{r.commerciale_nome ?? "—"}</span>,
+                          stato: <Badge variant="outline" title={tr(stato.label)} className={cn("whitespace-nowrap font-medium", stato.className)}>{tr(stato.label)}</Badge>,
                           situazione: <span className={cn("block max-w-[180px] truncate", (eInScadenza(r,adessoElenco)||eDaSeguire(r,adessoElenco))&&"font-medium text-amber-800 dark:text-amber-300")} title={situazione}>{situazione}</span>,
                           totale: r.totale != null ? formatCurrency(r.totale) : "—",
                           scadenza: formatDateSafe(r.scadenza),
@@ -1498,7 +1571,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
                         };
                         return <TableCell key={col.chiave} className={cn("whitespace-nowrap", col.chiave === "totale" && "text-right font-medium tabular-nums")} title={col.chiave === "aggiornato" ? formatDateSafe(r.data) : undefined}>{values[col.chiave]}</TableCell>;
                       })}
-                      <TableCell onClick={e => e.stopPropagation()}><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-7" aria-label={tr("Azioni per {nome}", { nome: r.numero })}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+                      <TableCell className="sticky right-0 bg-card" onClick={e => e.stopPropagation()}><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-7" aria-label={tr("Azioni per {nome}", { nome: r.numero })}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => navigate(r.href)}><ChevronRight className="mr-2 size-3.5" />{tr("Apri")}</DropdownMenuItem>
                         <DropdownMenuItem onClick={() => window.open(r.href, "_blank", "noopener,noreferrer")}><ExternalLink className="mr-2 size-3.5" />{tr("Apri in una nuova scheda")}</DropdownMenuItem>
                         {nCorrelati > 1 && <DropdownMenuItem onClick={() => setClienteCorrelato(r)}>{tr("Altri preventivi con questo nome")}</DropdownMenuItem>}

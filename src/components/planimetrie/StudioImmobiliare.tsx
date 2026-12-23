@@ -16,10 +16,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { leggiComputoCloud } from "@/lib/computo/cloudComputo";
 import { PavimentiStudio } from "./PavimentiStudio";
-import { differenzeLavorazioni, idComputoStudio, importiLavorazioni, percorsoMisuraSullaPianta, studioDaFonte, studioVariante, type AmbitoComputoImpianti, type FonteStudio, type RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
+import { differenzeLavorazioni, idComputoStudio, importiLavorazioni, vociNelTotale, percorsoMisuraSullaPianta, studioDaFonte, studioVariante, type AmbitoComputoImpianti, type FonteStudio, type RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
 import { apriComputoDaVariante } from "@/lib/planimetrie/computoDaVariante";
 import { useFontiPrezzi } from "@/lib/planimetrie/fontiPrezzi";
-import { conPrezziProposti, tipiDaCercare } from "@/lib/planimetrie/prezziProposti";
+import { conPrezziProposti, fonteDaConfermare, tipiDaCercare } from "@/lib/planimetrie/prezziProposti";
 import { dataItaliana, dataPrezziVariante, prezziDaAggiornare, testoDataPrezzi } from "@/lib/planimetrie/dataPrezzi";
 import { accessiDellaVariante } from "@/lib/planimetrie/accessiPlanimetria";
 import { useSalvaVersionePlanimetria, useVersionePlanimetria, useVersioniPlanimetria } from "@/lib/planimetrie/archivio";
@@ -76,7 +76,8 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
   const puoLeggerePrezzi = !!permessi.canViewPreventivi && effectiveCompany?.id === companyId;
   const studio = studioGrezzo;
   const altro = altroGrezzo;
-  const previsionePrezzi = useMemo(() => [studio, altro].map(s => s && puoLeggerePrezzi ? conPrezziProposti(s.righe, fontiPrezzi) : []), [studio, altro, puoLeggerePrezzi, fontiPrezzi]);
+  // Le stesse righe e gli stessi prezzi dell'editor, del computo e del fascicolo. Senza permesso restano le sole quantità.
+  const [quotate, quotateAltro] = useMemo(() => [studio, altro].map(s => !s ? [] : puoLeggerePrezzi ? conPrezziProposti(s.righe, fontiPrezzi) : s.righe), [studio, altro, puoLeggerePrezzi, fontiPrezzi]);
   const [voceAttiva, setVoceAttiva] = useState<RigaStudio | null>(null);
   const accessi = useMemo(()=>accessiDellaVariante(documento,variante),[documento,variante]);
   const [computi, setComputi] = useState<Record<string,string>>({});
@@ -128,7 +129,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
     setErrore("");
     try {
       const { scaricaComputoPlanimetria } = await import("@/lib/planimetrie/computoPlanimetriaExport");
-      await scaricaComputoPlanimetria(documento, { varianteId: variante, versione, modoImpianti, includiPrezzi: !!permessi.canViewPreventivi && effectiveCompany?.id === companyId }, formato);
+      await scaricaComputoPlanimetria(documento, { varianteId: variante, versione, modoImpianti, includiPrezzi: puoLeggerePrezzi, fontiPrezzi: puoLeggerePrezzi ? fontiPrezzi : undefined }, formato);
     } catch (e) { setErrore(e instanceof Error ? e.message : t("Computo non disponibile.")); }
     finally { inCorso.current = false; setOccupato(false); }
   };
@@ -204,14 +205,16 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
     if (studio?.senzaUnita || altro?.senzaUnita) colonne.push({etichetta:t("Superficie da assegnare"),formatta:sup,valori:[studio?.senzaUnita??0,altro?.senzaUnita??0]});
   }
   // Costo completo e durata delle due soluzioni a confronto: solo a chi vede i prezzi.
-  const previsioni = useMemo(() => previsionePrezzi.map(righe => righe.length ? previsioneLavori(righe) : null), [previsionePrezzi]);
-  const importoVariante = importiLavorazioni(studio?.righe ?? []);
-  const importoConfronto = importiLavorazioni(altro?.righe ?? []);
+  const previsioni = useMemo(() => [quotate, quotateAltro].map(righe => puoLeggerePrezzi && righe.length ? previsioneLavori(righe) : null), [quotate, quotateAltro, puoLeggerePrezzi]);
+  const importoVariante = importiLavorazioni(vociNelTotale(quotate));
+  const importoConfronto = importiLavorazioni(vociNelTotale(quotateAltro));
   const costiParziali = [importoVariante, importoConfronto].some(i => i.daQuotare || i.daMisurare);
   if (studio?.righe.length || altro?.righe.length) {
     if (puoLeggerePrezzi) colonne.push({etichetta:t("Importo delle voci valorizzate"),formatta:(n:number)=>euro().format(n),
       valori:[studio?.righe.length ? importoVariante.importo : null,altro?.righe.length ? importoConfronto.importo : null],parziale:costiParziali});
     if (puoLeggerePrezzi) colonne.push({etichetta:t("Voci da quotare"),valori:[importoVariante.daQuotare,importoConfronto.daQuotare]});
+    const daConfermare = [quotate, quotateAltro].map(righe => righe.filter(r => fonteDaConfermare(r.prezzo?.fonte)).length) as [number, number];
+    if (puoLeggerePrezzi && daConfermare.some(Boolean)) colonne.push({etichetta:t("Prezzi da confermare"),valori:daConfermare});
     colonne.push({etichetta:t("Quantità da completare"),valori:[importoVariante.daMisurare,importoConfronto.daMisurare]});
     const indicative = (s: typeof studio) => s?.righe.filter(r => r.quantita !== null && r.stimata).length ?? 0;
     const valoriIndicativi: [number,number] = [indicative(studio),indicative(altro)];
@@ -288,7 +291,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
         </Button>}
       </div>
     </div>
-    {studio && puoCorreggerePrezzi && onVarianteSalvata && <PavimentiStudio key={chiaveComputo} documento={documento} variante={variante} righe={studio.righe}
+    {studio && puoCorreggerePrezzi && onVarianteSalvata && <PavimentiStudio key={chiaveComputo} documento={documento} variante={variante} righe={studio.righe} quotate={quotate}
       salva={async (aggiornato, r) => {
         const numero = await salvaVersione.mutateAsync({ planimetriaId, documento: aggiornato, versioneAttesa: versione, nota: "Pavimenti · " + r.descrizione });
         onVarianteSalvata("progetto:" + variante, r.livelloId, numero);
@@ -400,7 +403,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
               </tbody>
             </table>
           </div>
-          {altro && confronto !== "fatto" && <ConfrontoImpiantiStudio prima={studio.righe} dopo={altro.righe} nomePrima={nome(variante)} nomeDopo={nome(confronto)} prezzi={puoLeggerePrezzi} />}
+          {altro && confronto !== "fatto" && <ConfrontoImpiantiStudio prima={quotate} dopo={quotateAltro} nomePrima={nome(variante)} nomeDopo={nome(confronto)} prezzi={puoLeggerePrezzi} />}
           {puoLeggerePrezzi && costiParziali && <p className="border-t px-4 py-2 text-xs text-muted-foreground">{t("La differenza economica si calcola quando entrambe le soluzioni hanno quantità e prezzi completi.")}</p>}
           {daAggiornare.some(d => d.length) && <div role="status" className="border-t px-4 py-2 text-xs text-amber-900 dark:text-amber-200">
             <p className="font-medium">{t("Il listino è cambiato dopo la data dei prezzi: riguarda queste voci.")}</p>
@@ -454,7 +457,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
             {!!badgeQuantita && <p className="text-xs text-muted-foreground">{t("{n} lavorazioni · {quantita} quantità da completare", { n: studio.righe.length, quantita: badgeQuantita })}</p>}
             <div className="max-h-[28rem] overflow-auto" tabIndex={0} aria-label={t("Lavorazioni e quantità")}>
               {/* Un capitolo per gruppo, con il totale: centinaia di voci in fila non si leggono. */}
-              {capitoliStudio(studio.righe).map(({ nome, righe, importo }) => <details key={nome} className="border-b last:border-b-0" open={capitoliStudio(studio.righe).length === 1}>
+              {capitoliStudio(quotate).map(({ nome, righe, importo }, _i, capitoli) => <details key={nome} className="border-b last:border-b-0" open={capitoli.length === 1}>
                 <summary className="flex cursor-pointer items-baseline justify-between gap-3 py-2 text-sm font-medium">
                   <span className="min-w-0">{nome} <span className="font-normal text-muted-foreground">· {righe.length === 1 ? t("1 voce") : t("{n} voci", { n: righe.length })}</span></span>
                   {puoLeggerePrezzi && importo > 0 && <span className="whitespace-nowrap tabular-nums">{euro().format(importo)}</span>}
@@ -510,7 +513,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
         </div>
       </div>
       {/* Cambia con la variante: frazionare o spostare un tramezzo aggiorna i materiali. */}
-      {puoLeggerePrezzi && studio && <PrevisioneLavori key={variante} righe={previsionePrezzi[0]}
+      {puoLeggerePrezzi && studio && <PrevisioneLavori key={variante} righe={quotate}
         fonte={orderId && variante ? { companyId, orderId, planimetriaId, versione, varianteId:variante, varianteNome:titolo } : null} />}
       <FabbisognoMateriali key={variante} documento={documento} ambito={`progetto:${variante}`} titolo={`Materiali da comprare · ${varianti.find(v=>v.propostaId===variante)?.nome ?? "variante"}`} />
       <AccessiProposta accessi={accessi}/>

@@ -7,8 +7,6 @@
  * classificare tutto.
  */
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -27,6 +25,7 @@ import {
   type MacroVoce,
 } from "@/hooks/controlloGestione/useClassificazioneVoci";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 /** Le voci di costo: le entrate non si classificano da qui. */
 const MACRO_COSTO: MacroVoce[] = [
@@ -60,7 +59,7 @@ export function VociDaSistemare({ anno }: VociDaSistemareProps) {
 
   if (lista.isLoading) {
     return (
-      <Card className="rounded-2xl">
+      <Card>
         <CardContent className="space-y-2 p-4">
           {Array.from({ length: 3 }).map((_, i) => (
             <Skeleton key={i} className="h-10 w-full" />
@@ -76,7 +75,7 @@ export function VociDaSistemare({ anno }: VociDaSistemareProps) {
   const voci = lista.data ?? [];
   if (voci.length === 0) {
     return (
-      <Card className="rounded-2xl">
+      <Card>
         <CardContent className="flex items-center gap-3 p-4 text-sm">
           <CheckCircle2 className="h-5 w-5 text-emerald-600" />
           <span>{tr("Tutte le categorie di spesa del {anno} hanno una voce del conto economico.", { anno: String(anno ?? "") })}</span>
@@ -88,9 +87,9 @@ export function VociDaSistemare({ anno }: VociDaSistemareProps) {
   const totale = voci.reduce((s, v) => s + Number(v.euro ?? 0), 0);
 
   return (
-    <Card className="rounded-2xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">{tr("Categorie da sistemare — {totale} nel {anno}", { totale: formatCurrency(totale), anno: String(anno ?? "") })}</CardTitle>
+    <Card>
+      <CardHeader>
+        <CardTitle>{tr("Categorie da sistemare — {totale} nel {anno}", { totale: formatCurrency(totale), anno: String(anno ?? "") })}</CardTitle>
         <p className="text-sm text-muted-foreground">
           {tr("Queste spese finiscono nella riga «Costi non classificati»: nel margine ci sono, ma non si vede dove vanno. Dalla più costosa: sistema le prime e lascia stare la coda.")}
         </p>
