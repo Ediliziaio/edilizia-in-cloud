@@ -153,6 +153,18 @@ describe("nessuna funzione scavalca la regola", () => {
     ]);
   });
 
+  it("nemmeno dal database: l'ultima versione di ogni funzione SQL non chiama Resend", () => {
+    const cartella = join(FUNZIONI, "../migrations");
+    const ultima = new Map<string, string>();
+    for (const f of readdirSync(cartella).filter((n) => n.endsWith(".sql")).sort()) {
+      const sql = readFileSync(join(cartella, f), "utf8");
+      if (!/resend\.com|battito_invia_email\(/i.test(sql)) continue;
+      for (const m of sql.matchAll(/create or replace function\s+([\w.]+)\s*\([\s\S]*?as\s+(\$\w*\$)([\s\S]*?)\2/gi)) ultima.set(m[1], m[3]);
+    }
+    expect(ultima.has("public.battito_invia_email")).toBe(true);
+    expect([...ultima].filter(([, corpo]) => corpo.includes("api.resend.com")).map(([nome]) => nome)).toEqual([]);
+  });
+
   it("il canale transazionale non si apre a mano", () => {
     const aperture = file.filter((f) =>
       /(loadProviderSettings|sendViaProviderWithFailover)\(\s*["']transactional["']/.test(f.codice)

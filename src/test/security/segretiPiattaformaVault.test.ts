@@ -137,9 +137,12 @@ describe("chi legge i segreti", () => {
     expect(trovate).toEqual([]);
   });
 
-  it("l'avviso del battito legge la chiave email dal Vault", () => {
-    const sql = ultimaMigrazioneCon("function public.battito_invia_email(");
-    expect(sql).toMatch(/v_chiave := public\.impostazione_piattaforma\('email_transactional_api_key'\);/);
+  it("l'avviso del battito legge il segreto del cron dal Vault e spedisce da Elastic", () => {
+    const sql = ultimaMigrazioneCon("FUNCTION public.battito_invia_email(");
+    // Da Elastic, come ogni email che non è un accesso: l'invio lo fa ops-canarino (23/12/2026).
+    expect(sql).toMatch(/from vault\.decrypted_secrets where name = 'silvio_internal_cron_secret'/i);
+    expect(sql).toMatch(/functions\/v1\/ops-canarino[\s\S]*'modo', 'avviso'/);
+    expect(sql).toMatch(/revoke all on function public\.battito_invia_email\(text\[\], text, text\) from public, anon, authenticated;/i);
   });
 });
 
