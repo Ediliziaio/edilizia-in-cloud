@@ -12,6 +12,15 @@ export const MODEL_ARCHIVES: Record<string, { archive: string; feature: string }
   piscine: { archive: "psc", feature: "modulo_piscine_attivo" },
   fotovoltaico: { archive: "fv", feature: "modulo_fotovoltaico_attivo" },
 };
+/** Le aree che usano il preventivatore Ristrutturazioni con interventi propri: il codice dell'intervento
+ * comincia con quello dell'area («scavi-sbancamento» → «scavi»). Qui `src/` non si può importare: la prova
+ * `whatsappQuoteModels.test.ts` confronta ogni area e ogni intervento col catalogo dell'app. */
+const AREE_COL_PREFISSO = [
+  "sport", "costruzioni", "scavi", "industria", "metallo", "legno", "strade", "risanamento", "condomini", "strutture",
+  "ponteggi", "antincendio", "ascensori", "falegnameria", "pulizie", "studi", "trasporti", "subappalti", "florovivaismo",
+  "verde-ciclico", "noli", "igiene", "spurghi", "recupero", "bonifiche", "terra", "stabili", "impianti-fabbrica", "urgenze",
+  "rurale", "memoriali", "segnaletica", "urbano", "officina", "interni-legno", "tecnici",
+];
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 export function publishedModel(value: unknown, companyId: string, modelId: string): {
   revision: string; template: Record<string, unknown>;
@@ -41,6 +50,7 @@ export function modelWorkflowCapabilities(module: string, modelId: string) {
     if (["tinteggiatura-interna", "carta-da-parati", "cartongesso", "controsoffitti", "decorativi", "umidita", "acustica"].includes(modelId)) area = "pareti-soffitti";
     if (["pergola-bioclimatica", "pergola-telo", "tende-sole", "vetrate", "carport"].includes(modelId)) area = "pergole";
     if (["cappotto", "rifacimento", "balconi", "tinteggiatura", "interno", "riparazioni", "ventilata", "pietra", "pulizia"].includes(modelId)) area = "facciate";
+    area = AREE_COL_PREFISSO.find((id) => modelId.startsWith(`${id}-`)) ?? area;
   }
   if (module === "pavimenti" && ["giardino", "verde", "irrigazione", "recinzioni"].includes(modelId)) area = "giardini";
   return {
