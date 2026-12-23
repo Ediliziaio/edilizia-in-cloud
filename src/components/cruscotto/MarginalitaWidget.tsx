@@ -8,6 +8,7 @@ import type { MarginiCantieri } from "@/lib/cruscotto/marginiCantieri";
 import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { tonoDellaFascia, tonoMargine } from "@/lib/cruscottoMargine";
 import type { FasciaMargine } from "@/lib/kpi/definizioniComuni";
+import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { cn } from "@/lib/utils";
 
 /**
@@ -37,7 +38,7 @@ export function MarginalitaWidget({ margini, attesa, errore, onRiprova }: {
       icona={Percent}
       tinta={TINTA_DI.margine}
       titolo={t("Margine per commessa")}
-      nota={t("ultimi 12 mesi, dal peggiore")}
+      nota={<span title={t(TITOLO_CONTRATTO_MENO_COSTI)}>{t("Contratto − costi")} · {t("ultimi 12 mesi, dal peggiore")}</span>}
       azione={<ApriPagina to="/azienda/ordini?tab=marginalita">{t("Vedi tutte")}</ApriPagina>}
     >
       {attesa ? (

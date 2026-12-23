@@ -108,7 +108,7 @@ describe("Punto di pareggio, gli anni passati", () => {
 
   it("ogni anno si confronta col suo pareggio, e dove non si può calcolare lo dice", () => {
     stato.margine = {
-      isLoading: false, avgMarginPercent: 40, statoPareggio: "calcolabile", fixedCosts: [{ category: "Affitto", amount: 20_000 }], salariesMonthly: 0,
+      isLoading: false, avgMarginPercent: 40, statoPareggio: "calcolabile", fixedCosts: [{ category: "Affitto", amount: 20_000 }], personale: { lordo: 0, vociEscluse: 0, quotaNelleCommesse: 0, residuo: 0 },
       totalFixedCostsMonthly: 20_000, breakEvenRevenue: 50_000, breakEvenAnnual: 600_000, breakEvenMonthOfYear: 9, currentMonthlyRevenue: 70_000, breakEvenDelta: 20_000,
     };
     stato.storico = [anno(2024, 300_000, null, 13), anno(2025, 500_000, 700_000, 13), anno(2026, 840_000, 600_000, 9)];

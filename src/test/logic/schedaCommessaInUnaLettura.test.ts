@@ -149,7 +149,7 @@ describe("la migrazione e la pagina", () => {
     expect(pagina).toContain("useFattureByOrdine(schedaPronta && !incassiRiservati ? id : undefined)");
     expect(pagina).toContain("usePianoRateVerificato(companyId, id, schedaPronta && !incassiRiservati)");
     expect(pagina).toMatch(/const avvisoQuoteFatture = incassiRiservati \? <p role="status"/);
-    expect(pagina).toContain(": incassiRiservati ? null : !incassiAffidabili ? avvisoQuoteFatture : inAppalto ?");
+    expect(pagina).toContain(": incassiRiservati ? null : !incassiAffidabili ? (avvisoQuoteFatture === vistaInCaricamento ? numeriInCaricamento(activeTab !== \"panoramica\") : avvisoQuoteFatture) : inAppalto ?");
   });
 
   // Il contratto arriva vuoto e le varianti no: «Saldo di 3.904,00 € era previsto il…» era la sola variante con l'IVA.

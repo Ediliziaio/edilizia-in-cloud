@@ -84,8 +84,8 @@ describe("Margine di sicurezza", () => {
     expect(hook).not.toContain("conVendutoMensile: false");
     // Finché le date di vendita non sono lette la media non c'è: non si mostra quella provvisoria.
     const margini = readFileSync("src/hooks/useMarginData.ts", "utf8");
-    expect(margini).toMatch(/const isLoading = .*loadingGiorni/);
-    expect(margini).toMatch(/const isError = .*errGiorni/);
+    expect(margini).toMatch(/const isLoading =[^;]*loadingGiorni/);
+    expect(margini).toMatch(/const isError =[^;]*errGiorni/);
   });
 
   it("il lavoro in portafoglio si misura sullo stesso ritmo", () => {

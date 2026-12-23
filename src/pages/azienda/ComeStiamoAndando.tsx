@@ -94,7 +94,7 @@ export function numeriInCima({ t, dati, periodo, scaduto, margini, conAcquisito,
           tono: margine === null ? "neutro" as const : margine < 0 ? "male" as const : minimo > 0 && margine < minimo ? "attenzione" as const : "neutro" as const,
           nota: margine === null
             ? t("Servono i costi delle commesse")
-            : `${t("Ultimi 12 mesi")} · ${t("su {n} di {totale} commesse", { n: margini.dati?.contate ?? 0, totale: margini.dati?.conValore ?? 0 })}`,
+            : `${t("Contratto − costi")} · ${t("Ultimi 12 mesi")} · ${t("su {n} di {totale} commesse", { n: margini.dati?.contate ?? 0, totale: margini.dati?.conValore ?? 0 })}`,
         })}
       />
     ),
