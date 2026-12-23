@@ -2,6 +2,7 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CampoDecimale } from "@/components/ui/campo-decimale";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { battiTasti, NUMERI_BATTUTI, riscrivi } from "@/test/helpers/battiTasti";
 
 /**
@@ -29,6 +30,26 @@ function Prova({ iniziale = null, onCommit = () => {}, traduci = (n) => n }: {
   );
 }
 const campo = () => screen.getByLabelText("Misura") as HTMLInputElement;
+
+/**
+ * Chi tiene solo il numero (la griglia del listino, le righe di un'analisi) segna con `NaN` quello che non
+ * si legge: così basta guardare i numeri per sapere se si può salvare.
+ */
+function ProvaConNaN({ iniziale = null, onCommit = () => {} }: { iniziale?: number | null; onCommit?: (n: number | null) => void }) {
+  const [valore, setValore] = useState(iniziale);
+  const [montato, setMontato] = useState(true);
+  return (
+    <>
+      {montato && (
+        <CampoDecimale aria-label="Misura" value={valore} leggi={numeroScritto}
+          onCommit={(n, illeggibile) => { const scritto = illeggibile ? Number.NaN : n; setValore(scritto); onCommit(scritto); }} />
+      )}
+      <button type="button" disabled={Number.isNaN(valore)}>Salva</button>
+      <button type="button" onClick={() => setValore(null)}>Svuota</button>
+      <button type="button" onClick={() => setMontato((m) => !m)}>Cambia scheda</button>
+    </>
+  );
+}
 
 describe("CampoDecimale", () => {
   it.each([...NUMERI_BATTUTI, ["12.5", 12.5], ["1.234.567", 1234567]] as Array<[string, number]>)(
@@ -110,5 +131,61 @@ describe("CampoDecimale", () => {
     render(<Prova traduci={(n) => Math.min(80, n ?? 0)} />);
     battiTasti(campo(), "95");
     expect(campo()).toHaveValue("80");
+  });
+
+  it("dove il campo parte da 0, «1.250» battuto dopo lo zero vale 1250", () => {
+    const onCommit = vi.fn<Commit>();
+    render(<Prova iniziale={0} onCommit={onCommit} />);
+    battiTasti(campo(), "1.250");
+    expect(onCommit).toHaveBeenLastCalledWith(1250, false);
+    fireEvent.blur(campo());
+    expect(campo()).toHaveValue("1250");
+  });
+});
+
+describe("CampoDecimale, dove il numero illeggibile è NaN", () => {
+  const salva = () => screen.getByRole("button", { name: "Salva" });
+
+  it("il testo resta nel campo col motivo, anche uscendo, e chi salva lo vede dal numero", () => {
+    render(<ProvaConNaN iniziale={12} />);
+    riscrivi(campo(), "12o");
+    fireEvent.blur(campo());
+    expect(campo()).toHaveValue("12o");
+    expect(screen.getByRole("alert")).toHaveTextContent("Numero non valido");
+    expect(salva()).toBeDisabled();
+
+    riscrivi(campo(), "12,5");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(salva()).toBeEnabled();
+  });
+
+  it("svuotando il valore da fuori sparisce anche il testo che non si leggeva", () => {
+    render(<ProvaConNaN />);
+    battiTasti(campo(), "12o");
+    fireEvent.click(screen.getByRole("button", { name: "Svuota" }));
+    expect(campo()).toHaveValue("");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(salva()).toBeEnabled();
+  });
+
+  it("tornando alla scheda il testo non c'è più, ma il campo dice ancora che lì manca un numero", () => {
+    render(<ProvaConNaN />);
+    battiTasti(campo(), "12o");
+    fireEvent.click(screen.getByRole("button", { name: "Cambia scheda" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cambia scheda" }));
+    expect(campo()).toHaveValue("");
+    expect(screen.getByRole("alert")).toHaveTextContent("Numero non valido");
+    expect(salva()).toBeDisabled();
+    battiTasti(campo(), "7");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(salva()).toBeEnabled();
+  });
+
+  it("con un lettore senza segno un negativo non è un prezzo", () => {
+    const onCommit = vi.fn();
+    render(<ProvaConNaN onCommit={onCommit} />);
+    battiTasti(campo(), "-5");
+    expect(onCommit).toHaveBeenLastCalledWith(Number.NaN);
+    expect(screen.getByRole("alert")).toHaveTextContent("Numero non valido");
   });
 });

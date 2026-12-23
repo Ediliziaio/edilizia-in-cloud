@@ -9,6 +9,7 @@ import {
 } from "@/hooks/useMovimentiCassa";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -49,10 +50,12 @@ import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { OperationalKpiCard } from "@/components/orders/OperationalKpiCard";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { METODI_INCASSO } from "@/lib/fatturazione/incassi";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { BonificoParlanteFields } from "@/components/fatturazione/BonificoParlanteFields";
 import {
+  importiBonifico,
   validaBonifico,
   nuovoBonificoForm,
 } from "@/lib/fatturazione/bonificiParlanti";
@@ -151,17 +154,16 @@ export default function RegistroIncassi({
   const [formRiferimento, setFormRiferimento] = useState("");
   const [formNote, setFormNote] = useState("");
   const [bonifico, setBonifico] = useState(nuovoBonificoForm);
+  const importo = numeroScritto(formImporto);
   const parlante = formMetodo === "bonifico_parlante";
   const resetConferma = () => setBonifico((b) => ({ ...b, confermato: false }));
   const bonificoError = parlante
     ? validaBonifico({
         ...bonifico,
-        lordo: Number(formImporto),
+        ...importiBonifico(bonifico),
+        lordo: importo ?? NaN,
         data: format(formData, "yyyy-MM-dd"),
         riferimento: formRiferimento,
-        ritenuta: bonifico.ritenuta ? Number(bonifico.ritenuta) : NaN,
-        netto: bonifico.netto ? Number(bonifico.netto) : NaN,
-        commissioni: Number(bonifico.commissioni),
       })
     : null;
 
@@ -175,7 +177,7 @@ export default function RegistroIncassi({
     resetConferma();
     const inv = unpaidInvoices.find((d) => d.id === id);
     if (inv)
-      setFormImporto((inv.totale_da_pagare - inv.importo_pagato).toFixed(2));
+      setFormImporto((inv.totale_da_pagare - inv.importo_pagato).toFixed(2).replace(".", ","));
   };
 
   const handleSubmit = () => {
@@ -183,12 +185,12 @@ export default function RegistroIncassi({
       toast.error(t("Seleziona una fattura e inserisci l'importo"));
       return;
     }
-    const parsedImporto = Number(formImporto);
-    if (!Number.isFinite(parsedImporto) || parsedImporto <= 0) {
+    // Vuoto, zero o un testo che non si legge.
+    if (!importo) {
       toast.error(t("Inserisci un importo valido maggiore di zero"));
       return;
     }
-    if (selectedInvoice && parsedImporto > maxImporto + 0.005) {
+    if (selectedInvoice && importo > maxImporto + 0.005) {
       toast.error(t("L'importo supera il residuo della fattura"), {
         description: t("Residuo disponibile: {maxImporto}", { maxImporto: formatCurrency(maxImporto) }),
       });
@@ -201,7 +203,7 @@ export default function RegistroIncassi({
     createMovimento.mutate(
       {
         documento_id: formDocId,
-        importo: parsedImporto,
+        importo,
         metodo: formMetodo,
         data_movimento: format(formData, "yyyy-MM-dd"),
         riferimento: formRiferimento || undefined,
@@ -209,9 +211,7 @@ export default function RegistroIncassi({
         bonifico: parlante
           ? {
               ...bonifico,
-              ritenuta: Number(bonifico.ritenuta),
-              netto: Number(bonifico.netto),
-              commissioni: Number(bonifico.commissioni),
+              ...importiBonifico(bonifico),
             }
           : undefined,
       },
@@ -335,26 +335,24 @@ export default function RegistroIncassi({
                 </div>
 
                 <div>
-                  <Label className="text-sm">
+                  <Label htmlFor="incasso-importo" className="text-sm">
                     {parlante ? t("Lordo pagato dal cliente €") : t("Importo €")}
                   </Label>
-                  <Input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    value={formImporto}
-                    onChange={(e) => {
-                      setFormImporto(e.target.value);
+                  <CampoNumeroIT
+                    id="incasso-importo"
+                    testo={formImporto}
+                    onTesto={(testo) => {
+                      setFormImporto(testo);
                       resetConferma();
                     }}
                   />
-                  {formImporto && parseFloat(formImporto) < maxImporto && (
+                  {importo !== null && importo < maxImporto && (
                     <p className="text-xs text-amber-600 mt-1 max-sm:text-[11px]">
                       <span className="max-sm:hidden">
                         {t("Incasso parziale — residuo:")}{" "}
                       </span>
                       <span className="sm:hidden">{t("Residuo")} </span>
-                      {formatCurrency(maxImporto - parseFloat(formImporto))}
+                      {formatCurrency(maxImporto - importo)}
                     </p>
                   )}
                 </div>
@@ -432,7 +430,7 @@ export default function RegistroIncassi({
 
                 {parlante && (
                   <BonificoParlanteFields
-                    lordo={Number(formImporto)}
+                    lordo={importo || 0}
                     data={format(formData, "yyyy-MM-dd")}
                     riferimento={formRiferimento}
                     value={bonifico}

@@ -17,7 +17,7 @@ it("chiede la banca effettiva e salva il conto scelto con la sua identità e il 
   const confirm=vi.fn();
   render(<QueryClientProvider client={new QueryClient()}><NewEntryDialog open onOpenChange={vi.fn()} onConfirm={confirm} isPending={false}/></QueryClientProvider>);
   fireEvent.change(screen.getByLabelText("Descrizione"),{target:{value:"Pagamento con Banca Beta"}});
-  fireEvent.change(screen.getByRole("spinbutton"),{target:{value:"123"}});
+  fireEvent.change(screen.getByRole("textbox",{name:"Importo"}),{target:{value:"123"}});
   expect(screen.getByText("Scegli il conto bancario effettivo.")).toBeTruthy();
   expect(screen.getByRole("button",{name:"Registra"})).toBeDisabled();
   fireEvent.keyDown(screen.getByLabelText("Conto",{exact:true}),{key:"ArrowDown"});

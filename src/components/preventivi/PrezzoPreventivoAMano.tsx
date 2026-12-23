@@ -12,10 +12,12 @@
  * Prezzo e margini → «Prezzo del preventivo»), e resta visibile su un preventivo che ha già un prezzo scritto,
  * così lo si può togliere anche dopo che l'opzione è stata spenta.
  */
-import { Input } from "@/components/ui/input";
+import { useState } from "react";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Label } from "@/components/ui/label";
 import { formatCurrency } from "@/lib/formatters";
 import { usePrezzoFinaleAMano } from "@/hooks/usePrezzoFinaleAMano";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { prezzoDaTesto } from "@/lib/preventivi/prezzoAMano";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -32,6 +34,22 @@ interface Props {
   showDisabledHint?: boolean;
   /** Il modello lo chiede comunque (Conto Termico: il prezzo si scrive a mano). */
   sempre?: boolean;
+}
+
+/** Il testo resta com'è finché si scrive. Se non si legge resta anche uscendo, e il prezzo di prima non cambia. */
+function CampoPrezzo({ id, salvato, placeholder, onCommit }: { id: string; salvato: number | null | undefined; placeholder: string; onCommit: Props["onCommit"] }) {
+  const [testo, setTesto] = useState(() => testoDelNumero(salvato));
+  return (
+    <CampoNumeroIT
+      id={id}
+      testo={testo}
+      onTesto={setTesto}
+      placeholder={placeholder}
+      onBlur={() => { if (!Number.isNaN(numeroScritto(testo))) onCommit(prezzoDaTesto(testo)); }}
+      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+      className="mt-1 h-8 bg-white text-sm tabular-nums"
+    />
+  );
 }
 
 export function PrezzoPreventivoAMano({ id, companyId, value, sommaVoci, onCommit, showDisabledHint = false, sempre = false }: Props) {
@@ -56,21 +74,13 @@ export function PrezzoPreventivoAMano({ id, companyId, value, sommaVoci, onCommi
       <Label htmlFor={id} className="text-xs font-semibold text-orange-900">
         {t("Prezzo manuale dell'offerta (IVA esclusa)")}
       </Label>
-      <Input
+      <CampoPrezzo
         id={id}
-        type="number"
-        min={0}
-        step={0.01}
-        inputMode="decimal"
         // Col key il campo riparte dal valore salvato, anche quando lo si toglie.
         key={`${id}-${value ?? ""}`}
-        defaultValue={value ?? ""}
+        salvato={value}
         placeholder={sommaVoci > 0 ? t("Somma delle righe: {importo}", { importo: formatCurrency(sommaVoci) }) : t("Scrivi il prezzo")}
-        onBlur={(e) => onCommit(prezzoDaTesto(e.target.value))}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        }}
-        className="mt-1 h-8 bg-white text-sm tabular-nums"
+        onCommit={onCommit}
       />
       {/* Telefono: resta solo «Torna alla somma delle righe», la spiegazione è da scrivania. */}
       <p className={`mt-1 text-xs leading-snug text-orange-900/80 ${scritto ? "" : "max-sm:hidden"}`}>

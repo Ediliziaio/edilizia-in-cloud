@@ -5,14 +5,11 @@
  * company_costs con order_id: v_ordine_marginalita lo conta come costo diretto,
  * con l'imponibile, come i costi registrati da Economia → Costi.
  */
+import { parseDecimalITStrict as leggiImporto } from "@/lib/parseDecimalIT";
 import { calculateNetFromGross } from "@/lib/vatUtils";
 
-/** «350», «350,50», «1.250,00»: come li scrive chi li legge su una ricevuta. */
-export function leggiImporto(valore: string): number {
-  const t = String(valore ?? "").trim();
-  if (!t) return Number.NaN;
-  return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
-}
+/** «350», «350,50», «1.250», «1.250,00»: come li scrive chi li legge su una ricevuta. */
+export { leggiImporto };
 
 /** Di che tipo è il costo: decide in quale gruppo compare in Fatture e costi (commessa_quadro_pagamenti). */
 export type TipoCosto = "altro" | "noleggio" | "professionista";

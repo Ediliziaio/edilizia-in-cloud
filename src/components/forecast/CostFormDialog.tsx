@@ -14,6 +14,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -279,8 +280,8 @@ export function CostFormDialog({
                 </Select>
               </div>
               <div>
-                <Label>{t("Importo (€) *")}</Label>
-                <Input type="number" inputMode="decimal" step="0.01" value={formData.amount} onChange={(e) => setFormData({ ...formData, amount: e.target.value })} placeholder="0.00" />
+                <Label htmlFor="costo-azienda-importo">{t("Importo (€) *")}</Label>
+                <CampoNumeroIT id="costo-azienda-importo" testo={formData.amount} onTesto={(amount) => setFormData({ ...formData, amount })} placeholder="0,00" />
               </div>
             </div>
             <div className="flex items-center gap-3">

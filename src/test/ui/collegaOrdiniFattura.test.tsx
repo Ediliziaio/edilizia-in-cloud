@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CollegaOrdineFatturaDialog } from "@/components/fatturazione/CollegaOrdineFatturaDialog";
+import { IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 // Una fattura cumulativa da 3.000 € di imponibile per due ordini dello stesso fornitore.
 const DATI: Record<string, unknown[]> = {
@@ -109,5 +110,31 @@ describe("Collegare una fattura a più ordini", () => {
       { purchase_order_id: "a", importo: 1000 },
       { purchase_order_id: "b", importo: 1800 },
     ]));
+  });
+});
+
+// Un tasto alla volta (23/12/2026): «1.250» metteva 1,25 € sull'ordine e tutto il resto a costo generale.
+describe("La quota scritta a mano", () => {
+  const dueOrdini = async () => {
+    const onScelto = disegna();
+    await screen.findByText("ODA-2026-001");
+    screen.getAllByRole("checkbox").forEach((casella) => fireEvent.click(casella));
+    return { onScelto, quota: screen.getByLabelText("Quota per ODA-2026-002") };
+  };
+
+  it.each(IMPORTI_BATTUTI)("«%s» collega %s", async (scritto, letto) => {
+    const { onScelto, quota } = await dueOrdini();
+    riscrivi(quota, scritto);
+    expect(quota).toHaveValue(scritto);
+    fireEvent.click(screen.getByRole("button", { name: "Dividi tra 2 ordini" }));
+    expect(onScelto).toHaveBeenCalledWith(expect.arrayContaining([{ purchase_order_id: "b", importo: letto }]));
+  });
+
+  it("«12o» resta nel campo col motivo e non si collega", async () => {
+    const { quota } = await dueOrdini();
+    riscrivi(quota, "12o");
+    expect(quota).toHaveValue("12o");
+    expect(quota).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "Dividi tra 2 ordini" })).toBeDisabled();
   });
 });

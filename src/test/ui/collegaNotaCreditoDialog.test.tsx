@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 const rpc = vi.fn();
 let candidate: unknown[] = [];
@@ -59,9 +60,9 @@ const chiede = (irrisolti: IrrisoltoFinto[]): EsitoFinto =>
 const vuoto = (): EsitoFinto =>
   ({ certezza: "nessuna", proposte: [], irrisolti: [], importo_nota: 61, collegata: false, non_assegnato: 61 });
 
-const apri = () => render(
+const apri = (della = nota) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <CollegaNotaCreditoDialog nota={nota} onChiudi={() => undefined} />
+    <CollegaNotaCreditoDialog nota={della} onChiudi={() => undefined} />
   </QueryClientProvider>,
 );
 const conferma = (nome = "Collega e riduci il debito") => screen.findByRole("button", { name: nome });
@@ -162,5 +163,35 @@ describe("collegare una nota di credito", () => {
     apri();
     fireEvent.click(await screen.findByRole("button", { name: "Togli il collegamento" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("nota_credito_scollega", { p_nota: "n1" }));
+  });
+});
+
+// Un tasto alla volta (23/12/2026): «1.250» stornava 1,25 €, e il debito verso il fornitore restava com'era.
+describe("L'importo da stornare scritto a mano", () => {
+  const grande = { ...nota, totale_documento: -3000, imponibile_totale: -2459.02, iva_totale: -540.98 };
+  const importo = (numero: string) => screen.findByLabelText<HTMLInputElement>(`Importo da stornare sulla fattura ${numero}`);
+  const apriESpunta = async () => {
+    candidate = [f("a", "12", 2000), f("b", "13", 2000)];
+    apri(grande);
+    fireEvent.click(await spunta("12"));
+    return importo("12");
+  };
+
+  it.each(IMPORTI_BATTUTI)("«%s» storna %s", async (scritto, letto) => {
+    const campo = await apriESpunta();
+    riscrivi(campo, scritto);
+    expect(campo).toHaveValue(scritto);
+    fireEvent.click(await conferma("Riduci il debito"));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("nota_credito_collega", { p_nota: "n1", p_quote: [{ fattura_id: "a", importo: letto }] }));
+  });
+
+  it("«12o» resta nel campo col motivo, non si collega e la fattura dopo ha un importo vero", async () => {
+    const campo = await apriESpunta();
+    riscrivi(campo, "12o");
+    expect(campo).toHaveValue("12o");
+    expect(campo).toHaveAttribute("aria-invalid", "true");
+    expect(await conferma("Riduci il debito")).toBeDisabled();
+    fireEvent.click(await spunta("13"));
+    expect(await importo("13")).toHaveValue("2000");
   });
 });

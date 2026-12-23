@@ -7,6 +7,7 @@ vi.mock("@/hooks/usePianoRateVerificato",()=>({usePianoRateVerificato:()=>({isSu
 import { CreaFatturaDialog } from "@/components/orders/CreaFatturaDialog";
 import type { Installment } from "@/lib/orderUtils";
 import { queryKeys } from "@/lib/queryKeys";
+import { IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 type Righe = Array<Record<string, unknown>>;
 const mocks = vi.hoisted(() => ({
@@ -462,4 +463,108 @@ it.each([['errore',true],['in_caricamento',false]] as const)('con le rate «%s»
  expect(screen.getByRole('button',{name:/Crea fattura ·/})).toBeDisabled();
  if(avvisa) expect(await screen.findByRole('alert')).toHaveTextContent('Il piano rate è da verificare');
  else expect(screen.queryByRole('alert')).toBeNull();
+});
+
+// Battuti un tasto alla volta (23/12/2026): «1.250» faceva una riga da 1,25 €, e «12o» toglieva la riga dalla
+// fattura senza dirlo.
+describe("Crea fattura: i numeri scritti a mano", () => {
+  /** Per etichetta, o per id quando la stessa etichetta sta anche sulle righe. */
+  const campo = (nome: string | RegExp) => typeof nome === "string" && nome.startsWith("#")
+    ? document.querySelector<HTMLInputElement>(nome)! : screen.getByLabelText<HTMLInputElement>(nome);
+  const dalleFasi = async () => { apri([], null, undefined, undefined, undefined, 40000); await apriFasi(); };
+  const dalleVoci = async () => { await dalleFasi(); fireEvent.click(await screen.findByRole("button", { name: /2 voci del computo/ })); };
+  const daUnImporto = async () => {
+    apri([{ id: "r1", position: 1, type: "deposit", label: "Acconto 30%", amount: 9900, is_paid: false }] as unknown as Installment[]);
+    fireEvent.click(await screen.findByRole("button", { name: "Un importo", pressed: true }));
+  };
+  const dagliArticoli = async () => {
+    mocks.tabelle.order_work_phases = [];
+    mocks.tabelle.order_items = [{ id: "a1", name: "Finestra", description: null, quantity: 1, unita_misura: "pz", unit_price: 1000, vat_rate: 10, discount_percent: 0, position: 0 }];
+    apri();
+    fireEvent.click(await screen.findByRole("button", { name: "Articoli" }));
+  };
+  const conLaTrattenuta = async () => { apri(); fireEvent.click(await screen.findByLabelText(/^Trattenuta a garanzia/)); };
+  const documento = () => mocks.crea.mock.calls[0]?.[0];
+  const riga = (id: string) => (documento()?.righe as Righe | undefined)?.find((r) => r.id === id);
+
+  it.each(IMPORTI_BATTUTI)("prezzo della riga: «%s» vale %s", async (scritto, letto) => {
+    apri();
+    await screen.findByLabelText("Prezzo senza IVA");
+    riscrivi(campo("Prezzo senza IVA"), scritto);
+    expect(campo("Prezzo senza IVA")).toHaveValue(scritto);
+    await creaFattura();
+    expect(riga("fase:f1")?.prezzo_unitario).toBe(letto);
+  });
+
+  const CAMPI: Array<[nome: string, campo: string | RegExp, apri: () => Promise<void>, scritto: string, salvato: () => unknown, letto: unknown]> = [
+    ["quantità della riga", "Quantità", async () => { apri(); await screen.findByLabelText("Quantità"); }, "1.250", () => riga("fase:f1")?.quantita, 1250],
+    ["IVA della riga", "Aliquota IVA", async () => { apri(); await screen.findByLabelText("Aliquota IVA"); }, "4", () => riga("fase:f1")?.aliquota_iva, "4"],
+    ["fase", "Importo da fatturare: Impianti", dalleFasi, "1.250", () => riga("fase:f2")?.prezzo_unitario, 1250],
+    ["voce del computo", "Importo da fatturare: Massetto", dalleVoci, "1.250", () => riga("fase:f1:voce:v1")?.prezzo_unitario, 1250],
+    ["fuori dalle fasi", "Importo da fatturare fuori dalle fasi", dalleFasi, "1.250", () => riga("fuori-fasi")?.prezzo_unitario, 1250],
+    ["importo IVA inclusa", "Importo IVA inclusa", daUnImporto, "1.250", () => documento()?.totale_documento, 1250],
+    ["percentuale del contratto", "% del contratto", daUnImporto, "12,5", () => documento()?.totale_documento, 4125],
+    ["IVA dell'importo", "#fatt-imp-iva", daUnImporto, "4", () => riga("importo-rata")?.aliquota_iva, "4"],
+    ["quota degli articoli", /^Quota/, dagliArticoli, "12,5", () => riga("a1")?.prezzo_unitario, 125],
+    ["percentuale trattenuta", /^Percentuale/, conLaTrattenuta, "2,5", () => (documento()?.righe as Righe | undefined)?.at(-1)?.prezzo_unitario, -300],
+    ["beni significativi", /^Valore dei beni significativi/, async () => { apri(); await screen.findByLabelText("Prezzo senza IVA"); }, "1.250",
+      () => /1\.250,00/.test(JSON.stringify(documento()?.causale)), true],
+  ];
+  describe.each(CAMPI)("%s", (_nome, etichetta, apriIlCampo, scritto, salvato, letto) => {
+    it(`«${scritto}» arriva in fattura`, async () => {
+      await apriIlCampo();
+      riscrivi(campo(etichetta), scritto);
+      expect(campo(etichetta)).toHaveValue(scritto);
+      await creaFattura();
+      expect(salvato()).toEqual(letto);
+    });
+
+    it("«12o» resta nel campo col motivo, anche uscendo, e la fattura non parte", async () => {
+      await apriIlCampo();
+      riscrivi(campo(etichetta), "12o");
+      fireEvent.blur(campo(etichetta));
+      expect(campo(etichetta)).toHaveValue("12o");
+      expect(campo(etichetta)).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByText("Numero non valido")).toBeInTheDocument();
+      await creaFattura();
+      expect(mocks.crea).not.toHaveBeenCalled();
+    });
+  });
+
+  it("quello che non si legge non si nasconde: il riquadro resta aperto finché non lo si corregge", async () => {
+    await daUnImporto();
+    riscrivi(campo("Importo IVA inclusa"), "12o");
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi riga" }));
+    fireEvent.click(screen.getByRole("button", { name: "Un importo" }));
+    expect(campo("Importo IVA inclusa")).toHaveValue("12o");
+    riscrivi(campo("Importo IVA inclusa"), "550");
+    expect(screen.queryByText("Numero non valido")).toBeNull();
+  });
+
+  it("senza rate il riquadro è già aperto, e la prima cifra non lo chiude mentre si scrive", async () => {
+    mocks.tabelle.order_work_phases = [];
+    apri();
+    await screen.findByLabelText("Importo IVA inclusa");
+    riscrivi(campo("Importo IVA inclusa"), "1.250");
+    expect(campo("Importo IVA inclusa")).toHaveValue("1.250");
+  });
+
+  it("un campo che non conta più non ferma la fattura", async () => {
+    await dalleFasi();
+    riscrivi(campo("Importo da fatturare: Impianti"), "12o");
+    fireEvent.click(screen.getByLabelText("In fattura: Impianti"));
+    await creaFattura();
+    expect(righeCreate().map((r) => r.id)).toEqual(["fase:f1"]);
+  });
+
+  it("uno sconto in negativo resta un prezzo valido", async () => {
+    apri();
+    await screen.findByLabelText("Prezzo senza IVA");
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi riga" }));
+    fireEvent.change(screen.getAllByLabelText("Descrizione della riga")[1], { target: { value: "Sconto" } });
+    riscrivi(screen.getAllByLabelText("Prezzo senza IVA")[1], "-1.250");
+    expect(screen.queryByText("Numero non valido")).toBeNull();
+    await creaFattura();
+    expect(righeCreate()[1].prezzo_unitario).toBe(-1250);
+  });
 });

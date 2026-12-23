@@ -1,6 +1,7 @@
 /**
  * Il campo di un numero scritto all'italiana: la colonna «Oggi» dell'avanzamento del giorno, le righe
- * del rendiconto giornaliero (22/12/2026) e, attraverso `CampoDecimale`, i preventivatori edili.
+ * del rendiconto giornaliero (22/12/2026), incassi, fatture, costi e listino (23/12/2026). Chi tiene il
+ * numero invece del testo usa `CampoDecimale`, che passa da qui.
  *
  * Mostra il TESTO com'è stato battuto, e chi lo usa ne ricava il numero con `leggi`. Nella griglia lo
  * stato teneva il numero e lo riscriveva a ogni tasto: la virgola appena battuta spariva, e «12,5» si
@@ -15,6 +16,9 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { numeroScritto } from "@/lib/parseDecimalIT";
 import { cn } from "@/lib/utils";
+
+/** Il riquadro di un importo col suo «€»: se il numero non si legge il motivo va a capo dentro, e il bordo diventa rosso. */
+export const CON_MOTIVO_SOTTO = "flex flex-wrap items-center has-[[aria-invalid=true]]:border-destructive [&>.campo-numero-motivo]:order-last [&>.campo-numero-motivo]:mb-1 [&>.campo-numero-motivo]:mt-0 [&>.campo-numero-motivo]:basis-full";
 
 interface Props extends Omit<ComponentProps<typeof Input>, "type" | "inputMode" | "value" | "onChange"> {
   testo: string;

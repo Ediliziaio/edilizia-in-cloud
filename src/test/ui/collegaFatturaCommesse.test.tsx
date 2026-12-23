@@ -23,6 +23,7 @@ vi.mock("@/components/warehouse/OrderSelectCombobox", () => ({
   ),
 }));
 import { CollegaFatturaCommesseDialog } from "@/components/fatturazione/CollegaFatturaCommesseDialog";
+import { battiTasti, IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 const fattura = { id: "f1", numero: "F1", fornitore: "Aluplast", imponibile: 1000, totale: 1220, companyCostId: "k1" };
 const mostra = (extra = {}, suImponibile = false) => render(<QueryClientProvider client={new QueryClient()}><CollegaFatturaCommesseDialog suImponibile={suImponibile} companyId="co" onChiudi={stato.chiudi} fattura={{ ...fattura, ...extra }} /></QueryClientProvider>);
@@ -276,4 +277,83 @@ it("riapre la riga unica su tre cantieri e mantiene tutti i riferimenti al salva
   expect(await screen.findByText(/La stessa voce/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"Salva"}));
   await waitFor(()=>expect(stato.rpc).toHaveBeenCalledWith("fattura_collega_commesse",expect.objectContaining({p_quote:quote})));
+});
+
+// Un tasto alla volta (23/12/2026): «1.250» metteva 1,25 € sulla prima commessa e tutto il resto sull'altra.
+describe("Importi e percentuali scritti a mano", () => {
+  const unaCommessa = async () => {
+    mostra({ imponibile: 5000, totale: 6100 }, true);
+    fireEvent.click(await screen.findByRole("button", { name: "Cerca la commessa…" }));
+  };
+  const dueCommesse = async (unita?: "Percentuali") => {
+    await unaCommessa();
+    fireEvent.click(screen.getByRole("button", { name: "Dividi su un’altra commessa" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Cerca la commessa…" })[1]);
+    if (unita) fireEvent.click(screen.getByRole("button", { name: unita }));
+  };
+  const conMagazzino = async () => {
+    await unaCommessa();
+    fireEvent.click(screen.getByRole("button", { name: "Una parte resta in magazzino" }));
+    return screen.getByLabelText("Importo che resta a magazzino");
+  };
+  /** Seleziona tutto e scrive sopra: svuotata, la casella del magazzino si toglie. */
+  const scriviSopra = (campo: HTMLElement, testo: string) => {
+    fireEvent.change(campo, { target: { value: testo[0] } });
+    battiTasti(campo, testo.slice(1));
+  };
+  const salvato = async (dati: Record<string, unknown>) => {
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(stato.rpc).toHaveBeenCalledWith("fattura_collega_commesse", expect.objectContaining(dati)));
+  };
+  const nonSiLegge = (campo: HTMLElement) => {
+    fireEvent.blur(campo);
+    expect(campo).toHaveValue("12o");
+    expect(campo).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Numero non valido")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salva" })).toBeDisabled();
+  };
+
+  it.each(IMPORTI_BATTUTI)("«%s» sulla prima commessa vale %s, il resto va sull'altra", async (scritto, letto) => {
+    await dueCommesse();
+    const campo = screen.getByLabelText("Importo della commessa 1");
+    riscrivi(campo, scritto);
+    expect(campo).toHaveValue(scritto);
+    await salvato({ p_quote: [{ order_id: "c1", importo: letto }, { order_id: "c2", importo: 5000 - letto }] });
+  });
+
+  it("«12,5» per cento è un ottavo", async () => {
+    await dueCommesse("Percentuali");
+    const campo = screen.getByLabelText("Percentuale della commessa 1");
+    riscrivi(campo, "12,5");
+    expect(campo).toHaveValue("12,5");
+    await salvato({ p_quote: [{ order_id: "c1", importo: 625 }, { order_id: "c2", importo: 4375 }] });
+  });
+
+  it("a magazzino «1.250» vale 1250", async () => {
+    scriviSopra(await conMagazzino(), "1.250");
+    riscrivi(screen.getByLabelText("Importo della commessa 1"), "3.750");
+    await salvato({ p_quote: [{ order_id: "c1", importo: 3750 }], p_magazzino: 1250 });
+  });
+
+  it("un importo che non si legge ferma il salvataggio, e nelle percentuali non diventa «NaN»", async () => {
+    await dueCommesse();
+    const campo = screen.getByLabelText("Importo della commessa 1");
+    riscrivi(campo, "12o");
+    nonSiLegge(campo);
+    fireEvent.click(screen.getByRole("button", { name: "Percentuali" }));
+    expect(screen.getByLabelText("Percentuale della commessa 1")).toHaveValue("");
+  });
+
+  it("una percentuale che non si legge resta lì, anche uscendo dal campo", async () => {
+    await dueCommesse("Percentuali");
+    const campo = screen.getByLabelText("Percentuale della commessa 1");
+    riscrivi(campo, "12o");
+    nonSiLegge(campo);
+  });
+
+  it("a magazzino un importo che non si legge non vale zero: ferma il salvataggio", async () => {
+    const campo = await conMagazzino();
+    scriviSopra(campo, "12o");
+    nonSiLegge(campo);
+  });
 });

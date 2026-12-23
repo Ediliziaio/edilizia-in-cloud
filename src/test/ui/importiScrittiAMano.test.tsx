@@ -1,11 +1,12 @@
 /**
  * Gli importi scritti a mano si leggono all'italiana (23/12/2026).
  *
- * Incassi, righe di proforma e DDT, bolle ricevute, canoni e prezzo del listino serramenti leggevano con
- * `Number(testo.replace(",", "."))`: «1.250» valeva 1,25 e «1.250,50» zero o niente, senza dirlo. Qui i
- * componenti sono quelli veri: si batte un tasto alla volta e si guarda cosa arriva a chi salva.
+ * Incassi, righe di proforma e DDT, bolle ricevute, canoni, prezzo del listino serramenti, costi, adempimenti
+ * e prezzo del preventivo leggevano con `Number(testo.replace(",", "."))` o con un campo `type="number"`:
+ * «1.250» valeva 1,25 e «1.250,50» zero o niente, senza dirlo. Qui i componenti sono quelli veri: si batte un
+ * tasto alla volta e si guarda cosa arriva a chi salva.
  */
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -14,7 +15,7 @@ import { articoloEsempio } from "@/lib/listino/esempiListino";
 import type { ContrattoManutenzione } from "@/lib/manutenzione/contratto";
 import type { DocumentoFiscale } from "@/types/fatturazione";
 import type { DDTRiga } from "@/hooks/useDDTRicezione";
-import { battiTasti, riscrivi } from "../helpers/battiTasti";
+import { battiTasti, IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 const m = vi.hoisted(() => ({
   incasso: vi.fn(), quote: vi.fn(),
@@ -22,22 +23,40 @@ const m = vi.hoisted(() => ({
   righe: [] as unknown[], rigaCorretta: vi.fn(), righeNuove: vi.fn(),
   contratto: vi.fn(), rinnovo: vi.fn(),
   famiglie: [] as unknown[], macro: [] as unknown[], nessuno: [] as unknown[],
+  costo: vi.fn(), costoAzienda: vi.fn(), inserito: vi.fn(), movimento: vi.fn(), prezzo: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
-  const lettura = { select: () => lettura, eq: () => lettura, order: () => Promise.resolve({ data: [], error: null }) };
+  const tabella = (nome: string) => {
+    const q: Record<string, unknown> = {};
+    for (const passo of ["select", "eq", "neq", "is", "in", "not", "or", "ilike", "gte", "lte", "order", "limit", "range"]) q[passo] = () => q;
+    q.insert = (riga: unknown) => { m.inserito(nome, riga); return q; };
+    q.single = () => Promise.resolve({ data: { id: "nuovo" }, error: null });
+    q.then = (avanti: (r: unknown) => unknown) => Promise.resolve({ data: m.nessuno, error: null }).then(avanti);
+    return q;
+  };
   return {
     supabase: {
       rpc: (nome: string, dati: unknown) => (nome === "quote_incasso_commesse_disponibili" ? m.quote() : m.incasso(dati)),
-      from: () => lettura,
+      from: tabella,
     },
   };
 });
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-1" }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true, solaLettura: false }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() } }));
-vi.mock("@/hooks/useDocumentiFiscali", () => ({ useCreateDocumento: () => ({ mutate: m.documento, isPending: false }) }));
+vi.mock("@/hooks/useDocumentiFiscali", () => ({
+  useCreateDocumento: () => ({ mutate: m.documento, isPending: false }),
+  useDocumentiFiscali: () => ({ data: { documenti: [fattura] } }),
+}));
+vi.mock("@/hooks/useMovimentiCassa", async (originale) => ({
+  ...(await originale<typeof import("@/hooks/useMovimentiCassa")>()),
+  useMovimentiCassa: () => ({ data: m.nessuno, isLoading: false }),
+  useCreateMovimento: () => ({ mutate: m.movimento, isPending: false }),
+  useDeleteMovimento: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@/hooks/usePrezzoFinaleAMano", () => ({ usePrezzoFinaleAMano: () => ({ data: true, isLoading: false, isError: false }) }));
 vi.mock("@/hooks/billing/useFatturaOrdineLink", () => ({ useLinkFatturaOrdine: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/hooks/useDDTRicezione", () => ({
   useDDTRighe: () => ({ data: m.righe, isLoading: false, isError: false, refetch: vi.fn() }),
@@ -76,6 +95,16 @@ import { DDTRigheCard } from "@/components/ddt/DDTRigheCard";
 import { ContrattoDialog } from "@/components/manutenzione/ContrattoDialog";
 import { RinnovaContrattoDialog } from "@/components/manutenzione/RinnovaContrattoDialog";
 import { ListinoPickerDialog } from "@/components/serramenti/ListinoPickerDialog";
+import { CostFormDialog } from "@/components/forecast/CostFormDialog";
+import { NuovoCostoDialog } from "@/components/orders/OrderCostiCommessa";
+import { PrezzoPreventivoAMano } from "@/components/preventivi/PrezzoPreventivoAMano";
+import AdempimentiFiscali from "@/components/scadenzario/AdempimentiFiscali";
+import { ALTRI_FILTRI_VUOTI, CampiAltriFiltriScadenzario } from "@/components/scadenzario/FiltriScadenzario";
+import { validateCostFormData, type CostFormData } from "@/hooks/useCompanyCostsMutations";
+import RegistroIncassi from "@/pages/azienda/fatturazione/RegistroIncassi";
+
+Element.prototype.scrollIntoView ??= () => {};
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 
 const monta = (contenuto: ReactElement) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
@@ -147,6 +176,34 @@ const prezzoAPezzo = async () => {
   return screen.findByLabelText(/Prezzo a pezzo/);
 };
 
+/** Il campo sotto un'etichetta che non gli è collegata. */
+const sotto = (etichetta: string) => screen.getByText(etichetta).closest("div")!.querySelector("input")!;
+const costoVuoto: CostFormData = {
+  name: "Affitto", cost_type: "fixed", amount: "", category: "", recurrence: "once", due_date: "2026-12-31", notes: "",
+  order_id: "none", supplier_id: "none", vat_rate: "22", is_gross: false, end_date: "", recurrence_auto: false,
+};
+const costoAziendale = (amount = "") => {
+  const Finestra = () => {
+    const [dati, setDati] = useState({ ...costoVuoto, amount });
+    return <CostFormDialog open onOpenChange={vi.fn()} formData={dati} setFormData={setDati} editingCost={null} suppliers={[]} orders={[]} dynamicCategories={[]} onSave={m.costoAzienda} isSaving={false} onClose={vi.fn()} />;
+  };
+  monta(<Finestra />);
+  return sotto("Importo (€) *");
+};
+const adempimento = async () => {
+  monta(<AdempimentiFiscali />);
+  fireEvent.click(await screen.findByRole("button", { name: "Aggiungi adempimento" }));
+  premi("Versamento IVA mensile");
+  return sotto("Importo stimato (€)");
+};
+const incassoDalRegistro = () => {
+  monta(<RegistroIncassi />);
+  premi(/^Registra Incasso/);
+  fireEvent.click(screen.getAllByRole("combobox")[0]);
+  fireEvent.click(screen.getByRole("option", { name: /FT-1/ }));
+  return sotto("Importo €");
+};
+
 interface Campo {
   nome: string;
   apri: () => HTMLElement | Promise<HTMLElement>;
@@ -172,10 +229,20 @@ const CAMPI: Campo[] = [
     conferma: () => premi("Rinnova"), salvato: () => m.rinnovo.mock.calls[0]?.[0].canone },
   { nome: "prezzo a pezzo del listino serramenti", apri: prezzoAPezzo,
     conferma: () => premi("Aggiungi al preventivo"), salvato: () => scelta.mock.calls[0]?.[0].prezzo_unitario, motivo: /Scrivi un importo valido/ },
+  { nome: "costo della commessa", apri: () => { monta(<NuovoCostoDialog orderId="o1" companyId="azienda-1" fasi={[]} iniziale={{ descrizione: "Tassa" }} onClose={vi.fn()} onSalvato={vi.fn()} onCreato={m.costo} />); return screen.getByLabelText("Importo (€) *"); },
+    conferma: () => premi("Aggiungi"), salvato: () => m.costo.mock.calls[0]?.[0].imponibile },
+  { nome: "costo dell'azienda", apri: () => costoAziendale(),
+    conferma: () => premi("Salva costo"), salvato: () => m.costoAzienda.mock.calls[0] && validateCostFormData(m.costoAzienda.mock.calls[0][0]).amount },
+  { nome: "adempimento fiscale", apri: adempimento,
+    conferma: () => premi("Aggiungi"), salvato: () => m.inserito.mock.calls[0]?.[1].importo_stimato },
+  { nome: "registro incassi", apri: incassoDalRegistro,
+    conferma: () => premi("Registra Incasso"), salvato: () => m.movimento.mock.calls[0]?.[0].importo },
+  { nome: "prezzo del preventivo a mano", apri: () => { monta(<PrezzoPreventivoAMano id="prezzo" companyId="azienda-1" value={null} sommaVoci={0} onCommit={m.prezzo} />); return screen.getByLabelText(/Prezzo manuale dell'offerta/); },
+    conferma: () => fireEvent.blur(screen.getByLabelText(/Prezzo manuale dell'offerta/)), salvato: () => m.prezzo.mock.calls[0]?.[0] },
 ];
 
 describe.each(CAMPI)("$nome", ({ apri, conferma, salvato, motivo = /Numero non valido/ }) => {
-  it.each([["12,5", 12.5], ["12.5", 12.5], ["0,05", 0.05], ["1.250", 1250], ["1.250,50", 1250.5]])("«%s» si salva %s", async (scritto, letto) => {
+  it.each(IMPORTI_BATTUTI)("«%s» si salva %s", async (scritto, letto) => {
     const campo = await apri();
     riscrivi(campo, scritto);
     expect(campo).toHaveValue(scritto);
@@ -186,11 +253,12 @@ describe.each(CAMPI)("$nome", ({ apri, conferma, salvato, motivo = /Numero non v
   it("«12o» resta nel campo col motivo e non si salva", async () => {
     const campo = await apri();
     riscrivi(campo, "12o");
+    fireEvent.blur(campo);
     expect(campo).toHaveValue("12o");
     expect(campo).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByText(motivo)).toBeInTheDocument();
     document.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
-      if (/^(Registra incasso|Aggiungi|Salva|Rinnova|Aggiungi al preventivo)$/.test(b.textContent ?? "") || b.querySelector("svg.lucide-check")) fireEvent.click(b);
+      if (/^(Registra incasso|Registra Incasso|Aggiungi|Salva|Salva costo|Rinnova|Aggiungi al preventivo)$/.test(b.textContent ?? "") || b.querySelector("svg.lucide-check")) fireEvent.click(b);
     });
     expect(salvato()).toBeUndefined();
   });
@@ -247,4 +315,79 @@ it("proforma: un'aliquota che non si legge ferma la riga, vuota resta quella del
   fireEvent.change(aliquota, { target: { value: "" } });
   await aggiungiECrea();
   await waitFor(() => expect(rigaProforma()).toMatchObject({ aliquota_iva: "22", quantita: 1, prezzo_unitario: 0 }));
+});
+
+it("costo dell'azienda: un importo salvato con tre decimali non diventa mille volte tanto", () => {
+  expect(costoAziendale("1,234")).toHaveValue("1,234");
+  premi("Salva costo");
+  expect(validateCostFormData(m.costoAzienda.mock.calls[0][0]).amount).toBe(1.234);
+});
+
+describe("prezzo del preventivo a mano", () => {
+  const prezzo = (value: number | null) => {
+    monta(<PrezzoPreventivoAMano id="prezzo" companyId="azienda-1" value={value} sommaVoci={0} onCommit={m.prezzo} />);
+    return screen.getByLabelText(/Prezzo manuale dell'offerta/);
+  };
+
+  it("quello già scritto si rivede con la virgola", () => expect(prezzo(1000.5)).toHaveValue("1000,5"));
+
+  it("un testo che non si legge non cancella il prezzo di prima", () => {
+    const campo = prezzo(15000);
+    riscrivi(campo, "15.00o");
+    fireEvent.keyDown(campo, { key: "Enter" });
+    fireEvent.blur(campo);
+    expect(m.prezzo).not.toHaveBeenCalled();
+    expect(campo).toHaveValue("15.00o");
+  });
+
+  it("svuotarlo torna alla somma delle righe", () => {
+    const campo = prezzo(15000);
+    riscrivi(campo, "");
+    fireEvent.blur(campo);
+    expect(m.prezzo).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("registro incassi", () => {
+  it("il residuo proposto è scritto all'italiana, e il parziale dice quanto resta", () => {
+    const campo = incassoDalRegistro();
+    expect(campo).toHaveValue("3000,00");
+    riscrivi(campo, "1.250");
+    expect(screen.getByText(/Incasso parziale/).parentElement).toHaveTextContent(/1\.?750,00/);
+  });
+
+  it("bonifico parlante: lordo, ritenuta, commissioni e netto si leggono tutti allo stesso modo", async () => {
+    const lordo = incassoDalRegistro();
+    fireEvent.click(screen.getAllByRole("combobox")[1]);
+    fireEvent.click(screen.getByRole("option", { name: /Bonifico parlante/ }));
+    riscrivi(lordo, "1.250,50");
+    riscrivi(sotto("Riferimento (CRO, n. assegno...)"), "TRN-12345");
+    riscrivi(screen.getByLabelText("Banca accreditante"), "Banca prova");
+    riscrivi(screen.getByLabelText("Ritenuta effettiva €"), "112,75");
+    riscrivi(screen.getByLabelText("Commissioni trattenute €"), "1,5");
+    riscrivi(screen.getByLabelText("Accredito netto effettivo €"), "1.136,25");
+    fireEvent.click(screen.getByRole("checkbox"));
+    premi("Registra Incasso");
+    expect(m.movimento).toHaveBeenCalledWith(expect.objectContaining({
+      importo: 1250.5, metodo: "bonifico_parlante", bonifico: expect.objectContaining({ ritenuta: 112.75, commissioni: 1.5, netto: 1136.25 }),
+    }), expect.anything());
+  });
+
+  it.each(["Ritenuta effettiva €", "Commissioni trattenute €", "Accredito netto effettivo €"])("bonifico parlante, %s: «12o» si vede sul campo e non si registra", (nome) => {
+    incassoDalRegistro();
+    fireEvent.click(screen.getAllByRole("combobox")[1]);
+    fireEvent.click(screen.getByRole("option", { name: /Bonifico parlante/ }));
+    premi("Usa come proposta");
+    riscrivi(screen.getByLabelText(nome), "12o");
+    expect(screen.getByLabelText(nome)).toHaveValue("12o");
+    expect(screen.getByLabelText(nome)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("checkbox")).toBeDisabled();
+    expect(bottone("Registra Incasso")).toBeDisabled();
+  });
+});
+
+it("filtri dello Scadenzario: un importo che non si legge si vede sul campo", () => {
+  monta(<CampiAltriFiltriScadenzario compatto={false} cambia={vi.fn()} valore={{ ...ALTRI_FILTRI_VUOTI, periodo: "", dal: "", al: "", metodo: "", fornitore: null, commessa: null, importoMin: "12o", importoMax: "1.250" }} />);
+  expect(screen.getByLabelText("Importo da (€)")).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByLabelText("Importo fino a (€)")).not.toHaveAttribute("aria-invalid");
 });
