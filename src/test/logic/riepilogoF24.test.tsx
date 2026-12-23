@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { descrizioneRiga, gruppiF24, verificaRigheF24, type RigaF24 } from "@/lib/paghe/riepilogoF24";
+import { descrizioneRiga, gruppiF24, righeDelleBuste, verificaRigheF24, type RigaF24 } from "@/lib/paghe/riepilogoF24";
 import { RiepilogoF24PDF } from "@/components/personale/RiepilogoF24PDF";
+import regolaDatabase from "../../../supabase/migrations/20300116154100_paghe_f24_altri_tributi.sql?raw";
 
 const r = (id: string, sezione: RigaF24["sezione"], codice: string, debito: number, credito = 0, extra: Partial<RigaF24> = {}): RigaF24 =>
   ({ id, sezione, codice, causale: null, ente: null, mese: 9, anno: 2026, debito, credito, ...extra });
@@ -45,4 +46,46 @@ it("blocca il PDF incompleto anche quando saldo e compensazioni sembrano corrett
   expect(verificaRigheF24([], v)).toBe(false);
   expect(verificaRigheF24([...elenco, elenco[1]], v)).toBe(false);
   expect(verificaRigheF24(elenco, { ...v, saldo: 81 })).toBe(false);
+});
+
+describe("quali righe si confrontano col prospetto paghe", () => {
+  const dividi = (elenco: RigaF24[], attesi: Record<string, number> = {}) => {
+    const { paghe, altri } = righeDelleBuste(elenco, 2026, 9, attesi);
+    return { paghe: paghe.map((x) => x.codice), altri: altri.map((x) => x.causale ?? x.codice) };
+  };
+  it("le paghe del mese da una parte, il resto dall'altra", () => {
+    expect(dividi([
+      ...righe, r("8", "erario", "6009", 1200, 0, { mese: null }), r("9", "erario", "1040", 200), r("10", "inps", "5100", 1050, 0, { causale: "CF" }),
+      r("11", "inail", "INAIL", 410, 0, { mese: null, causale: "P" }),
+    ])).toEqual({ paghe: ["3847", "3802", "DM10", "1001", "1701", "CXX", "1704"], altri: ["6009", "1040", "CF", "P"] });
+  });
+  it("arretrati e ravvedimenti di un altro mese non si sommano a quelli del mese", () => {
+    expect(dividi([r("1", "erario", "1001", 100), r("2", "erario", "1001", 50, 0, { mese: 8 }), r("3", "inps", "5100", 70, 0, { causale: "DM10", anno: 2025 })]))
+      .toEqual({ paghe: ["1001"], altri: ["1001", "DM10"] });
+  });
+  it("i rimborsi del 730 hanno solo l'anno d'imposta", () => {
+    expect(dividi([r("1", "erario", "1631", 0, 80, { mese: null, anno: 2025 }), r("2", "erario", "4731", 60, 0, { anno: 2025 })])).toEqual({ paghe: ["1631", "4731"], altri: [] });
+  });
+  it("il 1712 si confronta solo se il prospetto ce l'ha", () => {
+    const tfr = [r("1", "erario", "1712", 90, 0, { mese: 12 })];
+    expect(dividi(tfr)).toEqual({ paghe: [], altri: ["1712"] });
+    expect(dividi(tfr, { "1712": 9000 })).toEqual({ paghe: ["1712"], altri: [] });
+  });
+  it("C10 è la stessa contribuzione di CXX", () => {
+    expect(dividi([r("1", "inps", "5100", 90, 0, { causale: "C10" })])).toEqual({ paghe: ["CXX"], altri: [] });
+  });
+  it("il database segue lo stesso elenco di codici", () => {
+    const elenco = regolaDatabase.slice(regolaDatabase.indexOf("function private.paghe_tributo_del_personale"));
+    const codici = [...elenco.slice(0, elenco.indexOf("$f$;")).matchAll(/'(\d{4})'/g)].map((m) => m[1]);
+    expect(codici.length).toBeGreaterThan(20);
+    expect(dividi(codici.map((c, i) => r(String(i), "erario", c, 10)))).toEqual({ paghe: codici, altri: [] });
+  });
+});
+
+it("INAIL: sezione, sede e anno; i codici nuovi hanno un nome", () => {
+  const inail = r("1", "inail", "INAIL", 410, 0, { causale: "P", ente: "14600", mese: null });
+  expect(gruppiF24([inail, ...righe]).at(-1)).toMatchObject({ nome: "INAIL", debito: 410 });
+  expect(descrizioneRiga(inail)).toBe("Premi INAIL · sede 14600 · anno 2026");
+  expect(descrizioneRiga(r("2", "erario", "6009", 1200))).toBe("IVA mensile · anno 2026");
+  expect(descrizioneRiga(r("3", "erario", "1631", 0, 80))).toBe("Imposte rimborsate ai dipendenti con il 730 · anno 2026 · credito compensato");
 });

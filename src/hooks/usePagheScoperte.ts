@@ -4,9 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
+/** Dov'è il costo di un mese fuori dalla prima nota paghe: decide se i pagamenti chiudono un debito o sono il costo. */
+export type DoveCosto = "scrittura" | "pagamenti";
+
 interface Scoperti {
   scoperti: { anno: number; mese: number; cedolini: number }[];
-  altrove: { mese: number; motivo: string }[];
+  altrove: { mese: number; motivo: string; dove: DoveCosto }[];
   puoScrivere: boolean;
 }
 
@@ -28,9 +31,9 @@ export function usePagheAltrove(companyId: string, anno: number) {
   const t = useT();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ mesi, motivo }: { mesi: number[]; motivo?: string }) => {
+    mutationFn: async ({ mesi, motivo, dove }: { mesi: number[]; motivo?: string; dove?: DoveCosto }) => {
       const { error } = await supabase.rpc("paghe_altrove" as never,
-        { p_company: companyId, p_anno: anno, p_mesi: mesi, p_motivo: motivo ?? null } as never);
+        { p_company: companyId, p_anno: anno, p_mesi: mesi, p_motivo: motivo ?? null, p_dove: dove ?? null } as never);
       if (error) throw error;
     },
     onSuccess: (_, { motivo }) => {
@@ -40,4 +43,10 @@ export function usePagheAltrove(companyId: string, anno: number) {
     },
     onError: (e) => toast.error(t("Mesi non aggiornati"), { description: messaggioErrore(e) }),
   });
+}
+
+/** In parole, dov'è il costo di un mese segnato «registrato altrove». */
+export function useDoveCosto() {
+  const t = useT();
+  return (dove: DoveCosto) => (dove === "scrittura" ? t("In una scrittura del giornale") : t("Nei pagamenti di stipendi e F24"));
 }

@@ -25,4 +25,9 @@ describe("messaggioErroreProfilo", () => {
     expect(messaggio).not.toContain("Badge ID");
     expect(messaggio).toContain("Connessione");
   });
+
+  it("mostra il motivo scritto dal database quando la scheda la può cambiare solo un amministratore", () => {
+    const motivo = "Nome, cognome e codice fiscale della tua scheda li cambia un amministratore.";
+    expect(messaggioErroreProfilo({ code: "P0001", message: motivo, details: null, hint: null })).toBe(motivo);
+  });
 });

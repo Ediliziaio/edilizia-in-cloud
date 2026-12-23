@@ -84,6 +84,18 @@ describe("modello Excel della prima nota paghe", () => {
     expect(campi.filter((c) => c.credito).map((c) => c.chiave)).toEqual(["F24.1701", "F24.1704"]);
     expect(daPdf().attesi["1701"]).toBeLessThan(0);
   });
+  it("730 e imposta sul TFR: una riga per codice, sempre in positivo", async () => {
+    const n = daPdf();
+    n.attesi = { ...n.attesi, "4731": 6000, "1631": -2500, "1712": 900 };
+    const letta = await leggiModelloPrimaNota(await buffer(n), "modello.xlsx", CF, 2026, 9);
+    expect(letta.attesi).toEqual(n.attesi);
+    const csv = new TextDecoder().decode(await csvDa(n));
+    expect(csv).toMatch(/F24\.1631;[^;]*;25,00/);
+  });
+  it("una chiave F24 che non è un codice tributo resta un errore", async () => {
+    const csv = new TextDecoder().decode(await csvDa()) + "\r\nF24.ABC;Altro;10,00;";
+    await expect(leggiModelloPrimaNota(new TextEncoder().encode(csv).buffer as ArrayBuffer, "m.csv", CF, 2026, 9)).rejects.toThrow(/sconosciuta/);
+  });
   it("legge gli importi all'italiana e all'inglese", () => {
     expect(centesimi("1.234,56", 1)).toBe(123456);
     expect(centesimi("1234,5", 1)).toBe(123450);
