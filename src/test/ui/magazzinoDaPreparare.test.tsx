@@ -9,6 +9,8 @@ import { MemoryRouter } from "react-router-dom";
 type Lettura = { fonte: string; conta: boolean; colonne: string; ordini: string[]; filtri: string[] };
 const m = vi.hoisted(() => ({
   magazzini: [] as { id: string }[],
+  altriDepositi: false,
+  senzaAssegnazioni: false,
   letture: [] as Lettura[],
   merce: [] as { id: string; status: string; order: { id: string } }[],
   avvisi: [] as string[],
@@ -37,7 +39,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 });
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "az" }, user: { id: "u" } }) }));
-vi.mock("@/hooks/useWarehouses", () => ({ useWarehouses: () => ({ warehouses: m.magazzini }) }));
+vi.mock("@/hooks/useWarehouses", () => ({ useWarehouses: () => ({ warehouses: m.magazzini, altriDepositi: m.altriDepositi, senzaAssegnazioni: m.senzaAssegnazioni }) }));
 import { useWarehouseData } from "@/hooks/useWarehouseData";
 
 const apri = () => {
@@ -51,7 +53,7 @@ const elenco = () => merce().filter((l) => l.conta);
 const REGOLA_APERTE = "or current_status_id.is.null,current_status_id.neq.chiusa";
 
 describe("articoli delle commesse nella pagina Magazzino", () => {
-  beforeEach(() => { m.letture.length = 0; m.avvisi.length = 0; m.merce = []; m.magazzini = [{ id: "m1" }]; });
+  beforeEach(() => { m.letture.length = 0; m.avvisi.length = 0; m.merce = []; m.magazzini = [{ id: "m1" }]; m.altriDepositi = false; m.senzaAssegnazioni = false; });
 
   it("elenco e lista della spesa leggono lo stato vero, mai quello scritto sulla riga", async () => {
     apri();
@@ -82,6 +84,23 @@ describe("articoli delle commesse nella pagina Magazzino", () => {
     const { result } = apri();
     await waitFor(() => expect(elenco().length).toBeGreaterThan(0));
     expect(result.current.warehouseFilter).toBe("m1");
+    expect(merce().flatMap((l) => l.filtri).filter((f) => f.includes("destination_warehouse_id"))).toEqual([]);
+  });
+
+  it("chi è assegnato a uno solo di più magazzini vede la merce del suo, non quella di tutti", async () => {
+    m.altriDepositi = true;
+    const { result } = apri();
+    await waitFor(() => expect(elenco().length).toBeGreaterThan(0));
+    expect(result.current.warehouseFilter).toBe("m1");
+    expect(merce().length).toBeGreaterThan(1);
+    for (const l of merce().filter((x) => x.filtri.length > 0)) expect(l.filtri).toContain("eq destination_warehouse_id m1");
+  });
+
+  it("chi non è assegnato a nessun magazzino parte da «Tutti»", async () => {
+    m.senzaAssegnazioni = true;
+    const { result } = apri();
+    await waitFor(() => expect(elenco().length).toBeGreaterThan(0));
+    expect(result.current.warehouseFilter).toBeNull();
     expect(merce().flatMap((l) => l.filtri).filter((f) => f.includes("destination_warehouse_id"))).toEqual([]);
   });
 

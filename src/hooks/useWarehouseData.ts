@@ -56,13 +56,16 @@ export function useWarehouseData(canViewCosts = false) {
   // Pre-selezione automatica del magazzino quando l'utente ha esattamente
   // un magazzino visibile (es. magazziniere assegnato a un solo warehouse).
   // Non sovrascrive MAI una selezione già effettuata dall'utente.
-  const { warehouses: visibleWarehouses } = useWarehouses(true);
+  // Chi non è assegnato a nessun magazzino parte da «Tutti»: preselezionargli l'unico
+  // dell'azienda nasconderebbe gli articoli delle commesse ancora senza destinazione.
+  const { warehouses: visibleWarehouses, senzaAssegnazioni, altriDepositi } = useWarehouses(true);
   const warehouseFilter = warehouseChoice && warehouseChoice.companyId === companyId
     ? warehouseChoice.id
-    : visibleWarehouses.length === 1 ? visibleWarehouses[0].id : null;
-  // Il magazzino della merce è scritto sulla commessa, mai sulla riga. Con un magazzino solo è sempre quello, anche
-  // se non è scritto: filtrarlo svuotava «Da preparare» e «Da comprare».
-  const magazzinoMerce = visibleWarehouses.length > 1 ? warehouseFilter : null;
+    : visibleWarehouses.length === 1 && !senzaAssegnazioni ? visibleWarehouses[0].id : null;
+  // Il magazzino della merce è scritto sulla commessa, mai sulla riga. Se l'azienda ne ha uno solo è sempre quello,
+  // anche quando non è scritto: filtrarlo svuotava «Da preparare» e «Da comprare». Chi ne vede uno solo perché è
+  // assegnato a quello, mentre l'azienda ne ha altri, guarda invece solo la merce del suo.
+  const magazzinoMerce = visibleWarehouses.length > 1 || altriDepositi ? warehouseFilter : null;
 
   // Reset page when filters change
   const setSearchQueryWithReset = useCallback((v: string) => { imposta("cerca", v); setPage(0); }, [imposta]);

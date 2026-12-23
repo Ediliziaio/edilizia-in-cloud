@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { depositiUsabili, type DepositiUsabili } from "@/lib/magazzino/depositiUsabili";
 import { toast } from "sonner";
 
 export interface Warehouse {
@@ -28,59 +29,64 @@ export type WarehouseInsert = Omit<Warehouse, "id" | "company_id" | "created_at"
 export type WarehouseUpdate = Partial<WarehouseInsert>;
 
 const QUERY_KEY = "warehouses";
+const NESSUN_MAGAZZINO: Warehouse[] = [];
 
+/**
+ * I magazzini che l'utente può usare, con la stessa regola del server
+ * (`warehouse_location_allowed_v3`, vedi `depositiUsabili`): chi amministra e chi
+ * non è assegnato a nessun magazzino li ha tutti, chi è assegnato ha solo i suoi.
+ * L'elenco non dice niente sui permessi: quelli stanno in `usePermissions`.
+ */
 export function useWarehouses(onlyActive = true) {
-  const { effectiveCompany, user, role } = useAuth();
+  const { effectiveCompany, user, role, viewAsUserId } = useAuth();
   const companyId = effectiveCompany?.id;
-  const userId = user?.id;
+  // In «Visualizza come» contano le assegnazioni della persona guardata, come per i permessi.
+  const userId = viewAsUserId ?? user?.id;
   const { isAdmin, isLoading: isLoadingPermissions } = usePermissions();
   const queryClient = useQueryClient();
 
-  const { data: warehouses = [], isLoading, isFetched, error } = useQuery<Warehouse[]>({
+  const { data, isLoading, isFetched, error } = useQuery({
     // Include isAdmin e userId nella queryKey: cambiare utente / ruolo → refetch.
     queryKey: [QUERY_KEY, companyId, onlyActive, isAdmin, userId],
     enabled: !!companyId && !!userId && (!isLoadingPermissions || role === "company_admin" || role === "super_admin"),
     staleTime: 5 * 60 * 1000,
-    queryFn: async () => {
-      // Admin: vede tutti i magazzini della company (comportamento originale).
-      if (isAdmin) {
-        let q = supabase
-          .from("warehouses")
-          .select("*")
-          .eq("company_id", companyId!)
-          .order("position", { ascending: true })
-          .order("name", { ascending: true });
-
-        if (onlyActive) q = q.eq("is_active", true);
-
-        const { data, error } = await q;
-        if (error) throw error;
-        return (data ?? []) as Warehouse[];
-      }
-
-      // Non-admin: intersezione con warehouse_assignments (active=true).
+    queryFn: async (): Promise<DepositiUsabili<Warehouse>> => {
       let q = supabase
         .from("warehouses")
-        .select("*, warehouse_assignments!inner(user_id, active)")
+        .select("*")
         .eq("company_id", companyId!)
-        .eq("warehouse_assignments.user_id", userId!)
-        .eq("warehouse_assignments.active", true)
         .order("position", { ascending: true })
         .order("name", { ascending: true });
-      if (onlyActive) q = q.eq("is_active", true);
 
-      const { data, error } = await q;
-      if (error) throw error;
+      // Admin: vede tutti i magazzini della company (comportamento originale).
+      if (isAdmin) {
+        if (onlyActive) q = q.eq("is_active", true);
+        const { data, error } = await q;
+        if (error) throw error;
+        return { depositi: (data ?? []) as Warehouse[], senzaAssegnazioni: false, altriDepositi: false };
+      }
 
-      // Rimuoviamo il campo joined prima di restituire (Warehouse[] pulito).
-      type RowWithAssignments = Warehouse & { warehouse_assignments?: unknown };
-      const rows = (data ?? []) as unknown as RowWithAssignments[];
-      return rows.map((w) => {
-        const { warehouse_assignments: _joined, ...rest } = w;
-        return rest as Warehouse;
+      // Non-admin: servono anche i disattivati, per sapere se un'assegnazione c'è.
+      const [tutti, assegnazioni] = await Promise.all([
+        q,
+        supabase
+          .from("warehouse_assignments")
+          .select("warehouse_id")
+          .eq("user_id", userId!)
+          .eq("active", true),
+      ]);
+      // Se le assegnazioni non si leggono è un errore, non «nessuna assegnazione»:
+      // altrimenti chi è legato a un magazzino li vedrebbe tutti.
+      if (tutti.error) throw tutti.error;
+      if (assegnazioni.error) throw assegnazioni.error;
+      return depositiUsabili({
+        depositi: (tutti.data ?? []) as Warehouse[],
+        assegnati: (assegnazioni.data ?? []).map((a) => a.warehouse_id),
+        soloAttivi: onlyActive,
       });
     },
   });
+  const warehouses = data?.depositi ?? NESSUN_MAGAZZINO;
 
   // Magazzino default
   const defaultWarehouse = warehouses.find((w) => w.is_default) ?? warehouses[0] ?? null;
@@ -216,6 +222,10 @@ export function useWarehouses(onlyActive = true) {
   return {
     warehouses,
     defaultWarehouse,
+    /** Non amministra e non è assegnato a nessun magazzino: li usa tutti. */
+    senzaAssegnazioni: data?.senzaAssegnazioni ?? false,
+    /** È assegnato solo ad alcuni: l'azienda ha altri magazzini attivi che lui non usa. */
+    altriDepositi: data?.altriDepositi ?? false,
     isLoading,
     /** L'elenco è arrivato almeno una volta: solo allora «vuoto» vuol dire «nessun magazzino». */
     isFetched,
