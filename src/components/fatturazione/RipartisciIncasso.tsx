@@ -1,8 +1,8 @@
-import { Input } from "@/components/ui/input";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Label } from "@/components/ui/label";
 import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { verificaQuoteIncasso, type CommessaIncasso } from "@/lib/fatturazione/quoteIncasso";
+import { leggiCampoIncasso, verificaQuoteIncasso, type CommessaIncasso } from "@/lib/fatturazione/quoteIncasso";
 
 interface Props {
   commesse: CommessaIncasso[];
@@ -28,8 +28,10 @@ export function RipartisciIncasso({ commesse, importi, totaleCentesimi, onChange
                 {t("Da incassare")}: {formatCurrency(Math.max(0, commessa.totale - commessa.incassato))}
               </span>
             </div>
-            <Input id={id} inputMode="decimal" value={importi[commessa.ordine_id] ?? ""}
-              onChange={(event) => onChange({ ...importi, [commessa.ordine_id]: event.target.value })} />
+            <div>
+              <CampoNumeroIT id={id} testo={importi[commessa.ordine_id] ?? ""} leggi={leggiCampoIncasso}
+                onTesto={(testo) => onChange({ ...importi, [commessa.ordine_id]: testo })} />
+            </div>
           </div>
         );
       })}

@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { DialogBody as CorpoDialogOperativo, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -25,7 +26,7 @@ import type { DocumentoFiscale } from "@/types/fatturazione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import { leggiDisponibilitaQuoteIncasso, verificaQuoteIncasso } from "@/lib/fatturazione/quoteIncasso";
+import { leggiCampoIncasso, leggiDisponibilitaQuoteIncasso, verificaQuoteIncasso } from "@/lib/fatturazione/quoteIncasso";
 import { RipartisciIncasso } from "@/components/fatturazione/RipartisciIncasso";
 
 // «Segna pagata» su una fattura o su una selezione (25/09/2026): chiede metodo
@@ -95,8 +96,10 @@ function ModuloIncasso({
   // Una fattura sola: si può incassare anche solo una parte (acconto, rata).
   const residuoUna = una ? residuoDaIncassare(una) : 0;
   const [importoTesto, setImportoTesto] = useState(() => (una ? residuoUna.toFixed(2) : ""));
-  const importo = Math.round(Number(importoTesto.replace(",", ".")) * 100) / 100;
-  const importoValido = !una || (Number.isFinite(importo) && importo > 0 && importo <= residuoUna + 0.005);
+  const scritto = leggiCampoIncasso(importoTesto);
+  const centesimi = scritto || 0;
+  const importo = centesimi / 100;
+  const importoValido = !una || (importo > 0 && importo <= residuoUna + 0.005);
   const [importiQuote, setImportiQuote] = useState<Record<string, string>>({});
   const disponibilita = useQuery({
     queryKey: ["quote-incasso-disponibili", companyId, una?.id],
@@ -112,7 +115,7 @@ function ModuloIncasso({
   });
   const configurazioneQuote = disponibilita.data;
   const scelte = configurazioneQuote?.richiedeQuote && !configurazioneQuote.daVerificare
-    ? verificaQuoteIncasso(configurazioneQuote.commesse, importiQuote, Math.round(importo * 100))
+    ? verificaQuoteIncasso(configurazioneQuote.commesse, importiQuote, centesimi)
     : null;
   const quotePronte = !una || (!!configurazioneQuote &&
     (!configurazioneQuote.richiedeQuote || (!configurazioneQuote.daVerificare && !!scelte?.valido)));
@@ -162,13 +165,8 @@ function ModuloIncasso({
       {una && (
         <div className="space-y-1.5">
           <Label htmlFor="incasso-importo">{tr("Importo incassato")}</Label>
-          <Input
-            id="incasso-importo"
-            inputMode="decimal"
-            value={importoTesto}
-            onChange={(e) => setImportoTesto(e.target.value)}
-          />
-          {!importoValido ? (
+          <CampoNumeroIT id="incasso-importo" testo={importoTesto} onTesto={setImportoTesto} leggi={leggiCampoIncasso} />
+          {Number.isNaN(scritto) ? null : !importoValido ? (
             <p className="text-xs text-destructive">{tr("Da 0,01 a {importo}: quanto resta da incassare.", { importo: formatCurrency(residuoUna) })}</p>
           ) : importo < residuoUna - 0.005 ? (
             <p className="text-xs text-muted-foreground">{tr("Incasso parziale: restano {importo} da incassare.", { importo: formatCurrency(residuoUna - importo) })}</p>
@@ -183,7 +181,7 @@ function ModuloIncasso({
       )}
       {configurazioneQuote?.richiedeQuote && !configurazioneQuote.daVerificare && (
         <RipartisciIncasso commesse={configurazioneQuote.commesse} importi={importiQuote}
-          totaleCentesimi={Math.round(importo * 100)} onChange={setImportiQuote} />
+          totaleCentesimi={centesimi} onChange={setImportiQuote} />
       )}
 
       {fatture.length > 0 && (
