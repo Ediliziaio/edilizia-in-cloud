@@ -31,3 +31,13 @@ export function f24DaCorreggere(nuovo: LetturaF24, anno: number | null, mese: nu
   const tributi = new Set(nuovo.righe.map(codiceTributo));
   return delMese.filter((f) => f.righe.some((r) => tributi.has(codiceTributo(r))));
 }
+
+/**
+ * Il PDF di un F24 rimasto solo in archivio, senza versamento né scadenza: tolto da qualcuno, oppure tornato a vedersi
+ * quando è stato tolto quello che ne aveva preso il posto. Null se è registrato, o se non è mai stato letto.
+ */
+export function f24SoloArchivio(dati: unknown): { tolto: { nome: string | null; il: string } | null } | null {
+  const d = dati as { f24?: unknown; f24_versamento_id?: string | null; f24_tolto?: { nome?: string | null; il?: string } | null } | null | undefined;
+  if (!d?.f24 || d.f24_versamento_id) return null;
+  return { tolto: d.f24_tolto?.il ? { nome: d.f24_tolto.nome ?? null, il: d.f24_tolto.il } : null };
+}
