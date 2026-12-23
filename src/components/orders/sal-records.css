@@ -136,6 +136,9 @@
   .sal-record-phase-nav > .sal-record-phase-overview { margin: 0; border: 0; }
 }
 @media (max-width: 639px) {
+  /* La freccia dell'ordinamento teneva 16px a colonna anche da invisibile: l'importo del SAL finiva fuori dallo schermo. */
+  [role="dialog"].sal-record-dialog .sal-record-table :is(th, td) { padding-inline: 5px; }
+  .sal-record-table thead svg.opacity-0 { display: none; }
   .sal-record-phase-summary { flex-wrap: wrap; }
   .sal-record-phase-totals { flex-basis: 100%; }
   .sal-record-phase-certificate { width: 100%; border-left: 0; border-top: 1px solid hsl(var(--border)); }

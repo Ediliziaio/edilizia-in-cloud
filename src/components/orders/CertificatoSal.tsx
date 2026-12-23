@@ -28,17 +28,18 @@ import { detrazioniDelPeriodo } from "@/lib/orders/salNuovoVerbale";
 import { rataDaSal } from "@/lib/orders/salRate";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const CAMPI = [
-  ["lavori_contrattuali", "Lavori contrattuali eseguiti"],
-  ["varianti", "Varianti ed extra eseguiti"],
-  ["ritenuta_pct", "Ritenuta di garanzia %"],
-  ["ritenuta", "Ritenuta (totale a oggi)"],
-  ["recupero_anticipazione", "Recupero anticipazione (totale a oggi)"],
-  ["altre_detrazioni", "Altre detrazioni (totale a oggi)"],
-  ["acconti_precedenti", "Acconti precedenti"],
-  ["rinviato", "Rinviato al prossimo certificato (arrotondamento)"],
+/** Gli importi del modulo, nell'ordine in cui si legge il conto: i lavori, poi quello che si toglie. */
+const IMPORTI = [
+  ["lavori_contrattuali", "Lavori contrattuali eseguiti", ""],
+  ["varianti", "Varianti ed extra eseguiti", "+"],
+  ["ritenuta", "Ritenuta (totale a oggi)", "−"],
+  ["recupero_anticipazione", "Recupero anticipazione", "−"],
+  ["altre_detrazioni", "Altre detrazioni", "−"],
+  ["acconti_precedenti", "Acconti precedenti", "−"],
+  ["rinviato", "Rinviato al prossimo certificato (arrotondamento)", "−"],
 ] as const;
-type Campo = (typeof CAMPI)[number][0];
+type Importo = (typeof IMPORTI)[number][0];
+type Campo = Importo | "ritenuta_pct";
 type Bozza = Record<Campo, string> & { nota: string };
 
 /** Sulla scheda il periodo è già detto dalla riga: qui bastano le parole corte. */
@@ -49,10 +50,17 @@ const ETICHETTA_BREVE: Record<string, string> = {
   "Rinviato al prossimo SAL": "Rinviato al prossimo",
 };
 
+/** «18.944,61»: con le migliaia, perché in colonna i conti si leggono così. Si rilegge con leggiImportoItaliano. */
+const inColonna = (n: number): string => n.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true });
+
 const inBozza = (c: SalCertificato): Bozza => ({
-  ...(Object.fromEntries(CAMPI.map(([k]) => [k, campoSal(Number(c[k] ?? 0))])) as Record<Campo, string>),
+  ...(Object.fromEntries(IMPORTI.map(([k]) => [k, inColonna(Number(c[k] ?? 0))])) as Record<Importo, string>),
+  ritenuta_pct: campoSal(Number(c.ritenuta_pct ?? 0)),
   nota: c.altre_detrazioni_nota ?? "",
 });
+
+/** Una riga del conto: cosa, il segno, l'importo in colonna. */
+const RIGA_CONTO = "grid grid-cols-[minmax(0,1fr)_0.75rem_8.5rem] items-center gap-x-2 px-3 py-1.5 text-sm";
 
 interface Props {
   salId: string;
@@ -82,8 +90,11 @@ interface Props {
   notaRitenuta?: string;
 }
 
-/** Il modulo con tutti i campi del certificato. Vive finché è aperto: parte dal certificato, o da quello proposto. */
-function ModuloCertificato({ salId, orderId, companyId, numero, partenza, onChiudi }: Pick<Props, "salId" | "orderId" | "companyId" | "numero"> & { partenza: SalCertificato; onChiudi: () => void }) {
+/**
+ * Il modulo con tutti i campi del certificato. Vive finché è aperto: parte dal certificato, o da quello proposto.
+ * Dal 23/12/2026 è un conto in colonna, coi più e i meno fino al netto: erano otto caselle uguali su due colonne.
+ */
+function ModuloCertificato({ salId, orderId, companyId, numero, partenza, aliquotaIva, onChiudi }: Pick<Props, "salId" | "orderId" | "companyId" | "numero" | "aliquotaIva"> & { partenza: SalCertificato; onChiudi: () => void }) {
   const t = useT();
   const queryClient = useQueryClient();
   const [bozza, setBozza] = useState<Bozza>(() => inBozza(partenza));
@@ -107,6 +118,12 @@ function ModuloCertificato({ salId, orderId, companyId, numero, partenza, onChiu
     : netto !== null && netto < 0
       ? t("Il netto del certificato viene {importo}: ritenuta, detrazioni e acconti superano i lavori di questo verbale. Controlla le voci e le detrazioni, oppure togli il certificato se è una rettifica.", { importo: formatCurrency(netto) })
       : "";
+
+  // La ritenuta rifatta dalla percentuale torna nel campo scritta come le altre.
+  const scrivi = (campo: Campo, testo: string) => setBozza((b) => {
+    const nuova = conRitenutaRifatta(b, campo, testo);
+    return campo !== "ritenuta" && nuova.ritenuta !== b.ritenuta ? { ...nuova, ritenuta: inColonna(valore(nuova.ritenuta)) } : nuova;
+  });
 
   const salva = useMutation({
     meta: { silent: true },
@@ -132,20 +149,45 @@ function ModuloCertificato({ salId, orderId, companyId, numero, partenza, onChiu
     <Dialog open onOpenChange={(aperto) => { if (!aperto) onChiudi(); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader><DialogTitle>{t("Certificato di pagamento, SAL n. {numero}", { numero })}</DialogTitle></DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {CAMPI.map(([campo, etichetta]) => (
-            <div key={campo} className="space-y-1">
-              <Label htmlFor={`cert-${campo}`}>{t(etichetta)}</Label>
-              <Input id={`cert-${campo}`} inputMode="decimal" value={bozza[campo]}
-                onChange={(e) => setBozza(conRitenutaRifatta(bozza, campo, e.target.value))} />
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">{t("Importi dall'inizio dei lavori a oggi, IVA esclusa.")}</p>
+          <div className="rounded-lg border">
+            {IMPORTI.map(([campo, etichetta, segno]) => (
+              <div key={campo} className={`${RIGA_CONTO} ${campo === "ritenuta" ? "border-t" : ""}`}>
+                {campo === "ritenuta" ? (
+                  <span className="flex items-center gap-2">
+                    <Label htmlFor="cert-ritenuta_pct" className="font-normal leading-snug">{t("Ritenuta di garanzia %")}</Label>
+                    <Input id="cert-ritenuta_pct" inputMode="decimal" className="h-8 w-16 text-right tabular-nums" value={bozza.ritenuta_pct}
+                      aria-invalid={ritenutaTroppoAlta || undefined} onChange={(e) => scrivi("ritenuta_pct", e.target.value)} />
+                  </span>
+                ) : <Label htmlFor={`cert-${campo}`} className="font-normal leading-snug">{t(etichetta)}</Label>}
+                <span aria-hidden="true" className="text-center text-muted-foreground">{segno}</span>
+                <Input id={`cert-${campo}`} inputMode="decimal" className="h-8 text-right tabular-nums" value={bozza[campo]}
+                  aria-label={campo === "ritenuta" ? t(etichetta) : undefined}
+                  onChange={(e) => scrivi(campo, e.target.value)}
+                  onBlur={() => { const n = numeri[campo]; if (Number.isFinite(n) && n >= 0) setBozza((b) => ({ ...b, [campo]: inColonna(n) })); }} />
+                {campo === "altre_detrazioni" && (
+                  <div className="col-span-full mt-1.5 flex flex-wrap items-center gap-2 pl-3">
+                    <Label htmlFor="cert-nota" className="text-xs font-normal text-muted-foreground">{t("Motivo delle altre detrazioni")}</Label>
+                    <Input id="cert-nota" className="h-8 min-w-[9rem] flex-1" value={bozza.nota} onChange={(e) => setBozza({ ...bozza, nota: e.target.value })} />
+                  </div>
+                )}
+              </div>
+            ))}
+            {/* Chi vede legge la riga; a chi ascolta il netto si annuncia mentre cambia. */}
+            <div aria-hidden="true" className={`${RIGA_CONTO} border-t-2 border-t-foreground/70 bg-muted/40 text-base font-semibold`}>
+              <span className="col-span-2">{t("Netto del certificato")}</span>
+              <span className={netto === null || netto < 0 ? "pr-3 text-right tabular-nums text-destructive" : "pr-3 text-right tabular-nums"}>{netto === null ? t("controlla gli importi") : formatCurrency(netto)}</span>
             </div>
-          ))}
-          <div className="space-y-1 sm:col-span-2">
-            <Label htmlFor="cert-nota">{t("Motivo delle altre detrazioni")}</Label>
-            <Input id="cert-nota" value={bozza.nota} onChange={(e) => setBozza({ ...bozza, nota: e.target.value })} />
+            {aliquotaIva != null && netto !== null && netto > 0 && (
+              <div className={`${RIGA_CONTO} rounded-b-lg bg-muted/40 pt-0 text-muted-foreground`}>
+                <span className="col-span-2">{t("Con IVA {pct}%", { pct: campoSal(aliquotaIva) })}</span>
+                <span className="pr-3 text-right tabular-nums">{formatCurrency(rataDaSal(netto, aliquotaIva))}</span>
+              </div>
+            )}
           </div>
-          <p className="text-sm font-medium sm:col-span-2">{t("Netto del certificato: {importo}", { importo: netto === null ? t("controlla gli importi") : formatCurrency(netto) })}</p>
-          {motivo && <p role="alert" className="text-sm text-destructive sm:col-span-2">{motivo}</p>}
+          <p role="status" className="sr-only">{t("Netto del certificato: {importo}", { importo: netto === null ? t("controlla gli importi") : formatCurrency(netto) })}</p>
+          {motivo && <p role="alert" className="text-sm text-destructive">{motivo}</p>}
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onChiudi}>{t("Annulla")}</Button>
@@ -190,7 +232,7 @@ export function CertificatoSal({ salId, orderId, companyId, numero, cumulativo, 
         </div>
       ) : null}
 
-      {inModifica && puoModificare && !bloccato && <ModuloCertificato salId={salId} orderId={orderId} companyId={companyId} numero={numero} onChiudi={() => onModifica(false)}
+      {inModifica && puoModificare && !bloccato && <ModuloCertificato salId={salId} orderId={orderId} companyId={companyId} numero={numero} aliquotaIva={aliquotaIva} onChiudi={() => onModifica(false)}
         partenza={certificato ?? certificatoProposto(cumulativo, precedente, giaMaturato, opzioni)} />}
     </>
   );
