@@ -747,7 +747,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
       // is_paid/paid_date esistono su entrambe le tabelle: gestione uniforme
       if (patch.is_paid !== undefined) {
         row.is_paid = patch.is_paid;
-        row.paid_date = patch.is_paid ? new Date().toISOString().slice(0, 10) : null;
+        row.paid_date = patch.is_paid ? new Date().toLocaleDateString("en-CA") : null;
       }
       if (patch.paid_date !== undefined) row.paid_date = patch.paid_date;
       if (patch.phase_id !== undefined) row.phase_id = patch.phase_id;
