@@ -151,3 +151,45 @@ describe("la riga appena creata non è «inesistente, quindi vietata»", () => {
     }
   });
 });
+
+/**
+ * Due funzioni confrontano alla lettera il testo delle regole di lettura (e di due viste) e, se una sola parola è
+ * diversa, fermano Scadenzario e fatture ricevute per tutte le aziende. Chi cambia una di quelle regole aggiorna
+ * il controllo e lo esegue nella stessa migrazione: così, se non torna, si annulla la migrazione e non la pagina.
+ */
+describe("chi cambia una regola confrontata alla lettera rilancia il controllo nella stessa migrazione", () => {
+  const CONTROLLI = [
+    {
+      funzione: "private.scadenze_saldi_policy_contract",
+      tabelle: "scadenze|invoices",
+      viste: "documenti_fiscali_elenco_con_importate|scadenze_incassi_canonici",
+      // L'ultima volta che regole e controllo sono stati rimessi pari.
+      dopo: "20290901420000",
+    },
+    {
+      funzione: "private.ricevute_reader_policy_contract",
+      tabelle: "fatture_ricevute|company_costs|rate_fornitori",
+      viste: null,
+      dopo: "20290811190000",
+    },
+  ];
+  const tocca = (sql: string, { tabelle, viste }: { tabelle: string; viste: string | null }) =>
+    new RegExp(`(create|alter|drop)\\s+policy\\s+(if\\s+exists\\s+)?("[^"]+"|\\S+)\\s+on\\s+(public\\.)?(${tabelle})(?!\\w)`, "i").test(sql)
+    || (!!viste && new RegExp(`create\\s+(or\\s+replace\\s+)?view\\s+(public\\.)?(${viste})(?!\\w)`, "i").test(sql));
+
+  it.each(CONTROLLI)("$funzione", (controllo) => {
+    const richiamo = `perform ${controllo.funzione}()`;
+    const dimenticate = MIGRAZIONI.filter((f) => f.slice(0, 14) > controllo.dopo)
+      .map((f) => ({ f, sql: readFileSync(join(CARTELLA, f), "utf8").replace(/--[^\n]*/g, "") }))
+      .filter(({ sql }) => tocca(sql, controllo) && !sql.toLowerCase().includes(richiamo))
+      .map(({ f }) => f);
+    expect(dimenticate, `aggiungi «${richiamo};» in fondo, dopo aver aggiornato il testo atteso`).toEqual([]);
+  });
+
+  it("riconosce una regola cambiata senza richiamo", () => {
+    const [scadenze] = CONTROLLI;
+    expect(tocca("create policy prova on public.scadenze for select using (true);", scadenze)).toBe(true);
+    expect(tocca('drop policy if exists "Una regola" on invoices;', scadenze)).toBe(true);
+    expect(tocca("create policy prova on public.scadenze_date_concordate for select using (true);", scadenze)).toBe(false);
+  });
+});

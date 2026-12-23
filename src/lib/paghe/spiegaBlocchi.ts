@@ -58,6 +58,22 @@ export const REGOLE_BLOCCHI: Regola[] = [
     passo: "PDF",
   },
   {
+    inizio: "F24 diverso dal prospetto: ",
+    messaggio:
+      "Nell’F24 questi tributi del personale hanno un importo diverso dal prospetto: {voce}. Se ci sono più F24 scegli quello delle paghe, altrimenti chiedi al consulente.",
+    azione: "Controlla l’F24 scelto",
+    passo: "Voci",
+    coda: true,
+  },
+  {
+    inizio: "Segno del tributo non previsto: ",
+    messaggio:
+      "Il prospetto ha un tributo con il segno sbagliato, o un credito che non si riconosce: {voce}.",
+    azione: "Ricarica il prospetto",
+    passo: "PDF",
+    coda: true,
+  },
+  {
     inizio: "Conto mancante o incompatibile per ",
     messaggio:
       "Manca il conto per «{voce}», oppure il conto scelto ha una natura diversa (costo, debito, credito).",

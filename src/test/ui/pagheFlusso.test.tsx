@@ -10,6 +10,8 @@ const chiamate: string[] = [];
 let conBozza = false;
 let solaLettura = true;
 let gruppo = false;
+let f24Elenco: unknown[] = [];
+let confrontoF24: Record<string, unknown> = {};
 const creaGruppo = vi.fn();
 const creaConto = vi.fn();
 const prova = vi.fn();
@@ -83,17 +85,19 @@ vi.mock("@/integrations/supabase/client", () => ({
             scarto: 0,
             blocchi: [] as string[],
             coerente: true,
+            ...confrontoF24,
           },
         };
       }
       if (nome === "paghe_mese")
         return {
           data: {
-            bozza: conBozza ? { hash: "abc", nota: { netto: 6000000 } } : null,
+            // L'F24 della bozza non c'è più: ne è stato caricato uno corretto.
+            bozza: conBozza ? { hash: "abc", nota: { netto: 6000000 }, f24: "f24-sostituito" } : null,
             fonte: "cedolini",
             solaLettura,
             versione: {},
-            f24: [] as unknown[],
+            f24: f24Elenco,
             storico: [] as unknown[],
             accessi: [] as unknown[],
             mappa: {},
@@ -171,6 +175,8 @@ afterEach(() => {
   cleanup();
   chiamate.length = 0;
   gruppo = false;
+  f24Elenco = [];
+  confrontoF24 = {};
   creaGruppo.mockClear();
   prova.mockClear();
   anteprima.mockClear();
@@ -264,6 +270,43 @@ it("apre una bozza direttamente sulle voci Dare e Avere, senza confermare", asyn
   expect(screen.queryByLabelText(/Crea conto per/)).toBeNull();
   expect(chiamate).toContain("anteprima");
   expect(chiamate).not.toContain("conferma");
+});
+
+it("con IVA e paghe in due F24 sceglie quello delle paghe, e mostra a parte gli altri tributi", async () => {
+  conBozza = true;
+  f24Elenco = [
+    { id: "iva", saldo: 900, ok: true, personale: false },
+    { id: "paghe", saldo: 5000, ok: true, personale: true },
+  ];
+  confrontoF24 = {
+    attesi: { "1001": 100000, DM10: 400000 },
+    tributi: { "1001": 90000, DM10: 400000 },
+    diverse: ["1001"],
+    altri: [
+      { sezione: "erario", codice: "6009", causale: null, mese: null, anno: 2026, cent: 120000 },
+      { sezione: "inps", codice: "5100", causale: "CF", mese: 9, anno: 2026, cent: 105025 },
+      { sezione: "erario", codice: "6099", causale: null, mese: null, anno: 2025, cent: -5000 },
+    ],
+  };
+  apri();
+  const riquadro = (await screen.findByText("Altri tributi di questo F24")).closest("div")!;
+  expect([...riquadro.querySelectorAll("li")].map((x) => x.textContent!.replace(/\s/g, " "))).toEqual([
+    expect.stringContaining("6009 · IVA mensile · 2026"),
+    expect.stringContaining("INPS CF · 09/2026"),
+    expect.stringContaining("6099 · credito compensato · 2025"),
+  ]);
+  expect(riquadro.textContent).toContain("si registrano quando paghi");
+  expect(screen.getByText("1001", { selector: "td" }).closest("tr")!.className).toContain("amber");
+  expect(screen.getByText("DM10", { selector: "td" }).closest("tr")!.className).not.toContain("amber");
+  expect(anteprima.mock.calls.at(-1)![0].p_input.f24).toBe("paghe");
+});
+
+it("due F24 delle paghe nello stesso mese: non sceglie al posto tuo", async () => {
+  conBozza = true;
+  f24Elenco = [{ id: "a", saldo: 5000, ok: true, personale: true }, { id: "b", saldo: 5200, ok: true, personale: true }];
+  apri();
+  await vi.waitFor(() => expect(anteprima).toHaveBeenCalled());
+  expect(anteprima.mock.calls.at(-1)![0].p_input.f24).toBeNull();
 });
 
 it("consente di preparare i conti anche con fonte cedolini, senza registrare la bozza", async () => {

@@ -13,15 +13,21 @@ interface Props {
   isPending: boolean;
 }
 
+/** L'incasso di un cliente, o il pagamento di uno stipendio o di un F24, segnato per errore. */
 export function AnnullaIncassoDialog({ scadenza, onClose, onConfirm, isPending }: Props) {
   const t = useT();
+  const uscita = scadenza?.direction === "uscita";
+  const importo = formatCurrency(scadenza?.paid_amount ?? 0);
+  const descrizione = scadenza?.description ?? "";
   return (
     <AlertDialog open={!!scadenza} onOpenChange={(aperto) => { if (!aperto && !isPending) onClose(); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("Annullare l'incasso di {importo}?", { importo: formatCurrency(scadenza?.paid_amount ?? 0) })}</AlertDialogTitle>
+          <AlertDialogTitle>{uscita ? t("Togliere il pagamento di {importo}?", { importo }) : t("Annullare l'incasso di {importo}?", { importo })}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("«{descrizione}» torna da incassare e il movimento sparisce dalla prima nota.", { descrizione: scadenza?.description ?? "" })}
+            {uscita ? t("«{descrizione}» torna da pagare e il movimento sparisce dalla prima nota.", { descrizione })
+              : t("«{descrizione}» torna da incassare e il movimento sparisce dalla prima nota.", { descrizione })}
+            {scadenza?.auto_source === "stipendio_cedolino" ? ` ${t("Anche la busta paga torna da pagare.")}` : ""}
             {scadenza?.invoice_id ? ` ${t("Se la fattura è importata da XML, si riaprono anche lei e la rata della commessa.")}` : ""}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -31,7 +37,7 @@ export function AnnullaIncassoDialog({ scadenza, onClose, onConfirm, isPending }
             disabled={isPending}
             onClick={(e) => { e.preventDefault(); if (scadenza) onConfirm(scadenza.id); }}
           >
-            {t("Annulla incasso")}
+            {uscita ? t("Togli il pagamento") : t("Annulla incasso")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

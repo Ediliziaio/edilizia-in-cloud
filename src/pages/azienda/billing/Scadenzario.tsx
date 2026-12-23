@@ -380,7 +380,7 @@ function ScadenzarioContenuto() {
     annoGrafico: annoStriscia,
   }), [tabDirection, tabStatus, serverDateRange, searchServer, tab, filterMetodo, filterFornitore, filterCommessa, filterAltri, datePreset, annoStriscia, escludiCoperti]);
 
-  const { scadenze, isLoading, isError, refetch, totalCount, totalPages, summary, mesiScadenze: mesiDalServer, isSummaryError, markPaid, create, cancel, cancelMany, update, annullaIncasso, updateNotes } = useScadenzario(page, pageSize, serverFilters);
+  const { scadenze, isLoading, isError, refetch, totalCount, totalPages, summary, mesiScadenze: mesiDalServer, isSummaryError, markPaid, create, cancel, cancelMany, update, annullaIncasso, togliPagamento, updateNotes } = useScadenzario(page, pageSize, serverFilters);
   const [daAnnullare, setDaAnnullare] = useState<Scadenza | null>(null);
   const [daModificare, setDaModificare] = useState<Scadenza | null>(null);
   const [erroriAnnullamento, setErroriAnnullamento] = useState<Array<{ nome: string; motivo: string }>>([]);
@@ -780,7 +780,7 @@ function ScadenzarioContenuto() {
               tutteSelezionate={selezione.tutte}
               selezioneParziale={selezione.parziale}
               inCorso={cancelMany.isPending || cancel.isPending || update.isPending}
-              onAnnullaIncasso={setDaAnnullare}
+              onAnnullaIncasso={!permessi.solaLettura ? setDaAnnullare : undefined}
               onAdd={() => setNewOpen(true)}
               onRowClick={(s) => void apriDocumentoScadenza(s)}
             />
@@ -925,8 +925,8 @@ function ScadenzarioContenuto() {
       <AnnullaIncassoDialog
         scadenza={daAnnullare}
         onClose={() => setDaAnnullare(null)}
-        isPending={annullaIncasso.isPending}
-        onConfirm={(id) => annullaIncasso.mutate(id, {
+        isPending={annullaIncasso.isPending || togliPagamento.isPending}
+        onConfirm={(id) => (daAnnullare?.direction === "uscita" ? togliPagamento : annullaIncasso).mutate(id, {
           onSuccess: () => {
             invalidaFattureImportate(queryClient, effectiveCompany?.id);
             setDaAnnullare(null);
