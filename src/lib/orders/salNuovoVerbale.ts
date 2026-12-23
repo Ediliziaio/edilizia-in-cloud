@@ -13,6 +13,9 @@ import { rateSalDaEmettere, type SalPerRata } from "./salRate";
 import type { PercentualiPrecedenti, VoceSalDraft } from "./salDaFasi";
 import { salNumber } from "./salDraft";
 
+/** Le detrazioni del periodo stanno nel modulo comune: le usa anche il verbale stampato. */
+export { detrazioniDelPeriodo, type DetrazionePeriodo } from "../../../supabase/functions/_shared/salDetrazioni";
+
 /** La rata proposta: la prima che il piano aspetta da un SAL e che nessun verbale certifica ancora. */
 export function rataProposta(rate: ReadonlyArray<Installment>, salList: ReadonlyArray<SalPerRata>): string {
   return rateSalDaEmettere(rate, salList)[0]?.id ?? "";
@@ -63,27 +66,6 @@ export function vociCheCambiano(voci: ReadonlyArray<VoceSalDraft>, prec: Percent
 }
 
 const tondo = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
-
-/** Una riga tra i nuovi lavori e il netto: `label` è la frase in italiano, `chiave` e `valori` servono a tradurla. */
-export interface DetrazionePeriodo { label: string; chiave: string; valori: Record<string, string | number>; amount: number }
-
-/** Passa dal certificato cumulativo alle detrazioni del solo periodo, senza ricalcolare il netto. */
-export function detrazioniDelPeriodo(nuoviLavori: number, corrente: SalCertificato, precedente: SalCertificato | null, haSalPrecedente: boolean) {
-  const righe: DetrazionePeriodo[] = [];
-  const riga = (label: string, amount: number) => righe.push({ label, chiave: label, valori: {}, amount });
-  if (precedente || !haSalPrecedente) {
-    const pctRitenuta = String(Number(corrente.ritenuta_pct) || 0).replace(".", ",");
-    righe.push({ label: `Ritenuta ${pctRitenuta}% del periodo`, chiave: "Ritenuta {pct}% del periodo", valori: { pct: pctRitenuta },
-      amount: tondo((precedente?.ritenuta ?? 0) - corrente.ritenuta) });
-    riga("Recupero anticipo del periodo", tondo((precedente?.recupero_anticipazione ?? 0) - corrente.recupero_anticipazione));
-    riga("Altre detrazioni del periodo", tondo((precedente?.altre_detrazioni ?? 0) - corrente.altre_detrazioni));
-  }
-  if (precedente?.rinviato) riga("Rinviato dal SAL precedente", precedente.rinviato);
-  if (corrente.rinviato) riga("Rinviato al prossimo SAL", -corrente.rinviato);
-  const differenza = tondo(corrente.netto - nuoviLavori - righe.reduce((somma, voce) => somma + voce.amount, 0));
-  if (differenza) riga("Conguaglio rispetto ai SAL precedenti", differenza);
-  return righe.filter(voce => voce.amount !== 0);
-}
 
 /** Le frasi di `detrazioniDelPeriodo`, scritte per esteso: così il controllo delle lingue le vede. */
 export const FRASI_DETRAZIONI = [
