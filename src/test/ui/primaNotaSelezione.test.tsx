@@ -20,7 +20,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: state.admin, studioDelegato: state.studio }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => state.mobile }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: null as null }) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rpc: async () => ({ data: !state.studio, error: null }) } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rpc: async () => ({ data: !state.studio, error: null as null }) } }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => state.conferma }));
 vi.mock("@/components/contabilita/DaVerificareCard", () => ({ DaVerificareCard: (): null => null }));
 vi.mock("@/components/charts/grafici/GraficoEntrateUscite", () => ({ GraficoEntrateUscite: (): null => null }));
