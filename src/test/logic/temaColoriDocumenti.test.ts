@@ -80,7 +80,8 @@ describe("Numeri nei documenti: il punto delle migliaia anche a quattro cifre", 
     expect(doc).toContain('import { formatCurrency } from "@/lib/formatters";');
     expect(doc).toMatch(/const FORMATO_QUANTITA = new Intl\.NumberFormat\("it-IT", \{[^}]*useGrouping: "always"/);
     expect(doc).toContain("const quantita = (q: number): string => FORMATO_QUANTITA.format(Number(q) || 0);");
-    expect(doc).toContain("{quantita(v.quantita)}");
+    // Dal 02/12/2026 una voce può non avere ancora la quantità: lo dice, invece di stampare zero.
+    expect(doc).toContain('{v.quantita===null ? v.progressione_dati?.basePrezzo==="corpo" ? "—" : "Da definire" : quantita(v.quantita)}');
   });
 });
 
@@ -116,7 +117,8 @@ describe("Fotovoltaico: niente marchi nei disegni segnaposto, niente «Pagina N�
   it("niente emoji a colori: le disegna il computer che stampa, e su un server sono quadratini", () => {
     const tpl = leggi("supabase/functions/_shared/fvHtmlTemplate.ts");
     expect(tpl).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
-    expect(tpl).toContain('filaDiPittogrammi("albero"');
+    // Dall'11/11/2026 la pagina CO₂ mostra i numeri in riquadri, senza file di pittogrammi.
+    expect(tpl).toContain('card("albero",co2.alberi_anno,');
   });
 
   it("nei riquadri solo il primo grassetto va a capo", () => {

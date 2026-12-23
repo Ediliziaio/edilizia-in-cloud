@@ -89,9 +89,9 @@ describe("miniature nel form tetto", () => {
     for (const [chiave, e] of Object.entries(ROOF_COVERING_PHOTOS)) {
       expect(immagini.altDi(url(e)).some((a) => /^Manto /.test(a)), chiave).toBe(true);
     }
-    // tegole piane e guaina bituminosa non hanno una foto valida: nessuna miniatura, resta il pallino del colore
-    expect(immagini.alt()).not.toContain("Manto Piane");
-    expect(immagini.alt()).not.toContain("Manto Guaina bituminosa");
+    // Dal 13/12/2026 anche tegole piane e guaina bituminosa hanno la loro foto.
+    expect(immagini.altDi(url(ROOF_COVERING_PHOTOS.tegole_piane))).toEqual(["Manto Piane"]);
+    expect(immagini.altDi(url(ROOF_COVERING_PHOTOS.guaina_bituminosa))).toEqual(["Manto Guaina bituminosa"]);
     expect(immagini.altDi(url(GUTTER_MATERIAL_PHOTOS.zinco_titanio))).toEqual(["Grondaia in zinco-titanio"]);
     expect(immagini.altDi(url(SKYLIGHT_TYPE_PHOTOS.abbaino))).toEqual(["Abbaino"]);
     expect(immagini.altDi(url(SOLAR_TYPE_PHOTOS.tegola_solare_integrata))).toContain("Tegole solari integrate");

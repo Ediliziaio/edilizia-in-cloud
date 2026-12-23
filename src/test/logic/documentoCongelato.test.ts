@@ -19,10 +19,15 @@ const { congelaDocumento, DocumentoNonPronto } = (await import(/* @vite-ignore *
 /** Storage e tabelle finti: quanto basta per congelare un documento. */
 function sbFinto(file: string, righe: Record<string, Record<string, unknown>>) {
   const caricati: Array<{ path: string; tipo: string }> = [];
+  // Quanti filtri si vuole: il progetto si legge per id, il suo kit anche per azienda.
+  const riga = (t: string) => {
+    const query = { eq: () => query, maybeSingle: async () => ({ data: righe[t] ?? null, error: null as null }) };
+    return query;
+  };
   const sb = {
     from: (t: string) => t === "fv_componenti_progetto"
       ? { select: () => ({ eq: () => ({ order: async () => ({ data: [] as Record<string, unknown>[], error: null as null }) }) }) }
-      : { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: righe[t] ?? null }) }) }) },
+      : { select: () => riga(t) },
     storage: { from: () => ({
       download: async () => ({ data: new Blob([file]), error: null as null }),
       upload: async (path: string, _b: unknown, o: { contentType: string }) => { caricati.push({ path, tipo: o.contentType }); return { error: null as null }; },

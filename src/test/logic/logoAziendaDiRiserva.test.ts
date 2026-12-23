@@ -162,8 +162,8 @@ describe("chi usa il logo aziendale come riserva", () => {
 
   it("l'anteprima del modello fotovoltaico mostra lo stesso logo del PDF", () => {
     const editor = leggi("src/components/fotovoltaico/FotovoltaicoTemplateEditor.tsx");
-    expect(editor).toContain("const logoAnteprima = (form.logo_url as string | null) || effectiveCompany?.logo_url || null;");
-    expect(editor).not.toContain("logoUrl={(form.logo_url as string | null) ?? null}");
+    expect(editor).toContain("const logoAnteprima = form.logo_url?.trim() || effectiveCompany?.logo_url || null;");
+    expect(editor.match(/logoUrl=\{[^}]*\}/g)).toEqual(["logoUrl={logoAnteprima}", "logoUrl={logoAnteprima}"]);
   });
 
   it("la pagina di login white label riceve il logo nuovo da qualunque pagina lo si cambi", () => {

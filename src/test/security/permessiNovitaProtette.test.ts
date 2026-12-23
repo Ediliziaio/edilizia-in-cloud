@@ -176,7 +176,13 @@ describe("le novità nascono con un permesso", () => {
         if (["wa_care_block","wa_care_inbox","distyra_renewals","company_openwa_team","company_openwa_marks",
              "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti","free_signup_audit",
              "ordine_margine_storico","pedaggi_movimenti","pedaggi_apparati","gps_connessioni","gps_soste",
-             "google_drive_connessioni","google_drive_elementi","unita_affitti"].includes(m[1])) {
+             "google_drive_connessioni","google_drive_elementi","unita_affitti",
+             // 23/12/2026: quanto paghiamo noi ogni render; la somma solo la pagina Consumi del super admin.
+             "render_costi",
+             // 23/12/2026, area dello studio (commercialista e agenzia): ci passano solo le funzioni studio_*.
+             "studio_clienti","studio_attivita","studio_chiusure","studio_revisione_controlli",
+             "studio_cliente_controlli_esclusi","studio_report","studio_richieste_collegamento",
+             "studio_prese_in_carico"].includes(m[1])) {
           const istruzioni = testo.toLowerCase().replace(/--[^\n]*/g,"").split(";")
             .map(sql=>sql.trim().replace(/\s+/g," ").replace(/\s*,\s*/g,","));
           const revoca = istruzioni.some(sql=>{
@@ -239,7 +245,8 @@ describe("le novità nascono con un permesso", () => {
         // (aree di finanza, contabilità, scadenze, costi, persone, documenti fiscali, importazioni,
         // ruolo nelle gare, accesso commerciale). Provati sul database con un cliente esterno
         // (0 righe) e con il titolare di un'altra azienda (nessuna riga estranea).
-        const controllata = /has_permission|puo_vedere_finanza|puo_vedere_commessa|puo_modificare_commessa|e_amministratore_di|aziende_con_permesso|aziende_area|contabilita_puo_leggere|puo_vedere_scadenze|puo_vedere_costi|puo_vedere_persone|puo_gestire_documento_fiscale|puo_gestire_importazione|commercial_ancestor_access|fv_bollette_accesso|\brole_for\(/.test(testo);
+        // 23/12/2026: `puo_vedere_documenti_fornitore` (chi ha aperto le fatture ricevute), provato allo stesso modo.
+        const controllata = /has_permission|puo_vedere_finanza|puo_vedere_commessa|puo_modificare_commessa|e_amministratore_di|aziende_con_permesso|aziende_area|contabilita_puo_leggere|puo_vedere_scadenze|puo_vedere_costi|puo_vedere_persone|puo_gestire_documento_fiscale|puo_gestire_importazione|commercial_ancestor_access|fv_bollette_accesso|puo_vedere_documenti_fornitore|\brole_for\(/.test(testo);
         const verificata = m[1] in TABELLE_VERIFICATE;
         expect(dichiarata || controllata || verificata, `${nome}: la tabella ${m[1]} non dice chi può vederla`).toBe(true);
       }

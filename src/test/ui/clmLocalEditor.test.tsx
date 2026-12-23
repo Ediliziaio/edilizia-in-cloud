@@ -32,6 +32,12 @@ function mount(id: FullClmModuleId, save = vi.fn(), onDirtyChange = vi.fn(), sav
   render(<MemoryRouter initialEntries={["/?section=page_cover"]}><ClimatizzazioneTemplateEditor embedded localModule={{ id, template: template(id), saved, save, onDirtyChange }} /></MemoryRouter>);
   return save;
 }
+/** Il campo del titolo di copertina, con dentro il titolo del modello aperto (i testi si riscrivono, il legame no). */
+function titolo(id: FullClmModuleId) {
+  const campo = screen.getByRole("textbox", { name: "Titolo copertina" });
+  expect(campo).toHaveValue(template(id).cover_title);
+  return campo;
+}
 describe("Climatizzazione: modelli originali locali", () => {
   it("mantiene sincronizzati i campi legacy dei comandi comuni", async () => {
     const save = mount("canalizzato");
@@ -54,7 +60,7 @@ describe("Climatizzazione: modelli originali locali", () => {
     const initialExit = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(initialExit);
     expect(initialExit.defaultPrevented).toBe(false);
-    changeFormControl(screen.getAllByDisplayValue(/Il comfort si diffonde/)[0], { target: { value: "Titolo modificato" } });
+    changeFormControl(titolo("canalizzato"), { target: { value: "Titolo modificato" } });
     expect(dirty).toHaveBeenLastCalledWith(true);
     const editedExit = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(editedExit);
@@ -105,7 +111,7 @@ describe("Climatizzazione: modelli originali locali", () => {
     changeFormControl(input, { target: { files: [new File(["image"], "cover.png", { type: "image/png" })] } });
     await waitFor(() => expect(calls.image).toHaveBeenCalledOnce());
     await waitFor(() => expect(calls.success).toHaveBeenCalledWith("Immagine aggiunta"));
-    changeFormControl(screen.getAllByDisplayValue(/Il tuo ambiente/)[0], { target: { value: "Titolo personale" } });
+    changeFormControl(titolo("monosplit"), { target: { value: "Titolo personale" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva modello" }));
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     expect(save.mock.calls[0][0].cover_title).toBe("Titolo personale");
@@ -117,7 +123,7 @@ describe("Climatizzazione: modelli originali locali", () => {
   });
   it("keeps the draft dirty after a failed local save", async () => {
     mount("vmc", vi.fn(() => { throw new Error("Quota locale esaurita"); }));
-    changeFormControl(screen.getAllByDisplayValue(/Aria che si rinnova/)[0], { target: { value: "Titolo modificato" } });
+    changeFormControl(titolo("vmc"), { target: { value: "Titolo modificato" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva modello" }));
     await waitFor(() => expect(calls.error).toHaveBeenCalledWith("Salvataggio non riuscito", { description: "Quota locale esaurita" }));
     expect(screen.getByText("Modifiche non salvate")).toBeInTheDocument();

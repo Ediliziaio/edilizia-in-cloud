@@ -1,5 +1,5 @@
-import { settore, specializzazione } from "@/lib/moduli-vendita/settori";
-import { sports, sportPhoto } from "@/lib/moduli-vendita/sportCatalog";
+import { miniaturaArea, miniaturaIntervento } from "@/lib/moduli-vendita/miniature";
+import { specializzazione } from "@/lib/moduli-vendita/settori";
 import { useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, FileText, History, Search } from "lucide-react";
@@ -43,7 +43,7 @@ export function NewQuoteDialog({ open, onOpenChange, params, trigger, fonti, ai 
 
 function AreaImage({ area }: { area: SalesArea }) {
   const [failed, setFailed] = useState(false);
-  const src = settore(area.id) ? `/quote-picker/area-${area.id}.webp` : area.id === "sport" ? sportPhoto(19) : `/quote-picker/${area.id}-${area.interventions[0].id}.webp`;
+  const src = miniaturaArea(area);
   return src && !failed
     ? <img src={src} alt="" width={320} height={120} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-full w-full object-cover" />
     : <span className="flex h-full items-center justify-center bg-orange-50 text-orange-600"><FileText aria-hidden="true" className="h-5 w-5" /></span>;
@@ -51,7 +51,7 @@ function AreaImage({ area }: { area: SalesArea }) {
 
 function InterventionImage({ area, modelId }: { area: SalesArea; modelId: string }) {
   const [failed, setFailed] = useState(false);
-  return failed ? <AreaImage area={area} /> : <img src={specializzazione(modelId)?.cover.startsWith("/pdf-stock/settori/") ? `/quote-picker/area-${area.id}.webp` : area.id === "sport" ? sportPhoto(sports.find(s => s.id === modelId)?.cover ?? 19) : `/quote-picker/${area.id}-${modelId}.webp`} alt="" width={640} height={360} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-full w-full object-cover" />;
+  return failed ? <AreaImage area={area} /> : <img src={miniaturaIntervento(area.id, modelId)} alt="" width={640} height={360} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-full w-full object-cover" />;
 }
 
 function QuoteChooser({ params, onSelect, ai, fonti }: { fonti?: ReactNode; params: URLSearchParams; onSelect: () => void; ai: boolean }) {

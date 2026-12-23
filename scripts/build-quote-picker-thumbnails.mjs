@@ -1,10 +1,14 @@
 // Re-encode existing local covers for the chooser; originals stay untouched.
+//   --settori   solo le copertine di settori, edizioni e interventi
+//   --mancanti  solo le miniature che non ci sono o superano il peso massimo
 import { createServer } from "vite";
 import sharp from "sharp";
-import { mkdir, stat } from "node:fs/promises";
+import { mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const root = process.cwd();
+const PESO_MASSIMO = 90_000; // lo stesso limite di quotePickerAssets.test.ts
+const scritte = [];
 const server = await createServer({ configFile: false, root, resolve: { alias: { "@": path.join(root,"src") } }, cacheDir: "node_modules/.vite-quote-thumbnails", optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom" });
 try {
   const { FULL_MODULE_COVERS } = await server.ssrLoadModule("/src/lib/moduli-vendita/fullModuleCatalog.ts");
@@ -21,8 +25,17 @@ try {
     const file = path.join(destination, shared.has(area) && source.startsWith("/pdf-stock/settori/") ? `area-${area}.webp` : `${key.replace("/", "-")}.webp`);
     if (rendered.has(file)) continue;
     rendered.add(file);
-    await sharp(path.join(root, "public", source)).resize({ width: 480, withoutEnlargement: true }).webp({ quality: 70 }).toFile(file);
-    bytes += (await stat(file)).size;
+    const prima = await stat(file).catch(() => null);
+    if (process.argv.includes("--mancanti") && prima && prima.size < PESO_MASSIMO) continue;
+    let miniatura;
+    for (let quality = 70; quality >= 50; quality -= 5) {
+      miniatura = await sharp(path.join(root, "public", source)).resize({ width: 480, withoutEnlargement: true }).webp({ quality }).toBuffer();
+      if (miniatura.length < PESO_MASSIMO) break;
+    }
+    await writeFile(file, miniatura);
+    scritte.push(`${path.basename(file)} ${Math.round(miniatura.length / 1024)} KiB`);
+    bytes += miniatura.length;
   }
-  console.log(`${rendered.size} local thumbnails, ${Math.round(bytes / 1024)} KiB total. Original covers unchanged.`);
+  console.log(scritte.join("\n"));
+  console.log(`${scritte.length} local thumbnails, ${Math.round(bytes / 1024)} KiB total. Original covers unchanged.`);
 } finally { await server.close(); }
