@@ -84,8 +84,8 @@ export function WalletCard({
   return (
     <Card
       className={cn(
-        "overflow-hidden border-l-4 transition-shadow hover:shadow-sm",
-        wallet.blocked ? "border-l-destructive bg-rose-50/30" : colors.border,
+        "overflow-hidden",
+        wallet.blocked && "border-destructive bg-rose-50/30 dark:bg-rose-500/10",
       )}
     >
       <CardHeader className="pb-2">

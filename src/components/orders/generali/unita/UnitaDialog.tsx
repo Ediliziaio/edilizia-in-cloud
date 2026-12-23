@@ -108,9 +108,9 @@ function Contenuto({ stima, provvisoria, generaleId, operazione, u, elenco, cont
     <Tabs value={schedaAttiva} onValueChange={cambiaScheda}
         className="flex min-h-0 flex-1 flex-col">
         <div className="unita-dettaglio-nav shrink-0 border-y bg-muted/25 px-4 sm:px-6">
-          <TabsList aria-label={t("Schede dell’unità")} className="h-auto bg-transparent px-0 py-2">
+          <TabsList aria-label={t("Schede dell’unità")} className="my-2 h-auto">
             {schede.map(({ id, nome, icona: Icona }) => <TabsTrigger key={id} value={id}
-              className="gap-1.5 rounded-md px-3 text-sm data-[state=active]:bg-blue-100 data-[state=active]:text-blue-950 data-[state=active]:shadow-none motion-reduce:transition-none dark:data-[state=active]:bg-blue-950 dark:data-[state=active]:text-blue-100">
+              className="gap-1.5 rounded-md px-3 text-sm motion-reduce:transition-none">
               <Icona className="size-4" aria-hidden="true" /> {t(nome)}
             </TabsTrigger>)}
           </TabsList>

@@ -80,7 +80,7 @@ function RiquadriPeriodo({ riepilogo: r, inErrore, attivo, conArretrato, onScegl
   const riquadro = (id: RiquadroPeriodo, titolo: string, corpo: ReactNode, disabilitato = false, avviso?: string) => (
     <button type="button" key={id} disabled={disabilitato || inAggiornamento} aria-busy={inAggiornamento || undefined} aria-pressed={attivo === id} onClick={() => onScegli(id)}
       className={cn("flex h-[78px] min-w-0 flex-col justify-between rounded-xl border bg-card px-3 py-2 text-left transition-colors enabled:hover:bg-muted/50 disabled:opacity-60", inAggiornamento && "opacity-50",
-        attivo === id && "border-foreground/40 bg-muted/60 ring-1 ring-foreground/20")}>
+        attivo === id && "border-orange-200 bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/15")}>
       <span className="flex items-baseline gap-1 truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
         {titolo.includes("|") ? <><span className="sm:hidden">{titolo.split("|")[0]}</span><span className="hidden sm:inline">{titolo.split("|")[1]}</span></> : titolo}{avviso && <span className="font-medium normal-case text-muted-foreground">{avviso}</span>}
       </span>

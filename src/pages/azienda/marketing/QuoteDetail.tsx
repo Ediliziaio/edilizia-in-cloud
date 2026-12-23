@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
 import { CompanyWhatsappContactAction } from "@/components/whatsapp-locale/CompanyWhatsappContactAction";
 import { cn } from "@/lib/utils";
@@ -395,6 +396,7 @@ export default function QuoteDetail() {
               <span className="hidden sm:inline">{generating ? "Generando..." : "Genera PDF"}</span>
             </Button>
 
+            <NuovaAttivitaCollegata kind="quotes" id={quote.id} className="h-9 max-lg:min-h-11 max-sm:w-11" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="h-9 px-2.5 max-lg:size-11 max-lg:p-0" aria-label={t("Altre azioni")} disabled={duplicando}>

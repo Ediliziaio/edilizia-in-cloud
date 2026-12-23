@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { SupplierSelect } from "@/components/orders/SupplierSelect";
 /**
  * Impostazioni → Fornitori, dopo il controllo del 09/10/2026.
@@ -48,6 +49,7 @@ const state = vi.hoisted(() => ({
   permessi: {} as Record<string, boolean>,
   fornitori: [] as Array<Record<string, unknown>>,
   ordini: [] as Array<Record<string, unknown>>,
+  scadenze: [] as Array<Record<string, unknown>>,
   log: [] as Array<Record<string, unknown>>,
   collegamenti: 0,
   errori: {} as Record<string, string>,
@@ -132,6 +134,8 @@ vi.mock("@/integrations/supabase/client", () => ({
             count: null as unknown,
             error: null as unknown,
           };
+        if (table === "scadenze" && !conteggio)
+          return { data: state.scadenze as unknown, count: null as unknown, error: null as unknown };
         if (table === "purchase_orders")
           return {
             data: (conteggio ? [] : state.ordini) as unknown,
@@ -296,6 +300,7 @@ beforeEach(() => {
   };
   state.fornitori = [ROSSI(), BIANCHI()];
   state.ordini = [];
+  state.scadenze = [];
   state.log = [];
   state.collegamenti = 0;
   state.errori = {};
@@ -825,12 +830,8 @@ describe("Fornitori: parole", () => {
       BIANCHI(),
     ];
     montaAnagrafica();
-    expect(await screen.findByText("Possibili doppioni")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "2 fornitori hanno nome o partita IVA simili. Usa «Unisci doppioni» per portare lo storico sul fornitore giusto.",
-      ),
-    ).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "2 possibili doppioni" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(screen.queryByText(/Possibili duplicati/)).toBeNull();
   });
   it("senza il permesso l'avviso dei doppioni non manda a un pulsante che non c'è", async () => {
@@ -840,9 +841,9 @@ describe("Fornitori: parole", () => {
     ];
     montaAnagrafica(false);
     expect(
-      await screen.findByText("2 fornitori hanno nome o partita IVA simili."),
+      await screen.findByText((_, el) => el?.tagName === "SPAN" && el.textContent === "2 possibili doppioni"),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Usa «Unisci doppioni»/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Unisci doppioni/ })).toBeNull();
   });
   it("unire due fornitori sposta lo storico e dice «Fornitori uniti»", async () => {
     montaAnagrafica();
@@ -906,20 +907,98 @@ describe("Fornitori: parole", () => {
     );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
-  it("le schede si chiamano Anagrafica, Ordini e pagamenti, Acquisti, Cosa è cambiato", async () => {
+  it("le schede hanno questi nomi, sempre in questo ordine", async () => {
     montaPagina();
     await screen.findByText("Rossi Serramenti Srl");
     expect(
       screen
         .getAllByRole("tab")
-        .map((t) => t.textContent)
-        .filter((t) => !/^(Italiani|Esteri)/.test(t ?? "")),
+        .map((t) => t.textContent),
     ).toEqual([
       "Anagrafica",
       "Ordini e pagamenti",
+      "Accordi di pagamento",
       "Acquisti",
       "Cosa è cambiato",
     ]);
+  });
+  it("ogni scheda si apre davvero e la barra resta la prima cosa della pagina, coi suoi comandi", async () => {
+    // «Accordi di pagamento» mancava dall'elenco delle schede ammesse: premerla riportava ad Anagrafica.
+    montaPagina();
+    await screen.findByText("Rossi Serramenti Srl");
+    for (const nome of ["Ordini e pagamenti", "Accordi di pagamento", "Acquisti", "Cosa è cambiato", "Anagrafica"]) {
+      apriScheda(nome);
+      expect(screen.getByRole("tab", { name: nome })).toHaveAttribute("aria-selected", "true");
+      const barra = screen.getByRole("tablist");
+      const pannello = screen.getByRole("tabpanel");
+      expect(barra.compareDocumentPosition(pannello) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // Niente numeri o avvisi sopra la barra: sono loro che la spostavano.
+      expect(document.querySelectorAll(".eic-numero").length).toBe(pannello.querySelectorAll(".eic-numero").length);
+      expect(screen.getAllByRole("button", { name: /Nuovo fornitore/ })).toHaveLength(1);
+    }
+  });
+  it("«Già scaduto» apre anche i fornitori inattivi: le righe danno proprio quel numero", async () => {
+    const oggi = format(new Date(), "yyyy-MM-dd");
+    const rata = (id: string, supplier_id: string, due_date: string) =>
+      ({ id, supplier_id, amount: 100, paid_amount: 0, status: "da_pagare", due_date });
+    state.fornitori = [ROSSI(), { ...BIANCHI(), is_active: false }, fornitore("f3", "Verdi Colori")];
+    // Quella di oggi non è ancora scaduta.
+    state.scadenze = [rata("s1", "f1", "2020-01-01"), rata("s2", "f2", "2020-01-01"), rata("s3", "f3", oggi)];
+    montaPagina();
+    apriScheda("Ordini e pagamenti");
+    await screen.findByText("Rossi Serramenti Srl");
+    expect(screen.queryByText("Bianchi Materiali")).toBeNull();
+    const numero = screen.getByRole("button", { name: /Già scaduto/ });
+    expect(numero).toHaveTextContent("200");
+    fireEvent.click(numero);
+    expect(screen.getByText("Rossi Serramenti Srl")).toBeInTheDocument();
+    expect(screen.getByText("Bianchi Materiali")).toBeInTheDocument();
+    expect(screen.queryByText("Verdi Colori")).toBeNull();
+    // Ripremendolo si torna ai soli attivi; gli inattivi restano a un clic.
+    fireEvent.click(numero);
+    expect(screen.queryByText("Bianchi Materiali")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Mostra anche l’inattivo" }));
+    expect(screen.getByText("Bianchi Materiali")).toBeInTheDocument();
+  });
+  it("aperto un fornitore dall'Anagrafica, «Fornitori» riporta lì con la ricerca com'era", async () => {
+    montaPagina();
+    await screen.findByText("Rossi Serramenti Srl");
+    fireEvent.change(screen.getByLabelText("Cerca un fornitore"), { target: { value: "rossi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Rossi Serramenti Srl" }));
+    await screen.findByRole("heading", { level: 2, name: "Rossi Serramenti Srl" });
+    fireEvent.click(screen.getByRole("button", { name: "Fornitori" }));
+    expect(screen.getAllByRole("tab", { name: "Anagrafica" })[0]).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByLabelText("Cerca un fornitore")).toHaveValue("rossi");
+    expect(screen.queryByText("Bianchi Materiali")).toBeNull();
+  });
+  it("nel dettaglio gli annullati non fanno somma e si leggono «Annullata»; ripremere la scheda riporta all'elenco", async () => {
+    const ordine = (id: string, status: string, total: number) =>
+      ({ id, supplier_id: "f1", oda_number: id, status, total, issue_date: "2026-01-10", expected_delivery_date: null as unknown });
+    const rata = (id: string, status: string) =>
+      ({ id, supplier_id: "f1", amount: 333, paid_amount: 0, status, due_date: "2020-01-01", description: id });
+    state.ordini = [ordine("ODA-1", "inviato", 100), ordine("ODA-2", "annullato", 900)];
+    state.scadenze = [rata("viva", "da_pagare"), rata("morta", "annullata")];
+    montaPagina();
+    fireEvent.click(await screen.findByRole("button", { name: "Rossi Serramenti Srl" }));
+    const totale = (await screen.findByText(/Totale OdA/)).closest(".eic-numero")!;
+    expect(totale).toHaveTextContent(/^100\s€/);
+    expect(totale).toHaveTextContent("1 ordine");
+    expect(screen.getByText("Scadute").closest(".eic-numero")).toHaveTextContent(/^1\s/);
+    apriScheda(/^Scadenze/);
+    expect((await screen.findAllByText("Annullata")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Aperta")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Ordini e pagamenti" }));
+    expect(await screen.findByLabelText("Cerca un fornitore")).toBeInTheDocument();
+  });
+  it("i numeri da sistemare filtrano l'elenco e «Togli i filtri» lo riporta intero", async () => {
+    state.fornitori = [ROSSI(), fornitore("f2", "Bianchi Materiali", { phone: "059 123456" })];
+    montaAnagrafica();
+    await screen.findByText("Rossi Serramenti Srl");
+    fireEvent.click(screen.getByRole("button", { name: /Senza contatti/ }));
+    expect(screen.queryByText("Bianchi Materiali")).toBeNull();
+    expect(screen.getByText("Rossi Serramenti Srl")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Togli i filtri" }));
+    expect(screen.getByText("Bianchi Materiali")).toBeInTheDocument();
   });
   it("il modulo e la tabella usano maiuscole e nomi semplici", async () => {
     montaAnagrafica();
@@ -1165,6 +1244,26 @@ describe("Fornitori: accessibilità e errori in italiano", () => {
     ]) {
       expect(screen.getByLabelText(nome), nome).toBeInTheDocument();
     }
+  });
+  it("ordinando per città, chi non ha la città sta in fondo", async () => {
+    state.fornitori = [
+      { ...ROSSI(), id: "f2", name: "Alfa senza città", vat_number: null, city: null },
+      { ...ROSSI(), id: "f3", name: "Zeta di Bari", vat_number: null, city: "Bari" },
+    ];
+    montaAnagrafica();
+    await screen.findByText("Alfa senza città");
+    await scegli(screen.getByLabelText("Ordina i fornitori"), "Città");
+    const zeta = await screen.findByText("Zeta di Bari");
+    expect(zeta.compareDocumentPosition(screen.getByText("Alfa senza città")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("i filtri senza niente da scegliere non ci sono, e solo gli inattivi hanno l'etichetta", async () => {
+    state.fornitori = [ROSSI(), { ...ROSSI(), id: "f2", name: "Bianchi Materiali", vat_number: null, is_active: false }];
+    montaAnagrafica();
+    await screen.findByText("Rossi Serramenti Srl");
+    expect(screen.queryByLabelText("Filtra per provincia")).toBeNull();
+    expect(screen.queryByLabelText("Filtra per paese")).toBeNull();
+    expect(screen.getAllByText("Inattivo")).toHaveLength(1);
+    expect(screen.queryByText("Attivo")).toBeNull();
   });
   it("la ricerca della scheda «Ordini e pagamenti» ha un nome", async () => {
     montaPagina();

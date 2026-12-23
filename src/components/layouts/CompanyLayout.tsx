@@ -24,6 +24,8 @@ import { useBranding } from "@/hooks/useBranding";
 import { useBrandSettings } from "@/hooks/useBrandSettings";
 import { applyBrandTheme, clearBrandTheme } from "@/lib/brandTheme";
 import { applyBrandFavicon } from "@/lib/brandFavicon";
+import "@/styles/area-azienda.css";
+import "@/styles/area-azienda-scuro.css";
 import { useCustomCSS } from "@/hooks/useCustomCSS";
 import { useBreadcrumb } from "@/hooks/useBreadcrumb";
 import { PoweredByBadge } from "@/components/shared/PoweredByBadge";
@@ -74,7 +76,7 @@ import { buildSettingsGroups, type SettingsNavGroup } from "@/lib/impostazioni/n
 import { filtraGruppiDelMenu } from "@/lib/impostazioni/indiceImpostazioni";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { Suspense, useMemo, useState, useEffect, useRef, useCallback, memo } from "react";
+import { Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, useCallback, memo } from "react";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useUnreadSupportCount } from "@/hooks/useUnreadSupportCount";
 import { Badge } from "@/components/ui/badge";
@@ -213,7 +215,8 @@ const CompanyBrandHeader = memo(function CompanyBrandHeader({
             src={logoSrc}
             alt={logoAlt}
             className={cn(
-              "object-contain",
+              // Tema scuro: il logo ha scritte blu, su una targhetta chiara resta leggibile.
+              "object-contain dark:rounded-md dark:bg-white dark:px-1.5 dark:py-1",
               isCollapsed ? "max-h-8 max-w-8" : "h-9 max-w-[190px]",
             )}
           />
@@ -1054,6 +1057,12 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   const [openAreaId, setOpenAreaId] = useSidebarOpenArea(
     location.pathname, findActiveAreaId(location.pathname),
   );
+
+  // L'aspetto comune dell'area azienda (styles/area-azienda.css). Sul body: vale anche per finestre e menu.
+  useLayoutEffect(() => {
+    document.body.classList.add("eic-azienda");
+    return () => document.body.classList.remove("eic-azienda");
+  }, []);
 
   // Applica i colori brand al design system (--primary, --accent, sidebar)
   useEffect(() => {

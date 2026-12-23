@@ -274,7 +274,7 @@ export function OrderQuickActions({
           return <span key={a.id} title={a.hint ?? a.label} className="flex min-w-0 flex-1 md:flex-none">
             <Button variant="outline" onClick={a.onClick} disabled={a.disabled} aria-label={a.label}
             className={cn("h-11 min-h-11 w-full min-w-0 gap-1.5 whitespace-nowrap rounded-lg border-slate-300 px-2 text-xs font-semibold md:h-8 md:min-h-8 md:flex-none md:gap-1.5 md:px-2.5 md:py-0 md:text-xs md:[&_svg]:h-3.5 md:[&_svg]:w-3.5",
-              a.id === "task" ? "border-orange-700 bg-orange-700 text-white hover:bg-orange-800 hover:text-white" : "bg-white text-blue-950 hover:bg-blue-50")}>
+              a.id === "task" ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40 hover:bg-orange-100 hover:text-orange-800" : "bg-white text-blue-950 hover:bg-blue-50")}>
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{isMobile && a.id === "task" ? t("Attività") : a.label}</span>
           </Button></span>;
         })}

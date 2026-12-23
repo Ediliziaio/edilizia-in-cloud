@@ -218,7 +218,7 @@ export function NuovaLineaDialog({ area, tipologia, inCorso, onChiudi, onCreaCat
                     aria-pressed={origine === l.chiave}
                     className={cn(
                       "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
-                      origine === l.chiave ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+                      origine === l.chiave ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "hover:bg-muted",
                     )}
                   >
                     {l.nome}

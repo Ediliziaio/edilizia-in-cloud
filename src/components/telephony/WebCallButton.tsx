@@ -13,6 +13,8 @@ interface WebCallButtonProps {
   size?: ButtonProps["size"];
   className?: string;
   iconOnly?: boolean;
+  /** Nome completo per chi usa un lettore di schermo, quando i pulsanti uguali sono tanti. */
+  ariaLabel?: string;
 }
 
 /**
@@ -29,6 +31,7 @@ export function WebCallButton({
   size = "sm",
   className,
   iconOnly = false,
+  ariaLabel,
 }: WebCallButtonProps) {
   const t = useT();
   const softphone = useSoftphoneOptional();
@@ -49,6 +52,7 @@ export function WebCallButton({
       className={className}
       disabled={disabled || !!busy}
       onClick={onClick}
+      aria-label={ariaLabel}
       title={disabled ? t("Numero mancante") : t(label)}
     >
       <Phone className={iconOnly ? "h-4 w-4" : "h-3.5 w-3.5 mr-2"} />

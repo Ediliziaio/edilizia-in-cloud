@@ -57,7 +57,7 @@ export function ProdottiLavorazionePos({
       if (v.origine !== "utente") v.verificata = false;
     });
   return (
-    <div className="space-y-3 rounded-lg border bg-white p-3 sm:col-span-2">
+    <div className="space-y-3 rounded-lg border bg-white p-3 sm:col-span-2 dark:bg-white/5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium">{t("Prodotti e SDS di questa lavorazione ({n})", { n: prodotti.length })}</p>
         {!ro && (
@@ -130,7 +130,7 @@ export function ProdottiLavorazionePos({
               {sceltoP && (
                 <div className="text-xs">
                   {avvisiProdottoSds(sceltoP, data).map((a) => (
-                    <p key={a} className="text-amber-800">
+                    <p key={a} className="text-amber-800 dark:text-amber-200">
                       {a}
                     </p>
                   ))}
@@ -227,7 +227,7 @@ export function ProdottiLavorazionePos({
             </div>
             {cambiato && (
               <div>
-                <p role="alert" className="text-xs text-amber-800">
+                <p role="alert" className="text-xs text-amber-800 dark:text-amber-200">
                   {t("La fonte è cambiata. Il POS conserva la versione scelta; riesamina l’inventario prima di aggiornare questa fotografia.")}
                 </p>
                 {!attuale.annullato &&
@@ -249,12 +249,12 @@ export function ProdottiLavorazionePos({
               </div>
             )}
             {!ro && aperto && !q.isError && q.data && !attuale && (
-              <p role="alert" className="text-xs text-amber-800">
+              <p role="alert" className="text-xs text-amber-800 dark:text-amber-200">
                 {t("Impiego originario non disponibile: non sostituirlo con un omonimo.")}
               </p>
             )}
             {errori.length > 0 && (
-              <p className="text-xs text-amber-800">{errori.join(" · ")}</p>
+              <p className="text-xs text-amber-800 dark:text-amber-200">{errori.join(" · ")}</p>
             )}
             <label className="flex items-start gap-2 text-xs">
               <input

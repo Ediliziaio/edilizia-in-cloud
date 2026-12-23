@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Clock, Flame, PackageCheck } from "lucide-react";
 import WarehouseKanbanColumn from "./WarehouseKanbanColumn";
 import WarehouseItemDetailDialog from "./WarehouseItemDetailDialog";
-import { OperationalKpiCard } from "@/components/orders/OperationalKpiCard";
+import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
 import { isItemOverdue, isItemUrgent } from "@/types/warehouse";
 import type { OrderItemStatus, WarehouseItem } from "@/types/warehouse";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -67,11 +67,11 @@ export default function WarehouseKanbanView({
     <>
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-2 sm:gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <OperationalKpiCard icon={PackageCheck} label={t("Totale")} value={String(summary.total)} tone="slate" />
-          <OperationalKpiCard icon={Clock} label={t("Attivi")} value={String(summary.active)} hint={t("non installati")} tone="blue" />
-          <OperationalKpiCard icon={AlertTriangle} label={t("In ritardo")} value={String(summary.overdue)} hint={t("posa superata")} tone="red" />
-          <OperationalKpiCard icon={Flame} label={t("Urgenti")} value={String(summary.urgent)} hint={t("posa entro 7gg")} tone="amber" />
-          <OperationalKpiCard icon={CheckCircle2} label={t("Installati")} value={String(summary.installed)} tone="green" />
+          <RiquadroNumero icon={PackageCheck} label={t("Totale")} value={String(summary.total)} />
+          <RiquadroNumero icon={Clock} label={t("Attivi")} value={String(summary.active)} hint={t("non installati")} />
+          <RiquadroNumero icon={AlertTriangle} label={t("In ritardo")} value={String(summary.overdue)} hint={t("posa superata")} attenzione={summary.overdue > 0} />
+          <RiquadroNumero icon={Flame} label={t("Urgenti")} value={String(summary.urgent)} hint={t("posa entro 7gg")} attenzione={summary.urgent > 0} />
+          <RiquadroNumero icon={CheckCircle2} label={t("Installati")} value={String(summary.installed)} />
         </div>
 
         <div className="overflow-x-auto pb-2">

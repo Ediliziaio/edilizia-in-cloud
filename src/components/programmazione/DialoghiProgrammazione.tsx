@@ -83,7 +83,7 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
   const conCapo = ordinati.filter((i) => i.capoId).length;
   return <Dialog open={aperto} onOpenChange={v => !v && onChiudi()}>
     <DialogContent className="flex max-h-[92vh] max-w-3xl flex-col gap-0 overflow-hidden p-0">
-      <DialogHeader className="space-y-2 border-b border-slate-100 bg-gradient-to-b from-orange-50/70 to-white px-4 pb-3 pt-5 text-left sm:space-y-3 sm:px-6 sm:pb-4 sm:pt-6">
+      <DialogHeader className="space-y-2 border-b border-slate-100 bg-white px-4 pb-3 pt-5 text-left sm:space-y-3 sm:px-6 sm:pb-4 sm:pt-6">
         <div>
           <DialogTitle className="text-xs font-semibold uppercase tracking-widest text-orange-600">Riepilogo da condividere</DialogTitle>
           <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">{dati.titolo}</p>
@@ -97,7 +97,7 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
         {dati.avvisoFonti && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{dati.avvisoFonti}</p>}
       </DialogHeader>
       <Tabs defaultValue={schedaIniziale} className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="mx-4 mt-3 grid h-auto grid-cols-4 rounded-xl bg-slate-100 p-1 sm:mx-6 sm:mt-4">
+        <TabsList className="mx-4 mt-3 grid h-auto grid-cols-4 sm:mx-6 sm:mt-4">
           <TabsTrigger value="anteprima" className="min-w-0 rounded-lg px-1 py-2 text-xs sm:text-sm"><FileText className="mr-1 hidden h-4 w-4 sm:block" aria-hidden="true" />Anteprima</TabsTrigger>
           <TabsTrigger value="gruppo" className="min-w-0 rounded-lg px-1 py-2 text-xs sm:text-sm"><Users className="mr-1 hidden h-4 w-4 sm:block" aria-hidden="true" />Gruppo<span className="hidden sm:inline">&nbsp;WhatsApp</span></TabsTrigger>
           <TabsTrigger value="capi" className="min-w-0 rounded-lg px-1 py-2 text-xs sm:text-sm"><Crown className="mr-1 hidden h-4 w-4 sm:block" aria-hidden="true" />Capi<span className="hidden sm:inline">squadra</span>&nbsp;· {capi.length}</TabsTrigger>
@@ -146,7 +146,7 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
             <option value="">Intera giornata</option>{gruppi.map(x=><option key={x.id} value={x.id}>{x.nome}</option>)}</select>
           </label>
           <p className="text-sm text-slate-600">Controlla l’anteprima. Per ogni intervento selezionato sono inclusi tutti gli assegnati.</p>
-          <pre aria-label="Messaggio per il gruppo" className="whitespace-pre-wrap rounded-2xl bg-[#e7f8e9] p-4 font-sans text-sm text-slate-800 ring-1 ring-emerald-100">{gruppo}</pre>
+          <pre aria-label="Messaggio per il gruppo" className="whitespace-pre-wrap rounded-2xl bg-[#e7f8e9] p-4 font-sans text-sm text-slate-800 dark:bg-emerald-500/15 dark:text-slate-100 ring-1 ring-emerald-100">{gruppo}</pre>
           <div className="flex flex-wrap gap-2">
             {typeof navigator.share==="function"&&<Button variant="outline" disabled={!gruppo} onClick={async()=>{try{await navigator.share({text:gruppo})}catch(e){if((e as Error).name!=="AbortError")void copiaTesto(gruppo)}}}>Condividi</Button>}
             <Button disabled={!gruppo} variant="outline" onClick={() => void copiaTesto(gruppo)}><Copy className="mr-2 h-4 w-4" aria-hidden="true" />Copia per il gruppo</Button>
@@ -176,7 +176,7 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
         </div>
         <div className="flex flex-wrap gap-2">
           {onMessaggi && <Button variant="outline" onClick={onMessaggi}><MessageCircle className="mr-2 h-4 w-4" aria-hidden="true" />Un messaggio a ciascuno</Button>}
-          <Button onClick={onStampa} className="bg-orange-500 hover:bg-orange-600"><Printer className="mr-2 h-4 w-4" aria-hidden="true" />Stampa / PDF</Button>
+          <Button onClick={onStampa}><Printer className="mr-2 h-4 w-4" aria-hidden="true" />Stampa / PDF</Button>
         </div>
       </div>
       <p className="border-t border-slate-100 px-6 py-2 text-center text-xs text-slate-400">Chi ha l'app riceve la notifica quando premi «Pubblica»; a chi non ce l'ha arriva con questi messaggi.</p>
@@ -245,7 +245,7 @@ export function RiempiBuchi({ aperto, onChiudi, suggerimenti, giornata, personaD
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onChiudi}>Chiudi</Button>
           {suggerimenti.length > 0 && (
-            <Button size="sm" className="bg-orange-500 hover:bg-orange-600" disabled={scelti.length === 0} onClick={() => { onApplica(scelti); onChiudi(); }}>
+            <Button size="sm" disabled={scelti.length === 0} onClick={() => { onApplica(scelti); onChiudi(); }}>
               Metti {scelti.length} {scelti.length === 1 ? "persona" : "persone"}
             </Button>
           )}
@@ -348,7 +348,7 @@ export function PortaADomani({ aperto, onChiudi, giornata, domaniTesto, onConfer
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onChiudi}>Annulla</Button>
-          <Button size="sm" className="bg-orange-500 hover:bg-orange-600" disabled={scelti.size === 0}
+          <Button size="sm" disabled={scelti.size === 0}
             onClick={() => { onConferma(giornata.interventi.filter((i) => scelti.has(i.id))); onChiudi(); }}>
             Porta {scelti.size} a {domaniTesto}
           </Button>

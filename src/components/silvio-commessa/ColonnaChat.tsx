@@ -119,7 +119,7 @@ function Pillola({ children, onClick, disabled, primaria }: { children: ReactNod
   return (
     <button type="button" onClick={onClick} disabled={disabled}
       className={cn("inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3.5 py-2 text-left text-sm leading-snug lg:px-3 lg:py-1.5 lg:text-[13px] transition-colors disabled:opacity-50 lg:min-h-9",
-        primaria ? "border-orange-700 bg-orange-700 text-white hover:bg-orange-800" : "border-slate-300 bg-white text-slate-800 hover:border-orange-300 hover:bg-orange-50")}>
+        primaria ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40 font-semibold hover:bg-orange-100" : "border-slate-300 bg-white text-slate-800 hover:border-orange-300 hover:bg-orange-50")}>
       {!primaria && <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />}
       <span className="min-w-0 break-words">{children}</span>
     </button>
@@ -200,7 +200,7 @@ export function ColonnaChat({
         {messaggi.map((m) => (
           <div key={m.id} className={cn("flex", m.tono === "persona" && "justify-end")}>
             <div className={cn("max-w-[92%] rounded-2xl px-3 py-2 text-[15px] leading-relaxed lg:text-[13px]",
-              m.tono === "persona" ? "rounded-br-md border border-[#e3ecf9] bg-[#f0f5ff] text-slate-800"
+              m.tono === "persona" ? "rounded-br-md border border-[#e3ecf9] bg-[#f0f5ff] text-slate-800 dark:border-white/10 dark:bg-white/10 dark:text-slate-100"
                 : m.tono === "errore" ? "rounded-bl-md bg-red-50 text-red-800"
                   : m.tono === "avviso" ? "rounded-bl-md bg-amber-50 text-amber-900" : "rounded-bl-md bg-white text-slate-700 shadow-sm")}>
               <p className="whitespace-pre-line break-words">{m.testo}</p>
@@ -250,8 +250,8 @@ export function ColonnaChat({
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {domanda.risposte.map((r, i) => (
-                <Button key={r.etichetta} type="button" size="sm" variant={i === 0 ? "default" : "outline"}
-                  className={cn("h-auto min-h-11 whitespace-normal rounded-full px-4 text-left lg:min-h-9", i === 0 ? "bg-orange-700 hover:bg-orange-800" : "bg-white")}
+                <Button key={r.etichetta} type="button" size="sm" variant={i === 0 ? "scelta" : "outline"}
+                  className={cn("h-auto min-h-11 whitespace-normal rounded-full px-4 text-left lg:min-h-9", i === 0 ? "font-semibold" : "bg-white")}
                   onClick={() => ("modifica" in r ? onModifica(r.modifica) : onApri(r.apri))}>
                   {r.etichetta}
                 </Button>

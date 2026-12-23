@@ -1071,7 +1071,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
       >
         {/* Header migliorato 2026-05-10 con menu kebab + quick actions */}
         <SheetHeader className="px-3 sm:px-4 py-2 sm:py-3 border-b bg-white/95 backdrop-blur">
-          <SheetTitle className="flex items-center gap-2 text-base">
+          <SheetTitle className="flex items-center gap-2 text-base sm:pe-7">
             <div className="relative shrink-0">
               <SilvioAvatar size={36} className="rounded-full" />
               <span className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />

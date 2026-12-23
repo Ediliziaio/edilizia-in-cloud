@@ -96,35 +96,35 @@ function Content({
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
-          variant={view === "iva" ? "default" : "outline"}
+          variant={view === "iva" ? "scelta" : "outline"}
           onClick={() => p.set({ [chiaveVista]: "iva" })}
         >
           {t("Liquidazione IVA")}
         </Button>
         <Button
           size="sm"
-          variant={view === "f24" ? "default" : "outline"}
+          variant={view === "f24" ? "scelta" : "outline"}
           onClick={() => p.set({ [chiaveVista]: "f24" })}
         >
           {t("Registro F24")}
         </Button>
         <Button
           size="sm"
-          variant={view === "ritenute_bancarie" ? "default" : "outline"}
+          variant={view === "ritenute_bancarie" ? "scelta" : "outline"}
           onClick={() => p.set({ [chiaveVista]: "ritenute_bancarie" })}
         >
           {t("Ritenute bancarie")}
         </Button>
         <Button
           size="sm"
-          variant={view === "beni_sorvegliati" ? "default" : "outline"}
+          variant={view === "beni_sorvegliati" ? "scelta" : "outline"}
           onClick={() => p.set({ [chiaveVista]: "beni_sorvegliati" })}
         >
           {t("Beni sorvegliati")}
         </Button>
         <Button
           size="sm"
-          variant={view === "impostazioni_iva" ? "default" : "outline"}
+          variant={view === "impostazioni_iva" ? "scelta" : "outline"}
           onClick={() => p.set({ [chiaveVista]: "impostazioni_iva" })}
         >
           {t("Impostazioni IVA")}

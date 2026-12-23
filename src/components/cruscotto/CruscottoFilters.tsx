@@ -38,7 +38,7 @@ export const CruscottoFilters = memo(function CruscottoFilters({ filters, onUpda
           <Button
             key={p.value}
             aria-pressed={filters.datePreset === p.value}
-            variant={filters.datePreset === p.value ? "default" : "ghost"}
+            variant={filters.datePreset === p.value ? "scelta" : "ghost"}
             size="sm"
             className="h-7 shrink-0 px-2.5 text-xs"
             onClick={() => onUpdate({ datePreset: p.value })}

@@ -1067,7 +1067,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
 
       {/* Draft restored banner */}
       {draftRestored && (
-        <Alert className="border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50">
+        <Alert className="border-amber-300 bg-amber-50">
           <AlertTriangle className="h-4 w-4 text-amber-600" />
           <AlertDescription className="flex items-center justify-between">
             <span className="text-amber-900 font-medium">

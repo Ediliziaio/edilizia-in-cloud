@@ -187,7 +187,7 @@ function Stampa({ prova, schema, tipo, ruolo, momento, modifiche }: Contesto) {
           </div>
           <iframe title={t("PDF dimostrativo")} src={file.url} className="h-96 w-full rounded border" />
         </div> : <p role="alert">{t("PDF non disponibile. Resta visibile il riepilogo dei campi.")}</p>}
-      <div className="mx-auto w-full max-w-xl space-y-3 rounded-lg border bg-white p-4 text-slate-900 shadow-sm dark:bg-slate-50">
+      <div className="foglio-bianco mx-auto w-full max-w-xl space-y-3 rounded-lg border bg-white p-4 text-slate-900 shadow-sm dark:bg-slate-50">
         <div className="flex items-baseline justify-between border-b pb-2">
           <p className="text-sm font-bold uppercase tracking-wide">{tipo === "verbale" ? acceptanceDaModello("2027-03-18", schema).title : t("Rapportino di cantiere")}</p>
           <p className="text-xs">18/03/2027</p>

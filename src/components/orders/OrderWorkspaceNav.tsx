@@ -48,10 +48,10 @@ export function OrderWorkspaceNav<T extends string>({
               aria-current={value === view.value ? "page" : undefined}
               onClick={() => onChange(view.value)}
               className={cn(
-                "inline-flex min-h-11 items-center gap-1.5 rounded-t-md border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-600",
+                "inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-600",
                 value === view.value
-                  ? "border-orange-500 text-blue-950"
-                  : "border-transparent text-slate-600 hover:border-slate-300 hover:text-blue-950",
+                  ? "border-orange-200 bg-orange-50 text-blue-950"
+                  : "border-transparent text-slate-600 hover:bg-slate-100 hover:text-blue-950",
               )}
             >
               {t(view.label)}

@@ -307,7 +307,7 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
   }
 
   return (
-    <div className="space-y-0">
+    <div className="eic-tinta space-y-0">
       {/* Header */}
       <div className="px-6 pt-6 pb-4 max-md:px-0 max-md:pb-3 max-md:pt-0">
         <div className="flex items-center gap-3 mb-3 max-md:hidden">

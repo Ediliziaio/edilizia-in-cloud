@@ -320,7 +320,7 @@ export function ContrattoCarta({
                   <div className="flex gap-2">
                     <Button
                       size="sm"
-                      variant={modulo ? "outline" : "default"}
+                      variant={modulo ? "outline" : "scelta"}
                       disabled={busy}
                       onClick={() => {
                         if (file) {
@@ -336,7 +336,7 @@ export function ContrattoCarta({
                     </Button>
                     <Button
                       size="sm"
-                      variant={modulo ? "default" : "outline"}
+                      variant={modulo ? "scelta" : "outline"}
                       disabled={!scrittura || busy}
                       onClick={() => setModulo(true)}
                     >

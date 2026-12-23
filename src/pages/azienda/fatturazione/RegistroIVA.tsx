@@ -371,7 +371,7 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
               size="sm"
               role="tab"
               aria-selected={side === s}
-              variant={side === s ? "default" : "outline"}
+              variant={side === s ? "scelta" : "outline"}
               onClick={() => {
                 p.set({ registro: s, gruppo_iva: "" });
                 setSezionale("tutti");

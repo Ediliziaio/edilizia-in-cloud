@@ -204,7 +204,7 @@ export function SurveyTemplateEditor({
         </DialogHeader>
 
         <Tabs defaultValue="general" className="flex-1 flex flex-col overflow-hidden">
-          <TabsList className="w-full justify-start rounded-none border-b bg-muted/30 px-3">
+          <TabsList className="mx-3 my-2 w-fit justify-start">
             <TabsTrigger value="general" className="gap-1.5"><Settings className="h-3.5 w-3.5" /> {t("Generale")}</TabsTrigger>
             <TabsTrigger value="header" className="gap-1.5"><FormInput className="h-3.5 w-3.5" /> {t("Dati iniziali ({n})", { n: headerSchema.length })}</TabsTrigger>
             <TabsTrigger value="area" className="gap-1.5"><MapPin className="h-3.5 w-3.5" /> {t("Aree")}</TabsTrigger>

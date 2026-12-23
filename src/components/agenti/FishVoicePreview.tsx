@@ -76,7 +76,7 @@ export function FishVoicePreview({ companyId, agentId, ready, firstMessage, loca
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {url && (
         <div className="eic-workspace-header eic-motion-enter space-y-2 p-2.5">
-          <div className="flex items-center gap-2 text-sm font-medium text-sky-950 dark:text-sky-100" role="status">
+          <div className="flex items-center gap-2 text-sm font-medium text-[color:var(--blu)] dark:text-slate-200" role="status">
             {playing ? <VoiceActivity /> : <Headphones aria-hidden="true" className="size-4" />}
             {playing ? t("In riproduzione") : t("Audio pronto")}
           </div>

@@ -64,21 +64,21 @@
   min-height: 38px;
   align-items: stretch;
   justify-content: flex-start;
-  padding: 0;
-  gap: 2px 16px;
-  border: 0;
-  border-bottom: 1px solid var(--commessa-line);
-  border-radius: 0;
-  background: transparent;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--vetro-bordo, #e2e8f0);
+  border-radius: 12px;
+  background: var(--vetro, #fff);
   box-shadow: none;
 }
 .commessa-workspace .commessa-main-tabs [role="tab"] {
   position: relative;
   flex: 0 1 auto;
   min-height: 38px;
-  padding: 8px 4px;
+  padding: 8px 10px;
   gap: 6px;
-  border-radius: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
   color: var(--commessa-muted);
   font-size: 13px;
   font-weight: 500;
@@ -87,19 +87,8 @@
   white-space: normal;
 }
 .commessa-workspace .commessa-main-tabs [role="tab"][data-state="active"] {
-  color: var(--commessa-ink);
-  background: transparent;
-  font-weight: 650;
-}
-.commessa-workspace .commessa-main-tabs [role="tab"][data-state="active"]::after {
-  content: "";
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 3px;
-  border-radius: 2px 2px 0 0;
-  background: var(--commessa-accent);
+  background: var(--scelta-fondo, #fff7ed); color: var(--blu, #1b3f6b); border-color: var(--scelta-bordo, #fed7aa);
+  font-weight: 700;
 }
 .commessa-workspace .commessa-main-tabs [role="tab"][data-state="active"] svg { color: var(--commessa-accent); }
 .commessa-workspace .commessa-main-tabs [role="tab"]:focus-visible,
@@ -137,7 +126,7 @@
   gap: 8px 16px;
   min-width: 0;
 }
-.commessa-sub-navigation { gap: 4px; }
+.commessa-sub-navigation { gap: 4px; padding: 4px; border: 1px solid var(--vetro-bordo, #e2e8f0); border-radius: 12px; background: var(--vetro, #fff); }
 .commessa-workspace .commessa-sub-navigation button {
   border: 0;
   border-radius: 7px;
@@ -148,9 +137,8 @@
   font-weight: 500;
 }
 .commessa-workspace .commessa-sub-navigation button[aria-current="page"] {
-  color: var(--commessa-ink);
-  background: hsl(214 45% 94%);
-  font-weight: 650;
+  background: var(--scelta-fondo, #fff7ed); color: var(--blu, #1b3f6b); 
+  font-weight: 700;
 }
 .commessa-section-description {
   color: var(--commessa-muted);
@@ -164,7 +152,7 @@
   --commessa-muted: hsl(215 20% 72%);
   --commessa-line: hsl(215 20% 26%);
 }
-.dark .commessa-workspace .commessa-sub-navigation button[aria-current="page"] { background: hsl(215 35% 22%); }
+.dark .commessa-workspace :is(.commessa-sub-navigation button[aria-current="page"], .commessa-main-tabs [role="tab"][data-state="active"]) { color: #fff; }
 @media (max-width: 767px) {
   .commessa-heading-row { flex-wrap: wrap; gap: 12px; }
   .commessa-heading-copy { flex-basis: 100%; }
@@ -175,9 +163,9 @@
 
 .commessa-workspace .commessa-financial-overview,
 .commessa-workspace .commessa-appalto-overview { border-radius: 12px; box-shadow: none; }
-.commessa-workspace .commessa-summary-card { border-radius: 8px; box-shadow: none; border-color: hsl(0 0% 100% / .16); }
+.commessa-workspace .commessa-summary-card { border-radius: 8px; box-shadow: none; border-color: hsl(var(--border)); }
 .commessa-workspace .commessa-summary-value { font-size: clamp(15px, 1.1vw, 18px); font-weight: 650; letter-spacing: -.02em; }
-.commessa-workspace .commessa-summary-note { font-size: 11px; line-height: 1.4; color: hsl(214 45% 86%); }
+.commessa-workspace .commessa-summary-note { font-size: 11px; line-height: 1.4; color: hsl(var(--muted-foreground)); }
 .commessa-counterparty-summary { display: grid; grid-template-columns: auto 1fr; gap: 8px 22px; align-items: center; box-shadow: none; }
 .commessa-counterparty-summary > span:nth-child(2) { margin-top: 0; justify-content: flex-start; gap: 6px 24px; }
 .commessa-counterparty-summary > span:nth-child(3) { margin-top: 0; }
@@ -198,4 +186,5 @@
   .commessa-counterparty-summary > a { justify-self: start; }
 }
 
-.commessa-workspace .commessa-summary-icon { background: hsl(22 88% 39%); color: white; box-shadow: none; }
+.commessa-workspace .commessa-summary-icon { background: var(--scelta-fondo, #fff7ed); color: var(--scelta-testo, #c2410c); box-shadow: none; }
+.dark .commessa-workspace .commessa-subnav-sticky { background: hsl(var(--background) / .96); }

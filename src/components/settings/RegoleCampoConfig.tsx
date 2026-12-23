@@ -254,10 +254,10 @@ function RegoleAzienda() {
 
       {puoModificare && <GuidaCampo regole={regole} modulo={statoRapportino?.guida}
         avanzate={() => setScheda("moduli")} applica={cambia} disabled={inCorso} riepilogo={r => inPratica(r, t)} />}
-      <div role="tablist" aria-label={t("Argomenti")} className="flex min-w-0 max-w-full gap-1 overflow-x-auto border-b">
+      <div role="tablist" aria-label={t("Argomenti")} className="flex min-w-0 w-fit max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1">
         {SCHEDE.filter((x) => !(mobile && x.soloScrivania)).map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={scheda === x.id} onClick={() => setScheda(x.id)}
-            className={cn("tap-compact -mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors", scheda === x.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
+            className={cn("tap-compact shrink-0 rounded-[0.55rem] border px-3 py-1.5 text-sm font-semibold transition-colors", scheda === x.id ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground")}>
             {t(x.etichetta)}
           </button>
         ))}

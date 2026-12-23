@@ -224,7 +224,7 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
           <div className="min-w-0 space-y-3">
             <div className="flex flex-wrap items-center gap-1">
               <input type="search" className="mr-2 h-9 min-w-48 flex-1 rounded-md border bg-background px-3 text-sm" aria-label={t("Cerca lavori extra")} placeholder={t("Numero, titolo, fase o richiedente")} value={cerca} onChange={e=>setCerca(e.target.value)}/>
-              {stati.map(([id,nome])=><Button type="button" size="sm" key={id} variant={filtro===id?"default":"ghost"} aria-pressed={filtro===id} onClick={()=>setFiltro(id)}>
+              {stati.map(([id,nome])=><Button type="button" size="sm" key={id} variant={filtro===id?"scelta":"ghost"} aria-pressed={filtro===id} onClick={()=>setFiltro(id)}>
                 {t(nome)} · {(odvList as WorkflowVariation[]).filter(o=>corrisponde(o,id)).length}
               </Button>)}
             </div>

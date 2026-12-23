@@ -323,7 +323,7 @@ export default function ConversazioneComposer({ entitaTipo, entitaId, email, tel
             onClick={() => setCanale(c.key)}
             className={cn(
               "tap-compact inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors shrink-0 max-md:h-8",
-              canale === c.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
+              canale === c.key ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted",
               c.disabled && "opacity-40 cursor-not-allowed",
             )}
           >

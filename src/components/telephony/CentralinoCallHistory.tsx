@@ -22,7 +22,10 @@ import { toast } from "sonner";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { RICERCA_BARRA, TENDINA_STATO_BARRA, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
+import { quandoChiamata } from "@/lib/centralinoCoda";
 const duration=(s:number)=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+const ESITI=["Completata","In corso","missed","Fallita"];
+const TONO_ESITO:Record<string,string>={Completata:"verde","In corso":"azzurro",Squilla:"azzurro","Senza risposta":"oggi",Occupato:"oggi",Fallita:"scaduto"};
 interface HistoryProps {
   contactId?: string | null;
   customerId?: string | null;
@@ -45,7 +48,7 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
   const usesUrlFilters = !compact && !!agentOptions;
   const filters = usesUrlFilters ? centralinoHistoryFilters(params) : {};
 
-  const [search,setSearch]=useState("");
+  const [search,setSearch]=useState(()=>usesUrlFilters ? params.get("cerca") || "" : "");
   const [localKind,setLocalKind]=useState("all");
   const kind = usesUrlFilters ? filters.kind || "all" : localKind;
   const selectedAgent = agentOptions?.find(agent => agent.id === filters.agentId);
@@ -69,7 +72,7 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
     setParams(previous => {
       const next = new URLSearchParams(previous);
       next.set("tab","chiamate");
-      if(reset){next.delete("esito");next.delete("oggi");}
+      if(reset){next.delete("esito");next.delete("oggi");next.delete("cerca");}
       if (value === "all") next.delete("tipo");
       else next.set("tipo", value);
       if (value !== "ai") for (const key of ["agente", "agentId", "agent"]) next.delete(key);
@@ -77,22 +80,33 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
     }, { replace: true });
   }
   const [localOutcome,setLocalOutcome]=useState("all");
-  const outcome=usesUrlFilters && params.get("esito")==="missed" ? "missed":localOutcome;
+  const esitoUrl=params.get("esito") || "all";
+  const outcome=usesUrlFilters ? (ESITI.includes(esitoUrl) ? esitoUrl : "all") : localOutcome;
   function setOutcome(value:string){
     setLimit(100);
     setLocalOutcome(value);
     if(usesUrlFilters) setParams(old=>{
       const next=new URLSearchParams(old);
-      if(value==="missed") next.set("esito","missed");
-      else next.delete("esito");
+      if(value==="all") next.delete("esito");
+      else next.set("esito",value);
       return next;
     },{replace:true});
   }
-  const [debounced,setDebounced]=useState("");
+  const [debounced,setDebounced]=useState(()=>search.trim());
+  const cercaUrl=params.get("cerca") || "";
   useEffect(()=>{
-    const timer=setTimeout(()=>setDebounced(search.trim()),250);
+    const timer=setTimeout(()=>{
+      const testo=search.trim();
+      setDebounced(testo);
+      // La ricerca resta nell'indirizzo: tornando da una scheda cliente si ritrova l'elenco com'era.
+      if(usesUrlFilters && testo!==cercaUrl) setParams(old=>{
+        const next=new URLSearchParams(old);
+        if(testo) next.set("cerca",testo); else next.delete("cerca");
+        return next;
+      },{replace:true});
+    },250);
     return ()=>clearTimeout(timer);
-  },[search]);
+  },[search,cercaUrl,usesUrlFilters,setParams]);
   const today=usesUrlFilters && params.get("oggi")==="1";
   const calls=useCentralinoCalls({contactId,customerId,phone,...filters,...(usesUrlFilters?{search:debounced,outcome,today}:{})},limit);
   const hasFilters = today || kind !== "all" || outcome !== "all" || !!search.trim();
@@ -108,7 +122,9 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
   const [audioBusy,setAudioBusy]=useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const recordingAttempt = useRef(0);
+  const apertoDa = useRef<HTMLElement | null>(null);
   function selectCall(call: CentralinoCall | null) {
+    if (call) apertoDa.current = document.activeElement as HTMLElement | null;
     recordingAttempt.current += 1;
     setSelected(call);
     setTracks([]);
@@ -153,7 +169,7 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
       if (attempt === recordingAttempt.current) setAudioBusy(false);
     }
   }
-  return <div className="space-y-4">
+  return <div className="space-y-3">
     {!compact && (
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -199,7 +215,7 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
               <SelectItem value="Fallita">{tr("Fallite")}</SelectItem>
             </SelectContent>
           </Select>
-          {usesUrlFilters && <Button variant={today?"secondary":"outline"} size="sm" aria-pressed={today} onClick={()=>{
+          {usesUrlFilters && <Button variant="outline" size="sm" className={cn("h-8 text-xs",today && "centralino-scelto")} aria-pressed={today} onClick={()=>{
             setLimit(100);
             setParams(old=>{const next=new URLSearchParams(old);if(today)next.delete("oggi");else next.set("oggi","1");return next},{replace:true});
           }}>{tr("Solo oggi")}</Button>}
@@ -208,13 +224,43 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
       </div>
     )}
     {calls.isLoading ? (
-      <div className="flex justify-center p-8"><Loader2 className="size-5 motion-safe:animate-spin" /></div>
+      <div role="status" aria-label={tr("Caricamento…")} className="flex justify-center p-8"><Loader2 className="size-5 motion-safe:animate-spin" /></div>
     ) : calls.isError ? (
       <div role="alert" className="rounded-xl border p-4 text-sm">
         {calls.error.message}<Button variant="outline" onClick={() => calls.refetch()} className="ml-3">{tr("Riprova")}</Button>
       </div>
     ) : !rows.length ? (
-      <div className="rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">{tr("Nessuna chiamata per questa selezione.")}</div>
+      <div className="rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">{hasFilters || compact || filters.agentId ? tr("Nessuna chiamata per questa selezione.") : "Le telefonate fatte e ricevute compariranno qui."}</div>
+    ) : !compact ? (
+      <ul className="centralino-righe">
+        {rows.map(call => {
+          const Icon = call.kind === "ai" ? Bot : call.direction === "inbound" ? PhoneIncoming : PhoneOutgoing;
+          const status = callStatus(call.status);
+          const source = call.kind === "ai" ? agentOptions?.find(agent => agent.id === call.agentId)?.nome || tr("Agente AI") : call.who || tr("Operatore");
+          return (
+            <li key={`${call.kind}-${call.id}`} className="centralino-riga centralino-riga-chiamata" data-tono={call.kind === "ai" ? "azzurro" : "arancio"}>
+              <Icon aria-hidden="true" className="size-4" />
+              <div className="centralino-chi">
+                <button type="button" onClick={() => selectCall(call)} className="truncate text-left font-semibold after:absolute after:inset-0 after:content-['']">
+                  {call.name || call.number || tr("Numero non disponibile")}
+                </button>
+                {call.name && call.number && <span className="tabular-nums text-muted-foreground">{call.number}</span>}
+              </div>
+              <p className="centralino-nota">
+                {call.summary && <span className="line-clamp-1">{call.summary}</span>}
+                <span className={cn("block truncate text-muted-foreground", call.summary && "text-xs")}>{call.direction === "inbound" ? tr("Entrata") : tr("Uscita")} · {source}</span>
+              </p>
+              <time dateTime={call.date} className="centralino-ora text-xs tabular-nums text-muted-foreground lg:text-sm">{quandoChiamata(call.date, intlCampo())}</time>
+              <span className="centralino-durata text-right text-xs tabular-nums text-muted-foreground lg:text-sm">{call.seconds ? duration(call.seconds) : "—"}</span>
+              <span className="centralino-esito"><span className="centralino-etichetta" data-tono={TONO_ESITO[status] || "chiuso"}>{tr(status)}</span></span>
+              <span className="centralino-azioni relative z-10">
+                {call.number && !solaLettura && (isAdmin || canViewMarketingAiAgent) &&
+                  <WebCallButton iconOnly size="icon" variant="ghost" className="size-9 centralino-link" phone={call.number} name={call.name} contactId={call.contactId} label="Richiama" ariaLabel={`Richiama ${call.name || call.number}`} />}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     ) : (
       <div className="eic-stagger grid gap-2">
         {rows.map(call => {
@@ -224,7 +270,7 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
           return (
             <button key={`${call.kind}-${call.id}`} type="button" onClick={() => selectCall(call)}
               data-tone={call.kind === "human" ? "orange" : "blue"}
-              className="eic-workspace-card flex w-full min-w-0 items-center gap-2.5 rounded-xl border bg-background p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 sm:gap-3">
+              className="eic-workspace-card flex w-full min-w-0 items-center gap-2.5 rounded-xl border bg-background p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:gap-3">
               <span className="eic-workspace-icon !size-9"><Icon aria-hidden="true" className="size-4" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{call.name || call.number || tr("Numero non disponibile")}</span>
@@ -244,9 +290,9 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
       </div>
     )}
     {!compact && (calls.data?.length || 0)>=limit && <Button variant="outline" onClick={()=>setLimit(n=>n+100)}>{tr("Carica altre chiamate")}</Button>}
-    <Dialog open={!!selected} onOpenChange={open=>{if(!open)selectCall(null);}}><DialogContent className="eic-workspace-dialog max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-2xl"><DialogHeader><DialogTitle>{selected?.name || selected?.number || tr("Dettaglio chiamata")}</DialogTitle><DialogDescription className="sr-only">{tr("Anagrafica, registrazione e trascrizione della chiamata.")}</DialogDescription></DialogHeader>{selected && <div className="space-y-5"><p className="text-sm text-muted-foreground">{selected.number} · {tr(callStatus(selected.status))} · {duration(selected.seconds)}</p>
+    <Dialog open={!!selected} onOpenChange={open=>{if(!open)selectCall(null);}}><DialogContent onCloseAutoFocus={event=>{event.preventDefault();apertoDa.current?.focus();}} className="eic-tinta eic-workspace-dialog max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-2xl"><DialogHeader><DialogTitle>{selected?.name || selected?.number || tr("Dettaglio chiamata")}</DialogTitle><DialogDescription className="sr-only">{tr("Anagrafica, registrazione e trascrizione della chiamata.")}</DialogDescription></DialogHeader>{selected && <div className="space-y-5"><p className="text-sm text-muted-foreground">{[selected.name ? selected.number : null, quandoChiamata(selected.date, intlCampo()), tr(callStatus(selected.status)), selected.seconds ? duration(selected.seconds) : null].filter(Boolean).join(" · ")}</p>
     {selected.number && !solaLettura && (isAdmin || canViewMarketingAiAgent) && <WebCallButton onDial={()=>selectCall(null)} phone={selected.number} name={selected.name} contactId={selected.contactId} label="Richiama"/>}
-    <div className="rounded-xl border p-4"><p className="mb-2 flex items-center gap-2 text-sm font-semibold"><UserRound className="h-4 w-4"/>{tr("Anagrafica")}</p>{selected.customerId?<Link className="text-sm underline" to={`/azienda/clienti/${selected.customerId}`}>{tr("Apri scheda cliente")}</Link>:selected.contactId?<Link className="text-sm underline" to={`/azienda/marketing/contatti/${selected.contactId}${compact ? "" : "?pannello=chiamate"}`}>{tr("Apri scheda contatto")}</Link>:<p className="text-sm text-muted-foreground">{tr("Numero non associato. I numeri duplicati richiedono una scelta manuale.")}</p>}{isAdmin && <div className="mt-4 space-y-2"><Input aria-label={tr("Cerca contatto o cliente da associare")} value={partySearch} onChange={e=>setPartySearch(e.target.value)} placeholder={tr("Cerca nome o numero per associare…")}/>{parties.isError && <p role="alert" className="text-xs text-destructive">{parties.error.message}</p>}{parties.data?.map(p=><Button key={`${p.kind}-${p.id}`} variant="ghost" className="h-auto w-full justify-start whitespace-normal text-left" disabled={saving} onClick={()=>associate(p)}>{p.kind==="customer"?tr("Cliente"):tr("Contatto")} · {p.name || p.phone}</Button>)}</div>}</div><div className="rounded-xl border p-4"><h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Volume2 className="h-4 w-4"/>{tr("Registrazione")}</h3>{selected.audio?<audio ref={audio} controls preload="none" src={selected.audio} className="w-full"/>:(selected.provider==="fish_audio" || selected.elevenLabsId) && !tracks.length?<Button variant="outline" onClick={recording} disabled={audioBusy}>{audioBusy?tr("Caricamento…"):selected.provider==="fish_audio"?tr("Verifica registrazione Fish"):tr("Carica registrazione")}</Button>:tracks.length?null:<p className="text-sm text-muted-foreground">{tr("Registrazione non disponibile.")}</p>}{tracks.map((t, index)=><div key={t.role} className="mt-3"><p className="mb-1 text-xs text-muted-foreground">{t.role==="agent"?tr("Agente"):t.role==="user"?tr("Chiamante"):t.role==="recording"?tr("Chiamata"):tr("Operatore")}</p><audio ref={index===0?audio:undefined} controls preload="none" src={t.url} className="w-full"/></div>)}</div>{callback && <div className="rounded-lg border border-sky-200 bg-sky-50/60 p-3 dark:bg-sky-950/20"><p className="text-sm font-semibold">{tr("Richiamo confermato")}</p><Link className="mt-1 inline-block text-sm underline" to={centralinoCallbackHref(callback.id, agentOptions ? params : undefined)}>{tr("Apri richiamo")}</Link></div>}{(selected.caller || selected.called || typeof selected.cost === "number" || selected.sentiment) && <dl className="grid grid-cols-1 gap-2 rounded-lg border p-3 text-sm sm:grid-cols-2">
+    <div className="rounded-xl border p-4"><p className="mb-2 flex items-center gap-2 text-sm font-semibold"><UserRound className="h-4 w-4"/>{tr("Anagrafica")}</p>{selected.customerId?<Link className="text-sm underline" to={`/azienda/clienti/${selected.customerId}`}>{tr("Apri scheda cliente")}</Link>:selected.contactId?<Link className="text-sm underline" to={`/azienda/marketing/contatti/${selected.contactId}${compact ? "" : "?pannello=chiamate"}`}>{tr("Apri scheda contatto")}</Link>:<p className="text-sm text-muted-foreground">{tr("Numero non associato. I numeri duplicati richiedono una scelta manuale.")}</p>}{isAdmin && <div className="mt-4 space-y-2"><Input aria-label={tr("Cerca contatto o cliente da associare")} value={partySearch} onChange={e=>setPartySearch(e.target.value)} placeholder={tr("Cerca nome o numero per associare…")}/>{parties.isError && <p role="alert" className="text-xs text-destructive">{parties.error.message}</p>}{parties.data?.map(p=><Button key={`${p.kind}-${p.id}`} variant="ghost" className="h-auto w-full justify-start whitespace-normal text-left" disabled={saving} onClick={()=>associate(p)}>{p.kind==="customer"?tr("Cliente"):tr("Contatto")} · {p.name || p.phone}</Button>)}</div>}</div><div className="rounded-xl border p-4"><h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Volume2 className="h-4 w-4"/>{tr("Registrazione")}</h3>{selected.audio?<audio ref={audio} controls preload="none" src={selected.audio} className="w-full"/>:(selected.provider==="fish_audio" || selected.elevenLabsId) && !tracks.length?<Button variant="outline" onClick={recording} disabled={audioBusy}>{audioBusy?tr("Caricamento…"):tr("Carica registrazione")}</Button>:tracks.length?null:<p className="text-sm text-muted-foreground">{tr("Registrazione non disponibile.")}</p>}{tracks.map((t, index)=><div key={t.role} className="mt-3"><p className="mb-1 text-xs text-muted-foreground">{t.role==="agent"?tr("Agente"):t.role==="user"?tr("Chiamante"):t.role==="recording"?tr("Chiamata"):tr("Operatore")}</p><audio ref={index===0?audio:undefined} controls preload="none" src={t.url} className="w-full"/></div>)}</div>{callback && <div className="rounded-lg border bg-muted/50 p-3"><p className="text-sm font-semibold">{tr("Richiamo confermato")}</p><Link className="mt-1 inline-block text-sm underline" to={centralinoCallbackHref(callback.id, agentOptions ? params : undefined)}>{tr("Apri richiamo")}</Link></div>}{(selected.caller || selected.called || typeof selected.cost === "number" || selected.sentiment) && <dl className="grid grid-cols-1 gap-2 rounded-lg border p-3 text-sm sm:grid-cols-2">
       {selected.caller && <div><dt className="text-xs text-muted-foreground">{tr("Chiamante")}</dt><dd>{selected.caller}</dd></div>}
       {selected.called && <div><dt className="text-xs text-muted-foreground">{tr("Chiamato")}</dt><dd>{selected.called}</dd></div>}
       {typeof selected.cost === "number" && <div><dt className="text-xs text-muted-foreground">{tr("Costo")}</dt><dd>{new Intl.NumberFormat(intlCampo(),{style:"currency",currency:"EUR",maximumFractionDigits:4}).format(selected.cost)}</dd></div>}

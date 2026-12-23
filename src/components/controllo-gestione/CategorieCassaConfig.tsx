@@ -127,7 +127,7 @@ export function CategorieCassaConfig() {
             <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t("Filtro voci")}>
               {FILTRI.map((f) => (
                 <button key={f.key} type="button" role="tab" aria-selected={filtro === f.key} onClick={() => setFiltro(f.key)}
-                  className={cn("rounded-full border px-3 py-1 text-xs", filtro === f.key ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent")}>
+                  className={cn("rounded-full border px-3 py-1 text-xs", filtro === f.key ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "hover:bg-accent")}>
                   {t(f.label)}
                 </button>
               ))}

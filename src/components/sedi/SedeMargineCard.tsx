@@ -38,7 +38,7 @@ export function SedeMargineCard({ sede }: Props) {
               className="w-4 h-4 rounded-full flex-shrink-0"
               style={{ backgroundColor: sede.colore }}
             />
-            <CardTitle className="text-base font-semibold text-eic-navy truncate">
+            <CardTitle className="text-base font-semibold text-[color:var(--blu)] truncate">
               {sede.nome}
             </CardTitle>
           </div>
@@ -75,7 +75,7 @@ export function SedeMargineCard({ sede }: Props) {
         <div>
           <div className="flex justify-between text-xs text-muted-foreground mb-1">
             <span>{t("Incidenza sui ricavi azienda")}</span>
-            <span className="font-medium text-eic-navy">
+            <span className="font-medium text-[color:var(--blu)]">
               {formatPercent(sede.incidenza_ricavi)}
             </span>
           </div>

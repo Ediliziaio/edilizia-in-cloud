@@ -36,7 +36,8 @@ const TABS = [
 
 type SchedaReport = (typeof TABS)[number];
 
-const ReportisticaPage = () => {
+/** `senzaTitolo`: nell'area superadmin il titolo è già nella testata della pagina. */
+const ReportisticaPage = ({ senzaTitolo = false }: { senzaTitolo?: boolean }) => {
   const tr = useT();
   const [searchParams, setSearchParams] = useSearchParams();
   const isMobile = useIsMobile();
@@ -82,18 +83,18 @@ const ReportisticaPage = () => {
   return (
     <div className="space-y-6 max-sm:space-y-3">
       {/* Solo il titolo, senza riquadro, icona né spiegazione. */}
-      <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground max-sm:text-lg">
+      {!senzaTitolo && <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground max-sm:text-lg">
         {tr("Reportistica")}<span className="max-sm:hidden"> {tr("marketing e vendite")}</span>
-      </h1>
+      </h1>}
 
       <Tabs value={activeTab} onValueChange={(v) => cambiaScheda(v)}>
-        <TabsList className="flex flex-wrap h-auto gap-1 rounded-2xl border border-border bg-card p-2 shadow-sm max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:rounded-xl max-sm:p-1 max-sm:shadow-none">
+        <TabsList className="flex h-auto w-fit max-w-full flex-wrap justify-start max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto">
           {schede.map((t) => (
             <TabsTrigger
               key={t.key}
               value={t.key}
               className={cn(
-                "text-xs data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 sm:text-sm max-sm:flex-1 max-sm:px-2 max-sm:text-[13px]",
+                "text-xs sm:text-sm max-sm:flex-1 max-sm:px-2 max-sm:text-[13px]",
                 "soloComputer" in t && "max-sm:hidden",
               )}
             >

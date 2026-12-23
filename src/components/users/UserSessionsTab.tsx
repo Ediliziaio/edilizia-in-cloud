@@ -138,8 +138,8 @@ export function UserSessionsTab({ userId, puoChiudere = true }: UserSessionsTabP
         </CardHeader>
         <CardContent>
           <div className="flex gap-2 mb-4">
-            <Button variant={!showAll ? "default" : "outline"} size="sm" onClick={() => setShowAll(false)}>{t("Aperte ({n})", { n: activeSessions.length })}</Button>
-            <Button variant={showAll ? "default" : "outline"} size="sm" onClick={() => setShowAll(true)}>
+            <Button variant={!showAll ? "scelta" : "outline"} size="sm" onClick={() => setShowAll(false)}>{t("Aperte ({n})", { n: activeSessions.length })}</Button>
+            <Button variant={showAll ? "scelta" : "outline"} size="sm" onClick={() => setShowAll(true)}>
               {t("Tutte ({n})", { n: sessions?.length || 0 })}
             </Button>
           </div>

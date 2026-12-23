@@ -137,8 +137,8 @@ export function CaricaFileDriveDialog({ open, companyId, userId, iniziali, carte
     <DialogContent className="flex max-h-[90dvh] max-w-2xl flex-col">
       <DialogHeader><DialogTitle>{t("Carica nel Drive")}</DialogTitle><DialogDescription>{t("Archivia più file insieme o passali a Silvio per analizzarli uno alla volta.")}</DialogDescription></DialogHeader>
       <div className="grid grid-cols-2 gap-2" role="group" aria-label={t("Modalità di caricamento")}>
-        <Button type="button" variant={modalita === "archivia" ? "default" : "outline"} aria-pressed={modalita === "archivia"} disabled={inCorso} onClick={() => setModalita("archivia")}>{t("Archivia")}</Button>
-        <Button type="button" variant={modalita === "analizza" ? "default" : "outline"} aria-pressed={modalita === "analizza"} disabled={inCorso} onClick={() => setModalita("analizza")}><Sparkles className="mr-2 h-4 w-4" />{t("Analizza con Silvio")}</Button>
+        <Button type="button" variant={modalita === "archivia" ? "scelta" : "outline"} aria-pressed={modalita === "archivia"} disabled={inCorso} onClick={() => setModalita("archivia")}>{t("Archivia")}</Button>
+        <Button type="button" variant={modalita === "analizza" ? "scelta" : "outline"} aria-pressed={modalita === "analizza"} disabled={inCorso} onClick={() => setModalita("analizza")}><Sparkles className="mr-2 h-4 w-4" />{t("Analizza con Silvio")}</Button>
       </div>
       <input ref={input} type="file" multiple accept={ACCEPT_INPUT} className="hidden" onChange={event => { aggiungi(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
       <div onDragOver={event => { if (fileDrag(event)) { event.preventDefault(); event.stopPropagation(); setTrascina(!inCorso); } }}

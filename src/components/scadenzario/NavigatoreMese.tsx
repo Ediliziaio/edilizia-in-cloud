@@ -75,7 +75,7 @@ export function NavigatoreMese({ preset, anno, onMese, onAnno, onProssimi30, onP
             {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
               const scelto = mese?.anno === annoVista && mese.mese === m;
               const corrente = oggi.getFullYear() === annoVista && oggi.getMonth() + 1 === m;
-              return <Button key={m} type="button" size="sm" variant={scelto ? "default" : "ghost"} aria-pressed={scelto}
+              return <Button key={m} type="button" size="sm" variant={scelto ? "scelta" : "ghost"} aria-pressed={scelto}
                 className={cn("h-8 px-0 text-xs", corrente && !scelto && "ring-1 ring-primary/40")}
                 onClick={() => scegli(() => onMese(annoVista, m))}>{nomeMese(annoVista, m, "short")}</Button>;
             })}

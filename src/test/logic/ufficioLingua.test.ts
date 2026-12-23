@@ -20,6 +20,7 @@ import de from "@/lib/campo/lingua/dizionari/de?dizionario";
 import fr from "@/lib/campo/lingua/dizionari/fr?dizionario";
 import en from "@/lib/campo/lingua/dizionari/en?dizionario";
 import es from "@/lib/campo/lingua/dizionari/es?dizionario";
+import { frasiCronologia } from "@/lib/attivita/cronologia";
 
 const LINGUE_UFFICIO = { ro, sq, arMA, arEG, de, fr, en, es };
 
@@ -48,6 +49,21 @@ it("ricerca documenti: anche errori dinamici e placeholder OdA sono tradotti in 
       expect(dizionario[frase], `${lingua}: ${frase}`).not.toBe(frase);
     }
   }
+});
+
+it("attività: cronologia, tipi di collegamento e documenti passano da t() con una variabile e sono tradotti", () => {
+  const collegamenti = readFileSync("src/components/attivita/TaskLinks.tsx", "utf8");
+  const documenti = readFileSync("src/components/attivita/TaskDocuments.tsx", "utf8");
+  const frasi = [
+    ...frasiCronologia,
+    ...[...collegamenti.matchAll(/^ {2}\["\w+","([^"]+)",.*,"([^"]+)"\],$/gm)].flatMap(m => [m[1], m[2]]),
+    ...[...documenti.matchAll(/^ {2}\["\w+", "([^"]+)", /gm)].map(m => m[1]),
+  ];
+  expect(frasi.length).toBeGreaterThan(80);
+  const parametri = (s: string) => [...s.matchAll(/\{[^{}]+\}/g)].map(m => m[0]).sort();
+  const mancanti = Object.entries(LINGUE_UFFICIO).flatMap(([lingua, dizionario]) => [...new Set(frasi)]
+    .filter(frase => !dizionario[frase] || parametri(dizionario[frase]).join() !== parametri(frase).join()).map(frase => `${lingua}: ${frase}`));
+  expect(mancanti).toEqual([]);
 });
 
 it("sconto finale ODA: tutte le etichette anche tra apici singoli sono tradotte", () => {
@@ -1058,8 +1074,20 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   "Attività (pagina di partenza)": [
     "src/pages/azienda/AttivitaStaff.tsx",
     "src/components/attivita/RegistroGiornata.tsx",
+    "src/components/attivita/RegistroOverview.tsx",
+    "src/components/attivita/RegistroAndamento.tsx",
+    "src/components/attivita/Giornata.tsx",
     "src/components/attivita/VisteLavoro.tsx",
     "src/components/attivita/ProgettiInterni.tsx",
+    "src/components/attivita/ProgettiElenco.tsx",
+    "src/components/attivita/ProgettiBacheca.tsx",
+    "src/components/attivita/CelleAttivita.tsx",
+    "src/components/attivita/CampoRapido.tsx",
+    "src/components/attivita/useCambioRapido.ts",
+    "src/components/attivita/DivisorioColonne.tsx",
+    "src/components/attivita/TaskCommands.tsx",
+    "src/components/attivita/TaskGantt.tsx",
+    "src/components/attivita/usePlan.tsx",
     "src/components/attivita/Squadra.tsx",
     "src/components/attivita/ReportRegistro.tsx",
     "src/components/attivita/DashboardAgenda.tsx",
@@ -1086,25 +1114,59 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/tasks/TaskStatusBadge.tsx",
     "src/components/tasks/TaskStatusSettingsDialog.tsx",
     "src/components/tasks/TaskTemplatePicker.tsx",
-    "src/components/attivita/MyDayEmptyState.tsx",
-    "src/components/attivita/MyDayHeader.tsx",
-    "src/components/attivita/PrioritaBadge.tsx",
+    "src/components/attivita/SchedaInArrivo.tsx",
+    "src/components/attivita/StatiElenco.tsx",
+    "src/components/attivita/TaskById.tsx",
     "src/components/attivita/SortableTaskRow.tsx",
     "src/components/attivita/TaskAgendaView.tsx",
     "src/components/attivita/TaskAllegati.tsx",
     "src/components/attivita/TaskCalendarView.tsx",
-    "src/components/attivita/TaskCard.tsx",
     "src/components/attivita/TaskChecklist.tsx",
     "src/components/attivita/TaskComments.tsx",
     "src/components/attivita/TaskCorrelationPicker.tsx",
     "src/components/attivita/TaskDependencySection.tsx",
     "src/components/attivita/TaskDetailPanel.tsx",
-    "src/components/attivita/TaskKanbanBoard.tsx",
     "src/components/attivita/TaskQuickAdd.tsx",
     "src/components/attivita/TaskStatsView.tsx",
     "src/components/attivita/TaskTagBadge.tsx",
     "src/components/attivita/TaskTagPicker.tsx",
     "src/components/attivita/VistiSalvate.tsx",
+    "src/components/attivita/RigaAttivita.tsx",
+    "src/components/attivita/DaSistemare.tsx",
+    "src/components/attivita/CaricoLavoro.tsx",
+    "src/components/attivita/RegoleAttivita.tsx",
+    "src/components/attivita/RegolePreventivo.tsx",
+    "src/components/attivita/RegoleAutomatiche.tsx",
+    "src/components/attivita/RegoleProposte.tsx",
+    "src/components/attivita/AudioNote.tsx",
+    "src/components/attivita/Cronologia.tsx",
+    "src/components/attivita/NuovaAttivitaCollegata.tsx",
+    "src/components/attivita/SubtaskList.tsx",
+    "src/components/attivita/TaskBranch.tsx",
+    "src/components/attivita/TaskCheck.tsx",
+    "src/components/attivita/TaskDiscussion.tsx",
+    "src/components/attivita/TaskDocuments.tsx",
+    "src/components/attivita/TaskExternal.tsx",
+    "src/components/attivita/TaskExtras.tsx",
+    "src/components/attivita/TaskFilter.tsx",
+    "src/components/attivita/TaskGestures.tsx",
+    "src/components/attivita/TaskInbox.tsx",
+    "src/components/attivita/TaskJobSummary.tsx",
+    "src/components/attivita/TaskLinks.tsx",
+    "src/components/attivita/TaskMore.tsx",
+    "src/components/attivita/TaskNavigation.tsx",
+    "src/components/attivita/TaskPackage.tsx",
+    "src/components/attivita/TaskPhoto.tsx",
+    "src/components/attivita/TaskRowAssignee.tsx",
+    "src/components/attivita/TaskSignals.tsx",
+    "src/components/attivita/TaskSite.tsx",
+    "src/components/attivita/TaskTeam.tsx",
+    "src/components/attivita/TaskTimer.tsx",
+    "src/components/attivita/TaskTranscript.tsx",
+    "src/components/attivita/TaskWorkspaceDialog.tsx",
+    "src/components/attivita/useTableLayout.tsx",
+    "src/components/tasks/BulkSchedule.tsx",
+    "src/components/tasks/TaskPersonPicker.tsx",
   ],
   "Calendario": [
     "src/pages/azienda/Calendar.tsx",
@@ -1286,6 +1348,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/OdaScontoFinale.tsx",
     "src/components/orders/OfficeTemplateApplyDialog.tsx",
     "src/components/orders/OfficeWorkspace.tsx",
+    "src/components/orders/OfficeTaskList.tsx",
     "src/components/orders/OperationalArchive.tsx",
     "src/components/orders/OperationalBoard.tsx",
     "src/components/orders/OperationalDateRange.tsx",
@@ -2315,6 +2378,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/settings/CustomFieldsConfig.tsx",
     "src/components/settings/CustomerPortalToggle.tsx",
     "src/components/settings/FederatedFieldCatalogue.tsx",
+    "src/components/settings/ElencoCalendari.tsx",
     "src/components/settings/FinanceAutomationSettings.tsx",
     "src/components/settings/FormEditorCanvas.tsx",
     "src/components/settings/FormFieldLibrary.tsx",

@@ -82,7 +82,7 @@ export default function ComputoProgetto({ scope, allegati, onChange, onBusy, fot
         {urls[a.id] && <a href={urls[a.id]} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary" title={t("Apri allegato")}><ExternalLink className="h-3 w-3" />{t("Apri allegato")}</a>}
       </div>
       <div className="flex flex-wrap items-center gap-3 max-sm:w-full">
-        {onFotoCopertina && a.mime.startsWith("image/") && <Button type="button" size="sm" variant={fotoCopertina === a.id ? "default" : "outline"} className="h-8 text-xs" aria-pressed={fotoCopertina === a.id}
+        {onFotoCopertina && a.mime.startsWith("image/") && <Button type="button" size="sm" variant={fotoCopertina === a.id ? "scelta" : "outline"} className="h-8 text-xs" aria-pressed={fotoCopertina === a.id}
           onClick={() => onFotoCopertina(fotoCopertina === a.id ? "" : a.id)}>{fotoCopertina === a.id ? t("In copertina · togli") : t("Usa in copertina")}</Button>}
         <label className="flex items-center gap-2 text-xs"><Switch aria-label={t("Includi {nome} nel PDF", { nome: String(a.nome ?? "") })} checked={a.includi} disabled={busy} onCheckedChange={includi => onChange(allegati.map(r => r.id === a.id ? { ...r, includi } : r))} />{t("Includi nel PDF")}</label>
         <div className="flex gap-0.5">{([-1, 1] as const).map(delta => <Button key={delta} size="icon" variant="ghost" className="h-8 w-8" title={delta < 0 ? t("Sposta prima") : t("Sposta dopo")} aria-label={`${delta < 0 ? "Anticipa" : "Posticipa"} ${a.nome}`} disabled={busy || index + delta < 0 || index + delta >= allegati.length} onClick={() => {

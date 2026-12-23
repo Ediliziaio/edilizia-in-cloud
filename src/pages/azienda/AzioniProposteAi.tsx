@@ -19,8 +19,8 @@ export default function AzioniProposteAi() {
   return (
     <div className="p-4 md:p-6 max-w-screen-xl mx-auto space-y-4">
       <div className="flex items-start gap-3">
-        <div className="shrink-0 h-10 w-10 rounded-lg bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center">
-          <Sparkles className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+        <div className="shrink-0 h-10 w-10 rounded-lg bg-orange-50 dark:bg-orange-500/15 flex items-center justify-center">
+          <Sparkles className="h-5 w-5 text-orange-600 dark:text-orange-300" />
         </div>
         <div>
           <h1 className="text-2xl font-bold">{t("Azioni proposte da AI")}</h1>

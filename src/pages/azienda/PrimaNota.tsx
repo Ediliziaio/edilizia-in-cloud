@@ -406,7 +406,7 @@ function PrimaNotaInner() {
               <BookOpen className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900">{t("Prima Nota")}</h1>
+              <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground">{t("Prima Nota")}</h1>
               <p className="mt-0.5 text-sm text-slate-500">{t("Movimenti di cassa e banca, incassi, pagamenti e saldo progressivo.")}</p>
             </div>
           </div>
@@ -483,14 +483,14 @@ function PrimaNotaInner() {
       {/* I numeri del periodo filtrato, nella stessa veste delle fatture e dello Scadenzario
           (16/11/2026): riquadri chiari con l'entrata a cascata, al posto della testata blu. */}
       <div className="hidden grid-cols-4 gap-2 lg:grid">
-        <NumeroVeloce indice={0} etichetta={t("Entrate")} valore={saldo?.entrate || 0} testo={testoSaldo} tono="buono" nota={t("nel periodo filtrato")} />
+        <NumeroVeloce indice={0} etichetta={t("Entrate")} valore={saldo?.entrate || 0} testo={testoSaldo} tono={(saldo?.entrate || 0) > 0 ? "buono" : "neutro"} nota={t("nel periodo filtrato")} />
         <NumeroVeloce indice={1} etichetta={t("Uscite")} valore={saldo?.uscite || 0} testo={testoSaldo} tono={(saldo?.uscite || 0) > 0 ? "cattivo" : "neutro"} nota={t("nel periodo filtrato")} />
         <NumeroVeloce
           indice={2}
           etichetta={t("Saldo netto")}
           valore={saldo?.saldo || 0}
           testo={testoSaldo}
-          tono={(saldo?.saldo || 0) >= 0 ? "buono" : "cattivo"}
+          tono={(saldo?.saldo || 0) > 0 ? "buono" : (saldo?.saldo || 0) < 0 ? "cattivo" : "neutro"}
           nota={t("entrate meno uscite")}
         />
         <NumeroVeloce indice={3} etichetta={t("Movimenti")} testo={String(totalCount ?? 0)} nota={t("registrazioni nel periodo")} />
@@ -512,8 +512,8 @@ function PrimaNotaInner() {
       <KpiMobili
         className="lg:hidden"
         voci={[
-          { label: t("Entrate"), valore: testoSaldo ?? eurTondo(saldo?.entrate || 0), tono: "text-green-700" },
-          { label: t("Uscite"), valore: testoSaldo ?? eurTondo(saldo?.uscite || 0), tono: "text-destructive" },
+          { label: t("Entrate"), valore: testoSaldo ?? eurTondo(saldo?.entrate || 0), tono: (saldo?.entrate || 0) > 0 ? "text-green-700" : "text-foreground" },
+          { label: t("Uscite"), valore: testoSaldo ?? eurTondo(saldo?.uscite || 0), tono: (saldo?.uscite || 0) > 0 ? "text-destructive" : "text-foreground" },
         ]}
       />
       {saldoError && (

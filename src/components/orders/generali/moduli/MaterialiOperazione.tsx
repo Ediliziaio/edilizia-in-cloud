@@ -220,7 +220,7 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
     <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5">
       <div role="group" aria-label={t("Coda dei materiali")} className="flex flex-wrap gap-1">
         {(Object.entries(CODE_MATERIALI) as [CodaMateriali, string][]).map(([id, label]) =>
-          <Button key={id} type="button" size="sm" variant={coda === id ? "default" : "outline"} className="h-7 px-2 text-xs"
+          <Button key={id} type="button" size="sm" variant={coda === id ? "scelta" : "outline"} className="h-7 px-2 text-xs"
             aria-pressed={coda === id} onClick={() => aggiornaFiltro("materiali-coda", id === "tutti" ? "" : id)}>{t(label)}</Button>)}
         {apriProposte && <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setProposte(true)}>{t("Proposte dal computo")}</Button>}
       </div>

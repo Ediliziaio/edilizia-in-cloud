@@ -74,8 +74,8 @@
 .income-linked-document-actions :is(button,a) { min-height: 32px; height: 32px; }
 .income-invoice-schedule { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 12px; }
 .income-invoice-due-status { margin-inline-start: 6px; font-size: 11px; color: hsl(var(--muted-foreground)); }
-.income-invoice-due-status[data-status="Pagata"] { color: light-dark(#047857, #6ee7b7); }
-.income-invoice-due-status[data-status="Parziale"] { color: light-dark(#92400e, #fcd34d); }
+.income-invoice-due-status[data-status="Pagata"] { color: #047857; }
+.income-invoice-due-status[data-status="Parziale"] { color: #92400e; }
 .income-unified-plan { margin: 12px 16px 0; border-top: 1px solid hsl(var(--border)); padding-top: 12px; }
 .income-unified-plan > div { padding-top: 12px; }
 .income-unified .income-document-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -99,3 +99,5 @@
 @media (max-width: 639px) {
   .income-linked-document-money[data-saldata] { display: none; }
 }
+.dark .income-invoice-due-status[data-status="Pagata"] { color: #6ee7b7; }
+.dark .income-invoice-due-status[data-status="Parziale"] { color: #fcd34d; }

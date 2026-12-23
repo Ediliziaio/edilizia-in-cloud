@@ -205,7 +205,7 @@ export function SmsCampagnaForm({ onSuccess, onCancel }: SmsCampagnaFormProps) {
               <Button
                 key={t}
                 type="button"
-                variant={form.tipo === t ? "default" : "outline"}
+                variant={form.tipo === t ? "scelta" : "outline"}
                 size="sm"
                 onClick={() => set("tipo", t)}
               >

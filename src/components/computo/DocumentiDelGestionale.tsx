@@ -116,7 +116,7 @@ export function DocumentiDelGestionale({ companyId, mostraImporti, onScelto, sol
         {!soloComputi && <div className="flex flex-wrap gap-1" role="group" aria-label={tr("Tipo di documento")}>
           {([["tutti", `Tutti`], ["computo", `Computi ${conta("computo")}`], ["preventivo", `Preventivi ${conta("preventivo")}`]] as const).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={tipo === k} onClick={() => {riparti();setTipo(k);}}
-              className={`h-9 rounded-md border px-2.5 text-xs font-medium transition-colors ${tipo === k ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted"}`}>
+              className={`h-9 rounded-md border px-2.5 text-xs font-medium transition-colors ${tipo === k ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background hover:bg-muted"}`}>
               {l}
             </button>
           ))}

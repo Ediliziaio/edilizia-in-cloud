@@ -1330,7 +1330,7 @@ export function CreaFatturaDialog({
                   title={tr(p.aiuto)}
                   className={`rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
                     profilo === p.id
-                      ? "bg-primary text-primary-foreground border-primary"
+                      ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                       : "bg-background hover:bg-muted/40 border-border text-foreground"
                   }`}
                 >
@@ -1357,7 +1357,7 @@ export function CreaFatturaDialog({
                   type="button"
                   aria-pressed={!selectedInstallment}
                   onClick={togliRata}
-                  className="rounded-full border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted/30 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                  className="rounded-full border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted/30 aria-pressed:border-orange-200 aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:bg-orange-500/15 dark:aria-pressed:text-orange-300"
                 >
                   {tr("Nessuna rata")}
                 </button>
@@ -1374,7 +1374,7 @@ export function CreaFatturaDialog({
                       title={fatturata ? (inst.fattura?.numero ? tr("Già fatturata con {numero}", { numero: inst.fattura.numero }) : tr("Già fatturata")) : inst.is_paid ? tr("Pagata") : undefined}
                       className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                         isSelected
-                          ? "bg-primary text-primary-foreground border-primary"
+                          ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                           : inst.is_paid
                           ? "bg-muted/40 text-muted-foreground border-muted"
                           : "bg-background hover:bg-muted/30 border-border"
@@ -1383,7 +1383,7 @@ export function CreaFatturaDialog({
                       <span>{inst.label || tr(LABEL_MAP[inst.type] || "Pagamento")}</span>{" "}
                       <span className="tabular-nums">{fmt(inst.amount || 0)}</span>
                       {fatturata && (
-                        <span className={`inline-flex items-center gap-0.5 rounded px-1 text-[10px] font-medium ${isSelected ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground"}`}>
+                        <span className={`inline-flex items-center gap-0.5 rounded px-1 text-[10px] font-medium ${isSelected ? "bg-orange-100 dark:bg-orange-500/20" : "bg-muted text-muted-foreground"}`}>
                           <Receipt className="h-2.5 w-2.5" /> {inst.fattura?.numero ?? tr("Fatturata")}
                         </span>
                       )}
@@ -2027,7 +2027,7 @@ export function CreaFatturaDialog({
                       aria-pressed={scadenza === k}
                       onClick={() => setScadenza(k)}
                       className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
-                        scadenza === k ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-muted/40"
+                        scadenza === k ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : "bg-background hover:bg-muted/40"
                       }`}
                     >
                       {label}
@@ -2108,7 +2108,7 @@ export function CreaFatturaDialog({
                       key={l.position}
                       type="button"
                       size="sm"
-                      variant={attiva ? "default" : "outline"}
+                      variant={attiva ? "scelta" : "outline"}
                       className="h-8 text-xs"
                       onClick={() =>
                         setDetrazione({

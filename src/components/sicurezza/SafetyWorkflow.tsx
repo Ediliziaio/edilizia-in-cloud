@@ -155,7 +155,7 @@ export function SafetyWorkflow<T extends { id: string }>({
     <div className="min-w-0 space-y-3">
       <section
         aria-label={t("Filtri {label}", { label: String(label ?? "") })}
-        className="space-y-2 rounded-xl border bg-white p-2.5 shadow-sm"
+        className="space-y-2 rounded-xl border bg-white p-2.5 shadow-sm dark:bg-white/5"
       >
         <div className="flex flex-wrap items-center gap-2">
           {!telefono && (
@@ -228,7 +228,7 @@ export function SafetyWorkflow<T extends { id: string }>({
               )}
             >
               {stage.label}
-              <span className="rounded-full bg-slate-100 px-1.5 text-[10px]">
+              <span className="rounded-full bg-slate-100 px-1.5 text-[10px] dark:bg-white/10">
                 {stage.id === "tutte"
                   ? base.length
                   : base.filter((i) => getStage(i) === stage.id).length}
@@ -299,7 +299,7 @@ export function SafetyWorkflow<T extends { id: string }>({
           onMove={canWrite && onTransition ? move : undefined}
           renderCard={(item) => (
             // Stessa densità delle schede di Commesse: titolo 13px, testo 11px.
-            <article className="space-y-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] leading-4 shadow-sm [&_.text-xs]:text-[11px] [&_.text-xs]:leading-4">
+            <article className="space-y-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] leading-4 shadow-sm [&_.text-xs]:text-[11px] [&_.text-xs]:leading-4 dark:border-white/15 dark:bg-white/5">
               <PipelineCardHeading>
                 <p className="min-w-0 text-[13px] font-semibold leading-tight">
                   {getTitle(item)}

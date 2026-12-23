@@ -1775,14 +1775,14 @@ export function CustomFieldsConfig() {
     <div className="min-w-0 space-y-0 max-md:[&_table]:block max-md:[&_thead]:hidden max-md:[&_tbody]:block max-md:[&_tr]:grid max-md:[&_tr]:grid-cols-2 max-md:[&_tr]:gap-x-2 max-md:[&_tr]:p-2 max-md:[&_td]:block max-md:[&_td]:min-w-0 max-md:[&_td]:break-words max-md:[&_td]:p-1">
       {/* Campi aziendali, variabili di sistema, eliminati e modelli restano separati.
           flex-wrap: a 375 px il pulsante «Aggiungi campo» andava in overflow. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 mb-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-0">
         <Tabs value={activeTab} onValueChange={(tab) => { if (!busy) { setActiveTab(tab); setCurrentPage(1); } }} className="min-w-0 max-w-full">
-          <TabsList className="bg-transparent h-auto p-0 gap-0 overflow-x-auto max-w-full">
-            <TabsTrigger value="custom" className="rounded-none border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none data-[state=active]:bg-transparent px-3 sm:px-4 pb-2.5 pt-1 shrink-0 max-md:min-h-11">
+          <TabsList className="h-auto max-w-full justify-start overflow-x-auto">
+            <TabsTrigger value="custom" className="px-3 sm:px-4 shrink-0 max-md:min-h-11">
               {tr("Campi dell’azienda")}
             </TabsTrigger>
             <TabsTrigger value="system" className="px-3 sm:px-4">{tr("Variabili di sistema")}</TabsTrigger>
-            <TabsTrigger value="deleted" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:shadow-none data-[state=active]:bg-transparent px-3 sm:px-4 pb-2.5 pt-1 shrink-0 max-md:min-h-11">
+            <TabsTrigger value="deleted" className="px-3 sm:px-4 shrink-0 max-md:min-h-11">
               {tr("Campi eliminati")}
               {deletedFields.length > 0 && (
                 <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium">
@@ -1791,7 +1791,7 @@ export function CustomFieldsConfig() {
               )}
             </TabsTrigger>
             {/* Lo stesso registro, dal lato del cantiere: i campi dei moduli di rapportino e verbale. */}
-            <TabsTrigger value="moduli" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:shadow-none data-[state=active]:bg-transparent px-3 sm:px-4 pb-2.5 pt-1 shrink-0 max-md:min-h-11">
+            <TabsTrigger value="moduli" className="px-3 sm:px-4 shrink-0 max-md:min-h-11">
               {tr("Rapportini e verbali")}
               {campiModuliCount > 0 && (
                 <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium">
@@ -1799,7 +1799,7 @@ export function CustomFieldsConfig() {
                 </span>
               )}
             </TabsTrigger>
-            <TabsTrigger value="models" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-2.5 pt-1 shrink-0 max-md:min-h-11">{tr("Modelli e schede tecniche")}</TabsTrigger>
+            <TabsTrigger value="models" className="px-3 sm:px-4 shrink-0 max-md:min-h-11">{tr("Modelli e schede tecniche")}</TabsTrigger>
           </TabsList>
         </Tabs>
 

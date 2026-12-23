@@ -174,7 +174,7 @@ function TimelineItem({
               <Button
                 size="sm"
                 variant="outline"
-                className="gap-1.5 text-xs text-eic-navy border-eic-navy/30 hover:bg-blue-50"
+                className="gap-1.5 text-xs text-primary border-primary/30"
                 onClick={() => onFirmaOra(ticketId)}
               >
                 <PenTool className="h-3 w-3" />
@@ -371,7 +371,7 @@ export default function StoricoImpianto() {
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="flex-1">
-          <h1 className="text-xl font-bold text-gray-900">{tr("Storico Interventi")}</h1>
+          <h1 className="text-xl font-bold text-foreground">{tr("Storico Interventi")}</h1>
           <p className="text-sm text-gray-500 mt-0.5">
             {[impianto.marca, impianto.modello].filter(Boolean).join(" ") || impianto.tipo_impianto || tr("Manutenzione")}
           </p>
@@ -379,7 +379,7 @@ export default function StoricoImpianto() {
         <Button
           disabled={!modifica} onClick={handleNuovoIntervento}
           size="sm"
-          className="gap-2 bg-eic-navy hover:bg-[#162d4a] shrink-0"
+          className="gap-2 shrink-0"
         >
           <Plus className="h-4 w-4" />
           {tr("Nuovo intervento")}
@@ -387,7 +387,7 @@ export default function StoricoImpianto() {
       </div>
 
       {/* Impianto header card */}
-      <Card className="bg-gradient-to-br from-eic-navy/5 to-white border-eic-navy/10">
+      <Card>
         <CardContent className="pt-5 pb-5">
           <div className="flex items-start gap-4">
             <div className="h-12 w-12 rounded-xl bg-white border border-gray-100 shadow-sm flex items-center justify-center shrink-0">
@@ -452,7 +452,7 @@ export default function StoricoImpianto() {
                 {tr("Crea il primo intervento")}
               </p>
               <Button
-                className="mt-4 gap-2 bg-eic-navy hover:bg-[#162d4a]"
+                className="mt-4 gap-2"
                 disabled={!modifica} onClick={handleNuovoIntervento}
               >
                 <Plus className="h-4 w-4" />

@@ -17,7 +17,7 @@
  * Secondario vuoto = ricavato dal principale: le variabili sono identiche a prima.
  */
 
-import { garantisciContrasto, rampaBrand, tintaChiara } from "./brandPalette";
+import { garantisciContrasto, rampaBrand, rgbToHsl, tintaChiara } from "./brandPalette";
 
 export interface BrandThemeColors {
   primaryColor: string;
@@ -113,8 +113,11 @@ const THEME_VARS = [
   "--brand-accent-dark",
   "--brand-accent-deep",
   "--brand-accent-soft",
+  "--brand-testo",
+  ...["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"].map((n) => `--brand-blu-${n}`),
   "--brand-navy",
   "--brand-navy-deep",
+  "--brand-navy-tinta",
 ] as const;
 
 /**
@@ -188,6 +191,8 @@ export function applyBrandTheme(colors: BrandThemeColors): void {
     root.style.setProperty("--brand-accent-dark", rampa.accentDark);
     root.style.setProperty("--brand-accent-deep", rampa.accentDeep);
     root.style.setProperty("--brand-accent-soft", rampa.accentSoft);
+    // Il testo sui bottoni scelto dall'azienda: su un giallo chiaro il bianco non si legge.
+    root.style.setProperty("--brand-testo", fg);
   }
   if (soloSecondario) return;
 
@@ -200,8 +205,15 @@ export function applyBrandTheme(colors: BrandThemeColors): void {
   }
   const rampaMarchio = c.marchio ? rampaBrand(c.marchio) : null;
   if (rampaMarchio) {
+    // Tutta la scala del blu (icone, etichette, fondi chiari): i toni del marchio.
+    for (const [n, v] of Object.entries(rampaMarchio.orange)) root.style.setProperty(`--brand-blu-${n}`, v);
     root.style.setProperty("--brand-navy", rampaMarchio.navy);
     root.style.setProperty("--brand-navy-deep", rampaMarchio.navyDeep);
+    // Tinta e saturazione («h s%») dello stesso blu scuro: le pagine che lo usano come --primary
+    // scelgono la luminosità, scura nel tema chiaro e chiara in quello scuro.
+    const [r, g, b] = rampaMarchio.navy.split(" ").map(Number);
+    const [h, s] = rgbToHsl([r, g, b]);
+    root.style.setProperty("--brand-navy-tinta", `${Math.round(h)} ${Math.round(s * 100)}%`);
   }
 
   // Le voci evidenziate (barra laterale, hover) restano coerenti con la tinta

@@ -41,7 +41,7 @@ export function OrdineDetailHeader({
   const isAppaltatoreLavoro = orderType === "appaltatore_lavoro";
   const navigate = useNavigate();
   return (
-    <header className="commessa-detail-header border-b border-slate-200 bg-white px-3 py-3 sm:px-6">
+    <header className="commessa-detail-header border-b border-slate-200 bg-white px-3 py-3 dark:border-white/15 dark:bg-card sm:px-6">
       {/* Breadcrumb (mobile no: la freccia indietro dell'app c'è già, e il
           codice sta nella riga sotto il titolo) */}
       <div className="hidden sm:flex items-center gap-1 text-xs text-slate-500 mb-2 flex-wrap">

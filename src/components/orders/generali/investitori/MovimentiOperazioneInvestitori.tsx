@@ -118,7 +118,7 @@ export function MovimentiOperazioneInvestitori({ generaleId, fonti, oggi, figlie
     </div>
     <div className="flex flex-wrap gap-1 border-b bg-muted/25 px-3 py-1.5" role="group" aria-label={t("Stato dei movimenti")}>
       {STATI.map(s => <Button type="button" size="sm" className="h-7 gap-1.5 px-2 text-xs" key={s.id}
-        variant={stato === s.id ? "default" : "outline"} aria-pressed={stato === s.id}
+        variant={stato === s.id ? "scelta" : "outline"} aria-pressed={stato === s.id}
         onClick={() => cambiaFiltro("stato-movimenti-investitori", s.id === "tutti" ? "" : s.id)}>
         {t(s.nome)} <span className="tabular-nums">{conteggi[s.id]}</span>
       </Button>)}

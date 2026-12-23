@@ -274,7 +274,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
                 key={p.k}
                 type="button"
                 onClick={() => impostaPeriodo(p.da, p.a)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${dateFrom === p.da && dateTo === p.a ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${dateFrom === p.da && dateTo === p.a ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted"}`}
               >
                 {tr(p.label)}
               </button>

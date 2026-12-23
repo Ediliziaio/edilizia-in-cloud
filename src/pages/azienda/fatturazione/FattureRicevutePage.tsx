@@ -1518,27 +1518,30 @@ export default function FattureRicevutePage() {
       ) : mesi && !isMobile ? (
         <RiepilogoFatture mesi={mesi} meseScelto={meseScelto} testi={TESTI_RICEVUTE} etichettaDocumenti="fatture ricevute" caricamento={isLoading} />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm max-sm:hidden">
+        <div className="max-sm:hidden">
         {/* Senza il titoletto «Fatture ricevute — Quello che i fornitori ti
             mandano»: ripeteva il titolo della pagina. */}
         {/* Dal tablet i quattro numeri stanno su una riga sola (prima 2×2, due righe alte sopra l'elenco). */}
-        <div className="bg-eic-navy-deep p-3 text-white">
+        <div className="eic-riepilogo p-3">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <NavyStatCard
+              chiaro
               label={annoFilter === "all" ? tr("Totale ricevute") : tr("Ricevute nel {annoFilter}", { annoFilter: String(annoFilter ?? "") })}
               value={String(kpi.totale)}
               icon={Inbox}
               tone="text-orange-100"
             />
             <NavyStatCard
+              chiaro
               label={tr("Da leggere")}
               value={String(kpi.nonLette)}
               icon={Eye}
               tone={kpi.nonLette > 0 ? "text-orange-300" : "text-emerald-200"}
             />
-            <NavyStatCard label={tr("Contabilizzate")} value={String(kpi.contabilizzate)} icon={CheckCircle2} tone="text-emerald-200" />
+            <NavyStatCard chiaro label={tr("Contabilizzate")} value={String(kpi.contabilizzate)} icon={CheckCircle2} tone="text-emerald-200" />
             {/* Il totale è quello che si paga ai fornitori; sotto, di quanto è merce e quanta IVA. */}
             <NavyStatCard
+              chiaro
               label={tr("Importo totale")}
               value={formatCurrency(kpi.importoTotale)}
               sub={`${tr("Imponibile {imponibile} + IVA {iva}", { imponibile: formatCurrency(kpi.imponibile), iva: formatCurrency(kpi.iva) })}${Math.abs(kpi.altro) >= 0.01 ? ` ${tr("+ altro {importo}", { importo: formatCurrency(kpi.altro) })}` : ""}${kpi.senzaImporto > 0 ? ` · ${tr("{n} senza importo", { n: kpi.senzaImporto })}` : ""}`}

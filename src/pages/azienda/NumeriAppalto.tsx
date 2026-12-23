@@ -155,7 +155,7 @@ export default function NumeriAppalto() {
               onClick={() => setPeriodo(v)}
               className={cn(
                 "rounded-md px-3 py-1.5 transition-colors",
-                periodo === v ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100",
+                periodo === v ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-slate-600 hover:bg-slate-100",
               )}
             >
               {t(label)}

@@ -21,7 +21,7 @@ type RpcLibera = { rpc: (fn: string, args?: Record<string, unknown>) => Promise<
 const rpc = supabase as unknown as RpcLibera;
 type UntypedFrom = { from: (t: string) => any };
 
-function usePausaCollegamenti(companyId: string | null, ambito: "azienda" | "piattaforma") {
+export function usePausaCollegamenti(companyId: string | null, ambito: "azienda" | "piattaforma") {
   return useQuery({
     queryKey: ["mcp-pausa", ambito, companyId],
     queryFn: async (): Promise<boolean> => {

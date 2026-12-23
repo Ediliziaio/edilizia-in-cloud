@@ -47,7 +47,7 @@ interface OrderTypeChoiceDialogProps {
 
 const ICONE_GENERALE: Record<ModelloGenerale, LucideIcon> = { appalto: Layers, sviluppo: Building2, compravendita: Building2 };
 
-const SCHEDA = "group rounded-lg border border-border bg-card p-4 text-left transition-all hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const SCHEDA = "group rounded-lg border border-border bg-card p-4 text-left transition-all hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function Scheda({ icona: Icona, titolo, testo, tono = "primary" }: { icona: LucideIcon; titolo: string; testo: string; tono?: "primary" | "amber" }) {
   return (

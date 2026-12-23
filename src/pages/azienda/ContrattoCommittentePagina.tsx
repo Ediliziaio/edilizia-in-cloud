@@ -294,7 +294,7 @@ export default function ContrattoCommittentePagina() {
           <div className="flex rounded-lg border p-0.5" role="tablist" aria-label={tr("Passi del contratto")}>
             {PASSI.map((p, i) => (
               <button key={p} type="button" role="tab" aria-selected={passo === i} onClick={() => setPasso(i)}
-                className={cn("flex-1 rounded-md px-3 py-1.5 text-sm font-medium", passo === i ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{i + 1}. {tr(p)}</button>
+                className={cn("flex-1 rounded-md px-3 py-1.5 text-sm font-medium", passo === i ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:text-foreground")}>{i + 1}. {tr(p)}</button>
             ))}
           </div>
 

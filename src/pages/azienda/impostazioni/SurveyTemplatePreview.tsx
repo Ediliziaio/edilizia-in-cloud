@@ -179,7 +179,7 @@ export function SurveyTemplatePreview({ template, onClose }: SurveyTemplatePrevi
         </DialogHeader>
 
         <Tabs defaultValue="form" className="flex-1 flex flex-col overflow-hidden">
-          <TabsList className="w-full justify-start rounded-none border-b bg-muted/30 px-3 shrink-0">
+          <TabsList className="mx-3 my-2 w-fit justify-start shrink-0">
             <TabsTrigger value="form" className="gap-1.5"><Eye className="h-3.5 w-3.5" /> {tr("Modulo (come lo vede il tecnico)")}</TabsTrigger>
             <TabsTrigger value="summary" className="gap-1.5"><FileSignature className="h-3.5 w-3.5" /> {tr("Riepilogo")}</TabsTrigger>
           </TabsList>

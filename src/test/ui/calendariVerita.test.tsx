@@ -30,6 +30,10 @@ const db = vi.hoisted(() => {
     erroreScrittura: null as unknown,
     /** Fa fallire solo la scrittura delle fasce orarie di partenza. */
     erroreFasce: false,
+    /** Appuntamenti non annullati per calendario, come li conta il database. */
+    appuntamenti: {} as Record<string, number>,
+    rpc: [] as Array<[string, Record<string, unknown>]>,
+    erroreEliminazione: null as unknown,
     /** Il link di prenotazione scelto è già di un altro calendario. */
     linkOccupato: false,
   };
@@ -37,6 +41,7 @@ const db = vi.hoisted(() => {
     const ha = (m: string) => ops.some(([n]) => n === m);
     const filtro = (chiave: string) => ops.find(([n, a]) => n === "eq" && a[0] === chiave)?.[1][1];
     if (tabella === "marketing_calendar_availability" && ha("insert") && stato.erroreFasce) return { data: null, error: { message: "Scrittura negata" } };
+    if (ha("delete") && tabella === "marketing_calendars" && stato.erroreEliminazione) return { data: null, error: stato.erroreEliminazione };
     if (ha("insert") || ha("update") || ha("delete") || ha("upsert")) return { data: { id: "calendario-nuovo" }, error: stato.erroreScrittura };
     switch (tabella) {
       case "marketing_calendars":
@@ -53,7 +58,7 @@ const db = vi.hoisted(() => {
       case "marketing_calendar_preferences":
         return { data: stato.preferenze, error: null };
       case "appointments":
-        return ha("or") ? { data: null, count: 0, error: null } : { data: [], error: null };
+        return ha("or") ? { data: null, count: stato.appuntamenti[String(filtro("calendar_id"))] ?? 0, error: null } : { data: [], error: null };
       default:
         return { data: [], error: null };
     }
@@ -93,7 +98,13 @@ vi.mock("@/contexts/AuthContext", () => ({
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ canEditSettingsCustomization: permessi.modifica, isLoading: false }),
 }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: string) => db.catena(tabella) } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  from: (tabella: string) => db.catena(tabella),
+  rpc: async (nome: string, argomenti: Record<string, unknown>) => {
+    db.stato.rpc.push([nome, argomenti]);
+    return { data: null, error: db.stato.erroreFasce ? { message: "Questi orari sono cambiati nel frattempo" } : null };
+  },
+} }));
 vi.mock("@/hooks/useCalendariLavori", () => ({ registraCanaleCalendario: async (): Promise<void> => undefined }));
 vi.mock("@/hooks/useCalendariEsterni", () => ({
   PROVIDER_LABEL: { google: "Google", outlook: "Outlook", apple: "Apple" },
@@ -196,6 +207,9 @@ beforeEach(() => {
   db.stato.preferenze = null;
   db.stato.erroreScrittura = null;
   db.stato.erroreFasce = false;
+  db.stato.appuntamenti = {};
+  db.stato.rpc = [];
+  db.stato.erroreEliminazione = null;
   db.stato.linkOccupato = false;
   permessi.ruolo = "company_admin";
   permessi.modifica = true;
@@ -208,9 +222,14 @@ afterEach(() => {
 });
 
 describe("la testata e le schede", () => {
-  it("niente quattro riquadri di conteggio né secondo h1: una riga con i numeri", async () => {
+  it("niente quattro riquadri di conteggio né secondo h1: i numeri stanno sui filtri", async () => {
     monta();
-    expect(await screen.findByText("2 calendari · 1 abilitato")).toBeTruthy();
+    await screen.findByText("Sopralluogo Milano");
+    expect(screen.getByRole("button", { name: "Tutti 2" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Attivi 1" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Disattivati 1" }));
+    expect(screen.queryByText("Sopralluogo Milano")).toBeNull();
+    expect(screen.getByText("Commerciale Roma")).toBeTruthy();
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     for (const sparito of ["Assegnati", "Sedi base", "con responsabile", /utili per scheduling/, /collegati ai calendari/, /Calendari Marketing/]) {
       expect(screen.queryByText(sparito), String(sparito)).toBeNull();
@@ -265,7 +284,7 @@ describe("l'elenco dei calendari", () => {
     monta();
     await screen.findByText("Sopralluogo Milano");
     const intestazioni = within(screen.getAllByRole("row")[0]).getAllByRole("columnheader").map((h) => h.textContent);
-    expect(intestazioni).toContain("Link di prenotazione");
+    expect(intestazioni).toContain("Link");
     expect(intestazioni).toContain("Appuntamenti");
     expect(intestazioni).toContain("Calendario esterno");
     expect(intestazioni).not.toContain("Link booking");
@@ -280,31 +299,66 @@ describe("l'elenco dei calendari", () => {
     }
   });
 
-  it("una riga per calendario, tutte le colonne scorrevoli e controlli touch", async () => {
+  it("una riga per calendario che entra nello schermo: larghezze fisse, niente scorrimento di lato", async () => {
     monta();
     const nome = await screen.findByText("Sopralluogo Milano");
     const tabella = nome.closest("table")!;
-    expect(tabella.className).toContain("whitespace-nowrap");
-    expect(tabella.parentElement?.className).toContain("overflow-auto");
+    expect(tabella.className).toContain("table-fixed");
     const titoli = within(tabella).getAllByRole("columnheader");
-    expect(titoli.map(h => h.textContent)).toEqual(["Nome","Responsabile","Durata","Tipo","Stato","Configurazione","Link di prenotazione","Calendario esterno","Account","Sede base","Appuntamenti","Aggiornato","Azioni"]);
+    expect(titoli.map(h => h.textContent)).toEqual(["Nome","Responsabile","Durata","Configurazione","Link","Calendario esterno","Appuntamenti","Attivo","Azioni"]);
     const celle = within(nome.closest("tr")!).getAllByRole("cell");
     expect(celle).toHaveLength(titoli.length);
-    expect(celle[0]).toHaveTextContent(/^Sopralluogo Milano$/);
     expect(celle[2]).toHaveTextContent("60 min");
-    expect(celle[3]).toHaveTextContent("Commerciale");
-    expect(celle.every(c=>!c.classList.contains("hidden"))).toBe(true);
+    await waitFor(() => expect(celle[3]).toHaveTextContent(/^Pronto$/));
     // L'interruttore è alto 24 px: la zona che risponde al dito si allarga a 44 senza spostare niente.
     const interruttore = screen.getByRole("switch", { name: "Attivo: Sopralluogo Milano" });
     expect(interruttore.className).toMatch(/max-md:before:absolute/);
     expect(interruttore.className).toMatch(/max-md:before:-inset-y-2\.5/);
   });
 
+  it("mostra il numero vero e un appuntamento attivo blocca l'eliminazione", async () => {
+    db.stato.appuntamenti = { c1: 1239 };
+    monta();
+    const riga = (await screen.findByText("Sopralluogo Milano")).closest("tr")!;
+    await waitFor(() => expect(within(riga).getAllByRole("cell")[6]).toHaveTextContent(/^1239$/));
+    fireEvent.click(screen.getByRole("button", { name: "Elimina «Sopralluogo Milano»" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Gli appuntamenti annullati restano, senza calendario.");
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Elimina" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Calendario collegato ad appuntamenti attivi: disattivalo invece di eliminarlo."));
+    expect(scritture("delete", "marketing_calendars")).toHaveLength(0);
+    const filtro = String(argomenti(scritture("or", "appointments")[0], "or")[0]);
+    for (const annullato of ["annullato", "cancellato", "disdetto"]) expect(filtro).toContain(annullato);
+  });
+
+  it("se lo trattengono prenotazioni in archivio lo dice, senza parlare di appuntamenti attivi", async () => {
+    db.stato.erroreEliminazione = { code: "23503", message: "violates foreign key" };
+    monta();
+    fireEvent.click(await screen.findByRole("button", { name: "Elimina «Sopralluogo Milano»" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Elimina" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Questo calendario ha prenotazioni in archivio: disattivalo invece di eliminarlo."));
+  });
+
+  it("gli annullati non contano: né nel numero né per bloccare l'eliminazione, che li conta nel database", async () => {
+    monta();
+    const riga = (await screen.findByText("Sopralluogo Milano")).closest("tr")!;
+    await waitFor(() => expect(within(riga).getAllByRole("cell")[6]).toHaveTextContent(/^0$/));
+    fireEvent.click(screen.getByRole("button", { name: "Elimina «Sopralluogo Milano»" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Elimina" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Calendario eliminato"));
+    const letture = scritture("or", "appointments");
+    expect(letture.length).toBeGreaterThanOrEqual(3); // un conteggio per calendario + quello prima di eliminare
+    for (const l of letture) {
+      expect(argomenti(l, "or")[0]).toContain("annullato");
+      expect(argomenti(l, "select")[1]).toEqual({ count: "exact", head: true });
+    }
+  });
+
   it("«Da completare» parla di «responsabile», non di «utente»", async () => {
     db.stato.calendari = [calendario("c3", "Senza responsabile", { owner_id: null })];
     db.stato.orari = { c3: settimana("c3") };
     monta();
-    expect(await screen.findByText("Da completare: responsabile")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Senza responsabile: responsabile" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
   it("eliminare dice cosa succede davvero (orari eliminati, appuntamenti attivi bloccano)", async () => {
@@ -529,21 +583,37 @@ describe("la scheda «Orari»", () => {
     expect(screen.getByText("5 giorni attivi su 7")).toBeTruthy();
   });
 
-  it("salva cancellando e riscrivendo le fasce del calendario scelto, nell'azienda", async () => {
+  it("salva tutta la settimana con una sola operazione, dicendo quali fasce aveva letto", async () => {
     await apri();
     await screen.findByLabelText("Lunedì: dalle");
     fireEvent.change(screen.getByLabelText("Martedì: dalle"), { target: { value: "08:30" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva gli orari" }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Orari salvati"));
-    const [cancella] = scritture("delete", "marketing_calendar_availability");
-    expect(cancella.ops.filter(([m]) => m === "eq").map(([, a]) => a)).toEqual([["calendar_id", "c1"], ["company_id", "azienda-1"]]);
-    const [inserisce] = scritture("insert", "marketing_calendar_availability");
-    const righe = argomenti(inserisce, "insert")[0] as Array<Record<string, unknown>>;
+    expect(db.stato.rpc).toHaveLength(1);
+    const [nome, dati] = db.stato.rpc[0];
+    expect(nome).toBe("salva_orari_calendario");
+    expect(dati).toMatchObject({ p_company_id: "azienda-1", p_calendar_id: "c1", p_viste: db.stato.orari.c1.map((f) => f.id) });
+    const righe = dati.p_fasce as Riga[];
     expect(righe).toHaveLength(7);
-    expect(righe.every((r) => r.calendar_id === "c1" && r.company_id === "azienda-1")).toBe(true);
     expect(righe.find((r) => r.day_of_week === 2)).toMatchObject({ start_time: "08:30", end_time: "18:00", is_enabled: true });
+    // Mai più due richieste separate: una risposta persa lasciava il calendario senza orari.
+    expect(scritture("delete", "marketing_calendar_availability")).toHaveLength(0);
+    expect(scritture("insert", "marketing_calendar_availability")).toHaveLength(0);
     await waitFor(() => expect(screen.queryByText("Modifiche non salvate")).toBeNull());
+  });
+
+  it("se il salvataggio non riesce lo dice, tiene la bozza e rilegge gli orari veri", async () => {
+    await apri();
+    await screen.findByLabelText("Lunedì: dalle");
+    db.stato.erroreFasce = true;
+    fireEvent.change(screen.getByLabelText("Martedì: dalle"), { target: { value: "08:30" } });
+    const letture = scritture("select", "marketing_calendar_availability").length;
+    fireEvent.click(screen.getByRole("button", { name: "Salva gli orari" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Questi orari sono cambiati nel frattempo"));
+    await waitFor(() => expect(scritture("select", "marketing_calendar_availability").length).toBeGreaterThan(letture));
+    expect(screen.getByText("Modifiche non salvate")).toBeTruthy();
+    expect(screen.getByLabelText("Martedì: dalle")).toHaveValue("08:30");
   });
 
   it("un orario con la fine prima dell'inizio non si salva e lo dice", async () => {
@@ -829,10 +899,9 @@ describe("Orari aperti da Opportunità", () => {
     expect(scritture("insert", "marketing_calendar_availability")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", {name: "Salva gli orari"}));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Orari salvati"));
-    const [insert] = scritture("insert", "marketing_calendar_availability");
-    const rows = argomenti(insert, "insert")[0] as Riga[];
-    expect(rows.filter(r => r.is_enabled)).toHaveLength(5);
-    expect(rows.every(r => r.calendar_id === "c2")).toBe(true);
+    const [, dati] = db.stato.rpc[0];
+    expect((dati.p_fasce as Riga[]).filter(r => r.is_enabled)).toHaveLength(5);
+    expect(dati).toMatchObject({ p_calendar_id: "c2", p_viste: [] });
   });
   it("un link inesistente non permette di modificare il primo calendario", async () => {
     monta("/azienda/impostazioni/calendari?tab=availability&calendarId=inesistente");
@@ -854,9 +923,9 @@ describe("Orari aperti da Opportunità", () => {
 it("filtra i soli calendari attivi senza orari e apre la loro configurazione", async () => {
   db.stato.orari = {};
   monta();
-  fireEvent.click(await screen.findByRole("button", { name: /Orari mancanti.*1/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Da completare 1" }));
   expect(screen.queryByText("Commerciale Roma")).toBeNull();
-  fireEvent.click(screen.getByRole("button", {name: "Imposta gli orari"}));
+  fireEvent.click(screen.getByRole("button", {name: "Sopralluogo Milano: orari"}));
   expect(await screen.findByText("Nessun orario settimanale salvato.")).toBeTruthy();
   expect(screen.getByRole("combobox", {name: "Calendario"})).toHaveTextContent("Sopralluogo Milano");
 });

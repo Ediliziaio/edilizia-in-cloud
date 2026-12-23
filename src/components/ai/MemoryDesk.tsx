@@ -59,7 +59,7 @@ export function MemoryDesk({rows,company,user,now,assistants}:Props) {
   return <section className="min-w-0 overflow-hidden rounded-xl border bg-card text-sm">
     <div className="flex flex-wrap gap-2 p-2">
       {(["ask","history"] as const).map(key=><Button key={key} type="button" className="min-h-11 flex-1 gap-2 sm:flex-none"
-        variant={mode===key?"default":"ghost"} aria-expanded={mode===key}
+        variant={mode===key?"scelta":"ghost"} aria-expanded={mode===key}
         onClick={()=>{reset();setMode(mode===key?null:key);}}>
         {key==="ask"?<MessagesSquare size={16}/>:<History size={16}/>}
         {key==="ask"?t("Chiedi alla memoria"):t("Cronologia")}

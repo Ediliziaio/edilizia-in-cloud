@@ -647,7 +647,7 @@ export function NuovoCostoDialog({ orderId, companyId, fasi, iniziale, costo, on
                 <div className="flex rounded-md border text-[11px]" role="group" aria-label={tr("L'importo comprende l'IVA?")}>
                   {([[true, "IVA incl."], [false, "IVA escl."]] as const).map(([v, t]) => (
                     <button key={t} type="button" aria-pressed={ivaInclusa === v} onClick={() => setIvaInclusa(v)}
-                      className={`px-1.5 py-0.5 ${ivaInclusa === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{tr(t)}</button>
+                      className={`px-1.5 py-0.5 ${ivaInclusa === v ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground"}`}>{tr(t)}</button>
                   ))}
                 </div>
               </div>

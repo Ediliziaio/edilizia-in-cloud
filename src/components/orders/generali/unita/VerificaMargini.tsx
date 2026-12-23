@@ -195,7 +195,7 @@ function Analisi({ chiaveScenari, criteri: base = {}, salvaRiparto, righe, piano
           </select>
         </label>)}</div>}
         {salvaRiparto && cambiato && <button type="button" disabled={inCorso || !sim.risultati}
-          className="mb-3 rounded-md bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={async () => {
+          className="mb-3 rounded-md bg-gradient-to-br from-orange-500 to-eic-amber px-3 py-2 text-white disabled:opacity-50" onClick={async () => {
             if (!window.confirm(tr("Applicare i criteri alla stima di tutte le unità della bozza? Sconti e aumenti restano temporanei."))) return;
             scrivi(true); avvisa("");
             try { await salvaRiparto(Object.fromEntries(Object.entries(criteri).filter(([,v])=>v !== "attuale"))); }

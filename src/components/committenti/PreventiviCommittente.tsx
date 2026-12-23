@@ -214,7 +214,7 @@ export function PreventiviCommittente({
             <div className="space-y-3">
               <div className="flex gap-1.5" role="group" aria-label={t("Motivo")}>
                 {MOTIVI_RIFIUTO.map((m) => (
-                  <Button key={m.v} type="button" size="sm" variant={rifiuto.motivo === m.v ? "default" : "outline"} aria-pressed={rifiuto.motivo === m.v}
+                  <Button key={m.v} type="button" size="sm" variant={rifiuto.motivo === m.v ? "scelta" : "outline"} aria-pressed={rifiuto.motivo === m.v}
                     onClick={() => setRifiuto({ ...rifiuto, motivo: m.v })}>
                     {m.label}
                   </Button>

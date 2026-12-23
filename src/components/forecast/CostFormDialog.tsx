@@ -450,7 +450,7 @@ export function CostFormDialog({
                     : t("La generazione futura è disattivata. Le scadenze indicate nel riepilogo vengono comunque create al salvataggio.")}
                 </p>
                 {!editingCost && periodsPreview && formVatPreview.grossAmount > 0 && (
-                  <div className="flex flex-wrap justify-between gap-2 rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">
+                  <div className="flex flex-wrap justify-between gap-2 eic-riepilogo px-3 py-2 text-sm">
                     <span>{t("Totale del periodo IVA inclusa")}</span>
                     <strong>{formatCurrency(Math.round(formVatPreview.grossAmount * 100) * periodsPreview.count / 100)}</strong>
                   </div>

@@ -121,20 +121,24 @@ export function CassaVerdettoBand({
   if (cashTotalGross <= 0 && !esposizione.hasMovimenti) return null;
 
   return (
-    <div className="rounded-2xl bg-eic-navy-deep p-3 sm:p-4">
-      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-orange-100">
+    <div className="eic-riepilogo dark:bg-card p-3 sm:p-4">
+      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-orange-700 dark:text-orange-300">
         {t("La cassa di questa commessa")}
       </p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
         {canViewCosts && (
           <div className="col-span-2 sm:col-span-1">
             <NavyStatCard
-              label={t("Chi finanzia il cantiere") + " · " + t("Movimenti con data")}
+              chiaro
+              icon={HandCoins}
+              tone={esposizione.hasMovimenti && !clienteFinanzia ? "text-amber-300" : undefined}
+              onClick={onVaiEsposizione}
               value={
                 esposizione.hasMovimenti
                   ? `${clienteFinanzia ? "+" : "−"}${formatCurrencyCompact(Math.abs(saldo))}`
                   : "—"
               }
+              label={t("Chi finanzia il cantiere") + " · " + t("Movimenti con data")}
               sub={
                 esposizione.hasMovimenti
                   ? clienteFinanzia
@@ -142,23 +146,24 @@ export function CassaVerdettoBand({
                     : t("tu: pagato più che incassato")
                   : t("nessun movimento ancora")
               }
-              icon={HandCoins}
-              tone={esposizione.hasMovimenti && !clienteFinanzia ? "text-red-300" : "text-emerald-300"}
-              onClick={onVaiEsposizione}
             />
           </div>
         )}
         <NavyStatCard
-          label={t("Incassato")}
-          value={formatCurrencyCompact(collectedGross)}
-          sub={t("{percentuale}% su {totale}", { percentuale: incassataPct, totale: formatCurrencyCompact(cashTotalGross) })}
+          chiaro
           icon={Banknote}
-          tone="text-blue-100"
           onClick={onVaiPagamenti}
+          value={formatCurrencyCompact(collectedGross)}
+          label={t("Incassato")}
+          sub={t("{percentuale}% su {totale}", { percentuale: incassataPct, totale: formatCurrencyCompact(cashTotalGross) })}
         />
         <NavyStatCard
-          label={t("Da incassare")}
+          chiaro
+          icon={CalendarClock}
+          tone={prossimaRata?.scaduta && daIncassare > 0 ? "text-amber-300" : undefined}
+          onClick={onVaiPagamenti}
           value={formatCurrencyCompact(daIncassare)}
+          label={t("Da incassare")}
           sub={
             daIncassare <= 0
               ? t("tutto incassato")
@@ -166,9 +171,6 @@ export function CassaVerdettoBand({
                 ? prossimaRata.scaduta ? t("rata scaduta il {data}", { data: fmtData(prossimaRata.date) }) : t("prossima rata il {data}", { data: fmtData(prossimaRata.date) })
                 : t("nessuna scadenza fissata")
           }
-          icon={CalendarClock}
-          tone={prossimaRata?.scaduta && daIncassare > 0 ? "text-amber-300" : "text-blue-100"}
-          onClick={onVaiPagamenti}
         />
       </div>
     </div>
@@ -247,7 +249,7 @@ export function EsposizioneCommessa({
   const cassa = cassaLiberaCommessa({ saldoOggi, daPagare, costoPrevisto: previsto.isError || previsto.isLoading || previsto.lavorazioniSenzaPrevisto || previsto.senzaFaseIncompleto ? null : previsto.costo, avanzamentoPct });
 
   return (
-    <Card id={anchorId} className={`scroll-mt-24 ${clienteFinanzia ? "" : "border-l-4 border-l-red-500"}`}>
+    <Card id={anchorId} className={`scroll-mt-24 ${clienteFinanzia ? "" : "border-red-300 dark:border-red-500/50"}`}>
       {/* In testa il verdetto, grande (01/11/2026): chi sta mettendo i soldi in questo cantiere, e quanti. */}
       <CardHeader className="space-y-2 pb-3 max-sm:p-3 max-sm:pb-2">
         <div className="flex flex-wrap items-start justify-between gap-3">

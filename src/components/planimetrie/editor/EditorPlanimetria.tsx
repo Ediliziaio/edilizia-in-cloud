@@ -2390,7 +2390,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
           </p>
           <Button type="button" size="sm" variant="outline" onClick={() => setMisureAperte(true)}><Plus />{tr("Stanza")}</Button>
           {(["porta","finestra"] as const).map(s => <Button type="button" size="sm" key={s} aria-pressed={strumento === s}
-            variant={strumento === s ? "default" : "outline"} onClick={() => {
+            variant={strumento === s ? "scelta" : "outline"} onClick={() => {
               if (compatto) { setPannelloAperto(false); setSelezione(null); }
               setStrumento(strumento === s ? "seleziona" : s);
             }}>
@@ -2523,7 +2523,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
               <Button size="sm" variant="outline" disabled={bloccoChat} onClick={()=>setCalcoliCasaAperti(true)}>{tr("Calcoli impianti")}</Button>}
             {!sola && strumentiVisibili && <Button size="sm" variant="outline" disabled={bloccoChat || livelloCorrente.fatto.muri.length < 2}
               onClick={() => setRilievoGuidato(true)}>{tr("Rilievo guidato")}</Button>}
-            {strumentiVisibili && <Button size="sm" variant={mostraBattiscopa ? "default" : "outline"} aria-pressed={mostraBattiscopa}
+            {strumentiVisibili && <Button size="sm" variant={mostraBattiscopa ? "scelta" : "outline"} aria-pressed={mostraBattiscopa}
               onClick={() => {
                 setMostraBattiscopa(v => !v);
                 if (!mostraBattiscopa) { chiudiTracciati(); setMostraLinee(false); }
@@ -2531,7 +2531,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
               {tr("Battiscopa")}
             </Button>}
             {!sola && strumentiVisibili && (
-              <Button size="sm" variant={mostraLinee ? "default" : "outline"} aria-pressed={mostraLinee} onClick={() => { if (mostraLinee) chiudiTracciati(); setMostraLinee(v => !v); }} title={tr("Mostra percorsi e zone radianti sulla pianta")}>
+              <Button size="sm" variant={mostraLinee ? "scelta" : "outline"} aria-pressed={mostraLinee} onClick={() => { if (mostraLinee) chiudiTracciati(); setMostraLinee(v => !v); }} title={tr("Mostra percorsi e zone radianti sulla pianta")}>
                 {tr("Linee impianti")}
               </Button>
             )}
@@ -2567,7 +2567,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
             {!compattoDesktop && <fieldset className="min-w-0" disabled={bloccoChat} aria-label={tr("Cronologia")}>{annullaRipeti}</fieldset>}
             {!telefono && zoom}
             {compatto && !compattoDesktop && !telefono && !chatAperta && (
-              <Button size="sm" variant={pannelloAperto ? "default" : "outline"} onClick={() => setPannelloAperto((v) => !v)} aria-pressed={pannelloAperto}>
+              <Button size="sm" variant={pannelloAperto ? "scelta" : "outline"} onClick={() => setPannelloAperto((v) => !v)} aria-pressed={pannelloAperto}>
                 {pannelloAperto ? <PanelRightClose /> : <PanelRightOpen />} {tr("Stanze")}
               </Button>
             )}
@@ -2577,7 +2577,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
           {!sola && <fieldset disabled={bloccoChat} className="flex flex-wrap items-center gap-1" aria-label={tr("Modifica pareti")}>
             {(Object.keys(NOMI_COMANDI_CAD) as ComandoCad[]).map(comando => {
               const Icona = ICONE_COMANDI_CAD[comando];
-              return <Button key={comando} type="button" size="sm" variant={strumento === comando ? "default" : "ghost"}
+              return <Button key={comando} type="button" size="sm" variant={strumento === comando ? "scelta" : "ghost"}
                 aria-pressed={strumento === comando} disabled={!pianta.muri.length}
                 onClick={() => { setCalibra(null); setStrumento(strumento === comando ? "seleziona" : comando); }}>
                 <Icona />{tr(NOMI_COMANDI_CAD[comando])}
@@ -3391,7 +3391,7 @@ function SfondoDaRicalcare({ ricalco, bloccata, riferimentoDwg, onCambia, onCari
   return (
     <Popover open={aperto} onOpenChange={setAperto}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant={ricalco ? "default" : "outline"} title={t("Un'immagine sotto il disegno da ricalcare: mappa catastale, foto aerea, rilievo del lotto")}>
+        <Button size="sm" variant={ricalco ? "scelta" : "outline"} title={t("Un'immagine sotto il disegno da ricalcare: mappa catastale, foto aerea, rilievo del lotto")}>
           <ImageIcon /> <span className="hidden lg:inline">{t("Ricalca")}</span>
         </Button>
       </PopoverTrigger>
@@ -3440,7 +3440,7 @@ function StrumentoEsterni({ attivo, tipo, onScegli, onRilievo, conRilievo }: { a
   return (
     <Popover open={aperto} onOpenChange={setAperto}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant={attivo ? "default" : "outline"} aria-pressed={attivo} title={tr("Lotto, prato, vialetti, ghiaia, parcheggio")}>
+        <Button size="sm" variant={attivo ? "scelta" : "outline"} aria-pressed={attivo} title={tr("Lotto, prato, vialetti, ghiaia, parcheggio")}>
           <Trees />
           <span>{tr("Esterni")}</span>
         </Button>
@@ -3478,7 +3478,7 @@ function CatalogoArredi({ attivo, onScegli, onTelaio, onArredaPiano }: { onArred
   return (
     <Popover open={aperto} onOpenChange={setAperto}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant={attivo ? "default" : "outline"} aria-pressed={attivo}>
+        <Button size="sm" variant={attivo ? "scelta" : "outline"} aria-pressed={attivo}>
           <Armchair />
           {t("Arredi")}
         </Button>
@@ -3565,7 +3565,7 @@ function BottoneStrumento({
   return (
     <Button
       size="sm"
-      variant={attivo ? "default" : "outline"}
+      variant={attivo ? "scelta" : "outline"}
       onClick={onClick}
       onPointerDown={onPointerDown}
       aria-pressed={attivo}

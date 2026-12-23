@@ -52,11 +52,11 @@ export function MezziSenzaVoceListino({ companyId, puoModificare }: { companyId:
   if (!puoModificare || elenco.isLoading || mezzi.length === 0) return null;
 
   return (
-    <section aria-label={tr("Mezzi senza voce di listino")} className="rounded-xl border border-amber-200 bg-amber-50/50 px-3 py-2">
+    <section aria-label={tr("Mezzi senza voce di listino")} className="rounded-xl border border-amber-200 bg-amber-50/50 px-3 py-2 dark:border-amber-500/30 dark:bg-amber-500/10">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Tag className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+        <Tag className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
         <p className="text-sm">
-          <span className="font-semibold text-amber-900">
+          <span className="font-semibold text-amber-900 dark:text-amber-200">
             {mezzi.length === 1
               ? tr("1 mezzo senza voce di listino")
               : tr("{n} mezzi senza voce di listino", { n: mezzi.length })}
@@ -69,7 +69,7 @@ export function MezziSenzaVoceListino({ companyId, puoModificare }: { companyId:
         </Button>
       </div>
       {aperto && (
-        <ul className="mt-2 divide-y rounded-lg border bg-white">
+        <ul className="mt-2 divide-y rounded-lg border bg-white dark:bg-card">
           {mezzi.map((m) => {
             const proposte = m.proposte ?? [];
             const viste = new Set(proposte.map((p) => p.listino_voce_id));
@@ -80,7 +80,7 @@ export function MezziSenzaVoceListino({ companyId, puoModificare }: { companyId:
               <li key={m.mezzo_id} className="flex flex-wrap items-center gap-2 px-2 py-1.5">
                 <span className="min-w-[10rem] flex-1 truncate text-sm">
                   {m.nome}
-                  {m.targa && <span className="ml-1.5 rounded border px-1 font-mono text-[11px] text-slate-600">{m.targa}</span>}
+                  {m.targa && <span className="ml-1.5 rounded border px-1 font-mono text-[11px] text-slate-600 dark:text-muted-foreground">{m.targa}</span>}
                 </span>
                 <OfficeSelect value="" label={tr("Voce di listino per {nome}", { nome: m.nome })}
                   className="h-8 min-w-[16rem] flex-1 text-xs"

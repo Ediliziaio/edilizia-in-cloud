@@ -60,7 +60,7 @@ export function PercorsoIva({ stato, anno, oggi, onVai }: {
               <p className="text-sm font-medium">{p.titolo}</p>
               <p className="text-xs text-muted-foreground">{p.dettaglio}</p>
               {p.azione && (
-                <Button size="sm" variant={p === attuale ? "default" : "outline"} className="mt-1.5 h-7 px-2 text-xs" onClick={() => onVai(p.azione!.vai)}>
+                <Button size="sm" variant={p === attuale ? "scelta" : "outline"} className="mt-1.5 h-7 px-2 text-xs" onClick={() => onVai(p.azione!.vai)}>
                   {p.azione.etichetta}
                 </Button>
               )}

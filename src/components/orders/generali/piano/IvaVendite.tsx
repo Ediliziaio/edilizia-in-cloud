@@ -93,7 +93,7 @@ function Scelta({ voci, versione }: { voci: VocePiano[]; versione: string }) {
         ))}
       </div>
       <button
-        className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50"
+        className="rounded bg-gradient-to-br from-orange-500 to-eic-amber px-3 py-2 text-white disabled:opacity-50"
         type="button"
         disabled={!aliquota || !scelte.length}
         onClick={salva}

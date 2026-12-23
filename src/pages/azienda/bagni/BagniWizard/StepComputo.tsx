@@ -302,7 +302,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
               <Button type="button" size="sm" variant="outline" className="bg-white" onClick={() => setImportOpen(true)}>
                 <FileUp className="mr-1 h-3.5 w-3.5 text-orange-500" /> {t("Importa voci")}
               </Button>
-              <Button type="button" size="sm" className="bg-blue-950 text-white hover:bg-blue-900" onClick={() => setVoiceOpen(true)}>
+              <Button type="button" size="sm" variant="outline" onClick={() => setVoiceOpen(true)}>
                 <Mic className="mr-1 h-3.5 w-3.5 text-orange-300" /> {nativeAi ? t("Apri Silvio AI") : t("Descrivi a voce (AI)")}
               </Button>
             </>

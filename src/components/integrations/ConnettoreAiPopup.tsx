@@ -195,7 +195,8 @@ function CopiaTesto({ valore, label }: { valore: string; label: string }) {
   );
 }
 
-function Percorso({ assistente, azienda }: { assistente: AssistenteAi; azienda: string }) {
+/** I tre passi del collegamento web. `consenso` cambia l'ultimo: nel superadmin non si sceglie un'azienda. */
+export function PercorsoCollegamentoAi({ assistente, azienda = "", consenso }: { assistente: AssistenteAi; azienda?: string; consenso?: string }) {
   const t = useT();
   const claude = assistente === "claude";
   const passi = [
@@ -205,7 +206,7 @@ function Percorso({ assistente, azienda }: { assistente: AssistenteAi; azienda: 
         ? t("Apri Impostazioni → Connettori → Aggiungi connettore personalizzato. Inserisci Edilizia in Cloud, incolla l’indirizzo e scegli Connetti.")
         : t("In Plugin scegli Aggiungi → Aggiungi un server MCP personalizzato. Inserisci Edilizia in Cloud, incolla l’indirizzo e scegli OAuth, poi Crea come plugin e Connetti.") },
     { titolo: t("Autorizza l’accesso e torna qui"),
-      testo: t("Seleziona {azienda}. Consulente permette di leggere, Operativo anche di agire. Gli invii sono facoltativi.", { azienda: azienda.replace(/\.$/, "") }) },
+      testo: consenso ?? t("Seleziona {azienda}. Consulente permette di leggere, Operativo anche di agire. Gli invii sono facoltativi.", { azienda: azienda.replace(/\.$/, "") }) },
   ];
   return (
     <ol className="space-y-4">
@@ -292,7 +293,7 @@ function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClo
               </Button>
             </section>
           </>
-        ) : <Percorso assistente={assistente} azienda={azienda} />}
+        ) : <PercorsoCollegamentoAi assistente={assistente} azienda={azienda} />}
       {!errore && verificato && !busy && (
         <p role="status" className="text-xs text-muted-foreground">{collegato
           ? t("Stato aggiornato dal gestionale. Verifica la risposta anche nella chat.")
@@ -309,7 +310,7 @@ function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClo
         <details className="py-3">
           <summary className="cursor-pointer font-medium">{collegato ? t("Ricollega o modifica i permessi") : t("Hai bisogno di aiuto?")}</summary>
           <p className="my-2 text-muted-foreground">{t("Se hai già il connettore, scegli Riconnetti. Se manca il menu, contatta l’amministratore.")}</p>
-          {collegato && <Percorso assistente={assistente} azienda={azienda} />}
+          {collegato && <PercorsoCollegamentoAi assistente={assistente} azienda={azienda} />}
         </details>
         {puoGestire && companyId && (
           <>

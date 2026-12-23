@@ -446,7 +446,7 @@ export function WarehouseSectionsManager({
             )}
             <Button
               type="button"
-              variant={drawMode ? "default" : "outline"}
+              variant={drawMode ? "scelta" : "outline"}
               size="sm"
               className="gap-2"
               onClick={() => {
@@ -460,7 +460,7 @@ export function WarehouseSectionsManager({
             </Button>
             <Button
               type="button"
-              variant={freehandMode ? "default" : "outline"}
+              variant={freehandMode ? "scelta" : "outline"}
               size="sm"
               className="gap-2"
               onClick={() => {

@@ -1512,10 +1512,10 @@ export default function MarketingCalendar() {
                 setActiveTab(t.key);
               }}
               className={cn(
-                "inline-flex h-8 items-center gap-1.5 border-b-2 px-3 text-xs font-medium transition-colors whitespace-nowrap max-sm:min-h-11 max-sm:px-2",
+                "inline-flex h-8 items-center gap-1.5 rounded-[0.55rem] border px-3 text-xs font-semibold transition-colors whitespace-nowrap max-sm:min-h-9 max-sm:px-2",
                 activeTab === t.key
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
+                  ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white"
+                  : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
               <t.icon className="h-3.5 w-3.5" />
@@ -1718,7 +1718,7 @@ export default function MarketingCalendar() {
                   className={cn(
                     "inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 transition-colors",
                     calendarView === "day"
-                      ? "bg-primary text-primary-foreground shadow-sm"
+                      ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   )}
                   aria-pressed={calendarView === "day"}
@@ -1733,7 +1733,7 @@ export default function MarketingCalendar() {
                   className={cn(
                     "inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 transition-colors",
                     calendarView === "week"
-                      ? "bg-primary text-primary-foreground shadow-sm"
+                      ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   )}
                   aria-pressed={calendarView === "week"}
@@ -1748,7 +1748,7 @@ export default function MarketingCalendar() {
                   className={cn(
                     "inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 transition-colors",
                     calendarView === "month"
-                      ? "bg-primary text-primary-foreground shadow-sm"
+                      ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   )}
                   aria-pressed={calendarView === "month"}

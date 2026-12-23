@@ -231,7 +231,6 @@ function RitenuteContent() {
             size="sm"
             disabled={!canEdit}
             onClick={() => setNuovaOpen(true)}
-            className="bg-orange-500 text-white hover:bg-orange-600"
           >
             <Plus className="mr-1 h-4 w-4" />
             {t("Nuova ritenuta")}
@@ -331,7 +330,7 @@ function RitenuteContent() {
           <Button
             key={val}
             type="button"
-            variant={direzione === val ? "default" : "outline"}
+            variant={direzione === val ? "scelta" : "outline"}
             aria-pressed={direzione === val}
             onClick={() =>
               applyFilter({

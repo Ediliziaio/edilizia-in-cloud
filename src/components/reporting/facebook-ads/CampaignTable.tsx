@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, ExternalLink, ImageOff, Search, Users } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useAreaNavigate } from "@/hooks/useAreaNavigate";
 import type { useMetaAdsReport, ReportLevel } from "@/hooks/useMetaAdsReport";
 import type { NormalizedCampaignRow } from "@/lib/metaInsightsNormalizer";
 import { RANKING_ETICHETTA, STATO_ETICHETTA } from "@/lib/metaAdsReportModel";
@@ -125,7 +125,7 @@ function tonoCosto(valore: number, media: number): string {
 
 const CampaignTable = ({ report }: Props) => {
   const tr = useT();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const level = report.level;
   const multiAccount = report.adAccounts.length > 1;
   const columns = COLONNE.filter(
@@ -273,8 +273,8 @@ const CampaignTable = ({ report }: Props) => {
               type="button"
               onClick={() => report.setLevel(l.value)}
               className={cn(
-                "-mb-px flex items-center gap-2 border-b-2 px-3 pb-2.5 text-sm font-medium transition-colors",
-                level === l.value ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                "flex shrink-0 items-center gap-2 rounded-[0.55rem] border px-3 py-1.5 text-sm font-semibold transition-colors",
+                level === l.value ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               {tr(l.label)}

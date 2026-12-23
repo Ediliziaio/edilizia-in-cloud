@@ -1360,7 +1360,7 @@ export default function ReputationManager() {
       </div>
 
       <Tabs value={schedaVisibile} onValueChange={handleTabChange} className="space-y-4 max-sm:space-y-3">
-        <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-lg border bg-white p-0.5 shadow-sm max-sm:p-1 max-sm:shadow-none">
+        <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             return (
@@ -1368,7 +1368,7 @@ export default function ReputationManager() {
                 key={tab.value}
                 value={tab.value}
                 className={cn(
-                  "h-7 shrink-0 gap-1.5 text-xs data-[state=active]:bg-amber-50 data-[state=active]:text-amber-800 max-sm:flex-1 max-sm:text-[13px]",
+                  "h-7 shrink-0 gap-1.5 text-xs max-sm:flex-1 max-sm:text-[13px]",
                   tab.soloComputer && "max-sm:hidden",
                 )}
               >
@@ -1684,15 +1684,15 @@ export default function ReputationManager() {
                 <CardDescription className="max-sm:hidden">{tr("Vista unica da Google, Facebook e moduli proprietari.")}</CardDescription>
               </div>
               <div className="flex flex-wrap gap-2 max-sm:flex-nowrap max-sm:gap-1.5">
-                <Button variant={reviewFilter === "tutte" ? "default" : "outline"} size="sm" className="max-sm:flex-1 max-sm:px-1 max-sm:text-[13px]" onClick={() => setReviewFilter("tutte")} aria-pressed={reviewFilter === "tutte"}>
+                <Button variant={reviewFilter === "tutte" ? "scelta" : "outline"} size="sm" className="max-sm:flex-1 max-sm:px-1 max-sm:text-[13px]" onClick={() => setReviewFilter("tutte")} aria-pressed={reviewFilter === "tutte"}>
                   <Filter className="mr-1.5 h-3.5 w-3.5 max-sm:hidden" />
                   {tr("Tutte")}
                 </Button>
-                <Button variant={reviewFilter === "da_rispondere" ? "default" : "outline"} size="sm" className="max-sm:flex-1 max-sm:px-1 max-sm:text-[13px]" onClick={() => setReviewFilter("da_rispondere")} aria-pressed={reviewFilter === "da_rispondere"}>
+                <Button variant={reviewFilter === "da_rispondere" ? "scelta" : "outline"} size="sm" className="max-sm:flex-1 max-sm:px-1 max-sm:text-[13px]" onClick={() => setReviewFilter("da_rispondere")} aria-pressed={reviewFilter === "da_rispondere"}>
                   <Reply className="mr-1.5 h-3.5 w-3.5 max-sm:hidden" />
                   {tr("Da rispondere")}
                 </Button>
-                <Button variant={reviewFilter === "critiche" ? "default" : "outline"} size="sm" className="max-sm:flex-1 max-sm:px-1 max-sm:text-[13px]" onClick={() => setReviewFilter("critiche")} aria-pressed={reviewFilter === "critiche"}>
+                <Button variant={reviewFilter === "critiche" ? "scelta" : "outline"} size="sm" className="max-sm:flex-1 max-sm:px-1 max-sm:text-[13px]" onClick={() => setReviewFilter("critiche")} aria-pressed={reviewFilter === "critiche"}>
                   <AlertTriangle className="mr-1.5 h-3.5 w-3.5 max-sm:hidden" />
                   {tr("Critiche")}
                 </Button>
@@ -1929,7 +1929,7 @@ export default function ReputationManager() {
             {reputationSources.map((source) => {
               const Icon = source.icon;
               return (
-                <Card key={source.name} className={cn("border-l-4", source.connected ? "border-l-emerald-500" : "border-l-slate-300")}>
+                <Card key={source.name}>
                   <CardHeader>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">

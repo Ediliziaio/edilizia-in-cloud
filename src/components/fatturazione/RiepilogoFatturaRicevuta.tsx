@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import {OriginaleEstero} from "./OriginaleEstero";
 import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
 import { StatoFatturaChip, type ChipStato } from "./StatoFatturaChip";
@@ -581,6 +582,7 @@ function ContenutoRiepilogo({
                 <Button variant="outline" size="sm" title={t("Scarica il file originale")} aria-label={t("Scarica il file originale")} onClick={() => void scaricaOriginale()}><Download />{t("Originale")}</Button>
               </>}
               {puoCollegareRicezioni && <Button variant="outline" size="sm" title={t("Collega una riga a merce già ricevuta senza DDT")} aria-label={t("Collega ricezione senza DDT")} aria-expanded={ricezioniAperte} onClick={() => setRicezioniAperte(v => !v)}><PackageCheck />{t("Ricezione senza DDT")}</Button>}
+              <NuovaAttivitaCollegata kind="fatture_ricevute" id={fatturaId} />
               {permessi.canViewCosts && <Button variant="outline" size="sm" title={t("Confronta con DDT e ordini")} aria-label={t("Confronta con DDT e ordini")} onClick={() => setConfronto(true)}><ArrowLeftRight />{t("DDT e ordini")}</Button>}
             </div>}
           </div>

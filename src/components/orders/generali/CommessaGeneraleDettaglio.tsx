@@ -614,10 +614,10 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   return (
     <section aria-labelledby="generale-numeri-titolo" className="generale-hero">
       <header className="generale-hero-heading">
-        <div className="flex-wrap"><span className="generale-hero-icon"><LayoutDashboard aria-hidden="true" /></span><h2 id="generale-numeri-titolo">{tr("La commessa in numeri")}</h2>{budgetInBozza && <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-xs">{tr("Piano in bozza")}</span>}</div>
+        <div className="flex-wrap"><span className="generale-hero-icon"><LayoutDashboard aria-hidden="true" /></span><h2 id="generale-numeri-titolo">{tr("La commessa in numeri")}</h2>{budgetInBozza && <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs">{tr("Piano in bozza")}</span>}</div>
         <div className="ml-auto flex-wrap justify-end">
           {puoSintetizzare && (
-            <button type="button" className={cn("generale-kpi-toggle min-w-28 justify-center", sintetica && "!bg-white !text-slate-900")}
+            <button type="button" className={cn("generale-kpi-toggle min-w-28 justify-center", sintetica && "!border-orange-200 !bg-orange-50 !text-orange-700 dark:!bg-orange-500/15 dark:!text-orange-300")}
               aria-controls="generale-numeri-dettaglio"
               onClick={() => setSintesiId(sintetica ? null : r.generale.id)}>
               {sintetica ? tr("Vista completa") : tr("Vista sintetica")}
@@ -723,7 +723,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
               <div className="my-2 flex flex-wrap gap-2">{[0,5,10,20].map(pct => {
                 const tot = n.piano!.confronto.totali;
                 const margine = (Math.round(tot.margine.stima*100)-Math.round(tot.costi.aFinire*pct))/100;
-                return <span key={pct} className="rounded-md bg-white/10 px-2 py-1">{pct ? "+"+pct+"%" : "Base"} · <strong>{euroPreciso(margine)}</strong>{margine < 0 ? " · Perdita" : ""}</span>;
+                return <span key={pct} className="rounded-md bg-muted px-2 py-1">{pct ? "+"+pct+"%" : "Base"} · <strong>{euroPreciso(margine)}</strong>{margine < 0 ? " · Perdita" : ""}</span>;
               })}</div>
               <Link className="underline" to={base+"?scheda=piano&vista-piano=cassa"}>Simula ritardi negli incassi e fabbisogno di cassa →</Link>
             </details>
@@ -734,7 +734,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
             const pagatiCosti = n.piano!.pagatoNoto !== false ? tot.costi.pagato : null;
             const ripartizione = n.inVista?.criteri && Object.keys(n.inVista.criteri).length ? "Residui comuni ripartiti per categoria." : n.piano!.costiComuni.ripartizione.motivo;
             return (
-              <Link to={linkPiano!} title={ripartizione} className="block rounded-md border border-current/20 px-3 py-2 text-sm hover:bg-white/5 focus-visible:outline focus-visible:outline-2">
+              <Link to={linkPiano!} title={ripartizione} className="block rounded-md border border-current/20 px-3 py-2 text-sm hover:bg-muted/50 focus-visible:outline focus-visible:outline-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <strong>Margine a fine operazione · {budgetInBozza ? "Bozza" : "Piano"}</strong>
                   <span className="text-xs">Apri il dettaglio del piano →</span>

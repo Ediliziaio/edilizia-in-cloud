@@ -853,7 +853,7 @@ export function TabDashboard({ anno }: Props) {
 }
 
 /** Cornice comune dei riquadri della dashboard. */
-const CARD_CG = "rounded-2xl border bg-card shadow-sm transition-shadow hover:shadow-md";
+const CARD_CG = "rounded-xl border bg-card";
 
 function IconaTitolo({ children, tono = "blue" }: { children: React.ReactNode; tono?: "blue" | "amber" | "green" }) {
   return (
@@ -885,18 +885,18 @@ interface Obiettivo {
  */
 function CardObiettivo({ obiettivo, anno, caricamento }: { obiettivo: Obiettivo | null; anno: number; caricamento: boolean }) {
   const t = useT();
-  const scura = "rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 p-3 text-slate-50 shadow-sm dark:border-slate-700";
+  const scura = "rounded-xl border bg-card p-3";
   if (!obiettivo) {
     return (
       <div className={scura}>
-        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           <Target className="h-3.5 w-3.5" /> {t("Obiettivo {anno}", { anno })}
         </p>
-        <p className="mt-2 text-sm text-slate-300">
+        <p className="mt-2 text-sm text-muted-foreground">
           {caricamento ? t("Sto calcolando l'obiettivo…") : t("Nessun budget dei ricavi e nessun punto di pareggio calcolabile.")}
         </p>
         {!caricamento && (
-          <Link to="/azienda/controllo-gestione/budget" className="mt-3 inline-block text-xs font-medium text-sky-300 underline-offset-2 hover:underline">
+          <Link to="/azienda/controllo-gestione/budget" className="mt-3 inline-block text-xs font-medium text-primary underline-offset-2 hover:underline">
             {t("Imposta il budget →")}
           </Link>
         )}
@@ -909,19 +909,19 @@ function CardObiettivo({ obiettivo, anno, caricamento }: { obiettivo: Obiettivo 
   return (
     <div className={scura}>
       <div className="flex items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           <Target className="h-3.5 w-3.5" /> {obiettivo.titolo}
         </p>
-        <Link to={obiettivo.href} className="shrink-0 text-[11px] font-medium text-sky-300 underline-offset-2 hover:underline">
+        <Link to={obiettivo.href} className="shrink-0 text-[11px] font-medium text-primary underline-offset-2 hover:underline">
           {obiettivo.cta} →
         </Link>
       </div>
       <div className="mt-2 flex items-baseline gap-2">
         <span className="text-lg font-bold tabular-nums tracking-tight">{formatNumero(Math.min(pct, 999), 0)}%</span>
-        <span className="text-xs text-slate-400">{raggiunto ? t("raggiunto") : t("fatto")}</span>
+        <span className="text-xs text-muted-foreground">{raggiunto ? t("raggiunto") : t("fatto")}</span>
       </div>
       <div
-        className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"
+        className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
@@ -930,18 +930,18 @@ function CardObiettivo({ obiettivo, anno, caricamento }: { obiettivo: Obiettivo 
       >
         <div
           className={cn(
-            "cg-barra-cresce h-full rounded-full bg-gradient-to-r",
-            raggiunto ? "from-emerald-400 to-teal-300" : "from-sky-400 to-blue-500",
+            "cg-barra-cresce h-full rounded-full",
+            raggiunto ? "bg-emerald-500" : "bg-blue-500",
           )}
           style={{ width: `${Math.max(2, Math.min(pct, 100))}%` }}
         />
       </div>
       <dl className="mt-2 grid grid-cols-3 gap-2 text-[11px]">
-        <div><dt className="text-slate-400">{t("Fatto")}</dt><dd className="font-semibold tabular-nums" title={formatCurrency(obiettivo.fatto)}>{formatEuroRiquadro(obiettivo.fatto)}</dd></div>
-        <div><dt className="text-slate-400">{t("Obiettivo")}</dt><dd className="font-semibold tabular-nums" title={formatCurrency(obiettivo.meta)}>{formatEuroRiquadro(obiettivo.meta)}</dd></div>
-        <div><dt className="text-slate-400">{t("Manca")}</dt><dd className={cn("font-semibold tabular-nums", manca === 0 && "text-emerald-300")}>{manca === 0 ? t("niente") : formatEuroRiquadro(manca)}</dd></div>
+        <div><dt className="text-muted-foreground">{t("Fatto")}</dt><dd className="font-semibold tabular-nums" title={formatCurrency(obiettivo.fatto)}>{formatEuroRiquadro(obiettivo.fatto)}</dd></div>
+        <div><dt className="text-muted-foreground">{t("Obiettivo")}</dt><dd className="font-semibold tabular-nums" title={formatCurrency(obiettivo.meta)}>{formatEuroRiquadro(obiettivo.meta)}</dd></div>
+        <div><dt className="text-muted-foreground">{t("Manca")}</dt><dd className={cn("font-semibold tabular-nums", manca === 0 && "text-emerald-700 dark:text-emerald-400")}>{manca === 0 ? t("niente") : formatEuroRiquadro(manca)}</dd></div>
       </dl>
-      <p className="mt-2 border-t border-white/10 pt-2 text-[11px] text-slate-300">{obiettivo.nota}</p>
+      <p className="mt-2 border-t border-border pt-2 text-[11px] text-muted-foreground">{obiettivo.nota}</p>
     </div>
   );
 }
@@ -1084,7 +1084,7 @@ function DashboardActionCenter({
       {/* Assistente CFO (textarea + prompt): strumento da scrivania,
           ingombrante su mobile → solo da tablet in su. */}
       {!isMobile && pronto && (
-      <Card className="rounded-2xl border-blue-200 bg-gradient-to-br from-blue-50 via-white to-emerald-50 shadow-sm dark:border-blue-500/30 dark:from-blue-500/10 dark:via-card dark:to-emerald-500/10">
+      <Card className="rounded-xl">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <Bot className="h-4 w-4 text-blue-700 dark:text-blue-400" />
@@ -1316,15 +1316,8 @@ function KPIMacro({
   // telefono mostra (cassa, commesse): le altre riaprivano il riepilogo.
   const isMobile = useIsMobile();
   const linkAttivo = href && (!isMobile || /cash-flow|commesse/.test(href)) ? href : undefined;
-  // Filo colorato in alto e icona tinta: il colore dice lo stato senza
-  // riempire tutto il riquadro.
-  const filo = {
-    blue: "from-blue-500 to-sky-400",
-    green: "from-emerald-500 to-teal-400",
-    red: "from-rose-500 to-orange-400",
-    amber: "from-amber-500 to-yellow-400",
-    neutral: "from-slate-300 to-slate-200 dark:from-slate-600 dark:to-slate-700",
-  } as const;
+  // L'icona tinta dice lo stato; senza un numero (o a zero) non è né verde né rosso.
+  const tono = value == null || value === 0 || value === "—" ? (tone === "blue" ? "blue" : "neutral") : tone;
   const chip = {
     blue: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
     green: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
@@ -1334,20 +1327,19 @@ function KPIMacro({
   } as const;
 
   const inner = (
-    <Card className="relative h-full overflow-hidden rounded-2xl border bg-card shadow-sm transition-all duration-200 hover:shadow-md motion-safe:hover:-translate-y-0.5">
-      <span className={cn("absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r", filo[tone])} aria-hidden />
+    <Card className="relative h-full overflow-hidden rounded-xl border bg-card transition-colors">
       <CardContent className="min-w-0 p-2.5 sm:px-3 sm:py-2.5">
         <div className="flex items-center justify-between gap-2">
           {/* A capo e non troncata: «Cassa fine anno previs…» a sei per riga. */}
           <p className="line-clamp-2 text-[10px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-[11px]" title={spiegazione}>{label}</p>
-          <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md", chip[tone])}>{icon}</span>
+          <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md", chip[tono])}>{icon}</span>
         </div>
         {/* Niente truncate sul numero: «4.655.616,...» non diceva nulla. Sopra il
             milione «4,66 Mln €», l'importo pieno nel tooltip. */}
         <p
           className={cn(
             "mt-0.5 break-words text-base font-bold leading-tight tracking-tight tabular-nums sm:text-lg",
-            tone === "red" && "text-rose-600 dark:text-rose-400",
+            tono === "red" && "text-rose-600 dark:text-rose-400",
           )}
           title={typeof value === "number" ? formatCurrency(value) : undefined}
         >

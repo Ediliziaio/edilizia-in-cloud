@@ -93,7 +93,7 @@ export function AgentiTab() {
   return (
     // Da 768 niente px-6/py-6: il margine lo dà il layout (prima si sommava).
     <div className="max-md:py-3">
-      {controlli.length>0 && !isError && <details className="mb-3 rounded-xl border border-orange-200 bg-orange-50/60 px-4 py-3 text-sm text-orange-950">
+      {controlli.length>0 && !isError && <details className="mb-3 rounded-xl border border-orange-200 bg-orange-50/60 px-4 py-3 text-sm text-orange-950 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
         <summary className="cursor-pointer font-medium">{t("Da verificare")} · {controlli.length} {t("tra gli agenti visualizzati")}</summary>
         {controlli.map(({a,motivo})=><button key={a.id} onClick={()=>handleNavigate(a)} className="mt-2 flex w-full flex-wrap justify-between gap-2 border-t border-orange-200 pt-2 text-left">
           <span>{a.nome}</span><span className="font-medium">{t(motivo)} →</span>
@@ -156,7 +156,7 @@ export function AgentiTab() {
         </div>
       ) : agenti.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 max-md:rounded-xl max-md:px-3 max-md:py-4">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 ring-1 ring-inset ring-blue-100 max-md:hidden">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 ring-1 ring-inset ring-slate-100 max-md:hidden">
             <Bot className="h-8 w-8 text-primary" />
           </div>
           <p className="text-lg font-semibold text-foreground max-md:text-[13px]">
@@ -227,7 +227,7 @@ export function AgentiTab() {
       />
 
       <AlertDialog open={!!deleteId} onOpenChange={(v) => !v && setDeleteId(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="eic-tinta">
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Eliminare questo agente?")}</AlertDialogTitle>
             <AlertDialogDescription>

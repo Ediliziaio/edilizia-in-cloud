@@ -594,7 +594,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             {canEditOrders && showWork && (
               // Da telefono, con le fasi già fatte, si viene a controllare e aggiornare:
               // l'arancione pieno resta per la commessa ancora vuota (collaudo 23/11/2026).
-              <Button size="sm" variant={telefono && phases.length > 0 ? "outline" : "default"} className={cn(telefono && phases.length > 0 ? "px-3 font-semibold max-sm:flex-1" : "bg-orange-700 px-3 font-semibold text-white hover:bg-orange-800 max-sm:flex-1", paginaLavorazioni ? "min-h-10" : telefono ? "tap-compact h-9" : "max-sm:min-h-11")} onClick={() => setNewPhaseOpen(true)}>
+              <Button size="sm" variant={telefono && phases.length > 0 ? "outline" : "default"} className={cn(telefono && phases.length > 0 ? "px-3 font-semibold max-sm:flex-1" : "px-3 font-semibold max-sm:flex-1", paginaLavorazioni ? "min-h-10" : telefono ? "tap-compact h-9" : "max-sm:min-h-11")} onClick={() => setNewPhaseOpen(true)}>
                 <ListPlus className="h-4 w-4" aria-hidden="true" />{tr("Aggiungi fasi")}
               </Button>
             )}
@@ -637,7 +637,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                 </DialogHeader>
 
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-2" aria-label={tr("Come aggiungere le fasi")}><Button variant={phaseCreationMode === "manuale" ? "default" : "outline"} aria-pressed={phaseCreationMode === "manuale"} onClick={() => setPhaseCreationMode("manuale")}>{tr("Scrivi una fase")}</Button><Button variant={phaseCreationMode === "modello" ? "default" : "outline"} aria-pressed={phaseCreationMode === "modello"} onClick={() => setPhaseCreationMode("modello")}>{tr("Usa un modello")}</Button></div>
+                  <div className="grid grid-cols-2 gap-2" aria-label={tr("Come aggiungere le fasi")}><Button variant={phaseCreationMode === "manuale" ? "scelta" : "outline"} aria-pressed={phaseCreationMode === "manuale"} onClick={() => setPhaseCreationMode("manuale")}>{tr("Scrivi una fase")}</Button><Button variant={phaseCreationMode === "modello" ? "scelta" : "outline"} aria-pressed={phaseCreationMode === "modello"} onClick={() => setPhaseCreationMode("modello")}>{tr("Usa un modello")}</Button></div>
                   {/* Modelli di fasi: quelli dell'azienda (con le sottofasi); finché non sono suoi, gli stessi di sempre */}
                   {phaseCreationMode === "modello" && <ModelliFasiPicker
                     inCorso={applyTemplate.isPending}

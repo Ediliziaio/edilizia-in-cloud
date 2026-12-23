@@ -93,7 +93,7 @@ export function RequisitiLavorazionePos({
     d.opera.data_fine,
   );
   return (
-    <div className="space-y-3 rounded-lg border bg-white p-3 sm:col-span-2">
+    <div className="space-y-3 rounded-lg border bg-white p-3 sm:col-span-2 dark:bg-white/5">
       <div className="flex flex-wrap justify-between gap-2">
         <p className="text-sm font-medium">
           {t("Requisiti e qualifiche degli addetti per questa lavorazione")}
@@ -194,7 +194,7 @@ export function RequisitiLavorazionePos({
         </label>
       )}
       {aperto && !ro && v.modalita === "riesami" && (
-        <div className="space-y-2 rounded border bg-slate-50 p-3">
+        <div className="space-y-2 rounded border bg-slate-50 p-3 dark:bg-white/5">
           {!v.dal || !v.al || v.al < v.dal ? (
             <p className="text-sm">
               {t("Indica prima il periodo della lavorazione.")}
@@ -233,14 +233,14 @@ export function RequisitiLavorazionePos({
             (fonte.isLoading ? (
               <p role="status">{t("Verifica della fonte propria…")}</p>
             ) : fonte.isError ? (
-              <p role="alert" className="text-sm text-amber-800">
+              <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">
                 {fonte.error.message}
               </p>
             ) : (
               fonte.data && (
                 <>
                   <p className="text-sm">{t("{attivita} · {n} addetti · {n2} riscontri", { attivita: String(fonte.data.attivita ?? ""), n: fonte.data.persone.length, n2: fonte.data.riscontri.length })}</p>
-                  <details className="rounded border bg-white p-3">
+                  <details className="rounded border bg-white p-3 dark:bg-white/5">
                     <summary className="cursor-pointer text-sm font-medium">
                       {t("Leggi riscontri, limiti e originali")}
                     </summary>
@@ -380,7 +380,7 @@ export function RequisitiLavorazionePos({
         {t("Ho verificato identità, periodo e pertinenza dei riscontri rispetto alla lavorazione attuale. Non è un’attestazione di idoneità o accesso.")}
       </label>
       {errori.length > 0 && !ro && (
-        <ul className="space-y-1 text-xs text-amber-800">
+        <ul className="space-y-1 text-xs text-amber-800 dark:text-amber-200">
           {errori.map((e) => (
             <li key={e}>{e}</li>
           ))}

@@ -94,7 +94,7 @@ export function VenditoriTrend({ trend, agentId }: { trend: VendorTrend[]; agent
             onClick={() => setMetrica(m.value)}
             className={`px-3 py-1.5 text-xs rounded-full font-medium transition-colors ${
               metrica === m.value
-                ? "bg-primary text-primary-foreground"
+                ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                 : "bg-muted text-muted-foreground hover:bg-accent"
             }`}
           >

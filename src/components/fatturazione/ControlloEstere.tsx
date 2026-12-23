@@ -145,7 +145,7 @@ export function ControlloEstere({passo,azienda,chiave,registraPdf,verifica,apri,
       <p className="font-medium">{rows.length} file · {coppie.length} coppie · {inSospeso} file da esaminare</p>
       {azienda&&<ConsegnaEstere company={azienda} rows={rows} importabili={importabili} aggiorna={setRows} blocca={v=>{impegna?.(v);setProgress(v?"Controllo revisione…":"")}}/>}
       <nav aria-label="Gruppi del lotto" className="flex flex-wrap gap-2">
-       {(["",...gruppi.slice(0,2)] as const).map(g=><button type="button" className="rounded-md border bg-background px-3 py-2 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground" key={g} aria-pressed={categoria===g&&!aperti} onClick={()=>{setCategoria(g);setAperti(false);setQuery("");setStato("")}}>{g||"Tutti i file"} · {g?rows.filter(r=>gruppo(r)===g).length:rows.length}</button>)}
+       {(["",...gruppi.slice(0,2)] as const).map(g=><button type="button" className="rounded-md border bg-background px-3 py-2 text-sm aria-pressed:border-orange-200 aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:border-orange-500/40 dark:aria-pressed:bg-orange-500/15 dark:aria-pressed:text-orange-300" key={g} aria-pressed={categoria===g&&!aperti} onClick={()=>{setCategoria(g);setAperti(false);setQuery("");setStato("")}}>{g||"Tutti i file"} · {g?rows.filter(r=>gruppo(r)===g).length:rows.length}</button>)}
       </nav>
       <div className="flex flex-wrap items-center gap-4 text-sm">
        <button type="button" className="font-medium text-primary" aria-pressed={categoria==="Eccezioni"} onClick={()=>{setCategoria("Eccezioni");setAperti(false);setStato("");setQuery("")}}>Eccezioni · {eccezioni.length}</button>

@@ -782,7 +782,7 @@ export function CronoprogrammaCommessa({
             {["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Domenica"].map((nome,i)=>{
               const d=(i+1)%7, attivo=settimana.includes(d);
               return <button key={nome} type="button" aria-pressed={attivo} disabled={occupato || (attivo&&settimana.length===1)}
-                className={cn("rounded-lg border px-3 py-1.5",attivo?"bg-primary text-primary-foreground":"text-muted-foreground")}
+                className={cn("rounded-lg border px-3 py-1.5",attivo?"border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40":"text-muted-foreground")}
                 onClick={()=>{
                   const giorni=attivo?settimana.filter(x=>x!==d):[...settimana,d];
                   modificaPiano.mutate({giorni});

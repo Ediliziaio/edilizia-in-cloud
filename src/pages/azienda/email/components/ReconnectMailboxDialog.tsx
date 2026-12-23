@@ -1,7 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { GoogleEmailPrivacyNotice } from "@/components/integrations/GoogleEmailPrivacyNotice";
 import { Link } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import {
@@ -10,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Mail, RefreshCw, Settings2, AlertTriangle, Loader2 } from "lucide-react";
+import { avviaOAuthCasella, providerOAuthCasella } from "@/lib/email/avviaOAuthCasella";
 import { spiegaErroreCasella } from "@/lib/email/spiegaErroreCasella";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -29,14 +29,6 @@ interface Props {
   settingsPath: string;
 }
 
-/** Normalizza il provider verso i due supportati da email-oauth-start. */
-function oauthProvider(p: string): "gmail" | "outlook" | null {
-  const v = (p || "").toLowerCase();
-  if (v.includes("gmail") || v.includes("google")) return "gmail";
-  if (v.includes("outlook") || v.includes("microsoft") || v.includes("office")) return "outlook";
-  return null;
-}
-
 /**
  * Popup mirato di riconnessione: mostra le caselle in errore e, per ognuna, un
  * bottone "Riconnetti" che riavvia l'OAuth di QUELLA casella (email-oauth-start →
@@ -48,29 +40,9 @@ export default function ReconnectMailboxDialog({ open, onOpenChange, brokenConne
 
   const reconnect = useMutation({
     mutationFn: async (conn: BrokenConnection) => {
-      if (!effectiveCompany?.id) throw new Error("Azienda attiva non disponibile");
-      const provider = oauthProvider(conn.provider);
+      const provider = providerOAuthCasella(conn.provider);
       if (!provider) throw new Error("Per questa casella va reinserita la password dalle impostazioni email.");
-
-      const isAdmin = window.location.pathname.startsWith("/admin/");
-      const callbackPath = isAdmin
-        ? "/admin/impostazioni/integrazioni/email-callback"
-        : "/azienda/impostazioni/integrazioni/email-callback";
-      const redirectUri = `${window.location.origin}${callbackPath}`;
-
-      const { data, error } = await supabase.functions.invoke<{ auth_url: string; state: string; error?: string }>(
-        "email-oauth-start",
-        { body: { provider, redirect_uri: redirectUri, company_id: effectiveCompany.id } },
-      );
-      if (error || !data?.auth_url) {
-        console.error("[email-oauth-start]", data?.error ?? error?.message);
-        throw new Error("Non siamo riusciti ad aprire la pagina di accesso. Riprova tra qualche minuto; se succede ancora, scrivici.");
-      }
-      // Stato per il re-check lato callback + ritorno alla pagina corrente.
-      sessionStorage.setItem("oauth_state", data.state);
-      sessionStorage.setItem("oauth_provider", provider);
-      sessionStorage.setItem("email_oauth_return_to", `${window.location.pathname}${window.location.search}`);
-      window.location.href = data.auth_url;
+      await avviaOAuthCasella({ provider, companyId: effectiveCompany?.id, indirizzo: conn.email_address });
     },
     onError: (e) => toast.error(t("Riconnessione non riuscita"), { description: (e as Error).message }),
   });
@@ -90,13 +62,13 @@ export default function ReconnectMailboxDialog({ open, onOpenChange, brokenConne
           </DialogDescription>
         </DialogHeader>
 
-        {brokenConnections.some((conn) => oauthProvider(conn.provider) === "gmail") && <GoogleEmailPrivacyNotice />}
+        {brokenConnections.some((conn) => providerOAuthCasella(conn.provider) === "gmail") && <GoogleEmailPrivacyNotice />}
         <div className="space-y-2.5">
           {brokenConnections.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-4">{t("Nessuna casella da riconnettere.")}</p>
           ) : (
             brokenConnections.map((conn) => {
-              const canOAuth = !!oauthProvider(conn.provider);
+              const canOAuth = !!providerOAuthCasella(conn.provider);
               const isThisPending = pendingId === conn.id;
               return (
                 <div key={conn.id} className="rounded-lg border p-3">

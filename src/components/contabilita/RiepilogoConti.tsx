@@ -27,7 +27,7 @@ export function RiepilogoConti({ scritture, conti, anno, onRiprova }: { scrittur
     <p className="text-sm text-muted-foreground">{t("Costi e ricavi seguono le registrazioni economiche; entrate e uscite seguono cassa e banche, al netto degli storni e dei giroconti interni. La riconciliazione bancaria resta separata.")}</p>
     <div className="flex flex-wrap items-center gap-3">
       <div className="flex gap-1 rounded-lg border p-1">
-        {([["costi", "Costi"], ["ricavi", "Ricavi"], ["liquidita", "Cassa e banche"]] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={gruppo === id} onClick={() => setGruppo(id)} className={`rounded-md px-3 py-1.5 text-sm ${gruppo === id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{t(label)}</button>)}
+        {([["costi", "Costi"], ["ricavi", "Ricavi"], ["liquidita", "Cassa e banche"]] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={gruppo === id} onClick={() => setGruppo(id)} className={`rounded-md px-3 py-1.5 text-sm ${gruppo === id ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "hover:bg-muted"}`}>{t(label)}</button>)}
       </div>
       <Input type="search" value={cerca} onChange={e => setCerca(e.target.value)} aria-label={t("Cerca conto")} placeholder={t("Cerca codice o descrizione")} className="max-w-sm" />
     </div>

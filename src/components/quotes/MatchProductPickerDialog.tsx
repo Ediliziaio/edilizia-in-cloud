@@ -288,7 +288,7 @@ export function MatchProductPickerDialog({ open, onOpenChange, initialQuery = ""
                   onClick={() => setSourceFilter(s)}
                   className={`px-2.5 py-0.5 text-[11px] rounded-sm transition ${
                     sourceFilter === s
-                      ? "bg-primary text-primary-foreground shadow-sm"
+                      ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -387,7 +387,7 @@ function FilterChip({ active, onClick, label, badge, color }: FilterChipProps) {
       onClick={onClick}
       className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] border transition ${
         active
-          ? "bg-primary text-primary-foreground border-primary shadow-sm"
+          ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
           : "bg-background hover:bg-accent border-border text-foreground"
       }`}
       style={
@@ -400,7 +400,7 @@ function FilterChip({ active, onClick, label, badge, color }: FilterChipProps) {
       {badge ? (
         <span
           className={`text-[9px] px-1 rounded ${
-            active ? "bg-white/20" : "bg-muted text-muted-foreground"
+            active ? "bg-orange-100 dark:bg-orange-500/25" : "bg-muted text-muted-foreground"
           }`}
         >
           {badge}

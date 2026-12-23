@@ -66,7 +66,7 @@ export default function SalvaComeSquadra({ intervento, personaDi, squadraDellaPe
         {!responsabile && <p className="text-[11px] text-slate-500">Nessun responsabile: mettine uno con la corona prima di salvare, oppure sceglilo dopo in Manodopera.</p>}
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onChiudi}>Annulla</Button>
-          <Button size="sm" className="bg-orange-500 hover:bg-orange-600" disabled={salva.isPending} onClick={conferma}>
+          <Button size="sm" disabled={salva.isPending} onClick={conferma}>
             {salva.isPending ? "Salvo…" : "Crea la squadra"}
           </Button>
         </DialogFooter>

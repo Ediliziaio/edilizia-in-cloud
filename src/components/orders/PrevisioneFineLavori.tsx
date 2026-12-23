@@ -440,7 +440,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         <div role="group" aria-label={t("Vista")} className="inline-flex rounded-md border p-0.5 text-xs">
           {(["oggi", "fine"] as const).map((v) => (
             <button key={v} type="button" aria-pressed={vista === v} onClick={() => setVista(v)}
-              className={cn("rounded px-2.5 py-1 font-medium", vista === v ? "bg-slate-900 text-white" : "text-muted-foreground hover:bg-muted")}>
+              className={cn("rounded px-2.5 py-1 font-medium", vista === v ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}>
               {v === "oggi" ? t("Ad oggi") : t("Fine lavori")}
             </button>
           ))}

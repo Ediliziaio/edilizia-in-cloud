@@ -277,7 +277,7 @@ function OrganigrammaContent() {
               <Button
                 aria-pressed={viewMode === "tree"}
                 size="sm"
-                variant={viewMode === "tree" ? "default" : "ghost"}
+                variant={viewMode === "tree" ? "scelta" : "ghost"}
                 onClick={() => setViewMode("tree")}
               >
                 <Network className="mr-1.5 h-4 w-4" />
@@ -286,7 +286,7 @@ function OrganigrammaContent() {
               <Button
                 aria-pressed={viewMode === "list"}
                 size="sm"
-                variant={viewMode === "list" ? "default" : "ghost"}
+                variant={viewMode === "list" ? "scelta" : "ghost"}
                 onClick={() => setViewMode("list")}
               >
                 <List className="mr-1.5 h-4 w-4" />

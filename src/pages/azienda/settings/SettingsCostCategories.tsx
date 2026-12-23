@@ -567,7 +567,7 @@ export default function SettingsCostCategories() {
                       key={value}
                       type="button"
                       size="sm"
-                      variant={usageFilter === value ? "default" : "outline"}
+                      variant={usageFilter === value ? "scelta" : "outline"}
                       aria-pressed={usageFilter === value}
                       onClick={() => setUsageFilter(value)}
                       disabled={value !== "all" && !usageKnown}

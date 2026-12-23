@@ -21,10 +21,11 @@
  * Per non-admin la sezione mostra solo un placeholder con CTA al proprio profilo.
  *
  */
+import { cn } from "@/lib/utils";
 import { useMemo } from "react";
 import { useTeamCalendars } from "@/hooks/useTeamCalendars";
 import { useNavigate } from "react-router-dom";
-import { Calendar as CalendarIcon, ExternalLink, User2 } from "lucide-react";
+import { Calendar as CalendarIcon, ExternalLink, Loader2, User2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsCompanyAdmin } from "@/hooks/useIsCompanyAdmin";
 
@@ -32,6 +33,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PallinoStato, type Tono } from "./StatoCollegamento";
+import { usePercorsoMioProfilo } from "./percorsoMioProfilo";
+import { useRicollegaCalendario } from "./useRicollegaCalendario";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export type ProviderCalendario = "google" | "apple" | "outlook";
@@ -122,11 +125,15 @@ function NonAdminPlaceholder() {
   );
 }
 
-/** L'elenco dei calendari del team, per provider, senza cornice. */
-export function CalendariDelTeam() {
+/**
+ * L'elenco dei calendari del team, per provider, senza cornice. Con `ricollegaQui` (i popup di Integrazioni) il
+ * pulsante apre subito l'accesso; nelle impostazioni dei calendari il collegamento si gestisce già nella stessa pagina.
+ */
+export function CalendariDelTeam({ ricollegaQui = false }: { ricollegaQui?: boolean }) {
   const t = useT();
   const { user } = useAuth();
   const { isAdmin, isLoading, isError, righe, calendariPerAccount } = useCalendariDelTeam();
+  const { ricollega, inCorso } = useRicollegaCalendario();
 
   if (!isAdmin) {
     return (
@@ -181,6 +188,9 @@ export function CalendariDelTeam() {
                   riga={row}
                   mio={row.user_id === user?.id}
                   calendariUsati={calendariPerAccount.get(row.id) ?? []}
+                  onRicollega={ricollegaQui && p !== "apple" ? () => void ricollega(p, row) : undefined}
+                  inCorso={inCorso === p}
+                  occupato={inCorso !== null}
                 />
               ))}
             </div>
@@ -242,13 +252,21 @@ function CalendarRow({
   riga,
   mio,
   calendariUsati = [],
+  onRicollega,
+  inCorso,
+  occupato,
 }: {
   riga: CalendarioDelTeam;
   mio: boolean;
   calendariUsati?: string[];
+  /** Ricollega da qui; senza, si va al proprio profilo. */
+  onRicollega?: () => void;
+  inCorso: boolean;
+  occupato: boolean;
 }) {
   const t = useT();
   const navigate = useNavigate();
+  const mioProfilo = usePercorsoMioProfilo();
   const stato = statoRiga(riga.status);
   const guasto = calendarioDaRicollegare(riga.status);
   return (
@@ -267,10 +285,16 @@ function CalendarRow({
         {calendariUsati.length > 0 && (
           <div className="mt-0.5 truncate text-xs text-muted-foreground">{t("Ci scrivono: {calendariUsati}", { calendariUsati: calendariUsati.join(", ") })}</div>
         )}
+        {guasto && mio && onRicollega && (
+          // Il pulsante per ricollegare non c'è sul telefono: qui si dice dove si fa.
+          <div className="mt-0.5 text-xs text-rose-700 md:hidden dark:text-rose-400">Collegamento interrotto: si ricollega da computer.</div>
+        )}
         {guasto && (
           // Il testo originale dell'errore resta nel tooltip, per l'assistenza.
-          <div className="mt-0.5 text-xs text-rose-700 dark:text-rose-400" title={riga.last_error ?? undefined}>
-            {mio
+          <div className={cn("mt-0.5 text-xs text-rose-700 dark:text-rose-400", mio && onRicollega && "max-md:hidden")} title={riga.last_error ?? undefined}>
+            {mio && onRicollega
+              ? "L'accesso al calendario si è interrotto: premi «Ricollega» e conferma, ci vuole un minuto."
+              : mio
               ? t("L'accesso al calendario si è interrotto: ricollegalo dal tuo profilo, ci vuole un minuto.")
               : t("L'accesso al calendario si è interrotto: deve ricollegarlo {nome} dal suo profilo.", { nome: String(riga.nome ?? "") })}
           </div>
@@ -282,9 +306,11 @@ function CalendarRow({
           <Button
             size="sm"
             variant="outline"
-            className="h-7"
-            onClick={() => navigate("/azienda/impostazioni/mio-profilo?tab=calendari")}
+            className="h-7 max-md:hidden"
+            onClick={onRicollega ?? (() => navigate(`${mioProfilo}?tab=calendari`))}
+            disabled={occupato}
           >
+            {inCorso && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
             {t("Ricollega")}
           </Button>
         )}

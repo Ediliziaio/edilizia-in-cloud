@@ -143,7 +143,7 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
   };
 
   return (
-    <Card className={cn("border-l-4", enabled ? "border-l-emerald-500" : "border-l-amber-400")}>
+    <Card>
       <CardHeader className="pb-2">
         {/* Badge e interruttore stanno accanto al titolo, non dentro: un titolo non deve contenere comandi. */}
         <div className="flex flex-wrap items-center justify-between gap-2">

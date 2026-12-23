@@ -216,7 +216,7 @@ export default function ContabilitaGenerale() {
             role="tab"
             aria-selected={vista === k}
             onClick={() => p.set({ vista: k })}
-            className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors ${vista === k ? "bg-primary font-medium text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+            className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors ${vista === k ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40 font-medium" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
           >
             {t(l)}
           </button>
@@ -1212,7 +1212,7 @@ function Bilancio({ companyId, anno, conti }: { companyId: string; anno: number;
         <div className="mr-2 flex rounded-md border p-0.5">
           {([["sezioni", "Stato patrimoniale e conto economico"], ["verifica", "Bilancio di verifica"]] as const).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={vista === k} onClick={() => setVista(k)}
-              className={`rounded px-2.5 py-1 text-xs ${vista === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>{t(l)}</button>
+              className={`rounded px-2.5 py-1 text-xs ${vista === k ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:bg-muted"}`}>{t(l)}</button>
           ))}
         </div>
         <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioSezioni({ azienda, bilancio: sezioni, periodo }), nome: "Bilancio a sezioni" })}>
@@ -1793,7 +1793,7 @@ function IvaContabilita({ companyId, anno }: { companyId: string; anno: number }
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div role="group" aria-label={t("Strumenti IVA")} className="flex flex-wrap gap-1">
           {SOTTOVISTE_IVA.map(([k, l]) => (
-            <Button key={k} size="sm" variant={sotto === k ? "default" : "outline"} aria-pressed={sotto === k} onClick={() => p.set({ iva: k })}>{t(l)}</Button>
+            <Button key={k} size="sm" variant={sotto === k ? "scelta" : "outline"} aria-pressed={sotto === k} onClick={() => p.set({ iva: k })}>{t(l)}</Button>
           ))}
         </div>
         {conPeriodo && <FiscalPeriodFilters anno={p.anno} mese={p.mese} trimestre={p.trimestre} tipo={p.tipo} showPeriod onChange={p.set} />}

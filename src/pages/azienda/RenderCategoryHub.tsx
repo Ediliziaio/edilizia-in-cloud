@@ -277,21 +277,21 @@ export default function RenderCategoryHub() {
           type="button"
           onClick={openModulePicker}
           aria-label={t("Nuovo render")}
-          className="group flex min-w-0 items-center gap-3 rounded-xl bg-primary p-3.5 text-left text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-4"
+          className="group flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3.5 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:hover:bg-white/5 sm:p-4"
         >
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white/15">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300">
             <Plus className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold sm:text-base">{t("Nuovo render")}</span>
-            <span className="mt-0.5 block text-xs text-primary-foreground/90 sm:text-sm">{t("Scegli un ambiente o un intervento e carica una foto.")}</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground sm:text-sm">{t("Scegli un ambiente o un intervento e carica una foto.")}</span>
           </span>
-          <ArrowUpRight className="h-4 w-4 shrink-0 opacity-75 group-hover:opacity-100" aria-hidden="true" />
+          <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-orange-600" aria-hidden="true" />
         </button>
         <Link
           to={percorsiPlanimetrie.elenco}
           aria-label={t("Planimetrie e progetti")}
-          className="group flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3.5 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-4"
+          className="group flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3.5 transition-colors hover:border-primary/40 hover:bg-primary/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-4"
         >
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
             <LayoutPanelTop className="h-5 w-5" aria-hidden="true" />

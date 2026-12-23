@@ -1063,7 +1063,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
         {scorciatoieData().map((sc) => (
           <Button
             key={sc.chiave} type="button" size="sm"
-            variant={date && format(date, "yyyy-MM-dd") === format(sc.data, "yyyy-MM-dd") ? "default" : "outline"}
+            variant={date && format(date, "yyyy-MM-dd") === format(sc.data, "yyyy-MM-dd") ? "scelta" : "outline"}
             className="h-7 px-2.5 text-xs"
             onClick={() => { modifica();setDate(sc.data);resetOre(); }}
           >
@@ -1105,7 +1105,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
               {freeSlots.map((slot) => (
                 <Button
                   key={slot}
-                  variant={selectedSlot === slot ? "default" : "outline"}
+                  variant={selectedSlot === slot ? "scelta" : "outline"}
                   size="sm"
                   className="h-8 min-w-[64px]"
                   onClick={() => {

@@ -221,8 +221,8 @@ export default function GoogleAdsTable({ report }: { report: Report }) {
               type="button"
               onClick={() => report.setLevel(l.value)}
               className={cn(
-                "-mb-px flex items-center gap-2 border-b-2 px-3 pb-2.5 text-sm font-medium transition-colors",
-                level === l.value ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                "flex shrink-0 items-center gap-2 rounded-[0.55rem] border px-3 py-1.5 text-sm font-semibold transition-colors",
+                level === l.value ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               {tr(l.label)}

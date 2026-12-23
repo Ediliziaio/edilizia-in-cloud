@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { useSubappaltoRealtime } from "@/hooks/useSubappaltoRealtime";
 import { ScadenzeFascicoloDitta } from "@/components/subappaltatori/ScadenzeFascicoloDitta";
 import { ProposteSalDitta } from "@/components/subappaltatori/ProposteSalDitta";
@@ -962,6 +963,7 @@ export default function SubappaltatoreDetail() {
                 <a href={`tel:${sub.telefono}`}><Phone className="mr-1 h-3.5 w-3.5" />{t("Chiama")}</a>
               </Button>
             )}
+            <NuovaAttivitaCollegata kind="subappaltatori_sicurezza" id={id} className="tap-compact max-sm:h-7" />
             <Button variant="outline" size="sm" className="tap-compact max-sm:h-7 max-sm:px-2.5 max-sm:text-xs" onClick={openAnagraficaDialog}>
               {t("Modifica dati")}
             </Button>

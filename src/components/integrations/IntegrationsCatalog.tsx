@@ -37,7 +37,8 @@ export type IntegrationCategory =
   | "calendari"
   | "marketing"
   | "reputazione"
-  | "pagamenti";
+  | "pagamenti"
+  | "mappe";
 
 export const CATEGORY_LABELS: Record<IntegrationCategory | "tutte", string> = {
   tutte: "Tutte",
@@ -47,6 +48,7 @@ export const CATEGORY_LABELS: Record<IntegrationCategory | "tutte", string> = {
   marketing: "Pubblicità e social",
   reputazione: "Reputazione",
   pagamenti: "Banca e incassi",
+  mappe: "Mappe", // solo superadmin
 };
 
 export const CATEGORY_ORDER: Array<IntegrationCategory | "tutte"> = [
@@ -57,6 +59,7 @@ export const CATEGORY_ORDER: Array<IntegrationCategory | "tutte"> = [
   "marketing",
   "reputazione",
   "pagamenti",
+  "mappe",
 ];
 
 export type IntegrationGestisciMode = "popup" | "navigate" | "external-wizard";
@@ -111,6 +114,8 @@ export type IntegrationItem = {
   troubleshoot?: boolean;
   /** Mostra "Moduli lead" nel kebab quando connesso (richiede onManageForms) */
   leadFormsMenu?: boolean;
+  /** Voce del kebab che apre il popup della scheda anche quando il pulsante porta altrove (es. «Ricollega») */
+  dettagliLabel?: string;
 };
 
 /**

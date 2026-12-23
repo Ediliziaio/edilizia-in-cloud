@@ -82,7 +82,7 @@ function QuandoImportare({ programmazione, onChange, totale }: {
               return (
                 <button key={n} type="button" aria-pressed={attivo} aria-label={tr(NOMI_GIORNI[i])}
                   onClick={() => cambia({ giorni: attivo ? p.giorni.filter((x) => x !== n) : [...p.giorni, n].sort() })}
-                  className={`h-8 w-8 rounded-full border text-xs font-medium ${attivo ? "border-primary bg-primary text-primary-foreground" : "bg-background text-muted-foreground"}`}>
+                  className={`h-8 w-8 rounded-full border text-xs font-medium ${attivo ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background text-muted-foreground"}`}>
                   {g}
                 </button>
               );

@@ -1361,12 +1361,12 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       {/* ─── Striscia navy avanzata: solo desktop. Su mobile è superflua — i 4 KPI
           sopra bastano e conversione/pipeline sono già nei loro hint. ─── */}
       {!isMobile && (
-      <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-eic-navy to-[#2C5184] px-3 py-2 shadow-sm">
+      <div className="eic-riepilogo px-3 py-2">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <AdvKpi icon={<Target className="h-4 w-4 text-orange-300" />} label={tr("Tasso conversione")} value={kpi.tassoConv !== null ? `${kpi.tassoConv}%` : "—"} hint={kpi.vintaCount + kpi.persoCount > 0 ? tr("{vintaCount}/{vintaCount2} con risposta", { vintaCount: String(kpi.vintaCount ?? ""), vintaCount2: kpi.vintaCount + kpi.persoCount }) : undefined} />
-          <AdvKpi icon={<TrendingUp className="h-4 w-4 text-orange-300" />} label={tr("Pipeline attiva")} value={formatCurrency(kpi.pipeline)} hint={tr(kpi.inCorsoCount === 1 ? "{n} offerta" : "{n} offerte", { n: kpi.inCorsoCount })} />
-          <AdvKpi icon={<FileText className="h-4 w-4 text-orange-300" />} label={tr("Valore medio")} value={formatCurrency(kpi.valoreMedio)} hint={tr(kpi.total - kpi.bozzeCount === 1 ? "su {n} offerta" : "su {n} offerte", { n: kpi.total - kpi.bozzeCount })} />
-          <AdvKpi icon={<Clock className="h-4 w-4 text-orange-300" />} label={tr("Cross-modulo")} value={`${allRows.length}`} hint={[
+          <AdvKpi icon={<Target className="h-4 w-4 text-orange-600" />} label={tr("Tasso conversione")} value={kpi.tassoConv !== null ? `${kpi.tassoConv}%` : "—"} hint={kpi.vintaCount + kpi.persoCount > 0 ? tr("{vintaCount}/{vintaCount2} con risposta", { vintaCount: String(kpi.vintaCount ?? ""), vintaCount2: kpi.vintaCount + kpi.persoCount }) : undefined} />
+          <AdvKpi icon={<TrendingUp className="h-4 w-4 text-orange-600" />} label={tr("Pipeline attiva")} value={formatCurrency(kpi.pipeline)} hint={tr(kpi.inCorsoCount === 1 ? "{n} offerta" : "{n} offerte", { n: kpi.inCorsoCount })} />
+          <AdvKpi icon={<FileText className="h-4 w-4 text-orange-600" />} label={tr("Valore medio")} value={formatCurrency(kpi.valoreMedio)} hint={tr(kpi.total - kpi.bozzeCount === 1 ? "su {n} offerta" : "su {n} offerte", { n: kpi.total - kpi.bozzeCount })} />
+          <AdvKpi icon={<Clock className="h-4 w-4 text-orange-600" />} label={tr("Cross-modulo")} value={`${allRows.length}`} hint={[
             quotesData.length > 0 ? tr("{n} classici", { n: quotesData.length }) : null,
             serramentiData.length > 0 ? tr("{n} serramenti", { n: serramentiData.length }) : null,
             fvData.length > 0 ? tr("{n} fotovoltaico", { n: fvData.length }) : null,
@@ -1668,11 +1668,12 @@ const SORT_LABEL: Record<UnifiedFilters["sort"], string> = {
 /* ─── Componenti interni ────────────────────────────────────────────────── */
 
 type KpiTone = "slate" | "blue" | "emerald" | "orange";
-const KPI_TONE: Record<KpiTone, { border: string; iconBg: string; iconColor: string; valueColor: string }> = {
-  slate:   { border: "border-l-slate-400",   iconBg: "bg-slate-100",   iconColor: "text-slate-600",   valueColor: "text-slate-900" },
-  blue:    { border: "border-l-blue-500",    iconBg: "bg-blue-100",    iconColor: "text-blue-700",    valueColor: "text-blue-700" },
-  emerald: { border: "border-l-emerald-500", iconBg: "bg-emerald-100", iconColor: "text-emerald-700", valueColor: "text-emerald-700" },
-  orange:  { border: "border-l-orange-500",  iconBg: "bg-orange-100",  iconColor: "text-orange-600",  valueColor: "text-orange-600" },
+/* Riquadri piani: il colore distingue solo l'icona, le cifre hanno il blu del marchio. */
+const KPI_TONE: Record<KpiTone, { iconBg: string; iconColor: string }> = {
+  slate:   { iconBg: "bg-slate-100 dark:bg-white/10",   iconColor: "text-slate-600 dark:text-slate-300" },
+  blue:    { iconBg: "bg-blue-50 dark:bg-white/10",     iconColor: "text-[color:var(--blu)]" },
+  emerald: { iconBg: "bg-slate-100 dark:bg-white/10",   iconColor: "text-slate-600 dark:text-slate-300" },
+  orange:  { iconBg: "bg-orange-50 dark:bg-orange-500/15", iconColor: "text-orange-600 dark:text-orange-300" },
 };
 
 /** Dal milione in su la cifra intera non entra nel riquadro («19.796.108,5…»): «19,8 mln €», e l'intera al passaggio del mouse. */
@@ -1692,15 +1693,15 @@ function KpiCard({
       type={onClick ? "button" : undefined}
       onClick={onClick}
       aria-pressed={onClick ? !!attivo : undefined}
-      className={cn("relative block w-full min-w-0 bg-white border-l-4 rounded-lg shadow-sm px-3 py-2 text-left", c.border,
-        onClick && "transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        attivo && "ring-2 ring-slate-300")}
+      className={cn("relative block w-full min-w-0 rounded-xl border bg-card px-3 py-2 text-left",
+        onClick && "transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        attivo && "border-orange-300 bg-orange-50 ring-1 ring-orange-200 dark:bg-orange-500/15")}
       title={titolo ?? (onClick ? (attivo ? t("Mostra tutti i preventivi") : t("Mostra solo: {label}", { label: label.toLowerCase() })) : undefined)}
     >
       <span className={cn("absolute right-2 top-2 h-6 w-6 rounded-md flex items-center justify-center", c.iconBg, c.iconColor)}>{icon}</span>
       <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wide truncate pr-7 leading-tight">{label}</p>
       {/* Tra 768 e 1280 a 24px gli importi si tagliavano («318.478,…»). */}
-      <p className={cn("text-lg font-bold leading-tight mt-0.5 tabular-nums truncate", c.valueColor)}>{value}</p>
+      <p className="text-lg font-bold leading-tight mt-0.5 tabular-nums truncate text-[color:var(--blu)]">{value}</p>
       {hint && <p className="text-[10px] text-muted-foreground mt-0.5 truncate leading-tight">{hint}</p>}
     </Tag>
   );
@@ -1711,11 +1712,11 @@ function AdvKpi({
 }: { icon: React.ReactNode; label: string; value: string; hint?: string }) {
   return (
     <div className="flex items-start gap-2.5">
-      <div className="h-8 w-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0">{icon}</div>
+      <div className="h-8 w-8 rounded-lg bg-orange-50 dark:bg-orange-500/15 flex items-center justify-center shrink-0">{icon}</div>
       <div className="min-w-0">
-        <p className="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">{label}</p>
-        <p className="text-lg font-bold text-white tabular-nums truncate">{value}</p>
-        {hint && <p className="text-[10px] text-slate-300 truncate">{hint}</p>}
+        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">{label}</p>
+        <p className="text-lg font-bold text-[color:var(--blu)] tabular-nums truncate">{value}</p>
+        {hint && <p className="text-[10px] text-muted-foreground truncate">{hint}</p>}
       </div>
     </div>
   );

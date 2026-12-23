@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { invalidaFornitori } from "@/lib/suppliers/cacheFornitori";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -54,11 +55,15 @@ export interface SupplierWithStats {
   oda_total?: number;
   scadenze_aperte?: number;
   scadenze_importo?: number;
+  /** Quanto, del residuo, aveva la scadenza prima di oggi. */
+  scaduto_importo?: number;
+  /** La prima scadenza ancora aperta da oggi in poi (AAAA-MM-GG). */
+  prossima_scadenza?: string | null;
 }
 
 type SupplierBaseRow = Omit<
   SupplierWithStats,
-  "oda_count" | "oda_total" | "scadenze_aperte" | "scadenze_importo"
+  "oda_count" | "oda_total" | "scadenze_aperte" | "scadenze_importo" | "scaduto_importo" | "prossima_scadenza"
 >;
 
 interface SupplierOdaSummary {
@@ -72,6 +77,7 @@ interface SupplierScadenzaSummary {
   supplier_id: string | null;
   amount: number | string | null;
   paid_amount: number | string | null;
+  due_date?: string | null;
 }
 
 export function useOperationalSuppliers() {
@@ -104,7 +110,7 @@ export function useOperationalSuppliers() {
         loadCatalogPages<SupplierScadenzaSummary>((from, to) =>
           supabase
             .from("scadenze")
-            .select("id, supplier_id, amount, paid_amount, status")
+            .select("id, supplier_id, amount, paid_amount, status, due_date")
             .eq("company_id", companyId!)
             .eq("tipo", "pagamento_fornitore")
             .in("status", ["da_pagare", "parziale"])
@@ -113,6 +119,8 @@ export function useOperationalSuppliers() {
         ),
       ]);
 
+      const oggi = format(new Date(), "yyyy-MM-dd");
+      const residuo = (sc: SupplierScadenzaSummary) => Number(sc.amount) - Number(sc.paid_amount);
       return suppliers.map((s) => {
         const myOda = odaStats.filter((o) => o.supplier_id === s.id);
         const myScad = scadStats.filter((sc) => sc.supplier_id === s.id);
@@ -122,9 +130,17 @@ export function useOperationalSuppliers() {
           oda_total: myOda.reduce((sum, o) => sum + Number(o.total || 0), 0),
           scadenze_aperte: myScad.length,
           scadenze_importo: myScad.reduce(
-            (sum, sc) => sum + (Number(sc.amount) - Number(sc.paid_amount)),
+            (sum, sc) => sum + residuo(sc),
             0,
           ),
+          scaduto_importo: myScad
+            .filter((sc) => sc.due_date && sc.due_date.slice(0, 10) < oggi)
+            .reduce((sum, sc) => sum + residuo(sc), 0),
+          prossima_scadenza:
+            myScad
+              .map((sc) => sc.due_date?.slice(0, 10))
+              .filter((d): d is string => !!d && d >= oggi)
+              .sort()[0] ?? null,
         } as SupplierWithStats;
       });
     },

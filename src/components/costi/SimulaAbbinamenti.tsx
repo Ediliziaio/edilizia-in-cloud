@@ -41,7 +41,7 @@ export function SimulaAbbinamenti({ costs, debits, balances, matches }: {
       })}>Prova le proposte</Button>
       <Button variant="ghost" onClick={()=>set({})}>Azzera</Button>
     </div>
-    <div className="rounded-lg bg-primary p-3 text-sm text-primary-foreground" aria-live="polite">
+    <div className="eic-riepilogo p-3 text-sm" aria-live="polite">
       {visible.length} costi visibili · Dovuto {eur(due/100)} · Abbinato {eur(paid/100)} · <b>Residuo {eur((due-paid)/100)}</b>
     </div>
     {visible.slice(0,40).map(c=>{

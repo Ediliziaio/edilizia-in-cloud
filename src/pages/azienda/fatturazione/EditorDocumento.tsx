@@ -772,7 +772,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
                     type="button"
                     onClick={() => scegliVista(v)}
                     aria-pressed={vistaAnteprima === v}
-                    className={`flex-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${vistaAnteprima === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+                    className={`flex-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${vistaAnteprima === v ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:bg-muted"}`}
                   >
                     {t(etichetta)}
                   </button>

@@ -254,10 +254,10 @@ export function ClassificaMovimentiDialog({
           </DialogDescription>
           <div className="mt-3 flex min-w-0 flex-wrap items-end gap-3">
             <div className="flex rounded-lg border p-1" role="group" aria-label={t("Verso dei movimenti")}>
-              <Button size="sm" variant={verso === "out" ? "default" : "ghost"} onClick={() => cambiaVerso("out")}>
+              <Button size="sm" variant={verso === "out" ? "scelta" : "ghost"} onClick={() => cambiaVerso("out")}>
                 <ArrowUpRight className="mr-1 h-4 w-4" /> {t("Uscite")}
               </Button>
-              <Button size="sm" variant={verso === "in" ? "default" : "ghost"} onClick={() => cambiaVerso("in")}>
+              <Button size="sm" variant={verso === "in" ? "scelta" : "ghost"} onClick={() => cambiaVerso("in")}>
                 <ArrowDownLeft className="mr-1 h-4 w-4" /> {t("Entrate")}
               </Button>
             </div>
@@ -290,7 +290,7 @@ export function ClassificaMovimentiDialog({
                 onClick={() => { setVista(v.key); setQuanti(A_VISTA); }}
                 className={cn(
                   "rounded-full border px-3 py-1 text-xs",
-                  vista === v.key ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent",
+                  vista === v.key ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "hover:bg-accent",
                   v.key === "da-classificare" && vista !== v.key && conteggi[v.key].n > 0 && "border-amber-300 text-amber-900 dark:text-amber-200",
                 )}
               >

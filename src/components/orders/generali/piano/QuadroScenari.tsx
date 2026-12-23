@@ -82,7 +82,7 @@ export function Rendimenti({
 export function FiltriQuadro({ pref, modello, compatto = false }: { pref: Preferenze; modello: string; compatto?: boolean }) {
   const { scelte: s, cambia } = pref;
   const [salva, setSalva] = useState(false);
-  const stile = compatto ? "w-full rounded-md border bg-background p-2 text-sm" : "min-h-10 max-w-full py-2 rounded-md border border-white/40 bg-slate-900 px-2 text-sm text-white";
+  const stile = compatto ? "w-full rounded-md border bg-background p-2 text-sm" : "min-h-10 max-w-full py-2 rounded-md border border-input bg-background px-2 text-sm";
   return (
     <div className={compatto ? "grid gap-3 text-sm" : "flex flex-wrap items-center gap-2 px-4 py-2 text-sm"}>
       {compatto ? <label>Confronta con il reale
@@ -262,7 +262,7 @@ export function QuadroScenari({
               key={k}
               className={
                 "grid items-center gap-2 rounded-lg p-3 sm:grid-cols-3 lg:grid-cols-[1fr_1.4fr_1.4fr_1.4fr] " +
-                (k === "stima" ? "bg-white/20" : "bg-white/10")
+                (k === "stima" ? "bg-muted" : "bg-muted/50")
               }
             >
               <h3 className="font-semibold sm:col-span-3 lg:col-span-1">

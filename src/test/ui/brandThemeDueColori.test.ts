@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyBrandTheme, clearBrandTheme, coloriApplicati, hexToHslComponents, type BrandThemeColors } from "@/lib/brandTheme";
-import { contrasto, garantisciContrasto, paletteDaColore, rampaBrand, tintaChiara } from "@/lib/brandPalette";
+import { contrasto, garantisciContrasto, paletteDaColore, rampaBrand, rgbToHsl, tintaChiara } from "@/lib/brandPalette";
 
 /**
  * Due colori, due ruoli (docs/piano-colori-azienda-20261221.md). La garanzia più importante:
@@ -32,6 +32,13 @@ function variabiliDiPrima(c: { primaryColor: string; accentColor: string; textOn
   for (const [n, v] of Object.entries(r.orange)) set(`--brand-orange-${n}`, v);
   set("--brand-accent", r.accent); set("--brand-accent-dark", r.accentDark); set("--brand-accent-deep", r.accentDeep);
   set("--brand-accent-soft", r.accentSoft); set("--brand-navy", r.navy); set("--brand-navy-deep", r.navyDeep);
+  // Aggiunta il 22/12/2026 (Centralino e Agenti AI): la tinta dello stesso blu scuro.
+  const [h, s] = rgbToHsl(r.navy.split(" ").map(Number) as [number, number, number]);
+  set("--brand-navy-tinta", `${Math.round(h)} ${Math.round(s * 100)}%`);
+  // Aggiunta il 22/12/2026: il testo sui bottoni, lo stesso scelto dall'azienda.
+  set("--brand-testo", fg);
+  // Aggiunta il 22/12/2026 (area azienda): la scala del blu, dagli stessi toni del marchio.
+  for (const [n, v] of Object.entries(r.orange)) set(`--brand-blu-${n}`, v);
   const lum = (() => { const h = c.accentColor.slice(1); const [R, G, B] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); return 0.299 * R + 0.587 * G + 0.114 * B; })();
   const sidebarAccent = lum >= 0.85 ? c.accentColor : tintaChiara(primary);
   set("--accent", hexToHslComponents(sidebarAccent)); set("--sidebar-accent", hexToHslComponents(sidebarAccent));
@@ -87,7 +94,7 @@ describe("Tema a due colori: blu del marchio e arancione dei bottoni", () => {
     applyBrandTheme({ primaryColor: "#1E40AF", secondaryColor: arancione, accentColor: "#DBEAFE", textOnPrimary: "#FFFFFF" });
     expect(root.style.getPropertyValue("--primary")).toBe(hexToHslComponents(arancione));
     expect(root.style.getPropertyValue("--brand-orange-500")).not.toBe("");
-    for (const k of ["--sidebar-primary", "--brand-navy", "--accent", "--sidebar-accent"]) expect(root.style.getPropertyValue(k)).toBe("");
+    for (const k of ["--sidebar-primary", "--brand-navy", "--brand-navy-tinta", "--accent", "--sidebar-accent"]) expect(root.style.getPropertyValue(k)).toBe("");
   });
 
   it("tema scuro: la barra tiene i fondi del tema, i bottoni prendono il secondario", () => {

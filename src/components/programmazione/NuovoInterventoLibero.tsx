@@ -81,7 +81,7 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
             <button key={g.chiave} type="button" onClick={() => setGenere(g.chiave)}
               aria-pressed={genere === g.chiave}
               className={cn("flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[11px] leading-tight",
-                genere === g.chiave ? "bg-orange-500 font-semibold text-white" : "bg-slate-50 text-slate-700 hover:bg-orange-50",
+                genere === g.chiave ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 font-semibold" : "bg-slate-50 text-slate-700 hover:bg-orange-50",
                 g.chiave === "altro" && "col-span-2 justify-center")}>
               <g.Icona className="h-3 w-3 shrink-0" aria-hidden="true" /> {g.nome}
             </button>
@@ -115,7 +115,7 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
             <button key={etichetta} type="button" onClick={() => { setMomento(m); setInizio(""); setFine(""); }}
               aria-pressed={!inizio && momento === m}
               className={cn("rounded px-1 py-1 text-[10px] leading-tight",
-                !inizio && momento === m ? "bg-amber-500 font-semibold text-white" : "bg-slate-50 text-slate-700 hover:bg-amber-50")}>
+                !inizio && momento === m ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 font-semibold" : "bg-slate-50 text-slate-700 hover:bg-amber-50")}>
               {etichetta}
             </button>
           ))}
@@ -141,7 +141,7 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
         </div>
       </div>
 
-      <Button type="submit" size="sm" className="min-h-10 w-full gap-1.5 bg-orange-500 text-sm hover:bg-orange-600">
+      <Button type="submit" size="sm" className="min-h-10 w-full gap-1.5">
         {submitLabel}
       </Button>
     </form>

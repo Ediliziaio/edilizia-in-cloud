@@ -324,7 +324,7 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
             return (
               <button key={v} type="button" aria-pressed={attivo}
                 onClick={() => { setInquadra(v); setPersona(null); setFuocoTappa(null); }}
-                className={cn("h-6 min-h-0 rounded-full px-2 font-medium", attivo ? "bg-slate-800 text-white" : "text-slate-600 hover:bg-slate-100")}>
+                className={cn("h-6 min-h-0 rounded-full px-2 font-medium", attivo ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-slate-600 hover:bg-slate-100")}>
                 {etichetta}
               </button>
             );
@@ -394,7 +394,7 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
               return (
                 <button key={g.p.id} type="button" onClick={() => { setFuocoTappa(null); setPersona(attivo ? null : g.p.id); }}
                   className={cn("inline-flex h-6 min-h-0 items-center gap-1 rounded-full px-2 text-[11px] ring-1",
-                    attivo ? "bg-slate-800 text-white ring-slate-800" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50")}>
+                    attivo ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 ring-orange-200 dark:ring-orange-500/40" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50")}>
                   <span className="block h-2 w-2 rounded-full" style={{ backgroundColor: g.colore }} aria-hidden="true" />
                   {g.nome}<span className={attivo ? "text-slate-300" : "text-slate-400"}>· {g.viaggi.km.toLocaleString("it-IT")} km</span>
                 </button>

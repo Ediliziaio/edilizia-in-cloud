@@ -73,7 +73,7 @@ export function OffertaVariante(p:Props) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h3 className="font-semibold">{t("Quali lavori vuoi preventivare?")}</h3>
       <div className="flex min-w-0 flex-wrap gap-1">
-        {dati.opzioni.map(o=><Button key={o.id} size="sm" className="max-w-full" variant={ambito===o.id?"default":"outline"}
+        {dati.opzioni.map(o=><Button key={o.id} size="sm" className="max-w-full" variant={ambito===o.id?"scelta":"outline"}
           aria-pressed={ambito===o.id} disabled={dialogo} onClick={()=>cambia(o.id)}><span className="truncate">{o.nome}</span></Button>)}
       </div>
     </div>

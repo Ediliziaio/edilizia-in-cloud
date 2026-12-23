@@ -109,9 +109,9 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
       <div className="space-y-1.5">
         <span className="block text-sm font-medium">{t("Come definisci il prezzo")}</span>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("Come definisci il prezzo")}>
-          <Button type="button" size="sm" variant={draft.pricing === "corpo" ? "default" : "outline"} role="radio" aria-checked={draft.pricing === "corpo"}
+          <Button type="button" size="sm" variant={draft.pricing === "corpo" ? "scelta" : "outline"} role="radio" aria-checked={draft.pricing === "corpo"}
             onClick={() => set("pricing", "corpo")}>{t("Un prezzo a corpo")}</Button>
-          <Button type="button" size="sm" variant={draft.pricing === "voci" ? "default" : "outline"} role="radio" aria-checked={draft.pricing === "voci"}
+          <Button type="button" size="sm" variant={draft.pricing === "voci" ? "scelta" : "outline"} role="radio" aria-checked={draft.pricing === "voci"}
             onClick={() => setDraft({ ...draft, pricing: "voci", lines: draft.lines.length ? draft.lines : [{ id: crypto.randomUUID(), description: "", quantity: "1", price: "" }] })}>{t("Voce per voce, come un computo")}</Button>
         </div>
         <p className="text-xs text-muted-foreground">{draft.pricing === "voci"
@@ -189,10 +189,10 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
       {draft.kind !== "riduzione" && <fieldset className="space-y-2 rounded-lg border border-orange-200 bg-orange-50/40 p-3" aria-label={t("Nelle Lavorazioni")}>
         <legend className="px-1 text-sm font-medium">{t("Nelle Lavorazioni, quando il cliente accetta")}</legend>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("Dove va il lavoro extra")}>
-          <Button type="button" size="sm" variant={(draft.destinazione ?? "nuova") === "nuova" ? "default" : "outline"} aria-pressed={(draft.destinazione ?? "nuova") === "nuova"} onClick={() => setDraft({ ...draft, destinazione: "nuova" })}>
+          <Button type="button" size="sm" variant={(draft.destinazione ?? "nuova") === "nuova" ? "scelta" : "outline"} aria-pressed={(draft.destinazione ?? "nuova") === "nuova"} onClick={() => setDraft({ ...draft, destinazione: "nuova" })}>
             {t("In una fase nuova")}
           </Button>
-          <Button type="button" size="sm" variant={draft.destinazione === "fase" ? "default" : "outline"} aria-pressed={draft.destinazione === "fase"} onClick={() => setDraft({ ...draft, destinazione: "fase", phaseId: draft.phaseId ?? phases[0]?.id, phase: draft.phase || phases[0]?.name || "" })}>
+          <Button type="button" size="sm" variant={draft.destinazione === "fase" ? "scelta" : "outline"} aria-pressed={draft.destinazione === "fase"} onClick={() => setDraft({ ...draft, destinazione: "fase", phaseId: draft.phaseId ?? phases[0]?.id, phase: draft.phase || phases[0]?.name || "" })}>
             {t("Dentro una fase che c'è già")}
           </Button>
         </div>

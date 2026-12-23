@@ -1140,7 +1140,7 @@ export default function AIPersonasSessionsTab() {
         </div>
 
         <Button
-          variant={showArchived ? "default" : "outline"}
+          variant={showArchived ? "scelta" : "outline"}
           size="sm"
           onClick={() => setShowArchived(!showArchived)}
           className="h-9 gap-2"
@@ -1167,7 +1167,7 @@ export default function AIPersonasSessionsTab() {
               key={item.value}
               type="button"
               size="sm"
-              variant={sessionQualityFilter === item.value ? "default" : "outline"}
+              variant={sessionQualityFilter === item.value ? "scelta" : "outline"}
               className="h-8 gap-1.5"
               onClick={() => setSessionQualityFilter(item.value as SessionQualityFilter)}
             >

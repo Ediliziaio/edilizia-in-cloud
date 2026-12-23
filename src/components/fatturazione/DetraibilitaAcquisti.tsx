@@ -117,7 +117,7 @@ export function DetraibilitaAcquisti({ company, acquisti }: { company: string; a
             <Label htmlFor="det-perc" className="text-xs">{tr("Percentuale detraibile")}</Label>
             <div className="flex flex-wrap items-center gap-1.5">
               {SCELTE.map((s) => (
-                <Button key={s.v} type="button" size="sm" variant={percentuale === String(s.v) ? "default" : "outline"} className="h-7 text-xs" onClick={() => setPercentuale(String(s.v))}>{tr(s.t)}</Button>
+                <Button key={s.v} type="button" size="sm" variant={percentuale === String(s.v) ? "scelta" : "outline"} className="h-7 text-xs" onClick={() => setPercentuale(String(s.v))}>{tr(s.t)}</Button>
               ))}
               <Input id="det-perc" inputMode="decimal" value={percentuale} onChange={(e) => setPercentuale(e.target.value)} className="h-7 w-16 text-right text-xs" aria-invalid={!valido} />
             </div>

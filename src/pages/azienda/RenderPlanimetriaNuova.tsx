@@ -199,7 +199,7 @@ function NuovaPiantaAzienda({ companyId, modo, per, fileIniziale, onSalvata }: {
         return <Link key={valore} to={per.percorso(valore)} aria-current={attiva ? "page" : undefined}
           className={cn("min-w-0 rounded-xl border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4",
             attiva ? "border-primary bg-primary/[0.07] ring-1 ring-primary/30" : "bg-card hover:border-primary/40 hover:bg-muted/40")}>
-          <span className={cn("mb-2.5 grid h-8 w-8 place-items-center rounded-md",attiva ? "bg-primary text-primary-foreground" : "bg-muted text-primary")}>
+          <span className={cn("mb-2.5 grid h-8 w-8 place-items-center rounded-md",attiva ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-muted text-primary")}>
             <Icona className="h-4 w-4" aria-hidden="true"/>
           </span>
           <span className="block text-sm font-semibold">{t(titolo)}</span>

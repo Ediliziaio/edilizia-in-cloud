@@ -594,7 +594,7 @@ function RigaVariabile({ riga, companyId, piano, evidenziata, aperta, onApri, on
       {daConfermare(riga, autonomia) && !aperta && !nascosto && (
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-2 py-1.5">
           <p className="min-w-0 flex-1 text-xs lg:text-[11px] text-amber-900">{testoConferma(riga, autonomia, { fineDalleFasi, vedeCosti })}</p>
-          <Button type="button" size="sm" className="h-11 bg-amber-700 text-white hover:bg-amber-800 lg:h-8"
+          <Button type="button" size="sm" variant="outline" className="h-11 border-amber-300 text-amber-800 hover:bg-amber-50 lg:h-8 dark:border-amber-500/40 dark:text-amber-300 dark:hover:bg-amber-500/10"
             onClick={() => onModifica({ tipo: "cambia_valore", area: v.area, chiave: v.chiave, valore: valore!.valore })}>
             {t("Va bene")}
           </Button>
@@ -736,7 +736,7 @@ function DaDecidereInCima({ d, piano, onModifica, onApri, onVai, contesto, vedeI
                 <p className="text-slate-800"><strong>{p.etichetta}</strong>{x ? <>: {testoValore(p.chiave, x.valore, vedeCosti)}</> : null}</p>
                 {x?.nota && <p className="mt-0.5 text-xs lg:text-[11px] text-amber-800">{x.nota}</p>}
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {conferma.length > 0 && <Button type="button" size="sm" className="h-11 bg-amber-700 text-white hover:bg-amber-800 lg:h-8" onClick={() => onModifica(conferma)}>{t("Va bene")}</Button>}
+                  {conferma.length > 0 && <Button type="button" size="sm" variant="outline" className="h-11 border-amber-300 text-amber-800 hover:bg-amber-50 lg:h-8 dark:border-amber-500/40 dark:text-amber-300 dark:hover:bg-amber-500/10" onClick={() => onModifica(conferma)}>{t("Va bene")}</Button>}
                   <Button type="button" size="sm" variant="ghost" className="h-11 gap-1 lg:h-8" onClick={() => onVai(p.chiave)}>{t("Vedi")}<ArrowRight className="h-3.5 w-3.5" aria-hidden /></Button>
                 </div>
               </li>

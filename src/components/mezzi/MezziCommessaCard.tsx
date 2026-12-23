@@ -163,27 +163,27 @@ export function MezziCommessaCard({ orderId, compact: compactProp = false, readO
     <Card className={compact ? "border-0 bg-transparent shadow-none" : undefined}>
       {!compact && <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 max-sm:p-3 max-sm:pb-2">
         <CardTitle className="flex min-w-0 items-center gap-2 text-base sm:text-lg">
-          <Truck className="h-4 w-4 shrink-0 text-slate-600" />
+          <Truck className="h-4 w-4 shrink-0 text-slate-600 dark:text-muted-foreground" />
           <span>{readOnly ? tr("Utilizzo di mezzi e attrezzature") : tr("Mezzi e attrezzature")}</span>
           {righe.length + righeMontaggi.length > 0 && <span className="shrink-0 text-xs font-normal text-muted-foreground">({righe.length + righeMontaggi.length})</span>}
         </CardTitle>
         {puoModificare && (
-          <Button size="sm" variant="outline" className="min-h-11 shrink-0 border-slate-300 font-semibold text-blue-950" onClick={() => setAperto(true)} disabled={loadingParco || parcoError || disponibili.length === 0}>
+          <Button size="sm" variant="outline" className="min-h-11 shrink-0 border-slate-300 font-semibold text-blue-950 dark:border-border dark:text-blue-200" onClick={() => setAperto(true)} disabled={loadingParco || parcoError || disponibili.length === 0}>
             <Plus className="h-4 w-4 mr-1" aria-hidden="true" />
             <span>{tr("Assegna mezzo o attrezzo")}</span>
           </Button>
         )}
       </CardHeader>}
       <CardContent className={cn("space-y-3", compact ? "p-0" : "max-sm:p-3 max-sm:pt-0")}>
-        {!storico && <div className="flex flex-col items-start gap-3 rounded-lg bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="min-w-0 flex-1 text-xs text-slate-600">{readOnly ? tr("Storico di utilizzo sul cantiere. Gestisci le assegnazioni in Lavorazioni. I costi sono stime, non nuove registrazioni contabili.") : compact ? tr("Assegnazioni fisiche al cantiere; valgono per tutta la commessa. I mezzi al seguito delle persone sono indicati nelle rispettive fasi.") : tr("Mezzi propri, in leasing o a noleggio. Le assegnazioni indicano dove sono; i costi qui mostrati sono stime, non fatture di noleggio.")}</p>
+        {!storico && <div className="flex flex-col items-start gap-3 rounded-lg bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between dark:bg-muted">
+          <p className="min-w-0 flex-1 text-xs text-slate-600 dark:text-muted-foreground">{readOnly ? tr("Storico di utilizzo sul cantiere. Gestisci le assegnazioni in Lavorazioni. I costi sono stime, non nuove registrazioni contabili.") : compact ? tr("Assegnazioni fisiche al cantiere; valgono per tutta la commessa. I mezzi al seguito delle persone sono indicati nelle rispettive fasi.") : tr("Mezzi propri, in leasing o a noleggio. Le assegnazioni indicano dove sono; i costi qui mostrati sono stime, non fatture di noleggio.")}</p>
           <div className="flex flex-wrap gap-2">
             {compact && puoModificare && (
-              <Button size="sm" variant="outline" className="min-h-11 border-slate-300 font-semibold text-blue-950" onClick={() => setAperto(true)} disabled={loadingParco || parcoError || disponibili.length === 0}>
+              <Button size="sm" variant="outline" className="min-h-11 border-slate-300 font-semibold text-blue-950 dark:border-border dark:text-blue-200" onClick={() => setAperto(true)} disabled={loadingParco || parcoError || disponibili.length === 0}>
                 <Plus className="mr-1 h-4 w-4" aria-hidden="true" />{tr("Assegna mezzo o attrezzo")}
               </Button>
             )}
-            <Button asChild variant="outline" size="sm" className="min-h-11 border-slate-300 font-semibold text-blue-950">
+            <Button asChild variant="outline" size="sm" className="min-h-11 border-slate-300 font-semibold text-blue-950 dark:border-border dark:text-blue-200">
               <Link to="/azienda/manodopera?tab=mezzi">{tr("Parco mezzi e noleggi")}</Link>
             </Button>
           </div>
@@ -192,7 +192,7 @@ export function MezziCommessaCard({ orderId, compact: compactProp = false, readO
         {isLoading || loadingParco || loadingMontaggi ? (
           <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : error || parcoError || montaggiError ? (
-          <p className="text-sm text-red-700">
+          <p className="text-sm text-red-700 dark:text-red-300">
             {tr("Non riesco a caricare i mezzi.")}{" "}
             <button type="button" className="font-semibold underline" onClick={() => { void refetch(); void refetchParco(); void refetchMontaggi(); }}>{tr("Riprova")}</button>
           </p>
@@ -204,8 +204,8 @@ export function MezziCommessaCard({ orderId, compact: compactProp = false, readO
           <ul className="divide-y">
             {righeVisibili.map((r) => (
               <li key={r.mezzo_id} className="flex items-center gap-3 py-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100">
-                  <IconaMezzo tipo={r.tipo} className="h-4 w-4 text-slate-600" />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-muted">
+                  <IconaMezzo tipo={r.tipo} className="h-4 w-4 text-slate-600 dark:text-muted-foreground" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -217,7 +217,7 @@ export function MezziCommessaCard({ orderId, compact: compactProp = false, readO
                       {tr(POSSESSI.find(p => p.value === mezzi.find(m => m.id === r.mezzo_id)?.possesso)?.label ?? "")}
                     </Badge>}
                     {r.adesso && (
-                      <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-[11px] text-emerald-700">{tr("Qui adesso")}</Badge>
+                      <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-[11px] text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{tr("Qui adesso")}</Badge>
                     )}
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -248,15 +248,15 @@ export function MezziCommessaCard({ orderId, compact: compactProp = false, readO
           <ul className="divide-y border-t">
             {montaggiVisibili.map((g) => (
               <li key={g.id} className="flex items-center gap-3 py-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100">
-                  <IconaMezzo tipo="attrezzatura" className="h-4 w-4 text-slate-600" />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-muted">
+                  <IconaMezzo tipo="attrezzatura" className="h-4 w-4 text-slate-600 dark:text-muted-foreground" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <Link to={`/azienda/mezzi/${g.mezzo_id}`} className="truncate text-sm font-medium hover:underline">{g.nome}</Link>
-                    <span className="text-xs font-medium text-slate-700">{formatQuantita(g.quantita, g.unita_misura)}</span>
+                    <span className="text-xs font-medium text-slate-700 dark:text-muted-foreground">{formatQuantita(g.quantita, g.unita_misura)}</span>
                     {g.adesso && (
-                      <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-[11px] text-emerald-700">{tr("Montato adesso")}</Badge>
+                      <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-[11px] text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{tr("Montato adesso")}</Badge>
                     )}
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -274,7 +274,7 @@ export function MezziCommessaCard({ orderId, compact: compactProp = false, readO
         <div className={compact && !storico ? "mt-3 space-y-3" : "space-y-3"}>
         {righe.length > 1 && (
           <TimelineUso
-            className="rounded-lg border bg-white px-3 py-2.5"
+            className="rounded-lg border bg-white px-3 py-2.5 dark:bg-card"
             da={daTimeline}
             a={oggi}
             righe={righe.map((r) => ({
@@ -293,7 +293,7 @@ export function MezziCommessaCard({ orderId, compact: compactProp = false, readO
             {kmTotali > 0 && <> {tr("Km stimati dei mezzi su questo cantiere, andata e ritorno nei giorni lavorativi:")} <span className="font-medium text-foreground">{formatKm(kmTotali)}</span>.</>}
           </p>
         )}
-        {vedeCosti && costiError && <p className="text-xs text-amber-800">{tr("Stime di costo non disponibili. Nessun costo viene registrato da questa vista.")}</p>}
+        {vedeCosti && costiError && <p className="text-xs text-amber-800 dark:text-amber-200">{tr("Stime di costo non disponibili. Nessun costo viene registrato da questa vista.")}</p>}
         {vedeCosti && !costiError && stimaTotale > 0 && (
           <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
             {tr("Costo stimato dei mezzi su questo cantiere:")} <span className="font-medium text-foreground">{formatCurrency(stimaTotale)}</span>.{" "}{tr("Viene da assicurazione, bollo, rate e interventi dell'ultimo anno, divisi per i giorni sul cantiere. Compare nella lettura gestionale, senza modificare il margine diretto contabilizzato.")}
@@ -333,15 +333,15 @@ export function MezziCommessaCard({ orderId, compact: compactProp = false, readO
                   aria-invalid={nQuantita != null && nQuantita > libero}
                 />
                 {nQuantita != null && nQuantita > libero && (
-                  <p className="text-xs text-red-700">{tr("In magazzino ce ne sono {libero}.", { libero: formatQuantita(libero, sceltoInfo.unita_misura) })}</p>
+                  <p className="text-xs text-red-700 dark:text-red-300">{tr("In magazzino ce ne sono {libero}.", { libero: formatQuantita(libero, sceltoInfo.unita_misura) })}</p>
                 )}
               </div>
             )}
             {sceltoInfo?.assegnato_commessa && (
-              <p className="text-xs text-amber-800">{tr("Adesso è su {assegnato_commessa}: lo sposto qui.", { assegnato_commessa: String(sceltoInfo.assegnato_commessa ?? "") })}</p>
+              <p className="text-xs text-amber-800 dark:text-amber-200">{tr("Adesso è su {assegnato_commessa}: lo sposto qui.", { assegnato_commessa: String(sceltoInfo.assegnato_commessa ?? "") })}</p>
             )}
             {sceltoInfo?.stato === "in_officina" && (
-              <p className="text-xs text-amber-800">{tr("Risulta in officina.")}</p>
+              <p className="text-xs text-amber-800 dark:text-amber-200">{tr("Risulta in officina.")}</p>
             )}
           </div>
           <DialogFooter className="gap-2">

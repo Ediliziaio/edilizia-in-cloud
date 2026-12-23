@@ -18,7 +18,7 @@ import { formatDistanceToNow } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { NavyStatCard } from "@/components/costi/KpiCard";
+import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
 import { Progress } from "@/components/ui/progress";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useLiveStatus } from "@/hooks/useTimbratura";
@@ -222,39 +222,38 @@ export function TabRegiaHr({ onNavigate }: TabRegiaHrProps) {
       {failed && <HrQueryError label={t("Controllo HR incompleto")} onRetry={() => Promise.all([profilesQuery.refetch(), requestsQuery.refetch(), liveQuery.refetch(), sitesQuery.refetch()])} />}
       {/* Testata navy famiglia (come Costi/Commesse): i quattro numeri di
           controllo HR, cliccabili → portano al tab che li gestisce. */}
-      <div className="rounded-2xl bg-eic-navy-deep px-3 py-2 max-sm:p-3">
-        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-orange-100">{t("Regia HR")}</p>
+      <div className="eic-riepilogo px-3 py-2 max-sm:p-3">
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Regia HR")}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-          <NavyStatCard
+          <RiquadroNumero
             label={t("Profili attivi")}
             value={unavailable ? "—" : metrics.totaleAttivi}
-            sub={unavailable ? "dati da verificare" : metrics.senzaSede > 0 ? `${metrics.senzaSede} senza sede` : "sede assegnata"}
+            hint={unavailable ? "dati da verificare" : metrics.senzaSede > 0 ? `${metrics.senzaSede} senza sede` : "sede assegnata"}
             icon={Users}
-            tone={metrics.senzaSede > 0 ? "text-orange-300" : "text-blue-100"}
+            attenzione={metrics.senzaSede > 0}
             onClick={() => onNavigate?.("profili")}
           />
-          <NavyStatCard
+          <RiquadroNumero
             label={t("Presenti ora")}
             value={unavailable ? "—" : metrics.presentiOra}
-            sub={`su ${metrics.totaleAttivi} attivi`}
+            hint={`su ${metrics.totaleAttivi} attivi`}
             icon={UserRoundCheck}
-            tone="text-emerald-300"
             onClick={() => onNavigate?.("timbrature")}
           />
-          <NavyStatCard
+          <RiquadroNumero
             label={t("Richieste aperte")}
             value={unavailable ? "—" : richiestePendenti.length}
-            sub={richiestePendenti.length > 0 ? "da approvare" : "nessuna in attesa"}
+            hint={richiestePendenti.length > 0 ? "da approvare" : "nessuna in attesa"}
             icon={CalendarCheck}
-            tone={richiestePendenti.length > 0 ? "text-orange-300" : "text-blue-100"}
+            attenzione={richiestePendenti.length > 0}
             onClick={() => onNavigate?.("richieste")}
           />
-          <NavyStatCard
+          <RiquadroNumero
             label={t("Sedi attive")}
             value={unavailable ? "—" : metrics.sediAttive}
-            sub={unavailable ? "dati da verificare" : `${metrics.sediGps} con coordinate GPS`}
+            hint={unavailable ? "dati da verificare" : `${metrics.sediGps} con coordinate GPS`}
             icon={MapPin}
-            tone={metrics.sediAttive === 0 && metrics.totaleAttivi > 0 ? "text-orange-300" : "text-blue-100"}
+            attenzione={metrics.sediAttive === 0 && metrics.totaleAttivi > 0}
             onClick={() => onNavigate?.("sedi")}
           />
         </div>
@@ -269,7 +268,7 @@ export function TabRegiaHr({ onNavigate }: TabRegiaHrProps) {
                 {t("Controllo rapido su presenze, richieste, sedi e organigramma.")}
               </p>
             </div>
-            <Badge className={metrics.healthScore >= 80 ? "bg-emerald-100 text-emerald-700" : metrics.healthScore >= 55 ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"}>
+            <Badge className={metrics.healthScore >= 80 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300" : metrics.healthScore >= 55 ? "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300" : "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300"}>
               {unavailable ? t("Non verificabile") : t("Indice dati {healthScore}/100", { healthScore: String(metrics.healthScore ?? "") })}
             </Badge>
           </div>
@@ -278,11 +277,11 @@ export function TabRegiaHr({ onNavigate }: TabRegiaHrProps) {
           <p className="text-xs text-muted-foreground">{t("Indicatore dei soli dati caricati, non certificazione HR: saldi negativi, sede e collegamenti. Le richieste in attesa non riducono l'indice.")}</p>
           {!unavailable && <Progress value={metrics.healthScore} className="h-2" />}
           {unavailable ? <p className="text-sm text-muted-foreground">{t("Attendo dati completi per mostrare le verifiche operative.")}</p> : actions.length === 0 ? (
-            <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+            <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 <p className="font-medium">{t("Nessuna criticità operativa evidente")}</p>
-                <p className="text-emerald-700">{t("Sedi, richieste e struttura HR risultano coerenti con i dati caricati.")}</p>
+                <p className="text-emerald-700 dark:text-emerald-300">{t("Sedi, richieste e struttura HR risultano coerenti con i dati caricati.")}</p>
               </div>
             </div>
           ) : (
@@ -290,8 +289,8 @@ export function TabRegiaHr({ onNavigate }: TabRegiaHrProps) {
               {actions.map((action) => {
                 const Icon = action.icon;
                 return (
-                  <div key={`${action.tab}-${action.title}`} className="flex items-start gap-3 rounded-lg border bg-white p-3">
-                    <div className={action.severity === "alta" ? "rounded-lg bg-red-50 p-2 text-red-600" : action.severity === "media" ? "rounded-lg bg-amber-50 p-2 text-amber-600" : "rounded-lg bg-slate-50 p-2 text-slate-600"}>
+                  <div key={`${action.tab}-${action.title}`} className="flex items-start gap-3 rounded-lg border bg-white p-3 dark:bg-card">
+                    <div className={action.severity === "alta" ? "rounded-lg bg-red-50 p-2 text-red-600 dark:bg-red-500/10 dark:text-red-300" : action.severity === "media" ? "rounded-lg bg-amber-50 p-2 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300" : "rounded-lg bg-slate-50 p-2 text-slate-600 dark:bg-muted dark:text-muted-foreground"}>
                       <Icon className="h-4 w-4" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -341,8 +340,8 @@ export function TabRegiaHr({ onNavigate }: TabRegiaHrProps) {
           ) : (
             <div className="space-y-2">
               {activityLog.map((event) => (
-                <div key={event.id} className="flex items-start gap-3 rounded-lg border bg-white p-3">
-                  <div className={event.importance === "high" || event.importance === "critical" ? "rounded-lg bg-amber-50 p-2 text-amber-600" : "rounded-lg bg-slate-50 p-2 text-slate-600"}>
+                <div key={event.id} className="flex items-start gap-3 rounded-lg border bg-white p-3 dark:bg-card">
+                  <div className={event.importance === "high" || event.importance === "critical" ? "rounded-lg bg-amber-50 p-2 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300" : "rounded-lg bg-slate-50 p-2 text-slate-600 dark:bg-muted dark:text-muted-foreground"}>
                     <ShieldCheck className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">

@@ -44,7 +44,7 @@ import {
 import { PallinoStato, type Tono } from "./StatoCollegamento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export type IntegrationConnectionStatus = "connected" | "disconnected" | "error" | "pending" | "warning";
+export type IntegrationConnectionStatus = "connected" | "disconnected" | "error" | "pending" | "warning" | "checking" | "unknown";
 
 export type IntegrationStatusMap = Record<
   string,
@@ -85,6 +85,8 @@ export type IntegrationsGridProps = {
   onManageForms?: (item: IntegrationItem) => void;
   /** «Ricollega» su una scheda con `daRicollegare`: apre subito il collegamento. */
   onRicollega?: (item: IntegrationItem) => void;
+  /** «Riprova» su una scheda di cui non si è potuto leggere lo stato (`unknown`). */
+  onRiprova?: (item: IntegrationItem) => void;
   /** Popup comandato da fuori: con `onPopupChange` la grid non lo tiene per sé. */
   popup?: PopupAperto;
   onPopupChange?: (popup: PopupAperto) => void;
@@ -96,6 +98,10 @@ const STATO: Record<IntegrationConnectionStatus, { tono: Tono; label: string }> 
   pending: { tono: "attenzione", label: "In sospeso" },
   error: { tono: "errore", label: "Errore" },
   disconnected: { tono: "spento", label: "Non collegato" },
+  // Finché la risposta non arriva non si dice «Non collegato»: sarebbe falso.
+  checking: { tono: "spento", label: "Verifica in corso" },
+  // La lettura è fallita: non si sa se è collegata, quindi non si conta e non si offre «Disconnetti».
+  unknown: { tono: "attenzione", label: "Non verificabile" },
 };
 
 /** Collegata = funziona, anche se con qualcosa da sistemare. */
@@ -117,6 +123,7 @@ export default function IntegrationsGrid({
   onTroubleshoot,
   onManageForms,
   onRicollega,
+  onRiprova,
   popup: popupDaFuori,
   onPopupChange,
 }: IntegrationsGridProps) {
@@ -150,6 +157,10 @@ export default function IntegrationsGrid({
   const handleAction = (item: IntegrationItem) => {
     if (!canManage) {
       toast.error(t("Solo un amministratore aziendale può gestire le integrazioni."));
+      return;
+    }
+    if (statuses[item.id]?.status === "unknown" && onRiprova) {
+      onRiprova(item);
       return;
     }
     // Un collegamento chiuso dal fornitore si ricollega con un clic.
@@ -212,7 +223,7 @@ export default function IntegrationsGrid({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                 active
-                  ? "bg-primary text-primary-foreground border-primary"
+                  ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                   : "bg-background text-muted-foreground hover:bg-muted",
               )}
             >
@@ -220,7 +231,7 @@ export default function IntegrationsGrid({
               <span
                 className={cn(
                   "rounded-full px-1.5 text-[10px] tabular-nums",
-                  active ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground",
+                  active ? "bg-orange-100 dark:bg-orange-500/25" : "bg-muted text-muted-foreground",
                 )}
               >
                 {count}
@@ -240,7 +251,7 @@ export default function IntegrationsGrid({
           {t("Nessuna integrazione in questa categoria.")}
         </div>
       ) : (
-        <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-2 sm:auto-rows-fr sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredItems.map((item) => {
             const status = statuses[item.id]?.status ?? "disconnected";
             const detail = statuses[item.id]?.detail;
@@ -248,22 +259,26 @@ export default function IntegrationsGrid({
             const stato = daRicollegare ? { tono: "errore" as Tono, label: "Scollegato" } : STATO[status];
             const connected = eCollegata(status);
             const problemi = haProblemi(status);
-            const ctaLabel = daRicollegare
+            const ctaLabel = status === "unknown" && onRiprova
+              ? "Riprova"
+              : daRicollegare
               ? "Ricollega"
               : problemi
               ? "Risolvi"
-              : connected
+              : connected || status === "checking"
                 ? item.manageCtaLabel ?? "Gestisci"
                 : item.connectCtaLabel ?? "Collega";
             const conDisconnetti = connected && !!onDisconnect && !item.senzaDisconnetti;
-            const conMenu = !!item.pageHref || (connected && !!item.leadFormsMenu && !!onManageForms)
+            // Con un collegamento guasto il pulsante apre la diagnosi: il pannello resta raggiungibile da qui.
+            const conDettagli = !!item.dettagliLabel && !!popupRegistry[item.id] && status !== "disconnected";
+            const conMenu = !!item.pageHref || conDettagli || (connected && !!item.leadFormsMenu && !!onManageForms)
               || (!!item.troubleshoot && !!onTroubleshoot) || conDisconnetti;
 
             return (
               <Card
                 key={item.id}
                 className={cn(
-                  "relative flex flex-col p-4 transition-colors hover:border-primary/40",
+                  "relative flex flex-col p-3 transition-colors sm:p-4 hover:border-primary/40",
                   stato.tono === "attenzione" && "border-amber-300 dark:border-amber-800",
                   stato.tono === "errore" && "border-rose-300 dark:border-rose-900",
                 )}
@@ -287,6 +302,12 @@ export default function IntegrationsGrid({
                           <DropdownMenuItem onClick={() => navigate(item.pageHref!)}>
                             <ExternalLink className="mr-2 h-4 w-4" />
                             {item.pageLabel ? t(item.pageLabel) : t("Vai alla pagina")}
+                          </DropdownMenuItem>
+                        )}
+                        {conDettagli && (
+                          <DropdownMenuItem onClick={() => apriPopup({ id: item.id })}>
+                            <ListChecks className="mr-2 h-4 w-4" />
+                            {t(item.dettagliLabel!)}
                           </DropdownMenuItem>
                         )}
                         {connected && item.leadFormsMenu && onManageForms && (
@@ -328,12 +349,12 @@ export default function IntegrationsGrid({
                 </div>
 
                 {/* Descrizione */}
-                <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                <p className="mt-3 line-clamp-3 text-xs max-sm:hidden leading-relaxed text-muted-foreground">
                   {t(item.description)}
                 </p>
 
                 {/* Stato + azione in basso */}
-                <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+                <div className="mt-auto flex items-end justify-between gap-3 pt-2 sm:pt-4">
                   <div className="min-w-0">
                     <PallinoStato tono={stato.tono}>{t(stato.label)}</PallinoStato>
                     {detail && (

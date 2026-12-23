@@ -1658,7 +1658,7 @@ function OrderDetailInner() {
   const mostraConto = puoAprireConto && contoAperto === id;
   return (
     // Presentazione condivisa per testata, navigazione e riepiloghi delle commesse.
-    <div id="order-detail-overview" className="commessa-workspace min-h-screen bg-slate-50 scroll-mt-4">
+    <div id="order-detail-overview" className="commessa-workspace min-h-screen bg-slate-50 scroll-mt-4 dark:bg-background">
       {/* Dentro una commessa generale: torna alla generale e passa alle commesse sorelle. */}
       <PercorsoGenerale orderId={id!} />
 

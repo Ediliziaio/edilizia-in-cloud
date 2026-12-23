@@ -88,7 +88,7 @@ it("la selezione di massa usa gli ID del filtro corrente anche a parità di cont
   expect(run(next)).toEqual(["c","d"]);
   expect([...next]).toEqual(["a","b"]);
   expect(run(next)).toEqual([]);
-  expect(readFileSync(file, "utf8")).toContain("selectedIds={selezioneVisibile}");
+  expect(readFileSync(file, "utf8")).toContain("scelte={editableRows.filter(task => selezioneVisibile.has(task.id))}");
 });
 
 it("le mutazioni dei documenti aggiornano anche i contatori delle scadenze", () => {

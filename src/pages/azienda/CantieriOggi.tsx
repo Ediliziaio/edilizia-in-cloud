@@ -337,7 +337,7 @@ function CantieriOggiWorkspace({ companyId }: { companyId?: string }) {
                 className={cn(
                   "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
                   filter === f.value
-                    ? "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200"
+                    ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                     : "border-transparent bg-muted/50 text-muted-foreground hover:bg-muted",
                 )}
               >

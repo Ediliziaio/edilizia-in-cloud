@@ -117,7 +117,7 @@ function PersonaleContent() {
   const activeTab = isMobile && !cedoliniDelPeriodo && !presenzeDelPeriodo && !TABS_MOBILE.includes(schedaValida) ? "timbrature" : schedaValida;
   // Classi della linguetta: su telefono solo le tre schede, affiancate e senza icona.
   const trigger = (tab: string) => cn(
-    "gap-1.5 shrink-0 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700",
+    "gap-1.5 shrink-0",
     TABS_MOBILE.includes(tab) ? "tap-compact max-sm:h-8 max-sm:text-xs" : "max-sm:hidden",
   );
 
@@ -150,13 +150,13 @@ function PersonaleContent() {
       <div>
         <div className="flex items-start gap-3">
           <div>
-            <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-950 max-sm:text-lg max-sm:leading-6">{t("Gestione del Personale")}</h1>
+            <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground max-sm:text-lg max-sm:leading-6">{t("Gestione del Personale")}</h1>
           </div>
         </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-        <TabsList className="flex flex-nowrap h-auto gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm w-full justify-start overflow-x-auto scrollbar-none max-sm:grid max-sm:grid-cols-3 max-sm:rounded-lg max-sm:p-1 max-sm:shadow-none max-sm:[&_svg]:hidden">
+        <TabsList className="flex flex-nowrap h-auto gap-1 w-full justify-start overflow-x-auto scrollbar-none max-sm:grid max-sm:grid-cols-3 max-sm:[&_svg]:hidden">
           <TabsTrigger value="regia" className={trigger("regia")}>
             <LayoutDashboard className="h-4 w-4" /> {t("Regia HR")}
           </TabsTrigger>

@@ -120,7 +120,7 @@ export function ConditionConfigPanel({ config, onChange, companyId, triggerCateg
               className={cn(
                 "px-5 py-1.5 text-xs font-semibold transition-colors",
                 logica === l
-                  ? "bg-primary text-primary-foreground"
+                  ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                   : "text-muted-foreground hover:bg-accent/50"
               )}
             >

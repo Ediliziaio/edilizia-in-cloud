@@ -298,13 +298,13 @@ export default function FormazioneDipendente() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 max-sm:space-y-3">
       {/* Mobile: solo il titolo; niente riquadro, spiegazione e contatori. */}
-      <header className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-blue-50/60 to-orange-50/70 px-3 py-2.5 shadow-sm max-sm:rounded-none max-sm:border-0 max-sm:bg-none max-sm:p-0 max-sm:shadow-none">
+      <header className="eic-riepilogo px-3 py-2.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
         <div className="flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm max-sm:hidden">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300 max-sm:hidden">
             <GraduationCap className="h-6 w-6" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl font-bold leading-tight text-slate-950 max-sm:text-lg">{t("La mia formazione")}</h1>
+            <h1 className="text-xl font-bold leading-tight text-foreground max-sm:text-lg">{t("La mia formazione")}</h1>
             <p className="sr-only">
               {t("Corsi, procedure e materiali assegnati. Il tuo avanzamento viene salvato automaticamente.")}
             </p>
@@ -561,17 +561,17 @@ function StatCard({
 }) {
   const toneClass =
     tone === "emerald"
-      ? "bg-emerald-50 text-emerald-700"
+      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
       : tone === "amber"
-        ? "bg-amber-50 text-amber-700"
-        : "bg-blue-50 text-blue-700";
+        ? "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+        : "bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300";
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+    <div className="rounded-xl border bg-slate-50/70 px-3 py-2 dark:bg-white/5">
       <div className={cn("flex h-7 w-7 items-center justify-center rounded-lg", toneClass)}>
         <Icon className="h-3.5 w-3.5" />
       </div>
-      <p className="mt-1 text-lg font-bold leading-none text-slate-950">{value}</p>
-      <p className="mt-1 text-xs text-slate-500">{label}</p>
+      <p className="mt-1 text-lg font-bold leading-none text-[color:var(--blu)]">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{label}</p>
     </div>
   );
 }

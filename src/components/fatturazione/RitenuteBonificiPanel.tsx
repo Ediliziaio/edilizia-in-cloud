@@ -156,7 +156,7 @@ export default function RitenuteBonificiPanel() {
             ].map(([key, label]) => (
               <Button
                 key={key}
-                variant={filter === key ? "default" : "outline"}
+                variant={filter === key ? "scelta" : "outline"}
                 onClick={() => {
                   setFilter(key);
                   setPage(0);

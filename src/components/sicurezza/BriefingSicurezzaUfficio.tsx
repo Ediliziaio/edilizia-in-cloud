@@ -60,7 +60,7 @@ export function BriefingSicurezzaUfficio({ companyId }: { companyId: string }) {
                     <div className="mt-2 grid gap-2 sm:grid-cols-2">
                       {b.presenti.map((p, i) => (
                         <div key={i} className="flex items-center gap-2 rounded border p-1.5">
-                          {p.firma ? <img src={p.firma} alt={t("Firma di {nome}", { nome: p.nome })} className="h-10 w-28 rounded bg-white object-contain" /> : <span className="h-10 w-28 text-xs text-muted-foreground">{t("senza firma")}</span>}
+                          {p.firma ? <img src={p.firma} alt={t("Firma di {nome}", { nome: p.nome })} className="h-10 w-28 rounded bg-white object-contain dark:bg-white/5" /> : <span className="h-10 w-28 text-xs text-muted-foreground">{t("senza firma")}</span>}
                           <span className="min-w-0 truncate">{p.nome}</span>
                         </div>
                       ))}
