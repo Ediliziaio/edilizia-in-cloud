@@ -111,7 +111,7 @@ export function CassaVerdettoBand({
     if (unpaid.length === 0) return null;
     const next = [...unpaid].sort((a, b) => (a.expected_date ?? "9999").localeCompare(b.expected_date ?? "9999"))[0];
     if (!next?.expected_date) return null;
-    return { date: next.expected_date, scaduta: next.expected_date < new Date().toISOString().slice(0, 10) };
+    return { date: next.expected_date, scaduta: next.expected_date < new Date().toLocaleDateString("en-CA") };
   }, [installments]);
 
   const saldo = esposizione.saldoOggi;

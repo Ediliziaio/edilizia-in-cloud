@@ -31,7 +31,7 @@ export function RiquadroCantiereOperazione({ riepilogo, puoModificare = false }:
 
   const elenco = Array.isArray(fasi.data) ? fasi.data : [];
   const conVoci = Array.isArray(n.voci) && n.voci.length > 0;
-  const oggi = typeof n.reale?.oggi === "string" ? n.reale.oggi : new Date().toISOString().slice(0, 10);
+  const oggi = typeof n.reale?.oggi === "string" ? n.reale.oggi : new Date().toLocaleDateString("en-CA");
   const finite = elenco.filter(faseFinita).length;
   const inCorso = elenco.filter(faseInCorso).length;
   const daAvviare = elenco.length - finite - inCorso;

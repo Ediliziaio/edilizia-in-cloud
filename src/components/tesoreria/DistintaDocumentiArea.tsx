@@ -54,7 +54,7 @@ import {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
-const oggi = () => new Date().toISOString().slice(0, 10);
+const oggi = () => new Date().toLocaleDateString("en-CA");
 
 interface AccordoProposto {
   fornitore_id: string;
@@ -248,7 +248,7 @@ export function DistintaDocumentiArea({
     const p = propostaSpezzatura(
       Number(rata),
       Number(riga.proposta?.pezzi ?? 2),
-      riga.proposta?.nuova_scadenza ?? dataDistinta ?? new Date().toISOString().slice(0, 10),
+      riga.proposta?.nuova_scadenza ?? dataDistinta ?? new Date().toLocaleDateString("en-CA"),
       riga.proposta?.importo_pezzo,
     );
     setSpezza({ riga, importi: p.importi, scadenze: p.scadenze });

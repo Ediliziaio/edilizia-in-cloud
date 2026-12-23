@@ -354,7 +354,7 @@ async function riceviLog(
     !numeri.length || !/^\d{4}-\d{2}-\d{2}$/.test(data) ||
     !Number.isFinite(Date.parse(data)) ||
     new Date(data).toISOString().slice(0, 10) !== data ||
-    data > new Date().toISOString().slice(0, 10)
+    data > new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" })
   ) throw errore();
   const [po, line, ddt] = await Promise.all([
     db.from("purchase_orders").select(

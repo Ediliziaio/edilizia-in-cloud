@@ -31,7 +31,7 @@ export function ManualTransactionsSheet({ account, open, onOpenChange }: {
   const { canViewBankBalances, canReconcileBankTransactions } = usePermissions();
   const [adding, setAdding] = useState(false);
   const [erroreSalvataggio, setErroreSalvataggio] = useState<string | null>(null);
-  const [form, setForm] = useState({ date: new Date().toISOString().slice(0, 10), desc: "", amount: "", verso: "uscita" as "entrata" | "uscita" });
+  const [form, setForm] = useState({ date: new Date().toLocaleDateString("en-CA"), desc: "", amount: "", verso: "uscita" as "entrata" | "uscita" });
 
   const txQuery = useQuery({
     queryKey: ["manual-treasury", "tx", account?.id],

@@ -1084,7 +1084,7 @@ export function CreaFatturaDialog({
   const documentoAnteprima = {
     ...datiDocumento,
     numero: "Bozza",
-    data_emissione: new Date().toISOString().slice(0, 10),
+    data_emissione: new Date().toLocaleDateString("en-CA"),
     cliente_snapshot: datiDocumento.cliente_snapshot ?? {
       ragione_sociale: customerName,
       tipo_cliente: profilo === "pa" ? "PA" : profilo === "impresa" ? "B2B" : "B2C",
