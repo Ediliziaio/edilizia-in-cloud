@@ -21,6 +21,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseDecimalField, assertFiniteRange } from "@/lib/listino/numeriEditor";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -60,6 +61,7 @@ import { useListinoCategorie } from "@/hooks/useListinoCategorie";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { messaggioErroreListino } from "@/lib/listinoErrors";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -437,8 +439,8 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
       // diventava il testo "null", che al salvataggio non è un numero — e il
       // prezzo di vendita non si salvava per colpa di un campo mai toccato
       // (Renova, modulo fotovoltaico importato col prezzo di acquisto vuoto).
-      setPrezzoVendita(String(family.prezzo_base_vendita ?? 0));
-      setPrezzoAcquisto(String(family.prezzo_base_acquisto ?? 0));
+      setPrezzoVendita(testoDelNumero(family.prezzo_base_vendita ?? 0));
+      setPrezzoAcquisto(testoDelNumero(family.prezzo_base_acquisto ?? 0));
       // Scheda tecnica: bootstrap valori da JSONB. Cast defensivo perché i types
       // generati potrebbero non avere `custom_field_values` finché non rigenerati.
       const fxCustom = family as unknown as { custom_field_values?: DynamicFieldValues | null };
@@ -455,11 +457,11 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
       };
       setPrezzoBaseMode(fx.prezzo_base_mode ?? "vendita");
       setMarkupTipo(fx.markup_tipo ?? "none");
-      setMarkupValore(String(fx.markup_valore ?? 0));
-      setScontoFornitore1(String(fx.sconto_fornitore_1 ?? 0));
-      setScontoFornitore2(String(fx.sconto_fornitore_2 ?? 0));
+      setMarkupValore(testoDelNumero(fx.markup_valore ?? 0));
+      setScontoFornitore1(testoDelNumero(fx.sconto_fornitore_1 ?? 0));
+      setScontoFornitore2(testoDelNumero(fx.sconto_fornitore_2 ?? 0));
       setPosaTariffaId(family.posa_tariffa_default_id ?? "none");
-      setPosaQuantita(String(family.posa_quantita_default ?? 1));
+      setPosaQuantita(testoDelNumero(family.posa_quantita_default ?? 1));
       // `posa_linked` arriva dalla migration Step 3; fino alla rigenerazione
       // dei types potrebbe non essere presente → default true.
       const pl = (family as unknown as { posa_linked?: boolean | null }).posa_linked;
@@ -476,8 +478,8 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
         mp.manodopera_modalita ??
           (family.posa_tariffa_default_id ? "tariffa" : "nessuna"),
       );
-      setManodoperaCostoAcquisto(String(mp.manodopera_costo_acquisto ?? 0));
-      setManodoperaPrezzoVendita(String(mp.manodopera_prezzo_vendita ?? 0));
+      setManodoperaCostoAcquisto(testoDelNumero(mp.manodopera_costo_acquisto ?? 0));
+      setManodoperaPrezzoVendita(testoDelNumero(mp.manodopera_prezzo_vendita ?? 0));
       setManodoperaUnita(mp.manodopera_unita ?? "pz");
     }
   }, [family, categorie]);
@@ -726,6 +728,14 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
     let manodoperaCostoAcquistoNum: number;
     let manodoperaPrezzoVenditaNum: number;
 
+    // Un numero che non si legge ferma il salvataggio dove si vede; in un campo
+    // nascosto dalla modalità vale il predefinito, come se fosse vuoto.
+    const ricarico = prezzoBaseMode === "acquisto_markup";
+    const aGriglia = modalita === "griglia";
+    const manuale = manodoperaModalita === "manuale";
+    const letto = (testo: string, siVede: boolean, predefinito = 0) =>
+      siVede || !Number.isNaN(numeroScritto(testo)) ? parseDecimalField(testo, predefinito) : predefinito;
+
     try {
       // IVA: accetta 0 (estero/reverse charge), ma blocca NaN e valori fuori
       // range. Prima il salvataggio trasformava input non validi in 22/0.
@@ -740,17 +750,17 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
         max: 100,
       });
 
-      prezzoAcquistoNum = parseDecimalField(prezzoAcquisto, 0);
+      prezzoAcquistoNum = letto(prezzoAcquisto, !aGriglia);
       assertFiniteRange(prezzoAcquistoNum, "Prezzo di acquisto", { min: 0 });
 
-      const prezzoVenditaInput = parseDecimalField(prezzoVendita, 0);
+      const prezzoVenditaInput = letto(prezzoVendita, !aGriglia && !ricarico);
       assertFiniteRange(prezzoVenditaInput, "Prezzo di vendita", { min: 0 });
 
-      markupValoreNum = parseDecimalField(markupValore, 0);
+      markupValoreNum = letto(markupValore, ricarico && markupTipo !== "none");
       assertFiniteRange(markupValoreNum, "Ricarico", { min: 0 });
 
-      scontoFornitore1Num = parseDecimalField(scontoFornitore1, 0);
-      scontoFornitore2Num = parseDecimalField(scontoFornitore2, 0);
+      scontoFornitore1Num = letto(scontoFornitore1, ricarico);
+      scontoFornitore2Num = letto(scontoFornitore2, ricarico);
       assertFiniteRange(scontoFornitore1Num, "Sconto fornitore 1", {
         min: 0,
         max: 100,
@@ -764,24 +774,19 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
       // posa collegata — fuori da quel caso un residuo 0/non valido bloccava
       // il salvataggio con un errore su un campo nascosto all'utente.
       // Quando non rilevante viene riportata al default 1 senza bloccare.
-      posaQuantitaNum = parseDecimalField(posaQuantita, 1);
-      if (manodoperaModalita === "tariffa" && posaLinked) {
+      // Una quantità scritta a vista che non è un numero, però, non diventa 1 in silenzio.
+      posaQuantitaNum = letto(posaQuantita, manodoperaModalita !== "nessuna", 1);
+      if ((manodoperaModalita === "tariffa" && posaLinked) || !(posaQuantitaNum >= 0)) {
         assertFiniteRange(posaQuantitaNum, "Quantità manodopera", {
           min: 0,
           allowZero: false,
         });
-      } else if (!Number.isFinite(posaQuantitaNum) || posaQuantitaNum <= 0) {
+      } else if (posaQuantitaNum === 0) {
         posaQuantitaNum = 1;
       }
 
-      manodoperaCostoAcquistoNum = parseDecimalField(
-        manodoperaCostoAcquisto,
-        0,
-      );
-      manodoperaPrezzoVenditaNum = parseDecimalField(
-        manodoperaPrezzoVendita,
-        0,
-      );
+      manodoperaCostoAcquistoNum = letto(manodoperaCostoAcquisto, manuale);
+      manodoperaPrezzoVenditaNum = letto(manodoperaPrezzoVendita, manuale);
       assertFiniteRange(
         manodoperaCostoAcquistoNum,
         "Costo manodopera",
@@ -1646,16 +1651,10 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
                                 >
                                   {tr("Sconto 1 (%)")}
                                 </Label>
-                                <Input
+                                <CampoNumeroIT
                                   id="grid-sconto-fornitore-1"
-                                  type="number"
-                                  step="0.1"
-                                  min="0"
-                                  max="100"
-                                  value={scontoFornitore1}
-                                  onChange={(e) =>
-                                    setScontoFornitore1(e.target.value)
-                                  }
+                                  testo={scontoFornitore1}
+                                  onTesto={setScontoFornitore1}
                                   placeholder={tr("es. 55")}
                                 />
                               </div>
@@ -1666,16 +1665,10 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
                                 >
                                   {tr("Secondo sconto (%), dopo il primo")}
                                 </Label>
-                                <Input
+                                <CampoNumeroIT
                                   id="grid-sconto-fornitore-2"
-                                  type="number"
-                                  step="0.1"
-                                  min="0"
-                                  max="100"
-                                  value={scontoFornitore2}
-                                  onChange={(e) =>
-                                    setScontoFornitore2(e.target.value)
-                                  }
+                                  testo={scontoFornitore2}
+                                  onTesto={setScontoFornitore2}
                                   placeholder={tr("es. 3")}
                                 />
                               </div>
@@ -1714,17 +1707,10 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
                                     ? tr("Ricarico (%)")
                                     : tr("Ricarico (€ a pezzo)")}
                                 </Label>
-                                <Input
+                                <CampoNumeroIT
                                   id="grid-markup-valore"
-                                  type="number"
-                                  step={
-                                    markupTipo === "percentuale" ? "0.1" : "0.01"
-                                  }
-                                  min="0"
-                                  value={markupValore}
-                                  onChange={(e) =>
-                                    setMarkupValore(e.target.value)
-                                  }
+                                  testo={markupValore}
+                                  onTesto={setMarkupValore}
                                   placeholder={
                                     markupTipo === "percentuale"
                                       ? tr("es. 100")
@@ -1871,13 +1857,10 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
                             <Label htmlFor="f-prezzo-vendita">
                               {tr("Prezzo di vendita ({unita}, IVA esclusa)", { unita: modalita === "mq" ? "€/m²" : "€" })}
                             </Label>
-                            <Input
+                            <CampoNumeroIT
                               id="f-prezzo-vendita"
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              value={prezzoVendita}
-                              onChange={(e) => setPrezzoVendita(e.target.value)}
+                              testo={prezzoVendita}
+                              onTesto={setPrezzoVendita}
                             />
                             <p className="text-xs text-muted-foreground mt-1">
                               {tr("Prezzo finale al cliente, prima dell'IVA.")}
@@ -1887,13 +1870,10 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
                             <Label htmlFor="f-costo-vendita">
                               {tr("Costo di acquisto ({unita}, facoltativo)", { unita: modalita === "mq" ? "€/m²" : "€" })}
                             </Label>
-                            <Input
+                            <CampoNumeroIT
                               id="f-costo-vendita"
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              value={prezzoAcquisto}
-                              onChange={(e) => setPrezzoAcquisto(e.target.value)}
+                              testo={prezzoAcquisto}
+                              onTesto={setPrezzoAcquisto}
                             />
                             <p className="text-xs text-muted-foreground mt-1">
                               {tr("Quanto lo paghi, IVA esclusa: serve al margine del preventivo, il cliente non lo vede.")}
@@ -1926,15 +1906,10 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
                                 ? tr("Prezzo di listino del fornitore, prima degli sconti (€)")
                                 : tr("Costo di acquisto (€, netto)")}
                             </Label>
-                            <Input
+                            <CampoNumeroIT
                               id="f-prezzo-acquisto"
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              value={prezzoAcquisto}
-                              onChange={(e) =>
-                                setPrezzoAcquisto(e.target.value)
-                              }
+                              testo={prezzoAcquisto}
+                              onTesto={setPrezzoAcquisto}
                             />
                             <p className="text-xs text-muted-foreground mt-1">
                               {scontiAttivi
@@ -1993,16 +1968,10 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
                               <Label htmlFor="f-sconto-fornitore-1" className="text-xs">
                                 {tr("Sconto 1 (%)")}
                               </Label>
-                              <Input
+                              <CampoNumeroIT
                                 id="f-sconto-fornitore-1"
-                                type="number"
-                                step="0.1"
-                                min="0"
-                                max="100"
-                                value={scontoFornitore1}
-                                onChange={(e) =>
-                                  setScontoFornitore1(e.target.value)
-                                }
+                                testo={scontoFornitore1}
+                                onTesto={setScontoFornitore1}
                                 placeholder={tr("es. 55")}
                               />
                             </div>
@@ -2010,16 +1979,10 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
                               <Label htmlFor="f-sconto-fornitore-2" className="text-xs">
                                 {tr("Secondo sconto (%), dopo il primo")}
                               </Label>
-                              <Input
+                              <CampoNumeroIT
                                 id="f-sconto-fornitore-2"
-                                type="number"
-                                step="0.1"
-                                min="0"
-                                max="100"
-                                value={scontoFornitore2}
-                                onChange={(e) =>
-                                  setScontoFornitore2(e.target.value)
-                                }
+                                testo={scontoFornitore2}
+                                onTesto={setScontoFornitore2}
                                 placeholder={tr("es. 3")}
                               />
                             </div>
@@ -2079,17 +2042,10 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
                                 ? tr("Ricarico (%)")
                                 : tr("Ricarico (€ a pezzo)")}
                             </Label>
-                            <Input
+                            <CampoNumeroIT
                               id="f-markup-valore"
-                              type="number"
-                              step={
-                                markupTipo === "percentuale" ? "0.1" : "0.01"
-                              }
-                              min="0"
-                              value={markupValore}
-                              onChange={(e) =>
-                                setMarkupValore(e.target.value)
-                              }
+                              testo={markupValore}
+                              onTesto={setMarkupValore}
                               placeholder={
                                 markupTipo === "percentuale"
                                   ? tr("es. 45")
@@ -2506,13 +2462,10 @@ function ManodoperaSection(props: ManodoperaSectionProps) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="f-posa-quantita">{tr("Quantità default")}</Label>
-                <Input
+                <CampoNumeroIT
                   id="f-posa-quantita"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={quantita}
-                  onChange={(e) => onQuantitaChange(e.target.value)}
+                  testo={quantita}
+                  onTesto={onQuantitaChange}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
                   {tr("Moltiplicatore per la quantità prodotto al preventivo.")}
@@ -2538,13 +2491,10 @@ function ManodoperaSection(props: ManodoperaSectionProps) {
                     {tr("pagato al subappaltatore")}
                   </span>
                 </Label>
-                <Input
+                <CampoNumeroIT
                   id="f-mo-costo"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={costoAcquisto}
-                  onChange={(e) => onCostoAcquistoChange(e.target.value)}
+                  testo={costoAcquisto}
+                  onTesto={onCostoAcquistoChange}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
                   {tr("Quanto paghi al montatore o al subappaltatore. Lo vede chi ha il permesso sui costi, mai il cliente.")}
@@ -2557,13 +2507,10 @@ function ManodoperaSection(props: ManodoperaSectionProps) {
                     {tr("listino cliente")}
                   </span>
                 </Label>
-                <Input
+                <CampoNumeroIT
                   id="f-mo-vendita"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={prezzoVendita}
-                  onChange={(e) => onPrezzoVenditaChange(e.target.value)}
+                  testo={prezzoVendita}
+                  onTesto={onPrezzoVenditaChange}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
                   {tr("Quanto addebiti in preventivo al cliente.")}
@@ -2651,13 +2598,10 @@ function ManodoperaSection(props: ManodoperaSectionProps) {
               </div>
               <div>
                 <Label htmlFor="f-mo-quantita">{tr("Quantità default")}</Label>
-                <Input
+                <CampoNumeroIT
                   id="f-mo-quantita"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={quantita}
-                  onChange={(e) => onQuantitaChange(e.target.value)}
+                  testo={quantita}
+                  onTesto={onQuantitaChange}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
                   {tr("Es. 1 = un intervento, oppure n° h, ml, mq per unità prodotto.")}
@@ -3436,27 +3380,21 @@ function InlineCreateTariffaDialog({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="ict-costo" className="text-xs">{tr("Costo interno (€)")}</Label>
-              <Input
+              <CampoNumeroIT
                 id="ict-costo"
-                type="number"
-                step="0.01"
-                min="0"
-                value={costoInterno}
-                onChange={(e) => setCostoInterno(e.target.value)}
-                placeholder="0.00"
+                testo={costoInterno}
+                onTesto={setCostoInterno}
+                placeholder="0,00"
                 className="mt-1"
               />
             </div>
             <div>
               <Label htmlFor="ict-vendita" className="text-xs">{tr("Prezzo vendita (€) *")}</Label>
-              <Input
+              <CampoNumeroIT
                 id="ict-vendita"
-                type="number"
-                step="0.01"
-                min="0"
-                value={prezzoVendita}
-                onChange={(e) => setPrezzoVendita(e.target.value)}
-                placeholder="0.00"
+                testo={prezzoVendita}
+                onTesto={setPrezzoVendita}
+                placeholder="0,00"
                 className="mt-1"
               />
             </div>

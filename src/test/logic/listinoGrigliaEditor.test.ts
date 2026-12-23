@@ -92,6 +92,18 @@ describe("CSV della griglia: l'acquisto che manca resta mancante", () => {
     expect(esito.celle.get("1000_1400")).toEqual({ prezzo_vendita: 380, prezzo_acquisto: 250 });
   });
 
+  it("CSV di Excel italiano: «1.250» è milleduecentocinquanta, e «1.200» una misura di 1200 mm", () => {
+    for (const sep of [";", "\t"]) {
+      const esito = leggiCsvGriglia(["L;H;vendita;acquisto", "1.200;1400;1.250;980"].join("\n").replaceAll(";", sep), "vendita", celle());
+      expect(esito.celle.get("1200_1400")).toEqual({ prezzo_vendita: 1250, prezzo_acquisto: 980 });
+    }
+  });
+
+  it("nel file esportato da qui la virgola separa le colonne e il punto è il decimale", () => {
+    const esito = leggiCsvGriglia("L,H,prezzo_vendita,prezzo_acquisto\n1200,1400,1.125,0.5", "vendita", celle());
+    expect(esito.celle.get("1200_1400")).toEqual({ prezzo_vendita: 1.125, prezzo_acquisto: 0.5 });
+  });
+
   it("CSV di Excel italiano: punto e virgola e virgola decimale", () => {
     const esito = leggiCsvGriglia("L;H;vendita;acquisto\n1000;1200;1.350,50;980,25", "vendita", celle());
     expect(esito.celle.get("1000_1200")).toEqual({ prezzo_vendita: 1350.5, prezzo_acquisto: 980.25 });
@@ -151,9 +163,9 @@ describe("misure in millimetri interi", () => {
   });
 
   it("nel CSV la riga con una misura decimale si scarta e si dice quale", () => {
-    const esito = leggiCsvGriglia("L;H;v;a\n62,5;1200;100;80\n1000;1.200;100;80\n1000;1200;100;80", "vendita", celle());
+    const esito = leggiCsvGriglia("L;H;v;a\n62,5;1200;100;80\n1000;1200,5;100;80\n1000;1200;100;80", "vendita", celle());
     expect(esito.importate).toBe(1);
-    expect(esito.misureNonIntere).toEqual(["62,5", "1.200"]);
+    expect(esito.misureNonIntere).toEqual(["62,5", "1200,5"]);
     expect(Array.from(esito.celle.keys())).toEqual(["1000_1200"]);
   });
 });

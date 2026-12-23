@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { parseImporto } from "@/lib/listino/listinoFornitore";
 import { formattaMaggiorazione } from "@/lib/listino/maggiorazione";
+import { numeroConSegno } from "@/lib/parseDecimalIT";
 import type { AxisValue, MaggiorazioneTipo } from "@/types/articleFamily";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -17,8 +17,8 @@ export function BulkOpzioniDialog({ values, initialType, busy, onClose, onApply 
   const [tipo, setTipo] = useState<MaggiorazioneTipo>(initialType);
   const [vendita, setVendita] = useState("");
   const [acquisto, setAcquisto] = useState("");
-  const sale = parseImporto(vendita);
-  const cost = acquisto.trim() ? parseImporto(acquisto) : undefined;
+  const sale = numeroConSegno(vendita);
+  const cost = acquisto.trim() ? numeroConSegno(acquisto) : undefined;
   const cambioUnitaCosto = cost === undefined && values.some(v =>
     v.maggiorazione_tipo !== tipo && Number(v.maggiorazione_acquisto) !== 0);
   const valid = vendita.trim() && sale != null && Number.isFinite(sale) &&
@@ -46,8 +46,14 @@ export function BulkOpzioniDialog({ values, initialType, busy, onClose, onApply 
           </Select>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm font-medium">{t("Vendita")}<Input disabled={busy} className="mt-1" inputMode="decimal" value={vendita} onChange={e => setVendita(e.target.value)} placeholder={t("Es. 10 oppure -8")} /></label>
-          <label className="text-sm font-medium">{t("Costo fornitore")}<Input disabled={busy} className="mt-1" inputMode="decimal" value={acquisto} onChange={e => setAcquisto(e.target.value)} placeholder={t("Vuoto: mantieni il costo")} /></label>
+          <div>
+            <label htmlFor="bulk-opzioni-vendita" className="text-sm font-medium">{t("Vendita")}</label>
+            <CampoNumeroIT id="bulk-opzioni-vendita" leggi={numeroConSegno} disabled={busy} className="mt-1" testo={vendita} onTesto={setVendita} placeholder={t("Es. 10 oppure -8")} />
+          </div>
+          <div>
+            <label htmlFor="bulk-opzioni-costo" className="text-sm font-medium">{t("Costo fornitore")}</label>
+            <CampoNumeroIT id="bulk-opzioni-costo" leggi={numeroConSegno} disabled={busy} className="mt-1" testo={acquisto} onTesto={setAcquisto} placeholder={t("Vuoto: mantieni il costo")} />
+          </div>
         </div>
         <p className="text-xs text-muted-foreground">{t("Il costo non viene copiato dalla vendita. Puoi mantenere i costi esistenti oppure inserire un costo esplicito, anche zero.")}</p>
         {cambioUnitaCosto ? <p role="alert" className="text-xs text-destructive">{t("Stai cambiando l'unità del costo: inserisci esplicitamente il nuovo costo per non interpretare euro come percentuali o viceversa.")}</p> : null}

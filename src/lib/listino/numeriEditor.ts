@@ -8,18 +8,14 @@
  * prezzo di vendita del modulo fotovoltaico non si salvava per colpa del
  * prezzo di acquisto, mai toccato.
  */
+import { parseDecimalITStrict } from "@/lib/parseDecimalIT";
 
 export function parseDecimalField(value: string, fallback = 0): number {
-  let s = (value ?? "").trim();
+  const s = (value ?? "").trim();
   // "null"/"undefined" sono ciò che String() produce da un campo vuoto del
   // database: vanno trattati come vuoto, non come un numero sbagliato.
   if (s === "" || s === "null" || s === "undefined") return fallback;
-  // M-30 (audit): formato italiano completo — quando c'è la virgola, i punti
-  // sono separatori delle migliaia ("1.234,56"): senza lo strip il parse
-  // falliva e l'utente vedeva "numero non valido" su un importo legittimo.
-  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
-  const parsed = Number(s);
-  return Number.isFinite(parsed) ? parsed : Number.NaN;
+  return parseDecimalITStrict(s);
 }
 
 export function assertFiniteRange(

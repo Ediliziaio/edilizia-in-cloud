@@ -15,6 +15,7 @@
  *    valori nel database, e da lì nascevano 22 finestre col colore fuori
  *    standard a zero e una sola a +15%.
  */
+import { parseDecimalITStrict } from "@/lib/parseDecimalIT";
 import type { FamilyWithAxes, MaggiorazioneTipo } from "@/types/articleFamily";
 import { AREE_STANDARD, chiaveTesto, type AreaStandard } from "./areeStandard";
 import type { AreaListino, LineaListino, TipologiaListino } from "./lineeListino";
@@ -127,11 +128,10 @@ export function problemaNomeLinea(nome: string, tipologia: TipologiaListino, mod
   return null;
 }
 
-/** «−8», «-8,5», «+3», «3%» → numero. Null se non è un numero. */
+/** «−8», «-8,5», «+3», «3%», e «1.250» dove il supplemento è in euro → numero. Null se non è un numero. */
 export function leggiPercentuale(testo: string): number | null {
-  const pulito = testo.trim().replace(/%$/, "").replace(/[−–]/g, "-").replace(/\s+/g, "").replace(",", ".");
-  if (!/^[+-]?\d+(\.\d+)?$/.test(pulito)) return null;
-  return Number(pulito);
+  const n = parseDecimalITStrict(testo.trim().replace(/%$/, "").replace(/[−–]/g, "-"));
+  return Number.isNaN(n) ? null : n;
 }
 
 /** «600», «600,50», «1.250», «1.250,50» → numero. Null se non è un numero positivo o zero. */
@@ -144,11 +144,14 @@ export function leggiImporto(testo: string): number | null {
   return /^\d+(\.\d+)?$/.test(normalizzato) ? Number(normalizzato) : null;
 }
 
-/** Uno scostamento da mostrare in un campo: «−8», «0», «+12,5». */
+/**
+ * Uno scostamento da mostrare in un campo: «−8», «0», «+12,5». Le migliaia restano attaccate, come negli
+ * altri campi: un supplemento di 12.500 € riaperto diventava «+12.500» e si risalvava 12,5 (23/12/2026).
+ */
 export function scriviPercentuale(valore: number | null | undefined): string {
   if (valore == null || !Number.isFinite(valore)) return "";
   if (valore === 0) return "0";
-  const testo = Math.abs(valore).toLocaleString("it-IT", { maximumFractionDigits: 2 });
+  const testo = Math.abs(valore).toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: false });
   return `${valore < 0 ? "−" : "+"}${testo}`;
 }
 
