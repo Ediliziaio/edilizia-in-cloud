@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
-import { Loader2, FileText, Settings2, Download, Calendar as CalendarIcon } from "lucide-react";
+import { Loader2, FileText, Settings2, Download, Check, Calendar as CalendarIcon } from "lucide-react";
 import { toast } from "sonner";
 import { logger } from "@/utils/logger";
 import { Progress } from "@/components/ui/progress";
@@ -15,12 +15,13 @@ import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface FormListStepProps {
   hook: any;
-  onMapFields: (formId: string) => void;
+  onMapFields: (formId: string, nome: string) => void;
+  onScegliPagine: () => void;
 }
 
-export function FormListStep({ hook, onMapFields }: FormListStepProps) {
+export function FormListStep({ hook, onMapFields, onScegliPagine }: FormListStepProps) {
   const t = useT();
-  const { selectedPages, callProxy, forms, updateFormStatus } = hook;
+  const { selectedPages, callProxy, forms, mappings, updateFormStatus } = hook;
   const [metaForms, setMetaForms] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [backfillFormId, setBackfillFormId] = useState<string | null>(null);
@@ -30,7 +31,12 @@ export function FormListStep({ hook, onMapFields }: FormListStepProps) {
   // Con anni di campagne i moduli sono centinaia: senza una ricerca, trovarne
   // uno del 2024 vuol dire scorrere a mano.
   const [cerca, setCerca] = useState("");
+  const [soloAttivi, setSoloAttivi] = useState(false);
   const [erroreMeta, setErroreMeta] = useState<string | null>(null);
+  /** Pagine di cui l'elenco non è arrivato: diverso da «nessun modulo». */
+  const [pagineSaltate, setPagineSaltate] = useState<string[]>([]);
+  // Resta montato mentre si cambiano le pagine: vale solo l'ultimo elenco chiesto.
+  const richiesta = useRef(0);
 
   const selectedPageIds = selectedPages.map((p: any) => p.id).sort().join(",");
 
@@ -39,14 +45,17 @@ export function FormListStep({ hook, onMapFields }: FormListStepProps) {
   }, [selectedPageIds]);
 
   const loadForms = async () => {
-    if (selectedPages.length === 0) return;
+    const mia = ++richiesta.current;
+    if (selectedPages.length === 0) { setMetaForms([]); setLoading(false); return; }
     setLoading(true);
     setErroreMeta(null);
     try {
       const allForms: any[] = [];
+      const saltate: string[] = [];
       for (const page of selectedPages) {
         try {
           const result = await callProxy("get-forms", { page_asset_id: page.id });
+          if (mia !== richiesta.current) return;
           if (result.errore) setErroreMeta(String(result.errore));
           const pageForms = (result.forms || []).map((f: any) => ({
             ...f,
@@ -55,24 +64,30 @@ export function FormListStep({ hook, onMapFields }: FormListStepProps) {
           }));
           allForms.push(...pageForms);
         } catch (e: any) {
+          saltate.push(page.asset_name);
           logger.error(`Error loading forms for page ${page.asset_name}:`, e);
         }
       }
+      if (mia !== richiesta.current) return;
       setMetaForms(allForms);
+      setPagineSaltate(saltate);
     } catch (error: any) {
       toast.error(t("Errore caricamento moduli: {message}", { message: String(error.message ?? "") }));
     } finally {
-      setLoading(false);
+      if (mia === richiesta.current) setLoading(false);
     }
   };
 
   const chiave = cerca.trim().toLowerCase();
+  const accesi = new Set(forms.filter((f: any) => f.status === "active").map((f: any) => f.form_id));
+  const nAccesi = metaForms.filter((f: any) => accesi.has(f.id)).length;
+  const daMostrare = soloAttivi ? metaForms.filter((f: any) => accesi.has(f.id)) : metaForms;
   const mostrati = chiave
-    ? metaForms.filter((f: any) =>
+    ? daMostrare.filter((f: any) =>
         String(f.name ?? "").toLowerCase().includes(chiave) ||
         String(f.id ?? "").includes(chiave) ||
         String(f.created_time ?? "").includes(chiave))
-    : metaForms;
+    : daMostrare;
 
   // Raggruppa i moduli per pagina: con più pagine collegate sulla stessa
   // integrazione (es. Green SOS ed Energia Più) l'elenco piatto mescolava i
@@ -135,10 +150,20 @@ export function FormListStep({ hook, onMapFields }: FormListStepProps) {
   if (selectedPages.length === 0) {
     return (
       <div className="text-center py-8 text-muted-foreground">
-        <p className="text-sm">{t("Nessuna pagina selezionata. Torna indietro e seleziona almeno una pagina.")}</p>
+        <p className="text-sm">{t("Prima scegli da quale pagina ricevere i lead.")}</p>
+        <Button type="button" size="sm" className="mt-3" onClick={onScegliPagine}>{t("Scegli le pagine")}</Button>
       </div>
     );
   }
+
+  const avvisoSaltate = pagineSaltate.length > 0 && (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+      <span>{t("L'elenco dei moduli non è arrivato per: {pagine}.", { pagine: pagineSaltate.join(", ") })}</span>
+      <Button type="button" size="sm" variant="outline" onClick={() => void loadForms()}>{t("Riprova")}</Button>
+    </div>
+  );
+
+  if (metaForms.length === 0 && avvisoSaltate) return avvisoSaltate;
 
   if (metaForms.length === 0) {
     return (
@@ -152,6 +177,7 @@ export function FormListStep({ hook, onMapFields }: FormListStepProps) {
 
   const renderForm = (form: any) => {
     const active = isFormActive(form.id);
+    const mappato = mappings.some((m: any) => m.form_id === form.id);
     const isBackfillTarget = backfillFormId === form.id;
     // Sotto il nome del modulo: la pagina (solo quando NON è già l'intestazione
     // del gruppo), la data di creazione e l'eventuale stato non attivo.
@@ -163,11 +189,12 @@ export function FormListStep({ hook, onMapFields }: FormListStepProps) {
     if (form.status && form.status !== "ACTIVE") sottotitolo.push(String(form.status).toLowerCase());
     return (
       <div key={form.id} className="px-4 py-3 space-y-2">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap">
           <Switch
             checked={active}
             onCheckedChange={() => handleToggle(form)}
             disabled={updateFormStatus.isPending}
+            aria-label={form.name}
           />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium truncate">{form.name}</p>
@@ -175,9 +202,9 @@ export function FormListStep({ hook, onMapFields }: FormListStepProps) {
               <p className="text-xs text-muted-foreground truncate">{sottotitolo.join(" · ")}</p>
             )}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 max-sm:w-full max-sm:pl-12">
             {form.questions && (
-              <span className="text-xs text-muted-foreground">{t("{n} campi", { n: form.questions.length })}</span>
+              <span className="hidden text-xs text-muted-foreground sm:inline">{t("{n} campi", { n: form.questions.length })}</span>
             )}
             <Button
               variant="ghost"
@@ -185,17 +212,18 @@ export function FormListStep({ hook, onMapFields }: FormListStepProps) {
               onClick={() => setBackfillFormId(isBackfillTarget ? null : form.id)}
               className="h-7 px-2 text-xs"
               title={t("Importa lead storici")}
+              aria-label={t("Importa lead storici")}
             >
               <Download className="h-3 w-3" />
             </Button>
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => onMapFields(form.id)}
+              onClick={() => onMapFields(form.id, form.name)}
               className="h-7 px-2 text-xs"
             >
-              <Settings2 className="h-3 w-3 mr-1" />
-              {t("Mappa")}
+              {mappato ? <Check className="h-3 w-3 mr-1 text-emerald-600" /> : <Settings2 className="h-3 w-3 mr-1" />}
+              {mappato ? t("Mappato") : t("Mappa i campi")}
             </Button>
           </div>
         </div>
@@ -246,8 +274,10 @@ export function FormListStep({ hook, onMapFields }: FormListStepProps) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        {t("Attiva i moduli da cui vuoi importare i lead e configura la mappatura dei campi.")}
+        {t("Accendi i moduli da cui vuoi ricevere i lead. Con «Mappa i campi» decidi in quale campo del CRM finisce ogni risposta: nome, email e telefono entrano comunque.")}
       </p>
+
+      {avvisoSaltate}
 
       {erroreMeta && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t("Meta ha interrotto l'elenco: {erroreMeta}. Quelli qui sotto potrebbero non essere tutti.", { erroreMeta: String(erroreMeta ?? "") })}</p>
@@ -260,9 +290,17 @@ export function FormListStep({ hook, onMapFields }: FormListStepProps) {
           placeholder={t("Cerca per nome, identificativo o anno (es. 2024)")}
           className="h-8 max-w-sm text-sm"
         />
-        <span className="text-xs text-muted-foreground">
-          {chiave ? t("{n} di {n2} moduli", { n: mostrati.length, n2: metaForms.length }) : t("{n} moduli", { n: metaForms.length })}
-        </span>
+        <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
+          {[false, true].map((attivi) => (
+            <button key={String(attivi)} type="button" aria-pressed={soloAttivi === attivi} onClick={() => setSoloAttivi(attivi)}
+              className={`rounded-md px-2.5 py-1 ${soloAttivi === attivi ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}>
+              {attivi ? t("Attivi") : t("Tutti")} {attivi ? nAccesi : metaForms.length}
+            </button>
+          ))}
+        </div>
+        {chiave && <span className="text-xs text-muted-foreground">
+          {t("{n} di {n2} moduli", { n: mostrati.length, n2: metaForms.length })}
+        </span>}
       </div>
 
       {/* Backfill progress */}
@@ -281,8 +319,11 @@ export function FormListStep({ hook, onMapFields }: FormListStepProps) {
         <div className="border rounded-lg p-3 bg-accent/50 text-sm text-primary">{t("✓ Importazione completata: {imported} lead importati.", { imported: String(backfillProgress.imported ?? "") })}</div>
       )}
 
-      <div className="border rounded-lg max-h-[420px] overflow-y-auto">
-        {mostrati.length === 0 && (
+      <div className="border rounded-lg">
+        {mostrati.length === 0 && !chiave && (
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t("Nessun modulo attivo.")}</p>
+        )}
+        {mostrati.length === 0 && chiave && (
           <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t("Nessun modulo con «{cerca}».", { cerca: String(cerca ?? "") })}</p>
         )}
         {raggruppaPerPagina

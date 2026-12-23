@@ -156,19 +156,28 @@ export function useAggiornaProgetto(options?: { onVersion?: (id: string, updated
 }
 
 /**
- * Duplica un progetto, anche emesso o firmato, come nuova bozza: numero nuovo,
- * versione + 1 e le stesse righe. Restituisce l'id della copia.
+ * Duplica un progetto, anche emesso o firmato, come nuova bozza: numero nuovo e le stesse righe.
+ * Come revisione resta legata all'originale (versione + 1): una sola commessa per tutte le versioni.
+ * Altrimenti è un preventivo nuovo, slegato: anche per un altro cliente. Restituisce l'id della copia.
  */
+export async function duplicaProgettoFv(id: string, opzioni: { comeRevisione: boolean }): Promise<string> {
+  let { data, error } = await supabase.rpc("fv_duplica_progetto" as never,
+    // La revisione è il comportamento di partenza: così vale anche prima dell'aggiornamento del database.
+    (opzioni.comeRevisione ? { p_progetto_id: id } : { p_progetto_id: id, p_come_revisione: false }) as never);
+  // Database non ancora aggiornato (la funzione non conosce la scelta): si duplica come prima.
+  if (error?.code === "PGRST202" && !opzioni.comeRevisione) {
+    ({ data, error } = await supabase.rpc("fv_duplica_progetto" as never, { p_progetto_id: id } as never));
+  }
+  if (error) throw error;
+  if (!data) throw new Error("La copia non è stata creata");
+  return String(data);
+}
+
 export function useDuplicaProgetto() {
   const qc = useQueryClient();
   const companyId = useEffectiveCompanyId();
   return useMutation({
-    mutationFn: async (id: string): Promise<string> => {
-      const { data, error } = await supabase.rpc("fv_duplica_progetto" as never, { p_progetto_id: id } as never);
-      if (error) throw error;
-      if (!data) throw new Error("La copia non è stata creata");
-      return String(data);
-    },
+    mutationFn: (id: string) => duplicaProgettoFv(id, { comeRevisione: true }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: QK.progetti(companyId) });
     },

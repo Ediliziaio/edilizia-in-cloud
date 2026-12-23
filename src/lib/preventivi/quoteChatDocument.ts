@@ -69,10 +69,12 @@ export function applyChatResult(doc: ChatDocument, raw: unknown, turnId: string,
     const dettato = !ref && p.userPrice ? prezzoDettato(p.userPrice, p.unit) : null;
     if (!ref && p.userPrice && !dettato) notices.push(`«${p.title}»: il prezzo che hai scritto è per un'altra unità di misura, lasciato da definire.`);
     // La stima di mercato (il server l'ha tenuta solo se l'utente l'ha chiesta): il prezzo medio dell'intervallo, dichiarato come stima.
-    const stima = !ref && !dettato && p.marketPrice ? prezzoStimato(p.marketPrice, p.unit) : null;
+    // Il prezzo che l'azienda ha già usato in un altro preventivo (lo ha letto il server, non l'AI): viene prima della stima.
+    const passato = !ref && !dettato && p.companyPrice ? { price: p.companyPrice.amount, pricing: { origin: "company" as const, basis: p.companyPrice.basis } } : null;
+    const stima = !ref && !dettato && !passato && p.marketPrice ? prezzoStimato(p.marketPrice, p.unit) : null;
     const row: ChatLine = { ...stable, ...(proposedCalculation ? { quantity: old && unitaCompatibili(old.unit, p.unit) ? old.quantity : null, proposedCalculation } : {}),
-      price: compatible && !issues.length ? ref.price : dettato?.price ?? stima?.price ?? null, included: false, manual: false,
-      ...(dettato ? { pricing: dettato.pricing } : stima ? { pricing: stima.pricing } : {}),
+      price: compatible && !issues.length ? ref.price : dettato?.price ?? passato?.price ?? stima?.price ?? null, included: false, manual: false,
+      ...(dettato ? { pricing: dettato.pricing } : passato ? { pricing: passato.pricing } : stima ? { pricing: stima.pricing } : {}),
       reference: ref ?? null, original: { ...stable } };
     if (ref && !compatible) notices.push(`«${p.title}»: unità non compatibile, prezzo lasciato da definire.`);
     else if (issues.length) notices.push(`«${p.title}»: prezzo non applicato: ${issues.join("; ")}.`);

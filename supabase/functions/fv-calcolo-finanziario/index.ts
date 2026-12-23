@@ -18,9 +18,9 @@
 
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
-import { calcolaEnergyFlows, quotaAutoconsumo, type FvProfiloAutoconsumo } from "../_shared/fvCalcoli.ts";
-import { problemiConsumiFv, leggiAnalisiConsumi } from "../_shared/fvBollette.ts";
-import { detrazioneCasaFv } from "../_shared/fvDetrazione.ts";
+import { calcolaEnergyFlows } from "../_shared/fvCalcoli.ts";
+import { problemiConsumiFv, leggiAnalisiConsumi, profiloOrarioDaCodice } from "../_shared/fvBollette.ts";
+import { contributoRedditoEnergetico, detrazioneCasaFv } from "../_shared/fvDetrazione.ts";
 import { resaMappaFv } from "../_shared/fvMappa.ts";
 import { flussiAnnoOrarioFv, type BilancioOrarioFv } from "../_shared/fvSimulazioneEnergetica.ts";
 
@@ -59,10 +59,9 @@ Deno.serve(async (req: Request) => {
     if (!p.progetto_id) return errorResponse("progetto_id mancante", 400, corsHeaders);
 
     // ── 1. Carica progetto + parametri + profilo + incentivi catalogo ─────
-    const [progettoRes, paramsRes, profiliRes, catalogoRes, componentiRes, manodoperaRes, serviziRes] = await Promise.all([
+    const [progettoRes, paramsRes, catalogoRes, componentiRes, manodoperaRes, serviziRes] = await Promise.all([
       supabaseAdmin.from("fv_progetti").select("*").eq("id", p.progetto_id).maybeSingle(),
       supabaseAdmin.from("fv_parametri_calcolo").select("chiave, valore"),
-      supabaseAdmin.from("fv_profili_autoconsumo").select("*"),
       supabaseAdmin.from("fv_incentivi_catalogo").select("*").eq("attivo", true),
       supabaseAdmin.from("fv_componenti_progetto").select("*").eq("progetto_id", p.progetto_id),
       supabaseAdmin.from("fv_manodopera_progetto").select("*").eq("progetto_id", p.progetto_id),
@@ -106,13 +105,12 @@ Deno.serve(async (req: Request) => {
 
     const params = (paramsRes.data ?? []) as ParametroDb[];
     const par = (k: string, def: number): number => params.find((x) => x.chiave === k)?.valore ?? def;
-    const profili = profiliRes.data ?? [];
     const catalogo = catalogoRes.data ?? [];
 
     // ── 2. Calcoli base ────────────────────────────────────────────────────
 
     if (!prog.potenza_kwp || !prog.ore_sole_annue || !prog.consumo_annuo_kwh) {
-      return errorResponse("Il preventivo è incompleto: servono la potenza dell'impianto, le ore di sole e il consumo annuo (Fasi 3, 4 e 5).", 400, corsHeaders);
+      return errorResponse("Il preventivo è incompleto: servono i consumi annui (fase Consumi), la potenza e le ore di sole (fase Impianto).", 400, corsHeaders);
     }
 
     // Costi totali dal sommatorio componenti + manodopera + servizi
@@ -141,17 +139,18 @@ Deno.serve(async (req: Request) => {
       servizi.some((x: Record<string, unknown>) => senzaCosto(x.prezzo_vendita, x.prezzo_netto));
 
     // ── 2a. Prezzo di vendita LIBERO a corpo (config manuale, stile Reonic) ──
-    // Se il commerciale ha fissato un prezzo di vendita manuale (imponibile),
-    // QUELLO è il prezzo finale: sostituisce la somma delle righe e bypassa lo
-    // sconto commerciale (il prezzo È già quello deciso). Le righe componenti/
-    // manodopera/servizi restano per il dettaglio tecnico e il COSTO (→ margine).
+    // Se il commerciale ha scritto un prezzo a mano (imponibile), QUELLO prende il
+    // posto della somma delle righe o del prezzo del kit; lo sconto si toglie da lì
+    // (dal 23/12/2026: prima con un prezzo a mano lo sconto era ignorato). Le righe
+    // componenti/manodopera/servizi restano per il dettaglio tecnico e il COSTO.
     const prezzoManuale = Number((prog as { prezzo_vendita_manuale?: number | null }).prezzo_vendita_manuale ?? 0);
     const usaPrezzoManuale = Number.isFinite(prezzoManuale) && prezzoManuale > 0;
+    const prezzo_base_netto = usaPrezzoManuale ? round2(prezzoManuale) : prezzo_pieno_netto;
 
     // ── 2b. Sconto commerciale (fv_progetti.sconto_tipo/sconto_valore) ─────
     // Clamp server-side sulle discount_rules — mirror semplificato di
     // evaluateDiscountRules client (src/lib/serramenti/discountRules.ts):
-    //  - fascia importo valutata sul prezzo netto PIENO (pre-sconto)
+    //  - fascia importo valutata sul prezzo netto prima dello sconto
     //  - tipo_lavoro 'fotovoltaico' oppure regola senza tipo
     //  - solo scope 'globale' (per_commerciale/per_cliente_cat ignorati qui)
     //  - sconto max = quello della regola PIÙ RESTRITTIVA fra le matching (come
@@ -164,7 +163,7 @@ Deno.serve(async (req: Request) => {
     const scontoValore = Number(prog.sconto_valore ?? 0);
     const sconto_eur_richiesto = scontoValore > 0
       ? (scontoTipo === "pct"
-        ? prezzo_pieno_netto * (scontoValore / 100)
+        ? prezzo_base_netto * (scontoValore / 100)
         : scontoValore)
       : 0;
 
@@ -174,7 +173,7 @@ Deno.serve(async (req: Request) => {
       if (tipo && tipo !== "fotovoltaico") return false;
       const imMin = Number(r.importo_min ?? 0);
       const imMax = r.importo_max == null ? Infinity : Number(r.importo_max);
-      return prezzo_pieno_netto >= imMin && prezzo_pieno_netto <= imMax;
+      return prezzo_base_netto >= imMin && prezzo_base_netto <= imMax;
     });
     const scontoMaxPct = regoleMatch.length > 0
       ? Math.min(...regoleMatch.map((r) => Number(r.sconto_max_pct ?? 0)))
@@ -182,25 +181,22 @@ Deno.serve(async (req: Request) => {
     const margineMinPct = regoleMatch.length > 0
       ? Math.max(...regoleMatch.map((r) => Number(r.margine_min_pct ?? 0)))
       : 0;
-    const capRegoleEur = prezzo_pieno_netto * (scontoMaxPct / 100);
+    const capRegoleEur = prezzo_base_netto * (scontoMaxPct / 100);
     // Vincolo margine minimo: (P − s − C) / (P − s) ≥ m  →  s ≤ P − C/(1−m).
     // Senza costi veri il vincolo di margine non si può verificare: vale solo il
     // massimo delle regole (prima si calcolava su un costo inventato).
     const capMargineEur = costi_incompleti
       ? capRegoleEur
       : margineMinPct < 100
-        ? Math.max(0, prezzo_pieno_netto - costo_totale_netto / (1 - margineMinPct / 100))
+        ? Math.max(0, prezzo_base_netto - costo_totale_netto / (1 - margineMinPct / 100))
         : 0;
     const scontoCapEur = Math.max(0, Math.min(capRegoleEur, capMargineEur));
-    // Con prezzo manuale a corpo lo sconto è ignorato (il prezzo È già il finale).
-    const sconto_eur_applicato = usaPrezzoManuale ? 0 : round2(Math.min(sconto_eur_richiesto, scontoCapEur));
-    const sconto_limitato = usaPrezzoManuale ? false : sconto_eur_richiesto > sconto_eur_applicato + 0.005;
+    const sconto_eur_applicato = round2(Math.min(sconto_eur_richiesto, scontoCapEur));
+    const sconto_limitato = sconto_eur_richiesto > sconto_eur_applicato + 0.005;
 
     // TUTTE le metriche a valle (IVA inclusa, margine, incentivi, NPV/IRR/
-    // payback/rata) usano il prezzo SCONTATO — oppure il prezzo manuale se fissato.
-    const prezzo_vendita_netto = usaPrezzoManuale
-      ? round2(prezzoManuale)
-      : round2(prezzo_pieno_netto - sconto_eur_applicato);
+    // payback/rata) usano il prezzo SCONTATO.
+    const prezzo_vendita_netto = round2(prezzo_base_netto - sconto_eur_applicato);
     // L'aliquota è una frazione (0.10). Un valore salvato in percentuale (10)
     // avrebbe dato un prezzo IVA inclusa 11 volte quello vero: si riporta a
     // frazione (05/10/2026; oggi tutti i progetti hanno 0.10).
@@ -229,42 +225,34 @@ Deno.serve(async (req: Request) => {
     const produzione_anno_1 =
       prog.potenza_kwp * (resaMappaFv(prog.layout_overlay)?.ore??prog.ore_sole_annue) * PR * eff_netta * (1 - perdita_ombra);
 
-    // ── 4. Autoconsumo % dal profilo ───────────────────────────────────────
-    // Le fasce per batteria sono in quotaAutoconsumo, la stessa che usa il PDF.
-    let autoconsumo_pct = prog.autoconsumo_pct ?? 0.35;
-    if (prog.profilo_consumo) {
-      const prof = (profili as FvProfiloAutoconsumo[]).find((x) => x.codice === prog.profilo_consumo);
-      // Senza batteria (con_accumulo spento) una capacità rimasta salvata non conta.
-      const quota = quotaAutoconsumo(prof, prog.con_accumulo === false ? 0 : prog.capacita_accumulo_kwh ?? 0);
-      if (quota != null) autoconsumo_pct = quota;
-    }
-
-    // Vincolo: produzione > consumo cap autoconsumo a consumo
+    // ── 4. Autoconsumo ────────────────────────────────────────────────────
+    // Un conto solo, ora per ora: con l'analisi completa il profilo è quello dell'analisi, senza è quello
+    // scelto nei Consumi. Prima senza analisi si usava una quota fissa, e lo stesso impianto rientrava in
+    // 5 anni invece di 7 (23/12/2026).
     const analisiConsumi=leggiAnalisiConsumi(prog.analisi_consumi);
     const problemiConsumi=problemiConsumiFv(prog.analisi_consumi,prog.consumo_annuo_kwh,prog.costo_kwh_attuale);if(problemiConsumi.length)return errorResponse(problemiConsumi[0],400,corsHeaders);
     if(prog.analisi_consumi!=null&&!analisiConsumi)return errorResponse("Verifica i dati e il profilo dei consumi prima del calcolo.",400,corsHeaders);
-    const bilancioOrario:BilancioOrarioFv|undefined=analisiConsumi?{profilo:analisiConsumi.profilo,capacitaAccumulo:prog.con_accumulo?prog.capacita_accumulo_kwh??0:0,pesiProduzioneMensili:resaMappaFv(prog.layout_overlay)?.pesiMensili}:undefined;
-    const flussiOrari=analisiConsumi?calcolaEnergyFlows({analisi_consumi:analisiConsumi,layout_overlay:prog.layout_overlay,potenza_kwp:prog.potenza_kwp,produzione_kwh:produzione_anno_1,has_accumulo:prog.con_accumulo,capacita_accumulo_kwh:prog.capacita_accumulo_kwh??0,consumo_annuo_kwh:prog.consumo_annuo_kwh}):null;
-    if(flussiOrari)autoconsumo_pct=flussiOrari.autoconsumo_pct;
-    const energia_autoconsumata_max = flussiOrari?.consumo_simulato_kwh??prog.consumo_annuo_kwh;
-    let energia_autoconsumata = produzione_anno_1 * autoconsumo_pct;
-    if (energia_autoconsumata > energia_autoconsumata_max) {
-      energia_autoconsumata = energia_autoconsumata_max;
-    }
-    const energia_immessa = flussiOrari?.ceduto_rete_kwh??Math.max(0, produzione_anno_1 - energia_autoconsumata);
+    const bilancioOrario:BilancioOrarioFv={profilo:analisiConsumi?.profilo??profiloOrarioDaCodice(prog.profilo_consumo),capacitaAccumulo:prog.con_accumulo?prog.capacita_accumulo_kwh??0:0,pesiProduzioneMensili:resaMappaFv(prog.layout_overlay)?.pesiMensili};
+    const flussiOrari=calcolaEnergyFlows({analisi_consumi:analisiConsumi,profilo_orario:bilancioOrario.profilo,layout_overlay:prog.layout_overlay,potenza_kwp:prog.potenza_kwp,produzione_kwh:produzione_anno_1,has_accumulo:prog.con_accumulo,capacita_accumulo_kwh:prog.capacita_accumulo_kwh??0,consumo_annuo_kwh:prog.consumo_annuo_kwh});
+    const autoconsumo_pct = flussiOrari.autoconsumo_pct;
+    const energia_autoconsumata = Math.min(produzione_anno_1 * autoconsumo_pct, flussiOrari.consumo_simulato_kwh ?? prog.consumo_annuo_kwh);
+    const energia_immessa = flussiOrari.ceduto_rete_kwh;
     const prezzo_kwh_attuale = prog.costo_kwh_attuale ?? par("costo_kwh_default_residenziale", 0.32);
-    const prezzo_rid = analisiConsumi?.prezzoImmissione??par("prezzo_rid_eur_kwh", 0.10);
+    const casa = detrazioneCasaFv(prog);
+    // Con il Reddito Energetico l'energia non consumata va al GSE (DM 8/8/2023, art. 5): nessun ricavo.
+    const contributo_re = catalogo.some((x: { codice: string }) => x.codice === "REDDITO_ENERGETICO")
+      ? contributoRedditoEnergetico(prog, prezzo_vendita_iva_inclusa)
+      : 0;
+    const prezzo_rid = contributo_re > 0 ? 0 : analisiConsumi?.prezzoImmissione ?? par("prezzo_rid_eur_kwh", 0.10);
     const risparmio_bolletta = energia_autoconsumata * prezzo_kwh_attuale;
     const ricavi_rid = energia_immessa * prezzo_rid;
 
     // ── 5. Selezione incentivi ────────────────────────────────────────────
-    const casa = detrazioneCasaFv(prog);
     const incentivi = selezionaIncentivi({
+      contributo_re,
       detrazione_casa: casa,
       archetipo: prog.archetipo,
       prima_casa: prog.prima_casa ?? false,
-      isee: prog.isee,
-      numero_figli: prog.numero_figli ?? 0,
       costo_totale: prezzo_vendita_iva_inclusa,
       iva_aliquota_default: 0.22,
       // F9: aliquota IVA EFFETTIVAMENTE applicata al prezzo (default 10% agevolata).
@@ -272,8 +260,6 @@ Deno.serve(async (req: Request) => {
       // di dividere a tappeto per 1.22 mentre il prezzo è già IVA@10%.
       iva_aliquota_applicata: iva_aliquota,
       prezzo_vendita_netto,
-      potenza_kwp: prog.potenza_kwp,
-      capacita_accumulo_kwh: prog.capacita_accumulo_kwh ?? 0,
       energia_immessa_anno_kwh: energia_immessa,
       prezzo_rid_kwh: prezzo_rid,
       durata_simulazione_anni: ORIZZONTE_DEFAULT,
@@ -289,12 +275,21 @@ Deno.serve(async (req: Request) => {
     const inflazione = par("inflazione_energia_annua", 0.025);
     const degradazione = par("degradazione_annua_pannelli", 0.005);
     const manutenzione = prog.potenza_kwp * par("costo_manutenzione_eur_per_kwp_anno", 8);
-    const sostInverter = par("costo_sostituzione_inverter_eur", 1500);
+    // La sostituzione costa come l'inverter di questo impianto; se il prezzo non c'è (kit, prezzo a corpo),
+    // 1.500 € fino a 6 kWp e in proporzione oltre. Prima erano 1.500 € anche per un impianto da 100 kWp.
+    const prezzoInverter = componenti
+      .filter((c: { categoria?: string | null }) => c.categoria === "inverter")
+      .reduce((s: number, c: { quantita: number; prezzo_unitario_vendita: number }) => s + (Number(c.quantita) || 0) * (Number(c.prezzo_unitario_vendita) || 0), 0);
+    const sostInverter = prezzoInverter > 0
+      ? round2(prezzoInverter)
+      : round2(par("costo_sostituzione_inverter_eur", 1500) * Math.max(1, Number(prog.potenza_kwp) / 6));
+    // Il contributo a fondo perduto riduce la spesa del cliente: prima si mostrava ma non entrava nel rientro.
+    const investimento_cliente = Math.max(0, round2(prezzo_vendita_iva_inclusa - contributo_re));
     const tassoNpv = par("tasso_sconto_npv", 0.04);
 
     const cassa = calcolaCassaCumulata({
       bilancio_orario: bilancioOrario,
-      investimento_iniziale: prezzo_vendita_iva_inclusa,
+      investimento_iniziale: investimento_cliente,
       produzione_anno_1_kwh: produzione_anno_1,
       autoconsumo_pct,
       // F6: cap autoconsumo al consumo annuo (qui `autoconsumo_pct` è la quota
@@ -333,18 +328,18 @@ Deno.serve(async (req: Request) => {
     // ── 8. Sensitivity ±15% prezzo energia ────────────────────────────────
     const sens_minus15 = applicaSensitivity({
       base: cassa, delta: -0.15,
-      input: { autoconsumo_pct, prezzo_kwh_base: prezzo_kwh_attuale, produzione_anno_1, ricavi_rid_anno_1: ricavi_rid, detrazione_anno_eur, manutenzione, inflazione, degradazione, sostInverter, investimento: prezzo_vendita_iva_inclusa, prezzo_rid, tassoNpv, consumo_annuo_kwh: prog.consumo_annuo_kwh, bilancio_orario:bilancioOrario },
+      input: { autoconsumo_pct, prezzo_kwh_base: prezzo_kwh_attuale, produzione_anno_1, ricavi_rid_anno_1: ricavi_rid, detrazione_anno_eur, manutenzione, inflazione, degradazione, sostInverter, investimento: investimento_cliente, prezzo_rid, tassoNpv, consumo_annuo_kwh: prog.consumo_annuo_kwh, bilancio_orario:bilancioOrario },
     });
     const sens_plus15 = applicaSensitivity({
       base: cassa, delta: +0.15,
-      input: { autoconsumo_pct, prezzo_kwh_base: prezzo_kwh_attuale, produzione_anno_1, ricavi_rid_anno_1: ricavi_rid, detrazione_anno_eur, manutenzione, inflazione, degradazione, sostInverter, investimento: prezzo_vendita_iva_inclusa, prezzo_rid, tassoNpv, consumo_annuo_kwh: prog.consumo_annuo_kwh, bilancio_orario:bilancioOrario },
+      input: { autoconsumo_pct, prezzo_kwh_base: prezzo_kwh_attuale, produzione_anno_1, ricavi_rid_anno_1: ricavi_rid, detrazione_anno_eur, manutenzione, inflazione, degradazione, sostInverter, investimento: investimento_cliente, prezzo_rid, tassoNpv, consumo_annuo_kwh: prog.consumo_annuo_kwh, bilancio_orario:bilancioOrario },
     });
 
     // ── 9. What-if scenari ────────────────────────────────────────────────
     // consumo_extra_kwh: EV ≈ +3000 kWh/anno, PdC ≈ +4000 kWh/anno → alzano il
     // cap autoconsumo coerentemente col delta_autoconsumo (vedi simulaScenario).
-    const scenarioEv = simulaScenario({ delta_autoconsumo: 0.20, consumo_extra_kwh: 3000, autoconsumo_base: autoconsumo_pct, base_input: { investimento: prezzo_vendita_iva_inclusa, produzione_anno_1, prezzo_kwh_base: prezzo_kwh_attuale, prezzo_rid, detrazione_anno_eur, inflazione, degradazione, manutenzione, sostInverter, tassoNpv, consumo_annuo_kwh: prog.consumo_annuo_kwh, bilancio_orario:bilancioOrario } });
-    const scenarioPdC = simulaScenario({ delta_autoconsumo: 0.30, risparmio_extra_annuo: 800, consumo_extra_kwh: 4000, autoconsumo_base: autoconsumo_pct, base_input: { investimento: prezzo_vendita_iva_inclusa, produzione_anno_1, prezzo_kwh_base: prezzo_kwh_attuale, prezzo_rid, detrazione_anno_eur, inflazione, degradazione, manutenzione, sostInverter, tassoNpv, consumo_annuo_kwh: prog.consumo_annuo_kwh, bilancio_orario:bilancioOrario } });
+    const scenarioEv = simulaScenario({ delta_autoconsumo: 0.20, consumo_extra_kwh: 3000, autoconsumo_base: autoconsumo_pct, base_input: { investimento: investimento_cliente, produzione_anno_1, prezzo_kwh_base: prezzo_kwh_attuale, prezzo_rid, detrazione_anno_eur, inflazione, degradazione, manutenzione, sostInverter, tassoNpv, consumo_annuo_kwh: prog.consumo_annuo_kwh, bilancio_orario:bilancioOrario } });
+    const scenarioPdC = simulaScenario({ delta_autoconsumo: 0.30, risparmio_extra_annuo: 800, consumo_extra_kwh: 4000, autoconsumo_base: autoconsumo_pct, base_input: { investimento: investimento_cliente, produzione_anno_1, prezzo_kwh_base: prezzo_kwh_attuale, prezzo_rid, detrazione_anno_eur, inflazione, degradazione, manutenzione, sostInverter, tassoNpv, consumo_annuo_kwh: prog.consumo_annuo_kwh, bilancio_orario:bilancioOrario } });
 
     // ── 10. Confronti alternative ─────────────────────────────────────────
     const tassoBtp = par("tasso_btp_25anni", 0.038);
@@ -354,15 +349,15 @@ Deno.serve(async (req: Request) => {
     // (Prima era `investimento + risparmi` → il capitale veniva contato DUE volte, gonfiando
     // il vantaggio FV di un intero investimento.)
     const cumulato_finale = cassa[cassa.length - 1]?.cumulato ?? 0;
-    const fv_montante = cumulato_finale + prezzo_vendita_iva_inclusa;
+    const fv_montante = cumulato_finale + investimento_cliente;
     // Alternative al NETTO dell'imposta sul rendimento (solo sul guadagno, non sul capitale):
     // BTP/titoli di Stato 12.5%, conto deposito 26%.
     const tassaBtp = par("tassa_rendita_btp", 0.125);
     const tassaDeposito = par("tassa_rendita_deposito", 0.26);
-    const btp_lordo = prezzo_vendita_iva_inclusa * Math.pow(1 + tassoBtp, ORIZZONTE_DEFAULT);
-    const deposito_lordo = prezzo_vendita_iva_inclusa * Math.pow(1 + tassoDeposito, ORIZZONTE_DEFAULT);
-    const btp_montante = prezzo_vendita_iva_inclusa + (btp_lordo - prezzo_vendita_iva_inclusa) * (1 - tassaBtp);
-    const deposito_montante = prezzo_vendita_iva_inclusa + (deposito_lordo - prezzo_vendita_iva_inclusa) * (1 - tassaDeposito);
+    const btp_lordo = investimento_cliente * Math.pow(1 + tassoBtp, ORIZZONTE_DEFAULT);
+    const deposito_lordo = investimento_cliente * Math.pow(1 + tassoDeposito, ORIZZONTE_DEFAULT);
+    const btp_montante = investimento_cliente + (btp_lordo - investimento_cliente) * (1 - tassaBtp);
+    const deposito_montante = investimento_cliente + (deposito_lordo - investimento_cliente) * (1 - tassaDeposito);
 
     // ── 11. CO2 evitata ───────────────────────────────────────────────────
     const co2Factor = par("co2_factor_kg_per_kwh", 0.319);
@@ -373,7 +368,7 @@ Deno.serve(async (req: Request) => {
     // F6: stesso cap autoconsumo della cassa annuale, ripartito sui mesi con la
     // stessa distribuzione (cap_mese = consumo_annuo × pct). Senza cap il mese
     // estivo di un impianto sovradimensionato sovrastimerebbe il risparmio.
-    const mesiOrari=bilancioOrario?flussiAnnoOrarioFv(produzione_anno_1,prog.consumo_annuo_kwh,bilancioOrario).mensili:null;
+    const mesiOrari=flussiAnnoOrarioFv(produzione_anno_1,prog.consumo_annuo_kwh,bilancioOrario).mensili;
     const distMensile = mensileDistribution(prog.provincia ?? null);
     const cassa_mese = distMensile.map((pct, i) => {
       const prod_mese = mesiOrari?.[i].produzione??produzione_anno_1 * pct;
@@ -400,6 +395,8 @@ Deno.serve(async (req: Request) => {
       risparmio_bolletta_eur: round2(risparmio_bolletta),
       ricavi_rid_eur: round2(ricavi_rid),
       detrazione_anno_eur: round2(detrazione_anno_eur),
+      contributo_eur: contributo_re,
+      costo_sostituzione_inverter_eur: sostInverter,
       cassa_anno_per_anno: cassa,
       cassa_mese_anno1: cassa_mese,
       payback_anni: payback,
@@ -424,6 +421,8 @@ Deno.serve(async (req: Request) => {
         // Prezzo pieno PRE-sconto + sconto effettivamente applicato (clamp
         // server-side) + flag se lo sconto richiesto è stato limitato.
         prezzo_pieno_netto: round2(prezzo_pieno_netto),
+        // Da dove parte lo sconto: il prezzo scritto a mano, se c'è, altrimenti il listino.
+        prezzo_base_netto: round2(prezzo_base_netto),
         sconto_eur_applicato,
         sconto_limitato,
         prezzo_vendita_netto: round2(prezzo_vendita_netto),
@@ -641,6 +640,7 @@ function calcolaNPV(cassa: FlussoAnno[], tasso: number): number {
 }
 
 function calcolaIRR(cassa: FlussoAnno[], guess = 0.1): number | null {
+  if (!(cassa[0]?.flusso < 0)) return null; // nessuna spesa iniziale: un rendimento non esiste
   let r = guess;
   for (let i = 0; i < 100; i++) {
     const npv = cassa.reduce((s, x) => s + x.flusso / Math.pow(1 + r, x.anno), 0);
@@ -763,22 +763,19 @@ function simulaScenario(args: { delta_autoconsumo: number; risparmio_extra_annuo
 
 interface IncentivoApplicato { codice: string; nome: string; tipo: string; importo_eur: number | null; durata_anni: number | null; info?: string }
 
-function selezionaIncentivi(input: { detrazione_casa: boolean; archetipo: string; prima_casa: boolean; isee: number | null; numero_figli: number; costo_totale: number; iva_aliquota_default: number; iva_aliquota_applicata?: number; prezzo_vendita_netto?: number; potenza_kwp: number; capacita_accumulo_kwh: number; energia_immessa_anno_kwh: number; prezzo_rid_kwh: number; durata_simulazione_anni: number; popolazione_comune: number | null }, catalogo: Array<{ codice: string; nome: string; tipo: string; aliquota: number | null; plafond_max_eur: number | null }>): IncentivoApplicato[] {
+function selezionaIncentivi(input: { detrazione_casa: boolean; archetipo: string; prima_casa: boolean; contributo_re: number; costo_totale: number; iva_aliquota_default: number; iva_aliquota_applicata?: number; prezzo_vendita_netto?: number; energia_immessa_anno_kwh: number; prezzo_rid_kwh: number; durata_simulazione_anni: number; popolazione_comune: number | null }, catalogo: Array<{ codice: string; nome: string; tipo: string; aliquota: number | null; plafond_max_eur: number | null }>): IncentivoApplicato[] {
   const cand: IncentivoApplicato[] = [];
   const get = (c: string) => catalogo.find((x) => x.codice === c);
   const isPriv = ["privato_prima","privato_seconda","privato_isee"].includes(input.archetipo);
   if (isPriv) {
     // Reddito Energetico
-    const sogliaIsee = input.numero_figli >= 4 ? 30000 : 15000;
-    if (input.detrazione_casa && input.prima_casa && input.isee !== null && input.isee <= sogliaIsee) {
+    if (input.contributo_re > 0) {
       const re = get("REDDITO_ENERGETICO");
-      if (re) {
-        const importo = Math.min(input.potenza_kwp * 2000 + input.capacita_accumulo_kwh * 1500, re.plafond_max_eur ?? 11000);
-        cand.push({ codice: "REDDITO_ENERGETICO", nome: re.nome, tipo: "fondo_perduto", importo_eur: round2(importo), durata_anni: 1 });
-      }
+      if (re) cand.push({ codice: "REDDITO_ENERGETICO", nome: re.nome, tipo: "fondo_perduto", importo_eur: input.contributo_re, durata_anni: 1, info: "Se la domanda al GSE viene accolta: il fondo va a esaurimento. L'energia non consumata resta al GSE." });
     }
     const detCod = input.prima_casa ? "DETR_50_PRIMA" : "DETR_36_SECONDA";
-    const det = input.detrazione_casa ? get(detCod) : undefined;
+    // Stesse spese, un solo incentivo (DM 8/8/2023, art. 9): col contributo niente detrazione.
+    const det = input.detrazione_casa && !(input.contributo_re > 0) ? get(detCod) : undefined;
     if (det) {
       const aliq = det.aliquota ?? (input.prima_casa ? 0.5 : 0.36);
       const plf = det.plafond_max_eur ?? 96000;
@@ -819,19 +816,10 @@ function selezionaIncentivi(input: { detrazione_casa: boolean; archetipo: string
   }
   // RID
   const rid = get("RID");
-  if (rid && input.energia_immessa_anno_kwh > 0) {
+  if (rid && input.energia_immessa_anno_kwh > 0 && input.prezzo_rid_kwh > 0) {
     let totale = 0;
     for (let n = 1; n <= input.durata_simulazione_anni; n++) totale += input.energia_immessa_anno_kwh * input.prezzo_rid_kwh * Math.pow(1.02, n - 1);
     cand.push({ codice: "RID", nome: rid.nome, tipo: "tariffa_incentivante", importo_eur: round2(totale), durata_anni: input.durata_simulazione_anni });
-  }
-  // Cumulabilità: Reddito Energetico vs Detrazione
-  const idxRE = cand.findIndex((c) => c.codice === "REDDITO_ENERGETICO");
-  const idxDET = cand.findIndex((c) => c.codice === "DETR_50_PRIMA" || c.codice === "DETR_36_SECONDA");
-  if (idxRE >= 0 && idxDET >= 0) {
-    const valRE = cand[idxRE].importo_eur ?? 0;
-    const valDET = cand[idxDET].importo_eur ?? 0;
-    if (valRE > valDET) cand.splice(idxDET, 1);
-    else cand.splice(idxRE, 1);
   }
   return cand;
 }

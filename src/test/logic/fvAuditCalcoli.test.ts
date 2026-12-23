@@ -320,11 +320,11 @@ describe("IVA e importo del preventivo in elenco e scheda", () => {
     expect(percentualeIvaFv(salvata)).toBe(perc);
   });
 
-  it("il totale calcolato vince sul prezzo del kit; il prezzo a corpo (ricalcolato con la sua IVA) vince su tutto, ma non con un kit", () => {
+  it("il totale calcolato vince sul prezzo del kit; il prezzo a corpo (ricalcolato con la sua IVA) vince su tutto, anche su un kit", () => {
     expect(importoPreventivoFv({ prezzo_vendita_iva_inclusa: 4818, kit_bundle_id: "k", kit_prezzo: 8000, iva_aliquota: 0.1 })).toBe(4818);
     expect(importoPreventivoFv({ prezzo_vendita_iva_inclusa: null, kit_bundle_id: "k", kit_prezzo: 8000, iva_aliquota: 0.1 })).toBe(8800);
     expect(importoPreventivoFv({ prezzo_vendita_iva_inclusa: 4818, prezzo_vendita_manuale: 5000, iva_aliquota: 0.22 })).toBe(6100);
-    expect(importoPreventivoFv({ prezzo_vendita_iva_inclusa: 8800, prezzo_vendita_manuale: 5000, kit_bundle_id: "k", iva_aliquota: 0.1 })).toBe(8800);
+    expect(importoPreventivoFv({ prezzo_vendita_iva_inclusa: 8800, prezzo_vendita_manuale: 5000, kit_bundle_id: "k", iva_aliquota: 0.1 })).toBe(5500);
   });
 
   it("mai NaN: valori sporchi o assenti diventano «niente» (null) o 0, non un numero rotto", () => {

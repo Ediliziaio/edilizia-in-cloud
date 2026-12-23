@@ -224,7 +224,7 @@ describe("Planimetria e memoria: percorso intero nella chat", () => {
     const transport = vi.fn<QuoteChatTransport>();
     render(<Workspace ownerId={scope.ownerId} companyId={scope.companyId} memoryMode="plan" onBack={vi.fn()} simulated={false} transport={transport} />);
     await screen.findByRole("tab", { name: "Voci del preventivo" }); openLines(); await screen.findByRole("textbox", { name: "Titolo voce 1" }); send("Mostra riferimenti");
-    fireEvent.click(await screen.findByRole("button", { name: "Mostra riferimento voce 1" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Vedi da dove viene il prezzo" }));
     expect(screen.getByRole("log")).toHaveTextContent("CODICE-FIXTURE"); expect(screen.getByRole("log")).toHaveTextContent("54,11");
     openLines(); expect(screen.getByRole("spinbutton", { name: "Prezzo voce 1" })).toHaveValue(70); expect(transport).not.toHaveBeenCalled();
   });

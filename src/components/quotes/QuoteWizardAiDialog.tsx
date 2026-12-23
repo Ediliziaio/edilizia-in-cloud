@@ -1,14 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ListChecks, Map, MessageSquare } from 'lucide-react';
+import { Map, MessageSquare } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { SilvioAvatar } from '@/components/silvio/SilvioAvatar';
-import { formatCurrency } from '@/lib/formatters';
-import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-
-/** «668,8 m²», non «668.8 m²»: le quantità nella revisione all'italiana. */
-const quantitaIt = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 3 });
+import { RiepilogoModificheSilvio } from './RiepilogoModificheSilvio';
+import type { CorrezioniVoci, QuoteLineActions } from './dev/QuoteLineEditor';
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { createWizardQuoteChatTransport } from '@/lib/preventivi/wizardQuoteTransport';
@@ -46,6 +44,8 @@ export type QuoteWizardAiDialogProps = {
   onApply: (document: ChatDocument, chapters: Record<string, string>, richiestaId?: string) => void | Promise<void>;
   chapters?: boolean;
   computo?: Record<string, import('./dev/QuoteLineEditor').ComputoLineMetadata>;
+  /** Il totale vero del preventivo con le voci della chat: sconto, capitoli esclusi e IVA compresi. */
+  totali?: (document: ChatDocument, chapters: Record<string, string>) => import('@/lib/preventivi/riepilogoVociSilvio').TotaliComputo | null;
   chapterMaxLength?: number;
   /** Il listino aziendale del modulo come fonte di prezzi della chat (id riservato di quoteListinoSource). */
   listinoSourceId?: string;
@@ -98,10 +98,8 @@ function WizardAiSession(props: QuoteWizardAiDialogProps & { initialSeed: { docu
   const t = useT();
   const inline = props.presentation === 'main-chat';
   const [priceSourceSlot,setPriceSourceSlot] = useState<HTMLDivElement|null>(null);
-  const reviewQuantity = (value:number|null) => value == null || !Number.isFinite(value) ? t("da definire") : quantitaIt(value);
-  const reviewPrice = (value:number|null) => value == null || !Number.isFinite(value) ? t("da definire") : formatCurrency(value);
   const { effectiveCompany, user } = useAuth();
-  const { costPreview } = props;
+  const { costPreview, totali } = props;
   const ownerId = props.scope.ownerId || null;
   const seed = props.initialSeed;
   const [ripresa] = useState<WizardAiSnapshot | null>(() => {
@@ -124,7 +122,6 @@ function WizardAiSession(props: QuoteWizardAiDialogProps & { initialSeed: { docu
   const [busy, setBusy] = useState(false);
   const [chapters, setChapters] = useState<Record<string, string>>(props.saved?.chapters ?? {});
   const [reviewing, setReviewing] = useState(false);
-  const reviewHeading = useRef<HTMLHeadingElement>(null);
   const [closing, setClosing] = useState(Boolean(props.chiediChiusura));
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState('');
@@ -174,6 +171,7 @@ function WizardAiSession(props: QuoteWizardAiDialogProps & { initialSeed: { docu
     if (inline) { autoQueue.current = state; void flushAutoSave().catch(() => {}); }
   }, [inline, flushAutoSave]);
   const applyingRef = useRef(false);
+  const correzioni = useRef<CorrezioniVoci | null>(null);
   const receive = useCallback((next: ChatDocument, pending: boolean) => { setDocument(next); setBusy(pending); }, []);
   const endpoint = (import.meta.env.VITE_QUOTE_CHAT_LOCAL_ENDPOINT as string | undefined) ?? `${window.location.origin}/functions/v1/ai-preventivo-conversazione`;
   const getToken = useCallback(async () => {
@@ -206,7 +204,6 @@ function WizardAiSession(props: QuoteWizardAiDialogProps & { initialSeed: { docu
   const [chatVisitata, setChatVisitata] = useState(!progettoAperto);
   const conflictRef = useRef(conflict);
   useLayoutEffect(() => { conflictRef.current = conflict; }, [conflict]);
-  useLayoutEffect(() => { if (reviewing && !conflict) reviewHeading.current?.focus({ preventScroll: true }); }, [reviewing, conflict]);
   const haConversazione = () => {
     const corrente = snapshotRef.current?.snapshot;
     return Boolean((conversazione?.messaggi ?? corrente?.messages)?.some(m => m.role === 'user' || m.riferimentoProgetto) ||
@@ -320,6 +317,16 @@ function WizardAiSession(props: QuoteWizardAiDialogProps & { initialSeed: { docu
     catch (e) { setError(e instanceof Error ? e.message : t("Nessuna modifica applicata.")); }
     finally { applyingRef.current = false; setApplying(false); }
   };
+  // Il pop-up corregge la bozza della chat e la riceve subito: «Conferma» non può mai applicare quella di un attimo prima.
+  const azioniRiepilogo: QuoteLineActions = {
+    onPatch: (id, patch) => { const next = correzioni.current?.onPatch(id, patch); if (next) { setError(''); setDocument(next); } },
+    onReset: id => {
+      const next = correzioni.current?.onReset(id);
+      if (!next) return;
+      setError(''); setDocument(next);
+      setChapters(({ [id]: _capitolo, ...altri }) => altri);
+    },
+  };
   const contents = <>
 
     {!inline && <header className="quote-wizard-ai-title">
@@ -331,7 +338,7 @@ function WizardAiSession(props: QuoteWizardAiDialogProps & { initialSeed: { docu
         </DialogDescription>
       </div>
       {props.computo && <div ref={setPriceSourceSlot} className="quote-price-source-slot" />}
-      {!progettoAperto && <span className="quote-wizard-ai-badge">{props.computo ? props.saved ? t("Bozza ripresa") : t("Bozza chat") : t("Bozza di lavoro")}</span>}
+      {!progettoAperto && (!props.computo || props.saved) && <span className="quote-wizard-ai-badge">{props.computo ? t("Bozza ripresa") : t("Bozza di lavoro")}</span>}
     </header>}
     {props.progettoOperativo && !identityChanged && <div role="group" aria-label={t("Area di lavoro di Silvio")} className="flex shrink-0 gap-1 border-b bg-white px-4 py-2">
       <Button type="button" size="sm" variant={progettoAperto ? 'ghost' : 'secondary'} aria-pressed={!progettoAperto}
@@ -346,19 +353,19 @@ function WizardAiSession(props: QuoteWizardAiDialogProps & { initialSeed: { docu
     {conflict ? (!progettoAperto || identityChanged) && <div role="alert" className="quote-wizard-ai-alert">{identityChanged ? t("L’account o l’azienda attiva è cambiata.") : t("Il preventivo è cambiato mentre lavoravi qui.")} {t("Chiudi e riapri Silvio AI per ripartire dai dati aggiornati. Nessuna modifica verrà applicata.")}</div> :
     chatVisitata && <fieldset hidden={progettoAperto} disabled={applying || saving || progettoAperto} className="quote-wizard-ai-body min-w-0"><Suspense fallback={<p role="status" className="p-8">{t("Preparo chat e modello del preventivo…")}</p>}><Workspace companyId={props.companyId} companyName={effectiveCompany?.name} simulated={false}
       transport={transport} transcribeAudio={transcribe} cadReader={cadReader} onBack={close}
-      embedded={{ title: props.title, document: seed.document, project: seed.project, initial: ripresa ?? undefined, onSnapshot: receiveSnapshot, savedLocally: !!props.saved, commercial: props.commercial, datiLavoro: props.datiLavoro, fixedSourceId: props.listinoSourceId, preferredSourceId: props.preferredSourceId, onPriceSourceChange: props.onPriceSourceChange, priceSourceSlot, initialFile: props.initialFile, initialFiles: props.initialFiles, nativeDraftId: props.nativeDraftId, initialInput: props.initialInput, presentation: props.presentation, initialMessages: props.initialMessages, autoStart: props.autoStart, onChange: receive, proposedWork: props.computo ? review.changes : undefined, reviewValid: !review.error, lineMetadata: props.computo,
+      embedded={{ title: props.title, document: seed.document, project: seed.project, initial: ripresa ?? undefined, onSnapshot: receiveSnapshot, savedLocally: !!props.saved, commercial: props.commercial, datiLavoro: props.datiLavoro, fixedSourceId: props.listinoSourceId, preferredSourceId: props.preferredSourceId, onPriceSourceChange: props.onPriceSourceChange, priceSourceSlot, initialFile: props.initialFile, initialFiles: props.initialFiles, nativeDraftId: props.nativeDraftId, initialInput: props.initialInput, presentation: props.presentation, initialMessages: props.initialMessages, autoStart: props.autoStart, onChange: receive, correzioni, proposedWork: props.computo ? review.changes : undefined, reviewValid: !review.error, lineMetadata: props.computo,
+        totali: totali ? document => totali(document, chapters) : undefined,
         progettoCollegato: props.progettoCollegato, sessionId: conversazione ? sessionId : undefined,
         preview: (document, visible) => props.preview(document, chapters, visible),
         costPreview: costPreview ? (document, controlli) => costPreview(document, chapters, controlli) : undefined,
         costEditable: props.costEditable }} /></Suspense></fieldset>}
-    {reviewing && !conflict && !progettoAperto && <section className="quote-wizard-ai-review" aria-label={t("Riepilogo modifiche prima di applicare")}>
-      <h3 ref={reviewHeading} tabIndex={-1}><ListChecks size={18} aria-hidden="true" />{t(inline ? "Controlla il preventivo prima di salvarlo" : "Controlla cosa cambia nel preventivo")}</h3>
-      {review.error && <p role="alert">{review.error}</p>}
-      <ul>{review.changes.map(change => <li key={change.id}><span className="quote-wizard-ai-change" data-kind={change.kind}>{change.kind}</span><div className="min-w-0 flex-1"><strong>{change.title}</strong><p className="mt-1 text-xs text-slate-500">{change.before && <>{t("Prima: {quantita} {unita} × {prezzo}", { quantita: reviewQuantity(change.before.quantity), unita: change.before.unit, prezzo: reviewPrice(change.before.price) })}</>}{change.before && change.after && ' → '}{change.after && <>{t("Dopo: {quantita} {unita} × {prezzo}", { quantita: reviewQuantity(change.after.quantity), unita: change.after.unit, prezzo: reviewPrice(change.after.price) })}</>}</p>{change.nota && <p className="mt-1 text-xs text-slate-600">{change.nota}</p>}</div>
-        {props.chapters && change.kind !== 'esclusione' ? <label>{t("Capitolo")}<input aria-label={t("Capitolo di {voce}", { voce: change.title })} maxLength={props.chapterMaxLength ?? 200} value={chapters[change.id] ?? change.chapter} onChange={e => setChapters(value => ({ ...value, [change.id]: e.target.value }))} /></label> : <small>{change.chapter}</small>}</li>)}</ul>
-      {!!review.pending && <p>{t("{n} nuove proposte incomplete o non confermate restano fuori dal computo.", { n: review.pending })}</p>}
-    </section>}
-    {!progettoAperto && error && <p role="alert" className="quote-wizard-ai-alert">{error}</p>}
+    <RiepilogoModificheSilvio open={reviewing && !conflict && !progettoAperto} inline={inline} changes={review.changes} pending={review.pending}
+      errori={[review.error, error].filter((testo): testo is string => !!testo)} original={seed.document} document={document} metadata={props.computo}
+      totali={reviewing && totali ? { prima: totali(seed.document, {}), dopo: totali(document, chapters) } : undefined}
+      chapters={chapters} chapterMaxLength={props.chapterMaxLength ?? 200} onChapter={props.chapters ? (id, value) => setChapters(previous => ({ ...previous, [id]: value })) : undefined}
+      azioni={azioniRiepilogo} applying={applying} disabled={conflict || busy || applying || saving || !!review.error || !review.changes.length || alreadyApplied}
+      onBack={() => { setError(''); setReviewing(false); }} onConfirm={() => void apply()} />
+    {!progettoAperto && !reviewing && error && <p role="alert" className="quote-wizard-ai-alert">{error}</p>}
     {!progettoAperto && !reviewing && review.error && <p role="alert" className="quote-wizard-ai-alert">{review.error}</p>}
     {progettoAperto ? <footer className="quote-wizard-ai-footer">
       <Button type="button" variant="outline" onClick={close}>{t("Chiudi")}</Button>
@@ -368,9 +375,8 @@ function WizardAiSession(props: QuoteWizardAiDialogProps & { initialSeed: { docu
         {!!review.pending && <>{review.changes.length || !props.computo ? ' · ' : ''}{t(review.pending === 1 ? "{n} voce da completare o confermare." : "{n} voci da completare o confermare.", { n: review.pending })} {props.computo ? t(inline ? "Apri una riga della tabella qui nella chat." : "Apri una riga nella scheda «Voci».") : t("Apri «Voci del preventivo», completa i dati e spunta «Inclusa».")}</>}
       </>}</p>
       {!inline && <Button variant="outline" disabled={applying || saving} onClick={close}>{t("Chiudi")}</Button>}
-      {reviewing && <Button variant="ghost" disabled={applying || saving} onClick={() => setReviewing(false)}>{t("Torna alla chat")}</Button>}
-      <Button disabled={conflict || busy || applying || saving || !!review.error || !review.changes.length || alreadyApplied} onClick={() => reviewing ? void apply() : setReviewing(true)}>
-        {applying ? t(inline ? "Salvo…" : "Applico…") : reviewing ? t(inline ? "Salva preventivo" : "Conferma e applica al preventivo") : t(inline ? "Rivedi e salva" : "Rivedi e applica")}
+      <Button disabled={conflict || busy || applying || saving || !!review.error || !review.changes.length || alreadyApplied} onClick={() => setReviewing(true)}>
+        {inline ? t("Rivedi e salva") : t("Rivedi e applica")}
       </Button>
     </footer>}
     {!inline && <AlertDialog open={closing} onOpenChange={open => { if (!savingRef.current) setClosing(open); }}>

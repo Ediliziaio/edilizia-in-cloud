@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: str
   return chain;
 } } }));
 vi.mock("@/lib/limitHeavyReads", () => ({ withHeavyDatabaseRead: async (task: (signal: AbortSignal) => Promise<unknown>, _label: string, _ms: number, signal: AbortSignal) => { signal.throwIfAborted(); return task(signal); } }));
-import { readLocalQuoteCatalogue } from "@/lib/preventivi/quoteLocalCatalogue";
+import { cercaVociPareti, readLocalQuoteCatalogue } from "@/lib/preventivi/quoteLocalCatalogue";
 import type { QuoteChatProposal } from "../../../supabase/functions/_shared/quoteConversation";
 const source = "9b9bb854-9317-43b0-bab1-d3b706bc4993", code = "LOM252.OC.EEA.Pa02.C1206.L0005.0220.-";
 beforeEach(() => { mocked.calls.length = 0; mocked.result = { data: [], error: null }; });
@@ -54,4 +54,14 @@ it("annullamento e codici non validi impediscono letture", async () => {
 it('un codice Basilicata usa il confronto esatto nella fonte selezionata',async()=>{
  await readLocalQuoteCatalogue(source,['D3.06.011.01'],[],new AbortController().signal);
  expect(mocked.calls).toContainEqual(['eq','codice','D3.06.011.01']);expect(mocked.calls.some(c=>c[0]==='textSearch')).toBe(false);
+});
+it('le voci per comporre una parete si cercano nella sola fonte scelta, al metro quadro, e un errore non vale «non c’è»', async () => {
+  mocked.result.data = [{ id: 'a2000000-0000-4000-a000-000000000011', fonte_id: source, codice: 'E22.B', descrizione: 'Pareti divisorie in lastre di cartongesso', unita_misura: 'mq', prezzo: '52.17', fonte: { nome: 'Campania', anno: 2026, stato: 'pubblicato' } }];
+  const voci = await cercaVociPareti(source, new AbortController().signal);
+  expect(voci).toHaveLength(1); expect(voci[0]).toMatchObject({ code: 'E22.B', price: 52.17, unit: 'mq', sourceId: source, sourceName: 'Campania', edition: '2026' });
+  expect(mocked.calls.filter(c => c[0] === 'textSearch').map(c => c[2])).toEqual(['pareti cartongesso lastre', 'lastre piombo pareti']);
+  expect(mocked.calls.filter(c => c[0] === 'eq' && c[1] === 'fonte_id').every(c => c[2] === source)).toBe(true);
+  expect(mocked.calls.filter(c => c[0] === 'or')).toHaveLength(2); expect(mocked.calls.filter(c => c[0] === 'limit').every(c => Number(c[1]) <= 100)).toBe(true);
+  mocked.result.error = { message: 'timeout' }; await expect(cercaVociPareti(source, new AbortController().signal)).rejects.toThrow('non equivale');
+  await expect(cercaVociPareti('x', new AbortController().signal)).rejects.toThrow('non valid');
 });

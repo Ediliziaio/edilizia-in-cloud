@@ -31500,9 +31500,9 @@ var FV_PDF_PAGES_META = [
   { id: "azienda_scadenze", label: "Azienda \xB7 scadenze e bolletta", descrizione: "Bolletta residua e scadenze effettive del primo anno.", obbligatoria: false, diSerie: false },
   { id: "azienda_ipotesi", label: "Azienda \xB7 dati e ipotesi", descrizione: "Fonti, IVA, costi e ipotesi economiche esplicite.", obbligatoria: false, diSerie: false },
   { id: "piano_pagamento", label: "Piano economico", descrizione: "Rata, risparmio e costo netto mensile. Esce solo con un finanziamento.", obbligatoria: false },
-  // Spenta di serie dal 22/09/2026: numeri del picco del 2022 (+240% dal 2012) presentati
-  // come tendenza, e toni da urgenza. L'azienda che la vuole la riaccende dall'ordine pagine.
-  { id: "bollette_240", label: "Perch\xE9 farlo ora", descrizione: "Aumento delle bollette 2012-2022 e urgenza: dati di quel periodo, da rileggere prima di accenderla.", obbligatoria: false, diSerie: false },
+  // Spenta di serie dal 22/09/2026. Dal 23/12/2026 usa solo i dati del preventivo; il nome
+  // interno resta quello di prima perché è salvato nei modelli delle aziende.
+  { id: "bollette_240", label: "Perch\xE9 farlo ora", descrizione: "Quanto spende oggi il cliente per l'energia e quanto spenderebbe negli anni, con i dati del preventivo.", obbligatoria: false, diSerie: false },
   // — Durante e dopo i lavori: rispondono ai dubbi proprio quando il cliente decide.
   // Documenti e diario richiedono una scelta esplicita nel modello.
   { id: "protezione", label: "Sicurezza sul tetto", descrizione: "Come lavorate sul tetto e proteggete la casa.", obbligatoria: false },

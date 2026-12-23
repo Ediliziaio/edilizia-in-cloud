@@ -24,9 +24,9 @@ describe('Workspace inline della chat principale', () => {
     fireEvent.change(composer, { target: { value: 'Conserva questa richiesta' } });
     fireEvent.click(screen.getByRole('button', { name: /^Da completare ·/ }));
     const panel = screen.getByRole('region', { name: 'Completa i dati mancanti' });
-    expect(within(panel).queryByLabelText(/Qual è la quantità/)).toBeNull();
-    fireEvent.change(within(panel).getByLabelText(/prezzo di vendita/), { target: { value: '32,50' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Conferma dato' }));
+    expect(within(panel).queryByLabelText(/Quanti m²/)).toBeNull();
+    fireEvent.change(within(panel).getByLabelText(/Che prezzo\?/), { target: { value: '32,50' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Conferma' }));
     expect(composer).toHaveValue('Conserva questa richiesta'); expect(call).not.toHaveBeenCalled();
     expect(onChange.mock.calls.at(-1)?.[0].lines[0].price).toBe(32.5);
     expect(onChange.mock.calls.at(-1)?.[0].lines[0].quantity).toBe(6);

@@ -1,3 +1,5 @@
+import { usePermissions } from "@/hooks/usePermissions";
+import { linkDallaScheda } from "@/lib/preventivi/linkPreventivo";
 import { etichettaStatoDocumento, etichettaTipoDocumento } from "@/lib/fatturazione/etichetteDocumento";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -390,6 +392,8 @@ function OrdiniTab({ orders, customerId, customerFullName }: { orders: OrderRow[
 
 function PreventiviTab({ items, customerId, customerFullName }: { items: PreventivoRow[]; customerId: string; customerFullName?: string }) {
   const t = useT();
+  const permessi = usePermissions();
+  const puoModificare = permessi.canEditPreventivi && !permessi.solaLettura;
   const navigate = useNavigate();
   if (items.length === 0) {
     return (
@@ -407,7 +411,7 @@ function PreventiviTab({ items, customerId, customerFullName }: { items: Prevent
         <div
           key={item.id}
           className="flex items-center justify-between gap-2 p-2.5 rounded-md hover:bg-muted/50 cursor-pointer transition-colors group"
-          onClick={() => navigate(`/azienda/marketing/preventivi/${item.id}`)}
+          onClick={() => navigate(linkDallaScheda(item, puoModificare))}
         >
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium truncate">{item.quote_number || item.title || "—"}</p>

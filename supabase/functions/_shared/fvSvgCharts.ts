@@ -405,64 +405,6 @@ export function svgCassaCumulata(
   </svg>`;
 }
 
-// ─── 6. FORBICE BOLLETTE +240% vs REDDITO +11.5% ───────────────────────────
-
-export function svgForbice(): string {
-  // Dati statici Codacons + ISTAT 2012-2024 normalizzati a 100
-  const W = 700, H = 240;
-  const padL = 50, padR = 30, padT = 30, padB = 40;
-  const points = [
-    { anno: 2012, bollette: 100, reddito: 100 },
-    { anno: 2014, bollette: 105, reddito: 101 },
-    { anno: 2016, bollette: 115, reddito: 102 },
-    { anno: 2018, bollette: 130, reddito: 105 },
-    { anno: 2020, bollette: 155, reddito: 107 },
-    { anno: 2022, bollette: 240, reddito: 109 },
-    { anno: 2024, bollette: 265, reddito: 110 },
-    { anno: 2026, bollette: 285, reddito: 111.5 },
-  ];
-  const xRange = 2026 - 2012;
-  const xScale = (a: number) => padL + ((a - 2012) / xRange) * (W - padL - padR);
-  const yMax = 320;
-  const yMin = 80;
-  const yScale = (v: number) => padT + (1 - (v - yMin) / (yMax - yMin)) * (H - padT - padB);
-  const linePts = (key: "bollette" | "reddito") =>
-    points.map((p) => `${xScale(p.anno).toFixed(1)},${yScale(p[key]).toFixed(1)}`).join(" L ");
-
-  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" class="chart-svg">
-    <defs>
-      <linearGradient id="forbiceGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${C.red}" stop-opacity="0.25"/>
-        <stop offset="100%" stop-color="${C.red}" stop-opacity="0.05"/>
-      </linearGradient>
-    </defs>
-    ${[0, 0.33, 0.66, 1]
-      .map((p) => {
-        const y = padT + p * (H - padT - padB);
-        return `<line x1="${padL}" x2="${W - padR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${C.border}" stroke-dasharray="2,3"/>`;
-      })
-      .join("")}
-    <!-- Area forbice -->
-    <path d="M ${linePts("bollette")} L ${[...points].reverse().map((p) => `${xScale(p.anno).toFixed(1)},${yScale(p.reddito).toFixed(1)}`).join(" L ")} Z" fill="url(#forbiceGrad)"/>
-    <!-- Linea bollette -->
-    <path d="M ${linePts("bollette")}" stroke="${C.red}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-    <circle cx="${xScale(2026).toFixed(1)}" cy="${yScale(285).toFixed(1)}" r="5" fill="${C.red}" stroke="white" stroke-width="2"/>
-    <text x="${(xScale(2026) - 8).toFixed(1)}" y="${(yScale(285) - 12).toFixed(1)}" text-anchor="end" font-size="10" font-weight="700" fill="${C.red}">+240% bollette</text>
-    <!-- Linea reddito -->
-    <path d="M ${linePts("reddito")}" stroke="${C.gray}" stroke-width="2" fill="none" stroke-linecap="round" stroke-dasharray="6,3"/>
-    <circle cx="${xScale(2026).toFixed(1)}" cy="${yScale(111.5).toFixed(1)}" r="4" fill="${C.gray}" stroke="white" stroke-width="2"/>
-    <text x="${(xScale(2026) - 8).toFixed(1)}" y="${(yScale(111.5) + 18).toFixed(1)}" text-anchor="end" font-size="10" font-weight="700" fill="${C.grayDark}">+11,5% reddito</text>
-    <!-- Y axis -->
-    <text x="${padL - 5}" y="${(padT + 4).toFixed(1)}" text-anchor="end" font-size="9" fill="${C.gray}">340</text>
-    <text x="${padL - 5}" y="${(yScale(200) + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="${C.gray}">200</text>
-    <text x="${padL - 5}" y="${(yScale(100) + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="${C.gray}">100</text>
-    <!-- X axis -->
-    ${[2012, 2016, 2020, 2024]
-      .map((y) => `<text x="${xScale(y).toFixed(1)}" y="${H - padB + 16}" text-anchor="middle" font-size="9" fill="${C.gray}">${y}</text>`)
-      .join("")}
-  </svg>`;
-}
-
 // ─── 7. RATA vs RISPARMIO (3 colonne) ──────────────────────────────────────
 
 export function svgRataRisparmio(rata: number, risparmio: number, netto: number): string {

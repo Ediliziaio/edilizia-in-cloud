@@ -1,3 +1,4 @@
+import { conservaDatiCasa } from "@/lib/fotovoltaico/soleDisegno";
 import { ingombroFalde } from "./geometriaRotazione";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
@@ -48,11 +49,15 @@ export function CapannoneLocale({ quantitaIniziale, piano, runtime, modificabile
                 if (!localita || !proposta.moduli)
                     continue;
                 try {
-                    const { data, error } = await supabase.functions.invoke("fv-pvgis-fetch", { body: { ...localita, kwp: proposta.kwp, gruppi: gruppiProduzione(proposta.piano, source.edificioBase, potenzaModuloW) } });
-                    if (error)
-                        throw error;
+                    // Ogni gruppo di pannelli ha la sua direzione: le ore si pesano sulla potenza.
+                    const ore = (await Promise.all(gruppiProduzione(proposta.piano, source.edificioBase, potenzaModuloW).map(async g => {
+                        const { data, error } = await supabase.functions.invoke("fv-pvgis-fetch", { body: { ...localita, kwp: 1, tilt: g.inclinazione, azimuth_solar: g.azimut } });
+                        if (error || !(Number(data?.ore_sole_annue_equivalenti) > 0))
+                            throw error ?? new Error("ore");
+                        return Number(data.ore_sole_annue_equivalenti) * g.kwp / proposta.kwp;
+                    }))).reduce((a, b) => a + b, 0);
                     if (vivo.current)
-                        setConfronto(v => v?.chiave === chiave ? { ...v, righe: v.righe.map((r, j) => j === i ? { ...r, produzione: stimaProduzioneFv({ potenza_kwp: r.kwp, ore_sole_annue: data.ore_sole_annue_equivalenti }) } : r) } : v);
+                        setConfronto(v => v?.chiave === chiave ? { ...v, righe: v.righe.map((r, j) => j === i ? { ...r, produzione: stimaProduzioneFv({ potenza_kwp: r.kwp, ore_sole_annue: ore }) } : r) } : v);
                 }
                 catch { /* Le righe restano confrontabili senza inventare una produzione. */ }
             }
@@ -78,12 +83,12 @@ export function CapannoneLocale({ quantitaIniziale, piano, runtime, modificabile
                     throw new Error(t("Importa prima il rilievo del cliente."));
                 const source = runtime.fonte, nuovo = configuraCapannone(source, piano.modulo, cfg, quantita, 0);
                 nuovo.ostacoli = [...piano.ostacoli];
-                onChange(disponiModuliIndustriali(nuovo, quantita));
+                onChange(conservaDatiCasa(disponiModuliIndustriali(nuovo, quantita), piano));
             }
             else {
                 const source = fonteCapannone(p), posa = p.copertura === "piano" ? cfg : { ...cfg, posa: "aderente" as const }, next = configuraCapannone(source, piano.modulo, posa, quantita, p.corridoio);
                 await salvaRilievoLocale(source);
-                onChange(next);
+                onChange(conservaDatiCasa(next, piano));
                 setCfg(posa);
             }
             setNota(t("Configurazione applicata alla bozza. Controlla il 3D e il totale, poi conferma il preventivo."));

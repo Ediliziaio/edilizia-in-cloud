@@ -56,10 +56,12 @@ export interface PrezzoFv {
   costiIncompleti: boolean;
   righeSenzaCosto: number;
   usaPrezzoManuale: boolean;
+  /** Da dove parte lo sconto: il prezzo scritto a mano, se c'è, altrimenti il prezzo pieno. */
+  prezzoBase: number;
   scontoRichiesto: number;
   scontoApplicato: number;
   scontoLimitato: boolean;
-  /** Imponibile finale: prezzo scritto a mano, o prezzo pieno meno lo sconto. */
+  /** Imponibile finale: prezzo di partenza meno lo sconto. */
   imponibile: number;
   ivaImporto: number;
   /** Totale IVA inclusa. */
@@ -98,27 +100,28 @@ export function calcolaPrezzoFv(input: InputPrezzoFv): PrezzoFv {
   const righeSenzaCosto = compSenzaCosto + manoSenzaCosto + servSenzaCosto;
   const costiIncompleti = costoNetto <= 0 || righeSenzaCosto > 0;
 
-  // Prezzo di vendita LIBERO a corpo: è il prezzo finale, e lo sconto non si applica.
+  // Prezzo scritto a mano: prende il posto del listino o del kit, e lo sconto si toglie da lì.
   const manuale = num(input.prezzoManuale);
   const usaPrezzoManuale = manuale > 0;
+  const prezzoBase = usaPrezzoManuale ? round2(manuale) : prezzoPieno;
 
   // Sconto commerciale: richiesto, poi limitato dalle regole aziendali e, con i costi
   // veri, dal margine minimo ((P − s − C) / (P − s) ≥ m  →  s ≤ P − C/(1−m)).
   const scontoValore = num(input.sconto.valore);
   const scontoRichiesto = scontoValore > 0
-    ? (input.sconto.tipo === "pct" ? prezzoPieno * (scontoValore / 100) : scontoValore)
+    ? (input.sconto.tipo === "pct" ? prezzoBase * (scontoValore / 100) : scontoValore)
     : 0;
-  const capRegoleEur = prezzoPieno * (input.scontoMaxPct / 100);
+  const capRegoleEur = prezzoBase * (input.scontoMaxPct / 100);
   const capMargineEur = costiIncompleti
     ? capRegoleEur
     : input.margineMinPct < 100
-      ? Math.max(0, prezzoPieno - costoNetto / (1 - input.margineMinPct / 100))
+      ? Math.max(0, prezzoBase - costoNetto / (1 - input.margineMinPct / 100))
       : 0;
   const scontoCapEur = Math.max(0, Math.min(capRegoleEur, capMargineEur));
-  const scontoApplicato = usaPrezzoManuale ? 0 : round2(Math.min(scontoRichiesto, scontoCapEur));
-  const scontoLimitato = usaPrezzoManuale ? false : scontoRichiesto > scontoApplicato + 0.005;
+  const scontoApplicato = round2(Math.min(scontoRichiesto, scontoCapEur));
+  const scontoLimitato = scontoRichiesto > scontoApplicato + 0.005;
 
-  const imponibile = usaPrezzoManuale ? round2(manuale) : round2(prezzoPieno - scontoApplicato);
+  const imponibile = round2(prezzoBase - scontoApplicato);
   const totale = round2(imponibile * (1 + input.ivaAliquota));
   const margineEur = costiIncompleti ? null : imponibile - costoNetto;
   const marginePct = margineEur != null && imponibile > 0 ? (margineEur / imponibile) * 100 : null;
@@ -130,6 +133,7 @@ export function calcolaPrezzoFv(input: InputPrezzoFv): PrezzoFv {
     costiIncompleti,
     righeSenzaCosto,
     usaPrezzoManuale,
+    prezzoBase,
     scontoRichiesto,
     scontoApplicato,
     scontoLimitato,

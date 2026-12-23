@@ -3,7 +3,7 @@ import {profiloFalda} from "./fvProfiloFalda.ts";
 /** Vista del fabbricato: con la mappa usa la geometria geografica del 3D e del PDF.
  * Gli schemi senza mappa mantengono quote e pendenze illustrative.
  */
-import { verticiModulo, limitiDisegno, pannelliDaRivedere, type DisegnoCommercialeFv, type PuntoFv } from "./fvDisegnoCommerciale.ts";
+import { verticiModulo, limitiDisegno, piantaCapovolta, pannelliDaRivedere, type DisegnoCommercialeFv, type PuntoFv } from "./fvDisegnoCommerciale.ts";
 import { geometriaTettoDocumento, svgTettoDocumento } from "./fvTettoDocumento.ts";
 export function svgVistaTetto(piano: DisegnoCommercialeFv, lato = 0, copertura?: CoperturaFv, industriale=!!piano.industriale) {
   if (piano.mappa) {
@@ -13,8 +13,8 @@ export function svgVistaTetto(piano: DisegnoCommercialeFv, lato = 0, copertura?:
   }
   const materiale=aspettoTettoFv(copertura ?? piano.schema3d?.copertura, !!piano.industriale);
   const profilo=profiloFalda(piano);
-  const b = limitiDisegno(piano), theta = lato * Math.PI / 2;
-  const rot = (p: PuntoFv) => { const x=p.x-b.x-b.w/2,y=(p.y-b.y-b.h/2)*profilo.coseno;return {x:x*Math.cos(theta)-y*Math.sin(theta),y:x*Math.sin(theta)+y*Math.cos(theta)}; };
+  const b = limitiDisegno(piano), theta = lato * Math.PI / 2, verso = piantaCapovolta(piano) ? -1 : 1;
+  const rot = (p: PuntoFv) => { const x=p.x-b.x-b.w/2,y=verso*(p.y-b.y-b.h/2)*profilo.coseno;return {x:x*Math.cos(theta)-y*Math.sin(theta),y:x*Math.sin(theta)+y*Math.cos(theta)}; };
   const quota = (p:PuntoFv) => profilo.quota(p.y);
   const proietta = (p:PuntoFv,z=quota(p)) => { const r=rot(p);return {x:(r.x-r.y)*.866,y:(r.x+r.y)*.5-z}; };
   const tutti=piano.falde.flatMap(f=>f.punti.flatMap(p=>[proietta(p),proietta(p,0)]));
@@ -31,7 +31,7 @@ export function svgVistaTetto(piano: DisegnoCommercialeFv, lato = 0, copertura?:
   }
   const esterni=[...bordo.values()].filter(e=>e.conteggio===1);
   const fronte=esterni.reduce<typeof esterni[number] | undefined>((best,e)=>
-    !best || e.a.y+e.b.y>best.a.y+best.b.y ? e : best, undefined);
+    !best || verso*(e.a.y+e.b.y)>verso*(best.a.y+best.b.y) ? e : best, undefined);
   const gronda=piano.schema3d?.altezza ?? 8;
   const livelli=Math.max(1,Math.min(8,Math.floor((gronda+.35)/3)));
   const pianoH=gronda/livelli;

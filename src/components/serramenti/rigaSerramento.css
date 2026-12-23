@@ -1,0 +1,108 @@
+/* La riga chiusa di «Composizione offerta»: vedi RigaSerramentoChiusa.tsx.
+   Decide lo spazio della riga, non quello dello schermo: col PDF aperto a lato la colonna si stringe. */
+
+.sr-riga-guscio { container: sr-riga / inline-size; }
+
+/* Poco spazio: una scheda. Nome e importo sopra, campi affiancati sotto, ognuno col suo nome. */
+.sr-riga {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 10px;
+}
+.sr-riga-titoli { display: none; }
+
+.sr-riga-apri {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.sr-riga-n {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 999px;
+  background: #ffedd5;
+  color: #c2410c;
+  font-size: 11px;
+  font-weight: 700;
+}
+.sr-riga-nome { display: block; font-size: 13px; font-weight: 600; line-height: 1.35; color: #0f172a; }
+.sr-riga-dettagli { display: block; margin-top: 1px; font-size: 11.5px; line-height: 1.4; color: #64748b; }
+.sr-riga-avvisi { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.sr-riga-avvisi:empty { display: none; }
+.sr-riga-freccia { width: 16px; height: 16px; flex: none; color: #94a3b8; }
+.sr-riga-apri:hover .sr-riga-nome { color: #c2410c; }
+.sr-riga-apri:hover .sr-riga-freccia { color: #c2410c; }
+
+.sr-riga-campi {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.sr-riga-etichetta { display: block; margin-bottom: 2px; font-size: 11px; line-height: 1.3; color: #64748b; white-space: nowrap; }
+/* «↺ listino € 1.008»: sotto un prezzo cambiato a mano. */
+.sr-riga-torna { display: flex; align-items: center; justify-content: flex-end; gap: 3px; width: 100%; margin-top: 3px; font-size: 10.5px; line-height: 1.25; color: #9a3412; text-align: right; cursor: pointer; }
+.sr-riga-torna svg { width: 10px; height: 10px; flex: none; }
+.sr-riga-torna:hover span { text-decoration: underline; }
+.sr-riga-importo { align-self: center; text-align: right; font-size: 13.5px; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+.sr-riga-azioni { display: flex; justify-content: flex-end; gap: 2px; }
+.sr-riga-corpo .sr-riga-campi { grid-template-columns: minmax(0, 1fr); }
+
+/* Le freccette del campo numero mangiano le cifre in una colonna stretta: su e giù da tastiera restano. */
+.sr-riga-numero { appearance: textfield; -moz-appearance: textfield; }
+.sr-riga-numero::-webkit-inner-spin-button,
+.sr-riga-numero::-webkit-outer-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
+
+/* Scheda: duplica ed elimina in fondo alla riga dei campi, l'importo resta accanto al nome. */
+@container sr-riga (max-width: 639px) {
+  .sr-riga-campi { grid-column: 1; }
+  .sr-riga-azioni { grid-column: 2; grid-row: 2; align-self: start; margin-top: 17px; }
+}
+
+/* Telefono: le misure e i pezzi affiancati; sotto il prezzo, il ritorno al listino e i due comandi. */
+@container sr-riga (max-width: 460px) {
+  .sr-riga-campi, .sr-riga-corpo .sr-riga-campi { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sr-riga-prezzo { grid-column: 1 / 3; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+  .sr-riga-prezzo .sr-riga-etichetta { grid-column: 1 / -1; }
+  .sr-riga-torna { justify-content: flex-start; min-height: 44px; margin-top: 0; font-size: 12px; text-align: left; }
+  .sr-riga-torna svg { width: 14px; height: 14px; }
+  .sr-riga-numero { height: 44px; font-size: 16px; }
+  .sr-riga-azioni { align-self: end; justify-self: end; align-items: center; height: 44px; margin-top: 0; gap: 0; }
+  .sr-riga-azioni button { width: 40px; height: 44px; }
+}
+
+/* C'è spazio: tutto su una riga, con le stesse colonne per titoli e voci. */
+@container sr-riga (min-width: 640px) {
+  .sr-riga {
+    grid-template-columns: minmax(0, 1fr) 76px 76px 54px 84px 84px 66px;
+    align-items: center;
+    padding: 6px 8px 6px 10px;
+  }
+  .sr-riga-campi { display: contents; }
+  .sr-riga-etichetta { display: none; }
+  .sr-riga-corpo .sr-riga-prezzo { grid-column: 5; }
+  /* Il listino sta sotto al campo senza spostarlo: i numeri della riga restano allineati. */
+  .sr-riga-prezzo { position: relative; }
+  .sr-riga-torna { position: absolute; top: 100%; right: 0; width: max-content; margin-top: 0; padding: 3px 0 5px 12px; white-space: nowrap; }
+  .sr-riga:has(.sr-riga-torna) { padding-bottom: 20px; }
+
+  .sr-riga-titoli {
+    display: grid;
+    padding-block: 0;
+    border-inline: 1px solid transparent;
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+  }
+  .sr-riga-titoli .sr-riga-apri { cursor: default; }
+  .sr-riga-titoli > :not(.sr-riga-apri) { text-align: right; font-size: 11px; font-weight: 600; color: #475569; white-space: nowrap; }
+}

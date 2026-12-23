@@ -115,3 +115,18 @@ export function mesiPrima(data: Date, n: number) {
   d.setUTCDate(Math.min(last, data.getUTCDate()));
   return d.toISOString();
 }
+// Tutti i mesi del periodo, anche quelli senza preventivi: un buco si deve vedere.
+export function mesiDelPeriodo(start: string, end: string) {
+  const mesi: string[] = [];
+  let [anno, mese] = start.slice(0, 7).split("-").map(Number);
+  while (mesi.length < 60) {
+    const chiave = anno + "-" + String(mese).padStart(2, "0");
+    if (chiave > end.slice(0, 7)) break;
+    mesi.push(chiave);
+    if (++mese > 12) {
+      mese = 1;
+      anno++;
+    }
+  }
+  return mesi;
+}

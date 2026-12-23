@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {type DisegnoCommercialeFv, type ModuloPosatoFv, posizioneModuloValida, normalizzaRotazioneModulo} from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
+import {type DisegnoCommercialeFv, type ModuloPosatoFv, posizioneModuloValida, normalizzaRotazioneModulo, piantaCapovolta} from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
 import {angoloBordo, provaRotazione} from "./geometriaRotazione";
 
 export function RotazionePosa({piano,modulo,salva,mostra}:{
@@ -24,10 +24,11 @@ export function RotazionePosa({piano,modulo,salva,mostra}:{
       <button type="button" aria-pressed={!gruppo} onClick={()=>{setGruppo(false);prova(0,false)}}>Singolo</button>
       {numero>1 && <button type="button" aria-pressed={gruppo} onClick={()=>{setGruppo(true);prova(0,true)}}>Falda · {numero}</button>}
       <output>{Number(normalizzaRotazioneModulo(base+delta).toFixed(1))}°</output>
+      <span title={piantaCapovolta(piano)?"I gradi crescono in senso antiorario":"I gradi crescono in senso orario"} aria-hidden>{piantaCapovolta(piano)?"↺":"↻"}</span>
     </div>
     <div>
       <button type="button" onClick={()=>prova(delta-1)}>−1°</button>
-      <input type="range" min="-180" max="179.9" step="0.1" aria-label="Regola angolo in pianta" value={delta} onChange={e=>prova(Number(e.target.value))}/>
+      <label>di <input type="number" min="-180" max="179.9" step="0.1" aria-label="Regola angolo in pianta" value={delta} onChange={e=>prova(Number(e.target.value))}/> °</label>
       <button type="button" onClick={()=>prova(delta+1)}>+1°</button>
       {falda && <button type="button" title="Usa il lato più lungo della falda" onClick={()=>prova(angoloBordo(falda)-base)}>Allinea al bordo</button>}
       <button type="button" onClick={()=>prova(-base)}>0°</button>
@@ -43,7 +44,7 @@ export function RotazionePosa({piano,modulo,salva,mostra}:{
         <button type="button" key={nome} aria-label={"Sposta gruppo verso "+nome} disabled={!!delta} onClick={()=>{
           const gruppo=piano.pannelli.filter(p=>p.faldaId===modulo.faldaId);
           if(gruppo.some(p=>p.supporto)){setErrore("Sposta i moduli con supporti dalla configurazione industriale.");return;}
-          const proposta={...piano,pannelli:piano.pannelli.map(p=>p.faldaId!==modulo.faldaId?p:{...p,x:p.x+x*.05,y:p.y+y*.05})};
+          const proposta={...piano,pannelli:piano.pannelli.map(p=>p.faldaId!==modulo.faldaId?p:{...p,x:p.x+x*.05,y:p.y+(piantaCapovolta(piano)?-y:y)*.05})};
           if(proposta.pannelli.some(p=>p.faldaId===modulo.faldaId&&!posizioneModuloValida(proposta,p))){
             setErrore("Spostamento non disponibile. Controlla bordi e ostacoli.");return;
           }

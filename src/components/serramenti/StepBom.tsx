@@ -74,8 +74,11 @@ import {
   CODICE_ASSE_COLORE, MISURA_DI_CONFRONTO_MM, PREZZO_DI_CONFRONTO, cambiaLato, fasceDeiLati, leggiColori, sceltaPerIlPrezzo, type LatoColore,
 } from "@/lib/serramenti/coloriDentroFuori";
 import { Checkbox } from "@/components/ui/checkbox";
-import { misuraDaTesto, quantitaDaTesto } from "@/lib/serramenti/righePreventivo";
+import { misuraDaTesto, prezzoDaTesto, quantitaDaTesto } from "@/lib/serramenti/righePreventivo";
+import { arrotondaPrezzo, cambiaLeScelte, haPrezzoAMano, scelteDellaRiga, segnaPrezzoAMano, toccaLaFornitura } from "@/lib/serramenti/prezzoAManoRiga";
 import { ATTESA_MISURA_MS, CampoNumeroVivo } from "@/components/serramenti/CampoNumeroVivo";
+import { TornaAlListino } from "@/components/serramenti/TornaAlListino";
+import { IntestazioneRigheSerramenti, RigaSerramentoChiusa } from "@/components/serramenti/RigaSerramentoChiusa";
 import { salvaPoiSincronizza } from "@/lib/serramenti/salvataggioSequenziale";
 import { preferenzeDaRiga } from "@/lib/serramenti/pickerListino";
 import { conAssiVisibili, normalizzaSelezione, codiciVisibili } from "@/lib/serramenti/assiCondizionati";
@@ -351,12 +354,7 @@ export function StepBom({ progettoId, detail, modelId }: Props) {
   const onPatch = (id: string, patch: Partial<SrSerramentoRow>) => {
     // Ricalcola prezzo totale e m² se cambia qty/misure/prezzo unitario
     const orig = serramenti.find((s) => s.id === id);
-    if (orig?.fornitura_listino && (
-      (patch.larghezza_mm !== undefined && patch.larghezza_mm !== orig.larghezza_mm)
-      || (patch.altezza_mm !== undefined && patch.altezza_mm !== orig.altezza_mm)
-      || patch.valori_assi !== undefined || patch.scelte_assi !== undefined
-      || patch.disegno_config !== undefined || patch.colore_interno !== undefined || patch.colore_esterno !== undefined
-    )) {
+    if (orig?.fornitura_listino && toccaLaFornitura(orig, patch)) {
       toast.error(tr("La posizione è legata a un listino fornitore. Per cambiare misure o varianti, aggiungi una nuova posizione dal listino."));
       return;
     }
@@ -381,7 +379,7 @@ export function StepBom({ progettoId, detail, modelId }: Props) {
       }
     }
     // Cambiando le scelte (apertura, colore, vetro…) il disegno congelato si aggiorna con loro.
-    if (orig && orig.family_id && !orig.disegno_config?.nessuno && (patch.valori_assi !== undefined || patch.scelte_assi !== undefined || patch.colore_interno !== undefined || patch.colore_esterno !== undefined)) {
+    if (orig && orig.family_id && !orig.disegno_config?.nessuno && ((patch.valori_assi !== undefined && cambiaLeScelte(orig.valori_assi, patch.valori_assi)) || patch.scelte_assi !== undefined || patch.colore_interno !== undefined || patch.colore_esterno !== undefined)) {
       const dopo = { ...orig, ...patch };
       // Serve il prodotto CON gli assi: `familiesById` è la scheda breve (senza assi né tipo di disegno) e non bastava,
       // così il disegno congelato restava quello di quando la riga era stata aggiunta.
@@ -472,6 +470,7 @@ export function StepBom({ progettoId, detail, modelId }: Props) {
             />
             {complementi.barraTutte && <ComplementiSuTutteLeFinestre {...complementi.barraTutte} />}
             <div className="space-y-2 mb-3">
+              <IntestazioneRigheSerramenti />
               {serramenti.map((s, idx) => {
               const family = s.family_id ? familiesById.get(s.family_id) : undefined;
               // Post-refactor 20270513200000: usa macrocategoria_id diretto,
@@ -503,6 +502,7 @@ export function StepBom({ progettoId, detail, modelId }: Props) {
                   richiestaBulkColore={richiestaBulkColore}
                   richiestaBulkPosa={richiestaBulkPosa}
                   testoComplementi={complementi.riepilogo(s.id)}
+                  importoComplementi={complementi.importo(s.id)}
                   complementi={bloccoComplementi ? <ComplementiFinestra {...bloccoComplementi} /> : null}
                 />
               );
@@ -976,7 +976,7 @@ export function BulkAssiActions({
 export function SerramentoRow({
   serramento: s, index, expanded, onToggle, onPatch, onDuplicate, onDelete,
   family, macroId, macroNome, tariffePrezzi, supplierLineMap, richiestaBulk, richiestaBulkColore, richiestaBulkPosa,
-  testoComplementi, complementi,
+  testoComplementi, importoComplementi, complementi,
 }: {
   serramento: SrSerramentoRow;
   index: number;
@@ -1003,6 +1003,8 @@ export function SerramentoRow({
   richiestaBulkPosa: RichiestaBulkPosa | null;
   /** «Tapparella · Zanzariera»: cosa ha la finestra, visibile anche a box chiuso. */
   testoComplementi?: string;
+  /** Il loro totale: l'importo della riga è della sola finestra. */
+  importoComplementi?: number;
   /** Il blocco dei complementi, in fondo al box aperto. */
   complementi?: ReactNode;
 }) {
@@ -1044,6 +1046,10 @@ export function SerramentoRow({
   // ListinoPickerDialog (src/lib/serramenti/pricing.ts), che ne aveva bisogno
   // per non bloccare "Aggiungi al preventivo" su questi stessi prodotti.
   const isListinoManualPrice = listinoSenzaPrezzoDiVendita(family);
+  // Il listino un prezzo ce l'ha, ma su questo preventivo ne è stato scritto un altro.
+  const prezzoAMano = isFromListino && !isListinoManualPrice && haPrezzoAMano(s);
+  // Il prezzo lo ha deciso il commerciale: misure, varianti, posa e quantità non lo toccano.
+  const prezzoFermo = isListinoManualPrice || prezzoAMano;
   // Riga dove il prezzo lo scrive l'utente e non c'è ancora (un omaggio a zero è voluto, non mancante).
   const prezzoDaScrivere = (isListinoManualPrice || !family) && !Number(s.prezzo_unitario) && !/OMAGGIO/.test(s.note ?? "");
 
@@ -1126,7 +1132,7 @@ export function SerramentoRow({
     // prima restava la sola posa (una finestra a 90 €).
     if ((family.modalita_prezzo_base === "griglia" || family.modalita_prezzo_base === "mq") && (!L || !H)) return null;
     const Qsafe = Q || 1;
-    const sels = selections ?? (s.valori_assi ?? {}) as Record<string, string>;
+    const sels = scelteDellaRiga(selections ?? s.valori_assi);
     if (catalogoNonValido) return null;
     if (asseColore && catalogoColori) {
       const stato = verificaColori(asseColore, leggiColori(asseColore, { valori_assi: sels }), catalogoColori);
@@ -1226,7 +1232,7 @@ export function SerramentoRow({
       onPatch(patch);
       return;
     }
-    if (isListinoManualPrice) {
+    if (prezzoFermo) {
       onPatch(patch);
       return;
     }
@@ -1274,7 +1280,7 @@ export function SerramentoRow({
     }
     // Prezzo manuale («misura libera»): la scelta si salva e il prezzo resta
     // quello del commerciale. Prima lo sostituiva il prezzo base del listino.
-    if (isListinoManualPrice) {
+    if (prezzoFermo) {
       onPatch({ valori_assi: nextSelections, scelte_assi: nextScelte });
       return;
     }
@@ -1342,7 +1348,7 @@ export function SerramentoRow({
     const testi = testiColoriCatalogo(asseColore, nuovi, catalogoColori);
     const scelte = { valori_assi: { ...ordinate.valori, ...snapshotColori(nuovi, testi) }, scelte_assi: ordinate.voci, colore_interno: testi.interno, colore_esterno: testi.esterno };
     // Prezzo manuale («misura libera»): la scelta si salva e il prezzo resta quello del commerciale.
-    if (isListinoManualPrice) {
+    if (prezzoFermo) {
       onPatch(scelte);
       return;
     }
@@ -1418,14 +1424,14 @@ export function SerramentoRow({
     const H = s.altezza_mm ?? null;
     const Q = s.quantita ?? 1;
     // Col prezzo manuale la posa è un'informazione: il prezzo non si tocca.
-    const nuovoPrezzo = isListinoManualPrice ? null : ricalcolaPrezzoUnitario(L, H, Q, undefined, escludi);
+    const nuovoPrezzo = prezzoFermo ? null : ricalcolaPrezzoUnitario(L, H, Q, undefined, escludi);
     if (isFromListino && nuovoPrezzo != null && Number.isFinite(nuovoPrezzo)) {
       onPatch({
         posa_esclusa: escludi,
         prezzo_unitario: Number(nuovoPrezzo.toFixed(2)),
       });
     } else {
-      if (isFromListino && !isListinoManualPrice && datiInArrivo) {
+      if (isFromListino && !prezzoFermo && datiInArrivo) {
         ricalcoloInSospeso.current = {
           L,
           H,
@@ -1457,6 +1463,7 @@ export function SerramentoRow({
     const attesa = ricalcoloInSospeso.current;
     if (!attesa || datiInArrivo) return;
     ricalcoloInSospeso.current = null;
+    if (prezzoFermo) return; // nel frattempo il prezzo è stato scritto a mano
     const nuovo = ricalcolaPrezzoUnitario(
       s.larghezza_mm ?? null,
       s.altezza_mm ?? null,
@@ -1515,6 +1522,143 @@ export function SerramentoRow({
       : (s.colore_interno ?? s.colore_esterno),
   ].filter(Boolean).join(" · ");
 
+  /** Il prezzo scritto dal commerciale; un importo a corpo è sempre un pezzo solo. */
+  const salvaPrezzo = (scritto: number | null) => {
+    if (!isFromListino || isListinoManualPrice) {
+      onPatch(isManualCorpo ? { prezzo_unitario: scritto, quantita: 1 } : { prezzo_unitario: scritto });
+      return;
+    }
+    if (scritto === null) return;
+    const prezzo = arrotondaPrezzo(scritto);
+    ricalcoloInSospeso.current = null;
+    // Riscritto uguale a quello del listino: torna a seguirlo.
+    onPatch({ prezzo_unitario: prezzo, valori_assi: segnaPrezzoAMano(s.valori_assi, prezzo === prezzoDelListino() ? null : prezzo) });
+  };
+  /** Il prezzo del listino con le misure e le scelte di adesso; `null` se non si calcola (misure fuori listino, dati in arrivo). */
+  const prezzoDelListino = () => {
+    const calcolato = ricalcolaPrezzoUnitario(s.larghezza_mm ?? null, s.altezza_mm ?? null, s.quantita ?? 1);
+    return calcolato != null && Number.isFinite(calcolato) ? arrotondaPrezzo(calcolato) : null;
+  };
+  const daListino = prezzoAMano ? prezzoDelListino() : null;
+  const campoPrezzo = {
+    valore: prezzoDaScrivere || s.prezzo_unitario == null ? null : arrotondaPrezzo(Number(s.prezzo_unitario)),
+    // Una voce col suo prezzo di listino non resta senza prezzo: il campo svuotato riprende quello di prima.
+    daTesto: (testo: string) => {
+      const scritto = prezzoDaTesto(testo);
+      return scritto === null && isFromListino && !isListinoManualPrice ? undefined : scritto;
+    },
+    onCambia: salvaPrezzo,
+  };
+  const tornaAlListino = daListino == null ? undefined : {
+    importo: formatEuro(daListino),
+    onClick: () => onPatch({ prezzo_unitario: daListino, valori_assi: segnaPrezzoAMano(s.valori_assi, null) }),
+  };
+  const etichettaPrezzo = isManualCorpo ? tr("Importo vendita totale (€)") : isListinoManualPrice ? tr("Prezzo vendita (€)") : tr("Prezzo unitario (€)");
+
+  // Omaggio: solo il prefisso esatto «🎁 OMAGGIO» scritto da ManualAddDialog, una nota libera con la stessa parola non conta.
+  const etichettaImporto = s.note?.startsWith("🎁 OMAGGIO") && (s.prezzo_totale ?? 0) === 0 ? (
+    <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-100 border border-emerald-200 rounded px-1.5 py-0.5 inline-flex items-center gap-1">
+      {tr("🎁 Omaggio")}
+    </span>
+  ) : s.prezzo_totale ? null : (
+    <span className="text-[10px] font-semibold text-amber-700 bg-amber-100 border border-amber-200 rounded px-1.5 py-0.5">
+      {tr("Prezzo da impostare")}
+    </span>
+  );
+  const avvisi = (
+    <>
+      {/* Misure che la griglia non produce: senza, il prezzo restava fermo e non si capiva perché. */}
+      {priceCheck?.fuoriRange && (
+        <span
+          className="text-[9px] font-semibold text-rose-700 bg-rose-100 border border-rose-300 rounded px-1.5 py-0.5 inline-flex items-center gap-1"
+          title={priceCheck.note ?? tr("Misure non in griglia listino")}
+        >
+          {tr("⚠ MISURE FUORI STANDARD")}
+        </span>
+      )}
+      {(priceCheck?.requiresSupplierLine || priceCheck?.missingSupplierLinePricing) && (
+        <span
+          className="text-[9px] font-semibold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5 inline-flex items-center gap-1"
+          title={priceCheck.note ?? tr("Linea fornitore richiesta per il ricalcolo")}
+        >
+          {tr("⚠ LINEA FORNITORE")}
+        </span>
+      )}
+      {/* La posa tolta si vede prima della firma: il cliente capisce che non è inclusa per questo articolo. */}
+      {s.posa_esclusa && hasPosaConfigured && (
+        <span className="text-[9px] font-semibold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5 inline-flex items-center gap-1">
+          {tr("⊘ Solo fornitura (no posa)")}
+        </span>
+      )}
+    </>
+  );
+  // Duplica ed elimina, sempre visibili.
+  const azioni = (
+    <>
+      <Button
+        size="icon" variant="ghost"
+        onClick={onDuplicate}
+        // tap-compact: da telefono i due bottoni a 44px stringevano il nome della finestra.
+        className="tap-compact h-8 w-8"
+        title={tr("Duplica posizione")}
+      >
+        <Copy className="h-4 w-4 text-slate-500" />
+      </Button>
+      <Button
+        size="icon" variant="ghost"
+        onClick={onDelete}
+        className="tap-compact h-8 w-8"
+        title={tr("Elimina posizione")}
+      >
+        <Trash2 className="h-4 w-4 text-rose-600" />
+      </Button>
+    </>
+  );
+
+  if (!expanded) {
+    return (
+      <Card className="border-orange-100 hover:border-orange-200">
+        <RigaSerramentoChiusa
+          numero={index + 1}
+          // La riga si riconosce dal suo disegno: aperta, il disegno grande è già nel dettaglio.
+          miniatura={anteprimaDisegno && <MiniaturaDisegnoRiga disegno={anteprimaDisegno} className="h-10 w-10 shrink-0 rounded border border-slate-200 bg-white" />}
+          nome={
+            <>
+              {tipoLabel}
+              {matLabel && <span className="text-muted-foreground font-normal"> · {matLabel}</span>}
+              {s.serie && <span className="text-muted-foreground font-normal"> · {s.serie}</span>}
+            </>
+          }
+          dettagli={
+            <>
+              {s.ambiente && <span className="font-medium text-slate-700">{s.ambiente}</span>}
+              {[s.ambiente ? null : macroNome, mq > 0 && !isManualCorpo ? `${formatNumero(mq, 2)} m²` : null, sintesiScelte || null,
+                // Solo dove le misure non cambiano il prezzo.
+                !s.fornitura_listino && modalitaPrezzo === "pz" ? tr("a pezzo") : null]
+                .filter(Boolean)
+                .map((testo, i) => <span key={String(testo)}>{i > 0 || s.ambiente ? " · " : ""}{testo}</span>)}
+              {testoComplementi && <span className="font-medium text-orange-800"> · {tr("con {squadra}", { squadra: testoComplementi })}{importoComplementi ? ` + ${formatEuro(importoComplementi)}` : ""}</span>}
+            </>
+          }
+          avvisi={avvisi}
+          onApri={onToggle}
+          larghezza={s.larghezza_mm ?? null}
+          altezza={s.altezza_mm ?? null}
+          quantita={s.quantita}
+          onLarghezza={(mm) => handleMisurePatch({ larghezza_mm: mm })}
+          onAltezza={(mm) => handleMisurePatch({ altezza_mm: mm })}
+          onQuantita={(pezzi) => handleMisurePatch({ quantita: pezzi })}
+          misureFerme={!!s.fornitura_listino}
+          aCorpo={isManualCorpo}
+          prezzo={{ ...campoPrezzo, etichetta: etichettaPrezzo, manca: prezzoDaScrivere, aMano: prezzoAMano, tornaAlListino }}
+          // Dove il prezzo si scrive nella riga, il campo giallo dice già che manca.
+          importo={prezzoDaScrivere ? "—" : etichettaImporto ?? formatEuro(s.prezzo_totale)}
+          azioni={azioni}
+        />
+      </Card>
+    );
+  }
+
   return (
     <Card className="border-orange-100">
       <CardHeader className="p-3 hover:bg-orange-50/30">
@@ -1528,10 +1672,6 @@ export function SerramentoRow({
             <span className="h-6 w-6 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center text-[11px] font-bold shrink-0">
               {index + 1}
             </span>
-            {/* Chiusa, la riga si riconosce dal suo disegno: aperta, il disegno grande è già sotto. */}
-            {!expanded && anteprimaDisegno && (
-              <MiniaturaDisegnoRiga disegno={anteprimaDisegno} className="-my-1 h-11 w-11 shrink-0 rounded border border-slate-200 bg-white" />
-            )}
             <span className="min-w-[190px] flex-1 max-md:min-w-0 max-md:basis-[calc(100%-2rem)] max-md:text-[13px] max-md:leading-snug">
               {/* Breadcrumb: Macrocategoria > Articolo. La macro viene
                   visualizzata in stile pillola/uppercase per gerarchia. */}
@@ -1562,79 +1702,32 @@ export function SerramentoRow({
                 {formatNumero(mq, 2)} m²
               </span>
             )}
-            {/* Distingue 3 stati di prezzo nell'header riga:
-                  1. Omaggio: prezzo=0 + nota OMAGGIO -> badge verde
-                  2. Prezzo OK (>0): mostra cifra arancione
-                  3. Prezzo mancante (off-listino non valorizzato):
-                     warning ambra "Prezzo da impostare" */}
-            {/* Detection omaggio STRETTA: confronto su prefisso esatto
-                "🎁 OMAGGIO" salvato da ManualAddDialog. Prima usavamo
-                `includes` -> falsi positivi su note libere con emoji 🎁
-                o parola "OMAGGIO" inserita dall'utente per altro motivo. */}
-            {s.note?.startsWith("🎁 OMAGGIO") && (s.prezzo_totale ?? 0) === 0 ? (
-              <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-100 border border-emerald-200 rounded px-1.5 py-0.5 inline-flex items-center gap-1">
-                {tr("🎁 Omaggio")}
-              </span>
-            ) : s.prezzo_totale ? (
-              <span className="font-semibold text-orange-600 tabular-nums">{formatEuro(s.prezzo_totale)}</span>
-            ) : (
-              <span className="text-[10px] font-semibold text-amber-700 bg-amber-100 border border-amber-200 rounded px-1.5 py-0.5">
-                {tr("Prezzo da impostare")}
-              </span>
-            )}
+            {etichettaImporto ?? <span className="font-semibold text-orange-600 tabular-nums">{formatEuro(s.prezzo_totale)}</span>}
             {/* Badge modalita' prezzo: spiega all'utente quando il prezzo
                 cambia (a m² / da griglia) e quando NO (a pezzo / a corpo).
                 Senza, modificare L/H su un articolo "a pezzo" sembrava
                 un bug ("ho cambiato la larghezza ma il prezzo non cambia"). */}
-            {isListinoManualPrice && (
+            {prezzoFermo && (
               <span className="text-[9px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5 max-md:hidden">
                 {tr("prezzo manuale")}
               </span>
             )}
-            {!isListinoManualPrice && modalitaPrezzo === "pz" && (
+            {!prezzoFermo && modalitaPrezzo === "pz" && (
               <span className="text-[9px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5 max-md:hidden">
                 {tr("a pezzo (prezzo fisso)")}
               </span>
             )}
-            {!isListinoManualPrice && modalitaPrezzo === "mq" && (
+            {!prezzoFermo && modalitaPrezzo === "mq" && (
               <span className="text-[9px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 max-md:hidden">
                 a m²
               </span>
             )}
-            {!isListinoManualPrice && modalitaPrezzo === "griglia" && (
+            {!prezzoFermo && modalitaPrezzo === "griglia" && (
               <span className="text-[9px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 max-md:hidden">
                 {tr("da griglia")}
               </span>
             )}
-            {/* MISURE FUORI STANDARD: blocco visivo se la combinazione L×H
-                inserita non rientra nel range producibile dalla griglia.
-                Senza questo badge l'utente vedeva il prezzo crollare a 0
-                senza capirne il motivo. */}
-            {priceCheck?.fuoriRange && (
-              <span
-                className="text-[9px] font-semibold text-rose-700 bg-rose-100 border border-rose-300 rounded px-1.5 py-0.5 inline-flex items-center gap-1"
-                title={priceCheck.note ?? tr("Misure non in griglia listino")}
-              >
-                {tr("⚠ MISURE FUORI STANDARD")}
-              </span>
-            )}
-            {(priceCheck?.requiresSupplierLine || priceCheck?.missingSupplierLinePricing) && (
-              <span
-                className="text-[9px] font-semibold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5 inline-flex items-center gap-1"
-                title={priceCheck.note ?? tr("Linea fornitore richiesta per il ricalcolo")}
-              >
-                {tr("⚠ LINEA FORNITORE")}
-              </span>
-            )}
-            {/* BADGE "SOLO FORNITURA" — visibile quando il commerciale ha
-                escluso la manodopera per questa riga. Evita confusione in
-                fase di firma: il cliente capisce a colpo d'occhio che la
-                posa NON e' inclusa nel preventivo per questo articolo. */}
-            {s.posa_esclusa && hasPosaConfigured && (
-              <span className="text-[9px] font-semibold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5 inline-flex items-center gap-1">
-                {tr("⊘ Solo fornitura (no posa)")}
-              </span>
-            )}
+            {avvisi}
             {modalitaPrezzo === "misura_libera" && (
               <span className="text-[9px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5 max-md:hidden">
                 {tr("a corpo")}
@@ -1646,33 +1739,13 @@ export function SerramentoRow({
               </span>
             )}
             {testoComplementi && (
-              <span className="text-[10px] font-medium text-orange-800 bg-orange-50 border border-orange-200 rounded px-1.5 py-0.5">{tr("con {squadra}", { squadra: String(testoComplementi ?? "") })}</span>
+              <span className="text-[10px] font-medium text-orange-800 bg-orange-50 border border-orange-200 rounded px-1.5 py-0.5">{tr("con {squadra}", { squadra: testoComplementi })}</span>
             )}
           </button>
 
-          {/* Azioni rapide: duplica + elimina sempre visibili (no toggle) */}
-          <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-            <Button
-              size="icon" variant="ghost"
-              onClick={onDuplicate}
-              // tap-compact: da telefono i due bottoni a 44px stringevano il nome della finestra.
-              className="tap-compact h-8 w-8"
-              title={tr("Duplica posizione")}
-            >
-              <Copy className="h-4 w-4 text-slate-500" />
-            </Button>
-            <Button
-              size="icon" variant="ghost"
-              onClick={onDelete}
-              className="tap-compact h-8 w-8"
-              title={tr("Elimina posizione")}
-            >
-              <Trash2 className="h-4 w-4 text-rose-600" />
-            </Button>
-          </div>
+          <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>{azioni}</div>
         </CardTitle>
       </CardHeader>
-      {expanded && (
         <CardContent ref={riquadroRef} className={"grid gap-3 border-t p-3 pt-3 sm:gap-2 " + (anteprimaDisegno && riquadroLargo ? "grid-cols-[168px_minmax(0,1fr)]" : "grid-cols-12")}>
           {/* A sinistra la composizione della riga (misure → variabili → colori); a destra, piccolo e fermo, il disegno. */}
           <div className={"col-span-12 grid grid-cols-12 gap-3 sm:gap-2" + (anteprimaDisegno && riquadroLargo ? " !col-span-1" : "")}>
@@ -1778,6 +1851,7 @@ export function SerramentoRow({
                             colori={colori}
                             guidaId={(s.valori_assi ?? {})[CODICE_ASSE_COLORE]}
                             piuCaraId={fasciaPiuCara}
+                            prezzoFermo={prezzoFermo}
                             formato="riga"
                             mostraStandard
                             onChange={handleColorePatch}
@@ -1993,58 +2067,31 @@ export function SerramentoRow({
           )}
           <div className={"order-1 " + (isManualCorpo ? "col-span-12 md:col-span-6" : "col-span-12 md:col-span-4")}>
             <Label className="flex h-5 items-center justify-between gap-1 whitespace-nowrap text-xs">
-              <span>
-                {isManualCorpo
-                  ? tr("Importo vendita totale (€)")
-                  : isListinoManualPrice
-                    ? tr("Prezzo vendita (€)")
-                    : tr("Prezzo unitario (€)")}
-              </span>
-              {isFromListino && !isListinoManualPrice && (
+              <span>{etichettaPrezzo}</span>
+              {isFromListino && !prezzoFermo && (
                 <Badge variant="outline" className="text-[10px] h-4 px-1 border-orange-200 bg-orange-50 text-orange-600">
                   {tr("da listino · auto")}
                 </Badge>
               )}
-              {isListinoManualPrice && (
+              {prezzoFermo && (
                 <Badge variant="outline" className="text-[10px] h-4 px-1 border-indigo-200 bg-indigo-50 text-indigo-700">
                   {tr("manuale")}
                 </Badge>
               )}
             </Label>
-            {/* Prezzo unitario:
-                - off-listino / a corpo: editabile sul singolo preventivo
-                - listino automatico: read-only e ricalcolato da L/A/Q
-                - listino misura_libera: editabile per preventivi senza prezzo
-                  tabellare, ma sempre collegato alla scheda listino. */}
-            <Input
-              type="number"
+            {/* Il prezzo si scrive sempre sul preventivo. Quello del listino segue L/A/Q finché nessuno lo cambia: poi resta
+                quello scritto, con accanto il modo di tornare al listino. */}
+            <CampoNumeroVivo
               step="0.01"
-              key={`P-${s.id}-${s.prezzo_unitario ?? ""}`}
-              // Prezzo manuale ancora da scrivere: campo vuoto ed evidenziato, non uno «0» che sembra un prezzo.
-              defaultValue={prezzoDaScrivere ? "" : s.prezzo_unitario ?? ""}
+              inputMode="decimal"
+              // Prezzo ancora da scrivere: campo vuoto ed evidenziato, non uno «0» che sembra un prezzo.
               placeholder={prezzoDaScrivere ? tr("es. 850") : undefined}
-              aria-label={isManualCorpo ? tr("Importo vendita totale (€)") : isListinoManualPrice ? tr("Prezzo vendita (€)") : tr("Prezzo unitario (€)")}
-              onBlur={(e) => {
-                if (isFromListino && !isListinoManualPrice) return; // read-only per listino automatico
-                if (!e.target.value && !Number(s.prezzo_unitario)) return; // vuoto era, vuoto resta
-                const nextPrice = e.target.value ? Number(e.target.value) : null;
-                if (isManualCorpo) {
-                  onPatch({ prezzo_unitario: nextPrice, quantita: 1 });
-                  return;
-                }
-                onPatch({ prezzo_unitario: nextPrice });
-              }}
-              readOnly={isFromListino && !isListinoManualPrice}
-              tabIndex={isFromListino && !isListinoManualPrice ? -1 : undefined}
-              className={
-                "h-9 text-xs " +
-                (isFromListino && !isListinoManualPrice ? "bg-slate-50 cursor-not-allowed text-slate-700" : "") +
-                (prezzoDaScrivere ? " border-amber-400 bg-amber-50/60 placeholder:text-amber-700/70" : "")
-              }
-              title={isFromListino && !isListinoManualPrice
-                ? tr("Calcolato automaticamente dalla griglia del listino in base a larghezza/altezza/quantita'.")
-                : ""}
+              aria-label={etichettaPrezzo}
+              attesaMs={ATTESA_MISURA_MS}
+              {...campoPrezzo}
+              className={"h-9 text-xs" + (prezzoDaScrivere ? " border-amber-400 bg-amber-50/60 placeholder:text-amber-700/70" : "")}
             />
+            {tornaAlListino && <TornaAlListino {...tornaAlListino} />}
             {prezzoDaScrivere ? (
               <p className="mt-1 text-[10px] font-medium text-amber-800">{tr("Manca il prezzo: scrivilo qui.")}</p>
             ) : !isManualCorpo && Number(s.prezzo_unitario) > 0 && Number(s.quantita) > 1 ? (
@@ -2127,7 +2174,6 @@ export function SerramentoRow({
             </aside>
           )}
         </CardContent>
-      )}
     </Card>
   );
 }

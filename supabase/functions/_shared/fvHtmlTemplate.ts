@@ -1,4 +1,5 @@
 import {unitaFv} from "./fvListino.ts";
+import { fontePvgis } from "./fvMappa.ts";
 import { misureLogoFv } from "./fvLogoPdf.ts";
 import { statoMisureFv } from "./fvVerificaMisure.ts";
 import { STILE_STAMPA_PAGINE_FV } from "./fvStampaPagina.ts";
@@ -65,7 +66,6 @@ import { normalizzaHex, fondoPerTestoBianco, scurisci, schiarisci, testoSuChiaro
 import {
   svgProducibilitaMensile,
   svgCosti20Anni,
-  svgForbice,
   svgVistaSatellitareMock,
   svgVistaLayoutReale,
   svgProdottoIcona,
@@ -985,12 +985,12 @@ function renderPdfActionBar(d: FvPdfTemplateData): string {
   </div>`;
 }
 
-function roofSourceLabel(source: string | null | undefined): string {
+function roofSourceLabel(source: string | null | undefined, qualita?: string | null): string {
   switch (source) {
     case "solar_api":
       return "Google Solar API";
     case "pvgis":
-      return "PVGIS";
+      return fontePvgis(qualita);
     case "manuale":
       return "dato manuale";
     default:
@@ -1021,7 +1021,7 @@ function hasEstimatedRoofData(d: FvPdfTemplateData): boolean {
 }
 
 function renderRoofSourcePanel(d: FvPdfTemplateData): string {
-  const source = roofSourceLabel(d.progetto.fonte_dati_tetto);
+  const source = roofSourceLabel(d.progetto.fonte_dati_tetto, d.progetto.qualita_dati_tetto);
   const quality = roofQualityLabel(d.progetto.qualita_dati_tetto);
   // Con PVGIS non c'è un'immagine del tetto né una qualità del rilievo: prima le due
   // caselle dicevano «non indicata», in 14 preventivi su 38. Si scrive cosa c'è.
@@ -1322,8 +1322,8 @@ function gruppiInclusi(d: FvPdfTemplateData): string[][] {
   const conGaranzia = (testo: string, anni: number | null | undefined) =>
     anni && anni > 0 ? `${testo} · garanzia ${anni} anni` : testo;
   if (pannello) inclusi.push(conGaranzia([`${pannello.quantita} pannelli`, nomeProdotto(pannello)].filter(Boolean).join(" "), pannello.garanzia_anni));
-  if (inverter) inclusi.push(conGaranzia(["Inverter", nomeProdotto(inverter)].filter(Boolean).join(" "), inverter.garanzia_anni));
-  if (accumulo) inclusi.push(conGaranzia(`${["Accumulo", nomeProdotto(accumulo)].filter(Boolean).join(" ")} (${fmtNum(accumulo.capacita_kwh ?? d.progetto.capacita_accumulo_kwh, 1)} kWh)`, accumulo.garanzia_anni));
+  if (inverter) inclusi.push(conGaranzia([inverter.quantita > 1 ? `${inverter.quantita} × Inverter` : "Inverter", nomeProdotto(inverter)].filter(Boolean).join(" "), inverter.garanzia_anni));
+  if (accumulo) inclusi.push(conGaranzia(`${[accumulo.quantita > 1 ? `${accumulo.quantita} × Accumulo` : "Accumulo", nomeProdotto(accumulo)].filter(Boolean).join(" ")} (${accumulo.quantita > 1 ? `${fmtNum(accumulo.capacita_kwh ?? d.progetto.capacita_accumulo_kwh / accumulo.quantita, 1)} kWh ciascuno` : `${fmtNum(accumulo.capacita_kwh ?? d.progetto.capacita_accumulo_kwh, 1)} kWh`})`, accumulo.garanzia_anni));
   for (const c of d.componenti) {
     if (c === pannello || c === inverter || c === accumulo) continue;
     const testo = plainText(c.descrizione) || nomeProdotto(c);
@@ -1405,7 +1405,7 @@ function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number, in
           return `${h3}
           <table style="width:100%;border-collapse:collapse;font-size:10pt;">
             <tbody>
-              ${mp.anticipo_eur > 0 ? r2(`Anticipo alla firma (${fmtNum(mp.anticipo_pct, 0)}%)`, fmtEur(mp.anticipo_eur, 2)) : r2("Anticipo alla firma", "Nessun anticipo")}
+              ${mp.anticipo_eur > 0 ? r2(`Anticipo alla firma (${percentuale(mp.anticipo_pct)}%)`, fmtEur(mp.anticipo_eur, 2)) : r2("Anticipo alla firma", "Nessun anticipo")}
               ${r2(`Importo finanziato${mp.tasso_zero ? " · tasso zero" : ""}`, fmtEur(mp.finanziato_eur, 2))}
               ${r2(`Rata mensile · ${mp.durata_mesi} rate`, `${fmtRata(mp.rata_mensile)}/mese`, true)}
             </tbody>
@@ -1438,7 +1438,7 @@ function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number, in
         const rows = mp.tranche.map((t) => `
           <tr style="border-bottom:1px solid #F1F5F9;">
             <td style="padding:1.8mm 0;color:#1E293B;">${escHtml(t.label)}</td>
-            <td style="padding:1.8mm 0;text-align:center;color:#64748B;">${fmtNum(t.pct, 0)}%</td>
+            <td style="padding:1.8mm 0;text-align:center;color:#64748B;">${percentuale(t.pct)}%</td>
             <td style="padding:1.8mm 0;text-align:right;font-weight:600;color:#1E3A5F;">${fmtEur(t.importo_eur, 2)}</td>
           </tr>`).join("");
         return `${h3}
@@ -1451,7 +1451,7 @@ function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number, in
           <tbody>${rows}</tbody>
           <tfoot><tr style="border-top:2px solid #1E3A5F;font-weight:700;">
             <td style="padding:1.8mm 0;color:#1E3A5F;">${isFvLocalIntervention(d.template) ? "Totale proposta" : "Totale chiavi in mano"}</td>
-            <td style="padding:1.8mm 0;text-align:center;color:#1E3A5F;">${fmtNum(sumPct, 0)}%</td>
+            <td style="padding:1.8mm 0;text-align:center;color:#1E3A5F;">${percentuale(sumPct)}%</td>
             <td style="padding:1.8mm 0;text-align:right;color:#1E3A5F;">${fmtEur(sumImp, 2)}</td>
           </tr></tfoot>
         </table>${noteP}`;
@@ -1873,6 +1873,7 @@ function pageMacroCategoriaDedicata(
   const componentiCategoria = d.componenti.filter((c) => c.categoria === macro.categoria);
   const details = componentiCategoria
     .flatMap((c) => [
+      c.quantita > 1 && c.categoria !== "pannello" ? `Quantità ${c.quantita}` : null,
       c.marca ? `Marca ${c.marca}` : null,
       c.modello ? `Modello ${c.modello}` : null,
       c.garanzia_anni ? `Garanzia ${c.garanzia_anni} anni` : null,
@@ -1909,7 +1910,7 @@ function pageMacroCategoriaDedicata(
 
 function pageProduzione(d: FvPdfTemplateData, pageN: number, total: number): string {
   const mensili = d.economia_azienda&&modelloAzienda(d.template)?d.economia_azienda.input.parametri.produzionePesiMensili.map(p=>p*d.economia_azienda!.input.produzioneAnnua):calcolaProducibilitaMensile(d.flows.produzione_kwh);
-  const source = roofSourceLabel(d.progetto.fonte_dati_tetto);
+  const source = roofSourceLabel(d.progetto.fonte_dati_tetto, d.progetto.qualita_dati_tetto);
   return `<div class="page">
     ${header(d)}
     <div class="content">
@@ -1999,6 +2000,21 @@ function pageCostiFuturi(d: FvPdfTemplateData, pageN: number, total: number): st
   </div>`;
 }
 
+/** L'ultimo giorno valido, contato sul calendario italiano dalla data del documento. */
+function scadenzaDocumento(data: string, giorni: number): string | null {
+  const inizio = new Date(data);
+  if (Number.isNaN(inizio.getTime())) return null;
+  const mezzogiorno = new Date(`${inizio.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })}T12:00:00Z`);
+  mezzogiorno.setUTCDate(mezzogiorno.getUTCDate() + giorni);
+  return fmtData(mezzogiorno);
+}
+
+/** Una percentuale coi decimali solo quando ci sono: 30, 33,33, 12,5. */
+function percentuale(n: number): string {
+  const p = Math.round(n * 100) / 100;
+  return fmtNum(p, Number.isInteger(p) ? 0 : Number.isInteger(Math.round(p * 1000) / 100) ? 1 : 2);
+}
+
 type FvFinanziamentoPdf = NonNullable<FvPdfTemplateData["finanziamento"]>;
 
 // Esce solo con un finanziamento vero (vedi pagineDaDisegnare). Prima, senza,
@@ -2008,34 +2024,42 @@ function pagePiano(d: FvPdfTemplateData, _fin: FvFinanziamentoPdf, pageN: number
   return html?`<div class="page">${header(d)}<div class="content">${html}</div>${footer(d,pageN,total)}</div>`:"";
 }
 
+// «Perché farlo ora»: solo i dati del preventivo. Prima portava percentuali nazionali
+// (2012-2022) non verificabili e una spesa a 25 anni con un fattore fisso.
 function pageBollette240(d: FvPdfTemplateData, pageN: number, total: number): string {
-  // Costo bollette previsto in 25 anni senza FV
-  const costo25senzaFV =
-    d.progetto.consumo_annuo_kwh *
-    d.progetto.costo_kwh_attuale *
-    25 *
-    1.6; // fattore inflazione composta 25 anni @3%
+  const aumento = Number(d.scenario.inflazione_energia_pct) > 0 ? Number(d.scenario.inflazione_energia_pct) * 100 : 2.5;
+  const costi = calcolaCosti20Anni({
+    consumo_annuo_kwh: d.progetto.consumo_annuo_kwh,
+    prelievo_rete_kwh: d.flows.prelievo_rete_kwh,
+    prezzo_kwh_attuale: d.progetto.costo_kwh_attuale,
+    inflazione_perc: aumento,
+    orizzonte_anni: 20,
+    costi_fissi_annui_eur: d.progetto.costi_fissi_annui_eur ?? 0,
+  });
+  const anno = (n: number) => fmtEur(costi.per_anno[n - 1].costo_senza_fv_eur);
   return `<div class="page">
     ${header(d)}
     <div class="content">
       <div class="eyebrow">Perché farlo adesso</div>
-      <h1 class="page-title">Bollette: <span style="color:#DC2626">+240%</span><br/>Stipendio: <span style="color:#F97316">+11,5%</span></h1>
-      <p class="page-subtitle">In 10 anni le bollette si sono triplicate. Il reddito delle famiglie italiane no. Fonte: Codacons + ISTAT.</p>
+      <h1 class="page-title">La tua energia,<br/>oggi e nei prossimi anni.</h1>
+      <p class="page-subtitle">Una stima fatta con i tuoi consumi e con il prezzo che paghi oggi.</p>
       <div class="kpi-row">
-        <div class="kpi-big red"><div class="kbig-label">Bolletta luce</div><div class="kbig-value">+240%</div><div class="kbig-sub">2012 → 2022 · Codacons</div></div>
-        <div class="kpi-big orange"><div class="kbig-label">Solo dal 2019</div><div class="kbig-value">+107%</div><div class="kbig-sub">2019 → 2024 · Confcommercio</div></div>
-        <div class="kpi-big" style="background:#F1F5F9;border-color:#CBD5E1;"><div class="kbig-label" style="color:#475569;">Reddito famiglie</div><div class="kbig-value" style="color:#475569;">+11,5%</div><div class="kbig-sub" style="color:#475569;">Stesso periodo · ISTAT</div></div>
+        <div class="kpi-big orange"><div class="kbig-label">Prezzo dell'energia</div><div class="kbig-value">${escHtml(fmtNum(d.progetto.costo_kwh_attuale, Number.isInteger(Math.round(d.progetto.costo_kwh_attuale * 1000) / 10) ? 2 : 3))} €</div><div class="kbig-sub">per kWh, oggi</div></div>
+        <div class="kpi-big orange"><div class="kbig-label">Aumento ipotizzato</div><div class="kbig-value">${escHtml(percentuale(aumento))}%</div><div class="kbig-sub">all'anno</div></div>
+        <div class="kpi-big red"><div class="kbig-label">Spesa stimata oggi</div><div class="kbig-value">${anno(1)}</div><div class="kbig-sub">all'anno, senza fotovoltaico</div></div>
       </div>
       <div class="chart-card">
-        <div class="chart-title">La forbice che si apre</div>
-        <div class="chart-sub">Indici 100 al 2012 — bollette luce vs reddito netto famiglie italiane</div>
-        ${svgForbice()}
+        <div class="chart-title">Quanto spenderesti all'anno senza fotovoltaico</div>
+        <div class="chart-sub">Stesso consumo (${escHtml(fmtNum(d.progetto.consumo_annuo_kwh))} kWh all'anno), prezzo dell'energia in crescita del ${escHtml(percentuale(aumento))}% l'anno</div>
+        <div class="kpi-row">
+          ${[5, 10, 20].map((n) => `<div class="kpi-big"><div class="kbig-label">Anno ${n}</div><div class="kbig-value">${anno(n)}</div><div class="kbig-sub">stima</div></div>`).join("")}
+        </div>
       </div>
       ${fasciaFotoPagina(d, "bollette", "center 40%")}
       <div class="callout callout-tip">
-        <span class="callout-icon">★</span>
-        <div><strong>Senza FV, in 25 anni ${escHtml(d.cliente.nome)} pagherà ~${fmtEur(costo25senzaFV)} di bollette.</strong>
-        Con il fotovoltaico, solo la parte che prendi ancora dalla rete. L'energia che produci sul tuo tetto non segue i rincari del mercato.</div>
+        <span class="callout-icon">i</span>
+        <div><strong>In 20 anni la spesa stimata senza fotovoltaico è di circa ${fmtEur(costi.totale_senza_fv_eur)}.</strong>
+        Con l'impianto paghi solo l'energia che prendi ancora dalla rete. È un'ipotesi: il prezzo dell'energia può salire o scendere.</div>
       </div>
     </div>
     ${footer(d, pageN, total)}
@@ -2619,7 +2643,8 @@ function pageFirmaContratto(d: FvPdfTemplateData, pageN: number, total: number):
   righe.push(["Documento", `Preventivo ${d.progetto.numero} del ${fmtData(d.progetto.creato_il)}`]);
   righe.push(["Importo", `${fmtEur(d.costi.prezzo_vendita_iva_inclusa, 2)} · IVA ${d.costi.iva_perc}% inclusa`]);
   if (fin) righe.push(["Pagamento", `${fmtRata(fin.rata_mensile)}/mese × ${fin.durata_mesi} mesi · ${fin.finanziaria}${fin.taeg_perc != null ? ` · TAEG ${fmtNum(fin.taeg_perc, 2)}%` : ""}`]);
-  righe.push(["Validità", `${d.progetto.valido_giorni} giorni dalla data del documento`]);
+  const scade = scadenzaDocumento(d.progetto.creato_il, d.progetto.valido_giorni);
+  righe.push(["Validità", `${d.progetto.valido_giorni} giorni dalla data del documento${scade ? `, fino al ${scade}` : ""}`]);
   return `<div class="page">
     ${header(d)}
     <div class="content">

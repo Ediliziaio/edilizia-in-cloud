@@ -11,8 +11,9 @@ import { ClipboardCheck } from "lucide-react";
 import { SU_CARTA, type RilievoAppuntamentoStato } from "@/hooks/useRilievoAppuntamento";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { cn } from "@/lib/utils";
 
-export function RilievoAppuntamentoCampo({ stato }: { stato: RilievoAppuntamentoStato }) {
+export function RilievoAppuntamentoCampo({ stato, compatto = false }: { stato: RilievoAppuntamentoStato; compatto?: boolean }) {
   const t = useT();
   if (!stato.visibile) return null;
   if (stato.esistente) {
@@ -25,8 +26,8 @@ export function RilievoAppuntamentoCampo({ stato }: { stato: RilievoAppuntamento
     );
   }
   return (
-    <div className="space-y-2 rounded-md border px-2.5 py-2">
-      <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-medium">
+    <div className={compatto ? "flex flex-wrap items-center gap-x-3 gap-y-1.5" : "space-y-2 rounded-md border px-2.5 py-2"}>
+      <label className={cn("flex cursor-pointer items-center gap-2 text-sm font-medium", compatto ? "min-h-7" : "min-h-9")}>
         <input
           type="checkbox"
           className="h-4 w-4 accent-orange-600"
@@ -37,7 +38,7 @@ export function RilievoAppuntamentoCampo({ stato }: { stato: RilievoAppuntamento
       </label>
       {stato.attivo && (
         <Select value={stato.modelloId ?? undefined} onValueChange={stato.setModelloId} disabled={stato.caricaModelli}>
-          <SelectTrigger className="h-9" aria-label={t("Modello del rilievo")}>
+          <SelectTrigger className={cn("h-9", compatto && "sm:w-60")} aria-label={t("Modello del rilievo")}>
             <SelectValue placeholder={stato.caricaModelli ? t("Carico i modelli…") : t("Scegli il modello")} />
           </SelectTrigger>
           <SelectContent>

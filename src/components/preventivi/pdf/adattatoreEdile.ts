@@ -13,6 +13,7 @@ import { SALES_AREAS } from "@/lib/moduli-vendita/areas";
  */
 import { intestatoAdEnte, rigaDatiFiscali, tipoCliente } from "@/lib/preventivatore/datiFiscaliCliente";
 import { calcRigaImporto } from "@/lib/preventivi/calcoliComputo";
+import { fontePerCliente } from "@/lib/preventivi/fontePerCliente";
 import { applicaMergeTagModulo, scadenzaDaGiorni } from "@/lib/mergeTagsModuli";
 import { valoriConNoti } from "../../../../supabase/functions/_shared/campiContratto";
 import { leggiTestoRiccoContratto, separaFirmeContratto } from '../../../../supabase/functions/_shared/testoRiccoContratto';
@@ -512,7 +513,7 @@ export function costruisciDatiEdile(input: {
         prezzoUnitario: v.progressione_dati && v.prezzo_unitario==null ? null : Number(v.prezzo_unitario) || 0,
         scontoPct: Number(v.sconto_pct) || 0,
         importo,
-        fonte: v.fonte ?? null,
+        fonte: fontePerCliente(v.fonte),
         // Il prodotto del listino porta foto e descrizione; le altre righe no, e non si inventa niente.
         foto: stringa(v.immagine_url),
         // Una stima accettata porta anche ipotesi ed esclusioni: accorciarle
