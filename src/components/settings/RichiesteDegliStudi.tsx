@@ -4,7 +4,7 @@
  *   sceglie il livello e conferma; per toglierla c'è «Revoca» nell'elenco delle deleghe.
  * - Richieste di collegamento: uno studio chiede di seguire l'azienda, per partita IVA. L'amministratore sceglie il
  *   livello e accetta, oppure rifiuta (lo studio non lo saprà: vede «in attesa» fino alla scadenza).
- * Proposta 20291218110000: senza le funzioni non compare niente.
+ * Proposta 20300119103000: senza le funzioni non compare niente.
  */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

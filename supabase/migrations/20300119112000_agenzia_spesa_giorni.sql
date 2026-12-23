@@ -1,7 +1,7 @@
--- PROPOSTA, NON APPLICATA. Revisione del 18/12/2026, D18: la spesa del mese giorno per giorno,
+-- Revisione del 18/12/2026, D18: la spesa del mese giorno per giorno,
 -- per il grafico «spesa cumulata contro budget» del report al cliente.
 --
--- Va applicata DOPO 20291221100000_agenzia_identita_e_deleghe (usa private.agenzia_aziende()
+-- Va applicata DOPO 20300119110000_agenzia_identita_e_deleghe (usa private.agenzia_aziende()
 -- nella versione con le deleghe; funziona anche con quella di prima).
 --
 -- Stesse fonti e stesse regole della Panoramica (agenzia_riepilogo_clienti), così il totale del
@@ -12,6 +12,8 @@
 --   a mano  → campaign_costs (i costi che l'admin inserisce con «Costi del mese»), nel loro giorno.
 -- Chi non ha dato i permessi marketing (livello ≠ 'completo') non riceve righe.
 -- Sola lettura: nessun lock, una sola azienda, al più 400 giorni (agenzia_periodo_valido).
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE OR REPLACE FUNCTION public.agenzia_spesa_giorni(p_azienda uuid, p_dal date, p_al date)
 RETURNS TABLE (giorno date, meta numeric, google numeric, altro numeric)

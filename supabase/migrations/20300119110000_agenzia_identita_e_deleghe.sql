@@ -1,7 +1,5 @@
--- PROPOSTA, NON APPLICATA. Va dopo 20291217190000_agenzia_lavoro_quotidiano (già in
--- produzione), di cui cambia alcune funzioni. Sta qui e non in supabase/migrations perché
--- un file in quella cartella va in produzione al primo push (CLAUDE.md). Versione libera
--- nel registro di produzione il 18/12/2026: ricontrollarla prima di applicare.
+-- Va dopo 20291217190000_agenzia_lavoro_quotidiano (già in
+-- produzione), di cui cambia alcune funzioni.
 --
 -- Chi è «l'agenzia» (revisione del 18/12, punti A1-A4, B12, C13, C14).
 --
@@ -58,6 +56,16 @@ CREATE TABLE IF NOT EXISTS public.agenzia_membri (
 -- Una persona, un'agenzia: «la mia agenzia» non può essere ambigua.
 CREATE UNIQUE INDEX IF NOT EXISTS agenzia_membri_una_per_persona ON public.agenzia_membri (user_id);
 
+CREATE TABLE IF NOT EXISTS public.agenzia_inviti (
+  agenzia_id uuid NOT NULL REFERENCES public.agenzie(id) ON DELETE CASCADE,
+  email text NOT NULL CHECK (email = lower(email) AND length(email) <= 254),
+  ruolo text NOT NULL DEFAULT 'membro' CHECK (ruolo IN ('titolare', 'membro')),
+  invitato_da uuid,
+  invitato_il timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (agenzia_id, email)
+);
+CREATE INDEX IF NOT EXISTS agenzia_inviti_email_idx ON public.agenzia_inviti (email);
+
 -- La delega è del cliente: la concede chi ne è amministratore.
 CREATE TABLE IF NOT EXISTS public.agenzia_deleghe (
   agenzia_id uuid NOT NULL REFERENCES public.agenzie(id) ON DELETE CASCADE,
@@ -73,7 +81,8 @@ CREATE INDEX IF NOT EXISTS agenzia_deleghe_cliente_idx ON public.agenzia_deleghe
 ALTER TABLE public.agenzie ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.agenzia_membri ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.agenzia_deleghe ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.agenzie, public.agenzia_membri, public.agenzia_deleghe FROM PUBLIC, anon, authenticated;
+ALTER TABLE public.agenzia_inviti ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.agenzie, public.agenzia_membri, public.agenzia_inviti, public.agenzia_deleghe FROM PUBLIC, anon, authenticated;
 
 -- agenzia_id punta a un'agenzia vera. Il 18/12 le cinque tabelle erano vuote; se nel
 -- frattempo qualcuno ha scritto righe col vecchio agenzia_id (un'azienda di casa), quelle
@@ -229,13 +238,18 @@ DECLARE v_ag uuid; v_ruolo text;
 BEGIN
   IF auth.uid() IS NULL OR public.utente_bloccato() THEN RAISE EXCEPTION 'Accesso negato' USING ERRCODE = '42501'; END IF;
   SELECT m.agenzia_id, m.ruolo INTO v_ag, v_ruolo FROM public.agenzia_membri m WHERE m.user_id = auth.uid();
-  IF v_ag IS NULL THEN RETURN jsonb_build_object('agenzia', null); END IF;
+  IF v_ag IS NULL THEN
+    RETURN jsonb_build_object('agenzia', null, 'inviti', coalesce((SELECT jsonb_agg(jsonb_build_object('id', a.id, 'nome', a.nome, 'ruolo', x.ruolo) ORDER BY a.nome)
+      FROM private.agenzia_inviti_miei() x JOIN public.agenzie a ON a.id = x.agenzia_id), '[]'));
+  END IF;
   RETURN jsonb_build_object(
     'agenzia', (SELECT jsonb_build_object('id', a.id, 'nome', a.nome) FROM public.agenzie a WHERE a.id = v_ag),
     'ruolo', v_ruolo,
     'membri', coalesce((SELECT jsonb_agg(jsonb_build_object('id', p.id, 'nome', coalesce(nullif(btrim(concat_ws(' ', p.first_name, p.last_name)), ''), p.email),
         'email', CASE WHEN v_ruolo = 'titolare' THEN p.email END, 'ruolo', m.ruolo, 'io', p.id = auth.uid()) ORDER BY m.ruolo DESC, p.first_name, p.last_name)
       FROM public.agenzia_membri m JOIN public.profiles p ON p.id = m.user_id WHERE m.agenzia_id = v_ag), '[]'),
+    'in_attesa', CASE WHEN v_ruolo = 'titolare' THEN coalesce((SELECT jsonb_agg(jsonb_build_object('email', i.email, 'scaduto', i.invitato_il <= now() - interval '30 days') ORDER BY i.email)
+      FROM public.agenzia_inviti i WHERE i.agenzia_id = v_ag), '[]') END,
     -- I clienti a cui arrivo io: delegati o no, e se posso concedere la delega (ne sono amministratore).
     'clienti', coalesce((SELECT jsonb_agg(jsonb_build_object('company_id', c.id, 'nome', c.name,
         'delegato', EXISTS (SELECT 1 FROM public.agenzia_deleghe d WHERE d.agenzia_id = v_ag AND d.company_id = c.id AND d.revocata_il IS NULL),
@@ -277,25 +291,71 @@ BEGIN
 END;
 $function$;
 
--- Aggiungere qualcuno non gli dà nessun cliente: l'accesso lo concede il cliente.
-CREATE OR REPLACE FUNCTION public.agenzia_membro_aggiungi(p_email text, p_ruolo text DEFAULT 'membro')
-RETURNS uuid
+-- Nell'agenzia si entra solo accettando. Senza consenso il titolare avrebbe potuto aggiungere un dipendente di un
+-- cliente e poi toglierlo: agenzia_sospendi_accessi gli avrebbe chiuso l'accesso alla sua stessa azienda.
+-- L'invito è per email e risponde sempre allo stesso modo: non dice se quell'email ha un account.
+CREATE OR REPLACE FUNCTION public.agenzia_membro_invita(p_email text, p_ruolo text DEFAULT 'membro')
+RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO ''
 AS $function$
-DECLARE v_ag uuid := private.agenzia_titolare(); v_utente uuid;
+DECLARE v_ag uuid := private.agenzia_titolare(); v_email text := lower(btrim(coalesce(p_email, '')));
 BEGIN
-  IF p_ruolo NOT IN ('titolare', 'membro') THEN RAISE EXCEPTION 'Ruolo non valido' USING ERRCODE = '22023'; END IF;
-  SELECT p.id INTO v_utente FROM public.profiles p
-   WHERE lower(p.email) = lower(btrim(p_email)) AND p.deleted_at IS NULL AND NOT coalesce(p.is_blocked, false) LIMIT 1;
-  IF v_utente IS NULL THEN RAISE EXCEPTION 'Nessun utente con questa email' USING ERRCODE = '22023'; END IF;
-  IF EXISTS (SELECT 1 FROM public.agenzia_membri m WHERE m.user_id = v_utente AND m.agenzia_id <> v_ag) THEN
-    RAISE EXCEPTION 'Questa persona fa già parte di un''altra agenzia' USING ERRCODE = '22023';
+  IF p_ruolo IS NULL OR p_ruolo NOT IN ('titolare', 'membro') THEN RAISE EXCEPTION 'Ruolo non valido' USING ERRCODE = '22023'; END IF;
+  IF v_email !~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$' OR length(v_email) > 254 THEN RAISE EXCEPTION 'Email non valida' USING ERRCODE = '22023'; END IF;
+  PERFORM 1 FROM public.agenzie a WHERE a.id = v_ag FOR UPDATE;
+  IF (SELECT count(*) FROM public.agenzia_inviti i WHERE i.agenzia_id = v_ag AND i.email <> v_email) >= 30 THEN
+    RAISE EXCEPTION 'Troppi inviti in attesa: annullane qualcuno' USING ERRCODE = '22023';
   END IF;
-  INSERT INTO public.agenzia_membri (agenzia_id, user_id, ruolo, aggiunto_da) VALUES (v_ag, v_utente, p_ruolo, auth.uid())
-  ON CONFLICT (agenzia_id, user_id) DO UPDATE SET ruolo = EXCLUDED.ruolo;
-  RETURN v_utente;
+  INSERT INTO public.agenzia_inviti (agenzia_id, email, ruolo, invitato_da) VALUES (v_ag, v_email, p_ruolo, auth.uid())
+  ON CONFLICT (agenzia_id, email) DO UPDATE SET ruolo = EXCLUDED.ruolo, invitato_da = EXCLUDED.invitato_da, invitato_il = now();
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.agenzia_invito_annulla(p_email text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+  DELETE FROM public.agenzia_inviti WHERE agenzia_id = private.agenzia_titolare() AND email = lower(btrim(p_email));
+END;
+$function$;
+
+-- Gli inviti di chi chiama: valgono per l'email confermata dell'account, non per quella scritta nel profilo.
+CREATE OR REPLACE FUNCTION private.agenzia_inviti_miei()
+RETURNS TABLE (agenzia_id uuid, ruolo text)
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+  SELECT i.agenzia_id, i.ruolo FROM auth.users u JOIN public.agenzia_inviti i ON i.email = lower(u.email)
+   WHERE u.id = auth.uid() AND u.email_confirmed_at IS NOT NULL AND i.invitato_il > now() - interval '30 days';
+$function$;
+
+-- Accettare non dà nessun cliente: l'accesso lo concede il cliente.
+CREATE OR REPLACE FUNCTION public.agenzia_invito_rispondi(p_agenzia uuid, p_accetto boolean)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE v_ruolo text;
+BEGIN
+  IF auth.uid() IS NULL OR public.utente_bloccato() THEN RAISE EXCEPTION 'Accesso negato' USING ERRCODE = '42501'; END IF;
+  SELECT x.ruolo INTO v_ruolo FROM private.agenzia_inviti_miei() x WHERE x.agenzia_id = p_agenzia;
+  IF v_ruolo IS NULL THEN RAISE EXCEPTION 'Invito non trovato o scaduto' USING ERRCODE = '22023'; END IF;
+  IF p_accetto IS TRUE THEN
+    IF EXISTS (SELECT 1 FROM public.agenzia_membri m WHERE m.user_id = auth.uid()) THEN
+      RAISE EXCEPTION 'Fai già parte di un''agenzia' USING ERRCODE = '22023';
+    END IF;
+    INSERT INTO public.agenzia_membri (agenzia_id, user_id, ruolo, aggiunto_da)
+    SELECT p_agenzia, auth.uid(), v_ruolo, i.invitato_da FROM public.agenzia_inviti i JOIN auth.users u ON lower(u.email) = i.email
+     WHERE i.agenzia_id = p_agenzia AND u.id = auth.uid();
+  END IF;
+  DELETE FROM public.agenzia_inviti i USING auth.users u WHERE i.agenzia_id = p_agenzia AND u.id = auth.uid() AND i.email = lower(u.email);
 END;
 $function$;
 
@@ -311,6 +371,7 @@ DECLARE n integer;
 BEGIN
   UPDATE public.multi_company_access a SET status = 'suspended', updated_at = now()
    WHERE a.user_id = p_utente AND a.status = 'active'
+     AND a.company_id IS DISTINCT FROM (SELECT p.company_id FROM public.profiles p WHERE p.id = p_utente)
      AND (p_azienda IS NULL OR a.company_id = p_azienda)
      AND a.company_id IN (SELECT d.company_id FROM public.agenzia_deleghe d WHERE d.agenzia_id = p_agenzia)
      AND NOT (a.access_role = 'company_admin' AND NOT EXISTS (
@@ -574,6 +635,7 @@ BEGIN
     (''agenzia_attivita'',                  ''dell''''agenzia, non del cliente''),
     (''agenzia_marchi'',                    ''dell''''agenzia, non del cliente''),
     (''agenzia_membri'',                    ''dell''''agenzia, non del cliente''),
+    (''agenzia_inviti'',                    ''dell''''agenzia, non del cliente''),
     (''agenzia_deleghe'',                   ''rapporto con l''''agenzia: si concede di nuovo'')
 ' || segno);
   EXECUTE corpo;
@@ -586,9 +648,9 @@ DECLARE f record;
 BEGIN
   FOR f IN SELECT p.oid::regprocedure AS firma, n.nspname AS schema
              FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-            WHERE (n.nspname = 'private' AND p.proname IN ('agenzia_mia', 'agenzia_mia_per_scrivere', 'agenzia_titolare', 'agenzia_colleghi', 'agenzia_aziende', 'agenzia_sospendi_accessi'))
+            WHERE (n.nspname = 'private' AND p.proname IN ('agenzia_mia', 'agenzia_mia_per_scrivere', 'agenzia_titolare', 'agenzia_colleghi', 'agenzia_aziende', 'agenzia_sospendi_accessi', 'agenzia_inviti_miei'))
                OR (n.nspname = 'public' AND p.proname IN ('agenzia_marchio', 'agenzia_marchio_salva', 'agenzia_io', 'agenzia_crea', 'agenzia_rinomina',
-                   'agenzia_membro_aggiungi', 'agenzia_membro_togli', 'agenzia_delega_concedi', 'agenzia_delega_revoca', 'agenzia_deleghe_cliente',
+                   'agenzia_membro_invita', 'agenzia_invito_annulla', 'agenzia_invito_rispondi', 'agenzia_membro_togli', 'agenzia_delega_concedi', 'agenzia_delega_revoca', 'agenzia_deleghe_cliente',
                    'agenzia_scheda_salva', 'agenzia_report_salva', 'agenzia_report_elenco', 'agenzia_attivita_elenco', 'agenzia_attivita_salva', 'agenzia_campagne_clienti'))
   LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', f.firma);

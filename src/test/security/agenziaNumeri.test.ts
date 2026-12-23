@@ -1,5 +1,5 @@
 /**
- * Proposta 20291221110000_agenzia_numeri su un database in memoria (revisione del 18/12, B5, B7,
+ * Proposta 20300119111000_agenzia_numeri su un database in memoria (revisione del 18/12, B5, B7,
  * B8, B9, B10, C15, D19). Ogni caso è un numero che prima usciva sbagliato.
  */
 import type { PGlite } from "@electric-sql/pglite";
@@ -12,7 +12,7 @@ const come = <T = Record<string, unknown>>(sql: string, v: unknown[] = []) => co
 const riepilogo = async (dal: string, al: string) => (await come("select * from agenzia_riepilogo_clienti($1::date,$2::date)", [dal, al]))[0];
 
 beforeAll(async () => {
-  db = await creaDb(["20291221100000_agenzia_identita_e_deleghe.sql", "20291221110000_agenzia_numeri.sql"]);
+  db = await creaDb(["20300119110000_agenzia_identita_e_deleghe.sql", "20300119111000_agenzia_numeri.sql"]);
   await db.exec(`
   insert into companies values('${A}','Alfa Infissi',null,null,false);
   insert into profiles(id,company_id,first_name,email) values('${IO}',null,'Io','io@studio.it');

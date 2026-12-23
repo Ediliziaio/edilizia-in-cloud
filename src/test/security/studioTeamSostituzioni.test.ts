@@ -1,6 +1,6 @@
 /**
  * Team dello studio: sostituzioni, passaggio del lavoro, disattivazione.
- * SQL vero (docs/sql-proposte 20291216180000 → 20291217120000 → 20291217140000, non ancora applicato) su un database isolato.
+ * SQL vero (supabase/migrations 20300119090000 → 20300119095000 → 20300119101000) su un database isolato.
  * Il punto che conta di più: un collega disattivato è fuori dall'area dello studio, subito e per ogni funzione.
  */
 import { PGlite } from "@electric-sql/pglite";
@@ -46,10 +46,10 @@ beforeAll(async () => {
   insert into accountant_firms values('${STUDIO}','active');
   insert into accountant_company_access values('${STUDIO}','${ALFA}','active'),('${STUDIO}','${BETA}','active');
   `);
-  for (const f of ["20291216180000_area_studio_commercialista", "20291217120000_studio_revisione_mese", "20291217140000_studio_team_sostituzioni"])
-    await db.exec(readFileSync(`docs/sql-proposte/${f}.sql`, "utf8"));
+  for (const f of ["20300119090000_area_studio_commercialista", "20300119095000_studio_revisione_mese", "20300119101000_studio_team_sostituzioni"])
+    await db.exec(readFileSync(`supabase/migrations/${f}.sql`, "utf8"));
   // Idempotente: rilanciare il file del team non deve rompere niente.
-  await db.exec(readFileSync("docs/sql-proposte/20291217140000_studio_team_sostituzioni.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20300119101000_studio_team_sostituzioni.sql", "utf8"));
 }, 60_000);
 afterAll(() => db?.close());
 beforeEach(() => db.exec(`reset role; truncate studio_clienti, studio_attivita, studio_revisione_controlli, studio_sostituzioni;

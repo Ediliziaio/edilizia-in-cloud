@@ -1,7 +1,7 @@
 /**
  * «Lavoro e sostituzioni» nella pagina Team: quanto lavoro ha ognuno, chi sostituisce chi, e i tre comandi
  * del titolare e degli amministratori: sostituzione temporanea, passaggio del lavoro, disattivazione.
- * Il server ricontrolla ruolo, colleghi e date (proposta 20291217140000).
+ * Il server ricontrolla ruolo, colleghi e date (proposta 20300119101000).
  */
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";

@@ -1,29 +1,24 @@
--- Sicurezza delle regole dell'area studio (revisione indipendente del 18/12/2026). NON APPLICATO.
+-- Sicurezza delle regole dell'area studio (revisione indipendente del 18/12/2026).
 --
--- Da applicare DOPO, nell'ordine: 20291216180000, 20291216190000, 20291217120000, 20291217140000, 20291218100000,
--- 20291218110000 (ridefinisce funzioni che quelle creano). Fuori orario: tocca funzioni usate da 39 regole.
--- La versione 20291218120000 è già presa in produzione (mcp_preventivi_piu_liberi): questa è la 20291218140000.
+-- Da applicare DOPO, nell'ordine: 20300119090000, 20300119091000, 20300119095000, 20300119101000, 20300119102000,
+-- 20300119103000 (ridefinisce funzioni che quelle creano). Fuori orario: tocca funzioni usate da 39 regole.
 --
--- 1. user_can_read_accountant_company accettava le deleghe 'invited' e 'suspended': una delega sospesa o solo
---    invitata leggeva ancora fatture, banca, prima nota, dipendenti e costi (39 regole la usano). Ora: delega attiva,
---    membro attivo, studio attivo. Al 18/12 in produzione c'è una sola delega ed è attiva: nessuno perde niente.
---    La posta degli inviti dello studio non passa da qui (studio_elenca_deleghe è SECURITY DEFINER).
+-- 1. user_can_read_accountant_company (39 regole la usano): dal 20300115091000 vuole la delega attiva; qui anche lo studio
+--    attivo. Uno studio sospeso dalla piattaforma leggeva ancora le aziende dei clienti.
 -- 2. user_can_write_accountant_company e can_accountant_access_company (2 regole al 18/12): in più, lo studio attivo.
--- 3. accountant_firms: il REVOKE/GRANT per colonna della proposta 20291217100000 era solo in un commento (e citava
+--    La scrittura non spetta al «lettore» dello studio: con una delega operativa registrava costi e dati IVA lo stesso.
+-- 3. accountant_firms: il REVOKE/GRANT per colonna della proposta 20300119093000 era solo in un commento (e citava
 --    `address`, che non esiste, dimenticando `fiscal_code`). Una REVOKE per colonna romperebbe la pagina admin degli
 --    studi, che cambia `status` dal browser come super admin con lo stesso ruolo `authenticated`: qui un trigger
 --    rifiuta a chi non è super admin il cambio di status, contract_status, dpa_status, owner_user_id e id.
--- 4. private.studio_aziende_delegate (20291216190000) non guardava lo stato dello studio.
--- 5. studio_salva_controllo (20291217120000): «non applicabile» e la riapertura di un controllo concluso spettano a
+-- 4. (La stessa regola sta in private.studio_aziende_delegate, già nella 20300119091000.)
+-- 5. studio_salva_controllo (20300119095000): «non applicabile» e la riapertura di un controllo concluso spettano a
 --    chi segue il cliente o a un amministratore, come «verificato».
 -- 6. Le esportazioni dello studio (registri IVA, XML) lasciano una riga in accountant_audit_log per azienda.
 -- 7. Backup delle aziende: i dati di lavoro dello studio (sue attività, revisione, chiusure, report, prese in carico,
 --    richieste) non sono dell'azienda e restano fuori dal suo backup. I messaggi con l'impresa invece entrano.
 --
--- Già verificato e NON toccato: private.commercial_rls_rpc_1269385, «gemella» di studio_decidi_richiesta, esiste in
--- produzione ma non la chiama nessuno (studio_decidi_richiesta e commercial_guard_rpc_1269385 chiamano
--- commercial_raw_rpc_1269385, che la proposta 20291217100000 aggiorna). Le proposte in attesa di uno studio che perde
--- la delega le fa scadere il trigger di 20291218110000.
+-- Le proposte in attesa di uno studio che perde la delega le fa scadere il trigger di 20300119103000.
 
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
@@ -58,10 +53,11 @@ AS $function$
      WHERE aca.company_id = p_company_id
        AND aca.status = 'active'
        AND aca.access_mode = 'operational'
+       AND fm.role IS DISTINCT FROM 'viewer'
   );
 $function$;
 
--- Corpo identico a produzione (letto il 18/12/2026), più lo studio attivo.
+-- Corpo identico a produzione (letto il 23/12/2026), più lo studio attivo.
 CREATE OR REPLACE FUNCTION public.can_accountant_access_company(p_company_id uuid, p_permission text DEFAULT NULL::text)
 RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path TO 'public'
 AS $function$
@@ -101,21 +97,6 @@ REVOKE ALL ON FUNCTION private.accountant_firms_campi_protetti() FROM PUBLIC, an
 DROP TRIGGER IF EXISTS accountant_firms_campi_protetti ON public.accountant_firms;
 CREATE TRIGGER accountant_firms_campi_protetti BEFORE UPDATE ON public.accountant_firms
   FOR EACH ROW EXECUTE FUNCTION private.accountant_firms_campi_protetti();
-
--- 4. Le aziende delegate: anche lo studio dev'essere attivo -------------------------------------------------
-CREATE OR REPLACE FUNCTION private.studio_aziende_delegate(p_scrittura boolean)
-RETURNS uuid[] LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $f$
-  SELECT coalesce(array_agg(DISTINCT aca.company_id), '{}'::uuid[])
-    FROM public.accountant_company_access aca
-    JOIN public.accountant_firm_members fm ON fm.firm_id = aca.firm_id
-    JOIN public.accountant_firms f ON f.id = aca.firm_id AND f.status = 'active'
-   WHERE fm.user_id = auth.uid() AND fm.status = 'active' AND aca.status = 'active'
-     AND (NOT coalesce(p_scrittura, true) OR aca.access_mode = 'operational')
-     AND NOT public.utente_bloccato();
-$f$;
--- Stessi permessi della 20291216190000: le regole la chiamano col ruolo di chi legge.
-REVOKE ALL ON FUNCTION private.studio_aziende_delegate(boolean) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.studio_aziende_delegate(boolean) TO authenticated, service_role;
 
 -- 5. Concludere e riaprire un controllo -------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.studio_salva_controllo(

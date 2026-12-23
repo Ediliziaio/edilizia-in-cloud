@@ -1,7 +1,7 @@
 /**
  * Messaggi con l'impresa, nella scheda cliente. Non sono la nota interna: questi li leggono il titolare e gli
  * amministratori dell'azienda, e ciò che scrivono loro arriva qui. Aprire la scheda segna letti i loro messaggi.
- * Proposta 20291218100000: finché le funzioni non ci sono, la sezione lo dice e non mostra il modulo.
+ * Proposta 20300119102000: finché le funzioni non ci sono, la sezione lo dice e non mostra il modulo.
  */
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";

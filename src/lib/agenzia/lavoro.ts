@@ -49,7 +49,7 @@ export function perche(l: LeadAgenzia, adesso = Date.now()): string {
 // ─── Campagne ───────────────────────────────────────────────────────────────
 export interface CampagnaClienti extends CampagnaAgenzia {
   company_id: string; azienda: string; canale: string; notorieta: boolean; lead_prec: number; spesa_prec: number | null; ultima_spesa: string | null;
-  /** Totali di tutte le righe, anche oltre le 1.000 mostrate (proposta 20291221100000). Assenti prima. */
+  /** Totali di tutte le righe, anche oltre le 1.000 mostrate (proposta 20300119110000). Assenti prima. */
   righe_totali?: number | string | null; lead_totali?: number | string | null; vendite_totali?: number | string | null; valore_totale?: number | string | null; spesa_totale?: number | string | null;
 }
 
@@ -186,7 +186,7 @@ export function nomePeriodo(dal: string, al: string): string {
 export interface AttivitaAgenzia {
   id: string; company_id: string; azienda: string; titolo: string; note: string | null; scadenza: string | null; ripete: "mai" | "settimana" | "mese";
   assegnata_a: string | null; persona: string | null; creata_il: string; fatta_il: string | null;
-  /** Dalla proposta 20291221100000: chi l'ha chiusa davvero, la segnalazione da cui è nata, quante sono in tutto. */
+  /** Dalla proposta 20300119110000: chi l'ha chiusa davvero, la segnalazione da cui è nata, quante sono in tutto. */
   fatta_da?: string | null; chi_ha_fatto?: string | null; segnalazione?: string | null; totale?: number;
 }
 
@@ -195,6 +195,9 @@ export interface IoAgenzia {
   agenzia: { id: string; nome: string } | null;
   ruolo?: "titolare" | "membro";
   membri?: { id: string; nome: string; email: string | null; ruolo: "titolare" | "membro"; io: boolean }[];
+  /** Senza agenzia: gli inviti da accettare. Al titolare: le email invitate che non hanno ancora risposto. */
+  inviti?: { id: string; nome: string; ruolo: "titolare" | "membro" }[];
+  in_attesa?: { email: string; scaduto: boolean }[] | null;
   clienti?: { company_id: string; nome: string; delegato: boolean; posso_delegare: boolean }[];
 }
 export interface PersonaAgenzia { id: string; nome: string; io: boolean; aziende: string[] }

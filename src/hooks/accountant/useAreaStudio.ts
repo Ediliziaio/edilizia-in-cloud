@@ -22,7 +22,7 @@ async function chiama<T>(nome: string, argomenti: Record<string, unknown>): Prom
 }
 
 /**
- * Lascia nel registro dello studio una riga per ogni azienda esportata (proposta 20291218140000). Non blocca mai il file:
+ * Lascia nel registro dello studio una riga per ogni azienda esportata (proposta 20300119104000). Non blocca mai il file:
  * se la funzione non c'è ancora o la scrittura fallisce, l'esportazione resta valida e l'errore finisce in console.
  */
 export async function registraEsportazione(studio: string, aziende: string[], dal: string, al: string, cosa: string[]) {
@@ -121,20 +121,20 @@ const funzioneAssente = (e: unknown) => { const codice = (e as { code?: string }
 
 /**
  * Movimenti bancari da lavorare per cliente. `assente`: la funzione non è ancora sul database (proposta in
- * docs/sql-proposte/20291217110000): chi legge nasconde la categoria invece di segnalare un errore fisso.
+ * supabase/migrations/20300119094000): chi legge nasconde la categoria invece di segnalare un errore fisso.
  */
 export function useMovimentiDaRiconciliare(al?: string) {
   const q = useLettura<RigaBancaStudio>("studio_movimenti_da_riconciliare", al ? { p_al: al } : {});
   return { ...q, assente: funzioneAssente(q.error) };
 }
 
-/** Messaggi con l'impresa (proposta 20291218100000): non sono le note interne, l'impresa li legge. */
+/** Messaggi con l'impresa (proposta 20300119102000): non sono le note interne, l'impresa li legge. */
 export interface MessaggioStudio { id: string; da_studio: boolean; autore: string; mio: boolean; testo: string; creato_il: string; letto_il: string | null }
 export function useMessaggiCliente(azienda: string | undefined) {
   const q = useLettura<MessaggioStudio>("studio_messaggi_cliente", { p_azienda: azienda }, !!azienda);
   return { ...q, assente: funzioneAssente(q.error) };
 }
-/** Colleghi disattivati, per riattivarli (proposta 20291218160000). Li legge solo chi può assegnare il lavoro. */
+/** Colleghi disattivati, per riattivarli (proposta 20300119105000). Li legge solo chi può assegnare il lavoro. */
 export interface CollegaDisattivato { user_id: string; nome: string; ruolo: string }
 export function useColleghiDisattivati(attiva: boolean) {
   const q = useLettura<CollegaDisattivato>("studio_colleghi_disattivati", {}, attiva);
@@ -145,7 +145,7 @@ export function useMessaggiDaLeggere() {
   return { ...q, assente: funzioneAssente(q.error) };
 }
 
-/** Percorsi d'ingresso (proposta 20291218110000): richieste di collegamento e aziende create dallo studio. */
+/** Percorsi d'ingresso (proposta 20300119103000): richieste di collegamento e aziende create dallo studio. */
 export interface RichiestaCollegamento { id: string; partita_iva: string; messaggio: string | null; chiesta_da: string; creata_il: string; scade_il: string;
   stato: "in_attesa" | "collegata" | "scaduta" | "annullata"; company_id: string | null; azienda: string | null }
 export interface PresaInCarico { company_id: string; azienda: string; email_titolare: string | null; creata_il: string;
@@ -160,7 +160,7 @@ export function usePreseInCarico() {
   return { ...q, assente: funzioneAssente(q.error) };
 }
 
-/** Team: sostituzioni e carico di lavoro di ognuno (proposta 20291217140000). */
+/** Team: sostituzioni e carico di lavoro di ognuno (proposta 20300119101000). */
 export interface Sostituzione { id: string; assente: string; sostituto: string; dal: string; al: string; motivo: string | null; creata_da: string | null; creata_il: string }
 export interface CaricoCollega { user_id: string; clienti: number; attivita_aperte: number; attivita_in_ritardo: number; controlli_aperti: number }
 export function useSostituzioni() {
@@ -172,7 +172,7 @@ export function useCaricoColleghi(dal: string, al: string) {
   return { ...q, assente: funzioneAssente(q.error) };
 }
 
-/** Il report salvato per un cliente e periodo, e i crediti e debiti scaduti per fascia (proposta 20291217130000). */
+/** Il report salvato per un cliente e periodo, e i crediti e debiti scaduti per fascia (proposta 20300119100000). */
 export function useReportCliente(azienda: string | undefined, dal: string, al: string) {
   const q = useLettura<ReportSalvato>("studio_report_cliente", { p_azienda: azienda, p_dal: dal, p_al: al }, !!azienda);
   return { ...q, assente: funzioneAssente(q.error) };
@@ -182,13 +182,13 @@ export function useScadutiFasce(azienda: string | undefined) {
   return { ...q, assente: funzioneAssente(q.error) };
 }
 
-/** I controlli fuori incarico di ogni cliente (proposta in docs/sql-proposte/20291217120000). */
+/** I controlli fuori incarico di ogni cliente (proposta in supabase/migrations/20300119095000). */
 export function usePerimetroClienti() {
   const q = useLettura<RigaPerimetro>("studio_perimetro_clienti", {});
   return { ...q, assente: funzioneAssente(q.error) };
 }
 
-/** I controlli della revisione del periodo (proposta in docs/sql-proposte/20291217120000). */
+/** I controlli della revisione del periodo (proposta in supabase/migrations/20300119095000). */
 export function useRevisione(dal: string, al: string) {
   const q = useLettura<RigaRevisione>("studio_revisione_controlli", { p_dal: dal, p_al: al });
   return { ...q, assente: funzioneAssente(q.error) };

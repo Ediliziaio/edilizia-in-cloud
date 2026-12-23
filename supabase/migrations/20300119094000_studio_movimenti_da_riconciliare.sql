@@ -1,7 +1,6 @@
 -- Studio del commercialista: quanti movimenti bancari ha ancora da lavorare ogni cliente.
 --
--- PROPOSTA, NON APPLICATA. Resta in docs/sql-proposte/: un file in supabase/migrations/ va in produzione
--- al primo push. Dipende da private.studio_ruolo e private.studio_aziende (20291216180000).
+-- Dipende da private.studio_ruolo e private.studio_aziende (20300119090000).
 --
 -- «Da lavorare» è la stessa regola del filtro «Riconciliazione» di Tesoreria (stato `work` di
 -- bank_movimenti_workspace, 20290316140000): movimento contabilizzato dalla banca (status = 'booked'),
@@ -17,6 +16,8 @@
 --
 -- Costo: un passaggio su bank_transactions per le aziende dello studio, con l'indice (company_id, booking_date)
 -- di 20290325120000. Nessuna scrittura.
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE OR REPLACE FUNCTION public.studio_movimenti_da_riconciliare(p_studio uuid, p_al date DEFAULT NULL)
 RETURNS TABLE (company_id uuid, da_lavorare bigint, con_proposta bigint, importo numeric, piu_vecchio date)

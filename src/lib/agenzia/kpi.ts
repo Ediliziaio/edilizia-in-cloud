@@ -173,7 +173,7 @@ export interface RigaPercorso {
   lead: number; contattati: number; fissati: number; svolti: number; senza_esito: number;
   /** Nullo per chi non ha il diritto «Venduto e importi» sul cliente (orders.total_amount è protetto). */
   preventivi: number; ordini: number; clienti: number; valore_ordini: number | null; vinte: number; valore_vinte: number;
-  /** Qualità dei lead (proposta 20291221110000): persi, non in target, appuntamenti a cui non si sono presentati. Assenti prima. */
+  /** Qualità dei lead (proposta 20300119111000): persi, non in target, appuntamenti a cui non si sono presentati. Assenti prima. */
   persi?: number; non_qualificati?: number; assenze?: number;
 }
 

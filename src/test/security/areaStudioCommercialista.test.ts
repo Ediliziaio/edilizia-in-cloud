@@ -1,6 +1,6 @@
 /**
  * Area dello studio: assegnazioni, scadenzario, chiusure e scheda cliente.
- * SQL vero (docs/sql-proposte, non ancora applicato) su un database isolato.
+ * SQL vero (supabase/migrations) su un database isolato.
  */
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
@@ -54,9 +54,9 @@ beforeAll(async () => {
   insert into scadenze(company_id,direction,description,status,amount,paid_amount,due_date,is_previsionale) values
    ('${ALFA}','entrata','Rata Rossi','parziale',300,100,'2020-02-01',false),('${ALFA}','entrata','Stima','da_pagare',999,0,'2020-01-01',true),('${ALFA}','uscita','Ferramenta','da_pagare',80,0,'2020-01-01',false);
   `);
-  await db.exec(readFileSync("docs/sql-proposte/20291216180000_area_studio_commercialista.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20300119090000_area_studio_commercialista.sql", "utf8"));
   // Idempotente: rilanciarla non deve rompere niente.
-  await db.exec(readFileSync("docs/sql-proposte/20291216180000_area_studio_commercialista.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20300119090000_area_studio_commercialista.sql", "utf8"));
 }, 60_000);
 afterAll(() => db?.close());
 beforeEach(() => db.exec("reset role; truncate studio_clienti, studio_attivita, studio_chiusure"));

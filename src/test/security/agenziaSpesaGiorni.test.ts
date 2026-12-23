@@ -1,5 +1,5 @@
 /**
- * Proposta 20291221120000_agenzia_spesa_giorni (revisione del 18/12, D18): la spesa giorno per
+ * Proposta 20300119112000_agenzia_spesa_giorni (revisione del 18/12, D18): la spesa giorno per
  * giorno ha le stesse fonti della Panoramica, e chi non ha dato i permessi non la dà.
  */
 import type { PGlite } from "@electric-sql/pglite";
@@ -13,7 +13,7 @@ const giorni = (azienda: string) => come<{ giorno: string; meta: string; google:
   "select giorno::text, meta, google, altro from agenzia_spesa_giorni($1::uuid, '2026-12-01'::date, '2026-12-05'::date)", [azienda]);
 
 beforeAll(async () => {
-  db = await creaDb(["20291221100000_agenzia_identita_e_deleghe.sql", "20291221110000_agenzia_numeri.sql", "20291221120000_agenzia_spesa_giorni.sql"]);
+  db = await creaDb(["20300119110000_agenzia_identita_e_deleghe.sql", "20300119111000_agenzia_numeri.sql", "20300119112000_agenzia_spesa_giorni.sql"]);
   await db.exec(`
   insert into companies values('${A}','Alfa Infissi',null,null,false),('${B}','Beta Bagni',null,null,false),('${C}','Gamma',null,null,false);
   insert into profiles(id,company_id,first_name,email) values('${IO}',null,'Io','io@studio.it');

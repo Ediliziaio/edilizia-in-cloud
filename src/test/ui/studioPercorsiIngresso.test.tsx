@@ -1,5 +1,5 @@
 /**
- * Percorsi d'ingresso (proposta 20291218110000) dall'interfaccia: lo studio chiede il collegamento e segue le fasi,
+ * Percorsi d'ingresso (proposta 20300119103000) dall'interfaccia: lo studio chiede il collegamento e segue le fasi,
  * sceglie il referente dopo aver accettato un invito; l'impresa conferma la delega o risponde a una richiesta;
  * la finestra «Crea azienda» non fa due aziende ritentando.
  */

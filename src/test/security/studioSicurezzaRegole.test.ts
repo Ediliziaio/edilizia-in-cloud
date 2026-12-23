@@ -1,5 +1,5 @@
 /**
- * Sicurezza delle regole dell'area studio (docs/sql-proposte/20291218140000, non applicato) su un database isolato:
+ * Sicurezza delle regole dell'area studio (supabase/migrations/20300119104000, non applicato) su un database isolato:
  * lettura e scrittura solo con delega attiva e studio attivo, stato dello studio non modificabile dallo studio,
  * controlli conclusi o riaperti solo da chi segue il cliente, esportazioni nel registro, backup senza il lavoro dello studio.
  */
@@ -11,7 +11,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const STUDIO = id(1), TITOLARE = id(2), COLLEGA = id(3), SEGUE = id(4), SUPER = id(5), ESTRANEO = id(6);
 const ATTIVA = id(11), INVITATA = id(12), SOSPESA = id(13), OPERATIVA = id(14);
 type Riga = Record<string, unknown>;
-const PROPOSTA = "docs/sql-proposte/20291218140000_studio_sicurezza_regole.sql";
+const PROPOSTA = "supabase/migrations/20300119104000_studio_sicurezza_regole.sql";
 // Il mese scorso: un periodo finito, che si può verificare.
 const oggi = new Date();
 const dal = new Date(Date.UTC(oggi.getUTCFullYear(), oggi.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
@@ -47,8 +47,10 @@ beforeAll(async () => {
   insert into profiles(id,first_name,last_name) values('${TITOLARE}','Anna','Verdi'),('${COLLEGA}','Marco','Testa'),('${SEGUE}','Sara','Neri');
   insert into companies values('${ATTIVA}','Attiva'),('${INVITATA}','Invitata'),('${SOSPESA}','Sospesa'),('${OPERATIVA}','Operativa');
   `);
-  for (const f of ["20291216180000_area_studio_commercialista", "20291217120000_studio_revisione_mese", "20291217140000_studio_team_sostituzioni"])
-    await db.exec(readFileSync(`docs/sql-proposte/${f}.sql`, "utf8"));
+  for (const f of ["20300119090000_area_studio_commercialista", "20300119095000_studio_revisione_mese", "20300119101000_studio_team_sostituzioni"])
+    await db.exec(readFileSync(`supabase/migrations/${f}.sql`, "utf8"));
+  const deleghe = readFileSync("supabase/migrations/20300119091000_studio_deleghe_ricezione_e_detraibilita.sql", "utf8");
+  await db.exec(deleghe.slice(deleghe.indexOf("CREATE OR REPLACE FUNCTION private.studio_aziende_delegate"), deleghe.indexOf("-- Un punto solo per funzione")).replace(/, service_role/g, ""));
   await db.exec("grant select, update on accountant_firms to authenticated;");
   await db.exec(readFileSync(PROPOSTA, "utf8"));
   // Idempotente: rilanciarla non cambia niente (le righe del backup non si raddoppiano).

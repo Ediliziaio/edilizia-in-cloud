@@ -1,7 +1,7 @@
 /**
  * Database di prova per l'SQL dell'area agenzia: le tabelle del gestionale ridotte alle colonne
  * che le funzioni leggono, poi le migrazioni vere (170000, 190000, 190100) e, a richiesta, le
- * proposte di docs/sql-proposte. Niente dati veri: tutto nasce e muore in memoria.
+ * migrazioni successive. Niente dati veri: tutto nasce e muore in memoria.
  */
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
@@ -14,6 +14,7 @@ const SCHEMA = `
   create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.uid', true), '')::uuid$$;
   create table companies(id uuid primary key, name text, logo_url text, legal_city text, is_platform_admin_company boolean);
   create table profiles(id uuid primary key, company_id uuid references companies(id) on delete cascade, is_blocked boolean, first_name text, last_name text, email text, deleted_at timestamptz);
+  create view auth.users as select id, email, created_at email_confirmed_at from (select id, email, now() created_at from public.profiles) p;
   create table user_roles(user_id uuid, role text);
   create function utente_bloccato() returns boolean language sql stable security definer as $$select coalesce((select is_blocked from public.profiles where id=auth.uid()),false)$$;
   create table staff_permissions(user_id uuid, company_id uuid, only_assigned boolean);
@@ -74,7 +75,7 @@ export async function creaDb(proposte: string[] = []) {
   const comune = readFileSync("supabase/migrations/20291216170000_quadro_studio_e_agenzia.sql", "utf8");
   await db.exec(comune.slice(comune.indexOf("-- ─── Agenzia:")).split("\n").filter((r) => !/^(REVOKE|GRANT).*studio_/.test(r)).join("\n"));
   // SET LOCAL fuori da una transazione dà solo un avviso: le migrazioni si leggono così come sono.
-  for (const f of ["supabase/migrations/20291217190000_agenzia_lavoro_quotidiano.sql", "supabase/migrations/20291217190100_agenzia_percorso.sql", ...proposte.map((p) => `docs/sql-proposte/${p}`)])
+  for (const f of ["supabase/migrations/20291217190000_agenzia_lavoro_quotidiano.sql", "supabase/migrations/20291217190100_agenzia_percorso.sql", ...proposte.map((p) => `supabase/migrations/${p}`)])
     await db.exec(`begin;\n${readFileSync(f, "utf8")}\ncommit;`);
   return db;
 }

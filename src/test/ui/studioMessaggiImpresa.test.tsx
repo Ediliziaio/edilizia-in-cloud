@@ -1,5 +1,5 @@
 /**
- * Messaggi fra studio e impresa (proposta 20291218100000), dai due lati, più la loro voce in «Oggi».
+ * Messaggi fra studio e impresa (proposta 20300119102000), dai due lati, più la loro voce in «Oggi».
  * La nota interna resta dello studio: qui si controlla che sia separata e dichiarata tale.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

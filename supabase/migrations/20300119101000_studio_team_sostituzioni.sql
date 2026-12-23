@@ -1,5 +1,5 @@
 -- Team dello studio: carico di lavoro, sostituzione temporanea, passaggio del lavoro, disattivazione.
--- PROPOSTA, NON APPLICATA. Dopo 20291216180000, 20291217120000 (revisione) e 20291217130000.
+-- Dopo 20300119090000, 20300119095000 (revisione) e 20300119100000.
 --
 -- Regole:
 -- - Una sostituzione dice che dal giorno X al giorno Y il collega B segue i clienti del collega A: li vede
@@ -24,6 +24,8 @@
 --   Con un collaboratore: studio_crea_sostituzione, studio_passa_lavoro, studio_disattiva_collega → 42501.
 --   Poi, impersonando il sostituto, studio_salva_controllo(..., 'verificato', ...) su un cliente dell'assente
 --   deve passare durante la sostituzione e dare 42501 il giorno dopo la fine.
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE TABLE IF NOT EXISTS public.studio_sostituzioni (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

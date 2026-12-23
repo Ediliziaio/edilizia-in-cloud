@@ -1,5 +1,5 @@
 /**
- * Team e messaggi dello studio (docs/sql-proposte/20291218160000, non applicato) su un database isolato:
+ * Team e messaggi dello studio (supabase/migrations/20300119105000, non applicato) su un database isolato:
  * riattivazione di un collega, «letto» solo da chi deve rispondere, campanella dell'altra parte senza doppioni.
  */
 import { PGlite } from "@electric-sql/pglite";
@@ -46,9 +46,9 @@ beforeAll(async () => {
   insert into accountant_firms values('${STUDIO}','active','Studio Bianchi','Bianchi & Associati');
   insert into accountant_company_access values('${STUDIO}','${ALFA}','active','operational');
   `);
-  for (const f of ["20291216180000_area_studio_commercialista", "20291217120000_studio_revisione_mese", "20291217140000_studio_team_sostituzioni",
-    "20291218100000_studio_messaggi_impresa", "20291218160000_studio_team_e_messaggi", "20291218160000_studio_team_e_messaggi"])
-    await db.exec(readFileSync(`docs/sql-proposte/${f}.sql`, "utf8"));
+  for (const f of ["20300119090000_area_studio_commercialista", "20300119095000_studio_revisione_mese", "20300119101000_studio_team_sostituzioni",
+    "20300119102000_studio_messaggi_impresa", "20300119105000_studio_team_e_messaggi", "20300119105000_studio_team_e_messaggi"])
+    await db.exec(readFileSync(`supabase/migrations/${f}.sql`, "utf8"));
 }, 60_000);
 afterAll(() => db?.close());
 beforeEach(() => db.exec(`reset role; truncate studio_messaggi, studio_clienti, studio_sostituzioni, notifications, accountant_notifications, accountant_firm_members;

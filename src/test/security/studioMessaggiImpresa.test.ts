@@ -1,5 +1,5 @@
 /**
- * Messaggi fra studio e impresa (docs/sql-proposte/20291218100000, non applicato) su un database isolato.
+ * Messaggi fra studio e impresa (supabase/migrations/20300119102000, non applicato) su un database isolato.
  * Le note interne dello studio restano fuori dall'impresa; i messaggi li leggono le due parti, e solo loro.
  */
 import { PGlite } from "@electric-sql/pglite";
@@ -50,8 +50,8 @@ beforeAll(async () => {
    ('${STUDIO}','${LETTORE}','viewer','active'),('${STUDIO}','${SOSTITUTO}','collaborator','active'),('${STUDIO}','${ESTRANEO}','collaborator','suspended'),('${ALTRO}','${ESTRANEO}','owner','active');
   insert into accountant_company_access values('${STUDIO}','${ALFA}','active','operational'),('${STUDIO}','${BETA}','suspended','operational'),('${ALTRO}','${ALFA}','invited','read_only');
   `);
-  for (const f of ["20291216180000_area_studio_commercialista", "20291217120000_studio_revisione_mese", "20291217140000_studio_team_sostituzioni", "20291218100000_studio_messaggi_impresa", "20291218100000_studio_messaggi_impresa"])
-    await db.exec(readFileSync(`docs/sql-proposte/${f}.sql`, "utf8"));
+  for (const f of ["20300119090000_area_studio_commercialista", "20300119095000_studio_revisione_mese", "20300119101000_studio_team_sostituzioni", "20300119102000_studio_messaggi_impresa", "20300119102000_studio_messaggi_impresa"])
+    await db.exec(readFileSync(`supabase/migrations/${f}.sql`, "utf8"));
 }, 60_000);
 afterAll(() => db?.close());
 beforeEach(() => db.exec(`reset role; truncate studio_messaggi, studio_clienti, studio_sostituzioni;

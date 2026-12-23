@@ -1,7 +1,7 @@
 /**
  * Lato impresa, scheda «Commercialista»: chi dello studio lavora sull'azienda, chi può operare, e i messaggi con lo studio.
  * Solo l'amministratore (il database lo ricontrolla con e_amministratore_di). Le note interne dello studio qui non arrivano:
- * le funzioni dell'impresa leggono solo studio_messaggi. Proposta 20291218100000: senza le funzioni non si mostra niente.
+ * le funzioni dell'impresa leggono solo studio_messaggi. Proposta 20300119102000: senza le funzioni non si mostra niente.
  */
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

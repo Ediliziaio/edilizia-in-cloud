@@ -5,7 +5,7 @@
  * attività finché la prima è aperta e non scaduta: si dice che è già in corso e scende in fondo.
  *
  * Il riconoscimento usa la segnalazione salvata sull'attività (colonna `segnalazione`, proposta
- * 20291221100000, con un indice unico sulle aperte). Le attività di prima non la hanno: per quelle
+ * 20300119110000, con un indice unico sulle aperte). Le attività di prima non la hanno: per quelle
  * resta il titolo fisso per tipo di problema, che il titolo ritoccato a mano però non riconosce.
  */
 import { giornoIso, dataBreve } from "@/lib/periodoReport";

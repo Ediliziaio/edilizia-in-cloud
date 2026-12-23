@@ -8,7 +8,7 @@
  *   saputo soltanto che quella partita IVA non si può usare per un'azienda nuova (scritto nell'audit).
  * - Se il collegamento allo studio fallisce, l'azienda appena creata si ritira: niente aziende senza nessuno.
  * - Le fasi (creata, invito consegnato, titolare attivato, delega confermata) si registrano in
- *   `studio_prese_in_carico` (proposta 20291218110000). Finché quella tabella non c'è, la creazione funziona come
+ *   `studio_prese_in_carico` (proposta 20300119103000). Finché quella tabella non c'è, la creazione funziona come
  *   prima: la chiave si ritrova nell'audit dello studio.
  *
  * ORDINE DI PUBBLICAZIONE: questa funzione va online al primo push, e la proposta SQL no. Per questo ogni lettura e

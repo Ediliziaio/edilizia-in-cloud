@@ -149,7 +149,7 @@ function Cliente({ r, righe, esclusi, altri, cliente, responsabile, periodo, col
     catch { toast.error("Non riesco a copiare: seleziona il testo e copialo a mano"); }
   };
   const inviato = () => sollecita.mutate({ p_azienda: r.company_id, p_dal: periodo.dal, p_al: periodo.al }, { onSuccess: () => { toast.success("Sollecito segnato"); setVediSollecito(false); } });
-  // Il sollecito parte anche come messaggio dentro l'app (proposta 20291218100000): l'impresa lo trova nelle impostazioni, e la
+  // Il sollecito parte anche come messaggio dentro l'app (proposta 20300119102000): l'impresa lo trova nelle impostazioni, e la
   // risposta torna nella scheda del cliente. Lo stesso testo già mandato e non ancora letto non si rimanda: sarebbe un doppione.
   const messaggi = useMessaggiCliente(vediSollecito ? r.company_id : undefined);
   const giaMandato = messaggi.data?.filter((m) => m.da_studio && m.testo === sollecito).sort((x, y) => y.creato_il.localeCompare(x.creato_il))[0];

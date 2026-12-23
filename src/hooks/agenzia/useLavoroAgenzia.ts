@@ -55,7 +55,7 @@ export const useDatiReport = (azienda: string, dal: string, al: string, attivo: 
 export const useReportSalvati = (azienda: string | null, attivo = true) => useLettura<ReportSalvato[]>([azienda], "agenzia_report_elenco", { p_azienda: azienda }, { attivo });
 export const useReportSalvato = (id: string) => useLettura<{ id: string; company_id: string; dal: string; al: string; commento: string; salvato_il: string; dati: DatiReport }>([id], "agenzia_report_apri", { p_id: id });
 export const useIoAgenzia = () => useLettura<IoAgenzia>([], "agenzia_io");
-/** La spesa giorno per giorno (proposta 20291221120000): null finché il database non ha la funzione. */
+/** La spesa giorno per giorno (proposta 20300119112000): null finché il database non ha la funzione. */
 export function useSpesaGiorni(azienda: string, dal: string, al: string, attivo: boolean) {
   const { user } = useAuth();
   return useQuery({

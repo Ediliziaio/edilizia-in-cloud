@@ -1,5 +1,5 @@
 /**
- * Percorsi d'ingresso fra studio e impresa (docs/sql-proposte/20291218110000, non applicato) su un database isolato:
+ * Percorsi d'ingresso fra studio e impresa (supabase/migrations/20300119103000, non applicato) su un database isolato:
  * richiesta di collegamento per partita IVA, presa in carico di un'azienda creata dallo studio, cambio di studio.
  */
 import { PGlite } from "@electric-sql/pglite";
@@ -47,8 +47,8 @@ beforeAll(async () => {
   insert into accountant_firms(id,status,name,brand_name,vat_number,email) values('${STUDIO}','active','Studio Bianchi','Bianchi & Associati','09876543210','studio@bianchi.it'),('${ALTRO}','active','Altro studio',null,null,null);
   insert into accountant_firm_members values('${STUDIO}','${TITOLARE}','owner','active'),('${STUDIO}','${COLLEGA}','collaborator','active'),('${STUDIO}','${LETTORE}','viewer','active');
   `);
-  for (const f of ["20291216180000_area_studio_commercialista", "20291218100000_studio_messaggi_impresa", "20291218110000_studio_percorsi_ingresso", "20291218110000_studio_percorsi_ingresso"])
-    await db.exec(readFileSync(`docs/sql-proposte/${f}.sql`, "utf8"));
+  for (const f of ["20300119090000_area_studio_commercialista", "20300119102000_studio_messaggi_impresa", "20300119103000_studio_percorsi_ingresso", "20300119103000_studio_percorsi_ingresso"])
+    await db.exec(readFileSync(`supabase/migrations/${f}.sql`, "utf8"));
 }, 60_000);
 afterAll(() => db?.close());
 beforeEach(() => db.exec(`reset role; truncate studio_richieste_collegamento, studio_prese_in_carico, accountant_company_access, accountant_change_requests, accountant_audit_log;

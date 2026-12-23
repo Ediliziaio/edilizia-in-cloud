@@ -1,5 +1,5 @@
 /**
- * Lead, campagne, obiettivi, report e attività dell'agenzia: SQL vero (docs/sql-proposte,
+ * Lead, campagne, obiettivi, report e attività dell'agenzia: SQL vero (supabase/migrations,
  * non ancora applicato) su un database isolato. Conta soprattutto chi NON deve vedere.
  */
 import { PGlite } from "@electric-sql/pglite";

@@ -1,6 +1,4 @@
--- PROPOSTA, NON APPLICATA. Sta qui e non in supabase/migrations perché un file
--- in quella cartella va in produzione al primo push (vedi CLAUDE.md).
--- Si applica DOPO 20291216180000_area_studio_commercialista.sql e 20291218100000_studio_messaggi_impresa.sql
+-- Si applica DOPO 20300119090000_area_studio_commercialista.sql e 20300119102000_studio_messaggi_impresa.sql
 -- (usa private.studio_ruolo, private.studio_nome, private.azienda_solo_amministratore).
 --
 -- I percorsi con cui uno studio e un'impresa si trovano (master prompt §9), più il cambio di studio.
@@ -33,6 +31,9 @@
 -- sotto le fa scadere quando la delega smette di essere attiva (al 18/12/2026 i casi aperti erano zero).
 
 -- ─── 2. Richieste di collegamento ──────────────────────────────────────────
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
+
 CREATE TABLE IF NOT EXISTS public.studio_richieste_collegamento (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   firm_id uuid NOT NULL REFERENCES public.accountant_firms(id) ON DELETE CASCADE,

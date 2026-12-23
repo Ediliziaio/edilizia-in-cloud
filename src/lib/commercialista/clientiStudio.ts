@@ -6,7 +6,7 @@ export interface ClienteStudio {
 }
 export interface CollegaStudio {
   user_id: string; nome: string; ruolo: string; sono_io: boolean;
-  /** Chi sostituisce oggi (proposta 20291217140000): ne segue i clienti finché dura la sostituzione. */
+  /** Chi sostituisce oggi (proposta 20300119101000): ne segue i clienti finché dura la sostituzione. */
   sostituisce?: string[] | null; sostituito_da?: string | null; assente_al?: string | null;
 }
 /** «Io»: una persona, o la persona più chi sta sostituendo oggi. */

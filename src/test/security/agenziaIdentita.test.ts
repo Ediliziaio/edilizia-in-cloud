@@ -1,5 +1,5 @@
 /**
- * Proposta 20291221100000_agenzia_identita_e_deleghe su un database in memoria (revisione del
+ * Proposta 20300119110000_agenzia_identita_e_deleghe su un database in memoria (revisione del
  * 18/12, A1-A4, B12, C13, C14). Il caso che conta di più: il consulente invitato dal cliente X
  * ha X come azienda di casa, e lo staff di X non deve leggere niente del suo lavoro.
  */
@@ -14,7 +14,7 @@ let db: PGlite;
 const come = <T = Record<string, unknown>>(u: string, sql: string, v: unknown[] = []) => comeDb<T>(db, u, sql, v);
 
 beforeAll(async () => {
-  db = await creaDb(["20291221100000_agenzia_identita_e_deleghe.sql"]);
+  db = await creaDb(["20300119110000_agenzia_identita_e_deleghe.sql"]);
   await db.exec(`
   insert into companies values('${X}','Xilo Infissi',null,null,false),('${Y}','Ypsilon Bagni',null,null,false);
   -- Il consulente è stato invitato da X: X è la sua azienda di casa.
@@ -67,14 +67,31 @@ describe("chi è l'agenzia", () => {
 
 describe("membri e deleghe", () => {
   it("il membro vede i clienti delegati a cui ha accesso; uscendo, i suoi accessi si sospendono", async () => {
-    await expect(come(MEMBRO, "select agenzia_membro_aggiungi('elio@altro.it')")).rejects.toThrow(/titolare/);
-    await come(CONS, "select agenzia_membro_aggiungi('MARTA@studio.it')");
+    await expect(come(MEMBRO, "select agenzia_membro_invita('elio@altro.it')")).rejects.toThrow(/titolare/);
+    await come(CONS, "select agenzia_membro_invita('MARTA@studio.it')");
+    const [{ io }] = await come<{ io: { agenzia: null; inviti: { id: string }[] } }>(MEMBRO, "select agenzia_io() io");
+    expect(io.agenzia).toBeNull();
+    await expect(come(ESTRANEO, "select agenzia_invito_rispondi($1,true)", [io.inviti[0].id])).rejects.toThrow(/non trovato/);
+    await come(MEMBRO, "select agenzia_invito_rispondi($1,true)", [io.inviti[0].id]);
     expect(await aziende(MEMBRO)).toEqual([Y]);
     const a = (await come<{ id: string }>(CONS, "select agenzia_attivita_salva(null,$1,'Richiamare','',null,'mai',$2) id", [Y, MEMBRO]))[0].id;
     expect((await come(CONS, "select agenzia_membro_togli($1) n", [MEMBRO]))[0].n).toBe(1);
     expect((await db.query<{ status: string }>(`select status from multi_company_access where user_id='${MEMBRO}' and company_id='${Y}'`)).rows[0].status).toBe("suspended");
     expect((await come(CONS, "select assegnata_a from agenzia_attivita_elenco() where id=$1", [a]))[0].assegnata_a).toBeNull();
     await expect(come(CONS, "select agenzia_membro_togli($1)", [CONS])).rejects.toThrow(/senza titolare/);
+  });
+
+  it("senza consenso nessuno entra: il titolare non può chiudere fuori l'amministratore di un cliente", async () => {
+    // Stessa risposta per un'email che esiste e per una inventata.
+    await come(CONS, "select agenzia_membro_invita('ugo@y.it')");
+    await come(CONS, "select agenzia_membro_invita('nessuno@inventato.it')");
+    await expect(come(CONS, "select agenzia_membro_togli($1)", [ADMIN_Y])).rejects.toThrow(/Non fa parte/);
+    expect((await db.query<{ status: string }>(`select status from multi_company_access where user_id='${ADMIN_Y}'`)).rows[0].status).toBe("active");
+    const [{ io }] = await come<{ io: { inviti: { id: string }[] } }>(ADMIN_Y, "select agenzia_io() io");
+    await come(ADMIN_Y, "select agenzia_invito_rispondi($1,false)", [io.inviti[0].id]);
+    expect((await come<{ io: { inviti: unknown[] } }>(ADMIN_Y, "select agenzia_io() io"))[0].io.inviti).toEqual([]);
+    await come(CONS, "select agenzia_invito_annulla('nessuno@inventato.it')");
+    expect((await come<{ io: { in_attesa: unknown[] } }>(CONS, "select agenzia_io() io"))[0].io.in_attesa).toEqual([]);
   });
 
   it("revocata la delega il cliente esce dall'area; chi non è né cliente né titolare non revoca", async () => {
@@ -119,10 +136,10 @@ describe("attività, report ed elenchi", () => {
 
 it("A4: il lavoro dell'agenzia non entra nel backup del cliente; niente aperto ad anon", async () => {
   const escl = (await db.query<{ tabella: string; motivo: string }>("select * from admin_backup_esclusioni()")).rows;
-  for (const t of ["agenzia_clienti", "agenzia_obiettivi", "agenzia_report", "agenzia_attivita", "agenzia_marchi", "agenzia_membri", "agenzia_deleghe"])
+  for (const t of ["agenzia_clienti", "agenzia_obiettivi", "agenzia_report", "agenzia_attivita", "agenzia_marchi", "agenzia_membri", "agenzia_inviti", "agenzia_deleghe"])
     expect(escl.find((e) => e.tabella === t)?.motivo).toMatch(/agenzia/);
   expect(escl.find((e) => e.tabella === "accountant_audit_log")).toBeTruthy();
   const aperte = await db.query("select p.proname from pg_proc p where p.proname like 'agenzia%' and has_function_privilege('anon',p.oid,'execute')");
   expect(aperte.rows).toEqual([]);
-  for (const t of ["agenzie", "agenzia_membri", "agenzia_deleghe"]) await expect(come(CONS, `select * from ${t}`)).rejects.toThrow(/permission denied/);
+  for (const t of ["agenzie", "agenzia_membri", "agenzia_inviti", "agenzia_deleghe"]) await expect(come(CONS, `select * from ${t}`)).rejects.toThrow(/permission denied/);
 });

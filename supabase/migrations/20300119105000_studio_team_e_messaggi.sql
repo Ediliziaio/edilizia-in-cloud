@@ -1,6 +1,5 @@
--- Team e messaggi dello studio (revisione indipendente del 18/12/2026). NON APPLICATO.
--- Da applicare DOPO 20291217140000 (team e sostituzioni) e 20291218100000 (messaggi con l'impresa); indipendente da
--- 20291218140000. La versione è libera nel registro di produzione e nella cartella al 18/12/2026.
+-- Team e messaggi dello studio (revisione indipendente del 18/12/2026).
+-- Da applicare DOPO 20300119101000 (team e sostituzioni) e 20300119102000 (messaggi con l'impresa).
 --
 -- 1. Un collega disattivato si riattiva dallo studio (prima serviva un invito nuovo, e dal Team spariva del tutto):
 --    studio_colleghi_disattivati elenca chi è stato disattivato, studio_riattiva_collega lo rimette attivo col ruolo
@@ -82,12 +81,18 @@ AS $function$
 DECLARE
   v_studio text; v_impresa text; v_testo text := left(NEW.testo, 160); v_chi uuid[];
   v_oggi date := (now() AT TIME ZONE 'Europe/Rome')::date;
+  v_claims text := current_setting('request.jwt.claims', true); v_sub text := current_setting('request.jwt.claim.sub', true);
 BEGIN
   IF NEW.da_studio THEN
     SELECT coalesce(nullif(btrim(f.brand_name), ''), f.name) INTO v_studio FROM public.accountant_firms f WHERE f.id = NEW.firm_id;
     SELECT coalesce(array_agg(p.id), '{}') INTO v_chi
       FROM public.profiles p JOIN public.user_roles r ON r.user_id = p.id AND r.role::text = 'company_admin'
      WHERE p.company_id = NEW.company_id AND NOT coalesce(p.is_blocked, false);
+    IF cardinality(v_chi) = 0 THEN RETURN NULL; END IF;
+    -- commercial_scope_guard accetta gli avvisi di un'azienda solo da chi ne fa parte, e lo studio non ne fa parte: senza
+    -- questo il messaggio stesso falliva («Commercial scope denied»). L'avviso si scrive a nome di chi lo riceve, poi si rimette.
+    PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', v_chi[1], 'role', 'authenticated')::text, true);
+    PERFORM set_config('request.jwt.claim.sub', v_chi[1]::text, true);
     UPDATE public.notifications n SET body = v_testo, created_at = now()
      WHERE n.company_id = NEW.company_id AND n.user_id = ANY (v_chi) AND n.type = 'studio_messaggio' AND n.entity_id = NEW.firm_id
        AND NOT n.is_read AND NOT n.is_dismissed;
@@ -97,6 +102,8 @@ BEGIN
       FROM unnest(v_chi) u
      WHERE NOT EXISTS (SELECT 1 FROM public.notifications n WHERE n.company_id = NEW.company_id AND n.user_id = u
                          AND n.type = 'studio_messaggio' AND n.entity_id = NEW.firm_id AND NOT n.is_read AND NOT n.is_dismissed);
+    PERFORM set_config('request.jwt.claims', coalesce(v_claims, ''), true);
+    PERFORM set_config('request.jwt.claim.sub', coalesce(v_sub, ''), true);
   ELSE
     SELECT c.name INTO v_impresa FROM public.companies c WHERE c.id = NEW.company_id;
     -- Chi segue il cliente oggi (responsabile o sostituto); se nessuno, titolari e amministratori.

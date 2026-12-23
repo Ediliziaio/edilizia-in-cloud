@@ -1,5 +1,5 @@
 -- Studio ↔ impresa: messaggi condivisi, separati dalle note interne dello studio, e chi dello studio opera sull'impresa.
--- PROPOSTA, NON APPLICATA. Dopo 20291216180000 (area studio) e 20291217140000 (sostituzioni: studio_segue_cliente).
+-- Dopo 20300119090000 (area studio) e 20300119101000 (sostituzioni: studio_segue_cliente).
 --
 -- Regole
 -- • Due cose diverse, in due posti diversi:
@@ -26,6 +26,8 @@
 --   select public.azienda_scrivi_allo_studio('<azienda>', '<studio>', 'Ve li mandiamo domani');
 --   select * from public.studio_clienti;                                       -- deve fallire: permission denied
 --   rollback;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE TABLE IF NOT EXISTS public.studio_messaggi (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

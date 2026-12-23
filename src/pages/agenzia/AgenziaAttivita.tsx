@@ -34,7 +34,7 @@ function Modulo({ iniziale, clienti, chiudi }: { iniziale: Bozza; clienti: Clien
     if (!v.company_id) return setErrore("Scegli il cliente.");
     if (v.ripete !== "mai" && !v.scadenza) return setErrore("Per ripeterla serve una scadenza da cui partire.");
     const argomenti = { p_id: v.id, p_azienda: v.company_id, p_titolo: v.titolo, p_note: v.note, p_scadenza: v.scadenza || null, p_ripete: v.ripete, p_assegnata: v.assegnata_a || null };
-    // Con la segnalazione la stessa non nasce due volte; un database senza la proposta 20291221100000 la ignora.
+    // Con la segnalazione la stessa non nasce due volte; un database senza la proposta 20300119110000 la ignora.
     const r = !v.id && v.segnalazione ? await scrivi("agenzia_attivita_salva", { ...argomenti, p_segnalazione: v.segnalazione }, argomenti) : await scrivi("agenzia_attivita_salva", argomenti);
     if (r.ok) chiudi();
   }

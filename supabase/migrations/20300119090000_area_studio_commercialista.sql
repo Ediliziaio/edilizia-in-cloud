@@ -1,11 +1,12 @@
--- PROPOSTA, NON APPLICATA. Sta qui e non in supabase/migrations perché un file
--- in quella cartella va in produzione al primo push (vedi CLAUDE.md).
 -- Non dipende da 20291216170000_quadro_studio_e_agenzia.sql: si applicano in qualsiasi ordine.
 --
 -- Area dello studio: di chi è ogni cliente, scadenze con stato e incaricato, chiusura dei periodi.
 -- Sono dati DELLO STUDIO: l'azienda non li vede e chiudere un periodo qui non blocca niente
 -- nel suo gestionale (per quello c'è fiscalita_periodi). Tre tabelle chiuse a tutti, si passa
 -- solo dalle funzioni: ogni volta il server ricontrolla appartenenza e delega ATTIVA.
+
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE TABLE IF NOT EXISTS public.studio_clienti (
   firm_id uuid NOT NULL REFERENCES public.accountant_firms(id) ON DELETE CASCADE,
@@ -134,7 +135,9 @@ AS $function$
 $function$;
 
 -- ─── Colleghi e assegnazione dei clienti ───────────────────────────────────
-CREATE OR REPLACE FUNCTION public.studio_colleghi(p_studio uuid)
+-- La 20300119101000 ne cambia le colonne: senza il DROP questa non si potrebbe riapplicare.
+DROP FUNCTION IF EXISTS public.studio_colleghi(uuid);
+CREATE FUNCTION public.studio_colleghi(p_studio uuid)
 RETURNS TABLE (user_id uuid, nome text, ruolo text, sono_io boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO ''
 AS $function$

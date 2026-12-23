@@ -16,7 +16,7 @@ export function LaMiaAgenzia() {
 
   if (io.error) {
     return funzioneAssente(io.error)
-      ? <Riquadro titolo="La tua agenzia"><Vuoto>Agenzia, membri e deleghe dei clienti si attivano con la proposta SQL 20291221100000. Fino ad allora appunti e attività stanno sull'azienda da cui sei entrato.</Vuoto></Riquadro>
+      ? <Riquadro titolo="La tua agenzia"><Vuoto>Agenzia, membri e deleghe dei clienti non sono ancora attivi su questo ambiente. Fino ad allora appunti e attività stanno sull'azienda da cui sei entrato.</Vuoto></Riquadro>
       : null;
   }
   const d = io.data;
@@ -25,12 +25,22 @@ export function LaMiaAgenzia() {
   if (!d.agenzia) {
     return (
       <Riquadro titolo="La tua agenzia" nota="Appunti, obiettivi, attività e report saranno dell'agenzia: chi lavora nell'azienda da cui sei entrato non li vede.">
+        {(d.inviti ?? []).map((i) => (
+          <div key={i.id} className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-[13px] sm:px-4">
+            <span className="min-w-0 flex-1 break-words"><span className="font-medium">{i.nome}</span> ti invita a farne parte.
+              <span className="block text-xs text-muted-foreground">Se poi il titolare ti toglie, si sospendono i tuoi accessi ai clienti che hanno delegato l'agenzia.</span></span>
+            <span className="flex gap-1.5">
+              <Button size="sm" className="h-8 text-xs" disabled={inCorso} onClick={() => void scrivi("agenzia_invito_rispondi", { p_agenzia: i.id, p_accetto: true })}>Accetta</Button>
+              <Button size="sm" variant="ghost" className="h-8 text-xs" disabled={inCorso} onClick={() => void scrivi("agenzia_invito_rispondi", { p_agenzia: i.id, p_accetto: false })}>Rifiuta</Button>
+            </span>
+          </div>
+        ))}
         <form className="flex flex-wrap items-end gap-2 p-3 sm:px-4" onSubmit={(e) => { e.preventDefault(); if (nome.trim()) void scrivi("agenzia_crea", { p_nome: nome.trim() }).then((r) => r.ok && setNome("")); }}>
           <label className="grid min-w-0 flex-1 gap-1 text-xs text-muted-foreground">Nome dell'agenzia
             <input className={cn(CAMPO, "w-full text-foreground")} value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} placeholder="Es. Studio Rossi Marketing" />
           </label>
           <Button type="submit" size="sm" className="h-10" disabled={inCorso || !nome.trim()}>Crea l'agenzia</Button>
-          <p className="w-full text-xs text-muted-foreground">Se la tua agenzia esiste già, chiedi al titolare di aggiungerti con la tua email.</p>
+          <p className="w-full text-xs text-muted-foreground">Se la tua agenzia esiste già, chiedi al titolare di invitarti con la tua email: l'invito compare qui.</p>
         </form>
       </Riquadro>
     );
@@ -53,13 +63,19 @@ export function LaMiaAgenzia() {
                 : <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setDaTogliere(m.id)}>Togli</Button>)}
             </li>
           ))}
+          {(d.in_attesa ?? []).map((i) => (
+            <li key={i.email} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[13px] sm:px-4">
+              <span className="min-w-0 break-words">{i.email}<span className="text-xs text-muted-foreground"> · {i.scaduto ? "invito scaduto" : "invito in attesa"}</span></span>
+              <Button size="sm" variant="ghost" className="h-8 text-xs" disabled={inCorso} onClick={() => void scrivi("agenzia_invito_annulla", { p_email: i.email })}>Annulla invito</Button>
+            </li>
+          ))}
         </ul>
         {titolare && (
-          <form className="flex flex-wrap items-end gap-2 border-t p-3 sm:px-4" onSubmit={(e) => { e.preventDefault(); if (email.includes("@")) void scrivi("agenzia_membro_aggiungi", { p_email: email.trim() }).then((r) => r.ok && setEmail("")); }}>
-            <label className="grid min-w-0 flex-1 gap-1 text-xs text-muted-foreground">Aggiungi una persona (email con cui entra)
+          <form className="flex flex-wrap items-end gap-2 border-t p-3 sm:px-4" onSubmit={(e) => { e.preventDefault(); if (email.includes("@")) void scrivi("agenzia_membro_invita", { p_email: email.trim() }).then((r) => r.ok && setEmail("")); }}>
+            <label className="grid min-w-0 flex-1 gap-1 text-xs text-muted-foreground">Invita una persona (email con cui entra: l'invito lo trova qui, in Team)
               <input type="email" className={cn(CAMPO, "w-full text-foreground")} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@agenzia.it" />
             </label>
-            <Button type="submit" size="sm" variant="outline" className="h-10" disabled={inCorso || !email.includes("@")}>Aggiungi</Button>
+            <Button type="submit" size="sm" variant="outline" className="h-10" disabled={inCorso || !email.includes("@")}>Invita</Button>
           </form>
         )}
       </Riquadro>

@@ -1,8 +1,7 @@
 -- Studio del commercialista: revisione del mese per controlli.
 --
--- PROPOSTA, NON APPLICATA. Resta in docs/sql-proposte/: un file in supabase/migrations/ va in produzione
--- al primo push. Dipende da 20291216180000_area_studio_commercialista.sql (studio_chiusure e funzioni
--- private.studio_*) e da 20291217110000_studio_movimenti_da_riconciliare.sql (la regola della banca).
+-- Dipende da 20300119090000_area_studio_commercialista.sql (studio_chiusure e funzioni
+-- private.studio_*) e da 20300119094000_studio_movimenti_da_riconciliare.sql (la regola della banca).
 --
 -- Per azienda e periodo, cinque controlli: documenti_ricevuti, prima_nota, banca, registri_iva, f24 (le
 -- stesse chiavi delle spunte di studio_chiusure.controlli, che restano allineate: una spunta di prima vale
@@ -23,6 +22,8 @@
 --
 -- Le scadenze arretrate (F24) la pagina le mostra ma non le fotografa: vengono dallo scadenzario, che unisce
 -- calendario fiscale e adempimenti dell'azienda nel browser.
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE TABLE IF NOT EXISTS public.studio_revisione_controlli (
   firm_id uuid NOT NULL REFERENCES public.accountant_firms(id) ON DELETE CASCADE,
@@ -156,7 +157,7 @@ BEGIN
 END;
 $function$;
 
--- Chi segue il cliente: il responsabile. 20291217140000 la ridefinisce aggiungendo chi lo sostituisce.
+-- Chi segue il cliente: il responsabile. 20300119101000 la ridefinisce aggiungendo chi lo sostituisce.
 CREATE OR REPLACE FUNCTION private.studio_segue_cliente(p_studio uuid, p_azienda uuid, p_utente uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
 AS $function$
@@ -268,7 +269,7 @@ END;
 $function$;
 
 -- Chiudere la revisione con controlli non conclusi chiede il motivo, come con le cose aperte.
--- Stesso corpo di 20291216180000, più il controllo sui controlli della revisione.
+-- Stesso corpo di 20300119090000, più il controllo sui controlli della revisione.
 CREATE OR REPLACE FUNCTION public.studio_salva_chiusura(
   p_studio uuid, p_azienda uuid, p_dal date, p_al date,
   p_controlli text[], p_nota text, p_stato text, p_revisione integer

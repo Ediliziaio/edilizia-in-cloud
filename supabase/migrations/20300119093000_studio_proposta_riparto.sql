@@ -1,20 +1,16 @@
--- PROPOSTA, NON APPLICATA. Area commercialista · Lotto 1.
+-- Area commercialista · Lotto 1.
 --
 -- 1. Lo studio con delega «Con approvazione» propone di ripartire il costo di una fattura
 --    ricevuta sulle commesse (es. 10.000 € → 6.000 € cantiere A, 4.000 € cantiere B).
 -- 2. Il responsabile dell'azienda la vede con il prima e il dopo e la approva da
 --    Impostazioni → Persone → Commercialista, con la RPC di sempre `studio_decidi_richiesta`.
 -- 3. All'approvazione il riparto si applica UNA volta, con la funzione che l'azienda usa già
---    (`fattura_collega_commesse`, corpo `private.commercial_raw_rpc_1093546`): stessi controlli
+--    (`fattura_collega_commesse`, il suo corpo ufficiale): stessi controlli
 --    su importi, commesse e ordini d'acquisto. La fattura e il debito verso il fornitore non si
 --    toccano: cambia solo `company_costs.allocations / order_id`.
 -- 4. Se dopo la proposta l'azienda ha già cambiato il riparto, l'approvazione si ferma
 --    («Il riparto è cambiato…»): niente sovrascritture. Un doppio clic trova la richiesta già
 --    decisa e non ripete niente; e comunque il riparto si scrive, non si somma.
---
--- Più, in coda, la chiusura di un difetto trovato nell'audit del 17/12/2026: l'amministratore
--- di uno studio poteva cambiare da sé `status`, `contract_status` e `dpa_status` del proprio
--- studio (UPDATE su tutta la tabella per `authenticated`).
 --
 -- Prova prima di applicare (transazione annullata, impersonando un membro dello studio e poi
 -- il titolare dell'azienda, CON la RETURNING dove si inserisce): vedi in fondo.
@@ -207,58 +203,30 @@ $$;
 REVOKE ALL ON FUNCTION public.studio_proponi_riparto(uuid, uuid, jsonb, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.studio_proponi_riparto(uuid, uuid, jsonb, text) TO authenticated;
 
--- ─── La decisione: il corpo di `studio_decidi_richiesta` con il ramo del riparto ───────────
--- Identico a quello in produzione al 17/12/2026 tranne: `fattura_riparto` fra i tipi che
--- ricontrollano la delega, e il suo ramo di applicazione. Nel registro dello studio finisce
--- anche la decisione, con chi l'ha presa.
-CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_1269385(p_id uuid, p_decisione text, p_nota text)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path TO ''
-AS $function$
+-- ─── La decisione ──────────────────────────────────────────────────────────────────────────
+-- Alla funzione in uso si aggiungono: `fattura_riparto` fra i tipi che ricontrollano la delega, il suo ramo di
+-- applicazione, e la riga nel registro dello studio con chi ha deciso. Il numero delle copie interne cambia da un
+-- database all'altro: si legge dalle funzioni pubbliche. Se il testo atteso non c'è una volta sola ci si ferma.
+DO $do$
 DECLARE
-  v_user uuid := auth.uid();
-  v_r public.accountant_change_requests;
-  v_quote jsonb;
-  v_esito jsonb;
+  v_firma constant text := '(uuid,text,text)';
+  v_n text := substring(pg_get_functiondef('public.studio_decidi_richiesta(uuid,text,text)'::regprocedure) from 'commercial_guard_rpc_([0-9]+)\(');
+  v_c text := substring(pg_get_functiondef('public.fattura_collega_commesse(uuid,jsonb,numeric,jsonb)'::regprocedure) from 'commercial_guard_rpc_([0-9]+)\(');
+  v_corpo regprocedure; v_collega text; v_def text; r record;
 BEGIN
-  IF v_user IS NULL OR public.utente_bloccato() OR p_decisione IS NULL
-     OR p_decisione NOT IN('approved','rejected') OR length(coalesce(p_nota,''))>1000 THEN
-    RAISE EXCEPTION 'Decisione non valida o accesso non autorizzato.' USING ERRCODE='42501';
-  END IF;
-
-  SELECT * INTO v_r FROM public.accountant_change_requests
-  WHERE id=p_id AND public.can_manage_company_people(company_id) FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Richiesta non disponibile.' USING ERRCODE='42501'; END IF;
-  IF v_r.status <> 'pending' OR v_r.expires_at <= now() THEN
-    RAISE EXCEPTION 'Richiesta già gestita o scaduta.';
-  END IF;
-  IF p_decisione='approved' AND v_r.requested_by=v_user THEN
-    RAISE EXCEPTION 'La proposta deve essere approvata da un altro responsabile dell’azienda.';
-  END IF;
-
-  IF p_decisione='approved' AND v_r.resource_type IN ('proposta','commessa_descrizione','fattura_riparto') AND NOT EXISTS(
-    SELECT 1 FROM public.accountant_company_access a
-    JOIN public.accountant_firm_members m ON m.firm_id=a.firm_id
-    JOIN public.accountant_firms f ON f.id=a.firm_id
-    WHERE a.firm_id=v_r.firm_id AND a.company_id=v_r.company_id AND a.status='active' AND a.access_mode='approval_required'
-      AND m.user_id=v_r.requested_by AND m.status='active' AND m.role IN('owner','admin','collaborator') AND f.status='active'
-  ) THEN
-    RAISE EXCEPTION 'La delega è cambiata. Puoi rifiutare questa richiesta.';
-  END IF;
-
-  IF p_decisione='approved' AND v_r.resource_type='commessa_descrizione' THEN
-    IF v_r.operation<>'update' OR length(coalesce(v_r.payload->>'description','')) NOT BETWEEN 3 AND 3000 THEN
-      RAISE EXCEPTION 'Descrizione proposta non valida.';
-    END IF;
-    UPDATE public.orders SET description=v_r.payload->>'description'
-    WHERE id=v_r.resource_id AND company_id=v_r.company_id AND deleted_at IS NULL
-      AND description IS NOT DISTINCT FROM (v_r.payload->>'precedente');
-    IF NOT FOUND THEN RAISE EXCEPTION 'La commessa è cambiata. Chiedi una nuova proposta.'; END IF;
-  END IF;
-
-  IF p_decisione='approved' AND v_r.resource_type='fattura_riparto' THEN
+  v_corpo := coalesce(to_regprocedure('private.commercial_raw_rpc_' || v_n || v_firma), 'public.studio_decidi_richiesta(uuid,text,text)'::regprocedure);
+  v_collega := CASE WHEN v_c IS NULL THEN 'public.fattura_collega_commesse' ELSE 'private.commercial_raw_rpc_' || v_c END;
+  PERFORM (v_collega || '(uuid,jsonb,numeric,jsonb)')::regprocedure;
+  v_def := pg_get_functiondef(v_corpo);
+  IF strpos(v_def, 'fattura_riparto') > 0 THEN RETURN; END IF;
+  FOR r IN SELECT * FROM (VALUES
+    ('  v_r public.accountant_change_requests;', '  v_r public.accountant_change_requests;
+  v_quote jsonb;
+  v_esito jsonb;'),
+    ('v_r.resource_type IN (''proposta'',''commessa_descrizione'')', 'v_r.resource_type IN (''proposta'',''commessa_descrizione'',''fattura_riparto'')'),
+    ('  UPDATE public.accountant_change_requests
+  SET status=p_decisione,decided_by=v_user,decided_at=now(),decision_note=nullif(btrim(coalesce(p_nota,'''')),'''')
+  WHERE id=v_r.id;', replace($ramo$  IF p_decisione='approved' AND v_r.resource_type='fattura_riparto' THEN
     IF v_r.operation<>'update' OR v_r.resource_id IS NULL OR jsonb_typeof(v_r.payload->'quote')<>'array' THEN
       RAISE EXCEPTION 'Riparto proposto non valido.';
     END IF;
@@ -274,7 +242,7 @@ BEGIN
       INTO v_quote FROM jsonb_array_elements(v_r.payload->'quote') q;
     -- Gli stessi controlli dell'azienda (importi, commesse, ordini, permesso di registrare i costi
     -- di chi approva): un errore qui annulla anche la decisione.
-    v_esito := private.commercial_raw_rpc_1093546(v_r.resource_id, v_quote, 0, NULL);
+    v_esito := __COLLEGA__(v_r.resource_id, v_quote, 0, NULL);
   END IF;
 
   UPDATE public.accountant_change_requests
@@ -286,19 +254,15 @@ BEGIN
   VALUES (v_user, v_r.firm_id, v_r.company_id,
           CASE WHEN p_decisione='approved' THEN 'richiesta_approvata' ELSE 'richiesta_rifiutata' END,
           v_r.resource_type, v_r.resource_id,
-          jsonb_strip_nulls(jsonb_build_object('richiesta', v_r.id, 'applicata', v_esito IS NOT NULL OR v_r.resource_type='commessa_descrizione')));
-END;
-$function$;
-
--- ─── Lo stato dello studio non lo cambia lo studio ────────────────────────────────────────
--- Prima: GRANT UPDATE su tutta `accountant_firms` per `authenticated` e una regola UPDATE senza
--- limiti di colonna: l'amministratore dello studio si riattivava o si approvava il contratto.
--- Dopo: dal browser si cambiano solo i dati anagrafici e il marchio. Prima di applicare,
--- elencare le colonne reali (`\d public.accountant_firms`) e allineare la lista: quelle qui
--- sotto vanno confrontate con ciò che `AccountantSettings.tsx` salva.
--- REVOKE UPDATE ON public.accountant_firms FROM authenticated;
--- GRANT UPDATE (name, email, phone, vat_number, address, brand_name, brand_logo_url, brand_primary_color, updated_at)
---   ON public.accountant_firms TO authenticated;
+          jsonb_strip_nulls(jsonb_build_object('richiesta', v_r.id, 'applicata', v_esito IS NOT NULL OR v_r.resource_type='commessa_descrizione')));$ramo$, '__COLLEGA__', v_collega))
+  ) AS x(prima, dopo) LOOP
+    IF (length(v_def) - length(replace(v_def, r.prima, ''))) / length(r.prima) <> 1 THEN
+      RAISE EXCEPTION 'studio_decidi_richiesta è cambiata: rileggere prima di aggiungere il riparto';
+    END IF;
+    v_def := replace(v_def, r.prima, r.dopo);
+  END LOOP;
+  EXECUTE v_def;
+END $do$;
 
 -- ─── Prova (da lanciare a mano, tutto si annulla) ─────────────────────────────────────────
 -- begin;

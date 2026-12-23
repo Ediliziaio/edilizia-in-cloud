@@ -82,7 +82,7 @@ Legenda delle fonti:
 - la descrizione di «Operativo».
 
 **Implementato, da verificare:**
-- le tre funzioni SQL e il ramo della decisione, che non ho eseguito per non toccare la produzione: la prova in transazione annullata è scritta in fondo a `docs/sql-proposte/20291217100000_studio_proposta_riparto.sql`;
+- le tre funzioni SQL e il ramo della decisione, che non ho eseguito per non toccare la produzione: la prova in transazione annullata è scritta in fondo a `supabase/migrations/20300119093000_studio_proposta_riparto.sql`;
 - la coda dell'azienda con il riparto (componente provato, pagina aziendale non aperta nell'anteprima).
 
 **Configurazione della delega, lato azienda (17/12, seguito):**
@@ -110,7 +110,7 @@ Legenda delle fonti:
 **Movimenti bancari in «Oggi» (17/12, seguito):**
 - Quinta categoria, «Movimenti da riconciliare»: per ogni azienda quanti movimenti sono ancora da lavorare, quanti hanno già una proposta pronta e la data del più vecchio. Il link apre la Tesoreria dell'azienda sulla scheda Riconciliazione. La stessa riga entra nella priorità del Portafoglio.
 - La regola è quella del filtro «Riconciliazione» di Tesoreria (`bank_movimenti_workspace`, stato `work`): movimento contabilizzato dalla banca, in attesa, parziale o con proposta, non chiuso senza documento. Così il numero dello studio è quello che il commercialista ritrova dentro l'azienda.
-- Serve una funzione nuova, `studio_movimenti_da_riconciliare`: proposta in `docs/sql-proposte/20291217110000_studio_movimenti_da_riconciliare.sql`, **non applicata**. Solo deleghe attive, solo conteggi e somme (mai le righe), REVOKE da PUBLIC/anon e GRANT ad authenticated; la prova in transazione annullata è in fondo al file.
+- Serve una funzione nuova, `studio_movimenti_da_riconciliare`: proposta in `supabase/migrations/20300119094000_studio_movimenti_da_riconciliare.sql`, **non applicata**. Solo deleghe attive, solo conteggi e somme (mai le righe), REVOKE da PUBLIC/anon e GRANT ad authenticated; la prova in transazione annullata è in fondo al file.
 - Finché la funzione non c'è, la categoria non si mostra: niente «—» fisso e niente allarme. Se la funzione c'è e non risponde, vale la regola di sempre: «—» e «Riprova».
 - Sul telefono i cinque riquadri di «Oggi» sono diventati righe compatte (222 px invece di circa 330).
 - Verificato: una prova unitaria, una prova della pagina (compresa la funzione assente), anteprima con dati inventati su computer e telefono. Da verificare: la funzione vera, dopo che sarà applicata, confrontando il numero con la Tesoreria di un'azienda.
@@ -126,7 +126,7 @@ Legenda delle fonti:
 - Una spunta di prima vale «verificato», con la scritta che non si sa chi l'ha fatto né su quali numeri.
 - Filtro «Controlli»: assegnati a me, da verificare, in attesa dell'impresa, riaperti.
 - Il Portafoglio e il riquadro del cruscotto contano ormai i controlli conclusi su cinque. «Pronte per il controllo» prende anche chi ha un controllo da verificare; «Attendo il cliente» prende anche chi ha un controllo in attesa dell'impresa. Il riquadro del cruscotto conta i controlli da verificare e quelli in attesa, con il link già filtrato.
-- SQL: `docs/sql-proposte/20291217120000_studio_revisione_mese.sql`, **non applicato**. Contiene:
+- SQL: `supabase/migrations/20300119095000_studio_revisione_mese.sql`, **non applicato**. Contiene:
   - la tabella `studio_revisione_controlli`, chiusa a tutti;
   - `studio_revisione_controlli`, `studio_salva_controllo` (versione ottimistica, ruolo, periodo finito, motivo, fotografia, spunte della chiusura riallineate) e `studio_revisione_sollecitata`;
   - `studio_salva_chiusura`, ridefinita con il controllo sui controlli non conclusi.
@@ -143,7 +143,7 @@ Legenda delle fonti:
 - Lo decidono titolare e amministratori, perché è un accordo con il cliente; gli altri lo leggono con le caselle spente. Il server lo ripete (42501).
 - Precedenza: lo stato scelto nel periodo, poi il perimetro, poi la spunta di prima. Se in un mese un controllo fuori incarico va lavorato lo stesso, gli si dà uno stato in quel periodo e la pagina lo dice.
 - Conta come concluso nella revisione, nel Portafoglio, nel cruscotto e nella chiusura (anche sul server: `studio_salva_chiusura` non lo conta fra i non conclusi).
-- SQL nello stesso file della revisione (`20291217120000`): tabella `studio_cliente_controlli_esclusi`, `studio_perimetro_clienti`, `studio_perimetro_cliente`, con REVOKE da PUBLIC/anon e GRANT ad authenticated. **Non applicato.**
+- SQL nello stesso file della revisione (`20300119095000`): tabella `studio_cliente_controlli_esclusi`, `studio_perimetro_clienti`, `studio_perimetro_cliente`, con REVOKE da PUBLIC/anon e GRANT ad authenticated. **Non applicato.**
 - Verificato: una prova unitaria della precedenza, due prove della pagina (il titolare toglie la banca col motivo e la revisione la mostra non applicabile; un collaboratore legge ma non cambia), anteprima con dati inventati.
 - Da verificare: le funzioni vere dopo l'applicazione, con un collaboratore che deve ricevere 42501.
 
@@ -168,7 +168,7 @@ Legenda delle fonti:
 - I numeri non si salvano: si rileggono ogni volta, così il report non diventa una copia vecchia.
 - Il lettore vede il report senza comandi.
 - Finché le funzioni nuove non ci sono, il report si prepara e si stampa senza salvarlo, e gli scaduti mostrano solo il totale («senza fasce di ritardo»).
-- SQL: `docs/sql-proposte/20291217130000_studio_report_titolare.sql`, **non applicato**. Contiene:
+- SQL: `supabase/migrations/20300119100000_studio_report_titolare.sql`, **non applicato**. Contiene:
   - la tabella `studio_report`, chiusa a tutti;
   - `studio_report_cliente`, `studio_report_salva` (al massimo tre criticità, titolo e motivo obbligatori, responsabile valido nello studio) e `studio_report_consegnato`;
   - `studio_cliente_scaduti_fasce`.
@@ -191,7 +191,7 @@ Pagina Team, sezione «Lavoro e sostituzioni» (`src/components/accountant/area/
   - Può verificare i controlli di quei clienti (`puoVerificare`).
   - Quando serve un verificatore, viene proposto il sostituto (`verificatoreIdoneo`).
   - Non si sposta niente: alla fine torna tutto com'era.
-  - Lato server `private.studio_segue_cliente` vale per il responsabile e per il suo sostituto di oggi. Il file della revisione (`20291217120000`) ora la usa nella verifica.
+  - Lato server `private.studio_segue_cliente` vale per il responsabile e per il suo sostituto di oggi. Il file della revisione (`20300119095000`) ora la usa nella verifica.
   - Le sostituzioni non possono sovrapporsi né fare catena (chi è assente non sostituisce; chi sostituisce non è assente), e durano al massimo 366 giorni. Si annullano dall'elenco.
 - **Passa il lavoro:** a chi (va scelto: anche «Nessuno» è una scelta esplicita), con caselle per clienti, attività aperte e controlli non conclusi. Il messaggio dice quanti elementi sono passati.
 - **Disattiva:**
@@ -200,7 +200,7 @@ Pagina Team, sezione «Lavoro e sostituzioni» (`src/components/accountant/area/
   - per riattivare la persona serve un nuovo invito.
 - I comandi sono solo per titolare e amministratori; collaboratori e lettori vedono il carico senza comandi. Il server ricontrolla tutto (`studio_solo_responsabili`, `studio_verifica_collega`).
 - Finché le funzioni nuove non ci sono, la sezione lo dice e non mostra né comandi né numeri.
-- SQL: `docs/sql-proposte/20291217140000_studio_team_sostituzioni.sql`, **non applicato**. Contiene:
+- SQL: `supabase/migrations/20300119101000_studio_team_sostituzioni.sql`, **non applicato**. Contiene:
   - la tabella `studio_sostituzioni`, chiusa a tutti;
   - `studio_colleghi` ridefinita: in più `sostituisce`, `sostituito_da`, `assente_al`, quindi DROP e CREATE perché cambia il tipo restituito;
   - `studio_sostituzioni`, `studio_crea_sostituzione`, `studio_annulla_sostituzione`;
@@ -234,7 +234,7 @@ Prima la scheda cliente aveva una sola «Nota dello studio». Non diceva chi la 
   - la conversazione, con i messaggi da leggere.
   Il database ricontrolla con `e_amministratore_di`: un dipendente, un utente bloccato o un commercialista ricevono un rifiuto.
 - Finché le funzioni non ci sono: la sezione dello studio lo dice; dal lato impresa non compare niente; «Oggi» non mostra la categoria.
-- SQL: `docs/sql-proposte/20291218100000_studio_messaggi_impresa.sql`, **non applicato**. Contiene:
+- SQL: `supabase/migrations/20300119102000_studio_messaggi_impresa.sql`, **non applicato**. Contiene:
   - la tabella `studio_messaggi`, chiusa a tutti;
   - quattro funzioni dello studio: `studio_messaggi_cliente`, `studio_scrivi_messaggio`, `studio_messaggi_letti`, `studio_messaggi_da_leggere`;
   - quattro dell'impresa: `azienda_studi`, `azienda_messaggi_studio`, `azienda_scrivi_allo_studio`, `azienda_messaggi_letti`.
@@ -279,7 +279,7 @@ Prima:
    - Con la delega revocata, le attività del vecchio studio restano ferme e invisibili. Il nuovo studio entra con una delega nuova, per invito o richiesta.
    - Un difetto trovato in produzione: `studio_decidi_richiesta` non guarda lo stato della delega, quindi l'impresa poteva approvare la proposta di uno studio revocato. Con la proposta, un trigger fa scadere le proposte in attesa quando la delega smette di essere attiva (al 18/12 i casi aperti erano zero).
 
-- SQL: `docs/sql-proposte/20291218110000_studio_percorsi_ingresso.sql`, **non applicato**. Contiene:
+- SQL: `supabase/migrations/20300119103000_studio_percorsi_ingresso.sql`, **non applicato**. Contiene:
   - le tabelle `studio_richieste_collegamento` e `studio_prese_in_carico`, chiuse a tutti;
   - otto funzioni, tutte con REVOKE da PUBLIC/anon e GRANT ad authenticated:
     - per lo studio: `studio_chiedi_collegamento`, `studio_richieste_collegamento`, `studio_annulla_collegamento`, `studio_prese_in_carico`;
@@ -303,7 +303,7 @@ Prima il sollecito della revisione usciva dall'app solo per copia e incolla, qui
 - Ora «Manda all'impresa» lo scrive come messaggio. L'impresa lo trova in Impostazioni → Commercialista, la risposta torna nella scheda del cliente e nel cruscotto Oggi («Messaggi dell'impresa»), e il sollecito risulta segnato.
 - Lo stesso testo già mandato e non ancora letto non si rimanda: il pulsante si spegne e la pagina dice quando è partito (master prompt: «evitare duplicati»).
 - «Copia» e «Segna come inviato» restano per chi lo manda per email o al telefono.
-- Senza la proposta `20291218100000` il pulsante non compare.
+- Senza la proposta `20300119102000` il pulsante non compare.
 - Verificato:
   - una prova della pagina (`src/test/ui/areaStudioPagine.test.tsx`), che diventa rossa togliendo il blocco del doppione;
   - anteprima.
@@ -328,7 +328,7 @@ Ogni voce del revisore è stata prima verificata nel codice o nel database (sola
   verificato, risposta neutra con richiesta di collegamento (che passa dal tetto: 54000 → 429), settore scelto.
 - Lettura dello studio con deleghe invitate o sospese, e senza guardare lo stato dello studio
   (`user_can_read_accountant_company`, `user_can_write_accountant_company`, `can_accountant_access_company`,
-  `private.studio_aziende_delegate`): proposta `20291218140000`.
+  `private.studio_aziende_delegate`): proposta `20300119104000`.
 - `accountant_firms`: lo studio poteva cambiarsi lo stato (la REVOKE era solo un commento, e citava `address`, che non
   esiste). Una REVOKE per colonna romperebbe la pagina admin, che scrive `status` dal browser: trigger.
 - `studio_salva_controllo`: «non applicabile» e la riapertura di un controllo verificato erano di chiunque.
@@ -340,7 +340,7 @@ Ogni voce del revisore è stata prima verificata nel codice o nel database (sola
   sulla data confondeva due adempimenti dello stesso giorno (e si sarebbe rotta spostando le date). Ora chiave sul periodo,
   con le chiavi vecchie ancora riconosciute.
 - Letture oltre 1000 righe troncate in silenzio: ora a pagine. `erroreStudio` spiega il 54000.
-- Colleghi disattivati: si riattivano dal Team (proposta `20291218160000`). «Letto» sui messaggi solo da chi segue il
+- Colleghi disattivati: si riattivano dal Team (proposta `20300119105000`). «Letto» sui messaggi solo da chi segue il
   cliente o da titolari e amministratori; campanella dell'altra parte a ogni messaggio.
 - Adempimenti dell'anno per cliente (ritenute, CU, dichiarazione IVA, 770, INAIL, INPS fissi, imposte, diritto camerale,
   bilancio) dallo Scadenzario, senza doppioni.
@@ -348,7 +348,7 @@ Ogni voce del revisore è stata prima verificata nel codice o nel database (sola
 **Non vere, o vere solo in parte**
 - La «gemella» `private.commercial_rls_rpc_1269385` esiste in produzione ma nessuno la chiama: codice morto, non un rischio.
 - Correzione di una mia affermazione precedente: `studio_decidi_richiesta` la delega la controlla, ma solo per i tipi
-  `proposta` e `commessa_descrizione` (la proposta `20291217100000` aggiunge `fattura_riparto`).
+  `proposta` e `commessa_descrizione` (la proposta `20300119093000` aggiunge `fattura_riparto`).
 
 **Restano da fare**
 - Il collegamento di un utente che ha già un account (serve un flusso di consenso: oggi non si collega e lo si dice).
@@ -366,30 +366,17 @@ Ogni voce del revisore è stata prima verificata nel codice o nel database (sola
 - `src/components/accountant/RichiestaStudioDettagli.tsx`, `src/components/settings/AccountantChangeRequestsQueue.tsx`: il riparto nella coda dell'azienda (due frasi nuove nelle otto lingue).
 - `src/hooks/accountant/useAccountantPortalData.ts`, `src/lib/commercialista/livelliAccesso.ts`: delega dello studio attivo, descrizione di «Operativo».
 - `src/lib/commercialistaImpersonation.ts`, `src/components/layouts/CompanyLayout.tsx`: `rientroAlloStudio`.
-- `docs/sql-proposte/20291217100000_studio_proposta_riparto.sql`.
+- `supabase/migrations/20300119093000_studio_proposta_riparto.sql`.
 - Riusati senza modifiche: `fattura_collega_commesse` (corpo `private.commercial_raw_rpc_1093546`), `studio_decidi_richiesta`, `can_manage_company_people`, `accountant_change_requests`.
 
-## 6. SQL da applicare (in ordine, ognuno con la sua prova)
+## 6. SQL da applicare (in ordine)
 
-Tutto in `docs/sql-proposte/`, nessuno applicato. Ognuno con `apply_migration` e il riallineamento della versione
-(CLAUDE.md), fuori orario per quelli che toccano funzioni usate dalle regole.
+Dal 23/12/2026 i file sono in `supabase/migrations/`, da `20300119090000` a `20300119112000`: si applicano nell'ordine del numero
+con `apply_migration` e il riallineamento della versione (CLAUDE.md), PRIMA del push. Prima, dopo e ritorno:
+`docs/sql-proposte/aree-20300119-prima.sql`, `-dopo.sql`, `-ritorno.sql`.
 
-1. `20291216180000_area_studio_commercialista.sql`
-2. `20291216190000_studio_contabilita_e_iva.sql`
-3. `20291216200000_studio_prima_nota_e_importate.sql`
-4. `20291216205000_studio_scadenze_costi_e_file.sql`
-5. `20291217100000_studio_proposta_riparto.sql` (la restrizione commentata di `accountant_firms` NON va attivata: la sostituisce il trigger della 12)
-6. `20291217110000_studio_movimenti_da_riconciliare.sql`
-7. `20291217120000_studio_revisione_mese.sql`
-8. `20291217130000_studio_report_titolare.sql`
-9. `20291217140000_studio_team_sostituzioni.sql`
-10. `20291218100000_studio_messaggi_impresa.sql`
-11. `20291218110000_studio_percorsi_ingresso.sql`
-12. `20291218140000_studio_sicurezza_regole.sql`: lettura e scrittura con delega e studio attivi, trigger su `accountant_firms`, controlli conclusi, registro delle esportazioni, backup. Prova: `studioSicurezzaRegole.test.ts`.
-13. `20291218160000_studio_team_e_messaggi.sql`: riattivazione, «letto», campanella. Prova: `studioTeamMessaggi.test.ts`.
-
-Dopo la 12, la funzione `create-accountant-company` (che chiama `studio_chiedi_collegamento` della 11) va pubblicata con un
-push su `main`: prima di quel push la 11 deve essere applicata, altrimenti la P.IVA già presente risponde 409 senza richiesta.
+Contabilità, liquidazioni IVA, F24, scadenze e costi allo studio li ha aperti `20300115091000_contabilita_studio_esterno`: le due
+proposte che facevano lo stesso sono state tolte e della terza restano i tre comandi che mancavano (`20300119091000`).
 
 Restano aperti, dall'audit iniziale:
 - Le quattro tabelle scrivibili con «Solo lettura»: nelle loro regole `ALL`, separare la scrittura dalla lettura e richiedere per la scrittura un accesso aziendale vero o `user_can_write_accountant_company`. Da scrivere e provare con un insert vero, impersonando lo studio.

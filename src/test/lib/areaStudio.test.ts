@@ -127,7 +127,7 @@ describe("cosa potrà fare lo studio", () => {
     const si = (m: "read_only" | "approval_required" | "operational") => FACOLTA_STUDIO.filter((f) => f.per[m] !== "No").map((f) => f.chiave);
     expect(si("read_only")).toEqual(["vede"]);
     expect(si("approval_required")).toEqual(["vede", "propone"]);
-    expect(si("operational")).toEqual(["vede", "contabilita", "primanota", "banca", "clienti"]);
+    expect(si("operational")).toEqual(["vede", "contabilita", "primanota", "banca", "ticket"]);
     expect(FACOLTA_STUDIO.find((f) => f.chiave === "riservato")!.per).toEqual({ read_only: "No", approval_required: "No", operational: "No" });
   });
 
@@ -136,7 +136,7 @@ describe("cosa potrà fare lo studio", () => {
     expect(differenzeLivello("read_only", "read_only")).toEqual([]);
     const giu = differenzeLivello("operational", "approval_required");
     expect(giu.map((d) => [d.chiave, d.prima, d.dopo, d.toglie])).toEqual([
-      ["propone", "No", "Propone", false], ["contabilita", "Sì", "No", true], ["primanota", "Sì", "No", true], ["banca", "Sì", "No", true], ["clienti", "Sì", "No", true],
+      ["propone", "No", "Propone", false], ["contabilita", "Sì", "No", true], ["primanota", "Sì", "No", true], ["banca", "Sì", "No", true], ["ticket", "Sì", "No", true],
     ]);
   });
 });

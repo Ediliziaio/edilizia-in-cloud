@@ -1,5 +1,5 @@
 /**
- * Elenco clienti, in fondo: come entrano i clienti nuovi (proposta 20291218110000).
+ * Elenco clienti, in fondo: come entrano i clienti nuovi (proposta 20300119103000).
  * - «Collega un'impresa già cliente»: per partita IVA. La risposta è sempre la stessa: lo studio non scopre da qui
  *   chi usa il gestionale. La richiesta resta «in attesa» finché l'impresa non accetta, poi «collegata» o «scaduta».
  * - Le aziende create dallo studio, con le quattro fasi separate e «Rifai l'invito» quando l'invito non è arrivato.

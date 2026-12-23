@@ -1,7 +1,6 @@
--- PROPOSTA, NON APPLICATA. Va dopo 20291221100000_agenzia_identita_e_deleghe (la proposta
--- precedente) e cambia funzioni già in produzione (20291216170000, 20291217190000,
--- 20291217190100), che qui sono ricopiate per intero con le sole correzioni sotto. Versione
--- libera nel registro di produzione il 18/12/2026: ricontrollarla prima di applicare.
+-- Va dopo 20300119110000_agenzia_identita_e_deleghe 
+-- e cambia funzioni già in produzione (20291216170000, 20291217190000,
+-- 20291217190100), che qui sono ricopiate per intero con le sole correzioni sotto.
 --
 -- I numeri dell'area agenzia (revisione del 18/12, punti B5, B7, B8, B9, B10, C15, D19):
 --   B5  «senza risposta» sugli ultimi 30 giorni, non sul mese: il primo del mese non si azzera.

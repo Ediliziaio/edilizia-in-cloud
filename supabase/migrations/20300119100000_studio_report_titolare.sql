@@ -1,5 +1,5 @@
--- Report del periodo per il titolare dell'impresa — PROPOSTA, NON APPLICATA.
--- Dopo 20291216180000_area_studio_commercialista, 20291217110000 e 20291217120000.
+-- Report del periodo per il titolare dell'impresa.
+-- Dopo 20300119090000_area_studio_commercialista, 20300119094000 e 20300119095000.
 --
 -- Lo studio prepara, per un cliente e un mese o trimestre, una pagina con i numeri del periodo, le tre
 -- criticità che sceglie (con motivo, azione, chi la fa e per quando) e un commento. La salva in bozza e,
@@ -18,6 +18,8 @@
 --   select * from public.studio_cliente_scaduti_fasce('<studio>', '<azienda>');
 --   rollback;
 --   Con un lettore: studio_report_salva → 42501. Con un'azienda senza delega attiva → errore di studio_verifica_azienda.
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE TABLE IF NOT EXISTS public.studio_report (
   firm_id uuid NOT NULL REFERENCES public.accountant_firms(id) ON DELETE CASCADE,

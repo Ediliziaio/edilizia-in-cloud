@@ -38,7 +38,7 @@ export function useCampagneCliente(companyId: string, dal: string, al: string, a
 type Intervallo = { dal: string; al: string };
 
 /**
- * I periodi dello storico in una chiamata sola (`agenzia_storico`, proposta 20291221110000). Finché
+ * I periodi dello storico in una chiamata sola (`agenzia_storico`, proposta 20300119111000). Finché
  * il database non la ha, una lettura del riepilogo per periodo, come prima. Le righe dello storico
  * portano solo i numeri che servono al confronto (lead, appuntamenti, vendite, venduto, spesa).
  */
