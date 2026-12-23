@@ -5,12 +5,14 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRinnovaContratto, useRinnovi } from "@/hooks/useContrattoManutenzione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { dataIt, FATTURAZIONE, unAnnoDopo, type ContrattoManutenzione } from "@/lib/manutenzione/contratto";
 import { formattaEuro } from "@/lib/orders/commesseGenerali";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 
 export function RinnovaContrattoDialog({ contratto: c, onClose }: { contratto: ContrattoManutenzione; onClose: () => void }) {
   const t = useT();
@@ -21,8 +23,8 @@ export function RinnovaContrattoDialog({ contratto: c, onClose }: { contratto: C
   const [canone, setCanone] = useState(String(c.importo_canone ?? 0).replace(".", ","));
 
   const conferma = () => {
-    const importo = Number(canone.trim().replace(",", "."));
-    if (!canone.trim() || !Number.isFinite(importo) || importo < 0) { toast.error(t("Il canone non è un importo valido")); return; }
+    const importo = numeroScritto(canone);
+    if (importo === null || Number.isNaN(importo)) { toast.error(t("Il canone non è un importo valido")); return; }
     if (!scadenza || scadenza <= c.data_scadenza!) { toast.error(t("La nuova scadenza deve venire dopo quella di adesso.")); return; }
     rinnova.mutate({ contratto: c, scadenza, canone: importo }, {
       onSuccess: () => { toast.success(t("Contratto rinnovato fino al {data}", { data: dataIt(scadenza) })); onClose(); },
@@ -44,7 +46,7 @@ export function RinnovaContrattoDialog({ contratto: c, onClose }: { contratto: C
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={`${id}-canone`}>{t("Canone, {ogni}", { ogni: t(FATTURAZIONE[c.tipo_fatturazione ?? "annuale"]?.nome ?? "ogni anno") })}</Label>
-            <Input id={`${id}-canone`} inputMode="decimal" value={canone} onChange={(e) => setCanone(e.target.value)} />
+            <CampoNumeroIT id={`${id}-canone`} testo={canone} onTesto={setCanone} />
           </div>
         </div>
         {storico.length > 0 && (

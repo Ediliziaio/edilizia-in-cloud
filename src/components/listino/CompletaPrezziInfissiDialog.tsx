@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useOrganizzaListino } from "@/hooks/useOrganizzaListino";
@@ -44,7 +44,7 @@ export function CompletaPrezziInfissiDialog({ macrocategoriaId, categoriaId, nom
       </DialogHeader>
       <div className="space-y-2">
         <Label htmlFor="prezzo-linea-mancante">{t("Prezzo di vendita €/m²")}</Label>
-        <Input id="prezzo-linea-mancante" inputMode="decimal" value={testo} onChange={(e) => setTesto(e.target.value)} placeholder={t("Es. 720,00")} disabled={salvando} />
+        <CampoNumeroIT id="prezzo-linea-mancante" testo={testo} onTesto={setTesto} placeholder={t("Es. 720,00")} disabled={salvando} />
         <p className="text-xs text-muted-foreground">{t("Questo prezzo vale solo per la linea selezionata della tua azienda.")}</p>
       </div>
       <DialogFooter className="gap-2">

@@ -26,8 +26,10 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { normalizeDecimalSeparators, numeroScritto } from "@/lib/parseDecimalIT";
 import { captureVelocityError } from "@/lib/velocity/sentry";
 import { useGridCellMutations, useGridCells } from "../hooks/useGridCells";
 import type { GridCell, SupplierCatalog, SupplierProductLine } from "../types";
@@ -136,7 +138,7 @@ export function MatriceEditor({
   // ─── Mutators assi ────────────────────────────────────────────────────────
 
   const addX = () => {
-    const v = parseInt(newX, 10);
+    const v = parseInt(normalizeDecimalSeparators(newX), 10);
     if (!Number.isFinite(v) || v <= 0) {
       toast.error("Valore larghezza non valido");
       return;
@@ -154,7 +156,7 @@ export function MatriceEditor({
   };
 
   const addY = () => {
-    const v = parseInt(newY, 10);
+    const v = parseInt(normalizeDecimalSeparators(newY), 10);
     if (!Number.isFinite(v) || v <= 0) {
       toast.error("Valore altezza non valido");
       return;
@@ -215,16 +217,15 @@ export function MatriceEditor({
     });
   };
 
-  const setCellListino = (x: number, y: number, value: string) => {
-    const parsed = parseFloat(value);
-    const num = Number.isFinite(parsed) ? parsed : 0;
+  /** Vuoto o 0: la cella si toglie. `NaN`: quello che c'è scritto non si legge, e la matrice non si salva. */
+  const setCellListino = (x: number, y: number, value: number | null) => {
     const k = keyOf(x, y);
     setDrafts((prev) => {
       const next = new Map(prev);
-      if (num <= 0) {
+      if (value === null || value <= 0) {
         next.delete(k);
       } else {
-        next.set(k, { prezzo_listino: num });
+        next.set(k, { prezzo_listino: value });
       }
       return next;
     });
@@ -352,6 +353,7 @@ export function MatriceEditor({
 
   const totalCells = xAxis.length * yAxis.length;
   const filledCells = drafts.size;
+  const illeggibile = Array.from(drafts.values()).some((d) => Number.isNaN(d.prezzo_listino));
 
   // ─── Render ──────────────────────────────────────────────────────────────
 
@@ -597,7 +599,7 @@ export function MatriceEditor({
                         const draft = drafts.get(k);
                         const isDirty = dirty.has(k);
                         const isSavingCell = savingKey === k;
-                        const calc = draft
+                        const calc = draft && !Number.isNaN(draft.prezzo_listino)
                           ? calcolaPrezzoSerramento({
                               prezzo_listino: draft.prezzo_listino,
                               sconto_fornitore: scontoEffettivo,
@@ -616,20 +618,17 @@ export function MatriceEditor({
                                 : ""
                             }`}
                           >
-                            <div className="flex flex-col gap-1">
-                              <Input
-                                type="number"
-                                step="0.01"
-                                min={0}
+                            <div className="flex flex-col gap-1 [&_.campo-numero-motivo]:mt-0 [&_.campo-numero-motivo]:px-1">
+                              <CampoDecimale
+                                leggi={numeroScritto}
                                 placeholder="Listino €"
-                                value={draft?.prezzo_listino ?? ""}
-                                onChange={(e) =>
-                                  setCellListino(x, y, e.target.value)
+                                value={draft?.prezzo_listino}
+                                onCommit={(n, nonSiLegge) =>
+                                  setCellListino(x, y, nonSiLegge ? Number.NaN : n)
                                 }
                                 className="h-9 text-sm font-mono"
                                 aria-label={`Prezzo listino ${x}×${y} mm`}
                                 disabled={isSavingCell}
-                                inputMode="decimal"
                               />
                               {calc ? (
                                 <div className="text-[10px] sm:text-[11px] leading-tight space-y-0.5 px-1">
@@ -646,7 +645,7 @@ export function MatriceEditor({
                                     </span>
                                   </div>
                                 </div>
-                              ) : (
+                              ) : !draft && (
                                 <div className="text-[10px] sm:text-[11px] text-muted-foreground italic px-1">
                                   vuota
                                 </div>
@@ -654,7 +653,7 @@ export function MatriceEditor({
                               {draft && (
                                 <button
                                   type="button"
-                                  onClick={() => setCellListino(x, y, "0")}
+                                  onClick={() => setCellListino(x, y, null)}
                                   className="min-h-[28px] text-[11px] text-muted-foreground hover:text-destructive flex items-center justify-center gap-1 px-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive transition-colors"
                                   disabled={isSavingCell}
                                   aria-label={`Svuota cella ${x}×${y}`}
@@ -694,7 +693,7 @@ export function MatriceEditor({
           <Button
             type="button"
             onClick={() => void saveAll()}
-            disabled={isSavingAll || dirty.size === 0}
+            disabled={isSavingAll || dirty.size === 0 || illeggibile}
             className="h-10 w-full sm:w-auto"
           >
             {isSavingAll ? (

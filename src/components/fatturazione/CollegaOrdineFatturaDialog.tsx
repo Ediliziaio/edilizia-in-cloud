@@ -18,6 +18,7 @@ import { DialogContentOperativo as DialogContent } from "@/components/orders/gen
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search, ShoppingCart } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -242,15 +243,16 @@ function SceltaOrdiniFattura({
                     {ODA_STATUS_LABELS[o.status] ?? o.status}
                   </Badge>
                   {scelto && diviso && (
-                    <div className="flex w-full items-center justify-end gap-2 pl-7">
+                    <div className="flex w-full items-baseline justify-end gap-2 pl-7">
                       <span className="text-xs text-slate-500">{tr("Quota di questa fattura")}</span>
-                      <Input
-                        inputMode="decimal"
-                        aria-label={tr("Quota per {oda_number}", { oda_number: o.oda_number ?? "" })}
-                        className="h-8 w-32 text-right tabular-nums"
-                        value={scelti[o.id]}
-                        onChange={(e) => setScelti((prev) => ({ ...prev, [o.id]: e.target.value }))}
-                      />
+                      <div className="w-32">
+                        <CampoNumeroIT
+                          aria-label={tr("Quota per {oda_number}", { oda_number: o.oda_number ?? "" })}
+                          className="h-8 text-right tabular-nums"
+                          testo={scelti[o.id]}
+                          onTesto={(testo) => setScelti((prev) => ({ ...prev, [o.id]: testo }))}
+                        />
+                      </div>
                       <span className="text-xs text-slate-500">€</span>
                     </div>
                   )}

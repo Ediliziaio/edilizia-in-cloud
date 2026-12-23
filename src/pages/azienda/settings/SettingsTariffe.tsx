@@ -22,6 +22,7 @@ import {
   Library,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -78,6 +79,7 @@ import { CostoLavorazioneEditor, type DipendenteCostoLavorazione } from "@/compo
 import { calcolaCostoLavorazione, campiConCostoLavorazione, costoLavorazioneModificato, GRUPPI_LAVORAZIONE, gruppoLavorazione, leggiCostoLavorazione, MODALITA_COSTO_LABEL, numeroCosto, oggettoCampi, type GruppoLavorazione } from "@/lib/tariffe/costoLavorazione";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { testoErrore } from "@/lib/impostazioni/testoErrore";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { parametroDaScheda, schedaDaParametro } from "./SettingsTariffe/schede";
 import { NotaMargine } from "./SettingsTariffe/NotaMargine";
 import { campiConCapitoloListino, capitoloDellaTariffa, LISTINI_MODULO, listinoModuloDellaTariffa, moduloDiArea } from "@/lib/tariffe/listinoModulo";
@@ -462,7 +464,7 @@ export function TariffaDialog({
       ? (unitaTariffa(editing, UM_DEFAULT_BY_TIPO[editing.tipo] ?? "pz") as UnitaFatturazione)
       : (UM_DEFAULT_BY_TIPO.posa ?? "pz"),
   );
-  const [prezzoVendita, setPrezzoVendita] = useState(String(editing?.prezzo_vendita ?? ""));
+  const [prezzoVendita, setPrezzoVendita] = useState(testoDelNumero(editing?.prezzo_vendita));
   // Come nasce il prezzo. Le voci esistenti restano come sono (libero, salvo
   // chi le ha già portate «dal costo»); una voce nuova parte dal costo, con il
   // ricarico del margine obiettivo. Chi non vede i costi non può farlo.
@@ -473,18 +475,16 @@ export function TariffaDialog({
     editing ? (editing.prezzo_modo === "dal_costo" ? "dal_costo" : "libero") : isAdmin ? "dal_costo" : "libero",
   );
   const ricaricoIniziale = editing?.ricarico_pct != null ? Number(editing.ricarico_pct) : ricaricoObiettivo;
-  const [ricaricoTesto, setRicaricoTesto] = useState(String(arrotondaPercento(ricaricoIniziale)));
+  const [ricaricoTesto, setRicaricoTesto] = useState(testoDelNumero(arrotondaPercento(ricaricoIniziale)));
   // Il ricarico ESATTO per il calcolo; il campo ne mostra due decimali. Da un
   // margine del 40% il ricarico è 66,666…%: arrotondato a 66,67 il prezzo di
   // 60 € di costo veniva 100,002 € invece di 100 €.
   const [ricaricoEsatto, setRicaricoEsatto] = useState<number | null>(ricaricoIniziale);
-  const [margineTesto, setMargineTesto] = useState(String(arrotondaPercento(margineDaRicarico(ricaricoIniziale) ?? 0)));
+  const [margineTesto, setMargineTesto] = useState(testoDelNumero(arrotondaPercento(margineDaRicarico(ricaricoIniziale) ?? 0)));
   // costoTariffa, non costo_interno ?? prezzo_costo: costo_interno nasce a 0
   // (DEFAULT) e nascondeva il costo vero rimasto in prezzo_costo; salvando,
   // quello 0 finiva su tutte e tre le colonne e il costo andava perso (05/10/2026).
-  const [costoInterno, setCostoInterno] = useState(
-    String(costoTariffaConosciuto(editing) ?? ""),
-  );
+  const [costoInterno, setCostoInterno] = useState(testoDelNumero(costoTariffaConosciuto(editing)));
   const [verticalAssociato, setVerticalAssociato] = useState<string>(
     editing ? (editing.vertical_associato ?? "") : (currentVertical ?? ""),
   );
@@ -510,13 +510,13 @@ export function TariffaDialog({
     return () => { annullato = true; };
   }, [open, moduloDellArea, companyId]);
   const [pianoBase, setPianoBase] = useState(String(editing?.piano_base ?? "1"));
-  const [prezzoPianoAgg, setPrezzoPianoAgg] = useState(String(editing?.prezzo_piano_aggiuntivo ?? ""));
+  const [prezzoPianoAgg, setPrezzoPianoAgg] = useState(testoDelNumero(editing?.prezzo_piano_aggiuntivo));
   const [fonte, setFonte] = useState(editing?.fonte ?? "");
   // Due decimali, non l'intero: l'analisi prezzi salva p.es. 0,3162 e
   // riaprire-e-salvare non deve arrotondarla a 32% (05/10/2026).
   const [incidenzaMdoPct, setIncidenzaMdoPct] = useState(
     editing?.incidenza_manodopera_pct != null
-      ? String(Math.round(editing.incidenza_manodopera_pct * 10000) / 100)
+      ? testoDelNumero(Math.round(editing.incidenza_manodopera_pct * 10000) / 100)
       : "",
   );
   const [attivo, setAttivo] = useState<boolean>(editing?.attivo !== false);
@@ -568,23 +568,23 @@ export function TariffaDialog({
     const r = esatto ?? numeroCosto(v);
     setRicaricoEsatto(r);
     const m = r != null ? margineDaRicarico(r) : null;
-    setMargineTesto(m != null ? String(arrotondaPercento(m)) : "");
+    setMargineTesto(m != null ? testoDelNumero(arrotondaPercento(m)) : "");
   };
   const cambiaMargine = (v: string) => {
     setMargineTesto(v);
     const m = numeroCosto(v);
     const r = m != null ? ricaricoDaMargine(m) : null;
     setRicaricoEsatto(r);
-    setRicaricoTesto(r != null ? String(arrotondaPercento(r)) : "");
+    setRicaricoTesto(r != null ? testoDelNumero(arrotondaPercento(r)) : "");
   };
   const passaAModo = (modo: "libero" | "dal_costo") => {
     if (modo === prezzoModo) return;
     if (modo === "libero") {
       // il prezzo calcolato diventa il punto di partenza del prezzo libero
-      if (prezzoCalcolato != null) setPrezzoVendita(String(prezzoCalcolato));
+      if (prezzoCalcolato != null) setPrezzoVendita(testoDelNumero(prezzoCalcolato));
     } else if (ricaricoDiFatto != null && ricaricoDiFatto >= 0) {
       // da un prezzo libero: si parte dal ricarico che ha già, il prezzo non salta
-      cambiaRicarico(String(arrotondaPercento(ricaricoDiFatto)), ricaricoDiFatto);
+      cambiaRicarico(testoDelNumero(arrotondaPercento(ricaricoDiFatto)), ricaricoDiFatto);
     }
     setPrezzoModo(modo);
   };
@@ -593,11 +593,25 @@ export function TariffaDialog({
   // margine: con le spese generali un prezzo appena sopra il costo diretto è
   // già in perdita (costo 100, spese 10%, prezzo 105: margine −4,8%).
   const conSpeseGenerali = speseGenerali > 0;
+  // Un numero che non si legge ferma il salvataggio, anche quello della modalità di costo non scelta: si salva pure lui.
+  const illeggibile = ([
+    [prezzoModo === "libero" ? numeroScritto(prezzoVendita) : null, tr("Prezzo di vendita")],
+    [tipo === "tiro_piano" ? numeroScritto(prezzoPianoAgg) : null, tr("Prezzo piano aggiuntivo €")],
+    [numeroScritto(incidenzaMdoPct), tr("Incidenza manodopera %")],
+    ...(isAdmin ? [
+      [configCosto.subappalto, tr("Costo subappalto")],
+      [configCosto.altri_costi_interni, tr("Altri costi interni")],
+      ...configCosto.risorse.flatMap((r, i) => [
+        [r.ore, tr("Ore per operatore {index}", { index: i + 1 })],
+        [r.costo_orario, tr("Costo orario operatore {index}", { index: i + 1 })],
+      ]),
+    ] : []),
+  ] as [number | null, string][]).find(([n]) => Number.isNaN(n))?.[1];
   const warnings: string[] = [];
   if (isAdmin && pvNum > 0 && cpNum > 0 && cpNum >= pvNum) warnings.push(conSpeseGenerali
     ? tr("Il costo pieno, con le spese generali, è uguale o più alto del prezzo di vendita: il margine è zero o negativo.")
     : tr("Il costo è uguale o più alto del prezzo di vendita: il margine è zero o negativo."));
-  if (pvNum === 0 && editing) warnings.push(tr("Prezzo di vendita a zero — la voce non genererà importo in preventivo."));
+  if (pvNum === 0 && editing && !illeggibile) warnings.push(tr("Prezzo di vendita a zero — la voce non genererà importo in preventivo."));
 
   // Validazioni HARD — bloccano il submit
   // M1 (audit): evitare di persistere margini negativi o tariffe nuove senza prezzo.
@@ -606,6 +620,7 @@ export function TariffaDialog({
   //   - Gli importi modificati con costo uguale o maggiore del prezzo bloccano;
   //     le correzioni descrittive possono mantenere gli importi esistenti.
   const blockReason: string | null = (() => {
+    if (illeggibile) return tr("{label} deve essere un numero positivo o zero", { label: illeggibile });
     if (isAdmin && configCosto.modalita === "manuale" && costoInterno.trim() && numeroCosto(costoInterno) == null) return tr("Inserisci un costo diretto valido, maggiore o uguale a zero.");
     if (isAdmin && prezzoModo === "dal_costo" && !(costoNoto && ciNum > 0)) return tr("Per un prezzo dal costo serve un costo maggiore di zero: scrivilo sopra, oppure scegli «Prezzo libero».");
     if (isAdmin && prezzoModo === "dal_costo" && !regolePronte) return tr("Le spese generali di «Prezzo e margini» non sono ancora lette: senza, il prezzo verrebbe più basso. Riprova tra un attimo.");
@@ -630,15 +645,6 @@ export function TariffaDialog({
     if (blockReason) { toast.error(blockReason); return; }
     setSaving(true);
     try {
-      const parseNonNegative = (value: string, label: string): number | null => {
-        const trimmed = value.trim();
-        if (!trimmed) return null;
-        const parsed = Number(trimmed.replace(",", "."));
-        if (!Number.isFinite(parsed) || parsed < 0) {
-          throw new Error(tr("{label} deve essere un numero positivo o zero", { label: tr(label) }));
-        }
-        return parsed;
-      };
       const parseNonNegativeInt = (value: string, label: string, fallback: number): number => {
         const trimmed = value.trim();
         if (!trimmed) return fallback;
@@ -654,16 +660,12 @@ export function TariffaDialog({
       // chi non vede i costi non ricalcola: per lui una voce «dal costo» tiene il prezzo salvato
       const prezzoVenditaValue = prezzoModo === "dal_costo"
         ? (isAdmin ? prezzoCalcolato : (editing?.prezzo_vendita ?? null))
-        : parseNonNegative(prezzoVendita, "Il prezzo di vendita");
+        : numeroScritto(prezzoVendita);
       const costoInternoValue = isAdmin ? calcoloCosto.applicato! : (costoTariffa(editing) ?? 0);
-      const prezzoPianoAggValue = parseNonNegative(prezzoPianoAgg, "Il prezzo del piano aggiuntivo");
       const pianoBaseValue = parseNonNegativeInt(pianoBase, "Il piano base", 1);
 
-      // Incidenza manodopera: input in % (0..100) → frazione 0..1 in DB. null se vuoto/non valido.
-      const incidenzaMdo = (() => {
-        const n = Number(incidenzaMdoPct.replace(",", "."));
-        return Number.isFinite(n) && n > 0 ? incidenzaFrazione(n) : null;
-      })();
+      // Incidenza manodopera: input in % (0..100) → frazione 0..1 in DB. null se vuoto o zero.
+      const incidenzaMdo = incidenzaFrazione(numeroScritto(incidenzaMdoPct) ?? 0) || null;
 
       const payload: Record<string, unknown> = {
         company_id: companyId,
@@ -683,7 +685,7 @@ export function TariffaDialog({
         // Listino per squadra: "" = generico (NULL)
         external_team_id: externalTeamId || null,
         piano_base: tipo === "tiro_piano" ? pianoBaseValue : null,
-        prezzo_piano_aggiuntivo: tipo === "tiro_piano" ? prezzoPianoAggValue : null,
+        prezzo_piano_aggiuntivo: tipo === "tiro_piano" ? numeroScritto(prezzoPianoAgg) : null,
         custom_field_values: { ...oggettoCampi(editing?.custom_field_values), _gruppo_lavorazione: gruppo },
       };
       const opzioniCapitolo = {
@@ -938,11 +940,11 @@ export function TariffaDialog({
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <Label htmlFor={idDi("ricarico")}>{tr("Ricarico sul costo %")}</Label>
-                  <Input id={idDi("ricarico")} type="number" min="0" step="0.01" value={ricaricoTesto} onChange={(e) => cambiaRicarico(e.target.value)} className={`mt-1.5 ${CAMPO_DA_DITO}`} />
+                  <CampoNumeroIT id={idDi("ricarico")} testo={ricaricoTesto} onTesto={cambiaRicarico} className={`mt-1.5 ${CAMPO_DA_DITO}`} />
                 </div>
                 <div>
                   <Label htmlFor={idDi("margine")}>{tr("oppure margine %")}</Label>
-                  <Input id={idDi("margine")} type="number" min="0" max="99.99" step="0.01" value={margineTesto} onChange={(e) => cambiaMargine(e.target.value)} className={`mt-1.5 ${CAMPO_DA_DITO}`} />
+                  <CampoNumeroIT id={idDi("margine")} testo={margineTesto} onTesto={cambiaMargine} className={`mt-1.5 ${CAMPO_DA_DITO}`} />
                 </div>
                 <div>
                   <Label htmlFor={idDi("prezzo")}>{tr("Prezzo di vendita (€ per {umLabel})", { umLabel: String(umLabel ?? "") })}</Label>
@@ -958,14 +960,11 @@ export function TariffaDialog({
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-end">
                 <div>
                   <Label htmlFor={idDi("prezzo")}>{tr("Prezzo di vendita (€ per {umLabel})", { umLabel: String(umLabel ?? "") })}</Label>
-                  <Input
+                  <CampoNumeroIT
                     id={idDi("prezzo")}
-                    type="number"
-                    min="0"
-                    step="0.0001"
-                    value={prezzoVendita}
-                    onChange={(e) => setPrezzoVendita(e.target.value)}
-                    placeholder="0.00"
+                    testo={prezzoVendita}
+                    onTesto={setPrezzoVendita}
+                    placeholder="0,00"
                     className={`mt-1.5 ${CAMPO_DA_DITO}`}
                   />
                 </div>
@@ -1028,9 +1027,9 @@ export function TariffaDialog({
                     {tr("Per il margine minimo del")} {sogliaMinima}%{ricaricoMinimo != null ? tr(" serve un ricarico di almeno {ricaricoMinimo}", { ricaricoMinimo: formatRicarico(ricaricoMinimo) }) : ""}: {formatPrezzoUnitario(prezzoMinimo)} / {umLabel}.
                   </span>
                   {prezzoModo === "dal_costo" && ricaricoMinimo != null ? (
-                    <Button type="button" size="sm" variant="outline" onClick={() => cambiaRicarico(String(Math.ceil(ricaricoMinimo * 100) / 100))}>{tr("Usa il ricarico minimo")}</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => cambiaRicarico(testoDelNumero(Math.ceil(ricaricoMinimo * 100) / 100))}>{tr("Usa il ricarico minimo")}</Button>
                   ) : (
-                    <Button type="button" size="sm" variant="outline" onClick={() => setPrezzoVendita(String(prezzoMinimo))}>{tr("Usa questo prezzo")}</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setPrezzoVendita(testoDelNumero(prezzoMinimo))}>{tr("Usa questo prezzo")}</Button>
                   )}
                 </div>
               )}
@@ -1064,14 +1063,11 @@ export function TariffaDialog({
                 </div>
                 <div>
                   <Label htmlFor={idDi("piano-extra")}>{tr("Prezzo piano aggiuntivo €")}</Label>
-                  <Input
+                  <CampoNumeroIT
                     id={idDi("piano-extra")}
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={prezzoPianoAgg}
-                    onChange={(e) => setPrezzoPianoAgg(e.target.value)}
-                    placeholder="0.00"
+                    testo={prezzoPianoAgg}
+                    onTesto={setPrezzoPianoAgg}
+                    placeholder="0,00"
                     className={`mt-1.5 ${CAMPO_DA_DITO}`}
                   />
                 </div>
@@ -1081,7 +1077,7 @@ export function TariffaDialog({
                 <div className="mt-2 grid gap-2 sm:grid-cols-3 text-xs">
                   {[1, 3, 5].map((piano) => {
                     const soglia = parseInt(pianoBase || "1", 10);
-                    const extra = parseFloat(prezzoPianoAgg) || 0;
+                    const extra = numeroScritto(prezzoPianoAgg) || 0;
                     const excess = Math.max(0, piano - soglia);
                     const totale = pvNum + excess * extra;
                     return (
@@ -1148,14 +1144,10 @@ export function TariffaDialog({
               )}
               <div>
                 <Label htmlFor={idDi("incidenza")}>{tr("Incidenza manodopera %")}</Label>
-                <Input
+                <CampoNumeroIT
                   id={idDi("incidenza")}
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  value={incidenzaMdoPct}
-                  onChange={(e) => setIncidenzaMdoPct(e.target.value)}
+                  testo={incidenzaMdoPct}
+                  onTesto={setIncidenzaMdoPct}
                   placeholder={tr("Es. 35")}
                   aria-describedby={idDi("incidenza-aiuto")}
                   className={`mt-1.5 ${CAMPO_DA_DITO}`}

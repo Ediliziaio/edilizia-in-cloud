@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
@@ -117,7 +118,7 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
   const collegata = (data?.storni.length ?? 0) > 0;
   const candidate = useMemo(() => data?.candidate ?? [], [data?.candidate]);
   const scelte = candidate.filter((c) => importi[c.id] !== undefined);
-  const assegnato = scelte.reduce((s, c) => s + Math.round(leggiImporto(importi[c.id]) * 100), 0) / 100;
+  const assegnato = scelte.reduce((s, c) => s + Math.round((leggiImporto(importi[c.id]) || 0) * 100), 0) / 100;
   const nonAssegnato = Math.max(0, Math.round((importoNota - assegnato) * 100) / 100);
   const problema = problemaQuote(scelte.map((c) => ({ importo: leggiImporto(importi[c.id]), capienza: capienza(c) })), importoNota);
   const daContabilizzare = scelte.filter((c) => !c.company_cost_id && !c.storico_esterno);
@@ -272,13 +273,14 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
                         </span>
                       </label>
                       {scelta && (
-                        <Input
-                          value={importi[c.id]}
-                          onChange={(e) => setImporti((p) => ({ ...p, [c.id]: e.target.value }))}
-                          inputMode="decimal"
-                          aria-label={t("Importo da stornare sulla fattura {numero}", { numero: c.numero_fattura ?? "" })}
-                          className="h-8 w-24 text-right tabular-nums"
-                        />
+                        <div className="w-24 shrink-0">
+                          <CampoNumeroIT
+                            testo={importi[c.id]}
+                            onTesto={(testo) => setImporti((p) => ({ ...p, [c.id]: testo }))}
+                            aria-label={t("Importo da stornare sulla fattura {numero}", { numero: c.numero_fattura ?? "" })}
+                            className="h-8 text-right tabular-nums"
+                          />
+                        </div>
                       )}
                     </li>
                   );

@@ -197,7 +197,7 @@ it("testata dello Scadenzario: mesi, numeri, periodo e cose da sistemare sono tr
 });
 
 it("numeri del giorno e del rendiconto: il motivo di un numero che non si legge è tradotto", () => {
-  expect(frasiSenzaTraduzione(["src/components/orders/CampoNumeroIT.tsx"])).toEqual([]);
+  expect(frasiSenzaTraduzione(["src/components/ui/campo-numero-it.tsx"])).toEqual([]);
 });
 
 /** I file dell'ufficio già tradotti, blocco per blocco. */

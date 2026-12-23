@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { CommessaCombobox } from "@/components/orders/CommessaCombobox";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CampoNumeroIT, CON_MOTIVO_SOTTO } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -221,20 +222,18 @@ export function QuoteMovimento({ companyId, direction, importo, quote, onQuote }
                 <p className="text-xs text-muted-foreground tabular-nums">{t("Lordo saldato {valore} · ritenuta {ritenuta} · in banca {valore2}", { valore: euro(centesimi(q.lordo) / 100), ritenuta: euro(nettoBonificoParlante(q.lordo ?? "0").ritenuta), valore2: euro(centesimi(q.importo) / 100) })}</p>
               )}
               <div className="flex items-center gap-2">
-                <div className="flex h-9 flex-1 items-center gap-1 rounded-md border px-2">
+                <div className={cn(CON_MOTIVO_SOTTO, "min-h-9 flex-1 gap-x-1 rounded-md border px-2")}>
                   {q.tipo === "nota_credito" && <span className="text-sm text-emerald-700 dark:text-emerald-400">−</span>}
                   {"ritenuta" in q && q.ritenuta ? (
-                    <Input type="number" inputMode="decimal" step="0.01" min="0.01" value={q.lordo ?? ""} aria-label={t("Lordo saldato")}
-                      onWheel={e => e.currentTarget.blur()} onChange={e => conRitenuta(q.chiave, e.target.value)}
-                      className="h-full border-0 px-0 text-right tabular-nums shadow-none focus-visible:ring-0 focus-visible:ring-offset-0" />
+                    <CampoNumeroIT testo={q.lordo ?? ""} aria-label={t("Lordo saldato")} onTesto={lordo => conRitenuta(q.chiave, lordo)}
+                      className="h-8 w-auto min-w-0 flex-1 border-0 px-0 text-right tabular-nums shadow-none focus-visible:ring-0 focus-visible:ring-offset-0" />
                   ) : (
-                    <Input type="number" inputMode="decimal" step="0.01" min="0.01" value={q.importo} aria-label={t("Importo della quota")}
-                      onWheel={e => e.currentTarget.blur()} onChange={e => cambia(q.chiave, { importo: e.target.value })}
-                      className="h-full border-0 px-0 text-right tabular-nums shadow-none focus-visible:ring-0 focus-visible:ring-offset-0" />
+                    <CampoNumeroIT testo={q.importo} aria-label={t("Importo della quota")} onTesto={importo => cambia(q.chiave, { importo })}
+                      className="h-8 w-auto min-w-0 flex-1 border-0 px-0 text-right tabular-nums shadow-none focus-visible:ring-0 focus-visible:ring-offset-0" />
                   )}
                   <span className="text-sm text-muted-foreground">€</span>
                 </div>
-                {q.tipo !== "libera" && q.tipo !== "dipendente" && q.tipo !== "nota_credito" && q.tipo !== "f24" && !q.ritenuta && Math.round(Number(q.importo) * 100) < Math.round(q.documento.residuo * 100) && Number(q.importo) > 0 && (
+                {q.tipo !== "libera" && q.tipo !== "dipendente" && q.tipo !== "nota_credito" && q.tipo !== "f24" && !q.ritenuta && centesimi(q.importo) < centesimi(q.documento.residuo) && centesimi(q.importo) > 0 && (
                   <span className="whitespace-nowrap text-xs text-amber-700 dark:text-amber-400">{t("acconto")}</span>
                 )}
                 <Button type="button" variant="ghost" size="sm" className="h-9 w-9 p-0" aria-label={t("Togli la quota")} onClick={() => togli(q.chiave)}><X className="h-4 w-4" /></Button>

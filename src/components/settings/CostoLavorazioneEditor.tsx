@@ -2,7 +2,10 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { formatPrezzoUnitario as formatCurrency } from "@/lib/tariffe/economiaTariffa";
 import { calcolaCostoLavorazione, MODALITA_COSTO_LABEL, numeroCosto, type CostoLavorazione, type ModalitaCostoLavorazione } from "@/lib/tariffe/costoLavorazione";
 import type { CostoUfficiale } from "@/lib/prezzario/manodoperaPerProvincia";
@@ -49,7 +52,7 @@ export function CostoLavorazioneEditor({ value, onChange, costoManuale, onCostoM
       </div>
       {value.modalita === "manuale" && <label className="block space-y-1 text-sm">
         <span>{t("Costo diretto (€ per {unita})", { unita: String(unita ?? "") })}</span>
-        <Input aria-label={t("Costo diretto")} type="number" min="0" step="0.0001" value={costoManuale} onChange={e => onCostoManuale(e.target.value)} />
+        <CampoNumeroIT aria-label={t("Costo diretto")} testo={costoManuale} onTesto={onCostoManuale} />
         <span className="block text-xs text-muted-foreground">{t("Conserva il costo già presente oppure inserisci un importo diretto. Non lo consideriamo automaticamente costo di un dipendente.")}</span>
       </label>}
       {mancaProvincia && (value.modalita === "interna" || (value.modalita === "manuale" && unita === "h")) && (
@@ -60,7 +63,7 @@ export function CostoLavorazioneEditor({ value, onChange, costoManuale, onCostoM
         </p>
       )}
       {value.modalita === "manuale" && unita === "h" && costoUfficiale && (
-        <CostoUfficialeManodopera ufficiale={costoUfficiale} costo={numeroCosto(costoManuale)} onUsa={(costo) => onCostoManuale(String(costo))} />
+        <CostoUfficialeManodopera ufficiale={costoUfficiale} costo={numeroCosto(costoManuale)} onUsa={(costo) => onCostoManuale(testoDelNumero(costo))} />
       )}
       <div className="grid gap-3">
         {(value.modalita === "interna" || confronto) && <div className={`space-y-3 rounded-lg border bg-background p-3 ${value.modalita === "interna" ? "border-primary" : ""}`}>
@@ -95,10 +98,10 @@ export function CostoLavorazioneEditor({ value, onChange, costoManuale, onCostoM
                   <Input aria-label={t("Numero operatori {index}", { index: index + 1 })} type="number" min="1" step="1" value={r.operatori ?? ""} onChange={e => aggiornaRisorsa(index, { operatori: numeroCosto(e.target.value) })} />
                 </label>
                 <label className="space-y-1 text-xs">{t("Ore per persona / {unita}", { unita: String(unita ?? "") })}
-                  <Input aria-label={t("Ore per operatore {index}", { index: index + 1 })} type="number" min="0" step="0.01" value={r.ore ?? ""} onChange={e => aggiornaRisorsa(index, { ore: numeroCosto(e.target.value) })} />
+                  <CampoDecimale aria-label={t("Ore per operatore {index}", { index: index + 1 })} leggi={numeroScritto} value={r.ore} onCommit={(n, nonSiLegge) => aggiornaRisorsa(index, { ore: nonSiLegge ? Number.NaN : n })} />
                 </label>
                 <label className="space-y-1 text-xs">{t("Costo aziendale €/h")}
-                  <Input aria-label={t("Costo orario operatore {index}", { index: index + 1 })} type="number" min="0" step="0.0001" value={r.costo_orario ?? ""} onChange={e => aggiornaRisorsa(index, { costo_orario: numeroCosto(e.target.value), dipendente_id: undefined })} />
+                  <CampoDecimale aria-label={t("Costo orario operatore {index}", { index: index + 1 })} leggi={numeroScritto} value={r.costo_orario} onCommit={(n, nonSiLegge) => aggiornaRisorsa(index, { costo_orario: nonSiLegge ? Number.NaN : n, dipendente_id: undefined })} />
                 </label>
               </div>
               {costoUfficiale && <CostoUfficialeManodopera ufficiale={costoUfficiale} costo={r.costo_orario} nome={r.nome}
@@ -107,14 +110,14 @@ export function CostoLavorazioneEditor({ value, onChange, costoManuale, onCostoM
           ))}
           <Button type="button" variant="outline" size="sm" onClick={() => onChange({ ...value, risorse: [...value.risorse, { id: crypto.randomUUID(), nome: "", operatori: 1, ore: null, costo_orario: null }] })}><Plus className="mr-1 h-4 w-4" />{t("Aggiungi operatore / qualifica")}</Button>
           <label className="block space-y-1 text-xs">{t("Altri costi interni (€ per {unita}, facoltativi)", { unita: String(unita ?? "") })}
-            <Input aria-label={t("Altri costi interni")} type="number" min="0" step="0.0001" value={value.altri_costi_interni ?? ""} onChange={e => onChange({ ...value, altri_costi_interni: numeroCosto(e.target.value) })} />
+            <CampoDecimale aria-label={t("Altri costi interni")} leggi={numeroScritto} value={value.altri_costi_interni} onCommit={(n, nonSiLegge) => onChange({ ...value, altri_costi_interni: nonSiLegge ? Number.NaN : n })} />
           </label>
           <p className="text-xs text-muted-foreground">{t("Il costo orario copiato è una fotografia del valore corrente: non cambia automaticamente quando aggiorni il dipendente. Non conteggiare qui materiali o servizi già inseriti in altre voci.")}</p>
         </div>}
         {(value.modalita === "subappalto" || confronto) && <div className={`space-y-2 rounded-lg border bg-background p-3 ${value.modalita === "subappalto" ? "border-primary" : ""}`}>
           <div className="flex flex-wrap justify-between gap-2 text-sm font-semibold"><h4>{t("Subappalto")}</h4><span>{calcolo.subappalto == null ? t("Da impostare") : `${formatCurrency(calcolo.subappalto)} / ${unita}`}</span></div>
           <label className="block space-y-1 text-xs">{t("Importo concordato col subappaltatore (€ per {unita})", { unita: String(unita ?? "") })}
-            <Input aria-label={t("Costo subappalto")} type="number" min="0" step="0.0001" value={value.subappalto ?? ""} onChange={e => onChange({ ...value, subappalto: numeroCosto(e.target.value) })} />
+            <CampoDecimale aria-label={t("Costo subappalto")} leggi={numeroScritto} value={value.subappalto} onCommit={(n, nonSiLegge) => onChange({ ...value, subappalto: nonSiLegge ? Number.NaN : n })} />
           </label>
           <p className="text-xs text-muted-foreground">{t("Non si somma al costo della squadra interna: viene usata solo la modalità selezionata. Associa una squadra nel campo “Listino di” se questa voce è riservata a quel subappaltatore.")}</p>
         </div>}

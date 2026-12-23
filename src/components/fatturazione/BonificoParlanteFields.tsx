@@ -1,14 +1,18 @@
 import { Checkbox } from "@/components/ui/checkbox";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import {
+  importiBonifico,
   previsioneBonifico,
   validaBonifico,
   type BonificoForm,
 } from "@/lib/fatturazione/bonificiParlanti";
 import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+const inCampo = (n: number) => n.toFixed(2).replace(".", ",");
 
 export function BonificoParlanteFields({
   lordo,
@@ -27,14 +31,13 @@ export function BonificoParlanteFields({
   const forecast = previsioneBonifico(lordo, data);
   const edit = (key: keyof BonificoForm, next: string) =>
     onChange({ ...value, [key]: next, confermato: false });
+  const importi = importiBonifico(value);
   const error = validaBonifico({
+    ...importi,
     lordo,
     data,
     riferimento,
     banca: value.banca,
-    ritenuta: value.ritenuta ? Number(value.ritenuta) : NaN,
-    netto: value.netto ? Number(value.netto) : NaN,
-    commissioni: Number(value.commissioni),
     confermato: true,
   });
   return (
@@ -61,10 +64,8 @@ export function BonificoParlanteFields({
             onClick={() =>
               onChange({
                 ...value,
-                ritenuta: forecast.ritenuta.toFixed(2),
-                netto: (
-                  forecast.netto - Number(value.commissioni || 0)
-                ).toFixed(2),
+                ritenuta: inCampo(forecast.ritenuta),
+                netto: inCampo(forecast.netto - (importi.commissioni || 0)),
                 confermato: false,
               })
             }
@@ -87,13 +88,10 @@ export function BonificoParlanteFields({
         ).map(([key, label]) => (
           <div key={key}>
             <Label htmlFor={`bp-${key}`}>{t(label)}</Label>
-            <Input
+            <CampoNumeroIT
               id={`bp-${key}`}
-              type="number"
-              min="0"
-              step="0.01"
-              value={value[key]}
-              onChange={(e) => edit(key, e.target.value)}
+              testo={value[key]}
+              onTesto={(testo) => edit(key, testo)}
             />
           </div>
         ))}
@@ -108,8 +106,7 @@ export function BonificoParlanteFields({
         </div>
       </div>
       {forecast &&
-        value.ritenuta &&
-        Math.abs(Number(value.ritenuta) - forecast.ritenuta) > 0.01 && (
+        Math.abs(importi.ritenuta - forecast.ritenuta) > 0.01 && (
           <p className="text-xs text-amber-800">
             {t("Ritenuta diversa dalla previsione: conserva il riscontro bancario. Si registrerà l’importo effettivo, non quello stimato.")}
           </p>

@@ -35,7 +35,7 @@ describe("Scelta del costo di esecuzione", () => {
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi operatore / qualifica" }));
     changeFormControl(screen.getByLabelText("Dipendente per operatore 1"), { target: { value: "1" } });
     expect(screen.getByLabelText("Nome operatore 1")).toHaveValue("Operatore Demo");
-    expect(screen.getByLabelText("Costo orario operatore 1")).toHaveValue(30);
+    expect(screen.getByLabelText("Costo orario operatore 1")).toHaveValue("30");
     expect(screen.getByRole("status")).toHaveTextContent("Completa i dati");
   });
   it("mostra il costo ufficiale, avvisa se si è sotto e lo copia con un tocco", () => {
@@ -46,14 +46,14 @@ describe("Scelta del costo di esecuzione", () => {
     changeFormControl(screen.getByLabelText("Costo orario operatore 1"), { target: { value: "20" } });
     expect(screen.getByRole("note")).toHaveTextContent("8,76");
     fireEvent.click(screen.getByRole("button", { name: /^Operaio specializzato/ }));
-    expect(screen.getByLabelText("Costo orario operatore 1")).toHaveValue(34.52);
+    expect(screen.getByLabelText("Costo orario operatore 1")).toHaveValue("34,52");
     expect(screen.getByLabelText("Nome operatore 1")).toHaveValue("Operaio specializzato");
     expect(screen.queryByRole("note")).toBeNull();
   });
   it("sulle voci a ore confronta anche il costo diretto", () => {
     render(<Editor confronto unita="h" />);
     fireEvent.click(screen.getByRole("button", { name: /^Operaio comune/ }));
-    expect(screen.getByLabelText("Costo diretto")).toHaveValue(28.76);
+    expect(screen.getByLabelText("Costo diretto")).toHaveValue("28,76");
   });
   it("senza provincia dice dove inserirla, e solo dove il confronto servirebbe", () => {
     render(<Editor senzaProvincia />);

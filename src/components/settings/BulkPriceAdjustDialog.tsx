@@ -11,9 +11,9 @@ import {
   type AdjustTarget, type AdjustMode, type RoundMode, type PriceAdjustOptions, type TariffaPriceResult,
 } from "@/lib/tariffe/priceAdjust";
 import type { Tariffa } from "@/pages/azienda/settings/SettingsTariffe/types";
-import { parseImporto } from "@/lib/listino/listinoFornitore";
+import { numeroConSegno } from "@/lib/parseDecimalIT";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -55,12 +55,9 @@ export function BulkPriceAdjustDialog({
   const [salvate, setSalvate] = useState<Set<string>>(new Set());
   const [erroreApplicazione, setErroreApplicazione] = useState<string | null>(null);
 
-  // Virgola decimale e punto delle migliaia come negli altri campi del listino
-  // (parseImporto): con parseFloat «1.234,5» diventava 1,234 (05/10/2026).
-  const amountAbs = useMemo(() => {
-    const n = parseImporto(amountStr);
-    return Number.isFinite(n) ? Math.abs(n) : NaN;
-  }, [amountStr]);
+  // Virgola decimale e punto delle migliaia come negli altri campi del listino:
+  // con parseFloat «1.234,5» diventava 1,234 (05/10/2026).
+  const amountAbs = useMemo(() => Math.abs(numeroConSegno(amountStr) ?? Number.NaN), [amountStr]);
 
   const amount = (direction === "diminuisci" ? -1 : 1) * (Number.isFinite(amountAbs) ? amountAbs : 0);
   const opts: PriceAdjustOptions = useMemo(
@@ -212,7 +209,7 @@ export function BulkPriceAdjustDialog({
           </div>
 
           {/* Direzione + importo + modalità */}
-          <div className="grid grid-cols-[auto,1fr,auto] gap-2 items-end">
+          <div className="grid grid-cols-[auto,1fr,auto] items-start gap-2">
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">{tr("Direzione")}</Label>
               <ToggleGroup
@@ -234,16 +231,16 @@ export function BulkPriceAdjustDialog({
             <div className="space-y-1.5">
               <Label htmlFor="adjust-amount" className="text-xs text-muted-foreground">{tr("Valore")}</Label>
               <div className="relative">
-                <Input
+                <CampoNumeroIT
                   id="adjust-amount"
-                  inputMode="decimal"
-                  value={amountStr}
+                  leggi={numeroConSegno}
+                  testo={amountStr}
                   disabled={parametriBloccati}
-                  onChange={(e) => setAmountStr(e.target.value)}
+                  onTesto={setAmountStr}
                   placeholder={tr("es. 5")}
                   className="pr-8"
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                <span className="absolute right-3 top-5 -translate-y-1/2 text-sm text-muted-foreground">
                   {unitLabel}
                 </span>
               </div>

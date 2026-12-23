@@ -1,3 +1,5 @@
+import { numeroScritto } from "@/lib/parseDecimalIT";
+
 /** Analisi del costo per UNA unità della tariffa, mai dell'intero cantiere. */
 export type ModalitaCostoLavorazione = "manuale" | "interna" | "subappalto";
 export interface RisorsaLavorazione {
@@ -22,10 +24,10 @@ export const MODALITA_COSTO_LABEL = { manuale: "Costo diretto", interna: "Squadr
 export function oggettoCampi(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
+/** Il costo o il prezzo scritto. Null se il campo è vuoto o quello che c'è non si legge: chi salva lo distingue dal testo. */
 export function numeroCosto(value: string): number | null {
-  if (!value.trim()) return null;
-  const n = Number(value.trim().replace(",", "."));
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  const n = numeroScritto(value);
+  return Number.isNaN(n) ? null : n;
 }
 const valido = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
 const arrotonda = (n: number) => Math.round((n + Number.EPSILON) * 1e4) / 1e4;

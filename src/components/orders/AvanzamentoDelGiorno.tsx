@@ -29,7 +29,7 @@ import { ChevronDown, ChevronRight, Loader2, Save, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CampoNumeroIT } from "@/components/orders/CampoNumeroIT";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -245,7 +245,7 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
     return (
       <div className={aQuantita ? "sal-quantity-field" : "sal-percent-field"}>
         <CampoNumeroIT className="h-8 text-right" disabled={!siScrive || salva.isPending}
-          etichetta={aQuantita
+          aria-label={aQuantita
             ? t("Quantità fatta oggi di {nome}", { nome: l.lavorazione })
             : t("Percentuale raggiunta oggi di {nome}", { nome: l.lavorazione })}
           testo={testi[chiave] ?? testoDelNumero(valoreDelGiorno(l))}

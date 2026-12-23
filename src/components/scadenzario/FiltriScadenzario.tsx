@@ -5,10 +5,12 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { GRUPPI_METODO } from "@/lib/finance/metodoScadenza";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { numeroConSegno } from "@/lib/parseDecimalIT";
 import { SceltaEntitaScadenzario, type OpzioneEntita } from "./SceltaEntitaScadenzario";
 
 export interface ValoriFiltriScadenzario {
@@ -26,10 +28,10 @@ export interface ValoriFiltriScadenzario {
 }
 export type AltriFiltriScadenzario = Pick<ValoriFiltriScadenzario, "importoMin" | "importoMax" | "soloNote" | "soloDocumento">;
 export const ALTRI_FILTRI_VUOTI: AltriFiltriScadenzario = { importoMin: "", importoMax: "", soloNote: false, soloDocumento: false };
-/** «12,5» o «12.5» → 12.5; vuoto o illeggibile → null (il filtro non si applica). */
+/** «12,5» o «12.5» → 12.5, «1.250» → 1250; vuoto o illeggibile → null (il filtro non si applica). */
 export const importoDaTesto = (t: string): number | null => {
-  const n = Number(t.trim().replace(",", "."));
-  return t.trim() !== "" && Number.isFinite(n) ? n : null;
+  const n = numeroConSegno(t);
+  return Number.isNaN(n) ? null : n;
 };
 interface Props {
   valore: ValoriFiltriScadenzario;
@@ -53,9 +55,9 @@ export function CampiAltriFiltriScadenzario({ valore: v, cambia, compatto }: Pic
   return <div className={cn("space-y-3", compatto && "p-3")}>
     <div className={cn("grid gap-2", compatto ? "min-[380px]:grid-cols-2" : "grid-cols-2")}>
       <div className="min-w-0 space-y-1"><Label htmlFor={id + "-min"}>{t("Importo da (€)")}</Label>
-        <Input id={id + "-min"} inputMode="decimal" placeholder="0" value={v.importoMin} onChange={e => cambia({ importoMin: e.target.value })} /></div>
+        <CampoNumeroIT id={id + "-min"} leggi={numeroConSegno} placeholder="0" testo={v.importoMin} onTesto={importoMin => cambia({ importoMin })} /></div>
       <div className="min-w-0 space-y-1"><Label htmlFor={id + "-max"}>{t("Importo fino a (€)")}</Label>
-        <Input id={id + "-max"} inputMode="decimal" value={v.importoMax} onChange={e => cambia({ importoMax: e.target.value })} /></div>
+        <CampoNumeroIT id={id + "-max"} leggi={numeroConSegno} testo={v.importoMax} onTesto={importoMax => cambia({ importoMax })} /></div>
     </div>
     {([["soloNote", "Solo con note"], ["soloDocumento", "Solo con fattura o costo collegato"]] as const).map(([campo, testo]) => (
       <label key={campo} className={cn("flex items-center gap-2 text-sm", compatto && "min-h-11")}>
