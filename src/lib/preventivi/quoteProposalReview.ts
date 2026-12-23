@@ -11,8 +11,18 @@ export function readQuotePriceProvenance(raw: unknown): QuotePriceProvenance {
     || (p.low == null) !== (p.high == null) || p.low != null && p.high! < p.low) throw new Error('Provenienza prezzo non valida.');
   return { origin: p.origin, basis: p.basis, ...(p.low == null ? {} : { low: p.low, high: p.high }) };
 }
+/** Prezzo proposto dalle voci di un prezzario, ma non collegato a una sola: si dichiara con quali codici e che va confermato. */
+const DAL_PREZZARIO = /Dal prezzario «([^»]+)» — ([^—]+) — /;
+export const baseDalPrezzario = (fonte: string, codici: readonly string[], conto: string, note: string) => `Dal prezzario «${fonte.replace(/[«»]/g, '')}» — ${codici.join(' + ')} — ${conto}. Da confermare: ${note}.`.slice(0, 900);
+export const prezzoDalPrezzario = (line: Pick<ChatLine, 'pricing'>): boolean => line.pricing?.origin === 'ai-estimate' && DAL_PREZZARIO.test(line.pricing.basis);
+export function fonteCalcolata(line: Pick<ChatLine, 'pricing'>): string | null {
+  // 'manual' è il prezzo confermato così com'era: se viene cambiato a mano il conto sparisce con patchChatLine.
+  const trovata = line.pricing?.origin === 'ai-estimate' || line.pricing?.origin === 'manual' ? DAL_PREZZARIO.exec(line.pricing.basis) : null;
+  return trovata && `${trovata[2]} · ${trovata[1]}`;
+}
 export function quotePriceLabel(line: ChatLine): string {
   if (line.price == null) return 'Prezzo da completare';
+  if (prezzoDalPrezzario(line)) return 'Stima indicativa dal prezzario'; // Comincia come le altre stime: fontePerCliente la toglie dal PDF.
   if (line.pricing?.origin === 'company' && line.pricing.basis.startsWith('Storico preventivo')) return 'Prezzo storico · da verificare';
   if (line.pricing) return ({ manual: 'Prezzo manuale', company: 'Prezzo aziendale dichiarato', supplier: 'Offerta fornitore dichiarata', 'ai-estimate': 'Stima AI indicativa', demo: 'Esempio dimostrativo' })[line.pricing.origin];
   if (line.original.quantityBasis.startsWith('ESEMPIO A BUDGET')) return 'Esempio dimostrativo';

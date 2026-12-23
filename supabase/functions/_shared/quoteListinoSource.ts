@@ -10,7 +10,7 @@
  * Nessuna importazione remota: il file è usato anche dal browser per le costanti.
  */
 import type { QuoteChatProposal, QuoteChatReference } from "./quoteConversation.ts";
-import { CATALOGUE_LIMITS, rankCatalogueReferences } from "./quoteCatalogue.ts";
+import { CATALOGUE_LIMITS, catalogueTokens, rankCatalogueReferences } from "./quoteCatalogue.ts";
 
 export const QUOTE_LISTINO_SOURCES = {
   bagni: { id: "00000000-0000-4000-b000-000000000001", table: "bgn_listino_voci", label: "Bagni" },
@@ -38,6 +38,16 @@ type ListinoDb = { from(table: string): any }; // eslint-disable-line @typescrip
 const COLUMNS = "id,codice,descrizione,unita_misura,prezzo_unitario,note";
 /** Fino a questa dimensione si legge l'intero listino e si ordina qui: più robusto di un filtro per parole. */
 const WHOLE_LISTINO_MAX = 400;
+/** Listino grande: quante voci del preventivo si cercano una per una, e quante righe per ciascuna. */
+const PER_VOCE = { voci: 12, righe: 24 } as const;
+/** Le righe che contengono almeno due delle parole più lunghe del titolo (radici di sole lettere e cifre). */
+function filtroPerVoce(titolo: string): string | null {
+  const radici = catalogueTokens(titolo).sort((a, b) => b.length - a.length).slice(0, 3).map(w => w.slice(0, Math.max(4, w.length - 3)));
+  if (!radici.length) return null;
+  const con = (w: string) => `descrizione.ilike.%${w}%`;
+  if (radici.length === 1) return con(radici[0]);
+  return radici.flatMap((a, i) => radici.slice(i + 1).map(b => `and(${con(a)},${con(b)})`)).join(",");
+}
 
 function toReference(row: Row, sourceId: string): QuoteChatReference | null {
   if (!row?.id || !row.descrizione?.trim()) return null;
@@ -75,6 +85,11 @@ export async function searchListinoSource(
       if (error) throw new Error("Ricerca nel listino non riuscita");
       keep(data);
     }
+    // Le parole cercate dal modello sono al massimo sei: con dieci lavorazioni ne coprivano due o tre. Qui ognuna ha la sua ricerca.
+    const filtri = [...new Set(targets.slice(0, PER_VOCE.voci).map(t => filtroPerVoce(t.title)).filter((f): f is string => !!f))];
+    const esiti = await Promise.all(filtri.map(f => select().or(f).order("ordine", { ascending: true }).limit(PER_VOCE.righe)));
+    if (esiti.some(e => e.error)) throw new Error("Ricerca nel listino non riuscita");
+    esiti.forEach(e => keep(e.data));
   }
   return rankCatalogueReferences([...rows.values()], targets, existingIds);
 }

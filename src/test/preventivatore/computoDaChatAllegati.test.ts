@@ -6,7 +6,9 @@ describe("Allegati dal messaggio al preventivo", () => {
   it("accetta quattro foto insieme a un disegno", () => expect(erroreAllegatiComputo([photo,photo,photo,photo,plan])).toBeNull());
   it("non scarta una quinta foto o un secondo disegno", () => {
     expect(erroreAllegatiComputo(Array(5).fill(photo))).toContain("quattro foto");
-    expect(erroreAllegatiComputo([plan,plan])).toContain("un solo disegno");
+    expect(erroreAllegatiComputo([plan,plan,plan,plan])).toBeNull();
+    expect(erroreAllegatiComputo([{name:"a.dwg",type:"",size:1024},{name:"b.dwg",type:"",size:1024}])).toContain("un solo DWG");
+    expect(erroreAllegatiComputo([{name:"a.dwg",type:"",size:1024},plan])).toContain("DWG");
   });
   it("accetta DWG senza MIME e una foto senza disegno", () => {
     expect(erroreAllegatiComputo([{name:"pianta.DWG",type:"",size:1024},photo])).toBeNull();
