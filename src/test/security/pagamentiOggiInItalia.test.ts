@@ -15,6 +15,8 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { addDaysISO, nextOccurrence, todayISO } from "@/lib/silvio/giorniPromemoria";
+import { richiestaRichiamo } from "../../../supabase/functions/_shared/ediliziaCustomerTools";
 
 const CARTELLA = "supabase/migrations";
 const CORREZIONE = "20300117131500_pagamenti_oggi_in_italia.sql";
@@ -83,8 +85,8 @@ const STORICHE_ALTRI_CASI = [
   "20300102090000_chiusura_mese_guidata.sql",
   "20300115092000_contabilita_scritture_a_comando.sql",
 ];
-/** Ancora in un altro ramo: riscrive la funzione degli stipendi com'era. Va applicata prima di ALTRI_CASI, che la corregge. */
-const IN_ARRIVO = "20300116151100_paghe_mensilita_e_copie_archivio.sql";
+/** Delle paghe: riscrive la funzione degli stipendi com'era, e ALTRI_CASI la corregge. Va applicata prima. */
+const PAGHE = "20300116151100_paghe_mensilita_e_copie_archivio.sql";
 
 // Una data scelta da chi registra. Le scadenze e le date previste nel futuro ci stanno di casa: restano fuori.
 const DATA = String.raw`(?!\w*(?:scad|due|fine|fino|_end|end_|valid|expir|start|iniz|previst|expected|limite|termine|prossim))\w*(?:data|date|giorno|pagat[ao]_il|incassat[ao]_il)\w*(?!\w|\s*\()(?:\s*::\s*date)?`;
@@ -124,7 +126,7 @@ const leggi = (file: string) => readFileSync(`${CARTELLA}/${file}`, "utf8");
 
 describe("nessun'altra migrazione usa la data del server al posto di quella italiana", () => {
   it("fuori dallo storico si usa il giorno italiano, qualunque numero abbia il file", () => {
-    const note = new Set([...STORICHE, ...STORICHE_ALTRI_CASI, IN_ARRIVO, CORREZIONE, ALTRI_CASI]);
+    const note = new Set([...STORICHE, ...STORICHE_ALTRI_CASI, PAGHE, CORREZIONE, ALTRI_CASI]);
     const colpevoli = readdirSync(CARTELLA)
       .filter((f) => f.endsWith(".sql") && !note.has(f))
       .flatMap((f) => trovati(leggi(f)).map((riga) => `${f}: ${riga.replace(/\s+/g, " ")}`));
@@ -177,17 +179,91 @@ describe("il browser usa la data di chi lo sta usando, non quella UTC", () => {
     "src/components/fatturazione/RiepilogoFatturaRicevuta.tsx", "src/components/orders/EsposizioneCommessa.tsx",
     "src/hooks/useEsposizioneCommessa.ts", "src/hooks/useMargineBreakdown.ts", "src/components/opportunities/ConvertiClienteServizioDialog.tsx",
     "src/pages/campo/CampoVerbale.tsx", "src/pages/campo/CampoBuoniPasto.tsx", "src/components/orders/generali/design/RiquadroCantiereOperazione.tsx",
+    "src/hooks/useTariffaVarianti.ts", "src/components/settings/TariffaVariantiEditor.tsx", "src/lib/planimetrie/fornituraPavimento.ts",
+    "src/components/planimetrie/editor/InterventiEdiliziDialog.tsx",
   ])("%s", (file) => {
     expect(readFileSync(file, "utf8")).not.toMatch(GIORNO_UTC);
+  });
+
+  it.each([
+    "src/components/employees/ExternalTeamAttachments.tsx", "src/components/users/UserAvailabilityTab.tsx",
+    "src/components/silvio/SilvioProgrammatePanel.tsx", "src/lib/silvio/giorniPromemoria.ts",
+  ])("%s: nemmeno un giorno scelto o spostato passa dall'UTC", (file) => {
+    expect(readFileSync(file, "utf8")).not.toMatch(/\.toISOString\(\)\s*\.(?:slice|split|substring)\(/);
+  });
+});
+
+describe("i promemoria restano nel giorno italiano", () => {
+  const fuso = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = "Europe/Rome";
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+    if (fuso === undefined) delete process.env.TZ; else process.env.TZ = fuso;
+  });
+
+  it.each([
+    ["le 00:30 d'inverno", "2026-12-22T23:30:00Z", "2026-12-23", "2026-12-24"],
+    ["l'01:30 d'estate", "2026-07-14T23:30:00Z", "2026-07-15", "2026-07-16"],
+    ["le 23:30 della notte dell'ora solare", "2026-10-24T21:30:00Z", "2026-10-24", "2026-10-25"],
+    ["mezzogiorno", "2026-12-23T11:00:00Z", "2026-12-23", "2026-12-24"],
+  ])("%s: «Oggi» e «Domani» sono quelli veri", (_quando, istante, oggi, domani) => {
+    vi.setSystemTime(new Date(istante));
+    expect([todayISO(), addDaysISO(1)]).toEqual([oggi, domani]);
+  });
+
+  it.each([
+    ["daily", "2026-12-24"], ["weekly", "2026-12-30"], ["monthly", "2027-01-23"], ["yearly", "2027-12-23"],
+  ])("un promemoria di mercoledì 23 che si ripete %s torna il %s", (ricorrenza, atteso) => {
+    for (const istante of ["2026-12-22T23:30:00Z", "2026-12-23T11:00:00Z"]) {
+      vi.setSystemTime(new Date(istante));
+      expect(nextOccurrence("2026-12-23", ricorrenza), istante).toBe(atteso);
+    }
+  });
+});
+
+describe("chi scrive dopo mezzanotte viene richiamato nel giorno giusto", () => {
+  afterAll(() => vi.useRealTimers());
+
+  it.each([
+    ["le 00:30 d'inverno", "2026-12-22T23:30:00Z", "2026-12-23", "2026-12-24"],
+    ["l'01:30 d'estate", "2026-07-14T23:30:00Z", "2026-07-15", "2026-07-16"],
+    ["la notte che dura un'ora in più", "2026-10-24T22:30:00Z", "2026-10-25", "2026-10-26"],
+    ["mezzogiorno", "2026-12-23T11:00:00Z", "2026-12-23", "2026-12-24"],
+  ])("%s: urgente oggi, altrimenti domani", async (_quando, istante, oggi, domani) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(istante) });
+    const scadenza = async (urgenza: string) => {
+      const righe: Array<Record<string, unknown>> = [];
+      const tabella = {
+        select: () => tabella, eq: () => tabella, limit: async () => ({ data: [] as unknown[] }),
+        insert: (riga: Record<string, unknown>) => { righe.push(riga); return tabella; },
+        single: async () => ({ data: { id: "attivita" }, error: null as null }),
+      };
+      const contesto = { suffix: null, rawPhone: "", fallbackCreatedBy: null } as unknown as Parameters<typeof richiestaRichiamo>[2];
+      await richiestaRichiamo({ from: () => tabella } as never, "azienda", contesto, { motivo: "Infiltrazione", urgenza }, null);
+      return righe[0].due_date;
+    };
+    expect([await scadenza("urgente"), await scadenza("")]).toEqual([oggi, domani]);
   });
 });
 
 describe("il server chiede la data italiana per nome: senza il fuso direbbe ancora quella UTC", () => {
-  it.each(["platform-mcp/logistica.ts", "billing-payment-push/index.ts", "silvio-execute-action/index.ts"])("%s", (file) => {
+  it.each([
+    "platform-mcp/logistica.ts", "billing-payment-push/index.ts", "silvio-execute-action/index.ts", "_shared/ediliziaCustomerTools.ts",
+    "whatsapp-ai-processor/tools/operaio/carica_scontrino.ts", "elevenlabs-webhook/index.ts", "candidatura-submit/index.ts",
+    "email-ai-assistant/index.ts",
+  ])("%s", (file) => {
     const codice = readFileSync(`supabase/functions/${file}`, "utf8");
     expect(codice).toContain('new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" })');
     expect(codice).not.toMatch(GIORNO_UTC);
     expect(codice).not.toMatch(/toLocaleDateString\("en-CA"\)|cols\.date\]\s*=\s*new Date\(\)\.toISOString/);
+  });
+
+  it("una fattura detta a Silvio senza scadenza scade oggi in Italia", () => {
+    expect(readFileSync("supabase/functions/_shared/silvioTools.ts", "utf8"))
+      .toContain('const scadenzaIso = toIso(args?.scadenza) ?? dataIso ?? new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });');
   });
 });
 

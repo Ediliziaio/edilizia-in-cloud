@@ -142,7 +142,7 @@ export function UserAvailabilityTab() {
     tomorrow.setDate(tomorrow.getDate() + 1);
     setExceptions((prev) => [
       ...prev,
-      { exception_date: tomorrow.toISOString().split("T")[0], is_day_off: true },
+      { exception_date: tomorrow.toLocaleDateString("en-CA"), is_day_off: true },
     ]);
   };
 
