@@ -25,6 +25,8 @@ function apri(warehouseFilter:string|null=null,items=[articolo]) {
   render(<MemoryRouter><Tab companyId="az" suppliers={[]} warehouseFilter={warehouseFilter}
     items={items} stockItems={stock}/></MemoryRouter>);
 }
+/** Il riquadro di un numero nella fascia in alto: etichetta, cifra e nota. */
+const numero=(etichetta:string)=>screen.getByText(etichetta).parentElement!;
 afterEach(()=>{cleanup();permessi.canViewCosts=true;vi.clearAllMocks();});
 it("su una riga di commessa apre la fonte senza creare un acquisto manuale",async()=>{
   apri();
@@ -49,7 +51,7 @@ it("conta solo ciò che è da ordinare e non ripropone la merce arrivata",()=>{
   expect(screen.getByText("Rete zincata")).toBeTruthy();
   expect(screen.getByText("Malta")).toBeTruthy();
   expect(screen.queryByText("Gres")).toBeNull();
-  expect(screen.getByText("Da acquistare").closest(".eic-numero")!.textContent).toBe("1 Da acquistare righe operative");
+  expect(numero("Da acquistare").textContent).toBe("Da acquistare 1righe operative");
   expect(screen.getByText((_,el)=>el?.tagName==="P"&&el.textContent==="1.250 kg")).toBeTruthy();
 });
 it("dice quanto manca davvero: il resto di ciò che è arrivato, e il resto di ciò che è ordinato in parte",()=>{
@@ -61,8 +63,8 @@ it("dice quanto manca davvero: il resto di ciò che è arrivato, e il resto di c
   expect(cella("su 10 pz")).toHaveLength(1);
   expect(cella("Da ordinare 4 kg")).toHaveLength(1);
   expect(screen.queryByText(/Da ordinare 0/)).toBeNull();
-  expect(screen.getByText("Da acquistare").closest(".eic-numero")!.textContent).toBe("2 Da acquistare righe operative");
-  expect(screen.getByText("Importo da acquistare").closest(".eic-numero")!.textContent).toMatch(/100,00/);
+  expect(numero("Da acquistare").textContent).toBe("Da acquistare 2righe operative");
+  expect(numero("Importo da acquistare").textContent).toMatch(/100,00/);
 });
 it("la riga di una commessa si legge in una volta: codice e cliente insieme, data all'italiana, azioni in vista",()=>{
   apri(null,[{...articolo,status:"ordinato",order:{...articolo.order,order_code:"ORD-008",client_name:"Cliente demo",work_start_date:"2026-07-15"}}]);
