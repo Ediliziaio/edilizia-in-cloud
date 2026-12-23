@@ -114,6 +114,7 @@ describe("l'app scrive il venduto solo con gli stessi due permessi", () => {
       "src/components/orders/VendutoOltreContratto.tsx", // somma le fasi già lette; scrive solo la funzione con conferma e motivo
       "src/components/silvio-commessa/presentazione.ts", // solo dizionario etichette
       "src/hooks/useOrderWorkPhases.ts",
+      "src/lib/attivita/registro.ts", // solo dizionario etichette: il registro dice quale campo è cambiato, mai il valore
       "src/lib/orders/dossierEconomico.ts", // lettura del dossier, non aggiorna il venduto
       "src/lib/orders/economiaFasi.ts",
       "src/lib/orders/leggiFasiPerSal.ts", // le fasi per il verbale SAL: solo lettura (11/11/2026)
@@ -154,6 +155,13 @@ describe("l'app scrive il venduto solo con gli stessi due permessi", () => {
     // La lettura passa dalla vista che nasconde l'importo a chi non ha il permesso.
     expect(protectedPhaseUrl("https://x.test/rest/v1/order_work_phases?select=id%2Cimporto_venduto", "GET"))
       .toContain("/rest/v1/order_work_phases_visibili?");
+  });
+
+  it("il registro delle attività conosce solo il nome del venduto, non lo legge", () => {
+    const registro = readFileSync(resolve(process.cwd(), "src/lib/attivita/registro.ts"), "utf8");
+    expect(registro.match(/importo_venduto/g)).toHaveLength(1);
+    expect(registro).toMatch(/^ {2}Importo: "[^"]*\bimporto_venduto\b[^"]*",$/m);
+    expect(registro).not.toMatch(/supabase|\.from\("|\.rpc\(/);
   });
 
   it("la pagina delle lavorazioni salva il venduto solo con i due permessi", () => {
