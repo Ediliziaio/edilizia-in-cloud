@@ -191,7 +191,7 @@ BEGIN
     GET DIAGNOSTICS v_t = ROW_COUNT;
   END IF;
   IF p_controlli THEN
-    -- La revisione sale: chi aveva la pagina aperta riceve 40001 invece di riscrivere il vecchio incaricato.
+    -- La revisione sale: chi aveva la pagina aperta riceve PT409 invece di riscrivere il vecchio incaricato.
     UPDATE public.studio_revisione_controlli r SET assegnato_a = p_a, revisione = r.revisione + 1, aggiornato_da = auth.uid(), aggiornato_il = now()
      WHERE r.firm_id = p_studio AND r.assegnato_a = p_da AND r.stato NOT IN ('verificato', 'non_applicabile');
     GET DIAGNOSTICS v_r = ROW_COUNT;

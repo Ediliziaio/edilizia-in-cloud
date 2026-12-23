@@ -94,7 +94,7 @@ describe("scheda", () => {
 });
 
 it("gli errori scritti per le persone passano, quelli tecnici no", () => {
-  expect(erroreStudio({ code: "40001", message: "Un collega ha appena aggiornato" })).toContain("collega");
+  expect(erroreStudio({ code: "PT409", message: "Un collega ha appena aggiornato" })).toContain("collega");
   expect(erroreStudio({ code: "42501", message: "permission denied for function x" })).not.toContain("permission");
   expect(erroreStudio({ code: "XX000", message: "boom" })).not.toContain("boom");
   expect(erroreStudio({ code: "PGRST202" })).toContain("non è ancora attiva");

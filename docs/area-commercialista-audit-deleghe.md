@@ -164,7 +164,7 @@ Legenda delle fonti:
   - Ognuna ha il motivo in cifre, un'azione, chi se ne occupa (l'impresa, lo studio o un collega) ed entro quando.
   - Lo studio le riscrive, le toglie o ne aggiunge una scritta a mano; al massimo tre.
   - Ciò che non è stato letto non diventa una criticità né uno zero.
-- Il commento dello studio, «Salva bozza» (con controllo della revisione, 40001 se un collega ha salvato nel frattempo) e «Segna come consegnato». Una modifica dopo la consegna riporta il report in bozza.
+- Il commento dello studio, «Salva bozza» (con controllo della revisione, PT409 se un collega ha salvato nel frattempo) e «Segna come consegnato». Una modifica dopo la consegna riporta il report in bozza.
 - I numeri non si salvano: si rileggono ogni volta, così il report non diventa una copia vecchia.
 - Il lettore vede il report senza comandi.
 - Finché le funzioni nuove non ci sono, il report si prepara e si stampa senza salvarlo, e gli scaduti mostrano solo il totale («senza fasce di ritardo»).

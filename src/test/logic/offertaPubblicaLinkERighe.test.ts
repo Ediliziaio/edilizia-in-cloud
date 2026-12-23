@@ -24,9 +24,17 @@ import {
 const TOKEN = "5f1c0a9e-7d2b-4c3a-8e11-0123456789ab";
 const appSorgente = readFileSync("src/App.tsx", "utf8");
 
-/** Le rotte di App.tsx come le vede il router: percorso + il componente che le serve. */
+/**
+ * Le rotte di App.tsx come le vede il router: percorso intero + il componente che le serve. Una rotta relativa
+ * («team») sta dentro la rotta assoluta che la precede: /commercialista/team e /agenzia/team sono due pagine diverse.
+ */
 function rotteDiApp() {
-  return [...appSorgente.matchAll(/<Route\s+path="([^"]+)"\s+element=\{<(\w+)/g)].map(([, path, componente]) => ({ path, id: componente }));
+  let madre = "";
+  return [...appSorgente.matchAll(/<Route\s+path="([^"]+)"\s+element=\{<(\w+)/g)].map(([, path, componente]) => {
+    const assoluta = /^[/*]/.test(path);
+    if (assoluta) madre = path.replace(/\/\*?$/, "");
+    return { path: assoluta ? path : `${madre}/${path}`, id: componente };
+  });
 }
 
 describe("rotte: due rotte sorelle con parametri diversi non si distinguono", () => {

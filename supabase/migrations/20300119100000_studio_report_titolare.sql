@@ -13,7 +13,7 @@
 --   set local role authenticated;
 --   select public.studio_report_salva('<studio>', '<azienda>', '2026-11-01', '2026-11-30', 'Commento',
 --     '[{"chiave":"scaduti","titolo":"Crediti scaduti","motivo":"12.000 € oltre 90 giorni","azione":"Sollecitare","responsabile":"impresa","scadenza":"2026-12-31"}]'::jsonb, 0); -- 1
---   select public.studio_report_salva(... stessa chiamata ..., 0);   -- 40001: la revisione è già 1
+--   select public.studio_report_salva(... stessa chiamata ..., 0);   -- PT409: la revisione è già 1
 --   select * from public.studio_report_cliente('<studio>', '<azienda>', '2026-11-01', '2026-11-30');
 --   select * from public.studio_cliente_scaduti_fasce('<studio>', '<azienda>');
 --   rollback;
@@ -57,7 +57,7 @@ BEGIN
 END;
 $function$;
 
--- Salva la bozza. p_revisione: quella letta (0 se non c'era): se un collega ha salvato nel frattempo, 40001.
+-- Salva la bozza. p_revisione: quella letta (0 se non c'era): se un collega ha salvato nel frattempo, PT409.
 -- Salvare un report già consegnato lo riporta in bozza: quello consegnato non è più quello che si vede.
 CREATE OR REPLACE FUNCTION public.studio_report_salva(
   p_studio uuid, p_azienda uuid, p_dal date, p_al date, p_commento text, p_criticita jsonb, p_revisione integer
@@ -99,7 +99,7 @@ BEGIN
   SELECT r.revisione INTO v_ora FROM public.studio_report r
    WHERE r.firm_id = p_studio AND r.company_id = p_azienda AND r.dal = p_dal AND r.al = p_al;
   IF coalesce(v_ora, 0) <> p_revisione THEN
-    RAISE EXCEPTION 'Un collega ha appena salvato questo report: ricarica e riprova.' USING ERRCODE = '40001';
+    RAISE EXCEPTION 'Un collega ha appena salvato questo report: ricarica e riprova.' USING ERRCODE = 'PT409';
   END IF;
   INSERT INTO public.studio_report AS r (firm_id, company_id, dal, al, commento, criticita, aggiornato_da)
   VALUES (p_studio, p_azienda, p_dal, p_al, v_commento, p_criticita, auth.uid())
@@ -123,7 +123,7 @@ BEGIN
      SET stato = 'consegnato', consegnato_da = auth.uid(), consegnato_il = now()
    WHERE r.firm_id = p_studio AND r.company_id = p_azienda AND r.dal = p_dal AND r.al = p_al AND r.revisione = p_revisione;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Salva il report prima di segnarlo consegnato, o ricarica: un collega l''ha cambiato.' USING ERRCODE = '40001';
+    RAISE EXCEPTION 'Salva il report prima di segnarlo consegnato, o ricarica: un collega l''ha cambiato.' USING ERRCODE = 'PT409';
   END IF;
 END;
 $function$;

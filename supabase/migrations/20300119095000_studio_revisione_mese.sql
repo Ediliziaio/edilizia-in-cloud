@@ -200,7 +200,7 @@ BEGIN
   SELECT * INTO v_ora FROM public.studio_revisione_controlli r
    WHERE r.firm_id = p_studio AND r.company_id = p_azienda AND r.dal = p_dal AND r.al = p_al AND r.controllo = p_controllo;
   IF coalesce(v_ora.revisione, 0) <> p_revisione THEN
-    RAISE EXCEPTION 'Un collega ha appena aggiornato questo controllo: ricarica e riprova.' USING ERRCODE = '40001';
+    RAISE EXCEPTION 'Un collega ha appena aggiornato questo controllo: ricarica e riprova.' USING ERRCODE = 'PT409';
   END IF;
 
   IF p_stato = 'verificato' THEN
@@ -293,7 +293,7 @@ BEGIN
   SELECT * INTO v_ora FROM public.studio_chiusure c
    WHERE c.firm_id = p_studio AND c.company_id = p_azienda AND c.dal = p_dal AND c.al = p_al;
   IF coalesce(v_ora.revisione, 0) <> p_revisione THEN
-    RAISE EXCEPTION 'Un collega ha appena aggiornato questa chiusura: ricarica e riprova.' USING ERRCODE = '40001';
+    RAISE EXCEPTION 'Un collega ha appena aggiornato questa chiusura: ricarica e riprova.' USING ERRCODE = 'PT409';
   END IF;
 
   SELECT * INTO v_k FROM private.studio_controlli_periodo(ARRAY[p_azienda], p_dal, p_al);
