@@ -684,7 +684,7 @@ export function CalendarMonthView({
                 <span className="text-green-600 font-medium">
                   ✅ {t("{n} pronti", { n: warehouseDrawer.readyCount })}
                 </span>
-                <span className="text-amber-600 font-medium">
+                <span className="text-orange-800 font-medium">
                   ⏳ {t("{n} in attesa", { n: warehouseDrawer.pendingCount })}
                 </span>
               </div>
@@ -696,7 +696,7 @@ export function CalendarMonthView({
                   >
                     <span className="truncate">{item.name}</span>
                     <span
-                      className={`ml-2 shrink-0 font-medium ${MERCE_PRONTA.includes(item.status) ? "text-green-600" : "text-amber-600"}`}
+                      className={`ml-2 shrink-0 font-medium ${MERCE_PRONTA.includes(item.status) ? "text-green-600" : "text-orange-800"}`}
                     >
                       {t(STATUS_CONFIG[item.status as OrderItemStatus]?.label ?? item.status)}
                     </span>

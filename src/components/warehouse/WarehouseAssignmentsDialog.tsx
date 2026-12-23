@@ -243,7 +243,7 @@ export function WarehouseAssignmentsDialog({
                           {row.is_primary_manager && (
                             <Badge variant="secondary" className="gap-1">
                               <Star
-                                className="h-3 w-3 fill-amber-500 text-amber-500"
+                                className="h-3 w-3 fill-orange-500 text-orange-500"
                                 aria-hidden="true"
                               />
                               {t("Responsabile")}

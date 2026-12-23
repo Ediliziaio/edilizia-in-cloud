@@ -6,10 +6,12 @@ import { Receipt, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useDDTRighe, type DDTRicezione } from "@/hooks/useDDTRicezione";
 import { documentiDb as db } from "@/lib/ddt/documentiPersistenti";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { queryKeys } from "@/lib/queryKeys";
 import { useDebounce } from "@/hooks/useDebounce";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
@@ -207,15 +209,8 @@ function PrezziDaFatturaForm({
         throw new Error("Scegli la fattura e controlla i prezzi");
       const v = [...selezionate].map((id) => ({
         riga_id: id,
-        quantita: Number(
-          (
-            bozze[id]?.q ??
-            String(righe.data?.find((r) => r.id === id)?.quantita ?? "")
-          ).replace(",", "."),
-        ),
-        prezzo_unitario: bozze[id]?.prezzo?.trim()
-          ? Number(bozze[id].prezzo.replace(",", "."))
-          : null,
+        quantita: bozze[id]?.q != null ? numeroScritto(bozze[id].q) : righe.data?.find((r) => r.id === id)?.quantita ?? null,
+        prezzo_unitario: numeroScritto(bozze[id]?.prezzo ?? ""),
         // 07/12/2026: la riga della fattura scelta a mano insegna al dizionario del fornitore
         // (`fattura_equivalenze_fornitore`): la prossima fattura con la stessa voce si abbina da sola.
         ...sceltaAMano(bozze[id]?.fid),
@@ -223,6 +218,7 @@ function PrezziDaFatturaForm({
       if (
         v.some(
           (r) =>
+            r.quantita == null ||
             !Number.isFinite(r.quantita) ||
             r.quantita <= 0 ||
             r.prezzo_unitario == null ||
@@ -362,7 +358,7 @@ function PrezziDaFatturaForm({
             </p>
           )}
           {!ddt.supplier_id && (
-            <p className="text-amber-800">
+            <p className="text-orange-800">
               {t("Associa prima il fornitore della bolla.")}
             </p>
           )}
@@ -419,8 +415,8 @@ function PrezziDaFatturaForm({
                             ...p,
                             [r.id]: {
                               fid: f.id,
-                              q: f.quantita != null && f.quantita > 0 && r.quantita != null ? String(Math.min(Number(r.quantita), f.quantita)) : p[r.id]?.q ?? String(r.quantita ?? ""),
-                              prezzo: f.prezzo != null ? String(Math.round(f.prezzo * 10_000) / 10_000) : p[r.id]?.prezzo ?? "",
+                              q: f.quantita != null && f.quantita > 0 && r.quantita != null ? testoDelNumero(Math.min(Number(r.quantita), f.quantita)) : p[r.id]?.q ?? testoDelNumero(r.quantita),
+                              prezzo: f.prezzo != null ? testoDelNumero(Math.round(f.prezzo * 10_000) / 10_000) : p[r.id]?.prezzo ?? "",
                             },
                           }));
                           setConfermo(false);
@@ -441,15 +437,14 @@ function PrezziDaFatturaForm({
                     <div className="grid grid-cols-2 items-end gap-2">
                       <label className="text-xs">
                         {t("Quantità fatturata ({unita_misura})", { unita_misura: String(r.unita_misura ?? "") })}
-                        <Input
+                        <CampoNumeroIT
                           aria-label={t("Quantità fatturata {descrizione}", { descrizione: String(r.descrizione ?? "") })}
-                          inputMode="decimal"
-                          value={v?.q ?? String(r.quantita ?? "")}
-                          onChange={(e) => {
+                          testo={v?.q ?? testoDelNumero(r.quantita)}
+                          onTesto={(q) => {
                             setBozze((p) => ({
                               ...p,
                               [r.id]: {
-                                q: e.target.value,
+                                q,
                                 prezzo: p[r.id]?.prezzo ?? "",
                               },
                             }));
@@ -459,17 +454,16 @@ function PrezziDaFatturaForm({
                       </label>
                       <label className="text-xs">
                         {t("Prezzo unitario IVA esclusa")}
-                        <Input
+                        <CampoNumeroIT
                           aria-label={t("Prezzo in fattura {descrizione}", { descrizione: String(r.descrizione ?? "") })}
-                          inputMode="decimal"
-                          value={v?.prezzo ?? ""}
+                          testo={v?.prezzo ?? ""}
                           placeholder={t("Da fattura")}
-                          onChange={(e) => {
+                          onTesto={(prezzo) => {
                             setBozze((p) => ({
                               ...p,
                               [r.id]: {
-                                q: p[r.id]?.q ?? String(r.quantita ?? ""),
-                                prezzo: e.target.value,
+                                q: p[r.id]?.q ?? testoDelNumero(r.quantita),
+                                prezzo,
                               },
                             }));
                             setConfermo(false);
@@ -480,13 +474,13 @@ function PrezziDaFatturaForm({
                   )}
                   {selezionate.has(r.id) && (() => {
                     const f = v?.fid ? documento.data?.tutte?.find((x) => x.id === v.fid) : abbinate[r.id];
-                    const prezzo = v?.prezzo?.trim() ? Number(v.prezzo.replace(",", ".")) : f?.prezzo;
+                    const prezzo = numeroScritto(v?.prezzo ?? "") ?? f?.prezzo;
                     const d = f ? differenzaQuantita(r.quantita, f.quantita, prezzo) : null;
                     if (!d || !f) return null;
                     const um = String(r.unita_misura ?? "");
                     const q = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 4 });
                     return (
-                      <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+                      <p role="status" className="rounded-md border border-orange-200 bg-card px-2 py-1.5 text-xs">
                         {d.quantita > 0
                           ? t("La fattura dice {f} {um}, la bolla {b}: {d} {um} fatturati in più del consegnato", { f: q(f.quantita as number), b: q(Number(r.quantita)), d: q(d.quantita), um })
                           : t("La fattura dice {f} {um}, la bolla {b}: {d} {um} consegnati e non fatturati", { f: q(f.quantita as number), b: q(Number(r.quantita)), d: q(-d.quantita), um })}

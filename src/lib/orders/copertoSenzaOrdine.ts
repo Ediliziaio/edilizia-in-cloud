@@ -6,7 +6,7 @@
  *   - Messa da parte dalla scorta del magazzino per la commessa, o già uscita per lei.
  *
  * Se l'ordine usa un'altra unità di misura le quantità non si confrontano, e l'arrivato in più non si calcola.
- * La stessa regola è nel database, in _materiali_riconciliazione_righe (migrazione 20300117090300).
+ * La stessa regola è nel database, in _materiali_riconciliazione_righe (migrazione 20300125090300).
  */
 export interface RigaCoperta {
   quantity_received?: number | null;

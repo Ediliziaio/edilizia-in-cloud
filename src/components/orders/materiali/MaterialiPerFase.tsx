@@ -127,7 +127,7 @@ function BarraFase({ conteggio }: { conteggio: ConteggioStati }) {
 
 const COLORE_PILLOLA: Record<PillolaValidazione, string> = {
   bozza: "bg-muted text-muted-foreground",
-  da_validare: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  da_validare: "bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300",
   validata: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
   rimandata: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
 };
@@ -233,7 +233,7 @@ function Importo({ m, proposto }: { m: MaterialeFase; proposto: PrezzoProposto |
           </span>
         </span>
       ) : m.deposit_paid ? (
-        <span className="text-[11px] text-amber-700 dark:text-amber-400">{t("Acconto pagato")}</span>
+        <span className="text-[11px] text-orange-800 dark:text-orange-300">{t("Acconto pagato")}</span>
       ) : null}
     </div>
   );
@@ -300,9 +300,9 @@ function Posa({ m, consumo, saldo, dalMagazzino = 0, nomeFase, onInstallato, onR
   const altre = [...(consumo?.altreUnita ?? new Map()).entries()];
   const testo = b.confrontabile && (posati > 0 || rientrati > 0 || !!saldo || dalMagazzino > 0)
     ? <>{t("Posati {posati} di {totale}", { posati: numero(posati), totale: numero(m.quantity) })}{(saldo || dalMagazzino > 0) && <> · {inCantiere == null
-        ? <span className="text-amber-700 dark:text-amber-400">{t("Verifica quantità e unità")}</span>
+        ? <span className="text-orange-800 dark:text-orange-300">{t("Verifica quantità e unità")}</span>
         : <>{t("{n} consegnati", { n: numero(consegnati) })} · {inCantiere < 0
-          ? <span className="text-amber-700 dark:text-amber-400">{t("{n} da riconciliare", { n: numero(-inCantiere) })}</span>
+          ? <span className="text-orange-800 dark:text-orange-300">{t("{n} da riconciliare", { n: numero(-inCantiere) })}</span>
           : t("{n} disponibili in cantiere", { n: numero(inCantiere) })}</>}</>}{b.oltre && <span className="text-red-700 dark:text-red-400"> · {t("oltre il previsto")}</span>}</>
     : altre.length ? <>{t("Usati {elenco}", { elenco: altre.map(([u, q]) => `${numero(q)} ${u}`).join(", ") })}</>
     : consumo?.componenti.size ? <>{t(consumo.componenti.size === 1 ? "{n} prodotto posato" : "{n} prodotti posati", { n: consumo.componenti.size })}</> : null;
@@ -494,7 +494,7 @@ function RigaMateriale({
           )}
           {m.avviso && (
             <Suggerimento testo={m.avviso}>
-              <span tabIndex={0} className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400" aria-label={t("Attenzione: {avviso}", { avviso: m.avviso })}>
+              <span tabIndex={0} className="inline-flex items-center gap-1 text-orange-800 dark:text-orange-300" aria-label={t("Attenzione: {avviso}", { avviso: m.avviso })}>
                 <AlertTriangle className="h-3 w-3" aria-hidden />{t("Da verificare")}
               </span>
             </Suggerimento>
@@ -955,7 +955,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   if (isLoading) return <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">{t("Carico gli articoli…")}</p>;
   if (isError) {
     return (
-      <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
+      <p role="alert" className="rounded-lg border border-orange-200 bg-card p-4 text-sm">
         {t("Articoli non caricati.")} <button type="button" className="underline" onClick={() => refetch()}>{t("Riprova")}</button>
       </p>
     );
@@ -1157,8 +1157,8 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
         {scelti.length > 0 && (
           <div id="selezione-articoli" className="sticky top-14 z-10 flex flex-wrap items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50/95 px-2.5 py-1.5 text-[13px] shadow-sm backdrop-blur dark:border-orange-800 dark:bg-orange-950/95 [&_button]:text-xs">
             <strong className="mr-1 tabular-nums">{t(scelti.length === 1 ? "{n} selezionato" : "{n} selezionati", { n: scelti.length })}</strong>
-            {sceltiDaCompletare.length > 0 && <span className="text-xs text-amber-800 dark:text-amber-300">{t("{n} con dati da completare", { n: sceltiDaCompletare.length })}</span>}
-            {sceltiDaValidare.length > 0 && <span className="text-xs text-amber-800 dark:text-amber-300">{t("{n} con fase da validare", { n: sceltiDaValidare.length })}</span>}
+            {sceltiDaCompletare.length > 0 && <span className="text-xs text-orange-800 dark:text-orange-300">{t("{n} con dati da completare", { n: sceltiDaCompletare.length })}</span>}
+            {sceltiDaValidare.length > 0 && <span className="text-xs text-orange-800 dark:text-orange-300">{t("{n} con fase da validare", { n: sceltiDaValidare.length })}</span>}
             {sceltiDaCompletare.length > 0 && <Button type="button" size="sm" variant="outline" className="h-8 bg-card" onClick={() => {
               setSoloDaCompletare(true); setFiltroStato(null); setFiltro("tutti"); setSelezione(new Set()); apriTutteLeViste(true);
             }}>{t("Mostra da completare")}</Button>}

@@ -12,7 +12,7 @@ export interface IndicatoreConfronto {
  *  riquadri alti 2.5rem lo spingevano sotto la metà dello schermo. */
 export function RiepilogoConfronto({ indicatori }: { indicatori: IndicatoreConfronto[] }) {
   const t = useT();
-  const toni = { verde: "border-emerald-200 bg-emerald-50 text-emerald-900", ambra: "border-amber-200 bg-amber-50 text-amber-950", neutro: "border-slate-200 bg-slate-50 text-slate-700" };
+  const toni = { verde: "border-emerald-200 bg-emerald-50 text-emerald-900", ambra: "border-orange-200 bg-orange-50 text-orange-800", neutro: "border-slate-200 bg-slate-50 text-slate-700" };
   return <div className="grid grid-cols-3 gap-2" aria-label={t("Riepilogo del confronto")}>
     {indicatori.map(i => <button key={i.label} type="button" disabled={!i.onClick} onClick={i.onClick}
       aria-pressed={i.onClick ? !!i.attivo : undefined}

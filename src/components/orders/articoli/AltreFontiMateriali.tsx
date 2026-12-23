@@ -26,7 +26,7 @@ export interface ComputoDaCollegare {
 export function PulsanteMaterialiAI({ quoteNumber, conComputo, onScegli }: { quoteNumber?: string | null; conComputo: boolean; onScegli: (c: ComputoDaCollegare) => void }) {
   const t = useT();
   return (
-    <Button type="button" variant="outline" size="sm" className="gap-1.5 border-violet-200 text-violet-800 hover:bg-violet-50"
+    <Button type="button" variant="outline" size="sm" className="gap-1.5"
       onClick={() => onScegli(conComputo
         ? { id: null, nome: `computo del preventivo${quoteNumber ? ` ${quoteNumber}` : ""}`, dalPreventivo: true }
         : { id: null, nome: "file da caricare" })}>

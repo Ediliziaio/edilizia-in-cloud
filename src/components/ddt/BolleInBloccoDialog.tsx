@@ -994,7 +994,7 @@ function BolleAperte({
                 return (
                   <li
                     key={b.id}
-                    className={`space-y-3 rounded-xl border bg-background p-4 text-sm shadow-sm ${b.esito === "salvata" ? "border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20" : attenzione ? "border-amber-200 dark:border-amber-800" : ""}`}
+                    className={`space-y-3 rounded-xl border bg-background p-4 text-sm shadow-sm ${b.esito === "salvata" ? "border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20" : attenzione ? "border-orange-200 dark:border-orange-500/40" : ""}`}
                   >
                     {b.possibileDuplicato && <AvvisoPossibileDuplicatoDDT duplicato={b.possibileDuplicato} />}
                     {(() => {
@@ -1027,7 +1027,7 @@ function BolleAperte({
                         }
                       />
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${doppio ? "bg-amber-100 text-amber-900" : attenzione ? "bg-muted text-muted-foreground" : "bg-emerald-50 text-emerald-800"}`}
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${doppio ? "bg-orange-50 text-orange-800" : attenzione ? "bg-muted text-muted-foreground" : "bg-emerald-50 text-emerald-800"}`}
                       >
                         {b.esito === "salvata"
                           ? t("Registrata")
@@ -1046,7 +1046,7 @@ function BolleAperte({
                         "non_letta" ? (
                         <AlertTriangle
                           aria-hidden="true"
-                          className="h-4 w-4 shrink-0 text-amber-600"
+                          className="h-4 w-4 shrink-0 text-orange-600"
                         />
                       ) : b.stato === "da_leggere" ? (
                         <span className="text-xs text-muted-foreground">
@@ -1169,7 +1169,7 @@ function BolleAperte({
                       </a>
                     )}
                     {b.stato === "non_letta" && (
-                      <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800 dark:text-amber-300">
+                      <p className="flex flex-wrap items-center gap-2 text-xs text-orange-800 dark:text-orange-300">
                         {t("Non letta:")} {b.errore}.
                         <Button
                           type="button"
@@ -1281,7 +1281,7 @@ function BolleAperte({
                         {conflittoFornitore(b, rubrica) && (
                           <p
                             role="alert"
-                            className="rounded-md bg-amber-50 p-2 text-xs font-medium text-amber-900"
+                            className="text-xs font-medium text-orange-800"
                           >
                             {t("Il fornitore scelto ha una partita IVA diversa da quella letta sul documento. Verifica l’associazione.")}
                           </p>
@@ -1354,7 +1354,7 @@ function BolleAperte({
                         {richiedeCaricoManuale(b.grezzo) && (
                           <p
                             role="alert"
-                            className="text-xs font-medium text-amber-800"
+                            className="text-xs font-medium text-orange-800"
                           >
                             {t("Documento da verificare: reso, noleggio o destinazioni miste. Le righe non verranno caricate automaticamente in magazzino; verifica dalla scheda DDT.")}
                           </p>
@@ -1384,7 +1384,7 @@ function BolleAperte({
                           nomeFile={b.file.name}
                         />
                         {[...bloccanti, ...dubbiB].length > 0 && (
-                          <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300">
+                          <p className="flex items-start gap-1.5 text-xs text-orange-800 dark:text-orange-300">
                             <AlertTriangle
                               aria-hidden="true"
                               className="mt-0.5 h-3 w-3 shrink-0"
@@ -1399,7 +1399,7 @@ function BolleAperte({
                           </details>
                         )}
                         {doppio && (
-                          <label className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300">
+                          <label className="flex items-center gap-2 text-xs text-orange-800 dark:text-orange-300">
                             <Checkbox
                               checked={b.caricaComunque}
                               disabled={salvando}

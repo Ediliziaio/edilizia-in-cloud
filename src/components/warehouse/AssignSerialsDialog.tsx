@@ -168,7 +168,7 @@ export function AssignSerialsDialog({
               )}
               <span>
                 {t("Target:")} <strong>{targetCount}</strong> {t("· Assegnati:")}{" "}
-                <strong className={isComplete ? "text-emerald-600" : "text-amber-600"}>
+                <strong className={isComplete ? "text-emerald-600" : "text-orange-800"}>
                   {alreadyAssignedCount}
                 </strong>{" "}
                 {t("· Mancanti:")} <strong>{remaining}</strong>
@@ -272,7 +272,7 @@ export function AssignSerialsDialog({
                             u.status === "shipped" || u.status === "installed"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : u.status === "reserved"
-                                ? "bg-amber-50 text-amber-700 border-amber-200"
+                                ? "bg-orange-50 text-orange-800 border-orange-200"
                                 : ""
                           }
                         >

@@ -80,7 +80,7 @@ export function ArrivoProblemi({ elenco }: { elenco: ElencoArrivo }) {
                 <input type="checkbox" className="h-5 w-5" checked={spuntato(x)}
                   onChange={e => setScelta(s => ({ ...s, [x.id]: e.target.checked }))} />
                 <span className="min-w-0">{nomeRiga(x)}: {x.esito}{Number(x.quantita) > 1 ? ` (${Number(x.quantita)})` : ""}{x.stato === "riordinato" ? ` ${t("· già riordinato")}` : ""}</span>
-                {x.reclamo_inviato_il && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">{t("Reclamo inviato il {valore}", { valore: new Date(x.reclamo_inviato_il).toLocaleDateString(intlCampo()) })}</span>}
+                {x.reclamo_inviato_il && <span className="shrink-0 rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-800">{t("Reclamo inviato il {valore}", { valore: new Date(x.reclamo_inviato_il).toLocaleDateString(intlCampo()) })}</span>}
               </label>
             </li>
           ))}

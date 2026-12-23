@@ -170,7 +170,7 @@ export function PostReceiptDDTPrompt({
       >
         <DialogContent className="sm:max-w-md p-0 overflow-hidden">
           {/* Hero success */}
-          <div className="bg-gradient-to-br from-emerald-50 via-emerald-50/60 to-background border-b px-5 pt-5 pb-4">
+          <div className="border-b px-5 pt-5 pb-4">
             <div className="flex items-start gap-3">
               <div className="rounded-full bg-emerald-100 p-2 shrink-0">
                 <PackageCheck className="h-5 w-5 text-emerald-700" />
@@ -238,11 +238,11 @@ export function PostReceiptDDTPrompt({
 
             {/* Fallback: nessun ODA collegato */}
             {!poQuery.isLoading && !poId && (
-              <div className="rounded-md bg-amber-50 border border-amber-200 p-2.5 flex items-start gap-2">
-                <Info className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
-                <div className="text-xs text-amber-900">
+              <div className="rounded-md bg-card border border-orange-200 p-2.5 flex items-start gap-2">
+                <Info className="h-4 w-4 text-orange-600 shrink-0 mt-0.5" />
+                <div className="text-xs text-orange-800">
                   <p className="font-medium">{t("Nessun ODA collegato")}</p>
-                  <p className="text-amber-800">
+                  <p className="text-orange-800">
                     {t("L'articolo non risulta su un Ordine d'Acquisto. Puoi chiudere e gestire il DDT più tardi dal menu DDT.")}
                   </p>
                 </div>

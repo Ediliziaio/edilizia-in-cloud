@@ -104,9 +104,9 @@ export function PrelieviCampoCard() {
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <PackageCheck className="h-5 w-5 text-amber-600" />
+          <PackageCheck className="h-5 w-5 text-orange-600" />
           {t("Prelievi da cantiere")}
-          <Badge className="bg-amber-100 text-amber-700">{prelievi.length}</Badge>
+          <Badge className="bg-orange-50 text-orange-800">{prelievi.length}</Badge>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">

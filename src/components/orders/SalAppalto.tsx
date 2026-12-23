@@ -507,7 +507,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
         </Button>
       ) : undefined}
     >
-      {blocco && !soloSalId && <p role="status" className="mb-2 rounded-lg bg-amber-50 p-2 text-sm">{t(blocco)}</p>}
+      {blocco && !soloSalId && <p role="status" className="mb-2 text-sm font-medium">{t(blocco)}</p>}
       {create.length > 0 && <div tabIndex={-1} ref={documentoCreato} className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
         <strong role="status">{t(create.length === 1 ? "Bozza salvata" : "Bozze salvate")} · {create.length}</strong>
         <Button size="sm" variant="outline" onClick={() => mostraCreate([])}>{t("Torna all’elenco")}</Button>
@@ -537,7 +537,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
             return (
               <div key={s.id} className={cn(
                 "rounded-lg border p-3",
-                s.stato === "bozza" ? "border-amber-200 bg-amber-50/40" : "border-slate-200 bg-white",
+                s.stato === "bozza" ? "border-orange-200 bg-card" : "border-slate-200 bg-white",
               )}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -581,7 +581,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       </p>
                     )
                     : (
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50/60 px-2 py-1.5 text-xs text-amber-900">
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-orange-200 bg-card px-2 py-1.5 text-xs">
                         <span>{t("{importo} di ritenuta non sono nel registro: senza, nessuno ricorda di farseli restituire.", { importo: euro(s.ritenuta, true) })}</span>
                         <Button type="button" size="sm" variant="outline" className="h-7 bg-background px-2 text-[11px]"
                           disabled={registraRitenuta.isPending} onClick={() => registraRitenuta.mutate(s.id)}>
@@ -599,7 +599,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                     riga come questa la scheda direbbe «è diventato una
                     fattura» indicando il nulla. */}
                 {!s.documento_fiscale_id && s.stato === "fatturato" && (
-                  <div className="mt-2 rounded-md border border-amber-200 bg-amber-50/60 px-2 py-1.5 text-xs text-amber-900">
+                  <div className="mt-2 rounded-md border border-orange-200 bg-card px-2 py-1.5 text-xs">
                     {t("Nessuna fattura agganciata: o l'ha emessa il committente, o quella che c'era è stata staccata. Lo stato «fatturato» non torna indietro; se la fattura è tua, collegala.")}
                   </div>
                 )}
@@ -697,7 +697,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                           {t("Prepara la fattura")}
                         </Button>
                       )}
-                      {permessi.canViewBilling && fatturazioneEsterna && s.stato !== "fatturato" && <p className="text-xs text-amber-800">{t("Per usare l'editor serve la")} <Link className="underline" to="/azienda/impostazioni/fatturazione">{t("fatturazione nativa")}</Link>. {t("La modalità attuale è esterna.")}</p>}
+                      {permessi.canViewBilling && fatturazioneEsterna && s.stato !== "fatturato" && <p className="text-xs text-orange-800">{t("Per usare l'editor serve la")} <Link className="underline" to="/azienda/impostazioni/fatturazione">{t("fatturazione nativa")}</Link>. {t("La modalità attuale è esterna.")}</p>}
                       <Button size="sm" variant="ghost" onClick={() => setDaCollegare(s)}>
                         <Link2 className="mr-1.5 h-3.5 w-3.5" /> {t("Collega una fattura già fatta")}
                       </Button>
@@ -779,13 +779,13 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       {limitato && <p role="alert">{t("Il profilo consente solo la preparazione per singola commessa. Seleziona Prepara sulla commessa.")}</p>}
                     </div>}
                     {!anteprima.data.confermate && <p>{t("Nessuna riga confermata nel periodo.")}</p>}
-                    {anteprima.data.senzaPrezzo > 0 && <p role="alert" className="text-amber-800">
+                    {anteprima.data.senzaPrezzo > 0 && <p role="alert" className="text-orange-800">
                       {anteprima.data.senzaPrezzo} {t("senza prezzo")} · {t("Apri il giornaliero o la commessa e completa i prezzi.")}
                     </p>}
                     {anteprima.data.categorie.map(c => <div key={c.categoria} className="flex justify-between text-xs text-muted-foreground">
                       <span className="capitalize">{c.categoria}</span><span>{euro(c.importo, true)}</span>
                     </div>)}
-                    {anteprima.data.bozze > 0 && <p className="text-amber-700">{t("In bozza")} · {anteprima.data.bozze}</p>}
+                    {anteprima.data.bozze > 0 && <p className="text-orange-800">{t("In bozza")} · {anteprima.data.bozze}</p>}
                   </>}
               </div>
               <div>

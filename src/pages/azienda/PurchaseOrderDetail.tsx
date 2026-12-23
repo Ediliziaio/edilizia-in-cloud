@@ -230,13 +230,13 @@ function ContenutoPurchaseOrderDetail() {
 
   if (isLoading) {
     return (
-      <div className="space-y-5 pb-10">
+      <div className="space-y-3 pb-10">
         <div className="space-y-2">
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-7 w-56" />
           <Skeleton className="h-4 w-40" />
         </div>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-3 lg:grid-cols-2">
           <Skeleton className="h-48 w-full rounded-xl" />
           <Skeleton className="h-48 w-full rounded-xl" />
         </div>
@@ -448,7 +448,7 @@ function ContenutoPurchaseOrderDetail() {
   const mostraContabilita = permissions.canViewCosts && order.status !== "bozza" && order.status !== "annullato";
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="riquadri-commessa space-y-3">
       {/* Back link — visible on all viewports */}
       {!inPopup && !aspettoGenerale && <div className="flex items-center gap-3">
         <Button
@@ -465,6 +465,7 @@ function ContenutoPurchaseOrderDetail() {
 
       <QuotePageHeader
         compatta
+        pagina
         azioniInRiga={isEditable}
         stato={
           <QuoteChip variant={STATUS_CHIP_VARIANT[order.status] || "default"}>
@@ -559,18 +560,18 @@ function ContenutoPurchaseOrderDetail() {
       />
 
       {isEditable && <p role="status" className="rounded-lg border bg-blue-50 px-3 py-2 text-sm text-blue-900">{t("Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.")}</p>}
-      {!senzaPrezzi && (editingDetails || editingNotesId === order.id) && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{t("Salva o annulla le modifiche aperte prima di preparare il PDF o l’email.")}</p>}
+      {!senzaPrezzi && (editingDetails || editingNotesId === order.id) && <p role="status" className="rounded-lg border border-orange-200 bg-card px-3 py-2 text-xs">{t("Salva o annulla le modifiche aperte prima di preparare il PDF o l’email.")}</p>}
 
       {/* Da 1280 px la colonna di destra sta accanto a tutto: DDT e contabilità salgono sotto le note
           invece di aspettare che finisca. Sul telefono i riquadri restano in quest'ordine. */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_1fr]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_1fr]">
         {/* Left: Editor */}
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-3">
           {/* Items table */}
           <QuoteCard noHeader className="p-0 sm:p-0">
             <div className="px-5 sm:px-6 pt-5 pb-4 flex items-center justify-between gap-3 flex-wrap">
               <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2.5">
-                <span className="block w-1 h-4 rounded-sm bg-gradient-to-b from-orange-500 to-eic-amber" />
+                <span data-ui="card-barra" className="block w-1 h-4 rounded-sm bg-gradient-to-b from-orange-500 to-eic-amber" />
                 <span className="text-orange-500"><Package className="h-4 w-4" /></span>
                 {t("Articoli")}
               </h3>
@@ -638,7 +639,7 @@ function ContenutoPurchaseOrderDetail() {
               )}
             </div>
             {!senzaPrezzi && <p className="px-5 sm:px-6 pb-3 text-xs text-slate-500 max-sm:hidden">{isEditable ? t("Prezzi di acquisto IVA esclusa. I prezzi mancanti restano da confermare.") : t("Prezzi di acquisto IVA esclusa.")}</p>}
-            {totaliRighe.daConfermare > 0 && <p role="status" className="mx-5 sm:mx-6 mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{totaliRighe.daConfermare === 1 ? t("{n} voce con prezzo da confermare. Gli importi visibili comprendono solo le voci già valorizzate.", { n: 1 }) : t("{n} voci con prezzi da confermare. Gli importi visibili comprendono solo le voci già valorizzate.", { n: totaliRighe.daConfermare })}</p>}
+            {totaliRighe.daConfermare > 0 && <p role="status" className="mx-5 sm:mx-6 mb-3 text-xs font-medium text-orange-800">{totaliRighe.daConfermare === 1 ? t("{n} voce con prezzo da confermare. Gli importi visibili comprendono solo le voci già valorizzate.", { n: 1 }) : t("{n} voci con prezzi da confermare. Gli importi visibili comprendono solo le voci già valorizzate.", { n: totaliRighe.daConfermare })}</p>}
             {isEditable && (
               <p className="px-5 sm:px-6 pb-3 text-xs text-muted-foreground max-sm:hidden" role="status">
                 {t("Le modifiche si salvano automaticamente uscendo dal campo. Le righe già ricevute non possono essere eliminate o sostituite.")}
@@ -674,7 +675,7 @@ function ContenutoPurchaseOrderDetail() {
                             </span>
                             {!senzaPrezzi && (
                               <span className="shrink-0 text-right text-sm font-semibold tabular-nums">
-                                {item.price_pending ? <span className="text-xs font-medium text-amber-700">{t("Da confermare")}</span> : fmtEur(Number(item.line_total ?? 0))}
+                                {item.price_pending ? <span className="text-xs font-medium text-orange-800">{t("Da confermare")}</span> : fmtEur(Number(item.line_total ?? 0))}
                               </span>
                             )}
                           </li>
@@ -780,7 +781,7 @@ function ContenutoPurchaseOrderDetail() {
         </div>
 
         {/* Right: Preview / Info */}
-        <div className="min-w-0 space-y-4 xl:row-span-2">
+        <div className="min-w-0 space-y-3 xl:row-span-2">
           <OdaFornitoreCard key={order.supplier_id} supplier={supplier} canEdit={isEditable} />
 
           <QuoteCard title={t("Info ordine")} icon={<CalendarClock className="h-4 w-4" />}>
@@ -836,7 +837,7 @@ function ContenutoPurchaseOrderDetail() {
                   <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${
-                        pct === 100 ? "bg-emerald-500" : pct > 0 ? "bg-gradient-to-r from-orange-500 to-eic-amber" : "bg-slate-300"
+                        pct === 100 ? "bg-emerald-500" : pct > 0 ? "bg-orange-500" : "bg-slate-300"
                       }`}
                       style={{ width: `${pct}%` }}
                     />
@@ -862,12 +863,12 @@ function ContenutoPurchaseOrderDetail() {
       />
         </div>
 
-      <div className="min-w-0 space-y-4">
+      <div className="min-w-0 space-y-3">
       <AttivitaAcquistoCard attivita={attivitaOda({status:order.status,prezziPendenti:totaliRighe.daConfermare,righe:items.length,email:documentoInvio.destinatario.email,consegna:order.expected_delivery_date,conferma:!!order.attachment_url})}/>
 
 
-      <section id="ddt-ricezione-oda" aria-label={t("Ricezione, documenti e contabilità")} className={cn("grid min-w-0 gap-4 [&>*]:min-w-0", (order.attachment_url || infoOrigine.vuoleDocumento || permissions.canViewMargins) && "md:grid-cols-2")}>
-        <div className="min-w-0 space-y-4">
+      <section id="ddt-ricezione-oda" aria-label={t("Ricezione, documenti e contabilità")} className={cn("grid min-w-0 gap-3 [&>*]:min-w-0", (order.attachment_url || infoOrigine.vuoleDocumento || permissions.canViewMargins) && "md:grid-cols-2")}>
+        <div className="min-w-0 space-y-3">
           <section ref={sezioneDdt} aria-label={t("DDT collegati all’ordine")} className="scroll-mt-4">
           <QuoteCard
             title={
@@ -972,7 +973,7 @@ function ContenutoPurchaseOrderDetail() {
           )}
 
         </div>
-        {(order.attachment_url || infoOrigine.vuoleDocumento || permissions.canViewMargins) && <div className="min-w-0 space-y-4">
+        {(order.attachment_url || infoOrigine.vuoleDocumento || permissions.canViewMargins) && <div className="min-w-0 space-y-3">
           {/* La prova dell'ordine quando non e' partito da qui: conferma del
               sito, modulo firmato, scontrino del banco. */}
           {(order.attachment_url || infoOrigine.vuoleDocumento) && (

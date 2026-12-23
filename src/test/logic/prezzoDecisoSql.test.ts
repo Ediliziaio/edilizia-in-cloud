@@ -2,8 +2,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-/** 20300117090100: il prezzo salvato da «Modifica commessa» toglie il segno «prezzo da definire». */
-const MIGRAZIONE = readFileSync("supabase/migrations/20300117090100_prezzo_scritto_non_da_definire.sql", "utf8");
+/** 20300125090100: il prezzo salvato da «Modifica commessa» toglie il segno «prezzo da definire». */
+const MIGRAZIONE = readFileSync("supabase/migrations/20300125090100_prezzo_scritto_non_da_definire.sql", "utf8");
 let db: PGlite;
 
 const riga = async (id: number) =>

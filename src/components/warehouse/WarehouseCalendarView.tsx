@@ -27,7 +27,7 @@ import { WEEK_DAYS_IT } from "@/lib/calendarUtils";
 import { clienteDellaMerce, MERCE_PRONTA, type WarehouseItem, type OrderWithItems } from "@/types/warehouse";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-const COLORE_PUNTO = { pronto: "bg-emerald-500", ordinato: "bg-blue-500", daOrdinare: "bg-amber-500" };
+const COLORE_PUNTO = { pronto: "bg-emerald-500", ordinato: "bg-blue-500", daOrdinare: "bg-orange-500" };
 const Punto = ({ tono }: { tono: keyof typeof COLORE_PUNTO }) => <span aria-hidden="true" className={cn("inline-block h-2 w-2 shrink-0 rounded-full", COLORE_PUNTO[tono])} />;
 
 interface CalendarOrderGroup extends OrderWithItems {
@@ -179,7 +179,7 @@ export default function WarehouseCalendarView({ items }: WarehouseCalendarViewPr
                               className={cn(
                                 "text-xs p-1 rounded truncate cursor-pointer hover:opacity-80",
                                 order.pendingCount > 0
-                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
+                                  ? "bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300"
                                   : "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
                               )}
                             >
@@ -235,7 +235,7 @@ export default function WarehouseCalendarView({ items }: WarehouseCalendarViewPr
             <span>{t("Tutti pronti")}</span>
           </div>
           <div className="flex items-center gap-1">
-            <span className="w-3 h-3 rounded bg-amber-100 dark:bg-amber-900/30"></span>
+            <span className="w-3 h-3 rounded bg-orange-50 dark:bg-orange-950/50"></span>
             <span>{t("Articoli in attesa")}</span>
           </div>
           <div className="flex items-center gap-1">

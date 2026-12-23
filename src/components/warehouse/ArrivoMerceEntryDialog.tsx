@@ -171,7 +171,7 @@ export function ArrivoMerceEntryDialog({
         {o.senzaRighe ? (
           <Badge variant="outline" className="w-fit shrink-0 px-1.5 py-0 text-[11px] font-normal text-muted-foreground">{t("senza righe")}</Badge>
         ) : (
-          <Badge variant="outline" className={`w-fit shrink-0 px-1.5 py-0 text-[11px] font-medium ${o.status === "parziale" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+          <Badge variant="outline" className={`w-fit shrink-0 px-1.5 py-0 text-[11px] font-medium ${o.status === "parziale" ? "border-orange-200 bg-orange-50 text-orange-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
             {t("{righeMancanti} da ricevere", { righeMancanti: String(o.righeMancanti ?? "") })}
           </Badge>
         )}

@@ -23,7 +23,7 @@ export function RevisioneTecnico({ revisione, onApriFase, onValida, inCorso }: {
   const daGuardare = revisione.reduce((n, f) => n + f.daGuardare.length, 0);
 
   return (
-    <section aria-labelledby="revisione-tecnico" className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/30">
+    <section aria-labelledby="revisione-tecnico" className="rounded-lg border border-orange-200 bg-card p-3 text-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 id="revisione-tecnico" className="flex items-center gap-1.5 font-semibold">
@@ -61,7 +61,7 @@ export function RevisioneTecnico({ revisione, onApriFase, onValida, inCorso }: {
               <ul className="mt-1 space-y-0.5 text-xs">
                 {f.daGuardare.slice(0, MAX_RIGHE).map((d) => (
                   <li key={d.riga.id} className="flex flex-wrap gap-x-1.5">
-                    <span className={d.motivo === "senza_quantita" ? "font-medium text-red-700 dark:text-red-300" : "font-medium text-amber-800 dark:text-amber-200"}>
+                    <span className={d.motivo === "senza_quantita" ? "font-medium text-red-700 dark:text-red-300" : "font-medium text-orange-800 dark:text-orange-300"}>
                       {t(ETICHETTA_MOTIVO[d.motivo])}
                     </span>
                     <span className="truncate">{d.riga.name}</span>

@@ -310,14 +310,14 @@ export function StockMovementHistoryDialog({
                   ? t("Un solo acquisto, a {prezzo_pagato}", { prezzo_pagato: formatCurrency(andamento[0].prezzo_pagato) })
                   : t("Dal primo ({primo}) all'ultimo ({ultimo})", { primo: formatCurrency(primo!.prezzo_pagato), ultimo: formatCurrency(ultimo!.prezzo_pagato) })}
                 {variazione != null && variazione !== 0 && (
-                  <span className={variazione > 0 ? "ml-1 font-medium text-amber-700 dark:text-amber-500" : "ml-1 font-medium text-emerald-700 dark:text-emerald-500"}>
+                  <span className={variazione > 0 ? "ml-1 font-medium text-orange-800 dark:text-orange-300" : "ml-1 font-medium text-emerald-700 dark:text-emerald-500"}>
                     {variazione > 0 ? "+" : "−"}{Math.abs(variazione).toFixed(1)}%
                   </span>
                 )}
               </span>
             </div>
             {rincari > 0 && (
-              <p className="text-xs text-amber-700 dark:text-amber-500">
+              <p className="text-xs text-orange-800 dark:text-orange-300">
                 {rincari === 1
                   ? t("Un acquisto è costato più del solito.")
                   : t("{rincari} acquisti sono costati più del solito.", { rincari: String(rincari ?? "") })}{" "}
@@ -333,7 +333,7 @@ export function StockMovementHistoryDialog({
                   <span className="tabular-nums text-muted-foreground">{formattaQuantitaMovimento(Number(r.quantita))} {item?.unita_misura || t("unità")}</span>
                   <span className="tabular-nums font-medium">{formatCurrency(r.prezzo_pagato)}</span>
                   {r.e_rincaro ? (
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-amber-700 dark:text-amber-500">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-orange-800 dark:text-orange-300">
                       <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                       {t("+{perc}% sul medio", { perc: Number(r.scostamento_perc ?? 0).toFixed(1) })}
                       {r.spesa_in_piu != null && " · " + t("{spesa_in_piu} in più", { spesa_in_piu: formatCurrency(r.spesa_in_piu) })}

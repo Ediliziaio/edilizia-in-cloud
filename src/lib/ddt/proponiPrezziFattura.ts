@@ -1,3 +1,4 @@
+import { testoDelNumero } from '@/lib/parseDecimalIT';
 import { leggiFatturaPA } from '../../../supabase/functions/_shared/fatturapaReader';
 import { numeroDocumento, righeFatturaConfronto, stessaVoce, unitaConfronto, type RigaConfronto } from '../../../supabase/functions/_shared/confrontoFatture';
 
@@ -95,7 +96,7 @@ export function proponiPrezziFattura(bolle: RigaPrezzoDDT[], fattura: RigaConfro
   for (const b of bolle) {
     const f = abbinate[b.id];
     if (!f) continue;
-    proposte[b.id] = { q: String(Math.min(b.quantita as number, f.quantita as number)), prezzo: String(Math.round((f.prezzo as number) * 10_000) / 10_000) };
+    proposte[b.id] = { q: testoDelNumero(Math.min(b.quantita as number, f.quantita as number)), prezzo: testoDelNumero(Math.round((f.prezzo as number) * 10_000) / 10_000) };
   }
   return proposte;
 }

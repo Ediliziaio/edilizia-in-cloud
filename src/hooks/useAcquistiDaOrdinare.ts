@@ -11,7 +11,7 @@
  * d'acquisto), mai prezzi di vendita o margini. Chi vede cosa lo decide il
  * database: azienda in cui si lavora, permesso, commesse assegnate.
  * Quello che è arrivato senza un ordine, o viene dalla scorta, lo dice per le
- * stesse righe acquisti_materiali_arrivati (migrazione 20300117090300).
+ * stesse righe acquisti_materiali_arrivati (migrazione 20300125090300).
  *
  * La chiave ["acquisti-da-fare", …] la invalidano le azioni sui materiali
  * (useAzioniMateriali): resta la stessa di quando era una pagina a parte.

@@ -70,7 +70,7 @@ function ItemNotePopover({
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) setNoteText(item.notes || ""); }}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0">
-          <StickyNote className={cn("h-3.5 w-3.5", item.notes ? "text-amber-500" : "text-muted-foreground/40")} />
+          <StickyNote className={cn("h-3.5 w-3.5", item.notes ? "text-orange-500" : "text-muted-foreground/40")} />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-64 p-3" align="end">

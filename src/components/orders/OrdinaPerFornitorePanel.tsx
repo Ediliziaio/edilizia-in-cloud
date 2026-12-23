@@ -294,12 +294,12 @@ export function OrdinaPerFornitorePanel({ orderId, orderCode, items }: PanelProp
           );
         })}
         {senzaFornitore.length > 0 && (
-          <div className="flex items-center gap-2 bg-amber-50/60 px-3 py-2 text-xs text-amber-700 dark:bg-amber-950/20 dark:text-amber-300">
+          <div className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-orange-800 dark:text-orange-300">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             {t(senzaFornitore.length === 1 ? "{n} articolo senza fornitore: assegnalo (matita sulla riga) per poterli ordinare." : "{n} articoli senza fornitore: assegnalo (matita sulla riga) per poterli ordinare.", { n: senzaFornitore.length })}
           </div>
         )}
-        {daVerificare.length > 0 && <div className="px-3 py-3 text-sm bg-amber-50/60 dark:bg-amber-950/20">
+        {daVerificare.length > 0 && <div className="px-3 py-3 text-sm">
           <p className="font-medium">{t("Da verificare prima di acquistare")}</p>
           <div className="mt-1 space-y-1">
             {[...perMotivo].map(([motivo, piani]) => (
@@ -490,8 +490,8 @@ export function PosaInLavorazioniBanner({ orderId, items }: BannerProps) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50/60 px-3 py-2 dark:border-amber-900/50 dark:bg-amber-950/20">
-        <div className="flex min-w-0 items-center gap-2 text-sm text-amber-800 dark:text-amber-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-card px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2 text-sm text-orange-800 dark:text-orange-300">
           <HardHat className="h-4 w-4 shrink-0" />
           <span className="line-clamp-2">
             {candidati.length === 1
@@ -499,7 +499,7 @@ export function PosaInLavorazioniBanner({ orderId, items }: BannerProps) {
               : tr("{n} articoli sembrano manodopera: fra gli articoli il loro costo non entra nei conti della manodopera.", { n: candidati.length })}
           </span>
         </div>
-        <Button size="sm" variant="outline" className="shrink-0 gap-1.5 border-amber-400" onClick={() => setOpen(true)}>
+        <Button size="sm" variant="outline" className="shrink-0 gap-1.5 border-orange-400" onClick={() => setOpen(true)}>
           {tr("Sposta nelle Lavorazioni")} <ArrowRight className="h-3.5 w-3.5" />
         </Button>
       </div>

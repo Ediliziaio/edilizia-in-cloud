@@ -77,9 +77,9 @@ export function ArticoliDoppiCard({ item }: { item: StockItem }) {
   };
 
   return (
-    <section aria-label={t("Articoli uguali")} className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+    <section aria-label={t("Articoli uguali")} className="space-y-2 rounded-xl border border-orange-200 bg-card p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 font-medium text-amber-900">
+        <p className="flex items-center gap-1.5 font-medium text-orange-800">
           <Copy className="h-4 w-4" aria-hidden="true" />
           {tuttiIdentici
             ? elenco.length === 1
@@ -94,7 +94,7 @@ export function ArticoliDoppiCard({ item }: { item: StockItem }) {
           {t("Unisci in questo")}
         </Button>
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-amber-900">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-orange-800">
         {elenco.map((d) => (
           <li key={d.id}>
             {!d.nome_identico && <span className="font-medium">{d.name} · </span>}

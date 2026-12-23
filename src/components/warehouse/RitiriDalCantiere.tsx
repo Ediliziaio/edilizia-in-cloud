@@ -21,7 +21,7 @@ import { totaliRitiri, type RitiroCampo } from "@/lib/magazzino/ritiriCantiere";
 
 const STATI: Record<string, { label: string; className: string }> = {
   consegnato: { label: "Consegnato", className: "bg-emerald-50 text-emerald-700" },
-  richiesto: { label: "Da approvare", className: "bg-amber-50 text-amber-800" },
+  richiesto: { label: "Da approvare", className: "bg-orange-50 text-orange-800" },
   rifiutato: { label: "Rifiutato", className: "bg-red-50 text-red-700" },
 };
 const PERIODI = [{ giorni: 7, label: "7 giorni" }, { giorni: 30, label: "30 giorni" }, { giorni: 90, label: "90 giorni" }] as const;

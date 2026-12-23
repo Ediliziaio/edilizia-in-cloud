@@ -18,7 +18,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, X, Loader2, PackageCheck, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CampoNumeroValore } from "@/components/ui/campo-numero-valore";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Label } from "@/components/ui/label";
 import {
   Command,
@@ -36,7 +36,7 @@ import { normalizzaUnita } from "@/lib/prezzario/confronto";
 import { aumentoAcquisto, daConfezioni, erroreQuantitaMovimento, quantitaScritta, quantitaScrittaOZero } from "@/lib/magazzino/quantitaMovimento";
 import { quantitaLeggibile } from "@/lib/distinta/statoMateriale";
 import { formatCurrency } from "@/lib/formatters";
-import { testoDelNumero } from "@/lib/parseDecimalIT";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { supabase } from "@/integrations/supabase/client";
 import type { BatchScanEntry } from "./BatchBarcodeScanner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -536,7 +536,7 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
           />
           <span className="text-[11px] text-muted-foreground">
             {pendingItem.source === "listino" ? tr("Prezzo di listino") : pendingItem.unit_cost == null ? tr("Prezzo da definire") : tr("Costo medio") + " " + formatCurrency(pendingItem.unit_cost)}
-            {!!aumento && <strong role="status" className="block text-amber-800">{tr("+{perc}% sul medio", { perc: testoDelNumero(aumento) })}</strong>}
+            {!!aumento && <strong role="status" className="block text-orange-800">{tr("+{perc}% sul medio", { perc: testoDelNumero(aumento) })}</strong>}
           </span>
         </div>
       )}
@@ -580,10 +580,10 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
                         <span className="shrink-0 rounded bg-secondary px-1 text-[9px] font-semibold text-secondary-foreground">SN</span>
                       )}
                     </span>
-                    <CampoNumeroValore
+                    <CampoDecimale leggi={numeroScritto}
                       aria-label={tr("Quantità {articolo}", { articolo: entry.itemName || tr("articolo") })}
-                      valore={entry.quantity}
-                      onValore={(n) => handleUpdateQty(entry.clientUuid, n || 0)}
+                      value={entry.quantity}
+                      onCommit={(n) => handleUpdateQty(entry.clientUuid, n ?? 0)}
                       disabled={qtyLocked}
                       title={qtyLocked ? tr("Quantità = numero di seriali inseriti") : undefined}
                       className="h-8 w-20 text-right tabular-nums text-sm disabled:opacity-70"
@@ -603,9 +603,9 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
 
                   {showPurchasePrice && <div className="flex flex-wrap items-center gap-2">
                     <Label htmlFor={`prezzo-riga-${entry.clientUuid}`} className="text-xs">{tr("Prezzo unitario d’acquisto €")}</Label>
-                    <CampoNumeroValore id={`prezzo-riga-${entry.clientUuid}`} aria-label={tr("Prezzo unitario {articolo}", { articolo: entry.itemName || tr("articolo") })} className="h-9 w-28 text-right tabular-nums"
-                      valore={entry.purchasePrice}
-                      onValore={(n) => onEntriesChange(entries.map(row => row.clientUuid === entry.clientUuid ? { ...row, purchasePrice: n ?? undefined } : row))} />
+                    <CampoDecimale leggi={numeroScritto} id={`prezzo-riga-${entry.clientUuid}`} aria-label={tr("Prezzo unitario {articolo}", { articolo: entry.itemName || tr("articolo") })} className="h-9 w-28 text-right tabular-nums"
+                      value={entry.purchasePrice}
+                      onCommit={(n, illeggibile) => onEntriesChange(entries.map(row => row.clientUuid === entry.clientUuid ? { ...row, purchasePrice: illeggibile ? Number.NaN : n ?? undefined } : row))} />
                   </div>}
                   {/* Articoli serializzati: inserimento manuale dei codici univoci
                       (in alternativa allo scanner). 1 seriale = 1 pezzo. */}

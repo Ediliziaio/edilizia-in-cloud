@@ -9,11 +9,11 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Accento colore (barra superiore) derivato dal colore di stato. */
 const ACCENT_BG: Record<string, string> = {
-  "text-amber-600": "bg-amber-400",
+  "text-orange-700": "bg-orange-400",
   "text-blue-600": "bg-blue-400",
   "text-indigo-600": "bg-teal-400",
   "text-green-600": "bg-green-500",
-  "text-purple-600": "bg-tinta-purple-400",
+  "text-sky-700": "bg-sky-400",
   "text-muted-foreground": "bg-slate-300",
 };
 
@@ -48,8 +48,8 @@ export default function WarehouseKanbanColumn({
       role="region"
       aria-label={t("Articoli {label}", { label: String(config.label ?? "") })}
       className={cn(
-        "flex h-[calc(100vh-330px)] min-h-[520px] flex-col overflow-hidden rounded-lg border bg-background shadow-sm transition-shadow",
-        isOver && "ring-2 ring-primary shadow-md",
+        "flex h-[calc(100vh-330px)] min-h-[520px] flex-col overflow-hidden rounded-lg border bg-background",
+        isOver && "ring-2 ring-primary",
       )}
     >
       <div className={cn("h-1 shrink-0", accent)} />
@@ -64,7 +64,7 @@ export default function WarehouseKanbanColumn({
             </div>
             <div className="mt-1.5">
               {attentionCount > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-orange-800">
                   <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                   {t("{n} da presidiare", { n: attentionCount })}
                 </span>

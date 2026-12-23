@@ -46,7 +46,7 @@ export function OdaScontoFinale({order,items,editable}:{order:PurchaseOrder;item
    {voce(economia.daConfermare?t('Totale parziale'):t('Totale ordine'),economia.totale)}
    {economia.risparmio>0&&economia.scontiRiga>0&&economia.scontoFinale>0&&voce(t('Risparmio complessivo'),economia.risparmio)}
   </div>}
-  {economia.daConfermare>0&&<p role="status" className="text-xs text-amber-800">{t('Da confermare')}: {economia.daConfermare}</p>}
+  {economia.daConfermare>0&&<p role="status" className="text-xs text-orange-800">{t('Da confermare')}: {economia.daConfermare}</p>}
   {editable&&!merceRicevuta&&<div className="flex flex-wrap items-end gap-3">
    <div><Label htmlFor={`sconto-tipo-${order.id}`}>{t('Sconto finale')}</Label><select id={`sconto-tipo-${order.id}`} value={tipo} disabled={busy} onChange={e=>setTipo(e.target.value)} className="block h-9 rounded border bg-background px-2">
     <option value="none">{t('Nessuno')}</option><option value="percent">%</option><option value="amount">€</option>

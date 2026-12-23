@@ -84,6 +84,6 @@ it("nel calendario la merce già in cantiere è pronta", () => {
   const casella = (codice: string) => container.querySelector(`a[href="/azienda/ordini/${codice}"]`)!;
   expect(casella("o").textContent).toBe("C-12"); // codice, poi il numero dei pronti: 2
   expect(casella("o").innerHTML).toContain("bg-emerald-500");
-  expect(casella("o").innerHTML).not.toContain("bg-amber-500");
-  expect(casella("o2").innerHTML).toContain("bg-amber-500");
+  expect(casella("o").innerHTML).not.toContain("bg-orange-500");
+  expect(casella("o2").innerHTML).toContain("bg-orange-500");
 });

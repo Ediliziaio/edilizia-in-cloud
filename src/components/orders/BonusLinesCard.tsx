@@ -139,11 +139,11 @@ export function BonusLinesCard({
   const quadrato = Math.abs(residuo) <= 0.01 && lines.length > 0;
 
   return (
-    <div className="rounded-lg border bg-amber-50/40 dark:bg-amber-950/10 p-3 space-y-3">
+    <div className="rounded-lg border bg-card p-3 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-semibold flex items-center gap-2">
-            <Percent className="h-4 w-4 text-amber-600" />
+            <Percent className="h-4 w-4 text-orange-600" />
             {t("Ripartizione tra agevolazioni")}
           </p>
           <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -190,7 +190,7 @@ export function BonusLinesCard({
                         <SelectItem key={p.id} value={p.id}>
                           <span className="flex items-center gap-2">
                             <span>{p.label}</span>
-                            <span className="text-[10px] rounded bg-amber-100 px-1.5 py-0.5 text-amber-700">
+                            <span className="text-[10px] rounded bg-orange-50 px-1.5 py-0.5 text-orange-800">
                               {p.aliquota}
                             </span>
                           </span>
@@ -235,7 +235,7 @@ export function BonusLinesCard({
                   {t("Bonifico lordo")} <span className="font-medium text-foreground tabular-nums">{formatCurrency(lordo)}</span>
                 </span>
                 <span className="text-muted-foreground">
-                  {t("Ritenuta 11%")} <span className="font-medium text-amber-700 tabular-nums">−{formatCurrency(ritenuta)}</span>
+                  {t("Ritenuta 11%")} <span className="font-medium text-orange-800 tabular-nums">−{formatCurrency(ritenuta)}</span>
                 </span>
                 <span className="text-muted-foreground">
                   {t("Ti arriva")} <span className="font-medium text-foreground tabular-nums">{formatCurrency(lordo - ritenuta)}</span>
@@ -247,7 +247,7 @@ export function BonusLinesCard({
               </div>
 
               {sfora && preset?.tettoSpesa != null && (
-                <p className="flex items-start gap-1.5 text-[11px] text-amber-700">
+                <p className="flex items-start gap-1.5 text-[11px] text-orange-800">
                   <TriangleAlert className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                   {t("La spesa supera il tetto indicativo di {importo}: la detrazione si ferma lì.", { importo: formatCurrency(preset.tettoSpesa) })}
                 </p>
@@ -331,7 +331,7 @@ export function BonusLinesCard({
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">{t("Ritenuta 11% trattenuta dalla banca")}</span>
-            <span className="tabular-nums text-amber-700">−{formatCurrency(totali.ritenuta)}</span>
+            <span className="tabular-nums text-orange-800">−{formatCurrency(totali.ritenuta)}</span>
           </div>
           <div className="flex justify-between font-semibold border-t pt-1">
             <span>{t("Incasso netto")}</span>
@@ -353,7 +353,7 @@ export function BonusLinesCard({
             </li>
           ))}
           {esito.avvisi.map((a) => (
-            <li key={a} className="flex items-start gap-1.5 text-[11px] text-amber-700">
+            <li key={a} className="flex items-start gap-1.5 text-[11px] text-orange-800">
               <TriangleAlert className="h-3.5 w-3.5 mt-0.5 shrink-0" />
               {a}
             </li>

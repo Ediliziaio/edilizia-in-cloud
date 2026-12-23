@@ -247,7 +247,7 @@ export function CreaDDTDialog({
                 </span>
               </div>
             ) : (
-              <span className="text-xs text-amber-600">
+              <span className="text-xs text-orange-800">
                 {t("Anagrafica non trovata — potrai selezionarla nell'editor")}
               </span>
             )}

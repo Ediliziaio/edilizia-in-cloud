@@ -86,7 +86,7 @@ export function FornituraOrdineCard({
               <th scope="row" className="px-3 py-1.5 text-left font-medium sm:px-4">{q.um}</th>
               <td className="px-3 py-1.5 text-right">{numero.format(q.ordinate)}</td>
               <td className="px-3 py-1.5 text-right">{numero.format(q.ricevute)}</td>
-              <td className={`px-3 py-1.5 text-right font-semibold sm:px-4 ${q.residue > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}>{numero.format(q.residue)}</td>
+              <td className={`px-3 py-1.5 text-right font-semibold sm:px-4 ${q.residue > 0 ? "text-orange-800 dark:text-orange-300" : "text-emerald-700 dark:text-emerald-300"}`}>{numero.format(q.residue)}</td>
             </tr>)}</tbody>
           </table>
         </div>)}

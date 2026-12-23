@@ -220,21 +220,18 @@ interface OrderItemsListProps {
   azioneTestata?: ReactNode;
 }
 
-export const STATUS_CONFIG: Record<OrderItemStatus, { label: string; badgeColor: string; borderColor: string }> = {
+export const STATUS_CONFIG: Record<OrderItemStatus, { label: string; badgeColor: string }> = {
   da_ordinare: { 
     label: "Da ordinare", 
-    badgeColor: "bg-amber-500 text-white hover:bg-amber-500",
-    borderColor: "border-l-4 border-l-amber-500 bg-amber-50 dark:bg-amber-950/20"
+    badgeColor: "bg-orange-500 text-white hover:bg-orange-500"
   },
   ordinato: {
     label: "Ordinato",
-    badgeColor: "bg-blue-500 text-white hover:bg-blue-500",
-    borderColor: "border-l-4 border-l-blue-500 bg-blue-50 dark:bg-blue-950/20"
+    badgeColor: "bg-blue-500 text-white hover:bg-blue-500"
   },
   in_produzione: {
     label: "In produzione",
-    badgeColor: "bg-cyan-500 text-white hover:bg-cyan-500",
-    borderColor: "border-l-4 border-l-cyan-500 bg-cyan-50 dark:bg-cyan-950/20"
+    badgeColor: "bg-cyan-500 text-white hover:bg-cyan-500"
   },
   in_lavorazione: {
     // Stato realmente in uso (14 righe in produzione) ma mai censito qui: senza
@@ -242,28 +239,23 @@ export const STATUS_CONFIG: Record<OrderItemStatus, { label: string; badgeColor:
     // restava VUOTO — un riquadro colorato e illeggibile. Ambra come il
     // fallback che mostrava finora, cosi' le righe non cambiano colore.
     label: "In lavorazione",
-    badgeColor: "bg-amber-600 text-white hover:bg-amber-600",
-    borderColor: "border-l-4 border-l-amber-500 bg-amber-50 dark:bg-amber-950/20"
+    badgeColor: "bg-orange-600 text-white hover:bg-orange-600"
   },
   in_arrivo: {
     label: "In arrivo",
-    badgeColor: "bg-indigo-500 text-white hover:bg-indigo-500",
-    borderColor: "border-l-4 border-l-indigo-500 bg-indigo-50 dark:bg-indigo-950/20"
+    badgeColor: "bg-indigo-500 text-white hover:bg-indigo-500"
   },
   in_magazzino: { 
     label: "In magazzino", 
-    badgeColor: "bg-emerald-500 text-white hover:bg-emerald-500",
-    borderColor: "border-l-4 border-l-emerald-500 bg-emerald-50 dark:bg-emerald-950/20"
+    badgeColor: "bg-emerald-500 text-white hover:bg-emerald-500"
   },
   in_cantiere: {
     label: "In cantiere",
-    badgeColor: "bg-teal-600 text-white hover:bg-teal-600",
-    borderColor: "border-l-4 border-l-teal-500 bg-teal-50 dark:bg-teal-950/20"
+    badgeColor: "bg-teal-600 text-white hover:bg-teal-600"
   },
   installato: { 
     label: "Installato", 
-    badgeColor: "bg-gray-500 text-white hover:bg-gray-500",
-    borderColor: "border-l-4 border-l-gray-400 bg-gray-50 dark:bg-gray-950/20"
+    badgeColor: "bg-gray-500 text-white hover:bg-gray-500"
   },
 };
 
@@ -279,7 +271,6 @@ export function statusConfig(status?: string | null) {
   return {
     label: status.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()),
     badgeColor: "bg-slate-500 text-white hover:bg-slate-500",
-    borderColor: "border-l-4 border-l-slate-400 bg-slate-50 dark:bg-slate-950/20",
   };
 }
 
@@ -1955,7 +1946,7 @@ export function OrderItemsList({
                 return (
               <div
                 key={item.id || index}
-                className={`p-3 rounded-lg flex flex-col gap-2 sm:flex-row sm:items-start max-sm:px-2.5 max-sm:py-2 ${statusConfig(item.status).borderColor}`}
+                className="flex flex-col gap-2 rounded-lg border bg-card p-3 max-sm:px-2.5 max-sm:py-2 sm:flex-row sm:items-start"
               >
                 {/* Mobile: una riga — nome e quantità; giacenza o fornitore e
                     arrivo; stato e matita. Pagamenti, OdA, listino, distinta e
@@ -2038,7 +2029,7 @@ export function OrderItemsList({
                     <div className="flex min-w-0 flex-wrap content-start items-start gap-1.5">
                       {/* OdA coverage badge */}
                       {showOdaCoverage && item.id && poItemMap.has(item.id) && (
-                        <Badge className="text-xs bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950 dark:text-violet-400 dark:border-violet-700 gap-1">
+                        <Badge className="text-xs bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-500/40 gap-1">
                           <Link2 className="h-3 w-3" />
                           {poItemMap.get(item.id)!.map(p => `${p.oda_number} · ${tr(ODA_STATUS_LABELS[p.status] ?? p.status)}`).join(", ")}
                         </Badge>
@@ -2089,7 +2080,7 @@ export function OrderItemsList({
                         const colorClass = isPast && !isInArrival
                           ? "bg-red-100 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-400 dark:border-red-700"
                           : isImminent && !isInArrival
-                            ? "bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-400 dark:border-amber-700"
+                            ? "bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-500/40"
                             : "bg-sky-100 text-sky-700 border-sky-300 dark:bg-sky-950 dark:text-sky-400 dark:border-sky-700";
                         const title = isPast && !isInArrival
                           ? tr("Arrivo previsto {data} — già passata. Aggiorna stato a 'In Arrivo' o 'In Magazzino'.", { data: format(arr, "dd/MM/yyyy", { locale: dateFnsCampo() }) })
@@ -2152,7 +2143,7 @@ export function OrderItemsList({
                     {item.ddt_riga_origine_id && <p className="text-xs text-muted-foreground">{tr("Materiale da DDT · ricevuto {quantita} {unita}", { quantita: Number(item.quantity_received ?? 0).toLocaleString(intlCampo(), { useGrouping: true }), unita: item.unita_misura || "" })}</p>}
                     {/* Colonna 3 — costo e pagamento, allineati a destra */}
                     <div className="flex min-w-0 flex-col gap-1 text-sm lg:items-end lg:text-right">
-                      {canViewCosts && item.prezzo_da_definire && <p className="text-xs font-medium text-amber-700">{tr("Prezzo da definire con il fornitore")}</p>}
+                      {canViewCosts && item.prezzo_da_definire && <p className="text-xs font-medium text-orange-800">{tr("Prezzo da definire con il fornitore")}</p>}
                       {canViewCosts && item.purchase_price != null && item.purchase_price > 0 && (
                         <p className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                           {formatCurrency(item.purchase_price * item.quantity)}
@@ -2186,11 +2177,11 @@ export function OrderItemsList({
                                 <CheckCircle className="h-3 w-3" />{tr("Tutto pagato")}
                               </Badge>
                             ) : item.deposit_paid ? (
-                              <Badge className="text-xs bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-400 dark:border-amber-700 gap-1">
+                              <Badge className="text-xs bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-500/40 gap-1">
                                 <Clock className="h-3 w-3" />{tr("Acconto pagato")}
                               </Badge>
                             ) : (
-                              <Badge className="text-xs bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-400 dark:border-amber-700 gap-1">
+                              <Badge className="text-xs bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-500/40 gap-1">
                                 <Clock className="h-3 w-3" />{tr("Non pagato")}
                               </Badge>
                             )}
@@ -2200,7 +2191,7 @@ export function OrderItemsList({
                             <CheckCircle className="h-3 w-3" />{tr("Pagato")}
                           </Badge>
                         ) : (
-                          <Badge className="text-xs bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-400 dark:border-amber-700 gap-1">
+                          <Badge className="text-xs bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-500/40 gap-1">
                             <Clock className="h-3 w-3" />{tr("Non pagato")}
                           </Badge>
                         )}

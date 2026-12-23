@@ -5,7 +5,7 @@ import { costiVociCollegati } from "@/lib/marginalita/costiVociCollegati";
 /**
  * L'ordine di una commessa è un suo costo per intero. Se la merce entra in magazzino e poi va in
  * cantiere, il prelievo è la stessa merce: non si paga due volte. Gli stessi numeri provati sul
- * database con 20300117090000 (30 mq a 20 €, prelievi di 10 e di 25).
+ * database con 20300125090000 (30 mq a 20 €, prelievi di 10 e di 25).
  */
 const ordine = [{ order_item_id: "gres", quantity: 30, line_total: 600 }];
 const arrivo: MovimentoMagazzino = { order_item_id: null, stock_item_id: "s1", movement_type: "carico", quantity: 30, unit_cost: 20, rientro_commessa: false };

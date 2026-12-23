@@ -48,7 +48,7 @@ interface VariantiCardProps {
 }
 
 const STATO_COLORS: Record<string, string> = {
-  proposta: "bg-yellow-100 text-yellow-800",
+  proposta: "bg-orange-50 text-orange-800",
   approvata: "bg-green-100 text-green-800",
   rifiutata: "bg-red-100 text-red-800",
 };

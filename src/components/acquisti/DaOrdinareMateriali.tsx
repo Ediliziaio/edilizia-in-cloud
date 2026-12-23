@@ -122,10 +122,10 @@ export function DaOrdinareMateriali({
                           <p className="truncate font-medium" title={m.name}>{m.name}</p>
                           {m.specifiche && <p className="truncate text-muted-foreground">{m.specifiche}</p>}
                           <p className="truncate text-muted-foreground">
-                            {nomeFornitore(m.supplier_id) ?? <span className="text-amber-700">{tr("Fornitore da scegliere")}</span>}
+                            {nomeFornitore(m.supplier_id) ?? <span className="text-orange-800">{tr("Fornitore da scegliere")}</span>}
                           </p>
                           {m.avviso && (
-                            <p className="mt-0.5 flex items-center gap-1 text-amber-700" title={m.avviso}>
+                            <p className="mt-0.5 flex items-center gap-1 text-orange-800" title={m.avviso}>
                               <AlertTriangle className="h-3 w-3 shrink-0" /><span className="truncate">{m.avviso}</span>
                             </p>
                           )}

@@ -15,8 +15,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const STATI: Record<RigaCommessaArrivo["stato"], { testo: string; classe: string }> = {
   arrivata: { testo: "Si può posare", classe: "bg-green-100 text-green-800" },
   da_sostituire: { testo: "Da sostituire", classe: "bg-red-100 text-red-800" },
-  parziale: { testo: "Arrivata in parte", classe: "bg-amber-100 text-amber-800" },
-  non_arrivata: { testo: "Non arrivata", classe: "bg-amber-100 text-amber-800" },
+  parziale: { testo: "Arrivata in parte", classe: "bg-orange-50 text-orange-800" },
+  non_arrivata: { testo: "Non arrivata", classe: "bg-orange-50 text-orange-800" },
   non_ordinata: { testo: "Non ordinata", classe: "bg-muted text-muted-foreground" },
 };
 
@@ -36,7 +36,7 @@ export function ArrivoCommessaCard({ orderId }: { orderId: string }) {
           <PackageCheck className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 text-sm">
             <span className="font-semibold">{data.arrivate === 1 ? t("Si può posare 1 posizione su {posizioni}", { posizioni: String(data.posizioni ?? "") }) : t("Si possono posare {arrivate} posizioni su {posizioni}", { arrivate: String(data.arrivate ?? ""), posizioni: String(data.posizioni ?? "") })}</span>
-            <span className={manca ? "text-amber-700" : "text-muted-foreground"}>{manca ?? t("È arrivato tutto giusto")}</span>
+            <span className={manca ? "text-orange-800" : "text-muted-foreground"}>{manca ?? t("È arrivato tutto giusto")}</span>
           </span>
           <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", aperta && "rotate-180")} aria-hidden="true" />
         </button>

@@ -1285,7 +1285,7 @@ export function CreaFatturaDialog({
               {tr("Obbligatorio indicarlo se ce ne sono (art. 1, c. 19, L. 205/2017): la frase va in fattura da sola.")}
             </p>
             {beniOltreLimite && (
-              <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
+              <p className="flex items-start gap-1.5 text-[11px] text-orange-800 dark:text-orange-300 leading-snug">
                 <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
                 {tr("I beni superano il resto della prestazione: la parte in più va al 22% (DM 29/12/1999).")}{" "}
                 {tr("Dividila nell'editor con «Beni significativi».")}
@@ -1350,7 +1350,7 @@ export function CreaFatturaDialog({
                   </span>
                 </div>
               ) : (
-                <span className="text-xs text-amber-600">
+                <span className="text-xs text-orange-800">
                   {tr("Anagrafica fiscale non collegata: la bozza conserva il nome della commessa. Nell’editor seleziona il soggetto corretto o crea la sua anagrafica e completa i dati fiscali.")}
                 </span>
               )}
@@ -1437,17 +1437,17 @@ export function CreaFatturaDialog({
                 })}
               </div>
               {rataGiaFatturata(selectedInstallment) ? (
-                <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
+                <p className="flex items-start gap-1.5 text-[11px] text-orange-800 dark:text-orange-300 leading-snug">
                   <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
                   {selectedInstallment?.fattura?.numero ? tr("Questa rata è già fatturata con {numero}.", { numero: selectedInstallment.fattura.numero }) : tr("Questa rata è già fatturata.")}
                 </p>
               ) : selectedInstallment?.is_paid && (
-                <p className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                <p className="flex items-center gap-1.5 text-[11px] text-orange-800 dark:text-orange-300">
                   <AlertTriangle className="h-3 w-3" /> {tr("Questa rata risulta già pagata.")}
                 </p>
               )}
               {selectedInstallment && mode !== "importo" && totali.totale_documento > 0 && Math.abs(totali.totale_documento - (selectedInstallment.amount || 0)) > 1 && (
-                <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
+                <p className="flex items-start gap-1.5 text-[11px] text-orange-800 dark:text-orange-300 leading-snug">
                   <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
                   {tr("La fattura vale {fattura}, la rata {rata}: pagata la fattura, la rata risulterà pagata per intero. Se non è così, togli la rata con un clic.", { fattura: fmt(totali.totale_documento), rata: fmt(selectedInstallment.amount || 0) })}
                 </p>
@@ -1501,17 +1501,17 @@ export function CreaFatturaDialog({
           ) : (
             <>
               {/* Fatture già fatte senza dettaglio: le quote di fasi e SAL non possono saperlo. */}
-              {!pianoRateAffidabile && statoRate !== "in_caricamento" && !pianoRateVerifica.isPending && !pianoRateVerifica.isFetching && <p role="alert" className="text-xs text-amber-700">{tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli.")}</p>}
-              {salNonLetti && <p role="alert" className="text-xs text-amber-700">{tr("Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.")}</p>}
+              {!pianoRateAffidabile && statoRate !== "in_caricamento" && !pianoRateVerifica.isPending && !pianoRateVerifica.isFetching && <p role="alert" className="text-xs text-orange-800">{tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli.")}</p>}
+              {salNonLetti && <p role="alert" className="text-xs text-orange-800">{tr("Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.")}</p>}
               {documentiErrore && (
-                <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
+                <p className="flex items-start gap-1.5 text-[11px] text-orange-800 dark:text-orange-300 leading-snug">
                   <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
                   {tr("Non riesco a verificare le fatture già collegate. Apri Fatturazione e controlla le ripartizioni prima di creare una fattura.")}
                 </p>
               )}
-              {riservatoInBozza > 0 && <p role="status" className="text-xs text-amber-700">{tr("{importo} IVA esclusa sono in bozza e non sono fatturato emesso. Trovi le bozze in «Fatture e Incassi».", { importo: fmt(riservatoInBozza) })}</p>}
+              {riservatoInBozza > 0 && <p role="status" className="text-xs text-orange-800">{tr("{importo} IVA esclusa sono in bozza e non sono fatturato emesso. Trovi le bozze in «Fatture e Incassi».", { importo: fmt(riservatoInBozza) })}</p>}
               {(mode === "fasi" || (mode === "sal" && salAttivo && statoSal(salAttivo).stato === "da_fatturare")) && fatturato.senzaDettaglio > 0 && (
-                <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
+                <p className="flex items-start gap-1.5 text-[11px] text-orange-800 dark:text-orange-300 leading-snug">
                   <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
                   {tr("Su questa commessa ci sono già {importo} senza IVA in fatture o bozze senza dettaglio per fase:", { importo: fmt(fatturato.senzaDettaglio) })} {mode !== "fasi" ? (salAttivo && certificatoDelSal(salAttivo.sal_certificati) ? tr("controlla che non comprendano già questo SAL.") : tr("se è un acconto, questo SAL senza certificato di pagamento non lo toglie e lo fatturi una seconda volta: aggiungi il certificato al SAL (recupero acconto) prima di fatturare.")) : Number.isFinite(residuoContratto) ? tr("le quote proposte si fermano ai {importo} che restano del contratto.", { importo: fmt(residuoContratto) }) : tr("controlla le quote prima di creare la fattura.")}
                 </p>
@@ -1519,13 +1519,13 @@ export function CreaFatturaDialog({
               {/* Le righe di un SAL non dicono quali fasi contenevano: dopo averlo fatturato,
                   le stesse fasi si ripresentano come da fatturare (04/11/2026). */}
               {mode === "fasi" && fatturato.salFatturati.size > 0 && (
-                <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
+                <p className="flex items-start gap-1.5 text-[11px] text-orange-800 dark:text-orange-300 leading-snug">
                   <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
                   {tr(fatturato.salFatturati.size === 1 ? "Un SAL è già stato fatturato su questa commessa: i lavori che c'erano dentro compaiono qui come ancora da fatturare. Controlla di non fatturarli due volte." : "{n} SAL sono già stati fatturati su questa commessa: i lavori che c'erano dentro compaiono qui come ancora da fatturare. Controlla di non fatturarli due volte.", { n: fatturato.salFatturati.size })}
                 </p>
               )}
               {mode !== "importo" && contrattoNetto > 0 && round2(fatturato.totale + totali.imponibile_totale) > contrattoNetto + 1 && (
-                <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
+                <p className="flex items-start gap-1.5 text-[11px] text-orange-800 dark:text-orange-300 leading-snug">
                   <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
                   {tr("Con questa bozza il totale delle fatture e bozze arriva a {totale}, oltre il contratto di {contratto} senza IVA.", { totale: fmt(round2(fatturato.totale + totali.imponibile_totale)), contratto: fmt(contrattoNetto) })}
                 </p>
@@ -1752,7 +1752,7 @@ export function CreaFatturaDialog({
                     )}
                   </div>
                   {contrattoNetto > 0 && totaleFasi > contrattoNetto + 1 && (
-                    <p className="flex items-start gap-1.5 border-t px-3 py-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                    <p className="flex items-start gap-1.5 border-t px-3 py-1.5 text-[11px] text-orange-800 dark:text-orange-300">
                       <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
                       {tr("Le fasi sommano {fasi}, il contratto {contratto} senza IVA: controlla il venduto delle fasi.", { fasi: fmt(totaleFasi), contratto: fmt(contrattoNetto) })}
                     </p>
@@ -1861,7 +1861,7 @@ export function CreaFatturaDialog({
 
               {/* Avviso fattura vuota */}
               {previewRighe.length === 0 && (
-                <div className="flex items-center gap-2 p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-700 dark:bg-amber-950/20 dark:border-amber-900 dark:text-amber-400">
+                <div className="flex items-center gap-2 p-3 rounded-md bg-card border border-orange-200 text-xs">
                   <Info className="h-4 w-4 shrink-0" />
                   <span>
                     {mode === "importo"
@@ -1966,7 +1966,7 @@ export function CreaFatturaDialog({
           )}
 
           {avvisi.map((a) => (
-            <p key={a} className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+            <p key={a} className="flex items-center gap-1.5 text-[11px] text-orange-800 dark:text-orange-300">
               <AlertTriangle className="h-3 w-3 shrink-0" /> {a}
             </p>
           ))}
@@ -2001,7 +2001,7 @@ export function CreaFatturaDialog({
                 </div>
               )}
               {datiPa.avvisi.map((a) => (
-                <p key={a} className="text-[11px] text-amber-700 dark:text-amber-400">{a}</p>
+                <p key={a} className="text-[11px] text-orange-800 dark:text-orange-300">{a}</p>
               ))}
               {rifCommessaPending ? (
                 <p className="text-xs text-muted-foreground">{tr("Carico i riferimenti della commessa…")}</p>
@@ -2014,18 +2014,18 @@ export function CreaFatturaDialog({
                 />
               )}
               {(profilo === "pa" || clientePA) && !riferimentiPa.some((r) => r.cig || r.cig_non_dovuto) && (
-                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                <p className="text-[11px] text-orange-800 dark:text-orange-300">
                   {tr("Per un appalto pubblico il CIG in fattura è obbligatorio: senza, l'ente non può pagarla e la fattura non si invia.")}{" "}
                   {tr("Se per questo affidamento non è dovuto, spunta «non dovuto» e scrivi il motivo.")}
                 </p>
               )}
               {profilo === "pa" && matchedAnagrafica && !anagraficaPA && (
-                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                <p className="text-[11px] text-orange-800 dark:text-orange-300">
                   {tr("In anagrafica il cliente non è segnato come Pubblica Amministrazione: questa fattura parte come fattura PA perché l'hai scelto qui. Correggi anche l'anagrafica, così la prossima volta è già giusta.")}
                 </p>
               )}
               {profilo === "pa" && !codiceUfficioValido(datiPa.ufficio?.codice ?? clienteSnapshot?.codice_sdi) && (
-                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                <p className="text-[11px] text-orange-800 dark:text-orange-300">
                   {tr("Manca il Codice Univoco Ufficio dell'ente (6 caratteri): senza, lo SDI non sa a quale ufficio consegnare la fattura. Aggiungi l'ufficio nella scheda del cliente (uffici PA) o sceglilo nell'editor prima dell'invio.")}
                 </p>
               )}
@@ -2118,7 +2118,7 @@ export function CreaFatturaDialog({
               )}
             </div>
             {avvisiPagamento.map((a) => (
-              <p key={a} className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
+              <p key={a} className="flex items-start gap-1.5 text-[11px] text-orange-800 dark:text-orange-300 leading-snug">
                 <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" /> {a}
               </p>
             ))}
@@ -2145,7 +2145,7 @@ export function CreaFatturaDialog({
             </p>
           </div>
           {bonusLines.length > 0 && (
-            <div className="rounded-lg border bg-amber-50/40 dark:bg-amber-950/10 p-3 space-y-2">
+            <div className="rounded-lg border bg-card p-3 space-y-2">
               <p className="text-xs font-semibold">{tr("A quale pratica si riferisce questa fattura?")}</p>
               <p className="text-[11px] text-muted-foreground">
                 {tr("La commessa è divisa su {n} agevolazioni: scegline una e la clausola si compila da sola.", { n: bonusLines.length })}

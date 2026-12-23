@@ -421,11 +421,11 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
         </Card>
       )}
       {expiringLotti.length > 0 && (
-        <Card className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/20 mb-4">
+        <Card className="border-orange-500/50 bg-orange-50 dark:bg-orange-950/50 mb-4">
           <CardContent className="py-3 flex items-start gap-2">
-            <Clock className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+            <Clock className="h-5 w-5 text-orange-500 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
+              <p className="text-sm font-medium text-orange-800 dark:text-orange-300">
                 {expiringLotti.length === 1 ? t("{n} lotto in scadenza entro 30 giorni", { n: 1 }) : t("{n} lotti in scadenza entro 30 giorni", { n: expiringLotti.length })}
               </p>
             </div>
@@ -623,7 +623,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
                     />
                   )}
                   {selectedStockItem?.tracking_mode === "serialized" && (
-                    <p className="text-[11px] text-amber-700 bg-amber-50 dark:bg-amber-950/30 px-2 py-1 rounded">
+                    <p className="text-[11px] text-orange-800 font-medium">
                       {t("Articolo serializzato: dopo aver creato il lotto potrai assegnare i singoli seriali via \"Gestisci seriali\" nell'inventario o nella commessa.")}
                     </p>
                   )}

@@ -16,7 +16,7 @@ const NOME = "20281023120000_acquisti_materiali_da_ordinare_lettura.sql";
 const percorso = [`supabase/migrations/${NOME}`, `supabase/migrations-pending/${NOME}`].find((p) => existsSync(p))!;
 const migrazione = readFileSync(percorso, "utf8");
 /** Le due quantità che non passano da un ordine: l'ultima parte della migrazione del Magazzino. */
-const DAL_MAGAZZINO = "supabase/migrations/20300117090300_magazzino_stato_vero_della_merce.sql";
+const DAL_MAGAZZINO = "supabase/migrations/20300125090300_magazzino_stato_vero_della_merce.sql";
 const arrivati = readFileSync(DAL_MAGAZZINO, "utf8").split(/^(?=-- 5\. )/m)[1];
 const migrazioni = [
   "supabase/migrations/20281023011000_materiali_per_fase_base_dati.sql",

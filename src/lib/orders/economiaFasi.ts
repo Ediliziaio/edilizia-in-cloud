@@ -226,12 +226,12 @@ export function costoPrevistoRiga(r: Pick<RigaContrattoFase, "quantity" | "purch
  */
 /**
  * La merce di un ordine della commessa che passa dal magazzino è già pagata con l'ordine: il suo
- * prelievo non si ripete. È la regola del margine nel database (20281019360000 e 20300117090000): per
+ * prelievo non si ripete. È la regola del margine nel database (20281019360000 e 20300125090000): per
  * ogni articolo di magazzino si toglie dai prelievi netti quanto è entrato con un carico della
  * commessa, al costo medio dei prelievi. Un carico iniziale non è mai un ricavo.
  * Le righe coperte da un ordine restano come sono: il costo è nell'ordine, qui contano solo i resi. Ma
  * la merce che è uscita su quelle righe È quella dell'ordine, e non copre anche un altro prelievo: 30 mq
- * ordinati e posati sulla loro riga più 10 presi dalla scorta fanno 40 mq da pagare (20300117090200).
+ * ordinati e posati sulla loro riga più 10 presi dalla scorta fanno 40 mq da pagare (20300125090200).
  */
 function senzaMerceGiaOrdinata(movimenti: ReadonlyArray<MovimentoMagazzino>, coperte: ReadonlySet<string>): MovimentoMagazzino[] {
   // Il database lo dice sempre (false = arrivo, true = rientro dal cantiere).

@@ -53,7 +53,7 @@ export function LegacyWorkReviewForm({
     <details className="rounded-xl border bg-card px-4 py-3">
       <RigaApribile className="text-sm font-medium">
         <span>{t("Rivedi le righe storiche: lavorazioni o materiali")}</span>
-        <span className="ml-2 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs tabular-nums text-amber-800">{rows.length}</span>
+        <span className="ml-2 inline-block rounded-full bg-orange-50 px-2 py-0.5 text-xs tabular-nums text-orange-800">{rows.length}</span>
       </RigaApribile>
       <p className="my-3 text-sm text-muted-foreground">
         {t("Le vecchie righe possono contenere una lavorazione completa, anche con fornitura e posa. Seleziona solo quelle da riclassificare. Descrizioni, quantità e prezzi restano originali: il testo non viene usato per ricalcolare gli importi.")}

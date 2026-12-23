@@ -2765,7 +2765,7 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
                   {order.work_phases?.some(
                     (p) => !p.start_date && p.status !== "completata",
                   ) && (
-                    <p className="mt-1 text-[11px] text-amber-700">
+                    <p className="mt-1 text-[11px] text-orange-800">
                       {tr("{n} lavorazioni senza data", {
                         n: order.work_phases.filter(
                           (p) => !p.start_date && p.status !== "completata",

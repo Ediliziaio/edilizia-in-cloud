@@ -314,18 +314,18 @@ export function DDTAttachmentUploader({
 
       {/* Errori file rifiutati */}
       {rejected.length > 0 && (
-        <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-2.5 space-y-1">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-amber-800">
+        <div role="alert" className="rounded-md border border-orange-200 bg-card p-2.5 space-y-1">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-orange-800">
             <AlertCircle className="h-3.5 w-3.5" />
             {t("Nessun file aggiunto. Controlla la selezione:")}
           </div>
           {rejected.map((msg, i) => (
-            <p key={i} className="text-xs text-amber-700 pl-5">{msg}</p>
+            <p key={i} className="text-xs text-orange-800 pl-5">{msg}</p>
           ))}
           <button
             type="button"
             onClick={() => setRejected([])}
-            className="text-[10px] text-amber-600 hover:text-amber-800 underline pl-5"
+            className="text-[10px] text-orange-800 hover:text-orange-800 underline pl-5"
           >
             {t("Nascondi")}
           </button>

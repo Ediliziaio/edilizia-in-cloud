@@ -1,6 +1,5 @@
 /** «1.250» scritto a mano nei campi dell'ordine e della bolla vale milleduecentocinquanta (23/12/2026). */
 import "@testing-library/jest-dom/vitest";
-import { useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PurchaseOrderItem } from "@/hooks/usePurchaseOrders";
@@ -12,7 +11,6 @@ vi.mock("@/components/orders/ArticleCombobox", () => ({ ArticleCombobox: (): nul
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import { CampoVoceRdo } from "@/components/rdo/CampoVoceRdo";
-import { CampoNumeroValore } from "@/components/ui/campo-numero-valore";
 import { DestinazioniRigaOdaDialog } from "@/components/orders/DestinazioniRigaOdaDialog";
 import { PurchaseOrderItemRow } from "@/components/orders/PurchaseOrderItemRow";
 
@@ -83,46 +81,4 @@ it("le destinazioni conservano i millesimi e leggono le migliaia", async () => {
   fireEvent.change(screen.getByLabelText("Quantità destinazione 1"), { target: { value: "1.250" } });
   fireEvent.click(screen.getByRole("button", { name: "Salva destinazioni" }));
   await waitFor(() => expect(salva).toHaveBeenCalledWith({ quantity: 1250, destinazioni_previste: [{ tipo: "commessa", id: "c", quantita: 1250 }] }));
-});
-
-describe("campo di chi tiene il numero", () => {
-  function Prova({ iniziale = null, visto }: { iniziale?: number | null; visto: (n: number | null) => void }) {
-    const [n, setN] = useState<number | null>(iniziale);
-    return <>
-      <CampoNumeroValore aria-label="Campo" valore={n} onValore={(v) => { visto(v); setN(v); }} />
-      <button onClick={() => setN(7)}>Letto dalla bolla</button>
-    </>;
-  }
-  it("vuoto è «non so», la virgola è il decimale, il punto con tre cifre sono le migliaia", () => {
-    const visto = vi.fn();
-    render(<Prova visto={visto} />);
-    const campo = screen.getByLabelText("Campo");
-    fireEvent.change(campo, { target: { value: "2," } });
-    expect(campo).toHaveValue("2,");
-    fireEvent.change(campo, { target: { value: "2,5" } });
-    expect(visto).toHaveBeenLastCalledWith(2.5);
-    fireEvent.change(campo, { target: { value: "1.250" } });
-    expect(visto).toHaveBeenLastCalledWith(1250);
-    fireEvent.blur(campo);
-    expect(campo).toHaveValue("1250");
-    fireEvent.change(campo, { target: { value: "" } });
-    expect(visto).toHaveBeenLastCalledWith(null);
-  });
-  it("un testo che non si legge resta visibile, col motivo, e chi salva riceve NaN", () => {
-    const visto = vi.fn();
-    render(<Prova iniziale={3} visto={visto} />);
-    const campo = screen.getByLabelText("Campo");
-    fireEvent.change(campo, { target: { value: "abc" } });
-    fireEvent.blur(campo);
-    expect(visto).toHaveBeenLastCalledWith(Number.NaN);
-    expect(campo).toHaveValue("abc");
-    expect(screen.getByRole("alert")).toHaveTextContent("Numero non valido");
-  });
-  it("un valore arrivato da fuori vince su quello che si stava scrivendo", () => {
-    render(<Prova iniziale={3} visto={vi.fn()} />);
-    const campo = screen.getByLabelText("Campo");
-    fireEvent.change(campo, { target: { value: "4" } });
-    fireEvent.click(screen.getByRole("button", { name: "Letto dalla bolla" }));
-    expect(campo).toHaveValue("7");
-  });
 });

@@ -290,7 +290,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
           <th scope="row" className="py-2.5 pl-2 pr-2 text-left font-medium">
             <div className="flex w-full min-w-0 items-center gap-1 max-md:flex-col max-md:items-start">
               {espandi(v.key, t(v.label))}
-              {v.fuoriBudget && <span className={cn(pill, "bg-amber-100 text-amber-800 max-lg:hidden")}>{t("senza budget")}</span>}
+              {v.fuoriBudget && <span className={cn(pill, "bg-orange-50 text-orange-800 max-lg:hidden")}>{t("senza budget")}</span>}
               {v.libero == null && <span className={cn(pill, "bg-slate-100 text-slate-700")}>{t("da stimare")}</span>}
             </div>
           </th>
@@ -488,7 +488,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
               ) : (
                 <>
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("Margine diretto a fine lavori · al massimo")}</p>
-                  <p className={cn("text-2xl font-bold tabular-nums", p.margineDirettoMassimo >= 0 ? "text-amber-700" : "text-red-700")}>
+                  <p className={cn("text-2xl font-bold tabular-nums", p.margineDirettoMassimo >= 0 ? "text-orange-800" : "text-red-700")}>
                     {eur(p.margineDirettoMassimo)} <span className="text-sm font-semibold">{pct(percento(p.margineDirettoMassimo, p.ricavi.finale))}</span>
                   </p>
                   <p className="text-xs text-muted-foreground">{t("Costi già certi {importo}: maturati, ordinati e a contratto.", { importo: eur(p.costiFinaliNoti) })}</p>
@@ -523,7 +523,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             </div>}
             {!strutturaNota && <p className="text-xs text-muted-foreground">{t("Quota di struttura non disponibile.")}</p>}
             {p.vociDaStimare.length > 0 && (
-              <p className="mt-1 flex items-start gap-1 text-xs text-amber-700">
+              <p className="mt-1 flex items-start gap-1 text-xs text-orange-800">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{t("Per chiudere il finale manca la stima di: {voci}.", { voci: p.vociDaStimare.map((l) => t(l)).join(", ") })}</span>
               </p>
@@ -535,7 +535,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             <div className="flex flex-wrap gap-3"><span>■ Budget</span><span className="text-blue-600">■ Ad oggi</span><span className="text-teal-700">■ Finale previsto</span></div>
             {p.voci.filter(v=>!vuote.has(v.key)).map(v=><button type="button" key={v.key} onClick={()=>apriRiga(v.key)} className="grid w-full grid-cols-[36%_1fr_auto] items-center gap-2 text-left">
               <span>{v.label}</span>
-              <span className="space-y-1">{[v.budget,v.consuntivo,v.finale].map((n,i)=><span className="block h-1.5 rounded bg-slate-200/70" key={i} title={["Budget","Ad oggi","Finale"][i]+" · "+eur(n)}><span className={cn("block h-1.5 rounded",n!=null&&n<0?"bg-amber-600":["bg-slate-500","bg-blue-600","bg-teal-600"][i])} style={{width:Math.abs(n??0)/scala*100+"%"}}/></span>)}</span>
+              <span className="space-y-1">{[v.budget,v.consuntivo,v.finale].map((n,i)=><span className="block h-1.5 rounded bg-slate-200/70" key={i} title={["Budget","Ad oggi","Finale"][i]+" · "+eur(n)}><span className={cn("block h-1.5 rounded",n!=null&&n<0?"bg-orange-600":["bg-slate-500","bg-blue-600","bg-teal-600"][i])} style={{width:Math.abs(n??0)/scala*100+"%"}}/></span>)}</span>
               <span className="tabular-nums">{eur(v[periodo])}</span>
             </button>)}
           </div> : <GraficoRisultato euro={eur} traduci={t} limite={limiteGrafico}
@@ -633,7 +633,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             </>
           ) : haBozze ? (
             <>
-              {" "}<strong className="text-amber-700">{!props.orderId
+              {" "}<strong className="text-orange-800">{!props.orderId
                 ? t("Stai simulando: le stime scritte qui non sono salvate.")
                 : salvate.isError
                   ? t("Le stime non si possono salvare adesso: valgono finché la pagina resta aperta.")

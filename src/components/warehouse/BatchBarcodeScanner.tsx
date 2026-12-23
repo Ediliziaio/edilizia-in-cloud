@@ -763,7 +763,7 @@ function BatchBarcodeScannerSession({
               />
               {(isStarting || scannerPaused || (!cameraReady && !cameraError)) && (
                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-slate-950/90 text-white px-4 text-center" role="status">
-                  {isStarting ? <Loader2 className="h-7 w-7 animate-spin" /> : <ScanLine className="h-7 w-7 text-amber-400" />}
+                  {isStarting ? <Loader2 className="h-7 w-7 animate-spin" /> : <ScanLine className="h-7 w-7 text-orange-400" />}
                   <p className="text-sm font-medium">{isStarting ? tr("Avvio fotocamera…") : lookupResult ? tr("Codice letto: verifica i dettagli sotto") : userPaused ? tr("Scansione in pausa") : tr("Preparazione fotocamera…")}</p>
                 </div>
               )}
@@ -812,7 +812,7 @@ function BatchBarcodeScannerSession({
               aria-label={tr("Inserimento codice scanner")}
             >
               {cameraError && (
-                <Alert className="border-amber-200 bg-amber-50 text-amber-900">
+                <Alert className="border-orange-200 bg-card">
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription className="text-xs">{tr("{cameraError} Puoi riprovare la fotocamera o inserire il codice.", { cameraError: String(cameraError ?? "") })}</AlertDescription>
                 </Alert>
@@ -898,7 +898,7 @@ function BatchBarcodeScannerSession({
                   </div>
                   <div className="h-1 w-full rounded-full bg-muted overflow-hidden">
                     <div
-                      className={`h-full transition-all ${done ? "bg-emerald-500" : "bg-violet-500"}`}
+                      className={`h-full transition-all ${done ? "bg-emerald-500" : "bg-primary"}`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -978,11 +978,11 @@ function BatchBarcodeScannerSession({
                   Caso d'uso: 30 pannelli fotovoltaici nuovi -> 1 click invece
                   di 30 dialog 'crea articolo'. */}
               {noMatchCount >= 2 && onRequestCreateItem && (
-                <div className="rounded-lg border-2 border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-700 p-3 mb-2 flex items-start gap-3">
-                  <PackagePlus className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="rounded-lg border border-orange-200 bg-card p-3 mb-2 flex items-start gap-3">
+                  <PackagePlus className="h-5 w-5 text-orange-600 shrink-0 mt-0.5" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">{tr("{noMatchCount} scansioni non riconosciute", { noMatchCount: String(noMatchCount ?? "") })}</p>
-                    <p className="text-xs text-amber-800 dark:text-amber-200 mt-0.5">
+                    <p className="text-sm font-semibold text-orange-800 dark:text-orange-300">{tr("{noMatchCount} scansioni non riconosciute", { noMatchCount: String(noMatchCount ?? "") })}</p>
+                    <p className="text-xs text-orange-800 dark:text-orange-300 mt-0.5">
                       {tr("Probabilmente sono tutti seriali dello stesso modello (es. pannelli SPR-P7). Crea 1 articolo unico → li collego tutti.")}
                     </p>
                     <Button
@@ -990,7 +990,7 @@ function BatchBarcodeScannerSession({
                       size="sm"
                       onClick={handleCreateUnicoFromAllNoMatch}
                       disabled={creatingForUuid !== null}
-                      className="mt-2 min-h-11 h-auto py-2 whitespace-normal gap-2 bg-amber-600 hover:bg-amber-700 text-white"
+                      className="mt-2 min-h-11 h-auto py-2 whitespace-normal gap-2 bg-orange-600 hover:bg-orange-700 text-white"
                     >
                       {creatingForUuid !== null ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1059,7 +1059,7 @@ function BatchBarcodeScannerSession({
                 <div
                   className={`rounded-md border px-2 py-1.5 text-center ${
                     noMatchCount > 0 || invalidSerializedCount > 0
-                      ? "border-amber-200 bg-amber-50 text-amber-800"
+                      ? "border-orange-200 bg-orange-50 text-orange-800"
                       : "bg-emerald-50 text-emerald-700 border-emerald-200"
                   }`}
                 >
@@ -1160,7 +1160,7 @@ function ConfirmAddPanel({
   return (
     <div className="rounded-xl border-2 border-primary/40 bg-primary/5 p-4 space-y-4">
       <div className="flex items-start gap-3">
-        <div className={`rounded-full p-2 shrink-0 ${matched ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
+        <div className={`rounded-full p-2 shrink-0 ${matched ? "bg-emerald-100 text-emerald-700" : "bg-orange-50 text-orange-800"}`}>
           {matched ? <Package className="h-5 w-5" /> : <PackagePlus className="h-5 w-5" />}
         </div>
         <div className="min-w-0 flex-1">
@@ -1172,7 +1172,7 @@ function ConfirmAddPanel({
           ) : (
             <>
               <p className="font-semibold text-sm leading-tight">{t("Articolo non trovato")}</p>
-              <p className="text-xs text-amber-700 mt-0.5">{t("Crealo per associarlo a questo codice")}</p>
+              <p className="text-xs text-orange-800 mt-0.5">{t("Crealo per associarlo a questo codice")}</p>
             </>
           )}
           <p className="text-[11px] font-mono text-muted-foreground mt-1 truncate">{result.rawCode}</p>
@@ -1233,12 +1233,12 @@ function LookupResultPanel({
 
   return (
     <div className="space-y-3">
-      <div className={`rounded-lg border p-4 ${matched ? "bg-emerald-50 border-emerald-200" : "bg-amber-50 border-amber-200"}`}>
+      <div className={`rounded-lg border p-4 ${matched ? "bg-emerald-50 border-emerald-200" : "bg-orange-50 border-orange-200"}`}>
         <div className="flex items-start gap-3">
           {matched ? (
             <CheckCircle2 className="h-5 w-5 text-emerald-600 mt-0.5 shrink-0" />
           ) : (
-            <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
+            <AlertCircle className="h-5 w-5 text-orange-600 mt-0.5 shrink-0" />
           )}
           <div className="flex-1 min-w-0">
             {matched ? (
@@ -1320,12 +1320,12 @@ function EntryRow({
   return (
     <div
       className={`rounded-lg border p-3 flex flex-col sm:flex-row sm:items-center gap-3 ${
-        noMatch ? "border-amber-300 bg-amber-50/40 dark:bg-amber-950/20" : "bg-card"
+        noMatch ? "border-orange-200 bg-card" : "bg-card"
       }`}
     >
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate">
-          {entry.itemName ?? <span className="text-amber-700">{t("Codice non riconosciuto")}</span>}
+          {entry.itemName ?? <span className="text-orange-800">{t("Codice non riconosciuto")}</span>}
         </p>
         <p className="text-[11px] text-muted-foreground font-mono truncate">
           {entry.rawCode}
@@ -1353,7 +1353,7 @@ function EntryRow({
         {entry.ambiguous && !noMatch && (
           <Badge
             variant="outline"
-            className="mt-1 gap-1 border-amber-300 bg-amber-50 text-amber-700 text-[10px] dark:bg-amber-950/30 dark:text-amber-300"
+            className="mt-1 gap-1 border-orange-200 bg-orange-50 text-orange-800 text-[10px] dark:bg-orange-950/50 dark:text-orange-300"
           >
             <AlertCircle className="h-3 w-3" />
             {t("Da verificare")}
@@ -1382,7 +1382,7 @@ function EntryRow({
             size="sm"
             onClick={onCreateFromNoMatch}
             disabled={creating}
-            className="h-11 gap-1.5 bg-amber-600 hover:bg-amber-700 text-white"
+            className="h-11 gap-1.5 bg-orange-600 hover:bg-orange-700 text-white"
           >
             {creating ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

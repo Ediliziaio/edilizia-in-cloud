@@ -103,7 +103,7 @@ function relativeBadge(workStart: string | null, workEnd: string | null, expecte
   // (chiaro/scuro). Niente testo colorato su sfondo colorato.
   const days = differenceInDays(date, today);
   if (days < -7) return { label: fmtDate(ref), cls: "bg-muted text-foreground" };
-  if (days < 0) return { label: `${Math.abs(days)}gg fa`, cls: "bg-amber-500 text-white" };
+  if (days < 0) return { label: `${Math.abs(days)}gg fa`, cls: "bg-orange-500 text-white" };
   if (days === 0) return { label: "OGGI", cls: "bg-emerald-600 text-white" };
   if (days <= 3) return { label: `${days}gg`, cls: "bg-emerald-600 text-white" };
   if (days <= 14) return { label: `${days}gg`, cls: "bg-blue-600 text-white" };

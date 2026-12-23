@@ -48,7 +48,7 @@ function Evidenze({ m }: { m: MaterialeCollegato }) {
   const testo = verifica === "da_verificare" ? t("Da verificare") : verifica === "confermata" ? t("Verificata")
     : m.proposta_ai ? t("Proposta AI") : t(ETICHETTA_FONTE_MATERIALE[m.fonte]);
   const dettagli = [t(ETICHETTA_FONTE_MATERIALE[m.fonte]), ...(m.verifica_acquisto?.motivi ?? []), ...m.note].join("\n");
-  return <span className={cn("inline-flex items-center gap-1 text-[11px] font-medium", verifica === "da_verificare" || m.proposta_ai ? "text-amber-800" : "text-slate-600")}
+  return <span className={cn("inline-flex items-center gap-1 text-[11px] font-medium", verifica === "da_verificare" || m.proposta_ai ? "text-orange-800" : "text-slate-600")}
     title={dettagli} aria-label={testo} data-evidenza-materiale={verifica ?? "fonte"}>
     {verifica === "da_verificare" && <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />}{testo}
   </span>;
@@ -81,7 +81,7 @@ function OrigineECalcolo({ m }: { m: MaterialeCollegato }) {
           <p>{t("Regola di calcolo v{versione}", { versione: o.calcolo.versione })} · {t(ETICHETTA_FONTE_MATERIALE[o.calcolo.fonte])}</p>
         </>}
       </div>)}
-      {mancanti.length > 0 && <div className="rounded bg-amber-50 p-2 text-amber-950">
+      {mancanti.length > 0 && <div className="rounded bg-orange-50 p-2 text-orange-800">
         <p className="font-medium">{t("Verifiche richieste")}</p><ul className="list-disc pl-4">{mancanti.map(x => <li key={x}>{x}</li>)}</ul>
       </div>}
     </div>
@@ -104,7 +104,7 @@ function RettificaMateriale({ m, onApplica, onReset }: { m: MaterialeCollegato; 
     <summary className="cursor-pointer font-medium">{t("Rettifica il fabbisogno")}</summary>
     <div className="mt-2 space-y-2" role="group" aria-label={t("Rettifica di {nome}", { nome: m.descrizione })}>
       <p>{t("Le voci del computo restano invariate. La rettifica richiede una nuova selezione prima del salvataggio.")}</p>
-      {r && <p className="font-medium text-amber-900">{r.stato === "sospesa" ? t("Rettifica sospesa: le origini sono cambiate") : t("Rettifica manuale applicata")}</p>}
+      {r && <p className="font-medium text-orange-800">{r.stato === "sospesa" ? t("Rettifica sospesa: le origini sono cambiate") : t("Rettifica manuale applicata")}</p>}
       <label className="block">{t("Quantità tecnica netta")} ({m.unita_misura})<input type="text" inputMode="decimal" className="mt-1 w-full rounded border p-1" value={netta} onChange={e => setNetta(e.target.value)} /></label>
       <label className="block">{t("Sfrido")} (%)<input type="text" inputMode="decimal" className="mt-1 w-full rounded border p-1" value={sfrido} onChange={e => setSfrido(e.target.value)} /></label>
       <label className="block">{t("Responsabile della fornitura")}<select className="mt-1 w-full rounded border p-1" value={fornitura} onChange={e => setFornitura(e.target.value as typeof fornitura)}>
@@ -259,7 +259,7 @@ export function MaterialiProposti({
             <button key={f} type="button" onClick={() => setFiltro(f)} aria-pressed={filtro === f}
               className={cn("rounded-full border px-2 py-0.5 text-[11px] tabular-nums transition-colors",
                 filtro === f ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300",
-                f === "da_controllare" && filtro !== f && "border-amber-200 bg-amber-50 text-amber-900")}>
+                f === "da_controllare" && filtro !== f && "border-orange-200 bg-orange-50 text-orange-800")}>
               {t(ETICHETTE_FILTRO[f])} {conteggi[f]}
             </button>
           ))}
@@ -325,9 +325,9 @@ export function MaterialiProposti({
                         {m.note.map((n) => <p key={n} className="truncate text-[11px] text-slate-500" title={n}>{n}</p>)}
                         <OrigineECalcolo m={m} />
                         {onRettifica && <RettificaMateriale key={JSON.stringify([m.origini, m.rettifica_fabbisogno])} m={m} onApplica={v => onRettifica(m.chiave, v)} onReset={() => onResetRettifica?.(m.chiave)} />}
-                        {m.verifica_acquisto?.stato === "da_verificare" && <p className="text-[11px] font-medium text-amber-800">{t("Dati da completare prima dell'acquisto")}</p>}
+                        {m.verifica_acquisto?.stato === "da_verificare" && <p className="text-[11px] font-medium text-orange-800">{t("Dati da completare prima dell'acquisto")}</p>}
                         {avvisiCosto?.get(m.chiave) && (
-                          <p className="flex items-center gap-1 text-[11px] font-medium text-amber-800" title={avvisiCosto.get(m.chiave)}>
+                          <p className="flex items-center gap-1 text-[11px] font-medium text-orange-800" title={avvisiCosto.get(m.chiave)}>
                             <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{avvisiCosto.get(m.chiave)}</span>
                           </p>
                         )}

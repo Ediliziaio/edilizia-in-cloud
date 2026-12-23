@@ -87,7 +87,7 @@ export function DopoIlSalvataggio({ open, onOpenChange, materiali, companyId, or
                   {mostraPrezzi && (
                     <span className="shrink-0 text-right tabular-nums">
                       <span className="block font-medium text-slate-900">{euro(g.totale)}</span>
-                      {g.senzaPrezzo > 0 && <span className="block text-[11px] text-amber-700">{t("{n} senza prezzo", { n: g.senzaPrezzo })}</span>}
+                      {g.senzaPrezzo > 0 && <span className="block text-[11px] text-orange-800">{t("{n} senza prezzo", { n: g.senzaPrezzo })}</span>}
                     </span>
                   )}
                   {fatto && <span className="shrink-0 text-[11px] font-medium text-emerald-700">{t("Creato")}</span>}

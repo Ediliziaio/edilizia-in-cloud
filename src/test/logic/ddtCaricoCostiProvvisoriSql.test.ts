@@ -6,7 +6,7 @@
 //   5. lo scarico uscito a costo provvisorio prende il medio quando arriva il
 //      prezzo, e il margine della commessa viene ricalcolato;
 //   6. il medio che non si ricalcola lascia scritto il perché.
-// 23/12/2026 — con 20300117090000 la bolla senza prezzo entra al netto dell'ordine: un valore, ma provvisorio.
+// 23/12/2026 — con 20300125090000 la bolla senza prezzo entra al netto dell'ordine: un valore, ma provvisorio.
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
@@ -196,8 +196,8 @@ it("carico senza prezzo e fatture parziali: non valorizza il residuo finché man
 });
 
 it("bolla di un ordine: entra al netto dell'ordine, resta da definire e la fattura rimette il costo vero", async () => {
-  // Il pezzo di 20300117090000 sulla funzione vera, non riscritto qui.
-  const [, prima, dopo] = migrazione("20300117090000_arrivo_in_magazzino_con_commessa.sql").match(/ddt_conferma_consegna\(uuid[\s\S]*?\$v\$([\s\S]*?)\$v\$[\s\S]*?\$n\$([\s\S]*?)\$n\$/)!;
+  // Il pezzo di 20300125090000 sulla funzione vera, non riscritto qui.
+  const [, prima, dopo] = migrazione("20300125090000_arrivo_in_magazzino_con_commessa.sql").match(/ddt_conferma_consegna\(uuid[\s\S]*?\$v\$([\s\S]*?)\$v\$[\s\S]*?\$n\$([\s\S]*?)\$n\$/)!;
   const originale = (await db.query<{ d: string }>("select pg_get_functiondef('public.ddt_conferma_consegna(uuid,uuid,jsonb)'::regprocedure) d")).rows[0].d;
   // La nota del movimento è quella di 20290820230000, senza il codice della consegna.
   const attuale = originale.replace("||' · consegna '||p_id::text", "");

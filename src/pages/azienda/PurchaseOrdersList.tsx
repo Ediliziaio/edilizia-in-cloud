@@ -133,7 +133,7 @@ const VERIFICATION_BADGES: Record<
   partial_match: {
     label: "Discrepanze",
     className:
-      "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
+      "bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300",
   },
   mismatch: {
     label: "Non conforme",
@@ -231,7 +231,7 @@ function Arrivato({ o }: { o: PurchaseOrder }) {
             <span
               className={cn(
                 "block h-full rounded-full",
-                a.complete === a.righe ? "bg-emerald-500" : "bg-amber-500",
+                a.complete === a.righe ? "bg-emerald-500" : "bg-orange-500",
               )}
               style={{
                 width: `${Math.round(((a.complete + (a.iniziate - a.complete) * 0.5) / a.righe) * 100)}%`,
@@ -1686,7 +1686,7 @@ export default function PurchaseOrdersList() {
                               <span className="ml-auto shrink-0 pl-3 text-xs text-slate-600">
                                 {g.ordini.length === 1 ? tTesto("{n} ordine", { n: 1 }) : tTesto("{n} ordini", { n: g.ordini.length })}
                                 {g.daMandare > 0 && (
-                                  <span className="ml-2 text-amber-700">{tTesto("{daMandare} da mandare", { daMandare: String(g.daMandare ?? "") })}</span>
+                                  <span className="ml-2 text-orange-800">{tTesto("{daMandare} da mandare", { daMandare: String(g.daMandare ?? "") })}</span>
                                 )}
                                 {g.inRitardo > 0 && (
                                   <span className="ml-2 font-semibold text-destructive">{tTesto("{inRitardo} in ritardo", { inRitardo: String(g.inRitardo ?? "") })}</span>

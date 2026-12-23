@@ -148,7 +148,7 @@ function WarehouseListView({
     <div className="space-y-2">
       {/* Una riga sola: il testo intero resta nel tooltip. */}
       <p className="truncate text-[11px] text-muted-foreground" title={t("Le fasi operative sono separate dalle quantità. “Da coprire” è il residuo senza prenotazione: verifica il libero nel deposito e gli ordini in arrivo prima di acquistare.")}>{t("Le fasi operative sono separate dalle quantità. “Da coprire” è il residuo senza prenotazione: verifica il libero nel deposito e gli ordini in arrivo prima di acquistare.")}</p>
-      {balances.isError && <p role="alert" className="text-sm text-amber-800">{t("Quantità di commessa non verificabili.")} <Button variant="outline" size="sm" onClick={() => void balances.refetch()}>{t("Riprova quantità")}</Button></p>}
+      {balances.isError && <p role="alert" className="text-sm text-orange-800">{t("Quantità di commessa non verificabili.")} <Button variant="outline" size="sm" onClick={() => void balances.refetch()}>{t("Riprova quantità")}</Button></p>}
       {/* Batch actions bar */}
       {!readOnly && selectedItems.size > 0 && (
         <div className="flex items-center justify-between p-3 bg-primary/5 border rounded-lg">
@@ -225,7 +225,7 @@ function WarehouseListView({
                   className={cn(
                     "border rounded-lg transition-colors mb-2",
                     !isSupplierGroup && critical && "border-destructive",
-                    !isSupplierGroup && urgent && !critical && "border-amber-500"
+                    !isSupplierGroup && urgent && !critical && "border-orange-500"
                   )}
                 >
                   {/* Group header */}
@@ -251,7 +251,7 @@ function WarehouseListView({
                               variant="outline"
                               className={cn(
                                 "text-xs shrink-0 max-sm:hidden",
-                                indicators.toOrder > 0 && "border-amber-300 bg-amber-50 text-amber-700",
+                                indicators.toOrder > 0 && "border-orange-200 bg-orange-50 text-orange-800",
                                 indicators.toOrder === 0 && indicators.ordered > 0 && "border-blue-300 bg-blue-50 text-blue-700",
                                 indicators.toOrder === 0 && indicators.ordered === 0 && "border-emerald-300 bg-emerald-50 text-emerald-700",
                               )}
@@ -262,7 +262,7 @@ function WarehouseListView({
                           {!isSupplierGroup && (urgent || critical) && daysUntil !== null && (
                             <Badge
                               variant="destructive"
-                              className={cn("text-xs shrink-0", !critical && "bg-amber-500 hover:bg-amber-600")}
+                              className={cn("text-xs shrink-0", !critical && "bg-orange-500 hover:bg-orange-600")}
                             >
                               {getUrgencyLabel(daysUntil)}
                             </Badge>
@@ -283,7 +283,7 @@ function WarehouseListView({
                           <Badge variant="outline" className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-xs max-sm:hidden">{t("{ordered} in arrivo", { ordered: String(indicators.ordered ?? "") })}</Badge>
                         )}
                         {indicators.toOrder > 0 && (
-                          <Badge variant="outline" className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 text-xs max-sm:hidden">{t("{toOrder} in fase da ordinare", { toOrder: String(indicators.toOrder ?? "") })}</Badge>
+                          <Badge variant="outline" className="bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300 text-xs max-sm:hidden">{t("{toOrder} in fase da ordinare", { toOrder: String(indicators.toOrder ?? "") })}</Badge>
                         )}
                         {totalActiveItems > 0 && (
                           <span className="text-xs tabular-nums text-muted-foreground max-sm:text-[11px]">

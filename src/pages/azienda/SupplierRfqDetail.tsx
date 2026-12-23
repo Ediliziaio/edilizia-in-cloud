@@ -257,7 +257,7 @@ export default function SupplierRfqDetail() {
     finally{setDownloadingFor(null);}
   };
   return (
-    <div className="space-y-5 pb-10">
+    <div className="riquadri-commessa space-y-3 pb-10">
       {/* ═══ TESTATA — come la bolla: numero, stato, azioni sulla stessa riga ═══ */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
@@ -266,12 +266,10 @@ export default function SupplierRfqDetail() {
               <ArrowLeft className="h-4 w-4" />
             </Button>
           )}
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 to-primary/20 sm:h-12 sm:w-12">
-            <FileQuestion className="h-5 w-5 text-primary sm:h-6 sm:w-6" />
-          </div>
+          <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:hidden"><FileQuestion className="size-5" /></span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="min-w-0 truncate text-lg font-bold sm:text-2xl">{rfq.titolo}</h1>
+              <h1 className="min-w-0 truncate text-lg font-bold sm:text-xl">{rfq.titolo}</h1>
               <Badge className={`${RDO_STATUS_COLORS[rfq.status] ?? ""} text-xs font-medium`}>{tTesto(RDO_STATUS_LABELS[rfq.status] ?? rfq.status)}</Badge>
               {rfq.purchase_order_id && (
                 <Link to={`/azienda/ordini-acquisto/${rfq.purchase_order_id}`} className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 hover:bg-emerald-200">
@@ -336,8 +334,8 @@ export default function SupplierRfqDetail() {
       />
 
       {misureCambiate.length > 0 && !chiusa && (
-        <div role="status" className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <div role="status" className="flex gap-2 rounded-lg border border-orange-200 bg-card p-3 text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
           <div>
             <p className="font-medium">{misureCambiate.length === 1 ? tTesto("Offerta su misure vecchie: {n} posizione è cambiata dopo la richiesta", { n: 1 }) : tTesto("Offerta su misure vecchie: {n} posizioni sono cambiate dopo la richiesta", { n: misureCambiate.length })}</p>
             <ul className="mt-1 space-y-0.5 text-xs">
@@ -352,8 +350,8 @@ export default function SupplierRfqDetail() {
       {/* 11/11/2026 — Prima una colonna sola larga quanto lo schermo: le voci
           in caselle lunghe due metri, il confronto, poi i fornitori in fondo.
           Ora a sinistra quello che si confronta, a destra a chi si chiede. */}
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-3">
-        <div className="min-w-0 space-y-5 xl:col-span-2">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-3">
+        <div className="min-w-0 space-y-3 xl:col-span-2">
           {/* ── Cosa serve ─────────────────────────────────────────────
               Ad offerte arrivate le voci sono già nella prima colonna del
               confronto: ripeterle sopra era solo da scorrere. */}
@@ -568,7 +566,7 @@ export default function SupplierRfqDetail() {
                         })}
                       </tr>
                     )}
-                    <tr className="border-t bg-blue-50/40"><th colSpan={2} className="p-2 pl-3 text-right text-xs">{tTesto("Totale complessivo noto")}</th>{fornitori.map(f=>{const c=confronti[f.id];return <td key={f.id} className={`p-2 text-right text-sm font-semibold ${migliori.has(f.id)?"bg-emerald-50 text-emerald-800":""}`}>{c.totale==null?"—":formatCurrency(c.totale)}{migliori.has(f.id)&&<span className="block text-[10px]">{tTesto("Più basso tra offerte confrontabili")}</span>}{!c.coerente&&<span className="block text-[10px] text-red-700">{tTesto("Totale documento da riconciliare")}</span>}{!c.trasportoNoto&&<span className="block text-[10px] text-amber-700">{tTesto("Trasporto da definire")}</span>}</td>;})}</tr>
+                    <tr className="border-t bg-blue-50/40"><th colSpan={2} className="p-2 pl-3 text-right text-xs">{tTesto("Totale complessivo noto")}</th>{fornitori.map(f=>{const c=confronti[f.id];return <td key={f.id} className={`p-2 text-right text-sm font-semibold ${migliori.has(f.id)?"bg-emerald-50 text-emerald-800":""}`}>{c.totale==null?"—":formatCurrency(c.totale)}{migliori.has(f.id)&&<span className="block text-[10px]">{tTesto("Più basso tra offerte confrontabili")}</span>}{!c.coerente&&<span className="block text-[10px] text-red-700">{tTesto("Totale documento da riconciliare")}</span>}{!c.trasportoNoto&&<span className="block text-[10px] text-orange-800">{tTesto("Trasporto da definire")}</span>}</td>;})}</tr>
                     {(["Trasporto","Consegna","Pagamento","Validità","Disponibilità"] as const).map(label=><tr key={label} className="border-t text-xs"><th colSpan={2} className="p-2 pl-3 text-right font-medium">{tTesto(label)}</th>{fornitori.map(f=><td key={f.id} className="max-w-[18rem] break-words p-2 text-right text-slate-600">{label==="Trasporto"?<>{tTesto(TRASPORTO_LABELS[f.trasporto_tipo??"da_confermare"])}{f.trasporto_tipo==="extra"&&f.costo_trasporto!=null?` · ${formatCurrency(Number(f.costo_trasporto))}`:""}</>:label==="Consegna"?f.giorni_consegna==null?tTesto("Da indicare"):tTesto("{giorni_consegna} giorni", { giorni_consegna: String(f.giorni_consegna ?? "") }):label==="Pagamento"?f.condizioni_pagamento||tTesto("Da indicare"):label==="Validità"?<span className={confronti[f.id].scaduta?"text-red-700 font-semibold":""}>{dataIt(f.validita_offerta)}{confronti[f.id].scaduta?` ${tTesto("· Scaduta")}`:""}</span>:<>{tTesto("{coperte}/{totale} voci", { coperte: totaliPerFornitore[f.id]?.righeCoperte??0, totale: items.length })}{f.disponibilita_note&&<span className="mt-1 block whitespace-pre-wrap">{f.disponibilita_note}</span>}</>}</td>)}</tr>)}
                   </tfoot>
                 </table>
@@ -579,7 +577,7 @@ export default function SupplierRfqDetail() {
         </div>
 
         {/* ── Fornitori interpellati ───────────────────────────────── */}
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-3">
           {/* Chi ha vinto si legge subito, non in fondo alla colonna. */}
           {rfq.status === "aggiudicata" && (
             <Card className="border-emerald-200">
@@ -692,10 +690,10 @@ export default function SupplierRfqDetail() {
                   {anagrafiche.find(s=>s.id===f.supplier_id) && <details className="rounded-lg border border-slate-100 bg-slate-50/50 p-2"><RigaApribile className="text-xs font-medium text-slate-600">{tTesto("Anagrafica, referenti e pagamento")}</RigaApribile><div className="mt-2"><OdaFornitoreCard supplier={anagrafiche.find(s=>s.id===f.supplier_id)}/></div></details>}
 
                   <RdoCondizioniOfferta fornitore={f} chiusa={chiusa} onSave={updates=>updateFornitore.mutateAsync({id:f.id,updates})} onEditingChange={editing=>setEditingOffers(ids=>editing?[...new Set([...ids,f.id])]:ids.filter(id=>id!==f.id))}/>
-                  {editingOffers.includes(f.id)&&<p role="status" className="text-xs text-amber-700">{tTesto("Salva o annulla le condizioni aperte prima di preparare PDF, email o aggiudicare.")}</p>}
+                  {editingOffers.includes(f.id)&&<p role="status" className="text-xs text-orange-800">{tTesto("Salva o annulla le condizioni aperte prima di preparare PDF, email o aggiudicare.")}</p>}
                   {f.aggancio_da_confermare && (
-                    <div className="flex gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">
-                      <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5 text-amber-600" />
+                    <div className="flex gap-1.5 rounded-md border border-orange-200 bg-card px-2 py-1.5 text-[11px]">
+                      <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5 text-orange-600" />
                       <span>
                         {tTesto("Risposta agganciata dal mittente, non dal codice: controlla che sia davvero per questa richiesta.")}
                         {!chiusa && <Button size="sm" variant="outline" className="mt-2 block" disabled={updateFornitore.isPending}
@@ -1021,8 +1019,8 @@ export default function SupplierRfqDetail() {
               </p>
             )}
             {aggiudicaA && !senzaVociDisponibili && (totaliPerFornitore[aggiudicaA.id]?.righeCoperte ?? 0) < items.length && (
-              <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+              <div className="flex gap-2 rounded-lg border border-orange-200 bg-card p-2.5 text-xs">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" />
                 <span>
                   {tTesto((totaliPerFornitore[aggiudicaA.id]?.righeCoperte ?? 0) === 1 ? "Ha quotato {n} voce su {totale}: nell'ordine entrano solo quelle, le altre vanno ordinate a parte." : "Ha quotato {n} voci su {totale}: nell'ordine entrano solo quelle, le altre vanno ordinate a parte.", { n: totaliPerFornitore[aggiudicaA.id]?.righeCoperte ?? 0, totale: items.length })}
                 </span>
@@ -1042,8 +1040,8 @@ export default function SupplierRfqDetail() {
               const daRighe = righe && righe.righeCoperte > 0 && doc != null && righe.totale != null && righe.totale !== doc ? righe.totale : null;
               if (doc == null || daRighe == null || confronti[aggiudicaA.id]?.coerente || doc - daRighe < 0.01) return null;
               return (
-                <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                <div className="flex gap-2 rounded-lg border border-orange-200 bg-card p-2.5 text-xs">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" />
                   <span>{tTesto("Il documento dice {doc}, le voci {daRighe}: la differenza ({valore}, trasporto o imballo) va indicata nelle condizioni di trasporto o riconciliata nelle voci prima di scegliere.", { doc: formatCurrency(doc), daRighe: formatCurrency(daRighe), valore: formatCurrency(doc - daRighe) })}</span>
                 </div>
               );
@@ -1051,8 +1049,8 @@ export default function SupplierRfqDetail() {
             {aggiudicaA&&confronti[aggiudicaA.id]?.scaduta&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{tTesto("L’offerta è scaduta. Chiedi conferma al fornitore e aggiorna la validità prima di scegliere.")}</p>}
             {aggiudicaA&&!confronti[aggiudicaA.id]?.coerente&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{tTesto("Il totale documento non coincide con voci e trasporto. Correggi gli importi prima di aggiudicare.")}</p>}
             {aggiudicaA && migliori.size > 0 && (confronti[aggiudicaA.id]?.totale ?? 0) > minimo && (
-              <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+              <div className="flex gap-2 rounded-lg border border-orange-200 bg-card p-2.5 text-xs">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" />
                 <span>
                   {tTesto("Non è l'offerta più bassa. Se scegli comunque questo fornitore, scrivi perché: fra sei mesi nessuno se lo ricorderà.")}
                 </span>

@@ -54,21 +54,21 @@ export function SupplierPaymentsCard({ items, companyId, orderId }: SupplierPaym
     <CardContent className="space-y-4">
       {loading ? <p role="status" className="text-sm text-muted-foreground">{t("Leggo OdA, fatture e pagamenti…")}</p>
         : error ? <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />{t("Non riesco a verificare i pagamenti fornitori.")}
+          <AlertTriangle className="h-4 w-4 text-orange-600" />{t("Non riesco a verificare i pagamenti fornitori.")}
           <Button size="sm" variant="outline" onClick={() => { void documents.refetch(); void names.refetch(); }}>{t("Riprova")}</Button>
         </div> : groups.length === 0 ? <EmptyRow icon={Truck}>{t("Nessun fornitore associato a questa commessa")}</EmptyRow>
         : <>
           {invoiced > 0 && <div className="grid grid-cols-1 gap-2 border-b pb-3 text-sm min-[360px]:grid-cols-3">
             <Money label={t("Fatturato")} value={invoiced} />
             <Money label={t("Pagato")} value={paid} className="text-green-700" />
-            <Money label={t("Da pagare")} value={unpaid} className="text-amber-700" />
+            <Money label={t("Da pagare")} value={unpaid} className="text-orange-800" />
           </div>}
           <p className="text-xs text-muted-foreground">{t("Fatture IVA inclusa e pagamenti registrati. Il budget articoli non è un debito.")}</p>
           <div className="divide-y">
             {groups.map(group => <div key={group.key} className="space-y-2 py-3 first:pt-0 last:pb-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 break-words text-sm font-medium">{group.name}</span>
-                <Badge variant="outline" className={group.reviewCount ? 'text-amber-700' : group.invoiced > 0 && group.unpaid === 0 ? 'text-green-700' : ''}>
+                <Badge variant="outline" className={group.reviewCount ? 'text-orange-800' : group.invoiced > 0 && group.unpaid === 0 ? 'text-green-700' : ''}>
                   {group.reviewCount ? t("Da verificare") : group.invoiced > 0 ? group.unpaid === 0 ? t("Pagato") : group.paid > 0 ? t("Parziale") : t("Da pagare")
                     : group.ordered > 0 ? t("In attesa di fattura") : t("Solo budget")}
                 </Badge>
@@ -81,7 +81,7 @@ export function SupplierPaymentsCard({ items, companyId, orderId }: SupplierPaym
                 <Progress value={100 * group.paid / group.invoiced} className="h-1.5" />
               </>}
               {group.nextDeadline && group.unpaid > 0 && <Deadline value={group.nextDeadline} />}
-              {group.reviewCount > 0 && <p className="text-xs text-amber-700">{t("Collegamenti, note di credito o pagamenti da verificare: {importo}. Esclusi dai totali verificati.", { importo: formatCurrency(group.review) })}</p>}
+              {group.reviewCount > 0 && <p className="text-xs text-orange-800">{t("Collegamenti, note di credito o pagamenti da verificare: {importo}. Esclusi dai totali verificati.", { importo: formatCurrency(group.review) })}</p>}
               {group.ordered > 0 && <p className="text-xs text-muted-foreground">{t("Ordinato {importo}", { importo: formatCurrency(group.ordered) })} · {t("{n} fatture collegate", { n: group.invoiceCount })}</p>}
               {group.estimated > 0 && group.invoiced === 0 && <p className="text-xs text-muted-foreground">{t("Budget articoli: {importo} (stima, non pagamento)", { importo: formatCurrency(group.estimated) })}</p>}
               {(documents.data?.invoices??[]).filter(f=>f.company_cost_id && (group.orders.some(o=>o.id===f.purchase_order_id) || group.key===`invoice:${f.cedente_piva || f.id}` || documents.data?.entries.some(e=>e.supplier_id===group.key && e.cost_id===f.company_cost_id))).map(f=><Button key={f.id} variant="outline" size="sm" className="mr-2" onClick={()=>setPaymentCostId(f.company_cost_id!)}>{t("Fattura {numero} · pagamenti", { numero: f.numero_fattura ?? t("fornitore") })}</Button>)}
@@ -103,7 +103,7 @@ function Money({ label, value, className = '' }: { label: string; value: number;
 function Deadline({ value }: { value: string }) {
   const t = useT();
   const date = parseISO(value);
-  if (!isValid(date)) return <p className="text-xs text-amber-700">{t("Data scadenza da verificare")}</p>;
+  if (!isValid(date)) return <p className="text-xs text-orange-800">{t("Data scadenza da verificare")}</p>;
   const expired = differenceInDays(startOfDay(date), startOfDay(new Date())) < 0;
   return <p className={`text-xs ${expired ? 'text-red-600' : 'text-muted-foreground'}`}>
     {t("Scadenza: {data}", { data: format(date, 'dd/MM/yyyy') })}{expired ? ` · ${t("scaduta")}` : ''}

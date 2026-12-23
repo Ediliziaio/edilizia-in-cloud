@@ -120,10 +120,10 @@ function AbbinamentoRiga({ riga, ordine, piuOrdini, modificabile, inCorso, onSce
   return (
     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
       {abbinata && <span className="inline-flex min-w-0 items-center gap-1 text-emerald-700"><Check className="h-3 w-3 shrink-0" aria-hidden="true" /><span className="truncate">{piuOrdini && abbinata.oda_number ? `${abbinata.oda_number} · ` : ""}{abbinata.description}</span></span>}
-      {scarto && <span className="text-amber-700">{t("ordinati {quantity}, in bolla {quantita}", { quantity: String(numero(abbinata.quantity) ?? ""), quantita: String(numero(riga.quantita) ?? "") })}</span>}
+      {scarto && <span className="text-orange-800">{t("ordinati {quantity}, in bolla {quantita}", { quantity: String(numero(abbinata.quantity) ?? ""), quantita: String(numero(riga.quantita) ?? "") })}</span>}
       {esclusa && <span className="text-muted-foreground">{t("Non è di questo ordine")}</span>}
       {riga.arrivo_registrato_il && <span className="rounded-full bg-emerald-50 px-1.5 font-medium text-emerald-800">{t("Arrivo registrato")}</span>}
-      {!abbinata && !esclusa && <span className="font-medium text-amber-700">{t("Non trovata nell'ordine")}</span>}
+      {!abbinata && !esclusa && <span className="font-medium text-orange-800">{t("Non trovata nell'ordine")}</span>}
       {modificabile && (
         <Select value="" disabled={inCorso} onValueChange={(v) => onScegli(v === NON_DI_QUESTO_ORDINE ? null : v)}>
           <SelectTrigger aria-label={t("Abbina {descrizione} a una riga dell'ordine", { descrizione: String(riga.descrizione ?? "") })} className="h-6 w-auto gap-1 border-dashed px-2 text-[11px]">
@@ -282,7 +282,7 @@ export function DDTRigheCard({
               </Badge>
             )}
             {ordine.length > 0 && righe.length > 0 && (
-              <Badge variant="outline" className={cn("gap-1 px-2 py-0.5 text-xs font-medium", daScegliere > 0 ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-300 bg-emerald-50 text-emerald-800")}>
+              <Badge variant="outline" className={cn("gap-1 px-2 py-0.5 text-xs font-medium", daScegliere > 0 ? "border-orange-200 bg-orange-50 text-orange-800" : "border-emerald-300 bg-emerald-50 text-emerald-800")}>
                 {daScegliere > 0 ? <AlertTriangle className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
                 {abbinate === righe.length ? (righe.length === 1 ? t("Riga trovata nell'ordine") : t("Tutte le {n} righe trovate nell'ordine", { n: righe.length })) : t("{abbinate} righe su {n} trovate nell'ordine", { abbinate: String(abbinate ?? ""), n: righe.length })}{ordiniToccati.length > 1 ? ` ${t("· {n} ordini", { n: ordiniToccati.length })}` : ""}
               </Badge>
@@ -432,12 +432,12 @@ export function DDTRigheCard({
                               className="shrink-0"
                               title={t("Corretta a mano. L'AI aveva letto: {letto}", { letto: lettoDallAI(r) ?? "—" })}
                             >
-                              <PenLine className="h-3 w-3 text-amber-600" />
+                              <PenLine className="h-3 w-3 text-orange-600" />
                             </span>
                           )}
                           {r.origine === "ai" && (
                             <span className="shrink-0" title={t("Letta dall'AI, non ancora controllata")}>
-                              <Sparkles className="h-3 w-3 text-violet-500" />
+                              <Sparkles className="h-3 w-3 text-primary" />
                             </span>
                           )}
                         </span>
@@ -460,7 +460,7 @@ export function DDTRigheCard({
                       <td
                         className={cn(
                           "whitespace-nowrap text-right tabular-nums font-medium",
-                          importoRiga(r) == null && "text-amber-600",
+                          importoRiga(r) == null && "text-orange-800",
                         )}
                       >
                         {importoRiga(r) != null ? euro(importoRiga(r)!) : t("da valorizzare")}
@@ -580,7 +580,7 @@ export function DDTRigheCard({
 
         {/* Quello che non torna, detto invece che lasciato scoprire */}
         {avvisoQuantita && (
-          <p className="flex items-start gap-1.5 text-xs text-amber-700">
+          <p className="flex items-start gap-1.5 text-xs text-orange-800">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
             {avvisoQuantita}
           </p>
@@ -596,7 +596,7 @@ export function DDTRigheCard({
             arancione lunga mezza pagina: stanno in un paragrafo solo, tutte in vista. Gli altri avvisi
             restano uno per riga. */}
         {mancantiAI.length > 1 && (
-          <p className="flex items-start gap-1 text-[11px] text-amber-700">
+          <p className="flex items-start gap-1 text-[11px] text-orange-800">
             <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
             <span>
               {t("Non letti sulla bolla ({n}):", { n: mancantiAI.length })}{" "}
@@ -605,7 +605,7 @@ export function DDTRigheCard({
           </p>
         )}
         {altriAvvisiAI.length > 0 && (
-          <ul className="space-y-0.5 text-[11px] text-amber-700">
+          <ul className="space-y-0.5 text-[11px] text-orange-800">
             {altriAvvisiAI.map((a) => (
               <li key={a} className="flex items-start gap-1">
                 <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />

@@ -55,6 +55,21 @@ describe("Arrivo per posizione", () => {
     expect(arg.invioId).toBeTruthy();
   });
 
+  it("quanti pezzi: la virgola è il decimale, «1.250» le migliaia, un testo illeggibile si ferma", () => {
+    state.elenco = elenco([pos("1", "Cucina", { quantita: 2000, ricevuta: 0.5, unita: "m" })]);
+    apri();
+    fireEvent.click(screen.getByRole("button", { name: "Arrivata" }));
+    const campo = screen.getByLabelText("Quanti pezzi per Cucina — Finestra") as HTMLInputElement;
+    expect(campo.value).toBe("1999,5");
+    const salva = () => fireEvent.click(screen.getByRole("button", { name: "Salva 1 posizione" }));
+    fireEvent.change(campo, { target: { value: "tanti" } });
+    salva();
+    expect(state.mutate).not.toHaveBeenCalled();
+    fireEvent.change(campo, { target: { value: "1.250" } });
+    salva();
+    expect(state.mutate.mock.calls[0][0].righe[0].quantita).toBe(1250);
+  });
+
   it("«È arrivato tutto giusto» spunta solo quello che manca", () => {
     state.elenco = elenco([pos("1", "Cucina"), pos("2", "Bagno"), pos("3", "Sala", { ricevuta: 1 })]);
     apri();

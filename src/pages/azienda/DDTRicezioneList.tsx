@@ -461,7 +461,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
     const nf = nonFatturate.data?.get(id);
     if (e == null && !nf) return null;
     return (
-      <span className="block text-[11px] leading-tight text-amber-800">
+      <span className="block text-[11px] leading-tight text-orange-800">
         {e != null && (e >= 0
           ? t("Fattura non torna: {e} in più", { e: euro(e) })
           : t("Fattura non torna: {e} in meno", { e: euro(-e) }))}
@@ -861,7 +861,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       id: "parziale",
       label: t("Parziali"),
       hint: t("Ricezione da completare"),
-      accent: "border-t-amber-500",
+      accent: "border-t-orange-500",
     },
     {
       id: "ricevuto",
@@ -1009,7 +1009,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
         })}
       </OperationalSummary>
 
-      {ricercaDocumento.errors.length > 0 && <p role="status" className="text-xs text-amber-700">{ricercaDocumento.errors.map(e => t(e)).join(" ")}</p>}
+      {ricercaDocumento.errors.length > 0 && <p role="status" className="text-xs text-orange-800">{ricercaDocumento.errors.map(e => t(e)).join(" ")}</p>}
       <BarraElenco label={t("Filtri DDT")}
         destra={<>
           {!telefono && view === "elenco" && <SceltaColonne colonne={colonneDdt} compatto />}
@@ -1141,7 +1141,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
               type="button"
               variant={focus === "non_tornano" ? "secondary" : "outline"}
               size="sm"
-              className="h-7 border-amber-300 text-xs text-amber-900"
+              className="h-7 border-orange-200 text-xs text-orange-800"
               aria-pressed={focus === "non_tornano"}
               title={t("Righe dove la fattura dice una quantità o un prezzo diverso dalla bolla o dall'ordine")}
               onClick={() => update({ focus: focus === "non_tornano" ? null : "non_tornano", stato: null, invio: null })}
@@ -1179,7 +1179,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       {canCreate && ingresso.ripresaLocale.queueCount > 0 && (
         <p
           role="status"
-          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"
+          className="rounded-lg border border-orange-200 bg-card p-3 text-sm"
         >
           {t("{n} invii conservati su questo dispositivo. Lascia aperta la pagina per completarli.", { n: ingresso.ripresaLocale.queueCount })}{" "}
           {ingresso.ripresaLocale.failedCount > 0 && (
@@ -1218,7 +1218,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       {canCreate && ingresso.infoNonAggiornate && <p role="status" className="text-sm text-muted-foreground">{t("Riepilogo invii e confronto duplicati momentaneamente indisponibili.")}</p>}
 
       {statiNonLetti && !isError && (
-        <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+        <p role="alert" className="rounded-lg border border-orange-200 bg-card p-3 text-sm">
           {t("Non riesco a leggere quali bolle sono già arrivate: quelle attese dicono «Stato non letto».")}{" "}
           <Button variant="link" size="sm" onClick={rileggiStati}>{t("Riprova")}</Button>
         </p>
@@ -1313,7 +1313,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                 if (row.tipo === "documento") {
                   const j = row.documento;
                   return (
-                    <li key={j.id} className="bg-amber-50/40">
+                    <li key={j.id}>
                       <button type="button" onClick={() => navigate(`/azienda/ordini?tab=ddt&ddt_documento=${j.id}`)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
                         <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                         <span className="min-w-0 flex-1">
@@ -1322,7 +1322,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                             {ingresso.duplicati.get(j.id) ? `${t("Possibile duplicato")} · ` : ""}{j.order_id ? t("Commessa assegnata") : t("Da associare")}
                           </span>
                         </span>
-                        <span className="shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-900">
+                        <span className="shrink-0 rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-800">
                           {STATO_DOCUMENTO[j.status]}
                         </span>
                       </button>
@@ -1503,7 +1503,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                         "—"
                       )}
                       {commessaIdDi(ddt) && ddt.orders?.deleted_at && (
-                        <span className="ml-1 text-[10px] text-amber-700">{t("nel cestino")}</span>
+                        <span className="ml-1 text-[10px] text-orange-800">{t("nel cestino")}</span>
                       )}
                     </td>
                     ),

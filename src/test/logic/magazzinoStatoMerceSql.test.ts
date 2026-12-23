@@ -1,4 +1,4 @@
-// Migrazione 20300117090300 su un Postgres vero (PGlite), sopra la scala dei materiali presa dalla sua migrazione: elenco,
+// Migrazione 20300125090300 su un Postgres vero (PGlite), sopra la scala dei materiali presa dalla sua migrazione: elenco,
 // lista della spesa, riquadri e pastiglie del Magazzino leggono lo stato che dicono ordini e bolle, non quello scritto.
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { statoMateriale } from "@/lib/distinta/statoMateriale";
 import { planMaterial, type ProcurementCoverage } from "@/lib/orders/materialProcurement";
 
 const leggi = (nome: string) => readFileSync(`supabase/migrations/${nome}.sql`, "utf8");
-const MIGRAZIONE = leggi("20300117090300_magazzino_stato_vero_della_merce");
+const MIGRAZIONE = leggi("20300125090300_magazzino_stato_vero_della_merce");
 const SCALA = /create function public\._materiali_riconciliazione_righe\([\s\S]*?\n\$[a-z]*\$;/.exec(leggi("20281222200000_fabbisogno_date_promemoria"))![0];
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const [AZIENDA, NORD, SUD, NORDEST, SUDOVEST, SENZA, CESTINO, ALTRA, APERTA, CHIUSA, CLIENTE] = Array.from({ length: 11 }, (_, i) => id(i + 1));

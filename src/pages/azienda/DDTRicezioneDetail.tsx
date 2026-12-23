@@ -108,7 +108,7 @@ const QUALITY_LABELS: Record<string, string> = {
 const QUALITY_COLORS: Record<string, string> = {
   ok: "bg-emerald-100 text-emerald-800",
   damaged: "bg-rose-100 text-rose-800",
-  partial: "bg-amber-100 text-amber-800",
+  partial: "bg-orange-50 text-orange-800",
   pending: "bg-muted text-muted-foreground",
 };
 
@@ -511,13 +511,13 @@ function ContenutoDDTRicezioneDetail() {
   // ── Render ───────────────────────────────────────────────
   if (isLoading) {
     return (
-      <div className="space-y-5 pb-10">
+      <div className="space-y-3 pb-10">
         <div className="space-y-2">
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-7 w-56" />
           <Skeleton className="h-4 w-40" />
         </div>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-3 lg:grid-cols-2">
           <Skeleton className="h-48 w-full rounded-xl" />
           <Skeleton className="h-48 w-full rounded-xl" />
         </div>
@@ -559,7 +559,7 @@ function ContenutoDDTRicezioneDetail() {
   };
 
   return (
-    <div className="space-y-5 pb-10">
+    <div className="riquadri-commessa space-y-3 pb-10">
       {/* ═══════════════════════════════════════════════════════════
           HEADER — back + title + status + azioni rapide
           ═══════════════════════════════════════════════════════════ */}
@@ -577,14 +577,7 @@ function ContenutoDDTRicezioneDetail() {
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>}
-          <div
-            className={cn(
-              "h-10 w-10 sm:h-12 sm:w-12 rounded-xl flex items-center justify-center shrink-0 max-sm:hidden",
-              "bg-gradient-to-br from-primary/10 to-primary/20 border border-primary/20"
-            )}
-          >
-            <FileCheck className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
-          </div>
+          <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:hidden"><FileCheck className="size-5" /></span>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg sm:text-xl font-bold truncate">
@@ -592,7 +585,7 @@ function ContenutoDDTRicezioneDetail() {
               </h1>
               <DDTStatusBadge stato={ddt.stato} arrivo={arrivo} />
               {ddt.has_damages && ddt.stato !== "non_conforme" && (
-                <Badge className="bg-amber-100 text-amber-800 text-[10px]">
+                <Badge className="bg-orange-50 text-orange-800 text-[10px]">
                   <AlertTriangle className="h-3 w-3 mr-1" />
                   {t("danni segnalati")}
                 </Badge>
@@ -815,9 +808,9 @@ function ContenutoDDTRicezioneDetail() {
       {/* ═══════════════════════════════════════════════════════════
           GRID: Colonna sx (documenti / consegna / QC / items) + sidebar
           ═══════════════════════════════════════════════════════════ */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">
         {/* ─── MAIN COLUMN ─────────────────────────────────── */}
-        <div className="lg:col-span-2 space-y-5 min-w-0">
+        <div className="lg:col-span-2 space-y-3 min-w-0">
 
           {/* ─── 1. LA MERCE: che cosa è arrivato ───
               Che cosa c'è scritto sul documento, prezzi compresi. Sotto, le
@@ -871,7 +864,7 @@ function ContenutoDDTRicezioneDetail() {
               non ne aveva, o dal telefono non è stato scelto): il carico resta in
               sospeso finché non se ne sceglie uno. */}
           {ddt.destinazione === "magazzino" && !ddt.warehouse_id && (
-            <div role="status" data-testid="avviso-magazzino-mancante" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+            <div role="status" data-testid="avviso-magazzino-mancante" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-card px-4 py-3 text-sm">
               <span className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {t("Merce per il magazzino: crea o scegli un magazzino per caricarla")}
@@ -958,7 +951,7 @@ function ContenutoDDTRicezioneDetail() {
               {/* Che cosa non torna, detto in una riga invece che lasciato
                   dedurre scorrendo venti articoli. */}
               {ddt?.destinazione !== "cantiere" && (scostamenti.mancanti > 0 || scostamenti.righeNonAbbinate > 0) && (
-                <div className="rounded-md border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-900 space-y-1">
+                <div className="rounded-md border border-orange-200 bg-card p-2.5 text-xs space-y-1">
                   {scostamenti.nonAllineato && <p>{t("Residuo da verificare: le ricezioni registrate e il riepilogo OdA non sono allineati. Non ripetere le ricezioni già presenti.")}</p>}
                   {!scostamenti.nonAllineato && scostamenti.mancanti > 0 && (
                     <p className="flex items-start gap-1.5">
@@ -1098,7 +1091,7 @@ function ContenutoDDTRicezioneDetail() {
                                 {!linkedToOrder && (
                                   <Badge
                                     variant="outline"
-                                    className="text-[10px] text-amber-700 border-amber-300"
+                                    className="text-[10px] text-orange-800 border-orange-200"
                                   >
                                     {t("non collegato a un articolo della commessa")}
                                   </Badge>
@@ -1121,12 +1114,12 @@ function ContenutoDDTRicezioneDetail() {
                             )}
                           </div>
 
-                          {po && !["inviato", "confermato", "parziale"].includes(po.status) && <p className="mt-2 text-sm text-amber-700" role="status">{po.status === "ricevuto"
+                          {po && !["inviato", "confermato", "parziale"].includes(po.status) && <p className="mt-2 text-sm text-orange-800" role="status">{po.status === "ricevuto"
                             ? t("Ordine già ricevuto: consulta le ricezioni e i movimenti registrati prima di effettuare altre operazioni.")
                             : po.status === "annullato"
                               ? t("Ordine annullato: non è possibile registrare nuove ricezioni.")
                               : t("Ordine in stato {status}: verifica e conferma l’ordine prima di registrare nuove ricezioni.", { status: String(po.status ?? "") })}</p>}
-                          {nonAllineata && <p className="mt-2 text-sm text-amber-700" role="status">{po?.status === "bozza" ? t("La ricezione è già registrata, ma il riepilogo OdA non è allineato perché l’ordine è ancora in bozza. Controlla le ricezioni qui sopra e lo stato dell’ordine prima di aggiungere altra merce: ripetere la ricezione può duplicare la giacenza.") : t("La ricezione è già registrata, ma il riepilogo OdA non è allineato. Controlla le ricezioni qui sopra e lo stato dell’ordine prima di aggiungere altra merce: ripetere la ricezione può duplicare la giacenza.")}</p>}
+                          {nonAllineata && <p className="mt-2 text-sm text-orange-800" role="status">{po?.status === "bozza" ? t("La ricezione è già registrata, ma il riepilogo OdA non è allineato perché l’ordine è ancora in bozza. Controlla le ricezioni qui sopra e lo stato dell’ordine prima di aggiungere altra merce: ripetere la ricezione può duplicare la giacenza.") : t("La ricezione è già registrata, ma il riepilogo OdA non è allineato. Controlla le ricezioni qui sopra e lo stato dell’ordine prima di aggiungere altra merce: ripetere la ricezione può duplicare la giacenza.")}</p>}
                           {isReceiptsError && <p className="mt-2 text-sm text-destructive" role="alert">{t("Impossibile verificare le ricezioni esistenti. Ricarica la pagina prima di registrare altra merce.")}</p>}
                           {isReceiving && (
                             <div className="mt-3 p-3 rounded-md bg-muted/30 space-y-3">
@@ -1224,7 +1217,7 @@ function ContenutoDDTRicezioneDetail() {
             pagina. Ora le schede brevi stanno insieme in una colonna sola,
             collegamenti per primi. Non sticky: la colonna è più alta dello
             schermo e la parte bassa diventerebbe irraggiungibile. */}
-        <div className="space-y-5 min-w-0">
+        <div className="space-y-3 min-w-0">
           <div className="hidden lg:block">
             <CollegamentiDDTCard ddt={ddt} ricezioni={receipts.length} onApriConsegne={apriConsegne} />
           </div>

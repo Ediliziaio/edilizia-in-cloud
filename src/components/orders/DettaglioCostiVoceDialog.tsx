@@ -96,7 +96,7 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
             </DialogDescription>
           </DialogHeader>
           {isError || vociAzienda.isError ? (
-            <p role="alert" className="rounded-md border border-amber-300 p-3 text-sm">{t("Non riesco a leggere i costi della commessa.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>
+            <p role="alert" className="rounded-md border border-orange-200 p-3 text-sm">{t("Non riesco a leggere i costi della commessa.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>
           ) : isLoading ? <Skeleton className="h-40 w-full" /> : (
             <div className="space-y-3">
               <dl className="flex flex-wrap gap-x-8 gap-y-1 text-sm">
@@ -106,9 +106,9 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
                 {nelConto != null && <div><dt className="text-xs text-muted-foreground">{t("Nel conto")}</dt><dd className="font-semibold tabular-nums">{formatCurrency(nelConto)}</dd></div>}
                 {sub && nelConto != null && Math.abs(Math.round((nelConto - totaleCosti) * 100)) > 0 && (
                   <div><dt className="text-xs text-muted-foreground">{t("Consuntivo meno documenti e costi collegati")}</dt>
-                    <dd className="font-semibold tabular-nums text-amber-700">{formatCurrency(nelConto - totaleCosti)}</dd></div>
+                    <dd className="font-semibold tabular-nums text-orange-800">{formatCurrency(nelConto - totaleCosti)}</dd></div>
                 )}
-                {!riepilogoAcquisti && !sub && nelConto != null && nelConto - totaleCosti >= 0.01 && <div><dt className="text-xs text-muted-foreground">{t("Ordinato, senza fattura")}</dt><dd className="font-semibold tabular-nums text-amber-700">{formatCurrency(nelConto - totaleCosti)}</dd></div>}
+                {!riepilogoAcquisti && !sub && nelConto != null && nelConto - totaleCosti >= 0.01 && <div><dt className="text-xs text-muted-foreground">{t("Ordinato, senza fattura")}</dt><dd className="font-semibold tabular-nums text-orange-800">{formatCurrency(nelConto - totaleCosti)}</dd></div>}
               </dl>
               {riepilogoAcquisti}
               {righe.length > 0 && <div role="group" aria-label="Raggruppa documenti" className="flex flex-wrap gap-1">
@@ -164,7 +164,7 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
                               {f ? <button type="button" className="max-w-full break-words text-left text-primary underline underline-offset-2" onClick={(e) => { e.stopPropagation(); setFatturaAperta(f.id); }}>{documento}</button> : documento}
                             </td>
                             <td className="py-1.5 pr-2 max-sm:hidden">
-                              <span title={cc.titolo} className={`inline-block max-w-full truncate rounded px-1.5 py-0.5 align-middle text-xs ${cc.mancante ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}>{cc.testo}</span>
+                              <span title={cc.titolo} className={`inline-block max-w-full truncate rounded px-1.5 py-0.5 align-middle text-xs ${cc.mancante ? "bg-orange-50 text-orange-800" : "bg-slate-100 text-slate-700"}`}>{cc.testo}</span>
                               {/* Aprendo una fase, gli ordini o un fornitore si vede anche dove va il costo nel conto. */}
                               {filtro.per !== "voce" && filtro.per !== "conto" && (
                                 <VoceCantiereDelCosto className="mt-0.5 block w-fit" costo={c} tipoFornitore={c.suppliers?.tipo} importo={quota} mappa={vociAzienda.mappa} />

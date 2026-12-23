@@ -706,7 +706,7 @@ function CostiOperazione({
     { chiave: "residuo", etichetta: "Residuo", destra: true, ordina: "residuo", classe: "whitespace-nowrap", cella: (x) => {
       const v = p(x);
       return v.residuo > 0.005
-        ? <span className={cn("font-medium", v.stato === "scaduto" ? "text-destructive" : "text-amber-700")}>{formatCurrency(v.residuo)}</span>
+        ? <span className={cn("font-medium", v.stato === "scaduto" ? "text-destructive" : "text-orange-800")}>{formatCurrency(v.residuo)}</span>
         : <span className="text-muted-foreground/60">—</span>;
     } },
     { chiave: "scadenza", etichetta: "Scadenza", ordina: "scadenza", spentaDiSerie: true, classe: "whitespace-nowrap", cella: (x) => dataBreve(p(x).scadenza) },

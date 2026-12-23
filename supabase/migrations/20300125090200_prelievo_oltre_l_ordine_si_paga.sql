@@ -6,7 +6,7 @@
 -- il carico anche quando la merce era già uscita sulla riga coperta dall'ordine:
 --   ordine 30 mq a 20 € (600 €), 30 entrati, 30 usciti sulla riga, altri 10 presi dalla scorta senza
 --   riga → costi 600 € invece di 800 €: i 10 mq della scorta non li pagava nessuno.
--- Da 20300117090000 ogni arrivo porta la commessa, quindi il caso diventa frequente.
+-- Da 20300125090000 ogni arrivo porta la commessa, quindi il caso diventa frequente.
 --
 -- Da qui, per ogni articolo di magazzino, si toglie dai prelievi quello che dell'ordine resta davvero:
 --   entrato  = carichi iniziali della commessa senza riga, o su una riga coperta da un ordine;

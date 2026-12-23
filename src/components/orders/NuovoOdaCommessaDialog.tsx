@@ -381,7 +381,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
           </DialogDescription>
         </DialogHeader>
 
-        {(richiestaPend || erroreRecupero) && <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+        {(richiestaPend || erroreRecupero) && <div role="alert" className="rounded-md border border-orange-200 bg-card p-3 text-sm">
           <p>{erroreRecupero || tr("Un tentativo precedente non ha un esito confermato. Recuperalo prima di creare un altro ordine.")}</p>
           {richiestaPend && <Button variant="outline" disabled={salvando} onClick={() => void recupera()}>{tr("Recupera esito")}</Button>}
         </div>}
@@ -452,7 +452,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
                       {esitoLettura.abbinate > 0 ? tr(", {n} abbinate agli articoli della commessa", { n: esitoLettura.abbinate }) : ""}{tr(". Controlla i campi qui sotto.")}
                     </p>
                     {esitoLettura.fornitoreLetto && !esitoLettura.fornitoreTrovato && (
-                      <div className="flex flex-wrap items-center gap-2 text-amber-700">
+                      <div className="flex flex-wrap items-center gap-2 text-orange-800">
                         <span>{tr("Fornitore sul documento: {nome}. Non l'ho trovato con certezza in rubrica: sceglilo dall'elenco.", { nome: esitoLettura.fornitoreLetto })}</span>
                         {documentoLetto?.fornitore.nome && (
                           <Button type="button" size="sm" variant="outline" className="h-7" disabled={creoFornitore} onClick={() => void aggiungiFornitore()}>
@@ -462,7 +462,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
                         )}
                       </div>
                     )}
-                    {esitoLettura.avvisi.map((a) => <p key={a} className="text-amber-700">{a}</p>)}
+                    {esitoLettura.avvisi.map((a) => <p key={a} className="text-orange-800">{a}</p>)}
                   </div>
                 )}
               </div>
@@ -568,12 +568,12 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm">
           <span>{tr(quante === 1 ? "{n} riga" : "{n} righe", { n: quante })}</span>
-          <span className="tabular-nums">{righeInOrdine(righe).some(r => r.price_pending && r.unit_price === 0) && <span className="mr-2 text-amber-700">{tr("Totale parziale · prezzi da confermare")}</span>}
+          <span className="tabular-nums">{righeInOrdine(righe).some(r => r.price_pending && r.unit_price === 0) && <span className="mr-2 text-orange-800">{tr("Totale parziale · prezzi da confermare")}</span>}
             {tr("{imponibile} + IVA {iva} =", { imponibile: formatCurrency(totali.imponibile), iva: formatCurrency(totali.iva) })} <strong>{formatCurrency(totali.totale)}</strong>
           </span>
         </div>
         {confronto && (
-          <p role="status" className={`text-xs ${confronto.torna ? "text-emerald-700" : "text-amber-700"}`}>
+          <p role="status" className={`text-xs ${confronto.torna ? "text-emerald-700" : "text-orange-800"}`}>
             {confronto.torna
               ? tr(confronto.voce === "imponibile" ? "L'imponibile torna con il documento ({importo})." : "Il totale torna con il documento ({importo}).", { importo: formatCurrency(confronto.documento) })
               : tr(confronto.voce === "imponibile"
@@ -680,7 +680,7 @@ function RigaModificabile({
           onValueChange={scegli}
           placeholder={tr("Cerca nel listino prodotti o scrivi cosa ordini…")}
         />
-        {nota && <p className="text-xs text-amber-700">{nota}</p>}
+        {nota && <p className="text-xs text-orange-800">{nota}</p>}
         <div className="flex flex-wrap items-center justify-end gap-2">{campi}</div>
       </div>
     );
@@ -695,7 +695,7 @@ function RigaModificabile({
       <div className="min-w-[10rem] flex-1">
         <p className="font-medium break-words">{riga.description}</p>
         {riga.dettaglio_fornitura && <p className="text-xs text-muted-foreground">{riga.dettaglio_fornitura}</p>}
-        {nota && <p className="text-xs text-amber-700">{nota}</p>}
+        {nota && <p className="text-xs text-orange-800">{nota}</p>}
       </div>
       {campi}
     </div>

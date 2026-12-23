@@ -124,7 +124,7 @@ export function FormSuMisura(props: Props) {
     return <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />{t("Carico il prodotto…")}</p>;
   }
   if (familyId && isError) {
-    return <p role="alert" className="py-6 text-sm text-amber-800">{t("Non riesco a leggere il prodotto dal listino.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>;
+    return <p role="alert" className="py-6 text-sm text-orange-800">{t("Non riesco a leggere il prodotto dal listino.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>;
   }
   return family ? <ConListino {...props} family={family} /> : <Tabella {...props} family={null} selezioni={null} scelte={[]} calcola={null} />;
 }
@@ -347,7 +347,7 @@ function Tabella({
           </Select>
         </div>
       </div>
-      {fornitoreDiverso && <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900">{tr("Hai cambiato fornitore: verifica i costi delle posizioni. Il prezzo calcolato dal listino precedente non viene riutilizzato.")}</p>}
+      {fornitoreDiverso && <p role="status" className="rounded-md border border-orange-200 bg-card p-2 text-sm">{tr("Hai cambiato fornitore: verifica i costi delle posizioni. Il prezzo calcolato dal listino precedente non viene riutilizzato.")}</p>}
       {assi}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {calcola && canViewCosts && (

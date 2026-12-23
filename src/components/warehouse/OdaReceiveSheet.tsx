@@ -393,7 +393,7 @@ function OdaCandidateCard({ oda }: { oda: OdaMatch }) {
             {format(new Date(oda.expected_delivery_date), "dd MMM", { locale: dateFnsCampo() })}
           </span>
         )}
-        <span className="flex items-center gap-1 text-amber-700">
+        <span className="flex items-center gap-1 text-orange-800">
           <TrendingDown className="h-3 w-3" />
           {t("{pending} pending / {ordinati}", { pending: oda.quantity_pending, ordinati: oda.quantity_ordered })}
         </span>

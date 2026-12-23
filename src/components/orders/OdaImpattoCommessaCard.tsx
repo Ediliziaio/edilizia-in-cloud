@@ -77,12 +77,12 @@ export function OdaImpattoCommessaCard({ odaId, orderId, imponibileOrdine, stato
   const colore =
     pct == null ? "bg-slate-300"
     : pct > 70 ? "bg-red-500"
-    : pct > 50 ? "bg-amber-400"
+    : pct > 50 ? "bg-orange-400"
     : "bg-emerald-500";
   const testoPct =
     pct == null ? null
     : pct > 70 ? "text-red-600"
-    : pct > 50 ? "text-amber-600"
+    : pct > 50 ? "text-orange-800"
     : "text-emerald-600";
 
   return (
@@ -132,7 +132,7 @@ export function OdaImpattoCommessaCard({ odaId, orderId, imponibileOrdine, stato
           </p>
         )}
         {pct != null && pct > 70 && pct <= 100 && (
-          <p className="text-xs text-amber-700">
+          <p className="text-xs text-orange-800">
             {t("Acquisti oltre il 70% della vendita: con la manodopera il margine rischia di sparire. Controlla prima di mandare altri ordini.")}
           </p>
         )}

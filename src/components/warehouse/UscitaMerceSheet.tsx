@@ -767,7 +767,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
                             <div className="flex flex-col items-start gap-0.5">
                               <span className="font-medium">{s.ragione_sociale}</span>
                               <span className="text-[10px] text-muted-foreground">
-                                {s.piva ? `P.IVA ${s.piva}` : <span className="text-amber-600">{tr("⚠ P.IVA mancante")}</span>}
+                                {s.piva ? `P.IVA ${s.piva}` : <span className="text-orange-800">{tr("⚠ P.IVA mancante")}</span>}
                                 {s.indirizzo ? ` · ${s.indirizzo}` : ""}
                               </span>
                             </div>

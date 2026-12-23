@@ -190,7 +190,7 @@ const SectionCard = memo(function SectionCard({
         <div className="flex items-start justify-between gap-1">
           <span className="font-medium text-sm truncate">{name}</span>
           {stats.lowStockCount > 0 && (
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+            <AlertTriangle className="h-3.5 w-3.5 text-orange-500 shrink-0" />
           )}
         </div>
         {description && (

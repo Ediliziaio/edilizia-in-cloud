@@ -20,8 +20,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CampoNumeroValore } from "@/components/ui/campo-numero-valore";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Checkbox } from "@/components/ui/checkbox";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { cn } from "@/lib/utils";
 import { SupplierSelect } from "@/components/orders/SupplierSelect";
 import { OrderSelectCombobox } from "@/components/warehouse/OrderSelectCombobox";
@@ -373,12 +374,12 @@ export function RigheBollaEditor({
                 onChange={(e) => onChange(correggiRiga(righe, i, { codice_articolo: e.target.value || null }))}
                 className={cn("h-9 font-mono text-xs", c.codice)}
               />
-              <CampoNumeroValore
+              <CampoDecimale leggi={numeroScritto}
                 aria-label={t("Quantità riga {i}", { i: i + 1 })}
                 onFocus={() => onFonte?.(i, "quantita")}
                 placeholder={t("Q.tà")}
-                valore={r.quantita}
-                onValore={(n) => onChange(correggiRiga(righe, i, { quantita: n }))}
+                value={r.quantita}
+                onCommit={(n, illeggibile) => onChange(correggiRiga(righe, i, { quantita: illeggibile ? Number.NaN : n }))}
                 className={cn("h-9 text-right text-sm tabular-nums", c.quantita)}
               />
               <Input
@@ -389,12 +390,12 @@ export function RigheBollaEditor({
                 onChange={(e) => onChange(correggiRiga(righe, i, { unita_misura: e.target.value || null }))}
                 className={cn("h-9 text-sm", c.um)}
               />
-              <CampoNumeroValore
+              <CampoDecimale leggi={numeroScritto}
                 aria-label={t("Prezzo riga {i}", { i: i + 1 })}
                 onFocus={() => onFonte?.(i, "prezzo_unitario_eur")}
                 placeholder={t("€/UM")}
-                valore={r.prezzo_unitario}
-                onValore={(n) => onChange(correggiRiga(righe, i, { prezzo_unitario: n }))}
+                value={r.prezzo_unitario}
+                onCommit={(n, illeggibile) => onChange(correggiRiga(righe, i, { prezzo_unitario: illeggibile ? Number.NaN : n }))}
                 className={cn("h-9 text-right text-sm tabular-nums", c.prezzo)}
               />
               <Button
@@ -637,7 +638,7 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
             {children}
 
             {[...problemi, ...avvisi].length > 0 && (
-              <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300">
+              <p className="flex items-start gap-1.5 text-xs text-orange-800 dark:text-orange-300">
                 <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
                 {[...problemi, ...avvisi].join(" · ")}
               </p>

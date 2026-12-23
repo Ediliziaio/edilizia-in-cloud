@@ -776,7 +776,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                     attivo ? "bg-primary text-primary-foreground" : "bg-slate-200 text-slate-700")}>{i + 1}</span>
                   {p.etichetta}
                   {p.conteggio != null && (
-                    <span className={cn("rounded-full px-1.5 tabular-nums text-[11px]", p.tono === "attenzione" ? "bg-amber-100 text-amber-900" : p.tono === "ok" ? "bg-emerald-100 text-emerald-800" : "bg-slate-200/70 text-slate-700")}>
+                    <span className={cn("rounded-full px-1.5 tabular-nums text-[11px]", p.tono === "attenzione" ? "bg-orange-50 text-orange-800" : p.tono === "ok" ? "bg-emerald-100 text-emerald-800" : "bg-slate-200/70 text-slate-700")}>
                       {p.tono === "ok" ? <Check className="h-3 w-3" aria-label={tr("Niente da controllare")} /> : p.conteggio}
                     </span>
                   )}
@@ -786,20 +786,20 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
           </nav>
         )}
 
-        {rettifiche.isError && <div role="alert" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs">
+        {rettifiche.isError && <div role="alert" className="border-b border-orange-200 px-4 py-2 text-xs">
           <p>{tr("Le rettifiche salvate non sono state lette. Riprova prima di sostituire le proposte.")}</p>
           <Button type="button" size="sm" variant="outline" disabled={rettifiche.isFetching} onClick={() => void rettifiche.refetch()}>{tr("Riprova la lettura")}</Button>
         </div>}
-        {dati.data?.rettificheNonLette && <div role="alert" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs">
+        {dati.data?.rettificheNonLette && <div role="alert" className="border-b border-orange-200 px-4 py-2 text-xs">
           <p>{tr("Le rettifiche salvate non sono state lette. Riprova prima di sostituire le proposte.")}</p>
           <Button type="button" size="sm" variant="outline" disabled={dati.isFetching} onClick={() => void dati.refetch()}>{tr("Riprova la lettura")}</Button>
         </div>}
-        {dati.data?.catalogo.incompleto && <div role="alert" className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950">
+        {dati.data?.catalogo.incompleto && <div role="alert" className="shrink-0 border-b border-orange-200 px-4 py-2 text-xs">
           <p>{tr("Il catalogo è incompleto: alcuni dati non sono stati letti. I materiali restano proposte e le corrispondenze potrebbero mancare.")}</p>
           <Button type="button" size="sm" variant="outline" className="mt-1" disabled={dati.isFetching} onClick={() => void dati.refetch()}>{tr("Riprova catalogo")}</Button>
         </div>}
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-          {Object.keys(conflittiRettifiche).length > 0 && <section aria-label={tr("Rettifiche diverse tra dispositivo e computo")} className="mb-3 rounded border border-amber-300 bg-amber-50 p-3 text-xs">
+          {Object.keys(conflittiRettifiche).length > 0 && <section aria-label={tr("Rettifiche diverse tra dispositivo e computo")} className="mb-3 rounded border border-orange-200 bg-card p-3 text-xs">
             <h3 className="font-semibold">{tr("Rettifiche diverse tra dispositivo e computo")}</h3>
             <p>{tr("Confronta le due scelte prima di salvare. Nessuna rettifica salvata è stata sovrascritta.")}</p>
             <div className="mt-2 max-h-80 space-y-3 overflow-y-auto">
@@ -841,7 +841,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                     {servizi.length > 0 && <span>· {tr("{n} noli e servizi", { n: servizi.length })}</span>}
                   </p>
                   {daVerificare.length > 0 ? (
-                    <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    <p className="rounded-md border border-orange-200 bg-card px-3 py-2 text-xs">
                       <span className="font-semibold">{tr("{n} voci con quantità o unità che non tornano", { n: daVerificare.length })}</span>
                       {mostraPrezzi && importoInGioco(incongruenze) > 0 && <> · {tr("{importo} in gioco", { importo: euro(importoInGioco(incongruenze)) })}</>}
                       {" "}{tr("— apri la voce e correggila, oppure verifica il dato con il progettista. Le proposte incomplete restano da confermare.")}
@@ -857,7 +857,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                         <li key={`${x.voce_id}-${x.regola}-${i}`} className="grid grid-cols-[4.5rem_1fr_auto] gap-3 px-3 py-2">
                           <span className="tabular-nums text-slate-500">{tr("voce {n}", { n: x.numero.length > 12 ? tr("varie") : x.numero })}</span>
                           <span className="min-w-0">
-                            <span className={cn("font-medium", x.gravita === "verifica" ? "text-amber-900" : "text-slate-700")}>{x.titolo}</span>
+                            <span className={cn("font-medium", x.gravita === "verifica" ? "text-orange-800" : "text-slate-700")}>{x.titolo}</span>
                             <span className="block text-slate-600">{x.messaggio}</span>
                             {vociComputo.some(v => v.id === x.voce_id) && <button type="button" className="mt-1 font-medium text-primary underline underline-offset-2"
                               onClick={() => { setVoceInRevisione(x.voce_id); setPasso("voci"); }}>{tr("Apri voce {n}", { n: x.numero })}</button>}
@@ -905,7 +905,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                     {fasiNuove.length > 0 && !(dati.data?.fasi.length) ? tr("La commessa non ha fasi: ogni capitolo ne diventa una.") : tr("Ogni capitolo va in una fase della commessa.")}{" "}
                     {tr("Le voci di un altro mestiere vanno comunque nella loro fase.")}
                     {suggerimentiAI.isFetching && <span className="ml-2 inline-flex items-center gap-1 text-primary"><Loader2 className="h-3 w-3 animate-spin" aria-hidden />{tr("l'AI propone {n}", { n: incerti.length })}</span>}
-                    {suggerimentiAI.isError && <span className="ml-2 text-amber-800">{tr("Proposta dell'AI non disponibile: scegli tu la fase.")}</span>}
+                    {suggerimentiAI.isError && <span className="ml-2 text-orange-800">{tr("Proposta dell'AI non disponibile: scegli tu la fase.")}</span>}
                   </p>
                   {incerti.length > 0 && permessi.canEditOrders && <Button type="button" size="sm" variant="outline" disabled={!user?.id || suggerimentiAI.isFetching}
                     onClick={() => { if (fasiAiRichieste) void suggerimentiAI.refetch(); else setRichiestaFasiAI({ contesto: contestoFasiAI, richiesta: true }); }}>
@@ -973,13 +973,13 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
               )}
 
               {passoAttivo === "acquisti" && (
-                disponibilita.isError ? <div role="alert" className="rounded-md border border-amber-200 p-3 text-xs">
+                disponibilita.isError ? <div role="alert" className="rounded-md border border-orange-200 p-3 text-xs">
                   <p>{tr("Non riesco a verificare magazzino e ordini. Il fabbisogno netto non è disponibile.")}</p>
                   <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => disponibilita.refetch()}>{tr("Riprova la verifica")}</Button>
                 </div> : !disponibilita.data ? <p role="status">{tr("Verifico giacenze disponibili, ordini e date delle fasi…")}</p> :
                   <>
                     {variazioni.length > 0 && (
-                      <section aria-label={tr("Cambiato rispetto agli articoli confermati")} className="mb-2 rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+                      <section aria-label={tr("Cambiato rispetto agli articoli confermati")} className="mb-2 rounded-md border border-orange-200 bg-card px-3 py-2 text-xs">
                         <p className="font-semibold">{tr(variazioni.length === 1 ? "Il computo è cambiato su {n} articolo già confermato: restano come li hai confermati, decidi tu se correggerli." : "Il computo è cambiato su {n} articoli già confermati: restano come li hai confermati, decidi tu se correggerli.", { n: variazioni.length })}</p>
                         <ul className="mt-1 max-h-32 space-y-0.5 overflow-auto">
                           {variazioni.map((x) => (
@@ -1012,7 +1012,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                           {proponendo ? tr("L'AI sta proponendo…") : tr("Proponi con l'AI")}
                         </Button>
                       </div>
-                      {datiDaChiedere.length > 0 && <ul aria-label={tr("Dati necessari per i materiali")} className="space-y-1 border-t border-amber-200 bg-amber-50 p-3 text-amber-900">
+                      {datiDaChiedere.length > 0 && <ul aria-label={tr("Dati necessari per i materiali")} className="space-y-1 border-t border-orange-200 p-3">
                         {datiDaChiedere.map(d => <li key={d.voce_id}><strong>{vociComputo.find(v => v.id === d.voce_id)?.descrizione_breve.slice(0, 100) ?? d.voce_id}</strong>: {Array.isArray(d.dati_mancanti) ? d.dati_mancanti.join("; ") : tr("Completa le specifiche della voce")}</li>)}
                       </ul>}
                       {vediSenza && (
@@ -1052,7 +1052,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
               />
 
                   {avvisiAltri.length > 0 && (
-                    <section aria-label={tr("Avvisi")} className="rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
+                    <section aria-label={tr("Avvisi")} className="rounded-md border border-orange-200 bg-card px-3 py-2 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold">{tr("Da guardare ({n})", { n: avvisiAltri.length })}</span>
                       </div>
@@ -1073,7 +1073,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                               <span className="block truncate" title={v.descrizione}>{v.descrizione}</span>
                               <span className="block truncate text-slate-500" title={v.motivo}>{v.motivo}</span>
                             </span>
-                            <span className={cn("shrink-0", v.esito === "da_chiarire" ? "text-amber-800" : v.esito === "materiali" ? "text-emerald-800" : "text-slate-600")}>
+                            <span className={cn("shrink-0", v.esito === "da_chiarire" ? "text-orange-800" : v.esito === "materiali" ? "text-emerald-800" : "text-slate-600")}>
                               {v.nature.map((n) => ETICHETTA_NATURA[n]).join(" + ")}
                             </span>
                           </li>
@@ -1112,7 +1112,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
             </label>
           )}
           </div>
-          {bozzaVoce && <button type="button" className="text-xs font-medium text-amber-800 underline" onClick={() => setPasso("voci")}>{tr("Modifica della voce da salvare o annullare")}</button>}
+          {bozzaVoce && <button type="button" className="text-xs font-medium text-orange-800 underline" onClick={() => setPasso("voci")}>{tr("Modifica della voce da salvare o annullare")}</button>}
           <div style={{ flex: "none" }} className="flex shrink-0 gap-2 max-sm:w-full max-sm:flex-wrap max-sm:justify-end">
             <Button variant="ghost" size="sm" onClick={() => { if (bozzaVoce) { setPasso("voci"); toast.info(tr("Salva o annulla la modifica della voce.")); } else onOpenChange(false); }}>{tr("Chiudi")}</Button>
             {passoDopo && (

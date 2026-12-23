@@ -91,7 +91,7 @@ export function AbbinaPerFornitoreDialog({ companyId, trigger, onAperto }: { com
                         {g.ids.length === 1 ? t("1 fattura") : t("{n} fatture", { n: g.ids.length })} · {formatCurrency(g.totale)}
                         {g.ultima && ` · ${g.prima && g.prima !== g.ultima ? `${formatDateShort(g.prima)} – ` : ""}${formatDateShort(g.ultima)}`}
                       </p>
-                      {g.omonimi && !scelto && <p className="text-xs text-amber-700 dark:text-amber-400">{t("Più fornitori con questo nome: scegli tu quale.")}</p>}
+                      {g.omonimi && !scelto && <p className="text-xs text-orange-800 dark:text-orange-300">{t("Più fornitori con questo nome: scegli tu quale.")}</p>}
                     </div>
                     <div className="col-start-2 min-w-0 sm:col-start-auto">
                       {cerca ? (

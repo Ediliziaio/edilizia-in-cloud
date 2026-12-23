@@ -58,10 +58,10 @@ export function RigheDaAbbinareCard() {
   const totRighe = lista.reduce((s, c) => s + c.righe.length, 0);
 
   return (
-    <details className="group rounded-xl border border-amber-200 bg-amber-50/70 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+    <details className="group rounded-xl border border-orange-200 bg-card">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium">
-        <PackageSearch className="h-4 w-4 text-amber-600" aria-hidden="true" />{t("Righe di bolla da sistemare")}
-        <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{totRighe}</span>
+        <PackageSearch className="h-4 w-4 text-orange-600" aria-hidden="true" />{t("Righe di bolla da sistemare")}
+        <span className="ml-auto rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-800">{totRighe}</span>
         <span className="text-xs underline underline-offset-2 group-open:hidden">{t("Mostra dettagli")}</span>
         <span className="hidden text-xs underline underline-offset-2 group-open:inline">{t("Nascondi")}</span>
       </summary>
@@ -84,7 +84,7 @@ export function RigheDaAbbinareCard() {
             <ul className="space-y-0.5 text-muted-foreground">
               {c.righe.map((r, i) => (
                 <li key={i}>
-                  {r.descrizione || t("Articolo senza descrizione")}{r.codice ? ` (${t("cod. {codice}", { codice: String(r.codice ?? "") })})` : ""} · {r.quantita} · <span className="text-amber-800">{r.motivo}</span>
+                  {r.descrizione || t("Articolo senza descrizione")}{r.codice ? ` (${t("cod. {codice}", { codice: String(r.codice ?? "") })})` : ""} · {r.quantita} · <span className="text-orange-800">{r.motivo}</span>
                 </li>
               ))}
             </ul>

@@ -34,7 +34,7 @@ export function StockItemOverview({ item, supplierName, sectionName, warehouseNa
   const numeri: Array<{ label: string; value: string; unita?: boolean; tono?: string }> = [
     { label: "Giacenza fisica", value: quantity(item.quantity), unita: true },
     { label: "Impegnato", value: quantity(item.quantity_reserved ?? 0), unita: true },
-    { label: "Disponibile", value: quantity(disponibile), unita: true, tono: sottoScorta ? "text-amber-700" : disponibile > 0 ? "text-emerald-700" : undefined },
+    { label: "Disponibile", value: quantity(disponibile), unita: true, tono: sottoScorta ? "text-orange-800" : disponibile > 0 ? "text-emerald-700" : undefined },
     { label: "In arrivo", value: arriviUnavailable ? "—" : quantity(arrivo), unita: !arriviUnavailable },
     { label: "Scorta minima", value: item.min_stock_level ? quantity(item.min_stock_level) : "—", unita: !!item.min_stock_level },
   ];

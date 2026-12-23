@@ -195,7 +195,7 @@ export function OdaAccountingCard({
     {pagamentiAperti && <OdaPaymentsDialog odaId={odaId} spese={spese} onClose={() => setPagamentiAperti(false)} />}
     <QuoteCard title={t("Contabilità")} icon={<Wallet className="h-4 w-4" />}>
       <div className="space-y-2.5 text-sm">
-        {data?.daVerificare && <div role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        {data?.daVerificare && <div role="status" className="rounded-md border border-orange-200 bg-card p-3 text-xs">
           {data.documentiDaVerificare.some(d => d.iva) && <p>{t("La quota IVA di una fattura non è determinabile dai dati disponibili. Apri il documento e controlla aliquote e ripartizione tra ordini.")}</p>}
           {data.documentiDaVerificare.some(d => d.rettifica) && <p>{t("La valorizzazione o le quantità di una ricezione richiedono verifica. Apri la fattura e controlla il collegamento al DDT e le quantità.")}</p>}
           <ul className="mt-2 space-y-1">
@@ -211,7 +211,7 @@ export function OdaAccountingCard({
         <div className="flex items-start justify-between gap-3">
           <span className="text-slate-500">{t("Costo registrato")}</span>
           {data?.daVerificare ? (
-            <span className="text-right text-amber-700 text-xs">{t("Da verificare")}</span>
+            <span className="text-right text-orange-800 text-xs">{t("Da verificare")}</span>
           ) : costi.length > 0 ? (
             <button type="button" onClick={()=>setPagamentiAperti(true)} className="text-right group">
               <span className="font-semibold text-slate-900 group-hover:text-orange-600 inline-flex items-center gap-1">
@@ -234,7 +234,7 @@ export function OdaAccountingCard({
         <div className="flex items-start justify-between gap-3">
           <span className="text-slate-500">{t("Fatturato IVA compresa")}</span>
           {data?.daVerificare ? (
-            <span className="text-right text-amber-700 text-xs">{t("Da verificare")}</span>
+            <span className="text-right text-orange-800 text-xs">{t("Da verificare")}</span>
           ) : fatture.length > 0 ? (
             <button type="button" disabled={!costi.length} onClick={()=>setPagamentiAperti(true)} className="text-right group">
               <span className="font-semibold text-slate-900 group-hover:text-orange-600 inline-flex items-center gap-1">
@@ -296,8 +296,8 @@ export function OdaAccountingCard({
         )}
 
         {!data?.daVerificare && conto.stato === "eccede" && (
-          <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-800">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 mt-0.5" />
+          <div className="flex gap-2 rounded-md border border-orange-200 bg-card px-2.5 py-2 text-xs">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-orange-600 mt-0.5" />
             <span>
               {t("Fatturati")} <strong>{formatCurrency(conto.eccedenza)}</strong> {t("in più dell'ordine ({totale}), IVA compresa.", { totale: formatCurrency(totaleOrdine) })}{quantita.completa ? t(" Le quantità sono complete: controlla prezzi ed eventuali spese aggiuntive.") : t(" Controlla prezzi e quantità separatamente.")}
             </span>

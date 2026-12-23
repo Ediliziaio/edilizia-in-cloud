@@ -61,16 +61,16 @@ export function MovementReviewDialog({ open, operation, warehouse, counterpart, 
               {[["Giacenza", balance.quantity, nextQuantity], ["Impegnato", balance.reserved, nextReserved], ["Disponibile", balance.quantity - balance.reserved, nextQuantity - nextReserved]].map(([label, before, after]) => <div key={label}><dt className="text-muted-foreground">{t(String(label))}</dt><dd className="mt-1 break-words font-medium tabular-nums">{fmt(Number(before))} → {fmt(Number(after))}</dd></div>)}
             </dl>;
           })()}
-          {entry.ambiguous && <p className="text-xs font-medium text-amber-700">{t("Associazione da verificare")}</p>}
+          {entry.ambiguous && <p className="text-xs font-medium text-orange-800">{t("Associazione da verificare")}</p>}
           {entry.trackingMode === "serialized" && <p className="break-words text-xs text-muted-foreground">{t("Seriali ({n}): {elenco}", { n: entry.serialNumbers.length, elenco: entry.serialNumbers.join(", ") || t("Da inserire") })}</p>}
         </li>)}
       </ul>
       {additionalSummary}
       {balancesLoading && <p role="status" className="text-xs text-muted-foreground">{t("Aggiornamento delle quantità…")}</p>}
-      {balancesUnavailable && <p className="text-xs text-amber-800">{t("Anteprima dei saldi non disponibile. Le quantità verranno comunque verificate alla conferma.")}</p>}
+      {balancesUnavailable && <p className="text-xs text-orange-800">{t("Anteprima dei saldi non disponibile. Le quantità verranno comunque verificate alla conferma.")}</p>}
       {balances && balances.length > 0 && <p className="text-xs text-muted-foreground">{t("Saldi previsti, con quantità nell’unità indicata per ciascun articolo. Eventuali movimenti contemporanei vengono ricontrollati alla conferma.")}</p>}
       <p className="text-xs text-muted-foreground">{incoming ? t("La conferma aumenta la giacenza. Le foto vengono inviate separatamente; il file DDT viene archiviato solo nelle commesse collegate. Non viene creato un altro ordine fornitore.") : t("La conferma scarica la merce. Il DDT rimane un passaggio separato, proposto dopo la registrazione.")}</p>
-      {ambiguous && <label className="flex items-center gap-2 rounded-lg border border-amber-200 p-3 text-sm"><Checkbox checked={verified} onCheckedChange={(value) => setVerified(value === true)} />{t("Ho verificato le associazioni segnalate")}</label>}
+      {ambiguous && <label className="flex items-center gap-2 rounded-lg border border-orange-200 p-3 text-sm"><Checkbox checked={verified} onCheckedChange={(value) => setVerified(value === true)} />{t("Ho verificato le associazioni segnalate")}</label>}
       {(blocked || error) && <Alert variant="destructive"><AlertDescription>{blocked || error}</AlertDescription></Alert>}
       <DialogFooter><Button variant="outline" className="h-9" onClick={onBack} disabled={pending || !!onRecover}><ArrowLeft className="mr-2 h-4 w-4" />{t("Modifica dati")}</Button>{onRecover && <Button variant="outline" onClick={onRecover} disabled={pending}>{t("Verifica esito della richiesta")}</Button>}<Button className={cn(BOTTONE_NUOVO, "h-9 text-sm")} onClick={onConfirm} disabled={pending || !!blocked || entries.length === 0 || (ambiguous && !verified)}>{pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PackageCheck className="mr-2 h-4 w-4" />}{incoming ? t("Conferma carico") : t("Conferma prelievo")}</Button></DialogFooter>
     </DialogContent>

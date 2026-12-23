@@ -379,7 +379,7 @@ function TavoleCommessa({ orderId, open, onOpenChange, onGenera }: PropsTavole) 
                 </thead>
                 <tbody className="divide-y">
                   {conteggiTavola.map((c) => (
-                    <tr key={c.id} className={c.confermato ? "" : "bg-amber-50/40"}>
+                    <tr key={c.id} className={c.confermato ? "" : ""}>
                       <td className="px-2 py-1"><strong>{c.simbolo}</strong>{c.descrizione_legenda && c.descrizione_legenda !== c.simbolo ? <span className="text-slate-500"> · {c.descrizione_legenda}</span> : null}{vista === "cad" && c.documento_nome ? <span className="block text-[10px] text-slate-400">{c.documento_nome}</span> : null}</td>
                       <td className="px-2 py-1">{c.locale ?? "—"}</td>
                       <td className="px-2 py-1 text-right">

@@ -114,7 +114,7 @@ export function DestinazioniRigaOdaDialog({
             }])}>
             <Plus className="mr-1.5 h-4 w-4" /> {t("Aggiungi destinazione")}
           </Button>
-          <span className={quote.length && !valido ? "text-amber-800" : "text-muted-foreground"} aria-live="polite">
+          <span className={quote.length && !valido ? "text-orange-800" : "text-muted-foreground"} aria-live="polite">
             {quote.length ? t("{assegnati} di {totale} assegnati", { assegnati: formato.format(totaleQuote / 1000), totale: formato.format(totale / 1000) }) : t("Usa la destinazione dell’ordine")}
           </span>
         </div>

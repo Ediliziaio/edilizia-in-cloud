@@ -120,7 +120,7 @@ export function PreparazioneForniture({ sceltaFase, forniture, onFornitureChange
             <Button type="button" variant="outline" onClick={() => { try { const nuove = ripartisciPreparazione(gruppo,s.totale,s.ivato,s.criterio,crypto.randomUUID()); onChange(righe.map(r => nuove.find(n => n.chiave === r.chiave) ?? r)); setErrore(null); } catch(e) { setErrore((e as Error).message); } }}>{t("Ripartisci totale")}</Button>
           </div>
           <p className="text-xs text-muted-foreground">{t("La ripartizione valorizza le righe una sola volta. Le misure e le quantità restano quelle preparate.")}</p>
-          <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-sm"><span>{t("Netto {importo}", { importo: formatCurrency(totali.netto) })}</span><span>{t("IVA {importo}", { importo: formatCurrency(totali.iva) })}</span><strong>{t("Totale {importo}", { importo: formatCurrency(totali.lordo) })}</strong>{totali.mancanti>0 && <span className="text-amber-800">{t(totali.mancanti === 1 ? "{n} prezzo da definire" : "{n} prezzi da definire", { n: totali.mancanti })}</span>}</div>
+          <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-sm"><span>{t("Netto {importo}", { importo: formatCurrency(totali.netto) })}</span><span>{t("IVA {importo}", { importo: formatCurrency(totali.iva) })}</span><strong>{t("Totale {importo}", { importo: formatCurrency(totali.lordo) })}</strong>{totali.mancanti>0 && <span className="text-orange-800">{t(totali.mancanti === 1 ? "{n} prezzo da definire" : "{n} prezzi da definire", { n: totali.mancanti })}</span>}</div>
         </div>}
       </section>;
     })}

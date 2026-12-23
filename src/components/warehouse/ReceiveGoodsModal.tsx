@@ -222,7 +222,7 @@ export function ReceiveGoodsModal({
       >
         <DialogContent className="sm:max-w-xl max-h-[92vh] flex flex-col gap-0 p-0 overflow-hidden">
           {/* ── Header ───────────────────────────────── */}
-          <DialogHeader className="px-5 pt-5 pb-3 border-b bg-gradient-to-br from-primary/5 to-transparent shrink-0">
+          <DialogHeader className="px-5 pt-5 pb-3 border-b shrink-0">
             <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
               <div className="rounded-full bg-primary/10 p-1.5">
                 <PackageOpen className="h-4 w-4 text-primary" />
@@ -361,7 +361,7 @@ export function ReceiveGoodsModal({
                   </SelectItem>
                   <SelectItem value="partial">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
+                      <span className="inline-block h-2 w-2 rounded-full bg-orange-500" />
                       {t("Consegna parziale")}
                     </span>
                   </SelectItem>

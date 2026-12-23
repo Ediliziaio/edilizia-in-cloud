@@ -988,7 +988,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             {manualSectionOpen && (
               <div className="px-3 pb-3 border-t border-muted-foreground/10 pt-3">
                 {!canProceedToScan ? (
-                  <p className="text-[11px] text-amber-600">
+                  <p className="text-[11px] text-orange-800">
                     {t("Scegli prima il magazzino qui sopra.")}
                   </p>
                 ) : (
@@ -1125,7 +1125,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
               )}
             </div>
             {receiveMode === "ddt" && !ddtFile && (
-              <Alert className="border-amber-200 bg-amber-50/70 text-amber-900">
+              <Alert className="border-orange-200 bg-card">
                 <Info className="h-4 w-4" />
                 <AlertDescription className="text-xs">
                   {t("Hai scelto “Carica DDT”: allega il DDT prima di continuare, poi registrerai i prodotti ricevuti.")}
@@ -1319,7 +1319,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                   {t("Carica seriali e prosegui")}
                 </Button>
                 {!canProceedToScan && (
-                  <p className="text-[10px] text-amber-600">{t("Scegli prima il magazzino qui sopra.")}</p>
+                  <p className="text-[10px] text-orange-800">{t("Scegli prima il magazzino qui sopra.")}</p>
                 )}
               </div>
             )}

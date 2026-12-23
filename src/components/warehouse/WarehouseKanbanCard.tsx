@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-import { getDaysUntilPosa, isItemUrgent, isItemCritical, isItemOverdue, getUrgencyLabel, STATUS_CONFIG, clienteDellaMerce } from "@/types/warehouse";
+import { getDaysUntilPosa, isItemUrgent, isItemCritical, isItemOverdue, getUrgencyLabel, clienteDellaMerce } from "@/types/warehouse";
 import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import type { WarehouseItem } from "@/types/warehouse";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -39,24 +39,14 @@ export default function WarehouseKanbanCard({ item, supplierName, onSelect, isSe
     ? format(new Date(expectedDate), "d MMM", { locale: dateFnsCampo() })
     : null;
 
-  const config = STATUS_CONFIG[item.status] ?? STATUS_CONFIG.da_ordinare;
-
   return (
     <Card
       ref={setNodeRef}
       onClick={() => onSelect?.(item)}
       className={cn(
-        "cursor-pointer border-l-4 transition-all hover:border-primary/40 hover:bg-slate-50 hover:shadow-sm",
+        "cursor-pointer transition-colors hover:border-primary/40 hover:bg-slate-50",
         isDragging && "opacity-50 shadow-lg rotate-1",
         isSelected && "ring-2 ring-primary bg-primary/5",
-        isCritical && "border-l-destructive",
-        isUrgent && !isCritical && "border-l-amber-500",
-        !isUrgent && !isCritical && config.color === "text-amber-600" && "border-l-amber-400",
-        !isUrgent && !isCritical && config.color === "text-blue-600" && "border-l-blue-400",
-        !isUrgent && !isCritical && config.color === "text-indigo-600" && "border-l-indigo-400",
-        !isUrgent && !isCritical && config.color === "text-green-600" && "border-l-green-400",
-        !isUrgent && !isCritical && config.color === "text-purple-600" && "border-l-purple-400",
-        !isUrgent && !isCritical && config.color === "text-muted-foreground" && "border-l-muted-foreground/40",
       )}
     >
       <CardContent className="space-y-2 p-2.5">
@@ -90,14 +80,14 @@ export default function WarehouseKanbanCard({ item, supplierName, onSelect, isSe
                   variant={overdue || isCritical ? "destructive" : "default"}
                   className={cn(
                     "shrink-0 px-1.5 py-0 text-[10px]",
-                    !isCritical && !overdue && "bg-amber-500 text-white hover:bg-amber-600"
+                    !isCritical && !overdue && "bg-orange-500 text-white hover:bg-orange-600"
                   )}
                 >
                   {overdue ? t("{valore}g ritardo", { valore: Math.abs(daysUntil) }) : getUrgencyLabel(daysUntil)}
                 </Badge>
               )}
               {item.notes && (
-                <Badge variant="outline" className="gap-1 px-1.5 py-0 text-[10px] text-amber-700">
+                <Badge variant="outline" className="gap-1 px-1.5 py-0 text-[10px] text-muted-foreground">
                   <StickyNote className="h-3 w-3" aria-hidden="true" />
                   {t("note")}
                 </Badge>

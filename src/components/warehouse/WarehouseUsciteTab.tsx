@@ -24,7 +24,7 @@ import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/Ba
 type Filtro = "tutte" | "senza_ddt" | "con_ddt";
 
 const STATO_BADGE: Record<UscitaRow["stato"], { label: string; variant: "default" | "secondary" | "outline"; colore: string }> = {
-  registrata: { label: "Registrata", variant: "outline", colore: "border-amber-200 bg-amber-50 text-amber-800" },
+  registrata: { label: "Registrata", variant: "outline", colore: "border-orange-200 bg-orange-50 text-orange-800" },
   ddt_creato: { label: "DDT creato", variant: "outline", colore: "border-emerald-200 bg-emerald-50 text-emerald-700" },
   annullata: { label: "Annullata", variant: "outline", colore: "border-slate-200 bg-slate-50 text-slate-500" },
 };

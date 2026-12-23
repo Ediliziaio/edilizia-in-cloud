@@ -65,8 +65,8 @@ export const STATUS_CONFIG: Record<OrderItemStatus, {
 }> = {
   da_ordinare: {
     label: "Da ordinare",
-    color: "text-amber-600",
-    bgColor: "bg-amber-50/50 dark:bg-amber-950/20",
+    color: "text-orange-700",
+    bgColor: "bg-orange-50/50 dark:bg-orange-950/20",
     icon: ShoppingCart,
   },
   ordinato: {
@@ -90,8 +90,8 @@ export const STATUS_CONFIG: Record<OrderItemStatus, {
   in_cantiere: {label:"In cantiere",color:"text-teal-700",bgColor:"bg-teal-50/50 dark:bg-teal-950/20",icon:CheckCircle2},
   prenotato: {
     label: "Prenotato",
-    color: "text-purple-600",
-    bgColor: "bg-purple-50/50 dark:bg-purple-950/20",
+    color: "text-sky-700",
+    bgColor: "bg-sky-50/50 dark:bg-sky-950/20",
     icon: Package,
   },
   installato: {

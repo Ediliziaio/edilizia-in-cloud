@@ -440,9 +440,9 @@ export function OdaArrivoMerceSheet({
   const azione = inLettura || daRicevere.length === 0 ? null : soloBolla ? azioneBolla : azioneRegistra;
   const corpo = (
     <>
-        {richiestaPendente && <div role="alert" className="mt-3 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm"><p>{t("Una ricezione precedente non ha un esito confermato. Riprendi la stessa richiesta per verificare senza registrarla due volte.")}</p><Button type="button" variant="outline" disabled={riprendi.isPending || !permissions.canEditWarehouse || permissions.solaLettura} onClick={() => riprendi.mutate()}>{t("Verifica la ricezione precedente")}</Button></div>}
+        {richiestaPendente && <div role="alert" className="mt-3 space-y-2 rounded-lg border border-orange-200 bg-card p-3 text-sm"><p>{t("Una ricezione precedente non ha un esito confermato. Riprendi la stessa richiesta per verificare senza registrarla due volte.")}</p><Button type="button" variant="outline" disabled={riprendi.isPending || !permissions.canEditWarehouse || permissions.solaLettura} onClick={() => riprendi.mutate()}>{t("Verifica la ricezione precedente")}</Button></div>}
         {elencoSuMisura.isError && (
-          <p role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
+          <p role="alert" className="mt-3 rounded-lg border border-orange-200 bg-card p-3 text-sm">
             {t("Non riesco a leggere quali posizioni sono su misura: quelle si spuntano una per una, non da qui.")}{" "}
             <button type="button" className="font-medium underline" onClick={() => void elencoSuMisura.refetch()}>{t("Riprova")}</button>
           </p>
@@ -497,7 +497,7 @@ export function OdaArrivoMerceSheet({
               <p className="text-sm font-semibold text-slate-900">{t("Ricezione senza DDT")}</p>
               <p className="text-xs text-muted-foreground">{t("Usa questo modulo se la merce arriva senza bolla. Registra solo articoli già collegati all’ordine nel magazzino selezionato; per consegne in cantiere o articoli con matricola usa il relativo percorso dedicato.")}</p>
             </div>
-            {numeroBolla.trim() && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">{t("Per registrare una bolla usa Documenti in ingresso. Questo pannello registra solo ricezioni senza DDT.")}</p>}
+            {numeroBolla.trim() && <p role="alert" className="rounded-lg border border-orange-200 bg-card p-3 text-sm">{t("Per registrare una bolla usa Documenti in ingresso. Questo pannello registra solo ricezioni senza DDT.")}</p>}
             {inline && suMisura.size > 0 && <h3 className="text-sm font-semibold">{t("Gli altri articoli")}</h3>}
             <div className="flex flex-wrap items-center gap-2">
               {mancaQualcosa && <Button size="sm" variant="outline" onClick={tuttoArrivato}>

@@ -38,9 +38,9 @@ export function TabellaAbaco({ righe }: { righe: PosizioneAbaco[] }) {
         <tbody>{visibili.map(r => <tr key={r.id} className="border-t align-top" data-posizione-abaco={r.id}>
           <td className="p-2 tabular-nums">{r.numero_voce}/{r.ordine_misura + 1}</td><td className="max-w-48 p-2">{r.tipologia}</td>
           <td className="p-2">{r.ubicazione || t("Ubicazione da definire")}<p className="text-muted-foreground">{r.prospetto}</p></td>
-          <td className="p-2 tabular-nums">{r.pezzi === null ? t("Da confermare") : num(r.pezzi)}{r.pezzi_ipotizzati != null && <p className="text-amber-800">{t("Ipotesi: {n}", { n: r.pezzi_ipotizzati })}</p>}{r.fonte_pezzi !== "misure" && <p className="text-amber-800">{t("Da contabilizzazione")}</p>}</td>
+          <td className="p-2 tabular-nums">{r.pezzi === null ? t("Da confermare") : num(r.pezzi)}{r.pezzi_ipotizzati != null && <p className="text-orange-800">{t("Ipotesi: {n}", { n: r.pezzi_ipotizzati })}</p>}{r.fonte_pezzi !== "misure" && <p className="text-orange-800">{t("Da contabilizzazione")}</p>}</td>
           <td className="p-2 tabular-nums">{r.larghezza_m && r.altezza_m ? `${num(r.larghezza_m)} × ${num(r.altezza_m)}` : t("Da rilevare")}</td>
-          <td className="p-2 tabular-nums">{num(r.superficie_contabile_mq)}{r.minimo_fatturabile && <p className="text-amber-800">{t("Minimo fatturabile")}</p>}</td>
+          <td className="p-2 tabular-nums">{num(r.superficie_contabile_mq)}{r.minimo_fatturabile && <p className="text-orange-800">{t("Minimo fatturabile")}</p>}</td>
           <td className="max-w-64 p-2 text-muted-foreground">{r.avvisi.join(" ")}</td>
         </tr>)}</tbody>
       </table>

@@ -210,22 +210,22 @@ export function DaDoveViene({ orderId, open, onOpenChange, puoModificare, vedeCo
               <div className="space-y-4">
                 {/* Gli avvisi, in testa: è quello che non si deve fatturare a occhi chiusi. */}
                 {(avvisi.senzaPrezzo > 0 || avvisi.senzaCosto > 0 || avvisi.aMano > 0) && (
-                  <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
-                    <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-900">
+                  <div className="space-y-1.5 rounded-lg border border-orange-200 bg-card p-3">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-orange-800">
                       <AlertTriangle className="h-3.5 w-3.5" /> {tr("Da controllare prima di fatturare")}
                     </p>
                     {avvisi.senzaPrezzo > 0 && (
-                      <p className="text-xs text-amber-900">
+                      <p className="text-xs text-orange-800">
                         {tr("{n} voci con prezzo a zero o a 1,00: quasi sempre vuol dire che il prezzo non è stato inserito.", { n: avvisi.senzaPrezzo })}
                       </p>
                     )}
                     {avvisi.senzaCosto > 0 && (
-                      <p className="text-xs text-amber-900">
+                      <p className="text-xs text-orange-800">
                         {tr("{n} voci senza costo: il margine resta vuoto, non pari all'incasso.", { n: avvisi.senzaCosto })}
                       </p>
                     )}
                     {avvisi.aMano > 0 && (
-                      <p className="text-xs text-amber-900">
+                      <p className="text-xs text-orange-800">
                         {tr("{n} voci con un prezzo diverso da quello del listino.", { n: avvisi.aMano })}
                       </p>
                     )}
@@ -298,7 +298,7 @@ export function DaDoveViene({ orderId, open, onOpenChange, puoModificare, vedeCo
                                   </p>
                                   {/* Il confronto col listino: non un calcolo, quello che c'è scritto. */}
                                   {scostaDalListino(v) && (
-                                    <p className="text-xs text-amber-800">
+                                    <p className="text-xs text-orange-800">
                                       {tr("Listino {proposto}, applicato {applicato}", {
                                         proposto: euro(v.vendita_proposta!, true),
                                         applicato: euro(v.vendita_unitaria!, true),
@@ -323,7 +323,7 @@ export function DaDoveViene({ orderId, open, onOpenChange, puoModificare, vedeCo
                                     )}
                                     {v.rendicontata
                                       ? <Badge variant="outline" className="border-emerald-300 text-[10px] text-emerald-700">{tr("rendicontata")}</Badge>
-                                      : <Badge variant="outline" className="border-amber-300 text-[10px] text-amber-800">{tr("da rendicontare")}</Badge>}
+                                      : <Badge variant="outline" className="border-orange-200 text-[10px] text-orange-800">{tr("da rendicontare")}</Badge>}
                                   </div>
                                 </div>
                                 {puoModificare && (
@@ -422,7 +422,7 @@ export function DaDoveViene({ orderId, open, onOpenChange, puoModificare, vedeCo
                 </div>
               )}
               {correggi.rendicontata && (
-                <p className="text-[11px] text-amber-700">
+                <p className="text-[11px] text-orange-800">
                   {tr("La riga di rendiconto di questa voce si riscrive col prezzo nuovo.")}
                 </p>
               )}

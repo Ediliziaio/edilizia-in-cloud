@@ -264,7 +264,7 @@ export function PurchaseOrderItemRow({
             onSave={onUpdate} onClose={() => setDestinazioniAperte(false)} />
         )}
         {item.ripartito && (
-          <span className="ml-2 inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800" title={tr("Prezzo ricavato da un'offerta a corpo, ripartita sui mq delle posizioni")}>
+          <span className="ml-2 inline-block rounded bg-orange-50 px-1.5 py-0.5 text-[11px] font-medium text-orange-800" title={tr("Prezzo ricavato da un'offerta a corpo, ripartita sui mq delle posizioni")}>
             {tr("Ripartito")}
           </span>
         )}
@@ -361,13 +361,13 @@ export function PurchaseOrderItemRow({
                 </button>
               )}
             {prezzoListino !== null && daListino?.scadutoIl && (
-              <span className="mt-0.5 block text-[11px] text-amber-700">
+              <span className="mt-0.5 block text-[11px] text-orange-800">
                 {tr("Listino scaduto il {data}: controlla il prezzo col fornitore.", { data: giornoItaliano(daListino.scadutoIl) })}
               </span>
             )}
           </div>
         ) : item.price_pending ? (
-          <span className="text-xs text-amber-700">{tr("Da confermare")}</span>
+          <span className="text-xs text-orange-800">{tr("Da confermare")}</span>
         ) : (
           formatCurrency(item.unit_price)
         )}
@@ -427,7 +427,7 @@ export function PurchaseOrderItemRow({
       </td>
       <td className={cn("whitespace-nowrap p-2 text-right font-medium", !isEditable && "sm:pr-6")}>
         {prezzoInAttesa ? (
-          <span className="text-xs text-amber-700">{tr("Da confermare")}</span>
+          <span className="text-xs text-orange-800">{tr("Da confermare")}</span>
         ) : totaleMostrato == null || !Number.isFinite(totaleMostrato) ? (
           "—"
         ) : (

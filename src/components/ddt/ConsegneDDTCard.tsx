@@ -560,7 +560,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
   ].filter((x): x is string => !!x);
   return (
     <Card>
-      {(pendente || erroreArchivio) && <div role="alert" className="m-4 space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+      {(pendente || erroreArchivio) && <div role="alert" className="m-4 space-y-2 rounded-md border border-orange-200 bg-card p-3 text-sm">
         <p>{erroreArchivio ? t("Non riesco a leggere la conferma precedente. Verifica la consegna prima di procedere.") : t("Una conferma precedente potrebbe essere stata registrata. Verifica il suo esito prima di registrare altre quantità.")}</p>
         {pendente && <Button type="button" size="sm" variant="outline" disabled={!puoConfermare || riprendi.isPending || salva.isPending} onClick={() => riprendi.mutate()}>{t("Verifica conferma precedente")}</Button>}
       </div>}
@@ -607,28 +607,28 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
           </p>
         )}
         {commessaNelCestino && aperte.length > 0 && (
-          <p role="status" className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">
+          <p role="status" className="text-xs font-medium text-orange-800">
             {t("La commessa della bolla ({codice}) è nel cestino: ripristinala, oppure scegli un'altra commessa per ogni riga.", { codice: ddt.orders?.order_code ?? "" })}
           </p>
         )}
         {catalogo.isSuccess && daScegliere > 0 && (
-          <p className="text-xs text-amber-700">{t("{n} da scegliere a mano: il motivo è sulla riga.", { n: daScegliere })}</p>
+          <p className="text-xs text-orange-800">{t("{n} da scegliere a mano: il motivo è sulla riga.", { n: daScegliere })}</p>
         )}
         {proposta && selezione.size > 0 && (
           <p className="text-xs">
             {pezziProposta.length > 0 && t("Proposta: {elenco}.", { elenco: pezziProposta.join(", ") })}
             {proposta.daGuardare > 0 && (
-              <span className="text-amber-700">
+              <span className="text-orange-800">
                 {" "}{t("{n} da guardare: l’unità non coincide con l’articolo trovato.", { n: proposta.daGuardare })}
               </span>
             )}
             {proposta.simili > 0 && (
-              <span className="text-amber-700">
+              <span className="text-orange-800">
                 {" "}{t("{n} con un articolo dal nome quasi uguale: scegli tu se è lo stesso.", { n: proposta.simili })}
               </span>
             )}
             {proposta.ripetute > 0 && (
-              <span className="text-amber-700">
+              <span className="text-orange-800">
                 {" "}{t(proposta.ripetute === 1 ? "1 uguale a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi»." : "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».", { n: proposta.ripetute })}
               </span>
             )}
@@ -949,7 +949,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                     <span className="block text-muted-foreground">{t("Se non è merce scegli «Servizio / noleggio»: sull’ordine resta da ricevere.")}</span>
                                   )}
                                   {simile && (
-                                    <span className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-2 py-1 text-amber-900">
+                                    <span className="flex flex-wrap items-center gap-x-2 text-orange-800">
                                       {t("C'è già «{nome}» ({um}): è lo stesso materiale?", { nome: simile.name, um: simile.unita_misura ?? "" })}
                                       <button
                                         type="button"
@@ -986,7 +986,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                   </Button>
                                 );})}
                                 {(residuiDestinazione?.da_verificare || !!residuiDestinazione?.fuori_piano) && (
-                                  <p className="basis-full text-amber-800 dark:text-amber-300">
+                                  <p className="basis-full text-orange-800 dark:text-orange-300">
                                     {residuiDestinazione.non_attribuita > 0
                                       ? `${t("{non_attribuita} ricevuti con destinazione da attribuire.", { non_attribuita: String(numero(residuiDestinazione.non_attribuita) ?? "") })} `
                                       : residuiDestinazione.da_verificare ? `${t("Verifica le quantità registrate.")} ` : ""}

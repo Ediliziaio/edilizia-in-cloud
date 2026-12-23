@@ -40,8 +40,8 @@ export const DDT_STATO_META: Record<DDTStato, StatoMeta> = {
     label: "Parziale",
     icon: Package,
     className:
-      "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900",
-    dotColor: "bg-amber-500",
+      "bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-500/40",
+    dotColor: "bg-orange-500",
   },
   ricevuto: {
     label: "Da verificare",

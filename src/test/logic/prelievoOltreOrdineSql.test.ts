@@ -1,4 +1,4 @@
-// Migrazione 20300117090200 su un Postgres vero (PGlite), con il pezzo di formula vero della vista del
+// Migrazione 20300125090200 su un Postgres vero (PGlite), con il pezzo di formula vero della vista del
 // margine: la merce dell'ordine uscita sulla sua riga non copre anche un altro prelievo. Ogni caso si
 // prova tre volte nel database (vista e due funzioni) e una nell'app: i numeri devono essere gli stessi.
 import { PGlite } from "@electric-sql/pglite";
@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { economiaFasi, type MovimentoMagazzino, type RigaContrattoFase } from "@/lib/orders/economiaFasi";
 
-const MIGRAZIONE = readFileSync("supabase/migrations/20300117090200_prelievo_oltre_l_ordine_si_paga.sql", "utf8");
+const MIGRAZIONE = readFileSync("supabase/migrations/20300125090200_prelievo_oltre_l_ordine_si_paga.sql", "utf8");
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const [COMMESSA, GRES, COLLA, SCHEDA, ALTRA] = [1, 2, 3, 4, 5].map(id);
 let db: PGlite;

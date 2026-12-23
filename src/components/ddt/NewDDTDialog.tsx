@@ -781,14 +781,14 @@ export function NewDDTDialog({
             </div>
           )}
           {bollaGiaRegistrata && senzaNumero ? (
-            <p role="alert" className="col-span-full rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+            <p role="alert" className="col-span-full rounded-md border border-orange-200 px-3 py-2 text-xs">
               {tr("Questo fornitore ha già una bolla senza numero del {data}.", { data: bollaGiaRegistrata.data_ricezione.split("-").reverse().join("/") })}{" "}
               <button type="button" className="font-medium underline" onClick={() => { onOpenChange(false); navigate(`/azienda/ddt/${bollaGiaRegistrata.id}`); }}>{tr("Se è la stessa, aprila")}</button>
               {"; "}
               <button type="button" className="font-medium underline" onClick={() => setNumero(prossimoSenzaNumero)}>{tr("se è un'altra consegna, registrala come {numero}", { numero: prossimoSenzaNumero })}</button>.
             </p>
           ) : bollaGiaRegistrata && (
-            <p role="alert" className="col-span-full rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+            <p role="alert" className="col-span-full rounded-md border border-orange-200 px-3 py-2 text-xs">
               {bollaGiaRegistrata.note?.startsWith("Registrata dalla fattura")
                 ? tr("Questo fornitore ha già la bolla {numero} del {data}, registrata dalla fattura.", { numero: bollaGiaRegistrata.numero_ddt, data: bollaGiaRegistrata.data_ricezione.split("-").reverse().join("/") })
                 : tr("Questo fornitore ha già la bolla {numero} del {data}.", { numero: bollaGiaRegistrata.numero_ddt, data: bollaGiaRegistrata.data_ricezione.split("-").reverse().join("/") })}{" "}
@@ -818,7 +818,7 @@ export function NewDDTDialog({
                 ))}
               </ul>}
             </>}
-            {citati.pendenti.length > 0 && <p role="alert" className="text-xs text-amber-800 dark:text-amber-300">{tr("Ordini da verificare. {pendenti}", { pendenti: citati.pendenti.join(", ") })}</p>}
+            {citati.pendenti.length > 0 && <p role="alert" className="text-xs text-orange-800 dark:text-orange-300">{tr("Ordini da verificare. {pendenti}", { pendenti: citati.pendenti.join(", ") })}</p>}
             {citati.citati && <p className="text-xs text-muted-foreground">{tr("Conferma le quantità in Consegne dopo il salvataggio.")}</p>}
           </div> : (
             <button type="button" className="col-span-full justify-self-start text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => setAltriOrdini(true)}>
@@ -836,7 +836,7 @@ export function NewDDTDialog({
               {tr(righe.length === 1 ? "Letta dall'AI: {n} riga. Controlla e correggi guardando l'originale." : "Letta dall'AI: {n} righe. Controlla e correggi guardando l'originale.", { n: righe.length })}
             </p>
           ) : lettura === "errore" ? (
-            <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+            <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">
               {tr("Lettura non riuscita: scrivi i dati guardando l'originale.")}
             </p>
           ) : daOrdine && righePronte?.length && legate.some(Boolean) ? (
@@ -874,7 +874,7 @@ export function NewDDTDialog({
                         {[c.ordinato, c.ricevuto, c.inBolla].map((q, i) => (
                           <td key={i} className={cn("whitespace-nowrap text-right tabular-nums sm:py-1.5 sm:pl-4", i < 2 && "text-muted-foreground")}>{quantitaConUnita(q, c.unita)}</td>
                         ))}
-                        <td className={cn("whitespace-nowrap text-right tabular-nums sm:py-1.5 sm:pl-4", c.inPiu > 0 && "font-medium text-amber-700 dark:text-amber-300")}>
+                        <td className={cn("whitespace-nowrap text-right tabular-nums sm:py-1.5 sm:pl-4", c.inPiu > 0 && "font-medium text-orange-800 dark:text-orange-300")}>
                           {c.inPiu > 0 ? tr("{quantita} in più", { quantita: quantitaConUnita(c.inPiu, c.unita) }) : quantitaConUnita(c.residuo, c.unita)}
                         </td>
                       </tr>
@@ -885,7 +885,7 @@ export function NewDDTDialog({
                 <p className="text-xs text-muted-foreground">{tr("Di quest'ordine è già arrivato tutto.")}</p>
               )}
               {righeFuoriOrdine.length > 0 && (
-                <p className="mt-2 text-xs text-amber-800 dark:text-amber-300">
+                <p className="mt-2 text-xs text-orange-800 dark:text-orange-300">
                   {tr("Non trovo nell'ordine: {righe}. Lo decidi quando confermi la consegna.", { righe: righeFuoriOrdine.map((r) => r.descrizione.trim()).join(", ") })}
                 </p>
               )}

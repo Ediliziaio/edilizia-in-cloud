@@ -1,10 +1,10 @@
-// Migrazione 20300117090400 su un Postgres vero (PGlite): la regola «Primo materiale arrivato» crea l'attività quando la
+// Migrazione 20300125090400 su un Postgres vero (PGlite): la regola «Primo materiale arrivato» crea l'attività quando la
 // merce arriva con una bolla o su un ordine d'acquisto, non solo quando qualcuno cambia lo stato a mano.
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-const MIGRAZIONE = readFileSync("supabase/migrations/20300117090400_attivita_alla_prima_merce_arrivata.sql", "utf8");
+const MIGRAZIONE = readFileSync("supabase/migrations/20300125090400_attivita_alla_prima_merce_arrivata.sql", "utf8");
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const [AZIENDA, ALTRA, TITOLARE, COMMESSA, CESTINO, ESTRANEA, MATERIALE, LAVORAZIONE, BUTTATO, DEGLI_ALTRI, ORDINE, CHIUSA] = Array.from({ length: 12 }, (_, i) => id(i + 1));
 let db: PGlite;

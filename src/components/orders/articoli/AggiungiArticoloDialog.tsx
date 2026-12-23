@@ -478,7 +478,7 @@ export function AggiungiArticoloDialog({
 
   return <SpazioArticoliDialog open={open} onOpenChange={chiudi} titolo={titolo} larga={!!gruppoDaModificare}
     descrizione={inModifica ? tr("I dati già collegati a ordini e consegne restano conservati.") : tr("Scegli dal listino, usa il magazzino o prepara una nuova fornitura. Per i beni su misura aggiungi le singole posizioni.")}
-    avviso={cambioInAttesa && <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+    avviso={cambioInAttesa && <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-orange-200 px-4 py-3 text-sm">
       <p className="min-w-0 flex-1">{tr("La preparazione contiene modifiche non salvate. Puoi continuare a compilarla oppure scartare il passaggio in corso.")}</p>
       <Button type="button" size="sm" variant="outline" onClick={() => setCambioInAttesa(null)}>{tr("Continua a compilare")}</Button>
       <Button type="button" size="sm" variant="secondary" onClick={() => { const azione = cambioInAttesa; setCambioInAttesa(null); azione(); }}>{tr("Scarta e prosegui")}</Button>
@@ -514,7 +514,7 @@ export function AggiungiArticoloDialog({
                         <span className="min-w-0 flex-1 whitespace-normal break-words">{v.name}{v.sku ? <span className="ml-1 text-[10px] text-muted-foreground">({v.sku})</span> : null}</span>
                         {!v.su_misura && (() => {
                           const aScaffale = giacenzaDi(v.name, v.sku, magazzino);
-                          return aScaffale ? <Badge variant="outline" className="h-5 shrink-0 border-amber-300 px-1.5 text-[10px] text-amber-800">{tr("{n} in magazzino", { n: quantitaConUnita(aScaffale.quantity, aScaffale.unita_misura) })}</Badge> : null;
+                          return aScaffale ? <Badge variant="outline" className="h-5 shrink-0 border-orange-200 px-1.5 text-[10px] text-orange-800">{tr("{n} in magazzino", { n: quantitaConUnita(aScaffale.quantity, aScaffale.unita_misura) })}</Badge> : null;
                         })()}
                         {v.su_misura
                           ? <Badge variant="outline" className="h-5 shrink-0 border-blue-300 px-1.5 text-[10px] text-blue-700">{tr("Su misura")}</Badge>
@@ -587,7 +587,7 @@ export function AggiungiArticoloDialog({
         <h3 className="flex items-center gap-2 text-lg font-semibold"><Warehouse className="h-5 w-5" />{scelta.voce.name}</h3>
         <p className="text-sm text-muted-foreground">{(() => { const d = quantitaLeggibile(disponibile(scelta.voce), scelta.voce.unita_misura || "pz"); return tr("Disponibili {n} {unita}", { n: d.numero, unita: d.unita }); })()}{scelta.voce.warehouse?.name ? ` ${tr("in {magazzino}", { magazzino: scelta.voce.warehouse.name })}` : ""}{canViewCosts && scelta.voce.unit_cost > 0 ? ` · ${tr("{importo} cad.", { importo: formatCurrency(scelta.voce.unit_cost) })}` : ""}</p>
         {stockBloccato || scelta.voce.tracking_mode === "serialized" ? <div className="space-y-2">
-          <p role="alert" className="text-sm text-amber-800">{stockBloccato ?? tr("Questo articolo ha le matricole: si scarica da Magazzino → Uscita merce, scegliendo quali.")}</p>
+          <p role="alert" className="text-sm text-orange-800">{stockBloccato ?? tr("Questo articolo ha le matricole: si scarica da Magazzino → Uscita merce, scegliendo quali.")}</p>
           {onOpenWarehouseExit && <Button type="button" variant="outline" onClick={() => { onOpenChange(false); onOpenWarehouseExit(); }}>{tr("Apri uscita merce per questa commessa")}</Button>}
         </div> : <div className="flex flex-wrap items-end gap-2">
           <div className="w-28 space-y-1"><Label htmlFor="pezzi-magazzino">{tr("Quantità")}</Label><Input id="pezzi-magazzino" ref={campoQuantita} inputMode="decimal" value={pezziMagazzino} onChange={e => setPezziMagazzino(e.target.value)} onKeyDown={e => invio(confermaMagazzino)(e)} /></div>
@@ -597,7 +597,7 @@ export function AggiungiArticoloDialog({
         {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
       </div>}
       {scelta.tipo === "normale" && <div className="space-y-4">
-        {giacenza && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        {giacenza && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-orange-200 bg-card p-3 text-sm">
           <span>{giacenza.warehouse?.name ? tr("Ce l'hai già in magazzino: {n} disponibili in {magazzino}.", { n: quantitaConUnita(disponibile(giacenza), giacenza.unita_misura), magazzino: giacenza.warehouse.name }) : tr("Ce l'hai già in magazzino: {n} disponibili.", { n: quantitaConUnita(disponibile(giacenza), giacenza.unita_misura) })}</span>
           <Button type="button" size="sm" variant="outline" onClick={() => scegliMagazzino(giacenza)}>{tr("Prendi dal magazzino")}</Button>
         </div>}

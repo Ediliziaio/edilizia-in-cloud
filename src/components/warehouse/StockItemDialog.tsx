@@ -267,7 +267,7 @@ function StockItemDialogSession({
               />
               {invalidQuantity && <p role="alert" className="text-xs text-destructive">{t("Inserisci una quantità valida. Per pezzi e matricole usa numeri interi.")}</p>}
               {editingItem && !invalidQuantity && giacenza !== Number(editingItem.quantity) && (
-                <p className="text-[11px] text-amber-700">
+                <p className="text-[11px] text-orange-800">
                   {t("Da {prima} a {dopo}: diventa una rettifica nei movimenti.", { prima: formattaQuantitaMovimento(Number(editingItem.quantity)), dopo: formattaQuantitaMovimento(giacenza) })}
                 </p>
               )}

@@ -7,7 +7,6 @@ import { useReorderPreview, daRiassortire } from "@/hooks/warehouse/useReorderPr
 import { useScopedStorage } from "@/hooks/warehouse/useScopedStorage";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
-  AlertTriangle,
   CheckCircle2,
   ClipboardList,
   MoreHorizontal,
@@ -16,9 +15,7 @@ import {
   Search,
   Trash2,
   Truck,
-  
   ShoppingCart,
-  
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -165,7 +162,7 @@ function giorno(data: string): string {
 }
 
 const STATUS_BADGE_STYLES: Record<PurchaseStatus, string> = {
-  da_ordinare: "border-amber-200 bg-amber-50 text-amber-700",
+  da_ordinare: "border-orange-200 bg-orange-50 text-orange-800",
   ordinato: "border-blue-200 bg-blue-50 text-blue-700",
   in_arrivo: "border-indigo-200 bg-indigo-50 text-indigo-700",
   in_magazzino: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -174,7 +171,7 @@ const STATUS_BADGE_STYLES: Record<PurchaseStatus, string> = {
 const PAYMENT_BADGE_STYLES: Record<PaymentState, string> = {
   paid: "border-emerald-200 bg-emerald-50 text-emerald-700",
   partial: "border-blue-200 bg-blue-50 text-blue-700",
-  unpaid: "border-amber-200 bg-amber-50 text-amber-700",
+  unpaid: "border-orange-200 bg-orange-50 text-orange-800",
   unknown: "border-slate-200 bg-slate-50 text-slate-600",
 };
 
@@ -764,7 +761,7 @@ export default function WarehousePurchaseListTab({
       {manualError && <p role="alert">{t("Dati non disponibili")} <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button></p>}
       {dismissedRowIds.size > 0 && <Button variant="outline" size="sm" onClick={() => setDismissedRowIds(new Set())}>{t("Mostra tutti gli articoli")}</Button>}
       {protocol.isError || candidates.isError ? (
-        <div role="alert" className="rounded-lg border border-amber-300 p-3 text-sm">
+        <div role="alert" className="rounded-lg border border-orange-200 p-3 text-sm">
           {t("Impossibile verificare il fabbisogno.")} <Button size="sm" variant="outline"
             onClick={() => { if (protocol.isError) void protocol.refetch(); else void candidates.refetch(); }}>{t("Riprova")}</Button>
         </div>
@@ -1510,7 +1507,7 @@ export default function WarehousePurchaseListTab({
         <div className="overflow-hidden rounded-lg border bg-background">
           <div
             className={cn(
-              "hidden border-b bg-muted/50 py-2 pl-5 pr-4 text-xs font-medium text-muted-foreground xl:grid xl:items-center xl:gap-3",
+              "hidden border-b bg-muted/50 px-4 py-2 text-xs font-medium text-muted-foreground xl:grid xl:items-center xl:gap-3",
               readOnly ? COLONNE.solaLettura : COLONNE.conAzioni,
             )}
           >
@@ -1550,10 +1547,10 @@ export default function WarehousePurchaseListTab({
                       }
                     }}
                     className={cn(
-                      "relative grid gap-x-3 gap-y-3 border-l-4 border-l-slate-200 p-4 transition-colors hover:border-l-blue-500 hover:bg-slate-50/50 xl:items-center",
+                      "relative grid gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-slate-50/50 xl:items-center",
                       readOnly ? cn("grid-cols-2", COLONNE.solaLettura) : cn("grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)]", COLONNE.conAzioni),
                       canEditRow && "cursor-pointer",
-                      selected && "border-l-blue-600 bg-blue-50/60 hover:bg-blue-50",
+                      selected && "bg-blue-50/60 hover:bg-blue-50",
                     )}
                   >
                     {!readOnly && (
@@ -1620,7 +1617,7 @@ export default function WarehousePurchaseListTab({
                       {row.prevista != null && <p className="text-[11px] tabular-nums text-muted-foreground">
                         {t("su {quantita} {unita}", { quantita: formattaQuantitaMovimento(row.prevista), unita: row.unit ?? "" }).trim()}
                       </p>}
-                      {row.mancante != null && <p className="text-[11px] font-medium tabular-nums text-amber-700 dark:text-amber-400">
+                      {row.mancante != null && <p className="text-[11px] font-medium tabular-nums text-orange-800 dark:text-orange-300">
                         {t("Da ordinare {quantita} {unita}", { quantita: formattaQuantitaMovimento(row.mancante), unita: row.unit ?? "" }).trim()}
                       </p>}
                     </div>

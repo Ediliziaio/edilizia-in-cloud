@@ -190,7 +190,7 @@ function NuovaRichiesta({ orderId, orderCode, onChiudi }: { orderId: string; ord
               : daChiedere.map(m => (
                 <label key={m.id} className="flex items-center gap-2 text-sm">
                   <Checkbox checked={articoli.has(m.id)} onCheckedChange={() => setArticoli(inverti(articoli, m.id))} />
-                  <span className="min-w-0 flex-1 truncate">{m.name}{m.supplier_rfq_item_id ? <span className="ml-1 text-xs text-amber-700">{t("già chiesto")}</span> : null}</span>
+                  <span className="min-w-0 flex-1 truncate">{m.name}{m.supplier_rfq_item_id ? <span className="ml-1 text-xs text-orange-800">{t("già chiesto")}</span> : null}</span>
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{quantitaConUnita(m.quantity, m.unita_misura)}</span>
                 </label>
               ))}

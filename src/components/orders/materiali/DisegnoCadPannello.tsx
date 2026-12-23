@@ -258,26 +258,26 @@ export default function DisegnoCadPannello({ orderId, companyId, fasi, puoScrive
           <Button size="sm" variant="ghost" className="h-7" onClick={interrompi}><X className="mr-1 h-3.5 w-3.5" /> {t("Annulla")}</Button>
         </div>
       )}
-      {errore && <p role="alert" className="rounded bg-amber-50 p-2 text-xs text-amber-900">{errore}</p>}
+      {errore && <p role="alert" className="text-xs text-orange-800 font-medium">{errore}</p>}
 
       {disegno && locali && (
         <>
           {conversione && <div aria-label={t("Conversione DWG")} className="space-y-1 rounded border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
             <p><strong>{t("DWG convertito e letto.")}</strong> {t("L’originale resta il tuo file DWG. La conversione non consuma crediti AI.")}</p>
-            {conversione.segnalazioni && <p className="text-amber-900">{t("Il convertitore ha segnalato oggetti CAD non completamente supportati. Confronta il risultato con la tavola originale prima di usare i conteggi.")}</p>}
+            {conversione.segnalazioni && <p className="text-orange-800">{t("Il convertitore ha segnalato oggetti CAD non completamente supportati. Confronta il risultato con la tavola originale prima di usare i conteggi.")}</p>}
             <p>{t("Gli elementi grafici non sono ancora articoli da comprare. Per le lunghezze, conferma unità e scala su una quota nota.")}</p>
           </div>}
-          {qualita?.statiSovrapposti && <p role="alert" className="rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{t("Il file contiene sia «Stato di fatto» sia «Stato di progetto»: non sommo tavole, piani o alternative. Per salvare conteggi carica un DXF separato con il solo stato e intervento da computare. Puoi comunque ispezionare questo disegno.")}</p>}
+          {qualita?.statiSovrapposti && <p role="alert" className="rounded border border-orange-200 bg-card p-3 text-xs">{t("Il file contiene sia «Stato di fatto» sia «Stato di progetto»: non sommo tavole, piani o alternative. Per salvare conteggi carica un DXF separato con il solo stato e intervento da computare. Puoi comunque ispezionare questo disegno.")}</p>}
           {qualita?.pdfImportato && <p className="rounded bg-blue-50 p-2 text-xs text-blue-900">{t("Layer riconducibili a PDF importati: curve e cerchi non sono automaticamente serramenti, luci o materiali. L’unità dichiarata dal file può non coincidere con la scala delle tavole.")}</p>}
           {puoArchiviare && (
             <div aria-label={t("Disegno tra i documenti")} className="flex flex-wrap items-center gap-2 rounded bg-slate-50 p-2 text-xs">
               {documento ? (
                 <span className="text-emerald-700">{t("Salvato tra i documenti della commessa: i conteggi che salvi lo riferiscono.")}</span>
               ) : troppoGrande ? (
-                <span className="text-amber-800">{t("Il file supera {mb} MB e non si può salvare tra i documenti: i conteggi restano senza documento.", { mb: MAX_MB_PER_FILE })}</span>
+                <span className="text-orange-800">{t("Il file supera {mb} MB e non si può salvare tra i documenti: i conteggi restano senza documento.", { mb: MAX_MB_PER_FILE })}</span>
               ) : confermaGrande ? (
                 <>
-                  <span className="text-amber-800">{t("Il file è grande ({mb} MB): il caricamento può richiedere qualche minuto e occupa spazio dell'azienda. Lo salvo?", { mb: fmt(mbFile, 1) })}</span>
+                  <span className="text-orange-800">{t("Il file è grande ({mb} MB): il caricamento può richiedere qualche minuto e occupa spazio dell'azienda. Lo salvo?", { mb: fmt(mbFile, 1) })}</span>
                   <Button size="sm" className="h-7" disabled={caricoDocumento} onClick={salvaDocumento}>{caricoDocumento ? t("Salvo…") : t("Sì, salvalo")}</Button>
                   <Button size="sm" variant="ghost" className="h-7" disabled={caricoDocumento} onClick={() => setConfermaGrande(false)}>{t("No")}</Button>
                 </>
@@ -297,7 +297,7 @@ export default function DisegnoCadPannello({ orderId, companyId, fasi, puoScrive
             <div className="text-xs text-slate-600">
               <p><strong>{nomeVersione(disegno.versione) ?? "DXF"}</strong> · {t("{blocchi} blocchi · {scritte} scritte · {layer} layer", { blocchi: fmt(disegno.blocchi.length, 0), scritte: fmt(disegno.testi.length, 0), layer: disegno.layer.length })}</p>
               {disegno.blocchi.length === 0 && (
-                <p className="mt-1 text-amber-800">{t("Nessun blocco nel disegno: è probabilmente un PDF importato nel CAD, con i simboli fatti di linee e cerchi. Si possono contare i cerchi (per layer e diametro); per il resto serve il disegno originale con i blocchi.")}</p>
+                <p className="mt-1 text-orange-800">{t("Nessun blocco nel disegno: è probabilmente un PDF importato nel CAD, con i simboli fatti di linee e cerchi. Si possono contare i cerchi (per layer e diametro); per il resto serve il disegno originale con i blocchi.")}</p>
               )}
             </div>
             <label className="space-y-1 text-xs">
@@ -311,7 +311,7 @@ export default function DisegnoCadPannello({ orderId, companyId, fasi, puoScrive
                 <Input className="h-8 w-20" value={scala} onChange={(e) => { setScala(e.target.value); setScalaConfermata(false); }} aria-label={t("Scala del disegno")} />
               </div>
               <span className="text-slate-500">{t("Disegno nativo in scala reale: 1. Per tavole reimportate verifica unità e fattore su una quota nota: «1:200» da solo non basta.")}</span>
-              {scalaValida === null && <span role="alert" className="block text-amber-800">{t("Indica un fattore di scala positivo e finito.")}</span>}
+              {scalaValida === null && <span role="alert" className="block text-orange-800">{t("Indica un fattore di scala positivo e finito.")}</span>}
               {(conversione || qualita?.richiedeCalibrazione) && <span className="flex items-start gap-1"><Checkbox aria-label={t("Conferma calibrazione CAD")} checked={scalaConfermata} disabled={scalaValida === null || qualita?.statiSovrapposti} onCheckedChange={v => setScalaConfermata(v === true)} />{t("Ho verificato unità e scala su una quota nota dello stato da computare.")}</span>}
             </label>
             <label className="space-y-1 text-xs">

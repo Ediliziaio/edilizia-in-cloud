@@ -406,7 +406,7 @@ export default function WarehouseItemDetailDialog({
                   {expectedDate && <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{t("Data lavori prevista")}: {giorno(expectedDate)}</span>}
                   {daysUntil !== null && (
                     <Badge variant="outline" className={cn("h-5 px-1.5 text-[11px] font-semibold",
-                      overdue ? "border-red-200 bg-red-50 text-red-700" : critical ? "border-red-200 bg-red-50 text-red-700" : urgent ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200 bg-slate-50 text-slate-600")}>
+                      overdue ? "border-red-200 bg-red-50 text-red-700" : critical ? "border-red-200 bg-red-50 text-red-700" : urgent ? "border-orange-200 bg-orange-50 text-orange-800" : "border-slate-200 bg-slate-50 text-slate-600")}>
                       {overdue ? t("{valore}g in ritardo", { valore: Math.abs(daysUntil) }) : daysUntil <= 7 ? getUrgencyLabel(daysUntil) : `${daysUntil}g`}
                     </Badge>
                   )}

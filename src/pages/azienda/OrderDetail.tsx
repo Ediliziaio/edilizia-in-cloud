@@ -42,7 +42,7 @@ import { useParams, useNavigate, Link, useLocation, useSearchParams } from "reac
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
-import { AlertTriangle, BellRing, BookOpen, ChevronDown, ClipboardList, StickyNote, ListPlus, AlertCircle, Package, Receipt, HardHat, Truck, FileText, FileWarning, ArrowRight, MoreHorizontal } from "lucide-react";
+import { AlertTriangle, BellRing, BookOpen, ChevronDown, ClipboardList, StickyNote, ListPlus, AlertCircle, Package, Receipt, Truck, FileText, FileWarning, MoreHorizontal } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { OrderSurveysCard } from "@/components/orders/OrderSurveysCard";
 import { OrderMaterialUsageCard } from "@/components/orders/OrderMaterialUsageCard";
@@ -1449,7 +1449,7 @@ function OrderDetailInner() {
   }
 
   if (order.deleted_at) {
-    return <section className="m-4 rounded-xl border border-amber-300 bg-amber-50 p-6" aria-label={t("Commessa nel cestino")}>
+    return <section className="m-4 rounded-xl border border-orange-200 bg-card p-6" aria-label={t("Commessa nel cestino")}>
       <h1 className="text-xl font-semibold">{order.order_code} · {t("Commessa nel cestino")}</h1>
       <p className="mt-2" dir="auto">{order.description}</p>
       <p className="mt-3 text-sm">{t("Questa commessa è stata cestinata. Le azioni operative e i solleciti sono sospesi. Documenti e storico restano conservati; per riprendere il lavoro ripristina la commessa dal cestino.")}</p>

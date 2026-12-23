@@ -254,7 +254,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 <span className="text-xs text-muted-foreground">
                   {r.unit_of_measure || tTesto("Unità da verificare")}
                 </span>
-                {r.unitaDaVerificare && <p className="mt-1 text-xs text-amber-800">{tTesto("UM diverse o mancanti: verifica prima di confrontare le quantità.")}</p>}
+                {r.unitaDaVerificare && <p className="mt-1 text-xs text-orange-800">{tTesto("UM diverse o mancanti: verifica prima di confrontare le quantità.")}</p>}
               </td>
               <td className="px-2 text-right tabular-nums max-sm:hidden">
                 {numero(Number(r.quantity))}
@@ -270,13 +270,13 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 <span className="block text-xs text-muted-foreground">{tTesto("{accettataQui} accettati", { accettataQui: String(numero(r.accettataQui) ?? "") })}</span>
               </td>
               <td
-                className={`px-2 text-right font-semibold tabular-nums ${r.daRicevere ? "text-amber-800" : "text-emerald-700"}`}
+                className={`px-2 text-right font-semibold tabular-nums ${r.daRicevere ? "text-orange-800" : "text-emerald-700"}`}
               >
                 {numero(r.daRicevere)}
               </td>
               <td className="px-2 text-right">
                 <span
-                  className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${r.stato === "completa" ? "bg-emerald-50 text-emerald-800" : r.stato === "eccedenza" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}
+                  className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${r.stato === "completa" ? "bg-emerald-50 text-emerald-800" : r.stato === "eccedenza" ? "bg-red-50 text-red-800" : "bg-orange-50 text-orange-800"}`}
                 >
                   {tTesto(etichette[r.stato])}
                   {r.eccedenza ? ` +${numero(r.eccedenza)}` : ""}
@@ -432,7 +432,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
             {tabella}
             <p className="flex items-start gap-2 text-xs text-muted-foreground">
               {progresso.daCompletare ? (
-                <Package className="h-4 w-4 shrink-0 text-amber-700" />
+                <Package className="h-4 w-4 shrink-0 text-orange-600" />
               ) : (
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
               )}
@@ -549,9 +549,9 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                     </li>
                   ))}
                 </ul>
-                <p className="mt-3 text-amber-900 lg:hidden">{tTesto(avvisoConsegne)}</p>
+                <p className="mt-3 text-orange-800 lg:hidden">{tTesto(avvisoConsegne)}</p>
               </details>
-              <p className="hidden min-w-0 flex-1 gap-2 text-[11px] text-amber-900 lg:flex">
+              <p className="hidden min-w-0 flex-1 gap-2 text-[11px] text-orange-800 lg:flex">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 {tTesto(avvisoConsegne)}
               </p>

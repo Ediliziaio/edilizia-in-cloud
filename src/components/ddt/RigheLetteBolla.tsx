@@ -42,7 +42,7 @@ export function RigheLetteBolla({
         <p className="text-xs text-muted-foreground">{t("P.IVA letta: {partita_iva}", { partita_iva: String(valore(mittente.partita_iva) ?? "") })}</p>
       )}
       {verificaPiva(mittente.partita_iva) === "non_valida" && (
-        <p role="alert" className="text-xs font-medium text-amber-800">
+        <p role="alert" className="text-xs font-medium text-orange-800">
           {t("Partita IVA letta incompleta o non valida: controllala sul documento prima di scegliere il fornitore.")}
         </p>
       )}

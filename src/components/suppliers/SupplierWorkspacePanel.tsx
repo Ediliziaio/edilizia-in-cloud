@@ -24,7 +24,9 @@ import {
 import { fiscalDate } from "@/lib/fatturazione/fiscalInsights";
 import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Input } from "@/components/ui/input";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
@@ -486,6 +488,7 @@ function ContractEditor({
     value: ContractDraft[K],
   ) => setDraft((prev) => ({ ...prev, [key]: value }));
   const save = async () => {
+    if (Number.isNaN(draft.amount)) { toast.error(t("Scrivi un importo valido, per esempio 1.234,50.")); return; }
     try {
       await w.saveContract.mutateAsync({ draft, existing });
       toast.success(t("Contratto salvato"));
@@ -598,18 +601,7 @@ function ContractEditor({
             </Label>
             <Label className="space-y-2">
               {t("Importo contrattuale (€)")}
-              <Input
-                type="number"
-                min={0}
-                step="0.01"
-                value={draft.amount ?? ""}
-                onChange={(e) =>
-                  set(
-                    "amount",
-                    e.target.value === "" ? null : Number(e.target.value),
-                  )
-                }
-              />
+              <CampoDecimale value={draft.amount} leggi={numeroScritto} onCommit={(n, illeggibile) => set("amount", illeggibile ? Number.NaN : n)} />
               <span className="block text-xs font-normal text-muted-foreground">
                 {t("Facoltativo. Specifica nelle condizioni se IVA inclusa/esclusa e periodicità.")}
               </span>

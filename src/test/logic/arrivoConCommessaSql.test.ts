@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 /**
- * 20300117090000: le tre strade che registrano un arrivo scrivono sul carico la commessa dell'ordine,
+ * 20300125090000: le tre strade che registrano un arrivo scrivono sul carico la commessa dell'ordine,
  * mai la riga, e il prezzo netto dell'ordine quando la bolla non ne ha uno. Qui si prova la
  * sostituzione sulle due copie di ogni funzione, con il pezzo di codice vero attorno al punto
  * cambiato; i conti con i numeri sono in merceOrdinataInMagazzino.test.ts, la catena fino alla
  * fattura in ddtCaricoCostiProvvisoriSql.test.ts.
  */
-const MIGRAZIONE = readFileSync("supabase/migrations/20300117090000_arrivo_in_magazzino_con_commessa.sql", "utf8");
+const MIGRAZIONE = readFileSync("supabase/migrations/20300125090000_arrivo_in_magazzino_con_commessa.sql", "utf8");
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const [azienda, altra, commessa, cestinata, deposito, scorta] = [1, 2, 3, 4, 5, 6].map(id);
 
