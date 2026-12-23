@@ -783,6 +783,7 @@ jobs:
           src/test/security/appleCalDavFetch.test.ts
           src/test/logic/appleCalendarMutation.test.ts
           src/test/logic/calendarMutationPersistence.test.ts
+          src/test/logic/punteggioContattiAi.test.ts
           src/test/logic/appointmentEdit.test.ts
           src/test/logic/quoteSaveHandlers.test.ts
           src/test/logic/preventivoGenericoGestori.test.ts

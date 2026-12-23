@@ -64,24 +64,37 @@ interface ScoredContact {
   error?: string;
 }
 
+/** Una nota può essere un'email incollata per intero: all'AI ne arriva l'inizio. */
+const MAX_NOTA = 1500;
+
 async function scoreOneContact(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: any, contact: AnyObj, companyId: string, userId: string,
 ): Promise<{ scored: ScoredContact; modelUsed: string; tokens: number; costEur: number }> {
-  // Fetch attività recenti
-  const { data: activities } = await supabase
+  // Se una di queste letture fallisce ci si ferma qui, prima dell'AI: un punteggio dato senza
+  // note o attività sembra buono, e l'azienda lo paga.
+  const { data: activities, error: activitiesErr } = await supabase
     .from("marketing_contact_activities")
     .select("activity_type, description, created_at")
     .eq("contact_id", contact.id)
     .order("created_at", { ascending: false })
     .limit(10);
+  if (activitiesErr) {
+    console.error("[ai-lead-score] attività:", activitiesErr.message);
+    throw new Error("Non riesco a leggere le attività del contatto. Riprova tra poco.");
+  }
 
-  const { data: notes } = await supabase
+  const { data: notes, error: notesErr } = await supabase
     .from("marketing_contact_notes")
-    .select("note_text, created_at")
+    .select("content, automatica, created_at")
     .eq("contact_id", contact.id)
     .order("created_at", { ascending: false })
     .limit(5);
+  if (notesErr) {
+    console.error("[ai-lead-score] note:", notesErr.message);
+    throw new Error("Non riesco a leggere le note del contatto. Riprova tra poco.");
+  }
+  const noteRecenti = (notes ?? []).map((n: AnyObj) => ({ ...n, content: n.content.slice(0, MAX_NOTA) }));
 
   const payload = {
     contatto: {
@@ -104,7 +117,7 @@ async function scoreOneContact(
       },
     },
     attivita_recenti: activities ?? [],
-    note_recenti: notes ?? [],
+    note_recenti: noteRecenti,
     giorni_dalla_creazione: contact.created_at
       ? Math.round((Date.now() - new Date(contact.created_at).getTime()) / 86400000)
       : null,
@@ -120,7 +133,7 @@ async function scoreOneContact(
     contact.updated_at ?? null,
     contact.last_activity_at ?? null,
     activities ?? [],
-    notes ?? [],
+    noteRecenti,
   ]);
   const aiResult = await aiRouterComplete({
     supabase,
