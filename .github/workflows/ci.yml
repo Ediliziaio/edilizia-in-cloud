@@ -904,6 +904,29 @@ jobs:
           src/test/logic/whatsappOperativoFlussi.test.ts
           src/test/ui/campoDdtPersistente.test.tsx
           src/test/ui/warehouseConsegnaCantiere.test.tsx
+          src/test/logic/arrivoBolla.test.ts
+          src/test/logic/avvisiMateriali.test.ts
+          src/test/logic/merceOrdinataInMagazzino.test.ts
+          src/test/logic/noteOrdine.test.ts
+          src/test/logic/numeriMateriali.test.ts
+          src/test/logic/righeDaOrdine.test.ts
+          src/test/logic/segnaliCommesse.test.ts
+          src/test/logic/valoreGiacenza.test.ts
+          src/test/ui/clicSullaRigaCommessa.test.tsx
+          src/test/ui/consegneDDTArticoloGiusto.test.tsx
+          src/test/ui/creaDdtCommessa.test.tsx
+          src/test/ui/ddtUscitaProfiloFiscale.test.tsx
+          src/test/ui/magazzinoDaPreparare.test.tsx
+          src/test/ui/magazzinoDdtEmessi.test.tsx
+          src/test/ui/magazzinoElenchi.test.tsx
+          src/test/ui/modificaArticolo.test.tsx
+          src/test/ui/newDDTDaOrdine.test.tsx
+          src/test/ui/numeriMateriali.test.tsx
+          src/test/ui/ordiniCollegatiCommessa.test.tsx
+          src/test/ui/posaRegistrata.test.tsx
+          src/test/ui/richiesteDellaCommessa.test.tsx
+          src/test/ui/righeStoricheArticoli.test.tsx
+          src/test/ui/schedaArticoloMagazzino.test.tsx
           src/test/logic/useWarehouses.test.tsx
           src/test/logic/depositiUsabiliComeServer.test.ts
           src/test/logic/preselezioneMagazzino.test.tsx

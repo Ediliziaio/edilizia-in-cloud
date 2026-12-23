@@ -8,7 +8,7 @@ import { aggiornaSaldi } from "@/lib/magazzino/aggiornaSaldi";
  *    → RPC create_ddt_from_uscita.
  *  useWarehouseUscite: elenco uscite (per la sezione "Uscite" del magazzino).
  *
- * Destinatario: cliente (customers) | cantiere (orders) | libero (manuale).
+ * Destinatario: cliente (anagrafiche_native) | cantiere (orders) | libero (manuale).
  * I tipi delle nuove tabelle/RPC non sono ancora in types.ts → cast mirati.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,6 +33,7 @@ export interface UscitaScan {
 
 export interface UscitaDestinatario {
   tipo: "cliente" | "cantiere" | "libero";
+  /** Id di `anagrafiche_native` della stessa azienda, mai di `profiles`: diventa l'anagrafica del DDT. */
   customer_id?: string | null;
   order_id?: string | null;
   /** Per 'libero': dati digitati a mano. */
