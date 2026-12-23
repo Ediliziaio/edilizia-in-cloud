@@ -103,8 +103,8 @@ export function ConfrontoConfermaOrdineDialog({companyId,obiettivo,inizialeId,on
    {label:t("Documenti ricevuti"),valore:lista.controlli.length,attivo:filtro==='tutte',onClick:()=>setFiltro('tutte')},
   ]}/></div>
   {(lista.errore||base.isError)&&<p role="alert" className="border-b bg-red-50 px-5 py-2 text-xs text-red-800">{t("Dati non disponibili. Aggiorna prima di prendere una decisione.")}</p>}
-  {obsoleto&&<p role="alert" className="border-b bg-amber-50 px-5 py-2 text-xs text-amber-950">{controllo?.impronta_ordine?t("L’ordine è cambiato. Questo confronto riguarda una revisione precedente."):t("Controllo storico senza versione verificabile.")} {t("Usa “Controlla con AI” per aggiornarlo; le decisioni precedenti restano conservate.")}</p>}
-  {controllo?.stato==='errore'&&<p role="alert" className="border-b bg-amber-50 px-5 py-2 text-xs">{controllo.errore} {t("L’originale resta disponibile: puoi riprovare senza ricaricarlo.")}</p>}
+  {obsoleto&&<p role="alert" className="border-b px-5 py-2 text-xs text-orange-800 dark:text-orange-300">{controllo?.impronta_ordine?t("L’ordine è cambiato. Questo confronto riguarda una revisione precedente."):t("Controllo storico senza versione verificabile.")} {t("Usa “Controlla con AI” per aggiornarlo; le decisioni precedenti restano conservate.")}</p>}
+  {controllo?.stato==='errore'&&<p role="alert" className="border-b px-5 py-2 text-xs text-orange-800 dark:text-orange-300">{controllo.errore} {t("L’originale resta disponibile: puoi riprovare senza ricaricarlo.")}</p>}
   {lista.avvia.isError&&<p role="alert" className="border-b bg-red-50 px-5 py-2 text-xs text-red-800">{lista.avvia.error.message}</p>}
   {letturaInCorso&&<p role="status" className="border-b bg-blue-50 px-5 py-2 text-xs text-blue-900">{t("Analisi in corso. Puoi chiudere il confronto e riaprirlo: il risultato viene salvato qui.")}</p>}
   <PannelliConfrontoMobile valore={pannelloMobile} onChange={setPannelloMobile} sinistra={t("Richiesta")} destra={t("Fornitore")}/>
