@@ -252,7 +252,7 @@ describe("La commessa in numeri: previsto e reale", () => {
   });
 
   it("fuori dalla Panoramica è una riga sola: si apre con un clic e resta aperto", () => {
-    const props = { salConfermato: 500, quadro: { pagato: 270, daPagare: 0, pagamentoScaduto: 0 }, orderId: "order", totalAmount: 1000, vatRate: 22, items: [], installments: [], collectedGross: 200, cashTotalGross: 1220, canViewAmounts: true, canViewMargins: true, onOpenEconomics: vi.fn(), onOpenPayments: vi.fn() } satisfies ComponentProps<typeof OrderFinancialOverview>;
+    const props: ComponentProps<typeof OrderFinancialOverview> = { salConfermato: 500, quadro: { pagato: 270, daPagare: 0, pagamentoScaduto: 0 }, orderId: "order", totalAmount: 1000, vatRate: 22, items: [], installments: [], collectedGross: 200, cashTotalGross: 1220, canViewAmounts: true, canViewMargins: true, onOpenEconomics: vi.fn(), onOpenPayments: vi.fn() } satisfies ComponentProps<typeof OrderFinancialOverview>;
     const vista = render(<OrderFinancialOverview {...props} suUnaRiga />);
     expect(screen.getAllByRole("cell")).toHaveLength(6);
     expect(screen.getByRole("cell", { name: "Apri dettagli: Contratto" })).toHaveTextContent("1.000,00");

@@ -26,7 +26,7 @@ describe("Lo schema unico delle schede della commessa", () => {
 
   it("i filtri dicono quale è scelto e avvisano al clic", () => {
     const scegli = vi.fn();
-    render(<FiltriSezione etichetta="Filtra" scelto="tutti" onScegli={scegli} voci={[{ valore: "tutti", nome: "Tutti", n: 4 }, { valore: "aperti", nome: "Aperti", n: 1, daFare: true }]} />);
+    render(<FiltriSezione<"tutti" | "aperti"> etichetta="Filtra" scelto="tutti" onScegli={scegli} voci={[{ valore: "tutti", nome: "Tutti", n: 4 }, { valore: "aperti", nome: "Aperti", n: 1, daFare: true }]} />);
     expect(screen.getByRole("button", { name: "Tutti 4" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Aperti 1" }));
     expect(scegli).toHaveBeenCalledExactlyOnceWith("aperti");
