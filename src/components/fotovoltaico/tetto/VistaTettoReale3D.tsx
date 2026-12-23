@@ -308,20 +308,18 @@ export function VistaReale({ industriale = false, pannelli, ids, faldaId, alto, 
         const camera = new THREE.PerspectiveCamera(36, Math.max(.1, nodo.clientWidth / nodo.clientHeight), .05, 10000);
         const az = azimutVistaTettoFv(edificio.facce.filter(f => f.tipo === "RoofSurface").map(f => ({ id: f.id, azimut: f.azimut, area: new THREE.Box3().setFromPoints(f.anelli.flat().map(vec)).getSize(new THREE.Vector3()).lengthSq() })), areaPosa?.pannelli ?? []) * Math.PI / 180;
         const direzione = alto ? new THREE.Vector3(0, 1, .00001) : new THREE.Vector3(Math.sin(az), foto && !industriale && (areaPosa?.falde.length ?? 0)>2 ? 1.65 : .9, -Math.cos(az)).normalize();
-        let daInquadrare = contesto;
+        let daInquadrare: THREE.Box3 | null = null;
         // Alberi e palazzi entrano nell'inquadratura finché la casa resta leggibile: quelli lontani la rimpicciolirebbero.
-        const mira = centro.clone();
-        let distanza = distanzaCameraTettoFv(contesto, direzione, camera.fov, camera.aspect);
-        if (vicini?.length && !inquadratura.faldaId) {
-            const tutto = contesto.clone();
-            for (const v of vicini) {
-                const m = Math.hypot(v.larghezza, v.profondita) / 2;
-                tutto.expandByPoint(new THREE.Vector3(v.x - m, contesto.min.y, -v.y - m)).expandByPoint(new THREE.Vector3(v.x + m, Math.max(contesto.min.y, contesto.min.y + v.altezza), -v.y + m));
-            }
-            const intera = distanzaCameraTettoFv(tutto, direzione, camera.fov, camera.aspect), massima = distanza * 2.2;
-            mira.lerp(tutto.getCenter(new THREE.Vector3()), Math.min(1, (massima / intera) ** 2));
-            distanza = Math.min(intera, massima);
+        const tutto = contesto.clone();
+        for (const v of inquadratura.faldaId ? [] : vicini ?? []) {
+            const m = Math.hypot(v.larghezza, v.profondita) / 2, terra = contesto.min.y;
+            tutto.expandByPoint(new THREE.Vector3(v.x - m, terra, -v.y - m)).expandByPoint(new THREE.Vector3(v.x + m, terra + v.altezza, -v.y + m));
         }
+        const inquadra = () => {
+            const intera = distanzaCameraTettoFv(tutto, direzione, camera.fov, camera.aspect), massima = distanzaCameraTettoFv(contesto, direzione, camera.fov, camera.aspect) * 2.2;
+            return { mira: centro.clone().lerp(tutto.getCenter(new THREE.Vector3()), Math.min(1, (massima / intera) ** 2)), distanza: Math.min(intera, massima) };
+        };
+        const { mira, distanza } = inquadra();
         camera.position.copy(mira).addScaledVector(direzione, distanza);
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.target.copy(mira);
@@ -363,7 +361,7 @@ export function VistaReale({ industriale = false, pannelli, ids, faldaId, alto, 
         let cameraManuale = !!(posaCamera.current?.alto === alto && posaCamera.current.versione === inquadratura.versione && posaCamera.current.volume === volume);
         const manuale = () => { cameraManuale = true; };
         controls.addEventListener("start", manuale);
-        const resize = () => { const w = nodo.clientWidth, h = nodo.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); if (!cameraManuale) { camera.position.copy(controls.target).addScaledVector(direzione, respiro * distanzaCameraTettoFv(daInquadrare, direzione, camera.fov, camera.aspect)); controls.update(); } render(); };
+        const resize = () => { const w = nodo.clientWidth, h = nodo.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); if (!cameraManuale) { if (daInquadrare) camera.position.copy(controls.target).addScaledVector(direzione, distanzaCameraTettoFv(daInquadrare, direzione, camera.fov, camera.aspect)); else { const q = inquadra(); controls.target.copy(q.mira); camera.position.copy(q.mira).addScaledVector(direzione, q.distanza); } controls.update(); } render(); };
         controls.addEventListener("change", render);
         const observer = new ResizeObserver(resize);
         observer.observe(nodo);

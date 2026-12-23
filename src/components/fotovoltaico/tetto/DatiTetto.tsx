@@ -51,7 +51,7 @@ export function DatiTetto({ piano, modificabile, latitudine, salva }: {
       {!esposte && <p className="fv-roof-hint fv-roof-hint-warn">{t("Finché non lo indichi, il conto usa un tetto a sud con 30° di pendenza.")}</p>}
       {guadagna && modificabile && <button type="button" onClick={() => salva(suAltra)}>{t("Sposta i pannelli su {falda}: rende di più", { falda: migliore!.nome })}</button>}
     </div>}
-    <div className="fv-roof-control-section"><h4><span>{t("Pendenza e altezza")}</span></h4>
+    {(!piano.rilievo || !!piano.mappa || inclinata) && <div className="fv-roof-control-section"><h4><span>{t("Pendenza e altezza")}</span></h4>
       <div className="fv-roof-measures">
         {!piano.rilievo && !piano.mappa && <label>{t("Pendenza")} <span>°</span>
           <CampoNumero etichetta="Pendenza schema 3D" valore={pendenza} min={0} max={75} passo={1} disabled={!modificabile} onCambia={(n) => cambiaPendenza(n)}/></label>}
@@ -68,6 +68,6 @@ export function DatiTetto({ piano, modificabile, latitudine, salva }: {
           onChange={(e) => { const copertura = e.target.value; if (coperturaValidaFv(copertura)) salva(cambia3d({ copertura })); }}>
           {copertureFv.map((c) => <option key={c.valore} value={c.valore}>{t(c.nome)}</option>)}
         </UniformSelect></label>}
-    </div>
+    </div>}
   </>;
 }
