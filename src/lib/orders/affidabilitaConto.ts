@@ -63,6 +63,8 @@ export interface CostoAffidabilita {
   /** Categoria storica: vale come conto per le aziende senza piano dei conti. */
   category: string | null;
   order_work_phase_id: string | null;
+  /** Il costo non ha una fase sua, ma ogni riga del suo ordine è di un articolo che ce l'ha. */
+  fase_da_articoli?: boolean;
   annullato_il?: string | null;
 }
 
@@ -248,7 +250,7 @@ export function affidabilitaConto(dati: DatiAffidabilita): EsitoAffidabilita {
     }
 
     if (dati.lavoraAFasi) {
-      const senzaFase = miei.filter(({ k, quota }) => quota !== 0 && !k.order_work_phase_id);
+      const senzaFase = miei.filter(({ k, quota }) => quota !== 0 && !k.order_work_phase_id && !k.fase_da_articoli);
       if (senzaFase.length > 0) {
         controlli.push({
           codice: "costi_senza_fase", gravita: "dettaglio",

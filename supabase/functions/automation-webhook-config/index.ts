@@ -28,6 +28,12 @@ Deno.serve(async(req)=>{
    const mapping=validateInboundMapping(body.mapping_json);
    if(mapping.entity_mode==='contact_upsert'){const{data:canWrite,error:writeError}=await db.rpc('has_permission_for_company',{_user_id:userId,_permission:'can_edit_marketing_contacts',_company_id:company});if(writeError||canWrite!==true)return json({error:'Serve il permesso Contatti in modifica'},403);}const {error:saveError}=await db.from('automation_webhook_endpoints').update({name,mapping_json:mapping}).eq('id',endpoint.id).eq('company_id',company);if(saveError)throw saveError;return json({id:endpoint.id});
   }
+  if(body.action==='delete'){
+   // Prima le ricevute: la loro chiave esterna non ha cancellazione a cascata. L'automazione e i contatti restano.
+   const {error:receiptsError}=await db.from('automation_webhook_receipts').delete().eq('endpoint_id',endpoint.id).eq('company_id',company);if(receiptsError)throw receiptsError;
+   const {error:deleteError}=await db.from('automation_webhook_endpoints').delete().eq('id',endpoint.id).eq('company_id',company);if(deleteError)throw deleteError;
+   return json({id:endpoint.id});
+  }
   const secret=body.action==='rotate'?newWebhookSecret():null;
   const patch=secret?{secret_hash:await hashWebhookSecret(secret)}:body.action==='toggle'?{is_active:body.is_active===true}:null;
   if(!patch)return json({error:'Azione non valida'},400);

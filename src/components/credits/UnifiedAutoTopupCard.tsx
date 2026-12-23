@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useStartCardSetup } from "@/hooks/useBilling";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -61,16 +62,17 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
 
-  const { data: rows, isLoading } = useQuery({
+  const { data: rows, isLoading, isError, refetch } = useQuery({
     queryKey: ["auto-topup-unified", companyId],
     enabled: !!companyId,
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .from("company_auto_topup" as any)
         .select("wallet_type, enabled, threshold_eur, topup_amount_eur, stripe_payment_method_id, last_topup_at")
         .eq("company_id", companyId!)
         .eq("wallet_type", RIGA_UNICA);
+      if (error) throw error;
       // `as unknown` di mezzo: con due .eq() il client non riesce a
       // inferire il tipo della riga e restituisce un SelectQueryError.
       return (data ?? []) as unknown as TopupRow[];
@@ -97,9 +99,18 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
       setThreshold(String(canonical.threshold_eur));
       setAmount(String(canonical.topup_amount_eur));
       setDirty(false);
+    } else if (rows) {
+      // Nessuna regola salvata vuol dire spenta: l'interruttore non può dire il contrario.
+      setEnabled(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canonical?.enabled, canonical?.threshold_eur, canonical?.topup_amount_eur]);
+  }, [rows, canonical?.enabled, canonical?.threshold_eur, canonical?.topup_amount_eur]);
+
+  const thr = Number(threshold) || 0;
+  const amt = Number(amount) || 0;
+  // Un campo vuoto diventava in silenzio 5 o 25 €: su una carta non si indovina.
+  const valoriGiusti = !enabled || (thr >= 1 && amt >= 5 && amt <= 1000);
+  const { mutate: aggiungiCarta, isPending: aggiuntaInCorso } = useStartCardSetup();
 
   const save = useMutation({
     mutationFn: async () => {
@@ -110,8 +121,8 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
       const base = {
         company_id: companyId,
         enabled,
-        threshold_eur: Number(threshold) || 5,
-        topup_amount_eur: Number(amount) || 25,
+        threshold_eur: thr,
+        topup_amount_eur: amt,
       };
       const { error } = await supabase
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -134,8 +145,16 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
   // Soglia e importo scritti e non salvati non si perdono uscendo dalla pagina senza accorgersene.
   useSettingsDraftGuard(dirty || save.isPending);
 
-  const thr = Number(threshold) || 0;
-  const amt = Number(amount) || 0;
+  if (isError) {
+    return (
+      <Card>
+        <CardContent role="alert" className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
+          {t("Non riusciamo a leggere la ricarica automatica.")}
+          <Button size="sm" variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   const onField = (setter: (v: string) => void) => (v: string) => {
     setter(v);
@@ -148,12 +167,13 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
         {/* Badge e interruttore stanno accanto al titolo, non dentro: un titolo non deve contenere comandi. */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-semibold leading-none tracking-tight">
-            <Zap className={cn("h-5 w-5", enabled ? "text-emerald-600" : "text-muted-foreground")} aria-hidden="true" />
+            <Zap className={cn("h-4 w-4", enabled && hasCard ? "text-emerald-600" : "text-muted-foreground")} aria-hidden="true" />
             {t("Ricarica automatica")}
           </h2>
           <div className="flex items-center gap-2">
-            <Badge variant={canonical?.enabled ? "default" : "outline"}>
-              {canonical?.enabled ? t("Attiva") : t("Disattivata")}
+            {/* Accesa ma senza carta non può partire: «Attiva» faceva credere di essere coperti. */}
+            <Badge variant={canonical?.enabled && hasCard ? "default" : "outline"} className={canonical?.enabled && !hasCard ? "border-amber-400 bg-amber-50 text-amber-800" : undefined}>
+              {!canonical?.enabled ? t("Disattivata") : hasCard ? t("Attiva") : t("Manca la carta")}
             </Badge>
             <Switch
               aria-label={t("Ricarica automatica")}
@@ -164,17 +184,18 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          {t("Una sola regola per tutti i servizi: Email, AI e WhatsApp. Niente più servizi bloccati per saldo esaurito.")}
+          {t("Una sola regola per il credito di email, AI e WhatsApp.")}
         </p>
       </CardHeader>
 
       <CardContent className="space-y-3">
         {enabled && (
           <>
-            {/* Frase naturale */}
-            <div className="rounded-lg bg-muted/50 p-3 text-sm">
-              {t("Quando il saldo di un servizio scende sotto {soglia}, ricarico automaticamente {importo} su quel servizio dalla carta salvata.", { soglia: formatEur(thr), importo: formatEur(amt) })}
-            </div>
+            <p className="text-sm">
+              {hasCard
+                ? t("Quando il saldo scende sotto {soglia}, ricarichiamo {importo} dalla carta salvata.", { soglia: formatEur(thr), importo: formatEur(amt) })
+                : t("Quando ci sarà una carta: sotto {soglia} ricarichiamo {importo}.", { soglia: formatEur(thr), importo: formatEur(amt) })}
+            </p>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {/* Soglia */}
@@ -206,7 +227,7 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
                             : "border-input text-muted-foreground hover:bg-muted",
                         )}
                       >
-                        €{p}
+                        {p} €
                       </button>
                     ))}
                   </div>
@@ -242,7 +263,7 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
                             : "border-input text-muted-foreground hover:bg-muted",
                         )}
                       >
-                        €{p}
+                        {p} €
                       </button>
                     ))}
                   </div>
@@ -263,33 +284,33 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
                 )}
               </div>
             ) : (
-              <div className="flex items-start gap-2 rounded-md bg-amber-50 p-2 text-xs text-amber-800">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <div className="space-y-1.5">
-                  <p>
-                    <strong>{t("Nessuna carta salvata.")}</strong> {t("Fai una ricarica manuale una volta: la carta viene memorizzata e riusata per le ricariche automatiche.")}
-                  </p>
-                  {onRecharge && (
-                    <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs" onClick={onRecharge}>
-                      <CreditCard className="h-3 w-3" /> {t("Ricarica e salva carta")}
-                    </Button>
-                  )}
-                </div>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <p className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                  <AlertCircle className="mr-1.5 inline h-4 w-4 text-amber-600" />
+                  {t("Senza una carta salvata non parte. Puoi aggiungerla senza pagare, oppure con la prima ricarica.")}
+                </p>
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => aggiungiCarta()} disabled={aggiuntaInCorso}>
+                  {aggiuntaInCorso ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />} {t("Aggiungi carta")}
+                </Button>
+                {onRecharge && <Button size="sm" variant="ghost" onClick={onRecharge}>{t("Ricarica e salva carta")}</Button>}
               </div>
             )}
           </>
         )}
 
         {!enabled && (
-          <p className="text-sm text-amber-700">
-            {t("⚠️ Con l'auto-ricarica spenta i servizi si fermano quando il saldo arriva a zero.")}
+          <p className="text-sm text-muted-foreground">
+            {t("Spenta: quando il saldo arriva a zero, email e WhatsApp a consumo si fermano.")}
           </p>
         )}
 
-        <Button onClick={() => save.mutate()} disabled={save.isPending || !dirty} size="sm">
-          {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {dirty ? t("Salva per tutti i servizi") : t("Configurazione salvata")}
-        </Button>
+        {!valoriGiusti && <p role="alert" className="text-xs text-destructive">{t("La soglia parte da 1 €; la ricarica va da 5 a 1.000 €.")}</p>}
+        {dirty && (
+          <Button onClick={() => save.mutate()} disabled={save.isPending || !valoriGiusti} size="sm">
+            {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {t("Salva per tutti i servizi")}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

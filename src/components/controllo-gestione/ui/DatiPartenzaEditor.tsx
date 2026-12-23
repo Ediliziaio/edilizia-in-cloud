@@ -192,7 +192,8 @@ export function CespitiEditor() {
         categoria: nuovo.categoria,
         data_acquisto: nuovo.data_acquisto,
         costo_storico: costo,
-        aliquota_amm: aliquota,
+        // Una partecipazione non si ammortizza.
+        aliquota_amm: nuovo.categoria === "finanziaria" ? 0 : aliquota,
         fondo_amm: fondo,
         // Il calcolo degli ammortamenti parte dal fondo noto a quella data (stesso dato del registro cespiti).
         fondo_iniziale: fondo > 0 ? fondo : null,
@@ -278,7 +279,7 @@ export function CespitiEditor() {
           </div>
           <div>
             <Label className="text-xs" htmlFor="ces-aliq">{t("Ammortamento % l'anno")}</Label>
-            <Input id="ces-aliq" inputMode="decimal" value={nuovo.aliquota}
+            <Input id="ces-aliq" inputMode="decimal" value={nuovo.categoria === "finanziaria" ? "0" : nuovo.aliquota} disabled={nuovo.categoria === "finanziaria"}
               onChange={(e) => setNuovo((n) => ({ ...n, aliquota: e.target.value }))} />
           </div>
           <div>

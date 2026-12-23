@@ -13,6 +13,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { fiscalDate } from "@/lib/fatturazione/fiscalInsights";
 import type { FiscalDocument } from "@/lib/fatturazione/fiscalWorkspace";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { aggiornaIva } from "@/lib/contabilita/aggiornaIva";
 
 const SCELTE = [
   { v: 100, t: "100% tutta" },
@@ -68,7 +69,7 @@ export function DetraibilitaAcquisti({ company, acquisti }: { company: string; a
       setAperto(false);
       setScelte(new Set());
       await qc.invalidateQueries({ queryKey: ["fiscal-purchases"] });
-      await qc.invalidateQueries({ queryKey: ["liquidazione-righi"] });
+      await aggiornaIva(qc, company);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       toast.error(/chiuso/i.test(msg) ? tr("Il periodo fiscale è chiuso: va riaperto prima.") : tr("Non salvato. Riprova."));

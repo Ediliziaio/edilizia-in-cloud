@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
 import { chiaveQueryCassa, gruppoCassa, leggiPropostaCassa, rpcCassa } from "@/lib/cassaInCloud";
+import { leggiContiMovimentabili } from "@/lib/contabilita/leggiConti";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { leggiImporto } from "@/lib/finance/reconciliationAnalysis";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
@@ -33,12 +33,7 @@ export function ScritturaChiusuraCassa({ companyId, gruppo, valori, onClose }: {
   const righe = RIGHE.filter((r) => valori[r.id] > 0);
   const annuario = useQuery({
     queryKey: [...chiaveQueryCassa(companyId), "conti-contabili"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("contabilita_conti").select("id,codice,descrizione,natura")
-        .eq("company_id", companyId).eq("attivo", true).eq("movimentabile", true).order("codice");
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => leggiContiMovimentabili(companyId),
   });
   const registra = useMutation({
     mutationFn: () => rpcCassa("cassa_in_cloud_registra_chiusura", {
@@ -100,12 +95,7 @@ function ContiPos({ companyId, commissioni, conti, onChange, disabled }: {
   const t = useT();
   const q = useQuery({
     queryKey: [...chiaveQueryCassa(companyId), "conti-contabili"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("contabilita_conti").select("id,codice,descrizione,natura")
-        .eq("company_id", companyId).eq("attivo", true).eq("movimentabile", true).order("codice");
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => leggiContiMovimentabili(companyId),
   });
   const campi = [
     { id: "banca", label: t("Conto bancario nel piano dei conti"), natura: "attivo" },

@@ -8,7 +8,9 @@ export async function fiscalCommand(
     | "fiscalita_f24_conferma"
     | "fiscalita_svincolo_anteprima"
     | "fiscalita_svincola"
-    | "fiscalita_transizione_periodo",
+    | "fiscalita_transizione_periodo"
+    | "struttura_chiudi_mese"
+    | "struttura_fotografa_mese",
   params: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const { data, error } = await supabase.rpc(name as never, params as never);

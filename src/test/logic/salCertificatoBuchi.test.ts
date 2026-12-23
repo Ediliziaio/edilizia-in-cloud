@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { certificatoBloccato, certificatoProposto, restanoCertificato } from "@/lib/orders/salCertificato";
+import { certificatoBloccato, certificatoProposto, motivoCertificatoBloccato, restanoCertificato, RITENUTA_MASSIMA } from "@/lib/orders/salCertificato";
 import { clausoleApplicabili, componiFattura } from "@/lib/fatturazione/clausoleFattura";
 
 // Numeri inventati. Certificato del SAL 10: lordo 100.000, ritenuta 5%, restano 95.000.
@@ -35,6 +35,17 @@ describe("Certificato che non si cambia più", () => {
   it("se la sua rata è fatturata o incassata", () => {
     expect(certificatoBloccato({ numero_sal: 12, installment_id: "r1" }, tutti, [{ id: "r1", documento_fiscale_id: "f1" }])).toMatch(/già fatturata/);
     expect(certificatoBloccato({ numero_sal: 12, installment_id: "r1" }, tutti, [{ id: "r1", is_paid: true }])).toMatch(/già incassata/);
+  });
+  it("come nel database: firmato mai, approvato solo se il certificato c'è già, bozza sempre (22/12/2026)", () => {
+    expect(certificatoBloccato({ numero_sal: 12, stato: "firmato" }, tutti)).toMatch(/firmato/);
+    expect(certificatoBloccato({ numero_sal: 12, stato: "approvato", ...conCert }, tutti)).toMatch(/approvato/);
+    expect(certificatoBloccato({ numero_sal: 12, stato: "approvato" }, tutti)).toBeNull();
+    expect(certificatoBloccato({ numero_sal: 12, stato: "emesso", ...conCert }, tutti)).toBeNull();
+    expect(certificatoBloccato({ numero_sal: 13, stato: "bozza", installment_id: "r1" }, tutti, [{ id: "r1", is_paid: true }])).toBeNull();
+  });
+  it("il motivo si può tradurre: la frase e il numero viaggiano separati", () => {
+    expect(motivoCertificatoBloccato({ numero_sal: 10 }, tutti)).toEqual({ chiave: "Il certificato del SAL n. {n} parte da questo: per cambiarlo, cambia prima quello.", valori: { n: 12 } });
+    expect(RITENUTA_MASSIMA).toBe(20);
   });
   it("se un certificato dopo parte da questo; una bozza dopo non conta", () => {
     expect(certificatoBloccato({ numero_sal: 10 }, tutti)).toMatch(/SAL n\. 12/);

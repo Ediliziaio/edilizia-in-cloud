@@ -79,7 +79,7 @@ export interface ImportaVociDialogProps {
 export interface FileLetto { file?: File; formato: string; via: "browser" | "server" }
 
 /** Una fonte che non è un file (14/11/2026: un computo o un preventivo del gestionale). */
-export interface FonteVoci { nome: string; tipo: string }
+export interface FonteVoci { nome: string; tipo: string; id?: string }
 
 const FORMATI = ["PriMus (XPWE)", "PDF", "Excel", "CSV", "Word", "Foto"];
 const RIGHE_VISIBILI = 300;

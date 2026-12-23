@@ -146,4 +146,50 @@ describe("dalle righe del conto ai tre insiemi", () => {
     expect(p.costiDiretti.finale).toBeNull();
     expect(p.margineDirettoMassimo).toBe(60_000 - (50_000 + 896 + 1_400));
   });
+  describe("budget già raggiunto (A05)", () => {
+    const voce = (preventivo: number | null, consuntivo: number) => ({ key: "materiali", label: "Materiali", gruppo: "diretti" as const, preventivo, consuntivo });
+    const finale = (voci: ReturnType<typeof vociDaConto>["voci"]) => previsioneAFinire({
+      ricavi: { budget: 100_000, maturati: 20_000, finali: 100_000 }, voci, struttura: { budget: 0, maturata: 0, futura: 0 } });
+    it.each([[10_000, 10_000], [10_000, 12_000], [0, 500]])("budget %d, spesi %d, lavori in corso: da stimare", (b, c) => {
+      const { voci, approssimate } = vociDaConto([voce(b, c)]);
+      expect(voci[0].libero).toBeNull();
+      expect(approssimate).toEqual([]);
+      const p = finale(voci);
+      expect(p.stimaCompleta).toBe(false);
+      expect(p.costiDiretti.finale).toBeNull();
+      expect(p.margineDiretto.finale).toBeNull();
+      expect(p.vociDaStimare).toEqual(["Materiali"]);
+      expect(p.costiFinaliNoti).toBe(c);
+    });
+    it.each([[10_001, 1], [12_500, 500]])("consuntivo %d con %d di ordine ancora aperto: lo speso ha finito il budget, resta da stimare", (c, i) => {
+      const { voci, approssimate } = vociDaConto([voce(10_000, c)], { impegniInclusi: { materiali: i } });
+      expect(voci[0]).toMatchObject({ maturato: c - i, coperto: i, libero: null });
+      expect(approssimate).toEqual([]);
+      expect(finale(voci)).toMatchObject({ stimaCompleta: false, costiFinaliNoti: c });
+    });
+    it("se a coprire il budget sono gli ordini, e lo speso è sotto, il residuo è zero", () => {
+      expect(vociDaConto([voce(15_248, 15_248)], { impegniInclusi: { materiali: 11_748 } }).voci[0])
+        .toMatchObject({ maturato: 3_500, coperto: 11_748, libero: 0 });
+    });
+    it("la stima a mano vince, anche zero", () => {
+      for (const stima of [0, 750]) {
+        const p = finale(vociDaConto([voce(10_000, 10_000)], { stime: { materiali: stima } }).voci);
+        expect(p.stimaCompleta).toBe(true);
+        expect(p.costiDiretti.finale).toBe(10_000 + stima);
+      }
+    });
+    it("lavori terminati, voci commerciali e voci a zero mai usate restano senza residuo", () => {
+      expect(vociDaConto([voce(10_000, 10_000)], { lavoriTerminati: true }).voci[0].libero).toBe(0);
+      expect(vociDaConto([{ ...voce(790, 790), gruppo: "commerciali" }]).voci[0].libero).toBe(0);
+      expect(vociDaConto([voce(0, 0)]).voci[0].libero).toBe(0);
+    });
+  });
+});
+
+it("quota struttura maturata ignota: anche «a finire» resta vuoto, non zero", () => {
+  const p = previsioneAFinire({ ricavi: { budget: 100, maturati: 100, finali: 100 }, voci: [], struttura: { budget: null, maturata: null, futura: 0 } });
+  expect(p.struttura).toMatchObject({ consuntivo: null, aFinire: null, finale: null });
+  expect(p.margineDopoStruttura.aFinire).toBeNull();
+  const nota = previsioneAFinire({ ricavi: { budget: 100, maturati: 100, finali: 100 }, voci: [], struttura: { budget: null, maturata: 10, futura: 0 } });
+  expect(nota.struttura).toMatchObject({ aFinire: 0, finale: 10 });
 });

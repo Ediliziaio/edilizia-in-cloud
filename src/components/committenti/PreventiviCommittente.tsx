@@ -153,7 +153,7 @@ export function PreventiviCommittente({
                       {t("Commessa {codice}", { codice: commessa.order_code ?? "" })}
                     </button>
                   )}
-                  {q.variante_id && <span>{t("Lavoro extra su commessa")}</span>}
+                  {q.variante_id && <span>{t("Variante su commessa")}</span>}
                 </div>
                 <div className="mt-1.5 flex flex-wrap gap-1.5 empty:hidden">
                   {decidere && puoCommesse && (
@@ -164,7 +164,7 @@ export function PreventiviCommittente({
                       <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={commesse.length === 0}
                         title={commesse.length === 0 ? t("Il {chi} non ha commesse aperte", { chi: chiT }) : undefined}
                         onClick={() => setExtraDa({ q, orderId: commesse[0]?.id ?? "" })}>
-                        <GitBranch className="h-3.5 w-3.5" /> {t("Lavoro extra")}
+                        <GitBranch className="h-3.5 w-3.5" /> {t("Variante")}
                       </Button>
                     </>
                   )}
@@ -259,8 +259,8 @@ export function PreventiviCommittente({
       <Dialog open={!!extraDa} onOpenChange={(o) => !o && setExtraDa(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t("Lavoro extra · {numero}", { numero: extraDa ? numeroPreventivo(extraDa.q) : "" })}</DialogTitle>
-            <DialogDescription>{t("Su quale commessa? Si apre il lavoro extra già scritto con le voci del preventivo.")}</DialogDescription>
+            <DialogTitle>{t("Variante · {numero}", { numero: extraDa ? numeroPreventivo(extraDa.q) : "" })}</DialogTitle>
+            <DialogDescription>{t("Su quale commessa? Si apre la variante già scritta con le voci del preventivo.")}</DialogDescription>
           </DialogHeader>
           {extraDa && (
             <Select value={extraDa.orderId} onValueChange={(v) => setExtraDa({ ...extraDa, orderId: v })}>
@@ -276,7 +276,7 @@ export function PreventiviCommittente({
             <Button variant="outline" onClick={() => setExtraDa(null)}>{t("Annulla")}</Button>
             <Button disabled={!extraDa?.orderId}
               onClick={() => extraDa && navigate(`/azienda/ordini/${extraDa.orderId}?lavoro_extra_da=${extraDa.q.id}`)}>
-              {t("Apri il lavoro extra")}
+              {t("Apri la variante")}
             </Button>
           </DialogFooter>
         </DialogContent>

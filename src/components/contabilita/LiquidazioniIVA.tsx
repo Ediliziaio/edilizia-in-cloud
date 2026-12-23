@@ -5,8 +5,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useImpostazioniIVA } from "@/hooks/useImpostazioniIVA";
-import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
+import { useIntestazioneAzienda } from "@/hooks/useIntestazioneAzienda";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,13 +16,14 @@ import { cn } from "@/lib/utils";
 import { leggiImporto } from "@/lib/finance/reconciliationAnalysis";
 import { stessiRighiLipe, type RighiLipe } from "@/lib/contabilita/lipeXml";
 import { IMPORTI_A_MANO, TESTI_VERSAMENTO, prospettoLiquidazione, testoManuale, type ManualiLiquidazione, type ProspettoLiquidazione, type VoceProspetto } from "@/lib/contabilita/prospettoLiquidazione";
-import { COLONNE_EXCEL_LIQUIDAZIONE_IVA, htmlLiquidazioniIva, righeExcelLiquidazioneIva, type RigaLiquidazioneIva } from "@/lib/contabilita/stampaLiquidazioneIva";
+import { COLONNE_EXCEL_LIQUIDAZIONE_IVA, htmlLiquidazioniIva, righeExcelLiquidazioneIva, risultatoStima, type RigaLiquidazioneIva } from "@/lib/contabilita/stampaLiquidazioneIva";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { ComunicazioniLipe } from "./ComunicazioniLipe";
 import { RiepilogoRegistriIva } from "./RiepilogoRegistriIva";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { documentiScartati, type DocumentiDelPeriodo } from "@/lib/contabilita/documentiScartati";
+import { aggiornaIva } from "@/lib/contabilita/aggiornaIva";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -52,13 +54,17 @@ export interface CalcoloLiquidazioneIVA {
   /** I contatori dei documenti del periodo, quando i righi ci sono. */
   documenti?: DocumentiDelPeriodo;
 }
+/** Un protocollo tolto con «Annulla invio»: resta scritto, con il motivo. */
+export interface InvioAnnullato { protocollo: string | null; annullato_il: string; motivo: string }
+/** Un periodo riaperto: quello che ci era stato scritto a mano prima. */
+export interface LiquidazioneRiaperta { dal: string; al: string; manuali: ManualiLiquidazione; invii_annullati: InvioAnnullato[] }
 export interface LiquidazioneIVAConfermata {
   id: string;
   dal: string;
   al: string;
   stato: "reviewed_commercialista" | "submitted" | "accepted_ade" | "rejected_ade";
   protocollo: string | null;
-  dati: CalcoloLiquidazioneIVA;
+  dati: CalcoloLiquidazioneIVA & { invii_annullati?: InvioAnnullato[] };
 }
 
 const MESI = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
@@ -193,15 +199,15 @@ function SezioniProspetto({ prospetto, editabile, manuali, setManuali, testi, se
   );
 }
 
-function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScrivere, finito, onCambiato, onApriRegistro }: {
-  company: string; anno: number; periodo: number; mensile: boolean; confermata?: LiquidazioneIVAConfermata; puoScrivere: boolean; finito: boolean;
-  onCambiato: () => void; onApriRegistro: () => void;
+function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, riaperta, puoScrivere, finito, onCambiato, onApriRegistro, onApriF24 }: {
+  company: string; anno: number; periodo: number; mensile: boolean; confermata?: LiquidazioneIVAConfermata; riaperta?: LiquidazioneRiaperta; puoScrivere: boolean; finito: boolean;
+  onCambiato: () => void; onApriRegistro: () => void; onApriF24?: (mese: number) => void;
 }) {
   const t = useT();
   const qc = useQueryClient();
   // Quello che era stato scritto a mano torna nei campi: così una riapertura si riconferma
   // con gli stessi numeri invece di perderli per strada.
-  const salvati = confermata?.dati.manuali;
+  const salvati = confermata?.dati.manuali ?? riaperta?.manuali;
   const [manuali, setManuali] = useState<Record<string, string>>(() => {
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(salvati ?? {})) {
@@ -271,6 +277,7 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
     onSuccess: (d) => {
       void qc.invalidateQueries({ queryKey: ["f24"] });
       void qc.invalidateQueries({ queryKey: ["cashflow"] });
+      void qc.invalidateQueries({ queryKey: ["contabilita-generale", company, "controllo-iva"] });
       toast.success(d.gia_creato ? t("F24 già presente nel Registro F24")
         : d.aggiornato ? t("F24 aggiornato con i dati della liquidazione")
         : t("F24 con codice {codice} aggiunto al Registro F24", { codice: String(d.codice ?? "") }));
@@ -285,6 +292,19 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
     onSuccess: () => { toast.success(t("Liquidazione riaperta")); onCambiato(); },
     onError: (e: Error) => toast.error(t("Non riaperta"), { description: e.message }),
   });
+
+  // Il versamento già nel registro: senza, «Crea F24» restava lì anche dopo averlo creato.
+  const codice = confermata?.dati.versamento?.stato === "da_versare" ? String(confermata.dati.versamento.codice ?? "") : "";
+  const f24 = useQuery({
+    queryKey: ["f24", "iva-periodo", company, anno, codice],
+    enabled: !!codice,
+    queryFn: async () => {
+      const { data, error } = await db.from("f24_entries").select("id, mese, importo, stato, data_scadenza, data_pagamento")
+        .eq("company_id", company).eq("anno", anno).eq("tributo_code", codice).neq("stato", "annullato").limit(1);
+      if (error) throw error;
+      return ((data ?? [])[0] ?? null) as { id: string; mese: number; importo: number; stato: string; data_scadenza: string | null; data_pagamento: string | null } | null;
+    },
+  }).data;
 
   if (!bloccata && calcolo.isPending) return <p className="p-3 text-sm text-muted-foreground">{t("Calcolo…")}</p>;
   if (!bloccata && calcolo.isError) return <p role="alert" className="p-3 text-sm text-destructive">{t("Calcolo non riuscito: {message}", { message: String((calcolo.error as Error).message ?? "") })}</p>;
@@ -309,6 +329,9 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
   return (
     <div className="space-y-3 border-t bg-muted/20 p-3">
       {r && !r.calcolabile && <p role="alert" className="text-sm text-amber-800">{r.motivo}</p>}
+      {!bloccata && Object.keys(riaperta?.manuali ?? {}).length > 0 && (
+        <p className="text-xs text-muted-foreground">{t("Importi ripresi da prima della riapertura: controllali prima di confermare.")}</p>
+      )}
       {/* Il foglio dello studio comincia da qui: i registri, poi i righi VP. */}
       <RiepilogoRegistriIva company={company} anno={anno} periodo={periodo} />
       {!bloccata && !righi && r?.anteprima && !usaRegistro && (
@@ -332,7 +355,8 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
         <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
           <p className="font-medium">
             {scartati.quanti > 0
-              ? t("{quanti} documenti del periodo non entrano in questi numeri:", { quanti: String(scartati.quanti) })
+              ? scartati.quanti === 1 ? t("Un documento del periodo non entra in questi numeri:")
+                : t("{quanti} documenti del periodo non entrano in questi numeri:", { quanti: String(scartati.quanti) })
               : t("Da sapere su questi numeri:")}
           </p>
           <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
@@ -411,6 +435,16 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
       {versabile && r?.versamento?.scadenza && (
         <p className="text-xs text-muted-foreground">{t("Versamento entro il {scadenza} · Codice {codice}", { scadenza: formatDate(r.versamento.scadenza), codice: String(r.versamento.codice ?? "") })}</p>
       )}
+      {f24 && (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs">
+          <span className={f24.stato === "pagato" ? "text-emerald-700" : "text-amber-800"}>
+            {f24.stato === "pagato"
+              ? t("F24 di {importo} pagato il {data}", { importo: formatCurrency(Number(f24.importo)), data: formatDate(f24.data_pagamento) })
+              : t("F24 di {importo} nel registro, da pagare", { importo: formatCurrency(Number(f24.importo)) })}
+          </span>
+          {onApriF24 && <button type="button" className="text-primary hover:underline" onClick={() => onApriF24(f24.mese)}>{t("Apri il Registro F24")}</button>}
+        </p>
+      )}
       {!bloccata && !finito && <p className="text-xs text-muted-foreground">{t("Periodo ancora in corso: si conferma quando è finito. Intanto vedi il calcolo a oggi.")}</p>}
       {sbagliati.length > 0 && <p role="alert" className="text-xs text-destructive">{t("Scrivi un importo valido, per esempio 1.234,50.")}</p>}
       {puoScrivere && (
@@ -420,7 +454,7 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
               {conferma.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("Conferma liquidazione")}
             </Button>
           )}
-          {bloccata && versabile && (
+          {bloccata && versabile && !f24 && (
             <Button size="sm" onClick={() => creaF24.mutate()} disabled={creaF24.isPending || (cambiati && !inviati)}>{t("Crea F24 da questa liquidazione")}</Button>
           )}
           {bloccata && !inviati && (
@@ -432,38 +466,53 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
   );
 }
 
-export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { anno: number; onApriImpostazioni: () => void; onApriRegistro?: () => void }) {
+export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onApriF24, periodoRichiesto, onPeriodoAperto }: {
+  anno: number; onApriImpostazioni: () => void; onApriRegistro?: () => void; onApriF24?: (mese: number) => void;
+  /** Il periodo da aprire, chiesto dal percorso guidato («Crea l'F24 di febbraio»). */
+  periodoRichiesto?: number | null;
+  /** Il periodo richiesto non serve più: chi l'ha chiesto lo dimentica, così si può richiedere di nuovo. */
+  onPeriodoAperto?: () => void;
+}) {
   const tr = useT();
   const company = useEffectiveCompanyId();
   const qc = useQueryClient();
-  const { isAdmin, solaLettura } = usePermissions();
-  const puoScrivere = isAdmin && !solaLettura;
+  const { solaLettura } = usePermissions();
+  // Titolare, super admin e studio con accesso operativo: la stessa regola del database.
+  const puoScrivere = useContabilitaPuoScrivere(company) && !solaLettura;
   const { impostazioni, isLoading, isError, refetch } = useImpostazioniIVA(anno);
-  const { data: azienda } = useAnagraficaAzienda();
-  // undefined = segue il primo periodo da confermare; null = chiuso a mano.
-  const [aperto, setAperto] = useState<number | null | undefined>(undefined);
+  const intestazione = useIntestazioneAzienda();
+  // undefined = segue il primo periodo da confermare; null = chiuso a mano. Il periodo richiesto vince finché non
+  // se ne apre o chiude un altro: allora chi l'ha chiesto lo dimentica.
+  const [scelto, segnaScelto] = useState<number | null | undefined>(undefined);
+  const aperto = periodoRichiesto || scelto;
+  const setAperto = (periodo: number | null | undefined) => {
+    segnaScelto(periodo);
+    if (periodoRichiesto) onPeriodoAperto?.();
+  };
   const [stampa, setStampa] = useState<string | null>(null);
 
   const lista = useQuery({
     queryKey: ["liquidazioni-iva", company, anno],
     enabled: !!company && !!impostazioni,
     queryFn: async () => {
-      const { data, error } = await db.rpc("liquidazioni_iva_anno", { p_company: company, p_anno: anno });
-      if (error) throw error;
-      return (data ?? []) as LiquidazioneIVAConfermata[];
+      const p = { p_company: company, p_anno: anno };
+      const [anni, riaperti] = await Promise.all([db.rpc("liquidazioni_iva_anno", p), db.rpc("liquidazioni_iva_riaperte", p)]);
+      if (anni.error ?? riaperti.error) throw anni.error ?? riaperti.error;
+      return { confermate: (anni.data ?? []) as LiquidazioneIVAConfermata[], riaperte: (riaperti.data ?? []) as LiquidazioneRiaperta[] };
     },
   });
   const aggiorna = () => {
     setAperto(undefined);
-    void qc.invalidateQueries({ queryKey: ["liquidazioni-iva"] });
-    void qc.invalidateQueries({ queryKey: ["liquidazione-righi"] });
+    void aggiornaIva(qc, company);
     void qc.invalidateQueries({ queryKey: ["f24"] });
     void qc.invalidateQueries({ queryKey: ["cashflow"] });
+    // Anche il giroconto in contabilità parte dalla liquidazione confermata.
+    void qc.invalidateQueries({ queryKey: ["contabilita-generale", company] });
   };
 
   // Il calcolo di ogni periodo non confermato, per vedere i numeri in tabella senza aprire il mese
   // (stessa chiave del dettaglio, quindi una sola chiamata). Senza conferma è una stima: la riga lo dice.
-  const confermatiDal = new Set((lista.data ?? []).map((c) => c.dal));
+  const confermatiDal = new Set((lista.data?.confermate ?? []).map((c) => c.dal));
   const periodiStima = impostazioni && lista.isSuccess
     ? periodiAnno(anno, impostazioni.periodicita === "mensile").filter((p) => !confermatiDal.has(p.dal) && p.dal <= new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }))
     : [];
@@ -480,7 +529,9 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
   });
   const stimaDi = new Map(periodiStima.map((p, i) => {
     const d = stime[i]?.data;
-    return [p.dal, d?.righi ? { vp2: d.righi.vp2, vp3: d.righi.vp3, vp4: d.righi.vp4, vp5: d.righi.vp5 } : d?.anteprima] as const;
+    return [p.dal, d?.righi
+      ? { vp2: d.righi.vp2, vp3: d.righi.vp3, vp4: d.righi.vp4, vp5: d.righi.vp5, risultato: d.righi.vp14_debito - d.righi.vp14_credito }
+      : d?.anteprima] as const;
   }));
 
   if (isLoading) return <p className="p-4 text-sm text-muted-foreground">{tr("Caricamento…")}</p>;
@@ -497,9 +548,18 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
     );
   }
 
+  // Senza l'elenco delle confermate la tabella direbbe «Da confermare» su tutti i mesi, anche su quelli confermati.
+  if (company && lista.isPending) return <p className="p-4 text-sm text-muted-foreground">{tr("Caricamento…")}</p>;
+  if (lista.isError) return (
+    <p role="alert" className="rounded-xl border p-4 text-sm text-destructive">
+      {tr("Impossibile leggere le liquidazioni confermate.")} <button type="button" className="underline" onClick={() => void lista.refetch()}>{tr("Riprova")}</button>
+    </p>
+  );
+
   const mensile = impostazioni.periodicita === "mensile";
   const periodi = periodiAnno(anno, mensile);
-  const confermate = new Map((lista.data ?? []).map((c) => [c.dal, c]));
+  const confermate = new Map((lista.data?.confermate ?? []).map((c) => [c.dal, c]));
+  const riaperte = lista.data?.riaperte ?? [];
   const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   const fineDi = (dal: string) => {
     const [a, m] = dal.split("-").map(Number);
@@ -546,18 +606,11 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
       saldoAnnuale: c?.dati.trimestre === 5,
     };
   });
-  const intestazioneStampa = () => ({
-    ragione_sociale: azienda?.ragione_sociale ?? "", partita_iva: azienda?.partita_iva ?? null,
-    codice_fiscale: azienda?.codice_fiscale ?? null, indirizzo_via: azienda?.indirizzo_via ?? null,
-    indirizzo_numero_civico: azienda?.indirizzo_numero_civico ?? null, indirizzo_cap: azienda?.indirizzo_cap ?? null,
-    indirizzo_comune: azienda?.indirizzo_comune ?? null, indirizzo_provincia: azienda?.indirizzo_provincia ?? null,
-    logo_url: azienda?.logo_url ?? null,
-  });
   /** Excel col dettaglio di tutti i righi VP, come numeri: lo studio li somma e li ricontrolla. */
   const scaricaExcel = (): void => void exportXlsx({
     filename: `liquidazione-iva-${anno}.xlsx`,
     brand: {
-      company_name: azienda?.ragione_sociale || undefined,
+      company_name: intestazione.ragione_sociale || undefined,
       title: `Liquidazione IVA periodica ${mensile ? "mensile" : "trimestrale"}`,
       subtitle: `Anno ${anno}`,
     },
@@ -568,7 +621,7 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
     }] as never,
   });
   const apriStampa = () => setStampa(htmlLiquidazioniIva({
-    azienda: intestazioneStampa(), anno, trimestrale: !mensile, righe: righeProspetto(),
+    azienda: intestazione, anno, trimestrale: !mensile, righe: righeProspetto(),
   }));
 
   return (
@@ -619,7 +672,7 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
                   {([c?.dati.righi?.vp2 ?? st?.vp2, c?.dati.righi?.vp3 ?? st?.vp3, c?.dati.righi?.vp4 ?? st?.vp4, c?.dati.righi?.vp5 ?? st?.vp5] as Array<number | undefined>).map((v, i) => (
                     <span key={i} title={!c && st ? tr("Stima dalle fatture, non confermata") : undefined} className={cn("hidden text-right tabular-nums text-muted-foreground md:block", !c && st && "italic opacity-70")}>{v === undefined ? "—" : formatCurrency(Number(v))}</span>
                   ))}
-                  <span className={cn("hidden text-right text-xs tabular-nums md:block", es?.cls ?? "italic text-muted-foreground")}>{es?.testo ?? (st ? tr(st.vp4 - st.vp5 >= 0 ? "Stima: da versare {importo}" : "Stima: a credito {importo}", { importo: formatCurrency(Math.abs(st.vp4 - st.vp5)) }) : "—")}</span>
+                  <span className={cn("hidden text-right text-xs tabular-nums md:block", es?.cls ?? "italic text-muted-foreground")}>{es?.testo ?? (st ? tr(risultatoStima(st) >= 0 ? "Stima: da versare {importo}" : "Stima: a credito {importo}", { importo: formatCurrency(Math.abs(risultatoStima(st))) }) : "—")}</span>
                   <span className="text-right">{c ? (
                     <Badge variant="outline" className="gap-1 border-emerald-300 font-normal text-emerald-700">
                       <CheckCircle2 className="h-3 w-3" />{tr(statoLiquidazione(c))}
@@ -628,8 +681,8 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
                 </button>
                 {isAperto && company && (
                   <DettaglioPeriodo key={`${company}:${anno}:${p.periodo}`} company={company} anno={anno} periodo={p.periodo}
-                    mensile={mensile} confermata={c} puoScrivere={puoScrivere} finito={finito(p.dal)} onCambiato={aggiorna}
-                    onApriRegistro={onApriRegistro ?? (() => undefined)} />
+                    mensile={mensile} confermata={c} riaperta={riaperte.find((r) => r.dal === p.dal && r.al === fineDi(p.dal))} puoScrivere={puoScrivere} finito={finito(p.dal)} onCambiato={aggiorna}
+                    onApriRegistro={onApriRegistro ?? (() => undefined)} onApriF24={onApriF24} />
                 )}
               </div>
             );
@@ -644,15 +697,11 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
         )}
       </div>
 
-      {company && (lista.isError ? (
-        <p role="alert" className="rounded-xl border p-4 text-sm text-destructive">
-          {tr("Impossibile leggere le liquidazioni confermate.")} <button type="button" className="underline" onClick={() => void lista.refetch()}>{tr("Riprova")}</button>
-        </p>
-      ) : lista.isSuccess && (
+      {company && (
         <ComunicazioniLipe key={`${company}:${anno}`} company={company} anno={anno} oggi={oggi} impostazioni={impostazioni}
-          partitaIva={String(azienda?.partita_iva ?? "").replace(/^IT/i, "").replace(/\s/g, "")}
-          confermate={confermate} puoScrivere={puoScrivere} onApriImpostazioni={onApriImpostazioni} onCambiato={aggiorna} />
-      ))}
+          partitaIva={String(intestazione.partita_iva ?? "").replace(/^IT/i, "").replace(/\s/g, "")}
+          confermate={confermate} riaperte={riaperte} puoScrivere={puoScrivere} onApriImpostazioni={onApriImpostazioni} onCambiato={aggiorna} />
+      )}
     </div>
   );
 }

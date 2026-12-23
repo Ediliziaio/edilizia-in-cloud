@@ -66,7 +66,8 @@ button.ce-barra:focus-visible {outline:2px solid #2563eb}
 }
 
 .ce-foglio {max-height:72dvh;scroll-padding-top:52px;isolation:isolate}
-.ce-foglio>table>thead {position:sticky;top:0;z-index:3;background:var(--ce-paper,#fff)}
+/* Sopra le intestazioni fisse (z-10) delle tabelle che si aprono dentro le righe. */
+.ce-foglio>table>thead {position:sticky;top:0;z-index:20;background:var(--ce-paper,#fff)}
 .ce-foglio>table>thead th:first-child,.ce-foglio>table>tbody>tr>th:first-child:not([colspan]){
  position:sticky;left:0;z-index:1;background:var(--ce-paper,#fff);box-shadow:1px 0 #94a3b833;
 }
@@ -79,7 +80,8 @@ button.ce-barra:focus-visible {outline:2px solid #2563eb}
 .ce-scarto-barra{flex:0 1 32%;min-width:0;max-width:44px;height:4px;border-radius:4px;background:#94a3b833}
 .ce-scarto-barra i{display:block;height:100%;border-radius:4px}
 .dark .ce-foglio{--ce-paper:#101826;--ce-head:#1c293e;--ce-subtle:#b9c9de}
-@media(min-width:768px){.ce-foglio>table{min-width:940px}}
+/* 860 e non 940 (22/12/2026): a 1280 il foglio ne ha 890 e «Δ budget» restava tagliato a destra. */
+@media(min-width:768px){.ce-foglio>table{min-width:860px}}
 
 .ce-foglio td.ce-delta-cella {white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 @media(max-width:767px){.ce-scarto-barra{display:none}}

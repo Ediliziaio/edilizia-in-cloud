@@ -15,7 +15,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     let perId = false;
     const dati = (): unknown => (tabella === "invoices" ? (perId ? FATTURA : []) : []);
     const q = {
-      select: () => q, not: () => q, is: () => q, order: () => q, limit: () => q,
+      select: () => q, not: () => q, is: () => q, order: () => q, limit: () => q, range: () => q,
       eq: (col: string) => { if (col === "id") perId = true; return q; },
       maybeSingle: () => Promise.resolve({ data: dati(), error: null }),
       then: (resolve: (v: { data: unknown; error: null }) => unknown) => Promise.resolve({ data: dati(), error: null }).then(resolve),

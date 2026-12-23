@@ -60,7 +60,7 @@ export const OPERAZIONI_TOOLS: ToolDef[] = [
   {
     name: "conto_economico_commessa",
     scope: "orders:read",
-    description: "Legge ricavi, costi e margine dal gestionale. Simula solo costi aggiuntivi netti in centesimi di euro ancora esclusi dal consuntivo. Nessuna registrazione contabile.",
+    description: "Legge ricavi, costi e margine dal gestionale (margine = contratto e varianti meno costi registrati finora, non il guadagno maturato). Simula solo costi aggiuntivi netti in centesimi di euro ancora esclusi dal consuntivo. Nessuna registrazione contabile.",
     inputSchema: {
       ...schemaOp({
         commessa_id: idOp,
@@ -91,7 +91,7 @@ export const OPERAZIONI_TOOLS: ToolDef[] = [
       const simulato = margine === null ? NaN : Math.round(margine * 100) - extra;
       return {
         commessa_id: data.id, ricavi_euro: ricavi, consuntivo_euro: costi, margine_euro: margine,
-        margine_percentuale: numero(data.margine_perc), avvisi,
+        margine_percentuale: numero(data.margine_perc), base_margine: "Contratto e varianti meno costi registrati finora: a lavori in corso non è il guadagno.", avvisi,
         costi_euro: {
           acquisti: numero(data.costo_acquisti), magazzino: numero(data.costo_materiali_magazzino),
           manodopera: numero(data.costo_manodopera), diretti: numero(data.costo_diretto),

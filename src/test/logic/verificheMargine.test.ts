@@ -18,9 +18,14 @@ describe("Reso su una riga di acquisto a corpo", () => {
     { unit_cost: 11 }, { stock_item_id: null }])("mantiene la ripartizione storica se manca riscontro %o", patch => {
     expect(calcola([x, y, { ...reso, ...patch }])).toBeCloseTo(196.36);
   });
-  it("non valorizza più di quanto uscito per lotto o un acquisto non quadrato", () => {
+  it("non valorizza più di quanto uscito per lotto né il valore dell'acquisto", () => {
     expect(calcola([x, y, { ...reso, quantity: 11 }])).toBeCloseTo(180);
-    expect(calcola([x, y, reso], 220)).toBeCloseTo(216);
+    // Consumo parziale: il prezzo del lotto è certo anche se gli usciti non ricostruiscono l'ordine.
+    expect(calcola([x, y, reso], 220)).toBe(200);
+    expect(calcola([x, { ...y, quantity: 90 }, reso])).toBe(180);
+    // Lotti usciti per 200 su un ordine da 100: il reso si riduce con l'ordine e non lo supera mai.
+    expect(calcola([x, y, reso], 100)).toBe(90);
+    expect(calcola([x, y, { ...reso, quantity: 10 }, { ...y, movement_type: "carico", rientro_commessa: true }], 100)).toBe(0);
     expect(calcola([x, y, { ...reso, quantity: 200 }])).toBe(0);
     expect(calcola([x, y, { ...reso, notes: "Divisione tra le fasi: 1" }])).toBe(200);
   });
@@ -43,6 +48,9 @@ describe("Segnali del conto economico", () => {
       dateOrdini: ["2025-12-03", ...Array(5).fill("2026-11-19")] }))
       .toEqual({ eccessoFasi: 9982.18, dopoFine: 5, rischioDaImpegni: 0 });
     expect(verificheMargine({ ...input, fasi: [{ importo_venduto: 15800 }, {}] }).eccessoFasi).toBe(0);
+    // A contratto zero (o negativo) ogni venduto è oltre: prima taceva (A11).
+    expect(verificheMargine({ ...input, contratto: 0, fasi: [{ importo_venduto: 100 }] }).eccessoFasi).toBe(100);
+    expect(verificheMargine({ ...input, contratto: 0, fasi: [{}] }).eccessoFasi).toBe(0);
   });
 });
 

@@ -19,7 +19,7 @@ describe("riaprire una bozza di SAL", () => {
   it("riporta voci, importi, percentuali e note come salvate", () => {
     const v = vociDaBozza(salvate);
     expect(v[0]).toMatchObject({ descrizione: "Opere murarie", importo_contrattuale: "12000", percentuale_avanzamento: "90", note: "", fase_id: "f1" });
-    expect(v[1]).toMatchObject({ descrizione: "Voce libera", importo_contrattuale: "1500.5", percentuale_avanzamento: "33.33", note: "a misura" });
+    expect(v[1]).toMatchObject({ descrizione: "Voce libera", importo_contrattuale: "1500,5", percentuale_avanzamento: "33,33", note: "a misura" });
     expect(v[1].fase_id).toBeUndefined();
   });
 
@@ -28,6 +28,13 @@ describe("riaprire una bozza di SAL", () => {
     expect(s.map((x) => x.descrizione)).toEqual(["Tracce", "Tramezzi"]);
     expect(s[1]).toMatchObject({ quantita_contratto: 200, quantita_a_oggi: "180", percentuale_avanzamento: "90" });
     expect(s[0].quantita_a_oggi).toBe("");
+  });
+
+  it("una quantità con i decimali torna uguale: 1,125 resta 1,125", () => {
+    const [v] = vociDaBozza([{ descrizione: "Getto", importo_contrattuale: 900, percentuale_avanzamento: 50, note: null, fase_id: "f1",
+      sal_voci_sottofasi: [{ sottofase_id: "s1", posizione: 0, descrizione: "Getto", unita: "m³", quantita_contratto: 2.25, quantita_a_oggi: 1.125, importo_contrattuale: 900, percentuale_avanzamento: 50 }] }]);
+    expect(v.sottofasi![0].quantita_a_oggi).toBe("1,125");
+    expect(preparaSottofasi(v.sottofasi!, "Voce 1")[0].quantita_a_oggi).toBe(1.125);
   });
 
   it("i pesi vengono dalle fasi della commessa, le percentuali no", () => {

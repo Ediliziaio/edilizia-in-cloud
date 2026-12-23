@@ -135,7 +135,7 @@ function Content({
           key={`${f.companyId}:${p.anno}:${p.mese}`}
           anno={p.anno}
           mese={p.mese}
-          canManage={f.canEdit}
+          canManage={f.canCloseMonth}
         />
       )}
       {view === "ritenute_bancarie" ? (
@@ -155,6 +155,9 @@ function Content({
           anno={p.anno}
           onApriImpostazioni={() => p.set({ [chiaveVista]: "impostazioni_iva" })}
           onApriRegistro={onApriRegistro ?? (() => p.set({ sezione: "iva", vista: "" }))}
+          onApriF24={(mese) => p.set({ [chiaveVista]: "f24", mese: String(mese) })}
+          periodoRichiesto={Number(p.params.get("iva_periodo")) || null}
+          onPeriodoAperto={() => p.set({ iva_periodo: "" })}
         />
       ) : (
         <>
@@ -202,6 +205,7 @@ function Content({
                 onSalva={(data, versione) => f.salva({ ...data, versione })}
                 onAnteprima={f.anteprima}
                 onSegnaPagato={f.segnaPagato}
+                onCorreggi={f.correggi}
                 isSalvando={f.isSalvando}
                 totaleAPagare={fiscalAmountTotal(
                   periodEntries

@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { fiscalCommand } from "@/lib/fatturazione/fiscalCommands";
+import { fotografaMese } from "@/lib/controlloGestione/strutturaStorica";
+import { leggiStrutturaAzienda } from "@/hooks/controlloGestione/useCompanyStructure";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FiscalQueryState } from "./FiscalQueryState";
@@ -113,6 +115,22 @@ export function FiscalPeriodControl({
       } | null;
     },
   });
+  const foto = useQuery({
+    queryKey: ["fiscal-period", companyId, date, "struttura"],
+    enabled: !!companyId && canManage,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .from("struttura_mesi_foto" as never)
+        .select("calcolata_il")
+        .eq("company_id", companyId!)
+        .eq("mese", date)
+        .is("superata_il", null)
+        .abortSignal(signal)
+        .maybeSingle();
+      if (error) throw error;
+      return data as unknown as { calcolata_il: string } | null;
+    },
+  });
   if (!canManage || !companyId) return null;
   const closed = q.data?.stato === "chiuso";
   const completed =
@@ -126,24 +144,12 @@ export function FiscalPeriodControl({
       .format(new Date())
       .slice(0, 7) +
       "-01";
-  const change = async () => {
+  const run = async (action: () => Promise<void>) => {
     setPending(true);
     setError("");
     try {
-      const result = await fiscalCommand("fiscalita_transizione_periodo", {
-        p_company: companyId,
-        p_mese: date,
-        p_revisione: q.data?.revisione ?? 0,
-        p_stato: closed ? "aperto" : "chiuso",
-        p_motivo: reason.trim(),
-      });
-      if (result.stato !== (closed ? "aperto" : "chiuso"))
-        throw Error("Conferma non ricevuta");
+      await action();
       setReason("");
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["fiscal-period", companyId, date] }),
-        qc.invalidateQueries({ queryKey: ["fiscal-history", companyId] }),
-      ]);
     } catch (e) {
       setError(
         e instanceof Error
@@ -151,9 +157,36 @@ export function FiscalPeriodControl({
           : t("Operazione non riuscita. Aggiorna e verifica lo stato."),
       );
     } finally {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["fiscal-period", companyId, date] }),
+        qc.invalidateQueries({ queryKey: ["fiscal-history", companyId] }),
+        qc.invalidateQueries({ queryKey: ["economics", "company-structure"] }),
+      ]);
       setPending(false);
     }
   };
+  // La quota di struttura si legge adesso, non dalla cache: è quella che resterà nel mese chiuso.
+  const fotografia = async () => {
+    const struttura = await leggiStrutturaAzienda(companyId, undefined, date.slice(0, 7));
+    const mesePronto = fotografaMese(struttura.storico, date.slice(0, 7));
+    if (!mesePronto) throw Error(t("Struttura del mese non calcolabile. Riprova."));
+    return mesePronto;
+  };
+  const change = () =>
+    run(async () => {
+      const comune = { p_company: companyId, p_mese: date, p_revisione: q.data?.revisione ?? 0, p_motivo: reason.trim() };
+      const result = closed
+        ? await fiscalCommand("fiscalita_transizione_periodo", { ...comune, p_stato: "aperto" })
+        : await fiscalCommand("struttura_chiudi_mese", { ...comune, p_foto: await fotografia() });
+      if (result.stato !== (closed ? "aperto" : "chiuso"))
+        throw Error(t("Conferma non ricevuta"));
+    });
+  const congela = () =>
+    run(async () => {
+      await fiscalCommand("struttura_fotografa_mese", {
+        p_company: companyId, p_mese: date, p_revisione: q.data?.revisione ?? 0, p_foto: await fotografia(),
+      });
+    });
   return (
     <details className="rounded-xl border bg-white p-4">
       <summary className="cursor-pointer text-sm font-medium">
@@ -180,6 +213,22 @@ export function FiscalPeriodControl({
           <>
             {q.data && (
               <p className="text-sm">{t("Revisione {revisione}: {motivo}", { revisione: q.data.revisione ?? "", motivo: q.data.motivo ?? "" })}</p>
+            )}
+            <p className="text-sm">
+              {foto.isError
+                ? t("Stato della quota di struttura non disponibile.")
+                : foto.data
+                  ? t("Quota di struttura congelata il {data}: commesse e costi inseriti dopo non la cambiano.", {
+                      data: new Date(foto.data.calcolata_il).toLocaleString(intlCampo()),
+                    })
+                  : closed
+                    ? t("Il mese è chiuso ma la quota di struttura non è congelata: si ricalcola ogni volta.")
+                    : t("Alla chiusura si congela anche la quota di struttura di ogni commessa. Riaprendo il mese torna ricalcolata.")}
+            </p>
+            {closed && foto.isSuccess && !foto.data && (
+              <Button variant="outline" disabled={pending} onClick={() => void congela()}>
+                {t("Congela la quota di struttura")}
+              </Button>
             )}
             <label className="block text-sm">
               {t("Motivo e riferimento della verifica")}

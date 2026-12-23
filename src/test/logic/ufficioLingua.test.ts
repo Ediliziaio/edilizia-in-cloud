@@ -21,8 +21,17 @@ import fr from "@/lib/campo/lingua/dizionari/fr?dizionario";
 import en from "@/lib/campo/lingua/dizionari/en?dizionario";
 import es from "@/lib/campo/lingua/dizionari/es?dizionario";
 import { frasiCronologia } from "@/lib/attivita/cronologia";
+import { ETICHETTE_EVENTI_WEBHOOK, WEBHOOK_EVENTS } from "@/types/webhooks";
+import { ERRORI_INDIRIZZO_WEBHOOK } from "@/lib/webhookIndirizzo";
 
 const LINGUE_UFFICIO = { ro, sq, arMA, arEG, de, fr, en, es };
+
+it("webhook: nomi degli eventi, gruppi ed errori dell'indirizzo sono tradotti in tutte le lingue", () => {
+  const frasi = [...Object.keys(WEBHOOK_EVENTS), ...Object.values(ETICHETTE_EVENTI_WEBHOOK), ...Object.values(ERRORI_INDIRIZZO_WEBHOOK)];
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
+});
 
 it("ricerca documenti: anche errori dinamici e placeholder OdA sono tradotti in tutte le lingue", () => {
   const frasi = [
@@ -64,6 +73,18 @@ it("attività: cronologia, tipi di collegamento e documenti passano da t() con u
   const mancanti = Object.entries(LINGUE_UFFICIO).flatMap(([lingua, dizionario]) => [...new Set(frasi)]
     .filter(frase => !dizionario[frase] || parametri(dizionario[frase]).join() !== parametri(frase).join()).map(frase => `${lingua}: ${frase}`));
   expect(mancanti).toEqual([]);
+});
+
+it("contabilità generale: anche causali, esiti e livelli dello studio passati per variabile sono tradotti", () => {
+  // Il cricchetto legge solo t("…") e tr("…"): queste frasi arrivano da un elenco o da una libreria.
+  const causali = readFileSync("src/components/contabilita/ContabilitaGenerale.tsx", "utf8")
+    .match(/const CAUSALI = \[([\s\S]*?)\];/)![1].match(/"([^"]+)"/g)!.map((c) => c.slice(1, -1));
+  expect(causali).toHaveLength(10);
+  const livelli = [...readFileSync("src/lib/commercialista/livelliAccesso.ts", "utf8").matchAll(/(?:label|description): "([^"]+)"/g)].map((m) => m[1]);
+  expect(livelli).toHaveLength(6);
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of [...causali, ...livelli]) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
 });
 
 it("sconto finale ODA: tutte le etichette anche tra apici singoli sono tradotte", () => {
@@ -926,7 +947,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/costi/RicorrentiDialog.tsx",
     "src/components/costi/UtenzeTab.tsx",
     "src/components/creativita/PostComposerDialog.tsx",
-    "src/components/credits/ConsumoForecastChart.tsx",
     "src/components/credits/ConsumptionByService.tsx",
     "src/components/credits/CreditsHistory.tsx",
     "src/components/credits/DebitoAiAlert.tsx",
@@ -1027,6 +1047,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/costi/AnnullaCostoDialog.tsx",
     "src/components/costi/CostiBankReconcileDialog.tsx",
     "src/components/costi/CostsOverviewTab.tsx",
+    "src/components/costi/MesiStruttura.tsx",
   ],
   "Altro — R1": [
     "src/components/CommandPalette.tsx",
@@ -1348,6 +1369,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/GiornaleCard.tsx",
     "src/components/orders/GiornataPersona.tsx",
     "src/components/orders/ImportaDaPreventivoCommessa.tsx",
+    "src/components/orders/FatturazioneSpentaDialog.tsx",
     "src/components/orders/ImportaFasiDaComputo.tsx",
     "src/components/orders/IncassiMarginiCommessa.tsx",
     "src/components/orders/InlineEditableDatesCard.tsx",
@@ -1425,6 +1447,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/OrderUsciteCard.tsx",
     "src/components/orders/OrderWarehouseExitsCard.tsx",
     "src/components/orders/OrderWorkPhases.tsx",
+    "src/components/orders/VendutoOltreContratto.tsx",
     "src/components/orders/OrderWorkspaceNav.tsx",
     "src/components/orders/OrdersCollectionProgress.tsx",
     "src/components/orders/OrdersMonthlyChart.tsx",
@@ -1482,6 +1505,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/SalAppalto.tsx",
     "src/components/orders/SalDraftPhases.tsx",
     "src/components/orders/SalRecordPhases.tsx",
+    "src/components/orders/SalScheda.tsx",
+    "src/components/orders/oltreContratto.ts",
     "src/components/orders/SalTab.tsx",
     "src/components/orders/InviaLinkFirmaSal.tsx",
     "src/components/orders/SalvaFasiComeModello.tsx",
@@ -2670,6 +2695,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/ai/BrainSemanticSearch.tsx",
     "src/components/api/ApiDocsTab.tsx",
     "src/components/api/ApiUsageChart.tsx",
+    "src/components/api/IstruzioniChiave.tsx",
+    "src/components/api/NuovaChiaveDialog.tsx",
     "src/components/appointments/AppointmentDialog.tsx",
     "src/components/appointments/LinkedAppointments.tsx",
     "src/components/archivio/ArchivioTable.tsx",

@@ -907,7 +907,7 @@ describe("Fornitori: parole", () => {
     );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
-  it("le schede hanno questi nomi, sempre in questo ordine", async () => {
+  it("le schede si chiamano Anagrafica, Ordini e pagamenti, Accordi di pagamento, Acquisti, Cosa è cambiato", async () => {
     montaPagina();
     await screen.findByText("Rossi Serramenti Srl");
     expect(

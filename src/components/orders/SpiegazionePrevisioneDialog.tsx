@@ -16,6 +16,8 @@ export interface RigaSpiegazione {
   segno?: string;
   c: ColonnePrevisione;
   forte?: boolean;
+  /** Finale aperto: il limite già certo («≤ …», «≥ …») al posto del trattino. */
+  limite?: string;
   percentuale?: boolean;
   /** Le voci fatte di fatture: si aprono con il loro elenco. */
   onApri?: () => void;
@@ -63,7 +65,7 @@ export function SpiegazionePrevisioneDialog({ titolo, descrizione, righe, note, 
                   <td className={cella}>{valore(r.c.budget, r.percentuale)}</td>
                   <td className={cella}>{valore(r.c.consuntivo, r.percentuale)}</td>
                   <td className={cn(cella, "text-muted-foreground")}>{valore(r.c.aFinire, r.percentuale)}</td>
-                  <td className={cella}>{valore(r.c.finale, r.percentuale)}</td>
+                  <td className={cella}>{r.c.finale == null && r.limite ? r.limite : valore(r.c.finale, r.percentuale)}</td>
                 </tr>
               ))}
             </tbody>

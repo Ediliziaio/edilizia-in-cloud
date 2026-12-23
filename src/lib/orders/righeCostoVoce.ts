@@ -43,7 +43,7 @@ export type OrdineCosto = {
   oda_number: string | null;
   registrato: number;
   supplier_id?: string | null;
-  suppliers?: { name: string | null } | null;
+  suppliers?: { name: string | null; tipo?: string | null } | null;
   prodotti?: Prodotto[];
   fatture?: DocumentoCosto[];
 };

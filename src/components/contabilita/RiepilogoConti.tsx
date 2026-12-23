@@ -13,7 +13,8 @@ export function RiepilogoConti({ scritture, conti, anno, onRiprova }: { scrittur
   const [gruppo, setGruppo] = useState<"costi" | "ricavi" | "liquidita">("costi");
   const [cerca, setCerca] = useState("");
   const dati = useMemo(() => riepilogoConti(scritture, conti), [scritture, conti]);
-  const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR" }).format(n);
+  // «always»: in italiano 2200 resterebbe senza il punto delle migliaia.
+  const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
   const q = cerca.trim().toLocaleLowerCase();
   const righe = dati[gruppo].filter(s => `${s.conto.codice} ${s.conto.descrizione}`.toLocaleLowerCase().includes(q));
   if (dati.incompleto) return <FiscalQueryState loading={false} error onRetry={onRiprova} />;

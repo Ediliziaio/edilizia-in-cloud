@@ -24,7 +24,7 @@ export function PercorsoIva({ stato, anno, oggi, onVai }: {
   anno: number;
   /** Data di oggi (ISO): decide quali periodi sono finiti. */
   oggi: string;
-  onVai: (dove: DestinazionePasso) => void;
+  onVai: (dove: DestinazionePasso, periodo?: number) => void;
 }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
@@ -45,7 +45,7 @@ export function PercorsoIva({ stato, anno, oggi, onVai }: {
             : attuale ? <span className="font-medium">{t("Da fare adesso: {titolo}", { titolo: String(attuale.titolo ?? "") })}</span> : t("Niente da fare adesso")}
         </span>
         {attuale?.azione && !aperto && (
-          <Button size="sm" className="h-7 px-2 text-xs" onClick={() => onVai(attuale.azione!.vai)}>{attuale.azione.etichetta}</Button>
+          <Button size="sm" className="h-7 px-2 text-xs" onClick={() => onVai(attuale.azione!.vai, attuale.azione!.periodo)}>{attuale.azione.etichetta}</Button>
         )}
         <button type="button" aria-expanded={aperto} className="text-xs text-primary hover:underline" onClick={() => setAperto((v) => !v)}>
           {aperto ? t("Nascondi i passi") : t("Mostra i passi")}
@@ -60,7 +60,7 @@ export function PercorsoIva({ stato, anno, oggi, onVai }: {
               <p className="text-sm font-medium">{p.titolo}</p>
               <p className="text-xs text-muted-foreground">{p.dettaglio}</p>
               {p.azione && (
-                <Button size="sm" variant={p === attuale ? "scelta" : "outline"} className="mt-1.5 h-7 px-2 text-xs" onClick={() => onVai(p.azione!.vai)}>
+                <Button size="sm" variant={p === attuale ? "scelta" : "outline"} className="mt-1.5 h-7 px-2 text-xs" onClick={() => onVai(p.azione!.vai, p.azione!.periodo)}>
                   {p.azione.etichetta}
                 </Button>
               )}

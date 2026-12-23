@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
 import type { CodiceIva, LatoIva, RegimeIva, RegistroIvaCodice } from "@/lib/contabilita/ivaCodici";
+import { aggiornaIva } from "@/lib/contabilita/aggiornaIva";
 
 const COLONNE =
   "id,codice,descrizione,aliquota,lato,regime,detraibile_percentuale,natura_sdi,registro,attivo,norma";
@@ -54,7 +55,7 @@ export function useIvaCodici() {
     },
   });
 
-  const invalida = (): void => void qc.invalidateQueries({ queryKey: key });
+  const invalida = (): void => { void qc.invalidateQueries({ queryKey: key }); void aggiornaIva(qc, company); };
   const errore = (e: unknown, fallback: string): void =>
     void toast.error(
       e instanceof Error && /duplicate key|already exists/i.test(e.message)

@@ -9,6 +9,9 @@ const state = vi.hoisted(() => ({
   entries: [] as F24Entry[],
   save: vi.fn(),
   preview: vi.fn(),
+  registro: false,
+  mesi: false,
+  gestione: vi.fn(),
 }));
 vi.mock("@/hooks/useF24", () => ({
   TRIBUTI_PREDEFINITI: [],
@@ -17,7 +20,8 @@ vi.mock("@/hooks/useF24", () => ({
     companyId: "demo",
     isLoading: false,
     isError: state.fail,
-    canEdit: false,
+    canEdit: state.registro,
+    canCloseMonth: state.mesi,
     salva: state.save,
     anteprima: state.preview,
     isSalvando: false,
@@ -36,7 +40,7 @@ vi.mock("@/components/fatturazione/FiscalWorkspace", () => ({
   FiscalStandaloneWorkspace: (): null => null,
 }));
 vi.mock("@/components/fatturazione/FiscalPeriodControl", () => ({
-  FiscalPeriodControl: () => <p>Gestione mese separata</p>,
+  FiscalPeriodControl: (p: { canManage: boolean }) => { state.gestione(p.canManage); return <p>Gestione mese separata</p>; },
 }));
 import ContabilitaFiscale from "@/pages/azienda/ContabilitaFiscale";
 
@@ -66,6 +70,8 @@ function setup(period = "mese=10") {
 }
 beforeEach(() => {
   state.fail = false;
+  state.registro = false;
+  state.mesi = false;
   state.entries = [
     entry("6001", 10, 100),
     entry("6002", 11, 200),
@@ -104,4 +110,15 @@ it("does not turn failed queries into zero totals or unassigned records", () => 
   expect(screen.getByRole("alert")).toBeVisible();
   expect(screen.queryByText(/Registrazioni da pagare nel periodo/)).toBeNull();
   expect(screen.queryByText(/senza mese valido/)).toBeNull();
+});
+it("chi tiene il registro F24 ma non può chiudere i mesi non riceve la «Gestione del mese»", () => {
+  // Lo studio con delega operativa: scrive gli F24, ma lo stato dei mesi non lo legge e non lo cambia.
+  state.registro = true;
+  setup();
+  expect(screen.getByRole("button", { name: "Nuovo F24" })).toBeVisible();
+  expect(state.gestione).toHaveBeenLastCalledWith(false);
+  cleanup();
+  state.mesi = true;
+  setup();
+  expect(state.gestione).toHaveBeenLastCalledWith(true);
 });

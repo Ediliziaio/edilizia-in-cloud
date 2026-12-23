@@ -84,6 +84,8 @@ export interface ScostamentiSummary {
   nConCosti: number;
   /** Commesse con contratto ma senza costi: margine non ancora valutabile. */
   nDaCompletare: number;
+  /** Commesse senza valore di contratto: fuori da totali e medie, ma contate. */
+  nSenzaContratto: number;
   /** Commesse in perdita (margine < 0). */
   nInPerdita: number;
   /** Commesse con margine 0..soglia (consuntivate, non in perdita ma sotto soglia). */
@@ -244,7 +246,8 @@ export function computeScostamenti(
  * un costo mancante non puo' diventare un utile del 100%.
  */
 export function summarizeScostamenti(rows: OrdineMarginalitaRow[]): ScostamentiSummary {
-  const all = rows.map(toScostamento).filter((s) => s.preventivo > 0);
+  const tutte = rows.map(toScostamento);
+  const all = tutte.filter((s) => s.preventivo > 0);
   const conCosti = all.filter((s) => s.consuntivo > 0);
 
   const preventivoTotale = all.reduce((s, r) => s + r.preventivo, 0);
@@ -268,6 +271,7 @@ export function summarizeScostamenti(rows: OrdineMarginalitaRow[]): ScostamentiS
     nCommesse: all.length,
     nConCosti: conCosti.length,
     nDaCompletare: all.length - conCosti.length,
+    nSenzaContratto: tutte.length - all.length,
     nInPerdita,
     nSottoSoglia,
     nConErrori,
@@ -320,13 +324,17 @@ export function formatScostamentiForChat(
     `📊 *Marginalità commesse*`,
     "",
     `Preventivo valutato: ${formatEuroCompact(summary.preventivoValutabile)}`,
-    `Consuntivo: ${formatEuroCompact(summary.consuntivoTotale)}`,
-    `Margine: ${formatEuroCompact(summary.margineTotale)} (${summary.margineMedioPerc.toFixed(1)}%)`,
+    `Costi registrati: ${formatEuroCompact(summary.consuntivoTotale)}`,
+    `Contratto meno costi registrati: ${formatEuroCompact(summary.margineTotale)} (${summary.margineMedioPerc.toFixed(1)}%)`,
   ];
 
 
   if (summary.nDaCompletare > 0) {
     head.push(`⚪ ${summary.nDaCompletare} ${summary.nDaCompletare === 1 ? "commessa esclusa" : "commesse escluse"} dal margine: costi da completare`);
+  }
+
+  if (summary.nSenzaContratto > 0) {
+    head.push(`⚪ ${summary.nSenzaContratto} ${summary.nSenzaContratto === 1 ? "commessa esclusa" : "commesse escluse"} dal margine: senza contratto`);
   }
 
   if (summary.nInPerdita > 0) {

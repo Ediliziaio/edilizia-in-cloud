@@ -16,13 +16,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { giorniCompleti } from "@/lib/crediti/portafoglio";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatEur } from "@/modules/ai-agents/lib/creditCalculator";
 import {
   Mail, Bot, MessageSquare, Smartphone, Sparkles, BarChart3,
 } from "lucide-react";
 import {
-  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
 } from "recharts";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -75,7 +77,7 @@ export function ConsumptionByService() {
   const companyId = effectiveCompany?.id;
   const [periodo, setPeriodo] = useState<Periodo>("30d");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["credits-usage-breakdown", companyId, periodo],
     enabled: !!companyId,
     staleTime: 2 * 60 * 1000,
@@ -106,9 +108,10 @@ export function ConsumptionByService() {
 
   const totale = data?.totale_eur ?? 0;
   const servizi = data?.servizi ?? [];
-  const giorni = (data?.giorni ?? []).map((g) => ({
+  const { from, to } = periodoRange(periodo);
+  const giorni = giorniCompleti(data?.giorni ?? [], from, to).map((g) => ({
     ...g,
-    label: new Intl.DateTimeFormat(intlCampo(), { day: "2-digit", month: "short" }).format(new Date(g.giorno)),
+    label: new Intl.DateTimeFormat(intlCampo(), { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(g.giorno)),
   }));
 
   return (
@@ -143,21 +146,26 @@ export function ConsumptionByService() {
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-32 w-full" />
           </div>
+        ) : isError ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            {t("Non riusciamo a leggere i consumi.")}
+            <Button size="sm" variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button>
+          </div>
         ) : (
           <>
             {/* Totale periodo */}
             <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
               <div>
-                <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   {t("Speso nel periodo")}
                 </span>
-                <p className="text-2xl font-bold tabular-nums">{formatEur(totale)}</p>
+                <p className="text-lg font-semibold tabular-nums">{formatEur(totale)}</p>
               </div>
               <div>
-                <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   {t("Operazioni")}
                 </span>
-                <p className="text-2xl font-bold tabular-nums">
+                <p className="text-lg font-semibold tabular-nums">
                   {(data?.totale_operazioni ?? 0).toLocaleString(intlCampo())}
                 </p>
               </div>
@@ -186,14 +194,14 @@ export function ConsumptionByService() {
                         <span className="tabular-nums font-semibold">
                           {formatEur(s.spent_eur)}
                           <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                            ({pct.toFixed(0)}%)
+                            ({pct > 0 && pct < 1 ? "<1" : pct.toFixed(0)}%)
                           </span>
                         </span>
                       </div>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                         <div
                           className="h-full rounded-full bg-primary/70"
-                          style={{ width: `${Math.max(pct, 2)}%` }}
+                          style={{ width: s.spent_eur > 0 ? `${Math.max(pct, 1)}%` : 0 }}
                         />
                       </div>
                     </div>
@@ -203,16 +211,10 @@ export function ConsumptionByService() {
             )}
 
             {/* Andamento giornaliero */}
-            {giorni.length > 1 && (
+            {totale > 0 && giorni.length > 1 && (
               <div className="h-40 w-full pt-2">
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                  <AreaChart data={giorni} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="spendGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.25} />
-                        <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
+                  <BarChart data={giorni} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                     <XAxis dataKey="label" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                     <YAxis
@@ -220,20 +222,14 @@ export function ConsumptionByService() {
                       tickLine={false}
                       axisLine={false}
                       width={50}
-                      tickFormatter={(v: number) => `${v} €`}
+                      tickFormatter={(v: number) => `${v.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} €`}
                     />
                     <Tooltip
-                      formatter={(v: number) => [formatEur(v), "Spesa"]}
-                      labelFormatter={(l: string) => `Giorno: ${l}`}
+                      formatter={(v: number) => [formatEur(v), t("Spesa")]}
+                      cursor={{ fill: "hsl(var(--muted))" }}
                     />
-                    <Area
-                      type="monotone"
-                      dataKey="spent_eur"
-                      stroke="hsl(var(--primary))"
-                      strokeWidth={2}
-                      fill="url(#spendGrad)"
-                    />
-                  </AreaChart>
+                    <Bar dataKey="spent_eur" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} maxBarSize={24} isAnimationActive={false} />
+                  </BarChart>
                 </ResponsiveContainer>
               </div>
             )}

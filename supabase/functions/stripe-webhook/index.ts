@@ -1,3 +1,6 @@
+import {
+  cicloDellAbbonamento, disdettaProgrammata, pianoPagato, prezzoCambiato, prezzoDellAbbonamento, type PianoConPrezzi,
+} from "../_shared/statoAbbonamentoStripe.ts";
 import { verifiedFreeUpgrade } from "../../../shared/freemium.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Stripe from "npm:stripe@14";
@@ -815,6 +818,8 @@ async function handleCheckoutCompleted(
         billing_period: sub.items?.data?.[0]?.price?.recurring?.interval === "year" ? "yearly" : "monthly",
         current_period_start: period.start,
         current_period_end: period.end,
+        // Chi torna dopo una disdetta riusa la stessa riga: la vecchia data la farebbe sembrare ancora disdetta.
+        canceled_at: disdettaProgrammata(sub),
       },
       { onConflict: "company_id" }
     );
@@ -1004,7 +1009,9 @@ async function handleInvoicePaid(
   // remarketing. Subscribe SOLO sul primo abbonamento (billing_reason
   // subscription_create); Purchase su ogni fattura pagata (valore reale).
   // Best-effort + no-op se EIC_CAPI_PIXEL_TOKEN non è configurato.
-  const valueEur = typeof invoice.amount_paid === "number" ? invoice.amount_paid / 100 : undefined;
+  // Senza IVA: è il ricavo, e resta confrontabile con le campagne di prima.
+  const pagato = typeof invoice.amount_paid === "number" ? invoice.amount_paid : null;
+  const valueEur = pagato === null ? undefined : Math.min(pagato, invoice.total_excluding_tax ?? pagato) / 100;
   const capiUser = {
     email: typeof invoice.customer_email === "string" ? invoice.customer_email : undefined,
     external_id: cPaid.id,
@@ -1255,7 +1262,8 @@ async function handleSubscriptionDeleted(
 
 async function handleSubscriptionUpdated(
   supabase: SupabaseClient,
-  subscription: any
+  subscription: any,
+  precedente: any = null,
 ) {
   const stripeCustomerId = subscription.customer;
   const company = await getCompanyByStripeCustomer(supabase, stripeCustomerId);
@@ -1291,7 +1299,21 @@ async function handleSubscriptionUpdated(
     .update({ stripe_subscription_status: stripeStatus })
     .eq("id", company.id);
 
+  // Il piano segue il prezzo pagato, ma solo quando il prezzo cambia davvero: chi passa a un altro piano dal
+  // portale Stripe deve ritrovarselo nell'app, chi rinnova un piano concordato a mano deve tenerselo.
+  const prezzoStripe = prezzoDellAbbonamento(subscription);
+  let piano: PianoConPrezzi | null = null;
+  if (prezzoStripe && prezzoCambiato(subscription, precedente) && /^[\w-]+$/.test(prezzoStripe)) {
+    const { data: piani, error: pianiError } = await supabase
+      .from("subscription_plans")
+      .select("id, name, stripe_price_monthly_id, stripe_price_yearly_id")
+      .or(`stripe_price_monthly_id.eq.${prezzoStripe},stripe_price_yearly_id.eq.${prezzoStripe}`);
+    if (pianiError) throw new Error(pianiError.message);
+    piano = pianoPagato(subscription, (piani ?? []) as PianoConPrezzi[]);
+  }
+
   const period = getSubscriptionPeriod(subscription);
+  const ciclo = cicloDellAbbonamento(subscription);
   if (period.end || period.start) {
     await supabase
       .from("company_subscriptions")
@@ -1299,8 +1321,30 @@ async function handleSubscriptionUpdated(
         status: stripeStatus === "active" ? "active" : stripeStatus,
         current_period_start: period.start,
         current_period_end: period.end,
+        // Disdetta a fine periodo: valorizzata finché è in programma, vuota se viene ritirata.
+        canceled_at: disdettaProgrammata(subscription),
+        ...(ciclo ? { billing_period: ciclo } : {}),
+        ...(piano ? { plan_id: piano.id } : {}),
       })
       .eq("company_id", company.id);
+  }
+
+  if (piano) {
+    const { data: cambiata, error: cambioError } = await supabase
+      .from("companies")
+      .update({ subscription_plan_id: piano.id })
+      .eq("id", company.id)
+      .or(`subscription_plan_id.is.null,subscription_plan_id.neq.${piano.id}`)
+      .select("id");
+    if (cambioError) throw new Error(cambioError.message);
+    if (cambiata?.length) {
+      await supabase.from("subscription_logs").insert({
+        company_id: company.id,
+        event_type: "plan_changed",
+        plan_id: piano.id,
+        notes: `Piano cambiato dal portale Stripe: ${piano.name ?? piano.id} (${subscription.id})`,
+      });
+    }
   }
 
   // Email "abbonamento cancellato" quando l'utente disdice a fine periodo
@@ -1646,7 +1690,7 @@ Deno.serve(conMetriche("stripe-webhook", async (req) => {
             break;
           }
           case "customer.subscription.updated":
-            await handleSubscriptionUpdated(supabase, event.data.object);
+            await handleSubscriptionUpdated(supabase, event.data.object, event.data.previous_attributes);
             break;
           case "invoice.created":
             await handleInvoiceCreated(supabase, event.data.object);

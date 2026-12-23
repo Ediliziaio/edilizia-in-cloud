@@ -717,15 +717,16 @@ function usePermessiGrezzi(): Permissions {
   const queryClient = useQueryClient();
   const effectiveCompanyId = effectiveCompany?.id ?? selectedMultiCompanyId ?? impersonatedCompanyId ?? null;
 
-  // Per commercialista in commercialistaMode: leggi access_mode dalla URL +
-  // fetch a accountant_company_access. Determina se sbloccare canEdit*.
-  // Lettura DOM-safe via window.location (no router hook in questo file).
+  // Per il commercialista: access_mode della delega (accountant_company_access), che decide se
+  // sbloccare canEdit*. L'azienda è quella dell'indirizzo; un collegamento interno il parametro non
+  // lo porta, e allora vale l'azienda aperta: prima la delega operativa diventava «sola lettura»
+  // cambiando pagina. Lettura DOM-safe via window.location (no router hook in questo file).
   const commercialistaCompanyIdFromUrl =
     typeof window !== "undefined"
       ? new URLSearchParams(window.location.search).get("commercialistaCompany") ?? null
       : null;
   const { data: commercialistaAccessMode } = useCurrentCommercialistaAccessMode(
-    role === "accountant" ? commercialistaCompanyIdFromUrl : null,
+    role === "accountant" ? commercialistaCompanyIdFromUrl ?? effectiveCompanyId : null,
   );
 
   // Team di piattaforma: i permessi sul CRM della piattaforma stanno in staff_permissions come per ogni staff

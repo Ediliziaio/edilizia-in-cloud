@@ -3,19 +3,23 @@
  *
  *   · Il limite di richieste era scritto a mano («100 richieste/minuto per chiave») ma quello vero è 60: ora il numero
  *     si legge da ogni chiave (`rate_limit_per_minute`), e nel testo non ce n'è nessuno.
- *   · La scheda «Utilizzo» legge un conteggio che nessuno compila (resta vuota anche se le chiavi lavorano) e la scheda
- *     «Documentazione» descrive un'API REST su un indirizzo che non esiste: entrambe lo dicono in cima, senza sparire.
+ *   · «Utilizzo» conta le chiamate vere (`api_usage_log`) e «Come si usa» descrive il collegamento che esiste (MCP):
+ *     fino al 22/12/2026 una leggeva una tabella vuota e l'altra un'API REST mai esistita.
+ *   · Il server accetta solo chiavi create da un amministratore non bloccato: la pagina non ne lascia creare di morte e
+ *     segna «Ferma» quelle che non rispondono più.
  *   · Un solo h1 (lo mette la testata delle Impostazioni), permessi con un nome per chi usa il lettore di schermo.
  */
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Risposta = { data: unknown; error: unknown };
 
 const db = vi.hoisted(() => ({ tabelle: {} as Record<string, { data: unknown; error: unknown }> }));
-const sessione = vi.hoisted(() => ({ gestisce: true }));
+const sessione = vi.hoisted(() => ({ gestisce: true, admin: true }));
+const scritture = vi.hoisted(() => [] as { tabella: string; metodo: string; valore: Record<string, unknown> }[]);
 
 vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string): unknown => {
@@ -27,7 +31,10 @@ vi.mock("@/integrations/supabase/client", () => {
             const risposta = db.tabelle[tabella] ?? { data: null, error: null };
             return (ok: (v: Risposta) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(risposta).then(ok, ko);
           }
-          return () => proxy;
+          return (valore: Record<string, unknown>) => {
+            if (metodo === "insert" || metodo === "update") scritture.push({ tabella, metodo, valore });
+            return proxy;
+          };
         },
       },
     );
@@ -45,15 +52,12 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({
     effectiveCompany: { id: "azienda-1" },
-    role: sessione.gestisce ? "company_admin" : "company_user",
+    role: sessione.admin ? "company_admin" : "company_staff",
   }),
 }));
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ canEditSettingsIntegrations: sessione.gestisce }),
 }));
-// Il grafico non serve a queste prove: il suo contenuto lo sceglie il database di produzione.
-vi.mock("@/components/api/ApiUsageChart", () => ({ ApiUsageChart: () => <div>grafico</div> }));
-
 import SettingsApiKeys from "@/pages/azienda/settings/SettingsApiKeys";
 
 const chiave = (extra: Record<string, unknown> = {}) => ({
@@ -91,9 +95,11 @@ const apriScheda = (nome: RegExp) => fireEvent.mouseDown(screen.getByRole("tab",
 beforeEach(() => {
   db.tabelle = { api_keys: { data: [chiave()], error: null } };
   sessione.gestisce = true;
+  sessione.admin = true;
+  scritture.length = 0;
 });
 
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("il limite di richieste", () => {
   it("si legge da ogni chiave: 60 al minuto, non 100", async () => {
@@ -120,24 +126,107 @@ describe("il limite di richieste", () => {
   });
 });
 
-describe("le schede che non funzionano lo dicono", () => {
-  it("«Utilizzo»: il grafico non è ancora collegato", async () => {
+describe("le schede dicono quello che succede", () => {
+  it("«Utilizzo» conta le chiamate vere e nomina gli strumenti", async () => {
+    const ora = new Date().toISOString();
+    db.tabelle.api_usage_log = { data: [
+      { id: "1", api_key_id: "k1", endpoint: "mcp:cerca_commesse", status_code: 200, created_at: ora },
+      { id: "2", api_key_id: "k1", endpoint: "mcp:cerca_commesse", status_code: 422, created_at: ora },
+    ], error: null };
     monta();
     await screen.findByText("Claude Code di Marco");
     apriScheda(/Utilizzo/);
-    expect(await screen.findByText("Questo grafico non è ancora collegato.")).toBeTruthy();
-    expect(screen.getByText("grafico")).toBeTruthy();
+    expect((await screen.findAllByText("cerca commesse")).length).toBe(3);
+    expect(screen.getByText(/· 1 riuscite/)).toBeTruthy();
+    expect(screen.getAllByText(/1 non riuscite/).length).toBeGreaterThan(0);
   });
 
-  it("«Documentazione»: non è attiva, e la bozza dell'API sta chiusa", async () => {
+  it("«Utilizzo»: un errore di lettura non diventa «nessuna chiamata»", async () => {
+    db.tabelle.api_usage_log = { data: null, error: new Error("rete") };
     monta();
     await screen.findByText("Claude Code di Marco");
-    apriScheda(/Documentazione/);
-    expect(await screen.findByText("Questa documentazione non è attiva.")).toBeTruthy();
-    const bozza = screen.getByText("Bozza dell'API REST (non ancora attiva)").closest("details") as HTMLDetailsElement;
-    expect(bozza.open).toBe(false);
-    // L'indirizzo che non esiste c'è solo dichiarato tale: nell'avviso e dentro la bozza chiusa.
-    expect(within(bozza).getAllByText(/api\.ediliziaincloud\.com/).length).toBeGreaterThan(0);
+    apriScheda(/Utilizzo/);
+    expect(await screen.findByText("Non riesco a leggere l'utilizzo.")).toBeTruthy();
+    expect(screen.queryByText("Nessuna chiamata in questo periodo")).toBeNull();
+  });
+
+  it("«Come si usa» dà l'indirizzo che esiste, non l'API REST mai nata", async () => {
+    monta();
+    await screen.findByText("Claude Code di Marco");
+    apriScheda(/Come si usa/);
+    expect((await screen.findAllByText(/functions\/v1\/platform-mcp/)).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/api\.ediliziaincloud\.com|\/api\/v1\//);
+  });
+
+  it("se le chiavi non si leggono non dice che non ce ne sono", async () => {
+    db.tabelle.api_keys = { data: null, error: new Error("rete") };
+    monta();
+    expect(await screen.findByText(/Non riesco a leggere le chiavi/)).toBeTruthy();
+    expect(screen.queryByText("Nessuna chiave attiva")).toBeNull();
+  });
+});
+
+describe("una chiave che non risponde si vede", () => {
+  it("chi l'ha creata è bloccato: «Ferma», col nome", async () => {
+    db.tabelle.profiles = { data: [{ id: "utente-1", first_name: "Marco", last_name: "Bianchi", is_blocked: true, deleted_at: null }], error: null };
+    monta();
+    expect(await screen.findByText(/Marco Bianchi, che l'ha creata, non ha più accesso/)).toBeTruthy();
+    expect(screen.getByText("Ferma")).toBeTruthy();
+  });
+
+  it("collegamenti in pausa: lo dice in cima", async () => {
+    db.tabelle.companies = { data: { mcp_collegamenti_in_pausa: true }, error: null };
+    monta();
+    expect(await screen.findByText(/collegamenti dell'azienda sono in pausa/)).toBeTruthy();
+  });
+
+  it("sta per scadere: dice tra quanti giorni", async () => {
+    db.tabelle.api_keys = { data: [chiave({ expires_at: new Date(Date.now() + 4.5 * 86_400_000).toISOString() })], error: null };
+    monta();
+    expect(await screen.findByText("Scade tra 5 giorni")).toBeTruthy();
+  });
+});
+
+describe("revocare e creare", () => {
+  const revoca = async () => {
+    monta();
+    fireEvent.click(await screen.findByRole("button", { name: "Revoca" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sì, revoca" }));
+  };
+
+  it("se il database non aggiorna nessuna riga non dice «revocata»", async () => {
+    db.tabelle.api_keys = { data: [chiave()], error: null };
+    monta();
+    fireEvent.click(await screen.findByRole("button", { name: "Revoca" }));
+    db.tabelle.api_keys = { data: [], error: null };
+    fireEvent.click(await screen.findByRole("button", { name: "Sì, revoca" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/non è stata revocata/)));
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("se la riga è aggiornata lo conferma", async () => {
+    await revoca();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Chiave revocata"));
+  });
+
+  it("la chiave nuova nasce in sola lettura e con una scadenza", async () => {
+    db.tabelle.api_keys = { data: [], error: null };
+    monta();
+    fireEvent.click(await screen.findByRole("button", { name: /Nuova chiave/ }));
+    fireEvent.change(await screen.findByLabelText("Nome della chiave *"), { target: { value: "Prova" } });
+    fireEvent.click(screen.getByRole("button", { name: "Crea chiave" }));
+    await waitFor(() => expect(scritture.some((x) => x.metodo === "insert")).toBe(true));
+    const { valore } = scritture.find((x) => x.metodo === "insert")!;
+    expect((valore.scopes as string[]).every((x) => x.endsWith(":read"))).toBe(true);
+    expect(valore.expires_at).toBeTruthy();
+  });
+
+  it("un nome già usato è spiegato, non un generico «riprova»", async () => {
+    monta();
+    fireEvent.click(await screen.findByRole("button", { name: /Nuova chiave/ }));
+    fireEvent.change(await screen.findByLabelText("Nome della chiave *"), { target: { value: "claude code di marco" } });
+    fireEvent.click(screen.getByRole("button", { name: "Crea chiave" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Esiste già una chiave/)));
   });
 });
 
@@ -152,6 +241,7 @@ describe("titolo e accessibilità", () => {
     monta();
     fireEvent.click(await screen.findByRole("button", { name: /Nuova chiave/ }));
     expect(await screen.findByLabelText("Nome della chiave *")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Scegli tu/ }));
     expect(screen.getByRole("checkbox", { name: "CRM: Leggi contatti" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "CRM: tutto" })).toBeTruthy();
   });
@@ -163,11 +253,20 @@ describe("titolo e accessibilità", () => {
   });
 });
 
-describe("chi può solo consultare", () => {
-  it("non crea, e legge cosa serve", async () => {
+describe("chi non è amministratore", () => {
+  it("con «Integrazioni & Canali» revoca, ma non crea chiavi che il server rifiuterebbe", async () => {
+    sessione.admin = false;
+    monta();
+    expect(await screen.findByText(/Solo un amministratore può creare o sostituire una chiave/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Nuova chiave/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(((await screen.findByRole("button", { name: "Sostituisci" })) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Revoca" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("senza il permesso consulta e basta", async () => {
+    sessione.admin = false;
     sessione.gestisce = false;
     monta();
-    expect(await screen.findByText(/serve il permesso «Integrazioni & Canali» in modifica/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: /Nuova chiave/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((await screen.findByRole("button", { name: "Revoca" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

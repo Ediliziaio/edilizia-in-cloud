@@ -44,10 +44,14 @@ export interface SottofaseSalDraft {
 }
 
 const tondo = (n: number, cifre: number) => Math.round(n * 10 ** cifre) / 10 ** cifre;
+/** La quantità scritta dal programma nel campo: tre decimali e la virgola («1,125» non è milleduecento). */
+export const campoQuantita = (n: number) => String(tondo(n, 3)).replace(".", ",");
 const numero = (s: string) => {
-  // «1.234,5» all'italiana: col virgola, i punti sono le migliaia.
-  const grezzo = String(s ?? "").trim();
-  const t = (grezzo.includes(",") ? grezzo.replace(/\./g, "") : grezzo).replace(",", ".");
+  // «1.234,5» all'italiana: con la virgola, i punti sono le migliaia. E anche senza, se dopo il punto ci sono
+  // tre cifre (22/12/2026): «1.020» m² di posa si leggeva 1,02. I numeri che scrive il programma hanno la virgola.
+  const grezzo = String(s ?? "").replace(/[\s\u00a0\u202f]/g, "");
+  const migliaia = grezzo.includes(",") || /^[1-9]\d{0,2}(?:\.\d{3})+$/.test(grezzo);
+  const t = (migliaia ? grezzo.replace(/\./g, "") : grezzo).replace(",", ".");
   if (!/^\d+(?:\.\d+)?$/.test(t)) return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
@@ -109,7 +113,7 @@ export function sottofasiPerSal(
     let qOggi = "";
     if (q) {
       const usaFatta = pct === cantiere && !s.fatta && s.quantita_fatta != null;
-      qOggi = String(tondo(usaFatta ? Number(s.quantita_fatta) : (q * pct) / 100, 3));
+      qOggi = campoQuantita(usaFatta ? Number(s.quantita_fatta) : (q * pct) / 100);
     }
     return {
       sottofase_id: s.id,
@@ -146,7 +150,29 @@ export function conQuantita(s: SottofaseSalDraft, quantita: string): SottofaseSa
 export function conPercentuale(s: SottofaseSalDraft, percentuale: string): SottofaseSalDraft {
   const p = numero(percentuale);
   if (!s.quantita_contratto || p === null) return { ...s, percentuale_avanzamento: percentuale };
-  return { ...s, percentuale_avanzamento: percentuale, quantita_a_oggi: String(tondo((s.quantita_contratto * Math.min(100, p)) / 100, 3)) };
+  return { ...s, percentuale_avanzamento: percentuale, quantita_a_oggi: campoQuantita((s.quantita_contratto * Math.min(100, p)) / 100) };
+}
+
+/** La quantità non si legge («12a», «1,2,3»): la % resta quella di prima, quindi va detto sul campo. */
+export const quantitaIllegibile = (s: Pick<SottofaseSalDraft, "quantita_contratto" | "quantita_a_oggi">): boolean =>
+  !!s.quantita_contratto && !!s.quantita_a_oggi.trim() && numero(s.quantita_a_oggi) === null;
+
+/**
+ * Il lavoro fatto oltre la quantità del contratto (22/12/2026). La percentuale si ferma a 100, quindi i
+ * metri in più sparivano senza dirlo: 1.020 m² dichiarati su 1.000 sono 20 m² che nessuno paga finché
+ * non diventano una variante. L'importo è al prezzo del contratto (importo / quantità).
+ */
+export function quantitaOltreContratto(
+  s: Pick<SottofaseSalDraft, "quantita_contratto" | "importo_contrattuale" | "unita"> & { quantita_a_oggi: string | number | null },
+): { quantita: number; unita: string | null; importo: number | null } | null {
+  const contratto = Number(s.quantita_contratto) || 0;
+  const fatta = typeof s.quantita_a_oggi === "number" ? s.quantita_a_oggi : numero(s.quantita_a_oggi ?? "");
+  if (!(contratto > 0) || fatta === null || !(fatta > contratto)) return null;
+  const quantita = tondo(fatta - contratto, 3);
+  if (!(quantita > 0)) return null;
+  const importo = s.importo_contrattuale != null && s.importo_contrattuale > 0
+    ? tondo((Number(s.importo_contrattuale) / contratto) * quantita, 2) : null;
+  return { quantita, unita: s.unita, importo };
 }
 
 /** Riga da salvare in sal_voci_sottofasi (senza voce_id, che si aggiunge al salvataggio). */
@@ -167,6 +193,7 @@ export function preparaSottofasi(sottofasi: ReadonlyArray<SottofaseSalDraft>, et
     const pct = numero(s.percentuale_avanzamento);
     if (!s.descrizione.trim()) throw new Error(`${etichettaVoce}: una sottofase non ha il nome.`);
     if (pct === null || pct > 100) throw new Error(`${etichettaVoce}, «${s.descrizione.trim()}»: l'avanzamento deve essere tra 0 e 100%.`);
+    if (quantitaIllegibile(s)) throw new Error(`${etichettaVoce}, «${s.descrizione.trim()}»: la quantità non si legge, scrivila come «12,5».`);
     const q = s.quantita_contratto ? numero(s.quantita_a_oggi) : null;
     return {
       sottofase_id: s.sottofase_id,

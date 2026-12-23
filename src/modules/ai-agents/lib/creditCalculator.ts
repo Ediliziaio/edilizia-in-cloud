@@ -49,7 +49,9 @@ export function estimateConversationsRemaining(
 }
 
 export function formatEur(amount: number, decimals = 2): string {
-  return `${amount.toFixed(decimals).replace(".", ",")} €`;
+  const [interi, decimali] = amount.toFixed(decimals).split(".");
+  const conMigliaia = interi.replace(/\B(?=(\d{3})+$)/g, ".");
+  return `${conMigliaia}${decimali ? `,${decimali}` : ""} €`;
 }
 
 export function formatMinutes(minutes: number): string {

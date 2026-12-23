@@ -74,3 +74,18 @@ export function erroreDistyra(status: number, body: Record<string, unknown> | nu
   else if (status === 502 || status === 503) message = "La banca non risponde. Il collegamento esistente resta disponibile: riprova più tardi.";
   return new DistyraError(status, code, message, Number.isFinite(retry) && retry > 0 ? retry : undefined, resetsAt);
 }
+
+/**
+ * Impronta di un movimento che la banca manda senza riferimento: giorno, importo, valuta, causale e
+ * controparte. La data valuta resta fuori perché la banca può correggerla, e il movimento tornerebbe doppio.
+ */
+export async function improntaMovimento(m: {
+  booking_date: unknown; amount: number; currency: string; description: string | null;
+  creditor_name: string | null; debtor_name: string | null; creditor_iban: string | null; debtor_iban: string | null;
+}): Promise<string> {
+  const pulito = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim().toUpperCase();
+  const parti = [String(m.booking_date ?? "").slice(0, 10), m.amount.toFixed(2), pulito(m.currency), pulito(m.description),
+    pulito(m.creditor_name ?? m.debtor_name), pulito(m.creditor_iban ?? m.debtor_iban).replace(/ /g, "")];
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(parti)));
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}

@@ -66,6 +66,7 @@ import { customerRoutes, employeeRoutes, salespersonRoutes, partnerRoutes, produ
 // (TecnicoRoutesContainer/CampoRoutesContainer sopra) → rimossi gli import diretti
 // che non erano più usati (lint error: 'tecnicoRoutes'/'campoRoutes' defined but never used).
 import { userErrorMessage, isTransientTimeoutError, isNetworkError } from "@/lib/userErrorMessage";
+import { avvisaScritturaFallita } from "@/lib/avvisoScritturaFallita";
 import { segnalaErroreDiRete } from "@/hooks/useOnlineStatus";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 
@@ -441,7 +442,7 @@ const queryClient = new QueryClient({
       if (isTransientTimeoutError(error)) return;
       // Chi mostra già il proprio avviso, più preciso, non ne vuole un secondo generico: l'errore resta registrato qui sopra.
       if ((mutation.meta as { avvisoProprio?: boolean } | undefined)?.avvisoProprio) return;
-      toast.error(userErrorMessage(error));
+      avvisaScritturaFallita(error);
     },
   }),
   defaultOptions: {

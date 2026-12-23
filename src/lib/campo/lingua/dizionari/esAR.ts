@@ -7658,6 +7658,7 @@ const dizionario: Dizionario = {
   "Email commercialista": "Mail del asesor",
   "Guarda i dati e non cambia niente.": "Consultá los datos y no cambia nada.",
   "Può modificare commesse, magazzino, clienti e ticket.": "Puede modificar encargos, depósito, clientes y tickets.",
+  "Può registrare in contabilità, IVA e F24, gestire prima nota, scadenze e costi, e modificare i ticket.": "Puede registrar en contabilidad, IVA y F24, gestionar el libro de caja, los vencimientos y los costos, y modificar los tickets.",
   "Consulta i dati e invia proposte di modifica. L’azienda decide quali approvare.": "Consultá los datos y enviá propuestas de cambio. La empresa decide cuáles aprobar.",
   "Il tuo commercialista ha proposto queste modifiche. Approva o rifiuta ognuna entro 7 giorni da quando è arrivata.": "Tu asesor ha propuesto estos cambios. Aprobá o rechazá cada uno en un plazo de 7 días desde que llegó.",
   "Scrivi al commercialista perché la rifiuti: lo vedrà accanto alla richiesta.": "Escribí al asesor por qué la rechazás: lo verá junto a la solicitud.",

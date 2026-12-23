@@ -171,8 +171,14 @@ interface CreaFatturaDialogProps {
   customerId: string | null;
   customerName: string;
   installments: Installment[];
+  /** Finché le rate non si sono lette la fattura non si crea: nascerebbe senza la sua rata. */
+  statoRate?: "pronto" | "in_caricamento" | "errore";
   /** Il cantiere: nelle fatture vere sta nella descrizione. */
   indirizzoLavori?: string | null;
+  /** La rata da cui si è cliccato «Crea fattura» (id, o `pos-N`): senza, la prima ancora da fatturare. */
+  rataIniziale?: string | null;
+  /** Il verbale da cui si è premuto «Crea fattura»: si apre su «Da SAL», già scelto. */
+  salIniziale?: string | null;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────
@@ -324,7 +330,10 @@ export function CreaFatturaDialog({
   customerId,
   customerName,
   installments,
+  statoRate = "pronto",
   indirizzoLavori,
+  rataIniziale,
+  salIniziale,
 }: CreaFatturaDialogProps) {
   const tr = useT();
   const navigate = useNavigate();
@@ -335,7 +344,7 @@ export function CreaFatturaDialog({
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const pianoRateVerifica = usePianoRateVerificato(companyId, orderId, open);
-  const pianoRateAffidabile = pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isFetching && !pianoRateVerifica.isPlaceholderData;
+  const pianoRateAffidabile = statoRate === "pronto" && pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isFetching && !pianoRateVerifica.isPlaceholderData;
   // 0 è un'aliquota vera (reverse charge, esente): non diventa 22.
   const defaultVat = Number.isFinite(vatRate) && vatRate >= 0 ? vatRate : 22;
   const { data: aziendaFiscale } = useAnagraficaAzienda();
@@ -349,6 +358,8 @@ export function CreaFatturaDialog({
   const [salScelto, setSalScelto] = useState<string | null>(null);
   const [scelteRighe, setScelteRighe] = useState<Record<string, SceltaRiga>>({});
   const [rataManualeId, setRataManualeId] = useState<string | null>(null);
+  // Rata chiesta dall'elenco: decide da dove si parte (il suo SAL, se ne ha uno, se no il suo importo).
+  const [rataRichiesta, setRataRichiesta] = useState<string | null>(null);
   const [salSenzaRata, setSalSenzaRata] = useState<string | null>(null);
   // Importo della riga «a corpo»: parte dalla rata e si cambia (il SAL vero non
   // è quasi mai quello previsto in contratto).
@@ -401,10 +412,11 @@ export function CreaFatturaDialog({
     if (contratto > 0) setQuotaArticoli(scriviPercentuale(((inst.amount || 0) / contratto) * 100));
   };
 
-  // Alla apertura: prima rata non pagata, fatturata per il suo importo.
+  // Alla apertura: la rata cliccata nell'elenco, o la prima non pagata, fatturata per il suo importo.
   useEffect(() => {
     if (open) {
-      const firstUnpaid = primaRataDaFatturare(installments);
+      const richiesta = rataIniziale ? installments.find((i) => (i.id || `pos-${i.position}`) === rataIniziale) : undefined;
+      const firstUnpaid = richiesta ?? primaRataDaFatturare(installments);
       if (firstUnpaid) {
         setRataManualeId(firstUnpaid.id || `pos-${firstUnpaid.position}`);
         applicaRata(firstUnpaid);
@@ -414,8 +426,9 @@ export function CreaFatturaDialog({
         setImporto({ descrizione: descrizioneImporto(undefined, orderCode, orderDescription, indirizzoLavori), lordo: "", aliquota: String(defaultVat) });
       }
       // reset composizione a ogni apertura
-      setModoScelto(null);
-      setSalScelto(null);
+      setModoScelto(salIniziale ? "sal" : null);
+      setRataRichiesta(richiesta?.id ?? null);
+      setSalScelto(salIniziale ?? null);
       setSalSenzaRata(null);
       setScelteRighe({});
       setExcludedItemIds(new Set());
@@ -483,7 +496,8 @@ export function CreaFatturaDialog({
       return (data || []) as VoceRow[];
     },
   });
-  const { data: salList = [], isLoading: salLoading } = useQuery({
+  // SAL non letti non è «nessun SAL»: la rata di un verbale si fatturerebbe a importo, senza le sue righe e le sue trattenute.
+  const { data: salList = [], isLoading: salLoading, isLoadingError: salNonLetti } = useQuery({
     queryKey: ["order-sal-for-invoice", orderId],
     enabled: open && !!orderId,
     queryFn: async () => {
@@ -658,10 +672,11 @@ export function CreaFatturaDialog({
   const salDaFatturare = salDisponibili.filter((s) => statoSal(s).stato === "da_fatturare");
   // Il più vecchio ancora da fatturare: prima il SAL 1, poi il 2.
   const salPredefinito = salDaFatturare[salDaFatturare.length - 1] ?? null;
-  const salAttivo = salDisponibili.find((s) => s.id === salScelto) ?? salPredefinito;
+  const salRichiesto = rataRichiesta ? salDisponibili.find((s) => s.installment_id === rataRichiesta) ?? null : null;
+  const salAttivo = salDisponibili.find((s) => s.id === salScelto) ?? salRichiesto ?? salPredefinito;
 
   const caricamento = itemsLoading || fasiLoading || salLoading || documentiLoading;
-  const suggerito = modoSuggerito({
+  const suggerito: ModoFattura = rataRichiesta ? (salRichiesto ? "sal" : "importo") : modoSuggerito({
     salDaFatturare: salDaFatturare.length > 0 && residuoContratto > 0,
     fasiConQuota: fasiVendute.some((f) => f.calcolato > 0),
     rataDaFatturare: !!primaRataDaFatturare(installments),
@@ -1081,6 +1096,10 @@ export function CreaFatturaDialog({
       apriFatturaCollegata();
       return;
     }
+    if (salNonLetti) {
+      toast.error(tr("Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura."));
+      return;
+    }
     if (documentiErrore || documentiLoading || !companyId) {
       toast.error(tr("Non riesco a verificare le fatture già collegate. Apri Fatturazione e controlla le ripartizioni prima di creare una fattura."));
       return;
@@ -1383,7 +1402,7 @@ export function CreaFatturaDialog({
                       }`}
                     >
                       <span>{inst.label || tr(LABEL_MAP[inst.type] || "Pagamento")}</span>{" "}
-                      <span className="tabular-nums">{fmt(inst.amount || 0)}</span>
+                      {inst.amount != null && <span className="tabular-nums">{fmt(inst.amount)}</span>}
                       {fatturata && (
                         <span className={`inline-flex items-center gap-0.5 rounded px-1 text-[10px] font-medium ${isSelected ? "bg-orange-100 dark:bg-orange-500/20" : "bg-muted text-muted-foreground"}`}>
                           <Receipt className="h-2.5 w-2.5" /> {inst.fattura?.numero ?? tr("Fatturata")}
@@ -1461,7 +1480,8 @@ export function CreaFatturaDialog({
           ) : (
             <>
               {/* Fatture già fatte senza dettaglio: le quote di fasi e SAL non possono saperlo. */}
-              {!pianoRateAffidabile && !pianoRateVerifica.isPending && !pianoRateVerifica.isFetching && <p role="alert" className="text-xs text-amber-700">{tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli.")}</p>}
+              {!pianoRateAffidabile && statoRate !== "in_caricamento" && !pianoRateVerifica.isPending && !pianoRateVerifica.isFetching && <p role="alert" className="text-xs text-amber-700">{tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli.")}</p>}
+              {salNonLetti && <p role="alert" className="text-xs text-amber-700">{tr("Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.")}</p>}
               {documentiErrore && (
                 <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
                   <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
@@ -1548,9 +1568,9 @@ export function CreaFatturaDialog({
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                     <span>
-                      {tr("Contratto {importo}", { importo: fmt(contratto) })}
-                      {selectedInstallment && (
-                        <> · {tr("rata prevista {importo}", { importo: fmt(selectedInstallment.amount || 0) })}
+                      {contratto > 0 && tr("Contratto {importo}", { importo: fmt(contratto) })}
+                      {!!selectedInstallment?.amount && (
+                        <>{contratto > 0 && " · "}{tr("rata prevista {importo}", { importo: fmt(selectedInstallment.amount) })}
                           {contratto > 0 && ` (${scriviPercentuale(((selectedInstallment.amount || 0) / contratto) * 100)}%)`}</>
                       )}
                     </span>
@@ -2166,7 +2186,7 @@ export function CreaFatturaDialog({
               </Button>
             ) : <Button
               onClick={() => { void handleCreaFattura(); }}
-              disabled={(salvataggio || createMutation.isPending) || documentiErrore || documentiLoading || !companyId || !pianoRateAffidabile || previewRighe.length === 0 || (!!customerId && (anagraficaPending || anagraficaError))}
+              disabled={(salvataggio || createMutation.isPending) || salNonLetti || documentiErrore || documentiLoading || !companyId || !pianoRateAffidabile || previewRighe.length === 0 || (!!customerId && (anagraficaPending || anagraficaError))}
             >
               {(salvataggio || createMutation.isPending) ? (
                 <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />

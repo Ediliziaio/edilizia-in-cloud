@@ -82,7 +82,7 @@ describe("liquidazioni IVA della contabilità: stampa ed esportazione", () => {
   });
 
   it("dice lo stato di ogni periodo", () => {
-    expect(esiti.map(statoLiquidazione)).toEqual(["Registrata", "Da registrare dalla LIPE", "Senza movimenti"]);
+    expect(esiti.map((e) => statoLiquidazione(e))).toEqual(["Registrata", "Da registrare dalla LIPE", "Senza movimenti"]);
     expect(statoLiquidazione(esito({ iva_vendite: 10, sotto_minimo: true, fonte: "lipe", soglia: 100 }))).toMatch(/sotto 100,00\s€: si versa col periodo dopo/);
     expect(statoLiquidazione(esito({ iva_vendite: 10, fonte: "scritture" }))).toBe("Anteprima dalle scritture: conferma la LIPE");
   });
