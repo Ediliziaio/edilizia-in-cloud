@@ -25,6 +25,7 @@ type SupabaseClient = any;
 import { chargeDirectAiCall, estimateEmbeddingUsage } from "./directAiLedger.ts";
 import { normalizzaStatoPreventivo } from "./statoPreventivo.ts";
 import { buildDdtCarico } from "./ddtCarico.ts";
+import { istanteItaliano } from "./oraItaliana.ts";
 import { silvioOrderReport } from "./silvioOrderReport.ts";
 import { silvioCalcolaPiano, silvioApplicaPiano, silvioPrevediRitardi } from "./silvioPianoCantiere.ts";
 import { compattaCarico } from "./allocazioneOperai.ts";
@@ -4820,8 +4821,8 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       const quando = String(args?.data_ora ?? "").trim();
       if (quando) {
         const m = quando.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?$/);
-        if (!m) return { error: "data_ora non valida: usa YYYY-MM-DD oppure YYYY-MM-DD HH:MM." };
-        scheduledAt = new Date(`${m[1]}T${m[2] ?? "09:00"}:00`).toISOString();
+        scheduledAt = m ? istanteItaliano(m[1], m[2] ?? "09:00") : null;
+        if (!scheduledAt) return { error: "data_ora non valida: usa YYYY-MM-DD oppure YYYY-MM-DD HH:MM." };
       }
 
       // Cliente e tecnico: stessa logica degli altri tool (clienti = role customer,
@@ -6072,6 +6073,8 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       if (dataPrev && !/^\d{4}-\d{2}-\d{2}$/.test(dataPrev)) return { error: "Data prevista non valida: usa YYYY-MM-DD." };
       const oraPrev = String(args?.ora_prevista ?? "").trim();
       if (oraPrev && !/^([01]\d|2[0-3]):[0-5]\d$/.test(oraPrev)) return { error: "Ora prevista non valida: usa HH:MM." };
+      const previsto = dataPrev ? istanteItaliano(dataPrev, oraPrev || "09:00") : null;
+      if (dataPrev && !previsto) return { error: "Data prevista non valida: usa YYYY-MM-DD." };
 
       const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
@@ -6145,7 +6148,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
           fonte: ctx.channel === "whatsapp" ? "campo" : "api",
           assigned_to: assignedTo,
           indirizzo_intervento: String(args?.indirizzo ?? "").trim().slice(0, 300) || null,
-          data_intervento_prevista: dataPrev ? new Date(`${dataPrev}T${oraPrev || "09:00"}:00`).toISOString() : null,
+          data_intervento_prevista: previsto,
         })
         .select("id")
         .single();
