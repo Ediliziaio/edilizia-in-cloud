@@ -79637,6 +79637,7 @@ const dizionario: Dizionario = {
   "{nome}: quanto misura da sinistra a destra?": "{nome}: المقاس كام من الشمال لليمين؟",
   "{nome}: quanto misura dall’alto in basso?": "{nome}: المقاس كام من فوق لتحت؟",
   "{nome}: quanto è alto il soffitto?": "{nome}: ارتفاع السقف كام؟",
+  "{nome}: quanto è alto il davanzale?": "{nome}: ارتفاع جلسة الشباك كام؟",
   "{nome}: da che parte si apre?": "{nome}: بيفتح على أنهي ناحية؟",
   "{nome}: quanto misura in larghezza?": "{nome}: العرض كام؟",
   "{nome}: quanto misura in altezza?": "{nome}: الارتفاع كام؟",

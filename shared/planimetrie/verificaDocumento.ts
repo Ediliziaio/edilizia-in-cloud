@@ -65,13 +65,29 @@ export function firmaVerifica(doc: Planimetria, v: VerificaLettura): string {
   return `v1:${s.length}:${(h >>> 0).toString(16)}`;
 }
 
+const CITA_DAVANZALE = /davanzal|parapett|\bsotto\s*(?:l['’]|all['’]|alla\s|la\s)?\s*(?:finestra|fin\b|dav\b|anta)|^(?=.*finestra).*\bdal?\s+(?:terra|pavimento)\b/i;
+/** Il davanzale è l'argomento: viene prima di numeri e citazioni, e la frase non parla dell'altezza della finestra. */
+const SUL_DAVANZALE = /^(?![^.;«»"\d]{0,60}\baltezza\s+(?:della\s+|del\s+|dell['’]\s*)?(?:finestra|portafinestra|porta|vano|foro|luce|anta|infisso|serramento|apertura)\b)[^.;«»"\d]{0,60}(?:davanzal|parapett|sotto\s*(?:alla\s|la\s)?\s*fin(?:estra)?\b)/i;
+
+/**
+ * Quale misura dell'apertura riguarda la domanda. La lettura non ha un campo per il davanzale: lo chiama «altezza»
+ * e lo dice solo la frase. Senza questo, rispondere 80 cm accorciava la finestra invece del davanzale (23/12/2026).
+ * Se la frase cita il davanzale ma parla d'altro non si sceglie: la risposta resta un'annotazione.
+ */
+export function misuraApertura(v: VerificaLettura): "larghezza" | "altezza" | "davanzale" | null {
+  const r = v.riferimento;
+  if (r?.tipo !== "apertura") return null;
+  if (r.campo !== "altezza") return r.campo === "larghezza" ? "larghezza" : null;
+  return !CITA_DAVANZALE.test(v.descrizione) ? "altezza" : SUL_DAVANZALE.test(v.descrizione) ? "davanzale" : null;
+}
+
 export function valoreSulDisegno(doc: Planimetria, v: VerificaLettura): number | null {
   const r = v.riferimento;
   if (!r) return null;
   const l = doc.livelli.find((p) => p.id === r.livelloId);
   if (r.tipo === "apertura") {
-    const a = l?.fatto.aperture.find((x) => x.id === r.oggettoId);
-    return a && (r.campo === "larghezza" || r.campo === "altezza") ? a[r.campo] : null;
+    const a = l?.fatto.aperture.find((x) => x.id === r.oggettoId), misura = misuraApertura(v);
+    return a && misura ? a[misura] : null;
   }
   const c = l?.fatto.locali.find((x) => x.id === r.oggettoId);
   if (!c) return null;
@@ -79,6 +95,12 @@ export function valoreSulDisegno(doc: Planimetria, v: VerificaLettura): number |
   if (!["larghezza", "profondita"].includes(r.campo)) return null;
   const valori = c.contorno.map((p) => r.campo === "larghezza" ? p.x : p.y);
   return Math.max(...valori) - Math.min(...valori);
+}
+
+/** Meno di metà o più del doppio della misura intera: di solito è un tratto. Non si propone e non si applica. */
+export function quotaLontana(doc: Planimetria, v: VerificaLettura, cm: number): boolean {
+  const attuale = valoreSulDisegno(doc, v);
+  return attuale !== null && misuraApertura(v) !== "davanzale" && (cm < attuale * 0.5 || cm > attuale * 2);
 }
 
 export function verificaConfermata(doc: Planimetria, v: VerificaLettura): boolean {

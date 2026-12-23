@@ -2,7 +2,7 @@ import { origineMisura } from "../../../shared/planimetrie/modello.ts";
 import type { QuotaOcrVano } from "../../../shared/planimetrie/quoteOcr.ts";
 import type { VerificaLettura } from "../../../shared/planimetrie/letturaTipi.ts";
 import type { PiantaGenerata } from "./generazione.ts";
-import type { CatenaQuoteAI, RispostaAI } from "./rispostaAI.ts";
+import type { CatenaQuoteAI, RispostaAI, VerificaDocumentoAI } from "./rispostaAI.ts";
 
 type Estremo = [number, number];
 
@@ -153,6 +153,44 @@ const SANITARI_CON_ASSE = ["wc", "bidet", "lavabo", "lavatrice"];
 const PUNTI_CON_ASSE = ["scarico", "colonna_scarico", "punto_acqua", "attacco_lavatrice"];
 const OPPOSTA = { alto: "basso", basso: "alto", sinistra: "destra", destra: "sinistra" } as const;
 
+const PARLA_DEL_DISEGNO = /contorno|disegn|\busat[oa]\b|ricavat|dedott|calcolat/i;
+
+/**
+ * Tolta una quota, i lati che la contenevano sono più corti, ma le frasi del modello citano ancora la misura
+ * di prima: «Tratto sinistro scritto 185; nel contorno è stato usato 223» quando il lato ormai è 188,5
+ * (lettura vera del 23/12/2026). Il numero si aggiorna solo dove la frase parla del disegno: su quel foglio
+ * 223 è anche l'altezza delle piastrelle.
+ */
+function aggiornaFrasi(contorno: RispostaAI["locali"][number]["contorno"], k: 0 | 1, sposta: (x: number) => number, tolta: number, scritte: number[]) {
+  const lunghezze = contorno.map((p, i) => {
+    const q = contorno[(i + 1) % contorno.length];
+    return { prima: cent(Math.abs(q[k] - p[k]) * 100), dopo: cent(Math.abs(sposta(q[k]) - sposta(p[k])) * 100) };
+  });
+  const uguale = (a: number, b: number) => Math.abs(a - b) <= 0.5;
+  // Un numero scritto sul foglio, o lungo come un lato rimasto com'era, può parlare d'altro: non si tocca.
+  const lati = lunghezze.filter((x) => !uguale(x.prima, x.dopo) && !scritte.some((n) => uguale(n, x.prima)) && !lunghezze.some((y) => uguale(y.prima, y.dopo) && uguale(y.prima, x.prima)));
+  const adesso = (n: number) => lati.find((x) => Math.abs(x.prima - n) < 0.05)?.dopo;
+  /** null: la frase spiegava la somma sbagliata, e quella ora la racconta la nota della correzione. */
+  const frase = (testo: string): string | null => {
+    if (numeroNelTesto(testo, tolta) && lati.some((x) => numeroNelTesto(testo, x.prima))) return null;
+    // Un passaggio solo: un lato accorciato può diventare lungo quanto un altro lo era prima.
+    return testo.split(/([;.]\s+)/).map((pezzo) => (PARLA_DEL_DISEGNO.test(pezzo)
+      ? pezzo.replace(/(^|[^\d,.])(\d+(?:[.,]\d+)?)(?!\d|[.,]\d)/g, (tutto, davanti: string, n: string) => {
+        const nuova = adesso(Number(n.replace(",", ".")));
+        return nuova === undefined ? tutto : davanti + scrivi(nuova);
+      }) : pezzo)).join("");
+  };
+  const verifica = (v: VerificaDocumentoAI): VerificaDocumentoAI[] => {
+    const descrizione = frase(v.descrizione);
+    if (descrizione === null) return [];
+    if (descrizione === v.descrizione) return [v];
+    const valori = [...new Set(v.valori_cm.map((n) => adesso(n) ?? n))];
+    // La misura scritta e quella disegnata ora coincidono: non c'è più niente da chiedere.
+    return valori.length === 1 && v.valori_cm.length > 1 ? [] : [{ ...v, descrizione, valori_cm: valori }];
+  };
+  return { frase, verifica };
+}
+
 /**
  * L'asse di un sanitario sommato come un pezzo di muro. Caso vero (bagno a L, 22/12/2026, AI dell'app):
  * a destra 150 + 64 + 59 + 67 + 34,5 + 47 = 421,5, a sinistra 383,5. Il 34,5 è la distanza del WC, scritta
@@ -211,8 +249,9 @@ export function togliAsseSommato(r: RispostaAI): { risposta: RispostaAI; note: s
       });
       const misura = k === 0 ? "larghezza" : "profondità";
       const nuova = somma(senza);
-      const nota = `${l.nome}: la quota ${scrivi(v)} è la distanza di un sanitario, scritta dentro un tratto di parete, ed era stata sommata alla catena ${lunga.parete === "alto" ? "in alto" : lunga.parete === "basso" ? "in basso" : `a ${lunga.parete}`}. L'ho tolta: la ${misura} passa da ${scrivi(totale)} a ${scrivi(nuova)} cm e torna con il lato opposto (${scrivi(somma(corta.valori_cm))} cm). Conferma la misura sul foglio.`;
+      const nota = `${l.nome}: la quota ${scrivi(v)} ${lunga.parete === "alto" ? "in alto" : lunga.parete === "basso" ? "in basso" : `a ${lunga.parete}`} è la distanza di un sanitario, non un pezzo di parete. L'ho tolta: la ${misura} passa da ${scrivi(totale)} a ${scrivi(nuova)} cm (lato opposto ${scrivi(somma(corta.valori_cm))}).`;
       const parlaDelVecchio = (x: string) => numeroNelTesto(x, somma(lunga.valori_cm)) && DISCORDANZA.test(x);
+      const frasi = aggiornaFrasi(l.contorno, k, sposta, v, catene.flatMap((c) => c.valori_cm));
       return { note: [nota], risposta: { ...r,
         locali: [{ ...l, contorno, misure_lette: false }],
         aperture: r.aperture.map((a) => ({ ...a, da: punto(a.da), a: punto(a.a) })),
@@ -222,9 +261,9 @@ export function togliAsseSommato(r: RispostaAI): { risposta: RispostaAI; note: s
         ...(r.muretti ? { muretti: r.muretti.map((m) => ({ ...m, da: punto(m.da), a: punto(m.a) })) } : {}),
         ...(r.punti_impianto ? { punti_impianto: r.punti_impianto.map((p) => ({ ...p, posizione: punto(p.posizione) })) } : {}),
         catene_quote: r.catene_quote!.map((c) => (c === lunga ? { ...c, valori_cm: senza } : c)),
-        avvisi: (r.avvisi ?? []).filter((x) => !parlaDelVecchio(x)),
+        avvisi: (r.avvisi ?? []).filter((x) => !parlaDelVecchio(x)).map(frasi.frase).filter((x): x is string => x !== null),
         verifiche_documento: [
-          ...(r.verifiche_documento ?? []).filter((x) => !(x.campo === (k === 0 ? "larghezza" : "profondita") && x.valori_cm.some((n) => Math.abs(n - totale) <= 0.5))),
+          ...(r.verifiche_documento ?? []).filter((x) => !(x.campo === (k === 0 ? "larghezza" : "profondita") && x.valori_cm.some((n) => Math.abs(n - totale) <= 0.5))).flatMap(frasi.verifica),
           { descrizione: nota, locale_nome: l.nome, piano: l.piano ?? null, apertura_indice: null, campo: k === 0 ? "larghezza" as const : "profondita" as const, ambito_misura: "totale_locale" as const,
             valori_cm: [...new Set([nuova, somma(corta.valori_cm), totale])] },
         ],

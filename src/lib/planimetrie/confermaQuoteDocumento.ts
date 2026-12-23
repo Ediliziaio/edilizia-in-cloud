@@ -1,5 +1,5 @@
 import type { Locale, Muro, Planimetria } from "../../../shared/planimetrie/modello.ts";
-import { confermaVerifica, valoreSulDisegno, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
+import { confermaVerifica, misuraApertura, quotaLontana, valoreSulDisegno, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
 import { aPlanimetria, daPlanimetria, quantitaLocale } from "@/components/planimetrie/editor/adattatore";
 import { impostaLatoStanza } from "@/components/planimetrie/editor/comandi";
 
@@ -24,25 +24,25 @@ export function applicaQuotaDocumento(doc: Planimetria, id: string, cm: number, 
   const v = verificheDelDocumento(doc).find((c) => c.id === id);
   const r = v?.riferimento;
   if (!v || !r) throw new Error("Questa quota non è associata a un elemento: correggi il disegno e annota la verifica.");
-  const misuraAttuale = valoreSulDisegno(doc, v);
-  if (misuraAttuale !== null && (cm < misuraAttuale * 0.5 || cm > misuraAttuale * 2)) throw new Error("Questa quota è molto diversa dalla misura totale: verifica se riguarda solo un tratto della parete. Correggi il dettaglio sul disegno.");
+  if (quotaLontana(doc, v, cm)) throw new Error("Questa quota è molto diversa dalla misura totale: verifica se riguarda solo un tratto della parete. Correggi il dettaglio sul disegno.");
   const livello = doc.livelli.find((l) => l.id === r.livelloId);
   if (!livello) throw new Error("Piano non trovato.");
   let nuova: Planimetria;
   if (r.tipo === "apertura") {
     const apertura = livello.fatto.aperture.find((a) => a.id === r.oggettoId);
     const muro = livello.fatto.muri.find((m) => m.id === apertura?.muroId);
-    if (!apertura || !muro || !["larghezza", "altezza"].includes(r.campo)) throw new Error("Correggi questo dettaglio selezionando l'apertura sul disegno.");
+    const misura = misuraApertura(v);
+    if (!apertura || !muro || !misura) throw new Error("Correggi questo dettaglio selezionando l'apertura sul disegno.");
     const lunghezza = Math.hypot(muro.p2.x - muro.p1.x, muro.p2.y - muro.p1.y);
-    if (r.campo === "larghezza" && apertura.offset + cm > lunghezza + 0.05) throw new Error("Il vano supererebbe l'angolo. Verifica anche la posizione sul disegno.");
-    if (r.campo === "larghezza") {
+    if (misura === "larghezza" && apertura.offset + cm > lunghezza + 0.05) throw new Error("Il vano supererebbe l'angolo. Verifica anche la posizione sul disegno.");
+    if (misura === "larghezza") {
       const sopra = livello.fatto.aperture.find((a) => a.id !== apertura.id && a.muroId === apertura.muroId && a.stato !== "da_demolire"
         && Math.min(a.offset + a.larghezza, apertura.offset + cm) - Math.max(a.offset, apertura.offset) > 0.5
         && Math.min(a.davanzale + a.altezza, apertura.davanzale + apertura.altezza) - Math.max(a.davanzale, apertura.davanzale) > 0.5);
       if (sopra) throw new Error(`Con questa misura il vano finirebbe sopra un'altra apertura (${sopra.tipo}) della stessa parete. Sposta prima una delle due sul disegno.`);
     }
-    if (r.campo === "altezza" && apertura.davanzale + cm > muro.altezza) throw new Error("L'apertura supererebbe l'altezza della parete.");
-    nuova = { ...doc, livelli: doc.livelli.map((l) => l.id !== livello.id ? l : { ...l, fatto: { ...l.fatto, aperture: l.fatto.aperture.map((a) => a.id === apertura.id ? { ...a, [r.campo]: cm, origineMisure: { ...a.origineMisure, [r.campo]: "rilevata" } } : a) } }) };
+    if (misura !== "larghezza" && cm + (misura === "altezza" ? apertura.davanzale : apertura.altezza) > muro.altezza) throw new Error("L'apertura supererebbe l'altezza della parete.");
+    nuova = { ...doc, livelli: doc.livelli.map((l) => l.id !== livello.id ? l : { ...l, fatto: { ...l.fatto, aperture: l.fatto.aperture.map((a) => a.id === apertura.id ? { ...a, [misura]: cm, origineMisure: { ...a.origineMisure, [misura]: "rilevata" } } : a) } }) };
   } else if (r.campo === "altezza") {
     if (cm < 150 || cm > 3000) throw new Error("Controlla l'altezza del locale (in centimetri).");
     const c = livello.fatto.locali.find((x) => x.id === r.oggettoId);

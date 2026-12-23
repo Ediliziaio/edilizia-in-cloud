@@ -156,6 +156,32 @@ describe("la distanza del WC sommata come un pezzo di muro", () => {
     expect(confrontaCateneTotali(risposta).discordanze).toEqual([]);
   });
 
+  // Lettura vera del 23/12/2026: accorciato il lato, la domanda diceva ancora 223, che sul foglio è l'altezza delle piastrelle.
+  const domanda = (descrizione: string, valori_cm: number[]) => ({ descrizione, locale_nome: "Bagno", campo: "contorno", valori_cm });
+  const domande = (d: unknown[], extra: Record<string, unknown> = {}) => togliAsseSommato(base({ verifiche_documento: d, ...extra })).risposta;
+
+  it("le domande sui lati accorciati citano la misura di adesso, e solo quelle", () => {
+    const rientro = domanda("Rientro in basso a destra: 58 è scritto, 54,7 è ricavato dal contorno.", [58, 54.7]);
+    const dopo = domande([domanda("Tratto sinistro scritto 185; nel contorno è stato usato 223, valore dedotto.", [185, 223]), rientro],
+      { avvisi: ["Altezza letta come «H soffitto 280». H piastrelle 223 è stata messa nel rivestimento.", "A sinistra il disegno fa 223 invece di 185."] });
+    expect(dopo.verifiche_documento).toHaveLength(3);
+    expect(dopo.verifiche_documento![0]).toMatchObject({ descrizione: "Tratto sinistro scritto 185; nel contorno è stato usato 188,5, valore dedotto.", valori_cm: [185, 188.5] });
+    expect(dopo.verifiche_documento![1]).toMatchObject({ descrizione: rientro.descrizione, valori_cm: [58, 54.7] });
+    expect(dopo.avvisi).toEqual(["Altezza letta come «H soffitto 280». H piastrelle 223 è stata messa nel rivestimento.", "A sinistra il disegno fa 188,5 invece di 185."]);
+  });
+
+  it("una domanda che la correzione ha già risolto non resta aperta", () => {
+    // il lato disegnato ora è proprio quello scritto
+    expect(domande([domanda("Tratto sinistro scritto 188,5; nel contorno è stato usato 223.", [188.5, 223])], { catene_quote: [catena("destra", destra), catena("sinistra", [103.5, 60, 188.5, 35])] }).verifiche_documento).toHaveLength(1);
+    // la somma sbagliata la racconta la nota della correzione
+    expect(domande([domanda("Lato destro disegnato 374,5: è la somma 150 + 64 + 59 + 67 + 34,5.", [374.5])]).verifiche_documento).toHaveLength(1);
+  });
+
+  it("un numero scritto nelle catene resta com'è, anche se è lungo come il lato accorciato", () => {
+    const d = domanda("Tratto sinistro disegnato 223 come scritto nella catena.", [223]);
+    expect(domande([d], { catene_quote: [catena("destra", destra), catena("sinistra", [103.5, 60, 185, 35]), catena("sinistra", [223, 60])] }).verifiche_documento![0]).toMatchObject({ descrizione: d.descrizione, valori_cm: [223] });
+  });
+
   it("vale anche con la catena trascritta dal basso e girando il foglio di un quarto", () => {
     expect(profondita(togliAsseSommato(base({ catene_quote: [catena("destra", [...destra].reverse()), catena("sinistra", sinistra)] })).risposta)).toBe(387);
     const girato = leggiRispostaAI(grezza([locale("Bagno", contorno.map(([x, y]): P => [y, x]))], {
