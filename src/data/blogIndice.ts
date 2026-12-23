@@ -49,6 +49,27 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261223-scadenzario-fornitori-parziale",
+    "slug": "scadenzario-fornitori-pagamento-parziale-verifica-rata",
+    "title": "Scadenzario fornitori nel gestionale: come verificare un pagamento parziale",
+    "excerpt": "Valuta la registrazione di un pagamento parziale con due rate dello stesso importo: controlla l’attribuzione, il residuo e il piano di cassa senza operazioni reali.",
+    "category": "Finanza",
+    "tags": [
+      "guida generale",
+      "scadenzario fornitori",
+      "pagamento parziale fattura",
+      "gestionale edilizia"
+    ],
+    "publishedAt": "2026-12-23",
+    "readTime": 13,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/scadenzario-fornitori-pagamento-parziale-verifica-rata.jpg"
+  },
+  {
     "id": "eic-20261223-preventivo-scaduto",
     "slug": "preventivo-edile-scaduto-verifica-costi-margine",
     "title": "Preventivo edile scaduto: cosa ricontrollare prima di riattivarlo",
