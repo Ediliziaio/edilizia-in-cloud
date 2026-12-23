@@ -464,7 +464,7 @@ export default function SopralluoghiList() {
         </OperationalSummary>
       )}
       <section aria-label={t("Filtri sopralluoghi")} className="rounded-xl border bg-white p-2.5 shadow-sm max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
-        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto max-sm:overflow-visible"><div className={RICERCA_BARRA}>
+        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto max-sm:flex-wrap max-sm:overflow-visible"><div className={cn(RICERCA_BARRA, "max-sm:basis-full")}>
             <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
             <Input
               aria-label={t("Cerca per cliente, telefono, indirizzo o codice")}
