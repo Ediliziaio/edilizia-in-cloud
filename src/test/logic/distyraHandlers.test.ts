@@ -181,7 +181,7 @@ describe("Ripresa delle pagine bancarie", () => {
     expect((await db.pg.query<{last_sync_at:string|null}>("select last_sync_at from bank_connections")).rows[0].last_sync_at).not.toBeNull();
   });
   describe("banca che non manda il riferimento", () => {
-    const senza = (extra: Record<string, unknown> = {}) => ({ id:null,id_source:null,entry_reference:null,transaction_id:null,account_id:"a1",amount:50,
+    const senza = (extra: Record<string, unknown> = {}) => ({ id:null as string | null,id_source:null as string | null,entry_reference:null as string | null,transaction_id:null as string | null,account_id:"a1",amount:50,
       credit_debit:"DBIT",status:"BOOK",booking_date:"2026-12-10",remittance_information:["COMMISSIONI"],...extra });
     const leggi = async (pagine: Record<string, unknown>[][]) => {
       let i = 0;

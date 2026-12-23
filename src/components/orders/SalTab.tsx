@@ -748,7 +748,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
   // Il contratto è quello della commessa con le varianti approvate; le voci del verbale servono solo se manca.
   const contratto = Number(orderTotalAmount) > 0 ? Number(orderTotalAmount) : (ultimo?.sal_voci ?? []).reduce((t, v) => t + Number(v.importo_contrattuale), 0);
   const eseguito = Number(ultimo?.importo_totale) || 0;
-  const certificatiEmessi = salList.filter((s) => s.stato !== "bozza").flatMap((s) => certificatoDelSal(s.sal_certificati) ?? []);
+  const certificatiEmessi = salList.filter((s) => s.stato !== "bozza").map((s) => certificatoDelSal(s.sal_certificati)).filter(Boolean);
   const nettoCertificati = certificatiEmessi.reduce((c, x) => c + Math.round(Number(x.netto) * 100), 0) / 100;
   const ritenutaAOggi = Number(certificatiEmessi[0]?.ritenuta) || 0;
   const rateAttese = ratePronte ? rateSalDaEmettere(installments ?? [], salList) : [];

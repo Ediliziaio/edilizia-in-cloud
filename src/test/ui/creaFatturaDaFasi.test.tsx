@@ -302,7 +302,7 @@ describe("Crea fattura dalla riga di una rata", () => {
 
   // 23/12/2026: chi fattura ma non vede gli importi riceve le rate senza cifra. «0,00 €» era un numero inventato.
   it("una rata di cui non si può leggere l'importo mostra il nome, mai «0,00 €»", async () => {
-    apri(rate.map((r) => ({ ...r, amount: null })) as unknown as Installment[], null, undefined, undefined, undefined, 0);
+    apri(rate.map((r) => ({ ...r, amount: null as number | null })) as unknown as Installment[], null, undefined, undefined, undefined, 0);
     expect(await screen.findByRole("button", { name: "Acconto", pressed: true })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Saldo lavori", pressed: false })).toBeInTheDocument();
     expect(screen.queryByText(/rata prevista|^Contratto/)).toBeNull();

@@ -120,7 +120,7 @@ describe("dopo", () => {
     it("i periodi tornano confermati, il protocollo giusto si registra e la traccia resta", async () => {
       expect(await uno(annulla())).toBe(3);
       const traccia = { protocollo: "SBAGLIATO", motivo: "Protocollo di un altro trimestre", annullato_da: id(1) };
-      expect(await elenco()).toEqual(["01", "02", "03"].map((m) => ({ mese: `${m}/2025`, stato: "reviewed_commercialista", protocollo: null, inviata: false, tracce: [expect.objectContaining(traccia)] })));
+      expect(await elenco()).toEqual(["01", "02", "03"].map((m) => ({ mese: `${m}/2025`, stato: "reviewed_commercialista", protocollo: null as string | null, inviata: false, tracce: [expect.objectContaining(traccia)] })));
       expect(await uno("select sum((data_summary#>>'{righi,vp14_debito}')::numeric)::int from fiscal_reports")).toBe(900);
       await invia("GIUSTO");
       expect((await elenco()).map((r) => [r.stato, r.protocollo])).toEqual(Array(3).fill(["submitted", "GIUSTO"]));
