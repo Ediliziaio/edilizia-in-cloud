@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
 
     const noteParti = [
       pulisci(body.messaggio, 1200) ? `Messaggio dal modulo: ${pulisci(body.messaggio, 1200)}` : null,
-      `Candidatura dal modulo "${form.titolo}" — consenso privacy ${new Date().toISOString().slice(0, 10)}.`,
+      `Candidatura dal modulo "${form.titolo}" — consenso privacy ${new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" })}.`,
     ].filter(Boolean);
 
     const { data: candidato, error: insErr } = await db

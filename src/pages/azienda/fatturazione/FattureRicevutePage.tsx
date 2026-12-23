@@ -33,6 +33,7 @@ import { useContabilizzaPerPagare } from "@/hooks/useContabilizzaPerPagare";
 import { AzioniInBloccoRicevute } from "@/components/fatturazione/AzioniInBloccoRicevute";
 import { motivoEsclusione, type RicevutaInBlocco } from "@/lib/fatturazione/azioniInBlocco";
 import { PagamentoRicevutaCella, etichettaTipoRicevuta, isNotaCreditoRicevuta } from "@/components/fatturazione/PagamentoRicevuta";
+import { AddebitiAutomatici } from "@/components/fatturazione/AddebitiAutomatici";
 import { useAddebitiRicevute } from "@/hooks/useAddebitiRicevute";
 import { verificaAddebito, type MetodoAddebito } from "@/lib/fatturazione/addebitiRicevute";
 import { useSaldiRicevute, type SaldoRicevuta } from "@/hooks/useSaldiRicevute";
@@ -568,13 +569,17 @@ export default function FattureRicevutePage() {
   // La striscia dei mesi si apre col bottone «Mesi» (25/11/2026), come nelle emesse.
   // Il perché dell'avviso «Le fatture dei fornitori non stanno arrivando»: si apre a richiesta.
   const [perchePermesso, setPerchePermesso] = useState(false);
+  // Il filtro «Pagamento» com'era prima di aprire gli addebiti: chiudendoli torna quello.
+  const [primaDegliAddebiti, setPrimaDegliAddebiti] = useState<string | null>(null);
   const setAnnoFilter = (anno: string) => {
     if (anno === annoFilter && !periodoAttivo) return;
     setAddebito(null);
     setSelezionate(new Set());
+    const pagamentoPrima = primaDegliAddebiti;
+    setPrimaDegliAddebiti(null);
     salvaAnno(anno);
     // Scegliere un anno toglie mese e periodo, in una scrittura sola dell'indirizzo.
-    filtriUrl.impostaPiu({ mese: "", dal: "", al: "" });
+    filtriUrl.impostaPiu({ mese: "", dal: "", al: "", ...(pagamentoPrima === null ? {} : { pagamento: pagamentoPrima }) });
   };
   // La fattura aperta nel riepilogo leggibile (righe, totali, collegamenti).
   const [riepilogoId, setRiepilogoId] = useState<string | null>(() => idAttivitaValido(fatturaDaAprire) ? fatturaDaAprire : null);
@@ -922,8 +927,14 @@ export default function FattureRicevutePage() {
   const [dal, setDal] = useState(oggiIso.slice(0,4) + "-01-01");
   const [al, setAl] = useState(oggiIso);
   const periodoOk = !!dal && !!al && dal <= al && al <= oggiIso;
-  const rateFiltro = useAddebitiRicevute(companyId, periodoOk ? addebito : null, dal, al);
-  const rateVisibili = periodoOk && !rateFiltro.isError ? rateFiltro.data : undefined;
+  const rateFiltro = useAddebitiRicevute(companyId, periodoOk && !!addebito, dal, al);
+  const rateVisibili = addebito && periodoOk && !rateFiltro.isError ? rateFiltro.data?.[addebito] : undefined;
+  const conteggiAddebiti = useMemo(() => {
+    const rate = rateFiltro.data;
+    if (!rate || !saldi || pagamentoFilter !== "da_pagare") return null;
+    const quante = (m: MetodoAddebito) => fatture.filter(f => rate[m].has(f.id) && daPagare(f)).length;
+    return { rid: quante("rid"), carta: quante("carta") };
+  }, [rateFiltro.data, saldi, pagamentoFilter, fatture, daPagare]);
   const opzioniMetodo = useMemo(() => [...new Set(fatture.flatMap((f) => metodiPagamento(f.piano_pagamento)))].sort(), [fatture]);
   const altriFiltriAttivi = (pagamentoFilter !== "all" ? 1 : 0) + (metodoFilter !== "all" ? 1 : 0) + (allegatiFilter !== "all" ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + (tipoFilter !== "all" ? 1 : 0) + (categoriaFilter !== "all" ? 1 : 0) + (ordineFilter !== "all" ? 1 : 0) + (periodoAttivo ? 1 : 0);
   const controllo = filtriUrl.valori.controllo;
@@ -964,7 +975,7 @@ export default function FattureRicevutePage() {
   }, [fatture, saldi, tipiFornitori]);
   const vociControllo = { incomplete: "Dati incompleti", doppie: "Possibili doppioni", pagamenti: "Pagamenti senza registrazione", differenze: "Pagato oltre il dovuto", generali: "Spese generali" };
   const gruppo = Object.hasOwn(controlli, controllo) ? controllo as keyof typeof controlli : null;
-  const numeroFiltriMobile = [periodoAttivo || annoFilter !== annoCorrente, statoFilter !== "all", pagamentoFilter !== "all", metodoFilter !== "all"].filter(Boolean).length;
+  const numeroFiltriMobile = [periodoAttivo || annoFilter !== annoCorrente, statoFilter !== "all", pagamentoFilter !== "all", metodoFilter !== "all", !!addebito].filter(Boolean).length;
   const filtriAttivi = (gruppo ? 1 : 0) + (addebito ? 1 : 0) + (periodoAttivo ? 1 : 0) +
     (cartella !== "all" ? 1 : 0) +
     (noteFilter !== "all" ? 1 : 0) +
@@ -983,6 +994,7 @@ export default function FattureRicevutePage() {
   // fra loro e l'ultima avrebbe vinto sulle altre.
   const azzeraFiltri = () => {
     setSearchQuery("");
+    setPrimaDegliAddebiti(null);
     setAddebito(null);
     setSelezionate(new Set());
     filtriUrl.azzera();
@@ -1146,6 +1158,23 @@ export default function FattureRicevutePage() {
   const righeInBlocco = useMemo(() => righeCandidate.filter(r => selezionate.has(r.id)), [righeCandidate, selezionate]);
   const proposte = useMemo(() => addebito && pagamentoFilter === "da_pagare"
     ? righeCandidate.filter(r => !motivoEsclusione("pagate", r)) : [], [addebito, pagamentoFilter, righeCandidate]);
+  const apriAddebiti = (metodo: MetodoAddebito) => {
+    setSelezionate(new Set());
+    if (!addebito) {
+      const anno = annoFilter === "all" ? annoCorrente : annoFilter;
+      setDal(anno + "-01-01");
+      setAl(anno < annoCorrente ? anno + "-12-31" : oggiIso);
+      setPrimaDegliAddebiti(filtriUrl.valori.pagamento);
+      setPagamentoFilter("da_pagare");
+    }
+    setAddebito(metodo);
+  };
+  const chiudiAddebiti = () => {
+    setSelezionate(new Set());
+    setAddebito(null);
+    if (primaDegliAddebiti !== null) setPagamentoFilter(filtroPagamento(primaDegliAddebiti));
+    setPrimaDegliAddebiti(null);
+  };
   const tutteSelezionate = filtered.length > 0 && righeInBlocco.length === filtered.length;
   const [quanteTelefono, setQuanteTelefono] = useState(40);
   const selezionaTutte = useCallback(() => setSelezionate(new Set(filtered.map((f) => f.id))), [filtered]);
@@ -1580,44 +1609,6 @@ export default function FattureRicevutePage() {
         ]}
       />}
 
-      {permessiCosti.canViewCosts && (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Button size="sm" variant={addebito ? "secondary" : "outline"} aria-expanded={!!addebito}
-            onClick={() => {
-              setSelezionate(new Set());
-              if (addebito) { setAddebito(null); return; }
-              const anno = annoFilter === "all" ? annoCorrente : annoFilter;
-              setDal(anno + "-01-01");
-              setAl(anno < annoCorrente ? anno + "-12-31" : oggiIso);
-              setAddebito("rid");
-              setPagamentoFilter("da_pagare");
-            }}>{tr("SEPA e carte")}{addebito ? " ×" : ""}</Button>
-          {addebito && <>
-            <select className="h-9 rounded-md border bg-background px-2" aria-label={tr("Metodo di addebito")} value={addebito}
-              onChange={e => { setAddebito(e.target.value as MetodoAddebito); setSelezionate(new Set()); }}>
-              <option value="rid">SEPA Direct Debit / RID</option><option value="carta">{tr("Carta di credito")}</option>
-            </select>
-            <label>{tr("Scadenza dal")} <input type="date" className="h-9 rounded-md border bg-background px-2" max={oggiIso}
-              value={dal} onChange={e => { setDal(e.target.value); setSelezionate(new Set()); }} /></label>
-            <label>{tr("al")} <input type="date" className="h-9 rounded-md border bg-background px-2" max={oggiIso}
-              value={al} onChange={e => { setAl(e.target.value); setSelezionate(new Set()); }} /></label>
-            <Button size="sm" variant="outline" onClick={() => { setSelezionate(new Set()); setPagamentoFilter(pagamentoFilter === "pagate" ? "da_pagare" : "pagate"); }}>
-              {tr(pagamentoFilter === "pagate" ? "Mostra da pagare" : "Mostra pagate")}</Button>
-            {puoInBlocco && pagamentoFilter === "da_pagare" && proposte.length > 0 &&
-              <Button size="sm" disabled={rateFiltro.isFetching || caricaSaldi}
-                onClick={() => setSelezionate(new Set(proposte.map(r => r.id)))}>
-                {tr("Seleziona {n} da confermare", { n: proposte.length })} · {formatCurrency(proposte.reduce((somma,r) => somma + Number(r.totale), 0))}
-              </Button>}
-            <p className="w-full text-xs text-muted-foreground" role="status">
-              {!periodoOk ? tr("Controlla le date. La fine del periodo non può superare oggi.") :
-                rateFiltro.isError ? tr("Impossibile leggere le rate. Riprova.") :
-                rateFiltro.isLoading || caricaSaldi ? tr("Controllo le rate…") :
-                tr("{n} fatture nei filtri attivi. Controlla gli addebiti sul conto prima di confermare. Le scadenze non provano il pagamento.", { n: filtered.length })}
-            </p>
-          </>}
-        </div>
-      )}
-
       {/* Mobile: ricerca e bottone dei filtri (anno e stato nel pannello). */}
       <CercaConFiltriVeloce
         className="sm:hidden"
@@ -1777,6 +1768,8 @@ export default function FattureRicevutePage() {
             <ChipFiltro attivo={false} onClick={() => filtriUrl.impostaPiu({ metodo: "Bonifico", pagamento: "insolute" })}>
               {tr("Bonifico")} · {tr("Non pagate")}
             </ChipFiltro>}
+          {permessiCosti.canViewCosts &&
+            <ChipFiltro attivo={!!addebito} onClick={() => addebito ? chiudiAddebiti() : apriAddebiti("rid")}>{tr("Addebiti SEPA e carte")}</ChipFiltro>}
           {periodoAttivo &&
             <ChipFiltro attivo onClick={() => filtriUrl.impostaPiu({ dal: "", al: "" })}>{tr(periodoSu === "scadenza" ? "Scadenza" : "Data fattura")} · {etichettaPeriodo(periodoDal, periodoAl)} ×</ChipFiltro>}
           {metodoFilter !== "all" &&
@@ -1805,6 +1798,16 @@ export default function FattureRicevutePage() {
         </div>
       </div>
 
+      {permessiCosti.canViewCosts && addebito && (
+        <AddebitiAutomatici metodo={addebito} onMetodo={apriAddebiti} conteggi={conteggiAddebiti}
+          dal={dal} al={al} oggi={oggiIso}
+          onDal={v => { setDal(v); setSelezionate(new Set()); }} onAl={v => { setAl(v); setSelezionate(new Set()); }}
+          pagate={pagamentoFilter === "pagate"} onPagate={v => { setSelezionate(new Set()); setPagamentoFilter(v ? "pagate" : "da_pagare"); }}
+          stato={!periodoOk ? "date" : rateFiltro.isError ? "errore" : rateFiltro.isLoading || caricaSaldi ? "attesa" : "pronto"}
+          proposte={puoInBlocco && pagamentoFilter === "da_pagare" ? { n: proposte.length, totale: proposte.reduce((somma, r) => somma + Number(r.totale), 0) } : null}
+          bloccato={rateFiltro.isFetching || caricaSaldi}
+          onSeleziona={() => setSelezionate(new Set(proposte.map(r => r.id)))} onChiudi={chiudiAddebiti} />
+      )}
       {mostraControlli && <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-3 text-xs">
         <span>{tr("Periodo selezionato, prima degli altri filtri")}</span>
         {(Object.keys(vociControllo) as (keyof typeof controlli)[]).map(k => {
@@ -1853,7 +1856,7 @@ export default function FattureRicevutePage() {
         <div className="flex flex-col items-center justify-center py-12 text-muted-foreground max-sm:py-4">
           <Inbox className="h-12 w-12 mb-4 max-sm:hidden" />
           <p className="text-lg font-medium max-sm:text-xs max-sm:font-normal">
-            {erroreRiferimenti && searchQuery.trim() ? tr("Nessun risultato nei dati disponibili") : fatture.length > 0 ? tr("Nessuna fattura con questi filtri") : tr("Nessuna fattura ricevuta")}
+            {erroreRiferimenti && searchQuery.trim() ? tr("Nessun risultato nei dati disponibili") : addebito && rateFiltro.isLoading ? tr("Controllo le rate…") : addebito && pagamentoFilter === "da_pagare" && !rateFiltro.isError ? tr("Nessun addebito da confermare in queste date") : fatture.length > 0 ? tr("Nessuna fattura con questi filtri") : tr("Nessuna fattura ricevuta")}
           </p>
           <p className="text-sm max-sm:hidden">
             {fatture.length > 0 ? (
@@ -2236,6 +2239,9 @@ export default function FattureRicevutePage() {
           onScegli={v=>setPagamentoFilter(filtroPagamento(v))} scelte={sceltePagamento} />
         {opzioniMetodo.length > 0 && <PilloleFiltro titolo={tr("Modalità di pagamento")} valore={metodoFilter}
           onScegli={setMetodoFilter} scelte={[{ value: "all", label: tr("Tutti") }, ...opzioniMetodo.map(value => ({ value, label: value }))]} />}
+        {permessiCosti.canViewCosts && <PilloleFiltro titolo={tr("Addebiti automatici")} valore={addebito ?? "no"}
+          onScegli={v => v === "no" ? chiudiAddebiti() : apriAddebiti(v as MetodoAddebito)}
+          scelte={[{ value: "no", label: tr("Tutti") }, { value: "rid", label: tr("SEPA / RID") }, { value: "carta", label: tr("Carta di credito") }]} />}
         <PilloleFiltro
           titolo={tr("Stato")}
           valore={statoFilter}

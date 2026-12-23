@@ -47,7 +47,7 @@ export function useTariffaVarianti(
     queryKey: ["tariffa-varianti", tariffaId, companyId, includeExpired],
     enabled: !!tariffaId && !!companyId,
     queryFn: async () => {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = new Date().toLocaleDateString("en-CA");
       // Base query: no joins embedded (FK debole), risolvere lato client se serve
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let query = (supabase.from as any)("tariffa_costi_varianti")

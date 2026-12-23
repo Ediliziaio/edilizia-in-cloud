@@ -181,7 +181,8 @@ export function useIndicatoriGuida(): IndicatoriGuidaData {
         primaNotaRecente.isLoading ||
         personale.isLoading ||
         grezziQuery.isLoading,
-      errore: grezziQuery.isError || saldoQuery.isError,
+      // 23/12/2026: anche il pareggio (copertura, margine di sicurezza) senza un numero provvisorio.
+      errore: grezziQuery.isError || saldoQuery.isError || margin.isError,
       copertura,
       portafoglio,
       accontiSuSaldi,
@@ -196,7 +197,7 @@ export function useIndicatoriGuida(): IndicatoriGuidaData {
     saldoQuery.data, saldoQuery.isLoading, saldoQuery.isError,
     primaNotaRecente.data, primaNotaRecente.isLoading,
     workQuery.data, workQuery.isLoading,
-    margin.isLoading, margin.totalFixedCostsMonthly, margin.breakEvenAnnual, margin.statoPareggio,
+    margin.isLoading, margin.isError, margin.totalFixedCostsMonthly, margin.breakEvenAnnual, margin.statoPareggio,
     personale.dipendenti, personale.isLoading,
   ]);
 }

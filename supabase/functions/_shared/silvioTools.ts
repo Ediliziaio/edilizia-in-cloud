@@ -7180,7 +7180,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         return null;
       };
       const dataIso = toIso(args?.data);
-      const scadenzaIso = toIso(args?.scadenza) ?? dataIso ?? new Date().toISOString().slice(0, 10);
+      const scadenzaIso = toIso(args?.scadenza) ?? dataIso ?? new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
       const ibanRaw = args?.iban ? args.iban.toString().trim() : null;
       // Match fornitore (suppliers per ragione sociale).
       let fornitoreMatchId: string | null = null;
