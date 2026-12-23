@@ -75,7 +75,7 @@ const blogPostsBase: BlogPost[] = [
   "content": [
     {
       "type": "callout",
-      "body": "Testo generato con intelligenza artificiale. Questa guida utilizza dati fittizi e non documenta pagamenti reali o un test eseguito su Edilizia in Cloud."
+      "body": "Questa guida utilizza dati fittizi e non documenta pagamenti reali o un test eseguito su Edilizia in Cloud."
     },
     {
       "type": "intro",
@@ -283,7 +283,7 @@ const blogPostsBase: BlogPost[] = [
   "content": [
     {
       "type": "callout",
-      "body": "Testo di questa guida generato con intelligenza artificiale. L’impresa e i numeri dell’esempio sono ipotetici."
+      "body": "L’impresa e i numeri dell’esempio sono ipotetici."
     },
     {
       "type": "intro",
@@ -460,7 +460,7 @@ const blogPostsBase: BlogPost[] = [
   "content": [
     {
       "type": "callout",
-      "body": "Testo di questa guida generato con intelligenza artificiale. Le quantità, i prezzi e le risposte del fornitore nell’esempio sono ipotetici."
+      "body": "Le quantità, i prezzi e le risposte del fornitore nell’esempio sono ipotetici."
     },
     {
       "type": "intro",
@@ -634,7 +634,7 @@ const blogPostsBase: BlogPost[] = [
   "content": [
     {
       "type": "callout",
-      "body": "Testo di questa guida generato con intelligenza artificiale. Commessa, tempi e date dell’esempio sono ipotetici."
+      "body": "Commessa, tempi e date dell’esempio sono ipotetici."
     },
     {
       "type": "intro",
@@ -769,7 +769,7 @@ const blogPostsBase: BlogPost[] = [
   "content": [
     {
       "type": "callout",
-      "body": "Testo di questa guida generato con intelligenza artificiale. L’impresa e i numeri dell’esempio sono ipotetici."
+      "body": "L’impresa e i numeri dell’esempio sono ipotetici."
     },
     {
       "type": "intro",
@@ -938,7 +938,7 @@ const blogPostsBase: BlogPost[] = [
   "content": [
     {
       "type": "callout",
-      "body": "Testo di questa guida generato con intelligenza artificiale. L’impresa e i numeri dell’esempio sono ipotetici."
+      "body": "L’impresa e i numeri dell’esempio sono ipotetici."
     },
     {
       "type": "intro",
