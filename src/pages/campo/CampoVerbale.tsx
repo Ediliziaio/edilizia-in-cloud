@@ -94,7 +94,7 @@ export default function CampoVerbale() {
   const [errori, setErrori] = useState<string[]>([]);
   const [firmato, setFirmato] = useState<string | null>(null);
 
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = new Date().toLocaleDateString("en-CA");
   const verificatore = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ");
   const nuovo = (m: ModelloCapo) => {
     setReport(null); setFirmato(null); setErrori([]); setAnteprima(null); setVisto(false);

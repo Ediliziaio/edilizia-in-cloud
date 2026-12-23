@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
     if (!invoiceId) return json({ error: "invoice_id richiesto" }, 400);
     const alignBank = body.azione === "allinea_banca";
     let bankTarget: number | null = null;
-    const paidDate: string = (typeof body.paid_date === "string" && body.paid_date) ? body.paid_date : new Date().toISOString().slice(0, 10);
+    const paidDate: string = (typeof body.paid_date === "string" && body.paid_date) ? body.paid_date : new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
     // Dal 30/10/2026 anche incassi parziali e annulli: { azione: "incassa" | "annulla", importo }.
     // Senza azione si salda tutto, come prima.
     const importo = Number(body.importo);
