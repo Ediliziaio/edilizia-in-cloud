@@ -2448,6 +2448,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/personale/tabs/TabSelezioni.tsx",
     "src/pages/azienda/personale/tabs/TabTimbrature.tsx",
     "src/pages/azienda/personale/tabs/TabUffici.tsx",
+    "src/pages/azienda/personale/tabs/TogliF24.tsx",
   ],
   "Impostazioni — 1": [
     "src/components/settings/AccessGovernancePanel.tsx",
