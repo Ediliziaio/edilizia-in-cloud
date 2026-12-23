@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Settings2, Stamp, Truck, Percent } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Switch } from "@/components/ui/switch";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { shouldSuggestBollo } from "@/lib/fatturazione/calcoli";
+import { numeriIlleggibili, numeroDelCampo } from "@/lib/fatturazione/numeriIlleggibili";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import type { EditorState } from "./useEditorState";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -14,6 +17,12 @@ interface Props {
   dispatch: React.Dispatch<any>;
   disabled?: boolean;
 }
+
+/** Il bollo vuoto, o zero, vale i 2 € di legge. */
+const importoBollo = (testo: string): number => {
+  const n = numeroScritto(testo);
+  return Number.isNaN(n) ? Number.NaN : n || 2;
+};
 
 export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Props) {
   const t = useT();
@@ -49,6 +58,7 @@ export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Prop
   const hasAdvancedActive = !!(state.bollo_virtuale
     || (state.sconto_globale_percentuale && state.sconto_globale_percentuale > 0)
     || (state.arrotondamento && state.arrotondamento !== 0));
+  const daCorreggere = numeriIlleggibili(state).some((e) => /^(sconto_globale|arrotondamento|bollo)/.test(e.field));
 
   return (
     <div className="rounded-lg border bg-card shadow-sm overflow-hidden">
@@ -65,6 +75,7 @@ export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Prop
                   {t("attive")}
                 </span>
               )}
+              {!open && daCorreggere && <span className="ml-1 text-[10px] font-medium text-destructive">{t("Numero non valido")}</span>}
             </div>
             <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
           </button>
@@ -91,12 +102,12 @@ export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Prop
               {state.bollo_virtuale && (
                 <div className="pl-6">
                   <Label className="text-[10px] text-muted-foreground">{t("Importo bollo")}</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
+                  <CampoDecimale
                     value={state.bollo_importo ?? 2}
-                    onChange={(e) => setField("bollo_importo", parseFloat(e.target.value) || 2)}
+                    leggi={importoBollo}
+                    onCommit={(...letto) => setField("bollo_importo", numeroDelCampo(...letto))}
                     className="h-7 text-xs w-24"
+                    aria-label={t("Importo bollo")}
                     disabled={disabled}
                   />
                 </div>
@@ -118,23 +129,21 @@ export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Prop
               <div className="grid grid-cols-2 gap-3 pl-6">
                 <div>
                   <Label className="text-[10px] text-muted-foreground">{t("Sconto %")}</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
+                  <CampoDecimale
                     value={state.sconto_globale_percentuale ?? 0}
-                    onChange={(e) => setField("sconto_globale_percentuale", parseFloat(e.target.value) || 0)}
+                    onCommit={(...letto) => setField("sconto_globale_percentuale", numeroDelCampo(...letto))}
                     className="h-7 text-xs"
+                    aria-label={t("Sconto %")}
                     disabled={disabled}
                   />
                 </div>
                 <div>
                   <Label className="text-[10px] text-muted-foreground">{t("Arrotondamento (€)")}</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
+                  <CampoDecimale
                     value={state.arrotondamento ?? 0}
-                    onChange={(e) => setField("arrotondamento", parseFloat(e.target.value) || 0)}
+                    onCommit={(...letto) => setField("arrotondamento", numeroDelCampo(...letto))}
                     className="h-7 text-xs"
+                    aria-label={t("Arrotondamento (€)")}
                     disabled={disabled}
                   />
                 </div>
