@@ -35,7 +35,7 @@ const SCELTE = { [codiceColore]: "bianco" };
 /** A griglia: fino a 1000 di larghezza 200 €, fino a 1600 300 €. */
 const aGriglia = { ...tapparella, modalita_prezzo_base: "griglia" } as typeof tapparella;
 const casella = (id: string, valore_x: number, prezzo_vendita: number) => ({
-  id, valore_x, valore_y: 2200, prezzo_vendita, prezzo_acquisto: 0, supplier_product_line_id: null, supplier_catalog_id: null,
+  id, valore_x, valore_y: 2200, prezzo_vendita, prezzo_acquisto: 0, supplier_product_line_id: null as string | null, supplier_catalog_id: null as string | null,
 });
 
 beforeEach(() => {
