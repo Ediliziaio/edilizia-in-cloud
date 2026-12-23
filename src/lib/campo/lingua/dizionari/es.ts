@@ -80016,5 +80016,6 @@ const dizionario: Dizionario = {
   "non registrato": "no registrado",
   "Tolto il {data}": "Quitado el {data}",
   "Non è nello Scadenzario: se serve, caricalo di nuovo.": "No está en Vencimientos: si hace falta, vuelve a subirlo.",
+  "La scrittura delle paghe di {periodo} è stata stornata o eliminata, quindi il mese è fuori dal giornale. In Contabilità generale premi «Riprendi» accanto ai cedolini di quel mese, poi torna qui e conferma.": "El asiento de las nóminas de {periodo} se revirtió o se eliminó, así que el mes está fuera del libro diario. En Contabilidad general pulsa «Reanudar» junto a las nóminas de ese mes, y luego vuelve aquí y confirma.",
 };
 export default dizionario;

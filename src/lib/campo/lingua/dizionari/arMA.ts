@@ -80016,5 +80016,6 @@ const dizionario: Dizionario = {
   "non registrato": "ما مسجلش",
   "Tolto il {data}": "تحيّد نهار {data}",
   "Non è nello Scadenzario: se serve, caricalo di nuovo.": "ماشي فجدول الاستحقاقات: إلا كان لازم، طلّعو مرة أخرى.",
+  "La scrittura delle paghe di {periodo} è stata stornata o eliminata, quindi il mese è fuori dal giornale. In Contabilità generale premi «Riprendi» accanto ai cedolini di quel mese, poi torna qui e conferma.": "القيد ديال الخلاص ديال {periodo} تعكس ولا تمسح، وداكشي علاش الشهر برّا دفتر اليومية. فالمحاسبة العامة ورك على «كمّل» حدا ورقات الخلاص ديال داك الشهر، ومن بعد رجع لهنا وأكّد.",
 };
 export default dizionario;

@@ -80016,5 +80016,6 @@ const dizionario: Dizionario = {
   "non registrato": "non enregistré",
   "Tolto il {data}": "Retiré le {data}",
   "Non è nello Scadenzario: se serve, caricalo di nuovo.": "Il n'est pas dans l'Échéancier : si besoin, charge-le à nouveau.",
+  "La scrittura delle paghe di {periodo} è stata stornata o eliminata, quindi il mese è fuori dal giornale. In Contabilità generale premi «Riprendi» accanto ai cedolini di quel mese, poi torna qui e conferma.": "Pour {periodo}, l’écriture des salaires a été extournée ou supprimée : le mois est donc hors du livre-journal. Dans Comptabilité générale, appuie sur « Reprendre » à côté des fiches de paie de ce mois, puis reviens ici et confirme.",
 };
 export default dizionario;

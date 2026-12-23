@@ -80282,5 +80282,6 @@ const dizionario: Dizionario = {
   "non registrato": "i paregjistruar",
   "Tolto il {data}": "Hequr më {data}",
   "Non è nello Scadenzario: se serve, caricalo di nuovo.": "Nuk është te Afatet: nëse duhet, ngarkoje përsëri.",
+  "La scrittura delle paghe di {periodo} è stata stornata o eliminata, quindi il mese è fuori dal giornale. In Contabilità generale premi «Riprendi» accanto ai cedolini di quel mese, poi torna qui e conferma.": "Regjistrimi i pagave për {periodo} u stornua ose u fshi, prandaj muaji është jashtë librit ditar. Te Kontabiliteti i përgjithshëm shtyp «Rifillo» pranë fletëpagesave të atij muaji, pastaj kthehu këtu dhe konfirmo.",
 };
 export default dizionario;

@@ -80302,5 +80302,6 @@ const dizionario: Dizionario = {
   "non registrato": "neînregistrat",
   "Tolto il {data}": "Eliminat pe {data}",
   "Non è nello Scadenzario: se serve, caricalo di nuovo.": "Nu este în Scadențar: dacă este nevoie, încarcă-l din nou.",
+  "La scrittura delle paghe di {periodo} è stata stornata o eliminata, quindi il mese è fuori dal giornale. In Contabilità generale premi «Riprendi» accanto ai cedolini di quel mese, poi torna qui e conferma.": "Înregistrarea salariilor pentru {periodo} a fost stornată sau ștearsă, deci luna este în afara registrului-jurnal. În Contabilitate generală apasă «Reia» lângă fluturașii acelei luni, apoi revino aici și confirmă.",
 };
 export default dizionario;
