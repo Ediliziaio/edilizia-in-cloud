@@ -1,6 +1,7 @@
 import { maturatoMenoCosti } from "@/lib/orders/baseMargine";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TestataScheda, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { TestataScheda, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -41,7 +42,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
+import { PieChart,
   Search,
   BarChart3,
   ArrowUpRight,
@@ -956,7 +957,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       {/* Testata comune delle schede di Commesse (25/11/2026): «Esporta vista» nel «⋯»; «Aggiorna dati»
           resta in vista perché gli avvisi di errore dicono di premerlo. */}
       <TestataScheda
-        titolo={t("Marginalità Cantieri")}
+        icona={PieChart} titolo={t("Marginalità Cantieri")}
         azioni={
           <Button
             variant="outline"
@@ -1012,7 +1013,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
         </div>
         {error && <p role="alert" className="mb-3 rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{t("Dati non caricati: premi Aggiorna dati per riprovare.")}</p>}
         {anomaliesError && <p role="alert" className="mb-2 text-xs text-amber-700 dark:text-amber-300">{t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}</p>}
-        <div className="grid gap-1.5 min-[420px]:grid-cols-2 xl:min-w-0 xl:flex-1 xl:grid-cols-4 [&_[data-riquadro]]:flex [&_[data-riquadro]]:flex-wrap [&_[data-riquadro]]:items-center [&_[data-riquadro]]:gap-x-2 [&_[data-riquadro]]:border-0 [&_[data-riquadro]]:bg-transparent [&_[data-riquadro]]:px-1 [&_[data-riquadro]_h3]:text-[13px] [&_[data-riquadro]_h3]:font-normal [&_[data-riquadro]_h3]:normal-case [&_[data-riquadro]_h3]:tracking-normal [&_[data-riquadro]_button]:text-base">
+        <div className="grid grid-cols-2 gap-1.5 max-sm:gap-y-0 xl:min-w-0 xl:flex-1 xl:grid-cols-4 [&_[data-riquadro]]:flex [&_[data-riquadro]]:flex-wrap [&_[data-riquadro]]:items-center [&_[data-riquadro]]:gap-x-2 [&_[data-riquadro]]:border-0 [&_[data-riquadro]]:bg-transparent [&_[data-riquadro]]:px-1 [&_[data-riquadro]_h3]:text-[13px] [&_[data-riquadro]_h3]:font-normal [&_[data-riquadro]_h3]:normal-case [&_[data-riquadro]_h3]:tracking-normal [&_[data-riquadro]_button]:text-base">
           <OrdersSummaryCard compatto id="margine-diretto" title={t("Contratto − costi")} icon={BarChart3}
             value={error || kpi.reliableCount === 0 ? "—" : formatCurrency(kpi.totMargine)} loading={isLoading}
             note={t("{n} commesse calcolabili", { n: String(kpi.reliableCount ?? "") })}
@@ -1035,6 +1036,54 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             info={error ? t("Dati non caricati: premi Aggiorna dati per riprovare.") : `${marginControl.insight}${isFetchingAnomalies ? ` ${t("Aggiornamento anomalie in corso.")}` : ""}${anomaliesError ? ` ${t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}` : ""}`} />
         </div>
       </section>
+
+      {/* Barra comune delle schede (23/12/2026): filtri a sinistra, dettagli costi e colonne a destra. Le due
+          percentuali non filtrano l'elenco: stanno con le ipotesi di calcolo, qui sotto. */}
+      <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap"
+        destra={!isMobile && <>
+          <Button type="button" variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "rounded-lg shadow-none", showCostColumns && "border-orange-200 bg-orange-50 text-[color:var(--blu)] dark:text-white")} aria-pressed={showCostColumns} onClick={() => setShowCostColumns(value => !value)}>{showCostColumns ? t("Nascondi dettagli costi") : t("Dettagli costi")}</Button>
+          <SceltaColonne colonne={colonneMarginalita} compatto />
+        </>}>
+        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Input
+            placeholder={t("Cerca ordine, cliente...")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-8 border-slate-200 pl-8 text-xs shadow-none"
+          />
+        </div>
+        {/* Stato del margine: un gruppo compatto, alto come gli altri comandi (erano sei chip sciolti). */}
+        <div className="flex h-8 shrink-0 items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 p-0.5" role="group" aria-label={t("Stato del margine")}>
+          {[
+            { key: "tutti", label: t("Tutti") },
+            { key: "perdita", label: t("In perdita") },
+            { key: "sotto_target", label: t("Sotto target") },
+            { key: "da_monitorare", label: t("Da monitorare") },
+            { key: "sano", label: t("Sani") },
+            { key: "incompleto", label: t("Dati incompleti") },
+          ].map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={healthFilter === item.key}
+              onClick={() => setHealthFilter(item.key as typeof healthFilter)}
+              className={cn(
+                "h-7 shrink-0 whitespace-nowrap rounded-md px-1.5 text-xs transition-colors",
+                healthFilter === item.key ? "bg-orange-50 font-semibold text-slate-950 ring-1 ring-orange-100" : "text-muted-foreground hover:bg-slate-50 hover:text-slate-900",
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <Select value={annoFilter} onValueChange={setAnnoFilter}>
+          <SelectTrigger aria-label={t("Anno di creazione")} className="h-8 w-full text-xs sm:w-[120px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {anniDisponibili.map((anno) => <SelectItem key={anno} value={anno}>{anno === "tutti" ? t("Tutti gli anni") : anno}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </BarraElenco>
 
       {/* Azioni e dettagli chiusi affiancati (25/11/2026): una riga invece di due; chi si apre prende tutta la larghezza. */}
       <div className="grid items-start gap-3 lg:grid-cols-2">
@@ -1085,7 +1134,52 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             <span className="text-xs font-normal text-muted-foreground group-open:hidden">{t("Mostra")}</span>
             <span className="hidden text-xs font-normal text-muted-foreground group-open:inline">{t("Nascondi")}</span>
           </summary>
-          <div className="grid gap-4 border-t border-slate-100 p-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-100 px-4 pt-3">
+        <div className="flex items-center gap-2">
+          <label htmlFor="marginalita-overhead" className="text-xs text-muted-foreground whitespace-nowrap">{t("Struttura % se mancano dati")}</label>
+          <Input
+            type="number"
+            min={0}
+            max={100}
+            step={1}
+            id="marginalita-overhead"
+            value={overheadPct ?? ""}
+            placeholder="—"
+            onChange={(e) => setOverheadPct(e.target.value === "" ? null : clampPercentage(Number(e.target.value)))}
+            className="w-14 h-8 text-xs"
+          />
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" aria-label={t("Informazioni sulla quota di struttura")} className="shrink-0 text-muted-foreground"><Info className="h-3.5 w-3.5" /></button>
+            </PopoverTrigger>
+            <PopoverContent>
+              <p className="text-xs max-w-[240px]">{t("Usato solo quando la ripartizione automatica non può essere calcolata, per esempio se manca la data di inizio commessa.")}</p>
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div className="flex items-center gap-2">
+          <label htmlFor="marginalita-target" className="text-xs text-muted-foreground whitespace-nowrap">{t("Target dopo struttura %")}</label>
+          <Input
+            type="number"
+            min={0}
+            max={100}
+            step={1}
+            id="marginalita-target"
+            value={targetMarginPct}
+            onChange={(e) => setTargetMarginPct(clampPercentage(Number(e.target.value)))}
+            className="w-14 h-8 text-xs"
+          />
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" aria-label={t("Informazioni sul target di margine")} className="shrink-0 text-muted-foreground"><Target className="h-3.5 w-3.5" /></button>
+            </PopoverTrigger>
+            <PopoverContent>
+              <p className="text-xs max-w-[220px]">{t("Soglia minima dopo l'incidenza stimata della struttura, usata per calcolare il gap e ordinare le priorità operative.")}</p>
+            </PopoverContent>
+          </Popover>
+        </div>
+          </div>
+          <div className="grid gap-4 p-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
             <div>
               <p className="text-xs font-semibold uppercase text-muted-foreground">{t("Ricavi e consuntivo")}</p>
               <p className="mt-1 font-semibold">{formatCurrency(kpi.totPreventivo)} · {formatCurrency(kpi.totConsuntivo)}</p>
@@ -1168,93 +1262,6 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
         </div>
       )}
 
-      {/* ── Filtri (25/11/2026): tutto alto 32px, testo 12px; l'anno in una tendina (erano N chip).
-          Su una riga a 1600: niente riquadro attorno, campi % stretti, anno 120px. ── */}
-      <div className="flex flex-col flex-wrap gap-2 sm:flex-row sm:items-center">
-        <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder={t("Cerca ordine, cliente...")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-8 border-slate-200 pl-8 text-xs shadow-none"
-          />
-        </div>
-        {/* Stato del margine: un gruppo compatto, alto come gli altri comandi (erano sei chip sciolti). */}
-        <div className="flex h-8 shrink-0 items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 p-0.5" role="group" aria-label={t("Stato del margine")}>
-          {[
-            { key: "tutti", label: t("Tutti") },
-            { key: "perdita", label: t("In perdita") },
-            { key: "sotto_target", label: t("Sotto target") },
-            { key: "da_monitorare", label: t("Da monitorare") },
-            { key: "sano", label: t("Sani") },
-            { key: "incompleto", label: t("Dati incompleti") },
-          ].map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              aria-pressed={healthFilter === item.key}
-              onClick={() => setHealthFilter(item.key as typeof healthFilter)}
-              className={cn(
-                "h-7 shrink-0 whitespace-nowrap rounded-md px-1.5 text-xs transition-colors",
-                healthFilter === item.key ? "bg-orange-50 font-semibold text-slate-950 ring-1 ring-orange-100" : "text-muted-foreground hover:bg-slate-50 hover:text-slate-900",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <Select value={annoFilter} onValueChange={setAnnoFilter}>
-          <SelectTrigger aria-label={t("Anno di creazione")} className="h-8 w-full text-xs sm:w-[120px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {anniDisponibili.map((anno) => <SelectItem key={anno} value={anno}>{anno === "tutti" ? t("Tutti gli anni") : anno}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <div className="flex items-center gap-2">
-          <label htmlFor="marginalita-overhead" className="text-xs text-muted-foreground whitespace-nowrap">{t("Struttura % se mancano dati")}</label>
-          <Input
-            type="number"
-            min={0}
-            max={100}
-            step={1}
-            id="marginalita-overhead"
-            value={overheadPct ?? ""}
-            placeholder="—"
-            onChange={(e) => setOverheadPct(e.target.value === "" ? null : clampPercentage(Number(e.target.value)))}
-            className="w-14 h-8 text-xs"
-          />
-          <Popover>
-            <PopoverTrigger asChild>
-              <button type="button" aria-label={t("Informazioni sulla quota di struttura")} className="shrink-0 text-muted-foreground"><Info className="h-3.5 w-3.5" /></button>
-            </PopoverTrigger>
-            <PopoverContent>
-              <p className="text-xs max-w-[240px]">{t("Usato solo quando la ripartizione automatica non può essere calcolata, per esempio se manca la data di inizio commessa.")}</p>
-            </PopoverContent>
-          </Popover>
-        </div>
-        <div className="flex items-center gap-2">
-          <label htmlFor="marginalita-target" className="text-xs text-muted-foreground whitespace-nowrap">{t("Target dopo struttura %")}</label>
-          <Input
-            type="number"
-            min={0}
-            max={100}
-            step={1}
-            id="marginalita-target"
-            value={targetMarginPct}
-            onChange={(e) => setTargetMarginPct(clampPercentage(Number(e.target.value)))}
-            className="w-14 h-8 text-xs"
-          />
-          <Popover>
-            <PopoverTrigger asChild>
-              <button type="button" aria-label={t("Informazioni sul target di margine")} className="shrink-0 text-muted-foreground"><Target className="h-3.5 w-3.5" /></button>
-            </PopoverTrigger>
-            <PopoverContent>
-              <p className="text-xs max-w-[220px]">{t("Soglia minima dopo l'incidenza stimata della struttura, usata per calcolare il gap e ordinare le priorità operative.")}</p>
-            </PopoverContent>
-          </Popover>
-        </div>
-      </div>
-
       {isMobile && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <p role="status">{t(filtered.length === 1 ? "{n} commessa visualizzata su {totale} caricate" : "{n} commesse visualizzate su {totale} caricate", { n: filtered.length, totale: rows.length })}</p>
         <div className="flex flex-wrap items-center gap-2">
@@ -1288,8 +1295,6 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
             <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded bg-sky-200" />{t("Diretto: ricavi − costi")}</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded bg-amber-200" />{t("Dopo struttura: diretto − quota stimata")}</span>
-            <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" aria-pressed={showCostColumns} onClick={() => setShowCostColumns(value => !value)}>{showCostColumns ? t("Nascondi dettagli costi") : t("Dettagli costi")}</Button>
-            <SceltaColonne colonne={colonneMarginalita} compatto />
           </div>
         </CardHeader>
         <CardContent className="p-0">

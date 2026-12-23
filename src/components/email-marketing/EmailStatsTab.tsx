@@ -200,7 +200,7 @@ export function EmailStatsTab() {
                 setDateFrom(localDay(start));
                 setDateTo(localDay(new Date()));
               }}
-              className={`tap-compact rounded-full border px-2.5 py-1 text-[11px] transition-colors max-md:flex-1 max-md:py-1.5 max-md:text-[13px] ${datePreset === days ? "border-primary bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:bg-muted/50"}`}>
+              className={`tap-compact rounded-full border px-2.5 py-1 text-[11px] transition-colors max-md:flex-1 max-md:py-1.5 max-md:text-[13px] ${datePreset === days ? "border-[color:var(--scelta-bordo)] bg-[color:var(--scelta-fondo)] font-semibold text-[color:var(--scelta-testo)]" : "text-muted-foreground hover:bg-muted/50"}`}>
               {lbl}
             </button>
           ))}
@@ -214,7 +214,7 @@ export function EmailStatsTab() {
       </div>
 
       {err0 || err1 || err2 || err3 ? (
-        <div role="alert" className="rounded-lg border p-5 text-center">
+        <div role="alert" className="rounded-xl border bg-card p-5 text-center">
           <button type="button" className="underline" onClick={() => {
             if (err0) void retry0();
             if (err1) void retry1();

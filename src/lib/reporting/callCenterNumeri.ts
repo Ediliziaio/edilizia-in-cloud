@@ -14,9 +14,7 @@ import {
   rapporto,
   tassiCommerciali,
 } from "@/lib/kpi/definizioniComuni";
-
-/** Sotto questa quota di appuntamenti con esito, la percentuale di presenza non vuol dire niente. */
-export const QUOTA_MINIMA_ESITI = 0.5;
+import { quotaPresenti } from "@/lib/kpi/presenze";
 
 type Numero = number | null | undefined;
 
@@ -65,10 +63,10 @@ export function giornoPeriodo(d: Date): string {
   return giornoLocale(d);
 }
 
+/** La regola comune delle presenze (`@/lib/kpi/presenze`), a un decimale. */
 export function presenza(n: NumeriCallCenter): number | null {
   const conEsito = n.svolti_presentati + n.svolti_assenti;
-  if (!n.svolti_totale || conEsito / n.svolti_totale < QUOTA_MINIMA_ESITI) return null;
-  return percentuale(n.svolti_presentati, conEsito);
+  return arrotonda(quotaPresenti({ presentati: n.svolti_presentati, assenti: n.svolti_assenti, senzaEsito: n.svolti_totale - conEsito }), 1);
 }
 
 export function indicatori(n: NumeriCallCenter) {

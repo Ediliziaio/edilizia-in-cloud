@@ -409,7 +409,7 @@ export default function TemplatesPage() {
         {/* Niente titolo: siamo nella scheda «Template» dell'hub WhatsApp. */}
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            <AlertTriangle className="mx-auto mb-3 h-8 w-8 text-amber-500" />
+            <AlertTriangle aria-hidden="true" className="eic-icona-vuoto mx-auto mb-3" />
             <p className="font-medium">{tr("Nessun numero WhatsApp attivo")}</p>
             <p className="mt-1 text-sm">
               {tr("Collega e verifica un numero nel Centro WhatsApp per poter creare e gestire i template.")}

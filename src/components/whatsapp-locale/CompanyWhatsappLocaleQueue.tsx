@@ -61,12 +61,12 @@ export function CompanyWhatsappLocaleQueue(
     }
   };
   return (
-    <div className="space-y-4 rounded-lg border p-4">
+    <div className="space-y-4 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-semibold">Invii da chat e automazioni</h2>
           <p className="text-sm text-muted-foreground">
-            Ultimi 50 invii programmati con il numero WhatsApp Locale
+            Ultimi 50 invii programmati con il numero WhatsApp QR Code
             dell’azienda.
           </p>
         </div>
@@ -85,7 +85,7 @@ export function CompanyWhatsappLocaleQueue(
         : !q.data?.jobs.length
         ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            Nessun invio programmato con WhatsApp Locale.
+            Nessun invio programmato con WhatsApp QR Code.
           </p>
         )
         : (

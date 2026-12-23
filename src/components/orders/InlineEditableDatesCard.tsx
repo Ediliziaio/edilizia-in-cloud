@@ -11,7 +11,7 @@ import { logger } from "@/utils/logger";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
+import { AzioneRiga, RigaScheda } from "@/components/orders/RigaScheda";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { planningDay, planningTime, validatePlanning, type OrderPlanningDates } from "@/lib/orders/planning";
 import { planningSchedule } from "@/lib/orders/planningSchedule";
@@ -106,23 +106,18 @@ function PlanningDatesPanel({orderId, expectedDate, warehouseArrivalDate, workSt
   };
   const inconsistent = validatePlanning(displayed);
   return <>
-    {!hideCard && <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-3">
-        <CardTitle className="flex items-center gap-2 text-base"><CalendarDays className="h-4 w-4 text-orange-500" />{t("Date del cantiere")}</CardTitle>
-        {!readonly && <Button type="button" aria-label={t("Modifica date")} variant="outline" size="sm" onClick={onRequestEdit ?? edit} className="min-h-10"><Pencil className="mr-1.5 h-3.5 w-3.5" /><span className="hidden sm:inline">{t("Modifica date")}</span><span className="sm:hidden">{t("Modifica")}</span></Button>}
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+    {!hideCard && <RigaScheda icona={<CalendarDays />} nome={t("Date")} azione={!readonly
+      ? <AzioneRiga aria-label={t("Modifica date")} onClick={onRequestEdit ?? edit}><Pencil aria-hidden="true" />{t("Modifica")}</AzioneRiga> : undefined}>
+        <dl className="flex flex-wrap gap-x-6 gap-y-1.5">
           {DATE_VISIBILI.filter(([field]) => field !== "warehouse_arrival_date" || displayed[field]).map(([field, label]) => {
             const day = planningDay(displayed[field]);
             const time = field === "work_start_date" ? displayed.work_start_time : field === "work_end_date" ? displayed.work_end_time : null;
             return <div key={field}><dt className="text-xs text-muted-foreground">{t(label)}</dt>
-              <dd className={"mt-1 text-sm " + (day ? "font-medium" : "text-muted-foreground")}>{day ? format(parseISO(day), "d MMM yyyy", {locale: dateFnsCampo()}) : displayed[field] ? t("Data da verificare") : t("Da definire")}{time && day ? " · " + time : ""}</dd></div>;
+              <dd className={day ? "font-semibold text-slate-900" : "text-muted-foreground"}>{day ? format(parseISO(day), "d MMM yyyy", {locale: dateFnsCampo()}) : displayed[field] ? t("Data da verificare") : t("Da definire")}{time && day ? " · " + time : ""}</dd></div>;
           })}
         </dl>
-        {inconsistent && <p role="alert" className="rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">{inconsistent}</p>}
-      </CardContent>
-    </Card>}
+        {inconsistent && <p role="alert" className="mt-1 text-xs font-medium text-red-700 dark:text-red-300">{inconsistent}</p>}
+    </RigaScheda>}
     <Dialog open={open} onOpenChange={next => {if (!saving) setOpen(next);}}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader><DialogTitle>{t("Modifica date del cantiere")}</DialogTitle><DialogDescription>{t("Definisci il periodo generale della commessa e confrontalo con le fasi del cronoprogramma.")}</DialogDescription></DialogHeader>

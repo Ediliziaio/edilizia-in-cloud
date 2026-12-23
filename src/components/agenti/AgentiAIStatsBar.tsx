@@ -1,5 +1,5 @@
 import { ContenutoNumero } from "@/components/ui/riquadro-numero";
-import { Bot, MessageSquare, TrendingUp, Clock, CreditCard } from "lucide-react";
+import { Bot, Globe, MessageSquare, TrendingUp, Clock, CreditCard } from "lucide-react";
 import type { AICompanyStats } from "@/types/unifiedAgent.types";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -30,7 +30,7 @@ const STAT_CONFIG = [
     key: "chat_totali" as const,
     colore: "arancio",
     label: "Chat e sito (30gg)",
-    icon: MessageSquare,
+    icon: Globe,
     format: (v: number) => v.toLocaleString(intlCampo()),
   },
   {

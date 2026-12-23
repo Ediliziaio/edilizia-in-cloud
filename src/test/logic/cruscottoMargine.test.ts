@@ -34,13 +34,14 @@ describe("cruscotto: margine commesse nel periodo", () => {
     expect(idABlocchi([])).toEqual([]);
   });
 
-  it("il cruscotto legge l'economia delle sole commesse del periodo e lascia fuori il cestino dai crediti", () => {
+  it("il cruscotto non rifà i conti di tutte le commesse e lascia fuori il cestino dai crediti", () => {
     const src = readFileSync(resolve(process.cwd(), "src/hooks/useCruscottoData.ts"), "utf8");
     // 14/11/2026: per id con economia_commesse; la vista ricalcolava tutte le
     // commesse a ogni lettura e il Cruscotto andava oltre gli 8 s del database.
     expect(src).not.toContain('.from("v_ordine_marginalita")');
-    expect(src).toContain("leggiEconomiaCommesse<RigaMargineCommessa>(orders.map(o => o.id))");
-    expect(src).toContain("margineCommesseNelPeriodo(margini)");
+    // 23/12/2026: il margine delle commesse del periodo si calcolava a ogni cambio di periodo e
+    // nessun riquadro lo mostrava. Il margine in pagina è quello dei cantieri avviati.
+    expect(src).not.toContain("leggiEconomiaCommesse");
     // Le rate da incassare le calcola il database (cruscotto_rate_da_incassare →
     // rate_da_incassare → rate_importi, che lascia fuori le commesse nel cestino):
     // la vecchia lettura con orders!inner(deleted_at) non c'è più.

@@ -105,12 +105,12 @@ export function WhatsAppMultiNumeroTab() {
   return (
     // Da 768 niente margine proprio: lo dà l'hub (prima si sommava a quello
     // della card che conteneva la pagina).
-    <div className="space-y-6 p-4 md:p-0">
+    <div className="space-y-4 p-4 md:p-0">
       <WhatsAppStatsBar />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         {/* Un'etichetta di sezione accanto al bottone. */}
-        <h2 className="text-base font-semibold">{t("I tuoi numeri")}</h2>
+        <h2 className="text-lg font-bold tracking-tight text-[color:var(--blu)]">{t("I tuoi numeri")}</h2>
         <Button
           size="sm"
           className={cn(BOTTONE_NUOVO, "self-start md:self-auto")}
@@ -123,7 +123,7 @@ export function WhatsAppMultiNumeroTab() {
         </Button>
       </div>
 
-      {/* Anche senza nessun numero si vedono i riquadri tratteggiati «Collega…»: sono il punto di partenza. */}
+      {/* Anche senza nessun numero si vedono i riquadri «Collega…»: sono il punto di partenza. */}
       <div className="space-y-6">
         {LINE_ORDER.map((groupKey) => {
           const group = PURPOSE_GROUPS[groupKey];
@@ -133,16 +133,14 @@ export function WhatsAppMultiNumeroTab() {
           const Icon = PURPOSE_ICONS[group.purposes[0]];
           return (
             <section key={groupKey}>
-              <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                    <Icon className="h-4 w-4" />
-                    {t(group.label)}
-                  </h3>
-                  <p className="mt-1 text-xs text-muted-foreground">{t(group.description)}</p>
-                </div>
+              <div className="mb-2">
+                <h3 className="flex items-center gap-2 text-sm font-bold">
+                  <Icon aria-hidden="true" className="h-4 w-4 text-[color:var(--scelta-testo)]" />
+                  {t(group.label)}
+                </h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">{t(group.description)}</p>
               </div>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {numbers.map((n) => (
                   <WhatsAppNumberCard
                     key={n.id}
@@ -155,16 +153,15 @@ export function WhatsAppMultiNumeroTab() {
                   return (
                   <button
                     key={p}
+                    type="button"
                     onClick={() => openWizard(p)}
-                    className="rounded-lg border-2 border-dashed border-muted-foreground/20 p-4 text-left hover:border-primary hover:bg-primary/5 transition-colors"
+                    className="eic-tipo bg-card"
                     aria-label={t("Collega numero {scopo}", { scopo: t(PURPOSE_LABELS[p]) })}
                   >
-                    <div className="flex items-center gap-2 mb-2">
-                      <MissingIcon className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm font-medium">{t(PURPOSE_LABELS[p])}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{t(PURPOSE_DESCRIPTIONS[p])}</p>
-                    <p className="mt-2 text-[11px] font-semibold text-primary">{t(PURPOSE_AUTONOMY[p])}</p>
+                    <MissingIcon aria-hidden="true" />
+                    <strong>{t(PURPOSE_LABELS[p])}</strong>
+                    <span>{t(PURPOSE_DESCRIPTIONS[p])}</span>
+                    <em>{t(PURPOSE_AUTONOMY[p])}</em>
                   </button>
                   );
                 })}

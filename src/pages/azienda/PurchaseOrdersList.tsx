@@ -1,7 +1,8 @@
 import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { purchaseOrderSearchFields, rfqSearchFields } from "@/lib/acquisti/documentSearchFields";
 import { PurchasingSearchError, usePurchaseOrderSearchContents, useSupplierRfqSearchContents } from "@/hooks/usePurchasingSearchContents";
-import { TestataScheda, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { TestataScheda, BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { createPortal } from "react-dom";
 import { useSlotAzioniSezione } from "@/hooks/useSlotAzioniSezione";
 import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
@@ -1111,7 +1112,7 @@ export default function PurchaseOrdersList() {
       {/* Testata comune delle schede di Commesse (25/11/2026): «Esporta» nel «⋯», «Nuovo OdA»
           come «Nuova Commessa», niente frase sotto il titolo. */}
       {!slotAzioni && <TestataScheda
-        titolo={tTesto("Acquisti")}
+        icona={ShoppingCart} titolo={tTesto("Acquisti")}
         azioni={
           /* Cosa manca da ordinare ed entro quando, in tutte le commesse. Dal telefono no
              (decisione del founder, 23/11/2026): si usa da tablet e computer. */
@@ -1196,21 +1197,10 @@ export default function PurchaseOrdersList() {
       )}
 
       {/* Vista e filtri comuni: valgono per la pipeline e per l'elenco, e stanno nell'URL. */}
-      <section aria-label={tTesto("Filtri acquisti")} className="rounded-xl border bg-white p-2.5 shadow-sm max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
-        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto max-sm:overflow-visible"><div className={RICERCA_BARRA}>
-            <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder={
-                vistaPrincipale === "pipeline"
-                  ? tTesto("Cerca ordine, richiesta o materiale…")
-                  : tTesto("Cerca OdA, articoli o note…")
-              }
-              aria-label={tTesto("Cerca negli acquisti")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-8 border-slate-200 pl-8 text-xs shadow-none max-sm:h-9 max-sm:text-sm"
-            />
-          </div>{(vistaPrincipale === "elenco" || ["tutte", "ordini"].includes(fonte)) && <Select value={tab} onValueChange={setTab}><SelectTrigger aria-label={tTesto("Stato degli OdA")} className={cn(TENDINA_STATO_BARRA, "max-sm:h-9 max-sm:w-[8.5rem] max-sm:text-sm")}><SelectValue /></SelectTrigger><SelectContent>{hubTabs.map(item => <SelectItem key={item.key} value={item.key}>{item.key === "tutti" ? tTesto("Tutti gli stati") : item.label}</SelectItem>)}</SelectContent></Select>}{!telefono && <OperationalViewSwitch
+      <BarraElenco label={tTesto("Filtri acquisti")}
+        destra={<>
+          {!telefono && vistaPrincipale === "elenco" && <SceltaColonne colonne={colonneOda.scelta} compatto />}
+          {!telefono && <OperationalViewSwitch
             value={vistaPrincipale}
             onChange={(v) =>
               setParams(
@@ -1226,7 +1216,22 @@ export default function PurchaseOrdersList() {
                 { replace: true },
               )
             }
-          />}<OperationalExtraFilters count={Number(!!filtri.commessa) + Number(!!filtri.fornitore) + Number(!!filtri.fase) + Number(filtri.soloRitardo) + Number(filterPeriodo !== "tutto") + Number(params.has("oda_fonte")) + Number(archive.scope !== "all")}>      <div className="space-y-3">
+          />}
+        </>}>
+        <div className={RICERCA_ELENCO}>
+            <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder={
+                vistaPrincipale === "pipeline"
+                  ? tTesto("Cerca ordine, richiesta o materiale…")
+                  : tTesto("Cerca OdA, articoli o note…")
+              }
+              aria-label={tTesto("Cerca negli acquisti")}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-8 border-slate-200 pl-8 text-xs shadow-none max-sm:h-9 max-sm:text-sm"
+            />
+          </div>{(vistaPrincipale === "elenco" || ["tutte", "ordini"].includes(fonte)) && <Select value={tab} onValueChange={setTab}><SelectTrigger aria-label={tTesto("Stato degli OdA")} className={cn(TENDINA_STATO_BARRA, "max-sm:h-9 max-sm:w-[8.5rem] max-sm:text-sm")}><SelectValue /></SelectTrigger><SelectContent>{hubTabs.map(item => <SelectItem key={item.key} value={item.key}>{item.key === "tutti" ? tTesto("Tutti gli stati") : item.label}</SelectItem>)}</SelectContent></Select>}<OperationalExtraFilters count={Number(!!filtri.commessa) + Number(!!filtri.fornitore) + Number(!!filtri.fase) + Number(filtri.soloRitardo) + Number(filterPeriodo !== "tutto") + Number(params.has("oda_fonte")) + Number(archive.scope !== "all")}>      <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
 
           {vistaPrincipale === "pipeline" && (
@@ -1477,8 +1482,8 @@ export default function PurchaseOrdersList() {
           </Link>
         </div>
       </div>
-</OperationalExtraFilters></div>
-      </section>
+</OperationalExtraFilters>
+      </BarraElenco>
 
       {/* Pipeline o tabella */}
       {ricercaDocumento.errors.length ? <p role="alert" className="text-sm text-destructive">{ricercaDocumento.errors.map(error => tTesto(error)).join(' ')}</p> : caricaContenuti ? <Skeleton className="h-60 w-full" /> : erroreContenuti ? <Alert variant="destructive"><AlertDescription>{tTesto(erroreContenuti instanceof PurchasingSearchError ? erroreContenuti.message : "Impossibile cercare nei contenuti degli ordini. La ricerca non è completa.")} {!(erroreContenuti instanceof PurchasingSearchError && erroreContenuti.kind === "too-broad") && <Button variant="link" size="sm" onClick={() => { if (contenutiRicerca.isError) void contenutiRicerca.refetch(); if (contenutiRichieste.isError) void contenutiRichieste.refetch(); }}>{tTesto("Riprova")}</Button>}</AlertDescription></Alert> : vistaPrincipale === "pipeline" ? (
@@ -1615,9 +1620,6 @@ export default function PurchaseOrdersList() {
             </ul>
           )}
           <div className={cn(vista === "elenco" && "max-sm:hidden")}>
-          <div className="flex justify-end pb-2">
-            <SceltaColonne colonne={colonneOda.scelta} compatto />
-          </div>
           <OperationalTable label={tTesto("Elenco ordini d’acquisto")}>
             <thead>
               <tr className="border-b bg-muted/50">

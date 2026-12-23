@@ -104,14 +104,14 @@ export function CentralinoQueue() {
   const scaduti = richiami.data?.filter(r => scadenzaRichiamo(r.due_date)?.tono === "scaduto").length ?? 0;
   const oltre = (numero?: number, letti = 0) => numero === undefined ? undefined : `${numero}${letti >= 100 ? "+" : ""}`;
 
-  const contatori: { id: Vista; titolo: string; nota: string; valore?: string; errore: boolean; icon: LucideIcon; tono: string }[] = [
+  const contatori: { id: Vista; titolo: string; nota: string; valore?: string; errore: boolean; icon: LucideIcon; tono: string; urgente?: boolean }[] = [
     ...(vedeRichiami ? [{
-      id: "richiami" as const, titolo: "Richiami", icon: PhoneOutgoing, tono: "blu", errore: richiami.isError,
+      id: "richiami" as const, titolo: "Richiami", icon: PhoneOutgoing, tono: "blu", urgente: scaduti > 0, errore: richiami.isError,
       nota: scaduti ? (scaduti === 1 ? "1 scaduto" : `${scaduti} scaduti`) : "promessi ai clienti",
       valore: oltre(richiami.data?.length, richiami.data?.length),
     }] : []),
     {
-      id: "perse", titolo: "Chiamate perse", icon: PhoneMissed, tono: "arancio", errore: chiamate.isError,
+      id: "perse", titolo: "Chiamate perse", icon: PhoneMissed, tono: "arancio", urgente: true, errore: chiamate.isError,
       nota: daChiudere.length ? `+ ${daChiudere.length} da chiudere` : `ultimi ${GIORNI_CHIAMATE_PERSE} giorni`, valore: perse && `${perse.length}${alTetto ? "+" : ""}`,
     },
     ...(vedeAssistenza ? [{
@@ -140,19 +140,20 @@ export function CentralinoQueue() {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-950 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-100">
           <PlugZap aria-hidden="true" className="size-4 shrink-0" />
           <p className="min-w-0 flex-1 basis-60">Nessun numero di telefono è collegato: le chiamate non arrivano ancora qui.<span className="md:hidden"> Si collega dal computer.</span></p>
-          <Link to="?tab=linee" className="inline-flex min-h-9 items-center font-medium underline underline-offset-4 max-md:hidden">Collega un numero</Link>
+          <Button asChild size="sm" className="max-md:hidden"><Link to="?tab=linee">Collega un numero</Link></Button>
         </div>
       )}
 
       <div role="group" aria-label="Filtra le cose da gestire" className="centralino-contatori">
-        {contatori.map(({ id, titolo, nota, valore, errore, icon: Icon, tono }) => (
-          <button key={id} type="button" className="eic-numero" data-colore={tono} aria-pressed={vista === id} onClick={() => scegli(id)}>
+        {contatori.map(({ id, titolo, nota, valore, errore, icon: Icon, tono, urgente }) => (
+          <button key={id} type="button" className="eic-numero" data-colore={tono} data-cifra={urgente && valore && valore !== "0" ? "urgente" : undefined} aria-pressed={vista === id} onClick={() => scegli(id)}>
             <ContenutoNumero icon={Icon} valore={errore ? "!" : valore ?? "…"} etichetta={titolo} nota={errore ? "non disponibile" : nota} />
           </button>
         ))}
       </div>
 
-      {tuttoFatto ? (
+      {/* Senza un numero collegato non è «tutto in ordine»: basta l'avviso in alto. */}
+      {tuttoFatto && linee.data?.length === 0 ? null : tuttoFatto ? (
         <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-5 text-sm text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
           <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" />
           <p><strong className="block">Tutto in ordine</strong>Nessuno aspetta di essere richiamato.</p>
@@ -177,7 +178,7 @@ export function CentralinoQueue() {
                 <p className="rounded-xl border bg-card px-3 py-3 text-sm text-muted-foreground">Nessuna chiamata persa da richiamare negli ultimi {GIORNI_CHIAMATE_PERSE} giorni.</p>
               ) : (
                 <ul className="centralino-righe">
-                  {perse.map(({ call, volte }) => (
+                  {perse.map(({ call, volte }, i) => (
                     <li key={call.kind + call.id} data-tono="arancio" className="centralino-riga centralino-riga-persa">
                       <PhoneMissed aria-hidden="true" className="size-4 shrink-0" />
                       <p className="centralino-chi">
@@ -190,7 +191,7 @@ export function CentralinoQueue() {
                       </p>
                       <div className="centralino-azioni">
                         {call.number && !permissions.solaLettura && (
-                          <WebCallButton phone={call.number} name={call.name} contactId={call.contactId} label="Richiama" className="centralino-richiama" ariaLabel={`Richiama ${call.name || call.number}`} />
+                          <WebCallButton phone={call.number} name={call.name} contactId={call.contactId} label="Richiama" {...(i === 0 && (!scaduti || vista === "perse") ? { variant: "default" as const } : { className: "centralino-richiama" })} ariaLabel={`Richiama ${call.name || call.number}`} />
                         )}
                         {call.number && puoSegnare && (
                           <Button size="sm" variant="outline" disabled={sentita.isPending} aria-label={`Già sentito ${call.name || call.number}`}

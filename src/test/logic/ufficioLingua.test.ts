@@ -1149,6 +1149,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/attivita/DashboardAgenda.tsx",
     "src/components/tasks/CollegaAttivitaPicker.tsx",
     "src/components/tasks/TaskAssignmentFields.tsx",
+    "src/components/orders/AttivitaCommessa.tsx",
     "src/components/tasks/TaskOrderLink.tsx",
     "src/components/documentiAzienda/ScadenzeDittaBox.tsx",
     "src/components/email-ai/DocumentiDaConfermareBox.tsx",

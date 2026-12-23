@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Search, Bot, Phone, MessageSquare, Users, Megaphone, Loader2, AlertTriangle, RefreshCw } from "lucide-react";
+import { Plus, Search, Bot, Globe, Phone, MessageSquare, Users, Megaphone, Loader2, AlertTriangle, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,13 +36,13 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { BOTTONE_NUOVO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 
-const TIPO_CHIPS: { value: string; label: string; icon: typeof Bot }[] = [
+const TIPO_CHIPS: { value: string; label: string; icon: typeof Bot; desc?: string }[] = [
   { value: "tutti", label: "Tutti", icon: Bot },
-  { value: "vocale", label: "Vocale", icon: Phone },
-  { value: "chat", label: "Chat", icon: MessageSquare },
-  { value: "whatsapp", label: "WhatsApp", icon: MessageSquare },
-  { value: "interno", label: "Interno", icon: Users },
-  { value: "campagna", label: "Campagna", icon: Megaphone },
+  { value: "vocale", label: "Vocale", icon: Phone, desc: "Gestisce chiamate in/out via AI" },
+  { value: "chat", label: "Chat", icon: Globe, desc: "Widget chat per il sito web" },
+  { value: "whatsapp", label: "WhatsApp", icon: MessageSquare, desc: "Bot per WhatsApp Business" },
+  { value: "interno", label: "Interno", icon: Users, desc: "Assistente AI per il team" },
+  { value: "campagna", label: "Campagna", icon: Megaphone, desc: "Chiamate in uscita su conferma" },
 ];
 
 export function AgentiTab() {
@@ -100,7 +100,7 @@ export function AgentiTab() {
         </button>)}
       </details>}
       <div className="mb-4 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
-        <div className={cn(RICERCA_BARRA, "col-span-2 max-sm:w-full")}>
+        <div className={cn(RICERCA_BARRA, "col-span-2 max-sm:w-full md:max-lg:w-0 md:max-lg:min-w-40 md:max-lg:flex-1")}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input aria-label={t("Cerca per nome agente")} value={cerca} onChange={event => setCerca(event.target.value)}
             placeholder={t("Cerca agente…")} className="h-8 pl-8 text-xs" />
@@ -155,45 +155,25 @@ export function AgentiTab() {
           <Button variant="outline" className="mt-3" onClick={() => { setCerca(""); setFiltroStato("tutti"); setFiltroTipo("tutti"); }}>{t("Azzera filtri")}</Button>
         </div>
       ) : agenti.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 max-md:rounded-xl max-md:px-3 max-md:py-4">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 ring-1 ring-inset ring-slate-100 max-md:hidden">
-            <Bot className="h-8 w-8 text-primary" />
-          </div>
-          <p className="text-lg font-semibold text-foreground max-md:text-[13px]">
+        <div className="rounded-xl border bg-card p-6 max-md:px-3 max-md:py-4 max-md:text-center lg:p-8">
+          <p className="text-2xl font-bold tracking-tight text-[color:var(--blu)] max-md:text-[13px]">
             {filtroTipo !== "tutti"
               ? t("Nessun agente {tipo}", { tipo: t(TIPO_CHIPS.find((c) => c.value === filtroTipo)?.label ?? "").toLowerCase() })
-              : t("Nessun agente creato")}
+              : isMobile ? t("Nessun agente creato") : "Che agente ti serve?"}
           </p>
-          {isMobile ? (
-            <p className="mt-0.5 text-[11px] text-muted-foreground">{t("si crea da computer o tablet")}</p>
-          ) : (
-            <>
-              <p className="text-sm text-muted-foreground mt-1 text-center max-w-sm">
-                {t("Crea il tuo primo agente AI per gestire conversazioni, qualificare lead e fissare appuntamenti.")}
-              </p>
-            </>
-          )}
+          {isMobile
+            ? <p className="mt-0.5 text-[11px] text-muted-foreground">{t("si crea da computer o tablet")}</p>
+            : <p className="mt-1 text-sm text-muted-foreground">{t("Crea il tuo primo agente AI per gestire conversazioni, qualificare lead e fissare appuntamenti.")}</p>}
 
           {filtroTipo === "tutti" && !isMobile && (
-            <div className="mt-8 w-full max-w-3xl">
-              <p className="mb-2.5 text-center text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-                {t("Oppure parti da un tipo")}
-              </p>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              {TIPO_CHIPS.filter((c) => c.value !== "tutti").map((chip) => {
-                const Icon = chip.icon;
-                return (
-                  <button
-                    key={chip.value}
-                    onClick={() => handleCrea(chip.value as TipoAgente)}
-                    className="flex flex-col items-center gap-2 rounded-xl border border-slate-300 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md"
-                  >
-                    <Icon className="h-6 w-6 text-primary" />
-                    <span className="text-xs font-semibold text-slate-900">{t(chip.label)}</span>
-                  </button>
-                );
-              })}
-              </div>
+            <div className="eic-tipi mt-6">
+              {TIPO_CHIPS.filter((c) => c.value !== "tutti").map(({ value, label, icon: Icon, desc }) => (
+                <button key={value} type="button" onClick={() => handleCrea(value as TipoAgente)} className="eic-tipo bg-card">
+                  <Icon aria-hidden="true" />
+                  <strong>{t(label)}</strong>
+                  <span>{t(desc ?? "")}</span>
+                </button>
+              ))}
             </div>
           )}
         </div>

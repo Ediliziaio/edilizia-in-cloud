@@ -25,7 +25,7 @@ function Harness({ initiallyReady = true }: { initiallyReady?: boolean }) {
       <h2>Testata comune</h2>
       <details><summary>Stato</summary><div id="section-stato">Storico</div></details>
       <Tabs value={activeTab} onValueChange={value => isOrderDetailTab(value) && navigateTo({ tab: value })}>
-      <OrderDetailNavigation />
+      <OrderDetailNavigation selected={activeTab} />
       <TabsContent value="panoramica">
         <h2>Riepilogo</h2>
         <details><summary>Note</summary><div id="section-note">Strumenti</div></details>
@@ -138,16 +138,16 @@ describe("navigazione commessa reale (Radix + React Router)", () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
-  /** La barra delle schede è dentro l'area delle schede: `top` è dove sta quell'area rispetto allo schermo. */
-  function areaSchedeA(top: number) {
-    const area = document.getElementById("order-detail-sections")!.parentElement!;
-    vi.spyOn(area, "getBoundingClientRect").mockReturnValue({ top } as DOMRect);
-    return area;
+  /** `top` è dove comincia il contenuto delle schede rispetto allo schermo: negativo = la pagina è scesa oltre l'inizio. */
+  function contenutoA(top: number) {
+    for (const pannello of document.querySelectorAll('[role="tabpanel"]')) {
+      vi.spyOn(pannello, "getBoundingClientRect").mockReturnValue({ top } as DOMRect);
+    }
   }
 
   it("al cambio scheda non riporta la pagina in cima se la barra è al suo posto", async () => {
     mount();
-    areaSchedeA(240);
+    contenutoA(240);
     for (const name of ["Cantiere", "Articoli e Materiali", "Economia, Pagamenti e SAL", "Panoramica"]) {
       selectTab(name);
       expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
@@ -156,12 +156,12 @@ describe("navigazione commessa reale (Radix + React Router)", () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
-  it("sceso nel contenuto, il cambio scheda riporta solo la barra in alto, non la testata", async () => {
+  it("sceso nel contenuto, la scheda nuova riparte dal suo inizio: non dalla testata né dai numeri", async () => {
     mount();
-    const area = areaSchedeA(-900);
+    contenutoA(-900);
     selectTab("Cantiere");
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "auto", block: "start" }));
-    expect(scrollIntoView.mock.instances.at(-1)).toBe(area);
+    expect(scrollIntoView.mock.instances.at(-1)).toBe(screen.getByRole("tabpanel", { name: "Cantiere" }));
     expect(scrollIntoView.mock.instances).not.toContain(document.getElementById("order-detail-overview"));
   });
 
@@ -169,7 +169,7 @@ describe("navigazione commessa reale (Radix + React Router)", () => {
     mount("?tab=cantiere&vista_cantiere=ufficio");
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
     expect(scrollIntoView.mock.instances.at(-1)).toBe(document.getElementById("cantiere-workspace"));
-    areaSchedeA(120);
+    contenutoA(120);
     scrollIntoView.mockClear();
     selectTab("Articoli e Materiali");
     selectTab("Cantiere");

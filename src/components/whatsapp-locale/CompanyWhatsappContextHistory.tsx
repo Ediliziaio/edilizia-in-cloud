@@ -125,7 +125,7 @@ export function CompanyWhatsappContextHistory(
       </div>
       {!q.isLoading && !q.isError && !messages.length && (
         <p className="text-xs text-muted-foreground">
-          Nessun messaggio WhatsApp Locale associato a questa scheda.
+          Nessun messaggio WhatsApp QR Code associato a questa scheda.
         </p>
       )}
     </section>

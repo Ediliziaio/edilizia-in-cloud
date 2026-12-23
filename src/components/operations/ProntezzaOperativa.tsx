@@ -28,7 +28,7 @@ const SOURCE_STATE: Record<string, string> = { ready: "Verificata", loading: "Ve
 const PAGE_SIZE = 6;
 
 /** Presentation guard only: domain rules remain in the shared readiness evaluator. */
-function statoVisibile(value?: ProntezzaCommessa): StatoProntezzaUI {
+export function statoVisibile(value?: ProntezzaCommessa): StatoProntezzaUI {
   if (!value || !(value.stato in STATUS)) return "dati_insufficienti";
   if (value.stato === "pronto" && (!value.completa || !value.evaluatedAt || !Number.isFinite(Date.parse(value.evaluatedAt)) || Object.keys(SOURCE_LABEL).some(key => {
     const source = value.fonti?.[key as FonteProntezza];

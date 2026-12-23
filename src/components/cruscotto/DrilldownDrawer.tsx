@@ -1,4 +1,6 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
+import { Link } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
 import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
@@ -10,7 +12,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { fmtCur } from "@/components/marketing/dashboard/utils";
 import { safeNumber } from "@/hooks/useCruscottoData";
-import { agreedContractValue } from "@/lib/orders/contractValue";
+import type { RigaVenduto } from "@/lib/cruscotto/vendutoCommesse";
+import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import { leggiEconomiaCommesse, COLONNE_MARGINI_COMMESSE } from "@/lib/economiaCommesse";
 import type { OrderMarginRow } from "@/lib/orders/listScope";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -30,9 +33,13 @@ interface Props {
   onClose: () => void;
   dateFrom: Date;
   dateTo: Date;
+  /** Per «revenue»: le commesse che fanno il numero aperto, con il loro importo. */
+  acquisito?: readonly RigaVenduto[];
 }
 
-export const DrilldownDrawer = memo(function DrilldownDrawer({ type, onClose, dateFrom, dateTo }: Props) {
+const NESSUNA: readonly RigaVenduto[] = [];
+
+export const DrilldownDrawer = memo(function DrilldownDrawer({ type, onClose, dateFrom, dateTo, acquisito = NESSUNA }: Props) {
   const t = useT();
   const focusReturn = useDialogFocusReturn();
   if (!type) return null;
@@ -45,7 +52,7 @@ export const DrilldownDrawer = memo(function DrilldownDrawer({ type, onClose, da
           <SheetDescription>{t("Il dettaglio mostra fino a {n} righe: se ce ne sono di più è scritto in fondo all'elenco.", { n: RIGHE_DETTAGLIO })}</SheetDescription>
         </SheetHeader>
         <div className="mt-4">
-          {type === "revenue" && <RevenueDrill dateFrom={dateFrom} dateTo={dateTo} />}
+          {type === "revenue" && <RevenueDrill acquisito={acquisito} />}
           {type === "margin" && <MarginDrill dateFrom={dateFrom} dateTo={dateTo} />}
           {type === "late-orders" && <LateOrdersDrill />}
           {type === "tickets" && <TicketsDrill />}
@@ -56,7 +63,7 @@ export const DrilldownDrawer = memo(function DrilldownDrawer({ type, onClose, da
 });
 
 const TITLES: Record<string, string> = {
-  revenue: "Dettaglio venduto",
+  revenue: "Dettaglio acquisito",
   margin: "Dettaglio Margini per Ordine",
   "late-orders": "Ordini in Ritardo",
   tickets: "Ticket Aperti",
@@ -70,47 +77,50 @@ function custName(c: unknown): string {
   return `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "—";
 }
 
-function RevenueDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
+/** Le righe del numero «Acquisito»: stessi importi (contratto più varianti, IVA inclusa), qui si leggono solo i nomi. */
+function RevenueDrill({ acquisito }: { acquisito: readonly RigaVenduto[] }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
+  const prime = useMemo(() => [...acquisito].sort((a, b) => b.creataIl.localeCompare(a.creataIl)).slice(0, RIGHE_DETTAGLIO), [acquisito]);
+  const ids = prime.map((r) => r.id);
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["drill-revenue", effectiveCompany?.id, dateFrom.toISOString(), dateTo.toISOString()],
+    queryKey: ["drill-acquisito", effectiveCompany?.id, ids],
+    enabled: !!effectiveCompany?.id && ids.length > 0,
     queryFn: async () => {
-      // Come il KPI: commesse non nel cestino, contratto più varianti approvate (IVA esclusa).
-      const manutenzioni = await haManutenzioniNelleCommesse(effectiveCompany!.id);
-      const { data, error, count } = await senzaManutenzioni(supabase.from("orders")
-        .select("id, order_code, description, total_amount, created_at, customer:profiles!orders_customer_id_fkey(first_name, last_name), variazioni:ordini_variazione(status, impatto_economico)", { count: "exact" })
-        .eq("company_id", effectiveCompany!.id)
-        .neq("order_type", "interna")
-        .or("workflow_kind.neq.generale"), manutenzioni) // le commesse generali sono contenitori, non lavori
-        .is("deleted_at", null)
-        .gte("created_at", dateFrom.toISOString())
-        .lte("created_at", dateTo.toISOString())
-        .order("created_at", { ascending: false })
-        .limit(RIGHE_DETTAGLIO);
+      const { data, error } = await supabase.from("orders")
+        .select("id, order_code, description, customer:profiles!orders_customer_id_fkey(first_name, last_name)")
+        .eq("company_id", effectiveCompany!.id).in("id", ids);
       if (error) throw error;
-      return { righe: data ?? [], totale: count ?? null } as Dettaglio<any>;
+      return { righe: data ?? [] };
     },
-    enabled: !!effectiveCompany?.id,
   });
 
   if (isLoading) return <DrillSkeleton />;
   if (isError) return <DrillError onRetry={() => { void refetch(); }} />;
-  if (!data?.righe.length) return <EmptyDrill />;
+  if (!prime.length) return <EmptyDrill />;
+  const nomi = new Map((data?.righe ?? []).map((o) => [o.id, o]));
 
   return (
-    <div className="space-y-2">
-      {data.righe.map((o: any) => (
-        <div key={o.id} className="flex items-center justify-between p-3 rounded-lg border text-sm">
-          <div className="min-w-0">
-            <div className="font-medium truncate">{o.order_code || o.description || t("Ordine")}</div>
-            <div className="text-xs text-muted-foreground">{custName(o.customer)}</div>
-          </div>
-          <div className="font-semibold tabular-nums shrink-0 ml-4">{fmtCur(agreedContractValue(safeNumber(o.total_amount), o.variazioni ?? []))}</div>
-        </div>
-      ))}
-      <ElencoParziale mostrate={data.righe.length} totale={data.totale} ordine={t("le più recenti")} />
-      <p className="text-xs text-muted-foreground">{t("Contratto più varianti approvate, IVA esclusa.")}</p>
+    <div className="space-y-3">
+      <ul className="-mx-1.5 divide-y divide-border/60">
+        {prime.map((r) => {
+          const o = nomi.get(r.id);
+          return (
+            <li key={r.id}>
+              <Link to={`/azienda/ordini/${r.id}`} className="flex items-center gap-3 rounded-lg px-1.5 py-2 text-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold text-foreground">{o?.order_code || o?.description || t("Commessa")}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{new Date(r.creataIl).toLocaleDateString(intlCampo())} · {custName(o?.customer)}</span>
+                </span>
+                <span className="shrink-0 font-bold tabular-nums">{formatEuroRiquadro(r.lordo)}</span>
+                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground/60" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <ElencoParziale mostrate={prime.length} totale={acquisito.length} ordine={t("le più recenti")} />
+      <p className="text-xs text-muted-foreground">{t("Contratto più varianti approvate, IVA inclusa.")}</p>
     </div>
   );
 }

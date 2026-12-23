@@ -114,6 +114,9 @@ export function useSalvaObiettivi() {
           daScrivere.map((r) => ({
             company_id: companyId,
             user_id: r.user_id,
+            // Senza, la riga vale come obiettivo «di tutta l'azienda», che il database ammette una
+            // volta sola al mese: dal secondo venditore in poi il salvataggio falliva (23/12/2026).
+            assigned_to: r.user_id,
             year: anno,
             month: mese,
             period_type: "monthly",

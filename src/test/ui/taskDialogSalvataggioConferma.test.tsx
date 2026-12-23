@@ -3,10 +3,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { TaskDialog } from "@/components/tasks/TaskDialog";
-const state = vi.hoisted(() => ({ update: vi.fn(), insert: vi.fn(), remove: vi.fn(), eq: vi.fn(), result: null as Promise<unknown> | null, error: vi.fn(), log: vi.fn(), mobile: false, readOnly: false, onlyAssigned: false, canEditOrders: true }));
+const state = vi.hoisted(() => ({ update: vi.fn(), insert: vi.fn(), remove: vi.fn(), eq: vi.fn(), result: null as Promise<unknown> | null, error: vi.fn(), log: vi.fn(), mobile: false, readOnly: false, onlyAssigned: false, uffici: [] as object[], canEditOrders: true }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company-demo" }, user: { id: "me" }, profile: { first_name: "Demo", last_name: "Utente" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ onlyAssigned: state.onlyAssigned, solaLettura: state.readOnly, canViewOrders: true, canEditOrders: state.canEditOrders }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => state.mobile }));
+vi.mock("@/hooks/useUffici", () => ({ useUfficiAttivi: () => ({ data: state.uffici, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/hooks/useTaskStatuses", async () => { const { DEFAULT_TASK_STATUS_DEFINITIONS } = await import("@/lib/taskStatuses"); return { useTaskStatuses: () => ({ statuses: DEFAULT_TASK_STATUS_DEFINITIONS }) }; });
 vi.mock("@/components/tasks/TaskTemplatePicker", () => ({ TaskTemplatePicker: (): null => null }));
@@ -36,7 +37,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
 const task: NonNullable<ComponentProps<typeof TaskDialog>["task"]> = { id: "task-demo", title: "Task dimostrativo", notes: "", status: "da_fare", priority: "normale", due_date: null, assigned_to: null, order_id: null, stock_item_id: null, cost_id: null, contact_id: null, opportunity_id: null, ticket_id: null, category: "generale" };
 beforeEach(() => {
   state.update.mockClear(); state.insert.mockClear(); state.remove.mockClear(); state.eq.mockClear(); state.error.mockClear(); state.log.mockReset().mockResolvedValue(undefined);
-  state.readOnly = false; state.onlyAssigned = false;
+  state.readOnly = false; state.onlyAssigned = false; state.uffici = [];
   state.mobile = false;
   state.canEditOrders = true;
   state.result = Promise.resolve({ data: { id: "task-demo", title: "Task dimostrativo" }, error: null });
@@ -213,16 +214,38 @@ it("in creazione da contatto il vincolo personale prevale sul suggerimento inizi
   await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ assigned_to: "me", contact_id: "contact" })));
 });
 
-it("dalle schede crea con la finestra leggera: scelte in fila, commessa dentro le opzioni", async () => {
+it("dalle schede crea con la finestra leggera: chi, quando e commessa in vista, senza aprire sezioni", async () => {
   render(<MemoryRouter><TaskDialog workspace open defaultAssignedTo="me" onSaved={vi.fn()} onOpenChange={vi.fn()} /></MemoryRouter>);
   expect(screen.getByRole("dialog")).toHaveClass("task-create-dialog");
   expect(screen.queryByRole("button", { name: "Per me" })).toBeNull();
-  expect(screen.queryByRole("combobox", { name: "Commessa" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Collegamenti e opzioni" }));
-  expect(screen.getByRole("combobox", { name: "Commessa" })).toBeInTheDocument();
+  for (const nome of ["Assegna a", "Commessa", "Priorità", "Categoria", "Ripetizione"])
+    expect(screen.getByRole("combobox", { name: nome }), nome).toBeInTheDocument();
+  // Niente esempio al posto del titolo: era enorme e sembrava un testo già scritto.
+  expect(screen.getByLabelText("Titolo *")).not.toHaveAttribute("placeholder");
+  // Senza aree si dice dove crearle, invece di un menu con una scelta sola.
+  expect(screen.queryByRole("combobox", { name: "Area / Ufficio" })).toBeNull();
+  expect(screen.getByText(/Nessuna area attiva disponibile/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Controllo" } });
   fireEvent.click(screen.getByRole("button", { name: "Crea attività" }));
   await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ title: "Controllo", assigned_to: "me" })));
+});
+
+it("dalla commessa la nomina sotto il titolo e salva area, scadenza e voce della lista rimasta nel campo", async () => {
+  state.uffici = [{ id: "tecnico", nome: "Ufficio tecnico", attivo: true, membri: ["me"] }];
+  render(<MemoryRouter><TaskDialog workspace open contesto="DEMO-01 · Cliente Demo" defaultOrderId="order-demo" defaultAssignedTo="altro" onSaved={vi.fn()} onOpenChange={vi.fn()} /></MemoryRouter>);
+  expect(screen.getByText("DEMO-01 · Cliente Demo")).toBeInTheDocument();
+  expect(screen.queryByRole("combobox", { name: "Commessa" })).toBeNull();
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Area / Ufficio" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: "Ufficio tecnico" }));
+  fireEvent.click(screen.getByRole("button", { name: "Oggi" }));
+  fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Ordinare il gres" } });
+  fireEvent.change(screen.getByPlaceholderText("Aggiungi elemento checklist..."), { target: { value: "Chiedere i campioni" } });
+  fireEvent.click(screen.getByRole("button", { name: "Crea attività" }));
+  // Chi non fa parte dell'area non resta assegnato: il database rifiuterebbe.
+  await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({
+    title: "Ordinare il gres", order_id: "order-demo", ufficio_id: "tecnico", assigned_to: null, due_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+  })));
+  await waitFor(() => expect(state.insert).toHaveBeenCalledWith([expect.objectContaining({ title: "Chiedere i campioni" })]));
 });
 
 it("chiudere con un titolo scritto chiede conferma; da vuota si chiude subito", async () => {

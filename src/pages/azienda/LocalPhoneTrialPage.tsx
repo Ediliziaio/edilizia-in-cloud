@@ -345,7 +345,7 @@ export default function LocalPhoneTrialPage({
 
   return (
     <main className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
-      <header className="eic-motion-enter flex flex-wrap items-start justify-between gap-3">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-blue-700 dark:text-blue-300">
             {t("Centralino · Collaudo locale")}

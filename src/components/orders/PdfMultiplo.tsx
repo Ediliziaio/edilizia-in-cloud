@@ -124,7 +124,7 @@ export function PdfMultiplo({ tipo, righe }: { tipo: "rapportini" | "rendiconti"
     } finally { avanzamento(0); }
   };
   return <Dialog open={open} onOpenChange={v => { if (!passo) apri(v); }}>
-    <Button type="button" variant="outline" size="sm" onClick={() => apri(true)}>{nome} · PDF ({righe.length})</Button>
+    <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={() => apri(true)}>{nome} · PDF ({righe.length})</Button>
     <DialogContent className="max-w-xl">
       <DialogTitle>{nome} · PDF</DialogTitle>
       <DialogDescription>{scelte.length}/{visibili.length}</DialogDescription>

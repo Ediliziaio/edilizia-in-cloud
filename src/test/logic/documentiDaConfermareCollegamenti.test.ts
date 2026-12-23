@@ -38,7 +38,9 @@ describe("agganci", () => {
     expect(regia).toContain("enabled: accessReady && allowed.documenti");
     expect(regia).toContain('.eq("company_id", companyId!).eq("stato", "da_confermare").neq("tipo", TIPO_ALTRO)');
     expect(regia.replace(/\s/g, "")).toContain('documentiDaConfermare:fonti.documenti.status==="ready"?documenti.data??null:null');
-    expect(leggi("src/pages/azienda/CompanyDashboard.tsx")).toContain('to: "/azienda/email/documenti"');
+    // Dal 23/12/2026 le righe di «Da fare adesso» stanno in una funzione a sé, provata in daFareAdesso.test.
+    expect(leggi("src/lib/regia/daFareAdesso.ts")).toContain('url: "/azienda/email/documenti"');
+    expect(leggi("src/pages/azienda/CompanyDashboard.tsx")).toContain('documenti: soloPronti("documenti", r.documentiDaConfermare)');
   });
 
   it("la barra delle email ha il collegamento solo nel contesto azienda, non in quello amministratore", () => {

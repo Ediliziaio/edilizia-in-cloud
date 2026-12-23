@@ -10,7 +10,7 @@ const vuoto: Archivio = { pipeline: [], fasiPerCommessa: {} };
 const chiaveBrowser = (azienda: string) => "ordini.pipeline.locali.v1." + azienda;
 
 export async function richiestaPipelineLocale<T>(azienda: string, body?: object): Promise<T> {
-  if (!import.meta.env.DEV) {
+  const dalDatabase = async () => {
     const rpc = supabase.rpc.bind(supabase) as unknown as (nome: string, op: object) => PromiseLike<{
       data: unknown; error: { message: string } | null;
     }>;
@@ -19,7 +19,8 @@ export async function richiestaPipelineLocale<T>(azienda: string, body?: object)
     })), "Pipeline commesse", 12_000);
     if (error) throw new Error(error.message);
     return data as T;
-  }
+  };
+  if (!import.meta.env.DEV) return dalDatabase();
   // Il token è già mantenuto dagli eventi auth: il polling non deve accodare
   // un nuovo getSession() sul lock condiviso da tutte le pagine/schede.
   let token=getCachedTokens().accessToken;
@@ -34,6 +35,9 @@ export async function richiestaPipelineLocale<T>(azienda: string, body?: object)
     headers:{ Authorization:"Bearer "+token, "Content-Type":"application/json" },
     body:body ? JSON.stringify(body) : undefined, cache:"no-store",
   });
+  // Il laboratorio locale non ha il servizio delle pipeline: al suo posto risponde la pagina dell'app.
+  // Lì si legge dal database, come in produzione.
+  if (response.headers?.get("content-type")?.includes("text/html")) return dalDatabase();
   const result = await response.json();
   if (!response.ok) throw new Error(result.errore ?? "Database pipeline non disponibile.");
   return result as T;

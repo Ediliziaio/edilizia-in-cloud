@@ -166,6 +166,7 @@ import { SoloTabletDesktop } from "@/components/layouts/SoloTabletDesktop";
 // Company pages
 const SettingsLayout = lazy(() => import("@/components/layouts/SettingsLayout"));
 const GareAppalti = lazy(() => import("@/pages/azienda/GareAppalti"));
+const CorniceCruscotti = lazy(() => import("@/components/dashboard/CorniceCruscotti"));
 const CompanyDashboard = lazy(() => import("@/pages/azienda/CompanyDashboard"));
 const UpgradePage = lazy(() => import("@/pages/azienda/UpgradePage"));
 const DemoPreviewShowcase = lazy(() => import("@/pages/azienda/DemoPreviewShowcase"));
@@ -664,11 +665,17 @@ export default function CompanyRoutesContainer() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<AziendaIndex />} />
+        {/* Le quattro dashboard sotto una cornice sola (titolo, schede, periodo): passando dall'una
+            all'altra si ricarica solo il contenuto. */}
+        <Route element={<CorniceCruscotti />}>
+          <Route index element={<AziendaIndex />} />
+          <Route path="cruscotto/aziendale" element={withCompanyPermission("canViewCruscotto", <CruscottoAziendale />)} />
+          <Route path="marketing" element={withCompanyPermission("canViewMarketingDashboard", <MarketingDashboard />)} />
+          <Route path="call-center" element={withCompanyPermission("canViewCallcenterDashboard", <CallCenterDashboard />)} />
+        </Route>
         <Route path="onboarding/vertical" element={<ErrorBoundary title="Errore nel caricamento onboarding settore"><OnboardingVertical /></ErrorBoundary>} />
         <Route path="cruscotto" element={withCompanyPermission("canViewCruscotto", <CruscottoDashboardPage />)} />
         <Route path="cruscotto/gestisci" element={withCompanyPermission("canViewCruscotto", <CruscottoHub />)} />
-        <Route path="cruscotto/aziendale" element={withCompanyPermission("canViewCruscotto", <CruscottoAziendale />)} />
 
         {/* Modulo Controllo di Gestione (MP-CG, add-on opzionale).
             Una sola route che accetta sub-path facoltativo: la pagina legge
@@ -991,10 +998,7 @@ export default function CompanyRoutesContainer() {
         <Route path="render/porte-interne/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGallery moduleId="porte-interne" /></FeatureRoute>)} />
         <Route path="render/porte-interne/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGalleryDetail moduleId="porte-interne" /></FeatureRoute>)} />
 
-        <Route path="call-center" element={withCompanyPermission("canViewCallcenterDashboard", <CallCenterDashboard />)} />
-
         {/* Marketing Routes */}
-        <Route path="marketing" element={withCompanyPermission("canViewMarketingDashboard", <MarketingDashboard />)} />
         <Route path="marketing/contatti" element={withCompanyPermission("canViewMarketingContacts", <FeatureRoute featureKey="crm_modulo"><MarketingContacts /></FeatureRoute>)} />
         <Route path="marketing/contatti/:id" element={withCompanyPermission("canViewMarketingContacts", <FeatureRoute featureKey="crm_modulo"><MarketingContactDetail /></FeatureRoute>)} />
         <Route path="marketing/opportunita" element={withCompanyPermission("canViewMarketingOpportunities", <FeatureRoute featureKey="crm_modulo"><MarketingOpportunities /></FeatureRoute>)} />

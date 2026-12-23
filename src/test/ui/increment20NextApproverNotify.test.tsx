@@ -46,10 +46,10 @@ describe("next-approver bell reminder (increment 20)", () => {
     expect(saved.approval_levels).toBeUndefined();
     expect(saved.notify_approvers).toBeUndefined();
   });
-  it("is not offered to single-approver flows and never mentions WhatsApp Locale", () => {
+  it("is not offered to single-approver flows and never mentions WhatsApp QR Code", () => {
     editor({ operations_policy: policy({ approval_levels: undefined }) });
     expect(screen.queryByRole("checkbox", { name: /Avvisa nella campanella/ })).toBeNull();
-    expect(screen.queryByText(/Locale/)).toBeNull();
+    expect(screen.queryByText(/Locale|QR Code/)).toBeNull();
   });
   it("keeps the settings tab in the reminder link", () => {
     const link = "/azienda/marketing/automazioni/d2000000-0000-4000-b000-000000021001?tab=impostazioni";

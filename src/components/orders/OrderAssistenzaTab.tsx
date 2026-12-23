@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { TICKET_MOTIVI_GRATUITO, TICKET_STATI, TICKET_STATI_CHIUSI, ticketStatoLabel } from "@/types/tickets";
 import { EmptyRow } from "./EmptyRow";
 import { costoGaranzia } from "@/lib/manutenzione/costoIntervento";
+import { AvvisoCommessa, VoceAvviso } from "./AvvisoCommessa";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -62,18 +63,15 @@ export function OrderAssistenzaAlert({ orderId, onOpen }: { orderId: string; onO
   const p = usePermissions();
   const query = useAssistenzeCommessa(orderId);
   if (!p.canViewTickets || p.isLoading) return null;
-  if (query.isError) return <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
-    <span>{tr("Assistenze non disponibili: impossibile verificare gli interventi aperti.")}</span>
+  if (query.isError) return <div role="alert" className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
+    <span className="min-w-0 flex-1">{tr("Assistenze non disponibili: impossibile verificare gli interventi aperti.")}</span>
     <Button type="button" variant="outline" size="sm" onClick={() => { void query.refetch(); }}>{tr("Riprova")}</Button>
   </div>;
   const open = (query.data ?? []).filter(t => !TICKET_STATI_CHIUSI.includes(t.status as never));
   if (!open.length) return null;
-  return <div className="relative flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm max-md:py-2">
-    <span className="inline-flex items-center gap-2"><LifeBuoy className="h-4 w-4" />{tr(open.length === 1 ? "{n} assistenza aperta" : "{n} assistenze aperte", { n: open.length })}</span>
-    <Button type="button" variant="outline" size="sm" aria-label={tr("Apri assistenza")} className="max-md:after:absolute max-md:after:inset-0 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-amber-800 max-md:shadow-none" onClick={onOpen}>
-      <span className="max-md:hidden">{tr("Apri assistenza")}</span><span className="md:hidden">{tr("Apri")}</span>
-    </Button>
-  </div>;
+  return <AvvisoCommessa nome={tr("Assistenza")}>
+    <VoceAvviso icona={<LifeBuoy className="h-4 w-4" />} titolo={tr(open.length === 1 ? "{n} assistenza aperta" : "{n} assistenze aperte", { n: open.length })} azione={tr("Apri assistenza")} onAzione={onOpen} />
+  </AvvisoCommessa>;
 }
 
 export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; customerId?: string | null }) {

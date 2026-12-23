@@ -99,7 +99,7 @@ export function Benvenuto(
           <option value="">Non inviare</option>
           {q.data.opzioni.map((l) => (
             <option key={l.id} value={l.id}>
-              Invia da {l.locale ? "Locale" : "Meta"} +{l.da}
+              Invia da {l.locale ? "QR Code" : "Meta"} +{l.da}
             </option>
           ))}
         </select>
@@ -131,12 +131,12 @@ export function LinkWhatsAppPersonale() {
 function Rubrica({ azienda }: { azienda: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <section className="my-3 rounded-xl border bg-background p-4 text-sm">
+    <section className="my-3 rounded-xl border bg-card p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <strong>WhatsApp operativo · Persone e permessi</strong>
           <p className="text-muted-foreground">
-            Accessi condivisi tra Meta e Locale, anche senza account.
+            Accessi condivisi tra WhatsApp e WhatsApp QR Code, anche senza account.
           </p>
         </div>
         <Button
@@ -360,7 +360,7 @@ export function RigaPersonaWhatsApp({ azienda, r, onScheda, senzaScheda }: {
                   return (
                     <div key={l.id} className="space-y-2">
                       <strong>
-                        {l.locale ? "Locale" : "Meta"} +{l.da} → +{r.telefono}
+                        {l.locale ? "QR Code" : "Meta"} +{l.da} → +{r.telefono}
                       </strong>
                       <p className="rounded-lg border bg-background p-3">
                         {l.testo}

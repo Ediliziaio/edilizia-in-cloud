@@ -23,6 +23,10 @@ interface OrdineDetailHeaderProps {
    * altro) accanto ai dati della commessa, invece di una fila a parte.
    */
   azioniTelefono?: ReactNode;
+  /** Computer e tablet (23/12/2026): «Completa al 40 %» e le azioni rapide stanno qui, accanto a «Modifica»,
+   *  invece di occupare una riga ciascuna sotto la testata. */
+  completezza?: ReactNode;
+  azioni?: ReactNode;
 }
 
 export function OrdineDetailHeader({
@@ -35,13 +39,15 @@ export function OrdineDetailHeader({
   onModifica,
   canEdit = true,
   azioniTelefono,
+  completezza,
+  azioni,
 }: OrdineDetailHeaderProps) {
   const isMobile = useIsMobile();
   const t = useT();
   const isAppaltatoreLavoro = orderType === "appaltatore_lavoro";
   const navigate = useNavigate();
   return (
-    <header className="commessa-detail-header border-b border-slate-200 bg-white px-3 py-3 dark:border-white/15 dark:bg-card sm:px-6">
+    <header className="commessa-detail-header pb-1">
       {/* Breadcrumb (mobile no: la freccia indietro dell'app c'è già, e il
           codice sta nella riga sotto il titolo) */}
       <div className="hidden sm:flex items-center gap-1 text-xs text-slate-500 mb-2 flex-wrap">
@@ -85,19 +91,21 @@ export function OrdineDetailHeader({
           </div>
         </div>
         {!isMobile && <div className="commessa-page-actions">
+          {completezza}
           {/* Modifica resta nella testata desktop, con i permessi esistenti. */}
           {canEdit && !isMobile && (
             <Button
               variant="outline"
               size="sm"
               onClick={onModifica}
-              className="tap-compact text-xs shrink-0 w-9 px-0 sm:w-auto sm:px-3 max-sm:h-9"
+              className="tap-compact h-8 shrink-0 gap-1.5 px-2.5 text-xs font-semibold text-[color:var(--blu)]"
               aria-label={t("Modifica commessa")}
             >
-              <Pencil className="h-3.5 w-3.5 sm:mr-1" />
-              <span className="hidden sm:inline">{t("Modifica")}</span>
+              <Pencil className="h-3.5 w-3.5" />
+              <span>{t("Modifica")}</span>
             </Button>
           )}
+          {azioni}
         </div>}
       </div>
     </header>

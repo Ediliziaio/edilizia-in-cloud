@@ -86,23 +86,23 @@ describe("Native business context WhatsApp action", () => {
     api.status.enabled = false;
     api.status.history_allowed = true;
     const view = renderAction();
-    fireEvent.click(screen.getByRole("button", { name: "Storico WhatsApp Locale" }));
+    fireEvent.click(screen.getByRole("button", { name: "Storico WhatsApp QR Code" }));
     expect(await screen.findByText("Messaggi di questa scheda")).toBeInTheDocument();
     expect(screen.queryByLabelText("Messaggio")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Invia con WhatsApp Locale" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Invia con WhatsApp QR Code" })).toBeNull();
     expect(api.invoke).toHaveBeenCalledWith("context_messages", "company-a", expect.objectContaining({context:{type:"customer",id:"customer-a"}}));
     view.unmount();
     api.status.enabled = true;
     api.status.suspended = true;
     renderAction();
-    expect(screen.getByRole("button", { name: "Storico WhatsApp Locale" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Storico WhatsApp QR Code" })).toBeInTheDocument();
   });
   it("honors a history-only native adapter even while the sending channel is enabled",async()=>{
     api.status.history_allowed=true;
     render(<CompanyWhatsappAction companyId="company-a" context={{type:"quote",id:"closed-quote"}} canSend={false}/>,{wrapper});
-    fireEvent.click(screen.getByRole("button",{name:"Storico WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button",{name:"Storico WhatsApp QR Code"}));
     expect(await screen.findByText("Messaggi di questa scheda")).toBeInTheDocument();
-    expect(screen.queryByRole("button",{name:"Invia con WhatsApp Locale"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"Invia con WhatsApp QR Code"})).toBeNull();
   });
   it("does not extend historical access to a role without context edit permission", () => {
     api.status.history_allowed = true;
@@ -116,12 +116,12 @@ describe("Native business context WhatsApp action", () => {
     const generate = vi.fn(async () => new NodeBlob(["%PDF-1.7\nexample"], {type:"application/pdf"}) as unknown as Blob);
     render(<CompanyWhatsappAction companyId="company-a" context={{type:"quote",id:"quote-a"}} recipientPhone="+39 3331234567"
       document={{name:"preventivo.pdf",generate}} />, {wrapper});
-    fireEvent.click(screen.getByRole("button", {name:"WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button", {name:"WhatsApp QR Code"}));
     expect(generate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", {name:"Prepara PDF della scheda"}));
     expect(await screen.findByText("Allegato: preventivo.pdf")).toBeInTheDocument();
     expect(api.invoke.mock.calls.filter(([action])=>action==="send_context")).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", {name:"Invia con WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button", {name:"Invia con WhatsApp QR Code"}));
     await waitFor(()=>expect(api.invoke).toHaveBeenCalledWith("send_context","company-a",expect.objectContaining({
       context:{type:"quote",id:"quote-a"},session_id:"session-a",media_type:"application/pdf",media_base64:btoa("%PDF-1.7\nexample"),expected_recipient_phone:"393331234567"
     })));
@@ -133,35 +133,35 @@ describe("Native business context WhatsApp action", () => {
     const generate=vi.fn(()=>new Promise<Blob>((resolve)=>{resolvePdf=resolve;}));
     const view=render(<CompanyWhatsappAction companyId="company-a" context={{type:"quote",id:"quote-a"}}
       recipientPhone="+39 3331111111" document={{name:"snapshot.pdf",generate}}/>,{wrapper});
-    fireEvent.click(screen.getByRole("button",{name:"WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button",{name:"WhatsApp QR Code"}));
     fireEvent.click(screen.getByRole("button",{name:"Prepara PDF della scheda"}));
     expect(generate).toHaveBeenCalledOnce();
     view.rerender(<CompanyWhatsappAction companyId="company-a" context={{type:"quote",id:"quote-a"}}
       recipientPhone="+39 3332222222" document={{name:"snapshot.pdf",generate}}/>);
     resolvePdf(new NodeBlob(["%PDF-1.7\nsnapshot"]) as unknown as Blob);
     await screen.findByText("Allegato: snapshot.pdf");
-    fireEvent.click(screen.getByRole("button",{name:"Invia con WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button",{name:"Invia con WhatsApp QR Code"}));
     await waitFor(()=>expect(api.invoke).toHaveBeenCalledWith("send_context","company-a",expect.objectContaining({expected_recipient_phone:"393331111111"})));
   });
   it("refuses PDF generation if the native record phone is missing or invalid",async()=>{
     const generate=vi.fn(async()=>new NodeBlob(["%PDF-1.7"]) as unknown as Blob);
     render(<CompanyWhatsappAction companyId="company-a" context={{type:"quote",id:"quote-a"}}
       recipientPhone="123" document={{name:"snapshot.pdf",generate}}/>,{wrapper});
-    fireEvent.click(screen.getByRole("button",{name:"WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button",{name:"WhatsApp QR Code"}));
     fireEvent.click(screen.getByRole("button",{name:"Prepara PDF della scheda"}));
     await waitFor(()=>expect(screen.getByRole("button",{name:"Prepara PDF della scheda"})).toBeEnabled());
     expect(generate).not.toHaveBeenCalled();
-    expect(screen.getByRole("button",{name:"Invia con WhatsApp Locale"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Invia con WhatsApp QR Code"})).toBeDisabled();
   });
   it("clears the generated recipient precondition when a manual upload replaces the PDF",async()=>{
     vi.stubGlobal("File",NodeFile);
     render(<CompanyWhatsappAction companyId="company-a" context={{type:"quote",id:"quote-a"}}
       recipientPhone="+393331111111" document={{name:"snapshot.pdf",generate:async()=>new NodeBlob(["%PDF-1.7"]) as unknown as Blob}}/>,{wrapper});
-    fireEvent.click(screen.getByRole("button",{name:"WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button",{name:"WhatsApp QR Code"}));
     fireEvent.click(screen.getByRole("button",{name:"Prepara PDF della scheda"}));
     await screen.findByText("Allegato: snapshot.pdf");
     fireEvent.change(screen.getByLabelText("Foto o PDF, massimo 8 MB"),{target:{files:[new NodeFile(["%PDF-1.7 manual"],"manual.pdf",{type:"application/pdf"})]}});
-    fireEvent.click(screen.getByRole("button",{name:"Invia con WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button",{name:"Invia con WhatsApp QR Code"}));
     await waitFor(()=>expect(api.invoke.mock.calls.filter(([action])=>action==="send_context")).toHaveLength(1));
     const payload=api.invoke.mock.calls.find(([action])=>action==="send_context")![2];
     expect(payload).not.toHaveProperty("expected_recipient_phone");
@@ -169,33 +169,33 @@ describe("Native business context WhatsApp action", () => {
   it("rejects an invalid generated PDF without enabling an attachment-only send", async () => {
     render(<CompanyWhatsappAction companyId="company-a" context={{type:"order",id:"order-a"}} recipientPhone="+393331234567"
       document={{name:"commessa.pdf",generate:async()=>new NodeBlob(["<html>error</html>"]) as unknown as Blob}} />, {wrapper});
-    fireEvent.click(screen.getByRole("button", {name:"WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button", {name:"WhatsApp QR Code"}));
     fireEvent.click(screen.getByRole("button", {name:"Prepara PDF della scheda"}));
     await waitFor(()=>expect(screen.getByRole("button",{name:"Prepara PDF della scheda"})).toBeEnabled());
     expect(screen.queryByText("Allegato: commessa.pdf")).toBeNull();
-    expect(screen.getByRole("button",{name:"Invia con WhatsApp Locale"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Invia con WhatsApp QR Code"})).toBeDisabled();
   });
 
   it("hides the action for a disabled company and for a read-only role", () => {
     api.status.enabled = false;
     const view = renderAction();
-    expect(screen.queryByRole("button", { name: "WhatsApp Locale" }))
+    expect(screen.queryByRole("button", { name: "WhatsApp QR Code" }))
       .toBeNull();
     view.unmount();
     api.status.enabled = true;
     api.permission = false;
     renderAction();
-    expect(screen.queryByRole("button", { name: "WhatsApp Locale" }))
+    expect(screen.queryByRole("button", { name: "WhatsApp QR Code" }))
       .toBeNull();
   });
   it("sends context identity and explicit session without trusting the displayed phone as an override", async () => {
     renderAction();
-    fireEvent.click(screen.getByRole("button", { name: "WhatsApp Locale" }));
+    fireEvent.click(screen.getByRole("button", { name: "WhatsApp QR Code" }));
     fireEvent.change(screen.getByLabelText("Messaggio"), {
       target: { value: "Confermiamo il sopralluogo" },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: "Invia con WhatsApp Locale" }),
+      screen.getByRole("button", { name: "Invia con WhatsApp QR Code" }),
     );
     await waitFor(() =>
       expect(
@@ -218,12 +218,12 @@ describe("Native business context WhatsApp action", () => {
   it("keeps authorized native record actions available for record-only operators", async () => {
     api.status.record_only = true;
     renderAction();
-    fireEvent.click(screen.getByRole("button", { name: "WhatsApp Locale" }));
+    fireEvent.click(screen.getByRole("button", { name: "WhatsApp QR Code" }));
     fireEvent.change(screen.getByLabelText("Messaggio"), {
       target: { value: "Aggiornamento della scheda" },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: "Invia con WhatsApp Locale" }),
+      screen.getByRole("button", { name: "Invia con WhatsApp QR Code" }),
     );
     await waitFor(() =>
       expect(
@@ -238,15 +238,15 @@ describe("Native business context WhatsApp action", () => {
       phone: "393333333333",
     });
     renderAction();
-    fireEvent.click(screen.getByRole("button", { name: "WhatsApp Locale" }));
+    fireEvent.click(screen.getByRole("button", { name: "WhatsApp QR Code" }));
     fireEvent.change(screen.getByLabelText("Messaggio"), {
       target: { value: "Ciao" },
     });
-    expect(screen.getByRole("button", { name: "Invia con WhatsApp Locale" }))
+    expect(screen.getByRole("button", { name: "Invia con WhatsApp QR Code" }))
       .toBeDisabled();
     fireEvent.click(screen.getByRole("combobox", {name: "Numero mittente"}));
     fireEvent.click(await screen.findByRole("option", {name: "+393333333333"}));
-    expect(screen.getByRole("button", { name: "Invia con WhatsApp Locale" }))
+    expect(screen.getByRole("button", { name: "Invia con WhatsApp QR Code" }))
       .toBeEnabled();
   });
   it("reuses an unchanged request identity after an uncertain error", async () => {
@@ -262,19 +262,19 @@ describe("Native business context WhatsApp action", () => {
       return { ok: true };
     });
     renderAction();
-    fireEvent.click(screen.getByRole("button", { name: "WhatsApp Locale" }));
+    fireEvent.click(screen.getByRole("button", { name: "WhatsApp QR Code" }));
     fireEvent.change(screen.getByLabelText("Messaggio"), {
       target: { value: "Ciao" },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: "Invia con WhatsApp Locale" }),
+      screen.getByRole("button", { name: "Invia con WhatsApp QR Code" }),
     );
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Invia con WhatsApp Locale" }))
+      expect(screen.getByRole("button", { name: "Invia con WhatsApp QR Code" }))
         .toBeEnabled()
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Invia con WhatsApp Locale" }),
+      screen.getByRole("button", { name: "Invia con WhatsApp QR Code" }),
     );
     await waitFor(() =>
       expect(
@@ -288,7 +288,7 @@ describe("Native business context WhatsApp action", () => {
   });
   it("clears the draft and request state when navigating to another company or record", () => {
     const view = renderAction();
-    fireEvent.click(screen.getByRole("button", { name: "WhatsApp Locale" }));
+    fireEvent.click(screen.getByRole("button", { name: "WhatsApp QR Code" }));
     fireEvent.change(screen.getByLabelText("Messaggio"), {
       target: { value: "Private A" },
     });
@@ -300,7 +300,7 @@ describe("Native business context WhatsApp action", () => {
       />,
     );
     expect(screen.queryByLabelText("Messaggio")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "WhatsApp Locale" }));
+    fireEvent.click(screen.getByRole("button", { name: "WhatsApp QR Code" }));
     expect(screen.getByLabelText("Messaggio")).toHaveValue("");
   });
 });
@@ -334,7 +334,7 @@ describe("Native context message history", () => {
     });
     vi.spyOn(window, "open").mockReturnValue(null);
     renderAction();
-    fireEvent.click(screen.getByRole("button", { name: "WhatsApp Locale" }));
+    fireEvent.click(screen.getByRole("button", { name: "WhatsApp QR Code" }));
     expect(await screen.findByText("Preventivo allegato")).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", {

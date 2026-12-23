@@ -61,7 +61,8 @@ import { useSupplierRfqs, type SupplierRfq } from "@/hooks/useSupplierRfqs";
 import { useOperationalSuppliers } from "@/hooks/useOperationalSuppliers";
 import { usePermissions } from "@/hooks/usePermissions";
 import { RDO_STATUS_LABELS, RDO_STATUS_COLORS } from "@/lib/rdoStatus";
-import { TestataScheda, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { TestataScheda, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { exportToCSV } from "@/lib/csvExport";
 import { formatCurrency } from "@/lib/formatters";
 import {
@@ -414,7 +415,7 @@ export default function SupplierRfqsList() {
       {/* Testata comune delle schede di Commesse (25/11/2026): «Nuova richiesta» da 32px arancio
           sfumato (era alta 40px) e, nel «⋯», l'esportazione che qui mancava. */}
       <TestataScheda
-        titolo={t("Richieste d’offerta")}
+        icona={FileQuestion} titolo={t("Richieste d’offerta")}
         altre={filtered.length > 0 ? [{ gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv }] : undefined}
         nuovo={{ etichetta: t("Nuova richiesta"), onClick: () => setNewOpen(true), disabled: !canCreate }}
       />
@@ -460,8 +461,15 @@ export default function SupplierRfqsList() {
           active={status === "aggiudicata"}
         />
       </OperationalSummary>
-      <section aria-label={t("Filtri richieste d’offerta")} className="rounded-xl border bg-white p-2.5 shadow-sm">
-        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto"><div className={RICERCA_BARRA}>
+      <BarraElenco label={t("Filtri richieste d’offerta")}
+        destra={<>
+          {view === "elenco" && <SceltaColonne colonne={tab.scelta} compatto />}
+          <OperationalViewSwitch
+            value={view}
+            onChange={(v) => update({ vista: v, ambito: archive.scope })}
+          />
+        </>}>
+        <div className={RICERCA_ELENCO}>
             <Search className="absolute left-3 top-2 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label={t("Cerca richieste d’offerta")}
@@ -470,10 +478,7 @@ export default function SupplierRfqsList() {
               onChange={(e) => update({ cerca: e.target.value })}
               className="h-8 pl-9 text-xs"
             />
-          </div><UniformSelect aria-label={t("Stato richieste d’offerta")} className={cn(TENDINA_STATO_BARRA, "rounded-md border bg-background px-3")} value={status} onChange={e => update({ stato: e.target.value, focus: null })}>{STATUSES.map(id => <option key={id} value={id}>{id === "tutti" ? t("Tutti gli stati") : id === "aperte" ? t("Aperte") : RDO_STATUS_LABELS[id]}</option>)}</UniformSelect><OperationalViewSwitch
-            value={view}
-            onChange={(v) => update({ vista: v, ambito: archive.scope })}
-          /><OperationalExtraFilters count={Number(order !== "all") + Number(supplier !== "all") + Number(period !== "tutto") + Number(!!focus) + Number(archive.scope !== "all")}>      <div className="space-y-3">
+          </div><UniformSelect aria-label={t("Stato richieste d’offerta")} className={cn(TENDINA_STATO_BARRA, "rounded-md border bg-background px-3")} value={status} onChange={e => update({ stato: e.target.value, focus: null })}>{STATUSES.map(id => <option key={id} value={id}>{id === "tutti" ? t("Tutti gli stati") : id === "aperte" ? t("Aperte") : RDO_STATUS_LABELS[id]}</option>)}</UniformSelect><OperationalExtraFilters count={Number(order !== "all") + Number(supplier !== "all") + Number(period !== "tutto") + Number(!!focus) + Number(archive.scope !== "all")}>      <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
 
           <OperationalHelp>
@@ -568,8 +573,8 @@ export default function SupplierRfqsList() {
             {t("Risposta scaduta ({n})", { n: base.filter(overdue).length })}
           </Button>
         </div>
-      </div></OperationalExtraFilters></div>
-      </section>
+      </div></OperationalExtraFilters>
+      </BarraElenco>
       {ricercaDocumento.errors.length ? <p role="alert" className="text-sm text-destructive">{ricercaDocumento.errors.map(error => t(error)).join(' ')}</p> : contenutiRicerca.isSearching ? <Skeleton className="h-60 w-full" /> : contenutiRicerca.isError ? <div role="alert" className="rounded border p-3 text-sm">{t(contenutiRicerca.error instanceof PurchasingSearchError ? contenutiRicerca.error.message : "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.")} {!(contenutiRicerca.error instanceof PurchasingSearchError && contenutiRicerca.error.kind === "too-broad") && <Button variant="link" size="sm" onClick={() => void contenutiRicerca.refetch()}>{t("Riprova")}</Button>}</div> : isError ? (
         <div role="alert" className="rounded-xl border p-6 text-sm">
           {t("Impossibile caricare le richieste d’offerta. Riprova ricaricando la pagina.")}
@@ -642,9 +647,6 @@ export default function SupplierRfqsList() {
         <>
           {selection.toolbar}
           {selection.confirmation}
-          <div className="flex justify-end">
-            <SceltaColonne colonne={tab.scelta} compatto />
-          </div>
           <OperationalTable label={t("Elenco richieste d’offerta")}>
             <thead className="border-b bg-muted/50 text-left">
               <tr>
