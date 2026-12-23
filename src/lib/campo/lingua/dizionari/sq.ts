@@ -72318,6 +72318,8 @@ const dizionario: Dizionario = {
   "Scatta foto del sopralluogo": "Bëj një foto të inspektimit në terren",
   "Scegli foto del sopralluogo": "Zgjidh foto të inspektimit në terren",
   "Già lette": "Tashmë të lexuara",
+  "Non aperte da me": "Të pahapura nga unë",
+  "Letta da": "Lexuar nga",
   "Contabilizzate (registrate a costo)": "Të kontabilizuara (të regjistruara si kosto)",
   "Stato contabile: contabilizzata vuol dire registrata a costo": "Gjendja kontabël: e kontabilizuar do të thotë e regjistruar si kosto",
   "Se qualcuno ha aperto la fattura": "Nëse dikush e ka hapur faturën",

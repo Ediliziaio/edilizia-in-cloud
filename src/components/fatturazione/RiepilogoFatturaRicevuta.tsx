@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useLetturaRicevuta } from "@/hooks/useLetturaRicevuta";
+import { useApriRicevuta, useLetturaRicevuta, useLettoriRicevute } from "@/hooks/useLetturaRicevuta";
 import { ricevutaDaLeggere } from "@/lib/fatturazione/letturaRicevuta";
 import { AlertTriangle, ArrowLeftRight, Download, FileText, Link2, PackageCheck, Receipt, Sparkles } from "lucide-react";
 import { ConfrontoFatturaDialog } from "./ConfrontoFatturaDialog";
@@ -320,13 +320,14 @@ function ContenutoRiepilogo({
 
   const lettura = useLetturaRicevuta(companyId);
   const aperturaGestita = useRef(false);
-  const statoAperto = d?.fattura.stato;
-  const daLeggereAperta = d?.fattura.da_leggere;
+  const segnaAperta = useApriRicevuta(companyId);
+  const { data: lettori } = useLettoriRicevute(companyId);
+  const apertaDaChi = (fatturaId && lettori?.[fatturaId]) || [];
   useEffect(() => {
     if (!d || !fatturaId || !companyId || aperturaGestita.current) return;
     aperturaGestita.current = true;
-    if (ricevutaDaLeggere({ stato: String(statoAperto ?? ''), da_leggere: daLeggereAperta as boolean | null | undefined })) lettura.mutate({ id: fatturaId, daLeggere: false });
-  }, [d, fatturaId, companyId, statoAperto, daLeggereAperta, lettura.mutate]);
+    void segnaAperta(fatturaId);
+  }, [d, fatturaId, companyId, segnaAperta]);
 
   const annoSaldo = String(d?.fattura.data_fattura ?? "").slice(0, 4);
   const saldiFattura = useSaldiRicevute(d ? companyId : undefined, /^\d{4}$/.test(annoSaldo) ? annoSaldo : "all");
@@ -590,6 +591,9 @@ function ContenutoRiepilogo({
             {f ? <>{nomeTipoDocumento(String(f.tipo_documento ?? ""))} n. {String(f.numero_fattura ?? "—")} · {t("emessa il {data}", { data: formatDateShort(String(f.data_fattura ?? "")) })}
               {f.data_ricezione_sdi ? ` · ${t("arrivata dallo SDI il {data}", { data: formatDateShort(String(f.data_ricezione_sdi)) })}` : ""}</> : t("Caricamento del documento")}
           </SheetDescription>
+          {apertaDaChi.length > 0 && <p className="text-xs text-muted-foreground">
+            {t("Letta da")} {apertaDaChi.map((l) => `${l.nome ?? t("Utente")} (${formatDateShort(l.il)})`).join(", ")}
+          </p>}
           {f&&permessi.canViewBilling&&<OriginaleEstero azienda={companyId} ricevuta={fatturaId} scadenza/>}
           <StatoFatturaChip chip={chipStato} etichetta={t("Stato")} />
           {f && (f.ai_riassunto || f.categoria_ai) ? (

@@ -72295,6 +72295,8 @@ const dizionario: Dizionario = {
   "Email con cui mandi i documenti": "البريد الذي ترسل به المستندات",
   "Gentile {cliente},": "عزيزي {cliente}،",
   "Già lette": "مقروءة بالفعل",
+  "Non aperte da me": "لم أفتحها",
+  "Letta da": "قرأها",
   "Il documento viene allegato in PDF; nel testo dell'email restano il riepilogo, la scadenza e l'IBAN.": "يُرفق المستند بصيغة PDF؛ ويبقى في نص الرسالة الملخص وتاريخ الاستحقاق ورقم الآيبان.",
   "Il messaggio comincia sotto il saluto «Gentile <cliente>,». Lasciando vuoto si usa il testo di serie.": "يبدأ النص أسفل التحية «عزيزي <العميل>،». اتركه فارغًا لاستخدام النص الافتراضي.",
   "Oggetto e messaggio che si scrivono da soli quando mandi una fattura al cliente. Il documento parte sempre in allegato, in PDF; chi spedisce può modificare il testo prima di inviare.": "الموضوع والنص اللذان يُكتبان تلقائيًا عند إرسال فاتورة إلى العميل. يُرسل المستند دائمًا مرفقًا بصيغة PDF؛ ويمكن لمن يرسل تعديل النص قبل الإرسال.",
