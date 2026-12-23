@@ -80025,5 +80025,8 @@ const dizionario: Dizionario = {
   "Tolto il {data}": "Entfernt am {data}",
   "Non è nello Scadenzario: se serve, caricalo di nuovo.": "Nicht im Fälligkeitsplan: Bei Bedarf erneut hochladen.",
   "La scrittura delle paghe di {periodo} è stata stornata o eliminata, quindi il mese è fuori dal giornale. In Contabilità generale premi «Riprendi» accanto ai cedolini di quel mese, poi torna qui e conferma.": "Die Lohnbuchung für {periodo} wurde storniert oder gelöscht, deshalb steht der Monat nicht im Journal. Drück in der Hauptbuchhaltung neben den Lohnzetteln dieses Monats auf „Fortsetzen“, komm dann hierher zurück und bestätige.",
+  "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} abzüglich {quota} an Stunden, die schon in den Arbeitsberichten der Aufträge stehen (Durchschnitt 12 Monate): Personal zählt nur einmal.",
+  "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "Personalposten der Fixkosten ({importo}) nicht addiert: die Gehälter kommen aus den Mitarbeiterdaten.",
+  "gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.": "die Gehälter der Mitarbeiter abzüglich der schon auf Aufträge gebuchten Stunden, plus Gemeinkosten: jeder Euro Personal zählt nur einmal.",
 };
 export default dizionario;

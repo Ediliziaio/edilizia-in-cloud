@@ -80025,5 +80025,8 @@ const dizionario: Dizionario = {
   "Tolto il {data}": "Removed on {data}",
   "Non è nello Scadenzario: se serve, caricalo di nuovo.": "It is not in the Payment schedule: if needed, upload it again.",
   "La scrittura delle paghe di {periodo} è stata stornata o eliminata, quindi il mese è fuori dal giornale. In Contabilità generale premi «Riprendi» accanto ai cedolini di quel mese, poi torna qui e conferma.": "The payroll entry for {periodo} was reversed or deleted, so the month is out of the general journal. In General ledger press «Resume» next to that month's payslips, then come back here and confirm.",
+  "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} minus {quota} of hours already in the job reports (12-month average): staff costs count only once.",
+  "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "Staff items in fixed costs ({importo}) not added: salaries come from the employee records.",
+  "gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.": "employee salaries minus the hours already charged to jobs, plus overheads: every euro of staff cost counts only once.",
 };
 export default dizionario;

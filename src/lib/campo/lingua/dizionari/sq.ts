@@ -80291,5 +80291,8 @@ const dizionario: Dizionario = {
   "Tolto il {data}": "Hequr më {data}",
   "Non è nello Scadenzario: se serve, caricalo di nuovo.": "Nuk është te Afatet: nëse duhet, ngarkoje përsëri.",
   "La scrittura delle paghe di {periodo} è stata stornata o eliminata, quindi il mese è fuori dal giornale. In Contabilità generale premi «Riprendi» accanto ai cedolini di quel mese, poi torna qui e conferma.": "Regjistrimi i pagave për {periodo} u stornua ose u fshi, prandaj muaji është jashtë librit ditar. Te Kontabiliteti i përgjithshëm shtyp «Rifillo» pranë fletëpagesave të atij muaji, pastaj kthehu këtu dhe konfirmo.",
+  "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} minus {quota} orë që janë tashmë në raportet e punimeve (mesatarja 12 muaj): personeli llogaritet vetëm një herë.",
+  "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "Zërat e personelit në kostot fikse ({importo}) nuk shtohen: pagat vijnë nga regjistri i punonjësve.",
+  "gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.": "pagat e punonjësve minus orët e ngarkuara tashmë në punime, plus shpenzimet e përgjithshme: çdo euro personeli llogaritet vetëm një herë.",
 };
 export default dizionario;

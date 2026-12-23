@@ -80311,5 +80311,8 @@ const dizionario: Dizionario = {
   "Tolto il {data}": "Eliminat pe {data}",
   "Non è nello Scadenzario: se serve, caricalo di nuovo.": "Nu este în Scadențar: dacă este nevoie, încarcă-l din nou.",
   "La scrittura delle paghe di {periodo} è stata stornata o eliminata, quindi il mese è fuori dal giornale. In Contabilità generale premi «Riprendi» accanto ai cedolini di quel mese, poi torna qui e conferma.": "Înregistrarea salariilor pentru {periodo} a fost stornată sau ștearsă, deci luna este în afara registrului-jurnal. În Contabilitate generală apasă «Reia» lângă fluturașii acelei luni, apoi revino aici și confirmă.",
+  "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} minus {quota} ore deja în rapoartele de lucru ale comenzilor (medie 12 luni): personalul se socotește o singură dată.",
+  "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "Costurile fixe de personal ({importo}) nu sunt adunate: salariile vin din registrul angajaților.",
+  "gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.": "salariile angajaților minus orele deja trecute pe comenzi, plus cheltuielile generale: fiecare euro de personal se socotește o singură dată.",
 };
 export default dizionario;

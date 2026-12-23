@@ -80025,5 +80025,8 @@ const dizionario: Dizionario = {
   "Tolto il {data}": "تحيّد نهار {data}",
   "Non è nello Scadenzario: se serve, caricalo di nuovo.": "ماشي فجدول الاستحقاقات: إلا كان لازم، طلّعو مرة أخرى.",
   "La scrittura delle paghe di {periodo} è stata stornata o eliminata, quindi il mese è fuori dal giornale. In Contabilità generale premi «Riprendi» accanto ai cedolini di quel mese, poi torna qui e conferma.": "القيد ديال الخلاص ديال {periodo} تعكس ولا تمسح، وداكشي علاش الشهر برّا دفتر اليومية. فالمحاسبة العامة ورك على «كمّل» حدا ورقات الخلاص ديال داك الشهر، ومن بعد رجع لهنا وأكّد.",
+  "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} ناقص {quota} ديال السوايع اللي ديجا كاينين ف التقارير ديال الأوراش (معدل 12 شهر): الخدامة كيتحسبو غير مرة وحدة.",
+  "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "مصاريف الخدامة ف التكاليف الثابتة ({importo}) ما تزادوش: الشهرية كتجي من اللائحة ديال الخدامة.",
+  "gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.": "الشهرية ديال الخدامة ناقص السوايع اللي ديجا تحسبو على الأوراش، زائد المصاريف العامة: كل أورو ديال الخدامة كيتحسب غير مرة وحدة.",
 };
 export default dizionario;
