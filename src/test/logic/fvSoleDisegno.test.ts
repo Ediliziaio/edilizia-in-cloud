@@ -27,7 +27,7 @@ describe("Il disegno e i conti del sole", () => {
     expect(oreProvvisorie(piano(180, 0), { ore_sole_annue: 1300, fonte_dati_tetto: "manuale" }, 42)).toBe(1300);
   });
   it("la stima per falda torna solo sullo stesso tetto e si toglie con le ore a mano", () => {
-    const stimato = { ...piano(0, 180), soleFalde: [{ faldaId: "falda-1", ore: 900 }, { faldaId: "falda-2", ore: 1400 }].map((f) => ({ ...f, pesiMensili: [], azimut: 0, inclinazione: 20 })) } satisfies DisegnoCommercialeFv;
+    const stimato = { ...piano(0, 180), soleFalde: [{ faldaId: "falda-1", ore: 900 }, { faldaId: "falda-2", ore: 1400 }].map((f) => ({ ...f, pesiMensili: [] as number[], azimut: 0, inclinazione: 20 })) } satisfies DisegnoCommercialeFv;
     expect(conSoleCalcolato(piano(0, 180), stimato).soleFalde).toBe(stimato.soleFalde);
     expect(conSoleCalcolato(piano(90, 270), stimato).soleFalde).toBeUndefined();
     expect(senzaSoleCalcolato(stimato).soleFalde).toBeUndefined();
