@@ -26,7 +26,8 @@ beforeAll(() => {
     };
   }
 });
-afterEach(()=>{cleanup();vi.clearAllMocks();});
+// La finestra di Radix, chiudendosi, rimette il fuoco con un setTimeout(0): si aspetta, o scatta a prova già smontata.
+afterEach(async()=>{cleanup();await new Promise((fatto)=>setTimeout(fatto,0));vi.clearAllMocks();});
 function mostra() {
  const c=posVuoto();c.lavorazioni=[{...lavorazioneVuota("l1"),titolo:"Posa"}];
  const pos={id:"p1",company_id:"a1",order_id:"o1",updated_at:"2026-10-26T10:00:00Z",revisione:3,contenuto:c,commessa:{order_code:"ORD-1"}} as PosRiga;
