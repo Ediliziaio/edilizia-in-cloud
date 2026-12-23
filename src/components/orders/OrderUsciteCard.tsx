@@ -52,7 +52,7 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
   const colonne: ColonnaTabella<UscitaRow>[] = [
     { titolo: t("Uscita"), principale: true, cella: (u) => (
       <div className="min-w-0">
-        <span className="font-mono text-sm font-medium">{u.numero}</span>
+        <span className="text-sm font-medium">{u.numero}</span>
         {u.vettore && u.vettore.tipo !== "mittente" && (
           <span className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground">
             <Truck className="h-3 w-3" aria-hidden /> {"ragione_sociale" in u.vettore ? u.vettore.ragione_sociale : t("vettore")}
@@ -78,11 +78,11 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
     { titolo: t("Azione"), intestazione: <span className="sr-only">{t("Azione")}</span>, destra: true, cella: (u) => (
       u.stato === "registrata" ? (puoCreareDdt ? (
         <Button size="sm" variant="outline" className="commessa-azione h-8" onClick={() => setPerDdt(uscitaPerDdt(u))}>
-          <FileText className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t("Crea DDT")}
+          <FileText className="h-3.5 w-3.5" aria-hidden />{t("Crea DDT")}
         </Button>
       ) : null) : u.documento_id ? (
         <Button size="sm" variant="outline" className="commessa-azione h-8" onClick={() => naviga(`/azienda/documenti/${u.documento_id}`)}>
-          <ExternalLink className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t("Apri DDT")}
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden />{t("Apri DDT")}
         </Button>
       ) : null
     ) },

@@ -36,7 +36,7 @@ export function OdaScontoFinale({order,items,editable}:{order:PurchaseOrder;item
  // Imponibile, IVA e totale sono già in fondo alla tabella: senza sconti qui non c'è niente da aggiungere.
  if(!editable&&!conSconti&&!economia.daConfermare)return null;
  const voce=(nome:string,importo:number)=><p>{nome}: <strong className="tabular-nums">{formatCurrency(importo)}</strong></p>;
- return <section className="space-y-3 border-t px-5 py-3 sm:px-6" aria-label={t('Sconto complessivo ordine')}>
+ return <section className="space-y-3 border-t px-4 py-3" aria-label={t('Sconto complessivo ordine')}>
   {(conSconti||economia.daConfermare>0)&&<div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
    {conSconti&&<>
     {voce(t('Totale lordo righe'),economia.lordo)}
@@ -48,11 +48,11 @@ export function OdaScontoFinale({order,items,editable}:{order:PurchaseOrder;item
   </div>}
   {economia.daConfermare>0&&<p role="status" className="text-xs text-orange-800">{t('Da confermare')}: {economia.daConfermare}</p>}
   {editable&&!merceRicevuta&&<div className="flex flex-wrap items-end gap-3">
-   <div><Label htmlFor={`sconto-tipo-${order.id}`}>{t('Sconto finale')}</Label><select id={`sconto-tipo-${order.id}`} value={tipo} disabled={busy} onChange={e=>setTipo(e.target.value)} className="block h-9 rounded border bg-background px-2">
+   <div><Label htmlFor={`sconto-tipo-${order.id}`}>{t('Sconto finale')}</Label><select id={`sconto-tipo-${order.id}`} value={tipo} disabled={busy} onChange={e=>setTipo(e.target.value)} className="block h-9 rounded-md border bg-background px-2 text-sm">
     <option value="none">{t('Nessuno')}</option><option value="percent">%</option><option value="amount">€</option>
    </select></div>
    {tipo!=='none'&&<div><Label htmlFor={`sconto-valore-${order.id}`}>{t('Valore sconto')}</Label><Input id={`sconto-valore-${order.id}`} className="w-40" inputMode="decimal" value={valore} disabled={busy} onChange={e=>setValore(e.target.value)} placeholder={tipo==='percent'?'10 + 5':'0,00'}/></div>}
-   <Button type="button" disabled={busy||!!errore} onClick={()=>void salva()}>{busy?t('Salvataggio…'):t('Applica sconto')}</Button>
+   <Button type="button" size="sm" variant="outline" className="h-9" disabled={busy||!!errore} onClick={()=>void salva()}>{busy?t('Salvataggio…'):t('Applica sconto')}</Button>
    {errore&&<p role="alert" className="text-sm text-destructive">{t(errore)}</p>}
   </div>}
   {editable&&merceRicevuta&&<p className="text-xs text-muted-foreground">{t('Merce già ricevuta: lo sconto richiede una rettifica documentata.')}</p>}

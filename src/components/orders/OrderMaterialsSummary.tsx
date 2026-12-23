@@ -40,7 +40,7 @@ export function OrderMaterialsSummary({ items, orderId, inRiquadro = false }: { 
               <span className="min-w-0 font-medium">{p.item.name}</span>
               <span className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
                 <span className="tabular-nums">{quantitaConUnita(Number(p.item.quantity), p.item.unita_misura)}</span>
-                {p.ordini.map(o => <Link key={o.id} to={`/azienda/ordini-acquisto/${o.id}`} className="font-mono underline underline-offset-2">{o.oda_number}</Link>)}
+                {p.ordini.map(o => <Link key={o.id} to={`/azienda/ordini-acquisto/${o.id}`} className="underline underline-offset-2">{o.oda_number}</Link>)}
               </span>
               {aperta === "Da verificare" && <span className="w-full text-xs text-muted-foreground">{p.review ?? (p.overOrdered ? t("Quantità ordinata superiore al previsto") : t("Il fornitore ha un ordine da riconciliare"))}</span>}
             </li>

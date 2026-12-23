@@ -765,7 +765,7 @@ export default function WarehousePurchaseListTab({
           {t("Impossibile verificare il fabbisogno.")} <Button size="sm" variant="outline"
             onClick={() => { if (protocol.isError) void protocol.refetch(); else void candidates.refetch(); }}>{t("Riprova")}</Button>
         </div>
-      ) : !candidates.isSuccess && <p role="status">{t("Verifica giacenze e ordini aperti…")}</p>}
+      ) : !candidates.isSuccess && <p role="status" className="text-xs text-muted-foreground">{t("Verifica giacenze e ordini aperti…")}</p>}
       <ComandiPagina azioni={comandi} nuovo={!readOnly && { etichetta: t("Aggiungi acquisto"), breve: t("Aggiungi"), onClick: openAddDialog }} />
       {telefono ? (
         <KpiMobili voci={[

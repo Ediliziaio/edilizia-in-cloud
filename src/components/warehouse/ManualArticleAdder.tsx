@@ -11,8 +11,6 @@
  *   - Input quantità + pulsante "Aggiungi"
  *   - Lista entries con possibilità di rimuovere/modificare quantità
  */
-import { cn } from "@/lib/utils";
-import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { useState, useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, X, Loader2, PackageCheck, XCircle } from "lucide-react";
@@ -508,13 +506,15 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
             />
           </div>
 
+          {/* Il pulsante pieno è quello che registra, in fondo alla finestra. */}
           <Button
             type="button"
+            variant="outline"
             onClick={handleAddEntry}
             disabled={!pendingItem || !!quantityError || priceInvalid || adding}
-            className={cn(BOTTONE_NUOVO, "h-11 shrink-0 flex-1 text-sm md:flex-none md:h-9")}
+            className="h-11 shrink-0 flex-1 gap-1.5 text-sm md:flex-none md:h-9"
           >
-            <Plus className="h-4 w-4 mr-1" />
+            <Plus className="h-4 w-4" />
             {tr("Aggiungi")}
           </Button>
         </div>

@@ -33737,7 +33737,7 @@ const dizionario: Dizionario = {
   "Prezzi di acquisto IVA esclusa. Puoi lasciare il prezzo vuoto e indicarlo come «Da confermare» in attesa del fornitore. Su schermi stretti puoi scorrere la tabella orizzontalmente.": "أسعار الشراء من غير IVA. تقدر تسيب السعر فاضي وتحدده «محتاج تأكيد» لحد ما المورّد يرد. في الشاشات الضيقة تقدر تسحب الجدول بالعرض.",
   "{n} voce con prezzo da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} بند بسعر محتاج تأكيد. المبالغ الظاهرة فيها البنود اللي ليها سعر بس.",
   "{n} voci con prezzi da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} بنود بأسعار محتاجة تأكيد. المبالغ الظاهرة فيها البنود اللي ليها سعر بس.",
-  "Le modifiche si salvano automaticamente uscendo dal campo. Le righe già ricevute non possono essere eliminate o sostituite.": "التعديلات بتتحفظ تلقائي لما تخرج من الخانة. السطور اللي اتسلمت مينفعش تتمسح أو تتبدل.",
+  "Le righe già ricevute non possono essere eliminate o sostituite.": "السطور اللي اتسلمت مينفعش تتمسح أو تتبدل.",
   "Se l’ordine cambia, prepara una nuova email dalle azioni rapide.": "لو الطلبية اتغيرت، جهّز إيميل جديد من الإجراءات السريعة.",
   "Nessun articolo. Clicca \"Aggiungi\" per iniziare.": "مفيش أصناف. دوس «إضافة» عشان تبدأ.",
   "Tutti gli articoli sono stati ricevuti.": "كل الأصناف اتسلمت.",

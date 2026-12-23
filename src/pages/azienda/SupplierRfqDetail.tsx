@@ -1,4 +1,7 @@
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { cn } from "@/lib/utils";
+import "@/components/ui/fish-agent-pipeline.css"; // il quadratino arancione dell'icona accanto al titolo
 import { SintesiOfferte } from "@/components/acquisti/SintesiOfferte";
 import { ConversazioniDocumentoDialog } from "@/components/conversazioni/ConversazioniDocumentoDialog";
 import { letturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
@@ -209,7 +212,6 @@ export default function SupplierRfqDetail() {
   const chiusa = senzaPrezzi || rfq.status === "aggiudicata" || rfq.status === "annullata";
   const haRisposte = fornitori.some((f) => f.status === "risposta");
   const inviate = fornitori.filter((f) => f.inviata_at || f.status === "inviata").length;
-  const risposte = fornitori.filter((f) => f.risposta_at || f.status === "risposta").length;
   const fornitoreApertoId =
     fornitoreAperto === undefined ? (fornitori.length === 1 ? fornitori[0].id : null) : fornitoreAperto;
   const confrontoVisibile = !senzaPrezzi && fornitori.length > 0 && items.length > 0;
@@ -266,7 +268,7 @@ export default function SupplierRfqDetail() {
               <ArrowLeft className="h-4 w-4" />
             </Button>
           )}
-          <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:hidden"><FileQuestion className="size-5" /></span>
+          <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:!hidden"><FileQuestion className="size-5" /></span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="min-w-0 truncate text-lg font-bold sm:text-xl">{rfq.titolo}</h1>
@@ -278,22 +280,19 @@ export default function SupplierRfqDetail() {
               )}
             </div>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-              <span className="font-mono">{rfq.rfq_number}</span>
+              <span>{rfq.rfq_number}</span>
               <span>{tTesto(inviate === 1 ? "· {n} richiesta inviata" : "· {n} richieste inviate", { n: inviate })}</span>
-              <span>{tTesto(risposte === 1 ? "· {n} risposta" : "· {n} risposte", { n: risposte })}</span>
-              {rfq.scadenza_offerte && <span>{tTesto("· Scadenza {scadenza_offerte}", { scadenza_offerte: String(dataIt(rfq.scadenza_offerte) ?? "") })}</span>}
               <span>{tTesto("· creata il {created_at}", { created_at: String(dataIt(rfq.created_at) ?? "") })}</span>
-              {rfq.orders?.order_code && <span>· {rfq.orders.order_code}</span>}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <NuovaAttivitaCollegata kind="supplier_rfqs" id={rfq.id} />
+          <NuovaAttivitaCollegata kind="supplier_rfqs" id={rfq.id} className={BOTTONE_SECONDARIO} />
           {rfq.status !== "aggiudicata" && rfq.status !== "annullata" && <>
             {haRisposte && confrontoVisibile && !chiusa && (
               <Button
                 size="sm"
-                className="gap-1.5"
+                className={BOTTONE_SECONDARIO}
                 disabled={editingOffers.some(id=>fornitori.some(f=>f.id===id)) || updateFornitore.isPending || setQuote.isPending || updateRfq.isPending}
                 onClick={() => {
                   const scelto = migliori.size === 1 ? valide.find(f=>migliori.has(f.id)) : undefined;
@@ -308,7 +307,7 @@ export default function SupplierRfqDetail() {
             <Button
               variant="outline"
               size="sm"
-              className="text-destructive hover:text-destructive"
+              className={cn(BOTTONE_SECONDARIO, "text-destructive hover:text-destructive")}
               onClick={() => updateRfq.mutate({ status: "annullata" })}
               disabled={updateRfq.isPending}
             >
@@ -440,10 +439,10 @@ export default function SupplierRfqDetail() {
                 <table className="w-full text-sm">
                   <thead className="bg-muted/40 text-xs text-muted-foreground">
                     <tr className="border-b">
-                      <th className="text-left p-2 pl-3 font-medium min-w-[180px]">{tTesto("Voce")}</th>
-                      <th className="text-right p-2 font-medium w-20">{tTesto("Q.tà")}</th>
+                      <th className="text-left p-2 pl-3 font-medium min-w-28 sm:min-w-[180px]">{tTesto("Voce")}</th>
+                      <th className="text-right p-2 font-medium w-12 sm:w-20">{tTesto("Q.tà")}</th>
                       {fornitori.map((f) => (
-                        <th key={f.id} className="text-right p-2 font-medium text-foreground min-w-[120px]">
+                        <th key={f.id} className="text-right p-2 font-medium text-foreground min-w-28 sm:min-w-[120px]">
                           {f.suppliers?.name ?? tTesto("Fornitore")}
                         </th>
                       ))}
@@ -660,7 +659,7 @@ export default function SupplierRfqDetail() {
                         disabled={f.aggancio_da_confermare || editingOffers.some(id=>fornitori.some(f=>f.id===id)) || updateFornitore.isPending || setQuote.isPending}
                         onClick={() => setAggiudicaA(f)}
                       >
-                        <Trophy className="h-3 w-3 sm:mr-1" /><span className="hidden sm:inline">{tTesto("Scegli questo")}</span><span className="sr-only sm:hidden">{tTesto("Scegli {nome}", { nome: String(nome ?? "") })}</span>
+                        <Trophy className="h-3 w-3" /><span className="hidden sm:inline">{tTesto("Scegli questo")}</span><span className="sr-only sm:hidden">{tTesto("Scegli {nome}", { nome: String(nome ?? "") })}</span>
                       </Button>
                     )}
                     </span>

@@ -25,7 +25,9 @@ const leggiVista = (): 'tabella' | 'schede' => { try { return localStorage.getIt
 export interface FattureIncassiDati {
   documents: FatturaCommessa[]; loading?: boolean; error?: boolean;
   documentUrl?: (f: FatturaCommessa) => string; canDownload?: boolean;
-  onRetry: () => void; onDownload: (f: FatturaCommessa) => void; actions?: ReactNode;
+  onRetry: () => void; onDownload: (f: FatturaCommessa) => void;
+  /** I comandi della testata; come funzione ricevono le voci da mettere nel loro menu «Altro». */
+  actions?: ReactNode | ((altre?: ReactNode) => ReactNode);
   /** «Crea fattura» sulla rata che non ne ha una. */
   onCreaFattura?: (rata: Installment) => void;
 }
@@ -84,7 +86,7 @@ export function DettaglioFatturaIncasso({ documento: d, onDownload, rataIncassat
 function ComeCollegare() {
   const t = useT();
   return <Dialog>
-    <DialogTrigger asChild><Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" title={t("Come collegare fatture, rate e SAL")}><CircleHelp className="mr-1 h-3.5 w-3.5" aria-hidden />{t("Come funziona")}</Button></DialogTrigger>
+    <DialogTrigger asChild><Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" title={t("Come collegare fatture, rate e SAL")}><CircleHelp className="h-3.5 w-3.5" aria-hidden />{t("Come funziona")}</Button></DialogTrigger>
     <DialogContent className="max-w-2xl">
       <DialogHeader><DialogTitle>{t("Come collegare fatture, rate e SAL")}</DialogTitle><DialogDescription className="sr-only">{t("Rate, fatture anche senza rata e tutti i relativi incassi. Importi IVA inclusa.")}</DialogDescription></DialogHeader>
       <div className="space-y-3 text-sm text-muted-foreground">
@@ -131,9 +133,10 @@ export function FattureIncassiElenco({ documents, loading, error, onRetry, onDow
   const arrotondamento = Math.abs(rounding)===0.01 && piano.rate.every(r=>r.is_paid && r.documento_fiscale_id);
   // Con un filtro acceso l'elenco è più corto dei totali: solo allora serve dirlo.
   const filtrato = shown.length < counts.attive || filter==='aperte' || filter==='incassate';
+  const conteggio = <p role="status" className="text-xs text-muted-foreground">{t("{n} di {totale} voci · ogni fattura è mostrata una sola volta", { n: shown.length, totale: all.length })}</p>;
   return <section aria-label={t("Fatture e incassi della commessa")} className="income-unified space-y-3 rounded-2xl border bg-card p-3 sm:px-4 sm:pb-4">
     <TestataSezione dettoSopra icona={<FileText />} titolo={t("Fatture e incassi")}
-      azioni={<><ComeCollegare />{piano.comandiBanca}{actions}</>} />
+      azioni={<><ComeCollegare />{piano.comandiBanca}{typeof actions === 'function' ? actions() : actions}</>} />
     <p className="sr-only">{t("Rate, fatture anche senza rata e tutti i relativi incassi. Importi IVA inclusa.")}</p>
     {loading ? <Skeleton className="h-40" /> : error ? <div role="alert" className="rounded-lg border p-3 text-sm">{t("Fatture e incassi non disponibili: riprova prima di gestire i collegamenti.")}<Button variant="outline" size="sm" onClick={onRetry}>{t("Riprova fatture")}</Button></div> : <>
       <NumeriSezione etichetta={t("Riepilogo fatture e incassi")} voci={[
@@ -156,9 +159,10 @@ export function FattureIncassiElenco({ documents, loading, error, onRetry, onDow
           <FiltriSezione modi etichetta={t("Come mostrare rate e fatture")} scelto={vista} onScegli={setVista} voci={[{ valore: 'tabella', nome: t("Tabella") },{ valore: 'schede', nome: t("Schede") }]} />
         </div>
       </BarraSezione>
-      <p role="status" className="text-xs text-muted-foreground">{t("{n} di {totale} voci · ogni fattura è mostrata una sola volta", { n: shown.length, totale: all.length })}</p>
+      {/* In tabella il conteggio sta sulla riga di «Colonne», che da sola occupava una riga intera. */}
+      {!(vista === 'tabella' && shown.length) && conteggio}
       {!shown.length ? <EmptyRow action={<Button variant="link" size="sm" onClick={()=>{setFilter('tutte');setKind('tutti');setSearch('');}}>{t("Mostra tutte le voci")}</Button>}>{t("Nessuna voce corrisponde ai filtri.")}</EmptyRow>
-        : vista === 'tabella' ? <TabellaIncassi onCreaFattura={onCreaFattura} voci={shown} importoRata={piano.importoRata ?? (r => r.amount)} scheda={scheda} urlDocumento={d => documentUrl?.(d) ?? urlDocumentoIncasso(d)} tipoDocumento={d => tipiDocumento[d.tipo] ? t(tipiDocumento[d.tipo]) : d.tipo} />
+        : vista === 'tabella' ? <TabellaIncassi onCreaFattura={onCreaFattura} barra={conteggio} voci={shown} importoRata={piano.importoRata ?? (r => r.amount)} scheda={scheda} urlDocumento={d => documentUrl?.(d) ?? urlDocumentoIncasso(d)} tipoDocumento={d => tipiDocumento[d.tipo] ? t(tipiDocumento[d.tipo]) : d.tipo} />
         : <ul aria-label={t("Rate e fatture del cliente")} className="income-unified-list">{shown.map(scheda)}</ul>}
       {piano.notePiano}
       {(filtrato || arrotondamento) && <p className="income-documents-footnote">{filtrato && t("I totali restano riferiti all’intera commessa.")}{arrotondamento && ` ${t("Il piano comprende {importo} di arrotondamento rispetto agli incassi sulle fatture.", { importo: formatCurrency(Math.abs(rounding)) })}`}</p>}

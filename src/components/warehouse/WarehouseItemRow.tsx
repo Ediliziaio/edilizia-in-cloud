@@ -140,7 +140,7 @@ const WarehouseItemRow = React.memo(function WarehouseItemRow({
           {fmt(Number(item.quantity ?? 0))} <span className="text-xs font-normal text-muted-foreground">{item.unita_misura ?? ""}</span>
         </span>
         {/* Da 1024px nome, fornitore e quantità della commessa su una riga sola, in colonna fra una riga e l'altra. */}
-        <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1.4fr)] lg:items-center lg:gap-4">
+        <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1.7fr)_minmax(0,0.9fr)_minmax(0,1.2fr)] lg:items-center lg:gap-4">
           <div className="flex flex-wrap items-center gap-1.5 lg:min-w-0 lg:flex-nowrap">
             <p className="min-w-0 flex-1 text-sm font-semibold leading-snug text-foreground lg:truncate" title={item.name}>
               {item.name}
@@ -159,7 +159,7 @@ const WarehouseItemRow = React.memo(function WarehouseItemRow({
               </Tooltip>
             )}
           </div>
-          {preparation ? <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4 lg:order-3 lg:mt-0 lg:flex lg:min-w-0 lg:gap-4" aria-label={t("Quantità commessa {name}", { name: String(item.name ?? "") })}>
+          {preparation ? <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4 lg:order-3 lg:mt-0 lg:flex lg:min-w-0 lg:flex-wrap lg:gap-x-3 lg:gap-y-0" aria-label={t("Quantità commessa {name}", { name: String(item.name ?? "") })}>
             {[["Previsti", preparation.previsti],["Prenotati",preparation.impegnato],["Fuori deposito",preparation.fuori],["Da coprire",preparation.daCoprire]].map(([label, quantity]) => <div key={label} className="lg:flex lg:items-baseline lg:gap-1 lg:whitespace-nowrap"><dt className="text-muted-foreground">{t(String(label))}</dt><dd className="font-semibold tabular-nums">{fmt(Number(quantity))} {item.unita_misura ?? ""}</dd></div>)}
           </dl> : nota && <p className="mt-1 text-xs text-muted-foreground lg:order-3 lg:mt-0 lg:truncate" title={nota}>{nota}</p>}
           {(supplierName || (isSupplierGroup && item.order.order_code)) && (

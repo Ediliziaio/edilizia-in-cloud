@@ -1456,7 +1456,7 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
         />
       )}
       <button type="button" className="min-w-0 flex-1 text-left" onClick={onHistory} aria-label={t("Dettaglio {name}", { name: String(item.name ?? "") })}>
-        <span className="block truncate text-sm font-medium">{item.name}</span>
+        <span className="line-clamp-2 text-sm font-medium leading-snug">{item.name}</span>
         {(dettagli || inArrivo) && (
           <span className={cn("block truncate text-xs", isLow ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
             {dettagli}{dettagli && inArrivo ? " · " : ""}{inArrivo ? t("{valore} in arrivo", { valore: formattaQuantitaMovimento(Number(inArrivo.quantita)) }) : ""}

@@ -113,11 +113,11 @@ export function WarehouseUsciteTab({ warehouseFilter, readOnly = false, sottoVis
                 </div>
                 {u.stato === "registrata" && canWrite ? (
                   <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" onClick={() => setPerDdt(uscitaPerDdt(u))}>
-                    <FileText className="h-3.5 w-3.5 mr-1" /> {t("Crea DDT")}
+                    <FileText className="h-3.5 w-3.5" /> {t("Crea DDT")}
                   </Button>
                 ) : u.documento_id ? (
                   <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" onClick={() => navigate(`/azienda/documenti/${u.documento_id}`)}>
-                    <ExternalLink className="h-3.5 w-3.5 mr-1" /> {t("Apri DDT")}
+                    <ExternalLink className="h-3.5 w-3.5" /> {t("Apri DDT")}
                   </Button>
                 ) : null}
               </div>

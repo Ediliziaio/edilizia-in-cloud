@@ -609,7 +609,7 @@ function SezioneFase({
   const nota = pillola === "rimandata" ? fase.validazione?.note_validazione : null;
   const spiegazione = stato === "da_validare" ? spiegazioneFase(stato, permessi) : null;
   const altre = fase.materiali.length - materiali.length;
-  const riassunto = riassuntoStati(conteggio);
+  const riassunto = riassuntoStati(conteggio, t);
   // La fase senza validazione non ha pulsanti di validazione nell'intestazione.
   const esegui = (a: AzionePrincipale) => (a === "ordina" ? onOrdina() : onAzione(a));
 
@@ -1308,7 +1308,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                         {aperta ? <ChevronDown className="h-4 w-4 shrink-0" aria-hidden /> : <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />}
                         <span className="font-semibold">{g.nome}</span>
                       </button>
-                      <BarraFase conteggio={conteggioGruppo} /><span className="text-xs tabular-nums text-muted-foreground">{t(g.righe.length === 1 ? "{n} materiale" : "{n} materiali", { n: g.righe.length })} · {riassuntoStati(conteggioGruppo)}</span>
+                      <BarraFase conteggio={conteggioGruppo} /><span className="text-xs tabular-nums text-muted-foreground">{t(g.righe.length === 1 ? "{n} materiale" : "{n} materiali", { n: g.righe.length })} · {riassuntoStati(conteggioGruppo, t)}</span>
                       {puoComprare && daOrdinare.length > 0 && <Button type="button" size="sm" variant="outline" className="ml-auto h-7 gap-1 text-xs"
                         onClick={() => { setSelezione(new Set(daOrdinare.map(m => m.id))); setAperte(new Map(aperte).set(g.chiave, true)); }}>
                         <ShoppingCart className="h-3.5 w-3.5" aria-hidden />{t("Ordina")}</Button>}

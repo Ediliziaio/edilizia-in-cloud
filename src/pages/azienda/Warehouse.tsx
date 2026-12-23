@@ -752,7 +752,10 @@ function WarehousePage() {
                 disabled={warehousesLoading}
               >
                 <SelectTrigger aria-label={t("Filtra per magazzino")} className="h-8 w-full min-w-0 text-xs max-sm:h-9 sm:w-[240px]">
-                  <SelectValue placeholder={t("Scegli magazzino")} />
+                  {/* Chiuso basta il nome: «predefinito» e il tipo si leggono nell'elenco. */}
+                  <SelectValue placeholder={t("Scegli magazzino")}>
+                    {warehouseFilter ? warehouses.find((w) => w.id === warehouseFilter)?.name : t("Tutti i magazzini")}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__all__">

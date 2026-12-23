@@ -85,7 +85,7 @@ export function TabellaIncassi({ voci, importoRata, scheda, urlDocumento, tipoDo
           cella: (r) => r.dataFattura ? <span className="whitespace-nowrap tabular-nums">{dataIt(r.dataFattura)}</span> : VUOTO },
         { titolo: t('Voce'), chiave: 'voce', principale: true, valore: nome,
           // Senza rata la voce è il documento: il numero è già nella colonna accanto.
-          cella: (r) => <span className="block font-medium sm:min-w-36">{!r.voce.rata && r.voce.documento?.numero ? tipoDocumento(r.voce.documento) : nome(r)}</span> },
+          cella: (r) => <span className="block font-medium sm:min-w-24">{!r.voce.rata && r.voce.documento?.numero ? tipoDocumento(r.voce.documento) : nome(r)}</span> },
         { titolo: t('N. fattura'), chiave: 'numero', valore: (r) => r.numeroFattura,
           cella: (r) => r.voce.documento
             ? <Link to={urlDocumento(r.voce.documento)} className="whitespace-nowrap text-primary hover:underline">{r.numeroFattura || t('senza numero')}</Link>

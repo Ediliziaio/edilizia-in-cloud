@@ -43,6 +43,11 @@ export const ETICHETTA_STATO_MATERIALE: Record<StatoMateriale, string> = {
   installato: "Installato",
 };
 
+/** Dove al plurale cambia: «3 consegnati», non «3 consegnato». */
+const PLURALE_STATO: Partial<Record<StatoMateriale, string>> = {
+  ordinato: "Ordinati", consegnato: "Consegnati", installato: "Installati",
+};
+
 /** Gli stati in cui il materiale aspetta ancora un ordine emesso. */
 export const STATI_DA_ORDINARE: StatoMateriale[] = ["da_ordinare", "in_offerta"];
 /** Gli stati in cui il materiale è arrivato. */
@@ -195,8 +200,9 @@ export function contaStati(stati: StatoMateriale[]): ConteggioStati {
 }
 
 /** «2 da ordinare · 1 ordinato»: solo gli stati presenti, nell'ordine della scala. */
-export function riassuntoStati(c: ConteggioStati): string {
-  return SCALA_STATI.filter((s) => c[s] > 0).map((s) => `${c[s]} ${ETICHETTA_STATO_MATERIALE[s].toLowerCase()}`).join(" · ");
+export function riassuntoStati(c: ConteggioStati, t: (frase: string) => string = (frase) => frase): string {
+  return SCALA_STATI.filter((s) => c[s] > 0)
+    .map((s) => `${c[s]} ${t((c[s] > 1 && PLURALE_STATO[s]) || ETICHETTA_STATO_MATERIALE[s]).toLowerCase()}`).join(" · ");
 }
 
 /** Una fase è completa quando tutti i suoi materiali sono arrivati. */

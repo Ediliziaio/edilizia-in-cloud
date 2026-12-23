@@ -468,7 +468,7 @@ function FormCollegamenti({
       <div className="space-y-1">
         <Label className="text-xs" htmlFor="ddt-collega-ordine">{t("Ordine al fornitore")}</Label>
         {blocco.ordine ? (
-          <><p className="font-mono text-sm font-medium">{ddt.purchase_orders?.oda_number ?? t("Nessuno")}</p><Bloccato motivo={blocco.ordine} /></>
+          <><p className="text-sm font-medium">{ddt.purchase_orders?.oda_number ?? t("Nessuno")}</p><Bloccato motivo={blocco.ordine} /></>
         ) : (
           <>
             <UniformSelect

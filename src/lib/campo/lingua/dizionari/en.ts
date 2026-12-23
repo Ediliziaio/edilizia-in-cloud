@@ -33737,7 +33737,7 @@ const dizionario: Dizionario = {
   "Prezzi di acquisto IVA esclusa. Puoi lasciare il prezzo vuoto e indicarlo come «Da confermare» in attesa del fornitore. Su schermi stretti puoi scorrere la tabella orizzontalmente.": "Purchase prices excluding VAT. You can leave the price blank and mark it as «To be confirmed» while waiting for the supplier. On narrow screens you can scroll the table horizontally.",
   "{n} voce con prezzo da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} item with price to be confirmed. The amounts shown only include items already priced.",
   "{n} voci con prezzi da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} items with prices to be confirmed. The amounts shown only include items already priced.",
-  "Le modifiche si salvano automaticamente uscendo dal campo. Le righe già ricevute non possono essere eliminate o sostituite.": "Changes are saved automatically when you leave the field. Lines already received cannot be deleted or replaced.",
+  "Le righe già ricevute non possono essere eliminate o sostituite.": "Lines already received cannot be deleted or replaced.",
   "Se l’ordine cambia, prepara una nuova email dalle azioni rapide.": "If the order changes, prepare a new email from the quick actions.",
   "Nessun articolo. Clicca \"Aggiungi\" per iniziare.": "No articles. Click \"Add\" to start.",
   "Tutti gli articoli sono stati ricevuti.": "All articles have been received.",

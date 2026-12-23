@@ -33737,7 +33737,7 @@ const dizionario: Dizionario = {
   "Prezzi di acquisto IVA esclusa. Puoi lasciare il prezzo vuoto e indicarlo come «Da confermare» in attesa del fornitore. Su schermi stretti puoi scorrere la tabella orizzontalmente.": "أثمنة الشرا بلا IVA. تقدر تخلي الثمن خاوي وتحطو «خاصو يتأكد» حتى يجاوب الفورنيسور. فالشاشات الضيقة تقدر تدوّز الجدول بالعرض.",
   "{n} voce con prezzo da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} عنصر بثمن خاصو يتأكد. المبالغ اللي باينين فيهم غير العناصر اللي عندها ثمن.",
   "{n} voci con prezzi da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} عناصر بأثمنة خاصها تتأكد. المبالغ اللي باينين فيهم غير العناصر اللي عندها ثمن.",
-  "Le modifiche si salvano automaticamente uscendo dal campo. Le righe già ricevute non possono essere eliminate o sostituite.": "التعديلات كتسجل أوطوماتيكيا ملي تخرج من الخانة. السطور اللي ديجا توصلات ما يمكنش تتمسح ولا تتبدل.",
+  "Le righe già ricevute non possono essere eliminate o sostituite.": "السطور اللي ديجا توصلات ما يمكنش تتمسح ولا تتبدل.",
   "Se l’ordine cambia, prepara una nuova email dalle azioni rapide.": "إلا تبدلات الكوموند، وجد إيميل جديد من الإجراءات السريعة.",
   "Nessun articolo. Clicca \"Aggiungi\" per iniziare.": "حتى أرتيكل. كليكي على «زيد» باش تبدا.",
   "Tutti gli articoli sono stati ricevuti.": "كاع الأرتيكلات توصلات.",

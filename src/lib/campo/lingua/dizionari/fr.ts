@@ -33737,7 +33737,7 @@ const dizionario: Dizionario = {
   "Prezzi di acquisto IVA esclusa. Puoi lasciare il prezzo vuoto e indicarlo come «Da confermare» in attesa del fornitore. Su schermi stretti puoi scorrere la tabella orizzontalmente.": "Prix d’achat hors IVA. Tu peux laisser le prix vide et l’indiquer comme «À confirmer» en attendant le fournisseur. Sur les écrans étroits, tu peux faire défiler le tableau horizontalement.",
   "{n} voce con prezzo da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} poste avec prix à confirmer. Les montants affichés ne comprennent que les postes déjà valorisés.",
   "{n} voci con prezzi da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} postes avec prix à confirmer. Les montants affichés ne comprennent que les postes déjà valorisés.",
-  "Le modifiche si salvano automaticamente uscendo dal campo. Le righe già ricevute non possono essere eliminate o sostituite.": "Les modifications s’enregistrent automatiquement en quittant le champ. Les lignes déjà réceptionnées ne peuvent pas être supprimées ni remplacées.",
+  "Le righe già ricevute non possono essere eliminate o sostituite.": "Les lignes déjà réceptionnées ne peuvent pas être supprimées ni remplacées.",
   "Se l’ordine cambia, prepara una nuova email dalle azioni rapide.": "Si la commande change, prépare un nouvel e-mail depuis les actions rapides.",
   "Nessun articolo. Clicca \"Aggiungi\" per iniziare.": "Aucun article. Clique sur «Ajouter» pour commencer.",
   "Tutti gli articoli sono stati ricevuti.": "Tous les articles ont été réceptionnés.",

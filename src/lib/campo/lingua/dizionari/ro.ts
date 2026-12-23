@@ -33830,7 +33830,7 @@ const dizionario: Dizionario = {
   "Prezzi di acquisto IVA esclusa. Puoi lasciare il prezzo vuoto e indicarlo come «Da confermare» in attesa del fornitore. Su schermi stretti puoi scorrere la tabella orizzontalmente.": "Prețuri de achiziție fără TVA. Poți lăsa prețul gol și să-l marchezi «De confirmat» în așteptarea furnizorului. Pe ecrane înguste poți derula tabelul pe orizontală.",
   "{n} voce con prezzo da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} articol cu preț de confirmat. Sumele vizibile includ doar articolele deja evaluate.",
   "{n} voci con prezzi da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} articole cu prețuri de confirmat. Sumele vizibile includ doar articolele deja evaluate.",
-  "Le modifiche si salvano automaticamente uscendo dal campo. Le righe già ricevute non possono essere eliminate o sostituite.": "Modificările se salvează automat la ieșirea din câmp. Rândurile deja recepționate nu pot fi șterse sau înlocuite.",
+  "Le righe già ricevute non possono essere eliminate o sostituite.": "Rândurile deja recepționate nu pot fi șterse sau înlocuite.",
   "Se l’ordine cambia, prepara una nuova email dalle azioni rapide.": "Dacă se schimbă comanda, pregătește un email nou din acțiunile rapide.",
   "Nessun articolo. Clicca \"Aggiungi\" per iniziare.": "Niciun articol. Apasă \"Adaugă\" pentru a începe.",
   "Tutti gli articoli sono stati ricevuti.": "Toate articolele au fost recepționate.",

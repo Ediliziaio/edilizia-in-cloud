@@ -63,7 +63,7 @@ function Carta({ c, vedeCosti }: { c: CartaAcquisto; vedeCosti: boolean }) {
         <Link
           to={c.href}
           aria-label={c.tipo === "oda" ? t("Ordine {numero}", { numero: c.numero }) : t("Richiesta d’offerta {numero}", { numero: c.numero })}
-          className="min-w-0 flex-1 truncate font-mono font-semibold"
+          className="min-w-0 flex-1 truncate font-semibold"
           title={c.numero}
         >
           {c.numero}

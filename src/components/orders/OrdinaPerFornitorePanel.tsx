@@ -309,7 +309,7 @@ export function OrdinaPerFornitorePanel({ orderId, orderCode, items }: PanelProp
                   {piani.map(p => (
                     <li key={p.item.id ?? p.item.name}>
                       {p.item.name}
-                      {p.ordini.map(o => <Link key={o.id} to={`/azienda/ordini-acquisto/${o.id}`} className="ml-2 font-mono underline underline-offset-2">{o.oda_number}</Link>)}
+                      {p.ordini.map(o => <Link key={o.id} to={`/azienda/ordini-acquisto/${o.id}`} className="ml-2 underline underline-offset-2">{o.oda_number}</Link>)}
                     </li>
                   ))}
                 </ul>

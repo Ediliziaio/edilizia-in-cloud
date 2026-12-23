@@ -57,7 +57,7 @@ export function OrderRichiesteOfferta({ orderId, orderCode, commesse }: {
   // «2 fornitori» e «2 offerte» non si spezzano, ma a tabella stretta vanno uno sotto l'altro.
   const insieme = (testo: string) => testo.replace(/ /g, "\u00a0");
   const colonne: ColonnaTabella<SupplierRfq>[] = [
-    { titolo: t("Numero"), principale: true, cella: (r) => <Link to={`/azienda/richieste-offerta/${r.id}`} className="font-mono font-medium underline-offset-2 hover:underline">{r.rfq_number}</Link> },
+    { titolo: t("Numero"), principale: true, cella: (r) => <Link to={`/azienda/richieste-offerta/${r.id}`} className="font-medium underline-offset-2 hover:underline">{r.rfq_number}</Link> },
     ...(commessePerId ? [{ titolo: t("Commessa"), cella: (r: SupplierRfq) => {
       const c = commessePerId.get(r.order_id ?? "");
       return c ? <span title={c.nome}>{c.codice ?? c.nome}</span> : "—";

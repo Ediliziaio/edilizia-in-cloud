@@ -454,7 +454,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
         <Card>
           <div className="overflow-auto">
             <Table>
-              <TableHeader>
+              <TableHeader className="[&_th]:h-9 [&_th]:text-xs">
                 <TableRow>
                   <TableHead>{t("N° Lotto")}</TableHead>
                   <TableHead>{t("Articolo")}</TableHead>

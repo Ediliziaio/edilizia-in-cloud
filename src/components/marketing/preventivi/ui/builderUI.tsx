@@ -95,9 +95,9 @@ export function QuotePageHeader({
         </div>
       )}
       <div className={cn("flex items-start justify-between gap-3 sm:gap-4 flex-wrap", azioniInRiga && "max-sm:flex-nowrap max-sm:items-center", azioniSottoTitolo && "flex-col")}>
-        <div className={cn("flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1 sm:min-w-[18rem]", titoloSoloDaComputer && "max-sm:hidden")}>
+        <div className={cn("flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1 sm:min-w-[18rem]", pagina && "items-center gap-2 sm:gap-2", titoloSoloDaComputer && "max-sm:hidden")}>
           {leading && <div className="shrink-0 self-center">{leading}</div>}
-          {icon && pagina && <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:hidden">{icon}</span>}
+          {icon && pagina && <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:!hidden">{icon}</span>}
           {icon && !pagina && (
             // Sul telefono il quadratino-icona non dice niente e toglie spazio al titolo.
             <div className={cn("h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(249,115,22,0.3)] max-sm:hidden", compatta && "sm:h-9 sm:w-9")}>

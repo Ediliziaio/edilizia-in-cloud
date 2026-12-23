@@ -47,6 +47,7 @@ export function PurchaseOrderItemRow({
   quantitaBloccata = false,
   inversioneContabile = false,
   senzaPrezzi = false,
+  conSconti = true,
   showReceived,
   onUpdate,
   onDelete,
@@ -63,6 +64,8 @@ export function PurchaseOrderItemRow({
   inversioneContabile?: boolean;
   /** Chi non vede i costi: niente colonne di prezzo, invece di «0,00 €». */
   senzaPrezzi?: boolean;
+  /** La colonna dello sconto: in lettura c'è solo se almeno una riga dell'ordine ne ha uno. */
+  conSconti?: boolean;
   showReceived: boolean;
   onUpdate: (patch: Patch) => Promise<unknown>;
   onDelete: () => void;
@@ -219,7 +222,7 @@ export function PurchaseOrderItemRow({
   const cifra = isEditable ? "p-1" : "whitespace-nowrap p-2 text-right tabular-nums";
   return (
     <tr className="border-b align-top" aria-label={tr("Articolo {nome}", { nome: desc })}>
-      <td className="min-w-[260px] p-1 pl-2 sm:pl-4">
+      <td className={cn("p-1 pl-2", isEditable ? "min-w-[240px]" : "min-w-[180px]")}>
         {isEditable && !(item.quantity_received > 0) ? (
           <><ArticleCombobox
             value={desc}
@@ -229,7 +232,7 @@ export function PurchaseOrderItemRow({
             placeholder={tr("Cerca articolo o scrivi una nuova voce…")}
           />
           <details className="mt-1 px-2 text-xs">
-            <summary className="cursor-pointer text-primary">{tr("Modifica testo su più righe")}</summary>
+            <summary className="cursor-pointer list-none text-primary hover:underline [&::-webkit-details-marker]:hidden">{tr("Modifica testo su più righe")}</summary>
             <textarea className="mt-2 w-full rounded-md border p-2 text-sm" rows={4} value={desc}
               aria-label={tr("Descrizione completa")} disabled={saving}
               onChange={e => setDesc(e.currentTarget.value)}
@@ -292,11 +295,11 @@ export function PurchaseOrderItemRow({
             className="h-8 w-20 text-right text-sm tabular-nums"
           />
         ) : (
-          quantitaLocale(item.quantity)
+          `${quantitaLocale(item.quantity)} ${item.unit_of_measure || "pz"}`
         )}
       </td>
-      <td className={isEditable ? "p-1" : "p-2"}>
-        {isEditable ? (
+      {isEditable && (
+        <td className="p-1">
           <OfficeSelect
             label={tr("Unità di misura")}
             disabled={item.quantity_received > 0}
@@ -308,13 +311,11 @@ export function PurchaseOrderItemRow({
                   setUm(unitaNormalizzata(item.unit_of_measure) || "pz"),
                 );
             }}
-            className="h-8 w-24 px-2 text-sm [&_.spiega]:hidden"
+            className="h-8 w-20 px-2 text-sm [&_.spiega]:hidden"
             options={opzioniUnita(um).map(voceMenu)}
           />
-        ) : (
-          item.unit_of_measure || "pz"
-        )}
-      </td>
+        </td>
+      )}
       {showReceived && (
         <>
         <td className="whitespace-nowrap p-2 text-right tabular-nums">
@@ -372,7 +373,7 @@ export function PurchaseOrderItemRow({
           formatCurrency(item.unit_price)
         )}
       </td>
-      <td className={cifra}>
+      {conSconti && <td className={cifra}>
         {isEditable ? (
           <Input
             aria-label={tr("Sconto percentuale")}
@@ -399,11 +400,11 @@ export function PurchaseOrderItemRow({
               setFixed(testoDelNumero(n));
               if(n!==salvato)void save({discount_fixed:n},()=>setFixed(testoDelNumero(salvato)));
             }}/>
-          <label className="block text-xs"><input type="checkbox" checked={!!item.discount_excluded} disabled={saving} onChange={e=>void save({discount_excluded:e.target.checked},()=>{})}/>{tr("Escludi dallo sconto finale")}</label>
+          <label className="flex items-start gap-1.5 text-left text-[11px] leading-tight text-muted-foreground"><input type="checkbox" className="mt-px" checked={!!item.discount_excluded} disabled={saving} onChange={e=>void save({discount_excluded:e.target.checked},()=>{})}/>{tr("Escludi dallo sconto finale")}</label>
         </div>}
         {!isEditable && Number(item.discount_fixed)>0 && <span className="block text-xs">−{formatCurrency(Number(item.discount_fixed))}</span>}
         {Number(item.global_discount_amount)>0 && <span className="block text-xs text-muted-foreground">{tr("Sconto finale")}: −{formatCurrency(Number(item.global_discount_amount))}</span>}
-      </td>
+      </td>}
       <td className={cifra}>
         {inversioneContabile ? (
           <span className="text-xs text-slate-600">{tr("Inv. cont.")}</span>
@@ -425,7 +426,7 @@ export function PurchaseOrderItemRow({
           `${item.vat_rate}%`
         )}
       </td>
-      <td className={cn("whitespace-nowrap p-2 text-right font-medium", !isEditable && "sm:pr-6")}>
+      <td className={cn("whitespace-nowrap p-2 text-right font-medium", !isEditable && "sm:pr-4")}>
         {prezzoInAttesa ? (
           <span className="text-xs text-orange-800">{tr("Da confermare")}</span>
         ) : totaleMostrato == null || !Number.isFinite(totaleMostrato) ? (

@@ -2,6 +2,7 @@ import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaColle
 import { quantitaOmogenea, quantitaRicevutaLegacy, formattaQuantitaPerUnita } from "@/lib/ddt/quantitaPerUnita";
 import type * as React from "react";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import "@/components/ui/fish-agent-pipeline.css"; // il quadratino arancione dell'icona accanto al titolo
 import { useConsegneDDT } from "@/hooks/useConsegneDDT";
 import { PaginaDocumentoGenerale, percorsoDocumentoGenerale, useAspettoOperativo } from "@/components/orders/generali/design/ContestoOperativo";
 import { ricezioneNonAllineata } from "@/lib/magazzino/ricezioneNonAllineata";
@@ -564,9 +565,9 @@ function ContenutoDDTRicezioneDetail() {
           HEADER — back + title + status + azioni rapide
           ═══════════════════════════════════════════════════════════ */}
       <div className={cn("commessa-document-header flex items-start justify-between gap-3 flex-wrap", inPopup && isEditingHeader && "sticky top-0 z-20 rounded-lg bg-background p-3 shadow-sm")}>
-        {/* Il numero della bolla tiene almeno 28rem (18 non bastavano più coi bottoni da 32px): con sei bottoni accanto si leggeva «DDT TES…»;
-            ora sono i bottoni ad andare a capo (25/11/2026). */}
-        <div className="flex w-full items-center gap-2 min-w-0 sm:w-auto sm:flex-1 sm:min-w-[28rem]">
+        {/* Il numero della bolla tiene tutto lo spazio che gli serve (con sei bottoni accanto si leggeva «DDT TES…», 25/11/2026):
+            i bottoni vanno a capo solo quando non ci stanno davvero. */}
+        <div className="flex w-full items-center gap-2 min-w-0 sm:w-auto sm:flex-auto">
           {!inPopup && !aspettoGenerale && <Button
             variant="ghost"
             size="sm"
@@ -577,7 +578,7 @@ function ContenutoDDTRicezioneDetail() {
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>}
-          <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:hidden"><FileCheck className="size-5" /></span>
+          <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:!hidden"><FileCheck className="size-5" /></span>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg sm:text-xl font-bold truncate">
@@ -615,11 +616,12 @@ function ContenutoDDTRicezioneDetail() {
         <div className="flex items-center gap-2 flex-wrap">
           {/* 26/11/2026: comandi tutti da 32px come le altre testate; «Confronta» non più azzurro. */}
           <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setOriginaleAperto(true)}>
-            <FileText className="size-4" aria-hidden="true" /> {t("Originale")}
+            <FileText className="size-4 max-sm:hidden" aria-hidden="true" /> {t("Originale")}
           </Button>
-          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO}
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} aria-label={t("Confronta con ordini")}
             onClick={() => setConfrontoAperto(true)}>
-            <ArrowLeftRight className="size-4" aria-hidden="true" /> {t("Confronta con ordini")}
+            <ArrowLeftRight className="size-4 max-sm:hidden" aria-hidden="true" />
+            <span className="max-sm:hidden">{t("Confronta con ordini")}</span><span className="sm:hidden">{t("Confronta")}</span>
           </Button>
           {canVerify && (
             <Button
@@ -668,7 +670,7 @@ function ContenutoDDTRicezioneDetail() {
                   bottoni in fila con il cestino rosso a portata di pollice. */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="sm:hidden" aria-label={t("Altre azioni sul DDT")}>
+                  <Button variant="outline" size="icon" className="h-8 w-8 sm:hidden" aria-label={t("Altre azioni sul DDT")}>
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>

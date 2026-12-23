@@ -33830,7 +33830,7 @@ const dizionario: Dizionario = {
   "Prezzi di acquisto IVA esclusa. Puoi lasciare il prezzo vuoto e indicarlo come «Da confermare» in attesa del fornitore. Su schermi stretti puoi scorrere la tabella orizzontalmente.": "Çmimet e blerjes pa TVSH. Mund ta lësh çmimin bosh dhe ta shënosh «Për t'u konfirmuar» në pritje të furnitorit. Në ekrane të ngushta mund ta lëvizësh tabelën horizontalisht.",
   "{n} voce con prezzo da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} zë me çmim për t'u konfirmuar. Shumat e dukshme përfshijnë vetëm zërat që kanë vlerë.",
   "{n} voci con prezzi da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} zëra me çmime për t'u konfirmuar. Shumat e dukshme përfshijnë vetëm zërat që kanë vlerë.",
-  "Le modifiche si salvano automaticamente uscendo dal campo. Le righe già ricevute non possono essere eliminate o sostituite.": "Ndryshimet ruhen automatikisht kur del nga fusha. Rreshtat e pranuar tashmë nuk mund të fshihen ose zëvendësohen.",
+  "Le righe già ricevute non possono essere eliminate o sostituite.": "Rreshtat e pranuar tashmë nuk mund të fshihen ose zëvendësohen.",
   "Se l’ordine cambia, prepara una nuova email dalle azioni rapide.": "Nëse porosia ndryshon, përgatit një email të ri nga veprimet e shpejta.",
   "Nessun articolo. Clicca \"Aggiungi\" per iniziare.": "Asnjë artikull. Kliko \"Shto\" për të filluar.",
   "Tutti gli articoli sono stati ricevuti.": "Të gjithë artikujt janë pranuar.",

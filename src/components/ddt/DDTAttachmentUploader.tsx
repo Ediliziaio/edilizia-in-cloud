@@ -277,7 +277,7 @@ export function DDTAttachmentUploader({
             {/* Desktop/file picker — visibile su mobile come fallback PDF */}
             <Button
               type="button"
-              variant={compact ? "outline" : "default"}
+              variant="outline"
               size={compact ? "sm" : "default"}
               onClick={() => fileRef.current?.click()}
               disabled={isUploading}

@@ -37,13 +37,13 @@ import { useSchedaDellaCommessa } from "@/hooks/useManutenzioniNelleCommesse";
 import { FeatureRoute } from "@/components/auth/FeatureRoute";
 import { avanzamentoFasi, seminaSchedaCommessa, type SchedaCommessa } from "@/lib/orders/schedaCommessa";
 import { DuplicaLavoroDialog } from "@/components/orders/DuplicaLavoroDialog";
-import { useState, useMemo, useCallback, useRef, lazy, Suspense } from "react";
+import { useState, useMemo, useCallback, useRef, lazy, Suspense, type ReactNode } from "react";
 import { useParams, useNavigate, Link, useLocation, useSearchParams } from "react-router-dom";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { AlertTriangle, BellRing, BookOpen, ChevronDown, ClipboardList, StickyNote, ListPlus, AlertCircle, Package, Receipt, Truck, FileText, FileWarning, MoreHorizontal } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { OrderSurveysCard } from "@/components/orders/OrderSurveysCard";
 import { OrderMaterialUsageCard } from "@/components/orders/OrderMaterialUsageCard";
 import { OrderWarehouseExitsCard } from "@/components/orders/OrderWarehouseExitsCard";
@@ -1521,22 +1521,27 @@ function OrderDetailInner() {
   </div>;
   // Un comando per la fattura e un menu per gli altri documenti (22/12/2026). «Crea fattura» c'è sempre, per chi
   // ha «Fatturazione»: se la fatturazione del gestionale è spenta il clic dice perché e porta ad accenderla.
-  const azioniFattureCliente = (<div className="flex flex-wrap gap-2">
+  // `altre` sono gli strumenti occasionali della sezione: stanno nello stesso menu, non in un pulsante ciascuno (23/12/2026).
+  const azioniFattureCliente = (altre?: ReactNode) => (<div className="flex flex-wrap items-center gap-2">
+    {(permissions.canViewBilling || permissions.canEditOrders || permissions.canViewWarehouse) && (documentiBloccati && !altre ? null :
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm"><MoreHorizontal className="h-3.5 w-3.5" aria-hidden /><span className="max-sm:sr-only">{altre ? t("Altro") : t("Altri documenti")}</span></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {!documentiBloccati && <>
+            {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaProformaOpen(true)}><FileText className="mr-2 h-3.5 w-3.5" />Proforma</DropdownMenuItem>)}
+            <DropdownMenuItem onSelect={() => setCreaDDTOpen(true)}><Truck className="mr-2 h-3.5 w-3.5" />DDT</DropdownMenuItem>
+            {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaNotaCreditoOpen(true)}><FileWarning className="mr-2 h-3.5 w-3.5" />{t("Nota di credito")}</DropdownMenuItem>)}
+            {altre && <DropdownMenuSeparator />}
+          </>}
+          {altre}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )}
     {permissions.canViewBilling && (
       <Button size="sm" disabled={permissions.solaLettura} title={documentiBloccati ? motivoDocumentiBloccati : undefined}
         onClick={() => isNativeBilling ? setCreaFatturaOpen(true) : setFatturazioneSpenta(true)}><Receipt className="h-4 w-4" />{t("Crea fattura")}</Button>
-    )}
-    {(permissions.canViewBilling || permissions.canEditOrders || permissions.canViewWarehouse) && (documentiBloccati ? null :
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm"><MoreHorizontal className="mr-1 h-3.5 w-3.5" />{t("Altri documenti")}</Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaProformaOpen(true)}><FileText className="mr-2 h-3.5 w-3.5" />Proforma</DropdownMenuItem>)}
-          <DropdownMenuItem onSelect={() => setCreaDDTOpen(true)}><Truck className="mr-2 h-3.5 w-3.5" />DDT</DropdownMenuItem>
-          {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaNotaCreditoOpen(true)}><FileWarning className="mr-2 h-3.5 w-3.5" />{t("Nota di credito")}</DropdownMenuItem>)}
-        </DropdownMenuContent>
-      </DropdownMenu>
     )}
   </div>);
 
@@ -2192,14 +2197,14 @@ function OrderDetailInner() {
             {/* Lo stato in una lettura (01/11/2026): i quattro numeri, poi le rate del cliente, poi i SAL
                 emessi. Blocca prezzo e bonus in fondo; IVA, ritenute, provvigioni e «Chi finanzia il
                 cantiere» in Margini e costi; le uscite in Fatture e costi. */}
-            {!incassiAffidabili ? <>{!fattureSoloNative && avvisoQuoteFatture}{!fattureCommessaQuery.isError && !fattureCommessaQuery.isPending && <FattureCommessaCard documents={fattureCollegate} installments={displayInstallments} onRetry={() => { void fattureCommessaQuery.refetch(); }} onDownload={handleDownloadFiscalDocument} actions={azioniFattureCliente} pianoIncerto={!pianoRateAffidabile} soloNative={fattureSoloNative} avvisoSopra={!fattureSoloNative} />}</> : <QuadroPagamentiCommessa
+            {!incassiAffidabili ? <>{!fattureSoloNative && avvisoQuoteFatture}{!fattureCommessaQuery.isError && !fattureCommessaQuery.isPending && <FattureCommessaCard documents={fattureCollegate} installments={displayInstallments} onRetry={() => { void fattureCommessaQuery.refetch(); }} onDownload={handleDownloadFiscalDocument} actions={azioniFattureCliente()} pianoIncerto={!pianoRateAffidabile} soloNative={fattureSoloNative} avvisoSopra={!fattureSoloNative} />}</> : <QuadroPagamentiCommessa
               orderId={id!}
               mostraIncassi={permissions.canViewOrderAmounts}
               mostraUscite={permissions.canViewCosts}
               onApriUscite={() => navigateTo({ tab: "costi", costiView: "tutte" })}
               conIva={false}
               vistaUnificata
-              documenti={(permissions.canViewOrderAmounts || permissions.canViewBilling) ? <div id="section-fatturazione" className="scroll-mt-24"><FattureCommessaCard documents={fattureCollegate} installments={displayInstallments} loading={fattureCommessaQuery.isPending} error={fattureCommessaQuery.isError} onRetry={() => { void fattureCommessaQuery.refetch(); }} onDownload={handleDownloadFiscalDocument} actions={azioniFattureCliente} /></div> : undefined}
+              documenti={(permissions.canViewOrderAmounts || permissions.canViewBilling) ? <div id="section-fatturazione" className="scroll-mt-24"><FattureCommessaCard documents={fattureCollegate} installments={displayInstallments} loading={fattureCommessaQuery.isPending} error={fattureCommessaQuery.isError} onRetry={() => { void fattureCommessaQuery.refetch(); }} onDownload={handleDownloadFiscalDocument} actions={azioniFattureCliente()} /></div> : undefined}
               incassi={permissions.canViewOrderAmounts ? () => (
                 <div id="section-pagamenti" className="scroll-mt-24">
                   <span id="section-fatturazione" className="block scroll-mt-24" />

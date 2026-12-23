@@ -167,7 +167,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
       id={"ce-riga-" + key} aria-expanded={!!aperte[key]} onClick={() => setAperte(s => ({ ...s, [key]: !s[key] }))}>
       <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground", aperte[key] && "rotate-90")} aria-hidden="true" />
       {label}
-      {key === "totale-costi" && <span aria-hidden="true" className="rounded bg-slate-200 px-1.5 text-[10px] font-medium text-slate-700">Σ Totale</span>}
+      {key === "totale-costi" && <span aria-hidden="true" className="rounded bg-slate-200 px-1.5 text-[10px] font-medium text-slate-700 max-sm:hidden">Σ Totale</span>}
     </button>
   );
   const apriRiga = (key: string) => {
@@ -446,7 +446,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         {ritardo>0 && <strong role="status">{t("Simulazione temporanea")} · +{eur(impatto)} {t("di struttura")}</strong>}
       </div>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="ce-fine-lavori" className="text-base font-semibold">{t("Previsione a fine lavori")}</h3>
+        <h3 id="ce-fine-lavori" className="mr-auto text-base font-semibold">{t("Previsione a fine lavori")}</h3>
         {props.mostraMargini && props.indicatori && <StrumentiPrevisione p={p} mensile={props.quotaMensile ?? null} note={[
           "Celle vuote = dati non disponibili",
           ...(ritardo ? ["Simulazione con ritardo di " + ritardo + " mesi"] : []),

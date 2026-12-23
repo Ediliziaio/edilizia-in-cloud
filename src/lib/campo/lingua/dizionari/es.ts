@@ -33737,7 +33737,7 @@ const dizionario: Dizionario = {
   "Prezzi di acquisto IVA esclusa. Puoi lasciare il prezzo vuoto e indicarlo come «Da confermare» in attesa del fornitore. Su schermi stretti puoi scorrere la tabella orizzontalmente.": "Precios de compra sin IVA. Puedes dejar el precio vacío e indicarlo como «Por confirmar» a la espera del proveedor. En pantallas estrechas puedes desplazar la tabla horizontalmente.",
   "{n} voce con prezzo da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} partida con precio por confirmar. Los importes visibles solo incluyen las partidas ya valoradas.",
   "{n} voci con prezzi da confermare. Gli importi visibili comprendono solo le voci già valorizzate.": "{n} partidas con precios por confirmar. Los importes visibles solo incluyen las partidas ya valoradas.",
-  "Le modifiche si salvano automaticamente uscendo dal campo. Le righe già ricevute non possono essere eliminate o sostituite.": "Los cambios se guardan automáticamente al salir del campo. Las líneas ya recibidas no se pueden eliminar ni sustituir.",
+  "Le righe già ricevute non possono essere eliminate o sostituite.": "Las líneas ya recibidas no se pueden eliminar ni sustituir.",
   "Se l’ordine cambia, prepara una nuova email dalle azioni rapide.": "Si el pedido cambia, prepara un nuevo email desde las acciones rápidas.",
   "Nessun articolo. Clicca \"Aggiungi\" per iniziare.": "Ningún artículo. Haz clic en \"Añadir\" para empezar.",
   "Tutti gli articoli sono stati ricevuti.": "Se han recibido todos los artículos.",

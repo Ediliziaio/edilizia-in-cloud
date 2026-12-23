@@ -254,7 +254,7 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {entrata.teste("h-9 px-3 align-middle text-sm font-medium text-muted-foreground")}
+                    {entrata.teste("h-9 px-3 align-middle text-xs font-medium text-muted-foreground")}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -350,7 +350,7 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {uscita.teste("h-9 px-3 align-middle text-sm font-medium text-muted-foreground")}
+                    {uscita.teste("h-9 px-3 align-middle text-xs font-medium text-muted-foreground")}
                   </TableRow>
                 </TableHeader>
                 <TableBody>

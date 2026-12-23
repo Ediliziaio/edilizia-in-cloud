@@ -91,6 +91,8 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter, sott
       );
     });
   }, [rows, typeFilter, query]);
+  // Chi non usa i lotti non deve scorrere di lato per una colonna di soli trattini.
+  const conLotti = filtered.some((r) => r.lot_number);
 
   const summary = useMemo(() => {
     let carichi = 0, scarichi = 0, valore = 0;
@@ -213,13 +215,13 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter, sott
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <Table>
-                <TableHeader>
+                <TableHeader className="[&_th]:h-9 [&_th]:text-xs sm:[&_th]:px-2.5">
                   <TableRow>
                     <TableHead className="whitespace-nowrap max-sm:px-2">{t("Data")}</TableHead>
                     <TableHead className="max-sm:px-2">{t("Tipo")}</TableHead>
                     <TableHead className="max-sm:px-2">{t("Articolo")}</TableHead>
                     <TableHead className="text-right max-sm:px-2">{t("Qtà")}</TableHead>
-                    <TableHead className="hidden md:table-cell">{t("Lotto")}</TableHead>
+                    {conLotti && <TableHead className="hidden md:table-cell">{t("Lotto")}</TableHead>}
                     <TableHead className="hidden lg:table-cell">{t("Commessa")}</TableHead>
                     <TableHead className="hidden lg:table-cell">{t("Operatore")}</TableHead>
                     <TableHead className="hidden sm:table-cell">{t("Note")}</TableHead>
@@ -228,7 +230,7 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter, sott
                 <TableBody>
                   {filtered.slice(0, mostrate).map((m) => (
                     // 26/11/2026: un movimento per riga (da 640px niente va a capo) e il clic apre l'articolo.
-                    <TableRow key={m.id} className="cursor-pointer sm:[&>td]:whitespace-nowrap sm:[&>td]:py-1.5"
+                    <TableRow key={m.id} className="cursor-pointer max-sm:[&>td]:py-2 sm:[&>td]:whitespace-nowrap sm:[&>td]:px-2.5 sm:[&>td]:py-1.5"
                       onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) setArticoloAperto(m.stock_item_id); }}>
                       <TableCell className="text-sm text-muted-foreground max-sm:px-2 sm:whitespace-nowrap">
                         <time dateTime={m.created_at} className="max-sm:text-xs">{format(new Date(m.created_at), "dd/MM/yy HH:mm")}</time>
@@ -241,31 +243,31 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter, sott
                             : "gap-1 border-transparent bg-red-50 text-red-700 hover:bg-red-50 max-sm:px-1"}
                         >
                           {m.movement_type === "carico"
-                            ? <ArrowDownToLine aria-hidden className="hidden h-3 w-3 sm:block" />
-                            : <ArrowUpFromLine aria-hidden className="hidden h-3 w-3 sm:block" />}
+                            ? <ArrowDownToLine aria-hidden className="hidden h-3 w-3 shrink-0 sm:block" />
+                            : <ArrowUpFromLine aria-hidden className="hidden h-3 w-3 shrink-0 sm:block" />}
                           {m.rientro_commessa ? t("Reso da cantiere") : m.movement_type === "carico" ? t("Carico") : t("Scarico")}
                         </Badge>
                       </TableCell>
                       <TableCell className="max-w-[260px] text-sm font-medium max-sm:px-2">
                         <div className="break-words sm:truncate" title={m.itemName}>{m.itemName}</div>
-                        <div className="space-y-0.5 text-xs font-normal text-muted-foreground lg:hidden">
+                        <div className="flex flex-wrap items-center gap-x-2 text-xs font-normal text-muted-foreground lg:hidden">
                           {m.order_id && m.orderCode && (
-                            <Link to={`/azienda/ordini/${m.order_id}`} className="block break-words font-medium text-primary hover:underline">{m.orderCode}</Link>
+                            <Link to={`/azienda/ordini/${m.order_id}`} className="inline-flex items-center break-words font-medium text-primary hover:underline">{m.orderCode}</Link>
                           )}
-                          {m.performerName && <p className="break-words">{m.performerName}</p>}
+                          {m.performerName && <span className="break-words">{m.performerName}</span>}
                         </div>
                       </TableCell>
                       <TableCell className={`text-right text-sm font-semibold tabular-nums whitespace-nowrap max-sm:px-2 ${m.movement_type === "carico" ? "text-emerald-600" : "text-red-600"}`}>
                         {m.movement_type === "carico" ? "+" : "−"}{formattaQuantitaMovimento(Number(m.quantity))}{m.unit ? ` ${m.unit}` : ""}
                       </TableCell>
-                      <TableCell className="hidden md:table-cell text-sm text-muted-foreground">{m.lot_number || "—"}</TableCell>
+                      {conLotti && <TableCell className="hidden md:table-cell text-sm text-muted-foreground">{m.lot_number || "—"}</TableCell>}
                       <TableCell className="hidden lg:table-cell text-sm">
                         {m.order_id && m.orderCode ? (
                           <Link to={`/azienda/ordini/${m.order_id}`} className="font-medium text-primary hover:underline">{m.orderCode}</Link>
                         ) : "—"}
                       </TableCell>
                       <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">{m.performerName || "—"}</TableCell>
-                      <TableCell className="hidden sm:table-cell max-w-[240px] truncate text-sm text-muted-foreground" title={m.notes ? senzaSiglaDoppia(m.notes) : undefined}>{m.notes ? senzaSiglaDoppia(m.notes) : "—"}</TableCell>
+                      <TableCell className="hidden w-full min-w-40 max-w-0 truncate text-sm text-muted-foreground sm:table-cell" title={m.notes ? senzaSiglaDoppia(m.notes) : undefined}>{m.notes ? senzaSiglaDoppia(m.notes) : "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

@@ -125,7 +125,7 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
 
   const colonne: ColonnaTabella<OrdineCollegato>[] = [
     { titolo: t("Ordine"), principale: true, cella: (po) => (
-      <Link to={percorsoDocumentoGenerale(`/azienda/ordini-acquisto/${po.id}`, aspetto?.generaleId)} className="font-mono font-medium underline-offset-2 hover:underline" aria-label={t("Apri l'ordine d'acquisto {numero}", { numero: po.oda_number })}>
+      <Link to={percorsoDocumentoGenerale(`/azienda/ordini-acquisto/${po.id}`, aspetto?.generaleId)} className="font-medium underline-offset-2 hover:underline" aria-label={t("Apri l'ordine d'acquisto {numero}", { numero: po.oda_number })}>
         {po.oda_number}
       </Link>
     ) },

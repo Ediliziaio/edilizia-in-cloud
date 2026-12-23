@@ -246,6 +246,8 @@ button.numero-ridotto:focus-visible, .numeri-apri:focus-visible { outline: 2px s
 .eic-azienda .riquadri-commessa [data-ui="document-card"] { padding: 0.75rem 1rem 0.875rem; }
 .eic-azienda .riquadri-commessa [data-ui="card-header"] { padding: 0.75rem 1rem 0.5rem; }
 .eic-azienda .riquadri-commessa [data-ui="card-content"] { padding: 0 1rem 0.875rem; }
+/* Senza titolo sopra il rientro serve anche in alto, altrimenti il testo tocca il bordo. */
+.eic-azienda .riquadri-commessa [data-ui="card"] > [data-ui="card-content"]:first-child { padding-top: 0.75rem; }
 .eic-azienda .riquadri-commessa [data-ui="document-card"] > div:first-child:has(> div > h3) { margin-bottom: 0.5rem; }
 .eic-azienda .riquadri-commessa [data-ui="card-barra"] { display: none; }
 .eic-azienda .riquadri-commessa :is([data-ui="card-title"], [data-ui="document-card"] > div:first-child > div > h3, .riquadro-commessa-titolo) { gap: 0.5rem; font-size: 15px; font-weight: 700; line-height: 1.25rem; letter-spacing: 0; }

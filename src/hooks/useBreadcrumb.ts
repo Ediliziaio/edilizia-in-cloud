@@ -22,6 +22,14 @@ const tipoLabels: Record<string, string> = {
   cestino: "Cestino",
 };
 
+/** Pagine degli acquisti senza una voce di menu: la testata restava vuota e la scheda del browser diceva solo l'azienda. */
+const PAGINE_ACQUISTI: [string, string][] = [
+  ["/azienda/fabbisogno-materiali", "Fabbisogno materiali"],
+  ["/azienda/ordini-acquisto", "Ordini e Acquisti"],
+  ["/azienda/richieste-offerta", "Richieste d'offerta"],
+  ["/azienda/ddt", "DDT fornitori"],
+];
+
 export function breadcrumbFor(pathname:string,search=''):BreadcrumbResult {
   if (pathname === gareRoot || pathname.startsWith(gareRoot + "/")) {
     const section=currentGareSection(pathname,search);
@@ -63,6 +71,12 @@ export function breadcrumbFor(pathname:string,search=''):BreadcrumbResult {
         page: "Firma Elettronica",
         pageUrl: "/azienda/firma-elettronica",
       };
+    }
+
+    const acquisti = PAGINE_ACQUISTI.find(([inizio]) => pathname === inizio || pathname.startsWith(inizio + "/"));
+    if (acquisti) {
+      const area = macroAreas.find((macroArea) => macroArea.id === "area_cantieri");
+      return { area: area?.title ?? null, areaIcon: area?.icon ?? null, page: acquisti[1], pageUrl: null };
     }
 
     // Flatten all items across all areas, sort globally by URL length descending

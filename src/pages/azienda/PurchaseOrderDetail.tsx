@@ -8,6 +8,8 @@ import { FornituraOrdineCard } from "@/components/acquisti/FornituraOrdineCard";
 import { progressoOrdine } from "@/lib/ddt/controlloOrdini";
 import {riepilogoQuantitaDDT, type DocumentoQuantitaDDT} from "@/lib/ddt/riepilogoConsegne";
 import { cn } from "@/lib/utils";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import "@/components/ui/fish-agent-pipeline.css"; // il quadratino arancione dell'icona accanto al titolo
 import { documentiDb } from "@/lib/ddt/documentiPersistenti";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { PaginaDocumentoGenerale, useAspettoOperativo } from "@/components/orders/generali/design/ContestoOperativo";
@@ -50,7 +52,6 @@ import {
   QuotePageHeader,
   QuoteCard,
   QuoteChip,
-  QuotePrimaryButton,
 } from "@/components/marketing/preventivi/ui/builderUI";
 import { useQuery } from "@tanstack/react-query";
 import { usePurchaseOrderDetail, usePurchaseOrders } from "@/hooks/usePurchaseOrders";
@@ -101,10 +102,10 @@ export function QuantitaDDTCollegato({ddt}: {ddt: DocumentoQuantitaDDT}) {
 
 
 const STATUS_ICONS: Record<string, React.ReactNode> = {
-  inviato: <Send className="h-3.5 w-3.5 mr-1" />,
-  confermato: <CheckCircle2 className="h-3.5 w-3.5 mr-1" />,
-  ricevuto: <Package className="h-3.5 w-3.5 mr-1" />,
-  annullato: <XCircle className="h-3.5 w-3.5 mr-1" />,
+  inviato: <Send className="h-3.5 w-3.5" />,
+  confermato: <CheckCircle2 className="h-3.5 w-3.5" />,
+  ricevuto: <Package className="h-3.5 w-3.5" />,
+  annullato: <XCircle className="h-3.5 w-3.5" />,
 };
 
 export default function PurchaseOrderDetail() {
@@ -304,10 +305,12 @@ function ContenutoPurchaseOrderDetail() {
   const canEdit = !senzaPrezzi && permissions.canEditOrders && ["bozza", "inviato", "confermato", "parziale", "ricevuto"].includes(order.status);
   const isEditable = canEdit && parametri.get("modifica") === "1";
   const mostraRicezione = !isEditable && order.status !== "annullato";
+  // In lettura la colonna dello sconto c'è solo se una riga ne ha uno: tutta di trattini rubava spazio al totale.
+  const conSconti = isEditable || items.some((i) => Number(i.discount_percent) > 0 || Number(i.discount_fixed) > 0 || Number(i.global_discount_amount) > 0);
+  const colonnePrimaDelTotale = 4 + (isEditable ? 1 : 0) + (mostraRicezione ? 2 : 0) + (conSconti ? 1 : 0);
   const soloResidui = mostraRicezione && ordineFiltroResidui === order.id;
-  const articoliVisibili = soloResidui
-    ? items.filter(item => Number(item.quantity_received ?? 0) < Number(item.quantity))
-    : items;
+  const daRicevere = (item: (typeof items)[number]) => Number(item.quantity_received ?? 0) < Number(item.quantity);
+  const articoliVisibili = soloResidui ? items.filter(daRicevere) : items;
 
   const righeInSalvataggio = addItem.isPending || updateItem.isPending || deleteItem.isPending || update.isPending;
   const editingDetails = editingDetailsId === order.id;
@@ -449,24 +452,15 @@ function ContenutoPurchaseOrderDetail() {
 
   return (
     <div className="riquadri-commessa space-y-3">
-      {/* Back link — visible on all viewports */}
-      {!inPopup && !aspettoGenerale && <div className="flex items-center gap-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => navigate("/azienda/ordini?tab=acquisto")}
-          aria-label={t("Torna alla lista Ordini d'Acquisto")}
-        >
-          <ArrowLeft className="h-4 w-4 mr-1" />
-          <span className="hidden sm:inline">{t("Ordini Acquisto")}</span>
-          <span className="sm:hidden">{t("Indietro")}</span>
-        </Button>
-      </div>}
-
       <QuotePageHeader
         compatta
         pagina
         azioniInRiga={isEditable}
+        leading={!inPopup && !aspettoGenerale ? (
+          <Button variant="ghost" size="sm" onClick={() => navigate("/azienda/ordini?tab=acquisto")} aria-label={t("Torna alla lista Ordini d'Acquisto")}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+        ) : undefined}
         stato={
           <QuoteChip variant={STATUS_CHIP_VARIANT[order.status] || "default"}>
             {t(STATUS_LABELS[order.status] || order.status)}
@@ -499,33 +493,33 @@ function ContenutoPurchaseOrderDetail() {
         icon={<ClipboardList className="h-5 w-5" />}
         actions={
           <>
-            {isEditable ? <Button variant="outline" size="sm" disabled={documentBusy} onClick={()=>navigate(`/azienda/ordini-acquisto/${order.id}`)}><ArrowLeft className="mr-1.5 size-4"/>{t("Torna all’ordine")}</Button> : <Button variant="outline" size="sm" onClick={()=>setConversazioniOpen(true)}>{t("Conversazioni")}</Button>}
-            {order.status === "bozza" && origine === "email" && !senzaPrezzi && !isEditable && <QuotePrimaryButton size="sm" disabled={documentBusy} onClick={()=>openSend("pdf")}>{t("Invia ordine")}</QuotePrimaryButton>}
+            {isEditable ? <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={documentBusy} onClick={()=>navigate(`/azienda/ordini-acquisto/${order.id}`)}><ArrowLeft aria-hidden="true"/>{t("Torna all’ordine")}</Button> : <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={()=>setConversazioniOpen(true)}>{t("Conversazioni")}</Button>}
+            {order.status === "bozza" && origine === "email" && !senzaPrezzi && !isEditable && <Button size="sm" className={BOTTONE_SECONDARIO} disabled={documentBusy} onClick={()=>openSend("pdf")}>{t("Invia ordine")}</Button>}
             {attendeConferma && !isEditable && (
-              <QuotePrimaryButton size="sm" disabled={updateStatus.isPending || documentBusy}
+              <Button size="sm" className={BOTTONE_SECONDARIO} disabled={updateStatus.isPending || documentBusy}
                 onClick={() => void registraConferma()}>
                 {STATUS_ICONS.confermato} {t("Registra conferma fornitore")}
-              </QuotePrimaryButton>
+              </Button>
             )}
             {arrivoPossibile && !attendeConferma && !isEditable && (
-              <Button size="sm" variant={attendeConferma ? "outline" : "default"} aria-expanded={arrivoOpen} onClick={() => setArrivoOpen((a) => !a)}>
-                <PackageCheck className="h-3.5 w-3.5 mr-1" />
+              <Button size="sm" variant={attendeConferma ? "outline" : "default"} className={BOTTONE_SECONDARIO} aria-expanded={arrivoOpen} onClick={() => setArrivoOpen((a) => !a)}>
+                <PackageCheck aria-hidden="true" />
                 {t("Arrivata merce")}
               </Button>
             )}
-            {!isEditable && <NuovaAttivitaCollegata kind="purchase_orders" id={order.id} />}
+            {!isEditable && <NuovaAttivitaCollegata kind="purchase_orders" id={order.id} className={BOTTONE_SECONDARIO} />}
             {!isEditable && order.status === "bozza" && statiPrincipali.map((ns) => (
-              <QuotePrimaryButton key={ns} size="sm" onClick={() => handleStatusChange(ns)} disabled={updateStatus.isPending}>
+              <Button key={ns} size="sm" className={BOTTONE_SECONDARIO} onClick={() => handleStatusChange(ns)} disabled={updateStatus.isPending}>
                 {STATUS_ICONS[ns]}
                 {/* Dalla bozza il pulsante parla la lingua di come si e'
                     comprato: "Registra acquisto" al banco, "Ordine confermato" online. */}
                 {infoOrigine.azione}
-              </QuotePrimaryButton>
+              </Button>
             ))}
             {(!senzaPrezzi || mostraAzioneDdt || vociMenu.length > 0 || puoAnnullare) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm"><MoreHorizontal className="h-3.5 w-3.5 mr-1" aria-hidden="true" />{t("Altre azioni")}</Button>
+                  <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO}><MoreHorizontal aria-hidden="true" />{t("Altre azioni")}</Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {!senzaPrezzi && <>
@@ -563,24 +557,25 @@ function ContenutoPurchaseOrderDetail() {
       {!senzaPrezzi && (editingDetails || editingNotesId === order.id) && <p role="status" className="rounded-lg border border-orange-200 bg-card px-3 py-2 text-xs">{t("Salva o annulla le modifiche aperte prima di preparare il PDF o l’email.")}</p>}
 
       {/* Da 1280 px la colonna di destra sta accanto a tutto: DDT e contabilità salgono sotto le note
-          invece di aspettare che finisca. Sul telefono i riquadri restano in quest'ordine. */}
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_1fr]">
-        {/* Left: Editor */}
-        <div className="min-w-0 space-y-3">
-          {/* Items table */}
-          <QuoteCard noHeader className="p-0 sm:p-0">
-            <div className="px-5 sm:px-6 pt-5 pb-4 flex items-center justify-between gap-3 flex-wrap">
-              <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2.5">
+          invece di aspettare che finisca. Sul telefono i riquadri restano in quest'ordine.
+          In modifica gli articoli prendono tutta la larghezza: coi campi la tabella è più larga della
+          colonna e il totale restava fuori, a destra. */}
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_auto_1fr]">
+        <div className={cn("min-w-0", isEditable && "xl:col-span-2")}>
+          {/* La tabella arriva ai bordi, quindi il riquadro non ha rientro: titolo, testi e colonne lo mettono da sé, uguale agli altri. */}
+          <QuoteCard noHeader className="!p-0">
+            <div className="box-content flex min-h-[2.125rem] flex-wrap items-center justify-between gap-3 px-4 pb-2 pt-3">
+              <h3 className="flex items-center gap-2 text-[15px] font-bold leading-5 text-slate-900">
                 <span data-ui="card-barra" className="block w-1 h-4 rounded-sm bg-gradient-to-b from-orange-500 to-eic-amber" />
                 <span className="text-orange-500"><Package className="h-4 w-4" /></span>
                 {t("Articoli")}
               </h3>
-              {mostraRicezione && <Button variant="outline" size="sm" aria-pressed={soloResidui}
+              {mostraRicezione && (soloResidui || items.some(daRicevere)) && <Button variant="outline" size="sm" aria-pressed={soloResidui}
                 onClick={() => setOrdineFiltroResidui(soloResidui ? null : order.id)}>
                 {t("Solo righe da ricevere")}
               </Button>}
               {isEditable && order.status !== "ricevuto" && <>
-                <Button size="sm" variant="outline" disabled={documentBusy} onClick={() => setCorpo(true)}>+ Fornitura a corpo</Button>
+                <Button size="sm" variant="outline" className="ml-auto" disabled={documentBusy} onClick={() => setCorpo(true)}>+ Fornitura a corpo</Button>
                 <Dialog open={corpo} onOpenChange={v => { if (!addItem.isPending) setCorpo(v); }}>
                   <DialogContent>
                     <DialogHeader><DialogTitle>Fornitura a corpo</DialogTitle>
@@ -634,18 +629,20 @@ function ContenutoPurchaseOrderDetail() {
                     vat_rate: documentoInvio.inversioneContabile ? 0 : 22,
                   })}
                 >
-                  <Plus className="h-3.5 w-3.5 mr-1" /> {t("Aggiungi")}
+                  <Plus className="h-3.5 w-3.5" /> {t("Aggiungi")}
                 </Button>
               )}
             </div>
-            {!senzaPrezzi && <p className="px-5 sm:px-6 pb-3 text-xs text-slate-500 max-sm:hidden">{isEditable ? t("Prezzi di acquisto IVA esclusa. I prezzi mancanti restano da confermare.") : t("Prezzi di acquisto IVA esclusa.")}</p>}
-            {totaliRighe.daConfermare > 0 && <p role="status" className="mx-5 sm:mx-6 mb-3 text-xs font-medium text-orange-800">{totaliRighe.daConfermare === 1 ? t("{n} voce con prezzo da confermare. Gli importi visibili comprendono solo le voci già valorizzate.", { n: 1 }) : t("{n} voci con prezzi da confermare. Gli importi visibili comprendono solo le voci già valorizzate.", { n: totaliRighe.daConfermare })}</p>}
-            {isEditable && (
-              <p className="px-5 sm:px-6 pb-3 text-xs text-muted-foreground max-sm:hidden" role="status">
-                {t("Le modifiche si salvano automaticamente uscendo dal campo. Le righe già ricevute non possono essere eliminate o sostituite.")}
-                {order.status !== "bozza" && ` ${t("Se l’ordine cambia, prepara una nuova email dalle azioni rapide.")}`}
+            {(!senzaPrezzi || isEditable) && (
+              <p className="px-4 pb-3 text-xs text-muted-foreground max-sm:hidden">
+                {[
+                  !senzaPrezzi && (isEditable ? t("Prezzi di acquisto IVA esclusa. I prezzi mancanti restano da confermare.") : t("Prezzi di acquisto IVA esclusa.")),
+                  isEditable && items.some((i) => Number(i.quantity_received) > 0) && t("Le righe già ricevute non possono essere eliminate o sostituite."),
+                  isEditable && order.status !== "bozza" && t("Se l’ordine cambia, prepara una nuova email dalle azioni rapide."),
+                ].filter(Boolean).join(" ")}
               </p>
             )}
+            {totaliRighe.daConfermare > 0 && <p role="status" className="mx-4 mb-3 text-xs font-medium text-orange-800">{totaliRighe.daConfermare === 1 ? t("{n} voce con prezzo da confermare. Gli importi visibili comprendono solo le voci già valorizzate.", { n: 1 }) : t("{n} voci con prezzi da confermare. Gli importi visibili comprendono solo le voci già valorizzate.", { n: totaliRighe.daConfermare })}</p>}
             {!senzaPrezzi && <OdaScontoFinale order={order} items={items} editable={isEditable} />}
             <div className="border-t border-slate-100">
               {isItemsLoading ? (
@@ -696,16 +693,16 @@ function ContenutoPurchaseOrderDetail() {
                   </div>
                 )}
                 <div className={cn("overflow-x-auto", !tabellaSuTelefono && "max-sm:hidden")} role="region" aria-label={t("Articoli dell’ordine")} tabIndex={0}>
-                  <table className="w-full min-w-[790px] text-sm">
-                    <thead><tr className="border-b bg-muted/50">
-                      <th className="text-left p-2 pl-4 font-medium sm:pl-6">{t("Descrizione")}</th>
+                  <table className={cn("w-full text-sm", isEditable && "min-w-[790px]")}>
+                    <thead className="text-xs text-muted-foreground [&_th]:h-9 [&_th]:whitespace-nowrap"><tr className="border-b bg-muted/50">
+                      <th className="text-left p-2 pl-4 font-medium">{t("Descrizione")}</th>
                       <th className="text-right p-2 font-medium w-20">{t("Ordinato")}</th>
-                      <th className="text-left p-2 font-medium w-16">UM</th>
+                      {isEditable && <th className="text-left p-2 font-medium w-16">UM</th>}
                       {mostraRicezione && <><th className="p-2 text-right font-medium"><a href="#ddt-ricezione-oda" className="hover:underline" title={t("Apri le ricezioni per registrare o rettificare la merce")}>{t("Ricevuto")}</a></th><th className="p-2 text-right font-medium">{t("Da ricevere")}</th></>}
-                      {!senzaPrezzi && <th className="text-right p-2 font-medium w-24">{t("Prezzo acquisto")}</th>}
-                      {!senzaPrezzi && <th className="text-right p-2 font-medium w-16">{t("Sc.%")}</th>}
+                      {!senzaPrezzi && <th className="text-right p-2 font-medium w-24">{t("Prezzo")}</th>}
+                      {!senzaPrezzi && conSconti && <th className="text-right p-2 font-medium w-16">{t("Sc.%")}</th>}
                       {!senzaPrezzi && <th className="text-right p-2 font-medium w-16">{t("IVA%")}</th>}
-                      {!senzaPrezzi && <th className={cn("text-right p-2 font-medium w-24", !isEditable && "sm:pr-6")}>{t("Totale netto")}</th>}
+                      {!senzaPrezzi && <th className={cn("text-right p-2 font-medium w-24", !isEditable && "sm:pr-4")}>{t("Totale netto")}</th>}
                       {isEditable && <th className="p-2" aria-label={t("Stato prezzo e azioni")}></th>}
 
                     </tr></thead>
@@ -713,6 +710,7 @@ function ContenutoPurchaseOrderDetail() {
                       {articoliVisibili.map((item) => (
                         <PurchaseOrderItemRow
                           senzaPrezzi={senzaPrezzi}
+                          conSconti={conSconti}
                           // La quantita' ricevuta cambia anche da fuori questa
                           // riga (scansione barcode, DDT, passaggio a
                           // "ricevuto"). Includendola nella key la casella
@@ -736,18 +734,18 @@ function ContenutoPurchaseOrderDetail() {
                     </tbody>
                     {!senzaPrezzi && <tfoot aria-label={t("Totali intero ordine")}>
                       <tr className="border-t bg-muted/30">
-                        <td colSpan={mostraRicezione ? 8 : 6} className="p-2 pl-4 text-right font-medium">{soloResidui ? t("Imponibile intero ordine:") : t("Imponibile:")}</td>
-                        <td className={cn("p-2 text-right font-medium", !isEditable && "sm:pr-6")}>{importiInAttesa ? t("Da confermare") : fmtEur(totaliRighe.imponibile)}</td>
+                        <td colSpan={colonnePrimaDelTotale} className="p-2 pl-4 text-right font-medium">{soloResidui ? t("Imponibile intero ordine:") : t("Imponibile:")}</td>
+                        <td className={cn("p-2 text-right font-medium", !isEditable && "sm:pr-4")}>{importiInAttesa ? t("Da confermare") : fmtEur(totaliRighe.imponibile)}</td>
                         {isEditable && <td></td>}
                       </tr>
                       <tr className="bg-muted/30">
-                        <td colSpan={mostraRicezione ? 8 : 6} className="p-2 pl-4 text-right text-muted-foreground">{t("IVA:")}</td>
-                        <td className={cn("p-2 text-right text-muted-foreground", !isEditable && "sm:pr-6")}>{documentoInvio.inversioneContabile ? t("Inversione contabile") : importiInAttesa ? t("Da confermare") : fmtEur(totaliRighe.iva)}</td>
+                        <td colSpan={colonnePrimaDelTotale} className="p-2 pl-4 text-right text-muted-foreground">{t("IVA:")}</td>
+                        <td className={cn("p-2 text-right text-muted-foreground", !isEditable && "sm:pr-4")}>{documentoInvio.inversioneContabile ? t("Inversione contabile") : importiInAttesa ? t("Da confermare") : fmtEur(totaliRighe.iva)}</td>
                         {isEditable && <td></td>}
                       </tr>
                       <tr className="bg-muted/30 border-t">
-                        <td colSpan={mostraRicezione ? 8 : 6} className="p-2 pl-4 text-right font-bold">{totaliRighe.daConfermare ? t("Totale parziale:") : t("Totale:")}</td>
-                        <td className={cn("p-2 text-right font-bold", !isEditable && "sm:pr-6")}>{importiInAttesa ? t("Da confermare") : fmtEur(totaliRighe.totale)}</td>
+                        <td colSpan={colonnePrimaDelTotale} className="p-2 pl-4 text-right font-bold">{totaliRighe.daConfermare ? t("Totale parziale:") : t("Totale:")}</td>
+                        <td className={cn("p-2 text-right font-bold", !isEditable && "sm:pr-4")}>{importiInAttesa ? t("Da confermare") : fmtEur(totaliRighe.totale)}</td>
                         {isEditable && <td></td>}
                       </tr>
                     </tfoot>}
@@ -757,7 +755,9 @@ function ContenutoPurchaseOrderDetail() {
               )}
             </div>
           </QuoteCard>
+        </div>
 
+        <div className="min-w-0 space-y-3">
       {arrivoOpen && arrivoPossibile && (
         <Suspense fallback={null}>
           <OdaArrivoMerceSheet
@@ -781,7 +781,7 @@ function ContenutoPurchaseOrderDetail() {
         </div>
 
         {/* Right: Preview / Info */}
-        <div className="min-w-0 space-y-3 xl:row-span-2">
+        <div className={cn("min-w-0 space-y-3", isEditable ? "xl:row-span-2" : "xl:col-start-2 xl:row-span-3 xl:row-start-1")}>
           <OdaFornitoreCard key={order.supplier_id} supplier={supplier} canEdit={isEditable} />
 
           <QuoteCard title={t("Info ordine")} icon={<CalendarClock className="h-4 w-4" />}>

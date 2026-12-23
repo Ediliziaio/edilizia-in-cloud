@@ -216,7 +216,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
             <col key={i} style={{ width: `${width}%` }} className={i >= 1 && i <= 3 ? "max-sm:hidden" : undefined} />
           ))}
         </colgroup>
-        <thead className="h-12 bg-slate-50 text-[11px] text-slate-600">
+        <thead className="h-9 bg-slate-50 text-[11px] text-slate-600">
           <tr>
             {[
               tTesto("Ordine / articolo"),
@@ -471,7 +471,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 <TabsContent value="righe" className="m-0 px-4 pb-4 sm:px-5">
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
-                      <thead className="h-12 bg-slate-50 text-xs">
+                      <thead className="h-9 bg-slate-50 text-xs">
                         <tr>
                           <th className="p-3 text-left">{tTesto("Articolo")}</th>
                           <th className="p-3 text-right">{tTesto("Quantità")}</th>
