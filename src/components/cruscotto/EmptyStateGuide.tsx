@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { Card } from "@/components/ui/card";
+import { Pannello } from "@/components/dashboard/PezziCruscotti";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { PackagePlus, UserPlus, Receipt, BarChart3 } from "lucide-react";
@@ -46,32 +46,26 @@ export const EmptyStateGuide = memo(function EmptyStateGuide(props: Props) {
   const visible = GUIDES.filter(g => g.check(props));
   if (visible.length === 0) return null;
 
+  // Un elenco solo, un solo bottone pieno: il primo passo.
   return (
-    <Card className="p-5 border-dashed border-2 border-muted-foreground/20">
-      <div className="flex items-center gap-2 mb-3">
-        <BarChart3 className="h-5 w-5 text-primary" />
-        <h3 className="text-sm font-semibold">{t("Il cruscotto si popola con i tuoi dati")}</h3>
-      </div>
-      <p className="text-xs text-muted-foreground mb-4">
-        {t("Inizia inserendo ordini, contatti e costi — i KPI si aggiorneranno automaticamente.")}
-      </p>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {visible.map(g => {
+    <Pannello icona={BarChart3} titolo={t("Il cruscotto si popola con i tuoi dati")}>
+      <ul className="divide-y divide-border/60">
+        {visible.map((g, i) => {
           const Icon = g.icon;
           return (
-            <div key={g.key} className="flex flex-col items-start gap-2 p-3 rounded-lg bg-muted/50">
-              <Icon className="h-5 w-5 text-primary" />
-              <div>
-                <div className="text-sm font-medium">{t(g.title)}</div>
-                <div className="text-xs text-muted-foreground mt-0.5">{t(g.desc)}</div>
+            <li key={g.key} className="flex flex-wrap items-center gap-3 py-3 first:pt-1 last:pb-1">
+              <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1 basis-60">
+                <div className="text-sm font-semibold">{t(g.title)}</div>
+                <div className="text-xs text-muted-foreground max-sm:hidden">{t(g.desc)}</div>
               </div>
-              <Button asChild size="sm" variant="outline" className="mt-auto">
+              <Button asChild size="sm" variant={i === 0 ? "default" : "outline"}>
                 <Link to={g.link}>{t(g.cta)}</Link>
               </Button>
-            </div>
+            </li>
           );
         })}
-      </div>
-    </Card>
+      </ul>
+    </Pannello>
   );
 });

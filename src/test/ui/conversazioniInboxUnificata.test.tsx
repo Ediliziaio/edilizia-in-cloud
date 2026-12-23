@@ -15,7 +15,7 @@ vi.mock('@/hooks/useConversazioni',()=>({
 }));
 vi.mock('@/pages/azienda/conversazioni/ConversazioneComposer',()=>({default:()=> <textarea aria-label="Scrivi in basso"/>}));
 vi.mock('@/pages/azienda/conversazioni/ContactDetailPanel',()=>({default:()=> <aside>Dettagli cliente</aside>}));
-vi.mock('@/components/whatsapp-locale/CompanyWhatsappLocaleInbox',()=>({default:({initialChat}:{initialChat:string})=> <div data-chat={initialChat}>Storico WhatsApp Locale</div>}));
+vi.mock('@/components/whatsapp-locale/CompanyWhatsappLocaleInbox',()=>({default:({initialChat}:{initialChat:string})=> <div data-chat={initialChat}>Storico WhatsApp QR Code</div>}));
 vi.mock('@/components/conversazioni/PartnerDetailPanel',()=>({PartnerDetailPanel:()=> <aside>Dettagli fornitore</aside>}));
 vi.mock('@/components/conversazioni/ConversazioniAziendali',()=>({ConversazioniAziendali:({iniziale}:{iniziale:{nome:string}})=><section aria-label="Storico fornitore">{iniziale.nome}<textarea aria-label="Risposta fornitore"/></section>}));
 import ConversazioniInbox from '@/pages/azienda/conversazioni/ConversazioniInbox';
@@ -27,10 +27,10 @@ describe('inbox unica con esperienza della chat originale',()=>{
  it('apre direttamente la linea locale corretta dall’elenco generale',async()=>{
    mocks.localEnabled=true;mount();
    const row=await screen.findByRole('button',{name:/Risposta dal telefono/},{timeout:10000});
-   expect(row).toHaveTextContent('WhatsApp Locale +39000000000');
+   expect(row).toHaveTextContent('WhatsApp QR Code +39000000000');
    expect(row).toHaveTextContent('Tu: Risposta dal telefono');
    fireEvent.click(row);
-   expect(screen.getByText('Storico WhatsApp Locale')).toHaveAttribute('data-chat','line1|393333333333@c.us');
+   expect(screen.getByText('Storico WhatsApp QR Code')).toHaveAttribute('data-chat','line1|393333333333@c.us');
  });
  it('mostra tutti i filtri nella vista principale e conserva il composer sotto lo storico',async()=>{mount();for(const name of ['Tutte','Aperte','Mie','Chiuse','Filtra Instagram','Filtra Messenger'])expect(screen.getByRole('button',{name})).toBeVisible();fireEvent.click(screen.getByRole('button',{name:/Cliente Demo/}));expect(await screen.findByLabelText('Scrivi in basso')).toBeVisible();expect(await screen.findByText('Preventivo spedito dal sistema')).toBeVisible();});
  it('trova un allegato e un messaggio precedenti alle ultime trenta righe e apre il messaggio dalla raccolta',async()=>{
@@ -55,8 +55,8 @@ it('mostra Non lette per prima e mantiene la scelta WhatsApp nella sua icona',as
  expect(screen.queryByRole('combobox',{name:'Canale o numero collegato'})).toBeNull();
  fireEvent.keyDown(screen.getByRole('button',{name:'Filtra WhatsApp'}),{key:'ArrowDown'});
  expect(await screen.findByRole('menuitem',{name:'WhatsApp Meta'})).toBeVisible();
- fireEvent.click(screen.getByRole('menuitem',{name:'WhatsApp Locale aziendale'}));
- expect(await screen.findByText('Storico WhatsApp Locale')).toBeVisible();
+ fireEvent.click(screen.getByRole('menuitem',{name:'WhatsApp QR Code aziendale'}));
+ expect(await screen.findByText('Storico WhatsApp QR Code')).toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:'Conversazioni'}));
  expect(await screen.findByRole('button',{name:/Cliente Demo/})).toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:/^Non lette/}));

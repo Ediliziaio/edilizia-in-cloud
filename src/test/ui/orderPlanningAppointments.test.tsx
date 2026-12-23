@@ -1,7 +1,8 @@
-import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {LinkedAppointments} from "@/components/appointments/LinkedAppointments";
+import {AvvisoCommessa, VoceAvviso} from "@/components/orders/AvvisoCommessa";
 const m = vi.hoisted(() => ({from: vi.fn(), queryError: false, denied: false, update: vi.fn(), error: vi.fn(), eq: vi.fn(), preset: vi.fn(), rows: [] as object[]}));
 vi.mock("@/contexts/AuthContext", () => ({useAuth: () => ({effectiveCompany: {id: "company"}})}));
 vi.mock("@/integrations/supabase/client", () => ({supabase: {from: m.from}}));
@@ -25,6 +26,27 @@ describe("Agenda della commessa", () => {
     draw(); await screen.findByRole("button", {name: appointment.title});
     expect(m.eq).toHaveBeenCalledWith("company_id", "company"); expect(m.eq).toHaveBeenCalledWith("order_id", "order");
     expect(screen.getByText("Verifica cantiere")).toBeInTheDocument(); expect(screen.getByText("09:00–10:00")).toBeInTheDocument();
+  });
+  it("avvisi, appuntamenti e controllo finale stanno in un solo elenco «Da fare», in quest'ordine", async () => {
+    const apri = vi.fn();
+    render(<QueryClientProvider client={new QueryClient()}><LinkedAppointments orderId="order"
+      prima={<AvvisoCommessa nome="Da controllare"><VoceAvviso icona={null} titolo="5 articoli da ordinare" dettaglio="Pannello isolante" azione="Verifica materiali" onAzione={apri} /></AvvisoCommessa>}
+      dopo={<p>Prima di partire</p>} /></QueryClientProvider>);
+    const daFare = screen.getByRole("region", {name: "Da fare"});
+    await within(daFare).findByRole("button", {name: appointment.title});
+    const testo = daFare.textContent ?? "";
+    expect(testo.indexOf("5 articoli da ordinare")).toBeLessThan(testo.indexOf(appointment.title));
+    expect(testo.indexOf(appointment.title)).toBeLessThan(testo.indexOf("Prima di partire"));
+    fireEvent.click(within(daFare).getByRole("button", {name: "Verifica materiali"}));
+    expect(apri).toHaveBeenCalledOnce();
+  });
+  it("dal riquadro si crea anche un'attività, solo quando la pagina lo permette", async () => {
+    const nuova = vi.fn(), client = new QueryClient();
+    const {rerender} = render(<QueryClientProvider client={client}><LinkedAppointments orderId="order" onNuovaAttivita={nuova} /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", {name: "Nuova attività"})); expect(nuova).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", {name: "Nuovo appuntamento"})).toBeInTheDocument();
+    rerender(<QueryClientProvider client={client}><LinkedAppointments orderId="order" /></QueryClientProvider>);
+    expect(screen.queryByRole("button", {name: "Nuova attività"})).toBeNull();
   });
   it("non mostra un falso elenco vuoto quando la lettura fallisce", async () => {
     m.rows = []; m.queryError = true; draw();

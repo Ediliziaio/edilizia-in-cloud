@@ -41,6 +41,7 @@ import {
   filterAndSortOpportunities,
   filtriPerServer, cambiaStatoFiltro, statiPreferiti,
   normalizeOpportunityUrlState,
+  strisciaDallIndirizzo,
   resolveOpportunityPipelineId,
   sanitizeOpportunitySearchTerm,
 } from "@/lib/marketingOpportunities";
@@ -218,7 +219,7 @@ function MarketingOpportunitiesContent() {
 
   // Clean up drill-down URL params once filters are seeded (keep URL tidy)
   useEffect(() => {
-    const keysToStrip = ["status", "assigned_to", "source", "opportunity_id", "apri", "nuova_contatto"];
+    const keysToStrip = ["status", "assigned_to", "source", "opportunity_id", "apri", "nuova_contatto", "ferme"];
     if (keysToStrip.some((k) => searchParamsRaw.has(k))) {
       const next = new URLSearchParams(searchParamsRaw);
       keysToStrip.forEach((k) => next.delete(k));
@@ -399,7 +400,7 @@ function MarketingOpportunitiesContent() {
   useImportaDaUrl(!permissions.isLoading && !!companyId && pipelinePronta, canCreateOpportunities && stages.length > 0, apriImportazione);
   // Filtro azionabile della strip: "Da fare" (prossime azioni scadute) o
   // "In stallo" (ferme oltre la soglia della fase). Un click sul KPI.
-  const [filtroStrip, setFiltroStrip] = useState<FiltroStrip>(null);
+  const [filtroStrip, setFiltroStrip] = useState<FiltroStrip>(() => strisciaDallIndirizzo(searchParamsRaw));
 
   // Filtri, ricerca, «I miei deal» e striscia nella forma del database: li
   // applica lui, su tutte le opportunità della pipeline.

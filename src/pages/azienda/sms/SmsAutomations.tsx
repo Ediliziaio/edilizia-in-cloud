@@ -80,7 +80,7 @@ export function SmsAutomations() {
             </div>
           ) : automations.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
-              <Zap className="h-10 w-10 opacity-30" />
+              <Zap aria-hidden="true" className="eic-icona-vuoto" />
               <p className="text-sm text-center max-w-xs">
                 {t("Nessuna automazione configurata. Crea la prima regola per inviare SMS in automatico sugli eventi della tua azienda.")}
               </p>

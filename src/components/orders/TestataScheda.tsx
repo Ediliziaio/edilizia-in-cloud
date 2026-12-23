@@ -8,11 +8,12 @@
  * - `azioni`: comandi secondari (outline, h-8) — usare BOTTONE_SECONDARIO.
  * - `altre`: voci del menu «⋯» (esportazioni, stampe, importazioni, impostazioni).
  * - `nuovo`: l'unica azione in evidenza, sempre arancio sfumato.
- * Da telefono e tablet le pillole della sezione dicono già il nome: il titolo resta per i lettori
- * di schermo. Le schede che mettono «+»/«⋯» nelle pillole (useSlotAzioniSezione) nascondono qui i
+ * Da telefono le pillole della sezione dicono già il nome: il titolo resta per i lettori di schermo
+ * (anche da tablet, dove accanto c'è il selettore delle sezioni). Le schede che mettono «+»/«⋯» nelle pillole (useSlotAzioniSezione) nascondono qui i
  * propri comandi sotto i 1024px con `className` sui bottoni o passando `azioni` già filtrate.
  */
-import { Fragment, isValidElement, type ElementType, type ReactNode } from "react";
+import { createContext, Fragment, isValidElement, useContext, useMemo, useState, type ElementType, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,8 +46,39 @@ export interface VoceAltre {
 type DatiNuovo = { etichetta: string; onClick: () => void; disabled?: boolean; title?: string };
 const sonoDatiNuovo = (n: unknown): n is DatiNuovo => typeof n === "object" && n !== null && !isValidElement(n) && "etichetta" in n;
 
-export function TestataScheda({ titolo, azioni, altre, nuovo, className, comandiNellePillole }: {
+/** Posto dei comandi quando la testata la disegna già la pagina sopra (`TestataConSezioni`). */
+const PostoComandi = createContext<{ nodo: HTMLElement | null } | null>(null);
+
+/** Icona e titolo, alla stessa altezza e nello stesso punto in tutte le schede (23/12/2026). Colore e misura
+ *  dell'icona li dà `.testata-pagina` in area-azienda.css, come in Commesse. */
+function TitoloScheda({ titolo, icona: Icona, soloComputer }: { titolo: ReactNode; icona?: ElementType; soloComputer?: boolean }) {
+  return <>
+    {Icona && <div aria-hidden="true" className={cn("hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber text-white lg:flex", soloComputer && "icona-solo-computer")}><Icona className="h-4 w-4" /></div>}
+    <h1 className={cn("min-w-0 text-xl font-bold leading-tight tracking-tight text-slate-900", soloComputer ? "max-lg:sr-only" : "max-sm:sr-only")}>{titolo}</h1>
+  </>;
+}
+
+/**
+ * Una scheda divisa in sezioni (Rapportini: Rapportini | Rendiconti | Giornale): titolo e selettore stanno qui e
+ * non si muovono; la sezione aperta disegna come sempre la sua `TestataScheda`, che mette solo i comandi a destra.
+ */
+export function TestataConSezioni({ titolo, icona, sezioni, children }: { titolo: ReactNode; icona?: ElementType; sezioni?: ReactNode; children: ReactNode }) {
+  const [nodo, setNodo] = useState<HTMLElement | null>(null);
+  const posto = useMemo(() => ({ nodo }), [nodo]);
+  return <>
+    <div className="testata-pagina flex flex-wrap items-center gap-x-2.5 gap-y-2">
+      <TitoloScheda titolo={titolo} icona={icona} soloComputer />
+      {sezioni}
+      <div ref={setNodo} className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 empty:hidden max-sm:ml-0 max-sm:w-full max-sm:justify-start" />
+    </div>
+    <PostoComandi.Provider value={posto}>{children}</PostoComandi.Provider>
+  </>;
+}
+
+export function TestataScheda({ titolo, icona, azioni, altre, nuovo, className, comandiNellePillole }: {
   titolo: ReactNode;
+  /** L'icona della scheda, la stessa della barra in alto. */
+  icona?: ElementType;
   azioni?: ReactNode;
   altre?: VoceAltre[];
   /** L'azione in evidenza: i dati per il bottone standard, oppure un bottone già fatto (con BOTTONE_NUOVO)
@@ -57,11 +89,10 @@ export function TestataScheda({ titolo, azioni, altre, nuovo, className, comandi
   comandiNellePillole?: boolean;
 }) {
   const t = useT();
+  const ospite = useContext(PostoComandi);
   const voci = (altre ?? []).filter(Boolean);
-  return (
-    <div className={cn("testata-pagina flex flex-wrap items-center justify-between gap-x-4 gap-y-2", className)}>
-      <h1 className="min-w-0 text-xl font-bold leading-tight tracking-tight text-slate-900 max-lg:sr-only">{titolo}</h1>
-      <div className={cn("flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 max-sm:w-full max-sm:justify-start", comandiNellePillole && "max-lg:hidden")}>
+  const comandi = (
+    <>
         {azioni}
         {voci.length > 0 && (
           <DropdownMenu>
@@ -92,6 +123,14 @@ export function TestataScheda({ titolo, azioni, altre, nuovo, className, comandi
             <Plus className="h-3.5 w-3.5" />{nuovo.etichetta}
           </Button>
         ) : (nuovo as ReactNode)}
+    </>
+  );
+  if (ospite) return ospite.nodo ? createPortal(comandi, ospite.nodo) : null;
+  return (
+    <div className={cn("testata-pagina flex flex-wrap items-center justify-between gap-x-4 gap-y-2", className)}>
+      {icona ? <div className="flex min-w-0 items-center gap-2.5"><TitoloScheda titolo={titolo} icona={icona} /></div> : <TitoloScheda titolo={titolo} />}
+      <div className={cn("flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 max-sm:w-full max-sm:justify-start", comandiNellePillole && "max-lg:hidden")}>
+        {comandi}
       </div>
     </div>
   );

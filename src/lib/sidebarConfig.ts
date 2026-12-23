@@ -49,6 +49,7 @@ import {
   LayoutPanelTop,
   BookOpenCheck,
 } from "lucide-react";
+import { WhatsAppSegno } from "@/components/integrations/brand-logos";
 import type { LucideIcon } from "lucide-react";
 import type { ModuleKey } from "@/hooks/useSubscriptionLimits";
 import { gareMacroArea } from "@/modules/gare-appalti/navigation";
@@ -291,8 +292,8 @@ export const macroAreas: MacroArea[] = [
       { title: "Email Marketing", url: "/azienda/marketing/email", icon: Mail, permissionKey: "canViewMarketingEmail", featureKey: "email_marketing", groupLabel: "Comunicazione" },
       // MP-CLN 2026-05-25: unificato in un solo hub /sms con tab Campagne/Singolo/Automazioni.
       { title: "SMS", url: "/azienda/sms", icon: MessageSquare, permissionKey: "canViewSmsMarketing", featureKey: "sms_marketing" },
-      { title: "WhatsApp", url: "/azienda/whatsapp", icon: MessageCircle, permissionKey: "canViewMarketingWhatsapp", featureKey: "whatsapp" },
-      { title: "WhatsApp Locale", url: "/azienda/whatsapp-locale", icon: MessageCircle, permissionKey: "canViewMarketingWhatsapp" },
+      { title: "WhatsApp", url: "/azienda/whatsapp", icon: WhatsAppSegno, permissionKey: "canViewMarketingWhatsapp", featureKey: "whatsapp" },
+      { title: "WhatsApp QR Code", url: "/azienda/whatsapp-locale", icon: WhatsAppSegno, permissionKey: "canViewMarketingWhatsapp" },
       { title: "Centralino", url: "/azienda/centralino", icon: PhoneCall, permissionKey: "canViewMarketingAiAgent", featureKey: "ai_agents" },
       // ─── Altri tool AI ───
       { title: "Agenti AI", url: "/azienda/agenti-ai", icon: Bot, permissionKey: "canViewMarketingAiAgent", featureKey: "ai_agents", groupLabel: "Altri tool AI" },
@@ -349,8 +350,8 @@ export const marketingNavItems: NavItem[] = [
 
   { title: "Email Marketing", url: "/azienda/marketing/email", icon: Mail, permissionKey: "canViewMarketingEmail", category: "marketing", subcategory: "mkt_comunicazione" },
   { title: "SMS", url: "/azienda/sms", icon: MessageSquare, permissionKey: "canViewSmsMarketing", category: "marketing", subcategory: "mkt_comunicazione" },
-  { title: "WhatsApp", url: "/azienda/whatsapp", icon: MessageCircle, permissionKey: "canViewMarketingWhatsapp", category: "marketing", subcategory: "mkt_comunicazione" },
-  { title: "WhatsApp Locale", url: "/azienda/whatsapp-locale", icon: MessageCircle, permissionKey: "canViewMarketingWhatsapp", category: "marketing", subcategory: "mkt_comunicazione" },
+  { title: "WhatsApp", url: "/azienda/whatsapp", icon: WhatsAppSegno, permissionKey: "canViewMarketingWhatsapp", category: "marketing", subcategory: "mkt_comunicazione" },
+  { title: "WhatsApp QR Code", url: "/azienda/whatsapp-locale", icon: WhatsAppSegno, permissionKey: "canViewMarketingWhatsapp", category: "marketing", subcategory: "mkt_comunicazione" },
   { title: "Centralino", url: "/azienda/centralino", icon: PhoneCall, permissionKey: "canViewMarketingAiAgent", category: "marketing", subcategory: "mkt_comunicazione" },
   { title: "Automazioni", url: "/azienda/automazioni?tab=marketing", icon: Zap, permissionKey: "canViewMarketingAutomations", category: "marketing", subcategory: "mkt_automation" },
   { title: "Agenti AI", url: "/azienda/agenti-ai?tipo=custom", icon: Bot, permissionKey: "canViewMarketingAiAgent", category: "marketing", subcategory: "mkt_automation" },

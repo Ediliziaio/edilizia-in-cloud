@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 /** WhatsApp sends text with its own markup, never HTML from a rich-text editor. */
 export function CompanyWhatsappEditor({ text, onTextChange, file, onFileChange, onSend, busy, disabled,
-  label = "Messaggio", sendLabel = "Invia con WhatsApp Locale", documentAction, compact=false, onRecording,
+  label = "Messaggio", sendLabel = "Invia con WhatsApp QR Code", documentAction, compact=false, onRecording,
 }: {
   text: string; onTextChange: (text: string) => void; file: File | null;
   onFileChange: (file: File | null) => void; onSend: () => void;

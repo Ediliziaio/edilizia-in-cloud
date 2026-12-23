@@ -20,7 +20,7 @@ export function OrdersAnnualScope({year,annualCount,previousCount,selected,onCha
 const money = (amount: number) => amount.toLocaleString(intlCampo(), {style:"currency",currency:"EUR",maximumFractionDigits:0});
 export function OrdersCarryoverSummary({previous,reasons,showAmounts}: {previous:Economics;reasons:{work:number;support:number;payment:number};showAmounts:boolean}) {
   const t = useT();
-  return <div className="mt-2 rounded-lg border-t border-slate-200 dark:border-white/15 bg-slate-50/70 dark:bg-white/5 px-2 py-1.5 text-muted-foreground">
+  return <div className="riquadro-riepilogo mt-2 text-muted-foreground">
     <details className="min-w-0 flex-1">
     <summary className="grid cursor-pointer grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1 rounded text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
       <span><span className="font-semibold">{t("Pregresso da gestire · {n} commesse", { n: previous.count })}</span><span className="ml-2 text-[11px] text-muted-foreground underline underline-offset-2">{t("Dettagli")}</span></span>

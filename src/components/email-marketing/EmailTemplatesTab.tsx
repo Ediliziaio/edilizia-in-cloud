@@ -20,7 +20,10 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-export function EmailTemplatesTab() {
+export function EmailTemplatesTab({ inSecondoPiano = false }: {
+  /** C'è già un'azione più importante nella pagina: «Nuovo modello» diventa un bottone chiaro. */
+  inSecondoPiano?: boolean;
+}) {
   const tr = useT();
   const { effectiveCompany: company, user } = useAuth();
   const qc = useQueryClient();
@@ -173,7 +176,7 @@ export function EmailTemplatesTab() {
           <Button variant="outline" size="sm" onClick={() => setFolderDialogOpen(true)}>
             <FolderPlus className="mr-1 h-4 w-4" /> <span className="hidden sm:inline">{tr("Crea cartella")}</span>
           </Button>
-          <Button size="sm" onClick={nuovoModello}>
+          <Button size="sm" variant={inSecondoPiano ? "outline" : "default"} onClick={nuovoModello}>
             <Plus className="mr-1 h-4 w-4" /> {tr("Nuovo modello")}
           </Button>
         </div>
@@ -215,7 +218,7 @@ export function EmailTemplatesTab() {
       ) : templates.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-            <FileText className="h-9 w-9 text-muted-foreground" />
+            <FileText aria-hidden="true" className="eic-icona-vuoto" />
             {cercando ? (
               <>
                 <p className="font-medium text-foreground">{tr("Nessun modello con questa ricerca")}</p>
@@ -225,7 +228,7 @@ export function EmailTemplatesTab() {
               <p className="font-medium text-foreground">{tr("Questa cartella è vuota")}</p>
             ) : (
               <>
-                <p className="font-medium text-foreground">{tr("Ancora nessun modello")}</p>
+                <p className="text-lg font-bold text-[color:var(--blu)]">{tr("Ancora nessun modello")}</p>
                 <p className="max-w-md text-sm text-muted-foreground">
                   {tr("Un modello è un'email pronta da riusare: la scrivi una volta e la usi per tutte le campagne.")}
                 </p>
@@ -238,7 +241,7 @@ export function EmailTemplatesTab() {
         </Card>
       ) : (
         <>
-          <Table>
+          <Table wrapperClassName="rounded-xl border bg-card">
             <TableHeader>
               <TableRow>
                 <TableHead>{tr("Titolo")}</TableHead>

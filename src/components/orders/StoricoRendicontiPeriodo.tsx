@@ -5,14 +5,15 @@
  * Pensato per centinaia di righe: ricerca, stato a pastiglie coi conteggi, colonne ordinabili, pagine.
  * Un clic apre il rendiconto nel pannello laterale (stampa, invio, fattura).
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
-import { NumeriBarra, BARRA_VISTA, CERCA_VISTA } from "@/components/orders/NumeriBarra";
+import { RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { CorniceRendiconti } from "@/components/orders/CorniceRendiconti";
 import { PannelloRendicontoPeriodo, type BersaglioPannello } from "@/components/orders/PannelloRendicontoPeriodo";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -73,7 +74,7 @@ type Colonna = "numero" | "committente" | "periodo" | "totale";
 const STATI = ["bozza", "inviato", "approvato", "fatturato"] as const;
 const PAGINA = 50;
 
-export default function StoricoRendicontiPeriodo() {
+export default function StoricoRendicontiPeriodo({ viste }: { viste?: ReactNode }) {
   const tr = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -137,7 +138,7 @@ export default function StoricoRendicontiPeriodo() {
       {tr("I rendiconti hanno i prezzi: per vederli serve il permesso «Venduto e importi». Chiedilo al titolare.")}
     </p>;
   }
-  if (lettura.isLoading) return <Skeleton className="h-48 w-full rounded-xl" />;
+  if (lettura.isLoading) return <CorniceRendiconti viste={viste}><Skeleton className="h-48 w-full rounded-xl" /></CorniceRendiconti>;
   if (lettura.isError) {
     return <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
       {messaggioErrore(lettura.error, tr("Elenco non caricato"))}
@@ -166,28 +167,28 @@ export default function StoricoRendicontiPeriodo() {
   const apri = (r: VoceStorico) => r.committente_id && setPannello({ committenteId: r.committente_id, committente: r.committente, orderId: r.order_id, commessa: r.commessa, salId: r.id });
 
   return (
-    <div className="space-y-2">
-      <div className={BARRA_VISTA}>
-        <div className={CERCA_VISTA}>
+    <CorniceRendiconti viste={viste}
+      numeri={[
+        { etichetta: tr("Rendiconti"), valore: visibili.length },
+        { etichetta: tr("Totale"), valore: formatCurrency(totale) },
+        daFatturare > 0 && { etichetta: tr("Da fatturare"), valore: formatCurrency(daFatturare), tono: "ambra" },
+      ]}
+      filtri={<>
+        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={tr("Cerca numero, committente, commessa")} aria-label={tr("Cerca numero, committente, commessa")} className="h-8 pl-8 pr-7 text-xs" />
           {cerca && <button type="button" aria-label={tr("Cancella")} onClick={() => setCerca("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>}
         </div>
-        <OfficeSelect label={tr("Committente")} value={committente} onValueChange={setCommittente} options={opzioniCommittenti} className="h-8 w-52 text-xs max-sm:flex-1" />
+        <OfficeSelect label={tr("Committente")} value={committente} onValueChange={setCommittente} options={opzioniCommittenti} className="h-8 w-44 text-xs max-sm:flex-1" />
         <OfficeSelect label={tr("Anno")} value={anno} onValueChange={setAnno}
           options={[{ value: "", label: tr("Tutti gli anni") }, ...anni.map((a) => ({ value: a, label: a }))]} className="h-8 w-28 text-xs" />
         {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => { setCerca(""); setCommittente(""); setAnno(""); setStato(""); }}><X className="mr-1 h-3.5 w-3.5" />{tr("Togli i filtri")}</Button>}
-        <NumeriBarra numeri={[
-          { etichetta: tr("Rendiconti"), valore: visibili.length },
-          { etichetta: tr("Totale"), valore: formatCurrency(totale) },
-          daFatturare > 0 && { etichetta: tr("Da fatturare"), valore: formatCurrency(daFatturare), tono: "ambra" },
-        ]} />
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
+      </>}
+      sotto={<div className="flex flex-wrap items-center gap-1.5 pt-2">
         {pastiglia("", tr("Tutti"), base.length)}
         {pastiglia("aperti", tr("Da fatturare"), base.filter((r) => r.stato !== "fatturato").length)}
         {STATI.map((s) => pastiglia(s, tr(STATI_SAL[s].etichetta), conteggi.get(s) ?? 0))}
-      </div>
+      </div>}>
 
       {visibili.length === 0 ? (
         <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
@@ -245,6 +246,6 @@ export default function StoricoRendicontiPeriodo() {
       )}
 
       <PannelloRendicontoPeriodo bersaglio={pannello} onClose={() => setPannello(null)} />
-    </div>
+    </CorniceRendiconti>
   );
 }

@@ -67,7 +67,7 @@ export function CampaignStatsCards({ stats }: CampaignStatsCardsProps) {
               <span className="text-sm text-muted-foreground">{c.label}</span>
             </div>
             <div className="flex items-baseline gap-2">
-              <p className={cn("text-2xl font-bold tabular-nums", c.warn && c.count > 0 ? "text-red-700" : "text-foreground")}>
+              <p className={cn("text-2xl font-bold tabular-nums", c.warn && c.count > 0 ? "text-red-700" : "text-[color:var(--blu)]")}>
                 {c.rate.toFixed(2)}%
               </p>
               <span className="text-sm text-muted-foreground tabular-nums">

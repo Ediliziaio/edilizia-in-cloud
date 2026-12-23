@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { CheckCircle2, ClipboardList, Clock, Loader2, XCircle } from "lucide-react";
+import { AvvisoCommessa, VoceAvviso } from "@/components/orders/AvvisoCommessa";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -221,12 +222,8 @@ export function DaApprovareAvviso({ orderId, onOpen }: { orderId: string; onOpen
     c > 0 && t(c === 1 ? "{n} timbratura dimenticata" : "{n} timbrature dimenticate", { n: c }),
   ].filter(Boolean).join(" · ");
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center" aria-label={t("Da approvare dal cantiere")}>
-      <div className="min-w-0 flex-1">
-        <h3 className="text-sm font-semibold text-amber-950">{t("Il cantiere aspetta l’ufficio")}</h3>
-        <p className="mt-1 text-sm text-amber-900">{parti}</p>
-      </div>
-      <Button variant="outline" className="min-h-11 shrink-0 border-amber-300 font-semibold" onClick={onOpen}>{t("Approva")}</Button>
-    </section>
+    <AvvisoCommessa nome={t("Il cantiere aspetta l’ufficio")}>
+      <VoceAvviso icona={<ClipboardList className="h-4 w-4" />} titolo={parti} dettaglio={t("Il cantiere aspetta l’ufficio")} azione={t("Approva")} onAzione={onOpen} />
+    </AvvisoCommessa>
   );
 }

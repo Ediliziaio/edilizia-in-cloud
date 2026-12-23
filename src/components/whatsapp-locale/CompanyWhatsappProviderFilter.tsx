@@ -14,7 +14,7 @@ export function CompanyWhatsappProviderFilter({ value, allowLocal, onChange }: {
       <SelectTrigger id={id}><SelectValue/></SelectTrigger><SelectContent>
       <SelectItem value="other">Tutti i canali</SelectItem>
       <SelectItem value="meta">WhatsApp Meta</SelectItem>
-      {allowLocal && <SelectItem value="openwa">WhatsApp Locale aziendale</SelectItem>}
+      {allowLocal && <SelectItem value="openwa">WhatsApp QR Code aziendale</SelectItem>}
       </SelectContent></Select>
     {value === 'meta' && <p className="text-xs text-muted-foreground">
       Il filtro riguarda l’elenco. Per rispondere con Meta, scegli WhatsApp nel composer della conversazione.

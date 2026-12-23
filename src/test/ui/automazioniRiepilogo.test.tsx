@@ -1,10 +1,10 @@
 /**
- * I numeri del motore sotto il titolo di «Flussi di lavoro» (19/09/2026).
+ * I numeri del motore di «Flussi di lavoro» (19/09/2026, riquadri dal 23/12/2026).
  *
  * Tiene fermo:
- *   · una riga di testo al posto dei sei riquadri;
+ *   · quattro riquadri bassi, gli stessi di Centralino e Agenti AI;
  *   · niente «Flussi» e «Attivi»: li danno le pastiglie dell'elenco;
- *   · gli errori in rosso solo quando ci sono;
+ *   · la cifra degli errori si accende solo quando ce ne sono;
  *   · un passo rinviato («skipped», WhatsApp fuori fascia) non è un passaggio
  *     eseguito e non abbassa le riuscite.
  */
@@ -96,34 +96,38 @@ async function monta() {
   }
 }
 
-describe("numeri delle automazioni sotto il titolo", () => {
-  it("una riga sola, senza Flussi e Attivi", async () => {
+const riquadri = () => Array.from(contenitore.querySelectorAll<HTMLElement>(".eic-numero"));
+
+describe("numeri delle automazioni", () => {
+  it("quattro riquadri, senza Flussi e Attivi", async () => {
     await monta();
-    expect(contenitore.querySelectorAll("p")).toHaveLength(1);
-    expect(contenitore.textContent).toBe(
-      "3 iscrizioni in corso · 82 passaggi eseguiti nelle ultime 24 ore · 100% riusciti in 7 giorni · nessun errore nelle ultime 24 ore",
-    );
+    expect(riquadri().map((r) => r.textContent)).toEqual([
+      "3 iscrizioni in corso",
+      "82 passaggi eseguiti nelle ultime 24 ore",
+      "100% riusciti in 7 giorni",
+      "0 errori nelle ultime 24 ore",
+    ]);
+    expect(riquadri().filter((r) => r.dataset.cifra === "urgente")).toHaveLength(0);
     expect(contenitore.textContent).not.toContain("Flussi");
     expect(contenitore.textContent).not.toContain("Attivi");
     // I totali dei flussi non si chiedono più al database.
     expect(tabelleLette).not.toContain("automation_flows");
   });
 
-  it("gli errori delle ultime 24 ore in rosso", async () => {
+  it("la cifra degli errori si accende", async () => {
     erroriUltimoGiorno = 3;
     await monta();
     // 82 riusciti + 3 errori; i 2 rinviati non contano.
-    expect(contenitore.textContent).toContain("85 passaggi eseguiti nelle ultime 24 ore · 97% riusciti in 7 giorni");
-    const errori = Array.from(contenitore.querySelectorAll("span")).find((s) => s.textContent === "3 errori nelle ultime 24 ore");
-    expect(errori).toBeDefined();
-    expect(errori?.className).toContain("text-destructive");
+    expect(contenitore.textContent).toContain("85 passaggi eseguiti nelle ultime 24 ore");
+    expect(contenitore.textContent).toContain("97% riusciti in 7 giorni");
+    expect(riquadri().filter((r) => r.dataset.cifra === "urgente").map((r) => r.textContent)).toEqual(["3 errori nelle ultime 24 ore"]);
   });
 
   it("un errore di lettura non diventa falsamente nessun errore", async () => {
     erroreLettura = true;
     await monta();
     expect(contenitore.textContent).toContain("Statistiche non disponibili");
-    expect(contenitore.textContent).not.toContain("nessun errore");
+    expect(riquadri()).toHaveLength(0);
   });
   it("mostra anche i fallimenti storici irrisolti senza reinviarli", async () => {
     erroriAperti = 2;

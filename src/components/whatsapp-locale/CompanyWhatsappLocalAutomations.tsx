@@ -42,7 +42,7 @@ const triggerValues = [{
   label: "Avvio manuale al contatto scelto",
 }, {
   id: "whatsapp_locale_azienda_ricevuto",
-  label: "Messaggio ricevuto su WhatsApp Locale",
+  label: "Messaggio ricevuto su WhatsApp QR Code",
 }];
 const localEnabled = import.meta.env.DEV &&
   import.meta.env.VITE_COMPANY_OPENWA_LOCAL === "1";
@@ -193,7 +193,7 @@ function Workspace({ companyId }: { companyId: string }) {
         finestra_fine: end,
         allegato_locale: attachment,
       },
-      label: "Invia WhatsApp Locale aziendale",
+      label: "Invia WhatsApp QR Code aziendale",
     }];
     const connections = [{
       id: crypto.randomUUID(),
@@ -210,7 +210,7 @@ function Workspace({ companyId }: { companyId: string }) {
           sessione_locale: session,
           timeout_minuti: 1440,
         },
-        label: "Attendi risposta WhatsApp Locale",
+        label: "Attendi risposta WhatsApp QR Code",
       });
       connections.push({
         id: crypto.randomUUID(),
@@ -283,7 +283,7 @@ function Workspace({ companyId }: { companyId: string }) {
       await client.invalidateQueries({
         queryKey: ["local-wa-automations", companyId],
       });
-      toast.success("Automazione Locale disattivata");
+      toast.success("Automazione QR Code disattivata");
     },
     onError: (e) => toast.error(e.message),
   });
@@ -292,13 +292,13 @@ function Workspace({ companyId }: { companyId: string }) {
       <header>
         <h1 className="text-xl font-semibold">Automazioni WhatsApp</h1>
         <p className="text-sm text-muted-foreground">
-          Meta e WhatsApp Locale usano azioni, numeri ed eventi distinti. I
-          flussi Locale di questa prova vengono salvati ed eseguiti sul Mac.
+          Meta e WhatsApp QR Code usano azioni, numeri ed eventi distinti. I
+          flussi QR Code di questa prova vengono salvati ed eseguiti sul Mac.
         </p>
       </header>
       <Tabs defaultValue="locale">
         <TabsList>
-          <TabsTrigger value="locale">WhatsApp Locale</TabsTrigger>
+          <TabsTrigger value="locale">WhatsApp QR Code</TabsTrigger>
           <TabsTrigger value="meta">Automazioni esistenti · cloud</TabsTrigger>
         </TabsList>
         <TabsContent value="meta">
@@ -329,7 +329,7 @@ function Workspace({ companyId }: { companyId: string }) {
           <div className="grid gap-5 lg:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)]">
             <aside className="space-y-3">
               <Button disabled={!canManage||save.isPending||run.isPending||pause.isPending} onClick={() => edit()}>
-                Nuova automazione Locale
+                Nuova automazione QR Code
               </Button>
               {flows.isError
                 ? (
@@ -349,21 +349,21 @@ function Workspace({ companyId }: { companyId: string }) {
                   >
                     <span className="block font-medium">{f.name}</span>
                     <Badge variant="secondary">
-                      WhatsApp Locale · {f.status}
+                      WhatsApp QR Code · {f.status}
                     </Badge>
                   </button>
                 ))
                 : (
                   <p className="text-sm text-muted-foreground">
-                    Nessuna automazione Locale creata.
+                    Nessuna automazione QR Code creata.
                   </p>
                 )}
             </aside>
             <div className="space-y-4 rounded-lg border p-4">
               <h2 className="font-semibold">
                 {id
-                  ? "Modifica automazione Locale"
-                  : "Nuova automazione Locale"}
+                  ? "Modifica automazione QR Code"
+                  : "Nuova automazione QR Code"}
               </h2>
               <fieldset
                 disabled={!canEdit || save.isPending || pause.isPending}
@@ -398,7 +398,7 @@ function Workspace({ companyId }: { companyId: string }) {
                 </div>
                 <div>
                   <Label htmlFor="local-flow-session">
-                    Numero WhatsApp Locale aziendale
+                    Numero WhatsApp QR Code aziendale
                   </Label>
                   <select
                     id="local-flow-session"
@@ -419,7 +419,7 @@ function Workspace({ companyId }: { companyId: string }) {
                   </select>
                 </div>
                 <p className="text-sm">
-                  Azione: <strong>Invia WhatsApp Locale aziendale</strong>
+                  Azione: <strong>Invia WhatsApp QR Code aziendale</strong>
                 </p>
                 <div>
                   <Label htmlFor="local-flow-message">
@@ -508,7 +508,7 @@ function Workspace({ companyId }: { companyId: string }) {
                     Salva bozza
                   </Button>
                   <Button onClick={() => save.mutate(true)}>
-                    Attiva automazione Locale
+                    Attiva automazione QR Code
                   </Button>
                 </div>
               </fieldset>
@@ -518,7 +518,7 @@ function Workspace({ companyId }: { companyId: string }) {
                   disabled={!canEdit || pause.isPending || save.isPending}
                   onClick={() => pause.mutate()}
                 >
-                  Disattiva automazione Locale
+                  Disattiva automazione QR Code
                 </Button>
               )}
               {dirty && selected && (
@@ -562,7 +562,7 @@ function Workspace({ companyId }: { companyId: string }) {
                     ))}
                   </select>
                   <p className="text-sm text-muted-foreground">
-                    L’avvio invierà messaggi reali dal numero Locale scelto. La
+                    L’avvio invierà messaggi reali dal numero QR Code scelto. La
                     coda verifica consenso, opposizioni, fasce e disponibilità
                     prima di inviare.
                   </p>
@@ -606,7 +606,7 @@ function Workspace({ companyId }: { companyId: string }) {
                     )}
                   <p className="text-sm text-muted-foreground">
                     Un invio in coda non è ancora consegnato. Il flusso prosegue
-                    solo dopo l’esito confermato; una risposta Locale non
+                    solo dopo l’esito confermato; una risposta QR Code non
                     completa attese Meta.
                   </p>
                 </section>

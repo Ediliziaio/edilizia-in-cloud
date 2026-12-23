@@ -69,9 +69,9 @@ describe("margine: una formula e una scala di colori", () => {
     const widget = leggi("src/components/cruscotto/MarginalitaWidget.tsx");
     const dettaglio = leggi("src/components/cruscotto/DrilldownDrawer.tsx");
     // nessun confronto con una soglia (10, 15, 20, 25…): resta solo il segno «+» davanti alla cifra
-    expect(widget).not.toMatch(/(marginePerc|avgPerc|perc)\s*[<>]=?\s*[1-9]/);
+    expect(widget).not.toMatch(/(percento|avgPerc|perc)\s*[<>]=?\s*[1-9]/);
     expect(dettaglio).not.toMatch(/marginPct\s*[<>]=?\s*[1-9]/);
-    expect(widget).toContain("tonoMargine(row.marginePerc)");
+    expect(widget).toContain("tonoMargine(row.percento)");
     expect(dettaglio).toContain("tonoMargine(marginPct)");
   });
 });

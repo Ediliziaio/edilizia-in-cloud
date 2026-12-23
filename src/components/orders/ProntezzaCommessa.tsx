@@ -1,8 +1,9 @@
 import { useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, ChevronDown, RefreshCw } from "lucide-react";
+import { ArrowRight, ChevronDown, ClipboardCheck, RefreshCw } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { TesseraVoce } from "@/components/orders/AvvisoCommessa";
 import { useProntezzaOperativa } from "@/hooks/useProntezzaOperativa";
 import { ProntezzaBadge, ProntezzaDettaglio } from "@/components/operations/ProntezzaOperativa";
 import { Button } from "@/components/ui/button";
@@ -60,10 +61,15 @@ function ProntezzaDisclosure({ companyId, orderId }: { companyId: string; orderI
   const requestedDay = params.get("giorno") ?? "";
   const giorno = giornoOperativoValido(requestedDay) ? requestedDay : oggiRoma();
   const [open, setOpen] = useState(false);
-  return <details open={open} onToggle={event => setOpen(event.currentTarget.open)} aria-label="Prontezza della commessa" className="group/prontezza overflow-hidden rounded-xl border bg-background shadow-sm">
-    <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-4 [&::-webkit-details-marker]:hidden">
-      <span className="min-w-0"><span className="block text-sm font-semibold">Prima di partire</span><span className="mt-1 block text-xs text-muted-foreground">Risorse e impedimenti · <time dateTime={giorno}>{etichettaData(giorno)}</time></span></span>
-      <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary">{open ? "Chiudi" : "Verifica"}<ChevronDown className="h-4 w-4 transition-transform group-open/prontezza:rotate-180" aria-hidden="true" /></span>
+  return <details open={open} onToggle={event => setOpen(event.currentTarget.open)} aria-label="Prontezza della commessa" className="group/prontezza">
+    {/* L'ultima riga di «Da fare» (VoceAvviso): un controllo, non un compito. */}
+    <summary className="flex min-h-[3.25rem] cursor-pointer list-none items-center gap-3 px-4 py-2 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+      <TesseraVoce><ClipboardCheck className="h-4 w-4" /></TesseraVoce>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold leading-5 text-foreground">Prima di partire</span>
+        <span className="block truncate text-xs text-muted-foreground">Risorse e impedimenti · <time dateTime={giorno}>{etichettaData(giorno)}</time></span>
+      </span>
+      <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[color:var(--blu)]"><span>{open ? "Chiudi" : "Verifica"}</span><ChevronDown className="h-4 w-4 transition-transform group-open/prontezza:rotate-180" aria-hidden="true" /></span>
     </summary>
     {open && <ValutazioneCommessa key={giorno} companyId={companyId} orderId={orderId} giorno={giorno} cambiaGiorno={value => setParams(previous => {
       const next = new URLSearchParams(previous); next.set("giorno", value); return next;

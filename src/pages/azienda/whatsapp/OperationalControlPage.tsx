@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ContenutoNumero } from "@/components/ui/riquadro-numero";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Json } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
@@ -366,7 +367,7 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <MetricCard icon={Clock3} label={t("Da controllare")} value={pendingCount} tone={pendingCount > 0 ? "amber" : "emerald"} />
         <MetricCard icon={AlertTriangle} label={t("Priorità alte")} value={highPriorityMessages + openSignals.length} tone={highPriorityMessages + openSignals.length > 0 ? "amber" : "emerald"} />
         <MetricCard icon={FileText} label={t("Rapportini WhatsApp")} value={data?.reports?.length ?? 0} />
@@ -411,7 +412,7 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
         </CardContent>
       </Card>
 
-      <Card className="border-primary/20">
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center justify-between gap-3 text-base">
             <span className="flex items-center gap-2">
@@ -428,7 +429,7 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
               .map((intent) => (
                 <div key={intent} className="rounded-lg border bg-background p-3">
                   <p className="text-xs text-muted-foreground">{intentLabel(intent, t)}</p>
-                  <p className="mt-1 text-xl font-bold">{intentCounts[intent]}</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums text-[color:var(--blu)]">{intentCounts[intent]}</p>
                 </div>
               ))}
           </div>
@@ -686,23 +687,11 @@ function MetricCard({
   value: string | number;
   tone?: "default" | "amber" | "emerald";
 }) {
-  const toneClass = {
-    default: "bg-muted text-muted-foreground",
-    amber: "bg-amber-100 text-amber-800",
-    emerald: "bg-emerald-100 text-emerald-800",
-  }[tone];
+  const daFare = tone === "amber";
   return (
-    <Card>
-      <CardContent className="flex items-center gap-3 p-4">
-        <div className={`rounded-lg p-2 ${toneClass}`}>
-          <Icon className="h-4 w-4" />
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-xl font-bold">{value}</p>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="eic-numero" data-colore={daFare ? "arancio" : undefined} data-cifra={daFare ? "urgente" : undefined}>
+      <ContenutoNumero icon={Icon} valore={value} etichetta={label} />
+    </div>
   );
 }
 
@@ -736,7 +725,7 @@ function LoadingRows() {
 
 function EmptyState({ text }: { text: string }) {
   return (
-    <div className="rounded-xl border border-dashed bg-muted/30 p-6 text-center text-sm text-muted-foreground">
+    <div className="rounded-xl bg-muted/50 p-6 text-center text-sm text-muted-foreground">
       {text}
     </div>
   );

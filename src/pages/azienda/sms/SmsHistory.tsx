@@ -113,7 +113,7 @@ export function SmsHistory() {
           </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2 max-md:py-6">
-            <MessageSquare className="h-10 w-10 opacity-30 max-md:hidden" />
+            <MessageSquare aria-hidden="true" className="eic-icona-vuoto max-md:hidden" />
             <p className="text-sm">{t("Nessun messaggio trovato")}</p>
           </div>
         ) : (

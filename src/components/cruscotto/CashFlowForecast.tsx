@@ -1,11 +1,18 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { FinanceData, CashFlowForecastData } from "@/hooks/useCruscottoData";
+import type { FinanceData } from "@/hooks/useCruscottoData";
 import { useNavigate } from "react-router-dom";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 function fmtEur(n: number) {
   return new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(n);
+}
+
+// Al suo posto, dal 23/12/2026, c'è «Soldi in arrivo e in uscita» (Previsionale): il tipo resta con lui.
+interface CashFlowForecastData {
+  incoming30: number; incoming60: number; incoming90: number;
+  daPianificare: number; daPianificareRate: number;
+  monthRevenue: number; quarterRevenue: number; ytdRevenue: number;
 }
 
 interface Props {

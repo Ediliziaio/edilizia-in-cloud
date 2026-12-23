@@ -163,7 +163,7 @@ export function QuoteCard({
           {title && (
             <div className="min-w-0">
               <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2.5">
-                <span className="block w-1 h-4 rounded-sm bg-gradient-to-b from-orange-500 to-eic-amber" />
+                <span data-ui="card-barra" className="block w-1 h-4 rounded-sm bg-gradient-to-b from-orange-500 to-eic-amber" />
                 {icon && <span className="text-orange-500">{icon}</span>}
                 {title}
               </h3>

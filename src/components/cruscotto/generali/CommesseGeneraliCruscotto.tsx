@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
-import { Building2, ChevronRight, FileSignature } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Building2, FileSignature } from "lucide-react";
+import { Pannello } from "@/components/dashboard/PezziCruscotti";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCruscottoGenerali } from "@/hooks/useCruscottoGenerali";
 import { formatCurrencyCompact } from "@/lib/formatters";
@@ -12,6 +12,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
  * Le commesse generali nel cruscotto: il portafoglio dei contratti (appalti) e
  * le operazioni immobiliari (sviluppo, compravendita), solo quelle in corso.
  * Compare solo alle aziende che le hanno accese. Ogni riga apre la sua generale.
+ * Dal 23/12/2026 i totali sono l'ultima riga della tabella: prima stavano anche in
+ * sei riquadri sopra, e con una generale sola gli stessi numeri si leggevano due volte.
  * I numeri sono quelli della pagina della generale (vedi cruscottoGenerali.ts).
  */
 export function CommesseGeneraliCruscotto() {
@@ -41,51 +43,29 @@ export function CommesseGeneraliCruscotto() {
 /** Euro in breve; «—» quando il numero non c'è o non è visibile. */
 const eur = (v: number | null) => (v === null ? "—" : formatCurrencyCompact(v));
 
-function Numero({ label, valore, nota, tono }: { label: string; valore: string; nota?: string; tono?: "rosso" }) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2">
-      <div className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</div>
-      <div className={cn("text-lg font-bold tabular-nums text-slate-900", tono === "rosso" && "text-red-600")}>{valore}</div>
-      {nota && <div className="truncate text-[11px] text-muted-foreground">{nota}</div>}
-    </div>
-  );
-}
-
 const notaPiano = (tr: ReturnType<typeof useT>, conPiano: number, totale: number) =>
-  conPiano === totale ? tr("dal piano economico") : conPiano === 0 ? tr("nessun piano impostato") : tr("{conPiano} su {totale} con il piano", { conPiano, totale });
+  conPiano === totale ? undefined : tr("{conPiano} su {totale} con il piano", { conPiano, totale });
 
 function PortafoglioContratti({ dati }: { dati: CruscottoGenerali }) {
   const tr = useT();
   const t = dati.totaleAppalti;
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm">
-          <FileSignature className="h-4 w-4 text-muted-foreground" />
-          {t.appalti === 1 ? tr("Portafoglio contratti · {n} appalto in corso", { n: t.appalti }) : tr("Portafoglio contratti · {n} appalti in corso", { n: t.appalti })}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 pt-0">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-          <Numero label={tr("Valore aggiornato")} valore={eur(t.valore)} nota={tr("contratti con atti e varianti")} />
-          <Numero label={tr("Eseguito")} valore={eur(t.eseguito)} />
-          <Numero label={tr("Da eseguire")} valore={eur(t.daEseguire)} />
-          <Numero label={tr("Fatturato")} valore={eur(t.fatturato)} />
-          <Numero label={tr("Da incassare")} valore={eur(t.daIncassare)} nota={tr("sul fatturato")} />
-          {dati.permessi.margini && (
-            <Numero label={tr("Margine a finire")} valore={eur(t.margineAFinire)} nota={notaPiano(tr, t.conPiano, t.appalti)}
-              tono={t.margineAFinire !== null && t.margineAFinire < 0 ? "rosso" : undefined} />
-          )}
-        </div>
-        <Elenco
-          righe={dati.appalti}
-          margini={dati.permessi.margini}
-          colonne={["Valore", "Eseguito", "Da eseguire", "Fatturato", "Da incassare"]}
-          valori={(a: RigaAppalto) => [eur(a.valore), `${eur(a.eseguito)} · ${Math.round(a.avanzamento)}%`, eur(a.daEseguire), eur(a.fatturato), eur(a.daIncassare)]}
-          sotto={(a: RigaAppalto) => a.cliente}
-        />
-      </CardContent>
-    </Card>
+    <Pannello
+      icona={FileSignature}
+      titolo={tr("Portafoglio contratti")}
+      nota={t.appalti === 1 ? tr("{n} appalto in corso", { n: t.appalti }) : tr("{n} appalti in corso", { n: t.appalti })}
+    >
+      <Elenco
+        righe={dati.appalti}
+        margini={dati.permessi.margini}
+        colonne={["Valore", "Eseguito", "Da eseguire", "Fatturato", "Da incassare"]}
+        valori={(a: RigaAppalto) => [eur(a.valore), `${eur(a.eseguito)} · ${Math.round(a.avanzamento)}%`, eur(a.daEseguire), eur(a.fatturato), eur(a.daIncassare)]}
+        sotto={(a: RigaAppalto) => a.cliente}
+        totali={[eur(t.valore), eur(t.eseguito), eur(t.daEseguire), eur(t.fatturato), eur(t.daIncassare)]}
+        margineTotale={t.margineAFinire}
+        notaMargine={notaPiano(tr, t.conPiano, t.appalti)}
+      />
+    </Pannello>
   );
 }
 
@@ -93,99 +73,86 @@ function OperazioniImmobiliari({ dati }: { dati: CruscottoGenerali }) {
   const tr = useT();
   const t = dati.totaleOperazioni;
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm">
-          <Building2 className="h-4 w-4 text-muted-foreground" />
-          {tr("Operazioni immobiliari · {n} in corso", { n: t.operazioni })}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 pt-0">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-          <Numero label={tr("Unità vendute")} valore={tr("{vendute} su {unita}", { vendute: t.vendute, unita: t.unita })} nota={t.libere === 1 ? tr("{n} libera", { n: t.libere }) : tr("{n} libere", { n: t.libere })} />
-          <Numero label={tr("Venduto")} valore={eur(t.venduto)} nota={tr("compromessi e rogiti")} />
-          <Numero label={tr("Incassato")} valore={eur(t.incassato)} nota={tr("caparre, acconti, saldi")} />
-          {dati.permessi.margini && (
-            <>
-              <Numero label={tr("Capitale impegnato")} valore={eur(t.capitaleImpegnato)} nota={tr("costi meno incassi, oggi")} />
-              <Numero label={tr("Margine a finire")} valore={eur(t.margineAFinire)} nota={notaPiano(tr, t.conPiano, t.operazioni)}
-                tono={t.margineAFinire !== null && t.margineAFinire < 0 ? "rosso" : undefined} />
-            </>
-          )}
-        </div>
-        <Elenco
-          righe={dati.operazioni}
-          margini={dati.permessi.margini}
-          colonne={["Unità vendute", "Venduto", "Incassato", ...(dati.permessi.margini ? ["Capitale impegnato"] : [])]}
-          valori={(o: RigaOperazione) => [
-            tr("{vendute} su {unita}", { vendute: o.vendute, unita: o.unita }), eur(o.venduto), eur(o.incassato),
-            ...(dati.permessi.margini ? [eur(o.capitaleImpegnato)] : []),
-          ]}
-          sotto={(o: RigaOperazione) => (o.modello === "sviluppo" ? tr("Sviluppo immobiliare") : tr("Compra, ristruttura, vendi"))}
-        />
-      </CardContent>
-    </Card>
+    <Pannello icona={Building2} titolo={tr("Operazioni immobiliari")} nota={tr("{n} in corso", { n: t.operazioni })}>
+      <Elenco
+        righe={dati.operazioni}
+        margini={dati.permessi.margini}
+        colonne={["Unità vendute", "Venduto", "Incassato", ...(dati.permessi.margini ? ["Capitale impegnato"] : [])]}
+        valori={(o: RigaOperazione) => [
+          tr("{vendute} su {unita}", { vendute: o.vendute, unita: o.unita }), eur(o.venduto), eur(o.incassato),
+          ...(dati.permessi.margini ? [eur(o.capitaleImpegnato)] : []),
+        ]}
+        sotto={(o: RigaOperazione) => (o.modello === "sviluppo" ? tr("Sviluppo immobiliare") : tr("Compra, ristruttura, vendi"))}
+        totali={[
+          tr("{vendute} su {unita}", { vendute: t.vendute, unita: t.unita }), eur(t.venduto), eur(t.incassato),
+          ...(dati.permessi.margini ? [eur(t.capitaleImpegnato)] : []),
+        ]}
+        margineTotale={t.margineAFinire}
+        notaMargine={notaPiano(tr, t.conPiano, t.operazioni)}
+      />
+    </Pannello>
   );
 }
 
 interface RigaBase { id: string; codice: string | null; nome: string; margineAFinire: number | null; piano: boolean }
 
-/** Una riga per generale: tabella da scrivania, elenco sul telefono. La riga apre la generale. */
-function Elenco<T extends RigaBase>({ righe, colonne, valori, sotto, margini }: {
+const ROSSO = "text-red-700 dark:text-red-400";
+
+/** Una riga per generale, che la apre; il totale in fondo, solo quando somma più di una riga. */
+function Elenco<T extends RigaBase>({ righe, colonne, valori, sotto, margini, totali, margineTotale, notaMargine }: {
   righe: T[];
   colonne: string[];
   valori: (r: T) => string[];
   sotto: (r: T) => string | null;
   margini: boolean;
+  totali: string[];
+  margineTotale: number | null;
+  notaMargine?: string;
 }) {
   const t = useT();
-  const margine = (r: T) => (r.piano ? eur(r.margineAFinire) : t("senza piano"));
   return (
-    <>
-      <div className="hidden sm:block">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left text-[11px] uppercase tracking-wider text-slate-500">
-              <th className="py-1.5 pr-2 font-semibold">{t("Commessa generale")}</th>
-              {colonne.map((c) => <th key={c} className="px-2 py-1.5 text-right font-semibold">{t(c)}</th>)}
-              {margini && <th className="px-2 py-1.5 text-right font-semibold">{t("Margine a finire")}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {righe.map((r) => (
-              <tr key={r.id} className="border-b last:border-0 hover:bg-slate-50">
-                <td className="py-1.5 pr-2">
-                  <Link to={`/azienda/ordini/${r.id}`} className="block min-w-0 hover:underline">
-                    <span className="font-medium text-slate-900">{r.codice ? `${r.codice} · ` : ""}{r.nome}</span>
-                    {sotto(r) && <span className="block truncate text-xs text-muted-foreground">{sotto(r)}</span>}
-                  </Link>
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b text-left text-xs text-muted-foreground">
+            <th className="py-1.5 pr-2 font-semibold">{t("Commessa generale")}</th>
+            {colonne.map((c) => <th key={c} className="px-2 py-1.5 text-right font-semibold">{t(c)}</th>)}
+            {margini && <th className="px-2 py-1.5 text-right font-semibold">{t("Margine a finire")}</th>}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border/60">
+          {righe.map((r) => (
+            <tr key={r.id} className="hover:bg-muted/50">
+              <td className="py-2 pr-2">
+                <Link to={`/azienda/ordini/${r.id}`} className="block min-w-0 rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <span className="font-semibold text-foreground">{r.codice ? `${r.codice} · ` : ""}{r.nome}</span>
+                  {sotto(r) && <span className="block truncate text-xs text-muted-foreground">{sotto(r)}</span>}
+                </Link>
+              </td>
+              {valori(r).map((v, i) => <td key={colonne[i]} className="px-2 py-2 text-right tabular-nums">{v}</td>)}
+              {margini && (
+                <td className={cn("px-2 py-2 text-right tabular-nums", !r.piano && "text-xs text-muted-foreground", r.margineAFinire !== null && r.margineAFinire < 0 && ROSSO)}>
+                  {r.piano ? eur(r.margineAFinire) : t("senza piano")}
                 </td>
-                {valori(r).map((v, i) => <td key={colonne[i]} className="px-2 py-1.5 text-right tabular-nums">{v}</td>)}
-                {margini && (
-                  <td className={cn("px-2 py-1.5 text-right tabular-nums", !r.piano && "text-xs text-muted-foreground",
-                    r.margineAFinire !== null && r.margineAFinire < 0 && "text-red-600")}>{margine(r)}</td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ul className="divide-y rounded-lg border sm:hidden">
-        {righe.map((r) => (
-          <li key={r.id}>
-            <Link to={`/azienda/ordini/${r.id}`} className="flex items-center gap-2 px-3 py-2 active:bg-muted/60">
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">{r.codice ? `${r.codice} · ` : ""}{r.nome}</div>
-                <div className="truncate text-xs text-muted-foreground">
-                  {colonne.map((c, i) => `${t(c)} ${valori(r)[i]}`).join(" · ")}
-                  {margini ? t(" · Margine a finire {r}", { r: String(margine(r) ?? "") }) : ""}
-                </div>
-              </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </>
+              )}
+            </tr>
+          ))}
+        </tbody>
+        {righe.length > 1 && (
+          <tfoot>
+            <tr className="border-t font-bold text-foreground">
+              <td className="py-2 pr-2">{t("Totale")}</td>
+              {totali.map((v, i) => <td key={colonne[i]} className="px-2 py-2 text-right tabular-nums">{v}</td>)}
+              {margini && (
+                <td className={cn("px-2 py-2 text-right tabular-nums", margineTotale !== null && margineTotale < 0 && ROSSO)}>
+                  {eur(margineTotale)}
+                  {notaMargine && <span className="block text-xs font-normal text-muted-foreground">{notaMargine}</span>}
+                </td>
+              )}
+            </tr>
+          </tfoot>
+        )}
+      </table>
+    </div>
   );
 }

@@ -21,7 +21,7 @@ export function ContactWaFiles({ companyId, contactId }: { companyId: string; co
     ? [contactFile(m.id, m.media_path, m.media_type)] : []);
   if (!files.length) return null;
   return <section className="mb-3 min-w-0">
-    <h3 className="text-xs font-medium">WhatsApp Locale ({files.length})</h3>
+    <h3 className="text-xs font-medium">WhatsApp QR Code ({files.length})</h3>
     <AllegatiMessaggio companyId={companyId} files={files} />
   </section>;
 }

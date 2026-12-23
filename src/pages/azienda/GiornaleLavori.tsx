@@ -15,6 +15,8 @@ import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -877,8 +879,44 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
     </div>
   );
 
+  const sceltaCommessa = !orderIdFisso && <Select
+      value={selectedOrderId || "__all__"}
+      onValueChange={(v) => setSelectedOrderId(v === "__all__" ? "" : v)}
+    >
+      <SelectTrigger className={incorporata ? "h-8 w-72 text-xs max-sm:h-10 max-sm:w-full" : "flex-1 sm:max-w-xs"}>
+        <SelectValue placeholder={tr("Tutti gli ordini")} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="__all__">{tr("Tutti gli ordini")}</SelectItem>
+        {orders.map((o: any) => (
+          <SelectItem key={o.id} value={o.id}>
+            {o.order_code ? `#${o.order_code} — ` : ""}{o.description}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>;
+  const gpsAttivo = gpsStatus === "success" && (
+    <div className="flex items-center gap-1 text-xs text-muted-foreground">
+      <MapPin className="h-3 w-3 text-green-500" />
+      <span>{tr("GPS attivo")}</span>
+    </div>
+  );
+
   return (
     <div className={incorporata ? "space-y-3" : "space-y-6"}>
+      {/* Nella scheda Rapportini di Commesse la testata è quella comune: qui solo i comandi, a destra. */}
+      {incorporata && (
+        <TestataScheda
+          titolo={tr("Giornale dei Lavori")}
+          azioni={!isMobile ? (
+            <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setEsporta({ dal: "", al: "", soloFirmate: false })} disabled={isExporting}>
+              {isExporting ? <Loader2 className="animate-spin" /> : <Download />}
+              {isExporting ? tr("Generazione...") : tr("Esporta PDF")}
+            </Button>
+          ) : undefined}
+          nuovo={canEditGiornale ? { etichetta: tr("Report"), onClick: openNew } : undefined}
+        />
+      )}
       {/* Header */}
       {!incorporata && <div className="rounded-2xl border border-slate-200 bg-card p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
@@ -896,31 +934,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       </div>}
 
       {/* Order selector */}
-      {(!orderIdFisso || gpsStatus === "success" || incorporata) && <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
-        {!orderIdFisso && <Select
-          value={selectedOrderId || "__all__"}
-          onValueChange={(v) => setSelectedOrderId(v === "__all__" ? "" : v)}
-        >
-          <SelectTrigger className="flex-1 sm:max-w-xs">
-            <SelectValue placeholder={tr("Tutti gli ordini")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">{tr("Tutti gli ordini")}</SelectItem>
-            {orders.map((o: any) => (
-              <SelectItem key={o.id} value={o.id}>
-                {o.order_code ? `#${o.order_code} — ` : ""}{o.description}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>}
-        {gpsStatus === "success" && (
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            <MapPin className="h-3 w-3 text-green-500" />
-            <span>{tr("GPS attivo")}</span>
-          </div>
-        )}
-        {incorporata && <div className="sm:ml-auto">{azioni}</div>}
-      </div>}
+      {incorporata ? <BarraElenco label={tr("Filtri")}>{sceltaCommessa}{gpsAttivo}</BarraElenco>
+        : (!orderIdFisso || gpsStatus === "success") && <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">{sceltaCommessa}{gpsAttivo}</div>}
 
       {/* Errore di caricamento — non mascherare con l'empty-state "Nessun report" */}
       {(entriesError || ordersError) && (

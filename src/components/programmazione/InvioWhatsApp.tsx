@@ -1,5 +1,5 @@
 /**
- * Il pannello «Manda su WhatsApp» del riepilogo: scegli da quale numero dell'azienda (Business o Locale),
+ * Il pannello «Manda su WhatsApp» del riepilogo: scegli da quale numero dell'azienda (Business o QR Code),
  * poi «Invia a tutti» o «Invia» sulla singola persona. Ogni riga dice com'è andata: inviato, da mandare a mano
  * (fuori dalle 24 ore di Meta senza modello), senza numero, errore. Niente parte senza un clic.
  */
@@ -35,7 +35,7 @@ export function InvioWhatsApp({ companyId, giorno, destinatari, puoInviare, onCo
   const numeri: NumeroMittente[] = useMemo(() => [
     ...(meta.data ?? []).filter((n) => n.stato === "active").map((n) => ({ id: n.id, canale: "meta" as const, etichetta: `WhatsApp Business · ${n.display_name || n.nome_account || n.numero || "numero"}` })),
     // Il gemello del WhatsApp Locale non ha uno stato Meta: se il telefono non è collegato lo dice l'invio.
-    ...(locale.data ?? []).map((n) => ({ id: n.id, canale: "openwa" as const, etichetta: `WhatsApp Locale · ${n.display_name || n.nome_account || n.numero || "telefono"}` })),
+    ...(locale.data ?? []).map((n) => ({ id: n.id, canale: "openwa" as const, etichetta: `WhatsApp QR Code · ${n.display_name || n.nome_account || n.numero || "telefono"}` })),
   ], [meta.data, locale.data]);
   const [scelto, setScelto] = useState<string | null>(null);
   const numero = numeri.find((n) => n.id === scelto) ?? numeri[0] ?? null;
@@ -78,7 +78,7 @@ export function InvioWhatsApp({ companyId, giorno, destinatari, puoInviare, onCo
       <div className="rounded-xl bg-emerald-50/70 p-3 ring-1 ring-emerald-100">
         {caricamento ? <p className="text-sm text-slate-500">Cerco i numeri WhatsApp dell'azienda…</p>
           : numeri.length === 0 ? (
-            <p className="text-sm text-slate-700">Nessun numero WhatsApp collegato all'azienda: copia i messaggi o aprili in WhatsApp dal tuo telefono. Collegando un numero (Business o Locale) partono da qui con un clic.</p>
+            <p className="text-sm text-slate-700">Nessun numero WhatsApp collegato all'azienda: copia i messaggi o aprili in WhatsApp dal tuo telefono. Collegando un numero (Business o QR Code) partono da qui con un clic.</p>
           ) : (
             <div className="flex flex-wrap items-end gap-3">
               <label className="grid gap-1 text-xs font-medium text-slate-600">Manda dal numero

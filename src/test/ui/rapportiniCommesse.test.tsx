@@ -116,10 +116,10 @@ describe("Commesse → Rapportini", () => {
     });
     try {
       const { container } = apri();
-      const dettagli = screen.getByText("Statistiche del mese").closest("details")!;
+      const statistiche = screen.getByRole("button", { name: "Statistiche del mese" });
       expect(container.querySelector(".recharts-responsive-container")).toBeNull();
-      dettagli.open = true;
-      fireEvent(dettagli, new Event("toggle"));
+      fireEvent.click(statistiche);
+      expect(statistiche).toHaveAttribute("aria-expanded", "true");
       const grafico = container.querySelector(".recharts-responsive-container");
       expect(grafico).not.toBeNull();
       const dimensiona = (width: number) => act(() => {
@@ -131,8 +131,7 @@ describe("Commesse → Rapportini", () => {
       expect(container.querySelector("svg.recharts-surface")).toHaveAttribute("width", "600");
       dimensiona(280);
       expect(container.querySelector("svg.recharts-surface")).toHaveAttribute("width", "280");
-      dettagli.open = false;
-      fireEvent(dettagli, new Event("toggle"));
+      fireEvent.click(statistiche);
       expect(container.querySelector(".recharts-responsive-container")).toBeNull();
       expect(avviso.mock.calls.filter(([messaggio]) => String(messaggio).includes("of chart should be greater than 0"))).toEqual([]);
     } finally {

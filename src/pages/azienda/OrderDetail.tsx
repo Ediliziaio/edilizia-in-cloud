@@ -40,7 +40,7 @@ import { useParams, useNavigate, Link, useLocation, useSearchParams } from "reac
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
-import { AlertTriangle, BellRing, ChevronRight, AlertCircle, Package, Receipt, HardHat, Truck, FileText, FileWarning, ArrowRight, MoreHorizontal } from "lucide-react";
+import { AlertTriangle, BellRing, BookOpen, ChevronDown, ClipboardList, StickyNote, ListPlus, AlertCircle, Package, Receipt, HardHat, Truck, FileText, FileWarning, ArrowRight, MoreHorizontal } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { OrderSurveysCard } from "@/components/orders/OrderSurveysCard";
 import { OrderMaterialUsageCard } from "@/components/orders/OrderMaterialUsageCard";
@@ -63,7 +63,6 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QuoteCard } from "@/components/marketing/preventivi/ui/builderUI";
@@ -75,7 +74,8 @@ import { OrderSerialsTrackingCard } from "@/components/orders/OrderSerialsTracki
 import { PaymentType } from "@/components/orders/FinancialSummary";
 import { ContrattoAIDialog } from "@/components/orders/ContrattoAIDialog";
 import { SilvioAcquisti } from "@/components/orders/SilvioAcquisti";
-import { FasiUfficio, RiepilogoFasiUfficio } from "@/components/orders/FasiUfficio";
+import { AttivitaCommessa } from "@/components/orders/AttivitaCommessa";
+import { FasiUfficio } from "@/components/orders/FasiUfficio";
 import { LinkedAppointments } from "@/components/appointments/LinkedAppointments";
 import { type OrderStatus, type Installment, deleteOrderCascading, commessaTrattenutaDaiDocumenti, buildInstallmentsFromLegacy } from "@/lib/orderUtils";
 import { dataAttesaRata } from "@/lib/orders/rateEventi";
@@ -143,6 +143,7 @@ import { PianoDiVoloCommessa } from "@/components/silvio-commessa/PianoDiVoloCom
 import { OrderStatusWorkflow } from "@/components/orders/OrderStatusWorkflow";
 import { VerificaChiusuraCommessa } from "@/components/orders/VerificaChiusuraCommessa";
 import { avvisoAlCliente, statoConclusivo } from "@/lib/orders/statoCommessa";
+import { ritardoLavori } from "@/lib/orders/etichettePipeline";
 import { OrderProcurementTools } from "@/components/orders/OrdineArticoli";
 import { OrderAttachments } from "@/components/orders/OrderAttachments";
 import { rateSal, ultimoSalConfermato } from "@/lib/orders/consuntivoCommessa";
@@ -186,6 +187,8 @@ import { getOrderPlaybook, PLAYBOOK_LABELS, applyPlaybookToOrder, flussoDaApplic
 
 
 import { DaApprovareAvviso, DaApprovareCommessa } from "@/components/orders/DaApprovareCommessa";
+import { AvvisoCommessa, VoceAvviso } from "@/components/orders/AvvisoCommessa";
+import { AzioneRiga, RigaScheda } from "@/components/orders/RigaScheda";
 import { CollaudiDalCantiere } from "@/components/orders/CollaudiDalCantiere";
 import { conIncassiUnita, incassiDellaCommessa, nettoUnitaInLordo } from "@/lib/orders/incassiCommessa";
 import { riepilogoFattureCommessa } from "@/lib/orders/fattureCommessa";
@@ -1571,14 +1574,21 @@ function OrderDetailInner() {
               onStatusChange={permissions.canEditOrders ? handleStatusChange : undefined}
               ultimoAutore={ultimoAutoreStato}
               formatoData={formatDateTime}
+              inFascia={!isMobile}
             />
   );
 
   const modificaCommessa = () => (interna ? apriModificaInterna(true) : navigate(`/azienda/ordini/${id}/modifica`));
+  const puoCompletare = permissions.canEditOrders && !permissions.solaLettura && !operationalIntervention && !interna;
+  const commessaFinita = ["completato", "annullato"].includes(String(order.status)) || order.fulfillment_status === "completed" || statoConclusivo(statuses, order.current_status_id);
+  // Da telefono la striscia non c'è: il ritardo si legge sotto lo stato, con la stessa regola.
+  const ritardoTelefono = !isMobile || commessaFinita || phaseProgressLoading || phaseProgressError ? 0
+    : ritardoLavori({ work_end_date: order.work_end_date, expected_date: order.expected_date, fasiPipeline: phaseProgress ?? null });
   const azioniRapide = effectiveCompany?.id ? (
     <OrderQuickActions
       senzaCliente={interna}
       inline={isMobile}
+      inTestata={!isMobile}
       orderId={id!}
       orderCode={order.order_code}
       companyId={effectiveCompany.id}
@@ -1642,7 +1652,12 @@ function OrderDetailInner() {
       } : undefined}
       invoiceDisabled={permissions.solaLettura}
       invoiceHint={documentiBloccati ? motivoDocumentiBloccati : t("Prepara una fattura collegata alla commessa")}
-
+      // Accanto al motivo, dove si sistema: solo per chi può farlo davvero.
+      invoiceRimedio={!isNativeBilling && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditSettingsProfile)
+        ? { label: t("Apri impostazioni"), onClick: () => navigate("/azienda/impostazioni/fatturazione") } : undefined}
+      contattaRimedio={permissions.solaLettura ? undefined : order.customer
+        ? !permissions.canViewCustomers || !permissions.canEditCustomers ? undefined : { label: t("Completa anagrafica"), onClick: () => navigate(`/azienda/clienti/${order.customer!.id}`) }
+        : puoCompletare && !inAppalto ? { label: t("Collega cliente"), onClick: () => navigate(`/azienda/ordini/${id}/modifica`) } : undefined}
     />
   ) : null;
 
@@ -1677,7 +1692,7 @@ function OrderDetailInner() {
   const mostraConto = puoAprireConto && contoAperto === id;
   return (
     // Presentazione condivisa per testata, navigazione e riepiloghi delle commesse.
-    <div id="order-detail-overview" className="commessa-workspace min-h-screen bg-slate-50 scroll-mt-4 dark:bg-background">
+    <div id="order-detail-overview" className="commessa-workspace min-h-screen scroll-mt-4">
       {/* Dentro una commessa generale: torna alla generale e passa alle commesse sorelle. */}
       <PercorsoGenerale orderId={id!} />
       {interna && modificaInterna && permissions.canEditOrders && !permissions.solaLettura && !(permissions.canViewCosts && budgetInterna.isPending) && (
@@ -1706,23 +1721,31 @@ function OrderDetailInner() {
         onModifica={modificaCommessa}
         canEdit={permissions.canEditOrders && !operationalIntervention}
         azioniTelefono={isMobile ? azioniRapide : undefined}
+        // Tutto in alto a destra, accanto a «Modifica» (23/12/2026): prima erano due righe intere sotto la testata.
+        azioni={isMobile ? undefined : azioniRapide}
+        // Fase 2: «Completa al 34 %» e «Completa con Silvio», dietro lo stesso interruttore.
+        // Da telefono no: è lavoro da scrivania e occupava la prima schermata.
+        completezza={isMobile ? undefined : <CompletaConSilvio orderId={id!} companyId={companyId} orderCode={order.order_code} puoModificare={permissions.canEditOrders}
+          chiusa={["completato", "annullato"].includes(String(order.status)) || !!operationalIntervention || interna} />}
       />
-
-      {/* ── Azioni rapide: contatta cliente · invia PDF · appuntamento ──
-          Da telefono stanno, solo icone, accanto ai dati della commessa. */}
-      {!isMobile && azioniRapide}
 
       {/* Lotto 1.5: «Silvio ha preparato N cose», con «Annulla tutto». Solo se l'ha fatta Silvio. */}
       <StrisciaSilvioCommessa orderId={id!} companyId={companyId} puoModificare={permissions.canEditOrders} />
       <PianoDiVoloCommessa orderId={id!} companyId={companyId} puoModificare={permissions.canEditOrders} />
-      {/* Fase 2: «Completa al 34 %» e «Completa con Silvio», dietro lo stesso interruttore. */}
-      {/* Da telefono no: è lavoro da scrivania e occupava la prima schermata. */}
-      {!isMobile && <CompletaConSilvio orderId={id!} companyId={companyId} orderCode={order.order_code} puoModificare={permissions.canEditOrders}
-        chiusa={["completato", "annullato"].includes(String(order.status)) || !!operationalIntervention || interna} />}
 
-      {/* Da telefono niente px-3: <main> ha già il suo margine (prima i riquadri
-          stavano a 24px dal bordo dello schermo). */}
-      <div className="px-0 py-2 sm:px-6 sm:py-3 space-y-3 sm:space-y-4">
+      {/* Niente fondo né margini propri: <main> ha già i suoi. Con un fondo diverso la pagina sembrava un
+          quadrato appoggiato sopra, e i riquadri non erano in linea con le altre schede (23/12/2026). */}
+      {/* La barra delle schede sta sopra i numeri (23/12/2026): fuori dalla Panoramica i numeri si riducono a
+          una riga, e con la barra sotto ogni cambio di scheda l'avrebbe fatta saltare via da sotto il mouse. */}
+      <div className="py-2 sm:py-3">
+        <Tabs
+          className="commessa-schede space-y-3 sm:space-y-4"
+          value={activeTab}
+          onValueChange={(value) => {
+            if (isOrderDetailTab(value)) navigateTo({ tab: value });
+          }}
+        >
+          <OrderDetailNavigation selected={activeTab} operational={contractLink.data?.workflow_kind === "intervento" || interna} conCosti={!!permissions.canViewCosts} onAnticipa={anticipaScheda} />
         {/* Da telefono i numeri della commessa solo in Panoramica ed Economia: nelle schede di
             lavoro (Cantiere, Materiali, Costi) erano 220px ripetuti prima di ciò che si cerca
             (collaudo 23/11/2026). Da tablet e computer restano ovunque. */}
@@ -1741,9 +1764,15 @@ function OrderDetailInner() {
             canViewMargins={permissions.canViewMargins}
             caricamento={righeAppalto.isPending || (salAppalto.fetchStatus === "fetching" && !salAppalto.data)}
             onApriRendiconto={() => navigateTo({ tab: "finanza", economiaView: totaliAppalto.fonte === "sal" ? "sal" : "rendiconto" })}
+            suUnaRiga={activeTab !== "panoramica"}
           />
         ) : operationalIntervention || contractFinancePending ? contractFinanceNotice : <OrderFinancialOverview
           chiusa={order.fulfillment_status === "completed"}
+          suUnaRiga={activeTab !== "panoramica"}
+          onSetAmount={puoCompletare ? () => navigate(`/azienda/ordini/${id}/modifica`) : undefined}
+          puoCompletare={puoCompletare}
+          salAssenti={!!quadro && permissions.canViewOrderAmounts && quadro.sal_cliente.length === 0}
+          fattureAssenti={permissions.canViewBilling && fattureCommessaQuery.isSuccess && fattureCollegate.length === 0}
           orderId={id!}
           totalAmount={agreedAmount}
           vatRate={order.vat_rate ?? 22}
@@ -1813,70 +1842,23 @@ function OrderDetailInner() {
           onOpenWork={() => navigateTo({ tab: "cantiere", section: "section-lavorazioni" })}
           onOpenPlanning={() => navigateTo({ tab: "panoramica", section: "section-pianificazione" })}
           onOpenTasks={() => prossimaTask?.title?.startsWith("Ufficio contratto · ") ? navigateTo({tab:"cantiere",section:"section-ufficio"}) : navigate(prossimaTask?.id ? `/azienda/attivita?attivita=${prossimaTask.id}` : "/azienda/attivita")}
+          onAddTask={permissions.canViewOrders && !commessaFinita ? () => setTaskDialogOpen(true) : undefined}
+          chiusa={commessaFinita}
           statoControllo={statoCommessa}
           // Il semaforo dei tempi non dice niente su una commessa già finita.
-          tempi={phaseProgress && phaseProgress.total > 0 && phaseProgress.done === phaseProgress.total ? null : <OrderScheduleBadge orderId={id!} />}
+          tempi={phaseProgress && phaseProgress.total > 0 && phaseProgress.done === phaseProgress.total ? null : <OrderScheduleBadge orderId={id!} className="-my-px line-clamp-1 block rounded px-1.5 py-0 text-[10px] leading-3" />}
         />}
         {contractLink.data?.workflow_kind === "contratto" && <ContractCosts key={id} contractId={id!} financeConfirmed={!contractFinancePending} />}
         {contractLink.data?.workflow_kind === "intervento" && <ContractInterventions key={id} orderId={id!} />}
-        <Tabs
-          value={activeTab}
-          onValueChange={(value) => {
-            if (isOrderDetailTab(value)) navigateTo({ tab: value });
-          }}
-        >
-          <OrderDetailNavigation operational={contractLink.data?.workflow_kind === "intervento" || interna} conCosti={!!permissions.canViewCosts} onAnticipa={anticipaScheda} />
 
           {/* Tab: Panoramica */}
-          <TabsContent value="panoramica" className="order-detail-tab-panel space-y-4 mt-4">
+          <TabsContent value="panoramica" className="order-detail-tab-panel riquadri-commessa space-y-3 mt-4">
             {!interna && <OrderPaymentStatus orderId={id!} />}
             <OrderViewTransition viewKey="panoramica">
-            {activeTab === "panoramica" && companyId && id === order.id && order.company_id === companyId && permissions.canViewOrders && !permissions.isLoading && !permissions.loadError && (
-              <Suspense fallback={<p role="status" className="text-xs text-muted-foreground">Carico i controlli operativi…</p>}>
-                <ProntezzaCommessa key={`${companyId}:${order.id}`} companyId={companyId} orderId={order.id} />
-              </Suspense>
-            )}
-            {isMobile && <div className="rounded-xl border bg-card px-3 py-2">{statoCommessa}</div>}
+            {isMobile && <div className="riquadro-commessa rounded-xl border bg-card px-4 py-2">{statoCommessa}
+              {ritardoTelefono > 0 && <p className="pb-1 text-sm font-bold text-red-700 dark:text-red-300">{ritardoTelefono === 1 ? t("In ritardo di 1 giorno") : t("In ritardo di {n} giorni", { n: ritardoTelefono })}</p>}
+            </div>}
             {contractLink.data?.workflow_kind !== "intervento" && !interna && <ContractInterventions key={id} orderId={id!} />}
-            {orderAlerts.length > 0 && <section aria-labelledby="order-attention-title" className="rounded-xl border border-orange-200 bg-white">
-              <h2 id="order-attention-title" className="border-b border-amber-100 bg-amber-50 px-4 py-3 text-base font-semibold text-amber-950 max-md:px-3.5 max-md:py-2.5 max-md:text-[15px]">{t("Da controllare")}</h2>
-              <div className="divide-y divide-slate-100">
-                {orderAlerts.map(alert => isMobile ? <button key={alert.title} type="button" className="flex w-full items-center gap-2 px-3 py-2.5 text-left active:bg-muted"
-                  onClick={() => navigateTo({ tab: alert.section === "section-pagamenti" ? "finanza" : "articoli", section: alert.section ?? "section-materiali" })}>
-                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{alert.title}</span><span className="mt-0.5 line-clamp-2 block text-xs text-slate-600">{alert.description}</span></span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </button> : <div key={alert.title} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
-                  <span className={cn("mt-1 hidden sm:block", alert.type === "urgent" ? "text-red-700" : "text-amber-700")}>{alert.icon}</span>
-                  <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">{alert.title}</h3><p className="mt-1 text-sm text-slate-600">{alert.description}</p></div>
-                  <Button variant="outline" className="min-h-11 shrink-0 border-slate-300 font-semibold text-blue-950" onClick={() => navigateTo({ tab: alert.section === "section-pagamenti" ? "finanza" : "articoli", section: alert.section ?? "section-materiali" })}>
-                    {alert.section === "section-pagamenti" ? t("Apri pagamenti") : t("Verifica materiali")}<ArrowRight className="ml-2 h-4 w-4" />
-                  </Button>
-                  {alert.sollecitabile && (order.customer?.phone || order.customer?.email) && <Button variant="outline" className="min-h-11 border-red-300 text-red-700" onClick={() => sollecitoRef.current?.()}><BellRing className="mr-2 h-4 w-4" />{t("Sollecita ora")}</Button>}
-                </div>)}
-              </div>
-            </section>}
-
-            {/* Cantiere da organizzare: cosa manca a una commessa appena nata (indirizzo, date, fasi,
-                chi lavora, pagamenti), secondo le scelte dell'azienda. Sparisce da solo. */}
-            {contractLink.data?.workflow_kind !== "contratto" && order.status !== "completato" && (
-              <CantiereDaOrganizzare
-                orderId={id!}
-                indirizzo={order.indirizzo_lavori || order.work_address}
-                inizio={order.work_start_date}
-                fine={order.work_end_date}
-                fasi={phaseProgressLoading || phaseProgressError ? null : (phaseProgress?.total ?? 0)}
-                rate={installmentsPending || installmentsError ? null : displayInstallments.length}
-                puoModificare={permissions.canEditOrders}
-                puoConfigurare={permissions.canEditSettingsOrders}
-                /* L'appalto a misura non ha rate finche' non c'e' un rendiconto:
-                   chiederle sarebbe un promemoria che non si chiude mai. */
-                senzaRate={order.valorizzazione === "a_misura" || interna || !permissions.canViewOrderAmounts}
-                onVai={vaiAvvio}
-              />
-            )}
-
-            <OrderAssistenzaAlert orderId={id!} onOpen={() => navigateTo({ tab: "cantiere", section: "section-assistenza" })} />
-            <DaApprovareAvviso orderId={id!} onOpen={() => navigateTo({ tab: "cantiere", section: "section-rapportini" })} />
             {/* Modulo Appaltatori — pannello dedicato per lavori di sola
                 manodopera. Non viene montato per ordini cliente standard. */}
             {order.order_type === "appaltatore_lavoro" && (
@@ -1897,63 +1879,108 @@ function OrderDetailInner() {
               />
             )}
 
-            <div className="grid items-start gap-3 lg:grid-cols-2" data-order-overview-columns>
-
-              <div className="min-w-0 space-y-3">
-              {!interna && <OrdineCliente
-                customer={order.customer}
-                clienteCollegato={!!order.customer_id}
-                modificaClienteUrl={!inAppalto && !operationalIntervention && permissions.canEditOrders && !permissions.solaLettura ? `/azienda/ordini/${id}/modifica` : undefined}
-                ruolo={inAppalto ? "committente" : "cliente"}
-                snapshot={{ name: order.client_name, email: order.client_email, phone: order.client_phone }}
-                indirizzoLavori={order.indirizzo_lavori || order.work_address}
-              />}
-              <section id="section-pianificazione" aria-label={t("Date e appuntamenti")} className="scroll-mt-24">
-                <OrdineTempistiche
-                  orderId={order.id}
-                  expectedDate={order.expected_date}
-                  warehouseArrivalDate={order.warehouse_arrival_date}
-                  workStartDate={order.work_start_date}
-                  workEndDate={order.work_end_date}
-                  workStartTime={order.work_start_time}
-                  workEndTime={order.work_end_time}
-                  updatedAt={order.updated_at}
-                  onRequestEdit={() => setDateDialogOpen(true)}
+            <div className="riquadri-griglia grid gap-3 lg:grid-cols-2" data-order-overview-columns>
+              {/* A sinistra ciò che aspetta qualcuno, a destra i dati (23/12/2026). Prima erano sei avvisi a tutta
+                  larghezza e otto riquadri con un dato ciascuno. */}
+              <div className="flex flex-col gap-3">
+                <LinkedAppointments key={id} orderId={id!} editable={permissions.canEditOrders} defaultAddress={order.work_address || order.customer?.address}
+                  onNuovaAttivita={permissions.canViewOrders && !commessaFinita ? () => setTaskDialogOpen(true) : undefined}
+                  prima={<>
+                    {orderAlerts.length > 0 && <AvvisoCommessa nome={t("Da controllare")}>
+                      {orderAlerts.map(alert => <VoceAvviso key={alert.title} icona={alert.icon} titolo={alert.title} dettaglio={alert.description} urgente={alert.type === "urgent"}
+                        azione={alert.section === "section-pagamenti" ? t("Apri pagamenti") : t("Verifica materiali")}
+                        onAzione={() => navigateTo({ tab: alert.section === "section-pagamenti" ? "finanza" : "articoli", section: alert.section ?? "section-materiali" })}
+                        altro={alert.sollecitabile && (order.customer?.phone || order.customer?.email) && <Button variant="outline" className="h-8 min-h-0 shrink-0 gap-1.5 border-red-300 px-2.5 text-xs font-semibold text-red-700 max-md:hidden" onClick={() => sollecitoRef.current?.()}><BellRing className="h-3.5 w-3.5" />{t("Sollecita ora")}</Button>} />)}
+                    </AvvisoCommessa>}
+                    <DaApprovareAvviso orderId={id!} onOpen={() => navigateTo({ tab: "cantiere", section: "section-rapportini" })} />
+                    <OrderAssistenzaAlert orderId={id!} onOpen={() => navigateTo({ tab: "cantiere", section: "section-assistenza" })} />
+                    {/* Cantiere da organizzare: cosa manca a una commessa appena nata (indirizzo, date, fasi,
+                        chi lavora, pagamenti), secondo le scelte dell'azienda. Sparisce da solo. */}
+                    {contractLink.data?.workflow_kind !== "contratto" && order.status !== "completato" && (
+                      <CantiereDaOrganizzare
+                        orderId={id!}
+                        indirizzo={order.indirizzo_lavori || order.work_address}
+                        inizio={order.work_start_date}
+                        fine={order.work_end_date}
+                        fasi={phaseProgressLoading || phaseProgressError ? null : (phaseProgress?.total ?? 0)}
+                        rate={installmentsPending || installmentsError ? null : displayInstallments.length}
+                        puoModificare={permissions.canEditOrders}
+                        puoConfigurare={permissions.canEditSettingsOrders}
+                        /* L'appalto a misura non ha rate finche' non c'e' un rendiconto:
+                           chiederle sarebbe un promemoria che non si chiude mai. */
+                        senzaRate={order.valorizzazione === "a_misura" || interna || !permissions.canViewOrderAmounts}
+                        onVai={vaiAvvio}
+                      />
+                    )}
+                    <AttivitaCommessa orderId={id!} editable={permissions.canEditOrders} />
+                  </>}
+                  /* Un controllo, non un compito: sta in fondo, e a lavori finiti non serve. */
+                  dopo={activeTab === "panoramica" && (!commessaFinita || parametriUrl.has("giorno")) && companyId && id === order.id && order.company_id === companyId && permissions.canViewOrders && !permissions.isLoading && !permissions.loadError && (
+                      <Suspense fallback={null}>
+                        <ProntezzaCommessa key={`${companyId}:${order.id}`} companyId={companyId} orderId={order.id} />
+                      </Suspense>
+                    )}
                 />
+                {/* Le note riempiono la colonna fino in fondo ai dati accanto: niente vuoto sotto le cose da fare. */}
+                <section id="section-note" aria-label={t("Note interne")} className="scroll-mt-24">
+                  {permissions.canEditOrders ? (
+                    <OrdineNote
+                      notes={order.internal_notes}
+                      isEditing={isEditingNotes}
+                      editedNotes={editedNotes}
+                      isSaving={updateNotesMutation.isPending}
+                      onEdit={handleEditNotes}
+                      onSave={handleSaveNotes}
+                      onCancel={() => setIsEditingNotes(false)}
+                      onNotesChange={setEditedNotes}
+                    />
+                  ) : (
+                    <QuoteCard title={t("Note interne")} icon={<StickyNote className="h-4 w-4" />}><p className="whitespace-pre-wrap break-words text-sm text-slate-600" dir="auto">{order.internal_notes || t("Nessuna nota interna")}</p></QuoteCard>
+                  )}
+                </section>
+              </div>
+              <section aria-labelledby="dati-commessa" className="riquadro-commessa rounded-xl border bg-card">
+                <div className="riquadro-commessa-testa flex items-center px-4 pb-1 pt-2.5">
+                  <h2 id="dati-commessa" className="riquadro-commessa-titolo flex items-center"><FileText className="h-4 w-4 text-orange-500" aria-hidden="true" />{t("Dati della commessa")}</h2>
+                </div>
+                <div className="divide-y">
+                  {!interna && <OrdineCliente
+                    customer={order.customer}
+                    clienteCollegato={!!order.customer_id}
+                    modificaClienteUrl={!inAppalto && !operationalIntervention && permissions.canEditOrders && !permissions.solaLettura ? `/azienda/ordini/${id}/modifica` : undefined}
+                    ruolo={inAppalto ? "committente" : "cliente"}
+                    snapshot={{ name: order.client_name, email: order.client_email, phone: order.client_phone }}
+                    indirizzoLavori={order.indirizzo_lavori || order.work_address}
+                  />}
+                  <section id="section-pianificazione" aria-label={t("Date del cantiere")} className="scroll-mt-24">
+                    <OrdineTempistiche
+                      orderId={order.id}
+                      expectedDate={order.expected_date}
+                      warehouseArrivalDate={order.warehouse_arrival_date}
+                      workStartDate={order.work_start_date}
+                      workEndDate={order.work_end_date}
+                      workStartTime={order.work_start_time}
+                      workEndTime={order.work_end_time}
+                      updatedAt={order.updated_at}
+                      onRequestEdit={() => setDateDialogOpen(true)}
+                    />
+                  </section>
+                  <RigaScheda icona={<ClipboardList />} nome={t("Lavoro previsto")} azione={
+                    <AzioneRiga aria-label={t("Registro della commessa")} onClick={() => navigateTo({ tab: "cantiere", section: "section-diario" })}><BookOpen aria-hidden="true" />{t("Registro")}</AzioneRiga>
+                  }>
+                    <p className="whitespace-pre-wrap break-words" dir="auto">{order.work_description || order.description || t("Descrizione non inserita")}</p>
+                  </RigaScheda>
+                  {/* Come si misura e si fattura (28/11/2026): decide quali documenti l'app propone. */}
+                  {id && !interna && <ModalitaLavoroCard orderId={id} puoModificare={permissions.canEditOrders} />}
+                  {id && <details className="group/campi">
+                    <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-sm font-semibold leading-5 [&::-webkit-details-marker]:hidden"><ListPlus className="h-4 w-4 text-orange-500" aria-hidden="true" />{t("Campi aggiuntivi della commessa")}<ChevronDown className="ml-auto h-4 w-4 text-[color:var(--blu)] transition-transform group-open/campi:rotate-180" aria-hidden="true" /></summary>
+                    <section className="px-4 pb-3"><p className="mb-2 text-xs text-muted-foreground">{t("Dati interni, senza modificare importi, contratto o documento cliente.")}</p><EntityCustomFieldsSection entityType="order" entityId={id} /></section>
+                  </details>}
+                </div>
               </section>
-            {/* Dati appalto e fatturazione PA: CIG, CUP, ufficio, contratto/ordine. Si vede per i clienti PA,
-                se acceso a mano o se contratto generale / computo hanno già dei codici. */}
-            {id && !interna && <RiquadroRiferimentiPa orderId={id} puoModificare={permissions.canEditOrders} />}
-
-            {/* Come si misura e si fattura (28/11/2026): decide quali documenti l'app propone. */}
-            {id && !interna && <ModalitaLavoroCard orderId={id} puoModificare={permissions.canEditOrders} />}
-
-              {id && <details className="rounded-lg border bg-card p-4 max-sm:p-3"><summary className="cursor-pointer text-sm font-semibold">{t("Campi aggiuntivi della commessa")}</summary><p className="my-2 text-xs text-muted-foreground">{t("Dati interni, senza modificare importi, contratto o documento cliente.")}</p><EntityCustomFieldsSection entityType="order" entityId={id} /></details>}
-              </div>
-              <div className="min-w-0 space-y-3">
-                <QuoteCard title={t("Lavoro previsto")} icon={<HardHat className="h-4 w-4" />}>
-                  <p className="whitespace-pre-wrap break-words text-sm text-slate-600" dir="auto">{order.work_description || order.description || t("Descrizione non inserita")}</p>
-                  <Button type="button" variant="link" className="mt-2 h-auto p-0 text-sm" onClick={() => navigateTo({ tab: "cantiere", section: "section-diario" })}>{t("Registro della commessa")} <ArrowRight className="ml-1 h-3.5 w-3.5" /></Button>
-                </QuoteCard>
-              <div id="section-note" className="scroll-mt-24 space-y-3">
-                <RiepilogoFasiUfficio orderId={id!} onOpen={() => navigateTo({ tab: "cantiere", cantiereView: "ufficio" })} />
-                {permissions.canEditOrders ? (
-                  <OrdineNote
-                    notes={order.internal_notes}
-                    isEditing={isEditingNotes}
-                    editedNotes={editedNotes}
-                    isSaving={updateNotesMutation.isPending}
-                    onEdit={handleEditNotes}
-                    onSave={handleSaveNotes}
-                    onCancel={() => setIsEditingNotes(false)}
-                    onNotesChange={setEditedNotes}
-                  />
-                ) : (
-                  <QuoteCard title={t("Note interne")}><p className="whitespace-pre-wrap break-words text-sm text-slate-600" dir="auto">{order.internal_notes || t("Nessuna nota interna")}</p></QuoteCard>
-                )}
-              </div>
-                  <LinkedAppointments key={id} orderId={id!} editable={permissions.canEditOrders} defaultAddress={order.work_address || order.customer?.address} />
-              </div>
+              {/* Dati appalto e fatturazione PA: CIG, CUP, ufficio, contratto/ordine. Si vede per i clienti PA,
+                  se acceso a mano o se contratto generale / computo hanno già dei codici. */}
+              {id && !interna && <RiquadroRiferimentiPa orderId={id} puoModificare={permissions.canEditOrders} />}
             </div>
             {/* Da telefono i documenti si aprono dall'icona in testata: qui erano quasi mille pixel. */}
             {!isMobile && <div id="section-documenti" className="scroll-mt-24">
@@ -2549,6 +2576,7 @@ function OrderDetailInner() {
         }}
         defaultCategory="ordini"
         defaultOrderId={id}
+        contesto={[order.order_code, order.customer && nomeClienteProfilo(order.customer)].filter(Boolean).join(" · ")}
         defaultActivityScope={activeTab === "cantiere" && vistaCantiere === "ufficio" ? "ufficio" : "generale"}
       />
 

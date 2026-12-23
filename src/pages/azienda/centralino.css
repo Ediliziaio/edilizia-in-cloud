@@ -3,7 +3,7 @@
 /* Colori, pannelli, barra, riquadri dei numeri e pulsanti: in components/ui/fish-agent-pipeline.css. */
 .centralino-vetro { border: 1px solid var(--vetro-bordo); background: var(--vetro); box-shadow: var(--vetro-ombra); }
 .centralino .centralino-scelto, .centralino .centralino-scelto:hover { border-color: var(--scelta-bordo); background: var(--scelta-fondo); color: var(--scelta-testo); font-weight: 600; }
-/* «Richiama» leggero: pieno resta solo sui richiami scaduti. */
+/* «Richiama» leggero: pieno resta solo il primo da chiamare. */
 .centralino .centralino-richiama { border-color: var(--scelta-bordo); background: var(--scelta-fondo); color: var(--scelta-testo); }
 .centralino .centralino-richiama:hover { border-color: var(--scelta-testo); }
 .centralino-link { color: var(--blu); }
@@ -29,7 +29,7 @@
 .dark .centralino [data-tono="oggi"] { --fondo: #3c2f10; --bordo: #6b5520; --testo: #ffdf94; }
 
 /* Elenchi: una riga sottile per elemento, con una striscia di colore a sinistra. */
-.centralino-righe { overflow: hidden; border: 1px solid var(--vetro-bordo); border-radius: 0.75rem; background: hsl(var(--card) / 0.88); box-shadow: var(--vetro-ombra); }
+.centralino-righe { overflow: hidden; border: 1px solid var(--vetro-bordo); border-radius: 0.75rem; background: var(--vetro); box-shadow: var(--vetro-ombra); }
 .centralino-righe > * + * { border-top: 1px solid hsl(var(--border)); }
 .centralino-righe > * { box-shadow: inset 3px 0 0 var(--forte, transparent); }
 .centralino-riga { display: grid; align-items: center; column-gap: 0.75rem; padding: 0.45rem 0.6rem 0.45rem 0.9rem; font-size: 0.875rem; line-height: 1.3; }

@@ -108,9 +108,9 @@ export default function AgentiAIPage() {
   }
 
   return (
-    <div className="eic-workspace space-y-4">
+    <div className="eic-workspace space-y-3">
       {searchParams.get("crea")==="assistenza" && <FishOnboardingWizard open initialFlowId="support_appointment" onClose={closeAssistance} onSuccess={id=>navigate(`/azienda/agenti-ai/${id}`)}/>}
-      <header className="eic-motion-enter mb-3 flex flex-wrap items-center justify-between gap-3">
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="eic-workspace-icon eic-icona-pagina"><Bot aria-hidden="true" className="size-5" /></span>
           <div>

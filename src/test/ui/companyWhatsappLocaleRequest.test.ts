@@ -28,7 +28,7 @@ async function exercise(
   const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
   return new AsyncFunction(script)();
 }
-describe("CRM WhatsApp Locale request identity", () => {
+describe("CRM WhatsApp QR Code request identity", () => {
   it("uses a fresh request id for an intentional identical next message after success", async () => {
     const ids = await exercise();
     expect(ids).toHaveLength(2);
@@ -57,7 +57,7 @@ describe("CRM WhatsApp Locale request identity", () => {
   });
 });
 
-describe("CRM WhatsApp Locale default and scope", () => {
+describe("CRM WhatsApp QR Code default and scope", () => {
   it("retains the configured Locale default for a telephone contact and email for an email-only contact", () => {
     const reset = source.match(
       /setMessageChannel\(!contact\.phone && contact\.email \? "email" : (?:"whatsapp"|null)\);/,

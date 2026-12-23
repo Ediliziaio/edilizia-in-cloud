@@ -11,6 +11,8 @@ import { useURLFilters } from "@/hooks/useURLFilters";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { leggiFiltriContatti, scriviFiltriContatti } from "@/lib/marketing/filtriContattiUrl";
+import { applicaAssegnati, applicaPresetContatti, DI_NESSUNO, ePresetContatti, leggiAssegnati, leggiPeriodoArrivo, PRESET_CONTATTI } from "@/lib/marketing/presetContatti";
+import { intervalloInParole } from "@/lib/cruscotto/periodoCruscotti";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, X, Search, Upload, Plus, Download, Filter, ArrowUpDown, ChevronDown, Loader2, ChevronLeft, ChevronRight, ContactRound, AlertTriangle, CheckCircle2, ShieldCheck, Sparkles, ExternalLink, Mail, Phone, Building2, CalendarClock, Copy, Radar, BookmarkPlus } from "lucide-react";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
@@ -559,6 +561,8 @@ export default function MarketingContacts() {
     sortDirection: { key: "dir", defaultValue: "desc" },
     // Deep-link preset usato da dashboard / executive summary marketing.
     filter: { key: "filter", defaultValue: "" },
+    // Insieme al preset: i commerciali scelti nella dashboard da cui si arriva.
+    assegnati: { key: "assegnati", defaultValue: "" },
     quality: { key: "qualita", defaultValue: "all" },
     // Drill-down dai grafici trend marketing (formato YYYY-MM)
     meseFilter: { key: "mese", defaultValue: "" },
@@ -577,8 +581,8 @@ export default function MarketingContacts() {
    */
   useOperationalViewMemory(
     "contatti",
-    ["tab", "q", "ordina", "dir", "qualita", "filtri", "pagina", "per_pagina", "filter", "mese", "source"],
-    { nonRicordare: ["filter", "mese", "source"] },
+    ["tab", "q", "ordina", "dir", "qualita", "filtri", "pagina", "per_pagina", "filter", "assegnati", "mese", "source"],
+    { nonRicordare: ["filter", "assegnati", "mese", "source"] },
   );
 
   const normalizedUrl = useMemo(
@@ -695,27 +699,18 @@ export default function MarketingContacts() {
   }, [setURLParams]);
   // Mobile: il numero sul bottone dei filtri (vista scelta + filtri da lista).
   const filtriMobileAttivi = (qualityFilter === "all" ? 0 : 1) + activeFilterCount;
-  // Preset filter via query param: ?filter=stale|stale_2h
-  // Permette ai banner della dashboard / executive summary di "deep-linkare"
-  // direttamente sui lead da contattare. Si rimuove con il bottone in banner.
-  const stalePreset = urlFilters.filter as "stale" | "stale_2h" | "" | undefined;
-  const stalePresetActive = stalePreset === "stale" || stalePreset === "stale_2h";
-  const clearStalePreset = useCallback(() => setURLParam("filter", ""), [setURLParam]);
+  // Gli elenchi pronti aperti da una dashboard: ?filter=mai_contattati, con i suoi
+  // commerciali in ?assegnati=. Si tolgono con il bottone dell'avviso.
+  const presetContatti = ePresetContatti(urlFilters.filter) ? urlFilters.filter : null;
+  const assegnati = urlFilters.assegnati;
+  const diNessuno = assegnati === DI_NESSUNO;
+  const conAssegnati = diNessuno || leggiAssegnati(assegnati).length > 0;
+  const elencoPronto = !!presetContatti || conAssegnati;
+  const togliElencoPronto = useCallback(() => setURLParams({ filter: "", assegnati: "" }), [setURLParams]);
 
-  // Drill-down dai grafici trend: ?mese=YYYY-MM filtra per mese di creazione
+  // Dai numeri e dai grafici delle dashboard: ?mese=2026-12, o i giorni ?mese=2026-11-24..2026-12-23
   const meseFilter = urlFilters.meseFilter;
-  const meseRange = useMemo(() => {
-    const m = /^(\d{4})-(\d{2})$/.exec(meseFilter || "");
-    if (!m) return null;
-    const y = Number(m[1]);
-    const mo = Number(m[2]) - 1;
-    if (mo < 0 || mo > 11) return null;
-    return {
-      start: new Date(y, mo, 1).toISOString(),
-      end: new Date(y, mo + 1, 1).toISOString(),
-      label: new Date(y, mo, 1).toLocaleDateString(intlCampo(), { month: "long", year: "numeric" }),
-    };
-  }, [meseFilter]);
+  const meseRange = useMemo(() => leggiPeriodoArrivo(meseFilter), [meseFilter]);
   const clearMeseFilter = useCallback(() => setURLParam("meseFilter", ""), [setURLParam]);
 
   // Drill-down per fonte (dalla reportistica CRM-vendite): ?source=<fonte>
@@ -723,7 +718,7 @@ export default function MarketingContacts() {
   const clearSourceFilter = useCallback(() => setURLParam("source", ""), [setURLParam]);
 
 
-  const filtroSelezione = JSON.stringify([contactsContext, activeTab, search, pageSize, sortField, sortDirection, filters, stalePreset, qualityFilter, meseFilter, sourceFilter]);
+  const filtroSelezione = JSON.stringify([contactsContext, activeTab, search, pageSize, sortField, sortDirection, filters, presetContatti, assegnati, qualityFilter, meseFilter, sourceFilter]);
   const [ultimoFiltro, setUltimoFiltro] = useState(filtroSelezione);
   if (ultimoFiltro !== filtroSelezione) {
     setUltimoFiltro(filtroSelezione);
@@ -742,25 +737,14 @@ export default function MarketingContacts() {
     if (sourceFilter) query = query.eq("source", sourceFilter);
     query = applyQualityToQuery(query, qualityFilter);
 
-    // Preset "lead da contattare": nuovi non ancora contattati, oppure fermi da 48h.
-    if (stalePresetActive) {
-      const ora = Date.now();
-      if (stalePreset === "stale_2h") {
-        query = query
-          .gte("created_at", new Date(ora - 7 * 24 * 60 * 60 * 1000).toISOString())
-          .lte("created_at", new Date(ora - 2 * 60 * 60 * 1000).toISOString())
-          .or("last_activity_at.is.null");
-      } else {
-        const quarantottoOre = new Date(ora - 48 * 60 * 60 * 1000).toISOString();
-        query = query.or(`last_activity_at.is.null,last_activity_at.lte.${quarantottoOre}`);
-      }
-    }
+    query = applicaAssegnati(query, assegnati);
+    if (presetContatti) query = applicaPresetContatti(query, presetContatti);
 
     // Una condizione per parola: «Elide Ruggiata» cercato come frase intera non
     // stava né nel nome né nel cognome, e dava zero risultati (BeMade, 24/09).
     for (const filtro of filtriRicercaContatti(search)) query = query.or(filtro);
     return query;
-  }, [permissions.onlyAssigned, idAgente, meseRange, sourceFilter, qualityFilter, stalePresetActive, stalePreset, search]);
+  }, [permissions.onlyAssigned, idAgente, meseRange, sourceFilter, qualityFilter, presetContatti, assegnati, search]);
 
   /** I gruppi dei filtri avanzati nel formato che capisce il database. */
   const regoleDeiGruppiAttivi = useCallback(() => regoleGruppiPerIlDatabase(filters.groups), [filters.groups]);
@@ -986,7 +970,7 @@ export default function MarketingContacts() {
           qualita: qualityFilter === "all" ? null : qualityFilter,
           fonte: sourceFilter,
           mese: meseFilter,
-          preset: stalePresetActive ? stalePreset : null,
+          preset: presetContatti,
           gruppi: filters.groups,
           perimetro: permissions.onlyAssigned ? "solo i propri" : "tutta l'azienda",
         },
@@ -1003,7 +987,7 @@ export default function MarketingContacts() {
     } finally {
       setExporting(false);
     }
-  }, [companyId, exporting, canExportClients, selectedIds, contactCustomFields, applicaFiltriCorrenti, sorgenteContatti, activeTab, search, qualityFilter, sourceFilter, meseFilter, stalePresetActive, stalePreset, filters.groups, permissions.onlyAssigned]);
+  }, [companyId, exporting, canExportClients, selectedIds, contactCustomFields, applicaFiltriCorrenti, sorgenteContatti, activeTab, search, qualityFilter, sourceFilter, meseFilter, presetContatti, filters.groups, permissions.onlyAssigned]);
 
   // Stessa cache delle Opportunità: rinominare una fase deve aggiornare anche
   // i filtri Contatti. Il conteggio liste segue invece le mutation delle liste.
@@ -1048,7 +1032,7 @@ export default function MarketingContacts() {
   const { data, isLoading, isPlaceholderData, isFetching, error: erroreElenco, refetch: ricaricaElenco } = useQuery({
     // Lo scope «solo i propri» sta nella chiave: senza, passando a «Vista come»
     // la cache serviva l'elenco pieno del super admin.
-    queryKey: ["marketing-contacts", companyId, search, page, pageSize, sortField, sortDirection, filters, activeTab, stalePreset, qualityFilter, meseFilter, sourceFilter, contactsAccessScope],
+    queryKey: ["marketing-contacts", companyId, search, page, pageSize, sortField, sortDirection, filters, activeTab, presetContatti, assegnati, qualityFilter, meseFilter, sourceFilter, contactsAccessScope],
     queryFn: async () => {
       if (!companyId) return { contacts: [] as MarketingContact[], count: 0 };
 
@@ -1449,9 +1433,9 @@ export default function MarketingContacts() {
   // Ricerca e filtri restano ricordati: chi torna sulla pagina deve vedere che l'elenco è
   // ristretto e poterlo riaprire tutto con un clic.
   const elencoRistretto = !!search.trim() || activeFilterCount > 0 || qualityFilter !== "all"
-    || stalePresetActive || !!meseRange || !!sourceFilter;
+    || elencoPronto || !!meseRange || !!sourceFilter;
   const azzeraTutto = () => setURLParams({
-    searchInput: "", filtri: "", quality: "all", filter: "", meseFilter: "", source: "", page: 1,
+    searchInput: "", filtri: "", quality: "all", filter: "", assegnati: "", meseFilter: "", source: "", page: 1,
   });
   const avvisoElenco = isLoading || (contacts.length > 0 && !erroreElenco) ? null : (
     <div role={erroreElenco ? "alert" : undefined} className="flex flex-col items-center gap-3 rounded-lg border bg-card py-12 text-center text-sm text-muted-foreground">
@@ -1512,23 +1496,21 @@ export default function MarketingContacts() {
   return (
     <div className="space-y-4 max-sm:space-y-3">
       <ImportazioniProgrammate companyId={companyId} oggetto="contatti" onAnnullata={invalidate} />
-      {/* Banner preset (?filter=stale|stale_2h) — deep-link da dashboard */}
-      {stalePresetActive && (
+      {/* L'elenco pronto aperto da una dashboard: cosa si sta guardando, e come tornare a tutti. */}
+      {elencoPronto && (
         <div className="flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:rounded-lg max-sm:px-3 max-sm:py-1.5 max-sm:text-xs">
           <div className="flex items-center gap-2">
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-200 text-amber-800 text-xs font-bold max-sm:hidden">!</span>
             <span>
               <strong>{t("Filtro attivo:")}</strong>{" "}
-              {stalePreset === "stale_2h"
-                ? t("lead nuovi (≤ 7 giorni) non contattati da oltre 2 ore")
-                : t("lead non contattati da oltre 48 ore")}
+              {[presetContatti && t(PRESET_CONTATTI[presetContatti]), conAssegnati && t(diNessuno ? "non assegnati a nessuno" : "dei commerciali scelti")].filter(Boolean).join(", ")}
             </span>
           </div>
           <Button
             variant="outline"
             size="sm"
             className="tap-compact h-7 shrink-0 self-start max-sm:self-center border-amber-300 bg-white text-amber-900 hover:bg-amber-100 sm:self-auto"
-            onClick={clearStalePreset}
+            onClick={togliElencoPronto}
           >
             {/* Mobile: il filtro si toglie con una parola, il banner resta su una riga. */}
             <span className="sm:hidden">{t("Togli")}</span>
@@ -1539,7 +1521,11 @@ export default function MarketingContacts() {
 
       {meseRange && (
         <div className="flex flex-col gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 sm:flex-row sm:items-center sm:justify-between max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:rounded-lg max-sm:px-3 max-sm:py-1.5 max-sm:text-xs">
-          <span><strong>{t("Filtro mese attivo:")}</strong> {t("contatti creati a")} {meseRange.label}</span>
+          <span>
+            {meseRange.mese
+              ? <><strong>{t("Filtro mese attivo:")}</strong> {t("contatti creati a")} {meseRange.da.toLocaleDateString(intlCampo(), { month: "long", year: "numeric" })}</>
+              : <><strong>{t("Filtro attivo:")}</strong> {t("lead arrivati nel periodo {date}", { date: intervalloInParole(meseRange.da, meseRange.a) })}</>}
+          </span>
           <Button
             variant="outline"
             size="sm"

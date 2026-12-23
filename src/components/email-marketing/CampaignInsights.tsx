@@ -76,7 +76,7 @@ export function ClickPaths({companyId,campaignId}:{companyId:string;campaignId:s
     if(error)throw error;
     return data;
   }});
-  return <details onToggle={e=>setOpen(e.currentTarget.open)} className="rounded-lg border p-3 text-sm">
+  return <details onToggle={e=>setOpen(e.currentTarget.open)} className="rounded-xl border bg-card p-3 text-sm">
     <summary className="cursor-pointer font-medium">{t("Clic per link")} · Top 50</summary>
     {query.isError?<Button onClick={()=>query.refetch()}>{t("Riprova")}</Button>:query.isLoading?t("Caricamento…"):!query.data?.length?t("Nessun dato"):
       query.data.map(row=><div key={row.destination} className="mt-2 flex justify-between gap-2 border-t pt-2 text-xs">

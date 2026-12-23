@@ -10,14 +10,15 @@
 import { ControlliPeriodo } from "./ControlliPeriodo";
 import { bloccoBozza } from "@/lib/rendiconti/controlliBozza";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
-import { NumeriBarra, BARRA_VISTA, CERCA_VISTA } from "@/components/orders/NumeriBarra";
+import { RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { CorniceRendiconti } from "@/components/orders/CorniceRendiconti";
 import { PannelloRendicontoPeriodo, type BersaglioPannello } from "@/components/orders/PannelloRendicontoPeriodo";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -39,7 +40,7 @@ const periodo = (dal: string | null, al: string | null) => (dal ? (dal === al ? 
 type Ordine = "importo" | "nome" | "vecchie";
 const PAGINA = 25;
 
-export default function RendicontiPeriodoAzienda() {
+export default function RendicontiPeriodoAzienda({ viste }: { viste?: ReactNode }) {
   const tr = useT();
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
@@ -114,7 +115,7 @@ export default function RendicontiPeriodoAzienda() {
       {tr("I rendiconti hanno i prezzi: per vederli serve il permesso «Venduto e importi». Chiedilo al titolare.")}
     </p>;
   }
-  if (lettura.isLoading || salAperti.isLoading) return <Skeleton className="h-64 w-full rounded-xl" />;
+  if (lettura.isLoading || salAperti.isLoading) return <CorniceRendiconti viste={viste}><Skeleton className="h-64 w-full rounded-xl" /></CorniceRendiconti>;
   const errore = lettura.error ?? salAperti.error;
   if (errore) {
     return <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -169,31 +170,26 @@ export default function RendicontiPeriodoAzienda() {
   </>;
 
   return (
-    <div className="space-y-2">
-      {blocco && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{tr(blocco)}</p>}
-      {companyId && <ControlliPeriodo key={companyId} companyId={companyId} dati={lettura.data ?? []} cerca={setCerca} />}
-      <div className={BARRA_VISTA}>
-        <div className={CERCA_VISTA}>
+    <CorniceRendiconti viste={viste}
+      numeri={[
+        { etichetta: tr("Committenti"), valore: somma.committenti },
+        { etichetta: tr("Commesse"), valore: somma.commesse },
+        { etichetta: tr("Giornalieri e gruppi diretti"), valore: somma.giornate },
+        { etichetta: tr("Da mettere nel rendiconto"), valore: formatCurrency(somma.importo), tono: "ambra" },
+      ]}
+      filtri={<>
+        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={tr("Cerca committente o commessa")} aria-label={tr("Cerca committente o commessa")} className="h-8 pl-8 pr-7 text-xs" />
           {cercando && <button type="button" aria-label={tr("Cancella")} onClick={() => setCerca("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>}
         </div>
-        <OfficeSelect label={tr("Ordina")} value={ordine} onValueChange={(v) => setOrdine(v as Ordine)} className="h-8 w-48 text-xs max-sm:flex-1"
+        <OfficeSelect label={tr("Ordina")} value={ordine} onValueChange={(v) => setOrdine(v as Ordine)} className="h-8 w-44 text-xs max-sm:flex-1"
           options={[{ value: "importo", label: tr("Prima chi vale di più") }, { value: "vecchie", label: tr("Prima le giornate più vecchie") }, { value: "nome", label: tr("Per nome") }]} />
-        <div role="group" aria-label={tr("Raggruppa")} className="flex gap-0.5 rounded-lg bg-slate-100 p-0.5 text-xs">
-          {([["committente", tr("Per committente")], ["commessa", tr("Per commessa")]] as const).map(([id, etichetta]) => (
-            <button key={id} type="button" aria-pressed={raggruppa === id} onClick={() => setRaggruppa(id)}
-              className={cn("rounded-md px-2.5 py-1", raggruppa === id ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}>{etichetta}</button>
-          ))}
-        </div>
-        <NumeriBarra numeri={[
-          { etichetta: tr("Committenti"), valore: somma.committenti },
-          { etichetta: tr("Commesse"), valore: somma.commesse },
-          { etichetta: tr("Giornalieri e gruppi diretti"), valore: somma.giornate },
-          { etichetta: tr("Da mettere nel rendiconto"), valore: formatCurrency(somma.importo), tono: "ambra" },
-        ]} />
-      </div>
-
+        <OfficeSelect label={tr("Raggruppa")} value={raggruppa} onValueChange={(v) => setRaggruppa(v as "committente" | "commessa")} className="h-8 w-36 text-xs max-sm:flex-1"
+          options={[{ value: "committente", label: tr("Per committente") }, { value: "commessa", label: tr("Per commessa") }]} />
+      </>}>
+      {blocco && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{tr(blocco)}</p>}
+      {companyId && <ControlliPeriodo key={companyId} companyId={companyId} dati={lettura.data ?? []} cerca={setCerca} />}
       {tutti.length === 0 ? (
         <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Niente da fatturare: nessuna giornata confermata in attesa e nessun rendiconto di periodo aperto.")}</p>
       ) : righe.length === 0 ? (
@@ -304,6 +300,6 @@ export default function RendicontiPeriodoAzienda() {
         </Dialog>
       )}
       <PannelloRendicontoPeriodo bersaglio={pannelloVivo} onClose={() => setPannello(null)} />
-    </div>
+    </CorniceRendiconti>
   );
 }

@@ -1203,20 +1203,20 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       <CardHeader className={cn("gap-3", telefono ? "p-0 pb-2" : "p-3", view ? "sm:px-4 sm:pb-2 sm:pt-3" : "sm:p-6")}>
         {paginaLavorazioni ? <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-3 max-sm:sr-only">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300">
-                <HardHat className="size-5" aria-hidden="true" />
+            <div className="flex min-w-0 items-center gap-2.5 max-sm:sr-only">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300">
+                <HardHat className="size-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <h2 className="text-xl font-semibold leading-tight tracking-tight">{tr("Lavorazioni")}</h2>
-                {!isLoading && !isError && phases.length > 0 && <p className="mt-0.5 text-xs tabular-nums text-muted-foreground sm:text-sm">
+                <h2 className="text-[15px] font-bold leading-tight">{tr("Lavorazioni")}</h2>
+                {!isLoading && !isError && phases.length > 0 && <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
                   {tr(phases.length === 1 ? "{n} fase" : "{n} fasi", { n: phases.length })}
                   {summary.active > 0 && ` · ${tr("{n} in corso", { n: summary.active })}`}
                   {completedCount > 0 && ` · ${tr(completedCount === 1 ? "{n} completata" : "{n} completate", { n: completedCount })}`}
                 </p>}
               </div>
             </div>
-            {(canEditOrders || puoSquadre || telefono) && <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            {(canEditOrders || puoSquadre || telefono) && <div className="azioni-lavorazioni flex flex-wrap items-center gap-2 sm:justify-end">
               {azioniCommessa}
               {/* Telefono (collaudo 23/11/2026): gli strumenti occasionali in un solo «Altro»
                   accanto alle due azioni, invece di una riga in più sopra le fasi. */}
@@ -1242,7 +1242,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
               )}
             </div>}
           </div>
-          {!telefono && <div role="group" aria-label={tr("Strumenti delle lavorazioni")} className="flex flex-wrap items-center gap-1 border-t pt-2 text-muted-foreground">
+          {!telefono && <div role="group" aria-label={tr("Strumenti delle lavorazioni")} className="strumenti-lavorazioni flex flex-wrap items-center gap-0.5 border-t pt-1.5 text-muted-foreground">
             {azioneImporta}
             {ditteContratti}
             {lavoriExtra && <AperturaFaseExtra.Provider value={setFaseAperta}>{lavoriExtra}</AperturaFaseExtra.Provider>}
