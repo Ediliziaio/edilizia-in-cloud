@@ -30,8 +30,10 @@ try{
  const page=await context.newPage();page.on('console',m=>{if(m.type()==='error')console.log('BROWSER',m.text());});page.on('pageerror',e=>report.errors.push(String(e)));
  await page.goto(origin+urlPath,{waitUntil:'networkidle',timeout:90000});await expect(page.getByRole('heading')).toBeVisible();
  await page.screenshot({path:path.join(output,'desktop-iniziale.png'),fullPage:true});
- await expect(page.getByText('122,00 €',{exact:true})).toBeVisible();
- await page.getByLabel('Sconto finale',{exact:true}).selectOption('percent');await page.getByLabel('Valore sconto').fill('10 + 5');
+ // Senza sconti il totale non si ripete: è già in fondo alla tabella dell'ordine. Compare appena si sceglie uno sconto.
+ await expect(page.getByText('122,00 €',{exact:true})).toHaveCount(0);
+ await page.getByLabel('Sconto finale',{exact:true}).selectOption('percent');await expect(page.getByText('122,00 €',{exact:true})).toBeVisible();
+ await page.getByLabel('Valore sconto').fill('10 + 5');
  await expect(page.getByText('104,31 €',{exact:true})).toBeVisible();assert.equal(await page.evaluate(()=>window.odaQa.calls.length),0);
  await page.screenshot({path:path.join(output,'desktop-sconto.png'),fullPage:true});
  await page.getByRole('button',{name:'Applica sconto'}).click();await expect(page.getByLabel('Sconto finale',{exact:true})).toBeDisabled();
