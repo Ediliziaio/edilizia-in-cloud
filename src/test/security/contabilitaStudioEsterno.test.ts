@@ -1,7 +1,11 @@
 /** Il commercialista esterno nella contabilità: la strada delle funzioni, il veto dei commerciali, che cosa apre ogni delega. */
 import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+/** Il corpo vero del veto dei commerciali, com'è nel database prima di queste migrazioni. */
+const VETO_COMMERCIALI = readFileSync("supabase/migrations/20290808190000_figlie_plain_azienda_verificata.sql", "utf8").split("$public_body$")[1];
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const az = id(1);
@@ -123,22 +127,7 @@ create function private.commercial_governo_attivo(uuid) returns boolean language
 create function private.commercial_azienda_della_riga(jsonb) returns uuid language sql stable as $$ select ($1->>'company_id')::uuid $$;
 create function private.commercial_company_plain_chain(jsonb) returns uuid language sql stable as $$ select null::uuid $$;
 create function private.commercial_ancestor_allowed(uuid, uuid, jsonb, text) returns boolean language sql stable security definer as $$ select private.commercial_member($1,coalesce($2,($3->>'company_id')::uuid)) $$;
-create function commercial_ancestor_access(p_company_id uuid, p_row jsonb, p_action text default 'view') returns boolean language plpgsql stable security definer set search_path to '' as $f$
-DECLARE comp uuid; governo boolean;
-BEGIN
- governo:=private.commercial_governo_attivo(p_company_id);
- IF NOT governo THEN
-  comp:=coalesce(p_company_id,private.commercial_azienda_della_riga(p_row));
-  IF comp IS NOT NULL THEN RETURN private.commercial_member(auth.uid(),comp); END IF;
- END IF;
- IF p_company_id IS NULL AND governo IS TRUE THEN
-  comp:=private.commercial_company_plain_chain(p_row);
-  IF comp IS NOT NULL AND NOT private.commercial_governo_attivo(comp) THEN
-   RETURN private.commercial_member(auth.uid(),comp);
-  END IF;
- END IF;
- RETURN private.commercial_ancestor_allowed(auth.uid(),p_company_id,p_row,p_action);
-END $f$;
+create function commercial_ancestor_access(p_company_id uuid, p_row jsonb, p_action text default 'view') returns boolean language plpgsql stable security definer set search_path to '' as $f$${VETO_COMMERCIALI}$f$;
 create table invoices(id uuid primary key, company_id uuid);
 create table fatture_ricevute(id uuid primary key, company_id uuid, conti_righe jsonb not null default '{}');
 create table contabilita_conti(id uuid primary key, company_id uuid, movimentabile boolean default true, attivo boolean default true, natura text default 'costo');
@@ -307,6 +296,11 @@ describe("contabilità: il commercialista esterno", () => {
         expect([await puo("operativo", az, "view", g), await puo("operativo", az, "edit", g), await puo("lettura", az, "view", g), await puo("lettura", az, "edit", g)]).toEqual([true, true, true, false]);
         expect([await puo("sospeso", az, "view", g), await puo("operativo", altra, "view", g), await puo("titolare", az, "edit", g), await puo("titolare", altra, "view", g)]).toEqual([false, false, true, false]);
       }
+    });
+
+    it("la prova che confronta il veto coi membri riconosce il corpo che c'è adesso", async () => {
+      const [{ m }] = await q<{ m: string }>("select md5(prosrc) m from pg_proc where proname='commercial_ancestor_access'");
+      expect(await readFile("scripts/fixtures/commesse-figlie-catena-verificata.sql", "utf8")).toContain(`'${m}'`);
     });
 
     it("l'IVA del periodo la legge chi vede le fatture o la prima nota, non l'operaio", async () => {
