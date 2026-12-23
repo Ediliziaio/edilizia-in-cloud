@@ -90,14 +90,11 @@ describe("AI agent UI: errors are not empty successful data", () => {
     expect(refetch).toHaveBeenCalled();
     expect(screen.queryByText("Nessun dato disponibile")).not.toBeInTheDocument();
   });
-  it("watches v2 calls, chat sessions and credits in the selected company", () => {
+  it("rereads statistics every minute, without listening to tables that never send events", () => {
     mocks.query.mockReturnValue({ data: undefined, isLoading: false, isError: false, refetch: vi.fn() });
-    const view = mount(<StatisticheTab />);
-    expect(mocks.channel).toHaveBeenCalledWith(expect.stringMatching(/^ai-stats-realtime:company:/));
-    for (const table of ["ai_conversations_v2", "ai_chat_sessions", "ai_credit_transactions"]) {
-      expect(mocks.on).toHaveBeenCalledWith("postgres_changes", expect.objectContaining({ table, filter: "company_id=eq.company" }), expect.any(Function));
-    }
-    view.unmount(); expect(mocks.removeChannel).toHaveBeenCalled();
+    mount(<StatisticheTab />);
+    expect(mocks.channel).not.toHaveBeenCalled();
+    expect(mocks.query).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ["ai-analytics", "company", "30"], refetchInterval: 60_000 }));
   });
   it("does not claim full inbound service after a partial phone link", async () => {
     mocks.query.mockReturnValue({ data: [{ id: "number", numero: "+390000000000", agent_id: "agent", attivo: true, elevenlabs_phone_id: null }], isLoading: false });

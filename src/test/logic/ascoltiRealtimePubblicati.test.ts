@@ -24,34 +24,13 @@ const PUBBLICATE_ALLA_FOTOGRAFIA = `
   whatsapp_messages
 `.trim().split(/\s+/);
 
-// Ascolti su tabelle non pubblicate, noti e in attesa di una scelta: pubblicare la tabella o togliere
-// l'ascolto. Oggi non ricevono niente. Accanto, cosa tiene aggiornata la schermata nel frattempo.
-// Una tabella nuova non va aggiunta qui per far passare il test: o si pubblica o non si ascolta.
-const IN_ATTESA: Record<string, string> = {
-  accountant_company_access: "la delega si ricontrolla ogni 30 s",
-  accountant_notifications: "rilettura ogni 60 s",
-  ad_spend_guard: "niente: l'avviso di pausa automatica delle campagne non compare",
-  ai_action_proposals: "niente: contatore ed elenco delle azioni proposte restano fermi",
-  ai_agent_conversations: "statistiche rilette ogni 60 s",
-  ai_agents_v2: "statistiche rilette ogni 60 s",
-  ai_chat_sessions: "statistiche rilette ogni 60 s",
-  ai_conversations_v2: "statistiche rilette ogni 60 s",
-  ai_credit_transactions: "statistiche rilette ogni 60 s",
-  ai_credit_usage: "statistiche rilette ogni 60 s",
-  company_feature_overrides: "niente fino al ritorno sulla pagina",
-  company_subscriptions: "niente fino al ritorno sulla pagina",
-  email_inbox: "contatori ed elenco ogni 60 s; l'avviso «Nuova email» non compare",
-  gps_positions: "rilettura a intervallo",
-  meta_campaigns: "niente: gli avvisi di stato delle campagne non compaiono",
-  order_items: "niente fino al ritorno sulla pagina",
-  public_chat_sessions: "statistiche rilette ogni 60 s",
-  referral_companies: "niente fino al ritorno sulla pagina",
-  silvio_persona_memory: "niente fino al ritorno sulla pagina",
-  staff_permissions: "permessi riletti ogni 30 s e al ritorno sulla scheda",
-  survey_areas: "niente fino al ritorno sulla pagina (in cantiere ogni 4 minuti)",
-  survey_elements: "niente fino al ritorno sulla pagina (in cantiere ogni 4 minuti)",
-  survey_media: "niente fino al ritorno sulla pagina (in cantiere ogni 4 minuti)",
-  surveys: "niente fino al ritorno sulla pagina (in cantiere ogni 4 minuti)",
+// Eccezioni: tabelle ascoltate anche se non (ancora) pubblicate, col motivo scritto.
+// Un ascolto così non riceve niente: prima di aggiungerne uno, pubblica la tabella o togli l'ascolto.
+const ECCEZIONI: Record<string, string> = {
+  surveys: "da pubblicare quando è online la correzione dell'autosalvataggio (unisciIntestazione)",
+  survey_areas: "da pubblicare quando è online la correzione dell'autosalvataggio (unisciIntestazione)",
+  survey_elements: "da pubblicare quando è online la correzione dell'autosalvataggio (unisciIntestazione)",
+  survey_media: "da pubblicare quando è online la correzione dell'autosalvataggio (unisciIntestazione)",
 };
 
 const radice = process.cwd();
@@ -208,14 +187,14 @@ describe("ascolti in diretta e tabelle pubblicate", () => {
   const pubblicate = pubblicateOggi();
 
   it("legge la tabella di ogni ascolto", () => {
-    expect(tutti.length).toBeGreaterThan(50);
+    expect(tutti.length).toBeGreaterThan(30);
     expect(tutti.filter(a => !a.tabelle?.length).map(a => a.dove),
       "scrivi il nome della tabella per esteso, o in un elenco che si possa leggere dal codice").toEqual([]);
   });
 
   it("nessuna tabella ascoltata è fuori dalla pubblicazione senza essere in elenco", () => {
     const fuori = tutti.flatMap(a => (a.tabelle ?? [])
-      .filter(t => !pubblicate.has(t) && !IN_ATTESA[t]).map(t => `${t} (${a.dove})`));
+      .filter(t => !pubblicate.has(t) && !ECCEZIONI[t]).map(t => `${t} (${a.dove})`));
     expect(fuori, "l'evento non arriverà mai: pubblica la tabella con una migrazione o togli l'ascolto").toEqual([]);
   });
 
@@ -234,9 +213,9 @@ describe("ascolti in diretta e tabelle pubblicate", () => {
     expect(mescolati, "il server rifiuta tutto il canale: separa o togli le tabelle non pubblicate").toEqual([]);
   });
 
-  it("l'elenco di quelle in attesa non tiene voci superate", () => {
+  it("l'elenco delle eccezioni non tiene voci superate", () => {
     const ascoltate = new Set(tutti.flatMap(a => a.tabelle ?? []));
-    expect(Object.keys(IN_ATTESA).filter(t => pubblicate.has(t) || !ascoltate.has(t)),
-      "ora è pubblicata o non è più ascoltata: toglila da IN_ATTESA").toEqual([]);
+    expect(Object.keys(ECCEZIONI).filter(t => pubblicate.has(t) || !ascoltate.has(t)),
+      "ora è pubblicata o non è più ascoltata: toglila dalle eccezioni").toEqual([]);
   });
 });

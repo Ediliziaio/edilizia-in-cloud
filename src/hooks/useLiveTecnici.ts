@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from "react";
+import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { getAvatarColor } from "@/lib/contactUtils";
@@ -28,7 +28,7 @@ interface GpsRow {
 
 /**
  * Hook admin: recupera le ultime posizioni di tutti i tecnici dell'azienda.
- * Si aggiorna ogni `refreshIntervalMs` ms (default 15s) + Realtime push.
+ * Si aggiorna ogni `refreshIntervalMs` ms (default 15s).
  */
 export function useLiveTecnici(
   companyId: string,
@@ -92,30 +92,6 @@ export function useLiveTecnici(
     staleTime: refreshIntervalMs,
     refetchInterval: refreshIntervalMs,
   });
-
-  // ── Realtime subscription ─────────────────────────────────────────────────
-  useEffect(() => {
-    if (!companyId) return;
-
-    const channel = supabase
-      .channel(`gps-live-${companyId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "gps_positions",
-          filter: `company_id=eq.${companyId}`,
-        },
-        () => {
-          // Invalida immediatamente
-          queryClient.invalidateQueries({ queryKey: ["live-tecnici", companyId] });
-        }
-      )
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [companyId, queryClient]);
 
   const refresh = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["live-tecnici", companyId] });

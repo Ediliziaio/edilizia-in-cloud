@@ -10,7 +10,7 @@
  *
  * Mobile: stack layout, navigazione tra pannelli con pulsanti back.
  */
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -213,82 +213,6 @@ export function EmailLayout({
       setMobilePane("viewer");
     }
   }, [queryCustomerEmail, queryThreadId]);
-
-  // Realtime: nuova email arrivata → invalidate query + toast.
-  // 2026-05-27 (perf fix P1): channel ref-stable.
-  // PRIMA: `selectedThreadId` era nelle deps → ogni click su un thread
-  // diverso scatenava un cleanup channel + new subscribe (handshake WS
-  // round-trip Supabase Realtime, ~200-500ms). Su navigazione veloce
-  // tra thread = WS in costante rinegoziazione + memory leak teorico.
-  // ORA: channel creato una volta sola per utente. `selectedThreadId`
-  // letto via useRef.current dentro l'handler → niente più re-sub.
-  // Debounce 800ms preservato.
-  const selectedThreadIdRef = useRef(selectedThreadId);
-  useEffect(() => {
-    selectedThreadIdRef.current = selectedThreadId;
-  }, [selectedThreadId]);
-
-  useEffect(() => {
-    if (!userId) return;
-    let countersTimer: ReturnType<typeof setTimeout> | null = null;
-    const scheduleCountersInvalidation = () => {
-      if (countersTimer) clearTimeout(countersTimer);
-      countersTimer = setTimeout(() => {
-        void qc.invalidateQueries({ queryKey: ["email-threads"] });
-        void qc.invalidateQueries({ queryKey: ["email-folder-counts"] });
-        void qc.invalidateQueries({ queryKey: ["unread-email-count"] });
-      }, 800);
-    };
-    const channel = supabase
-      .channel(`email-inbox-realtime-${userId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "email_inbox",
-          filter: `user_id=eq.${userId}`,
-        },
-        (payload) => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const m = payload.new as any;
-          scheduleCountersInvalidation();
-          const receivedAt = m?.received_at ? new Date(m.received_at).getTime() : 0;
-          const isRecent = receivedAt > Date.now() - 60_000;
-          if (isRecent && (m?.from_name || m?.from_email)) {
-            toast.message(t("Nuova email"), {
-              description: `Da: ${m.from_name || m.from_email}${m.subject ? ` — ${m.subject}` : ""}`,
-              duration: 5000,
-            });
-          }
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "email_inbox",
-          filter: `user_id=eq.${userId}`,
-        },
-        (payload) => {
-          scheduleCountersInvalidation();
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const updatedThreadId = (payload.new as any)?.thread_id ?? null;
-          // Read da ref → handler funziona senza re-subscribe quando
-          // l'utente cambia thread aperto.
-          const currentThread = selectedThreadIdRef.current;
-          if (currentThread && updatedThreadId === currentThread) {
-            void qc.invalidateQueries({ queryKey: ["email-thread-messages", currentThread] });
-          }
-        },
-      )
-      .subscribe();
-    return () => {
-      if (countersTimer) clearTimeout(countersTimer);
-      void supabase.removeChannel(channel);
-    };
-  }, [userId, qc]);
 
   // Connessioni email dell'utente
   const { data: connections, isLoading: connectionsLoading, isError: connectionsFailed, refetch: retryConnections } = useQuery({
