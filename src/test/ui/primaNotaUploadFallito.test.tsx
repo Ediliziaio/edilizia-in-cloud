@@ -21,7 +21,7 @@ it("conserva modulo e allegato dopo un errore e consente di riprovare senza salv
   const confirm = vi.fn();
   render(<QueryClientProvider client={new QueryClient()}><NewEntryDialog open onOpenChange={vi.fn()} onConfirm={confirm} isPending={false} /></QueryClientProvider>);
   fireEvent.change(screen.getByPlaceholderText("es. Pagamento fornitore ABC"), { target: { value: "Prova allegato" } });
-  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "12" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Importo" }), { target: { value: "12" } });
   const file = new File(["Documento sintetico"], "prova.pdf", { type: "application/pdf" });
   fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Registra" })).toBeEnabled());

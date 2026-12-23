@@ -76,13 +76,13 @@ describe("Prezzo manuale individuabile e reversibile", () => {
   it("mostra perché non è abilitato senza scavalcare le impostazioni aziendali", () => {
     render(<PrezzoPreventivoAMano id="manual" companyId="demo" value={null} sommaVoci={200} onCommit={vi.fn()} showDisabledHint />);
     expect(screen.getByText(/Disponibile quando l'azienda/)).toBeInTheDocument();
-    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
   it("applica il prezzo con Invio e permette di tornare alle righe", () => {
     manualFlag.data = true;
     const commit = vi.fn();
     render(<PrezzoPreventivoAMano id="manual" companyId="demo" value={200} sommaVoci={200} onCommit={commit} showDisabledHint />);
-    const input = screen.getByRole("spinbutton");
+    const input = screen.getByRole("textbox");
     input.focus();
     fireEvent.change(input, { target: { value: "1000.50" } });
     fireEvent.keyDown(input, { key: "Enter" });

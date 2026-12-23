@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 const state = vi.hoisted(() => ({
   famiglia: null as Record<string, unknown> | null,
@@ -338,7 +339,7 @@ describe("Editor del prodotto: ogni gruppo di campi ha il suo nome", () => {
     expect(within(scelta).getAllByRole("radio")).toHaveLength(2);
     const sconti = screen.getByRole("group", { name: "Sconti del fornitore, uno dopo l'altro" });
     expect(sconti.getAttribute("aria-labelledby")).toBe("f-sconti-etichetta");
-    expect(within(sconti).getAllByRole("spinbutton").length).toBeGreaterThanOrEqual(2);
+    expect(within(sconti).getAllByRole("textbox").length).toBeGreaterThanOrEqual(2);
   });
 
   it("passo 2 (griglia): lo stesso, con i suoi nomi", () => {
@@ -349,7 +350,7 @@ describe("Editor del prodotto: ogni gruppo di campi ha il suo nome", () => {
     expect(scelta.getAttribute("aria-labelledby")).toBe("grid-prezzo-mode-etichetta");
     const sconti = screen.getByRole("group", { name: "Sconti del fornitore, uno dopo l'altro" });
     expect(sconti.getAttribute("aria-labelledby")).toBe("grid-sconti-etichetta");
-    expect(within(sconti).getAllByRole("spinbutton")).toHaveLength(2);
+    expect(within(sconti).getAllByRole("textbox")).toHaveLength(2);
   });
 
   it("passo 4: le tre modalità della manodopera sono un gruppo con nome", () => {
@@ -502,5 +503,83 @@ describe("Editor del prodotto: errori in italiano", () => {
     apri("/azienda/impostazioni/listino/famiglie/fam-1");
     fireEvent.change(document.getElementById("f-nome")!, { target: { value: "  " } });
     expect(screen.getByRole("button", { name: "Salva" })).toBeDisabled();
+  });
+});
+
+// Un tasto alla volta (23/12/2026): un prezzo di listino «1.250» si salvava 1,25.
+describe("Editor del prodotto: i numeri scritti a mano", () => {
+  const PREZZO = /2\. Prezzo/, MANODOPERA = /4\. Manodopera/;
+  const ricarico = { prezzo_base_mode: "acquisto_markup", markup_tipo: "percentuale" };
+  const aMano = { manodopera_modalita: "manuale" };
+  const aTariffa = { manodopera_modalita: "tariffa", posa_linked: true };
+  const apriIl = (id: string, dove: RegExp, extra: Record<string, unknown>) => {
+    state.famiglia = famiglia(extra);
+    apri("/azienda/impostazioni/listino/famiglie/fam-1");
+    vaiA(dove);
+    return document.getElementById(id) as HTMLInputElement;
+  };
+  const salva = () => fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  const patch = () => state.update.mock.calls[0]?.[0].patch;
+
+  const IMPORTI: Array<[id: string, dove: RegExp, extra: Record<string, unknown>, colonna: string]> = [
+    ["f-prezzo-vendita", PREZZO, {}, "prezzo_base_vendita"],
+    ["f-costo-vendita", PREZZO, {}, "prezzo_base_acquisto"],
+    ["f-prezzo-acquisto", PREZZO, ricarico, "prezzo_base_acquisto"],
+    ["f-mo-costo", MANODOPERA, aMano, "manodopera_costo_acquisto"],
+    ["f-mo-vendita", MANODOPERA, aMano, "manodopera_prezzo_vendita"],
+    ["f-mo-quantita", MANODOPERA, aMano, "posa_quantita_default"],
+    ["f-posa-quantita", MANODOPERA, aTariffa, "posa_quantita_default"],
+  ];
+  describe.each(IMPORTI)("%s", (id, dove, extra, colonna) => {
+    it.each(IMPORTI_BATTUTI)("«%s» si salva %s", async (scritto, letto) => {
+      const campo = apriIl(id, dove, extra);
+      riscrivi(campo, scritto);
+      expect(campo).toHaveValue(scritto);
+      salva();
+      await waitFor(() => expect(patch()?.[colonna]).toBe(letto));
+    });
+  });
+
+  const PERCENTUALI: typeof IMPORTI = [
+    ["f-sconto-fornitore-1", PREZZO, ricarico, "sconto_fornitore_1"],
+    ["f-sconto-fornitore-2", PREZZO, ricarico, "sconto_fornitore_2"],
+    ["f-markup-valore", PREZZO, ricarico, "markup_valore"],
+    ["grid-sconto-fornitore-1", PREZZO, { ...ricarico, modalita_prezzo_base: "griglia" }, "sconto_fornitore_1"],
+    ["grid-sconto-fornitore-2", PREZZO, { ...ricarico, modalita_prezzo_base: "griglia" }, "sconto_fornitore_2"],
+    ["grid-markup-valore", PREZZO, { ...ricarico, modalita_prezzo_base: "griglia" }, "markup_valore"],
+  ];
+  it.each(PERCENTUALI)("%s: «12,5» si salva 12.5", async (id, dove, extra, colonna) => {
+    const campo = apriIl(id, dove, extra);
+    riscrivi(campo, "12,5");
+    expect(campo).toHaveValue("12,5");
+    salva();
+    await waitFor(() => expect(patch()?.[colonna]).toBe(12.5));
+  });
+
+  it.each([...IMPORTI, ...PERCENTUALI])("%s: «12o» resta nel campo col motivo e il prodotto non si salva", async (id, dove, extra) => {
+    const campo = apriIl(id, dove, extra);
+    riscrivi(campo, "12o");
+    expect(campo).toHaveValue("12o");
+    expect(campo).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Numero non valido")).toBeInTheDocument();
+    salva();
+    await waitFor(() => expect(state.error).toHaveBeenCalled());
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it("un prezzo già salvato con tre decimali non cambia grandezza salvando altro", async () => {
+    const campo = apriIl("f-prezzo-vendita", PREZZO, { prezzo_base_vendita: 1.234, prezzo_base_acquisto: 1.125 });
+    expect(campo).toHaveValue("1,234");
+    expect(document.getElementById("f-costo-vendita")).toHaveValue("1,125");
+    salva();
+    await waitFor(() => expect(patch()).toMatchObject({ prezzo_base_vendita: 1.234, prezzo_base_acquisto: 1.125 }));
+  });
+
+  it("un numero sbagliato in un campo che la modalità nasconde non ferma il salvataggio", async () => {
+    const campo = apriIl("f-mo-costo", MANODOPERA, aMano);
+    riscrivi(campo, "12o");
+    fireEvent.click(screen.getByRole("button", { name: /Nessuna manodopera/ }));
+    salva();
+    await waitFor(() => expect(patch()).toMatchObject({ manodopera_modalita: "nessuna", manodopera_costo_acquisto: 0 }));
   });
 });

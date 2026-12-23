@@ -410,9 +410,9 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
       amount: totalAmount,
       vat_rate: vatRate,
       supplier_id: supplierId || null,
-      due_date: costPaidDate || new Date().toISOString().slice(0, 10),
+      due_date: costPaidDate || new Date().toLocaleDateString("en-CA"),
       is_paid: true,
-      paid_date: costPaidDate || new Date().toISOString().slice(0, 10),
+      paid_date: costPaidDate || new Date().toLocaleDateString("en-CA"),
       category: costCategory || "Magazzino",
       recurrence: "once",
     });

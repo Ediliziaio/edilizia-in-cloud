@@ -81,7 +81,8 @@ export function FinanziamentoPromoField({ rawValue, onChange }: Props) {
             <CampoDecimale
               className="h-8 mt-1"
               value={local.tan_pct}
-              onCommit={(n) => update({ tan_pct: Math.max(0, Math.min(30, n ?? 0)) })}
+              // Un tasso che non si legge non è «tasso zero»: resta l'ultimo letto.
+              onCommit={(n, illeggibile) => { if (!illeggibile) update({ tan_pct: Math.max(0, Math.min(30, n ?? 0)) }); }}
             />
           </div>
           <p className="col-span-2 text-[11px] text-muted-foreground">

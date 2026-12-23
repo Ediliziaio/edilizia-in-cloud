@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Download, FileText } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { TogliF24 } from "./TogliF24";
 
 type Riga = RigaF24;
 interface Versamento {
@@ -34,7 +35,7 @@ const STATO: Record<string, { testo: string; classe: string }> = {
 };
 const data = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
 
-export function F24Consulente({ companyId, anno, mese }: { companyId: string; anno: string; mese: string }) {
+export function F24Consulente({ companyId, anno, mese, puoTogliere = false }: { companyId: string; anno: string; mese: string; puoTogliere?: boolean }) {
   const tTesto = useT();
   const [aperto, setAperto] = useState<string | null>(null);
   const [riepilogoInCorso, setRiepilogoInCorso] = useState<string | null>(null);
@@ -92,14 +93,18 @@ export function F24Consulente({ companyId, anno, mese }: { companyId: string; an
           const dubbi = !v.quadra_letto || (daConfrontare && v.quadra_cedolini !== true) || !stato || (aperto === v.id && !completo);
           return (
             <div key={v.id}>
-              <button type="button" onClick={() => setAperto(aperto === v.id ? null : v.id)} className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted/50">
-                {aperto === v.id ? <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
-                <span className="min-w-0 flex-1 truncate font-medium">F24 {NOMI_MESI[v.mese - 1].toLowerCase()} {v.anno}{!daConfrontare && <span className="font-normal text-muted-foreground"> · {tTesto("altri tributi")}</span>}</span>
-                <span className="hidden text-xs text-muted-foreground sm:inline">versamento {data(v.data_versamento)}</span>
-                <span className="shrink-0 tabular-nums">{formatCurrency(v.saldo)}</span>
-                {stato && <span className={`shrink-0 text-xs ${stato.classe}`}>{stato.testo}{v.scadenza_pagata && v.scadenza_status === "pagata" ? ` il ${data(v.scadenza_pagata)}` : ""}</span>}
-                {dubbi ? <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-label="Da controllare" /> : <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" aria-label="Quadra" />}
-              </button>
+              <div className="flex items-center hover:bg-muted/50">
+                {/* Sul telefono il titolo sta su una riga sua: accanto a importo, stato e cestino si tagliavano mese e anno. */}
+                <button type="button" onClick={() => setAperto(aperto === v.id ? null : v.id)} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 px-3 py-2 text-left text-sm sm:flex-nowrap">
+                  {aperto === v.id ? <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                  <span className="min-w-0 flex-1 truncate font-medium max-sm:basis-[calc(100%-2rem)]">F24 {NOMI_MESI[v.mese - 1].toLowerCase()} {v.anno}{!daConfrontare && <span className="font-normal text-muted-foreground"> · {tTesto("altri tributi")}</span>}</span>
+                  <span className="hidden text-xs text-muted-foreground sm:inline">versamento {data(v.data_versamento)}</span>
+                  <span className="shrink-0 tabular-nums max-sm:ml-7">{formatCurrency(v.saldo)}</span>
+                  {stato && <span className={`shrink-0 text-xs ${stato.classe}`}>{stato.testo}{v.scadenza_pagata && v.scadenza_status === "pagata" ? ` il ${data(v.scadenza_pagata)}` : ""}</span>}
+                  {dubbi ? <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-label="Da controllare" /> : <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" aria-label="Quadra" />}
+                </button>
+                {puoTogliere && <TogliF24 companyId={companyId} versamento={v} />}
+              </div>
               {aperto === v.id && (
                 <div className="space-y-3 bg-muted/20 px-4 py-3 text-sm">
                   {!stato && <p>Stato del pagamento non disponibile.</p>}

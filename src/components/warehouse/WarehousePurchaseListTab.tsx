@@ -165,7 +165,7 @@ const PAYMENT_TERMS = [
 const VAT_RATE_OPTIONS = [0, 10, 22];
 const PURCHASE_STATUSES: PurchaseStatus[] = ["da_ordinare", "ordinato", "in_arrivo", "in_magazzino"];
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => new Date().toLocaleDateString("en-CA");
 
 function createEmptyForm(): Omit<ManualPurchaseItem, "id" | "completed"> {
   return {

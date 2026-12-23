@@ -16,11 +16,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { invalidateAllTariffe } from "@/lib/tariffeQueryKeys";
 import { testoErrore } from "@/lib/impostazioni/testoErrore";
+import { testoDelNumero } from "@/lib/parseDecimalIT";
+import { numeroCosto } from "@/lib/tariffe/costoLavorazione";
 import { costoTariffaConosciuto, formatPrezzoUnitario } from "@/lib/tariffe/economiaTariffa";
 import {
   arrotondaPercento, arrotondaRicarico, costoPieno, RICARICO_MASSIMO, formatRicarico, margineDaRicarico, marginePrezzo,
@@ -55,8 +57,8 @@ const MOSTRATE = 8;
 export function PrezzoDalCostoDialog({ open, onClose, modo, items, companyId, speseGenerali, sogliaMinima, ricaricoObiettivo, onApplied }: Props) {
   const tTesto = useT();
   const queryClient = useQueryClient();
-  const [ricaricoTesto, setRicaricoTesto] = useState(String(arrotondaPercento(ricaricoObiettivo)));
-  const [margineTesto, setMargineTesto] = useState(String(arrotondaPercento(margineDaRicarico(ricaricoObiettivo) ?? 0)));
+  const [ricaricoTesto, setRicaricoTesto] = useState(testoDelNumero(arrotondaPercento(ricaricoObiettivo)));
+  const [margineTesto, setMargineTesto] = useState(testoDelNumero(arrotondaPercento(margineDaRicarico(ricaricoObiettivo) ?? 0)));
   const [salvate, setSalvate] = useState<Set<string>>(new Set());
   // il ricarico esatto per il calcolo (dal margine 40% è 66,666…%); il campo ne mostra due decimali
   const [ricaricoEsatto, setRicaricoEsatto] = useState<number | null>(ricaricoObiettivo);
@@ -66,16 +68,16 @@ export function PrezzoDalCostoDialog({ open, onClose, modo, items, companyId, sp
 
   const cambiaRicarico = (v: string) => {
     setRicaricoTesto(v);
-    const r = v.trim() === "" ? null : Number(v.replace(",", "."));
-    setRicaricoEsatto(r != null && Number.isFinite(r) ? r : null);
-    const m = r != null ? margineDaRicarico(r) : null;
-    setMargineTesto(m != null ? String(arrotondaPercento(m)) : "");
+    const r = numeroCosto(v);
+    setRicaricoEsatto(r);
+    const m = margineDaRicarico(r);
+    setMargineTesto(m != null ? testoDelNumero(arrotondaPercento(m)) : "");
   };
   const cambiaMargine = (v: string) => {
     setMargineTesto(v);
-    const r = v.trim() === "" ? null : ricaricoDaMargine(Number(v.replace(",", ".")));
+    const r = ricaricoDaMargine(numeroCosto(v));
     setRicaricoEsatto(r);
-    setRicaricoTesto(r != null ? String(arrotondaPercento(r)) : "");
+    setRicaricoTesto(r != null ? testoDelNumero(arrotondaPercento(r)) : "");
   };
 
   const { righe, senzaCosto } = useMemo(() => {
@@ -157,11 +159,11 @@ export function PrezzoDalCostoDialog({ open, onClose, modo, items, companyId, sp
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="pdc-ricarico">{tTesto("Ricarico sul costo %")}</Label>
-              <Input id="pdc-ricarico" type="number" min="0" step="0.01" value={ricaricoTesto} onChange={(e) => cambiaRicarico(e.target.value)} className="mt-1.5" />
+              <CampoNumeroIT id="pdc-ricarico" testo={ricaricoTesto} onTesto={cambiaRicarico} className="mt-1.5" />
             </div>
             <div>
               <Label htmlFor="pdc-margine">{tTesto("oppure margine %")}</Label>
-              <Input id="pdc-margine" type="number" min="0" max="99.99" step="0.01" value={margineTesto} onChange={(e) => cambiaMargine(e.target.value)} className="mt-1.5" />
+              <CampoNumeroIT id="pdc-margine" testo={margineTesto} onTesto={cambiaMargine} className="mt-1.5" />
             </div>
           </div>
         )}

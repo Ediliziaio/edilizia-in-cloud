@@ -130,6 +130,14 @@ describe("parseDecimalIT — punto come separatore MIGLIAIA (fix 2026-07-25)", (
     expect(parseDecimalIT("0.001")).toBe(0.001);
   });
 
+  it("lo zero che il campo mostrava già non nasconde le migliaia: 0 e poi «1.250» è 1250", () => {
+    // Un campo che parte da «0» e non si svuota da solo: battendo resta «01.250», e valeva 1,25.
+    expect(parseDecimalIT("01.250")).toBe(1250);
+    expect(parseDecimalITStrict("01.250")).toBe(1250);
+    expect(parseDecimalITStrict("0012.500")).toBe(12500);
+    expect(parseDecimalITStrict("00.500")).toBe(0.5);
+  });
+
   it("gruppo malformato → resta decimale (non inventiamo migliaia)", () => {
     expect(parseDecimalIT("1.23.456")).toBe(1.23);
   });

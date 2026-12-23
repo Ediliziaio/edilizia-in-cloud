@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +28,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency } from "@/lib/formatters";
+import { testoDelNumero } from "@/lib/parseDecimalIT";
+import { numeroCosto } from "@/lib/tariffe/costoLavorazione";
 import {
   useTariffaVarianti,
   useTariffaVariantiMutations,
@@ -301,7 +304,7 @@ function VarianteDialog({
   const [modalita, setModalita] = useState<ModalitaContabile>(
     editing?.modalita_contabile ?? "subappalto_fatturato",
   );
-  const [costo, setCosto] = useState(String(editing?.costo ?? ""));
+  const [costo, setCosto] = useState(testoDelNumero(editing?.costo));
   const [validFrom, setValidFrom] = useState(
     editing?.valid_from ?? new Date().toISOString().slice(0, 10),
   );
@@ -316,8 +319,8 @@ function VarianteDialog({
       toast.error(t("Il nome è obbligatorio"));
       return;
     }
-    const costoNum = parseFloat(costo);
-    if (isNaN(costoNum) || costoNum < 0) {
+    const costoNum = numeroCosto(costo);
+    if (costoNum === null) {
       toast.error(t("Il costo deve essere un numero ≥ 0"));
       return;
     }
@@ -425,15 +428,8 @@ function VarianteDialog({
             </Select>
           </div>
           <div>
-            <Label>{t("Costo unitario € *")}</Label>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              value={costo}
-              onChange={(e) => setCosto(e.target.value)}
-              placeholder="0.00"
-            />
+            <Label htmlFor="variante-costo">{t("Costo unitario € *")}</Label>
+            <CampoNumeroIT id="variante-costo" testo={costo} onTesto={setCosto} placeholder="0,00" />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>

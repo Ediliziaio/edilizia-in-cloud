@@ -28,10 +28,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { useSupplierCatalogMutations } from "../hooks/useSupplierCatalogs";
 import type { SupplierCatalog } from "../types";
 
@@ -63,7 +65,7 @@ function formFromSupplier(s: SupplierCatalog): FormState {
   return {
     nome: s.nome,
     codice_interno: s.codice_interno ?? "",
-    scontoPct: ((s.sconto_default ?? 0) * 100).toFixed(2).replace(/\.?0+$/, ""),
+    scontoPct: testoDelNumero(Math.round((s.sconto_default ?? 0) * 10000) / 100),
     note: s.note ?? "",
     attivo: s.attivo,
   };
@@ -95,7 +97,7 @@ export function SupplierCatalogFormDialog({
       toast.error("Il nome del fornitore deve avere almeno 2 caratteri");
       return;
     }
-    const scontoNum = parseFloat(form.scontoPct.replace(",", "."));
+    const scontoNum = numeroScritto(form.scontoPct) ?? Number.NaN;
     if (Number.isNaN(scontoNum) || scontoNum < 0 || scontoNum > 100) {
       toast.error("Lo sconto deve essere un numero tra 0 e 100");
       return;
@@ -173,15 +175,10 @@ export function SupplierCatalogFormDialog({
 
             <div className="grid gap-2">
               <Label htmlFor="sconto">Sconto di default (%)</Label>
-              <Input
+              <CampoNumeroIT
                 id="sconto"
-                type="number"
-                min={0}
-                max={100}
-                step="0.01"
-                inputMode="decimal"
-                value={form.scontoPct}
-                onChange={(e) => setForm({ ...form, scontoPct: e.target.value })}
+                testo={form.scontoPct}
+                onTesto={(scontoPct) => setForm({ ...form, scontoPct })}
                 placeholder="Es. 55 (= −55% sul listino)"
               />
               <p className="text-xs text-muted-foreground">

@@ -146,6 +146,10 @@ it("voce del conto economico del cantiere per conto di costo: tutte le frasi son
   }
 });
 
+it("conferma della prima nota paghe: l'avviso del mese fuori dal giornale è tradotto", () => {
+  expect(frasiSenzaTraduzione(["src/components/personale/AvvisoMeseEscluso.tsx"])).toEqual([]);
+});
+
 it("prima nota paghe a cinque passi: tutte le frasi, anche quelle passate per variabile, sono tradotte", async () => {
   expect(frasiSenzaTraduzione([
     "src/components/personale/PrimaNotaMese.tsx",
@@ -197,7 +201,7 @@ it("testata dello Scadenzario: mesi, numeri, periodo e cose da sistemare sono tr
 });
 
 it("numeri del giorno e del rendiconto: il motivo di un numero che non si legge è tradotto", () => {
-  expect(frasiSenzaTraduzione(["src/components/orders/CampoNumeroIT.tsx"])).toEqual([]);
+  expect(frasiSenzaTraduzione(["src/components/ui/campo-numero-it.tsx"])).toEqual([]);
 });
 
 /** I file dell'ufficio già tradotti, blocco per blocco. */
@@ -2448,6 +2452,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/personale/tabs/TabSelezioni.tsx",
     "src/pages/azienda/personale/tabs/TabTimbrature.tsx",
     "src/pages/azienda/personale/tabs/TabUffici.tsx",
+    "src/pages/azienda/personale/tabs/TogliF24.tsx",
   ],
   "Impostazioni — 1": [
     "src/components/settings/AccessGovernancePanel.tsx",

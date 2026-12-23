@@ -70,7 +70,7 @@ export function ConvertiClienteServizioDialog({
   const [billingModel, setBillingModel] = useState("retainer_fisso");
   const [importo, setImporto] = useState("0");
   const [ricorrenza, setRicorrenza] = useState("mensile");
-  const [dataInizio, setDataInizio] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dataInizio, setDataInizio] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [note, setNote] = useState("");
   const [commLines, setCommLines] = useState<CommLine[]>([{ etichetta: "", base: "fatturato", percentuale: 0 }]);
 
@@ -85,7 +85,7 @@ export function ConvertiClienteServizioDialog({
     setPackageId(opportunity?.package_id ?? null);
     setNome(clienteNome || opportunity?.company_name || opportunity?.name || "");
     setImporto(String(Number(opportunity?.value) || 0));
-    setDataInizio(new Date().toISOString().slice(0, 10));
+    setDataInizio(new Date().toLocaleDateString("en-CA"));
     setNote("");
     setCommLines([{ etichetta: "", base: "fatturato", percentuale: 0 }]);
   }, [open, opportunity, clienteNome]);

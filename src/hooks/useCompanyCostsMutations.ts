@@ -8,6 +8,7 @@ import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { toast } from "@/hooks/use-toast";
 import { calculateNetFromGross } from "@/lib/vatUtils";
+import { parseDecimalITStrict as parseCostDecimal } from "@/lib/parseDecimalIT";
 import { queryKeys } from "@/lib/queryKeys";
 import { logger } from "@/utils/logger";
 
@@ -85,15 +86,7 @@ export const defaultFormData: CostFormData = {
 const VALID_COST_TYPES = new Set(["fixed", "variable"]);
 const VALID_RECURRENCES = new Set(["once", "monthly", "quarterly", "yearly"]);
 
-export function parseCostDecimal(value: string | number | null | undefined): number {
-  if (typeof value === "number") return Number.isFinite(value) ? value : Number.NaN;
-  const raw = String(value ?? "").trim();
-  if (!raw) return Number.NaN;
-  const normalized = raw.includes(",")
-    ? raw.replace(/\./g, "").replace(",", ".")
-    : raw;
-  return Number(normalized);
-}
+export { parseCostDecimal };
 
 function isValidDateField(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

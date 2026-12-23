@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FamilyWithAxes } from "@/types/articleFamily";
+import { battiTasti, IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 const mut = vi.hoisted(() => ({ updateAxisValue: vi.fn(), createAxisValue: vi.fn() }));
 
@@ -162,7 +163,7 @@ describe("maggiorazione negativa: una linea che costa meno", () => {
   it("da telefono il tasto ± mette il meno che la tastiera decimale non ha", async () => {
     apriValore(famiglia("pz", { maggiorazione_valore: 5, maggiorazione_acquisto: 5 }));
     fireEvent.click(screen.getByRole("button", { name: "Cambia segno al valore vendita" }));
-    expect(screen.getByLabelText(/Valore vendita/)).toHaveValue(-5);
+    expect(screen.getByLabelText(/Valore vendita/)).toHaveValue("-5");
     fireEvent.click(screen.getByRole("button", { name: "Aggiorna" }));
     await waitFor(() => expect(mut.updateAxisValue).toHaveBeenCalledOnce());
     expect(salvato()).toMatchObject({ maggiorazione_valore: -5, maggiorazione_acquisto: 5 });
@@ -190,6 +191,11 @@ describe("maggiorazione negativa: una linea che costa meno", () => {
     expect(leggiMaggiorazione("abc")).toBe(0);
     expect(leggiPrezzo("-20")).toBe(0);
     expect(leggiPrezzo("1.234,56")).toBe(1234.56);
+    // «1.250» sono milleduecentocinquanta, non 1,25 (23/12/2026).
+    expect(leggiPrezzo("1.250")).toBe(1250);
+    expect(leggiMaggiorazione("-1.250")).toBe(-1250);
+    expect(leggiValoreBulk("1.250", false)).toBe(1250);
+    expect(leggiValoreBulk("1.250,50", false)).toBe(1250.5);
   });
 
   it("± cambia il segno e lascia stare vuoto e zero", () => {
@@ -218,6 +224,54 @@ describe("maggiorazione negativa: una linea che costa meno", () => {
     const r = calcolaPrezzoFamiglia({ family: famiglia("pz"), selections: { linea: "val-1" }, quantita: 1 });
     expect(r.unit_price_vendita).toBe(920);
     expect(r.unit_price_acquisto).toBe(552);
+  });
+});
+
+describe("i numeri scritti a mano si leggono all'italiana (23/12/2026)", () => {
+  const aPrezzo = { prezzo_vendita: 120, prezzo_acquisto: 60, maggiorazione_tipo: "none", maggiorazione_valore: 0, maggiorazione_acquisto: 0 };
+  const aSupplemento = { maggiorazione_tipo: "fisso_pz", maggiorazione_valore: 0, maggiorazione_acquisto: 0 };
+  describe.each([
+    ["Prezzo vendita €", "prezzo_vendita", aPrezzo],
+    ["Prezzo acquisto €", "prezzo_acquisto", aPrezzo],
+    [/^Valore vendita/, "maggiorazione_valore", aSupplemento],
+    [/^Valore acquisto/, "maggiorazione_acquisto", aSupplemento],
+  ] as const)("%s", (etichetta, colonna, valore) => {
+    it.each(IMPORTI_BATTUTI)("«%s» si salva %s", async (scritto, letto) => {
+      apriValore(famiglia("pz", valore));
+      const campo = screen.getByLabelText(etichetta);
+      riscrivi(campo, scritto);
+      expect(campo).toHaveValue(scritto);
+      fireEvent.click(screen.getByRole("button", { name: "Aggiorna" }));
+      await waitFor(() => expect(mut.updateAxisValue).toHaveBeenCalledOnce());
+      expect(salvato()[colonna]).toBe(letto);
+    });
+
+    it("«12o» resta nel campo col motivo e non si salva", () => {
+      apriValore(famiglia("pz", valore));
+      const campo = screen.getByLabelText(etichetta);
+      riscrivi(campo, "12o");
+      expect(campo).toHaveValue("12o");
+      expect(campo).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByText("Numero non valido")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Aggiorna" })).toBeDisabled();
+    });
+  });
+
+  it("un supplemento nuovo parte da 0: «1.250» battuto dopo lo zero vale 1250, e ± lo rende negativo", async () => {
+    apriValore(famiglia("pz", aSupplemento));
+    battiTasti(screen.getByLabelText(/^Valore vendita/), "1.250");
+    fireEvent.click(screen.getByRole("button", { name: "Cambia segno al valore vendita" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aggiorna" }));
+    await waitFor(() => expect(salvato().maggiorazione_valore).toBe(-1250));
+  });
+
+  it("prezzi e supplementi salvati con tre decimali non cambiano rinominando la scelta", async () => {
+    apriValore(famiglia("pz", { prezzo_vendita: 1.234, prezzo_acquisto: 0.625, maggiorazione_tipo: "fisso_mq", maggiorazione_valore: -1.125, maggiorazione_acquisto: 2.375 }));
+    expect(screen.getByLabelText("Prezzo vendita €")).toHaveValue("1,234");
+    expect(screen.getByLabelText(/^Valore vendita/)).toHaveValue("-1,125");
+    fireEvent.change(screen.getByLabelText("Nome della scelta"), { target: { value: "Altra" } });
+    fireEvent.click(screen.getByRole("button", { name: "Aggiorna" }));
+    await waitFor(() => expect(salvato()).toMatchObject({ prezzo_vendita: 1.234, prezzo_acquisto: 0.625, maggiorazione_valore: -1.125, maggiorazione_acquisto: 2.375 }));
   });
 });
 

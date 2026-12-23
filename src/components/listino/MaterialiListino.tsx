@@ -6,8 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { MaterialeListino } from "@/hooks/useMaterialiListino";
-import { parseDecimalField } from "@/lib/listino/numeriEditor";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -68,19 +69,18 @@ function SchedaMateriale({ riga, puoModificare, richiestaInCorsoRef, chiudi }: {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
   const [nome, setNome] = useState(riga.name);
-  const [costo, setCosto] = useState(String(riga.standard_cost ?? riga.prezzo_acquisto_netto ?? ""));
-  const [vendita, setVendita] = useState(String(riga.prezzo_vendita ?? ""));
+  const [costo, setCosto] = useState(testoDelNumero(riga.standard_cost ?? riga.prezzo_acquisto_netto));
+  const [vendita, setVendita] = useState(testoDelNumero(riga.prezzo_vendita));
   const [unita, setUnita] = useState(riga.unit_of_measure ?? "");
-  const [iva, setIva] = useState(String(riga.vat_rate ?? ""));
+  const [iva, setIva] = useState(testoDelNumero(riga.vat_rate));
   const [attivo, setAttivo] = useState(riga.attivo === true);
   const [note, setNote] = useState(riga.note_interne ?? "");
   const fonte = metadata(riga);
   const salva = useMutation({ mutationFn: async () => {
     if (!puoModificare || !companyId || companyId !== riga.company_id) throw new Error(t("Non puoi modificare questo materiale."));
     const prezzo = (testo: string, label: string) => {
-      if (!testo.trim()) return null;
-      const n = parseDecimalField(testo, Number.NaN);
-      if (!Number.isFinite(n) || n < 0) throw new Error(t("{label}: inserisci un numero valido non negativo.", { label }));
+      const n = numeroScritto(testo);
+      if (Number.isNaN(n)) throw new Error(t("{label}: inserisci un numero valido non negativo.", { label }));
       return n;
     };
     const c = prezzo(costo, t("Costo")), v = prezzo(vendita, t("Vendita")), i = prezzo(iva, "IVA");
@@ -105,10 +105,10 @@ function SchedaMateriale({ riga, puoModificare, richiestaInCorsoRef, chiudi }: {
     <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (!richiestaInCorsoRef.current) { richiestaInCorsoRef.current = true; salva.mutate(); } }}>
       <div><Label htmlFor="materiale-nome">{t("Descrizione")}</Label><Input id="materiale-nome" value={nome} disabled={disabilitato} onChange={e => setNome(e.target.value)} /></div>
       <div className="grid grid-cols-2 gap-4">
-        <div><Label htmlFor="materiale-costo">{t("Costo netto (€)")}</Label><Input id="materiale-costo" inputMode="decimal" value={costo} disabled={disabilitato} onChange={e => setCosto(e.target.value)} /></div>
-        <div><Label htmlFor="materiale-vendita">{t("Prezzo di vendita (€)")}</Label><Input id="materiale-vendita" inputMode="decimal" value={vendita} disabled={disabilitato} onChange={e => setVendita(e.target.value)} /></div>
+        <div><Label htmlFor="materiale-costo">{t("Costo netto (€)")}</Label><CampoNumeroIT id="materiale-costo" testo={costo} disabled={disabilitato} onTesto={setCosto} /></div>
+        <div><Label htmlFor="materiale-vendita">{t("Prezzo di vendita (€)")}</Label><CampoNumeroIT id="materiale-vendita" testo={vendita} disabled={disabilitato} onTesto={setVendita} /></div>
         <div><Label htmlFor="materiale-unita">{t("Unità di misura")}</Label><Input id="materiale-unita" value={unita} disabled={disabilitato} onChange={e => setUnita(e.target.value)} /></div>
-        <div><Label htmlFor="materiale-iva">{t("IVA (%)")}</Label><Input id="materiale-iva" inputMode="decimal" value={iva} disabled={disabilitato} onChange={e => setIva(e.target.value)} /></div>
+        <div><Label htmlFor="materiale-iva">{t("IVA (%)")}</Label><CampoNumeroIT id="materiale-iva" testo={iva} disabled={disabilitato} onTesto={setIva} /></div>
       </div>
       <p className="text-xs text-muted-foreground">{t("Un campo prezzo o IVA vuoto resta da impostare. Il costo è al netto dell’IVA e si riferisce all’unità indicata.")}</p>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={attivo} disabled={disabilitato} onChange={e => setAttivo(e.target.checked)} />{t("Voce attiva, utilizzabile per nuove righe")}</label>

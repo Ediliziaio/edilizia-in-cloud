@@ -44,8 +44,9 @@ import { useConteggiAllegatiRicevute } from "@/components/fatturazione/AllegatiF
 import { Checkbox } from "@/components/ui/checkbox";
 import { UsciteSenzaFattura } from "@/components/fatturazione/UsciteSenzaFattura";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import { useLetturaRicevuta } from "@/hooks/useLetturaRicevuta";
-import { ricevutaDaLeggere } from "@/lib/fatturazione/letturaRicevuta";
+import { useAuth } from "@/contexts/AuthContext";
+import { useApriRicevuta, useLetturaRicevuta, useLettoriRicevute } from "@/hooks/useLetturaRicevuta";
+import { apertaDa, nomiLettori, ricevutaDaLeggere, type LettoreRicevuta } from "@/lib/fatturazione/letturaRicevuta";
 import { usePermissions } from "@/hooks/usePermissions";
 import { eSpesaGenerale, FattureDaAssegnare } from "@/components/fatturazione/FattureDaAssegnare";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -303,12 +304,15 @@ function StatoBadge({ stato, storico, daLeggere }: { stato: string; storico?: bo
   return <Badge variant={config.variant} title={storico ? t("Registrazione importata dallo storico. Il pagamento è indicato separatamente.") : undefined}>{t(config.label)}</Badge>;
 }
 
-/** Se qualcuno l'ha aperta. Vale per ogni fattura, contabilizzata o no. */
-function LetturaBadge({ daLeggere }: { daLeggere: boolean }) {
+/** Se qualcuno l'ha aperta, e chi. Vale per ogni fattura, contabilizzata o no. */
+function LetturaBadge({ daLeggere, lettori = [] }: { daLeggere: boolean; lettori?: LettoreRicevuta[] }) {
   const t = useT();
-  return daLeggere
-    ? <Badge variant="destructive" className="whitespace-nowrap">{t("Non letta")}</Badge>
-    : <span className="whitespace-nowrap text-xs text-muted-foreground">{t("Letta")}</span>;
+  if (daLeggere) return <Badge variant="destructive" className="whitespace-nowrap">{t("Non letta")}</Badge>;
+  const nomi = nomiLettori(lettori);
+  return <span className="block max-w-[140px] truncate text-xs text-muted-foreground"
+    title={lettori.length ? `${t("Letta da")} ${lettori.map((l) => `${l.nome ?? t("Utente")} (${formatDateShort(l.il)})`).join(", ")}` : undefined}>
+    {t("Letta")}{nomi ? ` · ${nomi}` : ""}
+  </span>;
 }
 
 /** "materiali_edili" → "Materiali edili". Niente mappa fissa: le categorie
@@ -418,6 +422,9 @@ export default function FattureRicevutePage() {
   const isMobile = useIsMobile();
   const companyId = useEffectiveCompanyId();
   const lettura = useLetturaRicevuta(companyId);
+  const segnaAperta = useApriRicevuta(companyId);
+  const { data: lettori } = useLettoriRicevute(companyId);
+  const { user } = useAuth();
   const permessiCosti = usePermissions();
   const puoClassificare = permessiCosti.canViewBilling && !permessiCosti.solaLettura;
   // Protocollo interno: colonna accanto al numero, per chi legge la contabilità (23/11/2026).
@@ -451,7 +458,7 @@ export default function FattureRicevutePage() {
     const { data, error } = await supabase.storage.from(f.pdf_storage_bucket!).createSignedUrl(f.pdf_storage_path!, 300);
     if (error || !data) { toast.error(tr("PDF non disponibile"), { description: error?.message }); return; }
     window.open(data.signedUrl, "_blank", "noopener");
-    if (ricevutaDaLeggere(f)) lettura.mutate({ id: f.id, daLeggere: false });
+    void segnaAperta(f.id);
   };
 
   // Dai Tipi dei fornitori si arriva qui con le fatture di quel fornitore già cercate.
@@ -1029,7 +1036,7 @@ export default function FattureRicevutePage() {
       ? scadeNelPeriodo(f.piano_pagamento, periodoDal, periodoAl)
       : nelPeriodo(f.data_fattura, periodoDal, periodoAl));
     if (statoFilter !== "all") {
-      result = result.filter((f) => statoFilter === "non_letta" ? ricevutaDaLeggere(f) : statoFilter === "letta" ? !ricevutaDaLeggere(f) : f.stato === statoFilter);
+      result = result.filter((f) => statoFilter === "non_letta" ? ricevutaDaLeggere(f) : statoFilter === "non_da_me" ? !apertaDa(lettori?.[f.id], user?.id) : statoFilter === "letta" ? !ricevutaDaLeggere(f) : f.stato === statoFilter);
     }
     if (tipoFilter !== "all") {
       result = result.filter((f) => etichettaTipoRicevuta(f.tipo_documento) === tipoFilter);
@@ -1078,7 +1085,7 @@ export default function FattureRicevutePage() {
       }
       return segno * (a.data_fattura < b.data_fattura ? -1 : a.data_fattura > b.data_fattura ? 1 : 0);
     });
-  }, [gruppo, controlli, cartella, protocolliCantiere, searchQuery, addebito, rateVisibili, fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, saldi, filtroSenzaSaldi, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, usaIndice, ricercaInCorso, ricercaIndice.accessReady, ricercaIndice.isError, ricercaIndice.errors.length, ricercaIndice.ids, ricercaDifferita, testiRicerca, ordinamento, meseScelto, periodoAttivo, periodoSu, periodoDal, periodoAl]);
+  }, [gruppo, controlli, cartella, protocolliCantiere, searchQuery, addebito, rateVisibili, fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, saldi, filtroSenzaSaldi, soloDaVerificare, lettori, user?.id, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, usaIndice, ricercaInCorso, ricercaIndice.accessReady, ricercaIndice.isError, ricercaIndice.errors.length, ricercaIndice.ids, ricercaDifferita, testiRicerca, ordinamento, meseScelto, periodoAttivo, periodoSu, periodoDal, periodoAl]);
   const numeriFiltrati = useMemo(
     () => (periodoAttivo || altriFiltriSuiNumeri) && !filtroSenzaSaldi ? [sommaRicevute(filtered, saldi ?? SALDI_IN_ARRIVO, oggiIso)] : null,
     [periodoAttivo, altriFiltriSuiNumeri, filtroSenzaSaldi, filtered, saldi, oggiIso],
@@ -1312,7 +1319,7 @@ export default function FattureRicevutePage() {
       const vista = fatturaRicevutaHtml(xml, new DOMParser(), { indiceCorpo: originale?.indice_corpo ?? 0 });
       if (!vista) throw new Error(tr("Il file non è una fattura elettronica leggibile. Puoi scaricare il file originale."));
       setFatturaVista({ ...vista, origine: f });
-      if (ricevutaDaLeggere(f)) lettura.mutate({ id: f.id, daLeggere: false });
+      void segnaAperta(f.id);
     } catch (e) {
       toast.error(tr("Impossibile leggere la fattura"), { description: e instanceof Error ? e.message : undefined });
     }
@@ -1680,6 +1687,7 @@ export default function FattureRicevutePage() {
                   <SelectContent>
                     <SelectItem value="all">{tr("Tutti")}</SelectItem>
                     <SelectItem value="non_letta">{tr("Da leggere")}</SelectItem>
+                    <SelectItem value="non_da_me">{tr("Non aperte da me")}</SelectItem>
                     <SelectItem value="letta">{tr("Già lette")}</SelectItem>
                     <SelectItem value="contabilizzata">{tr("Contabilizzate (registrate a costo)")}</SelectItem>
                   </SelectContent>
@@ -1875,15 +1883,16 @@ export default function FattureRicevutePage() {
             )}
             <button
               type="button"
-              onClick={() => { setDettaglioMobile(f); if (ricevutaDaLeggere(f)) lettura.mutate({ id: f.id, daLeggere: false }); }}
+              onClick={() => { setDettaglioMobile(f); void segnaAperta(f.id); }}
               className="tap-compact flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 text-left active:bg-muted"
             >
               {ricevutaDaLeggere(f) && <span className="h-2 w-2 shrink-0 rounded-full bg-blue-500" aria-label={tr("Da leggere")} />}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[13px] font-semibold leading-tight">{f.cedente_ragione_sociale}</div>
                 <div className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
+                  {/* La scadenza per prima: in coda veniva tagliata. */}
+                  {colonne.has("scadenza") && `${tr("scad. {data}", { data: String(dataScadenza(f) ?? "") })} · `}
                   {protocolli.di(f.id) && `${tr("Prot. {protocollo}", { protocollo: String(protocolli.etichetta(protocolli.di(f.id)!) ?? "") })} · `}{tr("N. {numero} · emessa {data}", { numero: String(f.numero_fattura ?? ""), data: formatDateShort(f.data_fattura) })}
-                  {colonne.has("scadenza") && ` · ${tr("scad. {data}", { data: String(dataScadenza(f) ?? "") })}`}
                   {f.data_ricezione_sdi ? ` · ${tr("arrivata {data_ricezione_sdi}", { data_ricezione_sdi: formatDateShort(f.data_ricezione_sdi) })}` : ""}
                   {f.categoria_ai ? ` · ${etichettaCategoria(f.categoria_ai)}` : ""}
                 </div>
@@ -2059,7 +2068,7 @@ export default function FattureRicevutePage() {
                     {[metodo, split ? "Split payment" : null].filter(Boolean).join(" · ") || <span className="text-muted-foreground">—</span>}
                   </TableCell>}
                   {colonne.has("stato") && <TableCell key="stato"><StatoBadge stato={f.stato} storico={f.storico_esterno} daLeggere={f.da_leggere} /></TableCell>}
-                  {colonne.has("lettura") && <TableCell key="lettura"><LetturaBadge daLeggere={ricevutaDaLeggere(f)} /></TableCell>}
+                  {colonne.has("lettura") && <TableCell key="lettura"><LetturaBadge daLeggere={ricevutaDaLeggere(f)} lettori={lettori?.[f.id]} /></TableCell>}
                   {colonne.has("verifica") && <TableCell key="verifica">
                     {f.stato === "rifiutata" ? <span className="text-muted-foreground">—</span> : !verifichePronte ? <span className="text-xs text-muted-foreground">{caricaVerifiche ? tr("Lettura verifica…") : tr("Verifica non disponibile")}</span> : <VerificaFatturaPill daRettificare={verifiche[f.id] === "da_rettificare"} motivoRettifica={f.rettifica_motivo} id={f.id} numero={f.numero_fattura} verificata={verificata(f)} puoCambiare={!!permessiCosti.canViewCosts && !permessiCosti.solaLettura} />}
                   </TableCell>}
@@ -2234,6 +2243,7 @@ export default function FattureRicevutePage() {
           scelte={[
             { value: "all", label: tr("Tutti") },
             { value: "non_letta", label: tr("Da leggere") },
+            { value: "non_da_me", label: tr("Non aperte da me") },
             { value: "letta", label: tr("Già lette") },
             { value: "contabilizzata", label: tr("Contabilizzate (registrate a costo)") },
           ]}

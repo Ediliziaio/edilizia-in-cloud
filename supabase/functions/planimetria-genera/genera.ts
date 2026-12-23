@@ -10,7 +10,7 @@ import { validaQuoteOcrVani, type QuotaOcrVano } from "../../../shared/planimetr
 // se non regge, il secondo tentativo riceve gli errori nel prompt; se non regge
 // ancora, all'utente arriva una frase semplice, non la pianta rotta.
 
-import { applicaCateneQuote, confrontaCateneTotali, controlliQuoteVani } from "./riscontroQuoteVani.ts";
+import { applicaCateneQuote, confrontaCateneTotali, togliAsseSommato, controlliQuoteVani } from "./riscontroQuoteVani.ts";
 import { avvisoFotoPiccola, dimensioniDaDataUrl } from "./dimensioniImmagine.ts";
 import { verificaApertureDocumento } from "./verificaAperture.ts";
 import { collegaControlliDocumento } from "./controlliDocumento.ts";
@@ -149,7 +149,8 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
   // Rilievo di cantiere: le catene di quote si riscontrano a codice; i punti impianto valgono solo
   // dove il modello lavora in metri su un rilievo; lo stato di fatto solo se le foto ci sono davvero.
   const rilievo = req.ingresso === "schizzo" || req.ingresso === "rilievo";
-  const catene = rilievo ? applicaCateneQuote(conAuto) : { risposta: conAuto, note: [] as string[] };
+  const asse = rilievo ? togliAsseSommato(conAuto) : { risposta: conAuto, note: [] as string[] };
+  const catene = rilievo ? applicaCateneQuote(asse.risposta) : { risposta: conAuto, note: [] as string[] };
   const totali = rilievo ? confrontaCateneTotali(catene.risposta) : { risposta: catene.risposta, discordanze: [] as string[] };
   const risposta = { ...totali.risposta,
     punti_impianto: rilievo ? totali.risposta.punti_impianto : [],
@@ -164,7 +165,7 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
     });
     const conControlli = ["documento", "schizzo"].includes(req.ingresso) ? collegaControlliDocumento(costruita, risposta) : costruita;
     const g = req.ingresso === "documento" ? controllaScala(controllaSuperfici(conControlli)) : conControlli;
-    g.generazione.avvisi.push(...catene.note, ...totali.discordanze);
+    g.generazione.avvisi.push(...asse.note, ...catene.note, ...totali.discordanze);
     if (totali.discordanze.length) g.generazione.catene_da_rivedere = totali.discordanze;
     const piccola = rilievo && req.file?.mime.startsWith("image/") ? avvisoFotoPiccola(req.file.foglio ?? dimensioniDaDataUrl(req.file.dataUrl), "foto dello schizzo") : null;
     if (piccola) g.generazione.avvisi.unshift(piccola);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { f24DaCorreggere, f24Pagato, type F24Presente } from "@/lib/paghe/f24Presenti";
+import { f24DaCorreggere, f24Pagato, f24SoloArchivio, type F24Presente } from "@/lib/paghe/f24Presenti";
 import type { LetturaF24, RigaF24 } from "@/lib/paghe/lettoreBustePaga";
 
 type Tributo = [sezione: "erario" | "inps", codice: string, causale?: string];
@@ -39,5 +39,20 @@ describe("F24 che ne corregge uno già caricato", () => {
   it("quello già pagato si riconosce, anche solo in parte", () => {
     const con = (status: string | null) => presente("a", PAGHE, 500, { scadenza: status ? { status } : null });
     expect(["pagata", "parziale", "da_pagare", "annullata", null].map((s) => f24Pagato(con(s)))).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe("F24 rimasto solo in archivio", () => {
+  const letto = { righe: [] as unknown[] };
+  it("tolto: chi e quando", () => {
+    expect(f24SoloArchivio({ f24: letto, f24_tolto: { da: "u", nome: "Persona Prova", il: "2026-10-05T09:00:00Z" } })).toEqual({ tolto: { nome: "Persona Prova", il: "2026-10-05T09:00:00Z" } });
+    expect(f24SoloArchivio({ f24: letto, f24_tolto: { nome: null, il: "2026-10-05T09:00:00Z" } })).toEqual({ tolto: { nome: null, il: "2026-10-05T09:00:00Z" } });
+  });
+  it("tornato a vedersi quando è stato tolto quello che lo aveva sostituito", () => {
+    expect(f24SoloArchivio({ f24: letto })).toEqual({ tolto: null });
+  });
+  it("registrato di nuovo, mai letto o senza dati: niente da dire", () => {
+    for (const dati of [{ f24: letto, f24_versamento_id: "v" }, { f24: letto, f24_versamento_id: "v", f24_tolto: { il: "2026-10-05" } }, {}, { f24: null }, null, undefined])
+      expect(f24SoloArchivio(dati)).toBeNull();
   });
 });

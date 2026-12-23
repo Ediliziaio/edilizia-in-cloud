@@ -1115,9 +1115,9 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13px] font-semibold leading-tight">{doc.cliente_snapshot?.ragione_sociale || "—"}</div>
-                  <div className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
+                  <div className="mt-0.5 break-words text-[11px] leading-tight text-muted-foreground">
                     {doc.numero} · {formatDateShort(doc.data_emissione)}
-                    {scadenza?.scaduta && <span className="font-medium text-destructive">{" · "}{tr("scaduta da {giorni} gg", { giorni: String(scadenza.giorni ?? "") })}</span>}
+                    {scadenza?.scaduta && <>{" · "}<span className="whitespace-nowrap font-medium text-destructive">{tr("scaduta da {giorni} gg", { giorni: String(scadenza.giorni ?? "") })}</span></>}
                     {scadenza && !scadenza.scaduta && scadenza.urgente && <span className="text-amber-600">{" · "}{tr("scade in {giorni} gg", { giorni: String(scadenza.giorni ?? "") })}</span>}
                   </div>
                 </div>

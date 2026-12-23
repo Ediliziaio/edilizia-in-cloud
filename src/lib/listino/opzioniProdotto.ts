@@ -1,3 +1,4 @@
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import type { FamilyAxis, FamilyWithAxes } from "@/types/articleFamily";
 
 /** Validate the single-parent visibility graph before saving; never infer supplier compatibility. */
@@ -16,8 +17,4 @@ export function problemaCondizione(codice: string, condizione: FamilyAxis["visib
   return null;
 }
 
-export function prezzoOpzioneValido(input: string): boolean {
-  if (!input.trim()) return true;
-  const n = Number(input.replace(",", "."));
-  return Number.isFinite(n) && n >= 0;
-}
+export const prezzoOpzioneValido = (input: string): boolean => !Number.isNaN(numeroScritto(input));

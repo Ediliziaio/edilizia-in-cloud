@@ -9,6 +9,7 @@
 
 import { unitaCompatibili } from "@/lib/prezzario/confronto";
 import { round2 } from "@/lib/listino/analisiPrezzo";
+import { parseDecimalITStrict } from "@/lib/parseDecimalIT";
 
 export interface VoceListinoFornitore {
   id: string;
@@ -83,24 +84,13 @@ export function trovaVoce(
   return perDescrizione.length === 1 ? perDescrizione[0] : null;
 }
 
-/** "1.234,56" → 1234.56 · "12,5" → 12.5 · "€ 12.50" → 12.5 · robaccia → NaN */
+/** Le forme di un importo. «1.25,50» e «12,5,0» non lo sono: la riga si scarta, non si indovina. */
+const FORMA_IMPORTO = /^[+-]?(?:\d+(?:[.,]\d+)?|\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d{1,3}(?:,\d{3})+\.\d+)$/;
+
+/** Il prezzo di una riga incollata: "1.234,56" → 1234.56 · "1.250" → 1250 · "€ 12.50" → 12.5 · robaccia → NaN */
 export function parseImporto(s: string): number {
   const pulito = (s ?? "").replace(/[€\s]/g, "");
-  if (!pulito) return NaN;
-  if (!/^[+-]?(?:\d+(?:[.,]\d+)?|\d{1,3}(?:\.\d{3})+,\d+|\d{1,3}(?:,\d{3})+\.\d+)$/.test(pulito)) return NaN;
-  let normalizzato = pulito;
-  const virgola = pulito.lastIndexOf(",");
-  const punto = pulito.lastIndexOf(".");
-  if (virgola >= 0 && punto >= 0) {
-    // Entrambi presenti: l'ultimo e' il separatore decimale.
-    normalizzato = virgola > punto
-      ? pulito.replace(/\./g, "").replace(",", ".")
-      : pulito.replace(/,/g, "");
-  } else if (virgola >= 0) {
-    normalizzato = pulito.replace(/\./g, "").replace(",", ".");
-  }
-  const n = Number(normalizzato);
-  return Number.isFinite(n) ? n : NaN;
+  return FORMA_IMPORTO.test(pulito) ? parseDecimalITStrict(pulito) : NaN;
 }
 
 export interface VoceIncollata {

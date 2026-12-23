@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { GalleriaImmaginiCatalogo } from "@/components/listino/GalleriaImmaginiCatalogo";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { leggiImmaginiCatalogo, type BozzaImmagineCatalogo } from "@/lib/listino/immaginiCatalogo";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { caricaImmaginiCatalogo, erroreGalleria } from "@/lib/listino/salvaImmaginiCatalogo";
 import {
   Dialog,
@@ -29,6 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -81,16 +83,12 @@ const EMPTY_FORM: FormState = {
 };
 
 function formFromLine(l: SupplierProductLine): FormState {
-  const trimTrailingZero = (n: number) =>
-    n.toFixed(2).replace(/\.?0+$/, "") || "0";
+  const inPercento = (frazione: number) => testoDelNumero(Math.round(frazione * 10000) / 100);
   return {
     nome: l.nome,
     materiale: l.materiale,
-    ricaricoPct: trimTrailingZero((l.ricarico_default ?? 0) * 100),
-    scontoOverridePct:
-      l.sconto_override == null
-        ? ""
-        : trimTrailingZero((l.sconto_override ?? 0) * 100),
+    ricaricoPct: inPercento(l.ricarico_default ?? 0),
+    scontoOverridePct: l.sconto_override == null ? "" : inPercento(l.sconto_override),
     manodoperaTariffaId: l.manodopera_tariffa_id ?? "",
     note: l.note ?? "",
     attivo: l.attivo,
@@ -129,19 +127,15 @@ export function SupplierProductLineFormDialog({
       toast.error("Il nome della linea deve avere almeno 2 caratteri");
       return;
     }
-    const ricarico = parseFloat(form.ricaricoPct.replace(",", "."));
+    const ricarico = numeroScritto(form.ricaricoPct) ?? Number.NaN;
     if (Number.isNaN(ricarico) || ricarico < 0) {
       toast.error("Il ricarico deve essere un numero ≥ 0");
       return;
     }
-    let scontoOverride: number | null = null;
-    if (form.scontoOverridePct.trim() !== "") {
-      const n = parseFloat(form.scontoOverridePct.replace(",", "."));
-      if (Number.isNaN(n) || n < 0 || n > 100) {
-        toast.error("Lo sconto override deve essere 0–100 o vuoto");
-        return;
-      }
-      scontoOverride = n / 100;
+    const scontoOverride = numeroScritto(form.scontoOverridePct);
+    if (Number.isNaN(scontoOverride) || (scontoOverride ?? 0) > 100) {
+      toast.error("Lo sconto override deve essere 0–100 o vuoto");
+      return;
     }
     const manodoperaId = form.manodoperaTariffaId.trim() || null;
     // Validazione formato UUID minimale (non blocca se l'utente sa quel che fa)
@@ -155,7 +149,7 @@ export function SupplierProductLineFormDialog({
       nome,
       materiale: form.materiale,
       ricarico_default: ricarico / 100,
-      sconto_override: scontoOverride,
+      sconto_override: scontoOverride === null ? null : scontoOverride / 100,
       manodopera_tariffa_id: manodoperaId,
       note: form.note.trim() || null,
       attivo: form.attivo,
@@ -253,16 +247,10 @@ export function SupplierProductLineFormDialog({
 
             <div className="grid gap-2">
               <Label htmlFor="ricarico">Ricarico azienda (%)</Label>
-              <Input
+              <CampoNumeroIT
                 id="ricarico"
-                type="number"
-                min={0}
-                step="0.01"
-                inputMode="decimal"
-                value={form.ricaricoPct}
-                onChange={(e) =>
-                  setForm({ ...form, ricaricoPct: e.target.value })
-                }
+                testo={form.ricaricoPct}
+                onTesto={(ricaricoPct) => setForm({ ...form, ricaricoPct })}
                 placeholder="Es. 100 (= raddoppia il costo)"
               />
               <p className="text-xs text-muted-foreground">
@@ -275,17 +263,10 @@ export function SupplierProductLineFormDialog({
               <Label htmlFor="sconto_override">
                 Sconto override fornitore (%)
               </Label>
-              <Input
+              <CampoNumeroIT
                 id="sconto_override"
-                type="number"
-                min={0}
-                max={100}
-                step="0.01"
-                inputMode="decimal"
-                value={form.scontoOverridePct}
-                onChange={(e) =>
-                  setForm({ ...form, scontoOverridePct: e.target.value })
-                }
+                testo={form.scontoOverridePct}
+                onTesto={(scontoOverridePct) => setForm({ ...form, scontoOverridePct })}
                 placeholder="Lascia vuoto per usare lo sconto del fornitore"
               />
               <p className="text-xs text-muted-foreground">

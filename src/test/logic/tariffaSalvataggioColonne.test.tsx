@@ -39,7 +39,7 @@ const props = { open: true, onClose: vi.fn(), companyId: vecchia.company_id, isA
 describe("TariffaDialog — una voce vecchia riaperta e salvata", () => {
   it("mostra il costo vero (prezzo_costo) e lo salva in tutte e tre le colonne", async () => {
     render(<TariffaDialog {...props} editing={vecchia} />);
-    expect(screen.getByLabelText("Costo diretto")).toHaveValue(30);
+    expect(screen.getByLabelText("Costo diretto")).toHaveValue("30");
     fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     await waitFor(() => expect(api.single).toHaveBeenCalledOnce());
     expect(api.update.mock.calls[0][0]).toMatchObject({ costo_interno: 30, prezzo_costo: 30, costo_default: 30 });
@@ -61,7 +61,7 @@ describe("TariffaDialog — una voce vecchia riaperta e salvata", () => {
 
   it("l'incidenza dell'analisi prezzi (0,3162) si mostra con i decimali e torna uguale", async () => {
     render(<TariffaDialog {...props} editing={vecchia} />);
-    expect(screen.getByPlaceholderText("Es. 35")).toHaveValue(31.62);
+    expect(screen.getByPlaceholderText("Es. 35")).toHaveValue("31,62");
     fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     await waitFor(() => expect(api.single).toHaveBeenCalledOnce());
     expect(api.update.mock.calls[0][0].incidenza_manodopera_pct).toBe(0.3162);

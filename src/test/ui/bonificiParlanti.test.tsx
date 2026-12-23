@@ -79,7 +79,7 @@ it("requires review after a proposal and resets review when actual amounts chang
   render(<Form />);
   expect(screen.getByRole("checkbox")).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Usa come proposta" }));
-  expect(screen.getByLabelText("Ritenuta effettiva €")).toHaveValue(991.8);
+  expect(screen.getByLabelText("Ritenuta effettiva €")).toHaveValue("991,80");
   expect(screen.getByRole("checkbox")).not.toBeChecked();
   fireEvent.click(screen.getByRole("checkbox"));
   expect(screen.getByRole("checkbox")).toBeChecked();

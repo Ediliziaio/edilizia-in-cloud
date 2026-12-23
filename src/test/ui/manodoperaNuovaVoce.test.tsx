@@ -230,8 +230,8 @@ describe("Prezzo dal costo (22/10/2026)", () => {
   it("una voce nuova parte dal costo con il ricarico del margine obiettivo, e salva come è nato il prezzo", async () => {
     render(<TariffaDialog {...props} ricaricoObiettivo={25} />);
     expect(screen.getByRole("radio", { name: "Dal costo" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByLabelText("Ricarico sul costo %")).toHaveValue(25);
-    expect(screen.getByLabelText("oppure margine %")).toHaveValue(20);
+    expect(screen.getByLabelText("Ricarico sul costo %")).toHaveValue("25");
+    expect(screen.getByLabelText("oppure margine %")).toHaveValue("20");
     changeFormControl(screen.getByLabelText(/^Nome/), { target: { value: "Posa lavabo" } });
     changeFormControl(screen.getByLabelText("Costo diretto"), { target: { value: "60" } });
     expect(prezzo().value).toMatch(/75,00/);
@@ -244,9 +244,9 @@ describe("Prezzo dal costo (22/10/2026)", () => {
   it("ricarico e margine sono collegati: scrivendo il margine si aggiorna il ricarico, e viceversa", () => {
     render(<TariffaDialog {...props} />);
     changeFormControl(screen.getByLabelText("oppure margine %"), { target: { value: "20" } });
-    expect(screen.getByLabelText("Ricarico sul costo %")).toHaveValue(25);
+    expect(screen.getByLabelText("Ricarico sul costo %")).toHaveValue("25");
     changeFormControl(screen.getByLabelText("Ricarico sul costo %"), { target: { value: "100" } });
-    expect(screen.getByLabelText("oppure margine %")).toHaveValue(50);
+    expect(screen.getByLabelText("oppure margine %")).toHaveValue("50");
   });
 
   it("dal margine si calcola col ricarico esatto: 40% di margine su 60 € fa 100 €, non 100,002 €", async () => {
@@ -254,7 +254,7 @@ describe("Prezzo dal costo (22/10/2026)", () => {
     changeFormControl(screen.getByLabelText(/^Nome/), { target: { value: "Posa" } });
     changeFormControl(screen.getByLabelText("Costo diretto"), { target: { value: "60" } });
     changeFormControl(screen.getByLabelText("oppure margine %"), { target: { value: "40" } });
-    expect(screen.getByLabelText("Ricarico sul costo %")).toHaveValue(66.67);
+    expect(screen.getByLabelText("Ricarico sul costo %")).toHaveValue("66,67");
     expect(prezzo().value).toMatch(/^100,00\s?€$/);
     fireEvent.click(salva());
     await waitFor(() => expect(api.insert).toHaveBeenCalledOnce());
@@ -320,7 +320,7 @@ describe("Prezzo dal costo (22/10/2026)", () => {
     render(<TariffaDialog {...props} editing={{ id: "t1", company_id: "company-1", nome: "Posa lavabo", tipo: "posa", unita_fatturazione: "pz", prezzo_vendita: 130, costo_interno: 100, prezzo_costo: 100, attivo: true, custom_field_values: {} }} />);
     expect(screen.getByRole("radio", { name: "Prezzo libero" })).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("radio", { name: "Dal costo" }));
-    expect(screen.getByLabelText("Ricarico sul costo %")).toHaveValue(30);
+    expect(screen.getByLabelText("Ricarico sul costo %")).toHaveValue("30");
     expect(prezzo().value).toMatch(/130,00/);
     fireEvent.click(salva());
     await waitFor(() => expect(api.update).toHaveBeenCalledOnce());

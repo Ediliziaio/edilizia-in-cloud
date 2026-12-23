@@ -106,7 +106,7 @@ it("crea un conto senza connessione e lo rende subito selezionabile in prima not
   expect(screen.getByRole("link", { name: "Gestisci i conti manuali" })).toHaveAttribute("href", "/azienda/impostazioni/banca?tab=manuali");
   expect(screen.queryByRole("link", { name: "Conti collegati in Tesoreria" })).toBeNull();
   fireEvent.change(screen.getByLabelText("Descrizione"), { target: { value: "Pagamento fornitore" } });
-  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "27.50" } });
+  fireEvent.change(screen.getByLabelText("Importo"), { target: { value: "27.50" } });
   fireEvent.keyDown(screen.getByLabelText("Conto", { exact: true }), { key: "ArrowDown" });
   fireEvent.click(await screen.findByRole("option", { name: "Conto operativo · …3456" }));
   fireEvent.click(screen.getByRole("button", { name: "Registra" }));

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,12 +10,14 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Scadenza } from "@/hooks/useScadenzario";
 import { gruppoMetodo } from "@/lib/finance/metodoScadenza";
 import { formatCurrency } from "@/lib/formatters";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { usePermissions } from "@/hooks/usePermissions";
 import { metodiConEffetto, residuoLibero, tipoEffettoDaMetodo, useEffettiFonte, useRegistraEffetto } from "@/hooks/useEffetti";
 import { toast } from "sonner";
 
 const fmtEur = (n: number) => formatCurrency(n);
+const alCentesimo = (n: number) => Math.round(n * 100) / 100;
 
 interface Props {
   scadenza: Scadenza | null;
@@ -42,6 +45,8 @@ export default function MarkPaidDialog({ scadenza, open, onOpenChange, onConfirm
   const oggi = new Date().toLocaleDateString("en-CA");
   const dataFutura = conEffetto && date > oggi;
   const libero = residuoLibero(remaining, effettiFonte.coperto);
+  // Vuoto o che non si legge = nessun importo: non si registra.
+  const importo = numeroScritto(amount) || 0;
 
   // Prefill all'APERTURA. NB: con dialog controllato Radix invoca onOpenChange solo
   // per interazioni interne (Esc/X/overlay), mai quando il parent setta open=true →
@@ -51,7 +56,7 @@ export default function MarkPaidDialog({ scadenza, open, onOpenChange, onConfirm
   const scadenzaId = scadenza?.id;
   useEffect(() => {
     if (open && scadenza) {
-      setAmount(String(scadenza.amount - scadenza.paid_amount));
+      setAmount(testoDelNumero(alCentesimo(scadenza.amount - scadenza.paid_amount)));
       // Un codice solo per la RiBa: le scadenze vecchie possono dire ancora «ri.ba».
       setMethod(gruppoMetodo(scadenza.payment_method) ?? "bonifico");
       setDate(new Date().toLocaleDateString("en-CA"));
@@ -79,16 +84,7 @@ export default function MarkPaidDialog({ scadenza, open, onOpenChange, onConfirm
 
           <div className="space-y-2">
             <Label htmlFor="scadenza-importo">{isMobile ? t("Importo") : scadenza.direction === "entrata" ? t("Importo incassato") : t("Importo pagato")}</Label>
-            <Input
-              id="scadenza-importo"
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0.01"
-              max={libero}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
+            <CampoNumeroIT id="scadenza-importo" testo={amount} onTesto={setAmount} />
             {effettiFonte.effetti.length > 0 && (
               <p className="text-xs text-muted-foreground">
                 {t("Già coperti {importo} da {n} assegni/effetti in attesa. Residuo libero: {libero}", { importo: fmtEur(effettiFonte.coperto), n: String(effettiFonte.effetti.length), libero: fmtEur(libero) })}
@@ -157,7 +153,7 @@ export default function MarkPaidDialog({ scadenza, open, onOpenChange, onConfirm
                 registraEffetto.mutate({
                   fonteTipo: "scadenza", fonteId: scadenza.id, tipo: tipoEffettoDaMetodo(method),
                   direzione: scadenza.direction === "entrata" ? "ricevuto" : "emesso",
-                  numero, banca, importo: Number(amount), dataEmissione: oggi, dataScadenza: date, note: notes || null,
+                  numero, banca, importo, dataEmissione: oggi, dataScadenza: date, note: notes || null,
                 }, {
                   onSuccess: () => { toast.success(t("Assegno registrato: la scadenza resta aperta fino all'incasso")); onOpenChange(false); },
                   onError: (e: Error) => toast.error(e.message),
@@ -166,14 +162,14 @@ export default function MarkPaidDialog({ scadenza, open, onOpenChange, onConfirm
               }
               onConfirm({
                 scadenzaId: scadenza.id,
-                amount: Number(amount),
+                amount: importo,
                 paymentMethod: method,
                 paymentDate: date,
                 notes: notes || undefined,
                 accountLabel,
               });
             }}
-            disabled={isPending || registraEffetto.isPending || permissions.solaLettura || !amount || Number(amount) <= 0 || Number(amount) > libero || (dataFutura && !date)}
+            disabled={isPending || registraEffetto.isPending || permissions.solaLettura || importo <= 0 || importo > alCentesimo(libero) || (dataFutura && !date)}
           >
             {registraEffetto.isPending || isPending ? t("Salvataggio...") : dataFutura ? t("Registra assegno") : t("Registra")}
           </Button>

@@ -215,7 +215,7 @@ export function useEsposizioneCommessa({
     events.push(...provvigioni.eventi);
     daPagare += provvigioni.daPagare;
 
-    return { ...cashExposureTimeline(events, new Date().toISOString().slice(0, 10)), daPagare: Math.round(daPagare * 100) / 100 };
+    return { ...cashExposureTimeline(events, new Date().toLocaleDateString("en-CA")), daPagare: Math.round(daPagare * 100) / 100 };
   }, [costi, installments, totalAmount, vatRate, financingCost, financingCostMode, orderId, varianti]);
 
   return { esposizione, isLoading, isError, recorded: (costi?.entries ?? []).length > 0 };

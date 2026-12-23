@@ -31,6 +31,7 @@ import { CaricaBustePagaDialog } from "./CaricaBustePagaDialog";
 import { F24Consulente } from "./F24Consulente";
 import { CassaEdileVersamenti } from "./CassaEdileVersamenti";
 import { apriDocumentoPaghe } from "@/lib/paghe/apriDocumentoPaghe";
+import { f24SoloArchivio } from "@/lib/paghe/f24Presenti";
 import { TIPI_DOCUMENTO, type TipoDocumentoPaghe } from "@/lib/paghe/lettoreBustePaga";
 import { PagheWorkspace } from "@/components/personale/PagheWorkspace";
 import { payrollAmount,optionalPayrollAmount } from "@/lib/paghe/registri";
@@ -173,7 +174,7 @@ function VersamentiPaghe({ anno, mese }: PeriodoPaghe) {
   const ristretto = !permissions.isAdmin && !permissions.canViewBilling;
   const canEdit = !permissions.isLoading && !permissions.solaLettura && !ristretto;
   if (!companyId || ristretto) return null;
-  return <div className="space-y-6"><F24Consulente companyId={companyId} anno={anno} mese={mese} /><CassaEdileVersamenti companyId={companyId} canEdit={canEdit} anno={anno} mese={mese} /></div>;
+  return <div className="space-y-6"><F24Consulente companyId={companyId} anno={anno} mese={mese} puoTogliere={canEdit && permissions.isAdmin} /><CassaEdileVersamenti companyId={companyId} canEdit={canEdit} anno={anno} mese={mese} /></div>;
 }
 
 function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) {
@@ -707,11 +708,16 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
         <div className="flex overflow-x-auto whitespace-nowrap items-center gap-2 rounded-lg border bg-white px-3 py-2">
           <Building2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <span className="text-sm font-medium">{t("Documenti dell'azienda")}</span>
-          {documentiAziendaVisibili.map((d) => (
-            <Button key={d.id} variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => apri(d.id)} disabled={documentsError} title={d.titolo}>
-              <Download className="h-3 w-3" aria-hidden="true" />{t(TIPI_DOCUMENTO[d.tipo]?.label ?? d.tipo)}{d.mese ? ` · ${t(MESI[d.mese - 1])}` : ""}
-            </Button>
-          ))}
+          {documentiAziendaVisibili.map((d) => {
+            const solo = d.tipo === "f24" ? f24SoloArchivio(d.dati) : null;
+            const perche = !solo ? null : solo.tolto ? [t("Tolto il {data}", { data: dataBreve(solo.tolto.il) }), solo.tolto.nome].filter(Boolean).join(" · ")
+              : t("Non è nello Scadenzario: se serve, caricalo di nuovo.");
+            return (
+              <Button key={d.id} variant="outline" size="sm" className={`h-7 gap-1 px-2 text-xs ${solo ? "text-muted-foreground" : ""}`} onClick={() => apri(d.id)} disabled={documentsError} title={perche ? `${d.titolo} · ${perche}` : d.titolo}>
+                <Download className="h-3 w-3" aria-hidden="true" />{t(TIPI_DOCUMENTO[d.tipo]?.label ?? d.tipo)}{d.mese ? ` · ${t(MESI[d.mese - 1])}` : ""}{solo && ` · ${solo.tolto ? t("tolto") : t("non registrato")}`}
+              </Button>
+            );
+          })}
         </div>
       )}
 

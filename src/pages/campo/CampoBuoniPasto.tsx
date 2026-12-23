@@ -21,7 +21,7 @@ const STATO: Record<StatoBuono, string> = {
 export default function CampoBuoniPasto() {
   const { t, lingua } = useLinguaCampo();
   const { caricamento, errore, riprova, regole, motivo, buoni, companyId, profiloId } = useBuoniPastoCampo();
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = new Date().toLocaleDateString("en-CA");
   // Si apre sul mese corrente; se lì non c'è niente, sull'ultimo mese con buoni (a inizio mese la pagina non resta vuota).
   const [meseScelto, setMese] = useState<string | null>(null);
   const meseCorrente = meseDi(oggi);

@@ -37,6 +37,7 @@ import { RicorrentiDialog } from "@/components/costi/RicorrentiDialog";
 import { NavyStatCard } from "@/components/costi/KpiCard";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { formatCurrency } from "@/lib/formatters";
+import { testoDelNumero } from "@/lib/parseDecimalIT";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { puoModificareCosti } from "@/lib/permessi/modificaSegueVisibilita";
@@ -476,7 +477,7 @@ export default function CompanyCostsManager({
       ...condizioni,
       name: cost.name,
       cost_type: cost.cost_type,
-      amount: String(cost.amount),
+      amount: testoDelNumero(cost.amount),
       category: cost.category || "",
       recurrence: cost.recurrence,
       due_date: cost.due_date,
@@ -526,7 +527,7 @@ export default function CompanyCostsManager({
     setFormData({
       name: cost.name,
       cost_type: cost.cost_type,
-      amount: String(cost.amount),
+      amount: testoDelNumero(cost.amount),
       category: cost.category || "",
       recurrence: cost.recurrence,
       due_date: getDuplicatedDueDate(cost.due_date),

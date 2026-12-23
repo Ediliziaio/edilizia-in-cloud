@@ -1333,7 +1333,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         <KpiCard label={tr("Valore vinto")} attivo={statoTab==="vinto"} onClick={()=>setStatoTab(statoTab==="vinto"?"all":"vinto")} value={importoKpi(kpi.ricavoVinte)} titolo={formatCurrency(kpi.ricavoVinte)} hint={kpi.vintaCount > 0 ? tr("ticket medio {ticketMedio}", { ticketMedio: formatCurrency(kpi.ticketMedio) }) : tr("Nessun risultato")} icon={<Euro className="h-4 w-4" />} tone="orange" />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Da telefono una riga sola che scorre: a capo erano tre righe prima ancora della ricerca. */}
+      <div className="flex flex-wrap items-center gap-2 max-sm:-mx-1 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-1 max-sm:py-0.5 max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden max-sm:[&>*]:shrink-0">
        {(["da_seguire","in_scadenza","bozze_vuote"] as const).map((key,i)=><Button key={key} size="sm" variant={vista===key?"secondary":"outline"} aria-pressed={vista===key} className="min-h-10 gap-2 rounded-full text-xs lg:min-h-8" onClick={()=>filtriUrl.impostaPiu({vista:vista===key?"tutte":key,stato:"all",stati:""})}>{tr(["Da seguire","In scadenza","Bozze vuote"][i])} <b>{conteggiVista[key]}</b></Button>)}
        {hasAnyFilter&&<Button variant="ghost" size="sm" onClick={reset}>{tr("Azzera filtri")}</Button>}
        {user?.id&&companyId&&<DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="ghost">{tr("Vista personale")} ▾</Button></DropdownMenuTrigger><DropdownMenuContent>

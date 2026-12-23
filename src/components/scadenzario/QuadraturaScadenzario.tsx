@@ -125,7 +125,7 @@ export function QuadraturaScadenzario({ companyId, senzaData = 0, onSenzaData, c
   return (
     <>
     <Button type="button" size="sm" variant="outline" className={cn("h-8 shrink-0 gap-1.5 px-2.5 text-xs max-lg:h-10", className)} onClick={() => setPannello(true)}>
-      <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />{t("{n} da sistemare", { n: quante })}
+      <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" /><span className="max-sm:sr-only">{t("{n} da sistemare", { n: quante })}</span><span aria-hidden="true" className="sm:hidden">{quante}</span>
     </Button>
     <Sheet open={pannello} onOpenChange={setPannello}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-3xl">
       <SheetHeader><SheetTitle>{t("Da sistemare nello scadenzario")}</SheetTitle>

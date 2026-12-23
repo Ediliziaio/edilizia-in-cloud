@@ -35,11 +35,11 @@ versione vecchia, e nessun controllo lo dice. Va toccato anche l'`index.ts` di
 ogni funzione interessata, anche solo un commento, oppure lanciato a mano il
 workflow con l'elenco delle funzioni.
 
-**Secondo caso di pacchetto precompilato**: il PDF che il bot manda su WhatsApp
-(`supabase/functions/bgn-genera-pdf/_render.mjs`) non usa il codice del documento
-direttamente, usa un bundle generato. Toccare il documento, l'adattatore o i
-testi delle condizioni vuol dire rigenerarlo
-(`node scripts/bgn-render/build.mjs`, pochi secondi) e committarlo insieme.
+**I pacchetti precompilati**: dieci file sotto `supabase/functions/` sono codice di
+`src/` compilato da esbuild (documenti e calcoli che il server condivide con
+l'app). Se cambia il sorgente vanno rigenerati e messi nello stesso commit:
+`node scripts/pacchetti-generati.mjs`, pochi secondi. «Critical tests» li
+ricostruisce con `--controlla` e si ferma se uno è più vecchio del codice.
 
 ## Database — migrazioni
 

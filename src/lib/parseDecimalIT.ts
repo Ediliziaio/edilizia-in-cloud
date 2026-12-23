@@ -47,11 +47,12 @@
  * Punto come separatore delle MIGLIAIA: 1-3 cifre, poi uno o più gruppi
  * di esattamente 3 cifre, fine stringa. Es. 1.500 / 85.000 / 1.234.567.
  *
- * Lo zero iniziale è escluso di proposito (`[1-9]`): un raggruppamento di
- * migliaia non comincia mai con 0, mentre "0.500" digitato in un campo
- * quantità è mezzo (0,5 m³). Senza questa guardia diventerebbe 500.
+ * Prima del punto ci vuole una cifra diversa da zero (`[1-9]`): "0.500"
+ * digitato in un campo quantità è mezzo (0,5 m³), non 500. Gli zeri davanti
+ * a quella cifra non contano: in un campo che parte da «0», "1.250" battuto
+ * dopo lo zero resta "01.250", e senza `0*` valeva 1,25 (23/12/2026).
  */
-const PUNTO_MIGLIAIA = /^[1-9]\d{0,2}(\.\d{3})+$/;
+const PUNTO_MIGLIAIA = /^0*[1-9]\d{0,2}(\.\d{3})+$/;
 
 /**
  * Porta una stringa numerica "all'italiana" (o all'americana, o mista)
@@ -149,6 +150,13 @@ export function numeroScritto(testo: string): number | null {
   const n = parseDecimalITStrict(testo);
   return n < 0 ? Number.NaN : n;
 }
+
+/** Un segno o una virgola da soli: il numero deve ancora cominciare. */
+const DA_COMINCIARE = /^[-+]?[.,]?$/;
+
+/** Lo stesso dove il negativo ha un senso: la detrazione di un computo, lo sconto scritto come riga di una fattura. */
+export const numeroConSegno = (testo: string): number | null =>
+  DA_COMINCIARE.test(testo.trim()) ? null : parseDecimalITStrict(testo);
 
 /** Come si presenta un numero in quel campo: la virgola per i decimali, le migliaia attaccate. */
 export const testoDelNumero = (n: number | null | undefined): string => (n == null ? "" : String(n).replace(".", ","));

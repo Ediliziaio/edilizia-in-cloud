@@ -6,6 +6,7 @@
  */
 
 import { ritenutaSuLordo } from "@/lib/orders/bonusFiscali";
+import { parseDecimalITStrict } from "@/lib/parseDecimalIT";
 
 export type TipoDocumentoAperto = "fattura_ricevuta" | "documento" | "invoice" | "nota_credito";
 
@@ -54,11 +55,10 @@ export function meseStipendi(oggi: Date = new Date()): { anno: number; mese: num
   return m === 0 ? { anno: oggi.getFullYear() - 1, mese: 12 } : { anno: oggi.getFullYear(), mese: m };
 }
 
-export const centesimi = (v: string | number | null | undefined): number => {
-  const n = typeof v === "number" ? v : Number(String(v ?? "").replace(",", "."));
-  return Number.isFinite(n) ? Math.round(n * 100) : 0;
-};
-export const daCentesimi = (c: number) => (c / 100).toFixed(2);
+/** Quello che c'è scritto in un campo, in centesimi; 0 se è vuoto o non si legge, e allora la quota non passa. */
+export const centesimi = (v: string | number | null | undefined): number => Math.round((parseDecimalITStrict(v) || 0) * 100);
+/** Come si scrive in un campo: «1250,50». */
+export const daCentesimi = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 
 export function chiaveDocumento(d: Pick<DocumentoAperto, "tipo" | "id">) { return `${d.tipo}:${d.id}`; }
 
@@ -167,7 +167,7 @@ export function combinazioniEsatte(documenti: DocumentoAperto[], importo: string
 /** Il corpo per prima_nota_registra_divisa. */
 export function quotePerServer(quote: Quota[]) {
   return quote.map(q => {
-    const importo = Number(daCentesimi(centesimi(q.importo)));
+    const importo = centesimi(q.importo) / 100;
     if (q.tipo === "libera") return { tipo: "libera", importo, categoria: q.categoria, order_id: q.orderId, descrizione: q.descrizione.trim() || null };
     if (q.tipo === "dipendente") return { tipo: "dipendente", id: q.dipendente.id, anno: q.anno, mese: q.mese, importo };
     if (q.tipo === "f24") return { tipo: "f24", id: q.f24.id, importo };
@@ -175,7 +175,7 @@ export function quotePerServer(quote: Quota[]) {
       const fattura = quote.find(x => x.chiave === q.fatturaChiave);
       return { tipo: "nota_credito", id: q.documento.id, fattura_id: fattura && "documento" in fattura ? fattura.documento.id : null, importo };
     }
-    if (q.ritenuta) return { tipo: q.tipo, id: q.documento.id, importo, ritenuta: true, lordo: Number(daCentesimi(centesimi(q.lordo))) };
+    if (q.ritenuta) return { tipo: q.tipo, id: q.documento.id, importo, ritenuta: true, lordo: centesimi(q.lordo) / 100 };
     return { tipo: q.tipo, id: q.documento.id, importo };
   });
 }

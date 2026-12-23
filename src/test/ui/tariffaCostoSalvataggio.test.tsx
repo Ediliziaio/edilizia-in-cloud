@@ -19,7 +19,7 @@ const props = { open: true, onClose: vi.fn(), editing: base, companyId: base.com
 describe("Salvataggio costo senza rompere il listino esistente", () => {
   it("conserva un costo di 0,0044 euro in tutti i campi senza arrotondarlo a zero", async () => {
     render(<TariffaDialog {...props} editing={{ ...base, costo_interno: 0.0044, prezzo_costo: 0.0044 }} />);
-    expect(screen.getByLabelText("Costo diretto")).toHaveValue(0.0044);
+    expect(screen.getByLabelText("Costo diretto")).toHaveValue("0,0044");
     fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     await waitFor(() => expect(api.single).toHaveBeenCalledOnce());
     expect(api.update.mock.calls[0][0]).toMatchObject({ costo_interno: 0.0044, prezzo_costo: 0.0044, costo_default: 0.0044 });
@@ -42,7 +42,7 @@ describe("Salvataggio costo senza rompere il listino esistente", () => {
     render(<TariffaDialog {...props} sogliaMinima={30} editing={{ ...base, prezzo_vendita: 100 }} />);
     expect(screen.getByText("Sotto la soglia minima (30%)")).toHaveClass("text-amber-600");
     fireEvent.click(screen.getByRole("button", { name: "Usa questo prezzo" }));
-    expect(screen.getByLabelText(/Prezzo di vendita/)).toHaveValue(114.29); // al centesimo, per eccesso: non 114,2858
+    expect(screen.getByLabelText(/Prezzo di vendita/)).toHaveValue("114,29"); // al centesimo, per eccesso: non 114,2858
     expect(screen.getByText("Margine sano")).toBeInTheDocument();
     expect(api.update).not.toHaveBeenCalled();
   });
@@ -65,7 +65,7 @@ describe("Salvataggio costo senza rompere il listino esistente", () => {
     const config = { ...leggiCostoLavorazione(null), modalita: "interna" as const, risorse: [{ id: "r1", nome: "Posatore", operatori: 2, ore: 2, costo_orario: 25 }] };
     render(<TariffaDialog {...props} editing={{ ...base, costo_interno: 100, custom_field_values: campiConCostoLavorazione(base.custom_field_values, config, 100, "posa") }} />);
     expect(screen.getByRole("button", { name: "Squadra interna" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByLabelText("Costo orario operatore 1")).toHaveValue(25);
+    expect(screen.getByLabelText("Costo orario operatore 1")).toHaveValue("25");
     expect(screen.getByRole("status")).toHaveTextContent("100,00");
   });
 

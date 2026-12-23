@@ -23,3 +23,8 @@ export function riscrivi(campo: HTMLElement, testo: string) {
 export const NUMERI_BATTUTI: Array<[scritto: string, letto: number]> = [
   ["12,5", 12.5], ["0,75", 0.75], ["0,05", 0.05], ["1.020", 1020], ["1.020,5", 1020.5],
 ];
+
+/** Lo stesso per gli importi: il punto delle migliaia e la virgola dei centesimi. */
+export const IMPORTI_BATTUTI: Array<[scritto: string, letto: number]> = [
+  ["12,5", 12.5], ["12.5", 12.5], ["0,05", 0.05], ["1.250", 1250], ["1.250,50", 1250.5],
+];

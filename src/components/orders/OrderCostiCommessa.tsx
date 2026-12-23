@@ -41,6 +41,7 @@ import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
 import { DialogBody as CorpoDialogOperativo, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { SupplierSelect } from "./SupplierSelect";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -651,7 +652,7 @@ export function NuovoCostoDialog({ orderId, companyId, fasi, iniziale, costo, on
                   ))}
                 </div>
               </div>
-              <Input id="costo-importo" inputMode="decimal" value={form.importo} onChange={(e) => set("importo", e.target.value)} placeholder="350,00" />
+              <CampoNumeroIT id="costo-importo" testo={form.importo} onTesto={(testo) => set("importo", testo)} placeholder="350,00" />
             </div>
             <div>
               <Label htmlFor="costo-iva">IVA</Label>

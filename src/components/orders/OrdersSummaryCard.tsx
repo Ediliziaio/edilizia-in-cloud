@@ -51,11 +51,13 @@ export function OrdersSummaryCard({ id, title, value, note, icon: Icon, loading,
           </button></TooltipTrigger>
           <TooltipContent side="top" className="max-w-72 text-xs font-normal leading-5">{info}</TooltipContent>
         </Tooltip> : <p className="break-words text-base font-semibold tabular-nums tracking-tight text-[color:var(--blu)]">{value}</p>}
+        {/* Da telefono due riquadri per riga: il cerchio copriva la cifra, la percentuale sta qui sotto. */}
+        {!loading && ring && Number.isFinite(ring.value) && <p aria-hidden="true" className={`text-[11px] font-semibold leading-4 tabular-nums sm:hidden ${ring.color === "green" ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>{Math.round(ring.value)}% {ring.didascalia ?? t("del totale")}</p>}
         {/* Telefono (riepilogo sempre aperto, 23/11/2026): cifra e dettaglio sotto; nota e IVA inclusa da tablet. */}
         <div className="flex flex-wrap gap-x-2 text-[11px] leading-4 max-sm:hidden"><p className="text-muted-foreground">{note}</p>
         {!loading && alternateValue && <p className="text-muted-foreground">{t("IVA inclusa")} <span className="ml-1 font-medium tabular-nums text-foreground">{alternateValue}</span></p>}</div>
       </div>
-      {!loading && ring && Number.isFinite(ring.value) && <div className="shrink-0 cursor-help" title={ring.spiegazione}>
+      {!loading && ring && Number.isFinite(ring.value) && <div className="shrink-0 cursor-help max-sm:sr-only" title={ring.spiegazione}>
         {/* La parola che dice cosa misura sta DENTRO il cerchio: sotto allungava il riquadro, accanto si
             sovrapponeva alla cifra sugli schermi stretti. La frase intera è nel title. */}
         <div role="img" aria-label={`${ring.label}: ${ring.value.toLocaleString(intlCampo(), {maximumFractionDigits:1})}%`} className="relative h-14 w-14">
