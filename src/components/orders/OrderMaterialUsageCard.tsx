@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { PackageCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ContatoriFiltro } from '@/components/orders/ContatoriFiltro';
+import { DescrizioneVista } from "@/components/orders/SezioneCommessa";
 import { RiquadroCommessa, StatoPill, TabellaCommessa, type ColonnaTabella } from '@/components/orders/TabellaCommessa';
 import { formatCurrency } from '@/lib/formatters';
 import { useAuth } from '@/contexts/AuthContext';
@@ -24,6 +25,7 @@ const quantita = (n: number, unita: string | null | undefined) =>
 
 export function OrderMaterialUsageCard({ orderId, showCosts }: { orderId: string; showCosts: boolean }) {
   const tr = useT();
+  const descrizioneVista = useContext(DescrizioneVista);
   const { effectiveCompany } = useAuth();
   const query = useOrderMaterialUsage(effectiveCompany?.id, orderId);
   const [expanded, setExpanded] = useState(false);
@@ -51,20 +53,20 @@ export function OrderMaterialUsageCard({ orderId, showCosts }: { orderId: string
     { titolo: tr("Consegnato"), destra: true, cella: r => quantita(r.delivered, r.unit) },
     { titolo: tr("Usato"), destra: true, cella: r => quantita(r.used, r.unit) },
     { titolo: tr("Reso"), destra: true, cella: r => quantita(r.returned, r.unit) },
-    { titolo: tr("Residuo"), destra: true, cella: r => <span className={r.remaining !== 0 ? 'font-medium text-amber-700' : undefined}>{quantita(r.remaining, r.unit)}</span> },
+    { titolo: tr("Residuo"), destra: true, cella: r => <span className={r.remaining !== 0 ? 'font-medium text-orange-800 dark:text-orange-300' : undefined}>{quantita(r.remaining, r.unit)}</span> },
     ...(showCosts ? [{ titolo: tr("Valore usato"), destra: true, cella: (r: Riga) => (r.estimatedUsedValue != null && !r.review ? `≈ ${formatCurrency(r.estimatedUsedValue)}` : '—') }] : []),
   ];
 
   return <RiquadroCommessa icona={icona} titolo={tr("Materiali in cantiere")} conteggio={rows.length}
-    riassunto={showCosts && totaleUsato > 0 ? tr("≈ {importo} usati", { importo: formatCurrency(totaleUsato) }) : undefined}
+    riassunto={showCosts && totaleUsato > 0 ? tr("≈ {importo} usati", { importo: formatCurrency(totaleUsato) }) : descrizioneVista}
     numeri={rows.length > 0 ? <ContatoriFiltro etichetta={tr("Filtra i materiali")} attivo={filtro} onScegli={c => setFiltro(c as Filtro | null)} voci={[
       { chiave: 'verifica', etichetta: tr("Da verificare"), valore: conta('verifica'), avviso: true },
       { chiave: 'residuo', etichetta: tr("Con residuo"), valore: conta('residuo'), avviso: true },
       { chiave: 'reso', etichetta: tr("Con reso"), valore: conta('reso') },
     ]} /> : undefined}>
     <div className="space-y-3">
-      {data?.unlinked ? <p className="text-xs text-amber-700">{tr("{n} voci nei rapportini non collegate a un articolo di magazzino: escluse dal conteggio.", { n: data.unlinked })}</p> : null}
-      {!rows.length ? <p className="text-sm text-muted-foreground">{tr("Nessun materiale tracciato per questa commessa.")}</p>
+      {data?.unlinked ? <p className="text-xs font-semibold text-orange-800 dark:text-orange-300">{tr("{n} voci nei rapportini non collegate a un articolo di magazzino: escluse dal conteggio.", { n: data.unlinked })}</p> : null}
+      {!rows.length ? <p className="commessa-empty text-sm text-muted-foreground">{tr("Nessun materiale tracciato per questa commessa.")}</p>
         : <TabellaCommessa etichetta={tr("Materiali in cantiere")} colonne={colonne} righe={visibili} chiave={r => r.id} />}
       {!filtro && rows.length > 6 && <Button variant="outline" size="sm" onClick={() => setExpanded(!expanded)}>{expanded ? tr("Mostra meno") : tr("Tutti gli articoli ({n})", { n: rows.length })}</Button>}
       {rows.length > 0 && <p className="text-xs text-muted-foreground max-sm:hidden">

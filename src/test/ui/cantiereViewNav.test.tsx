@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { CantiereViewNav } from "@/components/orders/CantiereViewNav";
@@ -86,5 +86,13 @@ describe("viste del cantiere", () => {
     expect(screen.getByRole("button", { name: "Lavorazioni" })).toHaveAttribute("aria-current", "page");
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
     expect(scrollIntoView.mock.instances.at(-1)).toBe(document.getElementById("cantiere-workspace"));
+  });
+  it("passando da una sotto-scheda all'altra la pagina resta dov'è (23/12/2026)", async () => {
+    mount("?tab=cantiere");
+    for (const nome of ["Ore e persone", "Rapportini", "Lavorazioni"]) {
+      fireEvent.click(screen.getByRole("button", { name: nome }));
+      await act(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
+    }
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });

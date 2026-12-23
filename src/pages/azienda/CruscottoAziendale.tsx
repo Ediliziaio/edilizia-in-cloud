@@ -5,9 +5,10 @@
  */
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ListChecks } from "lucide-react";
+import { Building2, ListChecks } from "lucide-react";
 import { AndamentoAnno, type MeseAndamento } from "@/components/cruscotto/economico/AndamentoAnno";
 import { SoldiInArrivo } from "@/components/cruscotto/economico/SoldiInArrivo";
+import { altriNumeri } from "@/components/cruscotto/economico/altriNumeri";
 import { DrilldownDrawer, type DrilldownType } from "@/components/cruscotto/DrilldownDrawer";
 import { EmptyStateGuide } from "@/components/cruscotto/EmptyStateGuide";
 import { CommesseGeneraliCruscotto } from "@/components/cruscotto/generali/CommesseGeneraliCruscotto";
@@ -16,7 +17,8 @@ import { MarginalitaWidget } from "@/components/cruscotto/MarginalitaWidget";
 import { PuntoDiPareggio } from "@/components/cruscotto/PuntoDiPareggio";
 import { ScadutoPerEtaWidget } from "@/components/cruscotto/ScadutoPerEtaWidget";
 import { SectionErrorBoundary } from "@/components/cruscotto/SectionErrorBoundary";
-import { PannelliCruscotto } from "@/components/dashboard/PannelliCruscotto";
+import { alPosto, type PropsArea } from "@/components/dashboard/areaPronta";
+import { PaginaCruscotto } from "@/components/dashboard/PaginaCruscotto";
 import { AvvisoDati, DaGuardare, Pannello } from "@/components/dashboard/PezziCruscotti";
 import { QuandoSiVede } from "@/components/dashboard/QuandoSiVede";
 import { SedeFilterBar } from "@/components/sedi/SedeFilterBar";
@@ -35,30 +37,35 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { attenzioniEconomiche } from "@/lib/cruscotto/attenzioniEconomiche";
 import { intervalloInParole, usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
 import { soldiInArrivo, usciteEntro } from "@/lib/cruscotto/soldiInArrivo";
+import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { incassiScaduti, scadutoPerEtaDaIncassi } from "@/lib/finance/incassiScaduti";
 import { safeNumber } from "@/lib/numberUtils";
 import { queryKeys } from "@/lib/queryKeys";
-import { ComeStiamoAndandoVista } from "@/pages/azienda/ComeStiamoAndando";
+import { numeriInCima } from "@/pages/azienda/ComeStiamoAndando";
 
-/** Il conto per sede, solo per chi ne ha più d'una. Un componente a sé: la lettura parte quando si vede. */
+/**
+ * Il conto per sede, solo per chi ne ha più d'una. Un componente a sé: la lettura parte quando si vede.
+ * È contato mese per mese: un periodo che comincia a metà mese perdeva il primo, quindi parte dal suo giorno 1.
+ */
 function ContoPerSede({ da, a }: { da: string; a: string }) {
   const t = useT();
-  const { data } = useSediAnalytics({ da, a });
+  const periodo = { da: `${da.slice(0, 8)}01`, a };
+  const { data } = useSediAnalytics(periodo);
   if ((data?.sedi?.length ?? 0) < 2) return null;
   return (
     <SectionErrorBoundary sectionName={t("Conto per sede")}>
-      <section className="space-y-3 rounded-xl border bg-card p-3 max-sm:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-foreground">{t("Conto per sede")}</h2>
-          <SedeFilterBar />
-        </div>
-        <SedeIncidenzaTable periodo={{ da, a }} />
-      </section>
+      <Pannello icona={Building2} tinta="acqua" titolo={t("Conto per sede")} nota={t("mesi interi")} azione={<SedeFilterBar />} className="max-sm:hidden">
+        <SedeIncidenzaTable periodo={periodo} />
+      </Pannello>
     </SectionErrorBoundary>
   );
 }
 
 export default function CruscottoAziendale() {
+  return <AreaEconomico>{(area) => <PaginaCruscotto scheda="economico" area={area} />}</AreaEconomico>;
+}
+
+export function AreaEconomico({ incorporata, children }: PropsArea) {
   const tr = useT();
   const perms = usePermissions();
   const isMobile = useIsMobile();
@@ -68,7 +75,8 @@ export default function CruscottoAziendale() {
   const periodo = usePeriodoCruscotti();
   const cruscotto = useCruscottoData();
   const { finance, workOrders, companyTargets, vendutoMesi, isLoading, error } = cruscotto;
-  const { data: fatturazione } = useDashboardBillingKPI(effectiveCompanyId, isNative);
+  const fatture = useDashboardBillingKPI(effectiveCompanyId, isNative);
+  const fatturazione = fatture.data;
   const [drilldown, setDrilldown] = useState<DrilldownType>(null);
 
   // ── Cosa può vedere chi guarda ────────────────────────────────────────
@@ -155,40 +163,53 @@ export default function CruscottoAziendale() {
   const hasCosts = finance.supplierDebt > 0 || finance.thisMonthOutflow > 0;
   const isDataEmpty = !isLoading && !error && !hasOrders && !hasLeads && !hasCosts
     && finance.pendingRevenue === 0 && !finance.collectedInPeriod && !fatturazione?.fatture_emesse_mese;
-  if (isDataEmpty) return <EmptyStateGuide hasOrders={hasOrders} hasLeads={hasLeads} hasCosts={hasCosts} />;
+  if (isDataEmpty && !incorporata) return <>{children(alPosto(<EmptyStateGuide hasOrders={hasOrders} hasLeads={hasLeads} hasCosts={hasCosts} />))}</>;
 
   const nomePeriodo = periodo.preset === "custom" ? intervalloInParole(periodo.da, periodo.a) : tr(periodo.nome);
   const giorno = (d: Date) => d.toLocaleDateString("en-CA");
   const riprovaPrevisionale = () => { void previsionale.refetch(); };
 
   return (
-    <div className="space-y-3">
-      {error && (
-        <AvvisoDati grave onRiprova={() => { void queryClient.invalidateQueries({ queryKey: queryKeys.cruscotto.all }); }}>
-          {tr("Errore nel caricamento dei dati. Riprova tra qualche secondo.")}
-        </AvvisoDati>
-      )}
-      {previsionaleNonLetto && (
-        <AvvisoDati onRiprova={riprovaPrevisionale}>
-          {tr("Lo scaduto completo non è disponibile: il Previsionale non risponde. «Scaduto da incassare» qui sotto conta solo le rate delle commesse, senza le altre scadenze e le fatture.")}
-        </AvvisoDati>
-      )}
-
-      <PannelliCruscotto
-        scheda="economico"
-        pannelli={{
-          sintesi: (
-            <ComeStiamoAndandoVista
-              dati={cruscotto}
-              periodo={nomePeriodo}
-              scaduto={scaduto}
-              margini={{ dati: margine.margini, caricando: margine.caricando, errore: !!margine.errore }}
-              conAcquisito={conAcquisito}
-              conMargini={conMargini}
-              incassiUrl={perms.isAdmin || perms.canViewTesoreria ? "/azienda/tesoreria" : undefined}
-              onAcquisito={() => setDrilldown("revenue")}
-            />
-          ),
+    <>
+      {children({
+        avviso: (error || previsionaleNonLetto) && (
+          <div className="space-y-3">
+            {error && (
+              <AvvisoDati grave onRiprova={() => { void queryClient.invalidateQueries({ queryKey: queryKeys.cruscotto.all }); }}>
+                {tr("Errore nel caricamento dei dati. Riprova tra qualche secondo.")}
+              </AvvisoDati>
+            )}
+            {previsionaleNonLetto && (
+              <AvvisoDati onRiprova={riprovaPrevisionale}>
+                {tr("Lo scaduto completo non è disponibile: il Previsionale non risponde. «Scaduto da incassare» qui sotto conta solo le rate delle commesse, senza le altre scadenze e le fatture.")}
+              </AvvisoDati>
+            )}
+          </div>
+        ),
+        numeri: {
+          ...numeriInCima({
+            t: tr,
+            dati: cruscotto,
+            periodo: nomePeriodo,
+            scaduto,
+            margini: { dati: margine.margini, caricando: margine.caricando, errore: !!margine.errore },
+            conAcquisito,
+            conMargini,
+            incassiUrl: perms.isAdmin || perms.canViewTesoreria ? "/azienda/tesoreria" : undefined,
+            onAcquisito: () => setDrilldown("revenue"),
+          }),
+          ...altriNumeri({
+            t: tr,
+            colonne: showFinanza && colonneSoldi,
+            attesa: previsionale.isLoading,
+            nonLette: previsionaleNonLetto,
+            url: previsionaleUrl,
+            fatture: isNative && (perms.isAdmin || perms.canViewBilling) && {
+              importo: fatturazione?.fatturato_mese ?? 0, quante: fatturazione?.fatture_emesse_mese ?? 0, attesa: fatture.isLoading, errore: fatture.isError && !fatturazione,
+            },
+          }),
+        },
+        pannelli: {
           andamento: (
             <SectionErrorBoundary sectionName={tr("Andamento")}>
               <AndamentoAnno
@@ -201,7 +222,7 @@ export default function CruscottoAziendale() {
             </SectionErrorBoundary>
           ),
           "da-guardare": (
-            <Pannello icona={ListChecks} titolo={tr("Da guardare oggi")}>
+            <Pannello icona={ListChecks} tinta={TINTA_DI.daFare} titolo={tr("Da guardare oggi")}>
               <DaGuardare voci={attenzioni} attesa={isLoading || previsionale.isLoading || margine.caricando} />
             </Pannello>
           ),
@@ -213,7 +234,8 @@ export default function CruscottoAziendale() {
               <MarginalitaWidget margini={margine.margini} attesa={isLoading || margine.caricando} errore={!!margine.errore} onRiprova={() => { void margine.riprova(); }} />
             </SectionErrorBoundary>
           ),
-          scaduto: showFinanza && (
+          // Niente di scaduto: il riquadro non c'è, e chi dispone la pagina lo sa prima di lasciargli il posto.
+          scaduto: showFinanza && (previsionale.isLoading || previsionaleNonLetto || scaduto.quanti > 0) && (
             <ScadutoPerEtaWidget
               scaduto={scadutoTesoreria ?? { fasce: [], totale: 0, rate: 0, ritardoMedio: null }}
               isLoading={previsionale.isLoading}
@@ -235,10 +257,9 @@ export default function CruscottoAziendale() {
           sedi: showFinanza && (
             <QuandoSiVede altezza={40}><ContoPerSede da={giorno(periodo.da)} a={giorno(periodo.a)} /></QuandoSiVede>
           ),
-        }}
-      />
-
-      <DrilldownDrawer type={drilldown} onClose={() => setDrilldown(null)} dateFrom={periodo.da} dateTo={periodo.a} acquisito={cruscotto.acquisitoPeriodo} />
-    </div>
+        },
+        finestre: <DrilldownDrawer type={drilldown} onClose={() => setDrilldown(null)} dateFrom={periodo.da} dateTo={periodo.a} acquisito={cruscotto.acquisitoPeriodo} />,
+      })}
+    </>
   );
 }

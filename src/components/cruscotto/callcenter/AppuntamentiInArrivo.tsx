@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { AppuntamentoCallCenter } from "@/hooks/useCallCenterDashboard";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { TINTA_DI } from "@/lib/cruscotto/tinte";
 
 export function AppuntamentiInArrivo({ appuntamenti, attesa, apreIlCalendario }: {
   appuntamenti: readonly AppuntamentoCallCenter[] | undefined;
@@ -31,7 +32,7 @@ export function AppuntamentiInArrivo({ appuntamenti, attesa, apreIlCalendario }:
   );
 
   return (
-    <Pannello icona={CalendarDays} titolo={t("Appuntamenti in arrivo")} azione={apreIlCalendario && <ApriPagina to="/azienda/marketing/calendario">{t("Calendario")}</ApriPagina>}>
+    <Pannello icona={CalendarDays} tinta={TINTA_DI.appuntamenti} titolo={t("Appuntamenti in arrivo")} azione={apreIlCalendario && <ApriPagina to="/azienda/marketing/calendario">{t("Calendario")}</ApriPagina>}>
       {attesa ? <Attesa righe={3} /> : !appuntamenti ? (
         <DatoNonLetto giaDetto testo={t("Gli appuntamenti non sono stati letti.")} />
       ) : appuntamenti.length === 0 ? (

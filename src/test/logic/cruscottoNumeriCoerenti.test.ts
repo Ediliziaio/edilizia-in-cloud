@@ -68,7 +68,7 @@ describe("nella pagina", () => {
     expect(dati).not.toContain("get_cruscotto_invoice_stats");
     expect(dati).not.toMatch(/T00:00:00`/);
     const pagina = leggi("src/pages/azienda/CruscottoAziendale.tsx");
-    expect(pagina).toMatch(/<ComeStiamoAndandoVista\s+dati=\{cruscotto\}/);
+    expect(pagina).toMatch(/numeriInCima\(\{\s+t: tr,\s+dati: cruscotto,/);
     // 23/12/2026: il periodo è quello della cornice, uno per tutte le dashboard.
     expect(pagina).toContain("const periodo = usePeriodoCruscotti();");
     expect(pagina).toMatch(/useCruscottoData\(/);
@@ -98,9 +98,9 @@ describe("lavoro in portafoglio (20281022110000)", () => {
   });
 
   it("i mesi sono il portafoglio sul venduto medio mensile, con le soglie 2 e 4", () => {
-    expect(valutaPortafoglio(1_200_000, 50, 1_200_000).valore).toBe(12);
-    expect(valutaPortafoglio(150_000, 5, 1_200_000).stato).toBe("allarme");
-    expect(valutaPortafoglio(300_000, 5, 1_200_000).stato).toBe("attenzione");
+    expect(valutaPortafoglio(1_200_000, 50, 100_000).valore).toBe(12);
+    expect(valutaPortafoglio(150_000, 5, 100_000).stato).toBe("allarme");
+    expect(valutaPortafoglio(300_000, 5, 100_000).stato).toBe("attenzione");
     expect(valutaPortafoglio(100, 1, 0).stato).toBe("nd");
   });
 });
@@ -153,7 +153,8 @@ describe("schede del cruscotto (08/11/2026)", () => {
   });
 
   it("titolo e periodo stanno nella cornice comune, non nella pagina (23/12/2026)", () => {
-    expect(leggi("src/components/dashboard/CorniceCruscotti.tsx")).toContain('"Economico"');
+    expect(leggi("src/lib/cruscotto/schede.ts")).toContain('"Economico"');
+    expect(leggi("src/components/dashboard/CorniceCruscotti.tsx")).toContain("<h1");
     expect(pagina).not.toMatch(/<h1|DashboardPageHeader|DashboardSelectorBar/);
   });
 });

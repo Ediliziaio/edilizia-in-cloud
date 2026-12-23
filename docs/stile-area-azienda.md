@@ -91,3 +91,40 @@ con «Espandi» e resta aperta cambiando scheda), e con la barra sotto ogni camb
 - I riquadri della Panoramica stanno in `.riquadri-commessa`: stessi bordi, rientri, icona arancione e altezza dei
   pulsanti. Un riquadro nuovo prende `riquadro-commessa` (`riquadro-largo` se va a tutta larghezza) e non aggiunge barre
   colorate; prima però vale la pena chiedersi se basta una riga in uno dei due che ci sono.
+
+## Cambiare scheda, testate e finestre (23/12/2026)
+
+- **Cambiando scheda o sotto-scheda la pagina sta ferma:** niente dissolvenza, niente scorrimento. Solo se l'inizio del
+  contenuto è già coperto dalle barre ferme si riparte subito sotto, di colpo (`ripartiSottoLaBarra`), e una scheda più
+  corta non fa risalire la pagina (`useAltezzaFerma`). Attenzione: `html` ha `scroll-behavior: smooth`, quindi per un
+  salto secco serve `behavior: "instant"`, non `"auto"`.
+- **Un segnaposto è alto quanto ciò che sostituisce,** e un dato già letto non sparisce mentre lo si rilegge in sottofondo.
+- **Una riga sola per titolo e azioni:** a sinistra titolo e cosa manca, a destra i pulsanti, il principale per ultimo e
+  gli strumenti occasionali in «⋯». Mai un pulsante che apre una scheda già presente nella barra lì sopra.
+- **«Cosa manca» è una parola da toccare** (`CLASSE_AVVISO_IN_RIGA`), senza fondo colorato e senza riga propria.
+- **«Seleziona tutto» sta in testa alla colonna delle caselle;** da telefono, senza testata, resta scritto nella barra.
+- **La linea sotto la striscia di stato** (2px, arancio → blu) divide «com'è messa la commessa» dal lavoro. Nella barra
+  delle sotto-schede il pezzo di bordo sotto la voce aperta è più grosso (3px, arancione).
+- **Finestre di creazione:** niente «Es.» scritti grandi nel titolo, niente margini vuoti ai lati; i campi che servono
+  quasi sempre si vedono subito, l'area dell'azienda sta accanto alla persona.
+
+## Le schede di una commessa: uno schema solo (23/12/2026)
+
+Prima ogni sotto-scheda aveva la sua testata: titoli da 15, 16, 18 e 24 punti, pulsanti alti 28, 36 o 40, filtri di quattro
+forme, avvisi gialli. Ora Cantiere, Materiali, Costi ed Economia usano i pezzi di `components/orders/SezioneCommessa.tsx`:
+
+1. **`TestataSezione`** — icona arancione, titolo da 15 in grassetto, conteggio, cosa manca (parole da toccare con
+   `CLASSE_AVVISO_IN_RIGA`) e a destra i pulsanti da 36, il principale per ultimo. `RiquadroCommessa` la mette da sé;
+   `vista` (o `dettoSopra`) dice che è il riquadro principale: da telefono il titolo resta solo per chi ascolta.
+2. **`NumeriSezione`** — una striscia sola. Blu; arancione (`daFare`) se c'è da fare; rosso (`urgente`) se è scaduto o perso.
+3. **Ricerca, filtri, strumenti**, in quest'ordine: `CercaSezione`, `FiltriSezione` (con `modi` è la scelta fra due viste),
+   poi «Colonne». Un filtro che conta zero non si mostra; «Tutti» sì.
+4. **Elenco**, oppure una riga sola tratteggiata (`EmptyRow` / `.commessa-empty`) con cosa fare: mai un riquadro alto e vuoto.
+
+La frase che spiega la vista sta sotto al titolo, non accanto alle schede: la passa `OrderViewTransition` (`descrizione`) e
+la testata la scrive solo se non ha già un `sotto`. I pulsanti hanno tutti carattere da 14 e peso 500, anche quelli solo
+icona (con il bordo); se non stanno accanto al titolo vanno a capo a sinistra. Il titolo sta sempre alla stessa altezza:
+35 pixel sotto la barra delle schede, a 768 come a 1440.
+
+Una vista nuova parte da questi pezzi e non aggiunge classi di aspetto. Niente fondi gialli né viola, neanche per
+l'intelligenza artificiale. Un totale già scritto nella barra non si ripete in fondo all'elenco.

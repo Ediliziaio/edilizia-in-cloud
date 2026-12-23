@@ -19,7 +19,7 @@ describe("regia operativa", () => {
       expect(pagina).not.toContain(parola);
     }
     // Dal 23/12/2026 all'Economico si passa dalle schede della cornice comune, non da un link nella pagina.
-    expect(leggi("src/components/dashboard/CorniceCruscotti.tsx")).toContain('url: "/azienda/cruscotto/aziendale"');
+    expect(leggi("src/lib/cruscotto/schede.ts")).toContain('url: "/azienda/cruscotto/aziendale"');
   });
 
   it("una sola lettura dell'agenda, senza il vecchio hook finanziario né il filtro periodo", () => {

@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, ChevronDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { CLASSE_AVVISO_IN_RIGA } from "./classiAvviso";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -68,7 +69,8 @@ export function PianoDalPreventivo({ orderId, fasi, apri, calendario }: {
   const perNome = new Map(fasi.map(f => [chiave(f.name), f]));
   const daPianificare = piano.piano.filter(f => { const c = perNome.get(chiave(f.nome)); return !c || (!c.start_date && !c.end_date); });
   if (!daPianificare.length) {
-    if (apri) return <Button variant="outline" size="sm" onClick={apri}><CalendarClock className="size-4" />{t("Vedi piano nel cronoprogramma")}</Button>;
+    // Dalle Lavorazioni non c'è niente da fare: il cronoprogramma ha già la sua scheda lì sopra.
+    if (apri) return null;
     return <details className="rounded-lg border p-3 text-sm">
       <summary className="cursor-pointer font-medium">{t("Piano dal computo · Verifica date assegnate")}</summary>
       {piano.piano.map(({nome},i) => {
@@ -80,7 +82,9 @@ export function PianoDalPreventivo({ orderId, fasi, apri, calendario }: {
     </details>;
   }
 
-  if (apri) return <Button variant="outline" size="sm" onClick={apri}><CalendarClock className="size-4" />{t("Pianifica nel cronoprogramma")} · {daPianificare.length}</Button>;
+  if (apri) return <Button type="button" variant="link" size="sm" className={CLASSE_AVVISO_IN_RIGA} title={t("Pianifica nel cronoprogramma")} onClick={apri}>
+    {t(daPianificare.length === 1 ? "{n} fase da pianificare" : "{n} fasi da pianificare", { n: daPianificare.length })}
+  </Button>;
   const giorno = primoGiornoLavorativo(base, lavorativo);
   const date = datePerFasi(valida ? proposta : piano.piano, giorno, lavorativo).map(d => {
     const f = perNome.get(chiave(d.nome));

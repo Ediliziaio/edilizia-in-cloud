@@ -9,14 +9,15 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
-import { CalendarDays, FileSignature, Filter, KanbanSquare, LayoutGrid, ListChecks, Lock, Radio, Target, TrendingUp, UserPlus } from "lucide-react";
+import { CalendarDays, Coins, FileClock, FileSignature, Filter, KanbanSquare, ListChecks, Lock, Radio, Target, Timer, TrendingUp, UserPlus, UserX, WalletCards } from "lucide-react";
 import { CommercialChannelReport } from "@/components/commercial/CommercialChannelReport";
 import { AndamentoMarketing } from "@/components/cruscotto/marketing/AndamentoMarketing";
 import { CommercialiMarketing } from "@/components/cruscotto/marketing/CommercialiMarketing";
+import { FontiLead } from "@/components/cruscotto/marketing/FontiLead";
 import { SectionErrorBoundary } from "@/components/cruscotto/SectionErrorBoundary";
-import { PannelliCruscotto } from "@/components/dashboard/PannelliCruscotto";
+import { alPosto, type PropsArea } from "@/components/dashboard/areaPronta";
+import { PaginaCruscotto } from "@/components/dashboard/PaginaCruscotto";
 import { ApriDettaglio, ApriPagina, Attesa, AvvisoDati, BarreConfronto, DaGuardare, DatoNonLetto, NumeroChiave, PaginaVuota, Pannello, Vuoto } from "@/components/dashboard/PezziCruscotti";
-import { FiltriCruscotto } from "@/components/dashboard/PostoFiltri";
 import { SenzaAzienda } from "@/components/dashboard/SenzaAzienda";
 import { DashboardFilters } from "@/components/marketing/dashboard/DashboardFilters";
 import { tempo, usePercorsoLead } from "@/components/marketing/dashboard/PercorsoLead";
@@ -35,26 +36,37 @@ import { useObiettiviVenditori } from "@/hooks/useObiettiviVenditori";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
-import { canaliInFila, daFareMarketing, fasiInFila, indirizzoLead, passiDelPercorso, righeCommerciali, type PassoPercorso, type RigaDaFare } from "@/lib/cruscotto/marketing";
+import { canaliInFila, daFareMarketing, fasiInFila, indirizzoLead, passiDelPercorso, righeCommerciali, urlMaiContattati, urlPreventiviInAttesa, type PassoPercorso, type RigaDaFare } from "@/lib/cruscotto/marketing";
 import { intervalloInParole, usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
+import { TINTA_DI, type Tinta } from "@/lib/cruscotto/tinte";
 import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
 import { quotaPresenti } from "@/lib/kpi/presenze";
 import { safeNumber } from "@/lib/numberUtils";
 
 export default function MarketingDashboard() {
-  const { isScopriPlan } = useSubscriptionLimits();
-  const { effectiveCompany } = useAuth();
-  if (isScopriPlan) return <UpgradeScopriWall type="crm_pipeline" inline />;
-  if (!effectiveCompany?.id) return <SenzaAzienda />;
-  return <CruscottoMarketing companyId={effectiveCompany.id} />;
+  return <AreaMarketing>{(area) => <PaginaCruscotto scheda="marketing" area={area} />}</AreaMarketing>;
 }
 
-const PASSI: Record<PassoPercorso["id"], string> = {
-  arrivati: "Lead arrivati",
-  contattati: "Contattati",
-  appuntamento: "Con un appuntamento",
-  preventivo: "Con un preventivo",
-  contratto: "Contratto firmato",
+export function AreaMarketing(props: PropsArea) {
+  const { isScopriPlan } = useSubscriptionLimits();
+  const { effectiveCompany } = useAuth();
+  if (isScopriPlan) return <>{props.children(alPosto(<UpgradeScopriWall type="crm_pipeline" inline />))}</>;
+  if (!effectiveCompany?.id) return <>{props.children(alPosto(<SenzaAzienda />))}</>;
+  return <CruscottoMarketing companyId={effectiveCompany.id} {...props} />;
+}
+
+/** Avvisa quando arriva un lead dalle inserzioni, finché questa pagina è aperta. */
+function AvvisiNuoviLead(): null {
+  useMetaLeadNotifications();
+  return null;
+}
+
+const PASSI: Record<PassoPercorso["id"], { nome: string; tinta: Tinta }> = {
+  arrivati: { nome: "Lead arrivati", tinta: TINTA_DI.lead },
+  contattati: { nome: "Contattati", tinta: TINTA_DI.chiamate },
+  appuntamento: { nome: "Con un appuntamento", tinta: TINTA_DI.appuntamenti },
+  preventivo: { nome: "Con un preventivo", tinta: TINTA_DI.preventivi },
+  contratto: { nome: "Contratto firmato", tinta: TINTA_DI.contratti },
 };
 
 /** I primi nomi di una riga di «Da fare», da aprire subito. */
@@ -70,10 +82,9 @@ function Nomi({ voci }: { voci: RigaDaFare["voci"] }) {
   );
 }
 
-function CruscottoMarketing({ companyId }: { companyId: string }) {
+function CruscottoMarketing({ companyId, incorporata, children }: PropsArea & { companyId: string }) {
   const t = useT();
   const telefono = useIsMobile();
-  useMetaLeadNotifications();
   const periodo = usePeriodoCruscotti();
   const numeri = useMarketingDashboard();
   const { data: stats, isLoading, filters, updateFilters, fonti, permissions: p, effectiveAssignedIds } = numeri;
@@ -88,7 +99,7 @@ function CruscottoMarketing({ companyId }: { companyId: string }) {
   const [obiettiviAperti, setObiettiviAperti] = useState(false);
   const conConfronto = useFeatureFlags().isFeatureEnabled("crm_channel_analytics");
 
-  if (accessoNegato(numeri.error)) return <PaginaVuota icona={Lock}>{t("Non hai accesso a questi numeri.")}</PaginaVuota>;
+  if (accessoNegato(numeri.error)) return <>{children(alPosto(<PaginaVuota icona={Lock}>{t("Non hai accesso a questi numeri.")}</PaginaVuota>))}</>;
 
   // ── Cosa può aprire chi guarda: un numero non porta mai a un «accesso negato» ──
   const apre = {
@@ -120,14 +131,18 @@ function CruscottoMarketing({ companyId }: { companyId: string }) {
   const aperte = safeNumber(kpi?.open_opps_count);
 
   const senzaFiltri = conAttivita && filters.assignedUserIds.length === 0;
-  if (kpi && senzaFiltri && [kpi.leads_total, kpi.leads_new, kpi.appointments_set, kpi.contracts_won, kpi.open_opps_count].every((n) => !safeNumber(n))) {
+  if (!incorporata && kpi && senzaFiltri && [kpi.leads_total, kpi.leads_new, kpi.appointments_set, kpi.contracts_won, kpi.open_opps_count].every((n) => !safeNumber(n))) {
     return (
-      <PaginaVuota
-        icona={TrendingUp}
-        azione={apre.lead && <Button asChild size="sm"><Link to="/azienda/marketing/contatti"><UserPlus aria-hidden="true" className="h-4 w-4" />{t("Aggiungi il primo contatto")}</Link></Button>}
-      >
-        {t("Qui vedrai i lead che arrivano e quanti diventano contratti.")}
-      </PaginaVuota>
+      <>
+        {children(alPosto(
+          <PaginaVuota
+            icona={TrendingUp}
+            azione={apre.lead && <Button asChild size="sm"><Link to="/azienda/marketing/contatti"><UserPlus aria-hidden="true" className="h-4 w-4" />{t("Aggiungi il primo contatto")}</Link></Button>}
+          >
+            {t("Qui vedrai i lead che arrivano e quanti diventano contratti.")}
+          </PaginaVuota>,
+        ))}
+      </>
     );
   }
 
@@ -157,56 +172,104 @@ function CruscottoMarketing({ companyId }: { companyId: string }) {
     ? new Map([...obiettivi.data].filter(([, o]) => o.fatturato > 0).map(([id, o]) => [id, o.fatturato]))
     : null;
 
+  const aspettano = daFare.data;
+  const senzaDaFare = accessoNegato(daFare.error);
+
   return (
-    <div className="space-y-3">
-      <FiltriCruscotto>
-        <DashboardFilters companyId={companyId} filters={filters} onUpdate={updateFilters} persone={p.onlyAssigned ? [] : nomiStaff} fonti={fonti} />
-      </FiltriCruscotto>
-      {letture.length > 0 && (
-        <AvvisoDati grave onRiprova={() => { for (const { q } of letture) void q.refetch(); }}>
-          {t("Non riesco a leggere {cosa}.", { cosa: letture.map((l) => t(l.nome)).join(", ") })}
-        </AvvisoDati>
-      )}
-      <PannelliCruscotto
-        scheda="marketing"
-        pannelli={{
-          sintesi: (
-            <Pannello icona={LayoutGrid} titolo={t("In sintesi")}>
-              <div className="grid flex-1 grid-cols-2 gap-2">
-                <NumeroChiave
-                  icona={UserPlus} nome={t("Lead nuovi")} attesa={isLoading} to={urlLead(filters.sources)}
-                  {...(!kpi ? nonLetto : { valore: fmt(leadNuovi), nota: nomePeriodo, variazione: sulPrima(leadNuovi, prima?.leads_new) })}
-                />
-                <NumeroChiave
-                  icona={CalendarDays} nome={t("Appuntamenti")} attesa={isLoading} to={apre.appuntamenti ? "/azienda/marketing/calendario" : undefined}
-                  {...(!kpi ? nonLetto : {
-                    valore: fmt(safeNumber(kpi.appointments_set)),
-                    // La percentuale solo se quasi tutti hanno un esito: altrimenti si dice quanti mancano.
-                    nota: [nomePeriodo, presenti !== null ? t("{n}% presenti", { n: Math.round(presenti) }) : senzaEsito > 0 ? t("{n} senza esito", { n: senzaEsito }) : ""].filter(Boolean).join(" · "),
-                    variazione: sulPrima(safeNumber(kpi.appointments_set), prima?.appointments_set),
-                  })}
-                />
-                <NumeroChiave
-                  icona={FileSignature} nome={t("Contratti firmati")} attesa={isLoading}
-                  {...(!kpi ? nonLetto : {
-                    valore: fmt(contratti),
-                    nota: [nomePeriodo, safeNumber(kpi.revenue) > 0 ? t("{importo} IVA esclusa", { importo: formatEuroRiquadro(safeNumber(kpi.revenue)) }) : ""].filter(Boolean).join(" · "),
-                    variazione: sulPrima(contratti, prima?.contracts_won),
-                  })}
-                />
-                <NumeroChiave
-                  icona={KanbanSquare} nome={t("Opportunità aperte")} attesa={isLoading} to={apre.opportunita ? urlAperte : undefined}
-                  {...(!kpi ? nonLetto : {
-                    valore: fmt(aperte),
-                    nota: [t("A oggi"), safeNumber(kpi.pipeline_active_value) > 0 ? t("valgono {importo}", { importo: formatEuroRiquadro(safeNumber(kpi.pipeline_active_value)) }) : ""].filter(Boolean).join(" · "),
-                  })}
-                />
-              </div>
-            </Pannello>
+    <>
+      {children({
+        sopra: !incorporata && <AvvisiNuoviLead />,
+        filtri: <DashboardFilters companyId={companyId} filters={filters} onUpdate={updateFilters} persone={p.onlyAssigned ? [] : nomiStaff} fonti={fonti} />,
+        avviso: letture.length > 0 && (
+          <AvvisoDati grave onRiprova={() => { for (const { q } of letture) void q.refetch(); }}>
+            {t("Non riesco a leggere {cosa}.", { cosa: letture.map((l) => t(l.nome)).join(", ") })}
+          </AvvisoDati>
+        ),
+        numeri: {
+          lead: (
+            <NumeroChiave
+              icona={UserPlus} tinta={TINTA_DI.lead} nome={t("Lead nuovi")} attesa={isLoading} to={urlLead(filters.sources)}
+              {...(!kpi ? nonLetto : { valore: fmt(leadNuovi), nota: nomePeriodo, variazione: sulPrima(leadNuovi, prima?.leads_new) })}
+            />
           ),
+          appuntamenti: (
+            <NumeroChiave
+              icona={CalendarDays} tinta={TINTA_DI.appuntamenti} nome={t("Appuntamenti")} attesa={isLoading} to={apre.appuntamenti ? "/azienda/marketing/calendario" : undefined}
+              {...(!kpi ? nonLetto : {
+                valore: fmt(safeNumber(kpi.appointments_set)),
+                // La percentuale solo se quasi tutti hanno un esito: altrimenti si dice quanti mancano.
+                nota: [nomePeriodo, presenti !== null ? t("{n}% presenti", { n: Math.round(presenti) }) : senzaEsito > 0 ? t("{n} senza esito", { n: senzaEsito }) : ""].filter(Boolean).join(" · "),
+                variazione: sulPrima(safeNumber(kpi.appointments_set), prima?.appointments_set),
+              })}
+            />
+          ),
+          contratti: (
+            <NumeroChiave
+              icona={FileSignature} tinta={TINTA_DI.contratti} nome={t("Contratti firmati")} attesa={isLoading}
+              {...(!kpi ? nonLetto : {
+                valore: fmt(contratti),
+                nota: [nomePeriodo, safeNumber(kpi.revenue) > 0 ? t("{importo} IVA esclusa", { importo: formatEuroRiquadro(safeNumber(kpi.revenue)) }) : ""].filter(Boolean).join(" · "),
+                variazione: sulPrima(contratti, prima?.contracts_won),
+              })}
+            />
+          ),
+          opportunita: (
+            <NumeroChiave
+              icona={KanbanSquare} tinta={TINTA_DI.opportunita} nome={t("Opportunità aperte")} attesa={isLoading} to={apre.opportunita ? urlAperte : undefined}
+              {...(!kpi ? nonLetto : {
+                valore: fmt(aperte),
+                nota: [t("A oggi"), safeNumber(kpi.pipeline_active_value) > 0 ? t("valgono {importo}", { importo: formatEuroRiquadro(safeNumber(kpi.pipeline_active_value)) }) : ""].filter(Boolean).join(" · "),
+              })}
+            />
+          ),
+          "valore-contratti": (
+            <NumeroChiave
+              icona={Coins} tinta={TINTA_DI.contratti} nome={t("Valore dei contratti")} attesa={isLoading}
+              {...(!kpi ? nonLetto : {
+                valore: formatEuroRiquadro(safeNumber(kpi.revenue)), nota: `${nomePeriodo} · ${t("IVA esclusa")}`,
+                variazione: {
+                  pct: variazionePercentuale(safeNumber(kpi.revenue), prima?.revenue),
+                  nota: t("Rispetto al periodo precedente: {importo}", { importo: formatEuroRiquadro(safeNumber(prima?.revenue)) }),
+                },
+              })}
+            />
+          ),
+          "valore-aperte": (
+            <NumeroChiave
+              icona={WalletCards} tinta={TINTA_DI.opportunita} nome={t("Valore delle opportunità")} attesa={isLoading} to={apre.opportunita ? urlAperte : undefined}
+              {...(!kpi ? nonLetto : { valore: formatEuroRiquadro(safeNumber(kpi.pipeline_active_value)), nota: `${t("A oggi")} · ${t(aperte === 1 ? "{n} opportunità aperta" : "{n} opportunità aperte", { n: fmt(aperte) })}` })}
+            />
+          ),
+          "da-contattare": !senzaDaFare && (
+            <NumeroChiave
+              icona={UserX} tinta={TINTA_DI.daFare} nome={t("Lead mai contattati")} attesa={daFare.isLoading} to={apre.lead ? urlMaiContattati(persone) : undefined}
+              {...(!aspettano ? nonLetto : { valore: fmt(aspettano.lead_da_contattare.totale), nota: t("A oggi") })}
+            />
+          ),
+          preventivi: !senzaDaFare && (
+            <NumeroChiave
+              icona={FileClock} tinta={TINTA_DI.preventivi} nome={t("Preventivi in attesa")} attesa={daFare.isLoading} to={apre.preventivi ? urlPreventiviInAttesa(persone) : undefined}
+              {...(!aspettano ? nonLetto : {
+                valore: fmt(aspettano.preventivi_in_attesa.totale),
+                nota: safeNumber(aspettano.preventivi_in_attesa.valore) > 0
+                  ? t("{importo} IVA esclusa", { importo: formatEuroRiquadro(safeNumber(aspettano.preventivi_in_attesa.valore)) })
+                  : t("A oggi"),
+              })}
+            />
+          ),
+          "primo-contatto": !accessoNegato(percorso.error) && (
+            <NumeroChiave
+              icona={Timer} tinta={TINTA_DI.chiamate} nome={t("Primo contatto")} attesa={percorso.isLoading}
+              {...(!totale ? nonLetto : totale.ore_presa_mediana === null
+                ? { valore: "—", nota: `${nomePeriodo} · ${t("nessun lead contattato")}` }
+                : { valore: tempo(totale.ore_presa_mediana), nota: `${nomePeriodo} · ${t("metà dei lead, entro questo tempo")}` })}
+            />
+          ),
+        },
+        pannelli: {
           percorso: !accessoNegato(percorso.error) && (
             <Pannello
-              icona={Filter} titolo={t("Dal lead al contratto")} nota={nomePeriodo}
+              icona={Filter} tinta={TINTA_DI.contratti} titolo={t("Dal lead al contratto")} nota={nomePeriodo}
               azione={(
                 <ApriDettaglio nome={t("Come si contano")}>
                   {t("Sono i lead arrivati nel periodo, seguiti fino a oggi. Per questo i contratti possono essere meno di quelli firmati nel periodo, che vengono anche da lead più vecchi. Il primo contatto è il tempo entro cui è stata sentita metà dei lead; la firma è la media dei giorni dall'arrivo.")}
@@ -219,7 +282,7 @@ function CruscottoMarketing({ companyId }: { companyId: string }) {
                 <Vuoto>{t("Nessun lead arrivato nel periodo.")}</Vuoto>
               ) : (
                 <div className="flex flex-1 flex-col justify-between gap-3">
-                  <BarreConfronto massimo={totale.arrivati} righe={passi.map((x) => ({ id: x.id, nome: t(PASSI[x.id]), valore: x.valore, testo: fmt(x.valore), nota: x.quota === null ? undefined : `${x.quota}%` }))} />
+                  <BarreConfronto massimo={totale.arrivati} righe={passi.map((x) => ({ id: x.id, nome: t(PASSI[x.id].nome), tinta: PASSI[x.id].tinta, valore: x.valore, testo: fmt(x.valore), nota: x.quota === null ? undefined : `${x.quota}%` }))} />
                   {(totale.ore_presa_mediana !== null || giorniVendita !== null) && (
                     <p className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
                       {totale.ore_presa_mediana !== null && <span>{t("Primo contatto dopo {tempo}", { tempo: tempo(totale.ore_presa_mediana) })}</span>}
@@ -231,32 +294,21 @@ function CruscottoMarketing({ companyId }: { companyId: string }) {
             </Pannello>
           ),
           "da-fare": !accessoNegato(daFare.error) && (
-            <Pannello icona={ListChecks} titolo={t("Da fare adesso")} nota={filters.sources.length > 0 ? t("di tutte le fonti") : undefined}>
+            <Pannello icona={ListChecks} tinta={TINTA_DI.daFare} titolo={t("Da fare adesso")} nota={filters.sources.length > 0 ? t("di tutte le fonti") : undefined}>
               {daFare.error && !daFare.data
                 ? <DatoNonLetto giaDetto testo={t("Non riesco a controllare tutto: potrebbe esserci qualcosa da sistemare.")} />
                 : <DaGuardare voci={righeDaFare} attesa={daFare.isLoading} vuoto={t("Niente da sistemare adesso.")} />}
             </Pannello>
           ),
           canali: (isLoading || stats) && (
-            <Pannello icona={Radio} titolo={t("Da dove arrivano i lead")} nota={nomePeriodo} azione={apre.report && <ApriPagina to="/azienda/marketing/reportistica">{t("Reportistica")}</ApriPagina>}>
+            <Pannello icona={Radio} tinta={TINTA_DI.lead} titolo={t("Da dove arrivano i lead")} nota={nomePeriodo} azione={apre.report && <ApriPagina to="/azienda/marketing/reportistica">{t("Reportistica")}</ApriPagina>}>
               {isLoading ? <Attesa righe={4} /> : canali.length === 0 ? <Vuoto>{t("Nessun lead arrivato nel periodo.")}</Vuoto> : (
-                <BarreConfronto
-                  righe={canali.slice(0, telefono ? 4 : undefined).map((c) => ({
-                    id: c.id, valore: c.lead, testo: fmt(c.lead),
-                    nome: c.altre ? t("Altre {n} fonti", { n: c.altre }) : c.nome === "Non specificata" ? t("Senza fonte") : c.nome,
-                    nota: [
-                      c.contratti > 0 ? t(c.contratti === 1 ? "{n} contratto" : "{n} contratti", { n: c.contratti }) : "",
-                      c.costoPerLead !== null ? t("{importo} a lead", { importo: formatEuroRiquadro(c.costoPerLead) }) : "",
-                      c.spesaAVuoto ? t("{importo} spesi", { importo: formatEuroRiquadro(c.spesaAVuoto) }) : "",
-                    ].filter(Boolean).join(" · ") || undefined,
-                    to: c.altre || c.lead === 0 || c.nome === "Non specificata" ? undefined : urlLead([c.nome]),
-                  }))}
-                />
+                <FontiLead righe={canali} url={(fonte) => urlLead([fonte])} />
               )}
             </Pannello>
           ),
           fasi: (isLoading || stats) && (
-            <Pannello icona={KanbanSquare} titolo={t("Opportunità aperte per fase")} nota={t("a oggi")} azione={apre.opportunita && <ApriPagina to={urlAperte}>{t("Vedi tutte")}</ApriPagina>}>
+            <Pannello icona={KanbanSquare} tinta={TINTA_DI.opportunita} titolo={t("Opportunità aperte per fase")} nota={t("a oggi")} azione={apre.opportunita && <ApriPagina to={urlAperte}>{t("Vedi tutte")}</ApriPagina>}>
               {isLoading ? <Attesa righe={4} /> : fasi.length === 0 ? <Vuoto>{t("Nessuna opportunità aperta.")}</Vuoto> : (
                 <BarreConfronto
                   righe={fasi.map((f) => ({
@@ -280,7 +332,7 @@ function CruscottoMarketing({ companyId }: { companyId: string }) {
                 attesa={isLoading || percorso.isLoading || attivita.isLoading}
                 conAttivita={conAttivita}
                 obiettivi={daRaggiungere?.size ? daRaggiungere : null}
-                onScegli={p.onlyAssigned ? undefined : (id) => updateFilters({ assignedUserIds: [id] })}
+                onScegli={p.onlyAssigned || incorporata ? undefined : (id) => updateFilters({ assignedUserIds: [id] })}
                 azione={p.isAdmin && (
                   <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs max-sm:hidden print:hidden" onClick={() => setObiettiviAperti(true)}>
                     <Target aria-hidden="true" className="h-3.5 w-3.5" />{t("Obiettivi")}
@@ -292,9 +344,9 @@ function CruscottoMarketing({ companyId }: { companyId: string }) {
           confronto: conConfronto && !telefono && (
             <CommercialChannelReport companyId={companyId} periodo={{ da: format(periodo.da, "yyyy-MM-dd"), a: format(periodo.a, "yyyy-MM-dd") }} />
           ),
-        }}
-      />
-      {p.isAdmin && <ObiettiviVenditoriDialog aperto={obiettiviAperti} onCambiaApertura={setObiettiviAperti} venditori={nomiStaff} />}
-    </div>
+        },
+        finestre: p.isAdmin && <ObiettiviVenditoriDialog aperto={obiettiviAperti} onCambiaApertura={setObiettiviAperti} venditori={nomiStaff} />,
+      })}
+    </>
   );
 }

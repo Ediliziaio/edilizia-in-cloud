@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { haManutenzioniNelleCommesse, senzaManutenzioni } from "@/hooks/useCommesseGenerali";
 import { useAuth } from "@/contexts/AuthContext";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { fmtCur } from "@/components/marketing/dashboard/utils";
@@ -39,26 +39,31 @@ interface Props {
 
 const NESSUNA: readonly RigaVenduto[] = [];
 
+/** Il dettaglio di un numero, in una finestra al centro (23/12/2026: prima era un pannello laterale). */
 export const DrilldownDrawer = memo(function DrilldownDrawer({ type, onClose, dateFrom, dateTo, acquisito = NESSUNA }: Props) {
   const t = useT();
   const focusReturn = useDialogFocusReturn();
   if (!type) return null;
 
   return (
-    <Sheet open={!!type} onOpenChange={() => onClose()}>
-      <SheetContent {...focusReturn} side="right" className="w-full sm:max-w-lg overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>{t(TITLES[type])}</SheetTitle>
-          <SheetDescription>{t("Il dettaglio mostra fino a {n} righe: se ce ne sono di più è scritto in fondo all'elenco.", { n: RIGHE_DETTAGLIO })}</SheetDescription>
-        </SheetHeader>
-        <div className="mt-4">
+    <Dialog open={!!type} onOpenChange={() => onClose()}>
+      <DialogContent {...focusReturn} className="flex max-h-[85vh] max-w-3xl flex-col">
+        <DialogHeader>
+          <DialogTitle>{t(TITLES[type])}</DialogTitle>
+          <DialogDescription>
+            {type === "revenue"
+              ? <><span className="font-semibold tabular-nums text-foreground">{t(acquisito.length === 1 ? "{n} commessa" : "{n} commesse", { n: acquisito.length })} · {formatEuroRiquadro(acquisito.reduce((somma, r) => somma + r.lordo, 0))}</span> · {t("Contratto più varianti approvate, IVA inclusa.")}</>
+              : t("Il dettaglio mostra fino a {n} righe: se ce ne sono di più è scritto in fondo all'elenco.", { n: RIGHE_DETTAGLIO })}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto">
           {type === "revenue" && <RevenueDrill acquisito={acquisito} />}
           {type === "margin" && <MarginDrill dateFrom={dateFrom} dateTo={dateTo} />}
           {type === "late-orders" && <LateOrdersDrill />}
           {type === "tickets" && <TicketsDrill />}
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 });
 
@@ -81,7 +86,7 @@ function custName(c: unknown): string {
 function RevenueDrill({ acquisito }: { acquisito: readonly RigaVenduto[] }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
-  const prime = useMemo(() => [...acquisito].sort((a, b) => b.creataIl.localeCompare(a.creataIl)).slice(0, RIGHE_DETTAGLIO), [acquisito]);
+  const prime = useMemo(() => [...acquisito].sort((a, b) => b.lordo - a.lordo || b.creataIl.localeCompare(a.creataIl)).slice(0, RIGHE_DETTAGLIO), [acquisito]);
   const ids = prime.map((r) => r.id);
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["drill-acquisito", effectiveCompany?.id, ids],
@@ -102,7 +107,7 @@ function RevenueDrill({ acquisito }: { acquisito: readonly RigaVenduto[] }) {
 
   return (
     <div className="space-y-3">
-      <ul className="-mx-1.5 divide-y divide-border/60">
+      <ul className="divide-y divide-border/60">
         {prime.map((r) => {
           const o = nomi.get(r.id);
           return (
@@ -119,8 +124,7 @@ function RevenueDrill({ acquisito }: { acquisito: readonly RigaVenduto[] }) {
           );
         })}
       </ul>
-      <ElencoParziale mostrate={prime.length} totale={acquisito.length} ordine={t("le più recenti")} />
-      <p className="text-xs text-muted-foreground">{t("Contratto più varianti approvate, IVA inclusa.")}</p>
+      <ElencoParziale mostrate={prime.length} totale={acquisito.length} ordine={t("quelle di importo più alto")} />
     </div>
   );
 }

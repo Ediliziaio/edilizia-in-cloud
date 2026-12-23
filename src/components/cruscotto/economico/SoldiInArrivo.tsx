@@ -8,14 +8,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import type { ColonnaSoldi } from "@/lib/cruscotto/soldiInArrivo";
+import { coloreTinta, TINTA_DI } from "@/lib/cruscotto/tinte";
 import { cn } from "@/lib/utils";
 
 const NOMI: Record<ColonnaSoldi["id"], string> = {
   scaduto: "Già scaduto", "30": "Entro 30 giorni", "60": "Entro 60 giorni", "90": "Entro 90 giorni",
 };
-// L'arancio è il colore dei soldi che entrano, come l'incassato nel grafico; le uscite in grigio.
-const ENTRA = "hsl(var(--chart-3))";
-const ESCE = "hsl(var(--chart-4))";
+// Quello che entra ha il colore dell'incassato, nel riquadro e nel grafico.
+const ENTRA = coloreTinta(TINTA_DI.incassato);
+const ESCE = coloreTinta(TINTA_DI.uscite);
 
 export function SoldiInArrivo({ colonne, attesa, nonLetto, onRiprova, url }: {
   colonne: readonly ColonnaSoldi[] | null;
@@ -30,6 +31,7 @@ export function SoldiInArrivo({ colonne, attesa, nonLetto, onRiprova, url }: {
   return (
     <Pannello
       icona={ArrowLeftRight}
+      tinta={TINTA_DI.soldi}
       titolo={t("Soldi in arrivo e in uscita")}
       azione={url && <ApriPagina to={url}>{t("Previsionale")}</ApriPagina>}
     >

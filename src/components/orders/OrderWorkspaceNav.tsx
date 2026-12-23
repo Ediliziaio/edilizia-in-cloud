@@ -14,6 +14,7 @@ export function OrderWorkspaceNav<T extends string>({
   value,
   onChange,
   counts,
+  senzaDescrizione,
 }: {
   label: string;
   views: readonly { value: T; label: string; description: string }[];
@@ -21,6 +22,8 @@ export function OrderWorkspaceNav<T extends string>({
   onChange: (value: T) => void;
   /** Quanti elementi ha ogni vista («Diario 16»). Zero o ignoto: nessun numero. */
   counts?: Partial<Record<T, number | null | undefined>>;
+  /** La descrizione della vista sta sotto al titolo del riquadro (OrderViewTransition): qui non si ripete. */
+  senzaDescrizione?: boolean;
 }) {
   const isMobile = useIsMobile();
   const t = useT();
@@ -78,7 +81,7 @@ export function OrderWorkspaceNav<T extends string>({
           );
         })}
       </nav>
-      {description && <p className="commessa-section-description">{t(description)}</p>}
+      {description && !senzaDescrizione && <p className="commessa-section-description">{t(description)}</p>}
     </div>
     </LayoutGroup></MotionConfig>
   );

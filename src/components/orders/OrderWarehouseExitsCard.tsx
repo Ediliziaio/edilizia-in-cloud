@@ -43,7 +43,7 @@ export function OrderWarehouseExitsCard({ companyId, orderId }: { companyId: str
       titolo={t("Prelievi e scarichi")}
       icona={<ArrowUpFromLine aria-hidden className="h-4 w-4 text-primary" />}
       azioni={(
-        <Button variant="ghost" size="sm" disabled={uscite.isFetching} onClick={() => void uscite.refetch()}>
+        <Button variant="outline" size="sm" disabled={uscite.isFetching} onClick={() => void uscite.refetch()}>
           <RefreshCw aria-hidden className="mr-1.5 h-3.5 w-3.5" />
           {t("Aggiorna uscite")}
         </Button>
@@ -52,7 +52,7 @@ export function OrderWarehouseExitsCard({ companyId, orderId }: { companyId: str
       {uscite.isLoading && <p role="status" className="text-sm text-muted-foreground">{t("Caricamento uscite…")}</p>}
       {uscite.isError && <p role="alert" className="text-sm text-destructive">{t("Impossibile caricare tutte le uscite. Riprova con Aggiorna uscite.")}</p>}
       {!uscite.isLoading && !uscite.isError && righe.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("Nessuna uscita registrata per questo cantiere.")}</p>
+        <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna uscita registrata per questo cantiere.")}</p>
       )}
       {righe.length > 0 && <TabellaCommessa etichetta={t("Prelievi e scarichi")} colonne={colonne} righe={righe} chiave={r => r.id} />}
       {uscite.hasNextPage && (

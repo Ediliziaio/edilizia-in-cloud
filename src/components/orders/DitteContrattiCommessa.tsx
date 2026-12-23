@@ -73,8 +73,10 @@ const COLONNE_SCHEDA_PDF = "ragione_sociale, piva, codice_fiscale, indirizzo, em
 
 const oggi = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
 
-export function DitteContrattiCommessa({ orderId, aperto: apertoFuori, onAperto, onVaiAlSubappalto }: {
+export function DitteContrattiCommessa({ orderId, aperto: apertoFuori, onAperto, onVaiAlSubappalto, senzaBottone = false }: {
   orderId: string;
+  /** La porta sta in un menu di chi lo usa: qui resta solo la finestra. */
+  senzaBottone?: boolean;
   /** Aperto da fuori: Silvio delle fasi porta qui per ditte, costi e voci dal listino. */
   aperto?: boolean; onAperto?: (v: boolean) => void;
   /** Porta alla scheda Subappalto, dove vivono le richieste d'offerta: è lo stesso registro. */
@@ -90,9 +92,9 @@ export function DitteContrattiCommessa({ orderId, aperto: apertoFuori, onAperto,
   if (!canEditOrders || !canViewCosts) return null;
   return (
     <>
-      <Button variant="ghost" size="sm" className="h-8" onClick={() => setAperto(true)}>
+      {!senzaBottone && <Button variant="ghost" size="sm" className="h-8" onClick={() => setAperto(true)}>
         <Users className="mr-1.5 h-4 w-4" />{tr("Ditte e contratti")}
-      </Button>
+      </Button>}
       <Dialog open={aperto} onOpenChange={setAperto}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-[min(90rem,96vw)]">
           <DialogHeader>

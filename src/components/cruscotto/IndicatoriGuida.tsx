@@ -26,6 +26,7 @@ import { CircleGauge } from "lucide-react";
 import { useIndicatoriGuida, type IndicatoriGuidaData } from "@/hooks/useIndicatoriGuida";
 import { SOGLIE_INDICATORI, type Indicatore, type StatoIndicatore } from "@/lib/indicatoriGuida";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { TINTA_DI } from "@/lib/cruscotto/tinte";
 
 type StatoLetto = Exclude<StatoIndicatore, "nd">;
 const URGENZA: Record<StatoLetto, number> = { allarme: 0, attenzione: 1, ok: 2 };
@@ -101,7 +102,7 @@ const DEFINIZIONI: DefIndicatore[] = [
     sogliaValore: s.margineSicurezzaAllarme,
     href: "/azienda/costi",
     comeSiCalcola:
-      "(Venduto 12 mesi − break-even annuo) ÷ venduto. Scostamento del venduto degli ultimi 12 mesi rispetto al break-even annuo stimato, rapportato al venduto.",
+      "(Acquisito medio al mese − punto di pareggio) ÷ acquisito medio: gli stessi due numeri del riquadro «Punto di pareggio». Dice di quanto può scendere l'acquisito prima di non coprire più i costi fissi.",
   },
 ];
 
@@ -150,14 +151,14 @@ export function IndicatoriGuida() {
   // indicatore finiva «da attivare», con consigli come «emetti le fatture».
   if (dati.errore) {
     return (
-      <Pannello icona={CircleGauge} titolo={titolo}>
+      <Pannello icona={CircleGauge} tinta={TINTA_DI.indicatori} titolo={titolo}>
         <DatoNonLetto testo={t("Gli indicatori non sono disponibili in questo momento. Riprova tra poco.")} />
       </Pannello>
     );
   }
   if (dati.isLoading) {
     return (
-      <Pannello icona={CircleGauge} titolo={titolo}>
+      <Pannello icona={CircleGauge} tinta={TINTA_DI.indicatori} titolo={titolo}>
         <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 rounded-lg" />)}</div>
       </Pannello>
     );
@@ -169,7 +170,7 @@ export function IndicatoriGuida() {
   const daAttivare = DEFINIZIONI.filter((d) => dati[d.chiave].stato === "nd");
 
   return (
-    <Pannello icona={CircleGauge} titolo={titolo}>
+    <Pannello icona={CircleGauge} tinta={TINTA_DI.indicatori} titolo={titolo}>
       {letti.length > 0 && (
         <ul aria-label={titolo} className="-mt-1 divide-y divide-border/60">
           {letti.map((def) => <RigaIndicatore key={def.chiave} def={def} indicatore={dati[def.chiave]} />)}

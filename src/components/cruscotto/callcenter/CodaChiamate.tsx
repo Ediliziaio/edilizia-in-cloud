@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { CategoriaCoda, CodaCallCenter, NumeriCallCenter, RigaCoda } from "@/hooks/useCallCenterDashboard";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import type { Traduttore } from "@/lib/campo/lingua/traduttore";
 import { DI_NESSUNO } from "@/lib/marketing/presetContatti";
 
@@ -90,7 +91,7 @@ export function CodaChiamate({ coda, attesa, oggi, operatori, companyId, userId,
   ].filter(Boolean).join(", ");
 
   return (
-    <Pannello icona={PhoneCall} titolo={t("Da chiamare adesso")} nota={fatte}>
+    <Pannello icona={PhoneCall} tinta={TINTA_DI.chiamate} titolo={t("Da chiamare adesso")} nota={fatte}>
       {attesa ? <Attesa righe={5} /> : !coda ? (
         <DatoNonLetto giaDetto testo={t("La lista di chi chiamare non è stata letta.")} />
       ) : (

@@ -10,14 +10,14 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, CalendarPlus, Filter, Headphones, LayoutGrid, Lock, PhoneCall, PhoneOutgoing } from "lucide-react";
+import { CalendarCheck, CalendarPlus, Filter, Headphones, Lock, PhoneCall, PhoneForwarded, PhoneOutgoing, Timer, UserPlus } from "lucide-react";
 import { AppointmentDialog, type AppointmentData } from "@/components/appointments/AppointmentDialog";
 import { AppuntamentiInArrivo } from "@/components/cruscotto/callcenter/AppuntamentiInArrivo";
 import { CodaChiamate, nomeInCoda } from "@/components/cruscotto/callcenter/CodaChiamate";
 import { FiltroMenu } from "@/components/dashboard/FiltroMenu";
-import { PannelliCruscotto } from "@/components/dashboard/PannelliCruscotto";
+import { alPosto, type PropsArea } from "@/components/dashboard/areaPronta";
+import { PaginaCruscotto } from "@/components/dashboard/PaginaCruscotto";
 import { ApriDettaglio, ApriPagina, Attesa, AvvisoDati, BarreConfronto, DatoNonLetto, NumeroChiave, PaginaVuota, Pannello, Vuoto } from "@/components/dashboard/PezziCruscotti";
-import { FiltriCruscotto } from "@/components/dashboard/PostoFiltri";
 import { SenzaAzienda } from "@/components/dashboard/SenzaAzienda";
 import { TabellaPersone, type ColonnaPersone } from "@/components/dashboard/TabellaPersone";
 import { tempo } from "@/components/marketing/dashboard/PercorsoLead";
@@ -31,14 +31,19 @@ import { accessoNegato } from "@/hooks/useMarketingDashboard";
 import { usePermissions } from "@/hooks/usePermissions";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { intervalloInParole, periodoPrima, usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
+import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
 import { indicatori } from "@/lib/reporting/callCenterNumeri";
 
 export default function CallCenterDashboard() {
+  return <AreaCallCenter>{(area) => <PaginaCruscotto scheda="call-center" area={area} />}</AreaCallCenter>;
+}
+
+export function AreaCallCenter(props: PropsArea) {
   const companyId = useEffectiveCompanyId();
-  if (!companyId) return <SenzaAzienda />;
+  if (!companyId) return <>{props.children(alPosto(<SenzaAzienda />))}</>;
   // Cambiando azienda si riparte da capo: l'operatore scelto è di quella di prima.
-  return <CruscottoCallCenter key={companyId} companyId={companyId} />;
+  return <CruscottoCallCenter key={companyId} companyId={companyId} {...props} />;
 }
 
 const giorno = (d: Date) => format(d, "yyyy-MM-dd");
@@ -48,7 +53,7 @@ const quota = (parte: number, totale: number) => (parte > 0 && parte <= totale ?
 
 interface RigaOperatore { id: string; nome: string; numeri: NumeriCallCenter | undefined }
 
-function CruscottoCallCenter({ companyId }: { companyId: string }) {
+function CruscottoCallCenter({ companyId, incorporata, children }: PropsArea & { companyId: string }) {
   const t = useT();
   const telefono = useIsMobile();
   const { user } = useAuth();
@@ -72,12 +77,16 @@ function CruscottoCallCenter({ companyId }: { companyId: string }) {
   const aTesta = useNumeriOperatori(conTabella ? squadra.map((o) => o.operatore_id) : [], da, a);
   const diNessuno = useLeadDiNessuno(p.isAdmin);
 
-  if (accessoNegato(numeri.error)) return <PaginaVuota icona={Lock}>{t("Non hai accesso a questi numeri.")}</PaginaVuota>;
-  if (p.isAdmin && operatori.data?.length === 0) {
+  if (accessoNegato(numeri.error)) return <>{children(alPosto(<PaginaVuota icona={Lock}>{t("Non hai accesso a questi numeri.")}</PaginaVuota>))}</>;
+  if (!incorporata && p.isAdmin && operatori.data?.length === 0) {
     return (
-      <PaginaVuota icona={Headphones} azione={<Button asChild size="sm"><Link to="/azienda/impostazioni/persone?tab=staff">{t("Scegli chi telefona")}</Link></Button>}>
-        {t("Nessuno ha ancora il ruolo Call center. Dallo a chi telefona ai clienti: qui vedrai chi deve chiamare e come sta andando.")}
-      </PaginaVuota>
+      <>
+        {children(alPosto(
+          <PaginaVuota icona={Headphones} azione={<Button asChild size="sm"><Link to="/azienda/impostazioni/persone?tab=utenti">{t("Scegli chi telefona")}</Link></Button>}>
+            {t("Nessuno ha ancora il ruolo Call center. Dallo a chi telefona ai clienti: qui vedrai chi deve chiamare e come sta andando.")}
+          </PaginaVuota>,
+        ))}
+      </>
     );
   }
 
@@ -125,10 +134,15 @@ function CruscottoCallCenter({ companyId }: { companyId: string }) {
     appointment_type: "generico", assigned_to: null, order_id: null, is_completed: false, contact_id: daFissare.contact_id,
   };
 
+  // L'arretrato aspetta il suo turno anche nella coda: qui conta chi va chiamato adesso.
+  const inCoda = coda.data?.conteggi;
+  const arretrato = inCoda?.arretrato ?? 0;
+  const daChiamare = (inCoda?.richiamo ?? 0) + (inCoda?.nuovo ?? 0) + (inCoda?.ritentare ?? 0);
+
   return (
-    <div className="space-y-3">
-      {squadra.length > 1 && (
-        <FiltriCruscotto>
+    <>
+      {children({
+        filtri: squadra.length > 1 && (
           <FiltroMenu
             unica
             tutti={p.isAdmin ? t("Tutto il team") : t("I miei numeri")}
@@ -136,16 +150,79 @@ function CruscottoCallCenter({ companyId }: { companyId: string }) {
             scelte={operatore ? [operatore] : []}
             onCambia={([scelto]) => setOperatore(scelto ?? null)}
           />
-        </FiltriCruscotto>
-      )}
-      {letture.length > 0 && (
-        <AvvisoDati grave onRiprova={() => { for (const { q } of letture) void q.refetch(); }}>
-          {t("Non riesco a leggere {cosa}.", { cosa: [...new Set(letture.map((l) => t(l.nome)))].join(", ") })}
-        </AvvisoDati>
-      )}
-      <PannelliCruscotto
-        scheda="call-center"
-        pannelli={{
+        ),
+        avviso: letture.length > 0 && (
+          <AvvisoDati grave onRiprova={() => { for (const { q } of letture) void q.refetch(); }}>
+            {t("Non riesco a leggere {cosa}.", { cosa: [...new Set(letture.map((l) => t(l.nome)))].join(", ") })}
+          </AvvisoDati>
+        ),
+        numeri: {
+          chiamate: (
+            <NumeroChiave
+              icona={PhoneOutgoing} tinta={TINTA_DI.chiamate} nome={t("Chiamate")} attesa={numeri.isLoading}
+              {...(!n || !i ? nonLetto : {
+                valore: fmt(n.chiamate),
+                nota: nota(n.chiamate === 0 ? t("nessuna registrata") : n.giorni_attivi > 1 && t("{n} al giorno", { n: (i.chiamateAlGiorno ?? 0).toLocaleString(intlCampo()) })),
+                variazione: sulPrima(n.chiamate, prima.data?.chiamate),
+              })}
+            />
+          ),
+          raggiunti: (
+            <NumeroChiave
+              icona={PhoneCall} tinta={TINTA_DI.contatti} nome={t("Contatti raggiunti")} attesa={numeri.isLoading}
+              {...(!n ? nonLetto : {
+                valore: fmt(n.contatti_raggiunti),
+                nota: nota(raggiunti !== null ? t("{n}% dei {totale} chiamati", { n: raggiunti, totale: fmt(n.contatti_chiamati) }) : n.contatti_chiamati > 0 && t("su {n} chiamati", { n: fmt(n.contatti_chiamati) })),
+                variazione: sulPrima(n.contatti_raggiunti, prima.data?.contatti_raggiunti),
+              })}
+            />
+          ),
+          appuntamenti: (
+            <NumeroChiave
+              icona={CalendarPlus} tinta={TINTA_DI.appuntamenti} nome={t("Appuntamenti fissati")} attesa={numeri.isLoading}
+              {...(!n ? nonLetto : {
+                valore: fmt(n.appuntamenti_fissati),
+                nota: nota(fissati !== null && t("{n}% dei raggiunti", { n: fissati })),
+                variazione: sulPrima(n.appuntamenti_fissati, prima.data?.appuntamenti_fissati),
+              })}
+            />
+          ),
+          presenti: (
+            <NumeroChiave
+              icona={CalendarCheck} tinta={TINTA_DI.presenti} nome={t("Clienti presenti")} attesa={numeri.isLoading}
+              {...(!n || !i ? nonLetto : i.presenza !== null ? {
+                valore: `${Math.round(i.presenza)}%`, nota: nota(t("{n} su {totale} con un esito", { n: fmt(n.svolti_presentati), totale: fmt(conEsito) })),
+              } : {
+                // Se per quasi nessuno è scritto com'è andata, la percentuale non si dice: si dice quanti mancano.
+                valore: "—", nota: nota(senzaEsito > 0 ? t(senzaEsito === 1 ? "{n} appuntamento senza esito" : "{n} appuntamenti senza esito", { n: fmt(senzaEsito) }) : t("nessun appuntamento svolto")),
+              })}
+            />
+          ),
+          "da-chiamare": (
+            <NumeroChiave
+              icona={PhoneForwarded} tinta={TINTA_DI.daFare} nome={t("Da chiamare adesso")} attesa={coda.isLoading}
+              {...(!inCoda ? nonLetto : { valore: fmt(daChiamare), nota: arretrato > 0 ? t("più {n} di arretrato", { n: fmt(arretrato) }) : t("A oggi") })}
+            />
+          ),
+          ricevuti: (
+            <NumeroChiave
+              icona={UserPlus} tinta={TINTA_DI.lead} nome={t("Lead ricevuti")} attesa={numeri.isLoading}
+              {...(!n ? nonLetto : {
+                valore: fmt(n.lead_assegnati), nota: nota(n.lead_assegnati > 0 && t("{n} già chiamati", { n: fmt(n.lead_chiamati) })),
+                variazione: sulPrima(n.lead_assegnati, prima.data?.lead_assegnati),
+              })}
+            />
+          ),
+          "prima-chiamata": (
+            <NumeroChiave
+              icona={Timer} tinta={TINTA_DI.chiamate} nome={t("Prima chiamata")} attesa={numeri.isLoading}
+              {...(!n ? nonLetto : n.mediana_minuti === null
+                ? { valore: "—", nota: nota(t("nessun lead chiamato")) }
+                : { valore: minuti(n.mediana_minuti), nota: nota(t("metà dei lead, entro questo tempo")) })}
+            />
+          ),
+        },
+        pannelli: {
           coda: (
             <CodaChiamate
               key={operatore ?? "tutti"}
@@ -154,49 +231,10 @@ function CruscottoCallCenter({ companyId }: { companyId: string }) {
               onFissa={setDaFissare} onRegistrata={aggiorna}
             />
           ),
-          sintesi: (
-            <Pannello icona={LayoutGrid} titolo={t("In sintesi")}>
-              <div className="grid flex-1 grid-cols-2 gap-2">
-                <NumeroChiave
-                  icona={PhoneOutgoing} nome={t("Chiamate")} attesa={numeri.isLoading}
-                  {...(!n || !i ? nonLetto : {
-                    valore: fmt(n.chiamate),
-                    nota: nota(n.chiamate === 0 ? t("nessuna registrata") : n.giorni_attivi > 1 && t("{n} al giorno", { n: (i.chiamateAlGiorno ?? 0).toLocaleString(intlCampo()) })),
-                    variazione: sulPrima(n.chiamate, prima.data?.chiamate),
-                  })}
-                />
-                <NumeroChiave
-                  icona={PhoneCall} nome={t("Contatti raggiunti")} attesa={numeri.isLoading}
-                  {...(!n ? nonLetto : {
-                    valore: fmt(n.contatti_raggiunti),
-                    nota: nota(raggiunti !== null ? t("{n}% dei {totale} chiamati", { n: raggiunti, totale: fmt(n.contatti_chiamati) }) : n.contatti_chiamati > 0 && t("su {n} chiamati", { n: fmt(n.contatti_chiamati) })),
-                    variazione: sulPrima(n.contatti_raggiunti, prima.data?.contatti_raggiunti),
-                  })}
-                />
-                <NumeroChiave
-                  icona={CalendarPlus} nome={t("Appuntamenti fissati")} attesa={numeri.isLoading}
-                  {...(!n ? nonLetto : {
-                    valore: fmt(n.appuntamenti_fissati),
-                    nota: nota(fissati !== null && t("{n}% dei raggiunti", { n: fissati })),
-                    variazione: sulPrima(n.appuntamenti_fissati, prima.data?.appuntamenti_fissati),
-                  })}
-                />
-                <NumeroChiave
-                  icona={CalendarCheck} nome={t("Clienti presenti")} attesa={numeri.isLoading}
-                  {...(!n || !i ? nonLetto : i.presenza !== null ? {
-                    valore: `${Math.round(i.presenza)}%`, nota: nota(t("{n} su {totale} con un esito", { n: fmt(n.svolti_presentati), totale: fmt(conEsito) })),
-                  } : {
-                    // Se per quasi nessuno è scritto com'è andata, la percentuale non si dice: si dice quanti mancano.
-                    valore: "—", nota: nota(senzaEsito > 0 ? t(senzaEsito === 1 ? "{n} appuntamento senza esito" : "{n} appuntamenti senza esito", { n: fmt(senzaEsito) }) : t("nessun appuntamento svolto")),
-                  })}
-                />
-              </div>
-            </Pannello>
-          ),
           appuntamenti: <AppuntamentiInArrivo appuntamenti={appuntamenti.data} attesa={appuntamenti.isLoading} apreIlCalendario={p.isAdmin || p.canViewMarketingAppointments} />,
           percorso: (
             <Pannello
-              icona={Filter} titolo={t("Dal lead all'appuntamento")} nota={nomePeriodo}
+              icona={Filter} tinta={TINTA_DI.lead} titolo={t("Dal lead all'appuntamento")} nota={nomePeriodo}
               azione={(
                 <ApriDettaglio nome={t("Come si contano")}>
                   {t("Sono i lead arrivati nel periodo e assegnati al call center, seguiti fino a oggi. Per questo gli appuntamenti possono essere meno di quelli fissati nel periodo, che vengono anche da lead più vecchi. La prima chiamata è il tempo entro cui è stata chiamata metà dei lead.")}
@@ -212,9 +250,9 @@ function CruscottoCallCenter({ companyId }: { companyId: string }) {
                   <BarreConfronto
                     massimo={n.lead_assegnati}
                     righe={[
-                      { id: "ricevuti", nome: t("Lead ricevuti"), valore: n.lead_assegnati },
-                      { id: "chiamati", nome: t("Chiamati"), valore: n.lead_chiamati },
-                      { id: "appuntamento", nome: t("Con un appuntamento"), valore: n.lead_con_appuntamento },
+                      { id: "ricevuti", tinta: TINTA_DI.lead, nome: t("Lead ricevuti"), valore: n.lead_assegnati },
+                      { id: "chiamati", tinta: TINTA_DI.chiamate, nome: t("Chiamati"), valore: n.lead_chiamati },
+                      { id: "appuntamento", tinta: TINTA_DI.appuntamenti, nome: t("Con un appuntamento"), valore: n.lead_con_appuntamento },
                     ].map((r, k) => {
                       const q = k > 0 ? quota(r.valore, n.lead_assegnati) : null;
                       return { ...r, testo: fmt(r.valore), nota: q === null ? undefined : `${q}%` };
@@ -231,18 +269,20 @@ function CruscottoCallCenter({ companyId }: { companyId: string }) {
             </Pannello>
           ),
           operatori: conTabella && (
-            <Pannello icona={Headphones} titolo={t("Gli operatori")} nota={nomePeriodo} azione={(p.isAdmin || p.canViewMarketingReports || p.canViewSalesOs) && <ApriPagina to="/azienda/marketing/reportistica?tab=calls">{t("Reportistica")}</ApriPagina>}>
-              <TabellaPersone chi={t("Operatore")} righe={righe} colonne={colonne} attesa={aTesta.some((q) => q.isLoading)} vuoto={t("Nessuna chiamata registrata nel periodo.")} onScegli={setOperatore} />
+            <Pannello icona={Headphones} tinta={TINTA_DI.squadra} titolo={t("Gli operatori")} nota={nomePeriodo} azione={(p.isAdmin || p.canViewMarketingReports || p.canViewSalesOs) && <ApriPagina to="/azienda/marketing/reportistica?tab=calls">{t("Reportistica")}</ApriPagina>}>
+              <TabellaPersone chi={t("Operatore")} righe={righe} colonne={colonne} attesa={aTesta.some((q) => q.isLoading)} vuoto={t("Nessuna chiamata registrata nel periodo.")} onScegli={incorporata ? undefined : setOperatore} />
             </Pannello>
           ),
-        }}
-      />
-      <AppointmentDialog
-        open={!!daFissare}
-        onOpenChange={(aperto) => !aperto && setDaFissare(null)}
-        initialData={nuovoAppuntamento}
-        onSaved={() => { setDaFissare(null); void aggiorna(); }}
-      />
-    </div>
+        },
+        finestre: (
+          <AppointmentDialog
+            open={!!daFissare}
+            onOpenChange={(aperto) => !aperto && setDaFissare(null)}
+            initialData={nuovoAppuntamento}
+            onSaved={() => { setDaFissare(null); void aggiorna(); }}
+          />
+        ),
+      })}
+    </>
   );
 }

@@ -64,13 +64,17 @@ export interface FiltriDaFare {
   pipeline: string | null;
 }
 
+/** Preventivi e Opportunità filtrano una persona per volta: con due si aprono intere. */
+const personaUnica = (persone: readonly string[]) => (persone.length === 1 ? persone[0] : null);
+export const urlMaiContattati = (persone: readonly string[]) => `/azienda/marketing/contatti?filter=mai_contattati${persone.length > 0 ? `&assegnati=${persone.join(",")}` : ""}`;
+export const urlPreventiviInAttesa = (persone: readonly string[]) => `/azienda/marketing/preventivi?stato=in_corso${personaUnica(persone) ? `&comm=${personaUnica(persone)}` : ""}`;
+
 /** Una lista sola, dal più urgente: prima gli stessi lead comparivano in tre avvisi diversi. */
 export function daFareMarketing(
   d: DaFareMarketing, puo: AccessiMarketing, t: Traduci, adesso: Date, filtri: FiltriDaFare = { persone: [], pipeline: null },
 ): RigaDaFare[] {
   const righe: RigaDaFare[] = [];
-  // Preventivi e Opportunità filtrano una persona per volta: con due si aprono intere.
-  const unica = filtri.persone.length === 1 ? filtri.persone[0] : null;
+  const unica = personaUnica(filtri.persone);
   const giorno = (g: string) => format(parseISO(g), "d MMM", { locale: dateFnsCampo() });
 
   const lead = d.lead_da_contattare;
@@ -79,7 +83,7 @@ export function daFareMarketing(
     const attesa = primo ? attesaLunga(primo.arrivato_il, adesso, t) : "";
     righe.push({
       id: "lead", gravita: "urgente",
-      url: `/azienda/marketing/contatti?filter=mai_contattati${filtri.persone.length > 0 ? `&assegnati=${filtri.persone.join(",")}` : ""}`,
+      url: urlMaiContattati(filtri.persone),
       titolo: t(lead.totale === 1 ? "{n} lead mai contattato" : "{n} lead mai contattati", { n: lead.totale }),
       dettaglio: !primo ? "" : t(lead.totale === 1 ? "Aspetta da {tempo}" : "Il primo aspetta da {tempo}", { tempo: attesa }),
       voci: lead.voci.slice(0, VOCI_IN_VISTA).map((v) => ({
@@ -108,7 +112,7 @@ export function daFareMarketing(
   if (puo.preventivi && prev.totale > 0) {
     righe.push({
       id: "preventivi", gravita: "attenzione",
-      url: `/azienda/marketing/preventivi?stato=in_corso${unica ? `&comm=${unica}` : ""}`,
+      url: urlPreventiviInAttesa(filtri.persone),
       titolo: t(prev.totale === 1 ? "{n} preventivo in attesa di risposta" : "{n} preventivi in attesa di risposta", { n: prev.totale }),
       dettaglio: Number(prev.valore) > 0
         ? t("Valgono {importo}, IVA esclusa", { importo: formatEuroRiquadro(Number(prev.valore)) })
@@ -177,6 +181,10 @@ export function passiDelPercorso(t: { arrivati: number; presi: number; appuntame
 
 /** Sette righe si leggono con un'occhiata: oltre, le sei più grandi e «le altre» insieme. */
 const RIGHE_IN_VISTA = 7;
+/** Le fonti stanno in un anello, un colore a testa: cinque tinte, cinque fonti. */
+const FONTI_IN_VISTA = 5;
+/** Il nome con cui il database raccoglie i contatti senza una fonte scritta: non è una fonte, è grigio. */
+export const SENZA_FONTE = "Non specificata";
 
 export interface RigaFase {
   /** Il nome della fase, oppure «altre» e «senza-fase». */
@@ -245,10 +253,11 @@ export function canaliInFila(fonti: ReadonlyArray<Pick<SourceAnalysis, "source" 
   const vive = fonti
     .filter((f) => Number(f.leads) > 0 || Number(f.contracts_won) > 0 || (conSpesa && Number(f.spend) > 0))
     .sort((a, b) => Number(b.leads) - Number(a.leads) || Number(b.contracts_won) - Number(a.contracts_won) || a.source.localeCompare(b.source));
-  if (vive.length <= RIGHE_IN_VISTA) return vive.map((f) => riga(f.source, f.source, [f]));
-  const resto = vive.slice(RIGHE_IN_VISTA - 1);
+  const vere = vive.filter((f) => f.source !== SENZA_FONTE);
+  if (vere.length <= FONTI_IN_VISTA) return vive.map((f) => riga(f.source, f.source, [f]));
+  const resto = vere.slice(FONTI_IN_VISTA - 1);
   return [
-    ...vive.slice(0, RIGHE_IN_VISTA - 1).map((f) => riga(f.source, f.source, [f])),
+    ...vive.filter((f) => !resto.includes(f)).map((f) => riga(f.source, f.source, [f])),
     // Il costo di fonti diverse messe insieme non dice niente su nessuna.
     { ...riga("altre", "", resto), costoPerLead: null, altre: resto.length },
   ];

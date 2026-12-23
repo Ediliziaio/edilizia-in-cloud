@@ -20,6 +20,24 @@ describe("i colori delle dashboard", () => {
     }
   });
 
+  it("niente rosa e niente viola, in nessuno dei due temi", () => {
+    const gradi = (esadecimale: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(esadecimale.slice(i, i + 2), 16));
+      const [alto, basso] = [Math.max(r, g, b), Math.min(r, g, b)];
+      const giro = alto === r ? (g - b) / (alto - basso) : alto === g ? 2 + (b - r) / (alto - basso) : 4 + (r - g) / (alto - basso);
+      return (giro * 60 + 360) % 360;
+    };
+    const colori = [...css.matchAll(/--tinta-(\w+): (#[0-9a-f]{6})/g)];
+    expect(colori).toHaveLength(TINTE.length * 2);
+    for (const [, nome, valore] of colori) {
+      expect(gradi(valore) > 220 && gradi(valore) < 355, `${nome} ${valore}`).toBe(false);
+    }
+  });
+
+  it("nel programma cantieri, consegne e appuntamenti hanno tre colori diversi", () => {
+    expect(new Set([TINTA_DI.lavori, TINTA_DI.consegne, TINTA_DI.appuntamenti]).size).toBe(3);
+  });
+
   it("i quattro numeri in cima a una pagina non hanno mai due colori uguali", () => {
     const { acquisito, incassato, scaduto, margine, lavori, consegne, appuntamenti, ritardi, lead, contratti, opportunita, chiamate, contatti, presenti } = TINTA_DI;
     for (const riga of [[acquisito, incassato, scaduto, margine], [lavori, consegne, appuntamenti, ritardi], [lead, appuntamenti, contratti, opportunita], [chiamate, contatti, appuntamenti, presenti]]) {
@@ -43,11 +61,11 @@ describe("il colore di una fonte resta suo", () => {
     expect(assegnaTinte(["Sito", "Meta"], dopo).get("Meta")).not.toBe(dopo.get("Sito"));
   });
 
-  it("due fonti visibili insieme non hanno mai lo stesso colore, fino a sei", () => {
+  it("due fonti visibili insieme non hanno mai lo stesso colore, quante sono le tinte", () => {
     let gia = new Map<string, (typeof TINTE)[number]>();
-    for (const visibili of [["a", "b", "c", "d", "e", "f"], ["g", "a", "h", "c", "i", "b"], ["f", "e", "d", "g", "h", "i"]]) {
+    for (const visibili of [["a", "b", "c", "d", "e"], ["g", "a", "h", "c", "i"], ["e", "d", "g", "h", "i"]]) {
       gia = assegnaTinte(visibili, gia);
-      expect(new Set(visibili.map((v) => gia.get(v))).size).toBe(6);
+      expect(new Set(visibili.map((v) => gia.get(v))).size).toBe(TINTE.length);
     }
   });
 });

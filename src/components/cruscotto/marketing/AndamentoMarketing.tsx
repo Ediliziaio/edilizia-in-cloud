@@ -13,6 +13,7 @@ import { fmt } from "@/components/marketing/dashboard/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { coloreTinta, TINTA_DI } from "@/lib/cruscotto/tinte";
 import { cn } from "@/lib/utils";
 
 export interface MeseMarketing {
@@ -25,11 +26,10 @@ export interface MeseMarketing {
 }
 
 const SERIE = [
-  { chiave: "lead", nome: "Lead nuovi" },
-  { chiave: "appuntamenti", nome: "Appuntamenti" },
-  { chiave: "contratti", nome: "Contratti" },
+  { chiave: "lead", nome: "Lead nuovi", colore: coloreTinta(TINTA_DI.lead) },
+  { chiave: "appuntamenti", nome: "Appuntamenti", colore: coloreTinta(TINTA_DI.appuntamenti) },
+  { chiave: "contratti", nome: "Contratti", colore: coloreTinta(TINTA_DI.contratti) },
 ] as const;
-const BLU = "hsl(var(--chart-1))";
 
 export function AndamentoMarketing({ mesi, attesa, errore, onRiprova, apreIContatti }: {
   mesi: MeseMarketing[] | undefined;
@@ -46,7 +46,7 @@ export function AndamentoMarketing({ mesi, attesa, errore, onRiprova, apreIConta
   const vuoto = !mesi?.some((m) => m.lead || m.appuntamenti || m.contratti);
 
   return (
-    <Pannello icona={TrendingUp} titolo={t("Andamento")} nota={t("ultimi 12 mesi")}>
+    <Pannello icona={TrendingUp} tinta={TINTA_DI.contratti} titolo={t("Andamento")} nota={t("ultimi 12 mesi")}>
       {attesa ? (
         <Skeleton className="min-h-[230px] w-full flex-1 rounded-lg" />
       ) : errore ? (
@@ -79,9 +79,9 @@ export function AndamentoMarketing({ mesi, attesa, errore, onRiprova, apreIConta
                       <XAxis dataKey="mese" tickLine={false} axisLine={{ stroke: "hsl(var(--border))" }} tick={ultima ? TESTO_ASSE : false} height={ultima ? 22 : 1} tickMargin={6} minTickGap={10} />
                       <Tooltip
                         cursor={{ fill: "hsl(var(--muted))", fillOpacity: 0.7 }}
-                        content={<TrendTooltip data={mesi as unknown as Array<Record<string, unknown>>} xKey="mese" series={[{ key: s.chiave, label: t(s.nome), color: BLU, formatter: fmt }]} />}
+                        content={<TrendTooltip data={mesi as unknown as Array<Record<string, unknown>>} xKey="mese" series={[{ key: s.chiave, label: t(s.nome), color: s.colore, formatter: fmt }]} />}
                       />
-                      <Bar dataKey={s.chiave} name={t(s.nome)} fill={BLU} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={!fermo} animationDuration={500}>
+                      <Bar dataKey={s.chiave} name={t(s.nome)} fill={s.colore} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={!fermo} animationDuration={500}>
                         {/* Il mese in corso non è finito: più chiaro, così non sembra un crollo. */}
                         {mesi.map((m, n) => <Cell key={m.key} fillOpacity={n === mesi.length - 1 ? 0.45 : 1} />)}
                       </Bar>

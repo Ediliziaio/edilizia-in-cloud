@@ -16,6 +16,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { BarraElenco } from "@/components/orders/BarraElenco";
+import { EmptyRow } from "@/components/orders/EmptyRow";
+import { RiquadroCommessa } from "@/components/orders/TabellaCommessa";
 import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -858,22 +860,21 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
 
   if (isScopriPlan) return <UpgradeScopriWall type="generic" inline />;
 
-  const Titolo = orderIdFisso ? "h2" : "h1";
 
   const azioni = (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className={orderIdFisso ? "contents" : "flex shrink-0 items-center gap-2"}>
       {/* Su telefono niente export: qui era icon-only, ma un pulsante che
           scarica un PDF resta un download anche senza etichetta. */}
       {!isMobile && (
-        <Button variant="outline" size="sm" className="border-slate-200 bg-white/80 hover:bg-white" onClick={() => setEsporta({ dal: "", al: "", soloFirmate: false })} disabled={isExporting}>
+        <Button variant="outline" size="sm" className={orderIdFisso ? undefined : "border-slate-200 bg-white/80 hover:bg-white"} onClick={() => setEsporta({ dal: "", al: "", soloFirmate: false })} disabled={isExporting}>
           {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
           <span className="ml-1">{isExporting ? tr("Generazione...") : tr("Esporta PDF")}</span>
         </Button>
       )}
       {canEditGiornale && (
-        <Button size="sm" className="bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 hover:from-orange-600 hover:to-amber-600" onClick={openNew}>
+        <Button size="sm" className={orderIdFisso ? undefined : "bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 hover:from-orange-600 hover:to-amber-600"} onClick={openNew}>
           <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline ml-1">{tr("Report")}</span>
+          <span className={orderIdFisso ? undefined : "hidden sm:inline ml-1"}>{tr("Report")}</span>
         </Button>
       )}
     </div>
@@ -902,41 +903,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
     </div>
   );
 
-  return (
-    <div className={incorporata ? "space-y-3" : "space-y-6"}>
-      {/* Nella scheda Rapportini di Commesse la testata è quella comune: qui solo i comandi, a destra. */}
-      {incorporata && (
-        <TestataScheda
-          titolo={tr("Giornale dei Lavori")}
-          azioni={!isMobile ? (
-            <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setEsporta({ dal: "", al: "", soloFirmate: false })} disabled={isExporting}>
-              {isExporting ? <Loader2 className="animate-spin" /> : <Download />}
-              {isExporting ? tr("Generazione...") : tr("Esporta PDF")}
-            </Button>
-          ) : undefined}
-          nuovo={canEditGiornale ? { etichetta: tr("Report"), onClick: openNew } : undefined}
-        />
-      )}
-      {/* Header */}
-      {!incorporata && <div className="rounded-2xl border border-slate-200 bg-card p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200">
-              <NotebookPen className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <Titolo className="truncate text-xl font-bold text-slate-950 sm:text-2xl">{tr("Giornale dei Lavori")}</Titolo>
-              <p className="text-xs text-slate-600 sm:text-sm">{orderIdFisso ? tr("Una pagina per ogni giorno di questa commessa") : tr("Diario ufficiale del cantiere")}</p>
-            </div>
-          </div>
-          {azioni}
-        </div>
-      </div>}
-
-      {/* Order selector */}
-      {incorporata ? <BarraElenco label={tr("Filtri")}>{sceltaCommessa}{gpsAttivo}</BarraElenco>
-        : (!orderIdFisso || gpsStatus === "success") && <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">{sceltaCommessa}{gpsAttivo}</div>}
-
+  const elenco = (
+    <>
       {/* Errore di caricamento — non mascherare con l'empty-state "Nessun report" */}
       {(entriesError || ordersError) && (
         <Alert variant="destructive">
@@ -951,6 +919,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-24 w-full" />
         </div>
+      ) : entries.length === 0 && orderIdFisso ? (
+        <EmptyRow icon={NotebookPen}>{tr("Nessun report giornaliero")}</EmptyRow>
       ) : entries.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16 text-center space-y-4">
@@ -979,6 +949,51 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
           ))}
         </div>
       )}
+    </>
+  );
+
+  return (
+    <div className={incorporata ? "space-y-3" : "space-y-6"}>
+      {/* Nella scheda Rapportini di Commesse la testata è quella comune: qui solo i comandi, a destra. */}
+      {incorporata && (
+        <TestataScheda
+          titolo={tr("Giornale dei Lavori")}
+          azioni={!isMobile ? (
+            <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setEsporta({ dal: "", al: "", soloFirmate: false })} disabled={isExporting}>
+              {isExporting ? <Loader2 className="animate-spin" /> : <Download />}
+              {isExporting ? tr("Generazione...") : tr("Esporta PDF")}
+            </Button>
+          ) : undefined}
+          nuovo={canEditGiornale ? { etichetta: tr("Report"), onClick: openNew } : undefined}
+        />
+      )}
+      {/* Header */}
+      {!incorporata && !orderIdFisso && <div className="rounded-2xl border border-slate-200 bg-card p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200">
+              <NotebookPen className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-xl font-bold text-slate-950 sm:text-2xl">{tr("Giornale dei Lavori")}</h1>
+              <p className="text-xs text-slate-600 sm:text-sm">{tr("Diario ufficiale del cantiere")}</p>
+            </div>
+          </div>
+          {azioni}
+        </div>
+      </div>}
+
+      {/* Order selector */}
+      {incorporata ? <BarraElenco label={tr("Filtri")}>{sceltaCommessa}{gpsAttivo}</BarraElenco>
+        : !orderIdFisso && <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">{sceltaCommessa}{gpsAttivo}</div>}
+
+      {/* Nella commessa la stessa testata delle altre schede (23/12/2026). */}
+      {orderIdFisso ? (
+        <RiquadroCommessa vista icona={<NotebookPen />} titolo={tr("Giornale lavori")} conteggio={isLoading ? undefined : entries.length}
+          riassunto={tr("Una pagina per ogni giorno di questa commessa")} avvisi={gpsAttivo} azioni={azioni}>
+          <div className="space-y-3">{elenco}</div>
+        </RiquadroCommessa>
+      ) : elenco}
 
       {/* ───── Sheet inserimento ───── */}
       <Sheet open={sheetOpen} onOpenChange={(open) => { if (!open) resetForm(); setSheetOpen(open); }}>

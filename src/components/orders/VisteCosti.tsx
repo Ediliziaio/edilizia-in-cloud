@@ -17,6 +17,7 @@ import { etichettaCategoria as nomeConto } from "@/lib/fatturazione/contoPerRiga
 import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
+import { CercaSezione, FiltriSezione, NumeriSezione } from "./SezioneCommessa";
 
 export interface NumeroCosti {
   titolo: string;
@@ -26,21 +27,12 @@ export interface NumeroCosti {
   tono?: "rosso" | "ambra" | "verde";
 }
 
-const COLORE = { rosso: "text-red-700 dark:text-red-400", ambra: "text-amber-700 dark:text-amber-400", verde: "text-green-700 dark:text-green-400" } as const;
-
-/** La fascia dei numeri: una riga sola di riquadri uguali, quanti ne servono alla vista. */
+/** La fascia dei numeri: la striscia di tutte le schede (`NumeriSezione`). */
 export function NumeriCosti({ voci, etichetta }: { voci: NumeroCosti[]; etichetta?: string }) {
-  return (
-    <dl className="commessa-totali commessa-numeri-costi" aria-label={etichetta}>
-      {voci.map((v) => (
-        <div key={v.titolo}>
-          <dt>{v.titolo}</dt>
-          <dd className={cn("commessa-numero", v.tono && COLORE[v.tono])}>{typeof v.valore === "number" ? formatCurrency(v.valore) : v.valore}</dd>
-          {v.nota && <dd className={cn("commessa-numero-nota", v.tono === "rosso" && COLORE.rosso)}>{v.nota}</dd>}
-        </div>
-      ))}
-    </dl>
-  );
+  return <NumeriSezione etichetta={etichetta} voci={voci.map((v) => ({
+    nome: v.titolo, valore: typeof v.valore === "number" ? formatCurrency(v.valore) : v.valore, nota: v.nota,
+    daFare: v.tono === "ambra", urgente: v.tono === "rosso",
+  }))} />;
 }
 
 export interface PillolaFiltro {
@@ -63,24 +55,14 @@ export function FiltriPillola({ voci, attivo, onScegli, etichetta }: {
   const mostrate = voci.filter((v) => v.sempre || attivo === v.chiave || (v.valore !== 0 && v.valore !== "0"));
   if (!mostrate.length) return null;
   return (
-    <div role="group" aria-label={etichetta} className="commessa-pillole">
-      {mostrate.map((v) => (
-        <button key={v.chiave} type="button" aria-pressed={attivo === v.chiave} data-avviso={v.avviso || undefined}
-          onClick={() => onScegli(attivo === v.chiave && !v.sempre ? null : v.chiave)}>
-          {v.etichetta}
-          {v.valore != null && <span className="commessa-pillola-numero">{v.valore}</span>}
-        </button>
-      ))}
-    </div>
+    <FiltriSezione etichetta={etichetta} scelto={attivo ?? ""} onScegli={(chiave) => onScegli(attivo === chiave && !mostrate.find((v) => v.chiave === chiave)?.sempre ? null : chiave)}
+      voci={mostrate.map((v) => ({ valore: v.chiave, nome: v.etichetta, n: v.valore, daFare: v.avviso }))} />
   );
 }
 
 /** La ricerca, sulla stessa riga dei filtri. */
 export function CercaCosti({ valore, onCambia, segnaposto }: { valore: string; onCambia: (v: string) => void; segnaposto: string }) {
-  return (
-    <input type="search" className="commessa-cerca" aria-label={segnaposto} placeholder={segnaposto}
-      value={valore} onChange={(e) => onCambia(e.target.value)} />
-  );
+  return <CercaSezione valore={valore} onCambia={onCambia} etichetta={segnaposto} suggerimento={segnaposto} />;
 }
 
 /** Testo lungo su una riga: troncato, intero al passaggio del mouse. */

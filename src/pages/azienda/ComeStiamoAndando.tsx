@@ -9,12 +9,14 @@
  *
  * Solo soldi (08/11/2026): cantieri in ritardo e assistenza sono il mestiere di Operativo.
  */
-import { Banknote, HandCoins, Hourglass, Percent, Wallet } from "lucide-react";
-import { NumeroChiave, Pannello } from "@/components/dashboard/PezziCruscotti";
+import { Banknote, HandCoins, Hourglass, Percent } from "lucide-react";
+import { NumeroChiave } from "@/components/dashboard/PezziCruscotti";
 import type { useCruscottoData } from "@/hooks/useCruscottoData";
-import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import type { Traduttore } from "@/lib/campo/lingua/traduttore";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import type { MarginiCantieri } from "@/lib/cruscotto/marginiCantieri";
+import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
 
 /** Lo scaduto con la regola del Previsionale di cassa (vedi lib/finance/incassiScaduti). */
@@ -28,7 +30,8 @@ export interface ScadutoPrevisionale {
   url?: string;
 }
 
-export function ComeStiamoAndandoVista({ dati, periodo, scaduto, margini, conAcquisito, conMargini, incassiUrl, onAcquisito, className }: {
+export function numeriInCima({ t, dati, periodo, scaduto, margini, conAcquisito, conMargini, incassiUrl, onAcquisito }: {
+  t: Traduttore;
   dati: Pick<ReturnType<typeof useCruscottoData>, "finance" | "financeError" | "vendutoError" | "companyTargets" | "isLoading">;
   /** Il periodo scelto in alto, in parole. */
   periodo: string;
@@ -39,9 +42,7 @@ export function ComeStiamoAndandoVista({ dati, periodo, scaduto, margini, conAcq
   conMargini: boolean;
   incassiUrl?: string;
   onAcquisito: () => void;
-  className?: string;
 }) {
-  const t = useT();
   const { finance, companyTargets, isLoading } = dati;
   const nonLetto = { valore: "—", nota: t("dato non disponibile"), tono: "neutro" as const };
   const prima = (ora: number, era: number) => ({ pct: variazionePercentuale(ora, era), nota: t("Rispetto al periodo precedente: {importo}", { importo: formatEuroRiquadro(era) }) });
@@ -50,52 +51,52 @@ export function ComeStiamoAndandoVista({ dati, periodo, scaduto, margini, conAcq
   const margine = margini.dati?.percento ?? null;
   const minimo = companyTargets?.alert_margin_min_pct ?? 0;
 
-  return (
-    <Pannello icona={Wallet} titolo={t("In sintesi")} nota={t("IVA inclusa")} className={className}>
-      <div className="grid flex-1 grid-cols-2 gap-2">
-        {conAcquisito && (
-          <NumeroChiave
-            icona={Banknote} nome={t("Acquisito")} attesa={isLoading} onClick={onAcquisito}
-            {...(dati.vendutoError ? nonLetto : {
-              valore: formatEuroRiquadro(finance.revenueThisMonth),
-              nota: `${periodo} · ${t(finance.revenueCount === 1 ? "{n} commessa" : "{n} commesse", { n: finance.revenueCount ?? 0 })}`,
-              variazione: prima(finance.revenueThisMonth, finance.revenuePrevMonth),
-            })}
-          />
-        )}
-        <NumeroChiave
-          icona={HandCoins} nome={t("Incassato")} attesa={isLoading} to={incassiUrl}
-          {...(dati.financeError ? nonLetto : {
-            valore: formatEuroRiquadro(incassato),
-            nota: finance.collectedUndatedCount
-              ? `${periodo} · ${t("{n} rate pagate senza data, contate alla data prevista", { n: finance.collectedUndatedCount })}`
-              : periodo,
-            variazione: prima(incassato, incassatoPrima),
-          })}
-        />
-        <NumeroChiave
-          icona={Hourglass} nome={t("Scaduto da incassare")} attesa={isLoading || scaduto.caricando} to={scaduto.url}
-          valore={formatEuroRiquadro(scaduto.totale)}
-          tono={scaduto.quanti > 0 ? "male" : "neutro"}
-          nota={[
-            t("A oggi"),
-            t(scaduto.quanti === 1 ? "{n} incasso" : "{n} incassi", { n: scaduto.quanti }),
-            ...(scaduto.fontiMancanti.length ? [t("non letti: {fonti}", { fonti: scaduto.fontiMancanti.join(", ") })] : []),
-          ].join(" · ")}
-        />
-        {conMargini && (
-          <NumeroChiave
-            icona={Percent} nome={t("Margine cantieri")} attesa={isLoading || margini.caricando} to="/azienda/ordini?tab=marginalita"
-            {...(margini.errore ? nonLetto : {
-              valore: margine === null ? "—" : `${margine.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`,
-              tono: margine === null ? "neutro" as const : margine < 0 ? "male" as const : minimo > 0 && margine < minimo ? "attenzione" as const : "neutro" as const,
-              nota: margine === null
-                ? t("Servono i costi delle commesse")
-                : `${t("Ultimi 12 mesi")} · ${t("su {n} di {totale} commesse", { n: margini.dati?.contate ?? 0, totale: margini.dati?.conValore ?? 0 })}`,
-            })}
-          />
-        )}
-      </div>
-    </Pannello>
-  );
+  return {
+    acquisito: conAcquisito && (
+      <NumeroChiave
+        icona={Banknote} tinta={TINTA_DI.acquisito} nome={t("Acquisito")} attesa={isLoading} onClick={onAcquisito}
+        {...(dati.vendutoError ? nonLetto : {
+          valore: formatEuroRiquadro(finance.revenueThisMonth),
+          nota: `${periodo} · ${t(finance.revenueCount === 1 ? "{n} commessa" : "{n} commesse", { n: finance.revenueCount ?? 0 })}`,
+          variazione: prima(finance.revenueThisMonth, finance.revenuePrevMonth),
+        })}
+      />
+    ),
+    incassato: (
+      <NumeroChiave
+        icona={HandCoins} tinta={TINTA_DI.incassato} nome={t("Incassato")} attesa={isLoading} to={incassiUrl}
+        {...(dati.financeError ? nonLetto : {
+          valore: formatEuroRiquadro(incassato),
+          nota: finance.collectedUndatedCount
+            ? `${periodo} · ${t("{n} rate pagate senza data, contate alla data prevista", { n: finance.collectedUndatedCount })}`
+            : periodo,
+          variazione: prima(incassato, incassatoPrima),
+        })}
+      />
+    ),
+    scaduto: (
+      <NumeroChiave
+        icona={Hourglass} tinta={TINTA_DI.scaduto} nome={t("Scaduto da incassare")} attesa={isLoading || scaduto.caricando} to={scaduto.url}
+        valore={formatEuroRiquadro(scaduto.totale)}
+        tono={scaduto.quanti > 0 ? "male" : "neutro"}
+        nota={[
+          t("A oggi"),
+          t(scaduto.quanti === 1 ? "{n} incasso" : "{n} incassi", { n: scaduto.quanti }),
+          ...(scaduto.fontiMancanti.length ? [t("non letti: {fonti}", { fonti: scaduto.fontiMancanti.join(", ") })] : []),
+        ].join(" · ")}
+      />
+    ),
+    margine: conMargini && (
+      <NumeroChiave
+        icona={Percent} tinta={TINTA_DI.margine} nome={t("Margine cantieri")} attesa={isLoading || margini.caricando} to="/azienda/ordini?tab=marginalita"
+        {...(margini.errore ? nonLetto : {
+          valore: margine === null ? "—" : `${margine.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`,
+          tono: margine === null ? "neutro" as const : margine < 0 ? "male" as const : minimo > 0 && margine < minimo ? "attenzione" as const : "neutro" as const,
+          nota: margine === null
+            ? t("Servono i costi delle commesse")
+            : `${t("Ultimi 12 mesi")} · ${t("su {n} di {totale} commesse", { n: margini.dati?.contate ?? 0, totale: margini.dati?.conValore ?? 0 })}`,
+        })}
+      />
+    ),
+  };
 }

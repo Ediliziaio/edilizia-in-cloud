@@ -5,7 +5,7 @@
  */
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { LifeBuoy, Plus, Euro, Package, Loader2 } from "lucide-react";
+import { LifeBuoy, Plus, Package, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { TICKET_MOTIVI_GRATUITO, TICKET_STATI, TICKET_STATI_CHIUSI, ticketStatoLabel } from "@/types/tickets";
 import { EmptyRow } from "./EmptyRow";
 import { costoGaranzia } from "@/lib/manutenzione/costoIntervento";
+import { RiquadroCommessa } from "./TabellaCommessa";
 import { AvvisoCommessa, VoceAvviso } from "./AvvisoCommessa";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -93,32 +94,21 @@ export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; c
   if (isError) return <div role="alert" className="space-y-2 text-sm text-destructive"><p>{tr("Impossibile caricare le assistenze. Non possiamo confermare che siano assenti.")}</p><Button type="button" size="sm" variant="outline" onClick={() => { void refetch(); }}>{tr("Riprova")}</Button></div>;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <LifeBuoy className="h-4 w-4 text-muted-foreground" />
-          <h3 className="text-sm font-semibold">{tr("Assistenze su questa commessa")}</h3>
-          {aperti.length > 0 && (
-            <Badge className="bg-amber-100 text-amber-700">{tr("{n} aperte", { n: aperti.length })}</Badge>
-          )}
-        </div>
-        {permissions.canEditTickets && !permissions.solaLettura && <Button asChild size="sm" variant="outline">
-          <Link to={`/azienda/assistenza/nuovo?order=${encodeURIComponent(orderId)}&tipo=intervento${customerId ? `&customer_id=${encodeURIComponent(customerId)}` : ""}`}>
-            <Plus className="mr-1 h-3.5 w-3.5" /> {tr("Nuova assistenza")}
-          </Link>
-        </Button>}
-      </div>
-
-      {permissions.canViewOrderAmounts && daIncassare > 0 && (
-        <div className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          <Euro className="h-3.5 w-3.5 shrink-0" />
-          <span>
-            {tr("Da incassare su queste assistenze:")}{" "}
-            <strong>{daIncassare.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: true })}</strong>
-          </span>
-        </div>
+    <RiquadroCommessa
+      icona={<LifeBuoy />}
+      titolo={tr("Assistenze su questa commessa")}
+      riassunto={aperti.length > 0 && tr("{n} aperte", { n: aperti.length })}
+      avvisi={permissions.canViewOrderAmounts && daIncassare > 0 && (
+        <span className="text-xs font-semibold tabular-nums text-orange-800 dark:text-orange-300">
+          {tr("Da incassare")} {daIncassare.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: true })}
+        </span>
       )}
-
+      azioni={permissions.canEditTickets && !permissions.solaLettura && <Button asChild size="sm" variant="outline">
+        <Link to={`/azienda/assistenza/nuovo?order=${encodeURIComponent(orderId)}&tipo=intervento${customerId ? `&customer_id=${encodeURIComponent(customerId)}` : ""}`}>
+          <Plus className="h-4 w-4" />{tr("Nuova assistenza")}
+        </Link>
+      </Button>}
+    >
       {garanzia > 0 && (
         <p className="text-xs text-muted-foreground">
           {tr("Quanto ci è costata la garanzia:")}{" "}
@@ -126,7 +116,6 @@ export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; c
           {" "}{tr("fra ore, trasferte e materiale")}
         </p>
       )}
-
       {tickets.length === 0 ? (
         // Riga compatta: la card con icona centrata occupava 126px per una frase.
         <EmptyRow icon={LifeBuoy}>{tr("Nessuna assistenza aperta su questa commessa")}</EmptyRow>
@@ -136,7 +125,7 @@ export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; c
             const stato = TICKET_STATI.find(s => s.value === t.status);
             return (
               <Link key={t.id} to={`/azienda/assistenza/${t.id}`}
-                    className="block rounded-xl border border-border p-3 transition-colors hover:bg-muted/50">
+                    className="block rounded-xl border border-border px-3 py-2.5 transition-colors hover:bg-muted/40">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">{t.subject}</span>
                   <Badge className={`shrink-0 text-[10px] ${TONO[stato?.tone ?? "slate"]}`}>
@@ -169,6 +158,6 @@ export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; c
           })}
         </div>
       )}
-    </div>
+    </RiquadroCommessa>
   );
 }

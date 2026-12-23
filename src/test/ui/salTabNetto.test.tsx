@@ -81,7 +81,7 @@ describe("Archivio SAL nella commessa", () => {
   it("cerca per numero e mantiene il precedente anche quando è filtrato", async () => {
     dati.sal = [sal(2, "emesso", 16000), sal(1, "firmato", 10000)];
     disegna(); await screen.findByRole("article", { name: "SAL #2" });
-    fireEvent.change(screen.getByRole("textbox", { name: "Cerca verbale SAL" }), { target: { value: "SAL #2" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Cerca verbale SAL" }), { target: { value: "SAL #2" } });
     expect(screen.queryByRole("article", { name: "SAL #1" })).toBeNull();
     expect(screen.getByLabelText("Importi SAL 2")).toHaveTextContent("Quota nuova del SAL6.000,00");
     expect(screen.getByLabelText("Riepilogo dei SAL")).toHaveTextContent("16.000,00");

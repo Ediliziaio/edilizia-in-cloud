@@ -2,6 +2,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, keepPreviousData } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
+import { readFileSync } from 'node:fs';
 
 const m = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:(...args:unknown[])=>m.rpc(...args)}}));
@@ -22,5 +23,13 @@ describe('verifica piano rate per azienda e commessa',()=>{
   await waitFor(()=>expect(view.result.current.data).toBe(true));
   expect(m.rpc).toHaveBeenCalledWith('rate_piano_da_verificare',{p_company:'c',p_order:'a'});
   expect(m.rpc).toHaveBeenCalledWith('rate_piano_da_verificare',{p_company:'c',p_order:'b'});
+ });
+ it('la riverifica in sottofondo non nasconde i numeri della commessa, ma ferma chi crea fatture',()=>{
+  const regola=(file:string)=>readFileSync(file,'utf8').split('\n').find(r=>/const piano(Rate)?Affidabile ?=/.test(r))!;
+  const pagina=regola('src/pages/azienda/OrderDetail.tsx');
+  expect(pagina).toContain('.data === false');
+  expect(pagina).toContain('!pianoRateVerifica.isPlaceholderData');
+  expect(pagina).not.toContain('isFetching');
+  for(const file of ['FatturaRateDialog','CreaFatturaDialog']) expect(regola(`src/components/orders/${file}.tsx`)).toContain('.isFetching');
  });
 });

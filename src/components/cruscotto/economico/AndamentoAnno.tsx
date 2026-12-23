@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { coloreTinta, TINTA_DI } from "@/lib/cruscotto/tinte";
 
 export interface MeseAndamento {
   /** «2026-12» */
@@ -24,8 +25,8 @@ export interface MeseAndamento {
 }
 
 const SERIE = [
-  { key: "acquisito", nome: "Acquisito", colore: "hsl(var(--chart-1))" },
-  { key: "incassato", nome: "Incassato", colore: "hsl(var(--chart-3))" },
+  { key: "acquisito", nome: "Acquisito", colore: coloreTinta(TINTA_DI.acquisito) },
+  { key: "incassato", nome: "Incassato", colore: coloreTinta(TINTA_DI.incassato) },
 ] as const;
 
 export function AndamentoAnno({ mesi, conAcquisito, attesa, errore, onRiprova }: {
@@ -48,10 +49,12 @@ export function AndamentoAnno({ mesi, conAcquisito, attesa, errore, onRiprova }:
   return (
     <Pannello
       icona={TrendingUp}
+      tinta={TINTA_DI.acquisito}
       titolo={t("Andamento")}
       nota={t("12 mesi, IVA inclusa")}
-      azione={leggibile && (
-        <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+    >
+      {leggibile && (
+        <ul className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {serie.map((s) => (
             <li key={s.key} className="inline-flex items-center gap-1.5">
               <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: s.colore }} />
@@ -60,7 +63,6 @@ export function AndamentoAnno({ mesi, conAcquisito, attesa, errore, onRiprova }:
           ))}
         </ul>
       )}
-    >
       {attesa ? (
         <Skeleton className="h-[200px] w-full flex-1 rounded-lg" />
       ) : errore ? (
@@ -68,8 +70,9 @@ export function AndamentoAnno({ mesi, conAcquisito, attesa, errore, onRiprova }:
       ) : vuoto ? (
         <p className="flex min-h-[160px] flex-1 items-center justify-center text-sm text-muted-foreground">{t("Ancora nessun movimento negli ultimi 12 mesi")}</p>
       ) : (
-        <div className="h-[200px] min-h-0 flex-1">
-          <ResponsiveContainer width="100%" height="100%">
+        <div className="relative min-h-[200px] flex-1">
+          {/* Un posto suo: in una colonna che non si allunga il grafico si schiacciava a zero. */}
+          <div className="absolute inset-0"><ResponsiveContainer width="100%" height="100%">
             <AreaChart
               data={mesi as MeseAndamento[]}
               margin={{ top: 8, right: 6, left: 0, bottom: 0 }}
@@ -99,7 +102,7 @@ export function AndamentoAnno({ mesi, conAcquisito, attesa, errore, onRiprova }:
                 />
               ))}
             </AreaChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer></div>
           <table className="sr-only">
             <caption>{t("Andamento")}</caption>
             <thead><tr><th>{t("Mese")}</th>{serie.map((s) => <th key={s.key}>{t(s.nome)}</th>)}</tr></thead>

@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { format } from "date-fns";
 import { AlertTriangle, ChevronDown, Target } from "lucide-react";
-import { BarreConfronto, Pannello } from "@/components/dashboard/PezziCruscotti";
+import { BarreConfronto, DatoNonLetto, Pannello } from "@/components/dashboard/PezziCruscotti";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMarginData } from "@/hooks/useMarginData";
 import { useBreakEvenHistorical } from "@/hooks/useBreakEvenHistorical";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import { formatCurrency } from "@/lib/formatters";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { cn } from "@/lib/utils";
 
 /** Nome del mese (1-12) nella lingua di chi guarda. */
@@ -37,7 +38,7 @@ function Cifra({ nome, valore, tono }: { nome: string; valore: string; tono?: st
 export function PuntoDiPareggio() {
   const t = useT();
   const {
-    isLoading, avgMarginPercent, fixedCosts, salariesMonthly, totalFixedCostsMonthly,
+    isLoading, isError, avgMarginPercent, fixedCosts, personale, totalFixedCostsMonthly,
     breakEvenRevenue, breakEvenMonthOfYear, currentMonthlyRevenue, breakEvenDelta, statoPareggio,
   } = useMarginData();
 
@@ -56,9 +57,16 @@ export function PuntoDiPareggio() {
   const coperturaPct = breakEvenRevenue > 0 ? Math.round((currentMonthlyRevenue / breakEvenRevenue) * 100) : 0;
 
   if (isLoading) return <Skeleton className="h-52 rounded-xl" />;
+  if (isError) {
+    return (
+      <Pannello icona={Target} tinta={TINTA_DI.soldi} titolo={t("Punto di pareggio")}>
+        <DatoNonLetto testo={t("Questo riquadro non è stato letto: non vuol dire che sia a zero.")} />
+      </Pannello>
+    );
+  }
   if (statoPareggio === "dati_mancanti") {
     return (
-      <Pannello icona={Target} titolo={t("Punto di pareggio")}>
+      <Pannello icona={Target} tinta={TINTA_DI.soldi} titolo={t("Punto di pareggio")}>
         <div className="flex flex-1 flex-col items-center justify-center gap-1 py-6 text-center text-sm text-muted-foreground" data-stato-pareggio={statoPareggio}>
           <p>{t("Dati insufficienti.")}</p>
           <p className="max-w-md">{t("Servono le commesse con i loro costi e i costi fissi dell'azienda.")}</p>
@@ -68,7 +76,7 @@ export function PuntoDiPareggio() {
   }
 
   return (
-    <Pannello icona={Target} titolo={t("Punto di pareggio")} nota={t("al mese, IVA esclusa")}>
+    <Pannello icona={Target} tinta={TINTA_DI.soldi} titolo={t("Punto di pareggio")} nota={t("al mese, IVA esclusa")}>
       <div className="space-y-2.5" data-stato-pareggio={statoPareggio}>
         {margineNonPositivo ? (
           <>
@@ -95,8 +103,8 @@ export function PuntoDiPareggio() {
                 <span>{t("Costi fissi coperti al {pct}%", { pct: coperturaPct })}</span>
                 <span className={cn("font-semibold", isAboveBreakEven ? VERDE : ROSSO)}>
                   {isAboveBreakEven
-                    ? t("+{importo} sopra il punto di pareggio", { importo: formatCurrency(breakEvenDelta) })
-                    : t("{importo} sotto il punto di pareggio", { importo: formatCurrency(Math.abs(breakEvenDelta)) })}
+                    ? t("+{importo} sopra il punto di pareggio", { importo: formatEuroRiquadro(breakEvenDelta) })
+                    : t("{importo} sotto il punto di pareggio", { importo: formatEuroRiquadro(Math.abs(breakEvenDelta)) })}
                 </span>
               </p>
             </div>
@@ -124,16 +132,26 @@ export function PuntoDiPareggio() {
             <div className="eic-motion-enter space-y-4 pb-1 pt-2 text-sm">
               <div>
                 <ul className="divide-y divide-border/60">
-                  {salariesMonthly > 0 && <RigaCosto nome={t("Stipendi dipendenti")} importo={salariesMonthly} />}
+                  {/* Il personale una volta sola (costiFissiPareggio, 21/12/2026): qui solo lo stipendio che le commesse non hanno già assorbito. */}
+                  {personale.lordo > 0 && <RigaCosto nome={t("Stipendi dipendenti")} importo={personale.residuo} />}
                   {fixedCosts.map((c) => <RigaCosto key={c.category} nome={c.category} importo={c.amount} />)}
                   <RigaCosto nome={t("Totale costi fissi")} importo={totalFixedCostsMonthly} forte />
                 </ul>
                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                   {calcolabile
-                    ? t("{fissi} di costi fissi ÷ {pct}% di margine = {pareggio} al mese. Il margine è quello delle commesse degli ultimi 24 mesi con i costi registrati; gli stipendi dei dipendenti, anche di chi posa, sono costi fissi.", {
+                    ? t("{fissi} di costi fissi ÷ {pct}% di margine = {pareggio} al mese. Il margine è quello delle commesse degli ultimi 24 mesi con i costi registrati.", {
                       fissi: formatCurrency(totalFixedCostsMonthly), pct: avgMarginPercent.toFixed(1), pareggio: formatCurrency(breakEvenRevenue),
                     })
                     : t("Margine delle commesse degli ultimi 24 mesi con i costi registrati, IVA esclusa.")}
+                </p>
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                  {t("Costi fissi")}: {t("gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.")}
+                  {personale.lordo > 0 && personale.quotaNelleCommesse > 0 && <>{" "}{t("{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.", {
+                    lordo: formatCurrency(personale.lordo), quota: formatCurrency(personale.quotaNelleCommesse),
+                  })}</>}
+                  {personale.lordo > 0 && personale.vociEscluse > 0 && <>{" "}{t("Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.", {
+                    importo: formatCurrency(personale.vociEscluse),
+                  })}</>}
                 </p>
               </div>
               {loadingHist ? (
@@ -156,7 +174,7 @@ export function PuntoDiPareggio() {
                           ? t("pareggio {importo}, a {mese}", { importo: formatEuroRiquadro(a.breakEven), mese: nomeMese(a.breakEvenMonthOfYear) })
                           : t("pareggio {importo}", { importo: formatEuroRiquadro(a.breakEven) })
                         : t("sotto il pareggio di {importo}", { importo: formatEuroRiquadro(a.breakEven) }),
-                    colore: a.breakEven === null ? "hsl(var(--chart-4))" : a.reachedBreakEven ? "hsl(var(--chart-1))" : "hsl(var(--chart-5))",
+                    colore: a.breakEven === null ? "hsl(var(--chart-4))" : a.reachedBreakEven ? "var(--tinta)" : "hsl(var(--chart-5))",
                   }))}
                 />
               )}

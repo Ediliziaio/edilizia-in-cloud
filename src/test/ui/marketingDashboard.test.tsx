@@ -41,7 +41,11 @@ vi.mock("@/contexts/AuthContext", () => ({
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => m.permessi }));
 vi.mock("@/hooks/useSubscriptionLimits", () => ({ useSubscriptionLimits: () => ({ isScopriPlan: m.scopri }) }));
 vi.mock("@/hooks/useMetaLeadNotifications", () => ({ useMetaLeadNotifications: (): void => undefined }));
-vi.mock("@/hooks/usePannelliSalvati", () => ({ useSceltaPannelli: (): null => null }));
+vi.mock("@/hooks/useBlocchiSalvati", async () => {
+  const { blocchiStandard } = await import("@/lib/cruscotto/blocchi");
+  const sempre = blocchiStandard("marketing");
+  return { useBlocchiSalvati: () => sempre };
+});
 vi.mock("@/hooks/useFeatureFlags", () => ({ useFeatureFlags: () => ({ isFeatureEnabled: () => false }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.telefono }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({
@@ -205,7 +209,7 @@ describe("i numeri", () => {
     await waitFor(() => expect(numero("Lead nuovi")).toHaveTextContent("14"));
     expect(numero("Lead nuovi")).toHaveAttribute("href", "/azienda/marketing/contatti?mese=2026-11-24..2026-12-23");
     expect(within(riquadro("Da dove arrivano i lead")).getByRole("link", { name: /Facebook/ })).toHaveAttribute("href", "/azienda/marketing/contatti?mese=2026-11-24..2026-12-23&source=Facebook");
-    expect(riquadro("Da dove arrivano i lead")).toHaveTextContent(/Facebook\s*9\s*1 contratto · 20 € a lead/);
+    expect(riquadro("Da dove arrivano i lead")).toHaveTextContent(/Facebook\s*1 contratto · 20 € a lead\s*9\s*64%/);
     expect(within(riquadro("Opportunità aperte per fase")).getAllByRole("listitem").map((r) => r.textContent)).toEqual(["Nuova312.000 €", "Trattativa250.000 €"]);
   });
 });

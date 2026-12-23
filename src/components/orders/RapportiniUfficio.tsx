@@ -127,12 +127,12 @@ export function NuoviRapportiniUfficio({ orderId }: { orderId: string }) {
   const [tipo, setTipo] = useState<TipoRapportinoUfficio | null>(null);
   return (
     <>
-      <Button size="sm" className="h-9" onClick={() => setTipo("lavori")}>
-        <Plus className="mr-1.5 h-4 w-4" />{t("Rapportino lavori")}
-      </Button>
       <Button size="sm" variant="outline" className="h-9" onClick={() => setTipo("trasporti")} disabled={!canViewCosts}
         title={canViewCosts ? undefined : t("Serve il permesso Costi o Acquisti")}>
         <Truck className="mr-1.5 h-4 w-4" />{t("Rapportino trasporti")}
+      </Button>
+      <Button size="sm" className="h-9" onClick={() => setTipo("lavori")}>
+        <Plus className="mr-1.5 h-4 w-4" />{t("Rapportino lavori")}
       </Button>
       <FinestraRapportiniUfficio key={tipo ?? "chiusa"} orderId={orderId} aperta={!!tipo} tipo={tipo ?? undefined}
         onApertaChange={(v) => { if (!v) setTipo(null); }} />
@@ -417,7 +417,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
           <CalendarRange className="mr-1.5 h-4 w-4" />{tr("Più giorni insieme")}
         </Button>
         <label className={cn("inline-flex h-8 cursor-pointer items-center rounded-md border px-3 text-sm hover:bg-slate-50", lettura?.stato === "legge" && "pointer-events-none opacity-60")}>
-          {lettura?.stato === "legge" ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1.5 h-4 w-4 text-violet-600" />}
+          {lettura?.stato === "legge" ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1.5 h-4 w-4 text-orange-800 dark:text-orange-300" />}
           {lettura?.stato === "legge" ? tr("Leggo i documenti…") : tr("Leggi da documenti")}
           <input type="file" multiple className="sr-only" aria-label={tr("Documenti da leggere")}
             accept="image/*,application/pdf,.pdf,.xlsx,.xlsm,.csv,.txt"
@@ -444,7 +444,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
         </div>
       )}
       {lettura?.stato === "letto" && (
-        <div role="status" className="space-y-1 rounded-lg border border-violet-200 bg-violet-50 p-3 text-sm text-violet-950">
+        <div role="status" className="space-y-1 rounded-lg border p-3 text-sm text-foreground">
           <p className="flex items-center gap-1.5 font-medium"><FileUp className="h-4 w-4" />
             {lettura.n ? tr(lettura.n === 1 ? "Letti {n} rapportino dai documenti: controllali prima di salvare." : "Letti {n} rapportini dai documenti: controllali prima di salvare.", { n: lettura.n }) : tr("Nei documenti non ho trovato rapportini da creare.")}
           </p>

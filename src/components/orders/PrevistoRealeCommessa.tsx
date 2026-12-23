@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { RigaConfronto } from "@/lib/planimetrie/previstoReale";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { TestataSezione } from "./SezioneCommessa";
 
 const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const gg = (n: number) => `${n.toLocaleString("it-IT")} gg`;
@@ -35,9 +36,9 @@ export function PrevistoRealeCommessa({ orderId, workStartDate, workEndDate }: {
   const quando = new Date(salvata.created_at).toLocaleDateString("it-IT");
   const TD = "px-2 py-1.5 text-right tabular-nums";
   return (
-    <section aria-label="Previsto e reale" id="section-previsto-reale" className="scroll-mt-24 space-y-3 rounded-xl border bg-card p-4">
+    <section aria-label="Previsto e reale" id="section-previsto-reale" className="scroll-mt-24 space-y-3 rounded-2xl border bg-card p-3 sm:px-4 sm:pb-4">
       <div>
-        <h3 className="flex items-center gap-2 text-sm font-semibold"><Scale className="h-4 w-4 text-primary" />Previsto e reale</h3>
+        <TestataSezione livello="h3" icona={<Scale />} titolo="Previsto e reale" />
         <p className="text-xs text-muted-foreground">
           Previsione dalla pianta{salvata.variante_nome ? ` (${salvata.variante_nome}` : " ("}{salvata.versione ? `, versione ${salvata.versione}` : ""}) salvata il {quando}, contro costi e giorni registrati sulla commessa.
           {!c.chiusa && " I lavori non risultano finiti: il reale è parziale e crescerà."}

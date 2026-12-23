@@ -50,12 +50,12 @@ describe("il pannello", () => {
 describe("il colore di un argomento", () => {
   it("pannello, numero e barre lo prendono dalla tinta, non da un colore scritto a mano", () => {
     nel(
-      <Pannello icona={Wallet} titolo="Lead" tinta="rosa">
+      <Pannello icona={Wallet} titolo="Lead" tinta="cielo">
         <NumeroChiave icona={Wallet} nome="Lead nuovi" valore="12" tinta="cielo" />
         <BarreConfronto righe={[{ id: "a", nome: "Sito", valore: 4, testo: "4" }, { id: "b", nome: "Fiera", valore: 2, testo: "2", tinta: "oro" }]} />
       </Pannello>,
     );
-    expect(screen.getByRole("region", { name: "Lead" })).toHaveAttribute("data-tinta", "rosa");
+    expect(screen.getByRole("region", { name: "Lead" })).toHaveAttribute("data-tinta", "cielo");
     expect(screen.getByText("Lead nuovi").closest(".riquadro-numero")).toHaveAttribute("data-tinta", "cielo");
     const barra = (nome: string) => screen.getByText(nome).closest("li")!.querySelector<HTMLElement>("[style]")!.style.background;
     expect(barra("Sito")).toContain("var(--tinta");

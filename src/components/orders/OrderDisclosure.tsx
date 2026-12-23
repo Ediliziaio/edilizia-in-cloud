@@ -29,13 +29,13 @@ export function OrderDisclosure({
     <details
       id={id}
       onToggle={(e) => { if (e.currentTarget.open) setMontato(true); }}
-      className="group/order-disclosure rounded-xl border border-slate-300 bg-white scroll-mt-24"
+      className="group/order-disclosure rounded-2xl border bg-card scroll-mt-24"
     >
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3 py-2 text-blue-950 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 md:min-h-14 md:gap-3 md:px-4 md:py-3 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-3 py-2 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 md:min-h-12 md:gap-3 md:px-4 [&::-webkit-details-marker]:hidden">
         <span>
-          <span className="block text-sm font-semibold">{title}</span>
+          <span className="block text-[15px] font-bold leading-6">{title}</span>
           {description && (
-            <span className="mt-1 hidden text-xs text-slate-600 md:block">
+            <span className="hidden text-xs text-muted-foreground md:block">
               {description}
             </span>
           )}
@@ -51,7 +51,7 @@ export function OrderDisclosure({
           />
         </span>
       </summary>
-      <div className="space-y-4 border-t border-slate-200 p-3 sm:p-4">
+      <div className="space-y-4 border-t p-3 sm:p-4">
         {montato ? children : null}
       </div>
     </details>

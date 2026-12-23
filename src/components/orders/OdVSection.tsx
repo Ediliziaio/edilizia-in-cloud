@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { RiquadroCommessa, StatoPill, TabellaCommessa, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
 import { FiltriPillola, NumeriCosti } from "./VisteCosti";
+import { CercaSezione } from "./SezioneCommessa";
+import { EmptyRow } from "./EmptyRow";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronDown, Copy, ExternalLink, FileInput, GitBranch, Loader2, MoreHorizontal, Plus, ScanText, Send, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
@@ -42,6 +44,8 @@ interface OdVSectionProps {
   bozzaIniziale?: { id: string; bozza: VariationDraft };
   /** Chiamata alla chiusura del lavoro extra aperto con `bozzaIniziale`. */
   onBozzaChiusa?: () => void;
+  /** È il riquadro principale della sotto-scheda. */
+  vista?: boolean;
 }
 
 const STATUS_CONFIG: Record<string, { label: string; tono: TonoStato }> = {
@@ -61,7 +65,7 @@ function linkAttivo(odv: WorkflowVariation): boolean {
   return odv.status === "in_attesa" && !!odv.firma_token && !odv.link_revoked_at && scadenza > Date.now();
 }
 
-export function OdVSection({ onArea, onFase, orderId, companyId, context: contestoCommessa = {}, onOpenDocuments, importa, bozzaIniziale, onBozzaChiusa }: OdVSectionProps) {
+export function OdVSection({ onArea, onFase, orderId, companyId, context: contestoCommessa = {}, onOpenDocuments, importa, bozzaIniziale, onBozzaChiusa, vista }: OdVSectionProps) {
   const t = useT();
   // Senza i dati dell'impresa il riquadro nel PDF restava col solo nome.
   const anagrafica = useCompanyAnagraficaForTemplate();
@@ -185,7 +189,7 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
       // La data sta nella pillola: scritta sotto ripeteva «Approvata» e alzava la riga.
       const chiusa = quando && (odv.status === "approvato" || odv.status === "rifiutato");
       return <div><StatoPill tono={cfg.tono}>{chiusa ? `${t(cfg.label)} ${quando}` : t(cfg.label)}</StatoPill>
-        {odv.status === "in_attesa" && odv.firma_token && !linkAttivo(odv) && <p className="mt-0.5 text-xs text-amber-700">{odv.link_revoked_at ? t("Link revocato") : t("Link scaduto o non valido")}</p>}
+        {odv.status === "in_attesa" && odv.firma_token && !linkAttivo(odv) && <p className="mt-0.5 text-xs text-orange-800 dark:text-orange-300">{odv.link_revoked_at ? t("Link revocato") : t("Link scaduto o non valido")}</p>}
         {quando && !chiusa && <p className="mt-0.5 text-xs text-muted-foreground">{t("Elaborato")} {quando}</p>}</div>;
     } },
     // Che fine ha fatto in cantiere: prima stava ammucchiato sotto lo stato (22/12/2026).
@@ -242,7 +246,7 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
 
   return (
     <div className="commessa-cost-workspace commessa-varianti">
-      <RiquadroCommessa icona={<GitBranch className="h-4 w-4 shrink-0 text-primary" aria-hidden />} titolo={t("Registro varianti")} conteggio={odvList.length}
+      <RiquadroCommessa vista={vista} icona={<GitBranch aria-hidden />} titolo={t("Registro varianti")} conteggio={odvList.length}
         azioni={permissions.canEditOrders ? <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -276,10 +280,9 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
             <Skeleton className="h-10 w-full" />
           </div>
         ) : odvList.length === 0 ? (
-          <div className="rounded-lg border border-dashed px-4 py-5 text-center">
-            <p className="text-sm font-medium">{t("Nessuna variante registrata.")}</p>
-            <p className="mx-auto mt-1 max-w-xl text-xs text-muted-foreground">{t("Un lavoro in più, uno in meno o un cambio di materiale: scrivi cosa cambia e quanto costa, il cliente firma e l'importo entra nel contratto.")}</p>
-          </div>
+          <EmptyRow icon={GitBranch}>
+            {t("Nessuna variante registrata.")}<span className="max-sm:hidden"> {t("Un lavoro in più, uno in meno o un cambio di materiale: scrivi cosa cambia e quanto costa, il cliente firma e l'importo entra nel contratto.")}</span>
+          </EmptyRow>
         ) : (
           <div className="min-w-0">
             {fasiDaVarianti.isError && <p role="alert" className="mb-2 text-sm">{t("Avanzamento delle fasi non disponibile.")} <Button size="sm" variant="outline" onClick={()=>void fasiDaVarianti.refetch()}>{t("Riprova")}</Button></p>}
@@ -288,9 +291,9 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
                 <FiltriPillola etichetta={t("Filtra le varianti per stato")} attivo={filtro} onScegli={(k) => setFiltro(k ?? "tutti")}
                   voci={stati.map(([id, nome]) => ({ chiave: id, etichetta: t(nome), sempre: id === "tutti", avviso: id === "in_attesa",
                     valore: (odvList as WorkflowVariation[]).filter(o => corrisponde(o, id)).length }))} />
-                <input type="search" className="commessa-cerca sm:ml-auto" aria-label={t("Cerca varianti")} placeholder={t("Numero, titolo, fase o richiedente")} value={cerca} onChange={e=>setCerca(e.target.value)}/>
+                <CercaSezione valore={cerca} onCambia={setCerca} etichetta={t("Cerca varianti")} suggerimento={t("Numero, titolo, fase o richiedente")} />
               </>}
-              vuoto={<p className="py-4 text-sm">{t("Nessuna corrispondenza.")} <Button variant="link" onClick={()=>{setCerca("");setFiltro("tutti");}}>{t("Azzera filtri")}</Button></p>} />
+              vuoto={<EmptyRow action={<Button variant="link" size="sm" onClick={()=>{setCerca("");setFiltro("tutti");}}>{t("Azzera filtri")}</Button>}>{t("Nessuna corrispondenza.")}</EmptyRow>} />
           </div>
         )}
       </RiquadroCommessa>

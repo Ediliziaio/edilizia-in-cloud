@@ -101,7 +101,7 @@ export function QuadroPagamentiCommessa({ orderId, mostraIncassi, mostraUscite, 
   if (vistaUnificata) {
     if (!mostraIncassi && !documenti) return senzaAccessoCliente;
     if (data.crediti_misura) return <div className="space-y-3"><p role="note" className="rounded-lg border bg-muted/20 p-3 text-sm text-muted-foreground">{t("Commessa a misura: i crediti derivano dai documenti emessi. Rapportini e SAL in bozza restano da rendicontare.")}</p>{documenti}</div>;
-    if (data.incassi_unita) return <div className="space-y-3"><Card><CardHeader><CardTitle className="text-base">{t("Versamenti dell’unità")}</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm text-muted-foreground">{t("Caparra, acconti e saldo si registrano in Unità e vendite. Le permute coprono il prezzo senza generare entrate.")}</p><dl className="grid grid-cols-2 gap-3 text-sm"><div><dt className="text-muted-foreground">{t("Incassato dai versamenti")}</dt><dd className="font-semibold tabular-nums">{formatCurrency(totali.incassato)}</dd></div><div><dt className="text-muted-foreground">{t("Da incassare sull’unità")}</dt><dd className="font-semibold tabular-nums">{formatCurrency(totali.daIncassare)}</dd></div></dl>{data.incassi_unita.da_collegare>0 && <p className="text-sm text-amber-800">{t("{n} incassi storici da collegare alla prima nota.", { n: data.incassi_unita.da_collegare })}</p>}{data.incassi_unita.generale_id && <Link className="text-sm font-medium text-primary underline" to={`/azienda/ordini/${data.incassi_unita.generale_id}?scheda=unita`}>{t("Apri Unità e vendite")}</Link>}</CardContent></Card>{documenti}</div>;
+    if (data.incassi_unita) return <div className="space-y-3"><Card><CardHeader><CardTitle className="text-base">{t("Versamenti dell’unità")}</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm text-muted-foreground">{t("Caparra, acconti e saldo si registrano in Unità e vendite. Le permute coprono il prezzo senza generare entrate.")}</p><dl className="grid grid-cols-2 gap-3 text-sm"><div><dt className="text-muted-foreground">{t("Incassato dai versamenti")}</dt><dd className="font-semibold tabular-nums">{formatCurrency(totali.incassato)}</dd></div><div><dt className="text-muted-foreground">{t("Da incassare sull’unità")}</dt><dd className="font-semibold tabular-nums">{formatCurrency(totali.daIncassare)}</dd></div></dl>{data.incassi_unita.da_collegare>0 && <p className="text-sm text-orange-800 dark:text-orange-300">{t("{n} incassi storici da collegare alla prima nota.", { n: data.incassi_unita.da_collegare })}</p>}{data.incassi_unita.generale_id && <Link className="text-sm font-medium text-primary underline" to={`/azienda/ordini/${data.incassi_unita.generale_id}?scheda=unita`}>{t("Apri Unità e vendite")}</Link>}</CardContent></Card>{documenti}</div>;
     return <>{contenutoIncassi ?? documenti}</>;
   }
 
@@ -116,7 +116,7 @@ export function QuadroPagamentiCommessa({ orderId, mostraIncassi, mostraUscite, 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {mostraIncassi && <>
           <Kpi icona={<ArrowDownLeft className="h-4 w-4 text-green-700" />} titolo={t("Incassato")} valore={totali.incassato} tono="verde" />
-          <Kpi icona={<ArrowDownLeft className="h-4 w-4 text-amber-700" />} titolo={t("Da incassare")} valore={totali.daIncassare} tono={totali.incassoScaduto > 0 ? "rosso" : totali.daIncassare > 0 ? "ambra" : undefined}
+          <Kpi icona={<ArrowDownLeft className="h-4 w-4 text-orange-800 dark:text-orange-300" />} titolo={t("Da incassare")} valore={totali.daIncassare} tono={totali.incassoScaduto > 0 ? "rosso" : totali.daIncassare > 0 ? "ambra" : undefined}
             nota={totali.incassoScaduto > 0 ? t("{importo} scaduti", { importo: formatCurrency(totali.incassoScaduto) }) : rateAperte[0]?.expected_date ? t("prossima il {data}", { data: dataIt(rateAperte[0].expected_date) }) : undefined} />
         </>}
         {mostraUscite && <KpiUscite totali={totali} />}
@@ -132,7 +132,7 @@ export function QuadroPagamentiCommessa({ orderId, mostraIncassi, mostraUscite, 
       {/* ── Incassi dal cliente: le rate ── */}
       {mostraIncassi && data.crediti_misura ? <Card><CardHeader><CardTitle className="text-base">{t("Crediti da documenti emessi")}</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm text-muted-foreground">{t("L’importo della commessa a misura è una stima. Rapportini e SAL in bozza restano da rendicontare; diventano crediti solo con il documento emesso.")}</p>
         {data.crediti_misura.documenti.length ? <ul className="divide-y">{data.crediti_misura.documenti.map(d=><li key={d.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><Link className="font-medium text-primary underline" to={d.nativo?`/azienda/documenti/${d.id}/dettaglio`:'/azienda/documenti/emesse-importate'}>{d.numero}</Link><span>{t("Emesso {emesso} · Incassato {incassato} · Residuo {residuo}", { emesso: formatCurrency(d.totale), incassato: formatCurrency(d.incassato), residuo: formatCurrency(d.residuo) })}{d.scadenza?` · ${dataIt(d.scadenza)}`:''}</span></li>)}</ul> : <p className="rounded-md bg-blue-50 p-3 text-sm text-blue-900">{t("Nessun credito emesso. Prosegui dal rendiconto delle lavorazioni.")}</p>}
-      </CardContent></Card> : mostraIncassi && data.incassi_unita ? <Card><CardHeader><CardTitle className="text-base">{t("Incassi dell’unità collegati alla prima nota")}</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm text-muted-foreground">{t("Caparra, acconti e saldo si registrano in Unità e vendite. Questa vista legge la stessa cassa effettiva; le permute coprono il prezzo senza generare entrate.")}</p>{data.incassi_unita.da_collegare>0 && <p className="text-sm text-amber-800">{t("{n} incassi storici ancora da collegare esplicitamente alla prima nota.", { n: data.incassi_unita.da_collegare })}</p>}{data.incassi_unita.generale_id && <Link className="text-sm font-medium text-primary underline" to={`/azienda/ordini/${data.incassi_unita.generale_id}?scheda=unita`}>{t("Apri Unità e vendite della commessa generale")}</Link>}</CardContent></Card> : contenutoIncassi}
+      </CardContent></Card> : mostraIncassi && data.incassi_unita ? <Card><CardHeader><CardTitle className="text-base">{t("Incassi dell’unità collegati alla prima nota")}</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm text-muted-foreground">{t("Caparra, acconti e saldo si registrano in Unità e vendite. Questa vista legge la stessa cassa effettiva; le permute coprono il prezzo senza generare entrate.")}</p>{data.incassi_unita.da_collegare>0 && <p className="text-sm text-orange-800 dark:text-orange-300">{t("{n} incassi storici ancora da collegare esplicitamente alla prima nota.", { n: data.incassi_unita.da_collegare })}</p>}{data.incassi_unita.generale_id && <Link className="text-sm font-medium text-primary underline" to={`/azienda/ordini/${data.incassi_unita.generale_id}?scheda=unita`}>{t("Apri Unità e vendite della commessa generale")}</Link>}</CardContent></Card> : contenutoIncassi}
 
       {/* ── SAL al cliente ── */}
       {mostraIncassi && data.sal_cliente.length > 0 && <SalCliente sal={data.sal_cliente} />}
@@ -259,7 +259,7 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
     { chiave: "aperte", etichetta: t("Da pagare"), valore: aperte, sempre: true },
     { chiave: "scadute", etichetta: t("Scaduti"), valore: scaduteUscite, avviso: true },
     ...categorie.map((c) => ({ chiave: c.value, etichetta: t(c.label), valore: c.residuo > 0 ? formatCurrency(c.residuo) : c.voci })),
-    { chiave: "tutte", etichetta: t("Tutti ({n})", { n: uscite.length }), sempre: true },
+    { chiave: "tutte", etichetta: t("Tutti"), valore: uscite.length, sempre: true },
   ];
   const colonne: ColonnaTabella<Uscita>[] = [
     { titolo: t("Data fattura"), chiave: "data_fattura", valore: dataFattura, cella: (u) => <span className="whitespace-nowrap">{dataFattura(u) ? dataIt(dataFattura(u)!) : "—"}</span> },
@@ -308,7 +308,7 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
           onClose={() => setCostoInModifica(null)}
           onSalvato={() => { refreshFinancialQueries(queryClient); void refetch(); }} />
       )}
-      <RiquadroCommessa
+      <RiquadroCommessa vista
         icona={<Receipt className="h-5 w-5 text-primary" aria-hidden="true" />}
         descrizione={t("Importi pagati e residui, con scadenze e movimenti riconciliati.")}
         titolo={t("Pagamenti della commessa")} conteggio={uscite.length}
@@ -329,9 +329,9 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
           ) : (
             <TabellaCommessa nome="pagamenti" ordinamentoIniziale={{ chiave: "data_fattura", crescente: false }} etichetta={t("Pagamenti della commessa")} righe={righe} chiave={(u) => u.chiave}
               barra={<>
+                <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore") })} />
                 <FiltriPillola etichetta={t("Filtra i pagamenti")} attivo={filtro} voci={pillole}
                   onScegli={(c) => setFiltro((c ?? "aperte") as FiltroUscite)} />
-                <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore") })} />
               </>}
               vuoto={!righe.length && ricerca.trim() ? (
                 <div role="status" className="commessa-empty text-sm text-muted-foreground">
@@ -348,7 +348,7 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
               <span className="mr-1 font-medium text-foreground">{t("Per conto di costo")}</span>
               {perConto.map((c) => (
                 <button key={c.conto} type="button" aria-pressed={contoAttivo === c.conto} onClick={() => setConto(contoAttivo === c.conto ? null : c.conto)}
-                  className={`rounded px-1.5 py-0.5 hover:bg-slate-100 ${contoAttivo === c.conto ? "bg-slate-200 text-foreground" : ""} ${c.conto === SENZA_CONTO ? "text-amber-800" : ""}`}>
+                  className={`rounded px-1.5 py-0.5 hover:bg-slate-100 ${contoAttivo === c.conto ? "bg-slate-200 text-foreground" : ""} ${c.conto === SENZA_CONTO ? "text-orange-800 dark:text-orange-300" : ""}`}>
                   {nome(c.conto)} <span className="tabular-nums text-foreground">{formatCurrency(c.importo)}</span>
                 </button>
               ))}
@@ -434,7 +434,7 @@ function CellaScadenza({ u, oggi }: { u: Uscita; oggi: string }) {
 function ErroreLettura({ onRiprova }: { onRiprova: () => void }) {
   const t = useT();
   return (
-    <p role="alert" className="rounded-lg border border-amber-300 bg-white p-4 text-sm">
+    <p role="alert" className="rounded-lg border border-orange-200 dark:border-orange-900 bg-white p-4 text-sm">
       {t("Non riesco a leggere incassi e pagamenti della commessa.")} <button type="button" className="underline" onClick={onRiprova}>{t("Riprova")}</button>
     </p>
   );
@@ -444,7 +444,7 @@ function KpiUscite({ totali }: { totali: ReturnType<typeof totaliQuadro> }) {
   const t = useT();
   return <>
     <Kpi icona={<ArrowUpRight className="h-4 w-4 text-slate-700" />} titolo={t("Pagato")} valore={totali.pagato} />
-    <Kpi icona={<ArrowUpRight className="h-4 w-4 text-amber-700" />} titolo={t("Da pagare")} valore={totali.daPagare} tono={totali.pagamentoScaduto > 0 ? "rosso" : "ambra"}
+    <Kpi icona={<ArrowUpRight className="h-4 w-4 text-orange-800 dark:text-orange-300" />} titolo={t("Da pagare")} valore={totali.daPagare} tono={totali.pagamentoScaduto > 0 ? "rosso" : "ambra"}
       nota={[totali.pagamentoScaduto > 0 ? t("{importo} scaduti", { importo: formatCurrency(totali.pagamentoScaduto) }) : null,
         totali.impegnato > 0 ? t("+ {importo} ordinati senza fattura", { importo: formatCurrency(totali.impegnato) }) : null].filter(Boolean).join(" · ") || undefined} />
   </>;
@@ -466,7 +466,7 @@ function SalCliente({ sal }: { sal: ReturnType<typeof normalizzaQuadro>["sal_cli
               <span className="font-semibold">SAL {s.numero_sal}</span> · {dataIt(s.data_emissione)} · {s.importo_sal_ivato != null
                 ? <>{formatCurrency(s.importo_sal_ivato)} <span className="text-xs text-muted-foreground">{t("IVA inclusa ({imponibile} + IVA {pct}%)", { imponibile: formatCurrency(s.importo_sal ?? 0), pct: Number(s.iva_pct ?? 0).toLocaleString(intlCampo()) })}</span></>
                 : formatCurrency(Number(s.importo_totale ?? 0))}
-              <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${s.incassato ? "bg-green-50 text-green-800" : s.rata ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}>
+              <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${s.incassato ? "bg-green-50 text-green-800" : s.rata ? "bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300" : "bg-slate-100 text-slate-700"}`}>
                 {s.incassato ? t("incassato") : s.rata ? t("da incassare con «{rata}»", { rata: s.rata }) : s.stato === "approvato" ? t("approvato, senza rata") : s.stato ?? t("bozza")}
               </span>
             </li>
@@ -478,7 +478,7 @@ function SalCliente({ sal }: { sal: ReturnType<typeof normalizzaQuadro>["sal_cli
 }
 
 function Kpi({ icona, titolo, valore, nota, tono }: { icona: ReactNode; titolo: string; valore: number; nota?: string; tono?: "verde" | "ambra" | "rosso" }) {
-  const colore = tono === "verde" ? "text-green-700" : tono === "rosso" ? "text-red-700" : tono === "ambra" ? "text-amber-700" : "text-slate-900";
+  const colore = tono === "verde" ? "text-green-700" : tono === "rosso" ? "text-red-700" : tono === "ambra" ? "text-orange-800 dark:text-orange-300" : "text-slate-900";
   return (
     <div className="rounded-lg border bg-white p-3">
       <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{icona}{titolo}</p>

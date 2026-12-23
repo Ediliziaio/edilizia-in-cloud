@@ -10,6 +10,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { CercaSezione } from "./SezioneCommessa";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Label } from "@/components/ui/label";
@@ -19,7 +20,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger,
 } from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { Plus, FileBarChart2, Loader2, Download, Trash2, Wand2, Banknote, Check, CircleHelp, Clock, ListChecks, Receipt, X, Mail, Pencil, PenLine } from "lucide-react";
+import { Plus, FileBarChart2, Loader2, Download, Trash2, Wand2, Banknote, Check, CircleHelp, Clock, ListChecks, Receipt, Mail, Pencil, PenLine } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { downloadQuotePdf } from "@/lib/preventivi/quotePdfDownload";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
@@ -757,7 +758,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
 
   return (
     <div className="commessa-cost-workspace commessa-sal">
-      <RiquadroCommessa icona={<FileBarChart2 className="h-4 w-4 shrink-0" aria-hidden="true" />} titolo={tr("SAL al cliente")} conteggio={salList.length}
+      <RiquadroCommessa vista icona={<FileBarChart2 />} titolo={tr("SAL al cliente")} conteggio={salList.length}
         azioni={<>
           {/* La spiegazione serve la prima volta: sta dietro un pulsante, non in mezzo alla pagina. */}
           <Dialog>
@@ -868,7 +869,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
                         className={
                           scaduta
                             ? "inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:bg-red-900/50 dark:text-red-300"
-                            : "inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+                            : "inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-800 dark:bg-orange-950/60 dark:text-orange-300"
                         }
                       >
                         <Clock className="h-3 w-3" aria-hidden="true" />
@@ -914,10 +915,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
         <>
           {(salList.length > 1 || !!salSearch || salStatus !== "tutti") && (
             <div className="commessa-barra">
-              <div className="sal-cerca">
-                <input type="text" className="commessa-cerca" aria-label={tr("Cerca verbale SAL")} value={salSearch} onChange={e => setSalSearch(e.target.value)} placeholder={tr("Cerca numero, data, rata o lavorazione…")} />
-                {salSearch && <button type="button" aria-label={tr("Cancella ricerca SAL")} onClick={() => setSalSearch("")}><X className="h-3.5 w-3.5" aria-hidden="true" /></button>}
-              </div>
+              <CercaSezione valore={salSearch} onCambia={setSalSearch} etichetta={tr("Cerca verbale SAL")} suggerimento={tr("Cerca numero, data, rata o lavorazione…")} svuota={tr("Cancella ricerca SAL")} />
               <OfficeSelect label={tr("Stato dei verbali SAL")} value={salStatus} onValueChange={setSalStatus} className="sal-stato-filtro" options={[
                 { value: "tutti", label: tr("Tutti gli stati ({n})", { n: salList.length }) },
                 ...Object.entries(STATO_LABELS).map(([value, label]) => ({ value, label: `${tr(label)} (${salList.filter(s => s.stato === value).length})` })),
@@ -1100,7 +1098,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
           <div ref={corpoModulo} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4 pt-3">
           <fieldset hidden={review} className="space-y-4 min-w-0" disabled={review || createSalMutation.isPending || !puoFareSal}>
 
-            {Math.round(totalDialogImporto * 100) > Math.round(orderTotalAmount * 100) && orderTotalAmount > 0 && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">{tr("Le voci riconoscono {differenza} in più rispetto al contratto netto di {contratto}. Verifica gli importi delle fasi e le eventuali varianti prima di emettere il SAL.", { differenza: formatCurrency(totalDialogImporto - orderTotalAmount), contratto: formatCurrency(orderTotalAmount) })}</p>}
+            {Math.round(totalDialogImporto * 100) > Math.round(orderTotalAmount * 100) && orderTotalAmount > 0 && <p role="alert" className="rounded-lg border p-3 text-sm text-orange-800 dark:text-orange-300">{tr("Le voci riconoscono {differenza} in più rispetto al contratto netto di {contratto}. Verifica gli importi delle fasi e le eventuali varianti prima di emettere il SAL.", { differenza: formatCurrency(totalDialogImporto - orderTotalAmount), contratto: formatCurrency(orderTotalAmount) })}</p>}
 
             {orderTotalAmount > 0 && contrattualeVoci < orderTotalAmount - .01 && <p className="sal-contract-gap" role="note">{tr("{importo} del contratto netto ancora da ripartire nelle lavorazioni. Verifica gli importi prima dell’emissione.", { importo: formatCurrency(orderTotalAmount - contrattualeVoci) })}</p>}
             {/* Le voci valgono più del contratto ma i lavori riconosciuti ancora no: prima lo si scopriva solo al salvataggio. */}
@@ -1209,7 +1207,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
                 <input type="checkbox" checked={conCertificato} onChange={(e) => {draftRevision.current++;setConCertificato(e.target.checked);}} />
                 {tr("Certificato di pagamento")}
               </label>
-              {!conCertificato && anticipazione > 0 && <p className="text-xs text-amber-700">{tr("C'è un acconto di {importo} senza IVA già fatturato o incassato: senza certificato questo SAL lo fattura una seconda volta.", { importo: formatCurrency(anticipazione) })}</p>}
+              {!conCertificato && anticipazione > 0 && <p className="text-xs text-orange-800 dark:text-orange-300">{tr("C'è un acconto di {importo} senza IVA già fatturato o incassato: senza certificato questo SAL lo fattura una seconda volta.", { importo: formatCurrency(anticipazione) })}</p>}
               {conCertificato && (
                 <>
                   <div className="sal-certificate-layout"><div className="space-y-3">
@@ -1295,7 +1293,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
             </div>
             {/* Prima di tutto quello che tiene spenti i pulsanti: in fondo alla tabella non lo si vedeva. */}
             {vociInDiscesa.length > 0 && (
-              <div role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+              <div role="alert" className="space-y-2 rounded-lg border p-3 text-sm text-orange-800 dark:text-orange-300">
                 <p className="font-medium">{tr("Queste voci scendono sotto il SAL n. {numero}:", { numero: precedentiVoci.numero ?? "" })}</p>
                 <ul className="list-disc pl-5 text-xs">
                   {vociInDiscesa.map((d, i) => <li key={i}>{tr("{voce}: dal {prima}% al {dopo}%", { voce: d.descrizione, prima: virgola(d.precedente), dopo: virgola(d.attuale) })}</li>)}

@@ -61,7 +61,7 @@ describe('Una sola vista per rate, fatture e incassi',()=>{
  });
  it('ricerca rata e fattura nello stesso elenco e conserva i totali quando filtra',()=>{
   show({documents:[invoice(),invoice({id:'ann',numero:'ANN-1',stato:'annullata',importo_pagato:0})]});
-  fireEvent.change(screen.getByRole('textbox',{name:'Cerca rata o fattura'}),{target:{value:'Acconto'}});
+  fireEvent.change(screen.getByRole('searchbox',{name:'Cerca rata o fattura'}),{target:{value:'Acconto'}});
   expect(screen.getByRole('link',{name:'Fattura FT-1'})).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Cancella ricerca incassi'}));
   fireEvent.click(screen.getByRole('button',{name:/^Annullate e stornate/}));

@@ -9,8 +9,9 @@
  */
 import { Link, Navigate } from "react-router-dom";
 import { format, parseISO } from "date-fns";
-import { CalendarDays, Clock, HardHat, LayoutGrid, ListChecks, Truck } from "lucide-react";
-import { PannelliCruscotto } from "@/components/dashboard/PannelliCruscotto";
+import { CalendarDays, ClipboardCheck, Clock, HardHat, Headset, ListChecks, PackageX, Truck } from "lucide-react";
+import { alPosto, type PropsArea } from "@/components/dashboard/areaPronta";
+import { PaginaCruscotto } from "@/components/dashboard/PaginaCruscotto";
 import { AvvisoDati, DaGuardare, DatoNonLetto, NumeroChiave, Pannello } from "@/components/dashboard/PezziCruscotti";
 import { SenzaAzienda } from "@/components/dashboard/SenzaAzienda";
 import { OnboardingChecklist } from "@/components/onboarding/OnboardingChecklist";
@@ -25,15 +26,23 @@ import { useRegiaOperativa } from "@/hooks/useRegiaOperativa";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { COMPANY_APP_HOME } from "@/lib/auth/appHome";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { oggiRoma } from "@/lib/opportunitaAgenda";
 import { daFareAdesso } from "@/lib/regia/daFareAdesso";
 import { fonteDisponibile, type FonteRegia } from "@/lib/regia/sourceStatus";
 
 export default function CompanyDashboard() {
+  return <AreaOperativo>{(area) => <PaginaCruscotto scheda="operativo" area={area} />}</AreaOperativo>;
+}
+
+export function AreaOperativo(props: PropsArea) {
   const { isModuleEnabled, currentPlan, isLoading: planLoading } = useSubscriptionLimits({ includeUsageCounts: false });
+  const { effectiveCompany } = useAuth();
   const soloMarketing = !planLoading && !!currentPlan && !isModuleEnabled("orders");
-  if (soloMarketing) return <Navigate to={COMPANY_APP_HOME} replace />;
-  return <RegiaOperativa />;
+  // Chi ha solo il marketing non ha cantieri: la sua casa è un'altra.
+  if (soloMarketing) return <>{props.children(alPosto(props.incorporata ? null : <Navigate to={COMPANY_APP_HOME} replace />))}</>;
+  if (!effectiveCompany?.id) return <>{props.children(alPosto(<SenzaAzienda />))}</>;
+  return <RegiaOperativa {...props} />;
 }
 
 /** Quello che si rilegge con «Riprova», col nome che vede chi usa la pagina. */
@@ -47,7 +56,7 @@ const LETTURE = [
 ] as const;
 const DA_FARE = ["approvazioni", "merce", "commesse", "documenti", "ticket"] as const;
 
-function RegiaOperativa() {
+function RegiaOperativa({ incorporata, children }: PropsArea) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
@@ -62,8 +71,6 @@ function RegiaOperativa() {
   // le azioni dirette scrivono su commesse e ordini fornitore: stesso permesso dell'elenco commesse
   const puoModificare = (permessi.isAdmin || permessi.canEditOrders) && !permessi.solaLettura && !permessi.isLoading && !permessi.loadError;
 
-  if (!effectiveCompany?.id) return <SenzaAzienda />;
-
   const riprova = (nomi: ReadonlyArray<keyof typeof fonti>) => () => { for (const nome of nomi) void r.aggiornaFonte(nome); };
   const rotta = (nome: (typeof LETTURE)[number]["id"]) => fonti[nome].status === "error"
     || (nome === "agenda" && Object.values(fontiAgenda).some((f) => f.status === "error"))
@@ -75,10 +82,13 @@ function RegiaOperativa() {
 
   const settimana = t("prossimi 7 giorni");
   const numeri = [
-    { icona: HardHat, nome: t("Lavori in programma"), valore: r.numeri.lavori, fonte: fontiAgenda.lavoro, nota: settimana, to: "/azienda/calendario" },
-    { icona: Truck, nome: t("Consegne in arrivo"), valore: r.numeri.merce, fonte: fontiAgenda.merce, nota: settimana, to: "/azienda/ordini-acquisto" },
-    { icona: CalendarDays, nome: t("Appuntamenti"), valore: r.numeri.appuntamenti, fonte: fontiAgenda.appuntamento, nota: settimana, to: "/azienda/calendario" },
-    { icona: Clock, nome: t("Cantieri in ritardo"), valore: r.cantieriInRitardo, fonte: fonti.commesse, nota: t("oltre la fine lavori"), to: "/azienda/ordini", male: true },
+    { id: "lavori", icona: HardHat, tinta: TINTA_DI.lavori, nome: t("Lavori in programma"), valore: r.numeri.lavori, fonte: fontiAgenda.lavoro, nota: settimana, to: "/azienda/calendario" },
+    { id: "consegne", icona: Truck, tinta: TINTA_DI.consegne, nome: t("Consegne in arrivo"), valore: r.numeri.merce, fonte: fontiAgenda.merce, nota: settimana, to: "/azienda/ordini-acquisto" },
+    { id: "appuntamenti", icona: CalendarDays, tinta: TINTA_DI.appuntamenti, nome: t("Appuntamenti"), valore: r.numeri.appuntamenti, fonte: fontiAgenda.appuntamento, nota: settimana, to: "/azienda/calendario" },
+    { id: "ritardi", icona: Clock, tinta: TINTA_DI.ritardi, nome: t("Cantieri in ritardo"), valore: r.cantieriInRitardo, fonte: fonti.commesse, nota: t("oltre la fine lavori"), to: "/azienda/ordini", male: true },
+    { id: "approvazioni", icona: ClipboardCheck, tinta: TINTA_DI.daFare, nome: t("Da approvare dal cantiere"), valore: r.daApprovare, fonte: fonti.approvazioni, nota: t("rapportini, ore e bolle"), to: "/azienda/attivita" },
+    { id: "ordini-ritardo", icona: PackageX, tinta: TINTA_DI.ritardi, nome: t("Ordini fornitore in ritardo"), valore: r.merceInRitardo.totale, fonte: fonti.merce, nota: t("oltre la data di arrivo"), to: "/azienda/ordini-acquisto", male: true },
+    { id: "assistenze", icona: Headset, tinta: TINTA_DI.squadra, nome: t("Assistenze aperte"), valore: r.numeri.ticket, fonte: fonti.ticket, nota: t("Clienti in attesa di una risposta"), to: "/azienda/assistenza" },
   ].filter((n) => n.fonte.status !== "denied");
   const manca = (f: FonteRegia) => (f.status === "partial" ? t("lettura parziale") : t("dato non disponibile"));
 
@@ -118,36 +128,30 @@ function RegiaOperativa() {
   const inLettura = controllate.some((nome) => fonti[nome].status === "loading");
 
   return (
-    <div className="space-y-3">
-      <OnboardingChecklist />
-      {nonLette.length > 0 && (
-        <AvvisoDati grave onRiprova={riprova(nonLette.map((x) => x.id))}>
-          {t("Non riesco a leggere {cosa}.", { cosa: nonLette.map((x) => t(x.nome)).join(", ") })}
-        </AvvisoDati>
-      )}
-      <PannelliCruscotto
-        scheda="operativo"
-        pannelli={{
-          sintesi: numeri.length > 0 && (
-            <Pannello icona={LayoutGrid} titolo={t("In sintesi")}>
-              <div className="grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2">
-                {numeri.map((n) => (
-                  <NumeroChiave
-                    key={n.nome}
-                    icona={n.icona}
-                    nome={n.nome}
-                    valore={n.valore === null ? "—" : String(n.valore)}
-                    nota={n.valore === null ? manca(n.fonte) : n.nota}
-                    tono={n.male ? "male" : "neutro"}
-                    attesa={n.fonte.status === "loading"}
-                    to={n.to}
-                  />
-                ))}
-              </div>
-            </Pannello>
-          ),
+    <>
+      {children({
+        sopra: !incorporata && <OnboardingChecklist />,
+        avviso: nonLette.length > 0 && (
+          <AvvisoDati grave onRiprova={riprova(nonLette.map((x) => x.id))}>
+            {t("Non riesco a leggere {cosa}.", { cosa: nonLette.map((x) => t(x.nome)).join(", ") })}
+          </AvvisoDati>
+        ),
+        numeri: Object.fromEntries(numeri.map((n) => [n.id, (
+          <NumeroChiave
+            key={n.id}
+            icona={n.icona}
+            tinta={n.tinta}
+            nome={n.nome}
+            valore={n.valore === null ? "—" : String(n.valore)}
+            nota={n.valore === null ? manca(n.fonte) : n.nota}
+            tono={n.male ? "male" : "neutro"}
+            attesa={n.fonte.status === "loading"}
+            to={n.to}
+          />
+        )])),
+        pannelli: {
           "da-fare": controllate.length > 0 && (
-            <Pannello icona={ListChecks} titolo={t("Da fare adesso")}>
+            <Pannello icona={ListChecks} tinta={TINTA_DI.daFare} titolo={t("Da fare adesso")}>
               {daFare.length === 0 && !inLettura && daRileggere.length > 0 ? (
                 <DatoNonLetto testo={t("Non riesco a controllare tutto: potrebbe esserci qualcosa da sistemare.")} onRiprova={riprovaQui(daRileggere)} giaDetto={!riprovaQui(daRileggere)} />
               ) : (
@@ -173,8 +177,8 @@ function RegiaOperativa() {
               onRiprova={riprovaQui(["commesse"])}
             />
           ),
-        }}
-      />
-    </div>
+        },
+      })}
+    </>
   );
 }

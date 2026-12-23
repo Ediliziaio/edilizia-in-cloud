@@ -333,14 +333,6 @@ export function CantiereOggiPanel({
                       {(item.row.correzioni !== 0 || item.row.bolle !== 0) && (
                         <Approvals
                           orderId={item.row.id}
-                          onApriRapportini={() =>
-                            document
-                              .getElementById("oggi-panel-rapportini")
-                              ?.scrollIntoView({
-                                behavior: "smooth",
-                                block: "start",
-                              })
-                          }
                         />
                       )}
                       <div id="oggi-panel-rapportini">

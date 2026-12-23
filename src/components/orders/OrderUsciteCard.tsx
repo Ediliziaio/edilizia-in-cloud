@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { ArrowUpFromLine, FileText, Loader2, ExternalLink, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyRow } from "@/components/orders/EmptyRow";
 import { RiquadroCommessa, StatoPill, TabellaCommessa, type ColonnaTabella, type TonoStato } from "@/components/orders/TabellaCommessa";
 import { useBillingMode } from "@/contexts/BillingModeContext";
 import { useShipmentDDTPDF } from "@/hooks/useShipmentDDTPDF";
@@ -113,16 +114,14 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
         ) : uscite.length === 0 ? (
           /* Prima diceva solo "vai in Magazzino → Uscita merce": un'istruzione
              senza il modo di eseguirla. Ora il collegamento c'e'. */
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              {t("Nessuna uscita registrata. Scegli questa commessa come destinazione (Cantiere).")}
-            </p>
-            <Button variant="outline" size="sm" className="shrink-0 gap-1.5"
-              onClick={() => navigate("/azienda/magazzino")}>
+          <EmptyRow action={(
+            <Button variant="outline" size="sm" onClick={() => navigate("/azienda/magazzino")}>
               <ArrowUpFromLine className="h-4 w-4" />
               {t("Vai al magazzino")}
             </Button>
-          </div>
+          )}>
+            {t("Nessuna uscita registrata. Scegli questa commessa come destinazione (Cantiere).")}
+          </EmptyRow>
         ) : (
           <TabellaCommessa etichetta={t("Uscite di magazzino")} colonne={colonne} righe={uscite} chiave={(u) => u.id} />
         )}

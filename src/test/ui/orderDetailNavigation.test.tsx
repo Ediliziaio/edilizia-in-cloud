@@ -140,6 +140,7 @@ describe("navigazione commessa reale (Radix + React Router)", () => {
 
   /** `top` è dove comincia il contenuto delle schede rispetto allo schermo: negativo = la pagina è scesa oltre l'inizio. */
   function contenutoA(top: number) {
+    vi.spyOn(document.getElementById("order-detail-sections")!, "getBoundingClientRect").mockReturnValue({ bottom: 64 } as DOMRect);
     for (const pannello of document.querySelectorAll('[role="tabpanel"]')) {
       vi.spyOn(pannello, "getBoundingClientRect").mockReturnValue({ top } as DOMRect);
     }
@@ -160,9 +161,40 @@ describe("navigazione commessa reale (Radix + React Router)", () => {
     mount();
     contenutoA(-900);
     selectTab("Cantiere");
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "auto", block: "start" }));
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "instant", block: "start" }));
     expect(scrollIntoView.mock.instances.at(-1)).toBe(screen.getByRole("tabpanel", { name: "Cantiere" }));
     expect(scrollIntoView.mock.instances).not.toContain(document.getElementById("order-detail-overview"));
+  });
+
+  it("il contenuto coperto per pochi punti riparte da sotto la barra; appena visibile, resta fermo", async () => {
+    mount();
+    contenutoA(64);
+    selectTab("Cantiere");
+    await act(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    contenutoA(40);
+    selectTab("Panoramica");
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "instant", block: "start" });
+  });
+
+  it("passando a una scheda più corta la pagina non si accorcia sotto chi legge; risalendo torna com'era", async () => {
+    mount();
+    const pagina = document.getElementById("order-detail-overview")!;
+    const schermo = document.scrollingElement ?? document.documentElement;
+    let sceso = 700;
+    const misure: [Element, string, () => number][] = [
+      [pagina, "offsetHeight", () => 3000], [schermo, "scrollHeight", () => 3200],
+      [schermo, "clientHeight", () => 800], [schermo, "scrollTop", () => sceso],
+    ];
+    for (const [elemento, nome, get] of misure) Object.defineProperty(elemento, nome, { configurable: true, get });
+    fireEvent.scroll(document);
+    // Sotto lo schermo restano 1700: la pagina può accorciarsi solo di quelli.
+    await waitFor(() => expect(pagina.style.minHeight).toBe("1300px"));
+    sceso = 0;
+    fireEvent.scroll(document);
+    await waitFor(() => expect(pagina.style.minHeight).toBe(""));
+    for (const [elemento, nome] of misure) delete (elemento as unknown as Record<string, unknown>)[nome];
   });
 
   it("la vista interna ricordata si apre all'arrivo, ma cambiare scheda non risale", async () => {
@@ -181,7 +213,7 @@ describe("navigazione commessa reale (Radix + React Router)", () => {
   it("non usa scorrimenti animati con movimento ridotto", async () => {
     vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
     mount("?tab=panoramica#section-stato");
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "auto", block: "start" }));
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "instant", block: "start" }));
   });
 
   it("i vecchi link alle attività del cantiere arrivano in Panoramica, senza pagina vuota", () => {

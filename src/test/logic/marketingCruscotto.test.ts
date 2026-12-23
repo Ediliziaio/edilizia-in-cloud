@@ -162,10 +162,14 @@ describe("da dove arrivano i lead", () => {
   it("con il filtro su una persona la spesa non si può dividere: il costo sparisce", () => {
     expect(canaliInFila([fonte("Facebook", 2, 0, 300)], { conSpesa: false })[0].costoPerLead).toBeNull();
   });
-  it("oltre sei fonti le altre sono una riga sola e i totali tornano", () => {
+  it("fino a cinque fonti vere, più chi non ne ha una scritta, si vedono tutte", () => {
+    const righe = canaliInFila([...Array.from({ length: 5 }, (_, i) => fonte(`F${i}`, 9 - i)), fonte("Non specificata", 3)], { conSpesa: true });
+    expect(righe.map((r) => r.nome)).toEqual(["F0", "F1", "F2", "F3", "F4", "Non specificata"]);
+  });
+  it("oltre, le altre sono una riga sola e i totali tornano: una fonte vera, un colore", () => {
     const righe = canaliInFila(Array.from({ length: 48 }, (_, i) => fonte(`F${i}`, 48 - i, 1)), { conSpesa: true });
-    expect(righe).toHaveLength(7);
-    expect(righe[6]).toMatchObject({ id: "altre", altre: 42, contratti: 42 });
+    expect(righe).toHaveLength(5);
+    expect(righe[4]).toMatchObject({ id: "altre", altre: 44, contratti: 44 });
     expect(righe.reduce((s, r) => s + r.lead, 0)).toBe((48 * 49) / 2);
   });
   it("una fonte senza lead, contratti né spesa non è una riga", () => {

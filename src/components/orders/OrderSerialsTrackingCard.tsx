@@ -70,7 +70,7 @@ export function OrderSerialsTrackingCard({ orderId, orderItems }: OrderSerialsTr
       <div className="space-y-3">
         {daSeguire.length > 0
           ? <TabellaCommessa etichetta={t("Seriali degli articoli")} colonne={colonne} righe={daSeguire} chiave={(it) => it.id} />
-          : <p className="text-sm text-muted-foreground">{t("Nessuna matricola risulta collegata alle righe materiale elencate.")}</p>}
+          : <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna matricola risulta collegata alle righe materiale elencate.")}</p>}
         {erroreSenzaRiga && <p role="alert" className="text-sm text-destructive">{t("Non è stato possibile controllare i seriali associati direttamente alla commessa.")}</p>}
         {senzaRiga.length > 0 && (
           <div className="rounded-md border p-3 space-y-2">

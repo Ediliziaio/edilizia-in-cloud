@@ -79,6 +79,23 @@ function useAltezzaFerma(ready: boolean) {
   }, [ready]);
 }
 
+/**
+ * Cambio di scheda o di sotto-scheda: la pagina NON si muove (07/11/2026: da metà pagina ogni clic riportava
+ * alla testata; 23/12/2026: ogni sotto-scheda faceva scivolare tutto di 225px). Solo se l'inizio del contenuto
+ * è già coperto dalle barre ferme la scheda nuova riparte da subito sotto, di colpo.
+ */
+function ripartiSottoLaBarra() {
+  const barra = document.getElementById("order-detail-sections");
+  const pannello = barra?.parentElement?.querySelector<HTMLElement>(':scope > [role="tabpanel"][data-state="active"]');
+  if (!barra || !pannello) return;
+  // Con le sotto-schede ferme conta la loro barra: il contenuto comincia dopo di lei. Si guardano le barre vere e
+  // non `scroll-margin-top`: da telefono a scorrere è <main>, che parte sotto la testata dell'app.
+  const sotto = pannello.querySelector(":scope > .commessa-subnav-sticky");
+  const inizio = (sotto?.nextElementSibling ?? pannello).getBoundingClientRect().top;
+  // «instant», non «auto»: il CSS del sito rende morbido ogni scorrimento «auto».
+  if (inizio < (sotto ?? barra).getBoundingClientRect().bottom) pannello.scrollIntoView({ behavior: "instant", block: "start" });
+}
+
 export function useOrderDetailNavigation(ready: boolean) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -95,10 +112,14 @@ export function useOrderDetailNavigation(ready: boolean) {
   const activeEconomiaView = resolveEconomiaView(location.search, section);
   const activeMaterialiView = resolveMaterialiView(location.search, section);
   const activeCostiView = resolveCostiView(location.search, section);
-  const previousTab = useRef(tab);
   const vista = [tab, activeCantiereView, sezioneDiario, activeEconomiaView, activeMaterialiView, activeCostiView].join("|");
   const vistaPrima = useRef<string | null>(null);
   useAltezzaFerma(ready);
+  // Prima che la pagina si disegni: un fotogramma dopo, la barra si vedrebbe saltare. In coda al giro, perché
+  // Radix riempie il pannello appena scelto con un secondo aggiornamento, subito dopo questo.
+  useLayoutEffect(() => {
+    if (ready && !section && vistaPrima.current !== null && vistaPrima.current !== vista) queueMicrotask(ripartiSottoLaBarra);
+  }, [ready, section, vista]);
 
   const navigateTo = useCallback(
     (destination: OrderDetailDestination) => {
@@ -117,8 +138,6 @@ export function useOrderDetailNavigation(ready: boolean) {
   );
 
   useEffect(() => {
-    const changedArea = previousTab.current !== tab;
-    previousTab.current = tab;
     const arrivo = vistaPrima.current === null;
     const altraVista = vistaPrima.current !== vista;
     if (ready) vistaPrima.current = vista;
@@ -139,39 +158,24 @@ export function useOrderDetailNavigation(ready: boolean) {
         frame = requestAnimationFrame(cerca);
         return;
       }
-      // Cambio di scheda o di sotto-scheda senza destinazione: la pagina NON si muove (07/11/2026:
-      // da metà pagina ogni clic riportava alla testata; 23/12/2026: ogni sotto-scheda faceva
-      // scivolare tutto di 225px). Solo se l'inizio del contenuto è già coperto dalla barra ferma,
-      // la scheda nuova comincia subito sotto, dall'inizio e di colpo. All'arrivo da un link che
-      // nomina una vista interna, invece, si va alla vista.
-      const vistaInterna = arrivo && !changedArea && (
+      // Senza destinazione non si muove niente (vedi `ripartiSottoLaBarra`), tranne all'arrivo da un
+      // link che nomina una vista interna: lì si va alla vista.
+      const vistaInterna = arrivo && (
         (tab === "cantiere" && new URLSearchParams(location.search).has("vista_cantiere"))
         || (tab === "finanza" && new URLSearchParams(location.search).has("vista_economia"))
         || (tab === "articoli" && new URLSearchParams(location.search).has("vista_materiali"))
         || (tab === "costi" && new URLSearchParams(location.search).has("vista_costi")));
-      if (!section && !vistaInterna) {
-        const barra = document.getElementById("order-detail-sections");
-        const pannello = barra?.parentElement?.querySelector<HTMLElement>(':scope > [role="tabpanel"][data-state="active"]');
-        // Coperto = comincia più in alto di dove finisce la barra ferma. Si guarda la barra vera e non
-        // `scroll-margin-top`: da telefono a scorrere è <main>, che parte sotto la testata dell'app.
-        // Con le sotto-schede ferme conta la loro barra: il contenuto comincia dopo di lei.
-        const sotto = pannello?.querySelector(":scope > .commessa-subnav-sticky");
-        const fine = (sotto ?? barra)?.getBoundingClientRect().bottom ?? 0;
-        const inizio = (sotto?.nextElementSibling ?? pannello)?.getBoundingClientRect().top ?? 0;
-        // «instant», non «auto»: il CSS del sito rende morbido ogni scorrimento «auto».
-        if (inizio < fine) pannello?.scrollIntoView({ behavior: "instant", block: "start" });
-        return;
-      }
+      if (!section && !vistaInterna) return;
       // Explicit section links still jump straight to the requested content.
       const target = section
         ? document.getElementById(section)
-        : !changedArea && tab === "cantiere" && new URLSearchParams(location.search).has("vista_cantiere")
+        : tab === "cantiere" && new URLSearchParams(location.search).has("vista_cantiere")
         ? document.getElementById("cantiere-workspace")
-        : !changedArea && tab === "finanza" && new URLSearchParams(location.search).has("vista_economia")
+        : tab === "finanza" && new URLSearchParams(location.search).has("vista_economia")
         ? document.getElementById("economia-workspace")
-        : !changedArea && tab === "articoli" && new URLSearchParams(location.search).has("vista_materiali")
+        : tab === "articoli" && new URLSearchParams(location.search).has("vista_materiali")
         ? document.getElementById("materiali-workspace")
-        : !changedArea && tab === "costi" && new URLSearchParams(location.search).has("vista_costi")
+        : tab === "costi" && new URLSearchParams(location.search).has("vista_costi")
         ? document.getElementById("costi-workspace")
         : null;
       // Legacy deep links can point inside a collapsed details element.

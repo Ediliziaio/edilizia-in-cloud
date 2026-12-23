@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
+import { TINTA_SCHEDA } from "@/lib/cruscotto/tinte";
 
 const permessi = vi.hoisted(() => ({ valore: {} as Record<string, boolean> }));
 const schermo = vi.hoisted(() => ({ telefono: false }));
@@ -10,7 +11,21 @@ const schermo = vi.hoisted(() => ({ telefono: false }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi.valore }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => schermo.telefono }));
-vi.mock("@/lib/dashboardBuilder/hooks", () => ({ useDashboards: () => ({ data: [] as unknown[], isLoading: false, error: null as unknown }) }));
+const create = vi.hoisted(() => ({ elenco: [] as Array<{ id: string; name: string; icon: string | null }>, attiva: true, puoCambiarla: true, salvate: [] as unknown[] }));
+vi.mock("@/hooks/useFeatureAccess", () => ({ useFeatureAccess: () => ({ isEnabled: create.attiva }) }));
+vi.mock("@/hooks/useBlocchiSalvati", async () => {
+  const { blocchiStandard } = await import("@/lib/cruscotto/blocchi");
+  const schede = { economico: blocchiStandard("economico"), operativo: blocchiStandard("operativo"), marketing: blocchiStandard("marketing"), "call-center": blocchiStandard("call-center") };
+  return { useBlocchiSalvati: (id: keyof typeof schede) => schede[id] };
+});
+vi.mock("@/lib/dashboardBuilder/hooks", () => ({
+  useDashboards: (attiva: boolean) => ({ data: attiva ? create.elenco : undefined }),
+  useDashboard: (id: string | null) => {
+    const d = create.elenco.find((x) => x.id === id);
+    return { data: d && { dashboard: { ...d, scope: "personal" }, version: { layout: { widgets: [] as unknown[] } }, can_edit: create.puoCambiarla } };
+  },
+  useSaveDashboard: () => ({ isPending: false, mutateAsync: async (x: unknown) => { create.salvate.push(x); return { dashboard_id: "nata" }; } }),
+}));
 
 import CorniceCruscotti from "@/components/dashboard/CorniceCruscotti";
 import { FiltriCruscotto } from "@/components/dashboard/PostoFiltri";
@@ -23,6 +38,8 @@ function Periodo() {
   return <p>periodo: {nome} {da.getDate()}/{da.getMonth() + 1} {a.getDate()}/{a.getMonth() + 1}</p>;
 }
 
+const Dove = () => <p>aperta {useLocation().search}</p>;
+
 function apri(indirizzo: string) {
   return render(
     <QueryClientProvider client={clienteQuery}>
@@ -33,6 +50,7 @@ function apri(indirizzo: string) {
           <Route path="/azienda/cruscotto/aziendale" element={<><p>pagina economica</p><Periodo /></>} />
           <Route path="/azienda/marketing" element={<><p>pagina marketing</p><Periodo /><FiltriCruscotto><button type="button">Tutti i commerciali</button></FiltriCruscotto></>} />
           <Route path="/azienda/call-center" element={<p>pagina call center</p>} />
+          <Route path="/azienda/cruscotto" element={<Dove />} />
         </Route>
       </Routes>
     </MemoryRouter>
@@ -45,6 +63,7 @@ describe("la cornice comune delle quattro dashboard", () => {
   beforeEach(() => {
     permessi.valore = TITOLARE;
     schermo.telefono = false;
+    Object.assign(create, { elenco: [], attiva: true, puoCambiarla: true, salvate: [] });
     window.sessionStorage.clear();
   });
 
@@ -54,6 +73,12 @@ describe("la cornice comune delle quattro dashboard", () => {
     expect(nomiSchede()).toEqual(["Economico", "Operativo", "Marketing", "Call center"]);
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Marketing");
     expect(screen.getByText("pagina marketing")).toBeTruthy();
+  });
+
+  it("ogni scheda si riconosce dal colore della sua area, accesa o spenta", () => {
+    apri("/azienda/marketing");
+    const colori = screen.getAllByRole("tab").map((s) => s.querySelector("svg")!.style.color);
+    expect(colori).toEqual([TINTA_SCHEDA.economico, TINTA_SCHEDA.operativo, TINTA_SCHEDA.marketing, TINTA_SCHEDA["call-center"]].map((x) => `var(--tinta-${x})`));
   });
 
   it("chi ha solo alcuni permessi vede solo le sue schede", () => {
@@ -131,5 +156,77 @@ describe("la cornice comune delle quattro dashboard", () => {
     apri("/azienda");
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     expect(nomiSchede()).toEqual([]);
+  });
+
+  it("quelle create stanno nella stessa barra, col loro colore; oltre cinque vanno nel menu", async () => {
+    create.elenco = ["Soldi", "Uno", "Due", "Tre", "Quattro", "Cinque"].map((name, i) => ({ id: `c${i}`, name, icon: i === 0 ? "tinta:oro" : null as string | null }));
+    apri("/azienda/cruscotto?d=c0");
+    expect(nomiSchede().slice(4)).toEqual(["Soldi", "Uno", "Due", "Tre", "Quattro"]);
+    const accesa = screen.getByRole("tab", { selected: true });
+    expect(accesa.textContent).toBe("Soldi");
+    expect(accesa.querySelector("svg")!.style.color).toBe("var(--tinta-oro)");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Altro" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Cinque" }));
+    expect(screen.getByText("aperta ?d=c5")).toBeTruthy();
+    expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Cinque");
+  });
+
+  it("«Nuova» parte da una già pronta, col nome che si vuole, e la apre", async () => {
+    apri("/azienda/cruscotto/aziendale");
+    fireEvent.click(screen.getByRole("button", { name: "Nuova" }));
+    const popup = within(await screen.findByRole("dialog", { name: "Nuova dashboard" }));
+    fireEvent.click(popup.getByRole("radio", { name: /^Cantieri/ }));
+    expect(popup.getByLabelText("Nome")).toHaveProperty("value", "Cantieri");
+    fireEvent.change(popup.getByLabelText("Nome"), { target: { value: "Lunedì mattina" } });
+    fireEvent.click(popup.getByRole("button", { name: "Per tutta l'azienda" }));
+    fireEvent.click(popup.getByRole("button", { name: "Crea" }));
+    expect(await screen.findByText("aperta ?d=nata")).toBeTruthy();
+    const [salvata] = create.salvate as Array<{ name: string; scope: string; icon: string; layout: { widgets: Array<{ config: { area?: string } }> } }>;
+    expect(salvata).toMatchObject({ name: "Lunedì mattina", scope: "company", icon: "tinta:arancio" });
+    expect(new Set(salvata.layout.widgets.map((w) => w.config.area).filter(Boolean))).toEqual(new Set(["operativo", "economico"]));
+  });
+
+  it("da vuota si va subito a scegliere cosa metterci", async () => {
+    apri("/azienda/marketing");
+    fireEvent.click(screen.getByRole("button", { name: "Nuova" }));
+    const popup = within(await screen.findByRole("dialog", { name: "Nuova dashboard" }));
+    fireEvent.click(popup.getByRole("radio", { name: /^Vuota/ }));
+    expect(popup.getByRole("button", { name: "Crea" })).toHaveProperty("disabled", true);
+    fireEvent.change(popup.getByLabelText("Nome"), { target: { value: "Mia" } });
+    fireEvent.click(popup.getByRole("button", { name: "Crea" }));
+    expect(await screen.findByText("aperta ?d=nata&modifica=1")).toBeTruthy();
+  });
+
+  it("chi vede solo il marketing crea la sua, senza poterla dare a tutti", async () => {
+    permessi.valore = { isLoading: false, isAdmin: false, canViewMarketingDashboard: true };
+    apri("/azienda/marketing");
+    fireEvent.click(screen.getByRole("button", { name: "Nuova" }));
+    const popup = within(await screen.findByRole("dialog", { name: "Nuova dashboard" }));
+    expect(popup.getAllByRole("radio").map((r) => r.textContent!.split(/(?=[A-Z])/)[0])).toEqual(["Commerciale", "Vuota"]);
+    expect(popup.queryByRole("button", { name: "Per tutta l'azienda" })).toBeNull();
+  });
+
+  it("mentre si modifica restano solo i comandi della modifica", () => {
+    apri("/azienda/marketing");
+    fireEvent.click(screen.getByRole("button", { name: "Modifica" }));
+    expect(nomiSchede()).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Nuova" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Periodo/ })).toBeNull();
+  });
+
+  it("non si crea e non si modifica: dal telefono, in sola lettura, su quella di un altro", () => {
+    create.elenco = [{ id: "sua", name: "Sua", icon: null }];
+    create.puoCambiarla = false;
+    const comandi = () => ["Modifica", "Nuova"].filter((n) => screen.queryByRole("button", { name: n }));
+    const prova = (indirizzo: string) => { const { unmount } = apri(indirizzo); const visti = comandi(); unmount(); return visti; };
+    expect(prova("/azienda/cruscotto?d=sua")).toEqual(["Nuova"]);
+    create.attiva = false;
+    expect(prova("/azienda/marketing")).toEqual(["Modifica"]);
+    create.attiva = true;
+    permessi.valore = { ...TITOLARE, solaLettura: true };
+    expect(prova("/azienda/marketing")).toEqual([]);
+    permessi.valore = TITOLARE;
+    schermo.telefono = true;
+    expect(prova("/azienda/marketing")).toEqual([]);
   });
 });

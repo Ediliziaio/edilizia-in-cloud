@@ -40,7 +40,11 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "io" }, effectiveCompany: m.azienda ? { id: m.azienda } : null }) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => m.azienda }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => m.permessi }));
-vi.mock("@/hooks/usePannelliSalvati", () => ({ useSceltaPannelli: (): null => null }));
+vi.mock("@/hooks/useBlocchiSalvati", async () => {
+  const { blocchiStandard } = await import("@/lib/cruscotto/blocchi");
+  const sempre = blocchiStandard("call-center");
+  return { useBlocchiSalvati: () => sempre };
+});
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.telefono }));
 vi.mock("@/components/appointments/AppointmentDialog", () => ({
   AppointmentDialog: ({ open, initialData }: { open: boolean; initialData: Record<string, unknown> | null }) => { m.appuntamento = open ? initialData : null; return open ? <div role="dialog" aria-label="Appuntamento" /> : null; },
@@ -153,7 +157,7 @@ describe("Call center: la pagina", () => {
     m.permessi = { isAdmin: true, canViewSettingsPeople: true };
     apri();
     expect(await screen.findByText(/Nessuno ha ancora il ruolo Call center/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Scegli chi telefona" })).toHaveAttribute("href", "/azienda/impostazioni/persone?tab=staff");
+    expect(screen.getByRole("link", { name: "Scegli chi telefona" })).toHaveAttribute("href", "/azienda/impostazioni/persone?tab=utenti");
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
   });
 });

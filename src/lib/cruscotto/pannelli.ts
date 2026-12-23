@@ -1,7 +1,7 @@
 /**
- * I riquadri delle dashboard del Cruscotto (23/12/2026): quali sono, quanto sono larghi, in che
- * ordine stanno. Chi le usa può nasconderli e spostarli con «Modifica»; qui c'è solo la regola,
- * il disegno sta in `PannelliCruscotto`.
+ * I riquadri e i numeri delle quattro aree del Cruscotto (23/12/2026): quali sono, quanto sono larghi,
+ * in che ordine stanno di partenza. Chi le usa li sposta, li toglie e li mette in una dashboard sua;
+ * come si leggono e si salvano sta in `blocchi`, il disegno in `components/dashboard/Blocchi`.
  */
 export type IdScheda = "economico" | "operativo" | "marketing" | "call-center";
 
@@ -14,86 +14,108 @@ export interface DefPannello {
   stira?: boolean;
   /** Un elenco lungo: accanto ne stanno due, uno sotto l'altro. */
   alto?: boolean;
+  /** Poche righe: ne sta un altro sopra o sotto, prima di pareggiare quello accanto. */
+  basso?: boolean;
   /** Dal telefono non c'è: si legge dalla scrivania. */
   soloComputer?: boolean;
-  /** Non si vede finché qualcuno non lo accende da «Modifica». */
+  /** Non c'è di partenza: si aggiunge da «Modifica». */
   spento?: boolean;
+  /** Il periodo scelto non lo cambia: è di oggi, o degli ultimi dodici mesi. */
+  aOggi?: boolean;
 }
 
-/** Quello che si salva: l'ordine e i riquadri nascosti. Il resto è nel registro qui sotto. */
-export interface SceltaPannelli {
-  ordine: string[];
-  nascosti: string[];
+/** Un numero solo, da mettere in un riquadro di numeri. */
+export interface DefNumero {
+  id: string;
+  nome: string;
+  /** Sta nel riquadro «In sintesi» di partenza della sua area. */
+  sintesi?: boolean;
+  /** Il periodo scelto non lo cambia. */
+  aOggi?: boolean;
+  /** Un importo con l'IVA dentro: lo dice una volta sola il titolo del riquadro. */
+  ivato?: boolean;
 }
+
+export const NUMERI: Record<IdScheda, readonly DefNumero[]> = {
+  economico: [
+    { id: "acquisito", nome: "Acquisito", sintesi: true, ivato: true },
+    { id: "incassato", nome: "Incassato", sintesi: true, ivato: true },
+    { id: "scaduto", nome: "Scaduto da incassare", sintesi: true, ivato: true, aOggi: true },
+    { id: "margine", nome: "Margine cantieri", sintesi: true, aOggi: true },
+    { id: "entrate-30", nome: "Da incassare entro 30 giorni", ivato: true, aOggi: true },
+    { id: "uscite-30", nome: "Da pagare entro 30 giorni", ivato: true, aOggi: true },
+    { id: "saldo-30", nome: "Saldo previsto a 30 giorni", ivato: true, aOggi: true },
+    { id: "uscite-scadute", nome: "Pagamenti scaduti", ivato: true, aOggi: true },
+    { id: "fatturato", nome: "Fatturato del mese", aOggi: true },
+  ],
+  operativo: [
+    { id: "lavori", nome: "Lavori in programma", sintesi: true, aOggi: true },
+    { id: "consegne", nome: "Consegne in arrivo", sintesi: true, aOggi: true },
+    { id: "appuntamenti", nome: "Appuntamenti", sintesi: true, aOggi: true },
+    { id: "ritardi", nome: "Cantieri in ritardo", sintesi: true, aOggi: true },
+    { id: "approvazioni", nome: "Da approvare dal cantiere", aOggi: true },
+    { id: "ordini-ritardo", nome: "Ordini fornitore in ritardo", aOggi: true },
+    { id: "assistenze", nome: "Assistenze aperte", aOggi: true },
+  ],
+  marketing: [
+    { id: "lead", nome: "Lead nuovi", sintesi: true },
+    { id: "appuntamenti", nome: "Appuntamenti", sintesi: true },
+    { id: "contratti", nome: "Contratti firmati", sintesi: true },
+    { id: "opportunita", nome: "Opportunità aperte", sintesi: true, aOggi: true },
+    { id: "valore-contratti", nome: "Valore dei contratti" },
+    { id: "valore-aperte", nome: "Valore delle opportunità", aOggi: true },
+    { id: "da-contattare", nome: "Lead mai contattati", aOggi: true },
+    { id: "preventivi", nome: "Preventivi in attesa", aOggi: true },
+    { id: "primo-contatto", nome: "Primo contatto" },
+  ],
+  "call-center": [
+    { id: "chiamate", nome: "Chiamate", sintesi: true },
+    { id: "raggiunti", nome: "Contatti raggiunti", sintesi: true },
+    { id: "appuntamenti", nome: "Appuntamenti fissati", sintesi: true },
+    { id: "presenti", nome: "Clienti presenti", sintesi: true },
+    { id: "da-chiamare", nome: "Da chiamare adesso", aOggi: true },
+    { id: "ricevuti", nome: "Lead ricevuti" },
+    { id: "prima-chiamata", nome: "Prima chiamata" },
+  ],
+};
 
 export const PANNELLI: Record<IdScheda, readonly DefPannello[]> = {
   economico: [
     { id: "sintesi", nome: "In sintesi", stira: true },
-    { id: "andamento", nome: "Andamento", stira: true, soloComputer: true },
-    { id: "da-guardare", nome: "Da guardare oggi" },
-    { id: "soldi", nome: "Soldi in arrivo e in uscita", soloComputer: true },
-    { id: "margini", nome: "Margine per commessa" },
-    { id: "scaduto", nome: "Scaduto per età" },
-    { id: "indicatori", nome: "I numeri che comandano", soloComputer: true },
-    { id: "pareggio", nome: "Punto di pareggio", soloComputer: true },
-    { id: "generali", nome: "Portafoglio contratti", largo: true, soloComputer: true },
+    { id: "andamento", nome: "Andamento", stira: true, soloComputer: true, aOggi: true },
+    { id: "da-guardare", nome: "Da guardare oggi", basso: true, aOggi: true },
+    { id: "soldi", nome: "Soldi in arrivo e in uscita", soloComputer: true, aOggi: true },
+    { id: "margini", nome: "Margine per commessa", aOggi: true },
+    { id: "scaduto", nome: "Scaduto per età", aOggi: true },
+    { id: "indicatori", nome: "I numeri che comandano", soloComputer: true, aOggi: true },
+    { id: "pareggio", nome: "Punto di pareggio", soloComputer: true, aOggi: true },
+    { id: "generali", nome: "Portafoglio contratti", largo: true, soloComputer: true, aOggi: true },
     { id: "sedi", nome: "Conto per sede", largo: true, soloComputer: true },
   ],
   operativo: [
     { id: "sintesi", nome: "In sintesi" },
-    { id: "programma", nome: "Il programma", alto: true },
-    { id: "da-fare", nome: "Da fare adesso" },
-    { id: "commesse", nome: "Commesse da seguire", largo: true },
+    { id: "programma", nome: "Il programma", alto: true, aOggi: true },
+    { id: "da-fare", nome: "Da fare adesso", aOggi: true },
+    { id: "commesse", nome: "Commesse da seguire", largo: true, aOggi: true },
   ],
   marketing: [
     { id: "sintesi", nome: "In sintesi", stira: true },
     { id: "percorso", nome: "Dal lead al contratto", stira: true },
-    { id: "da-fare", nome: "Da fare adesso" },
+    { id: "da-fare", nome: "Da fare adesso", aOggi: true },
     { id: "canali", nome: "Da dove arrivano i lead" },
-    { id: "fasi", nome: "Opportunità aperte per fase", soloComputer: true },
-    { id: "andamento", nome: "Andamento", soloComputer: true },
+    { id: "fasi", nome: "Opportunità aperte per fase", soloComputer: true, aOggi: true },
+    { id: "andamento", nome: "Andamento", soloComputer: true, aOggi: true },
     { id: "persone", nome: "I commerciali", largo: true },
     { id: "confronto", nome: "Confronto canali commerciali", largo: true, soloComputer: true, spento: true },
   ],
   "call-center": [
-    { id: "coda", nome: "Da chiamare adesso", alto: true },
+    { id: "coda", nome: "Da chiamare adesso", alto: true, aOggi: true },
     { id: "sintesi", nome: "In sintesi" },
     { id: "percorso", nome: "Dal lead all'appuntamento", soloComputer: true },
-    { id: "appuntamenti", nome: "Appuntamenti in arrivo" },
+    { id: "appuntamenti", nome: "Appuntamenti in arrivo", aOggi: true },
     { id: "operatori", nome: "Gli operatori", largo: true, soloComputer: true },
   ],
 };
-
-/**
- * L'ordine salvato, più i riquadri nati dopo: ognuno entra subito dopo il suo precedente nel
- * registro, così una novità si vede al suo posto e non in fondo alla pagina.
- */
-export function ordinaPannelli(definizioni: readonly DefPannello[], scelta: SceltaPannelli | null): DefPannello[] {
-  const perId = new Map(definizioni.map((d) => [d.id, d]));
-  const ordinati = [...new Set(scelta?.ordine ?? [])].map((id) => perId.get(id)).filter((d) => d !== undefined);
-  definizioni.forEach((d, i) => {
-    if (ordinati.includes(d)) return;
-    const precedente = i > 0 ? ordinati.indexOf(definizioni[i - 1]) : -1;
-    ordinati.splice(precedente + 1, 0, d);
-  });
-  return ordinati;
-}
-
-/** I nascosti adesso: quelli tolti e quelli spenti di partenza che nessuno ha ancora acceso. */
-export function pannelliNascosti(definizioni: readonly DefPannello[], scelta: SceltaPannelli | null): Set<string> {
-  const scelti = new Set(scelta?.ordine ?? []);
-  return new Set([...(scelta?.nascosti ?? []), ...definizioni.filter((d) => d.spento && !scelti.has(d.id)).map((d) => d.id)]);
-}
-
-/** Quelli da disegnare: non nascosti, adatti allo schermo e con qualcosa dentro (permessi compresi). */
-export function pannelliDaMostrare(
-  definizioni: readonly DefPannello[],
-  scelta: SceltaPannelli | null,
-  { telefono, presenti }: { telefono: boolean; presenti: ReadonlySet<string> },
-): DefPannello[] {
-  const nascosti = pannelliNascosti(definizioni, scelta);
-  return ordinaPannelli(definizioni, scelta).filter((d) => presenti.has(d.id) && !nascosti.has(d.id) && !(telefono && d.soloComputer));
-}
 
 export interface BandaPannelli {
   tipo: "largo" | "pari" | "colonne";
@@ -101,14 +123,19 @@ export interface BandaPannelli {
   destra: DefPannello[];
 }
 
-const ingombro = (colonna: readonly DefPannello[]) => colonna.reduce((somma, d) => somma + (d.alto ? 2 : 1), 0);
+const quanto = (d: DefPannello) => (d.alto ? 2 : d.basso ? 0.5 : 1);
+const ingombro = (colonna: readonly DefPannello[]) => colonna.reduce((somma, d) => somma + quanto(d), 0);
 
 /** L'ultimo rimasto spaiato lascerebbe un vuoto a fianco: prende tutta la riga, sotto gli altri. */
 function pareggia(banda: BandaPannelli, ultimo: DefPannello): BandaPannelli[] {
   const { sinistra, destra } = banda;
+  // Uno basso accanto a uno solo più alto resterebbe mezzo vuoto: uno per riga.
+  if (sinistra.length === 1 && destra.length === 1 && !!sinistra[0].basso !== !!destra[0].basso) {
+    return [...sinistra, ...destra].map((d): BandaPannelli => ({ tipo: "largo", sinistra: [d], destra: [] }));
+  }
   const colonna = sinistra.includes(ultimo) ? sinistra : destra;
   const altra = colonna === sinistra ? destra : sinistra;
-  if (banda.tipo !== "colonne" || altra.length === 0 || ingombro(colonna) - (ultimo.alto ? 2 : 1) !== ingombro(altra)) return [banda];
+  if (banda.tipo !== "colonne" || altra.length === 0 || ingombro(colonna) - quanto(ultimo) !== ingombro(altra)) return [banda];
   colonna.pop();
   return [banda, { tipo: "largo", sinistra: [ultimo], destra: [] }];
 }
@@ -138,40 +165,4 @@ export function disponiPannelli(visibili: readonly DefPannello[]): BandaPannelli
     if (chiude && bande[bande.length - 1].tipo === "colonne") bande.push(...pareggia(bande.pop()!, uno));
   }
   return bande;
-}
-
-/** Il segno che una riga di `dashboards` è la disposizione di una scheda del Cruscotto, non una dashboard creata. */
-export const ICONA_STANDARD = "standard:";
-export const eDashboardStandard = (d: { icon?: string | null }) => !!d.icon?.startsWith(ICONA_STANDARD);
-
-export interface RigaStandard {
-  id: string;
-  icon: string | null;
-  scope: string;
-  owner_id: string;
-  updated_at: string;
-  dashboard_versions: Array<{ layout: unknown }> | null;
-}
-/** Per scheda: la scelta che vale e dove è scritta (la mia, quella di tutta l'azienda). */
-export type RigheStandard = Partial<Record<IdScheda, { scelta: SceltaPannelli; personale: string | null; azienda: string | null }>>;
-
-const testi = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : []);
-
-export function leggiRigheStandard(righe: readonly RigaStandard[], userId: string): RigheStandard {
-  const esito: RigheStandard = {};
-  // Dalla più recente: se due amministratori salvano insieme, vale l'ultimo.
-  for (const r of [...righe].sort((a, b) => b.updated_at.localeCompare(a.updated_at))) {
-    const scheda = r.icon?.slice(ICONA_STANDARD.length) as IdScheda;
-    const layout = r.dashboard_versions?.[0]?.layout as { globalFilters?: { pannelli?: { ordine?: unknown; nascosti?: unknown } } } | undefined;
-    const pannelli = layout?.globalFilters?.pannelli;
-    if (!eDashboardStandard(r) || !(scheda in PANNELLI) || !pannelli) continue;
-    const personale = r.scope === "personal" && r.owner_id === userId;
-    if (!personale && r.scope !== "company") continue;
-    const scelta = { ordine: testi(pannelli.ordine), nascosti: testi(pannelli.nascosti) };
-    const gia = esito[scheda];
-    if (!gia) esito[scheda] = { scelta, personale: personale ? r.id : null, azienda: personale ? null : r.id };
-    else if (personale && !gia.personale) esito[scheda] = { scelta, personale: r.id, azienda: gia.azienda };
-    else if (!personale && !gia.azienda) esito[scheda] = { ...gia, azienda: r.id };
-  }
-  return esito;
 }

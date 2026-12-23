@@ -18,8 +18,8 @@ import { AcquistiCampoCard } from "@/components/warehouse/AcquistiCampoCard";
 import { messaggioErrore } from "@/lib/campo/messaggioErrore";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { CLASSE_AVVISO_IN_RIGA } from "@/components/orders/classiAvviso";
+import { RiquadroCommessa } from "@/components/orders/TabellaCommessa";
 
 // Tabella e RPC nuove, non ancora nei tipi generati.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -156,54 +156,49 @@ function useDaApprovareAltri(orderId: string) {
   });
 }
 
+const ID_DA_APPROVARE = "da-approvare-cantiere";
+
 /**
- * `compatto`: dentro il popup «Approva» di Attività, dove l'elenco dei rapportini è subito sotto.
- * Lì titolo, spiegazione e riquadro giallo «1 rapportino aspetta… Vai ai rapportini» ripetevano
- * il titolo del popup e l'elenco sottostante (collaudo 23/11/2026): restano solo le cose da
- * decidere (timbrature dimenticate, bolle e acquisti), e niente se non ce ne sono.
+ * Timbrature dimenticate, bolle e acquisti da decidere. I rapportini in attesa non si ripetono qui: li dicono i numeri
+ * e il filtro «Da approvare» dell'elenco (23/12/2026). `compatto`: dentro il popup «Approva» di Attività, senza riquadro.
+ * Se non c'è niente non compare.
  */
-export function DaApprovareCommessa({ orderId, onApriRapportini, compatto = false }: { orderId: string; onApriRapportini?: () => void; compatto?: boolean }) {
+export function DaApprovareCommessa({ orderId, compatto = false }: { orderId: string; compatto?: boolean }) {
   const t = useT();
   const { role, user } = useAuth();
   const permissions = usePermissions();
   const puoDecidere = role === "company_admin" || role === "super_admin" || !!permissions.canEditOrders;
   const titolare = role === "company_admin" || role === "super_admin";
-  const rapportini = useRapportiniInviati(orderId);
-  const n = rapportini.data ?? 0;
   const altri = useDaApprovareAltri(orderId);
-  if (compatto) {
-    return (
-      <div className="space-y-4 empty:hidden">
-        <CorrezioniTimbrature orderId={orderId} puoDecidere={puoDecidere} utenteId={user?.id} titolare={titolare} />
-        <AcquistiCampoCard orderId={orderId} />
-      </div>
-    );
-  }
-  // Niente in attesa: il riquadro non compare (lo dice già l'elenco dei rapportini).
-  if (n === 0 && !rapportini.isLoading && !rapportini.isError && !altri.isLoading && !altri.isError
-    && (altri.data?.correzioni ?? 0) + (altri.data?.bolle ?? 0) === 0) return null;
+  const contenuto = (
+    <div className="space-y-4 empty:hidden">
+      <CorrezioniTimbrature orderId={orderId} puoDecidere={puoDecidere} utenteId={user?.id} titolare={titolare} />
+      <AcquistiCampoCard orderId={orderId} />
+    </div>
+  );
+  if (compatto) return contenuto;
+  const quanti = (altri.data?.correzioni ?? 0) + (altri.data?.bolle ?? 0);
+  if (!altri.isError && quanti === 0) return null;
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <ClipboardList className="h-5 w-5 text-primary" aria-hidden="true" />
-          {t("Da approvare dal cantiere")}
-          {n > 0 && <Badge className="bg-amber-100 text-amber-800">{t(n === 1 ? "{n} rapportino" : "{n} rapportini", { n })}</Badge>}
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">{t("Rapportini, bolle e timbrature dimenticate arrivano qui. Niente entra nei costi o nelle ore finché non lo approvi.")}</p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {n > 0 && (
-          <button type="button" onClick={onApriRapportini}
-            className="flex w-full items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-left text-sm font-semibold text-amber-900">
-            <span>{n === 1 ? t("1 rapportino aspetta l’approvazione") : t("{n} rapportini aspettano l’approvazione", { n })}</span>
-            <span className="text-xs font-normal underline">{t("Vai ai rapportini")}</span>
-          </button>
-        )}
-        <CorrezioniTimbrature orderId={orderId} puoDecidere={puoDecidere} utenteId={user?.id} titolare={titolare} />
-        <AcquistiCampoCard orderId={orderId} />
-      </CardContent>
-    </Card>
+    <RiquadroCommessa id={ID_DA_APPROVARE} icona={<ClipboardList />} titolo={t("Da approvare dal cantiere")} conteggio={quanti}
+      riassunto={t("Rapportini, bolle e timbrature dimenticate arrivano qui. Niente entra nei costi o nelle ore finché non lo approvi.")}>
+      {contenuto}
+    </RiquadroCommessa>
+  );
+}
+
+/** Le stesse cose a parole, accanto al titolo di «Rapportini»: portano al riquadro più sotto. */
+export function AvvisoDalCantiere({ orderId }: { orderId: string }) {
+  const t = useT();
+  const { data } = useDaApprovareAltri(orderId);
+  const b = data?.bolle ?? 0;
+  const c = data?.correzioni ?? 0;
+  if (b + c === 0) return null;
+  return (
+    <Button type="button" variant="link" className={CLASSE_AVVISO_IN_RIGA}
+      onClick={() => document.getElementById(ID_DA_APPROVARE)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+      {[b > 0 && t(b === 1 ? "{n} bolla" : "{n} bolle", { n: b }), c > 0 && t(c === 1 ? "{n} timbratura dimenticata" : "{n} timbrature dimenticate", { n: c })].filter(Boolean).join(" · ")}
+    </Button>
   );
 }
 

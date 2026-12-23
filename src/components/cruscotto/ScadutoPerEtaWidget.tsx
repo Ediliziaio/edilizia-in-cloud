@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import type { ScadutoPerEta } from "@/hooks/useCruscottoData";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { TINTA_DI } from "@/lib/cruscotto/tinte";
 
 /**
  * Dal 08/11/2026 le voci sono quelle del Previsionale (rate, scadenze e fatture,
@@ -31,7 +32,7 @@ export function ScadutoPerEtaWidget({ scaduto, isLoading, nonDisponibile = false
   // spariva come quando non c'è niente di scaduto. Un errore non è uno zero.
   if (nonDisponibile) {
     return (
-      <Pannello icona={Hourglass} titolo={t("Scaduto per età")}>
+      <Pannello icona={Hourglass} tinta={TINTA_DI.scaduto} titolo={t("Scaduto per età")}>
         <DatoNonLetto testo={t("Il Previsionale non risponde: dato non disponibile. Non vuol dire che non ci sia niente di scaduto.")} onRiprova={onRiprova} />
       </Pannello>
     );
@@ -41,6 +42,7 @@ export function ScadutoPerEtaWidget({ scaduto, isLoading, nonDisponibile = false
   return (
     <Pannello
       icona={Hourglass}
+      tinta={TINTA_DI.scaduto}
       titolo={t("Scaduto per età")}
       nota={scaduto.ritardoMedio !== null ? t("ritardo medio {n} giorni", { n: scaduto.ritardoMedio }) : t("a oggi")}
       azione={url && <ApriPagina to={url}>{t("Incassi scaduti")}</ApriPagina>}

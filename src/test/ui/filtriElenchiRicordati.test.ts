@@ -173,7 +173,7 @@ describe("i contatti", () => {
   it("le deviazioni dai grafici stanno nell'indirizzo ma non in memoria", () => {
     // Chi arriva da un grafico deve vedere quel taglio e nient'altro, se no il numero del
     // grafico e quello dell'elenco non tornano.
-    expect(pagina).toContain('nonRicordare: ["filter", "mese", "source"]');
+    expect(pagina).toContain('nonRicordare: ["filter", "assegnati", "mese", "source"]');
   });
 });
 

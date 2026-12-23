@@ -11,6 +11,7 @@ import { fmt } from "@/components/marketing/dashboard/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import type { RigaCommerciale } from "@/lib/cruscotto/marketing";
+import { TINTA_DI } from "@/lib/cruscotto/tinte";
 
 const intero = (n: number | null) => (n === null ? "—" : fmt(n));
 const cento = (n: number | null) => (n === null ? "—" : `${Math.round(n)}%`);
@@ -41,7 +42,7 @@ export function CommercialiMarketing({ righe, periodo, attesa, conAttivita, obie
   ];
 
   return (
-    <Pannello icona={Users} titolo={t("I commerciali")} nota={periodo} azione={azione}>
+    <Pannello icona={Users} tinta={TINTA_DI.squadra} titolo={t("I commerciali")} nota={periodo} azione={azione}>
       <TabellaPersone
         chi={t("Commerciale")}
         righe={righe.map((r) => (r.id === "nessuno" ? { ...r, nome: t("Non assegnati") } : r))}

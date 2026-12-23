@@ -1,46 +1,43 @@
 /**
- * La cornice delle quattro dashboard (23/12/2026): titolo, schede e periodo.
- *
- * Prima erano quattro pagine con quattro testate diverse, e tre si raggiungevano solo da un
- * menu dietro un'icona. Qui è una rotta madre: cambiando scheda si ricarica soltanto il
- * contenuto sotto, titolo e barra restano fermi. Gli indirizzi sono quelli di sempre.
+ * La cornice del Cruscotto (23/12/2026): titolo, schede e periodo, per le quattro dashboard e per
+ * quelle create. È una rotta madre: cambiando scheda si ricarica soltanto il contenuto sotto, titolo
+ * e barra restano fermi. Gli indirizzi delle quattro sono quelli di sempre.
  */
-import { Suspense, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Gauge, HardHat, Headphones, LayoutGrid, MoreHorizontal, Printer, RefreshCw, Settings2, TrendingUp, type LucideIcon } from "lucide-react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Copy, Gauge, LayoutDashboard, MoreHorizontal, Pencil, Plus, Printer, RefreshCw, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { iconaColorata } from "@/components/dashboard/iconaColorata";
 import { PostoFiltri } from "@/components/dashboard/PostoFiltri";
 import { SceltaPeriodo } from "@/components/dashboard/SceltaPeriodo";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { usePermissions, type Permissions } from "@/hooks/usePermissions";
-import { useDashboards } from "@/lib/dashboardBuilder/hooks";
+import { useBlocchiSalvati } from "@/hooks/useBlocchiSalvati";
+import { useFeatureAccess } from "@/hooks/useFeatureAccess";
+import { usePermissions } from "@/hooks/usePermissions";
+import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { leggiBlocchi, seguonoIlPeriodo } from "@/lib/cruscotto/blocchi";
+import { tintaDashboard } from "@/lib/cruscotto/modelli";
+import { areeVisibili, SCHEDE } from "@/lib/cruscotto/schede";
+import { TINTA_SCHEDA } from "@/lib/cruscotto/tinte";
+import { useDashboard, useDashboards, useSaveDashboard } from "@/lib/dashboardBuilder/hooks";
+import { cn } from "@/lib/utils";
+import type { GetDashboardResult } from "@/lib/dashboardBuilder/types";
+import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
+import "@/styles/cruscotti.css";
 
-type PermessoScheda = "canViewCruscotto" | "canViewDashboard" | "canViewMarketingDashboard" | "canViewCallcenterDashboard";
+const NuovaDashboard = lazy(() => import("@/components/dashboard/NuovaDashboard").then((m) => ({ default: m.NuovaDashboard })));
 
-interface SchedaCruscotto {
-  id: string;
-  label: string;
-  url: string;
-  icon: LucideIcon;
-  permesso: PermessoScheda & keyof Permissions;
-  /** I suoi numeri seguono il periodo scelto: altrimenti il comando non c'è. */
-  conPeriodo: boolean;
-  /** Dal telefono `/azienda` apre le Attività (AziendaIndex): offrirla porterebbe altrove. */
-  soloComputer?: boolean;
-}
-
-const SCHEDE: readonly SchedaCruscotto[] = [
-  { id: "economico", label: "Economico", url: "/azienda/cruscotto/aziendale", icon: LayoutGrid, permesso: "canViewCruscotto", conPeriodo: true },
-  { id: "operativo", label: "Operativo", url: "/azienda", icon: HardHat, permesso: "canViewDashboard", conPeriodo: false, soloComputer: true },
-  { id: "marketing", label: "Marketing", url: "/azienda/marketing", icon: TrendingUp, permesso: "canViewMarketingDashboard", conPeriodo: true },
-  { id: "call-center", label: "Call center", url: "/azienda/call-center", icon: Headphones, permesso: "canViewCallcenterDashboard", conPeriodo: true },
-];
+/** Quelle create stanno nella barra accanto alle quattro; oltre queste, nel menu «⋯». */
+const CREATE_IN_BARRA = { computer: 5, telefono: 2 };
+const urlCreata = (id: string) => `/azienda/cruscotto?d=${id}`;
 
 /** Il posto del contenuto mentre arriva la pagina: stessa forma, così sotto la barra non salta niente. */
 export function AttesaCruscotto() {
@@ -56,41 +53,79 @@ export function AttesaCruscotto() {
   );
 }
 
-/** Le dashboard costruite dall'azienda: si leggono solo quando si apre il menu. */
-function VociPersonalizzate() {
+/** Duplica ed elimina: valgono solo per una dashboard creata. */
+function useAzioniCreata(aperta: GetDashboardResult | undefined) {
   const t = useT();
   const navigate = useNavigate();
-  const { data: dashboards = [] } = useDashboards();
-  return (
-    <>
-      {dashboards.length > 0 && <DropdownMenuLabel className="text-xs">{t("Le tue dashboard")}</DropdownMenuLabel>}
-      {dashboards.map((d) => (
-        <DropdownMenuItem key={d.id} onSelect={() => navigate(`/azienda/cruscotto?d=${d.id}`)}>
-          <span className="truncate">{d.name}</span>
-        </DropdownMenuItem>
-      ))}
-      <DropdownMenuItem onSelect={() => navigate("/azienda/cruscotto/gestisci")}>
-        <Settings2 aria-hidden="true" className="mr-2 h-4 w-4" />
-        {t("Dashboard personalizzate")}
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
-    </>
-  );
+  const queryClient = useQueryClient();
+  const salva = useSaveDashboard();
+  const elimina = useMutation({
+    mutationFn: async (id: string) => {
+      // Dalla tabella, non dalla RPC: quella rifiuta chi amministra se la dashboard è di un collega.
+      const { data, error } = await supabase.from("dashboards" as never).delete().eq("id", id).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("non eliminata");
+    },
+    onSuccess: () => {
+      navigate("/azienda/cruscotto", { replace: true });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard-builder", "list"] });
+      toast.success(t("Dashboard eliminata."));
+    },
+    onError: () => toast.error(t("Non eliminata: riprova.")),
+  });
+  const duplica = async () => {
+    if (!aperta?.version) return;
+    try {
+      const { dashboard_id } = await salva.mutateAsync({ name: t("{nome} (copia)", { nome: aperta.dashboard.name }), scope: "personal", icon: aperta.dashboard.icon, layout: aperta.version.layout });
+      navigate(urlCreata(dashboard_id));
+      toast.success(t("Copia creata: è solo tua."));
+    } catch { toast.error(t("Non duplicata: riprova.")); }
+  };
+  return { duplica, elimina };
 }
 
 export default function CorniceCruscotti() {
   const t = useT();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const [indirizzo, setIndirizzo] = useSearchParams();
   const permessi = usePermissions();
   const isMobile = useIsMobile();
   const queryClient = useQueryClient();
   const [postoFiltri, setPostoFiltri] = useState<HTMLElement | null>(null);
+  const [nuova, setNuova] = useState(false);
+  const [daEliminare, setDaEliminare] = useState(false);
 
-  const indirizzo = pathname.replace(/\/+$/, "");
-  const corrente = SCHEDE.find((s) => s.url === indirizzo) ?? SCHEDE[0];
-  const visibili = permessi.isLoading ? [] : SCHEDE.filter((s) => (permessi.isAdmin || permessi[s.permesso]) && !(s.soloComputer && isMobile));
-  const conTestata = !permessi.isLoading && !(corrente.soloComputer && isMobile);
+  const qui = pathname.replace(/\/+$/, "");
+  const idCreata = qui === "/azienda/cruscotto" ? indirizzo.get("d") : null;
+  const scheda = SCHEDE.find((s) => s.url === qui) ?? SCHEDE[0];
+  const aree = areeVisibili(permessi);
+  const visibili = SCHEDE.filter((s) => aree.has(s.id) && !(s.soloComputer && isMobile));
+
+  const puoCreare = useFeatureAccess("dashboard_builder_v1").isEnabled && aree.size > 0;
+  const { data: create = [] } = useDashboards(puoCreare);
+  const { data: aperta } = useDashboard(idCreata);
+  const inBarra = create.filter((d, i) => i < CREATE_IN_BARRA[isMobile ? "telefono" : "computer"] || d.id === idCreata);
+  const altre = create.filter((d) => !inBarra.includes(d));
+  const { duplica, elimina } = useAzioniCreata(aperta);
+
+  const standard = useBlocchiSalvati(scheda.id);
+  const blocchi = useMemo(() => (idCreata ? leggiBlocchi(aperta?.version?.layout?.widgets) : standard), [idCreata, aperta, standard]);
+  const scrivania = !isMobile && !permessi.solaLettura;
+  const puoModificare = scrivania && (idCreata ? !!aperta?.can_edit : aree.has(scheda.id));
+  const inModifica = puoModificare && indirizzo.get("modifica") === "1";
+  const conTestata = !permessi.isLoading && !(!idCreata && scheda.soloComputer && isMobile);
+  // Una dashboard aperta da un collegamento può non essere (ancora) nell'elenco: la sua scheda c'è lo stesso.
+  const schedeCreate = idCreata && aperta?.dashboard && !inBarra.some((d) => d.id === idCreata) ? [...inBarra, aperta.dashboard] : inBarra;
+  const schede = [
+    ...visibili.map(({ id, label, icon }) => ({ id: id as string, label: t(label), icon: iconaColorata(icon, TINTA_SCHEDA[id]) })),
+    ...schedeCreate.map((d) => ({ id: d.id, label: d.name, icon: iconaColorata(LayoutDashboard, tintaDashboard(d.icon)) })),
+  ];
+  const corrente = idCreata ?? scheda.id;
+  // Dal telefono la barra scorre: la scheda aperta si deve vedere.
+  const barra = useRef<HTMLDivElement>(null);
+  useEffect(() => { barra.current?.querySelector('[role="tab"][data-state="active"]')?.scrollIntoView?.({ inline: "center", block: "nearest" }); }, [corrente, schede.length]);
+  const vaiA = (id: string) => navigate(SCHEDE.find((s) => s.id === id)?.url ?? urlCreata(id));
 
   return (
     <div className="eic-workspace">
@@ -100,37 +135,55 @@ export default function CorniceCruscotti() {
             <span className="eic-workspace-icon eic-icona-pagina"><Gauge aria-hidden="true" className="size-5" /></span>
             <h1 className="text-xl font-bold leading-tight tracking-tight max-sm:text-lg">{t("Cruscotto")}</h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <div ref={setPostoFiltri} className="contents" />
-            {corrente.conPeriodo && <SceltaPeriodo />}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="h-8 w-8 max-sm:hidden" aria-label={t("Altro")}>
-                  <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
+          {!inModifica && aree.size > 0 && (
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <div ref={setPostoFiltri} className="contents" />
+              {seguonoIlPeriodo(blocchi) && <SceltaPeriodo />}
+              {puoModificare && (
+                <Button variant="outline" size="sm" className="h-8" onClick={() => setIndirizzo((x) => { x.set("modifica", "1"); return x; })}>
+                  <Pencil aria-hidden="true" className="h-4 w-4" />{t("Modifica")}
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                {(permessi.isAdmin || permessi.canViewCruscotto) && <VociPersonalizzate />}
-                <DropdownMenuItem onSelect={() => void queryClient.refetchQueries({ type: "active" })}>
-                  <RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />
-                  {t("Aggiorna i dati")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => window.setTimeout(() => window.print(), 150)}>
-                  <Printer aria-hidden="true" className="mr-2 h-4 w-4" />
-                  {t("Stampa / PDF")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+              )}
+              {puoCreare && scrivania && (
+                <Button variant="outline" size="sm" className="h-8" onClick={() => setNuova(true)}>
+                  <Plus aria-hidden="true" className="h-4 w-4" />{t("Nuova")}
+                </Button>
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" className={cn("h-8 w-8", altre.length === 0 && "max-sm:hidden")} aria-label={t("Altro")}>
+                    <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  {altre.length > 0 && <DropdownMenuLabel className="text-xs">{t("Altre dashboard")}</DropdownMenuLabel>}
+                  {altre.map((d) => <DropdownMenuItem key={d.id} onSelect={() => vaiA(d.id)}><span className="truncate">{d.name}</span></DropdownMenuItem>)}
+                  {altre.length > 0 && <DropdownMenuSeparator />}
+                  <DropdownMenuItem onSelect={() => void queryClient.refetchQueries({ type: "active" })}>
+                    <RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />{t("Aggiorna i dati")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => window.setTimeout(() => window.print(), 150)}>
+                    <Printer aria-hidden="true" className="mr-2 h-4 w-4" />{t("Stampa / PDF")}
+                  </DropdownMenuItem>
+                  {idCreata && aperta?.version && puoCreare && scrivania && (
+                    <DropdownMenuItem onSelect={() => void duplica()}><Copy aria-hidden="true" className="mr-2 h-4 w-4" />{t("Duplica")}</DropdownMenuItem>
+                  )}
+                  {idCreata && puoModificare && (
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDaEliminare(true)}><Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />{t("Elimina")}</DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )}
         </header>
       )}
-      <Tabs value={corrente.id} onValueChange={(id) => { const s = SCHEDE.find((x) => x.id === id); if (s) navigate(s.url); }} className="space-y-3">
-        {conTestata && visibili.length > 1 && (
-          <div className="eic-barra-fissa print:hidden">
-            <WorkspaceTabs label={t("Dashboard")} selected={corrente.id} items={visibili.map(({ id, label, icon }) => ({ id, label: t(label), icon }))} />
+      <Tabs value={corrente} onValueChange={vaiA} className="space-y-3">
+        {conTestata && !inModifica && schede.length > 1 && (
+          <div ref={barra} className="eic-barra-fissa print:hidden">
+            <WorkspaceTabs label={t("Dashboard")} selected={corrente} items={schede} />
           </div>
         )}
-        <TabsContent value={corrente.id} className="mt-0">
+        <TabsContent value={corrente} className="mt-0">
           <PostoFiltri.Provider value={postoFiltri}>
             <Suspense fallback={<AttesaCruscotto />}>
               <Outlet />
@@ -138,6 +191,19 @@ export default function CorniceCruscotti() {
           </PostoFiltri.Provider>
         </TabsContent>
       </Tabs>
+      {nuova && <Suspense fallback={null}><NuovaDashboard aperta chiudi={() => setNuova(false)} /></Suspense>}
+      <AlertDialog open={daEliminare} onOpenChange={setDaEliminare}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Eliminare «{nome}»?", { nome: aperta?.dashboard.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("Sparisce per tutti quelli che la vedono. I dati restano dove sono.")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (idCreata) elimina.mutate(idCreata); }}>{t("Elimina")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

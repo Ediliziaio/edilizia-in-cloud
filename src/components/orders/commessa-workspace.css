@@ -178,6 +178,7 @@
 .commessa-workspace .commessa-sub-navigation button {
   border: 0;
   border-radius: 7px;
+  height: 36px;
   min-height: 36px;
   padding: 8px 11px;
   color: var(--commessa-muted);
@@ -186,6 +187,8 @@
 }
 .commessa-workspace .commessa-sub-navigation button[aria-current="page"] { color: var(--blu, #1b3f6b); font-weight: 700; }
 .commessa-sub-navigation .eic-scheda-testo::after { font-weight: 700; }
+/* Il pezzo di bordo sotto la vista aperta è più grosso: dice dove si è anche quando la barra è ferma in alto. */
+.commessa-sub-navigation button[aria-current="page"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -5px; height: 3px; border-radius: 2px; background: rgb(var(--brand-accent, 249 115 22)); }
 /* Nove viste nel Cantiere: da 1024 a 1400px si stringono i rientri, così restano su una riga sola. */
 @media (min-width: 1024px) and (max-width: 1399.98px) {
   .commessa-sub-navigation { gap: 1px; padding-inline: 3px; }

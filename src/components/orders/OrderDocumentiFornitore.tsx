@@ -266,7 +266,7 @@ function CellaValore({ materiali = [] }: { materiali?: MaterialeBolla[] }) {
   return (
     <span className="whitespace-nowrap">
       {formatCurrency(conValore.reduce((s, m) => s + (m.valore ?? 0), 0))}
-      {mancanti > 0 && <span className="block text-xs text-amber-700">{t("{n} righe senza prezzo", { n: mancanti })}</span>}
+      {mancanti > 0 && <span className="block text-xs text-orange-800 dark:text-orange-300">{t("{n} righe senza prezzo", { n: mancanti })}</span>}
     </span>
   );
 }
@@ -313,7 +313,11 @@ function StatoBolla({ riga, orderId, puoCambiare, onCambia }: {
   );
 }
 
-export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true }: { orderId: string; puoAprireDocumenti?: boolean }) {
+export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true, vista }: {
+  orderId: string; puoAprireDocumenti?: boolean;
+  /** È il riquadro principale della sotto-scheda (commessa). */
+  vista?: boolean;
+}) {
   const t = useT();
   const aspetto = useAspettoOperativo();
   const { data = [], isLoading, isError, refetch } = useBolleCommessa(orderId);
@@ -358,11 +362,11 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true }: { orde
   ];
   return (
     <>
-    <RiquadroCommessa
+    <RiquadroCommessa vista={vista}
       icona={<Truck className="h-5 w-5 text-primary" aria-hidden="true" />}
       descrizione={t("Merce ricevuta, provenienza e verifica delle consegne, anche senza ordine d’acquisto.")}
       titolo={t("Bolle e DDT")} conteggio={data.length}
-      azioni={puoCaricare ? <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => setCaricaPiu(true)}>{t("Più bolle")}</Button><Button size="sm" onClick={() => setCarica(true)}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("Carica bolla")}</Button></div> : undefined}
+      azioni={puoCaricare ? <div className="contents"><Button size="sm" variant="outline" onClick={() => setCaricaPiu(true)}>{t("Più bolle")}</Button><Button size="sm" onClick={() => setCarica(true)}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("Carica bolla")}</Button></div> : undefined}
       numeri={data.length > 0 ? (
         <ContatoriFiltro etichetta={t("Bolle per stato e provenienza")} attivo={filtro} onScegli={setFiltro} voci={[
           { chiave: "daVerificare", etichetta: t("Da verificare"), valore: conta("daVerificare"), avviso: true },
@@ -673,7 +677,7 @@ function BolleQui({ f }: { f: RigaFattura }) {
   const esito = ripartizioneDalleBolle(f.costoQui, b);
   const mancanti = b.citate - b.caricate;
   const parti = [
-    b.qui > 0 ? <span key="qui" className={esito === "non_torna" ? "font-medium text-amber-700 dark:text-amber-400" : esito === "torna" ? "text-emerald-700 dark:text-emerald-400" : undefined}>
+    b.qui > 0 ? <span key="qui" className={esito === "non_torna" ? "font-medium text-orange-800 dark:text-orange-300" : esito === "torna" ? "text-emerald-700 dark:text-emerald-400" : undefined}>
       {t(b.qui === 1 ? "Bolle qui: {importo} ({n} bolla)" : "Bolle qui: {importo} ({n} bolle)", { importo: formatCurrency(b.valoreQui), n: b.qui })}{esito === "torna" ? " ✓" : ""}
     </span> : null,
     b.senzaPrezzo > 0 ? <span key="prezzo">{t(b.senzaPrezzo === 1 ? "{n} riga senza prezzo" : "{n} righe senza prezzo", { n: b.senzaPrezzo })}</span> : null,
@@ -695,7 +699,9 @@ const PAGAMENTO: Record<StatoPagamento, { testo: string; tono: TonoStato }> = {
   da_pagare: { testo: "Da pagare", tono: "ambra" },
 };
 
-export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFatture = true, puoModificare = false, onApriCosti, colonneExtra }: {
+export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFatture = true, puoModificare = false, onApriCosti, colonneExtra, vista }: {
+  /** È il riquadro principale della sotto-scheda (commessa). */
+  vista?: boolean;
   orderId: string; mostraImporti: boolean; puoAprireFatture?: boolean; puoModificare?: boolean; onApriCosti?: () => void;
   /** Colonne in più dopo «Conto di costo» (es. «Voce di cantiere»). */
   colonneExtra?: ColonnaTabella<RigaFattura>[];
@@ -821,7 +827,7 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
         <VerificaFatturaPill id={f.id} numero={f.numero} verificata={f.verificata} avviso={!!f.daControllare} puoCambiare={puoModificare}
           altreAzioni={!f.contabilizzata ? [{ testo: t("Contabilizza"), fai: () => contabilizza(f) }] : undefined} />
         {/* L'avviso resta scritto (lettori di schermo, ricerca) ma su una riga: icona, testo al passaggio del mouse. */}
-        {f.daControllare && <span title={t(f.daControllare)} className="text-amber-700 dark:text-amber-400"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">{t(f.daControllare)}</span></span>}
+        {f.daControllare && <span title={t(f.daControllare)} className="text-orange-800 dark:text-orange-300"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">{t(f.daControllare)}</span></span>}
       </span>
     ) },
     { titolo: t("Pagamento"), chiave: "pagamento", valore: (f) => ({ da_pagare: 0, parziale: 1, pagata: 2 })[f.pagamento], cella: (f) => f.legame === "suggerita" || f.notaCredito ? <span className="text-muted-foreground">—</span> : (
@@ -850,12 +856,12 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
       { titolo: t("Su questa commessa"), chiave: "qui", destra: true, valore: (f: RigaFattura) => f.costoQui, cella: (f: RigaFattura) => f.legame === "suggerita" ? <span className="text-muted-foreground">—</span> : (
         <span className="whitespace-nowrap" title={f.imponibileDocumento == null && f.costoQui != null ? t("IVA inclusa: imponibile non letto") : undefined}>
           <span className="font-medium">{importo(f.costoQui)}</span>
-          {f.imponibileDocumento == null && f.costoQui != null && <span className="ml-1 text-xs text-amber-700" aria-hidden="true">*</span>}
+          {f.imponibileDocumento == null && f.costoQui != null && <span className="ml-1 text-xs text-orange-800 dark:text-orange-300" aria-hidden="true">*</span>}
           <span className={f.quota != null ? "ml-1 text-xs font-medium text-primary" : "sr-only"}>{f.quota == null ? t("tutta la fattura") : t("{pct}% della fattura", { pct: f.quota.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) })}</span>
         </span>
       ) },
       { titolo: t("Pagato"), chiave: "pagato", destra: true, spenta: stretto, valore: (f: RigaFattura) => f.pagato, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : importo(f.pagato)) },
-      { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (f: RigaFattura) => f.residuo, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : <span className={f.residuo ? "font-medium text-amber-700 dark:text-amber-400" : undefined}>{importo(f.residuo)}</span>) },
+      { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (f: RigaFattura) => f.residuo, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : <span className={f.residuo ? "font-medium text-orange-800 dark:text-orange-300" : undefined}>{importo(f.residuo)}</span>) },
     ] : []),
     { titolo: t("Bolle"), chiave: "bolle", soloComputer: true, spenta: stretto, cella: (f) => <BolleQui f={f} /> },
     { titolo: t("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (f) => (
@@ -897,7 +903,7 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
           };
         })()} />
     )}
-    <RiquadroCommessa
+    <RiquadroCommessa vista={vista}
       icona={<Receipt className="h-5 w-5 text-primary" aria-hidden="true" />}
       descrizione={t("Fatture, quote della commessa, controlli e pagamenti della stessa spesa.")}
       titolo={t("Fatture dei fornitori")} conteggio={collegate.length}
@@ -925,6 +931,7 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
             ? <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna fattura collegata. Con «Collega fattura» la scegli fra le fatture ricevute, o carichi il file se non c’è.")}</p>
             : <TabellaCommessa nome="fatture_fornitori" ordinamentoIniziale={{ chiave: "data", crescente: false }} etichetta={t("Fatture dei fornitori")} colonne={inserisciDopo(colonne, "conto_costo", colonneExtra)} righe={visibili} chiave={(f) => f.id}
                 barra={<>
+                  {data.length > 0 && <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore") })} />}
                   <FiltriPillola etichetta={t("Fatture per stato")} attivo={filtro} onScegli={(c) => {
                     if (c === "costi") { onApriCosti?.(); return; }
                     setFiltro(c === "tutte" ? null : c);
@@ -935,9 +942,8 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
                     { chiave: "pagare", etichetta: t("Da pagare"), valore: conta("pagare") },
                     { chiave: "pagate", etichetta: t("Pagate"), valore: conta("pagate") },
                     { chiave: "costi", etichetta: t("Costi senza fattura"), valore: costiSenzaFattura },
-                    ...(filtro ? [{ chiave: "tutte", etichetta: t("Tutte ({n})", { n: data.length }), sempre: true }] : []),
+                    ...(filtro ? [{ chiave: "tutte", etichetta: t("Tutte"), valore: data.length, sempre: true }] : []),
                   ]} />
-                  {data.length > 0 && <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore") })} />}
                 </>}
                 vuoto={<p role="status" className="commessa-empty text-sm text-muted-foreground">{data.length === 0 ? t("Nessuna fattura collegata. Con «Collega fattura» la scegli fra le fatture ricevute, o carichi il file se non c’è.") : t("Nessun risultato")}</p>}
                 onRiga={puoAprireFatture ? (f) => setRiepilogoId(f.id) : undefined} />}

@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import type { MarginiCantieri } from "@/lib/cruscotto/marginiCantieri";
+import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { tonoDellaFascia, tonoMargine } from "@/lib/cruscottoMargine";
 import type { FasciaMargine } from "@/lib/kpi/definizioniComuni";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ export function MarginalitaWidget({ margini, attesa, errore, onRiprova }: {
   return (
     <Pannello
       icona={Percent}
+      tinta={TINTA_DI.margine}
       titolo={t("Margine per commessa")}
       nota={t("ultimi 12 mesi, dal peggiore")}
       azione={<ApriPagina to="/azienda/ordini?tab=marginalita">{t("Vedi tutte")}</ApriPagina>}

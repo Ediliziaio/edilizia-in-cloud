@@ -1,7 +1,8 @@
 import { useLocation } from "react-router-dom";
 import { useMemo } from "react";
+import { nelCruscotto, SCHEDE } from "@/lib/cruscotto/schede";
 import { macroAreas } from "@/lib/sidebarConfig";
-import { Settings, Euro } from "lucide-react";
+import { Settings, Euro, Gauge } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { currentGareSection,gareMacroArea,gareRoot,gareSections,sectionHref } from "@/modules/gare-appalti/navigation";
 
@@ -26,6 +27,11 @@ export function breadcrumbFor(pathname:string,search=''):BreadcrumbResult {
     const section=currentGareSection(pathname,search);
     return {area:gareMacroArea.title,areaIcon:gareMacroArea.icon,page:gareSections.find(item=>item.id===section)!.title,pageUrl:sectionHref(section)};
   }
+    // Il Cruscotto: quattro indirizzi in tre rami diversi, più le dashboard create.
+    if (nelCruscotto(pathname)) {
+      const scheda = SCHEDE.find((s) => s.url === pathname);
+      return { area: "Cruscotto", areaIcon: Gauge, page: scheda?.label ?? null, pageUrl: scheda?.url ?? null };
+    }
     // Settings pages — special case
     if (pathname.startsWith("/azienda/impostazioni")) {
       return {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { storicoPareggio } from "@/hooks/useBreakEvenHistorical";
-import { valutaMargineSicurezza } from "@/lib/indicatoriGuida";
+import { readFileSync } from "node:fs";
+import { valutaMargineSicurezza, valutaPortafoglio } from "@/lib/indicatoriGuida";
 
 describe("Storico annuale del pareggio", () => {
   it("margine sui totali delle sole commesse con costi; il venduto le conta tutte", () => {
@@ -65,5 +66,29 @@ describe("Margine di sicurezza", () => {
   it("col pareggio calcolabile il numero è quello di prima", () => {
     expect(valutaMargineSicurezza(200_000, 100_000, "calcolabile").valore).toBe(50);
     expect(valutaMargineSicurezza(200_000, 100_000).valore).toBe(50);
+  });
+
+  it("un'azienda con pochi mesi di commesse non va in allarme se ogni mese supera il pareggio", () => {
+    // 23/12/2026: 96.000 € in due mesi e mezzo contro il pareggio di un anno intero davano −116%
+    // e «Allarme», mentre il riquadro accanto diceva 19.586 € sopra il punto di pareggio.
+    const i = valutaMargineSicurezza(36_899, 17_313, "calcolabile");
+    expect(i.valore).toBe(53);
+    expect(i.stato).toBe("ok");
+    expect(i.dettaglio.replace(/\s/g, " ")).toBe("Acquisito in media 36.899 € al mese contro un pareggio di 17.313 € al mese.");
+  });
+
+  it("indicatori e punto di pareggio leggono la stessa media mensile", () => {
+    const hook = readFileSync("src/hooks/useIndicatoriGuida.ts", "utf8");
+    expect(hook).toContain("valutaMargineSicurezza(margin.currentMonthlyRevenue, margin.breakEvenRevenue, margin.statoPareggio)");
+    expect(hook).toContain("g?.portafoglio_commesse ?? 0, margin.currentMonthlyRevenue)");
+    expect(hook).not.toContain("conVendutoMensile: false");
+    // Finché le date di vendita non sono lette la media non c'è: non si mostra quella provvisoria.
+    const margini = readFileSync("src/hooks/useMarginData.ts", "utf8");
+    expect(margini).toMatch(/const isLoading = .*loadingGiorni/);
+    expect(margini).toMatch(/const isError = .*errGiorni/);
+  });
+
+  it("il lavoro in portafoglio si misura sullo stesso ritmo", () => {
+    expect(valutaPortafoglio(45_260, 28, 36_899).valore).toBe(1.2);
   });
 });

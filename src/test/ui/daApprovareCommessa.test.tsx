@@ -43,7 +43,8 @@ describe("Da approvare dal cantiere (commessa, ufficio)", () => {
     mostra(<DaApprovareCommessa orderId="o1" />);
     expect(await screen.findByText(/Marco Verdi · uscita del/)).toBeInTheDocument();
     expect(screen.getByText("«Telefono scarico»")).toBeInTheDocument();
-    expect(screen.getByText("2 rapportini aspettano l’approvazione")).toBeInTheDocument();
+    // I rapportini in attesa li dicono i numeri e il filtro dell'elenco: qui non si ripetono (23/12/2026).
+    expect(screen.queryByText(/rapportini aspettano/)).not.toBeInTheDocument();
   });
 
   it("approva: la timbratura entra nel registro", async () => {

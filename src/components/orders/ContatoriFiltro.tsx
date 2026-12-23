@@ -2,6 +2,7 @@ import { useAspettoOperativo } from "./generali/design/ContestoOperativo";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { FiltriSezione } from "./SezioneCommessa";
 
 export interface VoceContatore { chiave: string; etichetta: string; valore: number; avviso?: boolean }
 
@@ -11,9 +12,16 @@ export function ContatoriFiltro({ voci, attivo, onScegli, etichetta, className }
 }) {
   const t = useT();
   const aspetto = useAspettoOperativo();
+  // Nella commessa gli stessi filtri delle altre schede (23/12/2026): un conteggio a zero non filtra niente e non si mostra.
+  if (!aspetto) {
+    const mostrate = voci.filter((v) => v.valore > 0 || v.chiave === attivo);
+    if (!mostrate.length) return null;
+    return <FiltriSezione etichetta={etichetta} className={className} scelto={attivo ?? ""} onScegli={(chiave) => onScegli(attivo === chiave ? null : chiave)}
+      voci={mostrate.map((v) => ({ valore: v.chiave, nome: v.etichetta, n: v.valore, daFare: v.avviso }))} />;
+  }
   return (
-    <div className={cn("commessa-filter-group", aspetto && "generale-operativo-filters")} data-has-counts={voci.some(v => v.valore > 0)}>
-    <div role="group" aria-label={etichetta} className={cn("commessa-filter-counters grid grid-cols-3 gap-1 rounded-md border bg-muted/20 p-1 sm:grid-cols-3 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none", aspetto && "generale-operativo-counters", className)}>
+    <div className="commessa-filter-group generale-operativo-filters" data-has-counts={voci.some(v => v.valore > 0)}>
+    <div role="group" aria-label={etichetta} className={cn("commessa-filter-counters grid grid-cols-3 gap-1 rounded-md border bg-muted/20 p-1 sm:grid-cols-3 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none generale-operativo-counters", className)}>
       {voci.map(v => (
         <button key={v.chiave} data-avviso={v.avviso && v.valore > 0 || undefined} type="button" disabled={v.valore === 0} aria-pressed={attivo === v.chiave}
           onClick={() => onScegli(attivo === v.chiave ? null : v.chiave)}
@@ -23,7 +31,7 @@ export function ContatoriFiltro({ voci, attivo, onScegli, etichetta, className }
         </button>
       ))}
     </div>
-    {aspetto && attivo && <button type="button" className="generale-operativo-reset" onClick={() => onScegli(null)}><X aria-hidden="true" /> {t("Mostra tutti")}</button>}
+    {attivo && <button type="button" className="generale-operativo-reset" onClick={() => onScegli(null)}><X aria-hidden="true" /> {t("Mostra tutti")}</button>}
     </div>
   );
 }

@@ -26,7 +26,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company", name: "Impresa di prova" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => mocks.permissions }));
 vi.mock("@/hooks/useSubscriptionLimits", () => ({ useSubscriptionLimits: () => ({ isLoading: false, currentPlan: {}, isModuleEnabled: () => true }) }));
-vi.mock("@/hooks/usePannelliSalvati", () => ({ useSceltaPannelli: (): null => null }));
+vi.mock("@/hooks/useBlocchiSalvati", async () => {
+  const { blocchiStandard } = await import("@/lib/cruscotto/blocchi");
+  const sempre = blocchiStandard("operativo");
+  return { useBlocchiSalvati: () => sempre };
+});
 vi.mock("@/hooks/useProntezzaOperativa", () => ({
   useProntezzaOperativa: (args: unknown) => {
     mocks.prontezza(args);

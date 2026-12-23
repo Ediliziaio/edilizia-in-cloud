@@ -9,18 +9,20 @@ import { CalendarDays, ChevronLeft, ChevronRight, HardHat, Truck, type LucideIco
 import { ApriPagina, DatoNonLetto, Pannello } from "@/components/dashboard/PezziCruscotti";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { coloreTinta, TINTA_DI, type Tinta } from "@/lib/cruscotto/tinte";
 import type { EventoAgenda, TipoEvento } from "@/lib/regia/agendaOperativa";
 import { caricoPerGiorno, giorniDelProgramma, gruppiDelProgramma, primeRighe } from "@/lib/regia/programma";
 import { fonteDisponibile, type FonteRegia } from "@/lib/regia/sourceStatus";
 import { cn } from "@/lib/utils";
 
-const TIPI: ReadonlyArray<{ id: TipoEvento; nome: string; icona: LucideIcon; colore: string; tinta: string }> = [
-  { id: "lavoro", nome: "Cantieri", icona: HardHat, colore: "hsl(var(--chart-1))", tinta: "bg-primary/10 text-primary" },
-  { id: "merce", nome: "Consegne", icona: Truck, colore: "hsl(var(--chart-3))", tinta: "bg-orange-500/10 text-orange-700 dark:text-orange-300" },
-  { id: "appuntamento", nome: "Appuntamenti", icona: CalendarDays, colore: "hsl(var(--chart-4))", tinta: "bg-muted text-muted-foreground" },
+const TIPI: ReadonlyArray<{ id: TipoEvento; nome: string; icona: LucideIcon; tinta: Tinta }> = [
+  { id: "lavoro", nome: "Cantieri", icona: HardHat, tinta: TINTA_DI.lavori },
+  { id: "merce", nome: "Consegne", icona: Truck, tinta: TINTA_DI.consegne },
+  { id: "appuntamento", nome: "Appuntamenti", icona: CalendarDays, tinta: TINTA_DI.appuntamenti },
 ];
-const PRIMI = 6;
+const PRIMI = { computer: 6, telefono: 3 };
 const ALTEZZA_COLONNA = 30;
 
 export function ProgrammaOperativo({ eventi, fonti, oggi, onRiprova }: {
@@ -32,6 +34,7 @@ export function ProgrammaOperativo({ eventi, fonti, oggi, onRiprova }: {
   onRiprova?: () => void;
 }) {
   const t = useT();
+  const primi = PRIMI[useIsMobile() ? "telefono" : "computer"];
   const [dopo, setDopo] = useState(false);
   const [giorno, setGiorno] = useState<string | null>(null);
   const [tipo, setTipo] = useState<TipoEvento | null>(null);
@@ -58,14 +61,14 @@ export function ProgrammaOperativo({ eventi, fonti, oggi, onRiprova }: {
   const scegli = (cambia: () => void) => () => { cambia(); setTutti(false); };
 
   return (
-    <Pannello icona={CalendarDays} titolo={t("Il programma")} azione={<ApriPagina to="/azienda/calendario">{t("Calendario")}</ApriPagina>}>
+    <Pannello icona={CalendarDays} tinta={TINTA_DI.appuntamenti} titolo={t("Il programma")} azione={<ApriPagina to="/azienda/calendario">{t("Calendario")}</ApriPagina>}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         {tipi.length > 1 && (
-          <div role="group" aria-label={t("Cosa mostrare")} className="flex flex-wrap gap-1">
+          <div role="group" aria-label={t("Cosa mostrare")} className="flex flex-wrap gap-1 max-sm:hidden">
             <Button type="button" size="sm" className="h-7 px-2.5 text-xs" variant={tipo ? "ghost" : "scelta"} aria-pressed={!tipo} onClick={scegli(() => setTipo(null))}>{t("Tutto")}</Button>
             {tipi.map((x) => (
               <Button key={x.id} type="button" size="sm" className="h-7 gap-1.5 px-2.5 text-xs" variant={tipo === x.id ? "scelta" : "ghost"} aria-pressed={tipo === x.id} onClick={scegli(() => setTipo(x.id))}>
-                <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: x.colore }} />{t(x.nome)}
+                <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: coloreTinta(x.tinta) }} />{t(x.nome)}
               </Button>
             ))}
           </div>
@@ -105,7 +108,7 @@ export function ProgrammaOperativo({ eventi, fonti, oggi, onRiprova }: {
                   <span aria-hidden="true" className="flex w-full flex-col items-center justify-end gap-px" style={{ height: ALTEZZA_COLONNA + 18 }}>
                     <span className="text-xs font-bold leading-4 tabular-nums text-foreground">{g.totale || ""}</span>
                     {TIPI.map((x) => g[x.id] > 0 && (
-                      <span key={x.id} className="w-6 max-w-full rounded-[3px]" style={{ height: Math.max(3, (g[x.id] / massimo) * ALTEZZA_COLONNA), background: x.colore }} />
+                      <span key={x.id} className="w-6 max-w-full rounded-[3px]" style={{ height: Math.max(3, (g[x.id] / massimo) * ALTEZZA_COLONNA), background: coloreTinta(x.tinta) }} />
                     ))}
                     {g.totale === 0 && <span className="h-0.5 w-6 max-w-full rounded-full bg-muted" />}
                   </span>
@@ -125,7 +128,7 @@ export function ProgrammaOperativo({ eventi, fonti, oggi, onRiprova }: {
             </div>
           ) : (
             <div className="mt-3 space-y-2.5">
-              {(tutti ? gruppi : primeRighe(gruppi, PRIMI)).map((g) => (
+              {(tutti ? gruppi : primeRighe(gruppi, primi)).map((g) => (
                 <div key={g.chiave}>
                   <p className="text-xs font-bold text-muted-foreground">{g.chiave === "in-corso" ? t("Già aperti") : nomeGiorno(g.chiave)}</p>
                   <ul className="-mx-1.5 divide-y divide-border/60">
@@ -133,7 +136,7 @@ export function ProgrammaOperativo({ eventi, fonti, oggi, onRiprova }: {
                   </ul>
                 </div>
               ))}
-              {totale > PRIMI && (
+              {totale > primi && (
                 <button type="button" onClick={() => setTutti((v) => !v)} className="rounded-md text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   {tutti ? t("Mostra meno") : t("Mostra tutti ({n})", { n: totale })}
                 </button>
@@ -156,7 +159,7 @@ function Evento({ evento: e, data }: { evento: EventoAgenda; data: (g: string, f
   const sotto = [e.cliente ?? e.descrizione, e.fino && t("fino al {data}", { data: data(e.fino, "d MMM") }), e.dettaglio && t(e.dettaglio)].filter(Boolean).join(" · ");
   const corpo = (
     <>
-      <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg", tinta)}><Icona aria-hidden="true" className="h-3.5 w-3.5" /></span>
+      <span data-tinta={tinta} className="tinta-segno flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"><Icona aria-hidden="true" className="h-3.5 w-3.5" /></span>
       <span className="min-w-0 flex-1" title={[`${cosa} · ${e.riferimento}`, sotto].filter(Boolean).join(" — ")}>
         <span className="block truncate text-sm leading-snug">
           <span className="font-semibold text-foreground">{cosa}</span>
