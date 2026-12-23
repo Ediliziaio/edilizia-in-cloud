@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { bagnoDaVerificare, bagnoVerificatoSintetico } from "../fixtures/bagnoDaVerificare";
-import { confermaVerifica, controlloPrimaDellUso, esigiVerificaDocumento, firmaVerifica, revocaVerifica, valoreSulDisegno, verificaConfermata, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
+import { bagnoConSigla, bagnoDaVerificare, bagnoVerificatoSintetico } from "../fixtures/bagnoDaVerificare";
+import { confermaVerifica, controlloPrimaDellUso, esigiVerificaDocumento, firmaVerifica, misuraApertura, quotaLontana, revocaVerifica, valoreSulDisegno, verificaConfermata, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
 import { validaPlanimetria } from "../../../shared/planimetrie/modello.ts";
 import { applicaQuotaDocumento } from "@/lib/planimetrie/confermaQuoteDocumento";
+import { domandaVerifica } from "@/lib/planimetrie/domandaVerifica";
 import { aPlanimetria, daPlanimetria, quantitaLocale } from "@/components/planimetrie/editor/adattatore";
 import { annulla, esegui, nuovaStoria } from "@/components/planimetrie/editor/storia";
 import { caricaPiantaDelRender } from "../../../supabase/functions/generate-room-render/pianta.ts";
@@ -115,5 +116,66 @@ describe("misura del foglio che è un tratto del lato", () => {
     const d = applicaQuotaDocumento(prima, v.id, Math.round(tratti[0] * 10) / 10);
     expect(verificheDelDocumento(d).find((x) => x.id === v.id)!.conferma?.nota).toMatch(/è un tratto/);
     expect(valoreSulDisegno(d, v)).toBe(totale);
+  });
+});
+
+// Caso vero, 23/12/2026: «H sotto dav. 80» arrivava come «altezza» e la risposta giusta accorciava la finestra da 140 a 80 cm.
+describe("la domanda sul davanzale", () => {
+  const VERA = "Altezza del davanzale della finestra: «H sotto dav. 80» e «H sotto anta 82».";
+  const conDomanda = (descrizione: string, valoriLettiCm: number[], campo: "altezza" | "larghezza" = "altezza") => {
+    const d = bagnoConSigla();
+    const l = d.livelli[0], finestra = l.fatto.aperture.find((a) => a.tipo === "finestra")!;
+    d.letturaDocumento!.verifiche = [{ id: "lettura-1", tipo: "quota", descrizione, valoriLettiCm, riferimento: { livelloId: l.id, tipo: "apertura", oggettoId: finestra.id, campo } }];
+    return { d, v: verificheDelDocumento(d)[0], finestra };
+  };
+  const finestraDi = (d: ReturnType<typeof bagnoConSigla>) => d.livelli[0].fatto.aperture.find((a) => a.tipo === "finestra")!;
+  const t = (testo: string, valori?: Record<string, string | number>) => testo.replace(/\{(\w+)\}/g, (_, k) => String(valori?.[k]));
+
+  it("rispondere 80 abbassa il davanzale e lascia stare l'altezza della finestra", () => {
+    const { d, v, finestra } = conDomanda(VERA, [80, 82]);
+    expect(domandaVerifica(d, v, t).titolo).toBe("Finestra: quanto è alto il davanzale?");
+    expect(valoreSulDisegno(d, v)).toBe(100);
+    const nuovo = applicaQuotaDocumento(d, v.id, 80);
+    expect(finestraDi(nuovo)).toMatchObject({ davanzale: 80, altezza: finestra.altezza, larghezza: finestra.larghezza, origineMisure: { davanzale: "rilevata" } });
+    expect(finestraDi(nuovo).origineMisure?.altezza).toBe(finestra.origineMisure?.altezza);
+    expect(verificaConfermata(nuovo, verificheDelDocumento(nuovo)[0])).toBe(true);
+    expect(validaPlanimetria(nuovo).ok).toBe(true);
+  });
+
+  it("non spinge la finestra oltre il soffitto, anche se il davanzale di partenza era molto diverso", () => {
+    const { d, v, finestra } = conDomanda(VERA, [80, 82]);
+    expect(quotaLontana(d, v, 20)).toBe(false);
+    expect(finestraDi(applicaQuotaDocumento(d, v.id, 20)).davanzale).toBe(20);
+    expect(() => applicaQuotaDocumento(d, v.id, 271 - finestra.altezza)).toThrow(/altezza della parete/);
+  });
+
+  it.each([
+    [VERA, "davanzale"],
+    ["Davanzale della finestra 1: 80 oppure 82", "davanzale"],
+    ["Finestra: altezza del parapetto 90 o 96", "davanzale"],
+    ["Altezza sotto finestra 147, letta anche 141", "davanzale"],
+    ["Altezza sotto la finestra: 90 oppure 96", "davanzale"],
+    ["H sotto fin. 147 o 141?", "davanzale"],
+    ["Altezza della finestra: 120 oppure 140", "altezza"],
+    ["Quota 120 × 140 cm sulla tavola. Controlla la altezza del vano vicino", "altezza"],
+    ["Altezza della porta da terra: 210 oppure 205", "altezza"],
+    // Cita il davanzale ma la misura in dubbio è un'altra, o non si capisce quale: si annota e basta.
+    ["Altezza della finestra: 120 oppure 140; il davanzale 80 si legge bene", null],
+    ["Altezza della finestra dal davanzale: 120 o 140", null],
+    ["Finestra, altezza da terra 90 oppure 96", null],
+    ["Altezza sotto l'anta della finestra: 82 o 80", null],
+    ["Finestra: 140 vicino a «H sotto fin. 80», non si capisce quale sia l'altezza", null],
+  ] as const)("«%s» riguarda: %s", (frase, attesa) => {
+    const { d, v } = conDomanda(frase, [80, 140]);
+    expect(misuraApertura(v)).toBe(attesa);
+    if (attesa === null) expect(() => applicaQuotaDocumento(d, v.id, 80)).toThrow(/selezionando l'apertura/);
+  });
+
+  it("la larghezza resta la larghezza, e un tratto da 6 cm non passa per la finestra intera", () => {
+    const { d, v, finestra } = conDomanda("Larghezza della finestra presa dal tratto 60, sopra il davanzale. Le quote 6 e 8 potrebbero indicare un rientro.", [60, 6, 8], "larghezza");
+    expect(misuraApertura(v)).toBe("larghezza");
+    expect([60, 6, 8].filter((cm) => !quotaLontana(d, v, cm))).toEqual([60]);
+    expect(() => applicaQuotaDocumento(d, v.id, 6)).toThrow(/molto diversa/);
+    expect(finestraDi(applicaQuotaDocumento(d, v.id, 55))).toMatchObject({ larghezza: 55, davanzale: finestra.davanzale });
   });
 });

@@ -1,7 +1,7 @@
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
 import type { VerificaLettura } from "../../../shared/planimetrie/letturaTipi.ts";
 import { oggettoDellaSigla } from "../../../shared/planimetrie/sigleDaChiarire.ts";
-import { verificaConfermata } from "../../../shared/planimetrie/verificaDocumento.ts";
+import { misuraApertura, verificaConfermata } from "../../../shared/planimetrie/verificaDocumento.ts";
 
 type Traduci = (testo: string, valori?: Record<string, string | number>) => string;
 
@@ -39,8 +39,10 @@ export function domandaVerifica(doc: Planimetria, v: VerificaLettura, t: Traduci
     const tipo = stato?.aperture.find(a => a.id === r.oggettoId)?.tipo;
     const nome = tipo === "porta" ? t("Porta") : tipo === "finestra" ? t("Finestra") : tipo === "portafinestra" ? t("Portafinestra") : tipo === "varco" ? t("Varco") : undefined;
     if (nome && r.campo === "verso") return con(t("{nome}: da che parte si apre?", { nome }));
-    if (nome && r.campo === "larghezza") return con(t("{nome}: quanto misura in larghezza?", { nome }));
-    if (nome && r.campo === "altezza") return con(t("{nome}: quanto misura in altezza?", { nome }));
+    const misura = misuraApertura(v);
+    if (nome && misura === "larghezza") return con(t("{nome}: quanto misura in larghezza?", { nome }));
+    if (nome && misura === "altezza") return con(t("{nome}: quanto misura in altezza?", { nome }));
+    if (nome && misura === "davanzale") return con(t("{nome}: quanto è alto il davanzale?", { nome }));
   }
   const nome = soggetto(v.descrizione);
   // Sulle posizioni i numeri sono distanze diverse, non letture alternative della stessa misura.

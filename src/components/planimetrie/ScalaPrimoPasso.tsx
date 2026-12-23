@@ -40,18 +40,20 @@ export function ScalaPrimoPasso({ documento, livelloId, solaLettura, onAggiorna,
   };
   return <section aria-label={t("Prima cosa: la scala")} className="space-y-2 rounded-lg border border-amber-300 bg-white p-3 text-xs">
     <p className="text-sm font-semibold">{t("Prima cosa: la scala")}{documento.livelli.length > 1 && piano ? ` · ${piano.nome}` : ""}</p>
-    <p className="text-muted-foreground">{t("Scrivi una misura che conosci: da quella dipendono tutte le altre.")}</p>
+    {/* Scritta la misura, qui si legge cosa cambia: sotto il pulsante finirebbe fuori dallo schermo. */}
+    <p aria-live="polite" className={!valida ? "text-muted-foreground" : uguale ? "font-medium text-emerald-800" : "font-medium text-amber-900"}>{!valida || !locale ? t("Scrivi una misura che conosci: da quella dipendono tutte le altre.") : uguale ? t("Torna: il disegno resta com’è.")
+      : t("Tutto il piano si ridimensiona: {nome} passa da {prima} a {dopo} mq.", { nome: locale.nome, prima: numero(areaPoligono(locale.contorno) / 10000), dopo: numero(areaPoligono(locale.contorno) / 10000 * (cm / attuale) ** 2) })}</p>
     {!sulPosto ? onVerificaScala && <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={onVerificaScala}>{t("Verifica scala del modello")}</Button> : !solaLettura && <form className="space-y-2" onSubmit={e => { e.preventDefault(); if (valida) conferma(); }}>
       {locali.length > 1 && <label className="block">{t("Stanza")}<select className="mt-1 block h-8 w-full rounded border bg-white px-1.5" value={locale.id} onChange={e => { setLocaleId(e.target.value); setErrore(null); }}>{locali.map(l => <option key={l.id} value={l.id}>{l.nome}</option>)}</select></label>}
       <div role="group" aria-label={t("Quale misura conosci?")} className="grid grid-cols-2 gap-1">
         {(["x", "y"] as const).map(a => <Button key={a} type="button" size="sm" aria-pressed={asse === a} variant={asse === a ? "secondary" : "outline"} className="h-8 px-1 text-xs" onClick={() => { setAsse(a); setErrore(null); }}>{a === "x" ? t("Da sinistra a destra") : t("Dall’alto in basso")}</Button>)}
       </div>
       <p>{t("{nome}, tutto l’ingombro da un estremo all’altro, rientri compresi. Sul disegno ora: {cm} cm", { nome: locale.nome, cm: numero(attuale) })}</p>
-      <Input aria-label={t("Misura vera (cm)")} placeholder={t("Misura vera (cm)")} inputMode="decimal" value={misura} onChange={e => { setMisura(e.target.value); setErrore(null); }} className="h-8 text-xs" />
-      {valida && <p aria-live="polite" className="rounded bg-slate-50 p-2">{uguale ? t("Torna: il disegno resta com’è.")
-        : t("Tutto il piano si ridimensiona: {nome} passa da {prima} a {dopo} mq.", { nome: locale.nome, prima: numero(areaPoligono(locale.contorno) / 10000), dopo: numero(areaPoligono(locale.contorno) / 10000 * (cm / attuale) ** 2) })}</p>}
+      <div data-risposta className="flex flex-wrap gap-1">
+        <Input aria-label={t("Misura vera (cm)")} placeholder={t("Misura vera (cm)")} inputMode="decimal" value={misura} onChange={e => { setMisura(e.target.value); setErrore(null); }} className="h-8 w-0 min-w-28 flex-1 px-2 text-xs" />
+        <Button type="submit" size="sm" className="h-8 text-xs" disabled={!valida}>{t("Conferma la scala")}</Button>
+      </div>
       {errore && <p role="alert" className="text-red-700">{errore}</p>}
-      <Button type="submit" size="sm" className="h-8 w-full text-xs" disabled={!valida}>{t("Conferma la scala")}</Button>
     </form>}
   </section>;
 }

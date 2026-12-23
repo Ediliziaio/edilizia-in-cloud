@@ -79905,6 +79905,7 @@ const dizionario: Dizionario = {
   "{nome}: quanto misura da sinistra a destra?": "{nome}: sa mat nga e majta në të djathtë?",
   "{nome}: quanto misura dall’alto in basso?": "{nome}: sa mat nga lart poshtë?",
   "{nome}: quanto è alto il soffitto?": "{nome}: sa i lartë është tavani?",
+  "{nome}: quanto è alto il davanzale?": "{nome}: sa i lartë është parapeti?",
   "{nome}: da che parte si apre?": "{nome}: nga cila anë hapet?",
   "{nome}: quanto misura in larghezza?": "{nome}: sa mat në gjerësi?",
   "{nome}: quanto misura in altezza?": "{nome}: sa mat në lartësi?",
