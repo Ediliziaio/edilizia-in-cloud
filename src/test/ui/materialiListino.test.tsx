@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 import SettingsCatalog from "@/pages/azienda/settings/SettingsCatalog";
 import type { MaterialeListino } from "@/hooks/useMaterialiListino";
 
@@ -115,4 +116,42 @@ it("durante il salvataggio non chiude la scheda e non invia richieste duplicate"
   await act(async () => resolve({ data: { id: "uno" }, error: null }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(trigger).toHaveFocus();
+});
+
+// Un tasto alla volta (23/12/2026): un costo «1.250» si salvava 1,25.
+describe("I numeri del materiale scritti a mano", () => {
+  const apriLaScheda = async (extra: Partial<MaterialeListino> = {}) => {
+    state.rows = [row("uno", extra)];
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Apri Laterizio uno" }));
+  };
+  const salva = () => fireEvent.click(screen.getByRole("button", { name: "Salva materiale" }));
+
+  describe.each([["Costo netto (€)", "standard_cost"], ["Prezzo di vendita (€)", "prezzo_vendita"]])("%s", (nome, colonna) => {
+    it.each(IMPORTI_BATTUTI)("«%s» si salva %s", async (scritto, letto) => {
+      await apriLaScheda();
+      riscrivi(screen.getByLabelText(nome), scritto);
+      expect(screen.getByLabelText(nome)).toHaveValue(scritto);
+      salva();
+      await waitFor(() => expect(state.updates[0]?.values[colonna]).toBe(letto));
+    });
+  });
+
+  it.each(["Costo netto (€)", "Prezzo di vendita (€)", "IVA (%)"])("%s: «12o» resta nel campo col motivo e non si salva", async (nome) => {
+    await apriLaScheda();
+    riscrivi(screen.getByLabelText(nome), "12o");
+    expect(screen.getByLabelText(nome)).toHaveValue("12o");
+    expect(screen.getByLabelText(nome)).toHaveAttribute("aria-invalid", "true");
+    salva();
+    await waitFor(() => expect(state.error).toHaveBeenCalled());
+    expect(state.updates).toHaveLength(0);
+  });
+
+  it("tre decimali già salvati non diventano migliaia cambiando altro", async () => {
+    await apriLaScheda({ standard_cost: 1.234, prezzo_vendita: 2.345 });
+    expect(screen.getByLabelText("Costo netto (€)")).toHaveValue("1,234");
+    fireEvent.change(screen.getByLabelText("Unità di misura"), { target: { value: "m3" } });
+    salva();
+    await waitFor(() => expect(state.updates[0]?.values).toMatchObject({ standard_cost: 1.234, prezzo_vendita: 2.345, unit_of_measure: "m3" }));
+  });
 });

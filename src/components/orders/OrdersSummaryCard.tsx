@@ -38,24 +38,26 @@ export function OrdersSummaryCard({ id, title, value, note, icon: Icon, loading,
       {details.length > 0 && <div className="mt-1 border-t border-slate-200 dark:border-white/15 pt-1">{details}</div>}
     </section>;
   }
-  return <section data-riquadro={id} aria-label={title} aria-busy={loading || undefined} className="min-w-0 rounded-lg border border-slate-200 dark:border-white/15 bg-slate-50/70 dark:bg-white/5 px-2.5 py-1.5">
+  return <section data-riquadro={id} aria-label={title} aria-busy={loading || undefined} className="riquadro-riepilogo">
     <div className="flex items-center gap-2">
-      <span className="flex shrink-0 items-center justify-center text-orange-700 dark:text-orange-300"><Icon className="h-3.5 w-3.5" /></span>
-      <h3 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">{title}</h3>
+      <span className="riquadro-riepilogo-icona"><Icon aria-hidden="true" /></span>
+      <h3 className="min-w-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground sm:text-[11px]">{title}</h3>
     </div>
-    <div className="mt-0.5 flex items-center justify-between gap-2">
+    <div className="mt-1 flex items-center justify-between gap-2 sm:items-start">
       <div className="min-w-0">
         {loading ? <Skeleton className="h-7 w-24 bg-slate-200 dark:bg-white/20" /> : info ? <Tooltip open={infoOpen} onOpenChange={setInfoOpen}>
-          <TooltipTrigger asChild><button type="button" onClick={() => setInfoOpen(open => !open)} aria-label={t("Note su {titolo}", { titolo: title })} className="inline-flex max-w-full items-center gap-1.5 rounded text-left text-base font-semibold tabular-nums tracking-tight text-[color:var(--blu)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
+          <TooltipTrigger asChild><button type="button" onClick={() => setInfoOpen(open => !open)} aria-label={t("Note su {titolo}", { titolo: title })} className="inline-flex max-w-full items-center gap-1.5 rounded text-left text-base font-extrabold tabular-nums tracking-tight text-[color:var(--blu)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
             <span className="break-words">{value}</span><Info aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           </button></TooltipTrigger>
           <TooltipContent side="top" className="max-w-72 text-xs font-normal leading-5">{info}</TooltipContent>
-        </Tooltip> : <p className="break-words text-base font-semibold tabular-nums tracking-tight text-[color:var(--blu)]">{value}</p>}
+        </Tooltip> : <p className="break-words text-base font-extrabold tabular-nums tracking-tight text-[color:var(--blu)]">{value}</p>}
+        {/* Da telefono due riquadri per riga: il cerchio copriva la cifra, la percentuale sta qui sotto. */}
+        {!loading && ring && Number.isFinite(ring.value) && <p aria-hidden="true" className={`text-[11px] font-semibold leading-4 tabular-nums sm:hidden ${ring.color === "green" ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>{Math.round(ring.value)}% {ring.didascalia ?? t("del totale")}</p>}
         {/* Telefono (riepilogo sempre aperto, 23/11/2026): cifra e dettaglio sotto; nota e IVA inclusa da tablet. */}
         <div className="flex flex-wrap gap-x-2 text-[11px] leading-4 max-sm:hidden"><p className="text-muted-foreground">{note}</p>
         {!loading && alternateValue && <p className="text-muted-foreground">{t("IVA inclusa")} <span className="ml-1 font-medium tabular-nums text-foreground">{alternateValue}</span></p>}</div>
       </div>
-      {!loading && ring && Number.isFinite(ring.value) && <div className="shrink-0 cursor-help" title={ring.spiegazione}>
+      {!loading && ring && Number.isFinite(ring.value) && <div className="shrink-0 cursor-help sm:-mt-4 max-sm:sr-only" title={ring.spiegazione}>
         {/* La parola che dice cosa misura sta DENTRO il cerchio: sotto allungava il riquadro, accanto si
             sovrapponeva alla cifra sugli schermi stretti. La frase intera è nel title. */}
         <div role="img" aria-label={`${ring.label}: ${ring.value.toLocaleString(intlCampo(), {maximumFractionDigits:1})}%`} className="relative h-14 w-14">
@@ -64,11 +66,12 @@ export function OrdersSummaryCard({ id, title, value, note, icon: Icon, loading,
             <circle cx="28" cy="28" r="23" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${circle * Math.min(100, Math.max(0, ring.value)) / 100} ${circle}`} className={ring.color === "green" ? "text-emerald-400" : "text-amber-700 dark:text-amber-300"} />
           </svg>
           <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-            <span className="text-sm font-semibold tabular-nums text-[color:var(--blu)]">{Math.round(ring.value)}%</span>
+            <span className="text-sm font-extrabold tabular-nums text-[color:var(--blu)]">{Math.round(ring.value)}%</span>
           </span>
         </div>
       </div>}
     </div>
-    {details.length > 0 && <div className="mt-1 border-t border-slate-200 dark:border-white/15 pt-1">{details}</div>}
+    {/* In fondo al riquadro: così «Da incassare» e «Da pagare» stanno alla stessa altezza anche se uno solo ha il cerchio. */}
+    {details.length > 0 && <div className="mt-auto pt-1.5"><div className="border-t border-slate-200 pt-1.5 dark:border-white/15">{details}</div></div>}
   </section>;
 }

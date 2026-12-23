@@ -16,8 +16,8 @@
  *     con il valore in euro. Si aprono sull'elenco dei DDT già filtrato.
  */
 
-import { WarehouseMetric, type WarehouseAccent } from "./WarehouseMetric";
-import { AlertTriangle, Euro, FileWarning, Package, Scale, Truck, type LucideIcon } from "lucide-react";
+import { WarehouseMetrics, type WarehouseAccent, type WarehouseMetricCard } from "./WarehouseMetric";
+
 
 import { formatCurrency } from "@/lib/formatters";
 import type { MagazzinoRiepilogo } from "@/hooks/useMagazzinoRiepilogo";
@@ -49,10 +49,12 @@ interface Props {
   /** Card attualmente attiva (evidenziata). */
   activeKey?: WarehouseInventoryMetricKey | null;
   controlli?: ControlliBolleRiepilogo;
+  /** Altri numeri scelti dall'azienda (giacenza di singoli materiali). */
+  altri?: WarehouseMetricCard[];
 }
 
 
-export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCardClick, activeKey, controlli, isLoading = false, canViewCosts = true }: Props) {
+export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCardClick, activeKey, controlli, isLoading = false, canViewCosts = true, altri }: Props) {
   const t = useT();
   const articoli = (n: number) => (n === 1 ? t("{n} articolo", { n }) : t("{n} articoli", { n }));
   const a = riepilogo?.articoli;
@@ -66,14 +68,13 @@ export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCar
   const nf = controlli?.nonFatturate ?? null;
   const nt = controlli?.nonTornano ?? null;
 
-  const cards: Array<{ key: WarehouseInventoryMetricKey; label: string; value: string; hint: string; icon: LucideIcon; accent: WarehouseAccent; loading?: boolean }> = [
+  const cards: Array<{ key: WarehouseInventoryMetricKey; label: string; value: string; hint: string; accent: WarehouseAccent; loading?: boolean }> = [
     {
       key: "inventory_value" as const,
       label: t("Valore inventario"),
       value: formatCurrency(Number(a?.valore ?? 0)),
       // un valore con articoli senza costo è un valore per difetto: va detto
       hint: senzaCosto > 0 ? t("{senzaCosto} senza costo", { senzaCosto: articoli(senzaCosto) }) : conGiacenza > 0 ? t("{conGiacenza} a stock", { conGiacenza: articoli(conGiacenza) }) : t("magazzino vuoto"),
-      icon: Euro,
       accent: senzaCosto > 0 ? ("amber" as const) : ("blue" as const),
     },
     {
@@ -81,7 +82,6 @@ export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCar
       label: t("Articoli a stock"),
       value: String(conGiacenza),
       hint: (a?.negativi ?? 0) > 0 ? t("{negativi} con giacenza negativa", { negativi: String(articoli(a!.negativi) ?? "") }) : t("{valore} in anagrafica", { valore: String(articoli(a?.n ?? 0) ?? "") }),
-      icon: Package,
       accent: (a?.negativi ?? 0) > 0 ? ("red" as const) : ("primary" as const),
     },
     {
@@ -89,7 +89,6 @@ export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCar
       label: t("Sotto scorta"),
       value: String(sottoScorta),
       hint: sottoScorta > 0 ? t("disponibile sotto il minimo") : t("tutto ok"),
-      icon: AlertTriangle,
       accent: sottoScorta > 0 ? ("amber" as const) : ("emerald" as const),
     },
     {
@@ -97,7 +96,6 @@ export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCar
       label: t("In arrivo"),
       value: String(inArrivo),
       hint: inArrivo > 0 ? t("articoli negli ordini fornitore aperti") : t("Nessun arrivo previsto"),
-      icon: Truck,
       accent: "blue" as const,
     },
     {
@@ -105,7 +103,6 @@ export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCar
       label: t("Senza costo"),
       value: String(senzaCosto),
       hint: senzaCosto > 0 ? t("falsano il valore") : t("anagrafica ok"),
-      icon: Euro,
       accent: senzaCosto > 0 ? ("red" as const) : ("emerald" as const),
     },
     ...(nf ? [{
@@ -113,7 +110,6 @@ export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCar
       label: t("Arrivata, non fatturata"),
       value: nf.valore > 0 ? formatCurrency(nf.valore) : nf.bolle > 0 ? bolle(nf.bolle) : "0",
       hint: nf.bolle > 0 ? t("{bolle} senza fattura oltre i termini", { bolle: bolle(nf.bolle) }) : t("tutto fatturato"),
-      icon: FileWarning,
       accent: nf.bolle > 0 ? ("amber" as const) : ("emerald" as const),
       loading: controlli?.isLoading,
     }] : []),
@@ -122,7 +118,6 @@ export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCar
       label: t("Bolla e fattura non tornano"),
       value: nt.righe > 0 ? formatCurrency(nt.euro) : "0",
       hint: nt.righe > 0 ? (nt.righe === 1 ? t("1 riga da decidere") : t("{n} righe da decidere", { n: nt.righe })) : t("tutto torna"),
-      icon: Scale,
       accent: nt.righe > 0 ? ("red" as const) : ("emerald" as const),
       loading: controlli?.isLoading,
     }] : []),
@@ -134,18 +129,14 @@ export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCar
 
   const mostrate = cards.filter((card) => visible.has(card.key) && (canViewCosts || !["inventory_value", "missing_cost"].includes(card.key)));
 
-  if (!mostrate.length) return null;
-  return (
-    <div className="warehouse-metrics">
-      {mostrate.map(({ key, loading, ...card }) => (
-        <WarehouseMetric
-          key={key}
-          {...card}
-          isLoading={loading ?? (isLoading || !riepilogo)}
-          onClick={onCardClick ? () => onCardClick(key) : undefined}
-          active={activeKey === key}
-        />
-      ))}
-    </div>
-  );
+  return <WarehouseMetrics cards={[
+    ...mostrate.map(({ key, loading, ...card }) => ({
+      key,
+      ...card,
+      isLoading: loading ?? (isLoading || !riepilogo),
+      onClick: onCardClick ? () => onCardClick(key) : undefined,
+      active: activeKey === key,
+    })),
+    ...(altri ?? []),
+  ]} />;
 }

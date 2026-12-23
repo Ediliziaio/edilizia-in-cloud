@@ -56,6 +56,7 @@ export interface FiltriUrl<T extends Record<string, string>> {
  *   cestino, per esempio. Chi ci entra ci resta, e l'elenco si riaprirebbe sempre lì.
  * @param nonRicordare parametri che la pagina scrive con gli altri ma che non si ricordano
  *   mai: le deviazioni di passaggio, come l'«Arretrato» dello Scadenzario.
+ * @param ricordaSempre filtri che restano anche chiudendo il browser (vedi la memoria).
  */
 export function useFiltriUrl<T extends Record<string, string>>(
   ambito: string,
@@ -63,6 +64,7 @@ export function useFiltriUrl<T extends Record<string, string>>(
   ricordaAnche: readonly string[] = [],
   nonRipristinare?: Record<string, readonly string[]>,
   nonRicordare?: readonly string[],
+  ricordaSempre?: readonly string[],
 ): FiltriUrl<T> {
   const [params] = useSearchParams();
   // Conta cosa contengono, non l'identità degli oggetti che la pagina ricrea a ogni giro.
@@ -100,7 +102,7 @@ export function useFiltriUrl<T extends Record<string, string>>(
     () => (maiRicordati ? maiRicordati.split("|") : []),
     [maiRicordati],
   );
-  useOperationalViewMemory(ambito, daRicordare, { nonRipristinare, nonRicordare: fuoriMemoria });
+  useOperationalViewMemory(ambito, daRicordare, { nonRipristinare, nonRicordare: fuoriMemoria, ricordaSempre });
 
   const imposta = useCallback(
     (chiave: keyof T & string, valore: string) => setParams({ [chiave]: valore, pagina: "" }),

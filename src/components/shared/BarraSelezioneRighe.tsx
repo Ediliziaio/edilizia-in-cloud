@@ -18,16 +18,18 @@ interface Props {
   escluse?: Array<{ nome: string; motivo: string }>;
   onPagina: (attive: boolean) => void;
   onAzione: () => void;
+  /** La casella «tutte» sta già in testa alla tabella: qui non si ripete. */
+  senzaCasella?: boolean;
 }
 
 export function BarraSelezioneRighe(p: Props) {
   const t = useT();
   return <div className="mb-3 space-y-2 rounded-lg border bg-muted/30 p-3">
     <div className="flex flex-wrap items-center gap-3">
-      <label className="flex items-center gap-2 text-sm">
+      {!p.senzaCasella && <label className="flex items-center gap-2 text-sm">
         <Checkbox aria-label={t("Seleziona {nome} di questa pagina", { nome: String(p.nome ?? "") })} checked={p.tutte ? true : p.parziale ? "indeterminate" : false} disabled={p.inCorso} onCheckedChange={(v) => p.onPagina(v === true)} />
         {t("Seleziona questa pagina")}
-      </label>
+      </label>}
       {p.selezionate > 0 && <>
         <span className="text-sm" aria-live="polite">{t("{selezionate} selezionate · {consentite} elaborabili", { selezionate: String(p.selezionate ?? ""), consentite: String(p.consentite ?? "") })}</span>
         <span className="text-xs text-muted-foreground">{p.entrateLabel ?? t("Entrate")} {formatCurrency(p.entrate)} · {p.usciteLabel ?? t("Uscite")} {formatCurrency(p.uscite)}</span>

@@ -59,6 +59,7 @@ import { GRUPPI_METODO, type GruppoMetodo } from "@/lib/finance/metodoScadenza";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { CercaConFiltri, DateFiltro, DettaglioFiltri, GruppoFiltri, PannelloFiltri, SceltaFiltro } from "@/components/mobile/FiltriMobile";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { AvvisoSolaLettura } from "@/components/common/AvvisoSolaLettura";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSelezioneRighe } from "@/hooks/useSelezioneRighe";
 import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/BarraSelezioneRighe";
@@ -161,6 +162,9 @@ function ScadenzarioContenuto() {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const permessi = usePermissions();
+  // Lo studio registra scadenze solo con la delega operativa: con le altre il database rifiuta.
+  const studio = permessi.studioDelegato === true && !permessi.studioOperativo;
+  const soloLettura = permessi.solaLettura || studio;
   const { effectiveCompany, role } = useAuth();
   const companyId = effectiveCompany?.id;
   const vistaCompatta = useIsMobile(1024);
@@ -211,7 +215,7 @@ function ScadenzarioContenuto() {
   // 23/11/2026: la rata di una fattura fornitore si paga qui. Prima «Segna pagata» portava alla
   // pagina Costi, e da lì riepilogo, popup e modulo: un'azienda cliente non riusciva a registrare.
   const [pagaCosto, setPagaCosto] = useState<{ costId: string; importo: number } | null>(null);
-  const pagaSulPosto = (s: Scadenza) => s.auto_source === "fonte_costo" && !!s.cost_id && permessi.canViewCosts && !permessi.solaLettura;
+  const pagaSulPosto = (s: Scadenza) => s.auto_source === "fonte_costo" && !!s.cost_id && permessi.canViewCosts && !soloLettura;
   const apriPagamento = (s: Scadenza) => {
     if (pagaSulPosto(s) && s.cost_id) {
       setPagaCosto({ costId: s.cost_id, importo: Math.max(0, Number(s.amount) - Number(s.paid_amount ?? 0)) });
@@ -380,7 +384,7 @@ function ScadenzarioContenuto() {
     annoGrafico: annoStriscia,
   }), [tabDirection, tabStatus, serverDateRange, searchServer, tab, filterMetodo, filterFornitore, filterCommessa, filterAltri, datePreset, annoStriscia, escludiCoperti]);
 
-  const { scadenze, isLoading, isError, refetch, totalCount, totalPages, summary, mesiScadenze: mesiDalServer, isSummaryError, markPaid, create, cancel, cancelMany, update, annullaIncasso, updateNotes } = useScadenzario(page, pageSize, serverFilters);
+  const { scadenze, isLoading, isError, refetch, totalCount, totalPages, summary, mesiScadenze: mesiDalServer, isSummaryError, markPaid, create, cancel, cancelMany, update, annullaIncasso, togliPagamento, updateNotes } = useScadenzario(page, pageSize, serverFilters);
   const [daAnnullare, setDaAnnullare] = useState<Scadenza | null>(null);
   const [daModificare, setDaModificare] = useState<Scadenza | null>(null);
   const [erroriAnnullamento, setErroriAnnullamento] = useState<Array<{ nome: string; motivo: string }>>([]);
@@ -603,7 +607,7 @@ function ScadenzarioContenuto() {
   ];
   const nSenzaData = summary?.senza_data_count ?? 0;
   const conDatiMesi = !!mesiScadenze?.some((m) => m.entrate > 0 || m.uscite > 0);
-  const conDistinte = !!companyId && !permessi.solaLettura && (permessi.canManagePayments || role === "company_admin" || role === "super_admin");
+  const conDistinte = !!companyId && !soloLettura && (permessi.canManagePayments || role === "company_admin" || role === "super_admin");
   const exportDisabilitato = isLoading || isError || ricercaInAttesa || dateInvertite;
 
   return (
@@ -612,7 +616,7 @@ function ScadenzarioContenuto() {
           il bottone serve per tutto il resto (22/12/2026: mese, date e striscia dicevano la stessa cosa). */}
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-1 text-xl font-bold max-lg:order-1 max-sm:text-lg">{tr("Scadenzario")}</h1>
-        <ScegliPeriodo className="max-lg:order-4 max-lg:shrink-0 max-lg:grow" preset={datePreset} anno={yearFilter} annoVista={annoStriscia}
+        <ScegliPeriodo className="max-lg:order-4 max-lg:shrink-0 max-lg:grow max-sm:px-2 max-sm:[&>svg:first-child]:hidden" preset={datePreset} anno={yearFilter} annoVista={annoStriscia}
           etichettaFissa={tab === "senza_data" ? tr("Senza data") : inArretrato && ritornoPeriodo ? tr("Arretrato al {data}", { data: ritornoPeriodo.fine.split("-").reverse().join("/") }) : undefined}
           dal={valoriFiltri.dal} al={valoriFiltri.al}
           onPeriodo={(preset, anno) => { cambiaPeriodo(preset, anno); if (tab === "senza_data" || inArretrato) setTab("tutte"); }}
@@ -622,7 +626,7 @@ function ScadenzarioContenuto() {
             <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />{tr("Torna al mese")}
           </Button>
         )}
-        <div className="flex items-center gap-2 empty:hidden max-lg:order-6">
+        <div className={cn("flex items-center gap-2 empty:hidden max-lg:order-6", tab !== "senza_data" && "max-sm:order-1")}>
           {tab === "senza_data" && (
             <Button size="sm" variant="secondary" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-lg:h-10")} onClick={() => { setTab("aperte"); setPage(1); }}>
               <ChevronLeft aria-hidden="true" />{tr("Torna alle aperte")}
@@ -631,7 +635,7 @@ function ScadenzarioContenuto() {
           <QuadraturaScadenzario companyId={companyId} senzaData={nSenzaData} onSenzaData={() => { clearFilters(); setTab("senza_data"); }} />
         </div>
         <span aria-hidden="true" className="w-full max-lg:order-3 lg:hidden" />
-        <div className="flex items-center gap-2 max-lg:contents lg:ml-auto max-lg:[&>*]:order-5">
+        <div className="flex items-center gap-2 max-lg:contents lg:ml-auto max-lg:[&>*]:order-5 max-lg:[&_button]:h-10 max-sm:[&_button>svg]:hidden">
           {companyId && <DaPagare key={companyId} companyId={companyId} azienda={effectiveCompany?.name ?? undefined}
             carica={caricaPerEsportazione} onApri={(s) => void apriDocumentoScadenza(s)}
             onModifica={!permessi.solaLettura ? setDaModificare : undefined}
@@ -639,14 +643,15 @@ function ScadenzarioContenuto() {
           {companyId && conDistinte && <DistintePagamenti key={`distinte-${companyId}`} companyId={companyId} />}
         </div>
         <div className="flex items-center gap-2 max-lg:order-2 max-lg:ml-auto">
-          <div className="lg:hidden">
+          {/* Da telefono basta l'icona: il nome resta per chi usa il lettore di schermo. */}
+          <div className="lg:hidden max-sm:[&_button]:gap-0 max-sm:[&_button]:px-3 max-sm:[&_button]:text-[0px]">
             <EsportaScadenzario colonneTabella={chiaviColonneTabella} carica={caricaPerEsportazione} azienda={effectiveCompany?.name ?? undefined}
               periodo={periodoEsportazione} descrizioneFiltri={filtriEsportazione} nomeFile={nomeFileEsportazione}
               disabilitato={exportDisabilitato} />
           </div>
-          <Button size="sm" onClick={() => setNewOpen(true)} className={cn(BOTTONE_NUOVO, "max-lg:min-h-11 max-sm:px-3 max-sm:text-sm")}>
+          {!studio && <Button size="sm" onClick={() => setNewOpen(true)} className={cn(BOTTONE_NUOVO, "max-lg:min-h-11 max-sm:px-3 max-sm:text-sm")}>
             <Plus className="h-3.5 w-3.5" /> <span className="max-sm:hidden lg:max-xl:hidden">{tr("Nuova Scadenza")}</span><span className="sm:max-lg:hidden xl:hidden">{tr("Nuova")}</span>
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -678,8 +683,10 @@ function ScadenzarioContenuto() {
       )}
 
 
+      {studio && <AvvisoSolaLettura>{tr("Hai la sola consultazione: per registrare o correggere serve chi amministra l'azienda.")}</AvvisoSolaLettura>}
+
       {/* Fatture passive caricate in chat (Silvio) da confermare */}
-      <FattureDaRegistrareCard companyId={companyId} />
+      {!studio && <FattureDaRegistrareCard companyId={companyId} />}
 
       {/* Mobile: ricerca e bottone dei filtri (linguette, periodo e tipo nel pannello). */}
       <CercaConFiltri
@@ -754,7 +761,7 @@ function ScadenzarioContenuto() {
           </div>
         ) : (
           <>
-            {!permessi.solaLettura && selezione.selezionate.length > 0 && <BarraSelezioneRighe nome={tr("le scadenze")} selezionate={selezione.selezionate.length} consentite={annullabili.length}
+            {!soloLettura && selezione.selezionate.length > 0 && <BarraSelezioneRighe nome={tr("le scadenze")} selezionate={selezione.selezionate.length} consentite={annullabili.length}
               tutte={selezione.tutte} parziale={selezione.parziale}
               entrate={annullabili.filter((s) => s.direction === "entrata").reduce((n, s) => n + Number(s.amount), 0)}
               uscite={annullabili.filter((s) => s.direction === "uscita").reduce((n, s) => n + Number(s.amount), 0)}
@@ -769,19 +776,20 @@ function ScadenzarioContenuto() {
               rimandoVuoto={rimandoVuoto}
               colonne={colonneScadenze.colonne}
               scadenze={filtered}
+              solaLettura={studio}
               onNota={(s, nota) => updateNotes(s.id, nota)}
               onMarkPaid={apriPagamento}
               pagaSulPosto={pagaSulPosto}
               onCancel={(id) => { const s = scadenze.find((x) => x.id === id); if (s) void annullaSingola(s); }}
-              onModifica={!permessi.solaLettura ? setDaModificare : undefined}
+              onModifica={!soloLettura ? setDaModificare : undefined}
               selezionate={selezione.ids}
-              onSeleziona={!permessi.solaLettura ? selezione.alterna : undefined}
-              onSelezionaPagina={!permessi.solaLettura ? selezione.pagina : undefined}
+              onSeleziona={!soloLettura ? selezione.alterna : undefined}
+              onSelezionaPagina={!soloLettura ? selezione.pagina : undefined}
               tutteSelezionate={selezione.tutte}
               selezioneParziale={selezione.parziale}
               inCorso={cancelMany.isPending || cancel.isPending || update.isPending}
-              onAnnullaIncasso={setDaAnnullare}
-              onAdd={() => setNewOpen(true)}
+              onAnnullaIncasso={!permessi.solaLettura && !studio ? setDaAnnullare : undefined}
+              onAdd={studio ? undefined : () => setNewOpen(true)}
               onRowClick={(s) => void apriDocumentoScadenza(s)}
             />
             </InviiEmailFatture>
@@ -874,7 +882,7 @@ function ScadenzarioContenuto() {
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-3xl">
           <SheetHeader><SheetTitle>{tr("Assegni ed effetti")}</SheetTitle></SheetHeader>
           <div className="mt-4">{strumento === "effetti" && <EffettiPanel companyId={companyId} azienda={effectiveCompany?.name ?? undefined}
-            onAzione={!permessi.solaLettura ? setDaChiudere : undefined} />}</div>
+            onAzione={!soloLettura ? setDaChiudere : undefined} />}</div>
         </SheetContent>
       </Sheet>
       <ChiudiEffettoDialog effetto={daChiudere} open={!!daChiudere} onOpenChange={(o) => !o && setDaChiudere(null)} />
@@ -896,7 +904,7 @@ function ScadenzarioContenuto() {
       {scadenzaAperta && (
         <ScadenzaDettaglio
           scadenza={scadenzaAperta}
-          solaLettura={permessi.solaLettura}
+          solaLettura={soloLettura}
           puoAprireFatture={permessi.canViewBilling}
           fonteAccessibile={scadenzaAperta.auto_source === "fonte_costo" ? permessi.canViewCosts : scadenzaAperta.auto_source === "fonte_commessa" ? permessi.canViewOrders : permessi.canViewBilling}
           effetti={effettiRiga.get(scadenzaAperta.id)}
@@ -905,8 +913,8 @@ function ScadenzarioContenuto() {
           pagaSulPosto={pagaSulPosto}
           onAnnullaIncasso={(x) => { setDettaglio(null); setDaAnnullare(x); }}
           onNota={(x, nota) => updateNotes(x.id, nota)}
-          onModifica={!permessi.solaLettura ? (s) => { setDettaglio(null); setDaModificare(s); } : undefined}
-          onAnnullaScadenza={!permessi.solaLettura ? (s) => void annullaSingola(s) : undefined}
+          onModifica={!soloLettura ? (s) => { setDettaglio(null); setDaModificare(s); } : undefined}
+          onAnnullaScadenza={!soloLettura ? (s) => void annullaSingola(s) : undefined}
         />
       )}
       {pagaCosto && <ExpensePaymentDialog key={pagaCosto.costId} costId={pagaCosto.costId} importoProposto={pagaCosto.importo}
@@ -925,8 +933,8 @@ function ScadenzarioContenuto() {
       <AnnullaIncassoDialog
         scadenza={daAnnullare}
         onClose={() => setDaAnnullare(null)}
-        isPending={annullaIncasso.isPending}
-        onConfirm={(id) => annullaIncasso.mutate(id, {
+        isPending={annullaIncasso.isPending || togliPagamento.isPending}
+        onConfirm={(id) => (daAnnullare?.direction === "uscita" ? togliPagamento : annullaIncasso).mutate(id, {
           onSuccess: () => {
             invalidaFattureImportate(queryClient, effectiveCompany?.id);
             setDaAnnullare(null);

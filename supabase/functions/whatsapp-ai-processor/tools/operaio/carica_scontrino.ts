@@ -61,7 +61,7 @@ export async function caricaScontrino(ctx: ToolCtx, args: Args): Promise<ToolRes
   const importo = Math.round((Number(args.importo) || 0) * 100) / 100;
   if (!Number.isFinite(importo) || importo <= 0) return errResult("importo", "Quanto hai speso? Dimmi l'importo dello scontrino.");
   const esercente = String(args.esercente ?? "").trim().slice(0, 120);
-  const dataIso = toIso(args.data) ?? new Date().toISOString().slice(0, 10);
+  const dataIso = toIso(args.data) ?? new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
   const categoria = String(args.categoria ?? "").trim().slice(0, 60) || "Materiali cantiere";
 
   // Operaio (18/10/2026): lo scontrino va in «Merce presa» come dall'app Campo:

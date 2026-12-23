@@ -7,6 +7,7 @@ import { sedeFiscale } from "../../../../supabase/functions/_shared/sedeFiscale"
 import { useState, useRef } from "react";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { ibanValido, pulisciIbanConto } from "@/lib/fatturazione/contiAzienda";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import type { AnagraficaAzienda, ContoFatturazione } from "@/types/fatturazione";
 import { LogoSizeControl } from "@/components/shared/LogoSizeControl";
 import { LogoAlignmentControl } from "@/components/shared/LogoAlignmentControl";
@@ -23,6 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Label } from "@/components/ui/label";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
 import { indirizzoFattura } from "@/lib/fatturazione/indirizzoFattura";
@@ -223,6 +225,11 @@ export default function ImpostazioniFatturazione() {
 
   const handleSave = async () => {
     if (isError) return;
+    // Va nell'XML e nel piè dei documenti: un testo che non si legge non diventa «nessun capitale».
+    if (Number.isNaN(form.capitale_sociale)) {
+      toast.error(t("Modifiche non salvate"), { description: `${t("Capitale sociale versato (€)")}: ${t("Numero non valido")}` });
+      return;
+    }
     // Testo pulito: l'IBAN incollato dall'home banking porta spazi e tabulazioni, e il nome
     // della banca uno spazio in fondo (Renova: «IT39…6098<tab>», «BANCA DELLA MARCA »).
     const pulito: Record<string, unknown> = { ...form };
@@ -571,13 +578,11 @@ export default function ImpostazioniFatturazione() {
                 {eSocietaDiCapitali(current.forma_giuridica) && (
                   <div className="space-y-2">
                     <Label htmlFor="fisc-capitale">{t("Capitale sociale versato (€)")}</Label>
-                    <Input
+                    <CampoDecimale
                       id="fisc-capitale"
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={current.capitale_sociale ?? ""}
-                      onChange={(e) => updateField("capitale_sociale", e.target.value === "" ? null : parseFloat(e.target.value))}
+                      value={current.capitale_sociale}
+                      leggi={numeroScritto}
+                      onCommit={(valore, nonSiLegge) => updateField("capitale_sociale", nonSiLegge ? Number.NaN : valore)}
                       placeholder="10000"
                     />
                   </div>

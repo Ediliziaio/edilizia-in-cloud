@@ -1,6 +1,8 @@
 import { useSearchParams } from "react-router-dom";
 import "./WarehouseCompact.css";
-import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { useEffect, useRef, useState, useMemo, useCallback, memo, lazy, Suspense, type ReactNode, type MouseEvent as ReactMouseEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -16,7 +18,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useWarehouses } from "@/hooks/useWarehouses";
 import { toast } from "sonner";
-import { Plus, Pencil, ArrowUpCircle, ArrowDownCircle, Search, AlertTriangle, History, CheckSquare, Filter, MoveRight, X, GripVertical, ClipboardCheck, ChevronLeft, ChevronRight, ScanLine, Package, MoreVertical, MapPin, Barcode, Trash2, Loader2, Columns3, Upload, Download, CalendarClock } from "lucide-react";
+import { Plus, Pencil, ArrowUpCircle, ArrowDownCircle, Search, AlertTriangle, History, CheckSquare, Filter, MoveRight, X, GripVertical, ClipboardCheck, ChevronLeft, ChevronRight, ScanLine, Package, MoreHorizontal, MoreVertical, MapPin, Barcode, Trash2, Loader2, Columns3, Upload, Download, CalendarClock } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -108,8 +110,12 @@ const decodeColumns = (raw: string): OptionalColumn[] => {
 
 interface WarehouseStockTabProps {
   warehouseFilter?: string | null;
-  warehouseSelect?: ReactNode;
+  /** I pulsanti della pagina, in testata accanto al titolo. */
   primaryActions?: ReactNode;
+  /** L'azione arancione della testata. */
+  nuovo?: ReactNode;
+  /** Inventario | Lotti | Valore, a destra nella barra. */
+  sottoViste?: ReactNode;
   additionalMenuItems?: ReactNode;
   onReorder?: () => void;
   onRegisterArrival?: (item?: StockItem) => void;
@@ -130,7 +136,7 @@ export default function WarehouseStockTab(props: WarehouseStockTabProps) {
   return <WarehouseStockSession key={`${effectiveCompany?.id}:${user?.id}`} {...props} />;
 }
 
-function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, readOnly: readOnlyProp = false, showMovementActions = true, onActionHandled, metricFilter = "all", onMetricFilterChange, warehouseSelect, primaryActions, additionalMenuItems, onReorder, onRegisterArrival }: WarehouseStockTabProps) {
+function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, readOnly: readOnlyProp = false, showMovementActions = true, onActionHandled, metricFilter = "all", onMetricFilterChange, primaryActions, nuovo, sottoViste, additionalMenuItems, onReorder, onRegisterArrival }: WarehouseStockTabProps) {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
@@ -411,9 +417,9 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
       amount: totalAmount,
       vat_rate: vatRate,
       supplier_id: supplierId || null,
-      due_date: costPaidDate || new Date().toISOString().slice(0, 10),
+      due_date: costPaidDate || new Date().toLocaleDateString("en-CA"),
       is_paid: true,
-      paid_date: costPaidDate || new Date().toISOString().slice(0, 10),
+      paid_date: costPaidDate || new Date().toLocaleDateString("en-CA"),
       category: costCategory || "Magazzino",
       recurrence: "once",
     });
@@ -777,12 +783,40 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
           </DialogContent>
         </Dialog>
 
-        {/* Barra senza riquadro attorno (25/11/2026): 32px invece di 54, come le schede di Commesse. */}
-        <div aria-label={t("Strumenti giacenze")} role="region" className="rounded-xl border bg-card p-2.5 shadow-sm">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap">
-            <div className={cn(RICERCA_BARRA, "col-span-2 max-sm:w-full sm:w-auto sm:flex-[1_1_10rem] sm:max-w-72")}>
+        <ComandiPagina
+          azioni={<>
+            {!readOnly && permissions.canEditOrders && <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-2xl:hidden")} onClick={() => setReservation({})}>{t("Prenota")}</Button>}
+            {primaryActions ?? (!readOnly && showMovementActions && <Button size="sm" className={BOTTONE_SECONDARIO} variant="outline" onClick={() => setUscitaOpen(true)}>{t("Preleva")}</Button>)}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button ref={toolsTriggerRef} variant="outline" size="icon" className="h-8 w-8" aria-label={t("Altre azioni del magazzino")}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-[75vh] w-64 overflow-y-auto">
+                {!readOnly && permissions.canEditOrders && <DropdownMenuItem className="2xl:hidden" onClick={() => setReservation({})}><CalendarClock className="mr-2 h-4 w-4" />{t("Prenota per una commessa")}</DropdownMenuItem>}
+                <DropdownMenuLabel>{t("Articoli e inventario")}</DropdownMenuLabel>
+                {!readOnly && <DropdownMenuItem onClick={() => { setEditingItem(null); setDialogOpen(true); }}><Plus className="mr-2 h-4 w-4" />{t("Aggiungi articolo")}</DropdownMenuItem>}
+                <DropdownMenuItem onClick={() => setQuickScanOpen(true)}><ScanLine className="mr-2 h-4 w-4" />{t("Cerca con QR / barcode")}</DropdownMenuItem>
+                {hasSerialized && <DropdownMenuItem onClick={() => setSerialsView({ mode: "all" })}><Barcode className="mr-2 h-4 w-4" />{t("Seriali azienda")}{serialCount > 0 ? ` (${serialCount})` : ""}</DropdownMenuItem>}
+                {!readOnly && <DropdownMenuItem onClick={() => setZonesDialogOpen(true)}><MapPin className="mr-2 h-4 w-4" />{t("Zone e planimetria")}</DropdownMenuItem>}
+                {!readOnly && <DropdownMenuItem className="max-sm:hidden" onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" />{t("Importa CSV/XLSX")}</DropdownMenuItem>}
+                <DropdownMenuItem className="max-sm:hidden" onClick={() => exportRows(false)} disabled={isLoading || isError || filtered.length === 0}><Download className="mr-2 h-4 w-4" />{t("Esporta elenco filtrato")}</DropdownMenuItem>
+                {!readOnly && showMovementActions && <DropdownMenuItem onClick={() => setOdaReceiveOpen(true)}><Package className="mr-2 h-4 w-4" />{t("Ricevi da ordine fornitore")}</DropdownMenuItem>}
+                {additionalMenuItems && <><DropdownMenuSeparator />{additionalMenuItems}</>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>}
+          nuovo={nuovo ?? (!primaryActions && !readOnly && showMovementActions && <Button size="sm" className={BOTTONE_NUOVO} onClick={() => { if (onRegisterArrival) onRegisterArrival(); else { setCaricoItem(undefined); setCaricoOpen(true); } }}>{t("Carica")}</Button>)}
+        />
+
+        <BarraElenco label={t("Strumenti giacenze")} destra={<><DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="hidden h-8 w-8 shrink-0 md:inline-flex" title={t("Colonne")} aria-label={t("Colonne")}><Columns3 className="h-3.5 w-3.5" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>{t("Colonne aggiuntive")}</DropdownMenuLabel>
+              {OPTIONAL_COLUMNS.filter((c) => (!("costs" in c) || canViewCosts) && (c.key !== "zone" || sections.length > 0)).map((c) => <DropdownMenuCheckboxItem key={c.key} checked={optionalColumns.includes(c.key)} onSelect={(e) => e.preventDefault()} onCheckedChange={(checked) => setOptionalColumns((current) => checked ? [...current.filter((key) => key !== c.key), c.key] : current.filter((key) => key !== c.key))}>{t(c.label)}</DropdownMenuCheckboxItem>)}
+              <DropdownMenuSeparator /><DropdownMenuItem onClick={() => setOptionalColumns([])}>{t("Ripristina colonne essenziali")}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>{sottoViste}</>}>
+            <div className={RICERCA_ELENCO}>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input aria-label={t("Cerca articoli per nome o codice")} placeholder={t("Cerca per nome o codice...")} value={searchQuery} onChange={(e) => setSearchQueryWithReset(e.target.value)} className="h-8 pl-8 text-xs max-sm:h-11" />
+              <Input aria-label={t("Cerca articoli per nome o codice")} placeholder={t("Cerca per nome o codice...")} value={searchQuery} onChange={(e) => setSearchQueryWithReset(e.target.value)} className="h-8 pl-8 sm:text-xs max-sm:h-9" />
             </div>
             {linkedItem && <Button variant="outline" size="sm" onClick={()=>{
               const next = new URLSearchParams(params);
@@ -790,18 +824,9 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
               setParams(next, {replace:true});
               setStockPage(0);
             }}>{t("Articolo")} · {t("Rimuovi filtri")}</Button>}
-            {warehouseSelect && <div className="min-w-0 sm:w-auto">{warehouseSelect}</div>}
-            <Button variant="outline" className="h-8 gap-1.5 px-2.5 text-xs max-sm:h-11 [&_svg]:h-3.5 [&_svg]:w-3.5" onClick={() => setFiltersOpen(true)} aria-label={activeFilterCount ? t(activeFilterCount === 1 ? "Filtri giacenze ({n} attivo)" : "Filtri giacenze ({n} attivi)", { n: activeFilterCount }) : t("Filtri giacenze")}><Filter className="h-4 w-4" />{t("Filtri")}{activeFilterCount > 0 && <Badge variant="secondary" className="px-1.5">{activeFilterCount}</Badge>}</Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="outline" className="hidden h-8 gap-1.5 px-2.5 text-xs md:inline-flex" title={t("Colonne")}><Columns3 className="h-3.5 w-3.5" /><span className="max-2xl:sr-only">{t("Colonne")}</span></Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{t("Colonne aggiuntive")}</DropdownMenuLabel>
-                {OPTIONAL_COLUMNS.filter((c) => (!("costs" in c) || canViewCosts) && (c.key !== "zone" || sections.length > 0)).map((c) => <DropdownMenuCheckboxItem key={c.key} checked={optionalColumns.includes(c.key)} onSelect={(e) => e.preventDefault()} onCheckedChange={(checked) => setOptionalColumns((current) => checked ? [...current.filter((key) => key !== c.key), c.key] : current.filter((key) => key !== c.key))}>{t(c.label)}</DropdownMenuCheckboxItem>)}
-                <DropdownMenuSeparator /><DropdownMenuItem onClick={() => setOptionalColumns([])}>{t("Ripristina colonne essenziali")}</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Button variant="outline" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-sm:h-9")} onClick={() => setFiltersOpen(true)} aria-label={activeFilterCount ? t(activeFilterCount === 1 ? "Filtri giacenze ({n} attivo)" : "Filtri giacenze ({n} attivi)", { n: activeFilterCount }) : t("Filtri giacenze")}><Filter className="h-4 w-4" />{t("Filtri")}{activeFilterCount > 0 && <Badge variant="secondary" className="px-1.5">{activeFilterCount}</Badge>}</Button>
             {/* Il conteggio sta nella barra (26/11/2026): prima aveva una riga tutta sua. */}
-            <p className="col-span-2 whitespace-nowrap text-xs text-muted-foreground tabular-nums sm:col-span-1" aria-live="polite">{isLoading ? t("Caricamento articoli…") : isError ? t("Elenco non disponibile") : filtered.length === 1 ? t("{n} articolo", { n: 1 }) : t("{n} articoli", { n: filtered.length })}</p>
+            <p className="whitespace-nowrap text-xs text-muted-foreground tabular-nums" aria-live="polite">{isLoading ? t("Caricamento articoli…") : isError ? t("Elenco non disponibile") : filtered.length === 1 ? t("{n} articolo", { n: 1 }) : t("{n} articoli", { n: filtered.length })}</p>
           {aZeroNascosti > 0 ? (
             <Button size="sm" variant="ghost" className="h-8 px-2 text-xs text-muted-foreground underline underline-offset-4" onClick={() => cambiaMostraAZero(true)}>{t("Mostra anche {aZeroNascosti} a zero", { aZeroNascosti: String(aZeroNascosti ?? "") })}</Button>
           ) : mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all" && tuttiFiltrati.some((i) => eArticoloAZero(i, inArrivo)) ? (
@@ -810,32 +835,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
             </Button>
           ) : null}
           {onReorder && !readOnly && metricFilter === "low_stock" && lowStockItems.length > 0 && <Button size="sm" variant="outline" onClick={onReorder}>{t("Riordina sotto scorta")}</Button>}
-            <div className="col-span-2 grid grid-cols-3 gap-2 sm:ml-auto sm:flex sm:flex-wrap sm:items-center">
-              {primaryActions}
-              {/* «Prenota» sta in «Altro» sotto i 1536px: le azioni restano su una riga con la ricerca. */}
-              {!readOnly && permissions.canEditOrders && <Button variant="outline" className="h-8 gap-1.5 px-2.5 text-xs max-2xl:hidden" onClick={() => setReservation({})}>{t("Prenota")}</Button>}
-              {!primaryActions && !readOnly && showMovementActions && <>
-                <Button className="h-8 px-3 text-xs" onClick={() => { if (onRegisterArrival) onRegisterArrival(); else { setCaricoItem(undefined); setCaricoOpen(true); } }}>{t("Carica")}</Button>
-                <Button className="h-8 px-2.5 text-xs" variant="outline" onClick={() => setUscitaOpen(true)}>{t("Preleva")}</Button>
-              </>}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button ref={toolsTriggerRef} variant="outline" className="h-8 gap-1.5 px-2.5 text-xs max-sm:h-11 [&_svg]:h-3.5 [&_svg]:w-3.5" aria-label={t("Altre azioni del magazzino")}><MoreVertical className="h-4 w-4" />{t("Altro")}</Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-h-[75vh] w-64 overflow-y-auto">
-                  {!readOnly && permissions.canEditOrders && <DropdownMenuItem className="2xl:hidden" onClick={() => setReservation({})}><CalendarClock className="mr-2 h-4 w-4" />{t("Prenota per una commessa")}</DropdownMenuItem>}
-                  <DropdownMenuLabel>{t("Articoli e inventario")}</DropdownMenuLabel>
-                  {!readOnly && <DropdownMenuItem onClick={() => { setEditingItem(null); setDialogOpen(true); }}><Plus className="mr-2 h-4 w-4" />{t("Aggiungi articolo")}</DropdownMenuItem>}
-                  <DropdownMenuItem onClick={() => setQuickScanOpen(true)}><ScanLine className="mr-2 h-4 w-4" />{t("Cerca con QR / barcode")}</DropdownMenuItem>
-                  {hasSerialized && <DropdownMenuItem onClick={() => setSerialsView({ mode: "all" })}><Barcode className="mr-2 h-4 w-4" />{t("Seriali azienda")}{serialCount > 0 ? ` (${serialCount})` : ""}</DropdownMenuItem>}
-                  {!readOnly && <DropdownMenuItem onClick={() => setZonesDialogOpen(true)}><MapPin className="mr-2 h-4 w-4" />{t("Zone e planimetria")}</DropdownMenuItem>}
-                  {!readOnly && <DropdownMenuItem onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" />{t("Importa CSV/XLSX")}</DropdownMenuItem>}
-                  <DropdownMenuItem onClick={() => exportRows(false)} disabled={isLoading || isError || filtered.length === 0}><Download className="mr-2 h-4 w-4" />{t("Esporta elenco filtrato")}</DropdownMenuItem>
-                  {!readOnly && showMovementActions && <DropdownMenuItem onClick={() => setOdaReceiveOpen(true)}><Package className="mr-2 h-4 w-4" />{t("Ricevi da ordine fornitore")}</DropdownMenuItem>}
-                  {additionalMenuItems && <><DropdownMenuSeparator />{additionalMenuItems}</>}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        </div>
+        </BarraElenco>
 
         <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
           <SheetContent className="flex flex-col overflow-y-auto">

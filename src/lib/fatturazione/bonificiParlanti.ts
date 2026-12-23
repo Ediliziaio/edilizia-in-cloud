@@ -1,4 +1,6 @@
 /** Monetary amounts are rounded only at their final cent. No invoice VAT is changed. */
+import { numeroScritto } from "@/lib/parseDecimalIT";
+
 export interface BonificoForm {
   ritenuta: string;
   commissioni: string;
@@ -14,6 +16,13 @@ export const nuovoBonificoForm = (): BonificoForm => ({
   banca: "",
   confermato: false,
   richiesta: crypto.randomUUID(),
+});
+
+/** Gli importi scritti dalla contabile: ritenuta e netto vuoti mancano ancora, le commissioni vuote sono zero. */
+export const importiBonifico = (form: Pick<BonificoForm, "ritenuta" | "commissioni" | "netto">) => ({
+  ritenuta: numeroScritto(form.ritenuta) ?? NaN,
+  commissioni: numeroScritto(form.commissioni) ?? 0,
+  netto: numeroScritto(form.netto) ?? NaN,
 });
 
 export function aliquotaBonifico(data: string): number | null {

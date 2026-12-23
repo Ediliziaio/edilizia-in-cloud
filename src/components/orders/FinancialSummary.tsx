@@ -1101,7 +1101,7 @@ export function FinancialSummaryReadOnly({
     const stato = inst.is_paid ? "incassata" : isPartial ? "parziale" : scaduta ? "scaduta" : "da_incassare";
     const STILE = {
       incassata: { punto: "bg-emerald-500", pill: "bg-emerald-50 text-emerald-800 ring-emerald-200", testo: t("Incassata") },
-      da_incassare: { punto: "bg-amber-400", pill: "bg-amber-50 text-amber-800 ring-amber-200", testo: t("Da incassare") },
+      da_incassare: { punto: "bg-orange-400", pill: "bg-orange-50 text-orange-800 ring-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:ring-orange-900", testo: t("Da incassare") },
       parziale: { punto: "bg-sky-500", pill: "bg-sky-50 text-sky-800 ring-sky-200", testo: t("Incassata in parte") },
       scaduta: { punto: "bg-red-500", pill: "bg-red-50 text-red-800 ring-red-200", testo: t("Scaduta") },
     }[stato];
@@ -1186,7 +1186,7 @@ export function FinancialSummaryReadOnly({
                 title={incassoRegistrato ? t("Per riaprire la rata, elimina l’incasso dalla Prima Nota.") : undefined}
                 onClick={() => inst.is_paid && onInstallmentPaidToggle(inst, false)}
                 className={cn("flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:opacity-60 sm:px-2.5",
-                  !inst.is_paid ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" : "text-muted-foreground hover:bg-muted")}
+                  !inst.is_paid ? "bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}
               >
                 <Clock className="h-3 w-3 max-sm:hidden" />{t("Da incassare")}
               </button>
@@ -1242,15 +1242,14 @@ export function FinancialSummaryReadOnly({
 
   const comandiBanca = <>
           {conPrimaNota && orderId && daIncassare.length > 0 && (
-            <button
-              type="button"
+            <Button
+              type="button" variant="outline" size="sm" className="max-sm:hidden"
               onClick={() => setRiconciliaOpen(true)}
-              className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-orange-50 hover:text-orange-700 max-sm:hidden"
               title={t("Cerca fra gli accrediti bancari i bonifici che combaciano con le rate da incassare")}
             >
-              <Landmark className="h-3.5 w-3.5" />
+              <Landmark className="h-4 w-4" />
               {t("Riconcilia con banca")}
-            </button>
+            </Button>
           )}
           {conPrimaNota && orderId && (
             <RiconciliaRateBancaDialog
@@ -1285,7 +1284,7 @@ export function FinancialSummaryReadOnly({
         {hasBuildingBonus && (
           // Base della banca: lordo scorporato al 22% convenzionale, non con
           // l'aliquota del documento (circolare AdE 40/E/2010).
-          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg border px-3 py-2 text-xs text-orange-800 dark:text-orange-300">
             <Building2 className="h-3.5 w-3.5 shrink-0 self-center" aria-hidden />
             <strong className="font-semibold">{t("Ritenuta Bonus Edilizio")}</strong>
             <span>{t("Ritenuta 11%")} <strong className="tabular-nums">{formatCurrency(ritenutaSuLordo(totalWithVat))}</strong></span>
@@ -1326,7 +1325,7 @@ export function FinancialSummaryReadOnly({
             </div>
             <p className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
               <span><strong className="text-emerald-700">{formatCurrency(collectedAmount)}</strong> {t("incassati · {pct}%", { pct })}</span>
-              <span>{dueAmount > 0 ? <>{t("da incassare")} <strong className="text-amber-700">{formatCurrency(dueAmount)}</strong></> : t("niente da incassare")}</span>
+              <span>{dueAmount > 0 ? <>{t("da incassare")} <strong className="text-orange-800 dark:text-orange-300">{formatCurrency(dueAmount)}</strong></> : t("niente da incassare")}</span>
             </p>
           </div>
         )}
@@ -1337,7 +1336,7 @@ export function FinancialSummaryReadOnly({
             {ordinate.map(inst => renderPaymentRow(inst, importoRata(inst)))}
           </ul>
         ) : (
-          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t("Pagamenti da confermare: nessuna rata o scadenza generata dal contratto.")}</p>
+          <p className="text-sm font-semibold text-orange-800 dark:text-orange-300">{t("Pagamenti da confermare: nessuna rata o scadenza generata dal contratto.")}</p>
         )}
 
         {notePiano}

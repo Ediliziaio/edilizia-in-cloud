@@ -1,5 +1,6 @@
 import { progressioneVoceSchema, progressionePubblica, importoProgressivo, statoConValore, validaProgressioni } from "@/lib/preventivi/progressioneVoce";
 import { provenienzaPrezzoSchema } from "@/lib/preventivi/provenienzaPrezzo";
+import { fontePerCliente } from "@/lib/preventivi/fontePerCliente";
 import type { DatiFiscaliCliente } from "@/lib/preventivatore/datiFiscaliCliente";
 import { z } from "zod";
 import { valutaFormula } from "./computoStrutturato";
@@ -295,7 +296,7 @@ function voceDocumento(v: VoceEditor, i: number, senzaPrezzi: boolean, parziale:
       super_categoria: v.capitolo.trim() || null, categoria: v.categoria.trim() || null, sotto_categoria: v.sottocategoria.trim() || null,
       is_sicurezza: v.sicurezza, is_detrazione: v.detrazione, a_corpo: v.corpo, warnings: [],
       da_quantificare: v.daQuantificare === true,
-      fonte_prezzo: v.fonte || null,
+      fonte_prezzo: fontePerCliente(v.fonte),
       note_misure: v.noteMisure || null,
       descrizione_comune: v.descrizioneComune || null,
       misure: v.misure.map((m, j) => ({

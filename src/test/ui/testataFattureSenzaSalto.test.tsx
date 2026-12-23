@@ -28,22 +28,22 @@ describe("i dodici mesi vuoti", () => {
 });
 
 describe("i sei numeri mentre arrivano", () => {
-  it("ci sono già, con «…» al posto delle cifre", () => {
+  it("ci sono già, col segnaposto al posto delle cifre", () => {
     render(<RiepilogoFatture mesi={mesiVuoti(2026)} meseScelto={null} caricamento />);
     const sezione = screen.getByLabelText("Numeri delle fatture");
-    expect(sezione.getAttribute("aria-busy")).toBe("true");
+    expect(sezione.querySelectorAll('[aria-busy="true"]')).toHaveLength(6);
     expect(screen.getByText("Fatturato 2026")).toBeTruthy();
     expect(screen.getByText("Imponibile")).toBeTruthy();
     expect(screen.getByText("Scaduto")).toBeTruthy();
-    // Nessuno zero finto: solo puntini finché i numeri non ci sono.
+    // Nessuno zero finto: solo il segnaposto finché i numeri non ci sono.
     expect(sezione.textContent).not.toMatch(/0,00|€/);
   });
 
   it("sul telefono sono tre", () => {
     render(<RiepilogoFatture mesi={mesiVuoti(2026)} meseScelto={null} caricamento isMobile testi={TESTI_RICEVUTE} />);
     const sezione = screen.getByLabelText("Numeri delle fatture");
-    expect(sezione.children).toHaveLength(3);
-    expect(screen.getByText("Pagato")).toBeTruthy();
+    expect(sezione.textContent?.match(/…/g)).toHaveLength(3);
+    expect(screen.getByText("pagato")).toBeTruthy();
   });
 
   it("finito il caricamento, un'azienda senza fatture non vede niente", () => {

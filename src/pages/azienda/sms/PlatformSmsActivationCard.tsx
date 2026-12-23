@@ -70,9 +70,7 @@ export function PlatformSmsActivationCard() {
   return (
     <Card className="max-w-lg mx-auto">
       <CardContent className="pt-8 pb-8 text-center space-y-4">
-        <div className="mx-auto h-14 w-14 rounded-full bg-blue-50 flex items-center justify-center">
-          <MessageSquare className="h-7 w-7 text-eic-navy" />
-        </div>
+        <MessageSquare aria-hidden="true" className="eic-icona-vuoto mx-auto" />
         <div className="space-y-1">
           <div className="flex items-center justify-center gap-2">
             <h2 className="text-lg font-semibold">{t("Modulo SMS — Piattaforma")}</h2>

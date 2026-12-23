@@ -1,7 +1,9 @@
 import { Label } from "@/components/ui/label";
 import { AlertTriangle, CircleDashed } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
-import { validateDocumento, type ValidationError } from "@/lib/fatturazione/calcoli";
+import type { ValidationError } from "@/lib/fatturazione/calcoli";
+import { controllaDocumento, numeriIlleggibili, senzaIlleggibili } from "@/lib/fatturazione/numeriIlleggibili";
+import { testoDelNumero } from "@/lib/parseDecimalIT";
 import type { EditorState } from "./useEditorState";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -20,9 +22,11 @@ interface Props {
 
 export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAlCampo }: Props) {
   const t = useT();
-  const errors = errori ?? validateDocumento(state);
+  const errors = errori ?? controllaDocumento(state);
   const criticalErrors = errors.filter((e) => e.severity === "error");
   const warnings = errors.filter((e) => e.severity === "warning");
+  // Un numero che non si legge ferma anche il salvataggio: è rosso da subito, non solo dopo «Emetti».
+  const daCorreggere = new Set(numeriIlleggibili(state).map((e) => e.message));
 
   // Per i DDT, il documento NON è un titolo di pagamento: nascondi tutti i
   // concetti fiscali/pagamento (Totale da pagare, ritenute, cassa, split,
@@ -44,7 +48,7 @@ export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAl
       {/* Sconto globale */}
       {(state.sconto_globale_valore ?? 0) > 0 && (
         <div className="flex justify-between text-xs text-destructive">
-          <span>{t("Sconto ({sconto_globale_percentuale}%)", { sconto_globale_percentuale: String(state.sconto_globale_percentuale ?? 0) })}</span>
+          <span>{t("Sconto ({sconto_globale_percentuale}%)", { sconto_globale_percentuale: testoDelNumero(state.sconto_globale_percentuale ?? 0) })}</span>
           <span className="tabular-nums">-{formatCurrency(state.sconto_globale_valore ?? 0)}</span>
         </div>
       )}
@@ -71,7 +75,7 @@ export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAl
       {/* Cassa previdenziale */}
       {!isDDT && state.cassa_previdenziale && (state.cassa_importo ?? 0) > 0 && (
         <div className="flex justify-between text-xs">
-          <span className="text-muted-foreground">{t("Cassa prev. ({cassa_aliquota}%)", { cassa_aliquota: String(state.cassa_aliquota ?? 4) })}</span>
+          <span className="text-muted-foreground">{t("Cassa prev. ({cassa_aliquota}%)", { cassa_aliquota: testoDelNumero(state.cassa_aliquota ?? 4) })}</span>
           <span className="tabular-nums">+{formatCurrency(state.cassa_importo ?? 0)}</span>
         </div>
       )}
@@ -79,7 +83,7 @@ export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAl
       {/* Rivalsa INPS */}
       {!isDDT && state.rivalsa_inps && (state.rivalsa_importo ?? 0) > 0 && (
         <div className="flex justify-between text-xs">
-          <span className="text-muted-foreground">{t("Rivalsa INPS ({rivalsa_aliquota}%)", { rivalsa_aliquota: String(state.rivalsa_aliquota ?? 4) })}</span>
+          <span className="text-muted-foreground">{t("Rivalsa INPS ({rivalsa_aliquota}%)", { rivalsa_aliquota: testoDelNumero(state.rivalsa_aliquota ?? 4) })}</span>
           <span className="tabular-nums">+{formatCurrency(state.rivalsa_importo ?? 0)}</span>
         </div>
       )}
@@ -88,7 +92,7 @@ export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAl
       {!isDDT && state.bollo_virtuale && (
         <div className="flex justify-between text-xs">
           <span className="text-muted-foreground">{t("Bollo virtuale")}</span>
-          <span className="tabular-nums">+{formatCurrency(state.bollo_importo ?? 2)}</span>
+          <span className="tabular-nums">+{formatCurrency(senzaIlleggibili(state).bollo_importo ?? 2)}</span>
         </div>
       )}
 
@@ -103,7 +107,7 @@ export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAl
       {/* Ritenuta */}
       {!isDDT && state.ritenuta_acconto && (state.ritenuta_importo ?? 0) > 0 && (
         <div className="flex justify-between text-xs text-destructive">
-          <span>{t("Ritenuta d'acconto ({ritenuta_aliquota}%)", { ritenuta_aliquota: String(state.ritenuta_aliquota ?? 20) })}</span>
+          <span>{t("Ritenuta d'acconto ({ritenuta_aliquota}%)", { ritenuta_aliquota: testoDelNumero(state.ritenuta_aliquota ?? 20) })}</span>
           <span className="tabular-nums">-{formatCurrency(state.ritenuta_importo ?? 0)}</span>
         </div>
       )}
@@ -111,7 +115,7 @@ export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAl
       {/* Altra ritenuta */}
       {!isDDT && state.altra_ritenuta && (state.altra_ritenuta_importo ?? 0) > 0 && (
         <div className="flex justify-between text-xs text-destructive">
-          <span>{t("Altra ritenuta ({altra_ritenuta_aliquota}%)", { altra_ritenuta_aliquota: String(state.altra_ritenuta_aliquota ?? 0) })}</span>
+          <span>{t("Altra ritenuta ({altra_ritenuta_aliquota}%)", { altra_ritenuta_aliquota: testoDelNumero(state.altra_ritenuta_aliquota ?? 0) })}</span>
           <span className="tabular-nums">-{formatCurrency(state.altra_ritenuta_importo ?? 0)}</span>
         </div>
       )}
@@ -140,18 +144,21 @@ export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAl
               {errorePieno ? t("Per emettere manca") : t("Da completare")}
             </p>
           )}
-          {criticalErrors.map((e, i) => (
-            <button
-              type="button"
-              key={`err-${i}`}
-              onClick={() => onVaiAlCampo?.(e.field)}
-              disabled={!onVaiAlCampo}
-              className={`flex w-full items-start gap-1 text-left text-[11px] enabled:hover:underline ${errorePieno ? "text-destructive" : "text-muted-foreground"}`}
-            >
-              {errorePieno ? <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" /> : <CircleDashed className="h-3 w-3 shrink-0 mt-0.5" />}
-              <span>{errorePieno ? e.message : t("Da completare: {message}", { message: String(e.message ?? "") })}</span>
-            </button>
-          ))}
+          {criticalErrors.map((e, i) => {
+            const rosso = errorePieno || daCorreggere.has(e.message);
+            return (
+              <button
+                type="button"
+                key={`err-${i}`}
+                onClick={() => onVaiAlCampo?.(e.field)}
+                disabled={!onVaiAlCampo}
+                className={`flex w-full items-start gap-1 text-left text-[11px] enabled:hover:underline ${rosso ? "text-destructive" : "text-muted-foreground"}`}
+              >
+                {rosso ? <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" /> : <CircleDashed className="h-3 w-3 shrink-0 mt-0.5" />}
+                <span>{rosso ? e.message : t("Da completare: {message}", { message: String(e.message ?? "") })}</span>
+              </button>
+            );
+          })}
           {warnings.map((e, i) => (
             <button
               type="button"

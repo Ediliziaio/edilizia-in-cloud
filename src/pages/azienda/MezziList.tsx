@@ -13,15 +13,18 @@
  * sono, elenco), riquadri che contano e filtrano, gruppi che si aprono e si
  * chiudono (i piccoli affiancati), e su ogni mezzo i documenti che mancano.
  */
-import { RICERCA_BARRA, TENDINA_STATO_BARRA, BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { TENDINA_STATO_BARRA, BOTTONE_SECONDARIO, type VoceAltre } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { Fragment, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle, ChevronRight, ClipboardCheck, HardHat, Loader2, MapPin, Plus, QrCode, Search, Settings2,
+  AlertTriangle, ChevronRight, ClipboardCheck, HardHat, Loader2, MapPin, QrCode, Search, Settings2,
   Receipt, Route, Truck, UserRound, Warehouse, Wrench, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -92,28 +95,8 @@ const suiCantieriTesto = (n: number) => (n > 0 ? `${n} sui cantieri` : null);
 const euroTondi = (n: number) =>
   n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 
-const TONO_RIQUADRO = { blue: "text-slate-900", green: "text-emerald-700", red: "text-red-600", amber: "text-amber-700", slate: "text-slate-900" };
-/** Un numero della striscia in cima: conta e, premuto, filtra l'elenco (22/12/2026: più basso della scheda comune). */
-function Riquadro({ label, value, hint, tone, active, onClick }: {
-  label: string; value: ReactNode; hint?: string; tone: keyof typeof TONO_RIQUADRO; active: boolean; onClick: () => void;
-}) {
-  return (
-    <button type="button" aria-pressed={active} title={hint} onClick={onClick}
-      className={cn("flex min-w-0 items-center gap-2 px-3 py-1.5 text-left transition-colors", active ? "bg-orange-50" : "bg-card hover:bg-slate-50")}>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-xs font-semibold text-slate-700">{label}</span>
-        {hint && <span className="block truncate text-[11px] text-slate-500">{hint}</span>}
-      </span>
-      <span className={cn("shrink-0 text-lg font-bold tabular-nums", TONO_RIQUADRO[tone])}>{value}</span>
-    </button>
-  );
-}
-
-/**
- * `incorporata`: dentro Manodopera e Mezzi il titolo lo dà la pagina che la
- * contiene; qui restano la frase e il bottone.
- */
-export default function MezziList({ incorporata = false }: { incorporata?: boolean } = {}) {
+/** Scheda di Manodopera e Mezzi: titolo e schede li dà la pagina, i pulsanti salgono in testata. */
+export default function MezziList() {
   const tr = useT();
   const navigate = useNavigate();
   const perms = usePermissions();
@@ -125,6 +108,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
   const [searchParams, setSearchParams] = useSearchParams();
   const vista: MezzoClasse = searchParams.get("vista") === "attrezzature" ? "attrezzatura" : "mezzo";
   const isMobile = useIsMobile();
+  const telefono = useIsMobile(640);
   const visteRaggruppa: Raggruppa[] = ["elenco", "tipo", "dove"];
   const perRichiesto = searchParams.get("per") as Raggruppa | null;
   const per: Raggruppa = perRichiesto && visteRaggruppa.includes(perRichiesto) ? perRichiesto : "elenco";
@@ -322,229 +306,146 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
   const mancaPedaggi = useMeseSenzaFile(vedePedaggi);
   const avvisoPedaggi = mancaPedaggi ? tr("Manca il file di {mese}", { mese: new Date(`${mancaPedaggi}-15T12:00:00Z`).toLocaleDateString(intlCampo(), { month: "long" }) }) : undefined;
 
-  const azioni = (
-    <div className={cn("flex items-center gap-1.5", incorporata ? "ml-auto max-sm:hidden" : "max-sm:w-full")}>
-      <ScansionaMezzoButton onLibero={(codice) => setNuovo({ codice })} className={cn(BOTTONE_SECONDARIO, "max-sm:h-9")} />
-      {vista === "attrezzatura" && (
-        <Button
-          size="sm"
-          variant="outline"
-          className={cn(BOTTONE_SECONDARIO, "max-sm:h-9 max-sm:w-9 max-sm:p-0")}
-          onClick={() => navigate("/azienda/mezzi/inventario")}
-          aria-label={tr("Inventario")}
-          title={tr("Inventario con lo scanner")}
-        >
-          <ClipboardCheck className="h-4 w-4 text-orange-600 dark:text-orange-300" /><span className="max-sm:hidden">{tr("Inventario")}</span>
-        </Button>
-      )}
-      {vedePedaggi && (
-        <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => navigate(`/azienda/mezzi/pedaggi${mancaPedaggi ? `?mese=${mancaPedaggi}` : ""}`)} title={avvisoPedaggi}>
-          <Receipt className="h-4 w-4 text-orange-600" />{tr("Pedaggi Telepass")}
-          {mancaPedaggi && <span className="size-2 rounded-full bg-amber-500" role="img" aria-label={avvisoPedaggi} />}
-        </Button>
-      )}
-      {puoModificare && diQuesti.length > 0 && (
-        <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => setEtichette(true)}>
-          <QrCode className="h-4 w-4 text-orange-600 dark:text-orange-300" />{tr("Etichette QR")}
-        </Button>
-      )}
-      {puoModificare && (
-        <Button
-          size="sm"
-          onClick={apriNuovo}
-          className={cn(BOTTONE_NUOVO, "max-sm:h-9 max-sm:flex-1")}
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />{nomeNuovo}
-        </Button>
-      )}
-    </div>
-  );
+  const apriPedaggi = () => navigate(`/azienda/mezzi/pedaggi${mancaPedaggi ? `?mese=${mancaPedaggi}` : ""}`);
+  // Da telefono in testata restano la scansione e «Nuovo»; inventario e pedaggi stanno nel menu.
+  const altre: VoceAltre[] = !telefono ? [] : [
+    ...(vista === "attrezzatura" ? [{ etichetta: tr("Inventario"), icona: ClipboardCheck, onSelect: () => navigate("/azienda/mezzi/inventario") }] : []),
+    ...(vedePedaggi ? [{ etichetta: tr("Pedaggi Telepass"), icona: Receipt, onSelect: apriPedaggi }] : []),
+  ];
+  const azioni = <>
+    <ScansionaMezzoButton onLibero={(codice) => setNuovo({ codice })} className={cn(BOTTONE_SECONDARIO, "max-sm:h-8 max-sm:w-8 max-sm:rounded-md")} />
+    {!telefono && vista === "attrezzatura" && (
+      <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => navigate("/azienda/mezzi/inventario")} title={tr("Inventario con lo scanner")}>
+        <ClipboardCheck aria-hidden="true" />{tr("Inventario")}
+      </Button>
+    )}
+    {!telefono && vedePedaggi && (
+      <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={apriPedaggi} title={avvisoPedaggi}>
+        <Receipt aria-hidden="true" />{tr("Pedaggi Telepass")}
+        {mancaPedaggi && <span className="size-2 rounded-full bg-amber-500" role="img" aria-label={avvisoPedaggi} />}
+      </Button>
+    )}
+    {!telefono && puoModificare && diQuesti.length > 0 && (
+      <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => setEtichette(true)}>
+        <QrCode aria-hidden="true" />{tr("Etichette QR")}
+      </Button>
+    )}
+  </>;
 
-  // Telefono (pagina dentro Manodopera e Mezzi): scansione e «+» tondi sulla riga Mezzi ·
-  // Attrezzature, al posto della barra arancio a tutta larghezza (decisione del founder, 23/11/2026).
-  const azioniTelefono = incorporata && (
-    <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:hidden">
-      <ScansionaMezzoButton onLibero={(codice) => setNuovo({ codice })} />
-      {vista === "attrezzatura" && (
-        <Button size="icon" variant="outline" className="h-9 w-9 rounded-full" onClick={() => navigate("/azienda/mezzi/inventario")} aria-label={tr("Inventario")}>
-          <ClipboardCheck className="h-4 w-4 text-orange-600 dark:text-orange-300" />
-        </Button>
-      )}
-      {vedePedaggi && (
-        <Button size="icon" variant="outline" className="h-9 w-9 rounded-full" onClick={() => navigate("/azienda/mezzi/pedaggi")} aria-label={tr("Pedaggi Telepass")}>
-          <Receipt className="h-4 w-4 text-orange-600" />
-        </Button>
-      )}
-      {puoModificare && (
-        <Button size="icon" onClick={apriNuovo} aria-label={nomeNuovo}
-          className="h-9 w-9 rounded-full bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm">
-          <Plus className="h-4 w-4" aria-hidden="true" />
-        </Button>
-      )}
-    </div>
+  // Due elenchi, mezzi e attrezzature; un segno su quello chiuso se ha qualcosa da controllare.
+  const sceltaElenco = (
+    <VisteElenco comeSchede label={tr("Mezzi o attrezzature")} valore={vista} onCambia={cambiaVista} className="max-sm:[&>button]:h-8 max-sm:[&>button]:px-3"
+      viste={(["mezzo", "attrezzatura"] as const).map((c) => ({
+        id: c,
+        nome: `${c === "mezzo" ? tr("Mezzi") : tr("Attrezzature")} (${quanti[c]})`,
+        avviso: vista !== c && problemi[c] > 0 ? tr("{valore} da controllare", { valore: String(problemi[c]) }) : undefined,
+      }))} />
   );
-
-  // Come raggruppare: da computer sta nella barra dei filtri, da telefono sulla riga degli elenchi.
-  const sceltaVista = diQuesti.length > 0 && (
-        <div role="group" aria-label={tr("Vista")} className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:ml-0 max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
-          {visteRaggruppa.map((v) => {
-            const nome = v === "tipo" ? (vista === "attrezzatura" ? "Per categoria" : "Per tipo") : v === "dove" ? "Dove sono" : "Elenco";
-            return (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={per === v}
-                aria-label={nome}
-                onClick={() => cambiaPer(v)}
-                className={cn(
-                  "tap-compact rounded-md px-2.5 py-1 text-xs font-medium transition-colors max-sm:h-9 max-sm:text-sm max-sm:rounded-full max-sm:border max-sm:px-3.5 max-sm:py-0",
-                  per === v ? "bg-orange-50 text-orange-700 max-sm:border-orange-200" : "text-slate-600 hover:text-slate-900 max-sm:border-border max-sm:bg-background",
-                )}
-              >
-                {/* Da telefono una parola sola: sta nella riga degli elenchi. */}
-                <span className="sm:hidden">{v === "tipo" ? tr("Per tipo") : v === "dove" ? tr("Dove sono") : tr("Elenco")}</span>
-                <span className="max-sm:hidden">{nome}</span>
-              </button>
-            );
-          })}
-        </div>
+  // Come raggrupparli: nella barra dei filtri, a destra come le viste delle altre pagine.
+  const nomeVista = (v: Raggruppa) => v === "tipo" ? (vista === "attrezzatura" && !telefono ? tr("Per categoria") : tr("Per tipo")) : v === "dove" ? tr("Dove sono") : tr("Elenco");
+  const sceltaVista = (
+    <VisteElenco label={tr("Vista")} valore={per} onCambia={cambiaPer} className="max-sm:order-first max-sm:[&>button]:h-8"
+      viste={visteRaggruppa.map((v) => ({ id: v, nome: nomeVista(v), aria: nomeVista(v) }))} />
   );
 
   const nDaControllare = daControllare.length + guasti.length;
 
   return (
     <div className="space-y-3">
-      {incorporata ? (
-        // La frase resta per i lettori di schermo: in vista era una riga di testo sopra i comandi (25/11/2026).
-        <p className="sr-only">
-          {vista === "attrezzatura"
-            ? tr("Attrezzi e ponteggi: dove sono, chi li ha, manutenzioni e verifiche. Con l'etichetta QR si trovano dal telefono.")
-            : tr("Assicurazioni, revisioni e tagliandi di furgoni e mezzi d'opera, con l'avviso prima che scadano.")}
-        </p>
-      ) : (
-        <div className="flex flex-col gap-3 testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-3 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5 dark:border-border">
-          <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)] sm:h-10 sm:w-10">
-              <Truck className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-lg font-bold leading-tight tracking-tight text-slate-900 sm:text-2xl dark:text-foreground">{tr("Mezzi e attrezzature")}</h1>
-              <p className="mt-0.5 hidden text-sm text-slate-500 sm:block dark:text-muted-foreground">
-                {tr("Furgoni, mezzi e attrezzi: assicurazioni, revisioni e tagliandi, con l'avviso prima che scadano.")}
-              </p>
-            </div>
-          </div>
-          {azioni}
-        </div>
-      )}
+      <ComandiPagina azioni={azioni} altre={altre} nuovo={puoModificare ? { etichetta: nomeNuovo, breve: tr("Nuovo"), onClick: apriNuovo } : undefined} />
+      {/* La frase resta per i lettori di schermo: in vista era una riga di testo sopra i comandi (25/11/2026). */}
+      <p className="sr-only">
+        {vista === "attrezzatura"
+          ? tr("Attrezzi e ponteggi: dove sono, chi li ha, manutenzioni e verifiche. Con l'etichetta QR si trovano dal telefono.")
+          : tr("Assicurazioni, revisioni e tagliandi di furgoni e mezzi d'opera, con l'avviso prima che scadano.")}
+      </p>
 
-      {/* Due elenchi, mezzi e attrezzature; accanto come raggrupparli (06/10/2026). */}
-      <div className="flex flex-wrap items-center gap-2">
-      <div className="grid flex-1 grid-cols-2 gap-1 rounded-xl border bg-muted/60 p-1 sm:inline-grid sm:flex-none max-sm:flex max-sm:flex-none max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0" role="tablist" aria-label={tr("Mezzi o attrezzature")}>
-        {(["mezzo", "attrezzatura"] as const).map((c) => (
-          <button
-            key={c}
-            type="button"
-            role="tab"
-            aria-selected={vista === c}
-            onClick={() => cambiaVista(c)}
-            className={cn(
-              "relative flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors max-sm:rounded-full max-sm:border max-sm:px-3.5",
-              vista === c ? "bg-background text-foreground shadow-sm max-sm:border-orange-200 max-sm:bg-orange-50 max-sm:text-orange-700 max-sm:shadow-none dark:max-sm:border-orange-500/30 dark:max-sm:bg-orange-500/10 dark:max-sm:text-orange-300" : "text-muted-foreground hover:text-foreground max-sm:border-border max-sm:bg-background",
-            )}
-          >
-            {c === "mezzo" ? <Truck className="h-4 w-4 max-sm:hidden" aria-hidden="true" /> : <Wrench className="h-4 w-4 max-sm:hidden" aria-hidden="true" />}
-            {c === "mezzo" ? tr("Mezzi") : tr("Attrezzature")}
-            <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground max-sm:hidden">{quanti[c]}</span>
-            {vista !== c && problemi[c] > 0 && (
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" aria-label={tr("{valore} da controllare", { valore: String(problemi[c] ?? "") })} />
-            )}
-          </button>
-        ))}
-      </div>
-      {azioniTelefono}
-      {isMobile && sceltaVista}
-      {incorporata && azioni}
-      </div>
-
-      {/* I riquadri contano e filtrano, come nei subappaltatori; da telefono i due che chiedono di fare qualcosa. */}
-      {diQuesti.length > 0 && (isMobile ? (
-          // Telefono: una riga sola (come Attività e Calendario), non due riquadri.
+      {/* I numeri contano e filtrano, come nei subappaltatori; da telefono i due che chiedono di fare qualcosa. */}
+      {telefono ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          {sceltaElenco}
+          {diQuesti.length > 0 && (
           <p className="flex flex-wrap items-center gap-x-1 px-1 text-[13px] text-muted-foreground">
-            {(vista === "mezzo"
-              ? [
-                  { chiave: "documenti" as const, testo: `${numeri.documenti} ${numeri.documenti === 1 ? "documento" : "documenti"} da sistemare`, n: numeri.documenti, tono: "text-red-700 dark:text-red-300" },
-                  { chiave: "fermi" as const, testo: `${numeri.fermi} ${numeri.fermi === 1 ? "fermo" : "fermi"}`, n: numeri.fermi, tono: "text-amber-700 dark:text-amber-300" },
-                ]
-              : [
-                  { chiave: "fermi" as const, testo: `${numeri.fermi} ${numeri.fermi === 1 ? "ferma" : "ferme"}`, n: numeri.fermi, tono: "text-amber-700 dark:text-amber-300" },
-                  { chiave: "non_visti" as const, testo: `${numeri.nonVisti} non ${numeri.nonVisti === 1 ? "vista" : "viste"}`, n: numeri.nonVisti, tono: "text-amber-700 dark:text-amber-300" },
-                ]).map((v, i) => (
-              <Fragment key={v.chiave}>
-                {i > 0 && <span aria-hidden="true">·</span>}
-                <button type="button" aria-pressed={filtroRiquadro === v.chiave} onClick={() => alterna(v.chiave)}
-                  className={cn("underline-offset-2 hover:underline", v.n > 0 && `font-semibold ${v.tono}`, filtroRiquadro === v.chiave && "underline")}>
-                  {v.testo}
-                </button>
-              </Fragment>
-            ))}
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border shadow-sm lg:grid-cols-4">
-            <Riquadro
-              label={vista === "mezzo" ? tr("Mezzi") : tr("Attrezzature")}
-              value={diQuesti.length}
-              hint={[
-                parco && parco.costoAnno > 0 ? `circa ${euroTondi(parco.costoAnno)} l'anno` : null,
-                parco && parco.valore > 0 ? `valore ${euroTondi(parco.valore)}` : null,
-              ].filter(Boolean).join(" · ") || undefined}
-              tone="blue"
-              active={filtroRiquadro === null}
-              onClick={() => setFiltroRiquadro(null)}
+              {(vista === "mezzo"
+                ? [
+                    { chiave: "documenti" as const, testo: `${numeri.documenti} ${numeri.documenti === 1 ? "documento" : "documenti"} da sistemare`, n: numeri.documenti, tono: "text-red-700 dark:text-red-300" },
+                    { chiave: "fermi" as const, testo: `${numeri.fermi} ${numeri.fermi === 1 ? "fermo" : "fermi"}`, n: numeri.fermi, tono: "text-amber-700 dark:text-amber-300" },
+                  ]
+                : [
+                    { chiave: "fermi" as const, testo: `${numeri.fermi} ${numeri.fermi === 1 ? "ferma" : "ferme"}`, n: numeri.fermi, tono: "text-amber-700 dark:text-amber-300" },
+                    { chiave: "non_visti" as const, testo: `${numeri.nonVisti} non ${numeri.nonVisti === 1 ? "vista" : "viste"}`, n: numeri.nonVisti, tono: "text-amber-700 dark:text-amber-300" },
+                  ]).map((v, i) => (
+                <Fragment key={v.chiave}>
+                  {i > 0 && <span aria-hidden="true">·</span>}
+                  <button type="button" aria-pressed={filtroRiquadro === v.chiave} onClick={() => alterna(v.chiave)}
+                    className={cn("underline-offset-2 hover:underline", v.n > 0 && `font-semibold ${v.tono}`, filtroRiquadro === v.chiave && "underline")}>
+                    {v.testo}
+                  </button>
+                </Fragment>
+              ))}
+            </p>
+          )}
+        </div>
+      ) : (
+        <OperationalSummary compatto fascia label={vista === "mezzo" ? tr("Mezzi") : tr("Attrezzature")} title={vista === "mezzo" ? tr("Mezzi") : tr("Attrezzature")} icon={vista === "mezzo" ? Truck : Wrench} destra={sceltaElenco}>
+          <OperationalSummaryMetric
+            label={tr("Totale")}
+            value={diQuesti.length}
+            hint={[
+              parco && parco.costoAnno > 0 ? `circa ${euroTondi(parco.costoAnno)} l'anno` : null,
+              parco && parco.valore > 0 ? `valore ${euroTondi(parco.valore)}` : null,
+            ].filter(Boolean).join(" · ") || undefined}
+            isLoading={isLoading}
+            active={filtroRiquadro === null}
+            onClick={() => setFiltroRiquadro(null)}
+          />
+          <OperationalSummaryMetric
+            label={tr("Sui cantieri")}
+            value={numeri.cantieri}
+            hint={numeri.commesse > 0 ? (numeri.commesse === 1 ? tr("su 1 commessa") : tr("su {commesse} commesse", { commesse: String(numeri.commesse ?? "") })) : tr("nessuno al lavoro")}
+            isLoading={isLoading}
+            active={filtroRiquadro === "cantieri"}
+            onClick={() => alterna("cantieri")}
+          />
+          {vista === "mezzo" ? (
+            <OperationalSummaryMetric
+              label={tr("Documenti da sistemare")}
+              value={numeri.documenti}
+              hint={numeri.documenti > 0 ? tr("scaduti, in scadenza o mancanti") : tr("tutti in regola")}
+              tone="orange"
+              isLoading={isLoading}
+              active={filtroRiquadro === "documenti"}
+              onClick={() => alterna("documenti")}
             />
-            <Riquadro
-              label={tr("Sui cantieri")}
-              value={numeri.cantieri}
-              hint={numeri.commesse > 0 ? (numeri.commesse === 1 ? tr("su 1 commessa") : tr("su {commesse} commesse", { commesse: String(numeri.commesse ?? "") })) : tr("nessuno al lavoro")}
-              tone="green"
-              active={filtroRiquadro === "cantieri"}
-              onClick={() => alterna("cantieri")}
+          ) : (
+            <OperationalSummaryMetric
+              label={tr("Non viste")}
+              value={numeri.nonVisti}
+              hint={numeri.letti ? tr("da più di {GIORNI_NON_VISTO} giorni", { GIORNI_NON_VISTO: String(GIORNI_NON_VISTO ?? "") }) : tr("si contano con le etichette QR")}
+              tone="orange"
+              isLoading={isLoading}
+              active={filtroRiquadro === "non_visti"}
+              onClick={() => alterna("non_visti")}
             />
-            {vista === "mezzo" ? (
-              <Riquadro
-                label={tr("Documenti da sistemare")}
-                value={numeri.documenti}
-                hint={numeri.documenti > 0 ? tr("scaduti, in scadenza o mancanti") : tr("tutti in regola")}
-                tone={numeri.documenti > 0 ? "red" : "green"}
-                active={filtroRiquadro === "documenti"}
-                onClick={() => alterna("documenti")}
-              />
-            ) : (
-              <Riquadro
-                label={tr("Non viste")}
-                value={numeri.nonVisti}
-                hint={numeri.letti ? tr("da più di {GIORNI_NON_VISTO} giorni", { GIORNI_NON_VISTO: String(GIORNI_NON_VISTO ?? "") }) : tr("si contano con le etichette QR")}
-                tone={numeri.nonVisti > 0 ? "amber" : "slate"}
-                active={filtroRiquadro === "non_visti"}
-                onClick={() => alterna("non_visti")}
-              />
-            )}
-            <Riquadro
-              label={vista === "mezzo" ? tr("Fermi") : tr("Ferme")}
-              value={numeri.fermi}
-              hint={numeri.fermi > 0 ? tr("in officina, fuori servizio o con un guasto") : (vista === "mezzo" ? tr("tutti in servizio") : tr("tutte in servizio"))}
-              tone={numeri.fermi > 0 ? "amber" : "green"}
-              active={filtroRiquadro === "fermi"}
-              onClick={() => alterna("fermi")}
-            />
-          </div>
-        ))}
+          )}
+          <OperationalSummaryMetric
+            label={vista === "mezzo" ? tr("Fermi") : tr("Ferme")}
+            value={numeri.fermi}
+            hint={numeri.fermi > 0 ? tr("in officina, fuori servizio o con un guasto") : (vista === "mezzo" ? tr("tutti in servizio") : tr("tutte in servizio"))}
+            tone="orange"
+            isLoading={isLoading}
+            active={filtroRiquadro === "fermi"}
+            onClick={() => alterna("fermi")}
+          />
+        </OperationalSummary>
+      )}
 
       {/* Con pochi elementi si vedono tutti: ricerca e filtro servono da sei in su. */}
       {diQuesti.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <BarraElenco label={vista === "attrezzatura" ? tr("Cerca attrezzature") : tr("Cerca mezzi")} classeFiltri="max-sm:flex-wrap"
+          destra={<><div ref={setPostoColonne} className="empty:hidden" />{sceltaVista}</>}>
           {diQuesti.length > 5 && <>
-          <div className={cn(RICERCA_BARRA, "max-sm:basis-full")}>
+          <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
               value={cerca}
@@ -579,7 +480,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
               </Select>
             )}
             {vista === "attrezzatura" && puoModificare && (
-              <Button variant="outline" size="icon" className="shrink-0 max-sm:hidden" onClick={() => setGestisciCategorie(true)} aria-label={tr("Gestisci le categorie")} title={tr("Gestisci le categorie")}>
+              <Button variant="outline" size="icon" className="h-8 w-8 shrink-0 max-sm:hidden" onClick={() => setGestisciCategorie(true)} aria-label={tr("Gestisci le categorie")} title={tr("Gestisci le categorie")}>
                 <Settings2 className="h-4 w-4" />
               </Button>
             )}
@@ -644,11 +545,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
             <MezziSenzaVoceListino companyId={companyId}
               puoModificare={!!perms.canEditOrders && !!perms.canViewOrderAmounts && !perms.solaLettura} />
           )}
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {!isMobile && sceltaVista}
-            <div ref={setPostoColonne} className="empty:hidden" />
-          </div>
-        </div>
+        </BarraElenco>
       )}
 
       {isLoading ? (

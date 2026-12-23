@@ -10,7 +10,7 @@ afterEach(cleanup);
 function Posizione(){const loc=useLocation();return <output aria-label="Destinazione">{loc.search}</output>;}
 it('il collegamento senza scadenza apre direttamente le variabili con filtro, senza dipendere dal tab legacy',()=>{
  render(<MemoryRouter initialEntries={['/azienda/costi?tab=panoramica']}><CostsOverviewTab month={new Date(2026,10,1)} onMonthChange={()=>{}}/><Posizione/></MemoryRouter>);
- fireEvent.click(screen.getByRole('button',{name:/1 costi senza scadenza/}));
+ fireEvent.click(screen.getByRole('button',{name:/Senza scadenza 1/}));
  const params=new URLSearchParams(screen.getByLabelText('Destinazione').textContent!);
  expect(params.get('tab')).toBe('spese-variabili');
  expect(params.get('preset')).toBe('unscheduled');

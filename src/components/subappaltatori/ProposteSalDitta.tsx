@@ -53,7 +53,8 @@ export function ProposteSalDitta({contratto,app,scrive,residuo}:{contratto:strin
         : await supabase.rpc("proposta_sal_rispondi" as never,{p_id:scelta!.id,p_contratto:contratto,p_esito:esito,p_risposta:testo.trim(),p_precedente:scelta!.esito} as never);
       if(error) throw error;
     },
-    onError:()=>toast.error(t("Operazione non confermata. Controlla le proposte e riprova.")),
+    onError:(e:{message?:string}|null)=>toast.error(t(e?.message==="La data non può essere nel futuro."
+      ?"La data non può essere nel futuro.":"Operazione non confermata. Controlla le proposte e riprova.")),
     onSuccess:()=>{
       if(app)setData("");
       setTesto("");setLordo("");setScelta(null);setRichiesta(crypto.randomUUID());

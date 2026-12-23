@@ -1,4 +1,5 @@
 import { leggiDisegnoCommerciale } from "../../../supabase/functions/_shared/fvDisegnoCommerciale";
+import { disegnoDiPartenza } from "./soleDisegno";
 import type { WizardData } from "@/pages/azienda/fotovoltaico/FotovoltaicoWizard/types";
 
 /** Il pin è l’origine delle falde: cambia la posizione, conservando misure e posa. */
@@ -9,7 +10,8 @@ export function spostaPinTettoFv(
   const base: WizardData = {
     ...data,
     riferimento_tetto: riferimento,
-    ore_sole_annue: null,
+    // Le ore scritte a mano restano di chi le ha scritte: il segnaposto si sposta di pochi metri.
+    ore_sole_annue: data.fonte_dati_tetto === "manuale" ? data.ore_sole_annue : null,
     qualita_dati_tetto: null,
     imagery_date: null,
   };
@@ -26,6 +28,8 @@ export function spostaPinTettoFv(
   }
   return {
     ...base,
+    // Senza il disegno, l'ombra calcolata su quel disegno non vale più.
+    perdita_ombreggiamento_pct: disegnoDiPartenza(data.layout_overlay)?.ombre === "calcolata" ? 0 : data.perdita_ombreggiamento_pct,
     layout_overlay: null,
     layout_tetto: null,
     numero_pannelli_scelti: 0,

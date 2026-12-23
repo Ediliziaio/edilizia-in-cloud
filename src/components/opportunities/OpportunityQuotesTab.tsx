@@ -36,6 +36,8 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { formatCurrency } from "@/lib/formatters";
+import { usePermissions } from "@/hooks/usePermissions";
+import { linkFotovoltaico, linkRigaQuotes } from "@/lib/preventivi/linkPreventivo";
 import { importoPreventivoFv, type ImportoPreventivoFvInput } from "@/lib/fotovoltaico/importoPreventivo";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { usePortaNelPreventivatore } from "@/hooks/usePortaNelPreventivatore";
@@ -128,6 +130,9 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId }: Pr
   const routePrefix = useMarketingRoutePrefix();
   const { porta } = usePortaNelPreventivatore();
   const { user } = useAuth();
+  const permessi = usePermissions();
+  const puoModificare = permessi.canEditPreventivi && !permessi.solaLettura;
+  const puoModificareFv = puoModificare && permessi.canEditMarketingOpportunities;
   const queryClient = useQueryClient();
 
   // Modulo Preventivatore Serramenti: se attivo, mostriamo CTA dedicata +
@@ -154,7 +159,7 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId }: Pr
     queryFn: async () => {
       const { data, error } = await supabase
         .from("quotes")
-        .select("id, quote_number, title, status, total, created_at, sent_at, viewed_at, expires_at, opportunity_id")
+        .select("id, quote_number, title, status, total, created_at, sent_at, viewed_at, expires_at, opportunity_id, source")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .eq("contact_id", contactId!)
@@ -232,7 +237,7 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId }: Pr
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let q = (supabase as any)
         .from("fv_progetti")
-        .select("id, numero, stato, prezzo_vendita_iva_inclusa, prezzo_vendita_manuale, kit_bundle_id, kit_prezzo, iva_aliquota, created_at, opportunita_crm_id, cliente_id")
+        .select("id, numero, stato, prezzo_vendita_iva_inclusa, prezzo_vendita_manuale, sconto_valore, sconto_eur_applicato, kit_bundle_id, kit_prezzo, iva_aliquota, created_at, opportunita_crm_id, cliente_id")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .eq("annullato", false)
@@ -635,7 +640,7 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId }: Pr
               {fvProgetti.map((p) => (
                 <button
                   key={p.id}
-                  onClick={() => navigate(`/azienda/marketing/fotovoltaico/${p.id}`)}
+                  onClick={() => navigate(linkFotovoltaico(p.id, p.stato, puoModificareFv))}
                   className="w-full flex items-center justify-between gap-3 rounded-lg border border-amber-100 bg-amber-50/30 p-3 text-left hover:bg-amber-50 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
@@ -897,7 +902,8 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId }: Pr
             return (
               <button
                 key={q.id}
-                onClick={() => navigate(`${routePrefix}/preventivi/${q.id}`)}
+                // Dall'area admin si resta nell'area admin: le pagine di modifica sono solo dell'azienda.
+                onClick={() => navigate(routePrefix === "/azienda/marketing" ? linkRigaQuotes(q, puoModificare) : `${routePrefix}/preventivi/${q.id}`)}
                 className="w-full flex items-center justify-between gap-3 rounded-lg border p-3 text-left hover:bg-muted/50 transition-colors"
               >
                 <div className="min-w-0 flex-1">

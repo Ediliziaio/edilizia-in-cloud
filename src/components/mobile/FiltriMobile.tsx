@@ -234,7 +234,7 @@ export function PannelloFiltri({
   const titolo = titoloDato ?? t("Filtri");
   return (
     <Sheet open={aperto} onOpenChange={onAperto}>
-      <SheetContent side="bottom" overlayClassName="bg-slate-950/45" aria-describedby={undefined} className="mx-auto flex max-h-[90dvh] max-w-md flex-col gap-0 overflow-hidden rounded-t-3xl p-0 pt-4 [&>button:last-child]:right-2 [&>button:last-child]:top-[calc(env(safe-area-inset-top)+0.25rem)] [&>button:last-child]:grid [&>button:last-child]:size-11 [&>button:last-child]:place-items-center">
+      <SheetContent side="bottom" overlayClassName="bg-slate-950/45" aria-describedby={undefined} className="mx-auto flex max-h-[90dvh] max-w-md flex-col gap-0 overflow-hidden rounded-t-3xl p-0 pt-4 max-sm:pt-[max(1rem,env(safe-area-inset-top))] [&>button:last-child]:right-2 [&>button:last-child]:top-[calc(max(1rem,env(safe-area-inset-top))-0.625rem)] [&>button:last-child]:grid [&>button:last-child]:size-11 [&>button:last-child]:place-items-center">
         <SheetHeader className="shrink-0 px-4 pb-2 pr-14 text-left">
           <SheetTitle className="text-base">{titolo}</SheetTitle>
         </SheetHeader>
@@ -295,7 +295,7 @@ export function PilloleFiltro<T extends string>({
 
 export interface VoceKpiMobile {
   label: string;
-  valore: string;
+  valore: string | number;
   /** Colore del numero (es. text-rose-600) quando segnala qualcosa. */
   tono?: string;
   /** Riquadro cliccabile (filtro veloce). */
@@ -304,7 +304,7 @@ export interface VoceKpiMobile {
 }
 
 /** Riquadri numero su telefono: solo nome e cifra, due per riga. */
-export function KpiMobili({ voci, className }: { voci: VoceKpiMobile[]; className?: string }) {
+export function KpiMobili({ voci, coda, className }: { voci: VoceKpiMobile[]; /** Un pulsante dopo le pillole (es. «Da sistemare»). */ coda?: ReactNode; className?: string }) {
   // Una riga di pillole tonde «numero etichetta» (decisione del founder, 23/11/2026: stesse forme
   // in tutte le pagine; prima riquadri 2×2 alti ~150px). Toccata, la pillola filtra come prima.
   return (
@@ -328,9 +328,11 @@ export function KpiMobili({ voci, className }: { voci: VoceKpiMobile[]; classNam
             {contenuto}
           </button>
         ) : (
-          <div key={v.label} className={cn(base, "border-border bg-background")}>{contenuto}</div>
+          // Da telefono i pulsanti h-9 sono alti 32px (index.css): la pillola che non si tocca resta alla stessa misura.
+          <div key={v.label} className={cn(base, "border-border bg-background max-md:h-8")}>{contenuto}</div>
         );
       })}
+      {coda}
     </div>
   );
 }
@@ -369,7 +371,8 @@ export function RigaMobile({
       {(valore !== undefined || stato !== undefined) && (
         <div className="shrink-0 text-right">
           {valore !== undefined && <div className="text-sm font-semibold leading-tight tabular-nums">{valore}</div>}
-          {stato !== undefined && <div className="mt-0.5 text-[11px] leading-tight">{stato}</div>}
+          {/* Uno stato lungo va a capo: a destra non deve mangiarsi il nome. */}
+          {stato !== undefined && <div className="ml-auto mt-0.5 max-w-[7.5rem] text-[11px] leading-tight">{stato}</div>}
         </div>
       )}
     </>

@@ -17,6 +17,7 @@ import type { Installment } from "@/lib/orderUtils";
 import { IvaCommessa, useIvaCommessa } from "./IvaCommessa";
 import { RitenuteTab } from "@/components/ritenute/RitenuteTab";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { TestataSezione } from "./SezioneCommessa";
 
 type Traduci = ReturnType<typeof useT>;
 type Dettaglio = "section-iva-commessa" | "section-ritenute";
@@ -146,20 +147,18 @@ export function QuadroIncassiMargini({
   const collegamento = "text-xs font-medium text-primary hover:underline";
 
   return (
-    <section aria-labelledby="titolo-iva-trattenute-cassa" className="rounded-xl border bg-background">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-        <h3 id="titolo-iva-trattenute-cassa" className="flex items-center gap-2 text-base font-semibold">
-          <WalletCards className="h-4 w-4 text-primary" aria-hidden /> {t("IVA, trattenute e cassa")}
-        </h3>
-        {nomi.length > 0 && <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><button type="button" className="text-left text-sm text-muted-foreground hover:text-primary"
+    <section aria-labelledby="titolo-iva-trattenute-cassa" className="overflow-hidden rounded-2xl border bg-card">
+      <header className="border-b p-3 sm:px-4">
+        <TestataSezione livello="h3" idTitolo="titolo-iva-trattenute-cassa" icona={<WalletCards />} titolo={t("IVA, trattenute e cassa")}
+          azioni={nomi.length > 0 && <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><button type="button" className="text-left text-sm text-muted-foreground hover:text-primary"
           onClick={() => vaiA("section-provvigioni")}>
           {nomi.length === 1 ? t("Commerciale") : t("Commerciali")} <strong className="text-foreground">{nomi.join(", ")}</strong>
         </button>
           <span className="text-sm text-muted-foreground">{nomi.length === 1 ? t("Provvigione") : t("Provvigioni")} <strong className="text-foreground tabular-nums">{formatCurrency(provvigioni)}</strong></span>
-        </div>}
+        </div>} />
       </header>
       <div className="grid grid-cols-1 gap-px bg-border lg:grid-cols-3">
-        <div id="section-iva-commessa" className="scroll-mt-40 space-y-2 bg-background px-4 py-3">
+        <div id="section-iva-commessa" className="scroll-mt-40 space-y-2 bg-card px-3 py-3 sm:px-4">
           <h4 className="text-sm font-semibold">{t("IVA della commessa")}</h4>
           {saldi ? <dl className="space-y-1.5">
             <Importo voce={t("Ad oggi")}>{saldi.senzaFatture ? t("Nessuna fattura rilevata") : testoSaldo(saldi.oggi, t)}</Importo>
@@ -167,7 +166,7 @@ export function QuadroIncassiMargini({
           </dl> : <p className="text-sm text-muted-foreground">{ivaInCaricamento ? t("Caricamento…") : t("Dati IVA non disponibili")}</p>}
           {comandoDettaglio("section-iva-commessa", t("Dettaglio IVA"))}
         </div>
-        <div id="section-ritenute" className="scroll-mt-40 space-y-2 bg-background px-4 py-3">
+        <div id="section-ritenute" className="scroll-mt-40 space-y-2 bg-card px-3 py-3 sm:px-4">
           <h4 className="text-sm font-semibold">{t("Ritenute di garanzia")}</h4>
           <dl className="space-y-1.5">
             <Importo voce={t("Trattenute dal cliente")}>{trattenuteCliente}</Importo>
@@ -175,7 +174,7 @@ export function QuadroIncassiMargini({
           </dl>
           {comandoDettaglio("section-ritenute", t("Dettaglio garanzie e svincoli"))}
         </div>
-        <div className="space-y-2 bg-background px-4 py-3">
+        <div className="space-y-2 bg-card px-3 py-3 sm:px-4">
           <h4 className="text-sm font-semibold">{t("Ritenuta d’acconto bancaria")}</h4>
           {statoBonifici === "riservato" ? <p className="text-sm text-muted-foreground">{t("Registro riservato all’amministrazione.")}</p>
             : statoBonifici === "errore" ? <p className="text-sm text-muted-foreground">{t("Dati dei bonifici non disponibili.")}</p>

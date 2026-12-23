@@ -98,16 +98,15 @@ export interface EsitoZip {
  * gestionale, o registrate coi soli dati) non si perdono in silenzio: finiscono
  * in LEGGIMI.txt dentro lo zip.
  */
-export async function esportaXmlRicevuteZip(
+export async function creaXmlRicevuteZip(
   supabase: SupabaseClient,
   companyId: string,
-  righe: RigaRicevuta[],
-  etichetta: string,
+  righe: Pick<RigaRicevuta, "id" | "data_fattura" | "numero_fattura" | "cedente_ragione_sociale" | "cedente_piva">[],
   avanzamento?: (fatte: number, totale: number) => void,
-): Promise<EsitoZip> {
+): Promise<EsitoZip & { blob: Blob | null }> {
   const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
-  const senza: RigaRicevuta[] = [];
+  const senza: typeof righe = [];
   const usati = new Set<string>();
   let inclusi = 0;
 
@@ -141,9 +140,20 @@ export async function esportaXmlRicevuteZip(
         senza.map((r) => `${dataIt(r.data_fattura)}  n. ${r.numero_fattura}  ${r.cedente_ragione_sociale}`).join("\r\n"),
     );
   }
-  if (inclusi === 0 && senza.length === 0) return { inclusi: 0, senzaXml: 0 };
+  if (inclusi === 0 && senza.length === 0) return { inclusi: 0, senzaXml: 0, blob: null };
+  return { inclusi, senzaXml: senza.length, blob: await zip.generateAsync({ type: "blob", compression: "DEFLATE" }) };
+}
 
-  const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+/** Come sopra, e lo scarica nel browser. */
+export async function esportaXmlRicevuteZip(
+  supabase: SupabaseClient,
+  companyId: string,
+  righe: RigaRicevuta[],
+  etichetta: string,
+  avanzamento?: (fatte: number, totale: number) => void,
+): Promise<EsitoZip> {
+  const { blob, inclusi, senzaXml } = await creaXmlRicevuteZip(supabase, companyId, righe, avanzamento);
+  if (!blob) return { inclusi, senzaXml };
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -152,5 +162,5 @@ export async function esportaXmlRicevuteZip(
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  return { inclusi, senzaXml: senza.length };
+  return { inclusi, senzaXml };
 }

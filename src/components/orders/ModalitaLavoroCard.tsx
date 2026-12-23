@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ruler } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { RigaScheda } from "@/components/orders/RigaScheda";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -88,17 +88,12 @@ export function ModalitaLavoroCard({ orderId, puoModificare }: { orderId: string
   const suggerimentoDaMostrare = suggerita !== scelta && q.si_puo_cambiare && puoModificare;
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Ruler className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          {t("Come si misura e si fattura")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2 pt-0 text-sm">
+    // Una scelta che si fa una volta: una riga dei dati della commessa.
+    <RigaScheda icona={<Ruler />} nome={t("Fatturazione")}>
+      <div className="space-y-1 text-xs text-muted-foreground">
         {puoModificare && q.si_puo_cambiare ? (
           <Select value={scelta} onValueChange={(v) => salva.mutate(modalitaValida(v))} disabled={salva.isPending}>
-            <SelectTrigger className="h-9" aria-label={t("Come si misura e si fattura")}>
+            <SelectTrigger className="h-8 sm:-mt-1.5 min-h-0 w-full max-w-60 gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-900" aria-label={t("Come si misura e si fattura")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -108,16 +103,15 @@ export function ModalitaLavoroCard({ orderId, puoModificare }: { orderId: string
             </SelectContent>
           </Select>
         ) : (
-          <p className="font-semibold">{t(etichettaModalita(scelta))}</p>
+          <p title={t(descrizione)} className="text-sm font-semibold leading-5 text-slate-900">{t(etichettaModalita(scelta))}</p>
         )}
-        <p className="text-muted-foreground">{t(descrizione)}</p>
-        {!q.si_puo_cambiare && (
-          <p className="text-xs text-muted-foreground">
+        {q.si_puo_cambiare ? <p>{t(descrizione)}</p> : (
+          <p className="line-clamp-1" title={t("Non si cambia più: la commessa ha già documenti emessi, e rileggerli con un'altra regola cambierebbe numeri già mandati al committente.")}>
             {t("Non si cambia più: la commessa ha già documenti emessi, e rileggerli con un'altra regola cambierebbe numeri già mandati al committente.")}
           </p>
         )}
         {suggerimentoDaMostrare && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-foreground">
             <span>
               {q.ha_computo && q.ha_economia
                 ? t("Questa commessa ha un computo e un listino: di solito si lavora col SAL sul computo e il rendiconto per gli extra.")
@@ -130,7 +124,7 @@ export function ModalitaLavoroCard({ orderId, puoModificare }: { orderId: string
             </Button>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </RigaScheda>
   );
 }

@@ -1,57 +1,25 @@
 import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { OrderViewTransition } from "@/components/orders/OrderViewTransition";
 
-const originalAnimate = Object.getOwnPropertyDescriptor(
-  HTMLElement.prototype,
-  "animate",
-);
-const cancel = vi.fn();
-const animate = vi.fn(() => ({ cancel }));
-beforeEach(() => {
-  vi.clearAllMocks();
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn(() => ({ matches: false })),
-  );
-  Object.defineProperty(HTMLElement.prototype, "animate", {
-    configurable: true,
-    value: animate,
-  });
-});
+const originalAnimate = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
 afterEach(() => {
   cleanup();
-  vi.unstubAllGlobals();
-  if (originalAnimate)
-    Object.defineProperty(HTMLElement.prototype, "animate", originalAnimate);
+  if (originalAnimate) Object.defineProperty(HTMLElement.prototype, "animate", originalAnimate);
   else delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
 });
 
-describe("Transizioni delle viste della commessa", () => {
-  it("usa una dissolvenza unica, senza spostamenti o animazioni dell’altezza", () => {
-    const { rerender, unmount } = render(
-      <OrderViewTransition viewKey="lavorazioni">
-        Lavorazioni
-      </OrderViewTransition>,
-    );
-    expect(animate).toHaveBeenCalledWith([{ opacity: 0.72 }, { opacity: 1 }], {
-      duration: 180,
-      easing: "cubic-bezier(0.2, 0, 0, 1)",
-    });
-    rerender(
-      <OrderViewTransition viewKey="lavorazioni">
-        Dati aggiornati
-      </OrderViewTransition>,
-    );
-    expect(animate).toHaveBeenCalledTimes(1);
-    rerender(
-      <OrderViewTransition viewKey="ufficio">Ufficio</OrderViewTransition>,
-    );
-    expect(cancel).toHaveBeenCalledOnce();
-    expect(animate).toHaveBeenCalledTimes(2);
-    unmount();
-    expect(cancel).toHaveBeenCalledTimes(2);
+describe("Cambio di vista della commessa", () => {
+  it("la vista nuova compare subito: niente dissolvenza né spostamenti (23/12/2026)", () => {
+    const animate = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
+    const { container, rerender } = render(<OrderViewTransition viewKey="lavorazioni">Lavorazioni</OrderViewTransition>);
+    rerender(<OrderViewTransition viewKey="ufficio">Ufficio</OrderViewTransition>);
+    expect(animate).not.toHaveBeenCalled();
+    expect(container.firstElementChild).toHaveAttribute("data-order-view", "ufficio");
+    expect(container.firstElementChild).not.toHaveAttribute("style");
+    expect(screen.getByText("Ufficio")).toBeVisible();
   });
 
   it("non rimonta i componenti e non cancella i valori al cambio di vista", () => {
@@ -69,29 +37,6 @@ describe("Transizioni delle viste della commessa", () => {
     );
     expect(screen.getByRole("textbox", { name: "Note" })).toBe(input);
     expect(input).toHaveValue("Da conservare");
-  });
-
-  it("rispetta la preferenza di movimento ridotto", () => {
-    vi.stubGlobal(
-      "matchMedia",
-      vi.fn(() => ({ matches: true })),
-    );
-    render(
-      <OrderViewTransition viewKey="panoramica">Contenuto</OrderViewTransition>,
-    );
-    expect(animate).not.toHaveBeenCalled();
-    expect(screen.getByText("Contenuto")).toBeVisible();
-  });
-
-  it("funziona anche senza Web Animations", () => {
-    Object.defineProperty(HTMLElement.prototype, "animate", {
-      configurable: true,
-      value: undefined,
-    });
-    render(
-      <OrderViewTransition viewKey="panoramica">Contenuto</OrderViewTransition>,
-    );
-    expect(screen.getByText("Contenuto")).toBeVisible();
   });
 
   it("sovrascrive l’effetto standard solo in questa commessa e uniforma i due livelli di navigazione", () => {

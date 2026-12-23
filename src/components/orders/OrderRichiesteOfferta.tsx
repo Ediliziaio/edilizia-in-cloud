@@ -80,7 +80,7 @@ export function OrderRichiesteOfferta({ orderId, orderCode, commesse }: {
 
   return (
     <>
-      <RiquadroCommessa
+      <RiquadroCommessa vista
         icona={<FileQuestion aria-hidden="true" />}
         titolo={t("Richieste d’offerta")} conteggio={dellaCommessa.length}
         azioni={puoCreare ? <Button size="sm" onClick={() => setNuova(true)}><Plus className="mr-1.5 h-4 w-4" />{commesse ? t("Nuova richiesta sulla generale") : t("Nuova richiesta")}</Button> : undefined}

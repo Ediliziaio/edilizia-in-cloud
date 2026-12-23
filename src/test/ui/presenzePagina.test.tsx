@@ -279,7 +279,8 @@ describe("pagina presenze: una vista alla volta", () => {
     state.loading = true;
     const view = mount();
     expect(screen.getByText("Caricamento delle presenze…")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Riepilogo delle giornate visibili")).toBeNull();
+    // La fascia dei numeri è già al suo posto (niente salto), ma senza cifre finché non si sa.
+    expect(screen.getByLabelText("Riepilogo delle giornate visibili").textContent).not.toMatch(/\d/);
     view.unmount();
     state.loading = false;
     state.rows = [];

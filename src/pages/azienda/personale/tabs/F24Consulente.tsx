@@ -14,11 +14,13 @@ import { Badge } from "@/components/ui/badge";
 import { descrizioneRiga, gruppiF24, verificaRigheF24, type RigaF24 } from "@/lib/paghe/riepilogoF24";
 import { IntestazionePaghe } from "@/components/personale/PeriodoPaghe";
 import { NOMI_MESI } from "@/lib/paghe/lettoreBustePaga";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { apriDocumentoPaghe } from "@/lib/paghe/apriDocumentoPaghe";
 import { Button } from "@/components/ui/button";
 import { Download, FileText } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { TogliF24 } from "./TogliF24";
 
 type Riga = RigaF24;
 interface Versamento {
@@ -33,7 +35,8 @@ const STATO: Record<string, { testo: string; classe: string }> = {
 };
 const data = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
 
-export function F24Consulente({ companyId, anno, mese }: { companyId: string; anno: string; mese: string }) {
+export function F24Consulente({ companyId, anno, mese, puoTogliere = false }: { companyId: string; anno: string; mese: string; puoTogliere?: boolean }) {
+  const tTesto = useT();
   const [aperto, setAperto] = useState<string | null>(null);
   const [riepilogoInCorso, setRiepilogoInCorso] = useState<string | null>(null);
   const { effectiveCompany } = useAuth();
@@ -85,17 +88,23 @@ export function F24Consulente({ companyId, anno, mese }: { companyId: string; an
         {versamenti.map((v) => {
           const stato = STATO[v.scadenza_status ?? ""] ?? null;
           const completo = aperto === v.id && !errore && verificaRigheF24(righe, v);
-          const dubbi = !v.quadra_letto || v.quadra_cedolini !== true || !stato || (aperto === v.id && !completo);
+          // Un F24 senza ritenute sulle paghe (la sola IVA, per esempio) non ha niente da confrontare coi cedolini.
+          const daConfrontare = v.quadra_cedolini != null || v.erario_ritenute !== 0;
+          const dubbi = !v.quadra_letto || (daConfrontare && v.quadra_cedolini !== true) || !stato || (aperto === v.id && !completo);
           return (
             <div key={v.id}>
-              <button type="button" onClick={() => setAperto(aperto === v.id ? null : v.id)} className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted/50">
-                {aperto === v.id ? <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
-                <span className="min-w-0 flex-1 truncate font-medium">F24 {NOMI_MESI[v.mese - 1].toLowerCase()} {v.anno}</span>
-                <span className="hidden text-xs text-muted-foreground sm:inline">versamento {data(v.data_versamento)}</span>
-                <span className="shrink-0 tabular-nums">{formatCurrency(v.saldo)}</span>
-                {stato && <span className={`shrink-0 text-xs ${stato.classe}`}>{stato.testo}{v.scadenza_pagata && v.scadenza_status === "pagata" ? ` il ${data(v.scadenza_pagata)}` : ""}</span>}
-                {dubbi ? <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-label="Da controllare" /> : <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" aria-label="Quadra" />}
-              </button>
+              <div className="flex items-center hover:bg-muted/50">
+                {/* Sul telefono il titolo sta su una riga sua: accanto a importo, stato e cestino si tagliavano mese e anno. */}
+                <button type="button" onClick={() => setAperto(aperto === v.id ? null : v.id)} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 px-3 py-2 text-left text-sm sm:flex-nowrap">
+                  {aperto === v.id ? <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                  <span className="min-w-0 flex-1 truncate font-medium max-sm:basis-[calc(100%-2rem)]">F24 {NOMI_MESI[v.mese - 1].toLowerCase()} {v.anno}{!daConfrontare && <span className="font-normal text-muted-foreground"> · {tTesto("altri tributi")}</span>}</span>
+                  <span className="hidden text-xs text-muted-foreground sm:inline">versamento {data(v.data_versamento)}</span>
+                  <span className="shrink-0 tabular-nums max-sm:ml-7">{formatCurrency(v.saldo)}</span>
+                  {stato && <span className={`shrink-0 text-xs ${stato.classe}`}>{stato.testo}{v.scadenza_pagata && v.scadenza_status === "pagata" ? ` il ${data(v.scadenza_pagata)}` : ""}</span>}
+                  {dubbi ? <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-label="Da controllare" /> : <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" aria-label="Quadra" />}
+                </button>
+                {puoTogliere && <TogliF24 companyId={companyId} versamento={v} />}
+              </div>
               {aperto === v.id && (
                 <div className="space-y-3 bg-muted/20 px-4 py-3 text-sm">
                   {!stato && <p>Stato del pagamento non disponibile.</p>}
@@ -103,10 +112,10 @@ export function F24Consulente({ companyId, anno, mese }: { companyId: string; an
                     {errore ? "Righe F24 non disponibili." : "Righe mancanti o importi diversi dai totali del modello."}
                     <Button variant="link" onClick={() => void riprova()}>Riprova</Button>
                   </p>}
-                  {completo && <ControlloPaghe versamentoId={v.id} companyId={companyId} anno={v.anno} mese={v.mese} righe={righe} />}
-                  <p>Il confronto usa i documenti al caricamento, inclusi eventuali collaboratori. Verifica separatamente le scritture nei mastrini.</p>
+                  {completo && daConfrontare && <ControlloPaghe versamentoId={v.id} companyId={companyId} anno={v.anno} mese={v.mese} righe={righe} />}
+                  {daConfrontare && <p>Il confronto usa i documenti al caricamento, inclusi eventuali collaboratori. Verifica separatamente le scritture nei mastrini.</p>}
                   <div className="flex flex-wrap gap-2 text-xs">
-                    {v.quadra_cedolini == null && <Badge variant="outline">Ritenute non confrontate</Badge>}
+                    {daConfrontare && v.quadra_cedolini == null && <Badge variant="outline">Ritenute non confrontate</Badge>}
                     <Badge variant="outline">Debiti {formatCurrency(v.totale_debiti)}</Badge>
                     {v.totale_crediti > 0 && <Badge variant="outline">Crediti compensati {formatCurrency(v.totale_crediti)}</Badge>}
                     <Badge variant={completo && v.quadra_letto ? "secondary" : "destructive"}>{completo && v.quadra_letto ? "Righe quadrate con i totali del modello" : "Quadratura righe da verificare"}</Badge>
@@ -131,7 +140,7 @@ export function F24Consulente({ companyId, anno, mese }: { companyId: string; an
                           </tr>
                         )),
                         <tr key={`tot-${g.sezione}`} className="border-t bg-muted/40 font-medium">
-                          <td className="py-1" colSpan={3}>Totale {g.sezione === "inps" ? "INPS" : g.nome.toLowerCase()}{g.righe.length > 1 ? ` (${g.righe.length} righe)` : ""}</td>
+                          <td className="py-1" colSpan={3}>Totale {g.sezione === "inps" || g.sezione === "inail" ? g.nome : g.nome.toLowerCase()}{g.righe.length > 1 ? ` (${g.righe.length} righe)` : ""}</td>
                           <td className="py-1 text-right tabular-nums">{g.debito ? formatCurrency(g.debito) : ""}</td>
                           <td className="py-1 text-right tabular-nums">{g.credito ? formatCurrency(g.credito) : ""}</td>
                         </tr>,

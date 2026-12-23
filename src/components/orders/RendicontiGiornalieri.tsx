@@ -11,13 +11,15 @@ import { useAuth } from "@/contexts/AuthContext";
  * Senza il permesso sugli importi la scheda dice perché non mostra l'elenco.
  */
 import { refreshRendicontoQueries } from "@/lib/orders/refreshRendicontoQueries";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Loader2, Plus, Search, Truck, Wand2, X } from "lucide-react";
+import { FileText, Loader2, Plus, Truck, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyRow } from "@/components/orders/EmptyRow";
+import { BarraSezione, CercaSezione, FiltriSezione, NumeriSezione } from "@/components/orders/SezioneCommessa";
+import { RiquadroCommessa } from "@/components/orders/TabellaCommessa";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { usePermissions } from "@/hooks/usePermissions";
 import { formatCurrency } from "@/lib/formatters";
@@ -48,8 +50,10 @@ const TESSERA_STATO: Record<StatoRendiconto, string> = {
   annullato: "bg-red-50 text-red-800 ring-red-200",
 };
 
-export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
+export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato, sezioni }: {
   orderId: string;
+  /** Il selettore «Rapportini / Rendiconti al committente», accanto ai numeri: c'è nella commessa. */
+  sezioni?: ReactNode;
   /** Un rendiconto da aprire subito (arriva da «Crea il rendiconto di questo giorno»). */
   apriId?: string | null;
   onApriConsumato?: () => void;
@@ -171,9 +175,9 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
 
   if (!canViewOrderAmounts) {
     return (
-      <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-        {tr("I rendiconti hanno i prezzi: per vederli serve il permesso «Venduto e importi». Chiedilo al titolare.")}
-      </p>
+      <RiquadroCommessa vista={!!sezioni} icona={<FileText />} titolo={tr("Rendiconti al committente")} numeri={sezioni}>
+        <EmptyRow icon={FileText}>{tr("I rendiconti hanno i prezzi: per vederli serve il permesso «Venduto e importi». Chiedilo al titolare.")}</EmptyRow>
+      </RiquadroCommessa>
     );
   }
 
@@ -185,58 +189,45 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
   };
 
   return (
-    <Card>
-      <CardHeader className="gap-4 pb-3 max-sm:p-3 max-sm:pb-2">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <FileText className="h-4 w-4" />
-          {tr("Rendiconti al committente")} ({elenco.isLoading ? "…" : elenco.isError ? "—" : righe.length})
-        </CardTitle>
-        <div className="flex flex-wrap items-center gap-2">
-          {canEditOrders && (
-            <>
-              <Button size="sm" className="h-9" onClick={() => setScegliGiorno({ richiestaId: crypto.randomUUID(), data: oggi(), trasporti: false })}>
-                <Plus className="mr-1.5 h-4 w-4" />{tr("Rendiconto lavori")}
-              </Button>
-              <Button size="sm" variant="outline" className="h-9" onClick={() => setScegliGiorno({ richiestaId: crypto.randomUUID(), data: oggi(), trasporti: true })}>
-                <Truck className="mr-1.5 h-4 w-4" />{tr("Rendiconto trasporti")}
-              </Button>
-              <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5" disabled={calcola.isPending} onClick={() => {
-                const mese = filtri.mese;
-                calcola.mutate(mese ? {dal:mese+"-01", al:new Date(Date.UTC(Number(mese.slice(0,4)), Number(mese.slice(5)), 0)).toISOString().slice(0,10)} : {dal:"", al:""});
-              }}>
-                {calcola.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}{tr("Crea dai rapportini")}
-              </Button>
-            </>
-          )}
-          {!elenco.isLoading && !elenco.isError && righe.length > 0 && (
-            <PulsantePdfRendicontiPeriodo orderId={orderId} rendiconti={filtrati} />
-          )}
-        </div>
-        {/* Colpo d'occhio: quanto è stato rendicontato, cosa aspetta la conferma, l'ultimo giorno. */}
+    <RiquadroCommessa
+      vista={!!sezioni}
+      icona={<FileText />}
+      titolo={tr("Rendiconti al committente")}
+      conteggio={elenco.isLoading || elenco.isError ? undefined : righe.length}
+      riassunto={righe.length > 0 && `${tr("Ultimo rendiconto")} · ${fmtSafeDate(righe[0]?.data, "d MMM yyyy")}`}
+      azioni={<>
         {!elenco.isLoading && !elenco.isError && righe.length > 0 && (
-          <dl className="flex flex-wrap gap-x-8 gap-y-3">
-            <div>
-              <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{tr("Rendicontato")}</dt>
-              <dd className="mt-0.5 text-lg font-bold tabular-nums text-slate-900">{formatCurrency(conteggi.totale)}</dd>
-            </div>
-            <div>
-              <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{tr("Confermato")}</dt>
-              <dd className="mt-0.5 text-lg font-bold tabular-nums text-emerald-700">{formatCurrency(conteggi.confermatoEuro)}</dd>
-            </div>
-            <div>
-              <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{tr("Da confermare")}</dt>
-              <dd className={cn("mt-0.5 text-lg font-bold tabular-nums", conteggi.bozza > 0 ? "text-amber-700" : "text-emerald-700")}>
-                {conteggi.bozza > 0 ? conteggi.bozza : tr("Nessuno")}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{tr("Ultimo rendiconto")}</dt>
-              <dd className="mt-0.5 text-lg font-bold text-slate-900">{fmtSafeDate(righe[0]?.data, "d MMM yyyy")}</dd>
-            </div>
-          </dl>
+          <PulsantePdfRendicontiPeriodo orderId={orderId} rendiconti={filtrati} />
         )}
-      </CardHeader>
-      <CardContent className="max-sm:p-3 max-sm:pt-0">
+        {canEditOrders && (
+          <>
+            <Button type="button" variant="outline" size="sm" disabled={calcola.isPending} onClick={() => {
+              const mese = filtri.mese;
+              calcola.mutate(mese ? {dal:mese+"-01", al:new Date(Date.UTC(Number(mese.slice(0,4)), Number(mese.slice(5)), 0)).toISOString().slice(0,10)} : {dal:"", al:""});
+            }}>
+              {calcola.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}{tr("Crea dai rapportini")}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setScegliGiorno({ richiestaId: crypto.randomUUID(), data: oggi(), trasporti: true })}>
+              <Truck className="h-4 w-4" />{tr("Rendiconto trasporti")}
+            </Button>
+            <Button size="sm" onClick={() => setScegliGiorno({ richiestaId: crypto.randomUUID(), data: oggi(), trasporti: false })}>
+              <Plus className="h-4 w-4" />{tr("Rendiconto lavori")}
+            </Button>
+          </>
+        )}
+      </>}
+      /* Quanto è stato rendicontato e cosa aspetta la conferma. */
+      numeri={(sezioni || (!elenco.isLoading && !elenco.isError && righe.length > 0)) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {sezioni}
+          {!elenco.isLoading && !elenco.isError && righe.length > 0 && <NumeriSezione voci={[
+            { nome: tr("Rendicontato"), valore: formatCurrency(conteggi.totale) },
+            { nome: tr("Confermato"), valore: formatCurrency(conteggi.confermatoEuro) },
+            { nome: tr("Da confermare"), valore: conteggi.bozza > 0 ? conteggi.bozza : tr("Nessuno"), daFare: conteggi.bozza > 0 },
+          ]} />}
+        </div>
+      )}
+    >
         {elenco.isLoading ? (
           <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin" /></div>
         ) : elenco.isError ? (
@@ -245,46 +236,28 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
             <Button variant="outline" onClick={() => void elenco.refetch()}>{tr("Riprova")}</Button>
           </div>
         ) : righe.length === 0 ? (
-          <p className="-mt-2 text-xs text-muted-foreground">{tr("Nessun rendiconto. Aprine uno per il giorno, o crealo dai rapportini già scritti.")}</p>
+          <EmptyRow icon={FileText}>{tr("Nessun rendiconto. Aprine uno per il giorno, o crealo dai rapportini già scritti.")}</EmptyRow>
         ) : (
-          <div className="space-y-4">
-            <div role="search" aria-label={tr("Filtra i rendiconti")} className="space-y-2 rounded-lg border bg-slate-50/60 p-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {([
-                  ["tutti", tr("Tutti"), righe.length],
-                  ["bozza", tr("Bozze"), conteggi.bozza],
-                  ["confermato", tr("Confermati"), conteggi.confermato],
-                  ["annullato", tr("Annullati"), conteggi.annullato],
-                ] as Array<[FiltroStatoRendiconto, string, number]>).filter(([v, , n]) => v === "tutti" || n > 0 || filtri.stato === v).map(([v, etichetta, n]) => (
-                  <button key={v} type="button" aria-pressed={filtri.stato === v} onClick={() => cambiaFiltri({ stato: v })}
-                    className={cn("rounded-full border px-2.5 py-1 text-xs font-medium",
-                      filtri.stato === v ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : "border-border bg-white text-slate-700 hover:bg-slate-100")}>
-                    {etichetta} <span className="tabular-nums opacity-70">{n}</span>
-                  </button>
-                ))}
-                <span className="mx-1 h-5 w-px bg-border" aria-hidden />
-                {([
-                  ["tutti", tr("Tutti i tipi")],
-                  ["lavori", tr("Lavori")],
-                  ["trasporti", tr("Trasporti")],
-                ] as Array<[FiltroTipoRendiconto, string]>).map(([v, etichetta]) => (
-                  <button key={v} type="button" aria-pressed={filtri.tipo === v} onClick={() => cambiaFiltri({ tipo: v })}
-                    className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium",
-                      filtri.tipo === v ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : "border-border bg-white text-slate-700 hover:bg-slate-100")}>
-                    {v === "trasporti" && <Truck className="h-3 w-3" />}{etichetta}
-                    {v === "trasporti" && <span className="tabular-nums opacity-70">{conteggi.trasporti}</span>}
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative min-w-[12rem] flex-1">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input value={filtri.cerca} onChange={(e) => cambiaFiltri({ cerca: e.target.value })} placeholder={tr("Cerca nei lavori, nelle note o per numero…")}
-                    aria-label={tr("Cerca nei rendiconti")} className="h-8 pl-8 text-sm" />
-                </div>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <BarraSezione etichetta={tr("Filtra i rendiconti")}>
+                <CercaSezione valore={filtri.cerca} onCambia={(cerca) => cambiaFiltri({ cerca })} etichetta={tr("Cerca nei rendiconti")} suggerimento={tr("Cerca nei lavori, nelle note o per numero…")} />
+                <FiltriSezione etichetta={tr("Stato")} scelto={filtri.stato} onScegli={(stato: FiltroStatoRendiconto) => cambiaFiltri({ stato })}
+                  voci={([
+                    ["tutti", tr("Tutti"), null],
+                    ["bozza", tr("Bozze"), conteggi.bozza],
+                    ["confermato", tr("Confermati"), conteggi.confermato],
+                    ["annullato", tr("Annullati"), conteggi.annullato],
+                  ] as Array<[FiltroStatoRendiconto, string, number | null]>).filter(([v, , n]) => !!n || v === "tutti" || filtri.stato === v).map(([valore, nome, n]) => ({ valore, nome, n }))} />
+                {(conteggi.trasporti > 0 || filtri.tipo !== "tutti") && <FiltriSezione etichetta={tr("Tipo")} scelto={filtri.tipo} onScegli={(tipo: FiltroTipoRendiconto) => cambiaFiltri({ tipo })} className="sm:border-l sm:pl-2"
+                  voci={[
+                    { valore: "tutti", nome: tr("Tutti i tipi") },
+                    { valore: "lavori", nome: tr("Lavori") },
+                    { valore: "trasporti", nome: tr("Trasporti"), n: conteggi.trasporti, icona: <Truck className="size-3.5" aria-hidden="true" /> },
+                  ]} />}
                 {mesi.length > 1 && (
                   <select value={filtri.mese} onChange={(e) => cambiaFiltri({ mese: e.target.value })} aria-label={tr("Mese dei rendiconti")}
-                    className="h-8 rounded-md border bg-white px-2 text-sm">
+                    className="h-9 rounded-md border bg-background px-2 text-sm">
                     <option value="">{tr("Tutti i mesi")}</option>
                     {mesi.map((m) => <option key={m} value={m}>{fmtSafeDate(`${m}-01`, "LLLL yyyy")}</option>)}
                   </select>
@@ -294,7 +267,8 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
                     <X className="mr-1 h-3.5 w-3.5" />{tr("Togli i filtri")}
                   </Button>
                 )}
-              </div>
+                <div className="ml-auto"><SceltaColonne colonne={tab.scelta} compatto /></div>
+              </BarraSezione>
               {filtriRendicontiAttivi(filtri) && (
                 <p className="text-xs text-muted-foreground" aria-live="polite">
                   {tr("{n} di {totale} rendiconti con questi filtri", { n: filtrati.length, totale: righe.length })}
@@ -302,14 +276,13 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
               )}
             </div>
             {filtrati.length === 0 && (
-              <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">{tr("Nessun rendiconto con questi filtri.")}</p>
+              <EmptyRow icon={FileText}>{tr("Nessun rendiconto con questi filtri.")}</EmptyRow>
             )}
             {filtrati.length > 0 && (
               /* Una tabella vera: una riga per rendiconto, le stesse colonne per tutti, allineate.
                  I mesi sono righe di separazione dentro la stessa tabella, così le colonne non si
                  spostano passando da un mese all'altro. Sul telefono restano le colonne che contano. */
               <div className="overflow-x-auto rounded-lg border bg-card">
-                <div className="flex justify-end border-b px-2 py-1"><SceltaColonne colonne={tab.scelta} compatto /></div>
                 <table className="w-full table-fixed border-collapse text-sm">
                   <caption className="sr-only">{tr("Rendiconti al committente")}</caption>
                   <thead>
@@ -399,7 +372,6 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
             )}
           </div>
         )}
-      </CardContent>
 
       {aperto && (
         <RendicontoGiornalieroEditor key={aperto.id ?? "nuovo"} orderId={orderId} rendicontoId={aperto.id} puoModificare={canEditOrders}
@@ -469,6 +441,6 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </RiquadroCommessa>
   );
 }

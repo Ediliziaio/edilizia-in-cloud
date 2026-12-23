@@ -428,6 +428,7 @@ export function VoiceComputoDialog({
               {voci.map((v, i) => (
                 <div
                   key={v.voce.id}
+                  data-inclusa={v.include}
                   className={`flex items-start gap-2.5 p-2.5 border rounded-lg text-sm ${
                     v.include ? "bg-background" : "bg-muted/40 opacity-60"
                   }`}
@@ -452,20 +453,24 @@ export function VoiceComputoDialog({
                     <div className="flex items-center gap-2 flex-wrap">
                       <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
                         {tr("Q.tà")}
-                        <CampoDecimale
-                          value={v.voce.quantita}
-                          onCommit={(n) => updateVoce(i, { quantita: Math.max(0, n ?? 0) })}
-                          className="h-7 w-20 text-xs text-right"
-                        />
+                        <span className="grid w-20 grid-cols-1">
+                          <CampoDecimale
+                            value={v.voce.quantita}
+                            onCommit={(n) => updateVoce(i, { quantita: Math.max(0, n ?? 0) })}
+                            className="h-7 text-xs text-right"
+                          />
+                        </span>
                         {v.voce.unita_misura}
                       </label>
                       <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
                         {tr("Prezzo €")}
-                        <CampoDecimale
-                          value={v.voce.prezzo_unitario_computo}
-                          onCommit={(n) => updateVoce(i, { prezzo_unitario_computo: Math.max(0, n ?? 0) })}
-                          className="h-7 w-24 text-xs text-right"
-                        />
+                        <span className="grid w-24 grid-cols-1">
+                          <CampoDecimale
+                            value={v.voce.prezzo_unitario_computo}
+                            onCommit={(n) => updateVoce(i, { prezzo_unitario_computo: Math.max(0, n ?? 0) })}
+                            className="h-7 text-xs text-right"
+                          />
+                        </span>
                       </label>
                       <span className="ml-auto text-xs font-medium tabular-nums">
                         {formatCurrency(v.voce.importo_computo)}
@@ -503,7 +508,17 @@ export function VoiceComputoDialog({
               )}
             </Button>
           ) : (
-            <Button type="button" onClick={conferma} disabled={incluse.length === 0}>
+            <Button
+              type="button"
+              disabled={incluse.length === 0}
+              onClick={(e) => {
+                // Un numero che non si legge qui varrebbe 0: ci si ferma su quello.
+                const illeggibile = e.currentTarget.closest('[role="dialog"]')
+                  ?.querySelector<HTMLElement>('[data-inclusa="true"] [aria-invalid="true"]');
+                if (illeggibile) illeggibile.focus();
+                else conferma();
+              }}
+            >
               {confirmLabel ?? tr("Aggiungi al computo")} ({incluse.length})
             </Button>
           )}

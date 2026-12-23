@@ -7,6 +7,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useMemo } from "react";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { formatCurrency } from "@/lib/formatters";
 import { projectForecast } from "@/lib/finance/forecastLedger";
 import type { ForecastDataset } from "@/hooks/useForecastLedger";
@@ -113,58 +114,31 @@ export function SintesiVerifica({
       : []),
   ] as const;
   return (
-    <div className="space-y-4">
-      <div className="eic-riepilogo px-5 py-5">
-        <div className="grid gap-5 sm:grid-flow-col sm:auto-cols-fr sm:divide-x sm:divide-border">
-          {[
-            {
-              nome: "Spese del mese",
-              valore: euro(importo),
-              nota: spese.length + " in scadenza · IVA esclusa",
-            },
-            ...(cassa
-              ? [
-                  {
-                    nome: "Rate ancora da pagare",
-                    valore: euro(rate!.reduce((s, r) => s + r.cents, 0)),
-                    nota: "Scadenze del mese · IVA dove prevista",
-                  },
-                  {
-                    nome: "Liquidità di oggi",
-                    valore: euro(cassa.opening.cents),
-                    nota: "Saldo al " + oggi.split("-").reverse().join("/"),
-                  },
-                ]
-              : []),
-          ].map((k, i) => (
-            <div key={k.nome} className={i ? "sm:pl-5" : ""}>
-              <div className="text-sm text-muted-foreground">{k.nome}</div>
-              <div className="my-1 text-2xl font-semibold tabular-nums tracking-tight text-[color:var(--blu)]">
-                {k.valore}
-              </div>
-              <div className="text-xs text-muted-foreground">{k.nota}</div>
-            </div>
-          ))}
-        </div>
-      </div>
+    <div className="space-y-3">
+      <OperationalSummary compatto fascia label="Situazione del mese" title="Riepilogo" icon={ReceiptText}>
+        <OperationalSummaryMetric label="Spese del mese" value={euro(importo)} hint={spese.length + " in scadenza · IVA esclusa"} tone="blue" />
+        {cassa && (
+          <>
+            <OperationalSummaryMetric label="Rate ancora da pagare" value={euro(rate!.reduce((s, r) => s + r.cents, 0))} hint="Scadenze del mese · IVA dove prevista" tone="blue" />
+            <OperationalSummaryMetric label="Liquidità di oggi" value={euro(cassa.opening.cents)} hint={"Saldo al " + oggi.split("-").reverse().join("/")} tone="blue" />
+          </>
+        )}
+      </OperationalSummary>
       {piano?.firstBelow && (
         <button
           type="button"
-          className="flex w-full items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm text-amber-950 hover:bg-amber-100"
+          className="flex w-full items-start gap-1.5 text-left text-xs text-orange-700 hover:underline dark:text-orange-300"
           onClick={() => apri("banca")}
         >
-          <CircleAlert size={19} className="shrink-0" />
-          <span className="grow">
-            <b>Possibile carenza di liquidità nei prossimi 30 giorni</b>
-            <span className="mt-0.5 block">
-              {scadute
-                ? "La previsione include " +
-                  scadute +
-                  " uscite scadute. Controlla se sono già state pagate."
-                : "Controlla le date degli incassi e dei pagamenti."}
-            </span>
+          <CircleAlert size={14} className="mt-px shrink-0" />
+          <span>
+            <b>Possibile carenza di liquidità nei prossimi 30 giorni</b>{" · "}
+            {scadute
+              ? "La previsione include " +
+                scadute +
+                " uscite scadute. Controlla se sono già state pagate."
+              : "Controlla le date degli incassi e dei pagamenti."}
           </span>
-          <ArrowRight size={17} />
         </button>
       )}
       {problemi.length > 0 && (

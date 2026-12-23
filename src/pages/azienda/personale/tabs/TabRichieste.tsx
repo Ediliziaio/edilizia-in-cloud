@@ -1,5 +1,11 @@
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Plus, Search, UserCheck } from "lucide-react";
+import { AlertCircle, FileText, Search, UserCheck } from "lucide-react";
 import { FermiCantiereUfficio } from "@/components/personale/FermiCantiereUfficio";
 import { SpeseCantiereUfficio } from "@/components/personale/SpeseCantiereUfficio";
 import { ChiApprovaDialog } from "@/components/personale/richieste/ChiApprovaDialog";
@@ -19,7 +25,6 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { assenzeSovrapposte, gruppiRichieste, nomeRichiedente, vistaDi, type VistaRichieste } from "@/lib/personale/richieste";
 import { nomeTipoRichiesta } from "@/lib/personale/tipiRichiesta";
-import { cn } from "@/lib/utils";
 
 const VISTE: { id: VistaRichieste; label: string }[] = [
   { id: "da_decidere", label: "Da decidere" },
@@ -57,6 +62,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
   const canApprove = !permissions.isLoading && !permissions.solaLettura && permissions.isAdmin;
   const canCreate = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
   const largo = useSchermoLargo();
+  const telefono = useIsMobile(640);
   const [vistaScelta, setVistaScelta] = useState<VistaRichieste | null>(null);
   const [cerca, setCerca] = useState("");
   const [nuova, setNuova] = useState(false);
@@ -105,29 +111,35 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
   );
 
   return (
-    <div className="space-y-4 max-sm:space-y-3">
+    <div className="space-y-3">
+      <ComandiPagina
+        azioni={canApprove && disponibile ? (
+          <Button size="sm" variant="outline" className={`${BOTTONE_SECONDARIO} max-sm:hidden`} onClick={() => setChiApprova(true)}><UserCheck aria-hidden="true" />{t("Chi approva le richieste")}</Button>
+        ) : undefined}
+        altre={telefono && canApprove && disponibile ? [{ etichetta: t("Chi approva le richieste"), icona: UserCheck, onSelect: () => setChiApprova(true) }] : undefined}
+        nuovo={canCreate ? { etichetta: t("Nuova richiesta"), breve: t("Nuova"), onClick: () => setNuova(true) } : undefined}
+      />
       {/* Gli scontrini mandati dal cantiere (24/11): si vedono solo se ce ne sono, e solo a chi approva. */}
       {canApprove && <SpeseCantiereUfficio />}
       {canApprove && <FermiCantiereUfficio />}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={t("Richieste da mostrare")} className="flex max-w-full overflow-x-auto rounded-lg border bg-card p-0.5 max-sm:w-full">
-          {VISTE.map((v) => (
-            <button key={v.id} type="button" aria-pressed={vista === v.id} onClick={() => cambiaVista(v.id)}
-              className={cn("flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-sm:flex-1 max-sm:px-1.5 max-sm:text-xs",
-                vista === v.id ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:text-foreground", v.id === "tutte" && "max-sm:hidden")}>
-              {t(v.label)}
-              <span className={cn("tabular-nums", v.id === "da_decidere" && conteggi.da_decidere > 0 && "rounded-full bg-amber-100 px-1.5 text-xs font-semibold text-amber-800")}>{conteggi[v.id]}</span>
-            </button>
-          ))}
+      {telefono ? (
+        <KpiMobili voci={VISTE.filter((v) => v.id !== "tutte").map((v) => ({
+          label: t(v.label), valore: isLoading ? "…" : conteggi[v.id], attivo: vista === v.id, onClick: () => cambiaVista(v.id),
+          tono: v.id === "da_decidere" && conteggi.da_decidere > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
+        }))} />
+      ) : (
+        <OperationalSummary compatto fascia label={t("Richieste da mostrare")} title={t("Riepilogo")} icon={FileText}>
+          {VISTE.map((v) => <OperationalSummaryMetric key={v.id} tone={v.id === "da_decidere" ? "orange" : "blue"} label={t(v.label)} value={conteggi[v.id]}
+            isLoading={isLoading && !loadingTimedOut} active={vista === v.id} onClick={() => cambiaVista(v.id)} />)}
+        </OperationalSummary>
+      )}
+      <BarraElenco label={t("Filtri")}>
+        <div className={RICERCA_ELENCO}>
+          <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" className="h-8 pl-8 text-xs" aria-label={t("Cerca persona o tipo…")} placeholder={t("Cerca persona o tipo…")} value={cerca} onChange={(e) => setCerca(e.target.value)} />
         </div>
-        <div className="relative min-w-0 flex-1 sm:max-w-72">
-          <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" className="h-10 pl-9" aria-label={t("Cerca persona o tipo…")} placeholder={t("Cerca persona o tipo…")} value={cerca} onChange={(e) => setCerca(e.target.value)} />
-        </div>
-        {canApprove && disponibile && <Button variant="outline" className="ml-auto h-10 max-sm:px-3" onClick={() => setChiApprova(true)} aria-label={t("Chi approva le richieste")}><UserCheck className="size-4 sm:mr-1.5" /><span className="max-sm:hidden">{t("Chi approva")}</span></Button>}
-        {canCreate && <Button className={cn("h-10 max-sm:px-3", !(canApprove && disponibile) && "ml-auto")} onClick={() => setNuova(true)} aria-label={t("Nuova richiesta")}><Plus className="size-4 sm:mr-1.5" /><span className="max-sm:hidden">{t("Nuova richiesta")}</span></Button>}
-      </div>
+      </BarraElenco>
 
       {isLoading && !loadingTimedOut ? (
         <p role="status" className="py-12 text-center text-sm text-muted-foreground">{t("Caricamento...")}</p>
@@ -146,7 +158,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
           {cerca.trim() && <Button variant="link" size="sm" onClick={() => setCerca("")}>{t("Azzera ricerca")}</Button>}
         </div>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
+        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
           <div className="overflow-hidden rounded-xl border bg-card">
             {gruppi.map((g) => (
               <section key={g.titolo} aria-label={g.titolo ? t(g.titolo) : undefined}>

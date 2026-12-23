@@ -132,3 +132,39 @@ export function useDecideChangeRequest() {
     },
   });
 }
+
+export interface FatturaDaRipartire {
+  id: string; numero: string | null; data: string | null; fornitore: string | null; imponibile: number;
+  quote: { order_id: string; commessa: string | null; importo: number }[]; bloccata: string | null; in_attesa: boolean;
+}
+
+/** Le ultime fatture ricevute di un cliente, con il riparto di oggi: una chiamata per la pagina. */
+export function useFattureDaRipartire(studioId: string | undefined, companyId: string, cerca: string) {
+  return useQuery({
+    queryKey: [KEY, "fatture-riparto", studioId, companyId, cerca] as const,
+    enabled: !!studioId && !!companyId,
+    staleTime: 15_000,
+    queryFn: async (): Promise<FatturaDaRipartire[]> => {
+      const { data, error } = await supabase.rpc("studio_fatture_da_ripartire" as never, {
+        p_studio: studioId, p_azienda: companyId, p_cerca: cerca.trim() || null,
+      } as never);
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as FatturaDaRipartire[]).map((f) => ({ ...f, imponibile: Number(f.imponibile) || 0, quote: f.quote ?? [] }));
+    },
+  });
+}
+
+/** Propone il riparto di una fattura: si applica solo quando l'azienda approva. */
+export function useProponiRiparto() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { studioId: string; fatturaId: string; quote: { order_id: string; importo: number }[]; motivo: string }) => {
+      const { data, error } = await supabase.rpc("studio_proponi_riparto" as never, {
+        p_studio: input.studioId, p_fattura: input.fatturaId, p_quote: input.quote, p_motivo: input.motivo.trim() || null,
+      } as never);
+      if (error) throw new Error(error.message);
+      return data as unknown as string;
+    },
+    onSuccess: () => { toast.success("Riparto inviato all’azienda"); void queryClient.invalidateQueries({ queryKey: [KEY] }); },
+  });
+}

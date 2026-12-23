@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { ModificaScadenzaDialog } from "@/components/scadenzario/ModificaScadenzaDialog";
 import { percheScadenzaNonModificabile } from "@/lib/finance/modificaScadenza";
 import type { Scadenza } from "@/hooks/useScadenzario";
+import { IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 const scadenza = { id: "s1", description: "Saldo materiale", amount: 120, due_date: "2026-11-30", payment_method: "bonifico", notes: "", status: "da_pagare", paid_amount: 0, is_auto_generated: false, invoice_id: null, cost_id: null, order_item_id: null, prima_nota_entry_id: null } as Scadenza;
 afterEach(cleanup);
@@ -39,5 +40,32 @@ describe("modifica delle scadenze manuali", () => {
     for (const patch of [{ invoice_id: "f" }, { cost_id: "c" }, { order_item_id: "r" }, { is_auto_generated: true }]) expect(percheScadenzaNonModificabile({ ...scadenza, ...patch })).toMatch(/documento/);
     expect(percheScadenzaNonModificabile({ ...scadenza, paid_amount: 10 })).toMatch(/pagamenti/);
     expect(percheScadenzaNonModificabile({ ...scadenza, status: "annullata" })).toMatch(/annullata/);
+  });
+});
+
+describe("l'importo battuto un tasto alla volta", () => {
+  const apri = (s: Scadenza = scadenza) => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(<ModificaScadenzaDialog scadenza={s} onClose={vi.fn()} onConfirm={onConfirm} isPending={false} />);
+    return { onConfirm, campo: screen.getByLabelText("Importo (€)") };
+  };
+  const salva = () => screen.getByRole("button", { name: "Salva modifiche" });
+
+  it.each(IMPORTI_BATTUTI)("«%s» si salva %s", async (scritto, letto) => {
+    const { onConfirm, campo } = apri();
+    riscrivi(campo, scritto);
+    expect(campo).toHaveValue(scritto);
+    fireEvent.click(salva());
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ amount: letto })));
+  });
+  it("«12o» dice il motivo sul campo e non si salva", () => {
+    const { campo } = apri();
+    riscrivi(campo, "12o");
+    expect(campo).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Numero non valido")).toBeInTheDocument();
+    expect(salva()).toBeDisabled();
+  });
+  it("quello già salvato si rivede con la virgola", () => {
+    expect(apri({ ...scadenza, amount: 1250.5 }).campo).toHaveValue("1250,5");
   });
 });

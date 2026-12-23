@@ -47,12 +47,12 @@ describe("riquadro", () => {
   it("apre su chi manca, con telefono e registrazione", () => {
     const registra = vi.fn();
     render(<PannelloPresenze persone={persone} onRegistra={registra} />);
-    expect(screen.getByRole("button", { name: /1\s*Mancano/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /Mancano\s*1/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("Doveva entrare alle 08:00")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Chiama a X" }).getAttribute("href")).toBe("tel:3331234");
     fireEvent.click(screen.getByRole("button", { name: "Registra: a X" }));
     expect(registra).toHaveBeenCalledWith("a");
-    fireEvent.click(screen.getByRole("button", { name: /1\s*In azienda/ }));
+    fireEvent.click(screen.getByRole("button", { name: /In azienda\s*1/ }));
     expect(screen.getByText(/dalle 08:05/)).toBeTruthy(); expect(screen.queryByText("a X")).toBeNull();
     expect(screen.queryByRole("button", { name: /Assenti/ })).toBeNull(); // i gruppi vuoti non si vedono
   });

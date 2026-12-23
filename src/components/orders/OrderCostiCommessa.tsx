@@ -41,6 +41,7 @@ import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
 import { DialogBody as CorpoDialogOperativo, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { SupplierSelect } from "./SupplierSelect";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -150,7 +151,7 @@ export function useCostiCommessa(orderId: string) {
 const DOCUMENTO: Record<DocumentoCosto, { testo: (c: CostoCommessa) => string; classe: string }> = {
   fattura: { testo: (c) => `Fattura n. ${c.fattura}`, classe: "bg-blue-50 text-blue-800" },
   senza_fattura: { testo: () => "Senza fattura", classe: "bg-slate-100 text-slate-700" },
-  in_attesa: { testo: () => "Fattura da arrivare", classe: "bg-amber-100 text-amber-800" },
+  in_attesa: { testo: () => "Fattura da arrivare", classe: "bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300" },
 };
 
 async function apriRicevuta(path: string, messaggioErrore = "Non riesco ad aprire la ricevuta.") {
@@ -167,8 +168,10 @@ async function caricaRicevuta(orderId: string, file: File, companyId: string): P
   return path;
 }
 
-export function OrderCostiCommessaCard({ orderId, puoModificare, colonneExtra }: {
+export function OrderCostiCommessaCard({ orderId, puoModificare, colonneExtra, vista }: {
   orderId: string; puoModificare: boolean;
+  /** È il riquadro principale della sotto-scheda (commessa). */
+  vista?: boolean;
   /** Colonne in più dopo «Conto di costo» (es. «Voce di cantiere»). */
   colonneExtra?: ColonnaTabella<CostoCommessa>[];
 }) {
@@ -364,7 +367,7 @@ export function OrderCostiCommessaCard({ orderId, puoModificare, colonneExtra }:
   return (
     <>
     {pagamentiDi && <ExpensePaymentDialog key={pagamentiDi} costId={pagamentiDi} onClose={() => { setPagamentiDi(null); aggiorna(); }} />}
-    <RiquadroCommessa id="costi-commessa"
+    <RiquadroCommessa vista={vista} id="costi-commessa"
       icona={<Wallet className="h-5 w-5 text-primary" aria-hidden="true" />}
       descrizione={tr("Spese dirette, ricevute e costi in attesa di fattura della commessa.")}
       titolo={tr("Altri costi")} conteggio={costi.length}
@@ -409,13 +412,13 @@ export function OrderCostiCommessaCard({ orderId, puoModificare, colonneExtra }:
         ) : (
           <TabellaCommessa nome="altri_costi" ordinamentoIniziale={{ chiave: "data", crescente: false }} etichetta={tr("Altri costi")} righe={mostrati} chiave={(c) => c.id}
             barra={<>
+              <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={tr("Cerca costo o fase")} />
               <FiltriPillola etichetta={tr("Altri costi per stato")} attivo={filtro} onScegli={setFiltro} voci={[
                 { chiave: "pagare", etichetta: tr("Da pagare"), valore: conta("pagare"), avviso: true },
                 { chiave: "pagati", etichetta: tr("Pagati"), valore: conta("pagati") },
                 { chiave: "ricevuta", etichetta: tr("Senza ricevuta"), valore: conta("ricevuta"), avviso: true },
                 { chiave: "attesa", etichetta: tr("Fattura da arrivare"), valore: conta("attesa") },
               ]} />
-              <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={tr("Cerca costo o fase")} />
             </>}
             vuoto={<p role="status" className="commessa-empty text-sm text-muted-foreground">{tr("Nessun risultato")}</p>}
             onRiga={apriRiga} colonne={inserisciDopo(colonne, "conto_costo", colonneExtra)} />
@@ -651,7 +654,7 @@ export function NuovoCostoDialog({ orderId, companyId, fasi, iniziale, costo, on
                   ))}
                 </div>
               </div>
-              <Input id="costo-importo" inputMode="decimal" value={form.importo} onChange={(e) => set("importo", e.target.value)} placeholder="350,00" />
+              <CampoNumeroIT id="costo-importo" testo={form.importo} onTesto={(testo) => set("importo", testo)} placeholder="350,00" />
             </div>
             <div>
               <Label htmlFor="costo-iva">IVA</Label>

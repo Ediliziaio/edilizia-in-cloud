@@ -93,9 +93,9 @@ describe("i rimandi che non portavano dove dicevano", () => {
 
   it("«Nessuna previsione impostata» non rimanda più a Prezzo e margini, dove la previsione non c'è", () => {
     const testo = leggi("src/pages/azienda/ComeStiamoAndando.tsx");
-    // Il riquadro «Nessuna previsione impostata» non c'è più (64b062051): senza
-    // previsione il numero degli incassi dice solo cosa conta, senza rimandi.
-    expect(testo).toContain("incassi.previsione == null");
+    // Il riquadro «Nessuna previsione impostata» non c'è più (64b062051), e dal 23/12/2026
+    // l'incassato non si confronta con una previsione: dice solo il periodo.
+    expect(testo).not.toContain("previsione impostata");
     expect(testo).not.toContain("/azienda/impostazioni/margini");
   });
 

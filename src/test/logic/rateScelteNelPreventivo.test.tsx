@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { pagineDelPdf } from "@/test/helpers/testoPdf";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // Il setup condiviso richiede jsdom: si sceglie esplicitamente il renderer nativo di Node (come negli altri test del PDF).
@@ -106,7 +106,7 @@ describe("l'adattatore del PDF", () => {
 });
 
 // ─── Il PDF vero ─────────────────────────────────────────────────────────────
-// Impaginazione nativa su un documento di prova senza foto né rete: si legge il testo con `pdftotext`.
+// Impaginazione nativa su un documento di prova senza foto né rete: si legge il testo del PDF.
 function documentoDiProva(totale: number, finanziamentoRate: number | null) {
   const data = buildFacModulePreview("qa", createFullFacTemplate({ company_id: "qa" }, "cappotto"), "cappotto");
   const model = data.modello;
@@ -126,7 +126,7 @@ function documentoDiProva(totale: number, finanziamentoRate: number | null) {
 
 async function testoDelPdf(rate: number | null, totale = 12_000): Promise<string> {
   const bytes = await renderToBuffer(<DocumentoEdilePDF dati={documentoDiProva(totale, rate)} />);
-  return execFileSync("pdftotext", ["-", "-"], { input: bytes, encoding: "utf8" }).replace(/\s+/g, " ");
+  return (await pagineDelPdf(bytes)).join("\n").replace(/\s+/g, " ");
 }
 
 describe("il PDF del cliente mostra le rate scelte sul preventivo", () => {

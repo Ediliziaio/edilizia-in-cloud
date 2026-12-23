@@ -40,8 +40,9 @@ import { formatCurrency, percentualeSincera } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { AvvisiStruttura } from "@/components/costi/MesiStruttura";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { TestataSezione } from "./SezioneCommessa";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle2, Circle, ArrowRight, Loader2, Download } from "lucide-react";
@@ -394,9 +395,8 @@ export function OrderEconomicsSummary({
   const controlWorkflow = useOrderControlTasks(orderId, controlChecks);
   const completedControlChecks = controlWorkflow.controls.filter((check) => check.resolved).length;
 
-  const marginColor = !confronto ? "text-slate-600" : confronto.margine < 0 ? "text-red-600" :
-    quality.status === "partial" ? "text-amber-700" : "text-emerald-700";
-  const marginBadge = marginColor;
+  const marginColor = confronto && confronto.margine < 0 ? "text-red-700 dark:text-red-400" :
+    !confronto || quality.status === "partial" ? "text-orange-800 dark:text-orange-300" : "text-primary";
 
   // Cassa: usa il LORDO (IVA inclusa) quando fornito → stesso incassato del piano rate
   // ("€ Riepilogo" / "Avanzamento incassi"). Fallback al netto per retro-compatibilità.
@@ -416,18 +416,14 @@ export function OrderEconomicsSummary({
   // margine apparirebbe gonfiato (es. "100%"). Mostriamo uno skeleton: la card
   // di testata non deve MAI lampeggiare numeri sbagliati.
   const costsLoading = maturato.isLoading || itemsLoading || basePending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
-  if (baseError || maturato.isError || direttiPerVoce.isError || direttiPerTipo.isError) return <Card id="section-conto-economico" className="scroll-mt-24"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
+  if (baseError || maturato.isError || direttiPerVoce.isError || direttiPerTipo.isError) return <Card id="section-conto-economico" className="scroll-mt-24 rounded-2xl shadow-none"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
   if (costsLoading) {
     return (
-      <Card id="section-conto-economico" className="scroll-mt-24">
-        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            {t("Conto economico")}
-          </CardTitle>
-          <Skeleton className="h-5 w-20 rounded-full" />
+      <Card id="section-conto-economico" className="scroll-mt-24 rounded-2xl shadow-none">
+        <CardHeader className="space-y-0 p-3 sm:px-4">
+          <TestataSezione dettoSopra icona={<TrendingUp />} titolo={t("Conto economico")} azioni={<Skeleton className="h-9 w-44" />} />
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-3 pt-0 sm:px-4 sm:pb-4">
           <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px] md:items-center xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="space-y-3">
               <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -451,34 +447,22 @@ export function OrderEconomicsSummary({
   // Mobile: i tre numeri, gli avvisi e le voci di costo in riga. Grafico,
   // pianificato/consuntivo e barra incassi (già in testata) al computer.
   return (
-    <Card id="section-conto-economico" className="scroll-mt-24">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3 max-sm:p-3 max-sm:pb-2">
-        <CardTitle className="flex items-center gap-2 text-base">
-          {confronto && confronto.margine >= 0 ? (
-            <TrendingUp className="h-4 w-4 text-emerald-500" />
-          ) : (
-            confronto
-              ? <TrendingDown className="h-4 w-4 text-red-500" />
-              : <AlertTriangle className="h-4 w-4 text-amber-500" />
-          )}
-          {t("Conto economico")}
-        </CardTitle>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => void scaricaConto()} disabled={preparando || structure.isFetching || preventivo.isFetching || impegniOda.isLoading}
-            className="inline-flex h-7 items-center gap-1 rounded-md border bg-white px-2 text-xs font-medium hover:bg-muted disabled:opacity-60 max-sm:hidden"
-            title={t("Conto per voce, fasi, incassi e pagamenti: da stampare o salvare in PDF")}>
-            {preparando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}{t("Scarica conto economico")}
-          </button>
-          <Badge variant="outline" className={`text-xs font-semibold ${marginBadge}`}>
+    <Card id="section-conto-economico" className="scroll-mt-24 rounded-2xl shadow-none">
+      <CardHeader className="space-y-0 p-3 sm:px-4">
+        <TestataSezione dettoSopra icona={!confronto ? <AlertTriangle /> : confronto.margine >= 0 ? <TrendingUp /> : <TrendingDown />} titolo={t("Conto economico")}
+          avvisi={<span className={cn("text-xs font-semibold tabular-nums", marginColor)}>
             {confronto ? t("Margine su SAL {percentuale}%", { percentuale: pct1(confronto.pct) }) : t("Margine da verificare")}
-          </Badge>
-        </div>
+          </span>}
+          azioni={<Button type="button" variant="outline" size="sm" className="max-sm:hidden" onClick={() => void scaricaConto()} disabled={preparando || structure.isFetching || preventivo.isFetching || impegniOda.isLoading}
+            title={t("Conto per voce, fasi, incassi e pagamenti: da stampare o salvare in PDF")}>
+            {preparando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{t("Scarica conto economico")}
+          </Button>} />
         {documento && (
           <PrintPreviewModal htmlContent={documento.html} fileName={documento.nome} title={t("Conto economico della commessa")}
             open onOpenChange={(o) => { if (!o) setDocumento(null); }} />
         )}
       </CardHeader>
-      <CardContent className="max-sm:p-3 max-sm:pt-0">
+      <CardContent className="p-3 pt-0 sm:px-4 sm:pb-4">
         {/* Il dettaglio si apre sopra il conto senza spostarne le righe. */}
         {(() => {
           const totale = controlWorkflow.controls.length;

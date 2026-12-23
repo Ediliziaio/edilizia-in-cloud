@@ -21,14 +21,11 @@ function PeriodSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="space-y-1">
-      <p aria-hidden="true" className="px-1 text-xs font-medium text-slate-500">
-        {caption ?? label.replace(" fiscale", "")}
-      </p>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger
           aria-label={label}
-          className="h-8 min-w-24 gap-3 rounded-lg border-slate-200 bg-white text-xs text-slate-700 shadow-sm transition-colors hover:border-blue-300 focus:ring-blue-200"
+          title={caption}
+          className="h-8 w-auto gap-2 rounded-lg border-slate-200 bg-white text-xs text-slate-700 shadow-sm transition-colors hover:border-blue-300 focus:ring-blue-200"
         >
           <SelectValue />
         </SelectTrigger>
@@ -44,7 +41,6 @@ function PeriodSelect({
           ))}
         </SelectContent>
       </Select>
-    </div>
   );
 }
 
@@ -54,6 +50,7 @@ export function FiscalPeriodFilters({
   trimestre,
   tipo,
   showPeriod,
+  senzaAnno,
   onChange,
 }: {
   anno: number;
@@ -61,6 +58,8 @@ export function FiscalPeriodFilters({
   trimestre: number;
   tipo: "mensile" | "trimestrale";
   showPeriod: boolean;
+  /** L'anno si sceglie già nella testata della pagina (Contabilità generale). */
+  senzaAnno?: boolean;
   onChange: (changes: Record<string, string>) => void;
 }) {
   const t = useT();
@@ -72,13 +71,13 @@ export function FiscalPeriodFilters({
     ]),
   ].sort((a, b) => b - a);
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <PeriodSelect
+    <div className="flex flex-wrap items-center gap-1.5">
+      {!senzaAnno && <PeriodSelect
         label={t("Anno fiscale")}
         value={String(anno)}
         onChange={(value) => onChange({ anno: value })}
         options={years.map((y) => ({ value: String(y), label: String(y) }))}
-      />
+      />}
       {showPeriod && (
         <>
           <PeriodSelect

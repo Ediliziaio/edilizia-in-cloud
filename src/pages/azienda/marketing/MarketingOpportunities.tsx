@@ -41,6 +41,7 @@ import {
   filterAndSortOpportunities,
   filtriPerServer, cambiaStatoFiltro, statiPreferiti,
   normalizeOpportunityUrlState,
+  strisciaDallIndirizzo,
   resolveOpportunityPipelineId,
   sanitizeOpportunitySearchTerm,
 } from "@/lib/marketingOpportunities";
@@ -218,7 +219,7 @@ function MarketingOpportunitiesContent() {
 
   // Clean up drill-down URL params once filters are seeded (keep URL tidy)
   useEffect(() => {
-    const keysToStrip = ["status", "assigned_to", "source", "opportunity_id", "apri", "nuova_contatto"];
+    const keysToStrip = ["status", "assigned_to", "source", "opportunity_id", "apri", "nuova_contatto", "ferme"];
     if (keysToStrip.some((k) => searchParamsRaw.has(k))) {
       const next = new URLSearchParams(searchParamsRaw);
       keysToStrip.forEach((k) => next.delete(k));
@@ -399,7 +400,7 @@ function MarketingOpportunitiesContent() {
   useImportaDaUrl(!permissions.isLoading && !!companyId && pipelinePronta, canCreateOpportunities && stages.length > 0, apriImportazione);
   // Filtro azionabile della strip: "Da fare" (prossime azioni scadute) o
   // "In stallo" (ferme oltre la soglia della fase). Un click sul KPI.
-  const [filtroStrip, setFiltroStrip] = useState<FiltroStrip>(null);
+  const [filtroStrip, setFiltroStrip] = useState<FiltroStrip>(() => strisciaDallIndirizzo(searchParamsRaw));
 
   // Filtri, ricerca, «I miei deal» e striscia nella forma del database: li
   // applica lui, su tutte le opportunità della pipeline.
@@ -978,14 +979,17 @@ function MarketingOpportunitiesContent() {
           «Tutti/Miei», filtri, ordinamento e campi. Prima erano due riquadri
           uno sotto l'altro, e la ricerca da sola occupava una riga intera:
           tutto spazio tolto alle colonne. Su mobile va su due righe. */}
-      <CercaConFiltri
-        className="shrink-0 md:hidden"
-        valore={searchInput}
-        onCambia={setSearchInput}
-        segnaposto={t("Cerca nome, telefono, email")}
-        filtriAttivi={filtriMobileAttivi}
-        onApriFiltri={() => setFiltriMobileAperti(true)}
-      />
+      <div className="flex shrink-0 items-center gap-2 md:hidden">
+        <CercaConFiltri
+          className="min-w-0 flex-1"
+          valore={searchInput}
+          onCambia={setSearchInput}
+          segnaposto={t("Cerca nome, telefono, email")}
+          filtriAttivi={filtriMobileAttivi}
+          onApriFiltri={() => setFiltriMobileAperti(true)}
+        />
+        {isMobile && <AgendaRichiami apri={setApriOppId} className="h-11 gap-1 px-2.5" classeTesto="sr-only" />}
+      </div>
       <PannelloFiltri
         aperto={filtriMobileAperti}
         onAperto={setFiltriMobileAperti}
@@ -1199,6 +1203,8 @@ function MarketingOpportunitiesContent() {
             </DropdownMenuContent>
           </DropdownMenu>
 
+          {!isMobile && <AgendaRichiami apri={setApriOppId} className="h-9 gap-1.5 rounded-xl px-2.5 text-xs md:h-8" classeTesto="hidden xl:inline" />}
+
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -1216,7 +1222,6 @@ function MarketingOpportunitiesContent() {
         </div>
       </div>
 
-      <AgendaRichiami apri={setApriOppId}/>
       {apriOppId && (erroreLink || (linkLetto && !oppDaAprire)) && <div role="alert" className="p-3 text-sm">
         {erroreLink ? t("Impossibile aprire l’opportunità.") : t("Opportunità non trovata o non accessibile.")}
         <Button variant="outline" onClick={() => void riprovaLink()}>{t("Riprova")}</Button>

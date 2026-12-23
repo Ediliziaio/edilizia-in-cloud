@@ -642,7 +642,7 @@ function normalizedOperationalItems(value: unknown): Array<Record<string, unknow
 }
 
 function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
 }
 
 async function createOperationalProposals(

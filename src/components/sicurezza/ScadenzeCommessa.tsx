@@ -52,7 +52,7 @@ export function ScadenzeCommessa(
     return (
       <p
         role="alert"
-        className="rounded-md border border-amber-300 p-3 text-sm text-amber-900"
+        className="text-xs font-semibold text-orange-800 dark:text-orange-300"
       >
         {t("Scadenze della sicurezza non disponibili: quello che vedi sotto non le comprende.")}
       </p>
@@ -65,21 +65,19 @@ export function ScadenzeCommessa(
 
   return (
     <Card
-      className={inRitardo
-        ? "border-rose-300 bg-rose-50/50"
-        : "border-amber-300 bg-amber-50/40"}
+      className="rounded-xl shadow-none"
     >
-      <CardContent className="space-y-2 p-4">
+      <CardContent className="space-y-1.5 px-4 py-3">
         <div className="flex items-center gap-2">
           <CalendarClock
             className={`h-4 w-4 shrink-0 ${
-              inRitardo ? "text-rose-700" : "text-amber-700"
+              inRitardo ? "text-rose-700" : "text-orange-800 dark:text-orange-300"
             }`}
             aria-hidden="true"
           />
           <h4
             className={`text-sm font-semibold ${
-              inRitardo ? "text-rose-900" : "text-amber-900"
+              inRitardo ? "text-rose-800 dark:text-rose-300" : "text-orange-800 dark:text-orange-300"
             }`}
           >{t("Scadenze di questo cantiere: {testo}", { testo: String(testo ?? "") })}</h4>
         </div>
@@ -93,7 +91,7 @@ export function ScadenzeCommessa(
               <span
                 className={r.stato === "scaduto"
                   ? "text-rose-800"
-                  : "text-amber-800"}
+                  : "text-orange-800 dark:text-orange-300"}
               >
                 {quandoScade(r)}
               </span>

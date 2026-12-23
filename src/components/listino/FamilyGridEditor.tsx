@@ -28,6 +28,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { queryKeys } from "@/lib/queryKeys";
 import { captureVelocityError } from "@/lib/velocity/sentry";
 import { Button } from "@/components/ui/button";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +39,7 @@ import {
 } from "./GridBulkImportDialog";
 import { applyMarkup, applyScontiFornitore } from "@/lib/priceMarkup";
 import { formatCurrency } from "@/lib/formatters";
+import { normalizeDecimalSeparators, numeroScritto, parseDecimalITStrict } from "@/lib/parseDecimalIT";
 import { round2 } from "@/hooks/usePreventivoCosti";
 import { invalidaListinoNelPreventivatore } from "@/lib/serramenti/cacheListino";
 import type { MarkupTipo } from "@/types/articleFamily";
@@ -181,12 +183,13 @@ export function leggiCsvGriglia(
   if (esito.vuoto) return esito;
   // M-P (audit): i CSV di Excel italiano usano ';' come separatore e la
   // virgola decimale ("120,50"): separatore dall'header, decimali normalizzati
-  // (virgola → punto, punto migliaia rimosso).
+  // (virgola → punto, punto migliaia rimosso, anche senza virgola: «1.250» è
+  // 1250). Con la virgola fra le colonne — il file di «Esporta CSV» — il punto
+  // è il decimale: 1.125 è un euro e dodici.
   const sep = righe[0].includes(";") ? ";" : righe[0].includes("\t") ? "\t" : ",";
   const numero = (raw: string | undefined): number => {
-    let s = (raw ?? "").trim();
-    if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
-    return parseFloat(s);
+    const s = (raw ?? "").trim();
+    return parseFloat(sep === "," ? s : normalizeDecimalSeparators(s));
   };
   // Cella vuota, testo o negativo = prezzo assente.
   const importo = (raw: string | undefined): number | null => {
@@ -313,13 +316,15 @@ export function FamilyGridEditor({
     // nell'header rompevano il CSV esportato. Quoting RFC 4180.
     const q = (s: string) =>
       /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    // Un prezzo che non si legge esce vuoto, non «NaN».
+    const prezzo = (n: number) => (Number.isNaN(n) ? "" : n);
     const header = `${q(asseXLabel)},${q(asseYLabel)},prezzo_vendita,prezzo_acquisto`;
     const lines: string[] = [header];
     for (const x of xAxis) {
       for (const y of yAxis) {
         const c = cells.get(`${x}_${y}`);
         if (c) {
-          lines.push(`${x},${y},${c.prezzo_vendita},${c.prezzo_acquisto}`);
+          lines.push(`${x},${y},${prezzo(c.prezzo_vendita)},${prezzo(c.prezzo_acquisto)}`);
         }
       }
     }
@@ -462,19 +467,12 @@ export function FamilyGridEditor({
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
 
-  // M-23 (audit): parseInt troncava i decimali in silenzio ("62.5" → 62)
-  // mentre l'import CSV usa parseFloat: un asse decimale importato non era
-  // ricreabile a mano e i due percorsi divergevano. Parse allineato al CSV
-  // (virgola decimale inclusa). Dal 05/10/2026 il decimale si legge per
-  // rifiutarlo con un messaggio (problemaMisuraGriglia), non per troncarlo.
-  const parseAxisValue = (raw: string): number => {
-    let s = raw.trim();
-    if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
-    return parseFloat(s);
-  };
-
+  // M-23 (audit): parseInt troncava i decimali in silenzio ("62.5" → 62). Dal
+  // 05/10/2026 il decimale si legge per rifiutarlo con un messaggio
+  // (problemaMisuraGriglia), non per troncarlo. Dal 23/12/2026 «1.000» sono
+  // mille millimetri: prima diventava una colonna da 1 mm, senza dirlo.
   const addX = () => {
-    const v = parseAxisValue(newX);
+    const v = parseDecimalITStrict(newX);
     const problema = problemaMisuraGriglia(v);
     if (problema) {
       toast.error(t("{asseXLabel} non valida", { asseXLabel }), { description: problema });
@@ -490,7 +488,7 @@ export function FamilyGridEditor({
   };
 
   const addY = () => {
-    const v = parseAxisValue(newY);
+    const v = parseDecimalITStrict(newY);
     const problema = problemaMisuraGriglia(v);
     if (problema) {
       toast.error(t("{asseYLabel} non valida", { asseYLabel }), { description: problema });
@@ -531,11 +529,9 @@ export function FamilyGridEditor({
 
   // M-Q (audit): i prezzi negativi finivano in DB e l'input svuotato diventava
   // una cella a prezzo 0 (parseFloat("")||0) indistinguibile da un prezzo vero.
-  // Ora i valori sono clampati a >= 0 e `null` (campo svuotato) azzera il campo;
-  // se entrambi i campi restano a 0 la cella viene rimossa come col cestino.
-  const parseCellInput = (raw: string): number | null =>
-    raw.trim() === "" ? null : Math.max(0, parseFloat(raw) || 0);
-
+  // Ora un negativo non si legge e `null` (campo svuotato) azzera il campo; se
+  // entrambi i campi restano a 0 la cella viene rimossa come col cestino. Un
+  // prezzo che non si legge resta NaN e ferma il salvataggio (23/12/2026).
   const setCell = (x: number, y: number, field: keyof Cell, value: number | null) => {
     setCells((prev) => {
       const next = new Map(prev);
@@ -550,6 +546,10 @@ export function FamilyGridEditor({
     });
     markDirty();
   };
+
+  const illeggibile = Array.from(cells.values()).some(
+    (c) => Number.isNaN(c.prezzo_acquisto) || (prezzoBaseMode === "vendita" && Number.isNaN(c.prezzo_vendita)),
+  );
 
   // Flag UI: sconti attivi = almeno uno dei due > 0. Stabile per riga →
   // evita ri-render inutili nelle celle.
@@ -1011,10 +1011,7 @@ export function FamilyGridEditor({
             ))}
             <div className="flex items-center gap-1">
               <Input
-                type="number"
                 inputMode="numeric"
-                step={1}
-                min={1}
                 value={newX}
                 onChange={(e) => setNewX(e.target.value)}
                 placeholder={t("Aggiungi valore")}
@@ -1052,10 +1049,7 @@ export function FamilyGridEditor({
             ))}
             <div className="flex items-center gap-1">
               <Input
-                type="number"
                 inputMode="numeric"
-                step={1}
-                min={1}
                 value={newY}
                 onChange={(e) => setNewY(e.target.value)}
                 placeholder={t("Aggiungi valore")}
@@ -1117,25 +1111,18 @@ export function FamilyGridEditor({
                         return (
                           <td key={x} className="p-1 border-r align-top">
                             <div className="flex items-center gap-1">
-                              <div className="flex-1 flex flex-col gap-1">
+                              <div className="flex-1 flex flex-col gap-1 [&_.campo-numero-motivo]:mt-0">
                                 {prezzoBaseMode === "acquisto_markup" ? (
                                   // Solo acquisto — netto + vendita derivati
                                   <>
-                                    <Input
-                                      type="number"
-                                      step="0.01"
+                                    <CampoDecimale
+                                      leggi={numeroScritto}
                                       placeholder={
                                         scontiAttivi ? t("Lordo €") : t("Acq. €")
                                       }
-                                      min={0}
-                                      value={c?.prezzo_acquisto ?? ""}
-                                      onChange={(e) =>
-                                        setCell(
-                                          x,
-                                          y,
-                                          "prezzo_acquisto",
-                                          parseCellInput(e.target.value),
-                                        )
+                                      value={c?.prezzo_acquisto}
+                                      onCommit={(n, nonSiLegge) =>
+                                        setCell(x, y, "prezzo_acquisto", nonSiLegge ? Number.NaN : n)
                                       }
                                       className="h-7 text-xs"
                                     />
@@ -1174,35 +1161,21 @@ export function FamilyGridEditor({
                                 ) : (
                                   // Entrambi — vendita sopra (principale), acquisto sotto (opzionale)
                                   <>
-                                    <Input
-                                      type="number"
-                                      step="0.01"
+                                    <CampoDecimale
+                                      leggi={numeroScritto}
                                       placeholder={t("Vend. €")}
-                                      min={0}
-                                      value={c?.prezzo_vendita ?? ""}
-                                      onChange={(e) =>
-                                        setCell(
-                                          x,
-                                          y,
-                                          "prezzo_vendita",
-                                          parseCellInput(e.target.value),
-                                        )
+                                      value={c?.prezzo_vendita}
+                                      onCommit={(n, nonSiLegge) =>
+                                        setCell(x, y, "prezzo_vendita", nonSiLegge ? Number.NaN : n)
                                       }
                                       className="h-7 text-xs"
                                     />
-                                    <Input
-                                      type="number"
-                                      step="0.01"
+                                    <CampoDecimale
+                                      leggi={numeroScritto}
                                       placeholder={t("Acq. €")}
-                                      min={0}
-                                      value={c?.prezzo_acquisto ?? ""}
-                                      onChange={(e) =>
-                                        setCell(
-                                          x,
-                                          y,
-                                          "prezzo_acquisto",
-                                          parseCellInput(e.target.value),
-                                        )
+                                      value={c?.prezzo_acquisto}
+                                      onCommit={(n, nonSiLegge) =>
+                                        setCell(x, y, "prezzo_acquisto", nonSiLegge ? Number.NaN : n)
                                       }
                                       className="h-7 text-xs text-muted-foreground"
                                     />
@@ -1257,7 +1230,7 @@ export function FamilyGridEditor({
           <Button
             type="button"
             onClick={() => saveGrid.mutate()}
-            disabled={saveGrid.isPending}
+            disabled={saveGrid.isPending || illeggibile}
           >
             {saveGrid.isPending ? (
               <>

@@ -5,12 +5,12 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { AlarmClock, Building2, CalendarClock, CalendarCheck, CheckCircle2, ClipboardCheck, ClipboardList, ClipboardX, Clock, FileWarning, FileClock, History, Network, Scale, UserRoundCheck, UserRoundX, Users, type LucideIcon } from "lucide-react";
+import { AlarmClock, Building2, CalendarClock, CalendarCheck, CheckCircle2, ClipboardCheck, ClipboardList, ClipboardX, Clock, FileWarning, FileClock, History, Network, Scale, UserRoundX, Users, type LucideIcon } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { RapportiniPerSettimana } from "@/components/orders/ApprovaPerSettimana";
 import { useAttesiOggi, useGiornateDiOggi } from "@/hooks/useAttesiOggi";
@@ -167,19 +167,19 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
 
   return (
     <div className="space-y-4">
-      <div className="eic-riepilogo grid grid-cols-3 gap-2 p-3 sm:gap-3">
-        <RiquadroNumero label={t("Persone attive")} value={num(attivi.length, [profiliQ])} icon={Users} onClick={() => onNavigate?.("profili")} />
-        <RiquadroNumero label={t("Presenti oggi")} value={num(presenti, [profiliQ, liveQ, giornateQ])} icon={UserRoundCheck}
+      <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={Users}>
+        <OperationalSummaryMetric tone="blue" label={t("Persone attive")} value={num(attivi.length, [profiliQ])} onClick={() => onNavigate?.("profili")} />
+        <OperationalSummaryMetric tone="blue" label={t("Presenti oggi")} value={num(presenti, [profiliQ, liveQ, giornateQ])}
           onClick={() => onNavigate?.("presenze", { vista_presenze: "hr", periodo_presenze: "giorno", presenze_giorno: oggi, mese: oggi.slice(0, 7) })} />
-        <RiquadroNumero label={t("Assenti oggi")} value={num(assenti, [profiliQ, liveQ, giornateQ])} icon={UserRoundX}
+        <OperationalSummaryMetric tone="blue" label={t("Assenti oggi")} value={num(assenti, [profiliQ, liveQ, giornateQ])}
           onClick={() => onNavigate?.("presenze", { vista_presenze: "hr", periodo_presenze: "giorno", presenze_giorno: oggi, mese: oggi.slice(0, 7) })} />
-      </div>
+      </OperationalSummary>
 
       {errore && <HrQueryError label={t("Elenco incompleto")} onRetry={() => Promise.all(letture.filter((q) => q.isError).map((q) => q.refetch()))} />}
       {carica ? <div className="space-y-2" role="status" aria-label={t("Caricamento...")}>{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full rounded-lg" />)}</div> : <>
         {!errore && daFare.length === 0 && (
-          <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-900">
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />{t("Niente da fare oggi.")}
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />{t("Niente da fare oggi.")}
           </p>
         )}
         <Elenco titolo={t("Da fare")} cose={daFare} vai={onNavigate} naviga={naviga} popup={approva ? { rapportini: () => setRapportiniAperti(true) } : undefined} />
@@ -189,7 +189,7 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
       {regola.disponibile && scrive && (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold">{t("Regole dell'azienda")}</h2>
-          <div className="divide-y rounded-lg border bg-card">
+          <div className="divide-y rounded-xl border bg-card">
             <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
               <div className="min-w-0 flex-1 basis-52">
                 <p className="text-sm font-medium">{t("Presenze di chi non timbra")}</p>
@@ -211,7 +211,7 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
         </section>
       )}
 
-      <details className="rounded-lg border bg-card" onToggle={(e) => setRegistroAperto(e.currentTarget.open)}>
+      <details className="rounded-xl border bg-card" onToggle={(e) => setRegistroAperto(e.currentTarget.open)}>
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm font-medium"><History className="h-4 w-4" aria-hidden="true" />{t("Ultime modifiche")}</summary>
         <div className="border-t px-3 py-2">
           {registroQ.isError ? <HrQueryError label={t("Registro HR non disponibile")} onRetry={registroQ.refetch} /> : !registroQ.data ? <Skeleton className="h-12 w-full" />
@@ -236,7 +236,7 @@ function Elenco({ titolo, cose, vai, naviga, popup }: { titolo: string; cose: Co
   return (
     <section className="space-y-2">
       <h2 className="text-sm font-semibold">{titolo}</h2>
-      <ul className="divide-y rounded-lg border bg-card">
+      <ul className="divide-y rounded-xl border bg-card">
         {cose.map(({ chiave, titolo: nome, nomi, quante, icona: Icona, tab, parametri, percorso }) => {
           const primi = nomi.filter(Boolean).slice(0, 3), altri = nomi.filter(Boolean).length - primi.length;
           return (

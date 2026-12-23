@@ -48,26 +48,30 @@ afterEach(cleanup);
 describe("L'avviso sulla completezza delle fatture", () => {
   it("si toglie con «ho controllato» e non torna da solo", async () => {
     mostra();
+    // L'avviso è un numero nella riga del riepilogo: si apre, poi si toglie (23/12/2026).
+    fireEvent.click(await screen.findByRole("button", { name: /Da controllare/ }));
     const togli = await screen.findByRole("button", { name: /Ho controllato/ });
     expect(screen.getByText(/Mancano 1 numeri nelle emesse/)).toBeInTheDocument();
     fireEvent.click(togli);
-    await waitFor(() => expect(screen.queryByText(/Mancano/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Da controllare/ })).not.toBeInTheDocument());
 
     cleanup();
     mostra();
-    await waitFor(() => expect(screen.queryByRole("button", { name: /Ho controllato/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Da controllare/ })).not.toBeInTheDocument());
     expect(screen.queryByText(/Mancano/)).not.toBeInTheDocument();
   });
 
   it("torna se salta un altro numero", async () => {
     mostra();
+    fireEvent.click(await screen.findByRole("button", { name: /Da controllare/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Ho controllato/ }));
-    await waitFor(() => expect(screen.queryByText(/Mancano/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Da controllare/ })).not.toBeInTheDocument());
     cleanup();
 
     // Adesso mancano il 2 e il 5: il conto è cambiato, l'avviso deve tornare.
     m.emesse = [...m.emesse, { id: "6", numero: "1/6", data_emissione: "2026-02-02" }];
     mostra();
+    fireEvent.click(await screen.findByRole("button", { name: /Da controllare/ }));
     expect(await screen.findByText(/Mancano 2 numeri nelle emesse/)).toBeInTheDocument();
   });
 });

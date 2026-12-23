@@ -1,16 +1,14 @@
 /**
- * I numeri del motore delle automazioni, in una riga sotto il titolo della
- * pagina: «2 iscrizioni in corso · 82 passaggi eseguiti nelle ultime 24 ore ·
- * 100% riusciti in 7 giorni · nessun errore nelle ultime 24 ore».
- *
- * 19/09/2026 — Erano sei riquadri in una fascia alta quanto tre righe
- * dell'elenco, e «Flussi» e «Attivi» ripetevano le pastiglie Tutti e Pubblicato.
- * Ora prendono il posto della descrizione sotto il titolo, che non diceva
- * niente; il rosso resta solo agli errori, quando ci sono.
+ * I numeri del motore delle automazioni: quattro riquadri bassi su una riga, gli stessi di
+ * Centralino e Agenti AI (23/12/2026). «Flussi» e «Attivi» no: li danno già le pastiglie Tutti
+ * e Pubblicato. La cifra è arancione solo se ci sono errori da guardare; i passaggi falliti
+ * ancora aperti stanno sotto, in rosso, e solo quando ce ne sono.
  */
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { AlertTriangle, CheckCircle2, Users, Zap, type LucideIcon } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -18,6 +16,7 @@ interface Props {
 }
 
 const MS_DAY = 86400 * 1000;
+const GRIGLIA = "grid grid-cols-2 gap-2 lg:grid-cols-4";
 
 export function AutomationOverviewStats({ companyId }: Props) {
   const t = useT();
@@ -65,53 +64,55 @@ export function AutomationOverviewStats({ companyId }: Props) {
     refetchInterval: 30 * 1000,
   });
 
-  if (error) return <p role="status" className="mt-1 text-sm text-amber-700">{t("Statistiche non disponibili: impossibile verificare gli esiti.")}</p>;
+  if (error) return <p role="status" className="text-sm text-amber-700">{t("Statistiche non disponibili: impossibile verificare gli esiti.")}</p>;
 
   if (isLoading || !data) {
-    return <Skeleton className="mt-1.5 h-4 w-96 max-w-full" />;
+    return (
+      <div className={GRIGLIA}>
+        {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[3.25rem] rounded-xl" />)}
+      </div>
+    );
   }
 
   const successRate = data.runs7d > 0
     ? Math.round((data.runs7dSuccess / data.runs7d) * 100)
     : null;
   const n = (v: number) => v.toLocaleString(intlCampo());
+  // La cifra sta nel riquadro, grande: dalla frase tradotta si toglie il posto del numero.
+  const nome = (frase: string) => t(frase, { n: "" }).replace(/^[%\s]+/, "").trim();
 
-  const voci: { testo: string; titolo?: string; allarme?: boolean }[] = [
+  const riquadri: { icona: LucideIcon; valore: string; etichetta: string; titolo?: string; arancio?: boolean; urgente?: boolean }[] = [
+    { icona: Users, valore: n(data.enrollmentsActive), etichetta: nome(data.enrollmentsActive === 1 ? "{n} iscrizione in corso" : "{n} iscrizioni in corso") },
     {
-      testo: data.enrollmentsActive > 0
-        ? t(data.enrollmentsActive === 1 ? "{n} iscrizione in corso" : "{n} iscrizioni in corso", { n: n(data.enrollmentsActive) })
-        : t("nessuna iscrizione in corso"),
-    },
-    {
-      testo: data.runs24h > 0
-        ? t(data.runs24h === 1 ? "{n} passaggio eseguito nelle ultime 24 ore" : "{n} passaggi eseguiti nelle ultime 24 ore", { n: n(data.runs24h) })
-        : t("nessun passaggio eseguito nelle ultime 24 ore"),
+      icona: Zap, arancio: true, valore: n(data.runs24h),
+      etichetta: nome(data.runs24h === 1 ? "{n} passaggio eseguito nelle ultime 24 ore" : "{n} passaggi eseguiti nelle ultime 24 ore"),
       titolo: t("{n} in 7 giorni", { n: n(data.runs7d) }),
     },
-    ...(successRate !== null
-      ? [{ testo: t("{n}% riusciti in 7 giorni", { n: successRate }), titolo: t("{n} su {totale}", { n: n(data.runs7dSuccess), totale: n(data.runs7d) }) }]
-      : []),
     {
-      testo: data.errors24h > 0
-        ? t(data.errors24h === 1 ? "{n} errore nelle ultime 24 ore" : "{n} errori nelle ultime 24 ore", { n: n(data.errors24h) })
-        : t("nessun errore nelle ultime 24 ore"),
-      allarme: data.errors24h > 0,
+      icona: CheckCircle2, valore: successRate === null ? "—" : `${successRate}%`, etichetta: nome("{n}% riusciti in 7 giorni"),
+      titolo: successRate === null ? undefined : t("{n} su {totale}", { n: n(data.runs7dSuccess), totale: n(data.runs7d) }),
     },
-    ...(data.unresolvedErrors > 0 ? [{
-      testo: `${n(data.unresolvedErrors)} passagg${data.unresolvedErrors === 1 ? "io fallito da verificare" : "i falliti da verificare"}`,
-      titolo: t("Errori definitivi ancora aperti, anche precedenti agli ultimi 7 giorni. Nessun reinvio automatico."),
-      allarme: true,
-    }] : []),
+    {
+      icona: AlertTriangle, arancio: true, urgente: data.errors24h > 0, valore: n(data.errors24h),
+      etichetta: nome(data.errors24h === 1 ? "{n} errore nelle ultime 24 ore" : "{n} errori nelle ultime 24 ore"),
+    },
   ];
 
   return (
-    <p className="mt-0.5 text-sm text-muted-foreground">
-      {voci.map((v, i) => (
-        <span key={v.testo}>
-          {i > 0 && " · "}
-          <span title={v.titolo} className={v.allarme ? "font-medium text-destructive" : undefined}>{v.testo}</span>
-        </span>
-      ))}
-    </p>
+    <div className="space-y-2">
+      <div className={GRIGLIA}>
+        {riquadri.map(({ icona, valore, etichetta, titolo, arancio, urgente }) => (
+          <div key={etichetta} title={titolo} className="eic-numero" data-colore={arancio ? "arancio" : undefined} data-cifra={urgente ? "urgente" : undefined}>
+            <ContenutoNumero icon={icona} valore={valore} etichetta={etichetta} />
+          </div>
+        ))}
+      </div>
+      {data.unresolvedErrors > 0 && (
+        <p className="flex items-center gap-1.5 text-sm font-medium text-destructive" title={t("Errori definitivi ancora aperti, anche precedenti agli ultimi 7 giorni. Nessun reinvio automatico.")}>
+          <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
+          {n(data.unresolvedErrors)} passagg{data.unresolvedErrors === 1 ? "io fallito da verificare" : "i falliti da verificare"}
+        </p>
+      )}
+    </div>
   );
 }

@@ -240,7 +240,9 @@ describe("callCenterKpi: dashboard", () => {
 
   it("la variazione sui conteggi viene dalla definizione comune (base 0 = nessuna variazione)", () => {
     const pagina = leggi("src/pages/azienda/CallCenterDashboard.tsx");
-    expect(pagina).toContain("variazionePercentuale(ora, prima)");
+    // 23/12/2026: la pagina è stata rifatta; la definizione comune resta la sola a dire di quanto è cambiato un numero.
+    expect(pagina).toContain("variazionePercentuale(ora, era)");
+    expect(pagina).toMatch(/import \{ variazionePercentuale \} from "@\/lib\/kpi\/definizioniComuni"/);
   });
 });
 

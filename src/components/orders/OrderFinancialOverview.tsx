@@ -1,6 +1,6 @@
 import { type ModalitaCostoFinanziaria } from "@/lib/finanziamenti/costoFinanziaria";
 import { useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { Banknote, Calculator, ChevronRight, ClipboardCheck, CreditCard, FileText, Hourglass, ReceiptEuro, Scale, Table2, TrendingUp, type LucideIcon } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency, percentualeSincera } from "@/lib/formatters";
@@ -14,9 +14,20 @@ import type { EconItem } from "@/lib/orders/economics";
 import { numeriCommessa } from "@/lib/orders/numeriCommessa";
 import { paymentOverview } from "@/lib/orders/paymentOverview";
 import type { VarianteDatata } from "@/lib/commissions";
+import { VisteElenco } from "@/components/orders/BarraElenco";
+import { PannelloNumeri, NotaRiquadro, RiquadroNumero, usePannelloRidotto, type ColoreCerchio, type DatiCerchio, type Vuoto } from "@/components/orders/RiquadroNumero";
 
 interface Props {
   onOpenStatement?: () => void;
+  /** Porta dove si scrive l'importo della commessa. Assente per chi non può modificarla. */
+  onSetAmount?: () => void;
+  /** Chi guarda può completare il budget: il dato che manca si propone, altrimenti si dice e basta. */
+  puoCompletare?: boolean;
+  /** Letti e assenti: solo allora si può dire «Nessun SAL» o «Nessuna fattura collegata». */
+  salAssenti?: boolean;
+  fattureAssenti?: boolean;
+  /** Fuori dalla Panoramica: una riga sola, che si apre con un clic. */
+  suUnaRiga?: boolean;
   chiusa?: boolean;
   quadro?: { pagato: number; daPagare: number; pagamentoScaduto: number } | null;
   fatture?: { fatturato: number | null; residuo: number | null; incassato: number | null } | null;
@@ -56,6 +67,12 @@ interface Props {
 }
 
 const pctTesto = (n: number | null) => (n == null ? "" : `${percentualeSincera(n)}%`);
+const quota = (parte: number | null | undefined, totale: number | null | undefined) =>
+  parte != null && totale != null && totale > 0 ? (parte / totale) * 100 : null;
+/** Il cerchio di un margine: la percentuale esatta dentro, rosso in perdita, ambra se i dati sono parziali. */
+const cerchioMargine = (nome: string, pct: number | null | undefined, parziale: boolean): DatiCerchio => ({
+  nome, valore: pct ?? null, testo: pct == null ? undefined : pctTesto(pct), colore: pct != null && pct < 0 ? "rosso" : parziale ? "ambra" : "verde",
+});
 
 export function OrderFinancialOverview(props: Props) {
   const t = useT();
@@ -103,7 +120,11 @@ export function OrderFinancialOverview(props: Props) {
       : quality.status === "ready" ? t("Sui costi registrati") : quality.issues[0]?.label ?? quality.label;
   const budgetCompleto = previstoReady && !!numeri.previsto && !previsto.senzaFaseIncompleto && previsto.lavorazioniSenzaPrevisto === 0;
   const fine = budgetCompleto && realeReady ? numeri.aFinire : null;
-  const spesoPct = fine?.spesoPct ?? 0;
+  // «Costi registrati» parla solo di costi registrati: gli ordini aperti si leggono in testata, con la loro cifra.
+  // Prima il cerchio li contava e la stessa cifra diceva 70% qui e 64% nelle altre schede (23/12/2026).
+  const soloRegistrati = distinzioneDisponibile && impegno <= actual.costs;
+  const speso = soloRegistrati ? actual.costs - impegno : actual.costs;
+  const spesoPct = fine && numeri.previsto ? Math.round((speso / numeri.previsto.costo) * 100) : 0;
   const scarto = budgetCompleto ? numeri.scostamento : null;
   // 18/12/2026: un subappalto firmato è costo certo anche a maturato zero. Se porta i costi oltre
   // il previsto, o se il previsto è incompleto, il margine previsto da solo promette troppo: sotto
@@ -124,7 +145,8 @@ export function OrderFinancialOverview(props: Props) {
       ? t("Sui costi registrati")
     : scarto > 0.5
       ? t("Oltre il previsto di {importo}", { importo: formatCurrency(scarto) })
-      : t(conImpegni ? "Coperto da costi e impegni il {percentuale}% del previsto · restano {importo}" : "Speso il {percentuale}% del previsto · restano {importo}", { percentuale: spesoPct, importo: formatCurrency(fine.residuo) });
+      : t(conImpegni && !soloRegistrati ? "Coperto da costi e impegni il {percentuale}% del previsto · restano {importo}" : "Speso il {percentuale}% del previsto · restano {importo}",
+        { percentuale: spesoPct, importo: formatCurrency(fine.residuo + (actual.costs - speso)) });
   const previstoHint = !previstoReady
     ? previsto.isError ? t("Lavorazioni non disponibili") : t("Caricamento lavorazioni…")
     : !numeri.previsto
@@ -136,6 +158,27 @@ export function OrderFinancialOverview(props: Props) {
   const margineIgnoto = !budgetCompleto || !costiReady || ricavo <= 0;
   const toneMargine = (m: number, parziale: boolean) => (m < 0 ? "text-red-700 dark:text-red-300" : parziale ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300");
 
+  // I cerchi: solo parti di un intero. Un importo che manca lascia il cerchio vuoto, mai uno zero.
+  const delContratto = t("% del contratto");
+  const conQuota = (pct: number | null, nota: string) => pct == null ? nota : t("{perc} del contratto", { perc: `${Math.round(pct)}%` });
+  const costoSulContratto = canViewAmounts && budgetCompleto && numeri.previsto ? quota(numeri.previsto.costo, ricavo) : null;
+  const salSulContratto = quota(props.salConfermato, ricavo);
+  const fatturatoSulContratto = quota(props.fatture?.fatturato, grossAmount);
+  // Il colore guarda anche gli ordini aperti: sono soldi già impegnati.
+  const coloreSpeso: ColoreCerchio = (fine?.spesoPct ?? 0) > 100 ? "rosso" : (fine?.spesoPct ?? 0) > 90 ? "ambra" : "blu";
+  const margineSalVisibile = !!confronto && (!props.chiusa || finaleVerificabile);
+  const marginePrevistoVisibile = previstoReady && !!numeri.previsto && !margineIgnoto;
+
+  // Un dato che manca non è un trattino: se chi guarda può metterlo si legge cosa fare, se dipende da altri
+  // numeri si legge che è da calcolare. Il trattino resta solo finché si carica o se la lettura fallisce.
+  const daCalcolare: Vuoto = { testo: t("Da calcolare") };
+  const senzaImporto: Vuoto | undefined = ricavo <= 0 ? { testo: t("Importo da definire"), daFare: !!props.onSetAmount } : undefined;
+  const senzaBudget: Vuoto | undefined = previstoReady && !budgetCompleto ? { testo: props.puoCompletare ? t("Completa il budget") : t("Da completare"), daFare: props.puoCompletare } : undefined;
+  const senzaMargine = previstoReady && costiReady && (!numeri.previsto || margineIgnoto) ? daCalcolare : undefined;
+  const senzaSal: Vuoto | undefined = props.salConfermato == null && props.salAssenti ? { testo: t("Nessun SAL") } : undefined;
+  const senzaMargineSal = costiReady && distinzioneDisponibile && !(confronto && margineSalVisibile) ? daCalcolare : undefined;
+  const senzaFatture: Vuoto | undefined = !props.fatture && props.fattureAssenti ? { testo: t("Nessuna fattura") } : undefined;
+
   // Ogni riga è indipendente dai permessi sulle altre.
   const perRiga = (canViewAmounts ? 1 : 0) + (canViewMargins ? 2 : 0);
   const colonne = perRiga === 3
@@ -143,37 +186,35 @@ export function OrderFinancialOverview(props: Props) {
     : perRiga === 2 ? "grid-cols-2 sm:grid-cols-[6.5rem_repeat(2,minmax(0,1fr))]" : "grid-cols-1 sm:grid-cols-[6.5rem_minmax(0,1fr)]";
 
   return (
-    <section aria-label={t("Riepilogo economico commessa")} className="commessa-financial-overview overflow-hidden rounded-2xl eic-riepilogo dark:bg-card px-3 py-2.5 max-sm:p-2">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+    <PannelloNumeri label={t("Riepilogo economico commessa")} className="commessa-financial-overview" suUnaRiga={props.suUnaRiga}
+      testata={(riduci) => <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-4">
         <h2 className="text-sm font-semibold">{t("La commessa in numeri")}</h2>
-        <div className="flex flex-wrap items-center gap-2">
-        {props.onOpenStatement && canViewAmounts && canViewMargins && canViewCosts && <button type="button" onClick={props.onOpenStatement} aria-haspopup="dialog" className="rounded-md border border-slate-300 dark:border-white/30 px-3 py-1 text-xs font-medium hover:bg-orange-50 dark:hover:bg-white/10">{t("Conto economico")}</button>}
-        {canViewAmounts && canViewMargins && <div className="flex items-center gap-1 rounded-md bg-slate-100 dark:bg-black/20 p-0.5">
-          {[false,true].map(v=><button key={String(v)} type="button" aria-pressed={mostraCassa === v}
-            onClick={()=>setCassa(v)} className="rounded px-3 py-1 text-xs font-medium text-muted-foreground aria-pressed:bg-orange-50 dark:aria-pressed:bg-orange-500/15 aria-pressed:text-orange-700 dark:aria-pressed:text-orange-300">
-            {v ? t("Cassa") : t("Economia")}{v && !!scartoFatture && <span className="ml-1 text-orange-700 dark:text-orange-300" aria-label={t("Da riconciliare")}>!</span>}
-          </button>)}
-        </div>}
+        {!mostraCassa && conImpegni && distinzioneDisponibile && <button type="button" onClick={props.onOpenOrders ?? props.onOpenCosts ?? props.onOpenEconomics}
+          className="inline-flex min-h-6 items-center gap-0.5 text-xs font-semibold tabular-nums text-[color:var(--blu)] underline-offset-2 hover:underline max-sm:order-last max-sm:px-1">{t("Ordini aperti · imponibile {importo}", {importo:formatCurrency(impegno)})}<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+        {props.onOpenStatement && canViewAmounts && canViewMargins && canViewCosts && <button type="button" onClick={props.onOpenStatement} aria-haspopup="dialog" title={t("Conto economico")} className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium hover:border-slate-400 max-sm:w-8 max-sm:justify-center max-sm:px-0 dark:border-white/30 dark:bg-transparent"><Table2 className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" /><span className="max-sm:sr-only">{t("Conto economico")}</span></button>}
+        {canViewAmounts && canViewMargins && <VisteElenco label={t("La commessa in numeri")} valore={mostraCassa ? "cassa" : "economia"} onCambia={v => setCassa(v === "cassa")}
+          viste={[{ id: "economia", nome: t("Economia") }, { id: "cassa", nome: t("Cassa"), avviso: scartoFatture ? t("Da riconciliare") : undefined }]} />}
+        {riduci}
         </div>
-      </div>
-      <div role="table" aria-label={mostraCassa ? t("Fatture e cassa") : t("Previsto e reale")} className="grid gap-1.5">
+      </div>}>
+      <div role="table" aria-label={mostraCassa ? t("Fatture e cassa") : t("Previsto e reale")} className="numeri-riga grid gap-1.5">
         {!mostraCassa ? <>
-        <div className={`hidden sm:grid gap-2 text-[11px] uppercase tracking-wide text-muted-foreground ${colonne}`} aria-hidden="true">
-          <span />
-          {canViewAmounts && <span className="px-2.5">{t("Ricavi")}</span>}
-          {canViewMargins && <><span className="px-2.5">{t("Costi")}</span><span className="px-2.5">{t("Margine")}</span></>}
-        </div>
-        <div role="row" className={`grid gap-1.5 sm:gap-2 ${colonne}`}>
+        <div role="row" className={`numeri-voci grid gap-1.5 sm:gap-2 ${colonne}`}>
           <Etichetta titolo={t("Previsto")} sotto={t("Imponibile")} />
           {canViewAmounts && (
-            <Cella label={t("Contratto")} value={formatCurrency(ricavo)} hint={`${t("IVA inclusa {importo}", { importo: formatCurrency(grossAmount) })} · ${etichettaIva}${Math.abs(actual.approvedVariations) > 0.005 ? ` · ${t("varianti {segno}{importo}", { segno: actual.approvedVariations > 0 ? "+" : "−", importo: formatCurrency(Math.abs(actual.approvedVariations)) })}` : ""}`} onClick={props.onOpenPayments} />
+            <Cella icona={FileText} label={t("Contratto")} value={formatCurrency(ricavo)} vuoto={senzaImporto} hint={senzaImporto ? (props.onSetAmount ? t("Inserisci il totale concordato per il contratto.") : "") : `${t("IVA inclusa {importo}", { importo: formatCurrency(grossAmount) })} · ${etichettaIva}${Math.abs(actual.approvedVariations) > 0.005 ? ` · ${t("varianti {segno}{importo}", { segno: actual.approvedVariations > 0 ? "+" : "−", importo: formatCurrency(Math.abs(actual.approvedVariations)) })}` : ""}`} onClick={senzaImporto && props.onSetAmount ? props.onSetAmount : props.onOpenPayments} />
           )}
           {canViewMargins && <>
-            <Cella label={t("Costo previsto")} value={budgetCompleto && numeri.previsto ? formatCurrency(numeri.previsto.costo) : "—"} hint={previstoHint} onClick={props.onOpenBudget ?? props.onOpenEconomics} />
+            <Cella icona={Calculator} label={t("Costo previsto")} secondario vuoto={senzaBudget} value={budgetCompleto && numeri.previsto ? formatCurrency(numeri.previsto.costo) : "—"} hint={conQuota(costoSulContratto, previstoHint)}
+              cerchio={canViewAmounts ? { nome: `${t("Costo previsto")} · ${delContratto}`, valore: costoSulContratto, colore: (costoSulContratto ?? 0) > 100 ? "rosso" : "blu" } : undefined} quotaRidotta={null} onClick={props.onOpenBudget ?? props.onOpenEconomics} />
             <Cella
+              icona={TrendingUp}
               label={t("Margine previsto")}
+              secondario
+              vuoto={senzaMargine}
               value={previstoReady && numeri.previsto && !margineIgnoto ? formatCurrency(numeri.previsto.margine) : "—"}
-              aside={previstoReady && numeri.previsto && !margineIgnoto ? pctTesto(numeri.previsto.marginePct) : undefined}
+              cerchio={cerchioMargine(t("Margine previsto"), marginePrevistoVisibile ? numeri.previsto?.marginePct : null, !!avvisoFine)}
               hint={avvisoFine
                 ? `${t("Contati {importo} di subappalti a contratto non ancora maturati", { importo: formatCurrency(avvisoFine.impegniNonMaturati) })}${budgetCompleto ? "" : ` · ${t("Completa il budget nelle lavorazioni")}`}`
                 : previstoReady && numeri.previsto && !margineIgnoto ? t("Se i costi restano quelli previsti") : budgetCompleto ? t("Verifica i dati economici") : t("Completa il budget nelle lavorazioni")}
@@ -182,115 +223,107 @@ export function OrderFinancialOverview(props: Props) {
                 : undefined}
               evidenzaTono={avvisoFine && avvisoFine.margine < 0 ? "text-red-700 dark:text-red-300" : "text-amber-700 dark:text-amber-300"}
               evidenzaSempre
+              cifraRidotta={avvisoFine ? { testo: `${budgetCompleto ? "≈" : "≤"} ${formatCurrency(avvisoFine.margine)}`, tono: avvisoFine.margine < 0 ? "text-red-700 dark:text-red-300" : "text-amber-700 dark:text-amber-300" } : undefined}
               tone={previstoReady && numeri.previsto && !margineIgnoto ? toneMargine(numeri.previsto.margine, numeri.previsto.lavorazioniSenzaPrevisto > 0 || !!avvisoFine) : "text-[color:var(--blu)]"}
               onClick={avvisoFine ? props.onOpenEconomics : !budgetCompleto && props.onOpenBudget ? props.onOpenBudget : props.onOpenEconomics}
             />
           </>}
         </div>
 
-        <div role="row" className={`grid gap-1.5 sm:gap-2 ${colonne}`}>
+        <div role="row" className={`numeri-voci grid gap-1.5 sm:gap-2 ${colonne}`}>
           <Etichetta titolo={props.chiusa ? t("Consuntivo") : t("Reale")} sotto={t("Imponibile")} />
-          {canViewAmounts && <Cella label={t("Ultimo SAL confermato")} value={props.salConfermato != null ? formatCurrency(props.salConfermato) : "—"}
-            hint={props.rateSal ? t("Rate SAL · incassato {incassato} · residuo {residuo}", {incassato:formatCurrency(props.rateSal.incassato),residuo:formatCurrency(props.rateSal.residuo)}) : t("Cumulativo approvato o firmato")} onClick={props.onOpenSal ?? props.onOpenPayments} apri />}
+          {canViewAmounts && <Cella icona={ClipboardCheck} label={t("Ultimo SAL confermato")} secondario vuoto={senzaSal}
+            cerchio={{ nome: `${t("Ultimo SAL confermato")} · ${delContratto}`, valore: salSulContratto, colore: "blu", avanzamento: true }} value={props.salConfermato != null ? formatCurrency(props.salConfermato) : "—"}
+            hint={props.rateSal ? t("Rate SAL · incassato {incassato} · residuo {residuo}", {incassato:formatCurrency(props.rateSal.incassato),residuo:formatCurrency(props.rateSal.residuo)}) : conQuota(salSulContratto, t("Cumulativo approvato o firmato"))} onClick={props.onOpenSal ?? props.onOpenPayments} />}
             <Cella
+              icona={ReceiptEuro}
               label={distinzioneDisponibile ? t("Costi registrati") : t("Costi e impegni")}
               value={costiReady && (!distinzioneDisponibile || impegno <= actual.costs || !conImpegni) ? formatCurrency(distinzioneDisponibile ? actual.costs - impegno : actual.costs) : "—"}
               hint={distinzioneDisponibile && conImpegni && impegno > actual.costs ? t("Impegni da riconciliare") : costiHint}
-              progresso={fine ? Math.min(100, spesoPct) : undefined}
-              progressoNome={conImpegni ? t("Previsto coperto da costi e impegni") : t("Previsto già speso")}
-              progressoColore={fine ? (spesoPct > 100 ? "bg-red-400" : spesoPct > 90 ? "bg-amber-400" : "bg-sky-400") : undefined}
+              cerchio={{ nome: conImpegni && !soloRegistrati ? t("Previsto coperto da costi e impegni") : t("Previsto già speso"), valore: fine ? spesoPct : null, colore: coloreSpeso, avanzamento: true }}
               onClick={props.onOpenEconomics}
             />
-            <Cella label={props.chiusa ? t("Margine finale") : t("Margine su SAL")} value={confronto && (!props.chiusa || finaleVerificabile) ? formatCurrency(confronto.margine) : "—"}
-              aside={confronto && (!props.chiusa || finaleVerificabile) ? pctTesto(confronto.pct) : undefined}
+            <Cella icona={TrendingUp} label={props.chiusa ? t("Margine finale") : t("Margine su SAL")} vuoto={senzaMargineSal} value={confronto && margineSalVisibile ? formatCurrency(confronto.margine) : "—"}
+              cerchio={cerchioMargine(props.chiusa ? t("Margine finale") : t("Margine su SAL"), margineSalVisibile ? confronto?.pct : null, quality.status === "partial")}
               hint={props.chiusa && !finaleVerificabile ? t("Verifica SAL finale e costi") : !realeReady ? realeHint : !confronto ? t("Verifica SAL e costi") : quality.status === "partial" ? t("Dati parziali · SAL meno costi registrati") : t("SAL meno costi registrati, esclusi ordini aperti")}
               tone={confronto ? toneMargine(confronto.margine, quality.status === "partial") : "text-[color:var(--blu)]"}
               onClick={props.onOpenEconomics}/>
         </div>
         </> : <>
-        {canViewAmounts && (canViewMargins || props.fatture) && <div role="row" className={`grid gap-1.5 sm:gap-2 ${colonne}`}>
+        {canViewAmounts && (canViewMargins || props.fatture) && <div role="row" className={`numeri-voci grid gap-1.5 sm:gap-2 ${colonne}`}>
           <Etichetta titolo={t("Cliente")} sotto={t("IVA inclusa")} />
-          {canViewMargins && <Cella label={t("Contratto")} value={formatCurrency(grossAmount)} hint={t("Imponibile {importo}",{importo:formatCurrency(totalAmount)})} onClick={props.onOpenPayments}/>}
-          <Cella label={t("Fatturato")} value={props.fatture?.fatturato != null ? formatCurrency(props.fatture.fatturato) : "—"}
+          {canViewMargins && <Cella icona={FileText} label={t("Contratto")} secondario value={formatCurrency(grossAmount)} vuoto={senzaImporto} hint={senzaImporto ? (props.onSetAmount ? t("Inserisci il totale concordato per il contratto.") : "") : t("Imponibile {importo}",{importo:formatCurrency(totalAmount)})} onClick={senzaImporto && props.onSetAmount ? props.onSetAmount : props.onOpenPayments}/>}
+          <Cella icona={ReceiptEuro} label={t("Fatturato")} secondario vuoto={senzaFatture}
+            cerchio={{ nome: `${t("Fatturato")} · ${delContratto}`, valore: fatturatoSulContratto, avanzamento: true }} value={props.fatture?.fatturato != null ? formatCurrency(props.fatture.fatturato) : "—"}
             hint={props.fatture?.incassato != null ? t("Incassato su fatture {importo}", {importo:formatCurrency(props.fatture.incassato)}) : t("Fatture collegate")} onClick={props.onOpenPayments}/>
-          {canViewMargins && <Cella label={t("Da incassare su fatture")} value={props.fatture?.residuo != null ? formatCurrency(props.fatture.residuo) : "—"}
+          {canViewMargins && <Cella icona={Hourglass} label={t("Da incassare su fatture")} secondario vuoto={senzaFatture}
+            cerchio={{ nome: t("Da incassare su fatture"), valore: quota(props.fatture?.residuo, props.fatture?.fatturato) }} value={props.fatture?.residuo != null ? formatCurrency(props.fatture.residuo) : "—"}
             hint={t("Esclude il contratto ancora da fatturare")} onClick={props.onOpenPayments}/>}
         </div>}
-        {(canViewAmounts || canViewCosts) && <div role="row" className={`grid gap-1.5 sm:gap-2 ${colonne}`}>
+        {(canViewAmounts || canViewCosts) && <div role="row" className={`numeri-voci grid gap-1.5 sm:gap-2 ${colonne}`}>
           <Etichetta titolo={t("Cassa")} sotto={t("IVA inclusa")} />
           {canViewAmounts && (
             <Cella
+              icona={Banknote}
               label={t("Incassato")}
               value={paymentReady ? formatCurrency(props.collectedGross) : props.installmentsError ? t("Non disponibile") : "…"}
-              aside={scartoFatture ? (pianoQuadrato(props.fatture, props.collectedGross) ? t("Da piano rate · da riconciliare") : t("Da riconciliare")) : paymentReady ? t(payments.status) : undefined}
+              aside={scartoFatture ? (pianoQuadrato(props.fatture, props.collectedGross) ? t("Da piano rate · da riconciliare") : t("Da riconciliare")) : paymentReady && payments.status !== "Incassato parzialmente" && payments.status !== "Da incassare" ? t(payments.status) : undefined}
               hint={scartoFatture ? t("Scarto documenti {importo} · verifica note di credito e incassi", {importo:formatCurrency(scartoFatture)}) : !paymentReady ? "" : payments.excess > 0.01
                 ? t("Eccedenza {importo}", { importo: formatCurrency(payments.excess) })
                 : payments.remaining <= 0.01 && props.cashTotalGross > 0
                   ? t("Tutto incassato")
                   : `${t("Residuo contratto {importo}", { importo: formatCurrency(payments.remaining) })}${payments.nextDate ? ` · ${t(payments.overdue ? "scaduta il {data}" : "prossima {data}", { data: format(parseISO(payments.nextDate), "d MMM", { locale: dateFnsCampo() }) })}` : ""}`}
               tone={payments.overdue || payments.excess > 0.01 ? "text-red-700 dark:text-red-300" : payments.status === "Saldato" ? "text-emerald-700 dark:text-emerald-300" : "text-[color:var(--blu)]"}
-              progresso={paymentReady && !scartoFatture ? payments.percent : undefined}
-              progressoNome={t("Percentuale incassata")}
-              progressoColore={payments.overdue ? "bg-amber-400" : "bg-emerald-400"}
+              cerchio={paymentReady && !scartoFatture ? { nome: t("Percentuale incassata"), valore: payments.percent, colore: payments.overdue ? "ambra" : "verde", avanzamento: true }
+                : { nome: t("Percentuale incassata"), valore: null }}
               onClick={props.onOpenPayments}
-              apri
             />
           )}
           {canViewCosts && canViewMargins && <>
-            <Cella label={t("Pagato")} value={quadro ? formatCurrency(quadro.pagato) : "—"}
+            <Cella icona={CreditCard} label={t("Pagato")}
+              cerchio={{ nome: t("Pagato"), valore: quadro ? quota(quadro.pagato, quadro.pagato + quadro.daPagare) : null, colore: quadro && quadro.pagamentoScaduto > 0 ? "ambra" : "blu", avanzamento: true }} value={quadro ? formatCurrency(quadro.pagato) : "—"}
               hint={quadro ? t("Da pagare {importo}", {importo:formatCurrency(quadro.daPagare)}) : t("Pagamenti da verificare")}
               evidenza={quadro && quadro.pagamentoScaduto > 0 ? t("Scaduto {importo}",{importo:formatCurrency(quadro.pagamentoScaduto)}) : undefined}
-              onClick={props.onOpenCosts ?? props.onOpenEconomics} apri />
-            {canViewAmounts && <Cella label={t("Saldo di cassa")} value={saldo == null ? "—" : formatCurrency(saldo)}
+              onClick={props.onOpenCosts ?? props.onOpenEconomics} />
+            {canViewAmounts && <Cella icona={Scale} label={t("Saldo di cassa")} value={saldo == null ? "—" : formatCurrency(saldo)} vuoto={scartoFatture ? { testo: t("Da riconciliare") } : undefined}
               tone={saldo == null ? "text-foreground" : saldo < 0 ? "text-red-700 dark:text-red-300" : "text-emerald-700 dark:text-emerald-300"}
               hint={saldo == null ? t("Verifica incassi e pagamenti") : saldo < 0 ? t("Uscite superiori agli incassi") : t("Incassato meno pagato")} onClick={props.onOpenPayments}/>}
           </>}
         </div>}
         </>}
       </div>
-      {!mostraCassa && conImpegni && distinzioneDisponibile && <button className="mt-1 text-xs text-muted-foreground underline" type="button" onClick={props.onOpenOrders ?? props.onOpenCosts ?? props.onOpenEconomics}>{t("Ordini aperti · imponibile {importo}", {importo:formatCurrency(impegno)})}</button>}
-    </section>
+    </PannelloNumeri>
   );
 }
 
 
 function Etichetta({ titolo, sotto }: { titolo: string; sotto: string }) {
+  if (usePannelloRidotto()) return null;
   return (
     <div role="rowheader" className="col-span-full flex items-center gap-2 px-1 sm:col-span-1 sm:col-start-1 sm:flex-col sm:items-start sm:justify-center sm:gap-0">
-      <span className="text-sm font-semibold text-foreground">{titolo}</span>
+      <span className="text-sm font-bold text-foreground">{titolo}</span>
       <span className="text-[11px] text-muted-foreground">{sotto}</span>
     </div>
   );
 }
 
-function Cella({ label, value, aside, hint, dettaglio, tone = "text-[color:var(--blu)]", evidenza, evidenzaTitolo, evidenzaTono = "text-orange-700 dark:text-orange-300", evidenzaSempre, progresso, progressoNome, progressoColore = "bg-emerald-400", onClick, apri }: {
-  label: string; value: string; aside?: string; hint: string; dettaglio?: string; tone?: string;
-  evidenza?: string; evidenzaTitolo?: string; evidenzaTono?: string;
+function Cella({ icona, label, value, vuoto, aside, hint, tone, evidenza, evidenzaTono = "text-orange-700 dark:text-orange-300", evidenzaSempre, cifraRidotta, quotaRidotta, cerchio, secondario, onClick }: {
+  icona: LucideIcon; label: string; value: string; vuoto?: Vuoto; aside?: string; secondario?: boolean; hint: string; tone?: string;
+  evidenza?: string; evidenzaTono?: string;
   /** L'evidenza resta anche su telefono: è un avviso, non un dettaglio. */
   evidenzaSempre?: boolean;
-  progresso?: number; progressoNome?: string; progressoColore?: string;
-  onClick: () => void; apri?: boolean;
+  cifraRidotta?: { testo: string; tono: string };
+  quotaRidotta?: DatiCerchio | null;
+  cerchio?: DatiCerchio;
+  onClick: () => void;
 }) {
   const t = useT();
   return (
-    <button type="button" role="cell" onClick={onClick} aria-label={t("Apri dettagli: {voce}", { voce: label })}
-      className="commessa-summary-card flex flex-col justify-start min-w-0 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50/70 dark:bg-white/5 px-2.5 py-1.5 text-left  transition-colors hover:bg-orange-50/60 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background max-sm:rounded-lg max-sm:px-2 max-sm:py-1.5">
-      <span className="flex w-full items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground max-sm:text-[11px] max-sm:normal-case max-sm:tracking-normal max-sm:leading-tight">
-        {label}{apri && <ArrowUpRight className="ml-auto h-3.5 w-3.5 max-sm:hidden" aria-hidden />}
-      </span>
-      <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-        <span className={`commessa-summary-value text-base font-bold leading-tight tabular-nums max-sm:text-[14px] break-words ${tone}`}>{value}</span>
-        {aside && <span className={`text-xs font-semibold tabular-nums max-sm:text-[11px] ${tone}`}>{aside}</span>}
-      </span>
-      {evidenza && <span title={evidenzaTitolo} className={`mt-1 block text-xs font-semibold tabular-nums ${evidenzaTono} ${evidenzaSempre ? "" : "max-sm:hidden"}`}>{evidenza}</span>}
-      {progresso !== undefined && (
-        <span role="progressbar" aria-label={progressoNome} aria-valuenow={Math.round(progresso)} aria-valuemin={0} aria-valuemax={100}
-          className="mt-1.5 block h-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/15">
-          <span className={`block h-full rounded-full ${progressoColore}`} style={{ width: `${progresso}%` }} />
-        </span>
-      )}
-      {hint && <span className="commessa-summary-note mt-1 block text-[11px] leading-snug text-muted-foreground">{hint}</span>}
-      {dettaglio && <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground tabular-nums max-sm:hidden">{dettaglio}</span>}
-    </button>
+    <RiquadroNumero ruolo="cell" icona={icona} label={label} value={value} vuoto={vuoto} aside={aside} tono={tone} cerchio={cerchio} secondario={secondario} cifraRidotta={cifraRidotta} quotaRidotta={quotaRidotta}
+      dettaglio={[aside, evidenza, hint].filter(Boolean).join(" · ")}
+      onClick={onClick} nomeAzione={t("Apri dettagli: {voce}", { voce: label })}>
+      {evidenza && <span className={`mt-0.5 block text-xs font-semibold tabular-nums ${evidenzaTono} ${evidenzaSempre ? "" : "max-sm:hidden"}`}>{evidenza}</span>}
+      {hint && <NotaRiquadro>{hint}</NotaRiquadro>}
+    </RiquadroNumero>
   );
 }

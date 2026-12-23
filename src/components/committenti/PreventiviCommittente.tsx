@@ -12,6 +12,7 @@
  * i testi «a corpo / contratto del committente». I preventivi dei moduli (fotovoltaico, serramenti…) non stanno in
  * `quotes`: arrivano in `altri` e restano collegamenti, la commessa si fa dal loro preventivatore.
  */
+import { linkDallaScheda, linkRigaQuotes } from "@/lib/preventivi/linkPreventivo";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -137,7 +138,7 @@ export function PreventiviCommittente({
               <li key={q.id} className="py-2">
                 <div className="flex items-baseline justify-between gap-2">
                   <button type="button" className="min-w-0 truncate text-left text-sm font-medium hover:underline"
-                    onClick={() => navigate(`/azienda/marketing/preventivi/${q.id}`)}>
+                    onClick={() => navigate(linkRigaQuotes(q, puoPreventivi))}>
                     {numeroPreventivo(q)}
                   </button>
                   {vedeImporti && <span className="shrink-0 text-sm font-medium tabular-nums">{q.total == null ? "—" : euro(q.total, true)}</span>}
@@ -187,7 +188,7 @@ export function PreventiviCommittente({
             <li key={q.id} className="py-2">
               <div className="flex items-baseline justify-between gap-2">
                 <button type="button" className="min-w-0 truncate text-left text-sm font-medium hover:underline"
-                  onClick={() => navigate(`/azienda/marketing/preventivi/${q.id}`)}>
+                  onClick={() => navigate(linkDallaScheda(q, puoPreventivi))}>
                   {q.quote_number || q.title || t("Preventivo")}
                 </button>
                 {vedeImporti && q.total != null && <span className="shrink-0 text-sm font-medium tabular-nums">{euro(q.total, true)}</span>}

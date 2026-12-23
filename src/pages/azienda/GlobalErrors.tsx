@@ -1,4 +1,5 @@
-import { TestataScheda, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { TestataScheda, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { AnomalyDetailDialog, type AnomalyActor } from "@/components/orders/AnomalyDetailDialog";
 import { anomalyNotes, anomalyPriority, anomalyClosed } from "@/lib/orders/anomalyWorkflow";
@@ -12,12 +13,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { endOfDay, format, isValid, parseISO, startOfMonth, subMonths } from "date-fns";
 import { Link } from "react-router-dom";
-import {
+import { SlidersHorizontal,
   Package,
   HardHat,
   TrendingDown,
   CalendarDays,
-  Filter,
   RotateCcw,
   ChevronDown,
   ChevronRight,
@@ -1186,21 +1186,23 @@ export default function GlobalErrors() {
           «Nuovo» (era l'unico blu, alto 40px), «Esporta» nel «⋯». Poi riepilogo e barra, nello stesso
           ordine delle altre schede (prima la barra veniva sopra il riepilogo). */}
       <TestataScheda
-        titolo={t("Anomalie operative")}
+        icona={AlertTriangle} titolo={t("Anomalie operative")}
         altre={[{ gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: exportFilteredCsv, disabled: filtered.length === 0 }]}
         nuovo={canEdit ? { etichetta: t("Nuova anomalia"), onClick: () => setCreating(true) } : undefined}
       />
 
-      {view === "register" && <OperationalSummary compatto fascia inLinea label={t("Riepilogo anomalie")} title={t("I problemi da gestire")} icon={AlertTriangle} columns={3} note={t("Indicatori riferiti ai filtri attivi.")}>
+      <OperationalSummary compatto fascia inLinea label={t("Riepilogo anomalie")} title={t("I problemi da gestire")} icon={AlertTriangle} columns={3} note={t("Indicatori riferiti ai filtri attivi.")}>
         <OperationalSummaryMetric isLoading={isLoading} label={t("Anomalie aperte")} value={String(openRows.length)} hint={t("Da verificare, assegnare o risolvere")} icon={AlertTriangle} tone="orange" />
         <OperationalSummaryMetric isLoading={isLoading} label={t("Interventi scaduti")} value={String(overdueRows.length)} hint={t("Scadenza correttiva superata, caso ancora aperto")} icon={Clock3} tone={overdueRows.length ? "red" : "green"} />
         <OperationalSummaryMetric isLoading={isLoading} label={t("Costo stimato problemi aperti")} value={formatCurrency(openRows.reduce((sum, e) => sum + anomalyNotes(e).estimate, 0))} hint={t("Stime dei casi aperti nei filtri attivi")} icon={TrendingDown} tone="red" />
-      </OperationalSummary>}
+      </OperationalSummary>
 
-      {/* Barra senza riquadro attorno (25/11/2026): 32px invece di 56, come le altre schede. */}
-      <div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
+      <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap"
+        destra={<>
+          {view === "register" && <SceltaColonne colonne={colonneAnomalie} compatto />}
+          <VisteElenco valore={view} onCambia={setView} label={t("Vista")} viste={[{ id: "register", nome: t("Registro anomalie") }, { id: "analytics", nome: t("Analisi e statistiche") }]} />
+        </>}>
+          <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               value={search}
@@ -1210,15 +1212,15 @@ export default function GlobalErrors() {
               className="h-8 w-full rounded-md border border-slate-200 bg-background pl-8 pr-3 text-xs shadow-none outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
-          <Select value={statusFilter} onValueChange={value => {setStatusFilter(value);setPage(1);}}><SelectTrigger aria-label={t("Stato anomalie")} className={cn(TENDINA_STATO_BARRA, "max-sm:w-full")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{t("Tutti gli stati")}</SelectItem><SelectItem value="open">{t("Da gestire")}</SelectItem><SelectItem value="overdue">{t("Interventi scaduti")}</SelectItem>{Object.entries(REVIEW_STATUS_META).map(([key, meta]) => <SelectItem key={key} value={key}>{t(meta.label)}</SelectItem>)}</SelectContent></Select>
+          <Select value={statusFilter} onValueChange={value => {setStatusFilter(value);setPage(1);}}><SelectTrigger aria-label={t("Stato anomalie")} className={cn(TENDINA_STATO_BARRA, "max-sm:w-auto max-sm:flex-1")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{t("Tutti gli stati")}</SelectItem><SelectItem value="open">{t("Da gestire")}</SelectItem><SelectItem value="overdue">{t("Interventi scaduti")}</SelectItem>{Object.entries(REVIEW_STATUS_META).map(([key, meta]) => <SelectItem key={key} value={key}>{t(meta.label)}</SelectItem>)}</SelectContent></Select>
           <Button
             variant="outline"
             size="sm"
-            className="relative h-8 shrink-0 px-2.5 text-xs w-full sm:w-auto"
+            className="relative h-8 shrink-0 px-2.5 text-xs"
             onClick={handleOpenFilters}
             aria-label={t("Apri filtri anomalie")}
           >
-            <Filter className="h-3.5 w-3.5 sm:mr-1.5" />
+            <SlidersHorizontal className="h-3.5 w-3.5 sm:mr-1.5" />
             <span>{t("Filtri")}</span>
             {activeFilterCount > 0 && (
               <span className="ml-1.5 rounded-full bg-orange-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
@@ -1226,12 +1228,7 @@ export default function GlobalErrors() {
               </span>
             )}
           </Button>
-          <div className="flex items-center gap-2 sm:ml-auto">
-            <p className="whitespace-nowrap text-xs text-muted-foreground max-xl:hidden">{t("{n} anomalie · Importi riferiti ai filtri attivi", { n: filtered.length })}</p>
-            <div className="flex shrink-0 gap-0.5 rounded-lg border p-0.5"><Button size="sm" className="h-7 px-2.5 text-xs" variant={view === "register" ? "secondary" : "ghost"} aria-pressed={view === "register"} onClick={() => setView("register")}>{t("Registro anomalie")}</Button><Button size="sm" className="h-7 px-2.5 text-xs" variant={view === "analytics" ? "secondary" : "ghost"} aria-pressed={view === "analytics"} onClick={() => setView("analytics")}>{t("Analisi e statistiche")}</Button></div>
-          </div>
-        </div>
-      </div>
+      </BarraElenco>
       {view === "analytics" && <div className="space-y-5">
       <div><h2 className="text-base font-semibold">{t("Impatto economico")}</h2><p className="mt-1 mb-3 text-xs text-muted-foreground">{t("Importo complessivo: {importo} · comprende stime e costi finali netti. I tre valori sotto distinguono solo i costi confermati e non vanno sommati.", { importo: formatCurrency(stats.totalLoss) })}</p><div className="grid gap-3 sm:grid-cols-3">
         <OperationalKpiCard label={t("Costi finali confermati")} value={formatCurrency(filtered.reduce((sum, e) => sum + (anomalyNotes(e).finalCost ?? 0), 0))} hint={t("Solo casi con costo finale registrato")} icon={TrendingDown} tone="orange" />
@@ -1536,7 +1533,10 @@ export default function GlobalErrors() {
         {/* Testata della tabella bassa (25/11/2026): era p-6, 76px prima delle righe. */}
         <CardHeader className="px-3 py-2">
           <div className="flex min-h-7 items-center justify-between">
-            <CardTitle className="text-base">{t("Registro anomalie")}</CardTitle>
+            <div className="flex min-w-0 items-baseline gap-2">
+              <CardTitle className="text-base">{t("Registro anomalie")}</CardTitle>
+              <p className="truncate text-xs text-muted-foreground max-sm:hidden">{t("{n} anomalie · Importi riferiti ai filtri attivi", { n: filtered.length })}</p>
+            </div>
             {activeFilterCount > 0 && (
               <Button
                 variant="ghost"
@@ -1551,7 +1551,6 @@ export default function GlobalErrors() {
           </div>
         </CardHeader>
         <CardContent className="px-3 pb-3">
-          <div className="mb-2 flex justify-end"><SceltaColonne colonne={colonneAnomalie} compatto /></div>
           <div className="max-h-[65vh] overflow-auto rounded-lg border">
             <Table aria-label={t("Registro anomalie operative")} className="min-w-[1050px] text-xs [&_th]:whitespace-nowrap [&_th]:px-3 [&_td]:px-3 [&_td]:py-2">
               <TableHeader className="sticky top-0 z-10 bg-background shadow-sm"><TableRow>

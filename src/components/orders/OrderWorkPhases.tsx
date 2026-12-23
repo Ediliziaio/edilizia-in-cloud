@@ -25,6 +25,8 @@ import { ripartisciCostiDiretti } from "@/lib/orders/costiDirettiFasi";
 import { MezziPrevistiSintesi } from "@/components/mezzi/MezziPrevistiSintesi";
 import { MezziFaseCantiere, PianoMezziCantiere } from "@/components/mezzi/PianoMezziCantiere";
 import { PianoDalPreventivo } from "@/components/orders/PianoDalPreventivo";
+import { CLASSE_AVVISO_IN_RIGA } from "./classiAvviso";
+import { TestataSezione } from "./SezioneCommessa";
 import { NewPhaseMaterial } from "./NewPhaseMaterial";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -47,6 +49,7 @@ import {
   CalendarDays,
   MessageSquare,
   MoreHorizontal,
+  Users,
   UsersRound,
   Building2,
   FileUp,
@@ -598,22 +601,24 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
   };
 
   const azioneImporta = canEditOrders && showWork && (
-    <Button size="sm" variant={paginaLavorazioni ? "ghost" : "outline"}
+    <Button size="sm" variant="outline"
       className={cn("font-medium", telefono || paginaLavorazioni ? "h-9 px-2.5" : "min-h-9")}
       onClick={() => setImportaAperto(true)}>
       <FileUp className="h-4 w-4" aria-hidden="true" />{paginaLavorazioni ? tr("Importa fasi") : tr("Importa")}
     </Button>
   );
 
+  const azioneAggiungi = canEditOrders && showWork && (
+    // Da telefono, con le fasi già fatte, si viene a controllare e aggiornare:
+    // l'arancione pieno resta per la commessa ancora vuota (collaudo 23/11/2026).
+    <Button size="sm" variant={telefono && phases.length > 0 ? "outline" : "default"} className={cn("px-3 font-semibold max-sm:flex-auto max-sm:px-2.5", paginaLavorazioni ? (telefono ? "min-h-10" : "h-9") : telefono ? "tap-compact h-9" : "max-sm:min-h-11")} onClick={() => setNewPhaseOpen(true)}>
+      <ListPlus className="h-4 w-4" aria-hidden="true" />{tr("Aggiungi fasi")}
+    </Button>
+  );
+
   const azioniCommessa = (canEditOrders || puoSquadre) ? (
           <>
-            {canEditOrders && showWork && (
-              // Da telefono, con le fasi già fatte, si viene a controllare e aggiornare:
-              // l'arancione pieno resta per la commessa ancora vuota (collaudo 23/11/2026).
-              <Button size="sm" variant={telefono && phases.length > 0 ? "outline" : "default"} className={cn(telefono && phases.length > 0 ? "px-3 font-semibold max-sm:flex-1" : "px-3 font-semibold max-sm:flex-1", paginaLavorazioni ? "min-h-10" : telefono ? "tap-compact h-9" : "max-sm:min-h-11")} onClick={() => setNewPhaseOpen(true)}>
-                <ListPlus className="h-4 w-4" aria-hidden="true" />{tr("Aggiungi fasi")}
-              </Button>
-            )}
+            {(!paginaLavorazioni || telefono) && azioneAggiungi}
             {!paginaLavorazioni && azioneImporta}
             {canEditOrders && showWork && effectiveCompany?.id && user?.id && importaAperto && (
               <ImportaVociDialog
@@ -641,7 +646,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
               />
             )}
             {showTeam && (canEditOrders || puoSquadre) && <>
-              <Button size="sm" variant="outline" className={cn("font-semibold", paginaLavorazioni ? "min-h-10" : "min-h-9")} onClick={setAssegnaPersona}><UsersRound className="h-4 w-4" aria-hidden="true" />{tr("Assegna")}</Button>
+              <Button size="sm" variant="outline" className={cn("font-semibold max-sm:px-2.5 max-sm:[&_svg]:hidden", paginaLavorazioni ? (telefono ? "min-h-10" : "h-9") : "min-h-9")} onClick={setAssegnaPersona}><UsersRound className="h-4 w-4" aria-hidden="true" />{tr("Assegna")}</Button>
             </>}
             {(!paginaLavorazioni || telefono) && lavoriExtra && <AperturaFaseExtra.Provider value={setFaseAperta}>{lavoriExtra}</AperturaFaseExtra.Provider>}
             {canEditOrders && <>
@@ -1182,17 +1187,17 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
   );
   // Le richieste d'offerta vivono in un registro solo: da «Ditte e contratti» si va a vederle
   // nella scheda Subappalto, invece di avere due elenchi che non si parlano (29/11/2026).
-  const ditteContratti = !telefono && <DitteContrattiCommessa orderId={orderId} aperto={ditteAperto} onAperto={setDitteAperto}
+  const ditteContratti = !telefono && <DitteContrattiCommessa orderId={orderId} aperto={ditteAperto} onAperto={setDitteAperto} senzaBottone={paginaLavorazioni}
     onVaiAlSubappalto={() => {
       setAziendaPopup(effectiveCompany?.id);
       // Senza `subappalto` si apre sulle richieste d'offerta, che è quello che si cercava.
       setOrganizza({ attiva: INTERA_COMMESSA, ids: [INTERA_COMMESSA], sezione: "subappalto" });
     }} />;
   const azioneVerifica = !telefono && showWork && attentionCount > 0 && (
-    <Button variant="ghost" size="sm"
-      className={cn("h-8 text-amber-800", paginaLavorazioni && "bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/60")}
+    <Button variant={paginaLavorazioni ? "link" : "ghost"} size="sm"
+      className={paginaLavorazioni ? CLASSE_AVVISO_IN_RIGA : "h-8 text-amber-800"}
       onClick={() => setFaseAperta(phases.find((p) => matchesFilter(p, "attention"))?.id ?? null)}>
-      <AlertTriangle className="h-4 w-4" aria-hidden="true" />{tr(attentionCount === 1 ? "Verifica {n} lavorazione" : "Verifica {n} lavorazioni", { n: attentionCount })}
+      {!paginaLavorazioni && <AlertTriangle className="h-4 w-4" aria-hidden="true" />}{tr(attentionCount === 1 ? "Verifica {n} lavorazione" : "Verifica {n} lavorazioni", { n: attentionCount })}
     </Button>
   );
 
@@ -1202,65 +1207,48 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     <Card className={cn("shadow-none", paginaLavorazioni && "min-w-0 rounded-2xl", telefono && "border-0 bg-transparent")}>
       <CardHeader className={cn("gap-3", telefono ? "p-0 pb-2" : "p-3", view ? "sm:px-4 sm:pb-2 sm:pt-3" : "sm:p-6")}>
         {paginaLavorazioni ? <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-3 max-sm:sr-only">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300">
-                <HardHat className="size-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <h2 className="text-xl font-semibold leading-tight tracking-tight">{tr("Lavorazioni")}</h2>
-                {!isLoading && !isError && phases.length > 0 && <p className="mt-0.5 text-xs tabular-nums text-muted-foreground sm:text-sm">
-                  {tr(phases.length === 1 ? "{n} fase" : "{n} fasi", { n: phases.length })}
-                  {summary.active > 0 && ` · ${tr("{n} in corso", { n: summary.active })}`}
-                  {completedCount > 0 && ` · ${tr(completedCount === 1 ? "{n} completata" : "{n} completate", { n: completedCount })}`}
-                </p>}
-              </div>
-            </div>
-            {(canEditOrders || puoSquadre || telefono) && <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-              {azioniCommessa}
-              {/* Telefono (collaudo 23/11/2026): gli strumenti occasionali in un solo «Altro»
-                  accanto alle due azioni, invece di una riga in più sopra le fasi. */}
-              {telefono && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button type="button" size="sm" variant="outline" className="min-h-10 px-3" aria-label={tr("Altro sulle lavorazioni")}>
-                      <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
-                    {canEditOrders && showWork && <DropdownMenuItem onSelect={() => setImportaAperto(true)}><FileUp className="mr-2 h-4 w-4" aria-hidden="true" />{tr("Importa fasi")}</DropdownMenuItem>}
-                    <DropdownMenuItem onSelect={() => {
-                      const apri = !responsabiliAperti;
-                      setResponsabiliAperti(apri);
-                      if (apri) window.setTimeout(() => document.getElementById("section-squadra")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
-                    }}><ShieldCheck className="mr-2 h-4 w-4" aria-hidden="true" />{responsabiliAperti ? tr("Nascondi squadra e sicurezza") : tr("Squadra e sicurezza")}</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => document.getElementById("section-mezzi")?.scrollIntoView({ block: "start", behavior: "smooth" })}>
-                      <Truck className="mr-2 h-4 w-4" aria-hidden="true" />{canViewMezzi || isAdmin ? tr("Mezzi e viaggi") : tr("Indirizzo cantiere")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>}
-          </div>
-          {!telefono && <div role="group" aria-label={tr("Strumenti delle lavorazioni")} className="flex flex-wrap items-center gap-1 border-t pt-2 text-muted-foreground">
-            {azioneImporta}
-            {ditteContratti}
-            {lavoriExtra && <AperturaFaseExtra.Provider value={setFaseAperta}>{lavoriExtra}</AperturaFaseExtra.Provider>}
-            {onApriCronoprogramma && <Button type="button" variant="ghost" size="sm" className="h-9 px-2.5" onClick={onApriCronoprogramma}>
-              <CalendarDays className="size-4" aria-hidden="true" />{tr("Cronoprogramma")}
-            </Button>}
-            <Button type="button" variant="ghost" size="sm" aria-expanded={responsabiliAperti} aria-controls="section-squadra"
-              className={cn("h-9 px-2.5", responsabiliAperti && "bg-muted text-foreground")} onClick={() => setResponsabiliAperti(open => !open)}>
-              <ShieldCheck className="size-4" aria-hidden="true" />{tr("Squadra e sicurezza")}
-              <ChevronDown className={cn("size-3 transition-transform motion-reduce:transition-none", responsabiliAperti && "rotate-180")} aria-hidden="true" />
-            </Button>
-            <Button asChild variant="ghost" size="sm" className="h-9 px-2.5">
-              <a href="#section-mezzi">
-                <Truck className="size-4" aria-hidden="true" />{canViewMezzi || isAdmin ? tr("Mezzi e viaggi") : tr("Indirizzo cantiere")}
-              </a>
-            </Button>
-            {(aiutoFasi || azioneVerifica) && <div className="flex flex-wrap items-center gap-1 sm:ml-auto">{azioneVerifica}{aiutoFasi}</div>}
-          </div>}
+          {/* Una riga sola (23/12/2026): titolo e cosa manca a sinistra, azioni a destra. Il cronoprogramma ha già la sua
+              scheda; «Assegna» contiene già ditte, mezzi e subappalto, quindi le porte dirette stanno in «⋯». */}
+          <TestataSezione dettoSopra icona={<HardHat />} titolo={tr("Lavorazioni")} etichettaAzioni={tr("Strumenti delle lavorazioni")}
+            avvisi={<>
+              {azioneVerifica}
+              {!telefono && canEditOrders && !isLoading && !isError && <PianoDalPreventivo orderId={orderId} fasi={phases} apri={onApriCronoprogramma} />}
+            </>}
+            sotto={!isLoading && !isError && phases.length > 0 && <>
+              {tr(phases.length === 1 ? "{n} fase" : "{n} fasi", { n: phases.length })}
+              {summary.active > 0 && ` · ${tr("{n} in corso", { n: summary.active })}`}
+              {completedCount > 0 && ` · ${tr(completedCount === 1 ? "{n} completata" : "{n} completate", { n: completedCount })}`}
+            </>}
+            azioni={<>
+              {!telefono && <>
+                {azioneImporta}
+                {lavoriExtra && <AperturaFaseExtra.Provider value={setFaseAperta}>{lavoriExtra}</AperturaFaseExtra.Provider>}
+                {aiutoFasi}
+                {ditteContratti}
+              </>}
+              {telefono && azioniCommessa}
+              {/* Gli strumenti occasionali in un solo «Altro», come sul telefono dal 23/11/2026. */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" size="sm" variant="outline" className={telefono ? "min-h-10 px-3" : "h-9 px-2.5"} aria-label={tr("Altro sulle lavorazioni")}>
+                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  {!telefono && canEditOrders && canViewCosts && <DropdownMenuItem onSelect={() => setDitteAperto(true)}><Users className="mr-2 h-4 w-4" aria-hidden="true" />{tr("Ditte e contratti")}</DropdownMenuItem>}
+                  {telefono && canEditOrders && showWork && <DropdownMenuItem onSelect={() => setImportaAperto(true)}><FileUp className="mr-2 h-4 w-4" aria-hidden="true" />{tr("Importa fasi")}</DropdownMenuItem>}
+                  <DropdownMenuItem onSelect={() => {
+                    const apri = !responsabiliAperti;
+                    setResponsabiliAperti(apri);
+                    if (apri) window.setTimeout(() => document.getElementById("section-squadra")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
+                  }}><ShieldCheck className="mr-2 h-4 w-4" aria-hidden="true" />{responsabiliAperti ? tr("Nascondi squadra e sicurezza") : tr("Squadra e sicurezza")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => document.getElementById("section-mezzi")?.scrollIntoView({ block: "start", behavior: "smooth" })}>
+                    <Truck className="mr-2 h-4 w-4" aria-hidden="true" />{canViewMezzi || isAdmin ? tr("Mezzi e viaggi") : tr("Indirizzo cantiere")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {!telefono && <>{azioniCommessa}{azioneAggiungi}</>}
+            </>} />
         </> : <>
         <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between", view && "contents")}>
           {/* Dentro le schede della commessa il titolo ripeterebbe la scheda stessa
@@ -1370,7 +1358,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
         {showWork && (!logisticaIntegrata || !(canViewMezzi || isAdmin)) && effectiveCompany?.id && <StrumentiComputo key={orderId} companyId={effectiveCompany.id} orderId={orderId}
           iniziale="servizi" etichetta={tr("Noleggi e servizi")} nomeFase={id => phases.find(p => p.id === id)?.name ?? tr("Senza fase")} />}
         {/* I tempi del cronoprogramma del preventivo firmato diventano le date delle fasi (31/10/2026). */}
-        {canEditOrders && !isLoading && !isError && <PianoDalPreventivo orderId={orderId} fasi={phases} apri={onApriCronoprogramma} />}
+        {canEditOrders && !paginaLavorazioni && !isLoading && !isError && <PianoDalPreventivo orderId={orderId} fasi={phases} apri={onApriCronoprogramma} />}
         {/* Dove si trova, quanta strada dalla sede, mezzi e attrezzi */}
 
         {/* Commessa appena aperta: tre passi, invece di tre riquadri vuoti. */}

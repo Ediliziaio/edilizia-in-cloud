@@ -16,5 +16,5 @@ interface OrdineVariazioneProps {
 // confondente — rimossa da qui. I dati restano in tabella e il componente è
 // ancora usato altrove (es. vista cliente), quindi nessuna perdita.
 export function OrdineVariazione({ orderId, companyId, context, onOpenDocuments, importa, onFase }: OrdineVariazioneProps) {
-  return <OdVSection key={orderId} orderId={orderId} companyId={companyId} context={context} onOpenDocuments={onOpenDocuments} importa={importa} onFase={onFase} />;
+  return <OdVSection key={orderId} orderId={orderId} companyId={companyId} context={context} onOpenDocuments={onOpenDocuments} importa={importa} onFase={onFase} vista />;
 }

@@ -108,13 +108,14 @@ describe("previsionale: schede e filtri comuni", () => {
   });
   it("shows quality exclusions separately and opens the actual undated rows", () => {
     mount();
-    const quality = screen.getByRole("complementary", {
-      name: "Qualità della previsione",
-    });
-    expect(quality).toHaveTextContent(
-      /Senza data, fuori piano: entrate 0,00.*uscite 500,00/,
-    );
-    click(within(quality).getByRole("button", { name: "1 senza data" }));
+    // Il numero nel riepilogo porta alla scheda che li elenca (23/12/2026: niente più fascia gialla).
+    click(screen.getByRole("button", { name: /^Da sistemare/ }));
+    expect(
+      screen.getByText(
+        /Senza data, fuori piano: entrate 0,00.*uscite 500,00/,
+      ),
+    ).toBeVisible();
+    click(screen.getByRole("button", { name: "Vedi Movimenti senza data" }));
     expect(screen.getByRole("tab", { name: "Movimenti" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -175,19 +176,14 @@ describe("previsionale: schede e filtri comuni", () => {
       screen.getByRole("spinbutton", { name: "Soglia di sicurezza in euro" }),
     ).toHaveValue(5000);
   });
-  it("opens with four primary tabs and keeps legacy details accessible", () => {
+  it("opens on the overview with every section in one bar", () => {
     mount();
     expect(screen.getByRole("tab", { name: "Panoramica" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    for (const name of ["Scenari", "Movimenti", /Da sistemare/])
+    for (const name of ["Scenari", "Settimane", "Movimenti", /Da sistemare/, "Incassato", "Fonti e ipotesi"])
       expect(screen.getByRole("tab", { name })).toBeVisible();
-    expect(
-      screen.getByText("Dettagli e fonti").closest("details"),
-    ).not.toHaveAttribute("open");
-    click(screen.getByText("Dettagli e fonti"));
-    expect(screen.getByRole("tab", { name: "Settimane" })).toBeVisible();
     expect(screen.queryByRole("tab", { name: "Marginalità" })).toBeNull();
     expect(screen.getByText("Ti mancano")).toBeVisible();
     expect(screen.getByText(/per restare sopra/)).toBeVisible();
@@ -216,7 +212,7 @@ describe("previsionale: schede e filtri comuni", () => {
     });
     expect(
       screen.getAllByText("Non disponibile").length,
-    ).toBeGreaterThanOrEqual(3);
+    ).toBeGreaterThanOrEqual(2);
     expect(
       screen.getByRole("link", { name: "Completa in Tesoreria" }),
     ).toHaveAttribute("href", "/azienda/tesoreria");
@@ -231,12 +227,15 @@ describe("previsionale: schede e filtri comuni", () => {
         />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("Conti bancari");
+    expect(screen.getByRole("alert")).toHaveTextContent("Previsione incompleta.");
     expect(screen.getByText("Sotto la soglia dal 14 ott")).toBeVisible();
     expect(
       screen.getByText(/Verifica prima di decidere: mancano F24/),
     ).toBeVisible();
     click(screen.getByRole("tab", { name: "Movimenti" }));
+    // I motivi e «Riprova» si aprono toccando le parole accanto ai numeri (23/12/2026).
+    click(screen.getByRole("button", { name: "Previsione incompleta." }));
+    expect(screen.getByText(/Non si sono caricate: F24, Conti bancari/)).toBeVisible();
     click(screen.getByRole("button", { name: "Riprova il caricamento" }));
     expect(refresh).toHaveBeenCalledOnce();
   });
@@ -462,7 +461,7 @@ describe("Dashboard di cassa", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(urlSearch()).toBe("?giorni=365");
     expect(
-      screen.getByRole("button", { name: /Saldo finale 13.000,00/ }),
+      screen.getByRole("button", { name: /^Saldo finale 13.000/ }),
     ).toBeVisible();
   });
   it("apre i movimenti dal calendario e naviga fra i mesi", async () => {
@@ -528,7 +527,7 @@ it("distingue il rientro di oggi da un secondo calo e applica lo scenario pruden
 it("il confronto a 60 giorni conserva la simulazione e la scheda Tesoreria",()=>{
  mount(forecastFixture,"/azienda/tesoreria?tab=previsioni");
  const panel=within(screen.getByRole("region",{name:"Simulazione liquidità"}));
- click(panel.getByText("+30 gg"));
+ changeFormControl(screen.getByRole("combobox",{name:"Scenario incassi"}),{target:{value:"30"}});
  click(panel.getByText(/60 giorni/));
  expect(urlSearch()).toContain("tab=previsioni");
  expect(urlSearch()).toContain("scenario=30");

@@ -1,0 +1,25 @@
+/* I colori delle dashboard (23/12/2026). Cinque tinte in ordine fisso (lib/cruscotto/tinte.ts), provate a
+   coppie vicine per i daltonici nel tema chiaro e in quello scuro: cambiandone una si riprova la fila.
+   Verde, giallo e rosso restano fuori: dicono solo come va un numero. Niente rosa, niente viola. */
+:root { --tinta-blu: #23518b; --tinta-arancio: #f97316; --tinta-acqua: #0b9c97; --tinta-oro: #e0a100; --tinta-cielo: #2f9be0; }
+.dark { --tinta-blu: #2e7de0; --tinta-arancio: #ea6a1c; --tinta-acqua: #12a39c; --tinta-oro: #c98d0a; --tinta-cielo: #22a6d8; }
+
+[data-tinta="blu"] { --tinta: var(--tinta-blu); }
+[data-tinta="arancio"] { --tinta: var(--tinta-arancio); }
+[data-tinta="acqua"] { --tinta: var(--tinta-acqua); }
+[data-tinta="oro"] { --tinta: var(--tinta-oro); }
+[data-tinta="cielo"] { --tinta: var(--tinta-cielo); }
+
+/* L'icona accanto al titolo di un pannello. */
+.tinta-icona { background: linear-gradient(135deg, var(--tinta), color-mix(in srgb, var(--tinta) 80%, #000)); color: #fff; }
+
+/* L'icona di una riga: fondo leggero, segno pieno. */
+.tinta-segno { background: color-mix(in srgb, var(--tinta) 14%, transparent); color: color-mix(in srgb, var(--tinta) 84%, #000); }
+.dark .tinta-segno { background: color-mix(in srgb, var(--tinta) 20%, transparent); color: color-mix(in srgb, var(--tinta) 78%, #fff); }
+
+/* Il riquadro di un numero: fondo e bordo leggeri della sua tinta, icona piena. La cifra resta scura. */
+.riquadro-numero[data-tinta] { background: color-mix(in srgb, var(--tinta) 7%, transparent); border-color: color-mix(in srgb, var(--tinta) 26%, transparent); }
+.riquadro-numero[data-tinta] .riquadro-riepilogo-icona { color: color-mix(in srgb, var(--tinta) 88%, #000); }
+.dark .riquadro-numero[data-tinta] { background: color-mix(in srgb, var(--tinta) 11%, transparent); border-color: color-mix(in srgb, var(--tinta) 32%, transparent); }
+.dark .riquadro-numero[data-tinta] .riquadro-riepilogo-icona { color: color-mix(in srgb, var(--tinta) 82%, #fff); }
+:is(a, button).riquadro-numero[data-tinta]:hover { border-color: color-mix(in srgb, var(--tinta) 62%, transparent); }

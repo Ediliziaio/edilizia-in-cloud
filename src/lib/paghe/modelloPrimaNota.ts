@@ -9,6 +9,7 @@
  * Il file compilato è l'originale del mese: si archivia al posto del PDF, con la sua impronta.
  */
 import type { leggiPrimaNota } from "./primaNotaConsulente";
+import { CREDITI_ERARIO } from "./riepilogoF24";
 
 export type NotaPaghe = ReturnType<typeof leggiPrimaNota> & { formato?: "modello" };
 
@@ -83,15 +84,28 @@ export const SEZIONI_MODELLO: { titolo: string; campi: Campo[] }[] = [
 ];
 
 const CAMPI = SEZIONI_MODELLO.flatMap((s) => s.campi);
+/**
+ * Un tributo del personale che il modello non elenca (730, arretrati, TFR): il consulente aggiunge una riga con
+ * chiave «F24.» e il codice. L'importo va sempre in positivo: quali sono crediti lo dice il codice.
+ */
+function campoAggiunto(chiave: string): Campo | null {
+  const codice = /^F24\.(\d{4})$/.exec(chiave)?.[1];
+  return codice ? { chiave, voce: "Tributo " + codice, credito: CREDITI_ERARIO.has(codice) } : null;
+}
 const CASSA = ["cassa", "cassaAzienda", "cassaDipendenti", "accantonamento"];
 const INTESTAZIONE = ["Chiave", "Voce del prospetto", "Importo", "Note"];
 const TITOLO = "Prima nota paghe";
 const periodo = (anno: number, mese: number) => String(mese).padStart(2, "0") + "/" + anno;
 
+/** I codici F24 della nota che il modello non elenca. */
+const campiAggiunti = (n: NotaPaghe): Campo[] =>
+  Object.keys(n.attesi ?? {}).map((k) => "F24." + k).filter((k) => !CAMPI.some((c) => c.chiave === k))
+    .map(campoAggiunto).filter((c): c is Campo => !!c);
+
 /** Importi in centesimi della nota, per chiave del modello (per precompilare). */
 function valoriDaNota(n: NotaPaghe): Record<string, number> {
   const v: Record<string, number> = {};
-  for (const c of CAMPI) {
+  for (const c of [...CAMPI, ...campiAggiunti(n)]) {
     const [a, b] = c.chiave.split(".");
     const x =
       a === "F24"
@@ -129,6 +143,9 @@ export async function modelloPrimaNota(
         c.obbligatorio ? "Obbligatorio" : "",
       ]);
   }
+  // L'ultima sezione è quella dei codici F24: qui sotto si aggiungono gli altri tributi del personale.
+  for (const c of nota ? campiAggiunti(nota) : []) foglio.addRow([c.chiave, c.voce, valori[c.chiave] / 100, ""]);
+  foglio.addRow(["", "Altri tributi del personale: una riga per codice, con chiave F24.codice (esempio F24.4731) e importo in positivo"]).font = { italic: true };
   [24, 52, 16, 40].forEach((w, i) => (foglio.getColumn(i + 1).width = w));
   foglio.getRow(2).font = { bold: true };
   foglio.getColumn(3).numFmt = "#,##0.00";
@@ -231,7 +248,7 @@ export async function leggiModelloPrimaNota(
   for (const r of righe.slice(2)) {
     const chiave = String(r.celle[0] ?? "").trim();
     if (!chiave) continue;
-    const campo = CAMPI.find((c) => c.chiave === chiave);
+    const campo = CAMPI.find((c) => c.chiave === chiave) ?? campoAggiunto(chiave);
     if (!campo) throw errore("Riga " + r.n + ": chiave «" + chiave + "» sconosciuta. Non modificare la colonna Chiave.");
     if (Object.hasOwn(valori, chiave)) throw errore("Riga " + r.n + ": «" + campo.voce + "» ripetuta.");
     const v = centesimi(r.celle[2], r.n);
@@ -245,11 +262,14 @@ export async function leggiModelloPrimaNota(
   }
   const z = (k: string) => valori[k] ?? 0;
   const attesi: Record<string, number> = {};
-  for (const c of CAMPI.filter((c) => c.chiave.startsWith("F24.")))
-    if (valori[c.chiave]) attesi[c.chiave.slice(4)] = c.credito ? -z(c.chiave) : z(c.chiave);
+  for (const chiave of Object.keys(valori).filter((k) => k.startsWith("F24."))) {
+    const c = CAMPI.find((x) => x.chiave === chiave) ?? campoAggiunto(chiave)!;
+    if (valori[chiave]) attesi[chiave.slice(4)] = c.credito ? -z(chiave) : z(chiave);
+  }
+  // Il totale a debito, come sul prospetto: i rimborsi restano nei codici col segno meno.
   const ritenute = Object.entries(attesi)
     .filter(([k]) => !["1701", "1704", "DM10", "CXX"].includes(k))
-    .reduce((a, [, v]) => a + v, 0);
+    .reduce((a, [, v]) => a + Math.max(0, v), 0);
   const conCassa = CASSA.some((k) => valori[k] != null);
   const cassa = (k: string) => (conCassa ? z(k) : null);
   return {
@@ -299,7 +319,8 @@ export function quadratureModello(n: NotaPaghe): Quadratura[] {
   const a = n.attesi;
   const q = (nome: string, atteso: number, trovato: number): Quadratura => ({ nome, ok: atteso === trovato, atteso, trovato });
   const cassaOk = (n.cassa ?? 0) === (n.cassaAzienda ?? 0) + (n.cassaDipendenti ?? 0) + (n.accantonamento ?? 0);
-  const t = Object.entries(a).filter(([k]) => !["1701", "1704", "DM10", "CXX"].includes(k)).reduce((s, [, v]) => s + v, 0);
+  // Il debito verso l'Erario è al netto dei rimborsi; l'imposta sul TFR (1712 e 1713) non è una voce del mese.
+  const t = Object.entries(a).filter(([k]) => !["1701", "1704", "DM10", "CXX", "1712", "1713"].includes(k)).reduce((s, [, v]) => s + v, 0);
   // Le altre trattenute oltre l'accantonamento: fino a 5 € arrotondamento del netto, oltre un debito.
   const b = (n.accantonamento ?? 0) - h.trattenute;
   const arr = Math.abs(b) <= 500 ? b : 0;

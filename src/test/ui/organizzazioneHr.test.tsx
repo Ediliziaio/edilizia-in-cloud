@@ -310,9 +310,8 @@ describe("organigramma: flussi e regressioni", () => {
     expect(
       screen.getByRole("button", { name: "Nuovo profilo" }),
     ).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Importa dipendenti mancanti" }),
-    ).toBeDisabled();
+    // «Importa dipendenti mancanti» sta nel menu: a chi guarda e basta il menu non compare.
+    expect(screen.queryByRole("button", { name: "Altre azioni" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Autonomo Rossi/ }));
     expect(screen.getByRole("dialog")).toHaveTextContent("sola lettura");
     expect(
@@ -437,7 +436,8 @@ describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
   });
   it("importa solo dopo aver spiegato cosa succede", () => {
     mount(<TabSedi />);
-    fireEvent.click(screen.getByRole("button", { name: "Importa sedi mancanti" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Importa sedi mancanti" }));
     expect(state.import).not.toHaveBeenCalled();
     expect(screen.getByRole("alertdialog")).toHaveTextContent("Quelle già presenti non cambiano");
     fireEvent.click(screen.getByRole("button", { name: "Importa" }));

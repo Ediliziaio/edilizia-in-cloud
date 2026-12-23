@@ -1,6 +1,6 @@
 // Bundle dei soli costruttori del wizard. Esclude il caricatore browser
 // dell’archivio condizioni, consultato dal gestionale in fase di stampa.
-import { build } from "esbuild";
+import { build } from "./pacchetti-generati.mjs";
 import { resolve } from "node:path";
 const costruttori = { bagni:"Bgn", ristrutturazione:"Rst", tetti:"Tetti", climatizzazione:"Clm",
   elettrico:"Elt", termoidraulico:"Idr", pavimenti:"Pav", piscine:"Psc", serramenti:"Serramenti" };

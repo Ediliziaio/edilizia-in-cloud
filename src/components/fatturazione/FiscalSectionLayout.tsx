@@ -55,7 +55,7 @@ export function FiscalMetric({
     <div
       role="group"
       aria-label={label}
-      className={`relative min-w-0 rounded-lg border px-3 py-2.5 ${warning ? "border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10" : "bg-card"} ${active ? "ring-2 ring-blue-300" : ""} ${onClick ? "transition-shadow hover:shadow-sm" : ""}`}
+      className={`relative min-w-0 rounded-lg border px-3 py-2.5 bg-card ${active ? "ring-2 ring-blue-300" : ""} ${onClick ? "transition-shadow hover:shadow-sm" : ""}`}
     >
       {onClick && (
         <button
@@ -77,7 +77,7 @@ export function FiscalMetric({
         </span>
       )}
       <p className="pr-4 text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 break-words text-lg font-semibold tabular-nums text-foreground">
+      <p className={`mt-0.5 break-words text-lg font-semibold tabular-nums ${warning && !/^0\b(?!,[0-9]*[1-9])/.test(String(value)) ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]"}`}>
         {value}
       </p>
       {description && (

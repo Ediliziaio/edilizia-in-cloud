@@ -904,7 +904,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                   <p className="text-xs text-slate-600">
                     {fasiNuove.length > 0 && !(dati.data?.fasi.length) ? tr("La commessa non ha fasi: ogni capitolo ne diventa una.") : tr("Ogni capitolo va in una fase della commessa.")}{" "}
                     {tr("Le voci di un altro mestiere vanno comunque nella loro fase.")}
-                    {suggerimentiAI.isFetching && <span className="ml-2 inline-flex items-center gap-1 text-violet-700"><Loader2 className="h-3 w-3 animate-spin" aria-hidden />{tr("l'AI propone {n}", { n: incerti.length })}</span>}
+                    {suggerimentiAI.isFetching && <span className="ml-2 inline-flex items-center gap-1 text-primary"><Loader2 className="h-3 w-3 animate-spin" aria-hidden />{tr("l'AI propone {n}", { n: incerti.length })}</span>}
                     {suggerimentiAI.isError && <span className="ml-2 text-amber-800">{tr("Proposta dell'AI non disponibile: scegli tu la fase.")}</span>}
                   </p>
                   {incerti.length > 0 && permessi.canEditOrders && <Button type="button" size="sm" variant="outline" disabled={!user?.id || suggerimentiAI.isFetching}
@@ -928,7 +928,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                           </span>
                           <span className="text-[11px]">
                             {s && !sicuri.has(c) && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-violet-800" title={tr("Suggerimento dell'AI: {motivo}", { motivo: s.motivo })}>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-primary" title={tr("Suggerimento dell'AI: {motivo}", { motivo: s.motivo })}>
                                 <Sparkles className="h-3 w-3" aria-hidden />AI {Math.round(s.confidenza * 100)}%
                               </span>
                             )}
@@ -1001,12 +1001,12 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
               {passoAttivo === "materiali" && (
                 <>
                   {risultato.senzaScomposizione.length > 0 && (
-                    <section aria-label={tr("Voci da scomporre")} className="rounded-md border border-violet-200 bg-violet-50/60 text-xs text-violet-950">
+                    <section aria-label={tr("Voci da scomporre")} className="rounded-md border text-xs text-foreground">
                       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-                        <Sparkles className="h-3.5 w-3.5 text-violet-700" aria-hidden />
+                        <Sparkles className="h-3.5 w-3.5 text-orange-800 dark:text-orange-300" aria-hidden />
                         <span className="font-semibold">{tr(risultato.senzaScomposizione.length === 1 ? "{n} voce da scomporre" : "{n} voci da scomporre", { n: risultato.senzaScomposizione.length })}</span>
-                        <span className="text-violet-900/80">{tr("le regole non le riconoscono: l'AI propone, tu accendi.")}</span>
-                        <button type="button" className="text-violet-800 underline underline-offset-2" onClick={() => setVediSenza((v) => !v)}>{vediSenza ? tr("Nascondi") : tr("Quali")}</button>
+                        <span className="text-muted-foreground">{tr("le regole non le riconoscono: l'AI propone, tu accendi.")}</span>
+                        <button type="button" className="text-primary underline underline-offset-2" onClick={() => setVediSenza((v) => !v)}>{vediSenza ? tr("Nascondi") : tr("Quali")}</button>
                         <Button size="sm" className="ml-auto h-7 text-xs" disabled={proponendo} onClick={proponiAI}>
                           {proponendo ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden /> : <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden />}
                           {proponendo ? tr("L'AI sta proponendo…") : tr("Proponi con l'AI")}
@@ -1016,7 +1016,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                         {datiDaChiedere.map(d => <li key={d.voce_id}><strong>{vociComputo.find(v => v.id === d.voce_id)?.descrizione_breve.slice(0, 100) ?? d.voce_id}</strong>: {Array.isArray(d.dati_mancanti) ? d.dati_mancanti.join("; ") : tr("Completa le specifiche della voce")}</li>)}
                       </ul>}
                       {vediSenza && (
-                        <ul className="max-h-40 divide-y divide-violet-100 overflow-auto border-t border-violet-100 bg-white">
+                        <ul className="max-h-40 divide-y divide-border overflow-auto border-t border-border bg-white">
                           {risultato.senzaScomposizione.map((v) => (
                             <li key={v.id} className="flex justify-between gap-2 px-3 py-1">
                               <span className="min-w-0 truncate" title={v.descrizione_breve}>{v.codice_prezzario || v.codice_voce ? `${v.codice_prezzario || v.codice_voce} · ` : ""}{v.descrizione_breve}</span>

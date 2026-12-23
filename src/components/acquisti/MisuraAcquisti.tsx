@@ -9,6 +9,11 @@
  *
  * Se la lettura fallisce (permesso, rete) il riquadro lo dice e non inventa numeri.
  */
+import { Zap } from "lucide-react";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { OperationalHelp } from "@/components/orders/OperationalHelp";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -63,27 +68,45 @@ export function MisuraAcquisti() {
   const companyId = useAuth().effectiveCompany?.id ?? undefined;
   const [giorni, setGiorni] = useState(30);
   const { data, isLoading } = useMisuraAcquisti(companyId, giorni);
+  const telefono = useIsMobile(640);
+  const periodo = (
+    <Select value={String(giorni)} onValueChange={(v) => setGiorni(Number(v))}>
+      <SelectTrigger className="h-8 w-auto gap-1 text-xs" aria-label={t("Periodo")}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="7">{t("Ultimi 7 giorni")}</SelectItem>
+        <SelectItem value="30">{t("Ultimi 30 giorni")}</SelectItem>
+        <SelectItem value="90">{t("Ultimi 90 giorni")}</SelectItem>
+        <SelectItem value="365">{t("Ultimo anno")}</SelectItem>
+      </SelectContent>
+    </Select>
+  );
   return (
-    <section className="space-y-4" aria-labelledby="misura-acquisti">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h3 id="misura-acquisti" className="font-medium">{t("Quanto si chiude da sé")}</h3>
-          <p className="text-sm text-muted-foreground">
-            {t("Quante fatture si chiudono senza AI, quante correzioni ha dovuto fare una persona, quante chiamate AI sono state risparmiate e quanto resta da attribuire.")}
-          </p>
-        </div>
-        <Select value={String(giorni)} onValueChange={(v) => setGiorni(Number(v))}>
-          <SelectTrigger className="w-[170px]" aria-label={t("Periodo")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="7">{t("Ultimi 7 giorni")}</SelectItem>
-            <SelectItem value="30">{t("Ultimi 30 giorni")}</SelectItem>
-            <SelectItem value="90">{t("Ultimi 90 giorni")}</SelectItem>
-            <SelectItem value="365">{t("Ultimo anno")}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+    <section className="space-y-3" aria-label={t("Quanto si chiude da sé")}>
+      {telefono ? data && (
+        <KpiMobili voci={[
+          { label: t("Fatture arrivate"), valore: data.fatture.arrivate, tono: "text-[color:var(--blu)]" },
+          { label: t("Registrate"), valore: data.fatture.registrate, tono: "text-[color:var(--blu)]" },
+          { label: t("Chiuse senza AI"), valore: `${data.fatture.pct_senza_ai ?? 0}%`, tono: "text-[color:var(--blu)]" },
+          { label: t("Registrate da sole"), valore: data.fatture.da_sole, tono: "text-[color:var(--blu)]" },
+        ]} />
+      ) : (
+        <OperationalSummary compatto fascia label={t("Quanto si chiude da sé")} title={t("Riepilogo")} icon={Zap}
+          destra={<>
+            {periodo}
+            <OperationalHelp>{t("Quante fatture si chiudono senza AI, quante correzioni ha dovuto fare una persona, quante chiamate AI sono state risparmiate e quanto resta da attribuire.")}</OperationalHelp>
+          </>}>
+          {data && <>
+            <OperationalSummaryMetric label={t("Fatture arrivate")} value={data.fatture.arrivate} tone="blue" />
+            <OperationalSummaryMetric label={t("Registrate")} value={data.fatture.registrate} tone="blue" hint={data.fatture.da_registrare > 0 ? undefined : t("nessuna in attesa")} />
+            {data.fatture.da_registrare > 0 && <OperationalSummaryMetric label={t("Da registrare")} value={data.fatture.da_registrare} tone="orange" hint={formatCurrency(data.fatture.importo_da_registrare ?? 0)} />}
+            <OperationalSummaryMetric label={t("Chiuse senza AI")} value={`${data.fatture.pct_senza_ai ?? 0}%`} tone="blue" hint={`${data.fatture.chiuse_senza_ai} ${t("su")} ${data.fatture.registrate}`} />
+            <OperationalSummaryMetric label={t("Registrate da sole")} value={data.fatture.da_sole} tone="blue" hint={t("dalla registrazione automatica")} />
+          </>}
+        </OperationalSummary>
+      )}
+      {telefono && <div className="flex">{periodo}</div>}
 
       {isLoading && <p className="text-sm text-muted-foreground">{t("Carico…")}</p>}
       {!isLoading && !data && (
@@ -92,30 +115,8 @@ export function MisuraAcquisti() {
 
       {data && (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Riquadro etichetta={t("Fatture arrivate")} valore={String(data.fatture.arrivate)} />
-            <Riquadro
-              etichetta={t("Registrate")}
-              valore={String(data.fatture.registrate)}
-              sotto={data.fatture.da_registrare > 0
-                ? `${data.fatture.da_registrare} ${t("da registrare")} · ${formatCurrency(data.fatture.importo_da_registrare ?? 0)}`
-                : t("nessuna in attesa")}
-              tono={data.fatture.da_registrare > 0 ? "attenzione" : "ok"}
-            />
-            <Riquadro
-              etichetta={t("Chiuse senza AI")}
-              valore={`${data.fatture.pct_senza_ai ?? 0}%`}
-              sotto={`${data.fatture.chiuse_senza_ai} ${t("su")} ${data.fatture.registrate}`}
-            />
-            <Riquadro
-              etichetta={t("Registrate da sole")}
-              valore={String(data.fatture.da_sole)}
-              sotto={t("dalla registrazione automatica")}
-            />
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="rounded-lg border">
+          <div className="grid gap-3 lg:grid-cols-3">
+            <div className="min-w-0 rounded-xl border bg-card">
               <p className="border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground">{t("Correzioni di una persona")}</p>
               <dl className="divide-y text-sm">
                 <Voce nome={t("Collegamenti fatti dalle regole")} valore={String(data.correzioni.da_regole)} />
@@ -132,7 +133,7 @@ export function MisuraAcquisti() {
               </p>
             </div>
 
-            <div className="rounded-lg border">
+            <div className="min-w-0 rounded-xl border bg-card">
               <p className="border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground">{t("Chiamate AI")}</p>
               <dl className="divide-y text-sm">
                 <Voce nome={t("Fatte")} valore={String(data.ai.fatte)} />
@@ -150,7 +151,7 @@ export function MisuraAcquisti() {
               )}
             </div>
 
-            <div className="rounded-lg border">
+            <div className="min-w-0 rounded-xl border bg-card">
               <p className="border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground">{t("Resta da attribuire")}</p>
               <div className="px-3 py-3">
                 <p className="text-2xl font-semibold tabular-nums">{formatCurrency(data.da_attribuire.importo ?? 0)}</p>
@@ -162,14 +163,14 @@ export function MisuraAcquisti() {
             </div>
           </div>
 
-          <div className="rounded-lg border">
+          <div className="min-w-0 rounded-xl border bg-card">
             <p className="border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground">{t("Regola per regola")}</p>
             {data.regole === null ? (
               <p className="px-3 py-3 text-sm text-muted-foreground">{t("Non disponibile per il tuo ruolo.")}</p>
             ) : data.regole.length === 0 ? (
               <p className="px-3 py-3 text-sm text-muted-foreground">{t("Nessun collegamento nel periodo.")}</p>
             ) : (
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead className="text-xs text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-left font-normal">{t("Regola")}</th>
@@ -186,14 +187,14 @@ export function MisuraAcquisti() {
                       <td className={cella}>{r.da_soli}</td>
                       <td className={cella}>{r.confermati}</td>
                       <td className={cella}>{r.in_attesa}</td>
-                      <td className={`${cella} ${r.corretti > 0 ? "text-amber-700 dark:text-amber-400" : ""}`}>
+                      <td className={`${cella} ${r.corretti > 0 ? "text-orange-700 dark:text-orange-300" : ""}`}>
                         {r.corretti}
                         {r.totali ? ` (${r.pct_corretti ?? 0}%)` : ""}
                       </td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </div>
         </>
@@ -202,19 +203,8 @@ export function MisuraAcquisti() {
   );
 }
 
-function Riquadro({ etichetta, valore, sotto, tono }: { etichetta: string; valore: string; sotto?: string; tono?: "ok" | "attenzione" }) {
-  const colore = tono === "ok" ? "text-emerald-700 dark:text-emerald-400" : tono === "attenzione" ? "text-amber-700 dark:text-amber-400" : "";
-  return (
-    <div className="rounded-lg border px-3 py-2">
-      <p className="text-xs text-muted-foreground">{etichetta}</p>
-      <p className="text-xl font-semibold tabular-nums">{valore}</p>
-      {sotto && <p className={`text-xs ${colore || "text-muted-foreground"}`}>{sotto}</p>}
-    </div>
-  );
-}
-
 function Voce({ nome, valore, tono }: { nome: string; valore: string; tono?: "ok" | "attenzione" }) {
-  const colore = tono === "ok" ? "text-emerald-700 dark:text-emerald-400" : tono === "attenzione" ? "text-amber-700 dark:text-amber-400" : "";
+  const colore = tono === "ok" ? "text-emerald-700 dark:text-emerald-400" : tono === "attenzione" ? "text-orange-700 dark:text-orange-300" : "";
   return (
     <div className="flex items-baseline justify-between gap-2 px-3 py-2">
       <dt>{nome}</dt>

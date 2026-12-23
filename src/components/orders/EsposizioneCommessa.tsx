@@ -21,7 +21,8 @@ import {
 } from "recharts";
 import { Banknote, CalendarClock, ChevronDown, ChevronRight, HandCoins, TrendingDown } from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { TestataSezione } from "./SezioneCommessa";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavyStatCard } from "@/components/costi/KpiCard";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
@@ -111,7 +112,7 @@ export function CassaVerdettoBand({
     if (unpaid.length === 0) return null;
     const next = [...unpaid].sort((a, b) => (a.expected_date ?? "9999").localeCompare(b.expected_date ?? "9999"))[0];
     if (!next?.expected_date) return null;
-    return { date: next.expected_date, scaduta: next.expected_date < new Date().toISOString().slice(0, 10) };
+    return { date: next.expected_date, scaduta: next.expected_date < new Date().toLocaleDateString("en-CA") };
   }, [installments]);
 
   const saldo = esposizione.saldoOggi;
@@ -240,13 +241,12 @@ export function EsposizioneCommessa({
   if (isLoading) {
     return <Skeleton className="h-40 w-full rounded-xl" />;
   }
-  if (isError) return <p role="alert" className="rounded-xl border p-4 text-sm text-amber-700">{t("Non riesco a leggere i movimenti di cassa della commessa.")}</p>;
+  if (isError) return <p role="alert" className="rounded-2xl border bg-card p-4 text-sm text-orange-800 dark:text-orange-300">{t("Non riesco a leggere i movimenti di cassa della commessa.")}</p>;
   // Senza movimenti il riquadro resta e dice perché è vuoto: sparendo sembrava tolto dalla pagina.
   if (!esposizione.hasMovimenti) return (
-    <Card id={anchorId} className="scroll-mt-24">
-      <CardHeader className="space-y-1 max-sm:p-3">
-        <CardTitle className="flex items-center gap-2 text-base"><HandCoins className="h-4 w-4 text-muted-foreground" />{t("Chi finanzia il cantiere")}</CardTitle>
-        <p className="text-sm text-muted-foreground">{t("Nessun incasso o pagamento con la data su questa commessa. Appena ne registri uno, qui vedi chi sta anticipando i soldi.")}</p>
+    <Card id={anchorId} className="scroll-mt-24 rounded-2xl shadow-none">
+      <CardHeader className="p-3 sm:px-4">
+        <TestataSezione livello="h3" icona={<HandCoins />} titolo={t("Chi finanzia il cantiere")} sotto={t("Nessun incasso o pagamento con la data su questa commessa. Appena ne registri uno, qui vedi chi sta anticipando i soldi.")} />
       </CardHeader>
     </Card>
   );
@@ -257,21 +257,17 @@ export function EsposizioneCommessa({
   const cassa = cassaLiberaCommessa({ saldoOggi, daPagare, costoPrevisto: previsto.isError || previsto.isLoading || previsto.lavorazioniSenzaPrevisto || previsto.senzaFaseIncompleto ? null : previsto.costo, avanzamentoPct });
 
   return (
-    <Card id={anchorId} className={`scroll-mt-24 ${clienteFinanzia ? "" : "border-red-300 dark:border-red-500/50"}`}>
+    <Card id={anchorId} className={`scroll-mt-24 rounded-2xl shadow-none ${clienteFinanzia ? "" : "border-red-300 dark:border-red-500/50"}`}>
       {/* In testa il verdetto, grande (01/11/2026): chi sta mettendo i soldi in questo cantiere, e quanti. */}
-      <CardHeader className="space-y-2 pb-3 max-sm:p-3 max-sm:pb-2">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <HandCoins className={`h-4 w-4 ${clienteFinanzia ? "text-emerald-500" : "text-red-500"}`} />
-            {t("Chi finanzia il cantiere") + " · " + t("Movimenti con data")}
-          </CardTitle>
+      <CardHeader className="space-y-2 p-3 sm:px-4">
+        <TestataSezione livello="h3" icona={<HandCoins />} titolo={t("Chi finanzia il cantiere") + " · " + t("Movimenti con data")} azioni={(
           <div className="text-right">
-            <p className={`text-2xl font-bold tabular-nums leading-none ${clienteFinanzia ? "text-emerald-700" : "text-red-700"}`}>
+            <p className={`text-lg font-bold tabular-nums leading-none ${clienteFinanzia ? "text-primary" : "text-red-700 dark:text-red-400"}`}>
               {clienteFinanzia ? "+" : "−"}{formatCurrency(Math.abs(saldoOggi))}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">{clienteFinanzia ? t("in cassa grazie al cliente") : t("anticipati da te")}</p>
           </div>
-        </div>
+        )} />
         <p className={`rounded-lg px-3 py-2 text-sm ${clienteFinanzia ? "bg-emerald-50 text-emerald-900" : "bg-red-50 text-red-900"}`}>
           {clienteFinanzia ? (
             <>{t("Fin qui il cantiere lo")} <strong>{t("finanzia il cliente")}</strong>{t(": entrati {entrati}, usciti {usciti}.", { entrati: formatCurrency(incassato), usciti: formatCurrency(uscite) })}</>
@@ -281,7 +277,7 @@ export function EsposizioneCommessa({
         </p>
       </CardHeader>
       {/* Mobile: verdetto e quattro numeri; il grafico al computer. */}
-      <CardContent className="space-y-3 max-sm:p-3 max-sm:pt-0">
+      <CardContent className="space-y-3 p-3 pt-0 sm:px-4 sm:pb-4">
         {/* Grafico mensile — solo se c'è una storia da raccontare (≥2 mesi) */}
         {serieMensile.length >= 2 && (
           <div className="max-sm:hidden">

@@ -378,6 +378,7 @@ export default function FacebookFormsPage() {
         open={wizardOpen}
         onOpenChange={setWizardOpen}
         integration={integration || null}
+        initialStep="forms"
         onComplete={handleWizardComplete}
       />
     </div>

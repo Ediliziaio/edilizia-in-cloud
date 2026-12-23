@@ -10,7 +10,8 @@
  *   · ogni «Prenota» porta al calendario in fondo alla pagina, e il calendario
  *     è quello della demo di Edilizia in Cloud;
  *   · una prenotazione confermata nel calendario è la conversione della pagina
- *     (Pixel «Lead» + evento GA4);
+ *     (Pixel «Lead» dalla pagina; Google la conta dal caricatore unico, una volta
+ *     sola e col consenso: public/analytics-loader.js);
  *   · su telefono la barra «Prenota» c'è solo quando nessun altro pulsante è a
  *     portata: non accanto a quelli dell'hero, non sopra il calendario; e il
  *     pulsante WhatsApp sale e scende con lei.
@@ -27,12 +28,14 @@ vi.mock("@/lib/meta/fbcTracker", () => ({
 // Le sezioni della home hanno le loro animazioni e i loro dati: qui bastano
 // dei segnaposto, la pagina si prova per quello che aggiunge.
 vi.mock("@/components/landing/LandingNavbar", () => ({ default: () => <nav /> }));
+vi.mock("@/components/landing/HeroRete", () => ({ default: () => <div /> }));
 vi.mock("@/components/landing/PlatformMockup", () => ({ default: () => <div /> }));
 vi.mock("@/components/landing/StatsSection", () => ({ default: () => <section /> }));
 vi.mock("@/components/landing/PainPointsSection", () => ({ default: () => <section /> }));
 vi.mock("@/components/landing/SolutionSection", () => ({ default: () => <section id="come-funziona" /> }));
 vi.mock("@/components/landing/ModulesSection", () => ({ default: () => <section /> }));
 vi.mock("@/components/landing/TestimonialsSection", () => ({ default: () => <section /> }));
+vi.mock("@/components/landing/CompanyLogoMarquee", () => ({ default: () => <section /> }));
 vi.mock("@/components/landing/LandingFooter", () => ({ default: () => <footer /> }));
 
 import Offerta2MesiGratis from "@/pages/Offerta2MesiGratis";
@@ -187,11 +190,8 @@ describe("la pagina", () => {
       content_name: "offerta_2_mesi_gratis",
       content_category: "prenotazione_demo",
     });
-    expect(gtag).toHaveBeenCalledWith("event", "prenotazione_demo", {
-      pagina: "offerta-2-mesi-gratis",
-      giorno: "2026-09-22",
-      ora: "09:30",
-    });
+    // A Google la manda solo il caricatore: se la mandasse anche la pagina conterebbe doppio, e senza consenso.
+    expect(gtag).not.toHaveBeenCalled();
   });
 
   it("su telefono la barra «Prenota» c'è solo tra i pulsanti dell'hero e il calendario", async () => {

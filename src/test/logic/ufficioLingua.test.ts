@@ -146,6 +146,10 @@ it("voce del conto economico del cantiere per conto di costo: tutte le frasi son
   }
 });
 
+it("conferma della prima nota paghe: l'avviso del mese fuori dal giornale è tradotto", () => {
+  expect(frasiSenzaTraduzione(["src/components/personale/AvvisoMeseEscluso.tsx"])).toEqual([]);
+});
+
 it("prima nota paghe a cinque passi: tutte le frasi, anche quelle passate per variabile, sono tradotte", async () => {
   expect(frasiSenzaTraduzione([
     "src/components/personale/PrimaNotaMese.tsx",
@@ -197,7 +201,7 @@ it("testata dello Scadenzario: mesi, numeri, periodo e cose da sistemare sono tr
 });
 
 it("numeri del giorno e del rendiconto: il motivo di un numero che non si legge è tradotto", () => {
-  expect(frasiSenzaTraduzione(["src/components/orders/CampoNumeroIT.tsx"])).toEqual([]);
+  expect(frasiSenzaTraduzione(["src/components/ui/campo-numero-it.tsx"])).toEqual([]);
 });
 
 /** I file dell'ufficio già tradotti, blocco per blocco. */
@@ -667,7 +671,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   "Altro — R10": [
     "src/components/integrations/steps/ActivationStep.tsx",
     "src/components/integrations/steps/AdAccountSelectionStep.tsx",
-    "src/components/integrations/steps/ConnectionConfirmStep.tsx",
     "src/components/integrations/steps/FieldMappingStep.tsx",
     "src/components/integrations/steps/FormListStep.tsx",
     "src/components/integrations/steps/OAuthStep.tsx",
@@ -1145,6 +1148,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/attivita/DashboardAgenda.tsx",
     "src/components/tasks/CollegaAttivitaPicker.tsx",
     "src/components/tasks/TaskAssignmentFields.tsx",
+    "src/components/orders/AttivitaCommessa.tsx",
     "src/components/tasks/TaskOrderLink.tsx",
     "src/components/documentiAzienda/ScadenzeDittaBox.tsx",
     "src/components/email-ai/DocumentiDaConfermareBox.tsx",
@@ -1883,6 +1887,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/quotes/QuoteMisureRiga.tsx",
     "src/components/quotes/QuotePdfLivePreview.tsx",
     "src/components/quotes/QuoteWizardAiDialog.tsx",
+    "src/components/quotes/RiepilogoModificheSilvio.tsx",
+    "src/components/quotes/dev/campiVoce.tsx",
     "src/components/quotes/StimaCostiPanel.tsx",
     "src/components/quotes/StimaRapidaPanel.tsx",
     "src/components/quotes/StimaTempistichePanel.tsx",
@@ -1904,6 +1910,10 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/quotes/dev/QuoteDemoMemoryPanel.tsx",
     "src/components/quotes/dev/QuoteFormulaSuggestions.tsx",
     "src/components/quotes/dev/QuoteLineEditor.tsx",
+    "src/components/quotes/dev/QuoteMissingDataPanel.tsx",
+    "src/components/quotes/dev/QuoteFileInviati.tsx",
+    "src/components/quotes/dev/QuotePrezziTavoleCard.tsx",
+    "src/components/quotes/dev/QuoteTavoleCard.tsx",
     "src/components/quotes/dev/QuoteLocalPdfButton.tsx",
     "src/components/quotes/dev/QuoteModulePdfPreview.tsx",
     "src/components/quotes/dev/QuotePlanningChat.tsx",
@@ -2448,12 +2458,15 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/personale/tabs/TabSelezioni.tsx",
     "src/pages/azienda/personale/tabs/TabTimbrature.tsx",
     "src/pages/azienda/personale/tabs/TabUffici.tsx",
+    "src/pages/azienda/personale/tabs/TogliF24.tsx",
   ],
   "Impostazioni — 1": [
     "src/components/settings/AccessGovernancePanel.tsx",
     "src/components/settings/ModelliDelMarchio.tsx",
     "src/components/settings/AccountantAccessTab.tsx",
     "src/components/settings/AccountantChangeRequestsQueue.tsx",
+    "src/components/settings/StudioCheTiSegue.tsx",
+    "src/components/settings/RichiesteDegliStudi.tsx",
     "src/components/settings/AcquistiMaterialiConfig.tsx",
     "src/components/settings/CampoNumero.tsx",
     "src/components/settings/AnteprimaModelloFasi.tsx",
@@ -3136,6 +3149,34 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/termoidraulico/TermoidraulicoWizard/StepImmobile.tsx",
     "src/pages/azienda/termoidraulico/TermoidraulicoWizard/StepMedia.tsx",
     "src/pages/azienda/termoidraulico/TermoidraulicoWizard/StepPdf.tsx",
+  ],
+  "Cruscotti": [
+    "src/components/cruscotto/callcenter/AppuntamentiInArrivo.tsx",
+    "src/components/cruscotto/callcenter/CodaChiamate.tsx",
+    "src/components/cruscotto/economico/AndamentoAnno.tsx",
+    "src/components/cruscotto/economico/SoldiInArrivo.tsx",
+    "src/components/cruscotto/economico/altriNumeri.tsx",
+    "src/components/cruscotto/marketing/AndamentoMarketing.tsx",
+    "src/components/cruscotto/marketing/CommercialiMarketing.tsx",
+    "src/components/cruscotto/marketing/FontiLead.tsx",
+    "src/components/dashboard/AggiungiRiquadro.tsx",
+    "src/components/dashboard/AreeInUso.tsx",
+    "src/components/dashboard/Blocchi.tsx",
+    "src/components/dashboard/BloccoMetrica.tsx",
+    "src/components/dashboard/CorniceCruscotti.tsx",
+    "src/components/dashboard/FiltroMenu.tsx",
+    "src/components/dashboard/Modifica.tsx",
+    "src/components/dashboard/NuovaDashboard.tsx",
+    "src/components/dashboard/PezziCruscotti.tsx",
+    "src/components/dashboard/SceltaPeriodo.tsx",
+    "src/components/dashboard/SenzaAzienda.tsx",
+    "src/components/dashboard/TabellaPersone.tsx",
+    "src/components/regia/CommesseDaSeguire.tsx",
+    "src/components/regia/ProgrammaOperativo.tsx",
+    "src/lib/cruscotto/attenzioniEconomiche.ts",
+    "src/lib/cruscotto/marketing.ts",
+    "src/lib/regia/daFareAdesso.ts",
+    "src/pages/azienda/DashboardCreata.tsx",
   ],
 };
 

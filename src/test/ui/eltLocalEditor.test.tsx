@@ -41,7 +41,8 @@ describe("Elettrico: modelli originali locali", () => {
     expect(onDirty).toHaveBeenLastCalledWith(false);
     expect(screen.getByText("Nuovo modulo · non ancora salvato")).toBeInTheDocument();
     expect(button).toBeEnabled();
-    const hero = screen.getByDisplayValue(/La casa risponde\./);
+    const hero = screen.getByRole("textbox", { name: "Titolo copertina" });
+    expect(hero).toHaveValue(template("domotica").cover_title);
     changeFormControl(hero, { target: { value: "Titolo modificato" } });
     expect(onDirty).toHaveBeenLastCalledWith(true);
     changeFormControl(hero, { target: { value: template("domotica").cover_title } });

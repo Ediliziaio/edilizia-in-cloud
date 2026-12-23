@@ -41,9 +41,9 @@ export function ProponiModulo() {
   };
 
   return (
-    <aside aria-label={t("Modulo di cantiere")} className="flex flex-wrap items-start gap-3 rounded-lg border border-amber-300 bg-amber-50/70 p-3 dark:border-amber-500/40 dark:bg-amber-500/5">
-      <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
-      <div className="min-w-48 flex-1 space-y-1">
+    <aside aria-label={t("Modulo di cantiere")} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2">
+      <Lightbulb className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      <div className="min-w-48 flex-1">
         <p className="text-sm font-medium">
           {t("Le tue squadre registrano i lavori: vuoi chiedere anche i dati del tuo mestiere?")}
         </p>
@@ -54,7 +54,7 @@ export function ProponiModulo() {
         </p>
       </div>
       <div className="flex items-center gap-1.5">
-        <Button asChild size="sm" className="h-8">
+        <Button asChild size="sm" variant="outline" className="h-8 text-xs">
           <Link to={`${PAGINA}?modello=${encodeURIComponent(primo.codice)}#campi-propri`}>
             {t("Guarda il modello {nome}", { nome: primo.nome })}
           </Link>

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import {
   AREE_STANDARD,
@@ -500,13 +501,9 @@ export function GestioneLegami(p: EditorProps) {
                     </option>
                   ))}
                 </UniformSelect>
-                <Input
-                  className="w-20"
-                  aria-label="Quantità posa"
-                  value={q}
-                  inputMode="decimal"
-                  onChange={(e) => quantita(e.target.value)}
-                />
+                <div className="w-24">
+                  <CampoNumeroIT aria-label="Quantità posa" testo={q} onTesto={quantita} />
+                </div>
               </>
             )}
             <Button

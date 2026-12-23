@@ -17,6 +17,9 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { numeroScritto } from "@/lib/parseDecimalIT";
 import { cn } from "@/lib/utils";
 
+/** Il riquadro di un importo col suo «€»: se il numero non si legge il motivo va a capo dentro, e il bordo diventa rosso. */
+export const CON_MOTIVO_SOTTO = "flex flex-wrap items-center has-[[aria-invalid=true]]:border-destructive [&>.campo-numero-motivo]:order-last [&>.campo-numero-motivo]:mb-1 [&>.campo-numero-motivo]:mt-0 [&>.campo-numero-motivo]:basis-full";
+
 interface Props extends Omit<ComponentProps<typeof Input>, "type" | "inputMode" | "value" | "onChange"> {
   testo: string;
   onTesto: (testo: string) => void;

@@ -6,9 +6,11 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface PageSelectionStepProps {
   hook: any;
+  /** Le pagine non scelte vengono tolte alla chiusura: per riaverle si rifà il login. */
+  onAltre?: () => void;
 }
 
-export function PageSelectionStep({ hook }: PageSelectionStepProps) {
+export function PageSelectionStep({ hook, onAltre }: PageSelectionStepProps) {
   const t = useT();
   const { pages, togglePageSelection, isLoadingPages } = hook;
   const [query, setQuery] = useState("");
@@ -24,7 +26,8 @@ export function PageSelectionStep({ hook }: PageSelectionStepProps) {
     );
   }, [pages, query]);
 
-  if (isLoadingPages) {
+  // Solo al primo caricamento: dopo ogni spunta l'elenco si aggiorna senza sparire.
+  if (isLoadingPages && !pages?.length) {
     return (
       <div className="text-center py-8 text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2" />
@@ -70,7 +73,7 @@ export function PageSelectionStep({ hook }: PageSelectionStepProps) {
         </div>
       )}
 
-      <div className="border rounded-lg divide-y max-h-[340px] overflow-y-auto">
+      <div className="border rounded-lg divide-y">
         {filtered.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-6">{t("Nessuna pagina corrisponde a “{query}”.", { query: String(query ?? "") })}</p>
         ) : (
@@ -105,6 +108,12 @@ export function PageSelectionStep({ hook }: PageSelectionStepProps) {
         {t("{n} di {totale} pagine selezionate", { n: selectedCount, totale: pages.length })}
         {query && <> · {t("{n} risultati", { n: filtered.length })}</>}
       </p>
+      {onAltre && (
+        <p className="text-xs text-muted-foreground">
+          {t("Non trovi una pagina?")}{" "}
+          <button type="button" onClick={onAltre} className="font-medium text-blue-700 underline underline-offset-2">{t("Riprendile da Facebook")}</button>
+        </p>
+      )}
     </div>
   );
 }

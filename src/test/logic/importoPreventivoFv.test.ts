@@ -38,6 +38,13 @@ describe("Importo in elenco e scheda", () => {
     ).toBe(12200);
   });
 
+  it("sul prezzo scritto a mano si toglie lo sconto applicato dal calcolo; uno sconto mai applicato (preventivi di prima) non conta", () => {
+    const p = { prezzo_vendita_iva_inclusa: 11000, prezzo_vendita_manuale: 10000, iva_aliquota: 0.1, sconto_valore: 5 };
+    expect(importoPreventivoFv({ ...p, sconto_eur_applicato: 500 })).toBe(10450);
+    expect(importoPreventivoFv({ ...p, sconto_eur_applicato: 0 })).toBe(11000);
+    expect(importoPreventivoFv({ ...p, sconto_valore: null, sconto_eur_applicato: 500 })).toBe(11000);
+  });
+
   it("un kit ricalcolato usa il totale del calcolo (che conosce lo sconto)", () => {
     expect(
       importoPreventivoFv({ prezzo_vendita_iva_inclusa: 9900, kit_bundle_id: "k", kit_prezzo: 10000, iva_aliquota: 0.1 }),

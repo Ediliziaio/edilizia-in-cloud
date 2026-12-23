@@ -190,10 +190,10 @@ export default function AccountantSettings() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Status</Label>
+                <Label>Stato</Label>
                 <div className="flex h-10 items-center">
                   <Badge variant={firm.status === "active" ? "default" : "outline"}>
-                    {firm.status}
+                    {({ active: "Attivo", suspended: "Sospeso", pending: "In attesa" } as Record<string, string>)[firm.status] ?? firm.status}
                   </Badge>
                 </div>
               </div>

@@ -3,12 +3,12 @@
  *
  * Mostra le 4 metriche che contano davvero per chi fa email marketing:
  * Inviate, Tasso di consegna, Tasso di apertura, Tasso di clic — ognuna con
- * il valore percentuale grande, il conteggio assoluto sotto e un badge
+ * il valore percentuale grande, il conteggio assoluto al passaggio del mouse e un badge
  * benchmark (ottimo/buono/da migliorare) basato su medie di settore.
  */
-import { Card, CardContent } from "@/components/ui/card";
+import { ContenutoNumero } from "@/components/ui/riquadro-numero";
 import { Badge } from "@/components/ui/badge";
-import { Send, MailCheck, MailOpen, MousePointerClick } from "lucide-react";
+import { Send, MailCheck, MailOpen, MousePointerClick, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -48,62 +48,35 @@ export function EmailKpiHero({ stats }: Props) {
   const openPct = pct(opened, delivered);
   const clickPct = pct(clicked, delivered);
 
-  const cards = [
+  const riquadri: { icona: LucideIcon; label: string; big: string; sub: string; tier: Tier; arancio?: boolean }[] = [
+    { icona: Send, label: t("Email inviate"), big: sent.toLocaleString(intlCampo()), sub: t("totale nel periodo"), tier: "none" },
     {
-      icon: <Send className="h-4 w-4" />,
-      label: t("Email inviate"),
-      big: sent.toLocaleString(intlCampo()),
-      sub: t("totale nel periodo"),
-      tier: "none" as Tier,
-      accent: "text-slate-700",
+      icona: MailCheck, arancio: true, label: t("Tasso di consegna"), big: `${deliveryPct.toFixed(1)}%`,
+      sub: t("{delivered} consegnate", { delivered: delivered.toLocaleString(intlCampo()) }), tier: tierFor("delivery", deliveryPct, sent),
     },
     {
-      icon: <MailCheck className="h-4 w-4" />,
-      label: t("Tasso di consegna"),
-      big: `${deliveryPct.toFixed(1)}%`,
-      sub: t("{delivered} consegnate", { delivered: delivered.toLocaleString(intlCampo()) }),
-      tier: tierFor("delivery", deliveryPct, sent),
-      accent: "text-sky-600",
+      icona: MailOpen, label: t("Tasso di apertura"), big: `${openPct.toFixed(1)}%`,
+      sub: t("{opened} aperture", { opened: opened.toLocaleString(intlCampo()) }), tier: tierFor("open", openPct, delivered),
     },
     {
-      icon: <MailOpen className="h-4 w-4" />,
-      label: t("Tasso di apertura"),
-      big: `${openPct.toFixed(1)}%`,
-      sub: t("{opened} aperture", { opened: opened.toLocaleString(intlCampo()) }),
-      tier: tierFor("open", openPct, delivered),
-      accent: "text-emerald-600",
-    },
-    {
-      icon: <MousePointerClick className="h-4 w-4" />,
-      label: t("Tasso di clic"),
-      big: `${clickPct.toFixed(1)}%`,
-      sub: t("{clicked} click", { clicked: clicked.toLocaleString(intlCampo()) }),
-      tier: tierFor("click", clickPct, delivered),
-      accent: "text-violet-600",
+      icona: MousePointerClick, arancio: true, label: t("Tasso di clic"), big: `${clickPct.toFixed(1)}%`,
+      sub: t("{clicked} click", { clicked: clicked.toLocaleString(intlCampo()) }), tier: tierFor("click", clickPct, delivered),
     },
   ];
 
   return (
-    // Telefono: nome e cifra, senza icona, giudizio né conteggio sotto.
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 max-md:gap-2">
-      {cards.map((c) => (
-        <Card key={c.label} className="overflow-hidden">
-          <CardContent className="p-4 max-md:px-2.5 max-md:py-2">
-            <div className="flex items-center justify-between">
-              <span className={cn("flex items-center gap-1.5 text-xs font-medium text-muted-foreground max-md:truncate max-md:text-[11px]", c.accent)}>
-                <span className="contents max-md:hidden">{c.icon}</span>
-                {c.label}
-              </span>
-              {c.tier !== "none" && (
-                <Badge variant="outline" className={cn("text-[10px] max-md:hidden", TIER_BADGE[c.tier].className)}>
-                  {t(TIER_BADGE[c.tier].label)}
-                </Badge>
-              )}
-            </div>
-            <p className="mt-1 text-3xl font-bold tabular-nums text-foreground max-md:mt-0 max-md:text-base">{c.big}</p>
-            <p className="text-xs text-muted-foreground max-md:hidden">{c.sub}</p>
-          </CardContent>
-        </Card>
+    // Gli stessi riquadri di Centralino e Agenti AI. Il giudizio sta a destra della cifra; sul
+    // telefono restano nome e cifra. Il conteggio è nel titolo: in riga non ci stava.
+    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      {riquadri.map((r) => (
+        <div key={r.label} title={r.sub} className="eic-numero" data-colore={r.arancio ? "arancio" : undefined}>
+          <ContenutoNumero icon={r.icona} valore={r.big} etichetta={r.label} />
+          {r.tier !== "none" && (
+            <Badge variant="outline" className={cn("ml-auto shrink-0 self-start text-[10px] max-md:hidden", TIER_BADGE[r.tier].className)}>
+              {t(TIER_BADGE[r.tier].label)}
+            </Badge>
+          )}
+        </div>
       ))}
     </div>
   );

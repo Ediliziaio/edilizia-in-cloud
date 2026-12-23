@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./pacchetti-generati.mjs";
 await build({
   stdin: { contents: `
     export { normalizzaRegistroVendite } from "./src/lib/fatturazione/normalizzaRegistroVendite";

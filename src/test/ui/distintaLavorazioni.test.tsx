@@ -24,7 +24,7 @@ const mostra = (extra: Partial<React.ComponentProps<typeof DistintaLavorazioni>>
     chiDi={chiDi} squadre={[{ id: "s1", nome: "Squadra A" }]} persone={[{ id: "p1", nome: "Mario" }]} ditte={[]} puoSquadre assegnaInCorso={false}
     vedeVenduto vedeCosti vedeMargini puoModificare oggi="2026-11-04" {...azioni} {...extra} />,
 );
-const riepilogo = () => screen.getByText("Avanzamento").closest("dl")!;
+const riepilogo = () => screen.getByText("Avanzamento", { selector: "dt" }).closest("dl")!;
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("Tabella delle lavorazioni", () => {

@@ -632,6 +632,8 @@ async function processLeadEvent(adminClient: any, event: any): Promise<{ contact
   // che nessuno ha autorizzato. Un lead senza consenso resta lavorabile a mano,
   // solo il richiamo vocale automatico lo salta.
   const consensoMeta: boolean | null = (() => {
+    // Un lead di prova non autorizza nessuno a telefonare: dietro non c'è una persona.
+    if (payload.is_test) return null;
     const chiaviConsenso = ["consens", "privacy", "marketing", "accett", "autorizz", "ricontatt", "trattamento", "gdpr"];
     for (const [chiave, valore] of Object.entries(fieldData)) {
       const k = chiave.toLowerCase();
@@ -653,12 +655,14 @@ async function processLeadEvent(adminClient: any, event: any): Promise<{ contact
   const dedupePolicy = rules.dedupe_policy || "email_or_phone";
   const updatePolicy = rules.update_policy || "upsert";
 
+  // Mai un contatto nel cestino: il lead lo aggiornerebbe restando invisibile a tutti.
   let existingContact = null;
   if (dedupePolicy === "email" && email) {
     const { data } = await adminClient
       .from("marketing_contacts")
       .select("id")
       .eq("company_id", company_id)
+      .is("deleted_at", null)
       .eq("email", email)
       .limit(1);
     existingContact = data?.[0] || null;
@@ -667,6 +671,7 @@ async function processLeadEvent(adminClient: any, event: any): Promise<{ contact
       .from("marketing_contacts")
       .select("id")
       .eq("company_id", company_id)
+      .is("deleted_at", null)
       .eq("phone", phone)
       .limit(1);
     existingContact = data?.[0] || null;
@@ -676,6 +681,7 @@ async function processLeadEvent(adminClient: any, event: any): Promise<{ contact
         .from("marketing_contacts")
         .select("id")
         .eq("company_id", company_id)
+        .is("deleted_at", null)
         .eq("email", email)
         .limit(1);
       existingContact = data?.[0] || null;
@@ -685,6 +691,7 @@ async function processLeadEvent(adminClient: any, event: any): Promise<{ contact
         .from("marketing_contacts")
         .select("id")
         .eq("company_id", company_id)
+        .is("deleted_at", null)
         .eq("phone", phone)
         .limit(1);
       existingContact = data?.[0] || null;
@@ -876,6 +883,8 @@ async function processLeadEvent(adminClient: any, event: any): Promise<{ contact
     rientro = { azione: "normale", giorniDallaChiusura: null, motivo: "errore" };
   }
 
+  let opportunitaId: string | null = null;
+  let opportunitaErrore: string | null = null;
   if (rientro.azione !== "blocca" && pipelineSettings.pipeline_id && pipelineSettings.stage_id) {
     const { data: existingOpp } = await adminClient
       .from("marketing_opportunities")
@@ -886,7 +895,7 @@ async function processLeadEvent(adminClient: any, event: any): Promise<{ contact
       .limit(1);
 
     if (!existingOpp || existingOpp.length === 0) {
-      await adminClient.from("marketing_opportunities").insert({
+      const { data: nuovaOpp, error: oppErr } = await adminClient.from("marketing_opportunities").insert({
         company_id,
         contact_id: contactId,
         pipeline_id: pipelineSettings.pipeline_id,
@@ -902,7 +911,15 @@ async function processLeadEvent(adminClient: any, event: any): Promise<{ contact
         meta_adset_id: lead.adset_id || null,
         meta_ad_id: lead.ad_id || null,
         meta_lead_id: lead.id || leadgenId,
-      });
+      }).select("id").maybeSingle();
+      // Il contatto c'è già: non si ferma il lead, ma l'opportunità mancata resta scritta.
+      opportunitaId = nuovaOpp?.id ?? null;
+      if (oppErr) {
+        opportunitaErrore = oppErr.message;
+        console.error(`[meta-process-leads] opportunità non creata per il contatto ${contactId}:`, oppErr.message);
+      }
+    } else {
+      opportunitaId = existingOpp[0].id;
     }
   }
 
@@ -925,6 +942,8 @@ async function processLeadEvent(adminClient: any, event: any): Promise<{ contact
       rientro: rientro.azione === "normale" ? null : { azione: rientro.azione, motivo: rientro.motivo },
       speed_to_lead_seconds: speedToLeadSeconds,
       is_test: payload.is_test || false,
+      opportunity_id: opportunitaId,
+      opportunity_error: opportunitaErrore,
     },
   });
 

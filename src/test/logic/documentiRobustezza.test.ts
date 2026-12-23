@@ -171,7 +171,7 @@ describe("preventivo generico: l'impaginato classico parla la lingua del documen
 
   it("intestazione: occhiello, titolo con il corsivo", () => {
     expect(doc).toContain(">LA TUA PROPOSTA</Text>");
-    expect(doc).toContain('<TitoloAccento tema={tema} testo={dati.clienteNome ? `Per *${dati.clienteNome}*,` : "Gentile *cliente*,"}');
+    expect(doc).toContain('<TitoloAccento tema={tema} testo={dati.clienteNome ? `Per *${dati.clienteNome}*` : "Il tuo *preventivo*"}');
   });
 
   it("il totale è la fascia a tutta larghezza nel secondo colore (o in quello del marchio se non c'è), staccata dall'ultima riga", () => {

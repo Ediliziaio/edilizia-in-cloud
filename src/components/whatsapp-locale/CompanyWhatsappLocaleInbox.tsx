@@ -269,7 +269,7 @@ export default function CompanyWhatsappLocaleInbox(
     }
   };
   return (
-    <section aria-label="Conversazioni WhatsApp Locale" className="overflow-hidden rounded-2xl border bg-background shadow-sm">
+    <section aria-label="Conversazioni WhatsApp QR Code" className="overflow-hidden rounded-xl border bg-card">
       <div className="flex h-[calc(100dvh-15rem)] min-h-[360px]">
         <aside className={`${chat ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r md:w-80 lg:w-[340px]`}>
           <div className="space-y-3 border-b p-3">
@@ -300,7 +300,7 @@ export default function CompanyWhatsappLocaleInbox(
                 <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">{contact(c)?.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase()||<MessageCircle className="h-5 w-5" />}</span>
                 <span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-medium">{!!pinned[c] && "★ "}{contact(c)||phoneLabel(c.split("|")[1])}</span><time className="shrink-0 text-[10px] text-muted-foreground">{latest && (day(latest.created_at)===day(new Date().toISOString())?clock(latest.created_at):new Date(latest.created_at).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit" }))}</time></span>
                   <span className="mt-1 block truncate text-xs text-muted-foreground">{latest?.direction === "inbound" ? "Ricevuto" : "In uscita"}: {latest?.body || "Allegato"}</span>
-                  <span className="mt-1 block truncate text-[10px] text-muted-foreground">Locale · {session?.phone ? `+${session.phone}` : "Numero da verificare"}</span>
+                  <span className="mt-1 block truncate text-[10px] text-muted-foreground">QR Code · {session?.phone ? `+${session.phone}` : "Numero da verificare"}</span>
                 </span>
               </button>;
             })}
@@ -312,7 +312,7 @@ export default function CompanyWhatsappLocaleInbox(
           {!chat ? <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center"><span className="rounded-full bg-emerald-50 p-5 text-emerald-600"><MessageCircle className="h-10 w-10" /></span><h3 className="font-semibold">Le conversazioni del tuo numero aziendale</h3><p className="max-w-sm text-sm text-muted-foreground">Seleziona una chat per leggere i messaggi, consultare gli allegati e rispondere.</p><p className="max-w-sm text-xs text-muted-foreground">Puoi iniziare una conversazione dal pulsante Contatta di clienti, commesse e opportunità.</p></div> : <>
             <header className="flex flex-wrap items-center gap-2 border-b p-3">
               <Button className="md:hidden" variant="ghost" size="icon" aria-label="Torna alle conversazioni" onClick={() => { choose(""); }}><ArrowLeft className="h-4 w-4" /></Button>
-              <div className="min-w-[120px] flex-1"><h3 className="truncate font-semibold">{contact(chat)||phoneLabel(chatId)}</h3><p className="sr-only">Canale: WhatsApp Locale</p><p className="text-xs text-muted-foreground">Numero aziendale: {state.data?.sessions.find(s => s.id === sessionId)?.phone ? `+${state.data.sessions.find(s => s.id === sessionId)!.phone}` : "Identità da verificare"}</p></div>
+              <div className="min-w-[120px] flex-1"><h3 className="truncate font-semibold">{contact(chat)||phoneLabel(chatId)}</h3><p className="sr-only">Canale: WhatsApp QR Code</p><p className="text-xs text-muted-foreground">Numero aziendale: {state.data?.sessions.find(s => s.id === sessionId)?.phone ? `+${state.data.sessions.find(s => s.id === sessionId)!.phone}` : "Identità da verificare"}</p></div>
               <span className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${connected?"max-sm:sr-only":""} ${connected ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}><Smartphone className="h-3 w-3" />{connected ? "Connesso" : "Da ricollegare"}</span>
               {shared?.paused && <span className="order-last w-full text-center text-xs text-amber-700 sm:order-none sm:w-auto">Silvio in pausa</span>}
               <Button size="sm" variant="outline" aria-expanded={details} onClick={()=>{setDetails(!details);if(details){stopSearch();setFind("")}}}>Dettagli</Button>
@@ -366,7 +366,7 @@ export default function CompanyWhatsappLocaleInbox(
                 <article className={`w-fit max-w-[88%] lg:max-w-[72%] rounded-2xl border px-3 py-2 shadow-sm ${m.direction === "outbound" ? "ml-auto rounded-tr-sm border-emerald-100 bg-emerald-100/70 dark:bg-emerald-950" : "rounded-tl-sm bg-background"}`}>
                 <p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>
                 {m.media_path&&<AllegatiMessaggio companyId={companyId} files={[{id:m.id,nome:m.media_path.split('/').pop()??'Allegato WhatsApp',mime:m.media_type??undefined,companyWaMessageId:m.id}]}/>}
-                <p className="sr-only">{m.direction === "inbound" ? "Ricevuto" : "In uscita"} · WhatsApp Locale · {new Date(m.created_at).toLocaleString("it-IT")} · {MESSAGE_STATE[m.status] ?? m.status}</p>
+                <p className="sr-only">{m.direction === "inbound" ? "Ricevuto" : "In uscita"} · WhatsApp QR Code · {new Date(m.created_at).toLocaleString("it-IT")} · {MESSAGE_STATE[m.status] ?? m.status}</p>
                 <div className="mt-0.5 text-right text-[11px] text-muted-foreground" title={MESSAGE_STATE[m.status]??m.status}>{clock(m.created_at)} {m.direction==="outbound" && <span className={m.status==="read"?"text-blue-600":m.status==="failed"?"text-destructive":""}>{["read","delivered"].includes(m.status)?"✓✓":m.status==="sent"?"✓":MESSAGE_STATE[m.status]??m.status}</span>}</div>
               </article></div>)}
             </div>
@@ -376,8 +376,8 @@ export default function CompanyWhatsappLocaleInbox(
                 canSchedule={!!(crmId && canSchedule && !file)} to={phoneLabel(chatId)} busy={busy||fileLoading} text={text}
                 last={selected.find(m=>m.direction==="inbound")?.body??""}
                 apply={value=>{changeDraft();setText(value);setCompose(null)}} schedule={send}/>}
-              {canSend ? <><CompanyWhatsappEditor key={chat} compact onRecording={setRecording} label="Risposta WhatsApp Locale" text={text} onTextChange={value => { changeDraft(); setText(value); }} file={file}
-                onFileChange={value => { changeDraft(); setFile(value); }} busy={busy} disabled={!!compose || !canReply || fileLoading} onSend={() => void send()} sendLabel="Invia con questo numero WhatsApp Locale" />
+              {canSend ? <><CompanyWhatsappEditor key={chat} compact onRecording={setRecording} label="Risposta WhatsApp QR Code" text={text} onTextChange={value => { changeDraft(); setText(value); }} file={file}
+                onFileChange={value => { changeDraft(); setFile(value); }} busy={busy} disabled={!!compose || !canReply || fileLoading} onSend={() => void send()} sendLabel="Invia con questo numero WhatsApp QR Code" />
                 {fileError && <p role="alert" className="mt-2 text-xs text-destructive">Non riesco a conservare l’allegato su questo dispositivo. Mantieni aperta la conversazione.</p>}
                 {!canReply && <p className="mt-2 text-xs text-muted-foreground">Ricollega il numero o verifica l’identità del mittente per rispondere.</p>}</> : <p className="text-sm text-muted-foreground">Stai consultando i messaggi. Per inviare serve il permesso di modifica del CRM o delle integrazioni.</p>}
             </div>

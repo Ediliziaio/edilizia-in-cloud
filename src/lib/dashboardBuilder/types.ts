@@ -124,6 +124,10 @@ export interface WidgetConfig {
   statusLabel?: string;
   // Descrizione breve mostrata sotto il valore nei tile / gauge.
   description?: string;
+  // Un numero o un riquadro già pronto di un'area del Cruscotto (vedi lib/cruscotto/blocchi.ts).
+  area?: string;
+  riquadro?: string;
+  numero?: string;
 }
 
 export interface DashboardWidget {

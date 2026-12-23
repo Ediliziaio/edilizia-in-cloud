@@ -1,3 +1,4 @@
+import { azioneVersoIlContatto, eLeadDiProva } from "../_shared/leadDiProva.ts";
 import { resolveTriggerEvent } from "../_shared/automationTriggerEvent.ts";
 import { avvisoScadenza } from "../_shared/avvisoScadenza.ts";
 import { prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval } from "../_shared/operationsApprovals.ts";
@@ -2081,6 +2082,16 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
         giorni_ritardo: giorni,
       },
     };
+  }
+
+  // ── LEAD DI PROVA ──
+  // L'automazione gira per intero (opportunità, tag, avvisi ai colleghi), ma non
+  // scrive né telefona al contatto finto: quel numero può essere di un estraneo.
+  if (azioneVersoIlContatto(actionType, ncfg)) {
+    const contattoDiProva = await resolveAutomationRecord(supabase, "contact", entityId, companyId, queueItem).catch(() => null);
+    if (eLeadDiProva(contattoDiProva?.meta_lead_id)) {
+      return { success: true, output: { action: actionType, saltata: "lead di prova: nessun messaggio al contatto" } };
+    }
   }
 
   // ── SEPARAZIONE AREA (azioni) ──

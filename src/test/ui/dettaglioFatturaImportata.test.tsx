@@ -33,6 +33,8 @@ vi.mock("@/integrations/supabase/client", () => {
     },
   };
 });
+const permessi = vi.hoisted(() => ({ studioDelegato: false }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" } }) }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: null as null }) }));
 vi.mock("@/components/fatturazione/PreviewFattura", () => ({
@@ -96,4 +98,22 @@ it('incasso locale FIC rimane visibile come parziale con verifica esterna separa
  try{render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/azienda/documenti/importata/inv-1']}><Routes><Route path="/azienda/documenti/importata/:id"element={<DettaglioFatturaImportata/>}/></Routes></MemoryRouter></QueryClientProvider>);
  expect(await screen.findByText('Storico incassi (parziale)')).toBeVisible();expect(screen.getByRole('status')).toHaveTextContent('Da verificare · Fatture in Cloud');expect(screen.getByText('200,00 €')).toBeVisible();
  }finally{riga.incasso_esterno_da_verificare=false;}
+});
+
+it("lo studio delegato la consulta: niente incassi, riaperture o note di credito", async () => {
+  permessi.studioDelegato = true;
+  try {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/azienda/documenti/importata/inv-1"]}>
+          <Routes><Route path="/azienda/documenti/importata/:id" element={<DettaglioFatturaImportata />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "Fattura numero FPR 12/26" })).toBeInTheDocument();
+    for (const n of [/Segna pagata/, /Registra incasso/, /Riporta da incassare/, /Crea nota di credito/])
+      expect(screen.queryByRole("button", { name: n })).not.toBeInTheDocument();
+  } finally {
+    permessi.studioDelegato = false;
+  }
 });

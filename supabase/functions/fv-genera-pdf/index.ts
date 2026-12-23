@@ -62,7 +62,10 @@ import {
   type FvPdfTemplateData,
 } from "../_shared/fvHtmlTemplate.ts";
 import { eFotoDiSerie } from "../_shared/blocchiPreventivo.ts";
-import { calcolaEnergyFlows, finanziatoConAnticipo, quotaAutoconsumo, type FvProfiloAutoconsumo } from "../_shared/fvCalcoli.ts";
+import { scontoDaApprovareFv } from "../_shared/fvSconto.ts";
+import { verificaPermessoAzienda } from "../_shared/permessoAzienda.ts";
+import { tranchePagamento } from "./tranche.ts";
+import { finanziatoConAnticipo, flussiDelDocumentoFv, type FvProfiloAutoconsumo } from "../_shared/fvCalcoli.ts";
 import { coloriFotovoltaico } from "../_shared/temaColori.ts";
 import { condizioniStandard } from "../_shared/condizioniStandard.ts";
 import { haTesto, perLaFirma } from "../_shared/condizioniDelPreventivo.ts";
@@ -157,7 +160,7 @@ Deno.serve(async (req: Request) => {
     const { data: prog, error: progErr } = await supabaseAdmin
       .from("fv_progetti")
       .select(
-        "id, company_id, numero, titolo, archetipo, indirizzo, comune, provincia, cap, latitudine, longitudine, tipologia_immobile, prima_casa, consumo_annuo_kwh, costo_kwh_attuale, profilo_consumo, fonte_dati_tetto, qualita_dati_tetto, imagery_date, ore_sole_annue, superficie_tetto_disponibile_mq, perdita_ombreggiamento_pct, numero_pannelli_scelti, potenza_kwp, con_accumulo, capacita_accumulo_kwh, con_ottimizzatori, produzione_annua_kwh, autoconsumo_pct, prezzo_vendita_iva_inclusa, payback_anni, npv_25_anni, risparmio_anno1, created_at, created_by, cliente_id, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, cliente_codice_univoco, cointestatario_nome, cointestatario_cognome, cointestatario_codice_fiscale, economia_azienda, scenario_finanziamento, finanziamento_tabella_id, finanziamento_durata_mesi, finanziamento_rata_eur, finanziamento_taeg, finanziamento_tan, finanziamento_totale_dovuto_eur, kit_bundle_id, kit_nome, kit_prezzo, prezzo_vendita_manuale, sconto_valore, modalita_pagamento, iva_aliquota, modello_snapshot, layout_overlay, condizioni_nel_pdf, condizioni_testo, condizioni_origine, stato, analisi_consumi, riferimento_tetto",
+        "id, company_id, numero, titolo, archetipo, indirizzo, comune, provincia, cap, latitudine, longitudine, tipologia_immobile, prima_casa, consumo_annuo_kwh, costo_kwh_attuale, profilo_consumo, fonte_dati_tetto, qualita_dati_tetto, imagery_date, ore_sole_annue, superficie_tetto_disponibile_mq, perdita_ombreggiamento_pct, numero_pannelli_scelti, potenza_kwp, con_accumulo, capacita_accumulo_kwh, con_ottimizzatori, produzione_annua_kwh, autoconsumo_pct, prezzo_vendita_iva_inclusa, payback_anni, npv_25_anni, risparmio_anno1, created_at, emesso_il, created_by, cliente_id, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, cliente_codice_univoco, cointestatario_nome, cointestatario_cognome, cointestatario_codice_fiscale, economia_azienda, scenario_finanziamento, finanziamento_tabella_id, finanziamento_durata_mesi, finanziamento_rata_eur, finanziamento_taeg, finanziamento_tan, finanziamento_totale_dovuto_eur, kit_bundle_id, kit_nome, kit_prezzo, prezzo_vendita_manuale, sconto_valore, sconto_eur_applicato, modalita_pagamento, iva_aliquota, modello_snapshot, layout_overlay, condizioni_nel_pdf, condizioni_testo, condizioni_origine, stato, analisi_consumi, riferimento_tetto",
       )
       .eq("id", p.progetto_id)
       .maybeSingle();
@@ -232,6 +235,33 @@ Deno.serve(async (req: Request) => {
     assertFvPdfQueryOk("macrocategorie listino", macroRes);
     assertFvPdfQueryOk("profili di consumo", profiliRes);
 
+    // Prezzo troppo sotto il listino, con lo sconto o con un prezzo a corpo: il documento di una bozza lo prepara solo
+    // chi approva gli sconti (dal 23/12/2026). Il wizard si ferma già prima; qui passano anche la chat e le altre
+    // strade. Un preventivo già emesso resta com'è.
+    const aCorpo = Number(prog.prezzo_vendita_manuale) > 0;
+    if (!soloAnteprima && prog.stato === "bozza" && (aCorpo || Number(prog.sconto_eur_applicato) > 0)) {
+      const { data: regole, error: regoleErr } = await supabaseAdmin.from("discount_rules")
+        .select("scope, tipo_lavoro, importo_min, importo_max, approva_oltre_pct, sconto_max_pct, is_active")
+        .eq("company_id", prog.company_id).eq("is_active", true);
+      if (regoleErr) throw new Error("Non riesco a leggere le regole sugli sconti: riprova tra poco.");
+      const somma = (righe: unknown[] | null, quanti: string, prezzo: string) =>
+        ((righe ?? []) as Record<string, unknown>[]).reduce((s, r) => s + (Number(r[quanti]) || 0) * (Number(r[prezzo]) || 0), 0);
+      const netto = (Number(prog.prezzo_vendita_iva_inclusa) || 0) / (1 + aliquotaIva(prog.iva_aliquota) / 100);
+      const listino = aCorpo
+        ? Math.max(Number(prog.prezzo_vendita_manuale), somma(compRes.data, "quantita", "prezzo_unitario_vendita") + somma(manodRes.data, "ore", "tariffa_oraria_vendita") + somma(servRes.data, "quantita", "prezzo_vendita"))
+        : netto + Number(prog.sconto_eur_applicato);
+      const daApprovare = scontoDaApprovareFv(listino, netto, regole ?? []);
+      if (daApprovare) {
+        try { await verificaPermessoAzienda(supabaseAdmin, userId!, prog.company_id, ["can_approve_discounts"], "approvare gli sconti"); }
+        catch {
+          const soglia = daApprovare.soglia.toLocaleString("it-IT");
+          return errorResponse(aCorpo
+            ? `Il prezzo è sotto il listino oltre la soglia del ${soglia}%: il preventivo lo emette chi approva gli sconti, oppure alza il prezzo.`
+            : `Lo sconto supera la soglia del ${soglia}%: il preventivo lo emette chi approva gli sconti, oppure abbassa lo sconto.`, 403, corsHeaders);
+        }
+      }
+    }
+
     const calc = calcRes.data;
     const company = companyRes.data ?? { name: "Edilizia in Cloud" };
     // Le immagini del modello sono percorsi nel bucket privato (vedi
@@ -256,6 +286,7 @@ Deno.serve(async (req: Request) => {
       const verticali = macro.verticali_abilitati ?? [];
       return verticali.length === 0 || verticali.includes("fotovoltaico");
     });
+    const dataDocumento = (prog.emesso_il as string | null) || new Date().toISOString();
     const validoGiorni = Number(template.scadenza_validita_preventivo_giorni) || 30;
     const componentRows = (compRes.data ?? []) as Array<Record<string, unknown>>;
     const articoloIds = Array.from(
@@ -558,7 +589,6 @@ Deno.serve(async (req: Request) => {
     // PDF stimava con una tabella sua, e i kWh dei flussi non tornavano col risparmio.
     const profilo = ((profiliRes.data ?? []) as FvProfiloAutoconsumo[])
       .find((x) => x.codice === (prog.profilo_consumo ?? "misto")) ?? null;
-    const capacitaAccumulo = prog.con_accumulo === false ? 0 : Number(prog.capacita_accumulo_kwh) || 0;
     const analisiConsumi=leggiAnalisiConsumi(prog.analisi_consumi);
     const problemiConsumi=problemiConsumiFv(prog.analisi_consumi,prog.consumo_annuo_kwh,prog.costo_kwh_attuale);if(problemiConsumi.length)return errorResponse(problemiConsumi[0],400,corsHeaders);
     if(prog.analisi_consumi!=null&&!analisiConsumi)return errorResponse("Verifica le ipotesi energetiche prima di generare il PDF.",400,corsHeaders);
@@ -575,14 +605,10 @@ Deno.serve(async (req: Request) => {
       profilo_consumo: prog.profilo_consumo ?? "misto",
       perdita_ombreggiamento_pct: Number(prog.perdita_ombreggiamento_pct) || 0,
       produzione_kwh: Number(prog.produzione_annua_kwh) || null,
-      autoconsumo_pct: quotaAutoconsumo(profilo, capacitaAccumulo),
     };
-    const flows = calcolaEnergyFlows(ingressiFlussi);
-    // Gli stessi flussi senza batteria, con gli stessi dati: la pagina della
-    // produzione dice quanto cambia l'accumulo con numeri calcolati, non a occhio.
-    const flowsSenzaAccumulo = ingressiFlussi.has_accumulo
-      ? calcolaEnergyFlows({ ...ingressiFlussi, has_accumulo: false, capacita_accumulo_kwh: 0, autoconsumo_pct: quotaAutoconsumo(profilo, 0) })
-      : null;
+    // Stessa quota di energia usata in casa del calcolo salvato; senza batteria gli stessi dati, per dire quanto cambia.
+    const { flussi: flows, senzaAccumulo: flowsSenzaAccumulo } = flussiDelDocumentoFv(
+      ingressiFlussi, profilo, prog.autoconsumo_pct as number | null | undefined);
 
     // Detrazione: quella del calcolo finanziario, che la dà solo ai privati
     // (50% prima casa, 36% le altre, plafond dal catalogo incentivi). Il PDF la
@@ -740,19 +766,9 @@ Deno.serve(async (req: Request) => {
         // Pagamento diretto (cash) o fallback senza dati finanziamento.
         const tr = Array.isArray(mpRaw?.tranche) ? mpRaw!.tranche! : [];
         if (tr.length > 0 && totalePag > 0) {
-          const somma = tr.reduce((s, t) => s + (Number(t?.pct) || 0), 0);
-          const sumOk = Math.abs(somma - 100) < 0.01;
-          const importi = tr.map((t) => Math.round((totalePag * (Number(t?.pct) || 0)) / 100));
-          if (sumOk && importi.length > 0) {
-            importi[importi.length - 1] += totalePag - importi.reduce((s, v) => s + v, 0);
-          }
           modalitaPagamento = {
             tipo: "diretto",
-            tranche: tr.map((t, i) => ({
-              label: String(t?.label ?? `Rata ${i + 1}`),
-              pct: Number(t?.pct) || 0,
-              importo_eur: importi[i] ?? 0,
-            })),
+            tranche: tranchePagamento(totalePag, tr),
             note: noteMp,
           };
         }
@@ -829,7 +845,9 @@ Deno.serve(async (req: Request) => {
       progetto: {
         numero: prog.numero ?? "",
         titolo: prog.titolo ?? "",
-        creato_il: prog.created_at,
+        // La data del documento è quella di emissione: la validità parte da lì, non da quando
+        // è nata la bozza. Prima dell'emissione è adesso.
+        creato_il: dataDocumento,
         valido_giorni: validoGiorni,
         potenza_kwp: Number(prog.potenza_kwp) || 0,
         numero_pannelli: Number(prog.numero_pannelli_scelti) || 0,
@@ -1042,7 +1060,7 @@ Deno.serve(async (req: Request) => {
                   : modalitaPagamento?.tipo === "finanziato" && modalitaPagamento.anticipo_eur > 0
                     ? [{ label: "Anticipo", percent: modalitaPagamento.anticipo_pct, amount: modalitaPagamento.anticipo_eur }]
                     : [],
-                created_at: prog.created_at,
+                created_at: dataDocumento,
                 custom_field_values: { _template_values: valoriPerIlDocumento(testoCondizioni, contrattoValori) },
               },
               company: {

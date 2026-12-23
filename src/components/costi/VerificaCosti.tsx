@@ -1,3 +1,7 @@
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { SintesiVerifica } from "./SintesiVerifica";
 import {
   useCEMensile,
@@ -315,7 +319,7 @@ export default function VerificaCosti({
         Costi non disponibili · Riprova
       </button>
     );
-  if (!azienda.data) return <p role="status">Carico i costi…</p>;
+  if (!azienda.data) return <p role="status" className="text-sm text-muted-foreground">Carico i costi…</p>;
   const dati =
     puoCassa &&
     ledger.data?.companyId === company &&
@@ -345,11 +349,13 @@ export default function VerificaCosti({
     );
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <h2 className={pagina === "mese" ? "sr-only" : "flex items-center gap-2 text-sm font-semibold"}>
         {pagina !== "mese" && (
-          <button
+          <Button
             type="button"
-            className="rounded-lg border bg-card px-3 py-2 text-sm"
+            variant="outline"
+            size="sm"
+            className={BOTTONE_SECONDARIO}
             onClick={() => {
               vai("mese");
               leggiUfficiale(false);
@@ -357,13 +363,13 @@ export default function VerificaCosti({
             }}
           >
             ← Riepilogo
-          </button>
+          </Button>
         )}
-        <h2 className="mr-auto text-lg font-semibold">
-          {pagina === "mese" ? "Situazione del mese" : sezioni[pagina]}
-        </h2>
+        {pagina === "mese" ? "Situazione del mese" : sezioni[pagina]}
+      </h2>
+      <ComandiPagina azioni={<>
         <input
-          className="rounded-md border bg-background px-3 py-1.5 text-sm"
+          className="h-8 rounded-md border bg-background px-2 text-xs max-sm:w-32"
           aria-label="Mese di analisi"
           type="month"
           value={mese}
@@ -372,9 +378,11 @@ export default function VerificaCosti({
               onMonth(new Date(e.target.value + "-01T12:00:00"));
           }}
         />
-        <button
+        <Button
           type="button"
-          className="rounded-md border bg-card px-3 py-1.5"
+          variant="outline"
+          size="sm"
+          className={BOTTONE_SECONDARIO}
           disabled={refresh}
           onClick={async () => {
             aggiorna(true);
@@ -408,9 +416,10 @@ export default function VerificaCosti({
             }
           }}
         >
-          {refresh ? "Aggiorno…" : "Aggiorna dati"}
-        </button>
-      </div>
+          <RefreshCw className={refresh ? "animate-spin" : undefined} />
+          <span className="max-sm:sr-only">{refresh ? "Aggiorno…" : "Aggiorna dati"}</span>
+        </Button>
+      </>} />
       {pagina === "mese" && (
         <SintesiVerifica
           mese={mese}

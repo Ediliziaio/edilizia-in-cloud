@@ -13,7 +13,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,6 +26,7 @@ import {
   type SerieSerramenti,
 } from "@/hooks/useSerieSerramenti";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { numeroConSegno, numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 
 interface Props {
   open: boolean;
@@ -43,12 +44,6 @@ interface Props {
 
 const eur = (n: number) =>
   new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR" }).format(n);
-
-/** Numero da campo di testo, con la virgola italiana. */
-const num = (s: string) => {
-  const n = Number(s.replace(",", "."));
-  return Number.isFinite(n) ? n : 0;
-};
 
 export function ImportaSerieDialog({ open, onOpenChange, companyId, macrocategoriaId, installaMancantiIniziale = true }: Props) {
   const t = useT();
@@ -69,13 +64,14 @@ export function ImportaSerieDialog({ open, onOpenChange, companyId, macrocategor
 
   const scegliSerie = (s: SerieSerramenti) => {
     setSerie(s);
-    setDifferenza(String(s.differenza_pct ?? 0));
+    setDifferenza(testoDelNumero(s.differenza_pct ?? 0));
   };
 
-  const diff = num(differenza);
-  const pv = vendita.trim() ? num(vendita) : null;
-  const pa = acquisto.trim() ? num(acquisto) : null;
-  const prezzoLinea = pv !== null ? pv * (1 + diff / 100) : null;
+  const diff = numeroConSegno(differenza) ?? 0;
+  const pv = numeroScritto(vendita);
+  const pa = numeroScritto(acquisto);
+  const illeggibile = [diff, pv, pa].some(Number.isNaN);
+  const prezzoLinea = pv !== null && !illeggibile ? pv * (1 + diff / 100) : null;
 
   const conferma = () => {
     if (!serie) return;
@@ -193,13 +189,9 @@ export function ImportaSerieDialog({ open, onOpenChange, companyId, macrocategor
                     <div className="space-y-1.5">
                       <Label htmlFor="serie-diff">{t("Scostamento dalla linea base")}</Label>
                       <div className="flex items-center gap-1.5">
-                        <Input
-                          id="serie-diff"
-                          value={differenza}
-                          onChange={(e) => setDifferenza(e.target.value)}
-                          inputMode="decimal"
-                          className="text-right"
-                        />
+                        <div className="min-w-0 flex-1">
+                          <CampoNumeroIT id="serie-diff" leggi={numeroConSegno} testo={differenza} onTesto={setDifferenza} className="text-right" />
+                        </div>
                         <span className="text-sm text-muted-foreground">%</span>
                       </div>
                       <p className="text-xs text-muted-foreground">
@@ -208,22 +200,20 @@ export function ImportaSerieDialog({ open, onOpenChange, companyId, macrocategor
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="serie-pv">{t("Vendita al m² (base)")}</Label>
-                      <Input
+                      <CampoNumeroIT
                         id="serie-pv"
-                        value={vendita}
-                        onChange={(e) => setVendita(e.target.value)}
-                        inputMode="decimal"
+                        testo={vendita}
+                        onTesto={setVendita}
                         placeholder={t("lascia vuoto per non toccarlo")}
                         className="text-right"
                       />
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="serie-pa">{t("Acquisto al m² (base)")}</Label>
-                      <Input
+                      <CampoNumeroIT
                         id="serie-pa"
-                        value={acquisto}
-                        onChange={(e) => setAcquisto(e.target.value)}
-                        inputMode="decimal"
+                        testo={acquisto}
+                        onTesto={setAcquisto}
                         placeholder={t("facoltativo")}
                         className="text-right"
                       />
@@ -267,7 +257,7 @@ export function ImportaSerieDialog({ open, onOpenChange, companyId, macrocategor
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("Annulla")}
           </Button>
-          <Button onClick={conferma} disabled={!serie || importa.isPending}>
+          <Button onClick={conferma} disabled={!serie || illeggibile || importa.isPending}>
             <PackagePlus className="h-4 w-4 mr-1.5" aria-hidden="true" />
             {importa.isPending ? t("Importo…") : t("Aggiungi al listino")}
           </Button>

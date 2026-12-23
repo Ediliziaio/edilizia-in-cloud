@@ -85,7 +85,7 @@ export function SmsOnboarding({ onCompleted }: SmsOnboardingProps) {
         </div>
         <div className="h-1.5 bg-muted rounded-full overflow-hidden">
           <div
-            className="h-full bg-primary rounded-full transition-all duration-500"
+            className="h-full rounded-full bg-[rgb(var(--brand-accent,249_115_22))] transition-all duration-500"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
@@ -95,11 +95,9 @@ export function SmsOnboarding({ onCompleted }: SmsOnboardingProps) {
       {step === 1 && (
         <Card>
           <CardContent className="p-6 text-center space-y-4">
-            <div className="mx-auto w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center">
-              <Phone className="h-6 w-6 text-primary" />
-            </div>
+            <Phone aria-hidden="true" className="eic-icona-vuoto mx-auto" />
             <div>
-              <h2 className="text-xl font-bold">{t("Benvenuto nel modulo SMS")}</h2>
+              <h2 className="text-xl font-bold text-[color:var(--blu)]">{t("Benvenuto nel modulo SMS")}</h2>
               <p className="text-muted-foreground mt-1 text-sm">
                 {t("Invia campagne SMS ai tuoi clienti dal tuo numero italiano dedicato.")}
               </p>
@@ -114,7 +112,7 @@ export function SmsOnboarding({ onCompleted }: SmsOnboardingProps) {
               </ul>
             </div>
             <div className="border rounded-lg p-3 text-center">
-              <p className="text-2xl font-bold">30 €<span className="text-sm font-normal text-muted-foreground">/mese</span></p>
+              <p className="text-2xl font-bold text-[color:var(--blu)]">30 €<span className="text-sm font-normal text-muted-foreground">/mese</span></p>
               <p className="text-xs text-muted-foreground">{t("Include il numero — SMS addebitati a consumo")}</p>
             </div>
             <Button className="w-full" onClick={() => setStep(2)}>

@@ -1,7 +1,8 @@
 import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { campiRicercaBolla } from "@/lib/ddt/ricercaBolle";
 import { quantitaOmogenea } from "@/lib/ddt/quantitaPerUnita";
-import { TestataScheda, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { TestataScheda, BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { createPortal } from "react-dom";
 import { useSlotAzioniSezione } from "@/hooks/useSlotAzioniSezione";
 import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
@@ -970,7 +971,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
           niente frase sotto il titolo. Da telefono «⋯» e «+» stanno nelle pillole (qui sopra). */}
       <TestataScheda
         className={cn(slotAzioni && "hidden")}
-        titolo={t("DDT fornitori")}
+        icona={FileCheck} titolo={t("DDT fornitori")}
         azioni={canCreate && <>
           {(pendingBase.length > 0 || ingresso.invii.length > 0 || !!invioSelezionato) && (
             <Button
@@ -1009,8 +1010,15 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       </OperationalSummary>
 
       {ricercaDocumento.errors.length > 0 && <p role="status" className="text-xs text-amber-700">{ricercaDocumento.errors.map(e => t(e)).join(" ")}</p>}
-      <section aria-label={t("Filtri DDT")} className="rounded-xl border bg-white p-2.5 shadow-sm max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
-        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto max-sm:overflow-visible"><div className={RICERCA_BARRA}>
+      <BarraElenco label={t("Filtri DDT")}
+        destra={<>
+          {!telefono && view === "elenco" && <SceltaColonne colonne={colonneDdt} compatto />}
+          {!telefono && <OperationalViewSwitch
+            value={view}
+            onChange={(v) => update({ vista: v, ambito: archive.scope })}
+          />}
+        </>}>
+        <div className={RICERCA_ELENCO}>
             <Search className="absolute left-3 top-2 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label={t("Cerca DDT")}
@@ -1019,10 +1027,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
               onChange={(e) => setSearch(e.target.value)}
               className="h-8 pl-9 text-xs max-sm:h-9 max-sm:text-sm"
             />
-          </div><Select value={tab} onValueChange={value => setTab(value as FilterKey)}><SelectTrigger aria-label={t("Stato DDT")} className={cn(TENDINA_STATO_BARRA, "max-sm:h-9 max-sm:w-[8.5rem] max-sm:text-sm")}><SelectValue /></SelectTrigger><SelectContent>{FILTERS.map(f => <SelectItem key={f.key} value={f.key}>{f.key === "tutti" ? t("Tutti gli stati") : f.label}</SelectItem>)}</SelectContent></Select>{!telefono && <OperationalViewSwitch
-            value={view}
-            onChange={(v) => update({ vista: v, ambito: archive.scope })}
-          />}<OperationalExtraFilters count={Number(filterOrder !== "all") + Number(filterSupplier !== "all") + Number(filterPeriodo !== "tutto") + Number(!!focus) + Number(archive.scope !== "all")}>      <div className="space-y-3">
+          </div><Select value={tab} onValueChange={value => setTab(value as FilterKey)}><SelectTrigger aria-label={t("Stato DDT")} className={cn(TENDINA_STATO_BARRA, "max-sm:h-9 max-sm:w-[8.5rem] max-sm:text-sm")}><SelectValue /></SelectTrigger><SelectContent>{FILTERS.map(f => <SelectItem key={f.key} value={f.key}>{f.key === "tutti" ? t("Tutti gli stati") : f.label}</SelectItem>)}</SelectContent></Select><OperationalExtraFilters count={Number(filterOrder !== "all") + Number(filterSupplier !== "all") + Number(filterPeriodo !== "tutto") + Number(!!focus) + Number(archive.scope !== "all")}>      <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
 
           <OperationalHelp>
@@ -1168,8 +1173,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
           )}
           <span>{t("Le esportazioni includono i DDT registrati filtrati.")}</span>
         </div>
-      </div></OperationalExtraFilters></div>
-      </section>
+      </div></OperationalExtraFilters>
+      </BarraElenco>
 
       {canCreate && ingresso.ripresaLocale.queueCount > 0 && (
         <p
@@ -1344,7 +1349,6 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
             </ul>
           ) : (
           <>
-          <div className="flex justify-end"><SceltaColonne colonne={colonneDdt} compatto /></div>
           <OperationalTable label={t("Elenco DDT")}>
             <thead>
               <tr className="border-b bg-muted/50">
@@ -1649,7 +1653,8 @@ function EmptyState({
       {canCreate && !hasFilter && (
         <Button
           onClick={onCreate}
-          className="mt-2 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm hover:from-orange-600 hover:to-amber-600"
+          variant="outline"
+          className="mt-2"
         >
           <Plus className="h-4 w-4 mr-1" /> {t("Registra primo DDT")}
         </Button>

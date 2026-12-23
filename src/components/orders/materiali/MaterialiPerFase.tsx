@@ -71,6 +71,7 @@ import {
 } from "@/lib/distinta/elencoArticoli";
 import { ODA_STATI_EMESSI, ODA_STATUS_LABELS } from "@/lib/odaStatus";
 import { OrderItemsList, STATUS_CONFIG, statusConfig, type OrderItem, type OrderItemStatus, type RichiestaArticolo } from "@/components/orders/OrderItemsList";
+import { CercaSezione, FiltriSezione, TestataSezione } from "@/components/orders/SezioneCommessa";
 import { OrderItemAttachments } from "@/components/orders/OrderItemAttachments";
 import { openAttachmentInTab } from "@/components/orders/filePreviewUtils";
 import { formatCurrency } from "@/lib/formatters";
@@ -151,9 +152,6 @@ const ICONA_AZIONE: Record<AzionePrincipale, typeof Send> = {
 
 const ETICHETTA_NATURA: Record<string, string> = { lavorazione: "Lavorazione", descrizione: "Descrizione" };
 
-/** «Da ordinare» → «1 da ordinare»: dopo un numero. */
-const minuscola = (testo: string) => testo.charAt(0).toLowerCase() + testo.slice(1);
-
 const numero = (n: number | null | undefined) =>
   n == null ? "" : Number(n).toLocaleString(intlCampo(), { maximumFractionDigits: 2, useGrouping: true });
 
@@ -186,7 +184,7 @@ function Provenienza({ m }: { m: MaterialeFase }) {
     ? `${t("Tavola")}${m.locale ? " · " + m.locale : ""}`
     : origini.length > 1 ? t("Computo · {n} voci", { n: origini.length }) : `${t("Computo")}${origini[0]?.tipo === "computo" && origini[0].codice ? " · " + origini[0].codice : ""}`;
   const badge = (
-    <span tabIndex={titolo ? 0 : undefined} className="inline-flex max-w-44 items-center gap-1 truncate rounded border border-violet-200 bg-violet-50 px-1 text-[11px] text-violet-800 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200">
+    <span tabIndex={titolo ? 0 : undefined} className="inline-flex max-w-44 items-center gap-1 truncate rounded border px-1 text-[11px] text-primary">
       {m.origine_materiale === "planimetria" ? <Layers className="h-3 w-3 shrink-0" aria-hidden /> : <FileSearch className="h-3 w-3 shrink-0" aria-hidden />}
       <span className="truncate">{etichetta}</span>
     </span>
@@ -215,7 +213,7 @@ function Importo({ m, proposto }: { m: MaterialeFase; proposto: PrezzoProposto |
   ].filter(Boolean).join("\n");
   return (
     <div className="flex flex-col items-end leading-tight">
-      <span className={cn("inline-flex items-center gap-1 tabular-nums", attuale ? "text-foreground" : "italic text-violet-700 dark:text-violet-300")}>
+      <span className={cn("inline-flex items-center gap-1 tabular-nums", attuale ? "text-foreground" : "italic text-primary")}>
         <Suggerimento testo={spiegazione}>
           <span tabIndex={0} className="inline-flex text-muted-foreground" aria-label={t("Prezzo: {fonte}", { fonte })}>
             <Icona className="h-3 w-3" aria-hidden />
@@ -867,8 +865,8 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
     { chiave: "selezione", titolo: t("Selezione"), prima: true, nascosta: true, classe: "w-9 py-1.5 pl-3" },
     { chiave: "materiale", titolo: t("Materiale"), prima: true, valore: (m) => m.name },
     { chiave: "quantita", titolo: t("Q.tà"), destra: true, classe: "w-32", valore: (m) => Number(m.quantity) },
-    { chiave: "ordine", titolo: t("Ordine / arrivo"), classe: "w-36", valore: (m) => (eMateriale(m) ? infoStato(m).ordini[0]?.numero ?? null : null) },
-    { chiave: "stato", titolo: t("Stato"), classe: "w-36", valore: ordineStato },
+    { chiave: "ordine", titolo: t("Ordine / arrivo"), classe: "w-36 2xl:w-40", valore: (m) => (eMateriale(m) ? infoStato(m).ordini[0]?.numero ?? null : null) },
+    { chiave: "stato", titolo: t("Stato"), classe: "w-36 2xl:w-40", valore: ordineStato },
     ...(canViewCosts ? [{ chiave: "importo", titolo: t("Importo"), destra: true, classe: "w-32",
       valore: (m: MaterialeFase) => { const p = prezzoAttuale(m) ?? proposte.get(m.id); return p ? p.prezzo * Number(m.quantity) : null; } }] : []),
     { chiave: "azioni", titolo: t("Azioni"), ultima: true, nascosta: true, classe: "w-10 py-1.5 pr-2" },
@@ -1007,6 +1005,15 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
 
   const navigazione = <NavigazioneArticoli inRiga={navigazioneInRiga} vista={vista} onVista={cambiaVista} gruppi={gruppiNavigazione} scelto={gruppo} onGruppo={scegliGruppo}
     totale={vista === "fasi" ? tutteRighe.length : tuttiMateriali.length} aggiornamento={vista === "magazzino" && disponibilitaNavigazione.isFetching} errore={vista === "magazzino" && disponibilitaNavigazione.isError} />;
+  const filtriStato = tuttiMateriali.length > 0 && (
+    <FiltriSezione etichetta={t("Filtra per stato")} className="max-md:hidden" scelto={filtroStato ?? "tutti"}
+      onScegli={(v) => { setFiltroStato(v === "tutti" || v === filtroStato ? null : v); setSelezione(new Set()); }}
+      voci={[
+        { valore: "tutti", nome: t("Tutti"), n: conteggio.totale },
+        ...SCALA_STATI.filter((st) => conteggio[st] > 0).map((st) => ({ valore: st, nome: t(ETICHETTA_STATO_MATERIALE[st]), n: conteggio[st],
+          icona: <span className={cn("h-2 w-2 rounded-full", COLORE_BARRA[st])} aria-hidden="true" /> })),
+      ]} />
+  );
 
   return (
     <TooltipProvider delayDuration={250}>
@@ -1016,63 +1023,47 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
         {(consumi.isError || consumi.data?.erroreSaldi) && <p role="status">{t("Saldi del cantiere non disponibili. Riprova prima di registrare un rientro.")}</p>}
         {permessi.canEditOrders && <MaterialiDaConfermare orderId={orderId} fasi={fasi.map((f) => ({ id: f.id, nome: f.nome }))}
           faseIniziale={faseProposteIniziale} aperto={confermaProposti} onAperto={setConfermaProposti} />}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border/60 bg-card px-3 py-2.5 shadow-sm">
-          <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight text-foreground max-md:sr-only">
-            <span className="commessa-card-icon"><Package className="h-4 w-4" aria-hidden /></span>{t("Articoli e materiali")}
-          </h3>
-          {tuttiMateriali.length > 0 && (
-            <div className="commessa-pillole max-md:!hidden" role="group" aria-label={t("Filtra per stato")}>
-              <button type="button" className="tap-compact" aria-pressed={filtroStato === null} onClick={() => { setFiltroStato(null); setSelezione(new Set()); }}>
-                {t(conteggio.totale === 1 ? "{n} materiale" : "{n} materiali", { n: conteggio.totale })}
-              </button>
-              {SCALA_STATI.filter((s) => conteggio[s] > 0).map((s) => (
-                <button key={s} type="button" className="tap-compact" aria-pressed={filtroStato === s}
-                  onClick={() => { setFiltroStato(filtroStato === s ? null : s); setSelezione(new Set()); }}>
-                  <span className={cn("h-2 w-2 rounded-full", COLORE_BARRA[s])} aria-hidden />
-                  {conteggio[s]} {minuscola(t(ETICHETTA_STATO_MATERIALE[s]))}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="flex flex-wrap gap-1.5 max-md:w-full max-md:flex-nowrap sm:ml-auto">
+        <section className="space-y-3 rounded-2xl border bg-card p-3 sm:px-4 sm:pb-4">
+          <TestataSezione dettoSopra icona={<Package />} titolo={t("Articoli e materiali")} conteggio={tuttiMateriali.length}
+            etichettaAzioni={t("Articoli e materiali")} azioni={<>
             {effectiveCompany?.id && <StrumentiComputo key={"strumenti:" + orderId} companyId={effectiveCompany.id} orderId={orderId} leggiQuery nomeFase={id => fasi.find(f => f.id === id)?.nome ?? t("Senza fase")} onSelezionaArticoli={puoComprare ? gestisciDalPiano : undefined} />}
             {/* Da telefono solo «Aggiungi articolo»: computo, tavole e filtri sono lavoro da scrivania. */}
+            <span className="contents max-md:hidden">{silvio}</span>
             {permessi.canEditOrders && (
-              <Button size="sm" variant={puoScrivere ? "outline" : "default"} className="tap-compact h-8 px-2.5 text-xs max-md:hidden" onClick={() => setGenera(true)}>
-                <Sparkles className="mr-1 h-3.5 w-3.5" aria-hidden /> {t("Genera dal computo")}
+              <Button size="sm" variant={puoScrivere ? "outline" : "default"} className="tap-compact max-md:hidden" onClick={() => setGenera(true)}>
+                <Sparkles className="h-4 w-4" aria-hidden /> {t("Genera dal computo")}
               </Button>
             )}
-            <Button size="sm" variant="outline" className="tap-compact h-8 px-2.5 text-xs max-md:hidden" onClick={() => setTavole(true)}>
-              <Layers className="mr-1 h-3.5 w-3.5" aria-hidden /> {t("Tavole")}
+            <Button size="sm" variant="outline" className="tap-compact max-md:hidden" onClick={() => setTavole(true)}>
+              <Layers className="h-4 w-4" aria-hidden /> {t("Tavole")}
             </Button>
             {/* Cosa ordinare ed entro quando, solo di questa commessa (17/11/2026). */}
             {/* Telefono: solo l'icona, così le tre azioni stanno su una riga (collaudo 23/11/2026). */}
             {/* Dal telefono no (decisione del founder, 23/11/2026): il fabbisogno si usa da tablet e computer. */}
-            <Button size="sm" variant="outline" className="tap-compact h-8 px-2.5 text-xs max-md:w-9 max-md:px-0 max-sm:hidden" onClick={() => setFabbisogno(true)} aria-label={t("Fabbisogno: cosa ordinare ed entro quando")} title={t("Fabbisogno")}>
-              <CalendarClock className="h-3.5 w-3.5 md:mr-1" aria-hidden /><span className="max-md:sr-only">{t("Fabbisogno")}</span>
+            <Button size="sm" variant="outline" className="tap-compact max-sm:hidden" onClick={() => setFabbisogno(true)} aria-label={t("Fabbisogno: cosa ordinare ed entro quando")} title={t("Fabbisogno")}>
+              <CalendarClock className="h-4 w-4" aria-hidden /><span className="max-md:sr-only">{t("Fabbisogno")}</span>
             </Button>
             <Suggerimento testo={t("Scomposizioni: da una voce di computo ai suoi materiali")}>
-              <Button size="icon" variant="outline" className="tap-compact h-8 w-8 max-md:hidden" asChild>
-                <Link to="/azienda/scomposizioni" aria-label={t("Scomposizioni")}><Library className="h-3.5 w-3.5" aria-hidden /></Link>
+              <Button size="icon" variant="outline" className="tap-compact h-9 w-9 max-md:hidden" asChild>
+                <Link to="/azienda/scomposizioni" aria-label={t("Scomposizioni")}><Library className="h-4 w-4" aria-hidden /></Link>
               </Button>
             </Suggerimento>
-            <span className="contents max-md:hidden">{silvio}</span>
-            {/* L'azione principale sta in fondo a destra, da sola: in mezzo agli strumenti non si trovava. */}
             {puoScrivere && (
-              <Button size="sm" className="tap-compact h-8 px-2.5 text-xs" onClick={() => nuovo(null)}>
-                <Plus className="mr-1 h-3.5 w-3.5" aria-hidden /> {t("Aggiungi articolo")}
+              <Button size="sm" className="tap-compact" onClick={() => nuovo(null)}>
+                <Plus className="h-4 w-4" aria-hidden /> {t("Aggiungi articolo")}
               </Button>
             )}
-          </div>
-        </div>
+            </>} />
 
-        <div className={cn("grid min-w-0 gap-2", !navigazioneInRiga && "grid-cols-[14rem_minmax(0,1fr)]")}>
+        <div className={cn("grid min-w-0 gap-3", !navigazioneInRiga && "grid-cols-[15rem_minmax(0,1fr)]")}>
           {!navigazioneInRiga && navigazione}
-          <div className="min-w-0 space-y-3 rounded-xl border border-border/60 bg-card p-3 shadow-sm">
+          {/* Senza la colonna di fianco non serve un riquadro dentro il riquadro: i pixel vanno al nome dell'articolo. */}
+          <div className={cn("min-w-0 space-y-3", !navigazioneInRiga && "rounded-xl border bg-card p-3")}>
             <div className="flex flex-wrap items-center gap-2">
               {navigazioneInRiga && navigazione}
-              <Input aria-label={t("Cerca negli articoli della commessa")} className="h-9 min-w-48 flex-1" placeholder={t("Cerca un articolo, una misura o un codice…")} value={cercaArticoli}
-                onChange={e => { setCercaArticoli(e.target.value); setSelezione(new Set()); }} />
+              <CercaSezione valore={cercaArticoli} onCambia={(v) => { setCercaArticoli(v); setSelezione(new Set()); }}
+                etichetta={t("Cerca negli articoli della commessa")} suggerimento={t("Cerca un articolo, una misura o un codice…")} />
+              {filtriStato}
               {(daCompletareNelGruppo > 0 || soloDaCompletare) && <Button type="button" size="sm" variant={soloDaCompletare ? "secondary" : "outline"} aria-pressed={soloDaCompletare}
                 onClick={() => { setSoloDaCompletare(v => !v); setFiltroStato(null); setFiltro("tutti"); setSelezione(new Set()); }}>
                 {t("Solo da completare ({n})", { n: daCompletareNelGruppo })}
@@ -1088,11 +1079,8 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
             {gruppoScelto && <p className="text-sm"><strong>{gruppoScelto.nome}</strong><span className="ml-2 text-xs text-muted-foreground">{t(articoliVisibili.length === 1 ? "{n} articolo in vista" : "{n} articoli in vista", { n: articoliVisibili.length })}</span></p>}
         {tutteRighe.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-xs max-md:hidden">
-            <div className={cn("inline-flex rounded-md bg-muted p-0.5", vista !== "fasi" && "hidden")} role="group" aria-label={t("Provenienza")}>
-              {([["tutti", t("Tutti")], ["giacenza", t("Da giacenza")], ["fornitore", t("Da fornitore")]] as [FiltroFonte, string][]).map(([v, l]) => (
-                <button key={v} type="button" aria-pressed={filtro === v} className={cn("tap-compact h-7 rounded px-2.5 font-medium text-muted-foreground", filtro === v && "bg-background font-semibold text-foreground shadow-sm")} onClick={() => { setFiltro(v); setSelezione(new Set()); }}>{l}</button>
-              ))}
-            </div>
+            {vista === "fasi" && <FiltriSezione<FiltroFonte> modi etichetta={t("Provenienza")} scelto={filtro} onScegli={(v) => { setFiltro(v); setSelezione(new Set()); }}
+              voci={[{ valore: "tutti", nome: t("Tutti") }, { valore: "giacenza", nome: t("Da giacenza") }, { valore: "fornitore", nome: t("Da fornitore") }]} />}
             <label className="inline-flex items-center gap-1.5 text-muted-foreground">
               <span id="materiali-ordina">{t("Ordina per")}</span>
               <Select value={ordine} onValueChange={(v) => setOrdine(v as Ordinamento)}>
@@ -1132,7 +1120,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
         )}
 
         {unitaDaVerificare.length > 0 && (
-          <div role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          <div role="status" className="rounded-xl border px-3 py-1.5 text-xs text-orange-800 dark:text-orange-300">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>
@@ -1234,12 +1222,12 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
         )}
 
         {invitoGenera && fasi.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-violet-200 bg-violet-50/60 px-3 py-2 text-sm" role="note">
-            <Sparkles className="h-4 w-4 shrink-0 text-violet-600" aria-hidden />
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm" role="note">
+            <Sparkles className="h-4 w-4 shrink-0 text-orange-800 dark:text-orange-300" aria-hidden />
             <span className="min-w-0 flex-1 max-sm:hidden">{t("Il computo «{nome}» è letto, ma i suoi materiali non sono ancora nella commessa.", { nome: nomeComputo ?? "" })}</span>
             {/* Telefono: una riga, e il bottone non pieno: l'azione principale della pagina è «Aggiungi articolo». */}
             <span className="min-w-0 flex-1 sm:hidden">{t("Materiali del computo da portare qui")}</span>
-            <Button size="sm" className="h-7 text-xs max-sm:border max-sm:border-violet-300 max-sm:bg-white max-sm:text-violet-800 max-sm:hover:bg-violet-50" onClick={() => setGenera(true)}>{t("Genera i materiali")}</Button>
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setGenera(true)}>{t("Genera i materiali")}</Button>
           </div>
         )}
 
@@ -1345,6 +1333,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
 
           </div>
         </div>
+        </section>
         <Dialog open={!!rimando} onOpenChange={(o) => !o && setRimando(null)}>
           <DialogContent>
             <DialogHeader>

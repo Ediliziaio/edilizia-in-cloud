@@ -17,6 +17,7 @@
 import type { SupplierProductLine } from "@/features/serramenti-listini/types";
 import type { AreaListino, RigaListino, TipologiaListino } from "@/lib/listino/lineeListino";
 import { comeListinoFamily, selezioneIniziale } from "@/lib/serramenti/pickerListino";
+import { scelteDellaRiga } from "@/lib/serramenti/prezzoAManoRiga";
 import { applyMaggiorazioniAssi, calcolaPosaInclusa, calcolaPrezzoProdotto } from "@/lib/serramenti/pricing";
 import { tipoAccessorioDaNome } from "@/lib/serramenti/sintesiIntervento";
 import type { FamilyWithAxes } from "@/types/articleFamily";
@@ -182,6 +183,25 @@ export function accettaComplementi(
   return !eComplemento(t) && !PORTE.test(testoDi(t));
 }
 
+/** Una voce scritta a mano che dal nome è una finestra… */
+const FINESTRA_NEL_NOME = /finestr|serrament|infiss|scorrevol|alzant|vetrat|balcon|lucernar|abbain|vasistas|velux/;
+/** …e non un lavoro o un pezzo che la nomina soltanto: «Davanzale finestra cucina», «Smontaggio vecchi infissi». */
+const NON_FINESTRA = /^\W*(davanzal|sogli|imbott|contro ?tela|falso ?tela|manigli|smont|rimozion|smaltim|trasport|posa\b|montagg|sigillat|verniciat|ripristin|coprifil)/;
+
+/**
+ * Le righe prese da «su tutte le finestre». Aggiunge importi a più righe in un colpo, quindi una voce a mano entra solo
+ * se dal nome è una finestra: sulle altre il complemento si mette aprendo la riga.
+ */
+export function eUnaFinestra(
+  riga: Pick<SrSerramentoRow, "tipologia" | "tipologia_label" | "family_id">,
+  tipologie: readonly TipologiaListino[],
+): boolean {
+  if (!accettaComplementi(riga, tipologie)) return false;
+  if (riga.family_id || riga.tipologia !== "voce_manuale") return true;
+  const nome = (riga.tipologia_label ?? "").toLowerCase();
+  return FINESTRA_NEL_NOME.test(nome) && !NON_FINESTRA.test(nome);
+}
+
 type ComplementoSalvato = Pick<SrAccessorioRow, "family_id" | "valori_assi" | "position" | "tipo" | "altezza_mm"> & {
   scelte_assi?: Record<string, string> | null;
   profondita_mm?: number | null;
@@ -209,7 +229,8 @@ const coppie = (o: Record<string, string> | null | undefined) =>
  * tipologia già nel preventivo, la configurazione (prodotto e varianti) usata
  * più volte; a pari merito la prima scelta: la tapparella blindata messa su una
  * finestra sola non diventa quella di tutte le altre. Se la tipologia ha un solo
- * prodotto, quello con le varianti di serie. Null se c'è da scegliere.
+ * prodotto, quello con le varianti di serie. Null se c'è da scegliere. Il prezzo
+ * scritto a mano su uno non passa agli altri: ognuno ha quello del listino.
  */
 export function modelloDaRiprendere(
   tipologia: TipologiaListino,
@@ -232,7 +253,7 @@ export function modelloDaRiprendere(
 
   const gruppi = new Map<string, { volte: number; prima: number; esempio: ComplementoSalvato }>();
   for (const c of dellaTipologia) {
-    const firma = JSON.stringify([c.family_id, coppie(c.valori_assi), coppie(c.scelte_assi)]);
+    const firma = JSON.stringify([c.family_id, coppie(scelteDellaRiga(c.valori_assi)), coppie(c.scelte_assi)]);
     const posizione = c.position ?? 0;
     const gruppo = gruppi.get(firma);
     if (!gruppo) gruppi.set(firma, { volte: 1, prima: posizione, esempio: c });
@@ -244,7 +265,7 @@ export function modelloDaRiprendere(
   const scelto = [...gruppi.values()].sort((a, b) => b.volte - a.volte || a.prima - b.prima)[0];
   const riga = scelto ? perId.get(scelto.esempio.family_id ?? "") : undefined;
   if (scelto && riga) {
-    return { riga, valori: { ...(scelto.esempio.valori_assi ?? {}) }, voci: { ...(scelto.esempio.scelte_assi ?? {}) }, misure };
+    return { riga, valori: scelteDellaRiga(scelto.esempio.valori_assi), voci: { ...(scelto.esempio.scelte_assi ?? {}) }, misure };
   }
   if (prodotti.length === 1) {
     const iniziale = selezioneIniziale(prodotti[0]);

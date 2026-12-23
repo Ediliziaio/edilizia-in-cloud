@@ -73,7 +73,12 @@ export async function leggiFile(file: FilePaghe): Promise<{ documenti: Documento
   const righe = await righePerPagina(file.byte);
   const documenti = completaNomi(raggruppaPagine(righe.map(paginaArchivio)))
     // Un F24 si legge per intero (tutte le facciate): le righe dei versamenti, controllate sui totali stampati.
-    .map((d) => (d.tipo === "f24" ? { ...d, f24: leggiF24(d.pagine.map((indice) => ({ righe: righe[indice], indice }))) } : d));
+    .map((d) => {
+      if (d.tipo !== "f24") return d;
+      const f24 = leggiF24(d.pagine.map((indice) => ({ righe: righe[indice], indice })));
+      // Senza contributi INPS la pagina da sola non dice il mese: lo dicono le righe tutte insieme.
+      return { ...d, f24, mese: d.mese ?? f24.mese, anno: d.anno ?? f24.anno };
+    });
   return {
     documenti: documenti.map((d) => ({ ...d, chiave: `${file.nome}#${d.pagine.join("-")}`, file })),
     pagine: righe.length,

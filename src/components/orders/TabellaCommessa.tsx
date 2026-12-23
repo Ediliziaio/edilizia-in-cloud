@@ -8,8 +8,8 @@ import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { TestaOrdinabile } from "@/components/tabelle/TestaOrdinabile";
 import { ordinaPer, prossimoOrdinamento, type Ordinamento, type ValoreOrdinabile } from "@/lib/tabelle/ordinamento";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { TestataSezione } from "./SezioneCommessa";
 import { cn } from "@/lib/utils";
 
 export interface ColonnaTabella<T> {
@@ -179,7 +179,7 @@ function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
 
 const TONI = {
   verde: "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-300",
-  ambra: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  ambra: "bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300",
   rosso: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300",
   blu: "bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
   grigio: "bg-muted text-muted-foreground",
@@ -190,26 +190,23 @@ export function StatoPill({ tono, children }: { tono: TonoStato; children: React
   return <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", TONI[tono])}>{children}</span>;
 }
 
-/** Il riquadro comune: icona, titolo, quante righe, un riassunto, le azioni; sotto i numeri e il contenuto. */
-export function RiquadroCommessa({ icona, titolo, descrizione, conteggio, riassunto, azioni, numeri, children, id }: {
-  icona: ReactNode; titolo: string; descrizione?: string; conteggio?: number; riassunto?: ReactNode; azioni?: ReactNode; numeri?: ReactNode; children: ReactNode; id?: string;
+/** Il riquadro comune: la testata unica (SezioneCommessa.tsx), sotto i numeri e il contenuto. */
+export function RiquadroCommessa({ icona, titolo, descrizione, conteggio, riassunto, avvisi, azioni, etichettaAzioni, numeri, children, id, vista }: {
+  icona: ReactNode; titolo: string; descrizione?: string; conteggio?: number; riassunto?: ReactNode; avvisi?: ReactNode; azioni?: ReactNode; etichettaAzioni?: string;
+  numeri?: ReactNode; children?: ReactNode; id?: string;
+  /** È il riquadro principale della sotto-scheda: titolo h2, e da telefono non si ripete (lo dice già il menu). */
+  vista?: boolean;
 }) {
   const aspetto = useAspettoOperativo();
   return (
-    <Card id={id} className={cn("commessa-card scroll-mt-24", aspetto && "generale-operativo-card")}>
-      <CardHeader className="commessa-card-header space-y-2 pb-3 max-sm:p-3 max-sm:pb-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex min-w-0 flex-wrap items-center gap-2 text-base">
-            <span className="commessa-card-icon">{icona}</span>{titolo}
-            {!!conteggio && <Badge variant="outline">{conteggio}</Badge>}
-            {riassunto && <span className="text-sm font-normal text-muted-foreground">· {riassunto}</span>}
-          </CardTitle>
-          {azioni && <div className="flex flex-wrap items-center gap-2">{azioni}</div>}
-        </div>
+    <Card id={id} className={cn("commessa-card scroll-mt-24 rounded-2xl shadow-none", aspetto && "generale-operativo-card")}>
+      <CardHeader className={cn("commessa-card-header space-y-3 p-3 sm:px-4", !children && "sm:pb-4")}>
+        <TestataSezione icona={icona} titolo={titolo} livello={vista ? "h2" : "h3"} conteggio={conteggio} avvisi={avvisi} sotto={riassunto}
+          azioni={azioni} etichettaAzioni={etichettaAzioni} dettoSopra={vista} />
         {aspetto && descrizione && <p className="generale-operativo-description">{descrizione}</p>}
         {numeri && <div className="commessa-card-numeri empty:!hidden">{numeri}</div>}
       </CardHeader>
-      <CardContent className="commessa-card-body max-sm:p-3 max-sm:pt-0">{children}</CardContent>
+      {children && <CardContent className="commessa-card-body p-3 pt-0 sm:px-4 sm:pb-4">{children}</CardContent>}
     </Card>
   );
 }

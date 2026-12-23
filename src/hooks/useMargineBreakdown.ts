@@ -280,7 +280,7 @@ export function useMargineBreakdown(quoteId: string | null | undefined) {
       // 4. Varianti default delle tariffe usate (per preview fonte=variante_default)
       const varianteDefaultByTariffa: Record<string, TariffaCostoVariante | null> = {};
       if (tariffaIds.length > 0) {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = new Date().toLocaleDateString("en-CA");
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { data: vdData } = await (supabase.from as any)("tariffa_costi_varianti")
           .select("*")

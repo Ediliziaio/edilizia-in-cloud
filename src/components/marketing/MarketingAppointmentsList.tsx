@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
 import type { MarketingAppointment } from "@/types/marketingCalendar";
 import { RigaMobile } from "@/components/mobile/FiltriMobile";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { useGoogleCalendarSync } from "@/hooks/useGoogleCalendarSync";
 import { useAppleCalendarSync } from "@/hooks/useAppleCalendarSync";
 import {
@@ -172,66 +173,39 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
   ];
 
   return (
-    <div className="space-y-4 max-sm:space-y-3">
-      {/* Sub-tabs con count badge — telefono: scorrimento orizzontale, più strette. */}
-      <div className="flex items-center w-fit max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1 max-sm:w-full max-sm:gap-0">
-        {subTabs.map((t) => {
-          const active = subTab === t.key;
-          return (
-            <button
-              key={t.key}
-              onClick={() => {
-                setSubTab(t.key);
-                setPage(0);
-              }}
-              className={cn(
-                "tap-compact inline-flex items-center gap-1.5 rounded-[0.55rem] border py-1.5 px-3 text-sm font-semibold transition-colors max-sm:flex-1 max-sm:justify-center max-sm:gap-1 max-sm:whitespace-nowrap max-sm:px-1 max-sm:text-xs",
-                active
-                  ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white"
-                  : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
-            >
-              {t.label}
-              <span
-                className={cn(
-                  "inline-flex items-center justify-center text-[10px] rounded px-1.5 py-0.5 tabular-nums font-semibold",
-                  active
-                    ? "bg-primary/15 text-primary"
-                    : "bg-muted text-muted-foreground"
-                )}
-              >
-                {t.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Search */}
-      <div className="flex flex-wrap items-center gap-3">
-      <div role="group" aria-label={tr("Origine")} className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
-        {(["all","crm","google"] as const).map(key=>(
-          <button type="button" key={key} aria-pressed={origin===key} onClick={()=>{setOrigin(key);setPage(0)}}
-            className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium max-sm:px-2 max-sm:text-xs",origin===key?"bg-background shadow-sm":"text-muted-foreground hover:text-foreground")}>
-            {key==="google" && <CalendarBrand provider="google" className="size-4"/>}
-            {key==="all"?tr("Tutte"):key==="crm"?tr("Gestionale"):tr("Google Calendar")}
-          </button>
-        ))}
-      </div>
-      <Button type="button" variant={unlinked ? "secondary" : "outline"} aria-pressed={unlinked}
-        onClick={() => { setUnlinked(!unlinked); setPage(0); }}>{tr("Senza cliente")}</Button>
-      <span className="text-xs text-muted-foreground" aria-live="polite">{tr("Risultati")} · {filtered.length}</span>
-      <div className="relative w-full max-w-sm">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder={tr("Titolo, cliente, venditore o indirizzo…")}
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-          className="pl-9"
+    <div className="space-y-3">
+      <BarraElenco
+        label={tr("Filtri")}
+        classeFiltri="max-sm:flex-wrap"
+        destra={<>
+          <span className="flex h-8 items-center whitespace-nowrap text-xs text-muted-foreground max-sm:hidden" aria-live="polite">{tr("Risultati")} · {filtered.length}</span>
+          <VisteElenco
+            label={tr("Stato")}
+            valore={subTab}
+            onCambia={(v) => { setSubTab(v); setPage(0); }}
+            viste={subTabs.map((t) => ({ id: t.key, nome: `${t.label} ${t.count}` }))}
+            className="max-sm:w-full max-sm:overflow-x-auto"
+          />
+        </>}
+      >
+        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+          <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder={tr("Titolo, cliente, venditore o indirizzo…")}
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+            className="h-8 pl-8 text-xs"
+          />
+        </div>
+        <VisteElenco
+          label={tr("Origine")}
+          valore={origin}
+          onCambia={(v) => { setOrigin(v); setPage(0); }}
+          viste={[{ id: "all", nome: tr("Tutte") }, { id: "crm", nome: tr("Gestionale") }, { id: "google", nome: tr("Google Calendar") }]}
         />
-      </div>
-
-      </div>
+        <Button type="button" size="sm" className="h-8 px-2.5 text-xs" variant={unlinked ? "scelta" : "outline"} aria-pressed={unlinked}
+          onClick={() => { setUnlinked(!unlinked); setPage(0); }}>{tr("Senza cliente")}</Button>
+      </BarraElenco>
       {/* Telefono: righe (titolo, cliente · giorno e ora, stato); la tabella a 7 colonne al computer. */}
       <div className="divide-y divide-border overflow-hidden rounded-lg border sm:hidden">
         {paged.length === 0 ? (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { leggiPagina, mensilitaBusta, raggruppaPagine } from "@/lib/paghe/lettoreBustePaga";
-import { chiaveBusta, esitoBusta, type CedolinoPresente } from "@/lib/paghe/esitoBusta";
+import { chiaveBusta, esitoBusta, mensilitaDelMese, nettoDiverso, type CedolinoPresente } from "@/lib/paghe/esitoBusta";
 import { controlloBozze } from "@/lib/finance/controlloAnno";
 import { mesiPaga } from "@/lib/orders/operaiConto";
 
@@ -20,6 +20,28 @@ describe("mensilità della busta", () => {
   it("ratei e voci di una busta ordinaria non la cambiano", () => {
     expect(mensilitaBusta(busta(CF_A, "Dicembre 2026", "1.500,00", ["Rateo tredicesima | 120,00", "Tredicesima mensilità | 1.200,00"]))).toBeNull();
     expect(mensilitaBusta(["PERIODO DI RETRIBUZIONE", "Settembre 2026", "RATEI TREDICESIMA MATURATI"])).toBeNull();
+  });
+  it.each([
+    "Dicembre 2026 | 13.ma mensilità", "13^ MENS. | Dicembre 2026", "Dicembre 2026 - XIII mensilità", "Dicembre 2026 | Gratifica natalizia",
+    "Dicembre 2026 | 13a mensilita'", "Dicembre 2026 13ma",
+  ])("riconosce «%s»", (periodo) => {
+    expect(leggiPagina(["Cedolino paga", ...busta(CF_A, periodo, "900,00")], 0)).toMatchObject({ mensilita: "tredicesima", mese: 12, anno: 2026 });
+  });
+  it.each(["CEDOLINO GRATIFICA NATALIZIA 2026", "LIBRO UNICO DEL LAVORO - TREDICESIMA MENSILITA' 2026", "Gratifica natalizia dicembre 2026", "Tredicesima mensilità"])(
+    "la riconosce anche nel titolo del foglio: «%s»", (titolo) => {
+      expect(mensilitaBusta([titolo, ...busta(CF_A, "Dicembre 2026", "900,00")], 12)).toBe("tredicesima");
+    });
+  it("la quattordicesima si scrive in tanti modi", () => {
+    for (const p of ["Giugno 2026 | 14.ma mensilità", "XIV mensilità | Luglio 2026"]) expect(mensilitaBusta(busta(CF_A, p, "900,00"))).toBe("quattordicesima");
+  });
+  it("le etichette di ratei e accantonamenti non sono la mensilità", () => {
+    const corpo = ["Ferie | Permessi | Tredicesima", "Accantonamento gratifica natalizia Cassa Edile", "GRATIFICA NATALIZIA", "TREDICESIMA", "13MA"];
+    expect(mensilitaBusta(busta(CF_A, "Dicembre 2026", "1.500,00", corpo), 12)).toBeNull();
+    expect(mensilitaBusta(["PERIODO DI RETRIBUZIONE", "Settembre 2026", "Tredicesima", "13 mensilità"], 9)).toBeNull();
+  });
+  it("«Tredicesima 2026» senza il mese è dicembre", () => {
+    const p = leggiPagina(["Cedolino paga", ...busta(CF_A, "Tredicesima 2026", "900,00"), "Data assunzione | marzo 2019"], 0);
+    expect(p).toMatchObject({ mensilita: "tredicesima", mese: 12, anno: 2026 });
   });
   it("tredicesima e dicembre della stessa persona restano due buste", () => {
     const docs = leggi([busta(CF_A, "Dicembre 2026", "1.500,00"), busta(CF_A, "Dicembre 2026 Tredicesima", "900,00")]);
@@ -49,6 +71,12 @@ describe("cosa succede a una busta ricaricata", () => {
   it("la busta consegnata resta finché la nuova non si pubblica", () => {
     expect(esitoBusta(presente({ documento: { pubblicato_at: "2026-10-01" } }), 1600)).toBe("consegnata");
     expect(esitoBusta(presente({}), 1600)).toBeNull();
+  });
+  it("un netto diverso va spiegato, uno uguale no", () => {
+    expect(nettoDiverso(presente({}), 1200)).toBe(true);
+    expect(nettoDiverso(presente({}), 1500)).toBe(false);
+    expect(nettoDiverso(presente({ netto: null }), null)).toBe(false);
+    expect([12, 6, 7, 3].map(mensilitaDelMese)).toEqual(["tredicesima", "quattordicesima", "quattordicesima", "aggiuntiva"]);
   });
   it("tredicesima e stipendio hanno chiavi diverse", () => {
     expect(chiaveBusta("e", 2026, 12, "tredicesima")).not.toBe(chiaveBusta("e", 2026, 12));

@@ -56,6 +56,12 @@ describe("parseImporto — i decimali all'italiana", () => {
     expect(parseImporto("€ 1.200,00")).toBe(1200);
     expect(parseImporto("1,234.56")).toBe(1234.56);
   });
+  it("il punto delle migliaia senza virgola: «1.250» è milleduecentocinquanta", () => {
+    expect(parseImporto("1.250")).toBe(1250);
+    expect(parseImporto("1.234.567")).toBe(1234567);
+    // Un gruppo che non è di tre cifre non è un importo: si scarta la riga, non si indovina.
+    expect(parseImporto("1.25,50")).toBeNaN();
+  });
   it("la robaccia diventa NaN, non zero", () => {
     expect(Number.isNaN(parseImporto("n.d."))).toBe(true);
     expect(Number.isNaN(parseImporto(""))).toBe(true);
@@ -63,6 +69,11 @@ describe("parseImporto — i decimali all'italiana", () => {
 });
 
 describe("parseVociIncollate — l'incolla da Excel", () => {
+  it("un prezzo con il punto delle migliaia entra intero", () => {
+    const { voci, scartate } = parseVociIncollate("CA-24\tCaldaia 24 kW\tpz\t1.250\t10\nCA-28\tCaldaia 28 kW\tpz\t1.390,50");
+    expect(scartate).toEqual([]);
+    expect(voci.map((v) => v.prezzo)).toEqual([1250, 1390.5]);
+  });
   it("legge il tab di Excel con tutte e cinque le colonne", () => {
     const { voci, scartate } = parseVociIncollate(
       "TU-100\tTubo rame 22mm\tm\t8,40\t10\nTU-200\tTubo rame 28mm\tm\t11,20\t10",

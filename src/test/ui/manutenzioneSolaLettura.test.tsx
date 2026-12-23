@@ -35,7 +35,7 @@ afterEach(cleanup);
 it("la sola lettura disabilita la creazione dalla lista senza bloccare i filtri", () => {
   render(<MemoryRouter><ManutenzioneList /></MemoryRouter>);
   expect(screen.getByRole("button", { name: /^Nuov/ })).toBeDisabled();
-  expect(screen.getByRole("button", { name: /^Tutti/ })).toBeEnabled();
+  expect(screen.getByRole("button", { name: /^Manutenzioni/ })).toBeEnabled();
 });
 it("chi può scrivere mantiene il comando nuovo impianto", () => {
   state.readOnly = false;

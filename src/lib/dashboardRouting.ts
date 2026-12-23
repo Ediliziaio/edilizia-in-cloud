@@ -4,7 +4,6 @@ const EXECUTIVE_DASHBOARD_PATH = "/azienda/cruscotto/aziendale";
 const MANAGEMENT_DASHBOARD_PATH = "/azienda";
 const MARKETING_DASHBOARD_PATH = "/azienda/marketing";
 const CALL_CENTER_DASHBOARD_PATH = "/azienda/call-center";
-const DASHBOARD_HUB_PATH = "/azienda/cruscotto/gestisci";
 
 type DashboardRoutingPermissions = Pick<
   Permissions,
@@ -119,6 +118,7 @@ export function getSmartCruscottoPath(
     return MANAGEMENT_DASHBOARD_PATH;
   }
 
-  return DASHBOARD_HUB_PATH;
+  // Nessuna dashboard per chi guarda: è quella pagina a dirgli che non ha accesso.
+  return EXECUTIVE_DASHBOARD_PATH;
 }
 

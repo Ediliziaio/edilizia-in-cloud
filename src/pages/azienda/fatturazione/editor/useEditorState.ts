@@ -1,6 +1,6 @@
 import { normalizzaSede } from "../../../../../supabase/functions/_shared/sedeFiscale";
 import { normalizzaCliente } from "@/lib/fatturazione/clienteSnapshot";
-import { useCallback, useReducer, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useReducer, useEffect, useRef, useState } from "react";
 import type {
   DocumentoFiscale,
   RigaDocumento,
@@ -14,6 +14,7 @@ import { ConflittoDocumento, eConflittoDocumento } from "@/lib/fatturazione/salv
 import { calcolaRiga, calcolaTotaliDocumento } from "@/lib/fatturazione/calcoli";
 import { emessaMaiUscita } from "@/lib/fatturazione/correggibile";
 import { faseSdi } from "@/lib/fatturazione/sdiCassetto";
+import { numeriIlleggibili, senzaIlleggibili } from "@/lib/fatturazione/numeriIlleggibili";
 import { primaScadenzaPiano, riallineaScadenzeAlTotale } from "@/lib/fatturazione/scadenzeFattura";
 import type { UfficioPaFattura } from "@/types/fatturazione";
 import {
@@ -26,6 +27,8 @@ import {
 export type EditorState = Partial<DocumentoFiscale> & {
   _initialized?: boolean;
   _precompilaCoordinateAddebito?: boolean;
+  /** Il piano delle rate com'è stato scelto, col totale di allora: da qui si rifanno quando il totale cambia. */
+  _pianoRate?: { totale?: number; importi: number[] };
 };
 
 export type Action =
@@ -195,35 +198,46 @@ export function buildSavePayload(state: EditorState) {
 // ─── Recalculate ─────────────────────────────────────────────
 
 function recalculate(state: EditorState): EditorState {
-  const righe = (state.righe ?? []).map(calcolaRiga);
+  // Un numero che non si legge non entra nei conti, ma resta nel suo campo da correggere.
+  const leggibile = senzaIlleggibili(state);
+  const daCorreggere = numeriIlleggibili(state).length > 0;
+  const calcolate = (leggibile.righe ?? []).map(calcolaRiga);
+  const righe = leggibile.righe === state.righe ? calcolate : calcolate.map((riga, i) => {
+    const { quantita, prezzo_unitario, sconto_percentuale } = state.righe![i];
+    return { ...riga, quantita, prezzo_unitario, sconto_percentuale };
+  });
 
   // Determine split payment: true if esigibilita_iva is 'S' OR if client is PA with split payment
   const splitPayment = state.esigibilita_iva === "S";
 
-  const totali = calcolaTotaliDocumento(righe, {
-    scontoGlobalePerc: state.sconto_globale_percentuale,
+  const totali = calcolaTotaliDocumento(calcolate, {
+    scontoGlobalePerc: leggibile.sconto_globale_percentuale,
     scontoGlobaleValore: state.sconto_globale_valore,
     bolloVirtuale: state.bollo_virtuale,
-    bolloImporto: state.bollo_importo,
+    bolloImporto: leggibile.bollo_importo,
     ritenutaAcconto: state.ritenuta_acconto,
-    ritenutaAliquota: state.ritenuta_aliquota,
+    ritenutaAliquota: leggibile.ritenuta_aliquota,
     cassaPrevidenziale: state.cassa_previdenziale,
-    cassaAliquota: state.cassa_aliquota,
+    cassaAliquota: leggibile.cassa_aliquota,
     cassaImponibile: state.cassa_imponibile,
     cassaAliquotaIva: state.cassa_aliquota_iva,
     cassaRitenuta: state.cassa_ritenuta,
     rivalsaInps: state.rivalsa_inps,
-    rivalsaAliquota: state.rivalsa_aliquota,
+    rivalsaAliquota: leggibile.rivalsa_aliquota,
     altraRitenuta: state.altra_ritenuta,
-    altraRitenutaAliquota: state.altra_ritenuta_aliquota,
-    arrotondamento: state.arrotondamento,
+    altraRitenutaAliquota: leggibile.altra_ritenuta_aliquota,
+    arrotondamento: leggibile.arrotondamento,
     esigibilitaDefault: state.esigibilita_iva as "I" | "D" | "S" | undefined,
     splitPayment: splitPayment,
   });
 
+  // Finché un numero non si legge il totale è parziale, o zero: vale quello su cui sono fatte le rate.
+  const rate = state.scadenze_pagamento ?? [];
+  const piano = state._pianoRate ?? { totale: state.totale_da_pagare, importi: rate.map((r) => r.importo) };
+
   // L’acquisto resta sulla passiva. Una bozza integrativa senza debito
   // non deve rigenerare un importo da pagare quando si riapre l’editor.
-  if (state.fattura_ricevuta_id && state.totale_da_pagare === 0 &&
+  if (state.fattura_ricevuta_id && piano.totale === 0 &&
       ["integrazione_servizi_estero", "integrazione_beni_ue", "integrazione_beni_extra_ue"].includes(state.tipo ?? "")) {
     totali.totale_da_pagare = 0;
   }
@@ -231,14 +245,19 @@ function recalculate(state: EditorState): EditorState {
   // Le scadenze erano scelte su un totale che può essere cambiato dopo (un articolo
   // aggiunto o modificato dopo aver premuto un preset, o scelto prima che ci fosse un
   // totale): si riallineano da sole, a meno che l'utente non le abbia già scostate a mano.
-  const scadenze_pagamento = riallineaScadenzeAlTotale(
-    state.scadenze_pagamento ?? [],
-    state.totale_da_pagare ?? 0,
+  // Si parte dal piano, non dalle rate del tasto prima: riscrivendo una quantità il totale passa
+  // da zero, e un 30/30/40 tornava in parti uguali. Un numero che non si legge le lascia ferme.
+  const scadenze_pagamento = daCorreggere ? rate : riallineaScadenzeAlTotale(
+    rate.map((r, i) => ({ ...r, importo: piano.importi[i] })),
+    piano.totale ?? 0,
     totali.totale_da_pagare,
   );
+  const inPari = Math.abs(piano.importi.reduce((somma, n) => somma + (n ?? 0), 0) - (piano.totale ?? 0)) <= 0.01;
 
   return {
     ...state,
+    // Rate scostate a mano: non è un piano da seguire, si riguarda al prossimo totale.
+    _pianoRate: inPari || daCorreggere ? piano : undefined,
     righe,
     scadenze_pagamento,
     data_scadenza: scadenze_pagamento.length ? primaScadenzaPiano(scadenze_pagamento) : state.data_scadenza,
@@ -258,7 +277,13 @@ function recalculate(state: EditorState): EditorState {
 
 /** Il piano rate e la data mostrata in testata devono descrivere lo stesso pagamento. */
 function conScadenze(state: EditorState, scadenze: ScadenzaPagamento[]): EditorState {
-  return { ...state, scadenze_pagamento: scadenze, data_scadenza: primaScadenzaPiano(scadenze) };
+  const prima = state.scadenze_pagamento ?? [];
+  // Importi cambiati a mano: il piano da seguire adesso è questo.
+  const altroPiano = scadenze.length !== prima.length || scadenze.some((r, i) => !Object.is(r.importo, prima[i].importo));
+  return {
+    ...state, scadenze_pagamento: scadenze, data_scadenza: primaScadenzaPiano(scadenze),
+    _pianoRate: altroPiano ? undefined : state._pianoRate,
+  };
 }
 
 // ─── Cambio cliente ──────────────────────────────────────────
@@ -521,7 +546,8 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
     }
 
     case "SET_SCADENZE":
-      return conScadenze(state, action.scadenze);
+      // Un piano scelto adesso, anche se a totale zero ha gli stessi importi di quello di prima.
+      return { ...conScadenze(state, action.scadenze), _pianoRate: undefined };
 
     default:
       return state;
@@ -619,23 +645,29 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
   }, [mutateAsync]);
 
   const contenuto = JSON.stringify(pickTracked(state));
-  const isDirty = confermato !== null && contenuto !== confermato.contenuto;
+  // Qui sopra un numero che non si legge diventa «null»: su un campo già vuoto sembrerebbe
+  // niente da salvare. Finché c'è, non si salva: a mano si dice perché, da solo si aspetta.
+  const numeriDaCorreggere = useMemo(() => numeriIlleggibili(state), [state]);
+  const illeggibile = numeriDaCorreggere[0]?.message;
+  const isDirty = confermato !== null && (!!illeggibile || contenuto !== confermato.contenuto);
   const puoSalvare = !!state.id && inCorrezione(state);
   useEffect(() => {
-    if (!isDirty || !puoSalvare || conflitto) return;
+    if (!isDirty || !puoSalvare || conflitto || illeggibile) return;
     saveTimerRef.current = setTimeout(() => {
       saveTimerRef.current = null;
       void salva(state, contenuto).catch(() => { /* La mutation mostra l'errore. */ });
     }, 2000);
     return annullaAutosave;
-  }, [annullaAutosave, contenuto, isDirty, puoSalvare, conflitto, salva, state]);
+  }, [annullaAutosave, contenuto, isDirty, puoSalvare, conflitto, illeggibile, salva, state]);
 
   const saveNow = useCallback(async () => {
     annullaAutosave();
-    if (puoSalvare) await salva(state, contenuto);
-  }, [annullaAutosave, contenuto, puoSalvare, salva, state]);
+    if (!puoSalvare) return;
+    if (illeggibile) throw new Error(illeggibile);
+    await salva(state, contenuto);
+  }, [annullaAutosave, contenuto, illeggibile, puoSalvare, salva, state]);
 
-  return { state, dispatch, isSaving, lastSaved: confermato?.data ?? null, isDirty, puoSalvare, conflitto, saveNow };
+  return { state, dispatch, isSaving, lastSaved: confermato?.data ?? null, isDirty, puoSalvare, conflitto, numeriDaCorreggere, saveNow };
 }
 
 export function createEmptyRiga(numero_linea: number): RigaDocumento {

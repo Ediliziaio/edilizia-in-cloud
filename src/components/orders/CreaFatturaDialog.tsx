@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
@@ -35,6 +36,7 @@ import { useUfficiPa } from "@/hooks/useUfficiPa";
 import { SelettoreUfficioPa } from "@/components/clients/SelettoreUfficioPa";
 import { RiferimentiPaFatturaEditor } from "@/components/fatturazione/RiferimentiPaFatturaEditor";
 import type { Installment } from "@/lib/orderUtils";
+import { numeroConSegno, numeroScritto, parseDecimalITStrict, testoDelNumero } from "@/lib/parseDecimalIT";
 import { METODI_PAGAMENTO_SDI, type ClienteSnapshot, type RigaDocumento, type ScadenzaPagamento } from "@/types/fatturazione";
 import { unitaDocumento } from "@/lib/orders/unitaDocumento";
 import { causaliConValoreBeni } from "@/lib/fatturazione/beniSignificativi";
@@ -197,13 +199,9 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-/** «25.636,19», «25636.19» e «25636,19» sono lo stesso numero. */
-function parseImporto(s: string): number {
-  const t = s.trim().replace(/[€\s]/g, "");
-  if (!t) return 0;
-  const n = t.includes(",") ? Number(t.replace(/\./g, "").replace(",", ".")) : Number(t);
-  return Number.isFinite(n) ? n : 0;
-}
+/** «25.636,19», «25636.19» e «25636,19» sono lo stesso numero; quello che non si legge vale 0, e ferma la creazione. */
+const parseImporto = (s: string): number => parseDecimalITStrict(s) || 0;
+const nonSiLegge = (testo?: string | null) => Number.isNaN(numeroScritto(testo ?? ""));
 
 const scriviImporto = (n: number) =>
   new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }).format(n);
@@ -339,6 +337,7 @@ export function CreaFatturaDialog({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const invioInCorso = useRef(false);
+  const moduloRef = useRef<HTMLDivElement>(null);
   const [salvataggio, setSalvataggio] = useState(false);
   const isMobile = useIsMobile();
   const { effectiveCompany } = useAuth();
@@ -366,7 +365,7 @@ export function CreaFatturaDialog({
   const [importo, setImporto] = useState<{ descrizione: string; lordo: string; aliquota: string }>({
     descrizione: "", lordo: "", aliquota: String(defaultVat),
   });
-  // Mentre si scrive la percentuale, il testo resta quello digitato («35,» non diventa «35»).
+  // Mentre si scrive la percentuale, il testo resta quello digitato («35,» non diventa «35»). Se non si legge resta anche dopo.
   const [percScritta, setPercScritta] = useState<string | null>(null);
   const [quotaArticoli, setQuotaArticoli] = useState("100");
   // Articoli ESCLUSI dalla fattura (default: tutti inclusi). L'utente spunta via
@@ -404,6 +403,7 @@ export function CreaFatturaDialog({
 
   const applicaRata = (inst: Installment | null | undefined) => {
     if (!inst) return;
+    setPercScritta(null);
     setImporto({
       descrizione: descrizioneImporto(inst, orderCode, orderDescription, indirizzoLavori),
       lordo: scriviImporto(inst.amount || 0),
@@ -434,6 +434,7 @@ export function CreaFatturaDialog({
       setExcludedItemIds(new Set());
       setFreeLines([]);
       setTestiRighe({});
+      setPercScritta(null);
       setFonteAperta(null);
       setProfiloScelto(null);
       setClausoleScelte(null);
@@ -866,7 +867,21 @@ export function CreaFatturaDialog({
   );
   const previewRighe = composta.righe;
   const righeFattura = previewRighe.filter((r) => !r.id.startsWith("trattenuta-"));
-  const fonteMostrata = fonteAperta ?? (mode === "sal" || righeFattura.length === 0);
+  // Un numero che non si legge ferma la creazione, ma solo dove conta: non in una fase tolta o in un altro modo di compilare.
+  const nonSiLeggeLaScelta = (id: string) => !scelta(id).esclusa && nonSiLegge(scelta(id).importo);
+  const fonteIlleggibile = mode === "importo"
+    ? nonSiLegge(importo.lordo) || nonSiLegge(percScritta) || (!vatSplit && nonSiLegge(importo.aliquota))
+    : mode === "articoli" ? nonSiLegge(quotaArticoli)
+    : mode === "fasi" && (nonSiLeggeLaScelta("fuori-fasi") || fasiVendute.some((f) => scelta(f.id).aperta
+      ? !scelta(f.id).esclusa && vociDiFase(f.id).some((v) => nonSiLeggeLaScelta(v.id)) : nonSiLeggeLaScelta(f.id)));
+  const righeIlleggibili = righeFattura.some((r) => {
+    const t = testiRighe[r.id];
+    return !!t && (nonSiLegge(t.quantita) || Number.isNaN(numeroConSegno(t.prezzo ?? "")) || (!r.natura_iva && nonSiLegge(t.aliquota)));
+  });
+  const iva10 = clausoleAttive.includes("iva_10_recupero");
+  const clausoleIlleggibili = (iva10 && nonSiLegge(valoreBeni))
+    || clausoleAttive.some((id) => clausola(id)?.effetto === "trattenuta" && nonSiLegge(percentuali[id]));
+  const fonteMostrata = fonteIlleggibile || (fonteAperta ?? (mode === "sal" || righeFattura.length === 0));
   const totali = composta.totali;
   const avvisi = avvisiClausole(clausoleAttive, { ritenutaGiaTolta });
 
@@ -1000,7 +1015,6 @@ export function CreaFatturaDialog({
     return i < 0 ? CLAUSOLE_FATTURA.length : i;
   };
   const valoreBeniNum = Math.max(0, parseImporto(valoreBeni));
-  const iva10 = clausoleAttive.includes("iva_10_recupero");
   const causaleBase = [
     ...(detrazione.active && detrazione.clausola.trim() ? [detrazione.clausola.trim()] : []),
     ...[...clausoleAttive].sort((a, b) => ordine(a) - ordine(b)).map((id) => testoClausola(id).trim()).filter(Boolean),
@@ -1084,7 +1098,7 @@ export function CreaFatturaDialog({
   const documentoAnteprima = {
     ...datiDocumento,
     numero: "Bozza",
-    data_emissione: new Date().toISOString().slice(0, 10),
+    data_emissione: new Date().toLocaleDateString("en-CA"),
     cliente_snapshot: datiDocumento.cliente_snapshot ?? {
       ragione_sociale: customerName,
       tipo_cliente: profilo === "pa" ? "PA" : profilo === "impresa" ? "B2B" : "B2C",
@@ -1094,6 +1108,11 @@ export function CreaFatturaDialog({
   const handleCreaFattura = async () => {
     if (rataGiaFatturata(selectedInstallment)) {
       apriFatturaCollegata();
+      return;
+    }
+    if (fonteIlleggibile || righeIlleggibili || clausoleIlleggibili) {
+      toast.error(tr("Numero non valido"));
+      moduloRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]:not(:disabled)')?.focus();
       return;
     }
     if (salNonLetti) {
@@ -1234,14 +1253,15 @@ export function CreaFatturaDialog({
         </div>
         {attiva && c?.effetto === "trattenuta" && (
           <div className="ml-6 space-y-1">
-            <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <label className="flex items-baseline gap-1.5 text-[11px] text-muted-foreground">
               {tr("Percentuale")}
-              <Input
-                value={percentuali[id] ?? String(c.percentuale ?? "").replace(".", ",")}
-                onChange={(e) => setPercentuali((prev) => ({ ...prev, [id]: e.target.value }))}
-                inputMode="decimal"
-                className="h-6 w-16 text-[11px] text-right tabular-nums px-1.5"
-              />
+              <span className="w-16">
+                <CampoNumeroIT
+                  testo={percentuali[id] ?? testoDelNumero(c.percentuale)}
+                  onTesto={(testo) => setPercentuali((prev) => ({ ...prev, [id]: testo }))}
+                  className="h-6 text-[11px] text-right tabular-nums px-1.5"
+                />
+              </span>
               %
             </label>
             {testo && <p className="text-[11px] leading-snug rounded bg-muted/40 px-2 py-1.5">{testo}</p>}
@@ -1249,15 +1269,16 @@ export function CreaFatturaDialog({
         )}
         {attiva && id === "iva_10_recupero" && (
           <div className="ml-6 space-y-1">
-            <label className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+            <label className="flex flex-wrap items-baseline gap-1.5 text-[11px] text-muted-foreground">
               {tr("Valore dei beni significativi in questa fattura (infissi, sanitari, caldaie, climatizzatori…)")}
-              <Input
-                value={valoreBeni}
-                onChange={(e) => setValoreBeni(e.target.value)}
-                inputMode="decimal"
-                placeholder="0,00"
-                className="h-6 w-28 text-[11px] text-right tabular-nums px-1.5"
-              />
+              <span className="w-28">
+                <CampoNumeroIT
+                  testo={valoreBeni}
+                  onTesto={setValoreBeni}
+                  placeholder="0,00"
+                  className="h-6 text-[11px] text-right tabular-nums px-1.5"
+                />
+              </span>
               €
             </label>
             <p className="text-[11px] text-muted-foreground leading-snug">
@@ -1299,7 +1320,7 @@ export function CreaFatturaDialog({
         </DialogHeader>
 
         <div className="fattura-commessa-workspace">
-        <div className="fattura-commessa-modulo">
+        <div className="fattura-commessa-modulo" ref={moduloRef}>
         <dl className="fattura-commessa-riepilogo" aria-label={tr("Riepilogo della bozza")}>
           <div>
             <dt>{tr("Origine")}</dt>
@@ -1457,7 +1478,7 @@ export function CreaFatturaDialog({
                   aria-pressed={mode === o.id}
                   onClick={() => {
                     // Sulla scelta già attiva apre o chiude il riquadro; su un'altra compila da lì e lo apre.
-                    setFonteAperta(mode === o.id ? !fonteMostrata : true);
+                    setFonteAperta(mode === o.id ? fonteIlleggibile || !fonteMostrata : true);
                     if (mode === "sal" && o.id !== "sal") {
                       setRataManualeId(selectedInstallment ? selectedInstId ?? null : null);
                       if (o.id === "importo") applicaRata(selectedInstallment);
@@ -1510,7 +1531,8 @@ export function CreaFatturaDialog({
                 </p>
               )}
 
-              {fonteMostrata && <>
+              {/* Chi ci scrive lo tiene aperto: la prima cifra fa nascere la riga, e la fattura non è più vuota. */}
+              {fonteMostrata && <div className="space-y-3" onChange={() => setFonteAperta(true)}>
                   {vatSplit && <p role="status" className="rounded-md bg-blue-50 p-2 text-xs text-blue-900">{tr("IVA mista: proponiamo due righe al 10% e al 22% in proporzione al contratto. Verifica le quote nelle righe della fattura prima di salvare; per SAL, fasi e articoli conferma l’aliquota di ogni riga.")}</p>}
               {/* Una riga a corpo: l'importo della rata, che si cambia in € o in %. */}
               {mode === "importo" && (
@@ -1520,50 +1542,49 @@ export function CreaFatturaDialog({
                       <span>{tr("Ritenuta di garanzia trattenuta sui SAL:")} <strong className="tabular-nums">{fmt(ritenutaDaSvincolare)}</strong> {tr("senza IVA. Si fattura allo svincolo (collaudo o scadenza).")}</span>
                       <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => {
                         setRataManualeId(null);
+                        setPercScritta(null);
                         setImporto({ descrizione: `${DESCRIZIONE_SVINCOLO} trattenuta sui SAL${orderCode ? ` — commessa ${orderCode}` : ""}`, lordo: scriviImporto(ritenutaDaSvincolare * (1 + defaultVat / 100)), aliquota: String(defaultVat) });
                         dimenticaPrezzi((id) => id.startsWith("importo-rata"));
                       }}>{tr("Fattura lo svincolo")}</Button>
                     </div>
                   )}
 
-                  <div className="grid grid-cols-3 gap-2 items-end">
+                  <div className="grid grid-cols-3 gap-2 items-end has-[[aria-invalid]]:items-start">
                     <div className="space-y-1">
                       <Label htmlFor="fatt-imp-lordo" className="text-[11px] text-muted-foreground">{tr("Importo IVA inclusa")}</Label>
-                      <Input
+                      <CampoNumeroIT
                         id="fatt-imp-lordo"
-                        value={importo.lordo}
-                        onChange={(e) => { setImporto((s) => ({ ...s, lordo: e.target.value })); dimenticaPrezzi((id) => id.startsWith("importo-rata")); }}
-                        inputMode="decimal"
+                        testo={importo.lordo}
+                        onTesto={(lordo) => { setPercScritta(null); setImporto((s) => ({ ...s, lordo })); dimenticaPrezzi((id) => id.startsWith("importo-rata")); }}
                         className="h-8 text-xs text-right tabular-nums"
                       />
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="fatt-imp-perc" className="text-[11px] text-muted-foreground">{tr("% del contratto")}</Label>
-                      <Input
+                      <CampoNumeroIT
                         id="fatt-imp-perc"
-                        value={percScritta ?? (contratto > 0 ? scriviPercentuale(percentualeImporto) : "")}
-                        onChange={(e) => {
-                          setPercScritta(e.target.value);
-                          const p = parseImporto(e.target.value);
-                          setImporto((s) => ({ ...s, lordo: scriviImporto((contratto * p) / 100) }));
+                        testo={percScritta ?? (contratto > 0 ? scriviPercentuale(percentualeImporto) : "")}
+                        onTesto={(testo) => {
+                          setPercScritta(testo);
+                          if (nonSiLegge(testo)) return;
+                          setImporto((s) => ({ ...s, lordo: scriviImporto((contratto * parseImporto(testo)) / 100) }));
                           dimenticaPrezzi((id) => id.startsWith("importo-rata"));
                         }}
-                        onBlur={() => setPercScritta(null)}
+                        onBlur={() => { if (!nonSiLegge(percScritta)) setPercScritta(null); }}
                         disabled={contratto <= 0}
-                        inputMode="decimal"
                         className="h-8 text-xs text-right tabular-nums"
                       />
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="fatt-imp-iva" className="text-[11px] text-muted-foreground">IVA %</Label>
-                      <Input
-                        id="fatt-imp-iva"
-                        disabled={!!vatSplit}
-                        value={vatSplit ? "10% / 22%" : importo.aliquota}
-                        onChange={(e) => setImporto((s) => ({ ...s, aliquota: e.target.value }))}
-                        inputMode="decimal"
-                        className="h-8 text-xs text-right tabular-nums"
-                      />
+                      {vatSplit
+                        ? <Input id="fatt-imp-iva" disabled value="10% / 22%" className="h-8 text-xs text-right tabular-nums" />
+                        : <CampoNumeroIT
+                          id="fatt-imp-iva"
+                          testo={importo.aliquota}
+                          onTesto={(aliquota) => setImporto((s) => ({ ...s, aliquota }))}
+                          className="h-8 text-xs text-right tabular-nums"
+                        />}
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
@@ -1667,14 +1688,15 @@ export function CreaFatturaDialog({
                             {s.aperta ? (
                               <span className="text-right tabular-nums font-medium">{fmt(importoFase(f))}</span>
                             ) : (
-                              <Input
-                                value={s.importo ?? scriviImporto(f.calcolato)}
-                                onChange={(e) => cambiaScelta(f.id, { importo: e.target.value })}
-                                disabled={!!s.esclusa}
-                                inputMode="decimal"
-                                aria-label={tr("Importo da fatturare: {voce}", { voce: f.nome })}
-                                className="h-7 text-xs text-right tabular-nums px-1.5"
-                              />
+                              <div>
+                                <CampoNumeroIT
+                                  testo={s.importo ?? scriviImporto(f.calcolato)}
+                                  onTesto={(importo) => cambiaScelta(f.id, { importo })}
+                                  disabled={!!s.esclusa}
+                                  aria-label={tr("Importo da fatturare: {voce}", { voce: f.nome })}
+                                  className="h-7 text-xs text-right tabular-nums px-1.5"
+                                />
+                              </div>
                             )}
                           </div>
                           {s.aperta && !s.esclusa && (
@@ -1693,14 +1715,15 @@ export function CreaFatturaDialog({
                                         {giaVoce > 0 ? ` · ${tr("in fatture/bozze {importo}", { importo: fmt(giaVoce) })}` : ""}
                                       </span>
                                     </span>
-                                    <Input
-                                      value={sv.importo ?? scriviImporto(calcolato)}
-                                      onChange={(e) => cambiaScelta(v.id, { importo: e.target.value })}
-                                      disabled={!!sv.esclusa}
-                                      inputMode="decimal"
-                                      aria-label={tr("Importo da fatturare: {voce}", { voce: v.descrizione })}
-                                      className="h-6 text-[11px] text-right tabular-nums px-1.5"
-                                    />
+                                    <div>
+                                      <CampoNumeroIT
+                                        testo={sv.importo ?? scriviImporto(calcolato)}
+                                        onTesto={(importo) => cambiaScelta(v.id, { importo })}
+                                        disabled={!!sv.esclusa}
+                                        aria-label={tr("Importo da fatturare: {voce}", { voce: v.descrizione })}
+                                        className="h-6 text-[11px] text-right tabular-nums px-1.5"
+                                      />
+                                    </div>
                                   </div>
                                 );
                               })}
@@ -1716,14 +1739,15 @@ export function CreaFatturaDialog({
                         <span className="hidden sm:block text-right tabular-nums text-muted-foreground">{fmt(fuoriFasi)}</span>
                         <span className="hidden sm:block" />
                         <span className="hidden sm:block" />
-                        <Input
-                          value={scelta("fuori-fasi").importo ?? ""}
-                          onChange={(e) => cambiaScelta("fuori-fasi", { importo: e.target.value })}
-                          placeholder="0,00"
-                          inputMode="decimal"
-                          aria-label={tr("Importo da fatturare fuori dalle fasi")}
-                          className="h-7 text-xs text-right tabular-nums px-1.5"
-                        />
+                        <div>
+                          <CampoNumeroIT
+                            testo={scelta("fuori-fasi").importo ?? ""}
+                            onTesto={(importo) => cambiaScelta("fuori-fasi", { importo })}
+                            placeholder="0,00"
+                            aria-label={tr("Importo da fatturare fuori dalle fasi")}
+                            className="h-7 text-xs text-right tabular-nums px-1.5"
+                          />
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1744,14 +1768,15 @@ export function CreaFatturaDialog({
                       <Package className="h-3 w-3" /> {tr("Articoli · {inclusi}/{totale} in fattura", { inclusi: includedItemRighe.length, totale: orderItems.length })}
                     </span>
                     <div className="flex items-center gap-3">
-                      <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground" title={tr("Per fatturare un SAL sugli articoli: ogni articolo al X%")}>
+                      <label className="flex items-baseline gap-1.5 text-[11px] text-muted-foreground" title={tr("Per fatturare un SAL sugli articoli: ogni articolo al X%")}>
                         {tr("Quota")}
-                        <Input
-                          value={quotaArticoli}
-                          onChange={(e) => { setQuotaArticoli(e.target.value); dimenticaPrezzi((id) => orderItems.some((i) => i.id === id)); }}
-                          inputMode="decimal"
-                          className="h-6 w-14 text-[11px] text-right tabular-nums px-1.5"
-                        />
+                        <span className="w-14">
+                          <CampoNumeroIT
+                            testo={quotaArticoli}
+                            onTesto={(testo) => { setQuotaArticoli(testo); dimenticaPrezzi((id) => orderItems.some((i) => i.id === id)); }}
+                            className="h-6 text-[11px] text-right tabular-nums px-1.5"
+                          />
+                        </span>
                         %
                       </label>
                       <button type="button" className="text-[10px] font-medium text-primary hover:underline" onClick={() => setExcludedItemIds(new Set())}>{tr("Tutti")}</button>
@@ -1775,7 +1800,7 @@ export function CreaFatturaDialog({
                   </div>
                 </div>
               )}
-              </>}
+              </div>}
 
               {/* Le righe, come in qualsiasi fattura: ognuna si scrive, si cambia, si toglie. */}
               <div className="rounded-lg border overflow-hidden">
@@ -1784,7 +1809,7 @@ export function CreaFatturaDialog({
                     const t = testiRighe[r.id] ?? {};
                     const testo = t.descrizione ?? r.descrizione;
                     const campo = "h-7 px-1.5 text-xs tabular-nums";
-                    const etichetta = "flex items-center gap-1 text-[11px] text-muted-foreground max-sm:flex-col max-sm:items-start max-sm:gap-0.5 max-sm:min-w-0";
+                    const etichetta = "flex items-baseline gap-1 text-[11px] text-muted-foreground max-sm:flex-col max-sm:items-start max-sm:gap-0.5 max-sm:min-w-0";
                     return (
                       <div key={r.id} className="space-y-1.5 px-3 py-2">
                         <Textarea
@@ -1797,11 +1822,11 @@ export function CreaFatturaDialog({
                           maxLength={1000}
                           className="min-h-0 resize-y px-2 py-1.5 text-xs leading-snug"
                         />
-                        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 max-sm:grid max-sm:grid-cols-[1fr_1.3fr_1.8fr_1fr] max-sm:gap-x-1.5 max-sm:items-end">
-                          <label className={etichetta}>{tr("Q.tà")}<Input value={t.quantita ?? String(r.quantita).replace(".", ",")} onChange={(e) => scriviRiga(r.id, { quantita: e.target.value })} inputMode="decimal" aria-label={tr("Quantità")} className={`${campo} w-12 text-right max-sm:w-full`} /></label>
+                        <div className="flex flex-wrap items-baseline justify-end gap-x-3 gap-y-1 max-sm:grid max-sm:grid-cols-[1.35fr_1.15fr_1.75fr_0.95fr] max-sm:gap-x-1.5 max-sm:items-start">
+                          <label className={etichetta}>{tr("Q.tà")}<span className="w-24 max-sm:w-full"><CampoNumeroIT testo={t.quantita ?? testoDelNumero(r.quantita)} onTesto={(quantita) => scriviRiga(r.id, { quantita })} aria-label={tr("Quantità")} className={`${campo} text-right`} /></span></label>
                           <label className={etichetta}>{tr("U.m.")}<Input value={t.unita ?? r.unita_misura} onChange={(e) => scriviRiga(r.id, { unita: e.target.value })} aria-label={tr("Unità di misura")} className={`${campo} w-16 max-sm:w-full`} /></label>
-                          <label className={etichetta}>{tr("Prezzo")}<Input value={t.prezzo ?? scriviImporto(r.prezzo_unitario)} onChange={(e) => scriviRiga(r.id, { prezzo: e.target.value })} inputMode="decimal" aria-label={tr("Prezzo senza IVA")} className={`${campo} w-24 text-right max-sm:w-full`} /></label>
-                          <label className={etichetta}>IVA %<Input value={t.aliquota ?? (r.natura_iva ? "0" : r.aliquota_iva)} onChange={(e) => scriviRiga(r.id, { aliquota: e.target.value })} disabled={!!r.natura_iva} inputMode="decimal" aria-label={tr("Aliquota IVA")} className={`${campo} w-11 text-right max-sm:w-full`} /></label>
+                          <label className={etichetta}>{tr("Prezzo")}<span className="w-24 max-sm:w-full"><CampoNumeroIT leggi={numeroConSegno} testo={t.prezzo ?? scriviImporto(r.prezzo_unitario)} onTesto={(prezzo) => scriviRiga(r.id, { prezzo })} aria-label={tr("Prezzo senza IVA")} className={`${campo} text-right`} /></span></label>
+                          <label className={etichetta}>IVA %<span className="w-14 max-sm:w-full"><CampoNumeroIT testo={t.aliquota ?? (r.natura_iva ? "0" : r.aliquota_iva)} onTesto={(aliquota) => scriviRiga(r.id, { aliquota })} disabled={!!r.natura_iva} aria-label={tr("Aliquota IVA")} className={`${campo} text-right`} /></span></label>
                           <span className="flex items-center justify-end gap-3 max-sm:col-span-full">
                             <span className="min-w-[84px] text-right text-xs font-medium tabular-nums">{fmt(r.imponibile)}</span>
                             <button type="button" onClick={() => togliRiga(r.id)} title={tr("Togli la riga")} aria-label={tr("Togli la riga: {riga}", { riga: r.descrizione || tr("senza descrizione") })} className="text-muted-foreground hover:text-red-600">
@@ -1879,7 +1904,7 @@ export function CreaFatturaDialog({
 
         {/* ── Clausole ─────────────────────────────────────── */}
         <Separator />
-        <details className="group space-y-2" open={beniOltreLimite || profilo === "pa"}>
+        <details className="group space-y-2" open={beniOltreLimite || clausoleIlleggibili || profilo === "pa"}>
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
             <p className={`${sectionTitle} flex items-center gap-1.5`}>
               <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />

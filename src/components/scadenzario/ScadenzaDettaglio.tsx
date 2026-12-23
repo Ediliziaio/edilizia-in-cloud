@@ -15,7 +15,7 @@ import { NotaRiga } from "@/components/shared/NotaRiga";
 import { notaLeggibile, tempoScadenza } from "@/lib/finance/dettaglioScadenza";
 import { etichettaMetodo } from "@/lib/finance/metodoScadenza";
 import { controparteScadenza, type Scadenza } from "@/hooks/useScadenzario";
-import { siAnnullaIncasso } from "@/lib/finance/annulloIncassoScadenza";
+import { siAnnullaIncasso, siTogliePagamento } from "@/lib/finance/annulloIncassoScadenza";
 import { percheScadenzaNonModificabile } from "@/lib/finance/modificaScadenza";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { PagataDallaDistinta } from "@/components/tesoreria/PagataDallaDistinta";
@@ -315,6 +315,7 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
             {percheScadenzaNonModificabile(s) && !daFonte && <p className="w-full text-xs text-muted-foreground">{percheScadenzaNonModificabile(s)}</p>}
             {((aperta && !daFonte && !solaLettura) || (daFonte && fonteAccessibile)) && <Button disabled={saldoNonDisponibile} onClick={() => onMarkPaid(s)}><CreditCard className="mr-1 h-4 w-4" />{pagaSulPosto?.(s) ? tr("Paga") : daFonte ? tr("Apri fonte") : entrata ? tr("Incassa") : tr("Paga")}</Button>}
             {!solaLettura && onAnnullaIncasso && (siAnnullaIncasso(s) || (!saldoNonDisponibile && !incassiDaScadenza.isError && !!incassiDaScadenza.data?.length)) && <Button variant="outline" onClick={() => onAnnullaIncasso(s)}><Undo2 className="mr-1 h-4 w-4" />{tr("Annulla incasso")}</Button>}
+            {!solaLettura && onAnnullaIncasso && siTogliePagamento(s) && <Button variant="outline" onClick={() => onAnnullaIncasso(s)}><Undo2 className="mr-1 h-4 w-4" />{tr("Togli il pagamento")}</Button>}
             {puoAprireFatture && s.invoice_id && !nativa.isPending && <Button variant="outline" asChild><Link to={linkFattura(s.invoice_id, !!nativa.data)}>{tr("Apri la fattura")}</Link></Button>}
             {s.order_id && <Button variant="outline" asChild><Link to={linkCommessa(s.order_id)}>{tr("Apri la commessa")}</Link></Button>}
           </div>

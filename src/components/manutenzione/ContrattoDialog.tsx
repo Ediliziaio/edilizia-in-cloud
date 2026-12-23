@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,6 +14,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useSalvaContratto, type DatiContratto } from "@/hooks/useContrattoManutenzione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { FATTURAZIONE, type ContrattoManutenzione } from "@/lib/manutenzione/contratto";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 
 const TUTTE = "__tutte__";
 
@@ -50,13 +52,14 @@ export function ContrattoDialog({ contratto: c, clienteId, macroId, cose, altri 
   // «Visite comprese» c'è dove il database la conosce: su un contratto letto, o con la commessa.
   const conVisite = !!macroId || (!!c && "visite_comprese" in c);
 
+  const canone = numeroScritto(f.canone) ?? 0;
+
   const conferma = () => {
-    const canone = Number(f.canone.trim().replace(",", ".") || "0");
     const visite = f.visite.trim() === "" ? null : Number(f.visite);
     const errore = !f.nome.trim() ? t("Il nome del contratto è obbligatorio")
       : !f.inizio ? t("La data di inizio è obbligatoria")
       : f.scadenza && f.scadenza <= f.inizio ? t("La scadenza deve venire dopo l'inizio")
-      : vediCanone && (!Number.isFinite(canone) || canone < 0) ? t("Il canone non è un importo valido")
+      : vediCanone && Number.isNaN(canone) ? t("Il canone non è un importo valido")
       : visite !== null && (!Number.isInteger(visite) || visite < 0 || visite > 1000) ? t("Le visite comprese sono un numero intero") : null;
     if (errore) { toast.error(errore); return; }
     const tutte = f.vale === TUTTE;
@@ -101,7 +104,7 @@ export function ContrattoDialog({ contratto: c, clienteId, macroId, cose, altri 
             {vediCanone && (
               <div className="space-y-1.5">
                 <Label htmlFor={`${id}-canone`}>{t("Canone (€)")}</Label>
-                <Input id={`${id}-canone`} inputMode="decimal" placeholder="0,00" value={f.canone} onChange={(e) => metti({ canone: e.target.value })} />
+                <CampoNumeroIT id={`${id}-canone`} placeholder="0,00" testo={f.canone} onTesto={(canone) => metti({ canone })} />
               </div>
             )}
             <div className="space-y-1.5">
@@ -139,7 +142,7 @@ export function ContrattoDialog({ contratto: c, clienteId, macroId, cose, altri 
               </div>
             )}
           </div>
-          {c?.stato === "attivo" && (f.ogni !== (c.tipo_fatturazione ?? "annuale") || (vediCanone && Number(f.canone.replace(",", ".")) !== Number(c.importo_canone ?? 0))) && (
+          {c?.stato === "attivo" && (f.ogni !== (c.tipo_fatturazione ?? "annuale") || (vediCanone && canone !== Number(c.importo_canone ?? 0))) && (
             <p className="text-xs text-amber-700">{t("Vale anche per i canoni non ancora fatturati.")}</p>
           )}
           <label className="flex items-center gap-2 text-sm">

@@ -63,14 +63,35 @@ describe("Pianificazione nelle azioni rapide", () => {
   it("disabilita i canali senza recapiti e rispetta la disponibilità delle fatture", () => {
     const invoice = vi.fn();
     const view = render(<OrderQuickActions {...base} onCreateInvoice={invoice} invoiceDisabled invoiceHint="Fatturazione non attiva" />);
-    for (const name of ["Contatta", "Crea fattura"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+    // Spenti ma leggibili: il clic non fa l'azione, dice perché non si può.
+    fireEvent.click(screen.getByRole("button", { name: "Contatta" }));
+    expect(screen.getByRole("dialog", { name: "Contatta" })).toHaveTextContent("Telefono ed email del cliente mancanti");
     fireEvent.click(screen.getByRole("button", { name: "Crea fattura" }));
+    expect(screen.getByRole("dialog", { name: "Crea fattura" })).toHaveTextContent("Fatturazione non attiva");
     expect(invoice).not.toHaveBeenCalled();
     view.rerender(<OrderQuickActions {...base} onCreateInvoice={invoice} />);
     fireEvent.click(screen.getByRole("button", { name: "Crea fattura" }));
     expect(invoice).toHaveBeenCalledOnce();
     view.rerender(<OrderQuickActions {...base} />);
     expect(screen.queryByRole("button", { name: "Crea fattura" })).not.toBeInTheDocument();
+  });
+  it("accanto al motivo porta dove si sistema, sia dal pulsante sia dal menu del telefono", async () => {
+    const collega = vi.fn(); const invoice = vi.fn(); const impostazioni = vi.fn();
+    const props = { ...base, onCreateInvoice: invoice, invoiceDisabled: true, invoiceHint: "Fatturazione non attiva", contattaRimedio: { label: "Collega cliente", onClick: collega }, invoiceRimedio: { label: "Apri impostazioni", onClick: impostazioni } };
+    const view = render(<OrderQuickActions {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Contatta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Collega cliente" }));
+    expect(collega).toHaveBeenCalledOnce();
+    view.unmount();
+    mocks.mobile = true;
+    render(<OrderQuickActions {...props} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni" }), { key: "Enter" });
+    const voce = await screen.findByRole("menuitem", { name: "Crea fattura" });
+    expect(voce).toHaveTextContent("Fatturazione non attiva");
+    expect(voce).toHaveTextContent("Apri impostazioni");
+    fireEvent.click(voce);
+    expect(impostazioni).toHaveBeenCalledOnce();
+    expect(invoice).not.toHaveBeenCalled();
   });
   it("riusa i callback di attività e flusso senza eseguire richieste al mount", async () => {
     const task = vi.fn(); const flow = vi.fn();

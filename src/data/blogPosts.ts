@@ -53,6 +53,391 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261223-scadenzario-fornitori-parziale",
+  "slug": "scadenzario-fornitori-pagamento-parziale-verifica-rata",
+  "title": "Scadenzario fornitori nel gestionale: come verificare un pagamento parziale",
+  "excerpt": "Valuta la registrazione di un pagamento parziale con due rate dello stesso importo: controlla l’attribuzione, il residuo e il piano di cassa senza operazioni reali.",
+  "category": "Finanza",
+  "tags": [
+    "guida generale",
+    "scadenzario fornitori",
+    "pagamento parziale fattura",
+    "gestionale edilizia"
+  ],
+  "publishedAt": "2026-12-23",
+  "readTime": 13,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/scadenzario-fornitori-pagamento-parziale-verifica-rata.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo generato con intelligenza artificiale. Questa guida utilizza dati fittizi e non documenta pagamenti reali o un test eseguito su Edilizia in Cloud."
+    },
+    {
+      "type": "intro",
+      "body": "Per verificare un pagamento parziale nello scadenzario fornitori di un gestionale edile non basta controllare che il totale da pagare sia diminuito. Devi sapere quale rata della fattura è stata interessata, quanto rimane da pagare su ciascuna scadenza e quale movimento giustifica il nuovo saldo. Se il programma distribuisce automaticamente il versamento sulle scadenze più vecchie, questa regola deve essere chiara prima della conferma. Se invece permette di indicare una rata precisa, il risultato della registrazione deve essere coerente con quella scelta. Con numeri dimostrativi puoi controllare entrambe le cose, senza collegare la banca o disporre pagamenti veri. Questa è una guida generale per valutare il flusso di lavoro di un gestionale, non la descrizione di una sequenza di pulsanti o di una funzionalità già collaudata in un prodotto specifico."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/scadenzario-fornitori-pagamento-parziale-verifica-rata.jpg",
+      "alt": "Mani di un addetto amministrativo che confronta una fattura con uno scadenzario sul tavolo di un ufficio di cantiere.",
+      "caption": "Illustrazione editoriale originale generata con IA: non raffigura un’impresa o documenti reali.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "heading": "Un fornitore, una fattura, due date: perché il totale non risponde a tutte le domande",
+      "body": "Pensa a una piccola impresa di ristrutturazioni che ordina due consegne di materiali per una commessa. L'ufficio amministrativo riceve una fattura con due scadenze. Il titolare vuole sapere cosa deve ancora uscire durante il mese; chi segue il cantiere vuole capire se ci sono partite da verificare con il rivenditore prima della prossima consegna. Avere un unico importo per fornitore è comodo nella vista riepilogativa, ma non basta a rispondere alla seconda domanda. Due fatture dello stesso importo possono riguardare cantieri diversi oppure consegne diverse dello stesso lavoro."
+    },
+    {
+      "type": "section",
+      "body": "La stessa esigenza si presenta dentro una fattura. La scadenza identifica una porzione del debito con una data e un importo; non necessariamente coincide con un movimento di denaro già avvenuto. La [documentazione Oracle sulle rate delle fatture](https://docs.oracle.com/en/cloud/saas/financials/26a/fappp/invoice-installments.html) distingue infatti le informazioni sulle rate dalle condizioni da cui derivano date e importi e descrive la possibilità di intervenire sulle rate in specifiche circostanze. Non significa che tutti i programmi offrano la stessa procedura. Significa che la singola rata può essere un oggetto distinto della gestione e merita di essere riconoscibile anche durante la verifica di un pagamento."
+    },
+    {
+      "type": "section",
+      "body": "L'importo dovuto in origine serve per ricostruire gli accordi e leggere la fattura; il residuo fotografa quello che resta da regolare dopo gli importi correttamente attribuiti. La data di scadenza indica quando quel residuo era previsto, mentre la data di registrazione o quella effettiva del pagamento appartengono alla storia dell'operazione. È utile mantenere separate queste informazioni perché ogni vista risponde a una domanda diversa. Il titolare che apre soltanto l'elenco delle uscite previste deve poter risalire al dettaglio, altrimenti un cambiamento di mese nel residuo potrebbe sembrare una variazione del fabbisogno quando in realtà è cambiata solamente l'attribuzione."
+    },
+    {
+      "type": "section",
+      "heading": "Prepara una prova sicura prima di coinvolgere le fatture vere",
+      "body": "Prima di confrontare i programmi, chiedi una dimostrazione con un'azienda fittizia isolata dai dati effettivi. La prova non prevede collegamenti a conti, ordini di bonifico, invio di file bancari, emissione di fatture elettroniche, modifiche a partite reali o invio di comunicazioni ai fornitori. Se il software non mette a disposizione un ambiente separato, chiedi al referente una dimostrazione registrata o un caso preparato appositamente. Non inventare documenti nei registri operativi dell'impresa soltanto per vedere cosa accade."
+    },
+    {
+      "type": "section",
+      "body": "Lo scenario usa una fattura simulata di 2.400 euro complessivamente da versare a un fornitore. Per semplicità i numeri rappresentano il pagamento dovuto e non il costo imponibile della commessa. Non ci sono note di credito, sconti, compensazioni, conti in valuta diversa dall'euro o commissioni. Le due rate sono rispettivamente di 1.400 euro con data 20 gennaio e di 1.000 euro con data 20 febbraio. È già stato registrato nella simulazione un versamento di 400 euro attribuito alla prima rata. La prima resta dunque aperta per 1.000 euro e la seconda è ancora interamente aperta, anch'essa per 1.000 euro."
+    },
+    {
+      "type": "section",
+      "body": "Chiedi di poter aprire il documento e riconoscere senza ambiguità le due scadenze. Annota il numero di fattura dimostrativo, l'identità di ciascuna rata, gli importi concordati, le date, il residuo e il collegamento al primo movimento simulato. Il riferimento della singola riga può essere un numero di rata, un identificativo stabile o un'altra chiave che permetta di distinguerla anche dopo aver ordinato l'elenco. Non affidarti alla sola posizione sulla schermata: ordinando per data, importo o fornitore, la prima e la seconda riga visibile possono cambiare."
+    },
+    {
+      "type": "section",
+      "heading": "Il caso che mette alla prova l'attribuzione di un pagamento",
+      "body": "Ora immagina che, in questo esempio dimostrativo, il fornitore abbia indicato espressamente la seconda rata come riferimento del successivo versamento fittizio di 1.000 euro. Il primo residuo di pari importo è ancora aperto. Non stiamo discutendo il diritto di imputare un pagamento reale a una rata anziché a un'altra, né suggerendo una scelta da compiere con un fornitore: il riferimento è già stabilito nelle condizioni del caso di prova. Il compito del programma è mostrare come intende rappresentare quella scelta."
+    },
+    {
+      "type": "section",
+      "body": "Se il sistema permette di associare il pagamento proprio alla seconda scadenza e l'associazione è quella confermata nella simulazione, il residuo della prima rata rimane di 1.000 euro e quello della seconda scende a zero. Il saldo complessivo della fattura è di 1.000 euro. Se invece la procedura applica una priorità cronologica e copre la rata più vecchia, nella nostra copia di prova il residuo della prima diventa zero mentre quello della seconda resta di 1.000 euro. Anche in questo caso il totale è di 1.000 euro."
+    },
+    {
+      "type": "section",
+      "body": "È proprio l'identità dei due importi che rende utile il test: guardando soltanto la somma non riusciresti a distinguere i due risultati. A parità di denaro versato e di totale ancora dovuto, una vista delle scadenze indica gennaio come mese aperto nel primo scenario e febbraio nel secondo. Una previsione costruita sulle date delle rate deve poter spiegare la differenza, altrimenti il titolare rischia di interpretare un residuo del passato come un impegno futuro o viceversa. La scelta del programma va valutata rispetto al flusso concordato con chi segue la contabilità, non sulla base della convenienza apparente di una data."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Rata",
+        "Associazione specifica a febbraio",
+        "Priorità cronologica"
+      ],
+      "rows": [
+        [
+          "20 gennaio",
+          "€ 1.000",
+          "€ 0"
+        ],
+        [
+          "20 febbraio",
+          "€ 0",
+          "€ 1.000"
+        ],
+        [
+          "Totale residuo",
+          "€ 1.000",
+          "€ 1.000"
+        ]
+      ]
+    },
+    {
+      "type": "section",
+      "heading": "Come leggere la regola di associazione prima della conferma",
+      "body": "Esistono programmi in cui la selezione della rata è parte dell'operazione, come illustra il [manuale dello scadenzario Namirial](https://docs.namirial.app/products/fattureplus/customer/manuals/11-scadenzario) nella descrizione dei pagamenti passivi. Altri distinguono esplicitamente la registrazione del movimento e la sua successiva associazione, ad esempio nel caso in cui sia stato indicato il fornitore ma non il documento: è un esempio descritto dalla [guida di Contabilità in Cloud sull'associazione alle scadenze](https://help.reviso.com/it/articles/61321-associare-il-pagamento-ad-una-scadenza-fornitore). Sono modalità documentate nei rispettivi prodotti, non promesse di equivalenza tra tutti i gestionali."
+    },
+    {
+      "type": "section",
+      "body": "La domanda da porre è concreta: quando seleziono una riga di scadenza, quell'identificativo viene mantenuto nell'attribuzione o serve solo a proporre un importo da registrare sulla fattura? Se esiste una priorità automatica, quali condizioni fanno partire quella regola? Un assistente dimostrativo dovrebbe poter mostrare il criterio, anche quando il risultato non corrisponde alla riga che avevi evidenziato. Se il gestionale non permette di indicare esattamente quella rata, non deve lasciare credere il contrario: chiedi quale percorso supportato esiste per gestire l'associazione specifica o se occorre un intervento amministrativo successivo."
+    },
+    {
+      "type": "section",
+      "body": "Distingui inoltre la schermata che propone un'operazione dalla registrazione definitiva. Un importo precompilato, una spunta o un'icona possono rappresentare una selezione provvisoria, non un movimento avvenuto. Prima di procedere con il caso simulato, fai mostrare la destinazione prevista dell'importo e le eventuali condizioni che impediscono l'associazione. Se l'anteprima dice solo il totale senza precisare la rata, segnala che manca un'informazione utile al controllo. Il risultato atteso deve essere scritto prima di osservare la schermata finale, così non si adatta a posteriori alla risposta del programma."
+    },
+    {
+      "type": "section",
+      "heading": "Riapri la fattura e verifica il movimento, non soltanto il messaggio di successo",
+      "body": "Dopo la registrazione fittizia, chiudi il dettaglio e riaprilo dall'elenco. Confronta gli importi originari di entrambe le rate con quelli annotati prima della prova; devono rimanere riconoscibili nello storico, anche quando il software mostra solo le righe aperte nella vista principale. Fai aprire, se prevista, una vista delle scadenze saldate o il dettaglio completo della fattura. La scomparsa della riga da un elenco filtrato non dimostra da sola che l'attribuzione sia stata quella desiderata."
+    },
+    {
+      "type": "section",
+      "body": "Controlla poi che i 1.000 euro simulati risultino collegati a un singolo movimento aggiuntivo, con la data e il metodo annotati. Se l'informazione è riportata nella vista del fornitore, nel dettaglio della fattura e nella prima nota gestionale, chiedi di riconoscere che si tratta dello stesso evento e non di tre versamenti distinti. Se il programma accetta dati bancari importati in un secondo momento, la corrispondenza tra movimento già registrato e prova importata diventa un altro controllo, non un nuovo pagamento da aggiungere senza verifica."
+    },
+    {
+      "type": "section",
+      "body": "Per una dimostrazione ordinaria, non occorre importare un estratto reale. Puoi chiedere che il referente illustri questo passaggio con un file di esercitazione o con una funzione simulata già disponibile. L'esito utile è vedere se la riconciliazione conferma un pagamento presente oppure ne crea un altro, e verificare come si gestisce un caso in cui la corrispondenza non è certa. Se non è possibile stabilirlo con una prova isolata, annota il controllo come non eseguito. Non trasformare un'assenza di verifica in un esito positivo."
+    },
+    {
+      "type": "section",
+      "heading": "Perché una rata con lo stesso importo non è sempre la rata giusta",
+      "body": "Il metodo di pagamento previsto sulla scadenza è un'informazione utile per preparare le uscite finanziarie, ma non basta a identificare il pagamento effettivo. Davanti a due rate da 1.000 euro con lo stesso metodo, il riferimento e la fattura sono ancora necessari. Cambiare il metodo previsto per la seconda rata non dimostra che un importo successivamente registrato venga attribuito alla seconda. Sono due verifiche differenti: una riguarda la pianificazione e la configurazione delle rate, l'altra riguarda la copertura di quelle rate da parte dei movimenti."
+    },
+    {
+      "type": "section",
+      "body": "Nella prova chiedi di mantenere il metodo identico su entrambe le scadenze, senza creare differenze che aiutino artificialmente a riconoscere la destinazione. Soltanto dopo aver superato il caso base ha senso realizzare un secondo scenario con modalità differenti, per vedere se nella registrazione e nello storico rimane distinguibile il mezzo effettivamente utilizzato. Se il mezzo effettivo differisce da quello inizialmente previsto, deve esserci un modo supportato per chiarire il dato: riscrivere a mano tutte le vecchie informazioni per far coincidere le colonne cancellerebbe una parte del percorso di controllo."
+    },
+    {
+      "type": "section",
+      "body": "La [guida Microsoft sulle impostazioni di liquidazione](https://learn.microsoft.com/it-it/dynamics365/finance/cash-bank-management/configure-settlement) è un esempio di documentazione che tratta separatamente l'associazione automatica, la priorità e le differenze di importo. Il fatto che queste opzioni esistano in uno specifico software non autorizza a presumere una regola comune a qualsiasi gestionale. In particolare non dedurre l'ordine di attribuzione dal nome di un filtro, da una vista bancaria o da un colore. Chiedi come è documentata la configurazione effettiva proposta al tuo ufficio."
+    },
+    {
+      "type": "section",
+      "heading": "Che cosa succede quando l'importo non chiude nessuna delle rate?",
+      "body": "Riparti da una copia pulita del caso base, con 1.000 euro aperti su gennaio e 1.000 su febbraio. In una seconda prova registra soltanto 250 euro simulati, indicando febbraio se la procedura prevede una scelta per rata. Se l'attribuzione specifica viene confermata nella simulazione, gennaio resta a 1.000 e febbraio scende a 750 euro: il totale è 1.750 euro. Se la regola applicata copre invece gennaio per primo, l'esito previsto è gennaio a 750 e febbraio a 1.000 euro. Non mischiare gli esiti delle due prove nello stesso documento di esercitazione, perché perderesti il punto di partenza che serve per il confronto."
+    },
+    {
+      "type": "section",
+      "body": "Un'ulteriore verifica riguarda una somma già disponibile nel registro ma ancora non attribuita. Se il gestionale consente di mantenere un versamento in attesa di identificazione, il fatto che l'importo sia presente in banca non deve far sparire arbitrariamente una rata. Il programma dovrebbe rendere riconoscibile ciò che resta da associare. Potresti così vedere una differenza temporanea tra ciò che è uscito dal conto e ciò che è ancora segnato come aperto nei documenti. Se quella differenza esiste, è importante che chi riconcilia i conti possa spiegarne lo stato."
+    },
+    {
+      "type": "callout",
+      "variant": "info",
+      "body": "Prova distinta da 250 euro: su una copia con 2.000 euro aperti il residuo complessivo è sempre 1.750 euro. Verifica la coppia dei residui: gennaio 1.000 / febbraio 750 oppure gennaio 750 / febbraio 1.000, secondo la regola confermata."
+    },
+    {
+      "type": "section",
+      "body": "Il caso base esclude deliberatamente eventuali note di credito e sconti. Una nota di credito può ridurre un importo ancora da regolare senza costituire una nuova uscita bancaria; un importo trattenuto o una rettifica richiedono invece le rispettive evidenze. Sono casi in cui un saldo si può modificare anche per ragioni diverse dal versamento. Non inserire automaticamente la differenza come \"pagamento\" solo per azzerare una riga. Chiedi un movimento con la natura corretta e conserva l'origine del cambiamento; per il trattamento contabile confrontati con chi segue l'amministrazione dell'impresa."
+    },
+    {
+      "type": "section",
+      "heading": "Dallo scadenzario al piano di cassa dell'impresa edile",
+      "body": "Supponi di avere, sempre nella simulazione, altri 6.000 euro di scadenze aperte a gennaio e 4.500 euro a febbraio, entrambi estranei alla fattura in prova. Se il primo scenario mantiene gennaio aperto per 1.000 euro, i totali per mese sono 7.000 e 4.500 euro. Se il versamento simulato viene invece attribuito alla rata più vecchia, i totali diventano 6.000 e 5.500 euro. In entrambe le viste il totale dei due gruppi è 11.500 euro. Il mese in cui l'ufficio deve approfondire la partita aperta, però, non è lo stesso."
+    },
+    {
+      "type": "section",
+      "body": "Questi raggruppamenti non sono una promessa che il denaro verrà effettivamente versato in quei mesi. Una scadenza già superata o un versamento atteso dopo una contestazione possono richiedere un trattamento distinto nella previsione. Il controllo utile è verificare che la vista finanziaria sappia dichiarare se usa la data originaria, un piano aggiornato oppure una categoria per le partite già scadute. Il titolare può allora distinguere il debito esistente dalla stima delle future uscite, invece di usare indistintamente due date dalle origini diverse."
+    },
+    {
+      "type": "section",
+      "body": "La previsione di cassa non va confusa neppure con il margine del cantiere. La fattura può riguardare materiale consegnato per un lavoro di dicembre anche se le rate sono previste a gennaio e febbraio. L'attribuzione di un versamento cambia lo stato del debito e le informazioni finanziarie, non dovrebbe essere interpretata da sola come riduzione del costo del materiale o incremento dell'utile della commessa. Per l'imprenditore valgono due domande separate: quanto costa eseguire il lavoro e quando devono essere disponibili i soldi necessari per pagarlo. La stessa prova di scadenzario deve aiutare nella seconda, senza trarre conclusioni improprie sulla prima."
+    },
+    {
+      "type": "section",
+      "heading": "Come trasformare la prova in un criterio di scelta del gestionale",
+      "body": "Una dimostrazione utile lascia un prospetto leggibile con i dati prima e dopo, le prove di associazione e le regole del programma. Chiedi chi può preparare una registrazione, chi può confermarla e quali informazioni restano consultabili da chi non ha permessi di modifica. In un'impresa edile può essere utile che il responsabile di commessa legga lo stato di un documento senza poter modificare la contabilità; la decisione sui permessi va presa secondo il modo in cui l'impresa attribuisce responsabilità e accessi."
+    },
+    {
+      "type": "section",
+      "body": "Quando il risultato è diverso da quello atteso, non modificare al volo i dati simulati per far tornare la somma. Conserva una breve descrizione della prova, il risultato previsto e quello visto. Verifica prima se era attiva una regola dichiarata oppure se il programma richiedeva un passaggio diverso. Se la funzione non supporta l'associazione alla singola rata, decidi con l'ufficio se il flusso alternativo è accettabile, quanto lavoro manuale richiede e come sarà controllato in pratica. Una procedura semplice ma esplicita vale più di una schermata apparentemente automatica di cui non riesci a ricostruire i risultati."
+    },
+    {
+      "type": "section",
+      "body": "Per completare la valutazione, ricollega questo test alla verifica delle condizioni e delle scadenze di partenza, descritta nella [guida sulle rate dopo l'importazione XML](/blog/fatture-rate-scadenze-importazione-xml-gestionale-edile/). Là il quesito è se il piano atteso è riportato correttamente nel gestionale; qui il punto è scoprire che cosa avviene quando arrivano più movimenti su quello stesso piano. Sono verifiche complementari. Se l'impresa sta scegliendo un nuovo software, inseriscile entrambe nella propria lista di prove, sempre sullo stesso insieme di dati dimostrativi e con criteri di esito scritti."
+    },
+    {
+      "type": "section",
+      "body": "Il risultato da cercare non è semplicemente la scritta \"pagata\". È un'informazione spiegabile: di quella precisa fattura, a quella data, la rata identificata ha quel residuo perché il programma ha attribuito quel movimento secondo una regola comprensibile. Se hai questa catena puoi risalire da un totale insolito al documento che lo spiega. Se manca un anello, hai una domanda precisa da portare alla prossima dimostrazione invece di una generica impressione che lo scadenzario non funzioni."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Come verificare un pagamento parziale nello scadenzario fornitori?",
+      "a": "In un ambiente dimostrativo controlla fattura, singola rata, importi originari, residuo prima e dopo e riferimento del movimento. Se il programma applica una priorità automatica, verifica quale rata viene coperta e con quale regola."
+    },
+    {
+      "q": "Il residuo totale della fattura basta a capire quale rata è stata pagata?",
+      "a": "No. Due rate con residuo di 1.000 euro ciascuna possono produrre lo stesso totale restante di 1.000 euro dopo un versamento, anche quando vengono attribuite a scadenze diverse."
+    },
+    {
+      "q": "Registrazione e associazione del pagamento coincidono sempre?",
+      "a": "Dipende dal gestionale. Alcuni flussi permettono di registrare il movimento e associarlo successivamente a un documento o a una scadenza. Verifica il percorso e il riferimento effettivo nella documentazione del software."
+    },
+    {
+      "q": "Posso usare una fattura reale per valutare il gestionale?",
+      "a": "Per la valutazione usa un ambiente di esercitazione separato, con dati fittizi e senza collegamenti a conti, ordini di pagamento o documenti fiscali reali. Se non è disponibile, chiedi una dimostrazione su dati preparati."
+    }
+  ]
+},
+{
+  "id": "eic-20261223-preventivo-scaduto",
+  "slug": "preventivo-edile-scaduto-verifica-costi-margine",
+  "title": "Preventivo edile scaduto: cosa ricontrollare prima di riattivarlo",
+  "excerpt": "Verifica lo stato della trattativa, aggiorna costi, squadre e incassi e confronta il margine prima di inviare una nuova offerta per un lavoro edile.",
+  "category": "Commerciale",
+  "tags": [
+    "guida generale",
+    "preventivo edile scaduto",
+    "validità preventivo",
+    "margine commessa"
+  ],
+  "publishedAt": "2026-12-23",
+  "readTime": 12,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/preventivo-edile-scaduto-verifica-costi-margine.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo di questa guida generato con intelligenza artificiale. L’impresa e i numeri dell’esempio sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "Prima di riattivare un preventivo edile scaduto, verifica che non esista già un accordo vincolante, poi confronta quantità, condizioni dei fornitori, ore di lavoro, disponibilità delle squadre e piano degli incassi con quelli su cui avevi costruito il prezzo. Se il lavoro è ancora fattibile, puoi decidere di confermare l'importo oppure formulare una nuova offerta, distinguendola chiaramente dalla precedente. Non basta cambiare la data sul PDF: un prezzo rimasto fermo mentre il costo di esecuzione è cambiato può ridurre molto il margine, anche quando il cliente non chiede uno sconto. Questa guida riguarda il titolare di un'impresa che riceve una richiesta di riprendere una trattativa non conclusa, non chi vuole modificare unilateralmente un contratto già accettato."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/preventivo-edile-scaduto-verifica-costi-margine.jpg",
+      "alt": "Calcolatrice, campioni di finitura, metro e documenti di preventivo sul tavolo di un ufficio edile.",
+      "caption": "Illustrazione originale generata con IA. Non raffigura un’impresa reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Immagina che il cliente abbia ricevuto un'offerta per rifare alcuni locali di un appartamento a ottobre e richiami a dicembre chiedendo se il lavoro si può fare a gennaio. Nel sistema il preventivo risulta scaduto. Potrebbe essere una buona notizia: una richiesta che sembrava persa torna concreta. Ma l'etichetta visualizzata nel programma commerciale non stabilisce da sola la situazione giuridica. Serve leggere il documento effettivamente trasmesso e verificare ciò che è accaduto dopo, anche nei canali diversi da quello usato per inviarlo.",
+      "heading": "Prima di parlare del nuovo prezzo, ricostruisci lo stato della trattativa"
+    },
+    {
+      "type": "section",
+      "body": "Controlla quale revisione ha ricevuto il cliente, data di invio, termine indicato per l'accettazione, modalità previste, eventuali successive proroghe o comunicazioni, ordini e acconti. Un messaggio arrivato prima della scadenza potrebbe non essere stato registrato nella scheda della trattativa. Può anche esserci un accordo per iscritto su alcune modifiche. Non cancellare nessuna di queste evidenze e non classificare la richiesta come nuova trattativa finché non hai chiarito i passaggi mancanti."
+    },
+    {
+      "type": "section",
+      "body": "Nella disciplina generale della conclusione del contratto, l'[articolo 1326 del Codice civile](https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.codiceRedazionale=042U0262&art.dataPubblicazioneGazzetta=1942-04-04&art.flagTipoArticolo=2&art.idArticolo=1326&art.idGruppo=165&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.progressivo=0&art.versione=1) considera rilevanti la conoscenza dell'accettazione, il termine e l'eventuale forma richiesta; contempla inoltre l'ipotesi dell'accettazione tardiva che il proponente decide di considerare efficace dandone subito avviso. L'[articolo 1329](https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.codiceRedazionale=042U0262&art.dataPubblicazioneGazzetta=1942-04-04&art.flagTipoArticolo=2&art.idArticolo=1329&art.idGruppo=165&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.progressivo=0&art.versione=1) disciplina invece la proposta che si è promesso di mantenere ferma per un periodo. Esistono anche condizioni particolari in cui l'inizio dell'esecuzione assume rilievo, previste dall'[articolo 1327](https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.codiceRedazionale=042U0262&art.dataPubblicazioneGazzetta=1942-04-04&art.flagTipoArticolo=2&art.idArticolo=1327&art.idGruppo=165&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.progressivo=0&art.versione=1). Prima di aggiornare un prezzo in presenza di dubbi sulla validità o su obblighi già assunti, fai esaminare la documentazione dal professionista competente."
+    },
+    {
+      "type": "section",
+      "body": "Nel caso operativo qui considerato, per ipotesi il preventivo non è stato accettato, non sono state assunte obbligazioni per iniziare i lavori e non c'è una proposta da mantenere ancora ferma. Il cliente chiede soltanto una nuova valutazione. Precisare questa premessa consente di discutere come ricostruire il prezzo senza trasformare la guida in un consiglio per sciogliersi da un impegno esistente."
+    },
+    {
+      "type": "section",
+      "body": "Recupera il computo, le misure e le esclusioni della versione originaria. Non partire dal totale. Due preventivi dello stesso importo possono descrivere forniture molto diverse e due documenti con descrizioni apparentemente uguali possono includere un diverso numero di ripristini. L'impresa dovrebbe individuare ciò che intende confermare, ciò che vuole cambiare e ciò che rimane sconosciuto. Questa distinzione permette al commerciale di sapere se può passare alla verifica dei costi oppure deve coinvolgere prima il tecnico.",
+      "heading": "Controlla se stai quotando ancora lo stesso intervento"
+    },
+    {
+      "type": "section",
+      "body": "Prendi il caso di una ristrutturazione interna. Al primo sopralluogo le superfici erano libere da arredi e il cliente aveva scelto di acquistare in proprio alcune finiture. Adesso è previsto di mantenere mobili ingombranti nei locali e la fornitura delle finiture è richiesta all'impresa. Sono differenze che possono incidere sulle lavorazioni, sulle protezioni, sulle tempistiche e sull'approvvigionamento. Chiedere al cliente di confermare la situazione con qualche informazione aggiornata evita di trattare come aumento del prezzo un ampliamento del perimetro."
+    },
+    {
+      "type": "section",
+      "body": "Ci sono anche modifiche che non cambiano necessariamente le quantità: una consegna disponibile soltanto in una fascia ristretta, un accesso che prima era libero, oppure un deposito temporaneo che ora non si può usare. Prima di stimare il lavoro, valuta con chi conosce il luogo se le informazioni raccolte sono sufficienti o se occorre un nuovo rilievo. Non dare per definitiva una soluzione tecnica sulla base del solo fatto che era già descritta nel vecchio preventivo."
+    },
+    {
+      "type": "section",
+      "body": "Per ogni voce significativa mantieni il riferimento della precedente quantità, la nuova quantità se confermata e il motivo del cambiamento. Per i criteri generali di redazione di un’offerta puoi approfondire la [guida ai preventivi professionali](/blog/preventivi-edilizia-guida/). Qui interessa soprattutto confrontare le due versioni dello stesso intervento. Se il cliente non ha ancora scelto il modello di un materiale, indica come saranno definite le alternative. Qualunque importo provvisorio dovrebbe avere un perimetro riconoscibile. Una voce generica che cambia insieme all'intero documento impedisce al cliente di capire quale parte del costo dipende da una scelta effettivamente diversa."
+    },
+    {
+      "type": "section",
+      "body": "La validità commerciale dell'offerta al cliente è distinta da quella delle offerte ricevute dai fornitori. Una proposta di fornitura può avere un periodo più breve, essere riferita a una determinata disponibilità o dipendere da un quantitativo minimo. Non presumere che sia ancora utilizzabile perché il codice del prodotto è lo stesso oppure perché, consultando il listino interno, trovi ancora quel prezzo. Una riga di costo priva della sua fonte è difficile da riconfermare.",
+      "heading": "Metti una data anche alle condizioni di acquisto"
+    },
+    {
+      "type": "section",
+      "body": "Per le voci più pesanti verifica il listino effettivo, l'eventuale sconto, la disponibilità e le spese accessorie. Chiediti se il trasporto iniziale era compreso oppure se prevedeva un ordine insieme ad altri materiali. Anche gli anticipi o le condizioni di pagamento possono essere diversi. Conserva la data del riferimento economico e, quando appropriato, il documento da cui deriva. Se il prezzo non è ancora stato confermato, trattalo come ipotesi di stima, non come costo garantito."
+    },
+    {
+      "type": "section",
+      "body": "Non serve telefonare indistintamente a tutti i fornitori ogni volta che una trattativa torna attiva. In una piccola impresa è più utile individuare le voci che pesano sul risultato e quelle per cui il costo potrebbe essere incerto. Un materiale di valore molto basso e già disponibile può richiedere un controllo rapido; una fornitura su ordinazione che rappresenta una parte importante del prezzo richiede maggiore attenzione. In entrambi i casi conta la disponibilità effettiva nella finestra di lavoro prevista."
+    },
+    {
+      "type": "section",
+      "body": "Considera anche il tempo fra la nuova offerta e l'ordine. Se una fornitura è confermata solo fino a una certa data ma il cliente potrà decidere molto più tardi, il rischio rimane. Non risolverlo scrivendo una scadenza arbitrariamente breve per accelerare la firma. Definisci condizioni commerciali comprensibili e coerenti con le disponibilità che puoi documentare. Dove serve una condizione particolare, falla valutare secondo la natura dell'accordo e chiariscila prima della trasmissione al cliente."
+    },
+    {
+      "type": "section",
+      "body": "Il preventivo originario potrebbe essere stato preparato per una squadra che aveva già lavorato insieme nella stessa zona, con attrezzature disponibili e una sequenza nota. Al momento della ripresa, quella squadra può essere impegnata altrove. Il nuovo incarico va valutato tenendo conto delle risorse che saranno davvero disponibili, non delle risorse che erano state considerate nella stima iniziale. È possibile che il perimetro sia identico ma la stima delle ore sia cambiata.",
+      "heading": "Ricostruisci il costo di manodopera, trasferte e accessi"
+    },
+    {
+      "type": "section",
+      "body": "Se hai uno storico di lavori confrontabili, usa le ore effettivamente registrate come elemento per riconsiderare la stima, verificando che includano attività analoghe. Preparazione, movimentazione, ripristini, attesa e uscita dal cantiere possono essere organizzati diversamente. Se il precedente computo prevedeva già alcune attività preparatorie, non aggiungerle una seconda volta solo perché sono elencate nella pianificazione della squadra."
+    },
+    {
+      "type": "section",
+      "body": "Distingui il costo per ora produttiva dalle ore che puoi realmente vendere. Se la tua valutazione usa un costo orario che include già alcune componenti, non conteggiarle nuovamente nei costi di struttura. Per le lavorazioni affidate all'esterno, verifica il nuovo preventivo del subappaltatore e cosa comprende. Per l'attrezzatura a noleggio, ricalcola il periodo rispetto alle date attuali e controlla che le ipotesi di ritiro e consegna restino plausibili."
+    },
+    {
+      "type": "section",
+      "body": "Una squadra potrebbe eseguire il lavoro in quattro giornate ma non avere quattro giornate consecutive nella finestra che il cliente desidera. Non considerare equivalente una sequenza dispersa fra diversi cantieri senza valutare l'effetto sulle mobilitazioni e sul completamento. Le date richieste diventano una parte concreta della nuova proposta. Se l'impresa può sostenere soltanto una partenza successiva, la comunicazione commerciale dovrebbe rappresentarlo senza promettere la precedente disponibilità."
+    },
+    {
+      "type": "section",
+      "body": "Usiamo un caso fittizio di ristrutturazione interna, con stesso perimetro nelle due revisioni e valori al netto dell'IVA. Il preventivo iniziale è di ventiquattromila euro. I materiali stimati costavano ottomiladuecento euro, le ore di lavoro interne seimilacinquecento, le prestazioni esterne duemilacento e i noleggi e la logistica millecento. Il totale dei costi diretti era €17.900. Il margine diretto atteso era quindi €6.100, pari al 25,42% dei ricavi. Non è un utile netto: mancano ancora i costi generali attribuibili e le eventuali componenti che l'impresa considera nel risultato finale.",
+      "heading": "Un esempio: quanto cambia il margine sul vecchio prezzo?"
+    },
+    {
+      "type": "section",
+      "body": "Quando il cliente richiama, le nuove offerte indicano €8.900 di materiali, la nuova stima di manodopera è €6.950, le prestazioni esterne restano €2.100 e noleggi e logistica salgono a €1.350. Il costo diretto previsto diventa €19.300. Mantenere il prezzo di €24.000 significa prevedere un margine diretto di €4.700, pari al 19,58% dei ricavi. La differenza di €1.400 nei costi si trasferisce interamente sul margine diretto previsto se il prezzo non cambia."
+    },
+    {
+      "type": "section",
+      "body": "Supponiamo che l'impresa imputi allo specifico intervento €2.000 di costi di struttura, con lo stesso criterio e senza duplicare componenti del costo orario. Nel primo scenario restano €4.100 dopo i costi considerati; nel secondo €2.700. Il risultato atteso è cambiato molto più di quanto possa sembrare guardando il solo incremento di alcuni materiali. Questi importi non sono dati di mercato né un bilancio: servono a mostrare il rapporto fra condizioni economiche aggiornate e risultato atteso del lavoro."
+    },
+    {
+      "type": "section",
+      "body": "Se il titolare vuole conservare il margine diretto iniziale in valore assoluto, il nuovo prezzo ipotetico sarebbe €25.400, dato dal costo aggiornato di €19.300 più €6.100. Il margine percentuale sul nuovo ricavo diventerebbe circa il 24,02%, non il 25,42% originario. Per mantenere esattamente la stessa percentuale occorrerebbe dividere il costo aggiornato per il complemento a uno del margine iniziale, utilizzando il rapporto non arrotondato. Il prezzo teorico sarebbe €25.877,09 circa. Nessuno dei due risultati è automaticamente il prezzo giusto da proporre."
+    },
+    {
+      "type": "section",
+      "body": "Questo confronto serve perché il titolare possa decidere intenzionalmente. Può mantenere il vecchio prezzo per ragioni commerciali, accettando un risultato atteso inferiore, può modificare il prezzo della nuova offerta oppure può rinunciare al lavoro se non riesce a conciliare risultato e risorse. Se sceglie una soluzione tecnica diversa, deve essere validata e descritta nel nuovo perimetro; non va presentata come identica pur di ottenere lo stesso margine. Una decisione commerciale deve essere riconoscibile come tale e non come una conseguenza involontaria di dati vecchi."
+    },
+    {
+      "type": "section",
+      "body": "Due incarichi con identico margine diretto previsto possono richiedere quantità diverse di denaro anticipato dall'impresa. Nel caso ipotetico, se il cliente versa un acconto del trenta per cento sul vecchio prezzo di €24.000, l'incasso iniziale imponibile considerato nel modello è €7.200. Se il fornitore richiede ora il pagamento integrale dei materiali, €8.900, prima del primo stato di avanzamento, resta una differenza di €1.700, senza contare altre uscite. Nel confronto dei flussi reali bisognerà includere gli importi effettivamente pagati e incassati, i tempi e gli aspetti fiscali pertinenti.",
+      "heading": "Verifica il piano dei pagamenti insieme alla data di inizio"
+    },
+    {
+      "type": "section",
+      "body": "La domanda non è soltanto se l'impresa può finanziare quella differenza, ma quando deve farlo. Un fornitore può chiedere un pagamento all'ordine prima che il cliente versi l'acconto; una seconda consegna può precedere l'incasso successivo. Verifica le date su una sequenza temporale, distinguendo gli impegni di pagamento dalle somme già presenti sul conto. Il margine calcolato sul prezzo intero non è denaro già disponibile per coprire questi anticipi."
+    },
+    {
+      "type": "section",
+      "body": "Se la nuova finestra di avvio coincide con altre commesse che richiedono acquisti rilevanti, il titolare deve vedere l'effetto complessivo. Spostare la partenza di un lavoro può cambiare sia la pianificazione della squadra sia il momento degli ordini. La stima economica deve consentire di riconoscere questi rapporti. Non promettere condizioni di pagamento che il cliente non ha concordato, né dare per disponibile un finanziamento che non è stato verificato."
+    },
+    {
+      "type": "section",
+      "body": "Una volta verificati i dati, il preventivo aggiornato dovrebbe identificare la richiesta a cui risponde, la data, la nuova revisione e le condizioni applicabili. Mantieni disponibile il documento precedente senza sovrascriverlo: in futuro servirà sapere cosa era stato proposto e a quali condizioni. Collega ogni variazione rilevante al passaggio che l'ha motivata. Il tecnico può così verificare il perimetro, chi segue gli acquisti può ritrovare le condizioni di fornitura e l'amministrazione può ricostruire il piano previsto.",
+      "heading": "Prepara due versioni leggibili e conserva la precedente"
+    },
+    {
+      "type": "section",
+      "body": "Nel messaggio di accompagnamento non serve inserire tutto il foglio interno dei costi. Serve spiegare quali elementi dell'intervento sono rimasti uguali, quali sono cambiati e quale versione è sottoposta alla valutazione del cliente. Se oggi manca ancora una scelta, indicane le conseguenze senza lasciare che il cliente interpreti come inclusa una prestazione non definita. Evita di attribuire tutto a un generico aumento del mercato: puoi spiegare con precisione quali condizioni non sono più le stesse, senza divulgare prezzi riservati o inventare motivazioni."
+    },
+    {
+      "type": "section",
+      "body": "Prima di inviare la nuova proposta, controlla il documento effettivamente prodotto e ogni allegato. Se il riepilogo è aggiornato ma il computo riporta quantità vecchie, o se il piano dei pagamenti appartiene alla versione precedente, l'incoerenza ricompare. Anche il collegamento trasmesso al cliente dovrebbe portare al documento corretto. Nei casi dubbi sullo stato della proposta precedente, sospendi la nuova trasmissione finché non sono state chiarite le conseguenze."
+    },
+    {
+      "type": "section",
+      "body": "Un gestionale per imprese edili è utile se permette di mantenere collegati le offerte, i loro riferimenti economici e le informazioni operative. Per valutare questo processo puoi consultare la [sezione dedicata ai preventivi edilizi](/funzionalita/preventivi-edilizia/) e confrontarla con le esigenze della tua impresa. Una prova ragionata dovrebbe partire da due versioni fittizie dello stesso intervento: prima quella scaduta, poi quella aggiornata. Controlla se riesci a riconoscere le differenze nei costi, a ritrovare il documento effettivamente inviato e a passare alla commessa partendo dalla versione pertinente, senza dover interpretare le informazioni a memoria.",
+      "heading": "Dal nuovo preventivo al lavoro realmente sostenibile"
+    },
+    {
+      "type": "section",
+      "body": "Il controllo finale, prima di riattivare la trattativa, consiste nel rispondere a quattro domande: il motivo per cui l'offerta precedente non è stata conclusa è noto? Il perimetro attuale è definito con fonti aggiornate? L'impresa ha verificato il margine, la disponibilità e il fabbisogno di liquidità? Il cliente riceverà un documento riconoscibile, con condizioni coerenti? Se manca una risposta, assegna la verifica alla persona competente invece di riaprire automaticamente il vecchio preventivo. Il vantaggio commerciale di una richiesta ritrovata non dipende dalla velocità con cui cambi la scadenza, ma dalla possibilità di firmare un nuovo lavoro che l'impresa possa effettivamente sostenere."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Come posso riattivare un preventivo edile scaduto?",
+      "a": "Controlla prima lo stato effettivo della trattativa e gli eventuali impegni già assunti. Se si tratta davvero di una nuova offerta, verifica perimetro, costi, disponibilità e flussi finanziari, conserva la versione precedente e identifica quella aggiornata."
+    },
+    {
+      "q": "Devo sempre aumentare il prezzo del preventivo scaduto?",
+      "a": "No. Nel caso di una trattativa non conclusa, il prezzo si decide dopo aver verificato costi, margini e vincoli. La conferma del prezzo precedente può essere una scelta commerciale consapevole, non una conseguenza automatica del riutilizzo del documento."
+    },
+    {
+      "q": "È sufficiente cambiare la scadenza sul documento?",
+      "a": "No: verifica condizioni dei fornitori, ore, logistica, tempi e piano degli incassi. Se ci sono dubbi sulla validità o su accordi già accettati, chiariscili con il professionista competente prima di inviare una nuova proposta."
+    }
+  ]
+},
+{
   "id": "eic-20261222-ordine-fornitore-riduzione-conferma",
   "slug": "modificare-ordine-fornitore-quantita-conferma",
   "title": "Ordine al fornitore: cosa controllare prima di ridurre le quantità",

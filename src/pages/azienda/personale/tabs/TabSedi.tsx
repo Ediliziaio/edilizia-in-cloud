@@ -1,3 +1,6 @@
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { lazy, Suspense, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -43,11 +46,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Plus,
+  
   MapPin,
   Navigation,
   Search,
   MoreHorizontal,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -57,7 +61,6 @@ import {
 } from "@/lib/personale/organizzazione";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 
 const COLONNE = "md:grid md:grid-cols-[minmax(0,1.8fr)_11rem_13rem_2.25rem]";
@@ -177,48 +180,45 @@ function SediContent() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {sedi.length > 0 && (
-          <>
-            <div className={RICERCA_BARRA}>
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input
-                aria-label={t("Cerca sede")}
-                placeholder={t("Cerca sede, città o indirizzo…")}
-                className="h-9 pl-8"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <UniformSelect
-              aria-label={t("Filtra sedi")}
-              className="h-9 max-w-full rounded-md border bg-background px-3 text-sm"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              <option value="all">{t("Tutte le sedi")}</option>
-              <option value="active">{t("Attive")}</option>
-              <option value="inactive">{t("Disattivate")}</option>
-              <option value="missing">{t("Area da impostare")} ({senzaArea})</option>
-              <option value="gps">{t("Area impostata")}</option>
-            </UniformSelect>
-          </>
-        )}
-        {canEdit ? (
-          <div className="ml-auto flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" disabled={pending || sites.isLoading || sites.isError} onClick={() => setImportaAperto(true)}>
-              {t("Importa sedi mancanti")}
-            </Button>
-            <Button size="sm" disabled={sites.isError} onClick={() => setShowNew(true)}>
-              <Plus className="mr-1 h-4 w-4" />
-              {t("Nuova sede")}
-            </Button>
+    <div className="space-y-3">
+      <ComandiPagina
+        altre={canEdit ? [{ etichetta: t("Importa sedi mancanti"), icona: Download, onSelect: () => setImportaAperto(true), disabled: pending || sites.isLoading || sites.isError }] : undefined}
+        nuovo={canEdit ? { etichetta: t("Nuova sede"), breve: t("Nuova"), onClick: () => setShowNew(true), disabled: sites.isError } : undefined}
+      />
+      {!sites.isError && (
+        <OperationalSummary compatto fascia label={t("Sedi")} title={t("Riepilogo")} icon={MapPin}>
+          <OperationalSummaryMetric tone="blue" label={t("Tutte le sedi")} value={sedi.length} isLoading={sites.isLoading} active={filter === "all"} onClick={() => setFilter("all")} />
+          <OperationalSummaryMetric tone="blue" label={t("Attive")} value={sedi.filter((s) => s.attiva).length} isLoading={sites.isLoading} active={filter === "active"} onClick={() => setFilter("active")} />
+          <OperationalSummaryMetric tone="orange" label={t("Area da impostare")} value={senzaArea} isLoading={sites.isLoading} active={filter === "missing"} onClick={() => setFilter("missing")} />
+        </OperationalSummary>
+      )}
+      {sedi.length > 0 && (
+        <BarraElenco label={t("Filtri")}>
+          <div className={RICERCA_ELENCO}>
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              aria-label={t("Cerca sede")}
+              placeholder={t("Cerca sede, città o indirizzo…")}
+              className="h-8 pl-8 text-xs"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
-        ) : (
-          <p className="ml-auto text-sm text-muted-foreground">{t("Consultazione in sola lettura.")}</p>
-        )}
-      </div>
+          <UniformSelect
+            aria-label={t("Filtra sedi")}
+            className="h-8 w-auto max-w-[180px] text-xs"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="all">{t("Tutte le sedi")}</option>
+            <option value="active">{t("Attive")}</option>
+            <option value="inactive">{t("Disattivate")}</option>
+            <option value="missing">{t("Area da impostare")} ({senzaArea})</option>
+            <option value="gps">{t("Area impostata")}</option>
+          </UniformSelect>
+        </BarraElenco>
+      )}
+      {!canEdit && <p className="text-sm text-muted-foreground">{t("Consultazione in sola lettura.")}</p>}
       {sites.isError ? (
         <div
           role="alert"
@@ -239,7 +239,7 @@ function SediContent() {
       ) : (
         <>
           {people.isError && (
-            <p role="alert" className="text-sm text-amber-700">
+            <p role="alert" className="text-sm text-orange-700 dark:text-orange-300">
               {t("Persone assegnate non disponibili.")}{" "}
               <button onClick={() => people.refetch()} className="underline">
                 {t("Riprova caricamento persone")}
@@ -290,7 +290,7 @@ function SediContent() {
                       </button>
                       {hasValidGps(sede)
                         ? <span className="max-md:order-2 max-md:text-xs">{t("Entro {n} m", { n: sede.raggio_mt })}</span>
-                        : <span className="text-amber-700 max-md:order-2 max-md:text-xs">{t("Da impostare")}</span>}
+                        : <span className="text-orange-700 dark:text-orange-300 max-md:order-2 max-md:text-xs">{t("Da impostare")}</span>}
                       <span className="max-md:order-3 max-md:text-xs"><span className="md:hidden">{t("Persone")}: </span>{quantePersone(sede.id)}</span>
                       {canEdit ? (
                         <DropdownMenu>

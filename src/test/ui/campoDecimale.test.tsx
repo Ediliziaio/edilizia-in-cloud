@@ -2,57 +2,190 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CampoDecimale } from "@/components/ui/campo-decimale";
+import { numeroScritto } from "@/lib/parseDecimalIT";
+import { battiTasti, NUMERI_BATTUTI, riscrivi } from "@/test/helpers/battiTasti";
 
 /**
- * CampoDecimale sostituisce gli <input type="number"> per superfici, misure e
- * prezzi: un type="number" cancella da solo un valore a metà come "10." prima
- * ancora che il codice lo veda, e scrivere "10,5" un carattere alla volta
- * diventava "105". Qui si verifica che il punto/virgola digitato resti visibile
- * mentre si scrive, e che il valore finale sia quello giusto.
+ * Il campo dei numeri nei preventivatori edili: superfici, misure, quantità, prezzi e costi.
+ *
+ * Si batte un tasto alla volta. Fino al 22/12/2026 il testo restava, ma il numero si leggeva con
+ * `Number(testo.replace(",", "."))`: «1.020» valeva 1,02 e «1.020,5» spariva uscendo dal campo.
  */
 
 afterEach(cleanup);
 
-function Wrapper({ onCommit }: { onCommit: (v: number | null) => void }) {
-  const [v, setV] = useState<number | null>(null);
+type Commit = (valore: number | null, illeggibile: boolean) => void;
+
+/** Chi usa il campo tiene il numero; `traduci` è quello che ne fa (un minimo, il vuoto che diventa zero…). */
+function Prova({ iniziale = null, onCommit = () => {}, traduci = (n) => n }: {
+  iniziale?: number | null; onCommit?: Commit; traduci?: (n: number | null) => number | null;
+}) {
+  const [valore, setValore] = useState(iniziale);
   return (
-    <CampoDecimale
-      value={v}
-      onCommit={(n: number | null) => { setV(n); onCommit(n); }}
-      aria-label="Misura"
-    />
+    <>
+      <CampoDecimale aria-label="Misura" value={valore}
+        onCommit={(n: number | null, illeggibile: boolean) => { setValore(traduci(n)); onCommit(n, illeggibile); }} />
+      <button type="button" onClick={() => setValore(36)}>Usa come quantità</button>
+    </>
+  );
+}
+const campo = () => screen.getByLabelText("Misura") as HTMLInputElement;
+
+/**
+ * Chi tiene solo il numero (la griglia del listino, le righe di un'analisi) segna con `NaN` quello che non
+ * si legge: così basta guardare i numeri per sapere se si può salvare.
+ */
+function ProvaConNaN({ iniziale = null, onCommit = () => {} }: { iniziale?: number | null; onCommit?: (n: number | null) => void }) {
+  const [valore, setValore] = useState(iniziale);
+  const [montato, setMontato] = useState(true);
+  return (
+    <>
+      {montato && (
+        <CampoDecimale aria-label="Misura" value={valore} leggi={numeroScritto}
+          onCommit={(n, illeggibile) => { const scritto = illeggibile ? Number.NaN : n; setValore(scritto); onCommit(scritto); }} />
+      )}
+      <button type="button" disabled={Number.isNaN(valore)}>Salva</button>
+      <button type="button" onClick={() => setValore(null)}>Svuota</button>
+      <button type="button" onClick={() => setMontato((m) => !m)}>Cambia scheda</button>
+    </>
   );
 }
 
 describe("CampoDecimale", () => {
-  it("scrivere un decimale cifra per cifra non perde il punto", () => {
-    const onCommit = vi.fn();
-    render(<Wrapper onCommit={onCommit} />);
-    const input = screen.getByLabelText("Misura") as HTMLInputElement;
+  it.each([...NUMERI_BATTUTI, ["12.5", 12.5], ["1.234.567", 1234567]] as Array<[string, number]>)(
+    "battendo «%s» si vede quello che si scrive e si legge %d", (scritto, letto) => {
+      const onCommit = vi.fn<Commit>();
+      render(<Prova onCommit={onCommit} />);
+      battiTasti(campo(), scritto);
+      expect(campo()).toHaveValue(scritto);
+      expect(onCommit).toHaveBeenLastCalledWith(letto, false);
+      // Uscendo si vede il numero com'è stato capito: chi voleva 1,02 se ne accorge subito.
+      fireEvent.blur(campo());
+      expect(campo()).toHaveValue(String(letto).replace(".", ","));
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
 
-    fireEvent.change(input, { target: { value: "1" } });
-    fireEvent.change(input, { target: { value: "10" } });
-    fireEvent.change(input, { target: { value: "10." } });
-    expect(input.value).toBe("10.");
-    fireEvent.change(input, { target: { value: "10.5" } });
-    expect(input.value).toBe("10.5");
-    expect(onCommit).toHaveBeenLastCalledWith(10.5);
+  it("un valore già salvato con tre decimali si ritocca senza cambiare grandezza", () => {
+    const onCommit = vi.fn<Commit>();
+    render(<Prova iniziale={1.025} onCommit={onCommit} />);
+    expect(campo()).toHaveValue("1,025");
+    fireEvent.change(campo(), { target: { value: campo().value.slice(0, -1) } });
+    battiTasti(campo(), "5");
+    expect(onCommit).toHaveBeenLastCalledWith(1.025, false);
   });
 
-  it("accetta anche la virgola", () => {
-    const onCommit = vi.fn();
-    render(<Wrapper onCommit={onCommit} />);
-    const input = screen.getByLabelText("Misura") as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "2,2" } });
-    expect(onCommit).toHaveBeenLastCalledWith(2.2);
+  it("un testo che non si legge resta nel campo col motivo, anche uscendo, e non diventa un numero", () => {
+    const onCommit = vi.fn<Commit>();
+    render(<Prova onCommit={onCommit} />);
+    battiTasti(campo(), "12,5x");
+    fireEvent.blur(campo());
+    expect(campo()).toHaveValue("12,5x");
+    expect(campo()).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent("Numero non valido");
+    expect(campo()).toHaveAccessibleDescription("Numero non valido");
+    expect(onCommit).toHaveBeenLastCalledWith(null, true);
+
+    fireEvent.change(campo(), { target: { value: "12,5" } });
+    expect(onCommit).toHaveBeenLastCalledWith(12.5, false);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(campo()).not.toHaveAttribute("aria-invalid");
   });
 
-  it("il campo vuoto commit null, non 0", () => {
+  it("il campo vuoto comunica null, non 0", () => {
+    const onCommit = vi.fn<Commit>();
+    render(<Prova iniziale={5} onCommit={onCommit} />);
+    fireEvent.change(campo(), { target: { value: "" } });
+    expect(onCommit).toHaveBeenLastCalledWith(null, false);
+    expect(campo()).toHaveValue("");
+  });
+
+  it("dove il vuoto vale zero, svuotare per riscrivere non infila uno 0 davanti", () => {
+    const onCommit = vi.fn<Commit>();
+    render(<Prova iniziale={5} onCommit={onCommit} traduci={(n) => n ?? 0} />);
+    riscrivi(campo(), "8");
+    expect(campo()).toHaveValue("8");
+    fireEvent.change(campo(), { target: { value: "" } });
+    fireEvent.blur(campo());
+    expect(campo()).toHaveValue("0");
+  });
+
+  it("un negativo si scrive senza errori: nei computi è una detrazione", () => {
+    const onCommit = vi.fn<Commit>();
+    render(<Prova onCommit={onCommit} />);
+    battiTasti(campo(), "-");
+    expect(screen.queryByRole("alert")).toBeNull();
+    battiTasti(campo(), "1.200,5");
+    expect(onCommit).toHaveBeenLastCalledWith(-1200.5, false);
+    expect(onCommit.mock.calls.every(([, illeggibile]) => !illeggibile)).toBe(true);
+  });
+
+  it("se il valore cambia da fuori mentre si scrive, vince il valore", () => {
+    render(<Prova />);
+    battiTasti(campo(), "12,5x");
+    fireEvent.click(screen.getByRole("button", { name: "Usa come quantità" }));
+    expect(campo()).toHaveValue("36");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("un massimo applicato da chi usa il campo si vede subito", () => {
+    render(<Prova traduci={(n) => Math.min(80, n ?? 0)} />);
+    battiTasti(campo(), "95");
+    expect(campo()).toHaveValue("80");
+  });
+
+  it("dove il campo parte da 0, «1.250» battuto dopo lo zero vale 1250", () => {
+    const onCommit = vi.fn<Commit>();
+    render(<Prova iniziale={0} onCommit={onCommit} />);
+    battiTasti(campo(), "1.250");
+    expect(onCommit).toHaveBeenLastCalledWith(1250, false);
+    fireEvent.blur(campo());
+    expect(campo()).toHaveValue("1250");
+  });
+});
+
+describe("CampoDecimale, dove il numero illeggibile è NaN", () => {
+  const salva = () => screen.getByRole("button", { name: "Salva" });
+
+  it("il testo resta nel campo col motivo, anche uscendo, e chi salva lo vede dal numero", () => {
+    render(<ProvaConNaN iniziale={12} />);
+    riscrivi(campo(), "12o");
+    fireEvent.blur(campo());
+    expect(campo()).toHaveValue("12o");
+    expect(screen.getByRole("alert")).toHaveTextContent("Numero non valido");
+    expect(salva()).toBeDisabled();
+
+    riscrivi(campo(), "12,5");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(salva()).toBeEnabled();
+  });
+
+  it("svuotando il valore da fuori sparisce anche il testo che non si leggeva", () => {
+    render(<ProvaConNaN />);
+    battiTasti(campo(), "12o");
+    fireEvent.click(screen.getByRole("button", { name: "Svuota" }));
+    expect(campo()).toHaveValue("");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(salva()).toBeEnabled();
+  });
+
+  it("tornando alla scheda il testo non c'è più, ma il campo dice ancora che lì manca un numero", () => {
+    render(<ProvaConNaN />);
+    battiTasti(campo(), "12o");
+    fireEvent.click(screen.getByRole("button", { name: "Cambia scheda" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cambia scheda" }));
+    expect(campo()).toHaveValue("");
+    expect(screen.getByRole("alert")).toHaveTextContent("Numero non valido");
+    expect(salva()).toBeDisabled();
+    battiTasti(campo(), "7");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(salva()).toBeEnabled();
+  });
+
+  it("con un lettore senza segno un negativo non è un prezzo", () => {
     const onCommit = vi.fn();
-    render(<Wrapper onCommit={onCommit} />);
-    const input = screen.getByLabelText("Misura") as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "5" } });
-    fireEvent.change(input, { target: { value: "" } });
-    expect(onCommit).toHaveBeenLastCalledWith(null);
+    render(<ProvaConNaN onCommit={onCommit} />);
+    battiTasti(campo(), "-5");
+    expect(onCommit).toHaveBeenLastCalledWith(Number.NaN);
+    expect(screen.getByRole("alert")).toHaveTextContent("Numero non valido");
   });
 });

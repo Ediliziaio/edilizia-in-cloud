@@ -20,6 +20,7 @@ import {
   calcolaLCOE,
   type InputCassaCumulata,
 } from "./finanziaria";
+import { flussiAnnoOrarioFv } from "../../../supabase/functions/_shared/fvSimulazioneEnergetica";
 import { autoconsumoPctDaProfilo } from "./fisica";
 
 /** Configurazione di una variante da confrontare. */
@@ -231,6 +232,8 @@ export interface ProfiloAutoconsumoLite {
 
 export interface ContestoVariantiVicine {
   bilancio_orario?: InputCassaCumulata["bilancio_orario"];
+  /** Contributo a fondo perduto (Reddito Energetico): riduce la spesa del cliente. */
+  contributo_eur?: number;
   potenza_kwp: number;
   /** Investimento (prezzo di vendita IVA inclusa) della config base. */
   investimento_eur: number;
@@ -264,6 +267,13 @@ export interface ContestoVariantiVicine {
   accumulo_default_kwh?: number;
 }
 
+/** La quota della variante: ora per ora se c'è il bilancio, altrimenti dalla quota fissa del profilo. */
+function autoconsumoVariante(ctx: ContestoVariantiVicine, rawPct: number, produzione: number, accumulo: number): number {
+  return ctx.bilancio_orario
+    ? flussiAnnoOrarioFv(produzione, ctx.consumo_annuo_kwh, { ...ctx.bilancio_orario, capacitaAccumulo: accumulo }).quotaProduzioneUsata
+    : autoconsumoEffettivo(rawPct, produzione, ctx.consumo_annuo_kwh);
+}
+
 /** Autoconsumo effettivo = min(produzione·raw, consumo) / produzione (cap server). */
 function autoconsumoEffettivo(rawPct: number, produzione: number, consumo: number): number {
   if (produzione <= 0) return 0;
@@ -277,12 +287,14 @@ function buildInput(
   investimento_eur: number,
   produzione_anno_1_kwh: number,
   autoconsumo_pct: number,
+  capacitaAccumulo = ctx.con_accumulo ? ctx.capacita_accumulo_kwh : 0,
 ): InputCassaCumulata {
   // La detrazione scala con l'investimento (è una % del costo ammissibile).
   const ratio = ctx.investimento_eur > 0 ? investimento_eur / ctx.investimento_eur : 1;
   return {
-    bilancio_orario: ctx.bilancio_orario,
-    investimento_iniziale: investimento_eur,
+    // La batteria è quella della variante: con quella della configurazione scelta «Con accumulo» non rendeva niente in più.
+    bilancio_orario: ctx.bilancio_orario ? { ...ctx.bilancio_orario, capacitaAccumulo } : undefined,
+    investimento_iniziale: Math.max(0, investimento_eur - (ctx.contributo_eur ?? 0)),
     produzione_anno_1_kwh,
     autoconsumo_pct,
     // Cap fisico: l'autoconsumo non può superare il consumo annuo. `autoconsumo_pct`
@@ -345,7 +357,7 @@ export function buildVariantiVicine(ctx: ContestoVariantiVicine): VarianteInput[
     const rawPct = ctx.profilo
       ? autoconsumoPctDaProfilo(ctx.profilo, ctx.capacita_accumulo_kwh)
       : ctx.autoconsumo_pct;
-    const newAuto = autoconsumoEffettivo(rawPct, newProd, ctx.consumo_annuo_kwh);
+    const newAuto = autoconsumoVariante(ctx, rawPct, newProd, ctx.con_accumulo ? ctx.capacita_accumulo_kwh : 0);
     out.push({
       id: "piu_potenza",
       label: `Più potenza (+${stepKwp} kWp)`,
@@ -367,7 +379,7 @@ export function buildVariantiVicine(ctx: ContestoVariantiVicine): VarianteInput[
       const kwh = accDefault;
       const newInvest = ctx.investimento_eur + kwh * ctx.costo_accumulo_kwh;
       const rawPct = autoconsumoPctDaProfilo(ctx.profilo, kwh);
-      const newAuto = autoconsumoEffettivo(rawPct, ctx.produzione_anno_1_kwh, ctx.consumo_annuo_kwh);
+      const newAuto = autoconsumoVariante(ctx, rawPct, ctx.produzione_anno_1_kwh, kwh);
       out.push({
         id: "con_accumulo",
         label: `Con accumulo ${kwh} kWh`,
@@ -375,7 +387,7 @@ export function buildVariantiVicine(ctx: ContestoVariantiVicine): VarianteInput[
         potenza_kwp: ctx.potenza_kwp,
         con_accumulo: true,
         capacita_accumulo_kwh: kwh,
-        cassa: buildInput(ctx, ctx.potenza_kwp, newInvest, ctx.produzione_anno_1_kwh, newAuto),
+        cassa: buildInput(ctx, ctx.potenza_kwp, newInvest, ctx.produzione_anno_1_kwh, newAuto, kwh),
         tasso_npv: tasso,
       });
     } else {
@@ -385,7 +397,7 @@ export function buildVariantiVicine(ctx: ContestoVariantiVicine): VarianteInput[
         ctx.investimento_eur - ctx.capacita_accumulo_kwh * ctx.costo_accumulo_kwh,
       );
       const rawPct = autoconsumoPctDaProfilo(ctx.profilo, 0);
-      const newAuto = autoconsumoEffettivo(rawPct, ctx.produzione_anno_1_kwh, ctx.consumo_annuo_kwh);
+      const newAuto = autoconsumoVariante(ctx, rawPct, ctx.produzione_anno_1_kwh, 0);
       out.push({
         id: "senza_accumulo",
         label: "Senza accumulo",
@@ -393,7 +405,7 @@ export function buildVariantiVicine(ctx: ContestoVariantiVicine): VarianteInput[
         potenza_kwp: ctx.potenza_kwp,
         con_accumulo: false,
         capacita_accumulo_kwh: 0,
-        cassa: buildInput(ctx, ctx.potenza_kwp, newInvest, ctx.produzione_anno_1_kwh, newAuto),
+        cassa: buildInput(ctx, ctx.potenza_kwp, newInvest, ctx.produzione_anno_1_kwh, newAuto, 0),
         tasso_npv: tasso,
       });
     }

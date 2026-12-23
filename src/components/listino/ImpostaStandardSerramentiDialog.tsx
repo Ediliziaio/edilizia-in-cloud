@@ -8,12 +8,13 @@
  * è pronto: prima ogni tipologia andava aperta e compilata a mano, ed è il
  * motivo per cui quasi nessuno arrivava in fondo.
  */
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Plus, Trash2, TriangleAlert, Wand2 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,6 +26,7 @@ import {
 } from "@/lib/listino/standardSerramenti";
 import { useStandardSerramenti } from "@/hooks/useStandardSerramenti";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { cn } from "@/lib/utils";
 
 /** Accessori: hanno prezzi loro, non seguono il €/mq del serramento. */
 const ACCESSORIO = /^(Tapparella|Zanzariera|Cassonetto|Persiana|Scuro)/i;
@@ -62,6 +64,20 @@ interface Props {
   prezzoIniziale?: { vendita: number | null; acquisto: number | null } | null;
   /** Le percentuali di oggi: il dialog parte da quelle e riscrive solo quelle cambiate. */
   opzioniIniziali?: OpzioniIniziali | null;
+}
+
+/** Un prezzo o una percentuale: lo zero si vede come campo vuoto; un testo che non si legge resta NaN e ferma «Applica». */
+function CampoStandard({ etichetta, valore, onValore, segnaposto }: {
+  etichetta: string; valore: number; onValore: (n: number) => void; segnaposto: string;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <Label htmlFor={id} className="text-xs">{etichetta}</Label>
+      <CampoDecimale id={id} value={valore === 0 ? null : valore} placeholder={segnaposto}
+        onCommit={(n, nonSiLegge) => onValore(nonSiLegge ? Number.NaN : n ?? 0)} />
+    </div>
+  );
 }
 
 const eur = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR" }).format(n);
@@ -109,7 +125,11 @@ export function ImpostaStandardSerramentiDialog({
 
   const errori = validaStandard(standard);
   const avvisi = avvisiStandard(standard);
-  const righe = errori.length === 0 ? anteprima(standard, 1200, 1400) : [];
+  const illeggibile = [
+    prezzoAcquistoMq, prezzoVenditaMq, coloreStandard, coloreFuori, antisonoro, antisfondamento,
+    ...linee.map((l) => l.differenzaPct),
+  ].some(Number.isNaN);
+  const righe = errori.length === 0 && !illeggibile ? anteprima(standard, 1200, 1400) : [];
   const m = margine(prezzoAcquistoMq, prezzoVenditaMq);
 
   const cambiaLinea = (i: number, patch: Partial<LineaStandard>) =>
@@ -163,7 +183,7 @@ export function ImpostaStandardSerramentiDialog({
                 </Button>
               </div>
               {linee.map((l, i) => (
-                <div key={i} className="grid grid-cols-[1fr_140px_110px_40px] gap-2 items-end">
+                <div key={i} className={cn("grid grid-cols-[1fr_140px_110px_40px] gap-2", i === 0 ? "items-end" : "items-start")}>
                   <div>
                     {i === 0 && <Label className="text-xs">{t("Nome")}</Label>}
                     <Input
@@ -182,12 +202,12 @@ export function ImpostaStandardSerramentiDialog({
                   </div>
                   <div>
                     {i === 0 && <Label className="text-xs">{t("Differenza %")}</Label>}
-                    <Input
-                      type="number" step="0.5"
+                    <CampoDecimale
+                      aria-label={t("Differenza %")}
                       value={i === 0 ? 0 : l.differenzaPct}
                       disabled={i === 0}
                       title={i === 0 ? t("La prima linea è il riferimento") : undefined}
-                      onChange={(e) => cambiaLinea(i, { differenzaPct: Number(e.target.value) })}
+                      onCommit={(n, nonSiLegge) => cambiaLinea(i, { differenzaPct: nonSiLegge ? Number.NaN : n ?? 0 })}
                     />
                   </div>
                   <Button
@@ -214,19 +234,11 @@ export function ImpostaStandardSerramentiDialog({
                   {t("Configurazione bianco, vetro standard. Se la posa la aggiungi come manodopera, qui scrivi il prezzo senza posa.")}
                 </p>
               </div>
-              <div className="grid grid-cols-3 gap-3 items-end">
-                <div>
-                  <Label className="text-xs">{t("Acquisto €/mq")}</Label>
-                  <Input type="number" step="0.01" value={prezzoAcquistoMq || ""} placeholder="180"
-                    onChange={(e) => setAcquisto(Number(e.target.value))} />
-                </div>
-                <div>
-                  <Label className="text-xs">{t("Vendita €/mq")}</Label>
-                  <Input type="number" step="0.01" value={prezzoVenditaMq || ""} placeholder="600"
-                    onChange={(e) => setVendita(Number(e.target.value))} />
-                </div>
-                <div className="text-sm pb-2">
-                  {t("Margine")} <span className="font-semibold">{prezzoVenditaMq > 0 ? `${(m * 100).toFixed(0)}%` : "—"}</span>
+              <div className="grid grid-cols-3 gap-3 items-start">
+                <CampoStandard etichetta={t("Acquisto €/mq")} valore={prezzoAcquistoMq} onValore={setAcquisto} segnaposto="180" />
+                <CampoStandard etichetta={t("Vendita €/mq")} valore={prezzoVenditaMq} onValore={setVendita} segnaposto="600" />
+                <div className="text-sm pt-9">
+                  {t("Margine")} <span className="font-semibold">{prezzoVenditaMq > 0 && !Number.isNaN(m) ? `${(m * 100).toFixed(0)}%` : "—"}</span>
                 </div>
               </div>
             </section>
@@ -242,26 +254,10 @@ export function ImpostaStandardSerramentiDialog({
                 </p>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <Label className="text-xs">{t("Colore standard %")}</Label>
-                  <Input type="number" step="0.5" value={coloreStandard || ""} placeholder="0"
-                    onChange={(e) => setColoreStandard(Number(e.target.value))} />
-                </div>
-                <div>
-                  <Label className="text-xs">{t("Colore fuori standard %")}</Label>
-                  <Input type="number" step="0.5" value={coloreFuori || ""} placeholder="15"
-                    onChange={(e) => setColoreFuori(Number(e.target.value))} />
-                </div>
-                <div>
-                  <Label className="text-xs">{t("Vetro antisonoro %")}</Label>
-                  <Input type="number" step="0.5" value={antisonoro || ""} placeholder="0"
-                    onChange={(e) => setAntisonoro(Number(e.target.value))} />
-                </div>
-                <div>
-                  <Label className="text-xs">{t("Vetro antisfondamento %")}</Label>
-                  <Input type="number" step="0.5" value={antisfondamento || ""} placeholder="0"
-                    onChange={(e) => setAntisfondamento(Number(e.target.value))} />
-                </div>
+                <CampoStandard etichetta={t("Colore standard %")} valore={coloreStandard} onValore={setColoreStandard} segnaposto="0" />
+                <CampoStandard etichetta={t("Colore fuori standard %")} valore={coloreFuori} onValore={setColoreFuori} segnaposto="15" />
+                <CampoStandard etichetta={t("Vetro antisonoro %")} valore={antisonoro} onValore={setAntisonoro} segnaposto="0" />
+                <CampoStandard etichetta={t("Vetro antisfondamento %")} valore={antisfondamento} onValore={setAntisfondamento} segnaposto="0" />
               </div>
             </section>
 
@@ -344,7 +340,7 @@ export function ImpostaStandardSerramentiDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>{t("Annulla")}</Button>
           <Button
             onClick={salva}
-            disabled={errori.length > 0 || scelte.size === 0 || applica.isPending}
+            disabled={errori.length > 0 || illeggibile || scelte.size === 0 || applica.isPending}
           >
             {applica.isPending ? t("Applico…") : t("Applica a {size} tipologie", { size: scelte.size })}
           </Button>

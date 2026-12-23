@@ -468,7 +468,7 @@ function prefillDaPreventivo(quote, rows) {
 }
 
 // src/lib/parseDecimalIT.ts
-var PUNTO_MIGLIAIA = /^[1-9]\d{0,2}(\.\d{3})+$/;
+var PUNTO_MIGLIAIA = /^0*[1-9]\d{0,2}(\.\d{3})+$/;
 function normalizeDecimalSeparators(sRaw) {
   let s = sRaw;
   const lastComma = s.lastIndexOf(",");

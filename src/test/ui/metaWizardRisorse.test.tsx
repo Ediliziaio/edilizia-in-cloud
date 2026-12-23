@@ -1,71 +1,143 @@
-import { fireEvent, render, screen, cleanup } from "@testing-library/react";
+import { act, fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { forwardRef, useImperativeHandle } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Integration } from "@/types/integrations";
+import type { Integration, MetaWizardStep } from "@/types/integrations";
 
-const { state } = vi.hoisted(() => ({ state: { selected: false, pageSelected: true, loading: false, purge: vi.fn().mockResolvedValue({}) } }));
+type Asset = { id: string; asset_type: string; asset_name: string; selected: boolean };
+const { state } = vi.hoisted(() => ({ state: { assets: [] as Asset[], loading: false, salvando: false, moduliMontati: 0, purge: vi.fn().mockResolvedValue({}) } }));
+const pagina = (id: string, selected = true): Asset => ({ id, asset_type: "page", asset_name: `Pagina ${id}`, selected });
+const conto = (id: string, selected = true): Asset => ({ id, asset_type: "ad_account", asset_name: `Conto ${id}`, selected });
 vi.mock("@/hooks/useMetaIntegration", () => ({ useMetaIntegration: () => ({
-  assets: [{ asset_type: "ad_account", selected: state.selected }], selectedPages: state.pageSelected ? [{}] : [], companyId: "cliente", isLoadingPages: state.loading,
-  callProxy: state.purge, disconnect: { isPending: false },
+  assets: state.assets, pages: state.assets.filter((a) => a.asset_type === "page"),
+  selectedPages: state.assets.filter((a) => a.asset_type === "page" && a.selected),
+  forms: [{ form_id: "m1", form_name: "Tetto", status: "active" }], mappings: [] as unknown[], companyId: "cliente", isLoadingPages: state.loading,
+  callProxy: state.purge, disconnect: { isPending: false }, togglePageSelection: { isPending: state.salvando },
+  updateFormStatus: { isPending: false }, saveMapping: { isPending: false }, refetchAssets: vi.fn(),
 }) }));
 vi.mock("@/components/integrations/steps/PageSelectionStep", () => ({ PageSelectionStep: () => <p>Scelta risorse</p> }));
 vi.mock("@/components/integrations/steps/AdAccountSelectionStep", () => ({ AdAccountSelectionStep: () => <p>Scelta account pubblicitario</p> }));
-vi.mock("@/components/integrations/steps/ConnectionConfirmStep", () => ({ ConnectionConfirmStep: () => <p>Riepilogo risorse</p> }));
-vi.mock("@/components/integrations/steps/FormListStep", () => ({ FormListStep: () => <p>Moduli lead</p> }));
-vi.mock("@/components/integrations/steps/ActivationStep", () => ({ ActivationStep: () => <p>Attivazione completata</p> }));
-vi.mock("@/components/integrations/steps/OAuthStep", () => ({ OAuthStep: (): null => null }));
-vi.mock("@/components/integrations/steps/FieldMappingStep", () => ({ FieldMappingStep: (): null => null }));
-vi.mock("@/components/integrations/IntegrationLogsPanel", () => ({ IntegrationLogsPanel: (): null => null }));
+vi.mock("@/components/integrations/steps/FormListStep", async () => {
+  const { useEffect } = await import("react");
+  return { FormListStep: ({ onMapFields }: { onMapFields: (id: string, nome: string) => void }) => {
+    useEffect(() => { state.moduliMontati++; }, []);
+    return <button onClick={() => onMapFields("m1", "Tetto")}>Mappa Tetto</button>;
+  } };
+});
+vi.mock("@/components/integrations/steps/ActivationStep", () => ({ ActivationStep: () => <p>Riepilogo finale</p> }));
+vi.mock("@/components/integrations/steps/OAuthStep", () => ({ OAuthStep: () => <p>Login con Facebook</p> }));
+vi.mock("@/components/integrations/steps/FieldMappingStep", () => ({ FieldMappingStep: forwardRef<{ salva: () => void }, { onSaved: () => void; onCambiata: () => void }>(function Finta({ onSaved, onCambiata }, ref) {
+  useImperativeHandle(ref, () => ({ salva: onSaved }));
+  return <button onClick={onCambiata}>Cambia un campo</button>;
+}) }));
+vi.mock("@/components/integrations/IntegrationLogsPanel", () => ({ IntegrationLogsPanel: () => <p>Eventi ricevuti</p> }));
 import { MetaIntegrationWizard } from "@/components/integrations/MetaIntegrationWizard";
-afterEach(() => { cleanup(); state.selected = false; state.pageSelected = true; state.loading = false; state.purge.mockClear(); });
-function setup() {
-  const close = vi.fn();
-  render(<QueryClientProvider client={new QueryClient()}><MetaIntegrationWizard open onOpenChange={close} onComplete={vi.fn()} integration={{ status: "connected", id: "integrazione" } as Integration} /></QueryClientProvider>);
-  return close;
+
+afterEach(() => { cleanup(); state.assets = []; state.loading = false; state.salvando = false; state.moduliMontati = 0; state.purge.mockClear(); });
+function setup(assets: Asset[], opzioni: { initialStep?: MetaWizardStep; status?: string } = {}) {
+  state.assets = assets;
+  const close = vi.fn(), complete = vi.fn(), client = new QueryClient();
+  const vista = () => <QueryClientProvider client={client}><MetaIntegrationWizard open onOpenChange={close} onComplete={complete} initialStep={opzioni.initialStep} integration={{ status: opzioni.status ?? "connected", id: "integrazione" } as Integration} /></QueryClientProvider>;
+  const { rerender } = render(vista());
+  return { close, complete, aggiorna: (nuovi: Asset[]) => { state.assets = nuovi; rerender(vista()); } };
 }
-describe("Wizard Meta: account e pagine", () => {
-  it("impedisce di avanzare senza selezionare una pagina", () => {
-    state.pageSelected = false;
-    setup();
-    expect((screen.getByRole("button", { name: "Avanti" }) as HTMLButtonElement).disabled).toBe(true);
+const fase = (nome: RegExp) => screen.getByRole("button", { name: nome });
+const premi = (nome: string | RegExp) => fireEvent.click(screen.getByRole("button", { name: nome }));
+
+describe("Pop-up Meta: fasi", () => {
+  it("con tutto già scelto si apre sui moduli, e da lì si salva subito", () => {
+    const { close, complete } = setup([pagina("a")]);
+    expect(fase(/Moduli lead/)).toHaveAttribute("aria-current", "step");
+    premi("Salva e chiudi");
+    expect(complete).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledWith(false);
     expect(state.purge).not.toHaveBeenCalled();
   });
-  it("mostra le pagine prima dell’account e permette di continuare senza conto", () => {
-    setup();
-    expect(screen.getByText("Scelta risorse")).toBeTruthy();
-    expect(screen.queryByText("Scelta account pubblicitario")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
-    expect(screen.getByText("Scelta account pubblicitario")).toBeTruthy();
+  it("si apre sulle pagine se c'è ancora da scegliere, e spuntarne una non fa saltare fase", () => {
+    const { aggiorna } = setup([pagina("a", false)]);
+    expect(screen.getByText("Scelta risorse")).toBeInTheDocument();
+    aggiorna([pagina("a")]);
+    expect(screen.getByText("Scelta risorse")).toBeInTheDocument();
+  });
+  it("si passa da una fase all'altra con un clic, avanti e indietro, senza ricaricare i moduli", () => {
+    setup([pagina("a")]);
+    premi(/Riepilogo/);
+    expect(screen.getByText("Riepilogo finale")).toBeInTheDocument();
+    premi(/Pagine/);
+    expect(screen.getByText("Scelta risorse")).toBeInTheDocument();
+    premi(/Pubblicità/);
+    expect(screen.getByText("Scelta account pubblicitario")).toBeInTheDocument();
+    premi(/Moduli lead/);
+    expect(screen.getByRole("button", { name: "Mappa Tetto" })).toBeVisible();
+    expect(state.moduliMontati).toBe(1);
+  });
+  it("cambiare fase non cancella le pagine non scelte: succede solo chiudendo", () => {
+    setup([pagina("a"), pagina("b", false)]);
+    premi(/Moduli lead/);
+    premi(/Riepilogo/);
     expect(state.purge).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Continua senza account pubblicitario" }));
-    expect(screen.getByText("Riepilogo risorse")).toBeTruthy();
+    premi("Salva e chiudi");
     expect(state.purge).toHaveBeenCalledWith("purge-unselected");
   });
-  it("permette di tornare dalle scelte dell’account alle pagine prima di confermare", () => {
-    setup();
-    fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
-    fireEvent.click(screen.getByRole("button", { name: "Indietro" }));
-    expect(screen.getByText("Scelta risorse")).toBeTruthy();
+  it("con la X conferma le scelte cambiate, ma non quelle ancora da fare", () => {
+    const { close } = setup([pagina("a"), pagina("b", false)]);
+    premi("Chiudi");
+    expect(close).toHaveBeenCalledWith(false);
+    expect(state.purge).not.toHaveBeenCalled();
+    cleanup();
+    const seconda = setup([pagina("a"), pagina("b", false)]);
+    seconda.aggiorna([pagina("a"), pagina("b")]);
+    premi("Chiudi");
+    expect(state.purge).toHaveBeenCalledWith("purge-unselected");
+  });
+  it("senza nessuna pagina scelta non conferma niente: cancellerebbe tutto", () => {
+    const { aggiorna, close } = setup([pagina("a")]);
+    aggiorna([pagina("a", false)]);
+    premi("Salva e chiudi");
+    expect(close).toHaveBeenCalledWith(false);
     expect(state.purge).not.toHaveBeenCalled();
   });
-  it("chiude dopo il riepilogo senza obbligare a configurare i lead", () => {
-    state.selected = true;
-    const close = setup();
-    fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
-    expect(state.purge).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
+  it("mentre una scelta si sta salvando, «Salva e chiudi» aspetta", () => {
+    state.salvando = true;
+    setup([pagina("a"), conto("x")]);
+    expect(screen.getByRole("button", { name: "Salva e chiudi" })).toBeDisabled();
+  });
+  it("chiudendo appena spuntata una pagina aspetta che sia registrata, poi conferma", () => {
+    const { aggiorna, close } = setup([pagina("a")]);
+    state.loading = true;
+    aggiorna([pagina("a")]);
+    premi("Chiudi");
+    expect(close).not.toHaveBeenCalled();
+    state.loading = false;
+    aggiorna([pagina("a"), pagina("b")]);
     expect(state.purge).toHaveBeenCalledWith("purge-unselected");
-    expect(screen.getByText("Riepilogo risorse")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Salva e chiudi" }));
     expect(close).toHaveBeenCalledWith(false);
   });
-  it("salta la mappatura vuota se non viene scelto un modulo", () => {
-    state.selected = true;
-    setup();
-    fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
-    fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
-    fireEvent.click(screen.getByRole("button", { name: "Configura lead" }));
-    fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
-    expect(screen.getByText("Attivazione completata")).toBeTruthy();
+  it("chiede conferma solo se si perde una mappatura cambiata", () => {
+    const { close } = setup([pagina("a")]);
+    premi("Mappa Tetto");
+    premi("Torna ai moduli");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    premi("Mappa Tetto");
+    premi("Cambia un campo");
+    premi("Chiudi");
+    expect(screen.getByRole("alertdialog", { name: "Uscire senza salvare?" })).toBeInTheDocument();
+    expect(close).not.toHaveBeenCalled();
+    premi("Continua a modificare");
+    premi(/Riepilogo/);
+    act(() => premi("Salva mappatura"));
+    expect(screen.getByText("Riepilogo finale")).toBeInTheDocument();
+  });
+  it("da collegati si può rifare il login con Facebook e aprire il registro", () => {
+    setup([pagina("a")]);
+    premi("Aggiorna permessi");
+    expect(screen.getByText("Login con Facebook")).toBeInTheDocument();
+    premi("Registro");
+    expect(screen.getByText("Eventi ricevuti")).toBeInTheDocument();
+  });
+  it("da scollegati si parte dal login, senza fasi", () => {
+    setup([], { status: "disconnected", initialStep: "ad_account" });
+    expect(screen.getByText("Login con Facebook")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Fasi" })).not.toBeInTheDocument();
   });
 });

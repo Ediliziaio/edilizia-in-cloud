@@ -444,7 +444,7 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
         </div>
         <span
           className={cn(
-            "text-xs leading-tight text-center line-clamp-2 font-medium",
+            "w-full text-[11px] leading-tight text-center line-clamp-2 font-medium break-words hyphens-auto",
             isActive ? "text-foreground font-semibold" : "text-foreground",
           )}
         >

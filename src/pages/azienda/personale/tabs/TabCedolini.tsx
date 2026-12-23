@@ -1,3 +1,6 @@
+import { AccantoPagina, ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { bloccaContestoBozza, verificaCollegamentoPaghe } from "@/lib/personale/bozzaPaghe";
 import { BusteSospese } from "@/components/personale/BusteSospese";
 import { PrimaNotaMese } from "@/components/personale/PrimaNotaMese";
@@ -22,15 +25,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Download, Loader2, FileText, FileUp, Send, Search, Building2, CheckCircle2, Clock } from "lucide-react";
+import { Plus, Download, Loader2, FileText, Send, Search, Building2, CheckCircle2, Clock } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { CaricaBustePagaDialog } from "./CaricaBustePagaDialog";
 import { F24Consulente } from "./F24Consulente";
 import { CassaEdileVersamenti } from "./CassaEdileVersamenti";
 import { apriDocumentoPaghe } from "@/lib/paghe/apriDocumentoPaghe";
+import { f24SoloArchivio } from "@/lib/paghe/f24Presenti";
 import { TIPI_DOCUMENTO, type TipoDocumentoPaghe } from "@/lib/paghe/lettoreBustePaga";
 import { PagheWorkspace } from "@/components/personale/PagheWorkspace";
 import { payrollAmount,optionalPayrollAmount } from "@/lib/paghe/registri";
@@ -155,9 +158,13 @@ export function TabCedolini(periodo: PeriodoIniziale = {}) {
     setView(key);
     if (per.mese === 'tutti' && key !== 'cedolini' && key !== 'versamenti') setPer({ ...per, mese: ultimoMese });
   };
-  return <div className="mt-4 space-y-4"><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-2"><nav aria-label={t("Sezioni paghe")} className="flex flex-wrap gap-1">
-    {([['cedolini','Cedolini'],['versamenti','F24 e Cassa Edile'],['primaNota','Prima nota paghe'],['benefit','Benefit e rimborsi'],['registers','TFR e welfare']] as const).map(([key,label])=><Button key={key} size="sm" aria-pressed={view===key} variant={view===key?'default':'ghost'} disabled={key!=='cedolini'&&key!=='versamenti'&&(!permissions.isAdmin||permissions.isLoading)} onClick={()=>cambiaScheda(key)}>{t(label)}</Button>)}
-  </nav></div>
+  return <div className="space-y-3">
+  <AccantoPagina>
+    <VisteElenco label={t("Sezioni paghe")} valore={view} onCambia={cambiaScheda} viste={([['cedolini','Cedolini'],['versamenti','F24 e Cassa Edile'],['primaNota','Prima nota paghe'],['benefit','Benefit e rimborsi'],['registers','TFR e welfare']] as const)
+      // Le ultime tre sono del titolare: a chi non lo è non si mostrano spente.
+      .filter(([key]) => key === 'cedolini' || key === 'versamenti' || (permissions.isAdmin && !permissions.isLoading))
+      .map(([id, nome]) => ({ id, nome: t(nome) }))} />
+  </AccantoPagina>
   {!riservato && effectiveCompany?.id && <SelettorePeriodo periodo={per} onChange={p => {
     if (p.mese !== "tutti") setUltimoMese(p.mese);
     setPer(p);
@@ -173,7 +180,7 @@ function VersamentiPaghe({ anno, mese }: PeriodoPaghe) {
   const ristretto = !permissions.isAdmin && !permissions.canViewBilling;
   const canEdit = !permissions.isLoading && !permissions.solaLettura && !ristretto;
   if (!companyId || ristretto) return null;
-  return <div className="space-y-6"><F24Consulente companyId={companyId} anno={anno} mese={mese} /><CassaEdileVersamenti companyId={companyId} canEdit={canEdit} anno={anno} mese={mese} /></div>;
+  return <div className="space-y-3"><F24Consulente companyId={companyId} anno={anno} mese={mese} puoTogliere={canEdit && permissions.isAdmin} /><CassaEdileVersamenti companyId={companyId} canEdit={canEdit} anno={anno} mese={mese} /></div>;
 }
 
 function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) {
@@ -574,31 +581,25 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   }
 
   return (
-    <div className="space-y-4 mt-4">
+    <div className="space-y-3">
+      <ComandiPagina
+        azioni={daPubblicare > 0 && !isLoading && !isError && canEdit && permissions.isAdmin && !documentsError ? (
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setPubblicaAperto(true)} disabled={pubblicaMutation.isPending}>
+            {pubblicaMutation.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Send aria-hidden="true" />}{t("Pubblica ora")} ({daPubblicare})
+          </Button>
+        ) : undefined}
+        altre={canEdit ? [{ etichetta: t("Nuovo prospetto"), icona: Plus, onSelect: apriModulo }] : undefined}
+        // Caricare e pubblicare è del titolare (così le regole del database).
+        nuovo={canEdit && permissions.isAdmin ? { etichetta: t("Carica dal consulente"), breve: t("Carica"), onClick: () => setCaricaOpen(true) } : undefined}
+      />
 
       {documentsError && <HrQueryError label={t("Documenti e stato di consegna non disponibili")} onRetry={retryDocuments} />}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className={RICERCA_BARRA}>
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={t("Cerca dipendente")} aria-label={t("Cerca dipendente")} className="h-9 pl-8" />
+      <BarraElenco label={t("Filtri")}>
+        <div className={RICERCA_ELENCO}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={t("Cerca dipendente")} aria-label={t("Cerca dipendente")} className="h-8 pl-8 text-xs" />
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button disabled={!canEdit} size="sm" variant="outline" onClick={apriModulo} title={t("Non è una busta paga. Gli importi mancanti restano da verificare; per emissione e consegna carica il PDF originale del consulente.")}>
-            <Plus className="h-4 w-4 mr-1" aria-hidden="true" /> {t("Nuovo prospetto")}
-          </Button>
-          {daPubblicare > 0 && !isLoading && !isError && canEdit && permissions.isAdmin && !documentsError && (
-            <Button variant="outline" size="sm" onClick={() => setPubblicaAperto(true)} disabled={pubblicaMutation.isPending}>
-              {pubblicaMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Send className="h-4 w-4 mr-1" />}{t("Pubblica ora")} ({daPubblicare})
-            </Button>
-          )}
-          {/* Caricare e pubblicare è del titolare (così le regole del database). */}
-          {canEdit && permissions.isAdmin && (
-            <Button size="sm" onClick={() => setCaricaOpen(true)}>
-              <FileUp className="h-4 w-4 mr-1" aria-hidden="true" /> {t("Carica dal consulente")}
-            </Button>
-          )}
-        </div>
-      </div>
+      </BarraElenco>
 
       {companyId&&!documentsError&&sospese.length>0&&<BusteSospese docs={sospese} company={companyId} edit={canEdit&&permissions.isAdmin&&!userRoles?.includes("super_admin")}/>}
       {isLoading ? (
@@ -615,7 +616,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
           </CardContent>
         </Card>
       ) : (
-        <div className="border rounded-lg overflow-hidden bg-white">
+        <div className="overflow-hidden rounded-xl border bg-white">
           <Table className="whitespace-nowrap tabular-nums [&_td]:py-1.5 [&_td]:px-2 [&_th]:px-2 [&_th]:h-9 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
             <TableHeader>
               <TableRow>
@@ -707,11 +708,16 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
         <div className="flex overflow-x-auto whitespace-nowrap items-center gap-2 rounded-lg border bg-white px-3 py-2">
           <Building2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <span className="text-sm font-medium">{t("Documenti dell'azienda")}</span>
-          {documentiAziendaVisibili.map((d) => (
-            <Button key={d.id} variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => apri(d.id)} disabled={documentsError} title={d.titolo}>
-              <Download className="h-3 w-3" aria-hidden="true" />{t(TIPI_DOCUMENTO[d.tipo]?.label ?? d.tipo)}{d.mese ? ` · ${t(MESI[d.mese - 1])}` : ""}
-            </Button>
-          ))}
+          {documentiAziendaVisibili.map((d) => {
+            const solo = d.tipo === "f24" ? f24SoloArchivio(d.dati) : null;
+            const perche = !solo ? null : solo.tolto ? [t("Tolto il {data}", { data: dataBreve(solo.tolto.il) }), solo.tolto.nome].filter(Boolean).join(" · ")
+              : t("Non è nello Scadenzario: se serve, caricalo di nuovo.");
+            return (
+              <Button key={d.id} variant="outline" size="sm" className={`h-7 gap-1 px-2 text-xs ${solo ? "text-muted-foreground" : ""}`} onClick={() => apri(d.id)} disabled={documentsError} title={perche ? `${d.titolo} · ${perche}` : d.titolo}>
+                <Download className="h-3 w-3" aria-hidden="true" />{t(TIPI_DOCUMENTO[d.tipo]?.label ?? d.tipo)}{d.mese ? ` · ${t(MESI[d.mese - 1])}` : ""}{solo && ` · ${solo.tolto ? t("tolto") : t("non registrato")}`}
+              </Button>
+            );
+          })}
         </div>
       )}
 

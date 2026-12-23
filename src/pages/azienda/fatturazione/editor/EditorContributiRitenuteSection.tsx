@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { ChevronDown, Receipt } from "lucide-react";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { numeriIlleggibili, numeroDelCampo } from "@/lib/fatturazione/numeriIlleggibili";
 import { formatCurrency } from "@/lib/formatters";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { CAUSALI_RITENUTA, TIPI_CASSA_PREVIDENZIALE, NATURE_IVA } from "@/types/fatturazione";
 import type { EditorState } from "./useEditorState";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -25,10 +27,14 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
   }
 
   // Accendendo una voce entrano davvero i valori che il modulo mostra (20%, 4%…):
-  // prima erano solo a video, il dato restava vuoto e il calcolo faceva zero.
+  // prima erano solo a video, il dato restava vuoto e il calcolo faceva zero. Lo stesso vale
+  // per un'aliquota che non si leggeva quando la voce è stata spenta.
   function accendi(voce: string, attiva: boolean, predefiniti: Record<string, unknown>) {
     const pieni = Object.fromEntries(
-      Object.entries(predefiniti).filter(([campo]) => (state as Record<string, unknown>)[campo] == null),
+      Object.entries(predefiniti).filter(([campo]) => {
+        const valore = (state as Record<string, unknown>)[campo];
+        return valore == null || Number.isNaN(valore);
+      }),
     );
     dispatch({ type: "SET_PAGAMENTO", fields: { [voce]: attiva, ...(attiva ? pieni : {}) } });
   }
@@ -37,6 +43,7 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
     || (state.cassa_previdenziale ?? false)
     || (state.rivalsa_inps ?? false)
     || (state.altra_ritenuta ?? false);
+  const daCorreggere = numeriIlleggibili(state).some((e) => /^(cassa|rivalsa|ritenuta|altra_ritenuta)/.test(e.field));
 
   return (
     <div className="rounded-lg border bg-card shadow-sm overflow-hidden">
@@ -53,6 +60,7 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
                   {t("attive")}
                 </span>
               )}
+              {!open && daCorreggere && <span className="ml-1 text-[10px] font-medium text-destructive">{t("Numero non valido")}</span>}
             </div>
             <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
           </button>
@@ -87,10 +95,11 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
                     </div>
                     <div>
                       <Label className="text-[10px] text-muted-foreground">{t("Aliquota %")}</Label>
-                      <Input
-                        type="number"
+                      <CampoDecimale
                         value={state.cassa_aliquota ?? 4}
-                        onChange={(e) => setField("cassa_aliquota", parseFloat(e.target.value) || 0)}
+                        leggi={numeroScritto}
+                        onCommit={(...letto) => setField("cassa_aliquota", numeroDelCampo(...letto))}
+                        aria-label={t("Aliquota %")}
                         className="h-7 text-xs text-right"
                         disabled={disabled}
                       />
@@ -149,10 +158,11 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
                     </div>
                     <div>
                       <Label className="text-[10px] text-muted-foreground">{t("Aliquota %")}</Label>
-                      <Input
-                        type="number"
+                      <CampoDecimale
                         value={state.rivalsa_aliquota ?? 4}
-                        onChange={(e) => setField("rivalsa_aliquota", parseFloat(e.target.value) || 0)}
+                        leggi={numeroScritto}
+                        onCommit={(...letto) => setField("rivalsa_aliquota", numeroDelCampo(...letto))}
+                        aria-label={t("Aliquota %")}
                         className="h-7 text-xs text-right"
                         disabled={disabled}
                       />
@@ -198,10 +208,11 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
                     </div>
                     <div>
                       <Label className="text-[10px] text-muted-foreground">{t("Aliquota %")}</Label>
-                      <Input
-                        type="number"
+                      <CampoDecimale
                         value={state.ritenuta_aliquota ?? 20}
-                        onChange={(e) => setField("ritenuta_aliquota", parseFloat(e.target.value) || 0)}
+                        leggi={numeroScritto}
+                        onCommit={(...letto) => setField("ritenuta_aliquota", numeroDelCampo(...letto))}
+                        aria-label={t("Aliquota %")}
                         className="h-7 text-xs text-right"
                         disabled={disabled}
                       />
@@ -264,10 +275,11 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
                     </div>
                     <div>
                       <Label className="text-[10px] text-muted-foreground">{t("Aliquota %")}</Label>
-                      <Input
-                        type="number"
+                      <CampoDecimale
                         value={state.altra_ritenuta_aliquota ?? 0}
-                        onChange={(e) => setField("altra_ritenuta_aliquota", parseFloat(e.target.value) || 0)}
+                        leggi={numeroScritto}
+                        onCommit={(...letto) => setField("altra_ritenuta_aliquota", numeroDelCampo(...letto))}
+                        aria-label={t("Aliquota %")}
                         className="h-7 text-xs text-right"
                         disabled={disabled}
                       />

@@ -1,18 +1,15 @@
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useMemo, useState, type ReactNode } from "react";
 import { Clock, Phone, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 import { HrPager } from "@/components/hr/HrPager";
 import { ETICHETTA_GRUPPO, GRUPPI_OGGI, type GruppoOggi, type PersonaOggi } from "@/lib/personale/attesiOggi";
 import { valoriDistinti } from "@/lib/personale/timbrature";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const PUNTO: Record<GruppoOggi, string> = {
-  manca: "bg-red-500", in_azienda: "bg-emerald-500", in_pausa: "bg-amber-500", uscito: "bg-slate-400", piu_tardi: "bg-violet-500",
-  non_timbra: "bg-blue-500", altrove: "bg-indigo-500", assente: "bg-sky-500", riposo: "bg-slate-300", senza_orario: "bg-slate-300",
-};
 const TUTTI = "__tutti__";
 /** Due righe da tre: la pagina serve anche a guardare il registro qui sotto. */
 const PER_PAGINA = 6;
@@ -23,6 +20,7 @@ const PER_PAGINA = 6;
  */
 export function PannelloPresenze({ persone, onRegistra, onRegistraPiu, azioni }: { /** Più persone insieme, solo per chi può modificare. */ onRegistraPiu?: (persone: PersonaOggi[]) => void; persone: PersonaOggi[]; /** Accanto al titolo. */ azioni?: ReactNode; /** Solo per chi può modificare. */ onRegistra?: (profiloId: string) => void }) {
   const t = useT();
+  const telefono = useIsMobile(640);
   const [reparto, setReparto] = useState(TUTTI);
   const [scelto, setScelto] = useState<GruppoOggi | null>(null);
   const [paging, setPaging] = useState({ key: "", page: 0 });
@@ -52,42 +50,36 @@ export function PannelloPresenze({ persone, onRegistra, onRegistraPiu, azioni }:
     return t("dalle {ora}", { ora: p.ora });
   };
 
+  const inAzienda = <span className="text-xs text-muted-foreground tabular-nums">{t("{n} in azienda ora", { n: dentro })}</span>;
+  const sceltaReparto = reparti.length > 1 && (
+    <Select value={reparto} onValueChange={setReparto}>
+      <SelectTrigger className="h-8 w-auto max-w-[180px] gap-1 text-xs" aria-label={t("Reparto")}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value={TUTTI}>{t("Tutti i reparti")}</SelectItem>
+        {reparti.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+
   return (
-    <Card>
-      <CardHeader className="pb-3 max-sm:p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Clock className="h-4 w-4" aria-hidden="true" />
-            {t("Chi è atteso oggi")}
-            <span className="text-sm font-normal text-muted-foreground tabular-nums">{t("{n} in azienda ora", { n: dentro })}</span>
-          </CardTitle>
-          <div className="flex flex-wrap items-center gap-2 max-sm:-ml-3">
+    <div className="space-y-3">
+      {telefono ? <>
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <h2 className="text-sm font-semibold">{t("Chi è atteso oggi")} {inAzienda}</h2>
           {azioni}
-          {reparti.length > 1 && (
-            <Select value={reparto} onValueChange={setReparto}>
-              <SelectTrigger className="h-8 w-[180px] text-xs max-sm:hidden" aria-label={t("Reparto")}><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TUTTI}>{t("Tutti i reparti")}</SelectItem>
-                {reparti.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          )}
-          </div>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-3 max-sm:p-3 max-sm:pt-0">
+        <KpiMobili voci={gruppi.map((g) => ({
+          label: t(ETICHETTA_GRUPPO[g]), valore: perGruppo.get(g)!.length, attivo: attivo === g, onClick: () => setScelto(g),
+          tono: g === "manca" ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
+        }))} />
+      </> : (
+        <OperationalSummary compatto fascia label={t("Stato delle persone")} title={t("Chi è atteso oggi")} icon={Clock} destra={<>{inAzienda}{azioni}{sceltaReparto}</>}>
+          {gruppi.map((g) => <OperationalSummaryMetric key={g} tone={g === "manca" ? "orange" : "blue"} label={t(ETICHETTA_GRUPPO[g])} value={perGruppo.get(g)!.length}
+            active={attivo === g} onClick={() => setScelto(g)} />)}
+        </OperationalSummary>
+      )}
+      <div className="space-y-2 rounded-xl border bg-card p-2.5 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
         {!attivo ? <p className="text-sm text-muted-foreground">{t("Nessun profilo HR attivo")}</p> : <>
-          <div className="flex flex-wrap gap-2 max-sm:gap-1.5" role="group" aria-label={t("Stato delle persone")}>
-            {gruppi.map((g) => (
-              <button key={g} type="button" aria-pressed={attivo === g} onClick={() => setScelto(g)}
-                className={cn("flex min-h-10 items-center gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors hover:bg-muted/50 max-sm:px-2", attivo === g && "border-primary bg-primary/5", g === "manca" && "border-red-300")}>
-                <span className={cn("h-2.5 w-2.5 rounded-full", PUNTO[g])} aria-hidden="true" />
-                <span className="text-lg font-semibold leading-none tabular-nums">{perGruppo.get(g)!.length}</span>
-                <span className="text-xs text-muted-foreground">{t(ETICHETTA_GRUPPO[g])}</span>
-              </button>
-            ))}
-            {onRegistraPiu && insieme.length > 1 && <Button size="sm" variant="ghost" className="min-h-10 gap-2 sm:ml-auto" onClick={() => onRegistraPiu(insieme)}><Users className="h-4 w-4" aria-hidden="true" />{t("Registra più persone")}</Button>}
-          </div>
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {elenco.slice(page * PER_PAGINA, (page + 1) * PER_PAGINA).map((p) => (
               <li key={p.id} className="flex items-center gap-2 rounded-lg border p-2">
@@ -108,11 +100,14 @@ export function PannelloPresenze({ persone, onRegistra, onRegistraPiu, azioni }:
             ))}
           </ul>
         </>}
+        <div className="flex flex-wrap items-center gap-2 [&>*:first-child]:mr-auto empty:hidden">
         <HrPager total={elenco.length} pageSize={PER_PAGINA} page={page} onPage={(value) => setPaging({ key, page: value })} />
+        {onRegistraPiu && insieme.length > 1 && <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => onRegistraPiu(insieme)}><Users className="h-3.5 w-3.5" aria-hidden="true" />{t("Registra più persone")}</Button>}
+        </div>
         {attivo === "manca" && <p className="text-xs text-muted-foreground">{t("Di solito timbrano, l'orario è iniziato da almeno un quarto d'ora e non risulta un'assenza.")}</p>}
         {attivo === "non_timbra" && <p className="text-xs text-muted-foreground">{t("Secondo l'orario oggi lavorano, ma nell'ultimo mese non hanno timbrato con regolarità.")}</p>}
         {attivo === "senza_orario" && <p className="text-xs text-muted-foreground">{t("Con giorni e orario nella scheda si può dire se manca qualcuno.")}</p>}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

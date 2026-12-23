@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { PackageCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ContatoriFiltro } from '@/components/orders/ContatoriFiltro';
+import { DescrizioneVista } from "@/components/orders/SezioneCommessa";
 import { RiquadroCommessa, StatoPill, TabellaCommessa, type ColonnaTabella } from '@/components/orders/TabellaCommessa';
 import { formatCurrency } from '@/lib/formatters';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,6 +24,7 @@ const quantita = (n: number, unita: string | null | undefined) =>
 
 export function OrderMaterialUsageCard({ orderId, showCosts }: { orderId: string; showCosts: boolean }) {
   const tr = useT();
+  const descrizioneVista = useContext(DescrizioneVista);
   const { effectiveCompany } = useAuth();
   const query = useOrderMaterialUsage(effectiveCompany?.id, orderId);
   const [expanded, setExpanded] = useState(false);
@@ -55,14 +57,14 @@ export function OrderMaterialUsageCard({ orderId, showCosts }: { orderId: string
   ];
 
   return <RiquadroCommessa icona={icona} titolo={tr("Materiali in cantiere")} conteggio={rows.length}
-    riassunto={showCosts && totaleUsato > 0 ? tr("≈ {importo} usati", { importo: formatCurrency(totaleUsato) }) : undefined}
+    riassunto={showCosts && totaleUsato > 0 ? tr("≈ {importo} usati", { importo: formatCurrency(totaleUsato) }) : descrizioneVista}
     numeri={rows.length > 0 ? <ContatoriFiltro etichetta={tr("Filtra i materiali")} attivo={filtro} onScegli={c => setFiltro(c as Filtro | null)} voci={[
       { chiave: 'verifica', etichetta: tr("Da verificare"), valore: conta('verifica'), avviso: true },
       { chiave: 'residuo', etichetta: tr("Con residuo"), valore: conta('residuo') },
       { chiave: 'reso', etichetta: tr("Con reso"), valore: conta('reso') },
     ]} /> : undefined}>
     <div className="space-y-3">
-      {data?.unlinked ? <p className="text-xs text-amber-700">{tr(data.unlinked === 1 ? "{n} voce nei rapportini non collegata a un articolo di magazzino: esclusa dal conteggio." : "{n} voci nei rapportini non collegate a un articolo di magazzino: escluse dal conteggio.", { n: data.unlinked })}</p> : null}
+      {data?.unlinked ? <p className="text-xs font-semibold text-orange-800 dark:text-orange-300">{tr(data.unlinked === 1 ? "{n} voce nei rapportini non collegata a un articolo di magazzino: esclusa dal conteggio." : "{n} voci nei rapportini non collegate a un articolo di magazzino: escluse dal conteggio.", { n: data.unlinked })}</p> : null}
       {!rows.length ? <p className="commessa-empty text-sm text-muted-foreground">{tr("Nessun materiale tracciato per questa commessa.")}</p>
         : <TabellaCommessa etichetta={tr("Materiali in cantiere")} colonne={colonne} righe={visibili} chiave={r => r.id} />}
       {!filtro && rows.length > 6 && <Button variant="outline" size="sm" onClick={() => setExpanded(!expanded)}>{expanded ? tr("Mostra meno") : tr("Tutti gli articoli ({n})", { n: rows.length })}</Button>}

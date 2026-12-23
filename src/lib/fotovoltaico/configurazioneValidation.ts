@@ -1,5 +1,6 @@
 import {problemiConsumiFv} from "../../../supabase/functions/_shared/fvBollette";
 import type { ConfigurazioneComponentiFv, ListinoComponentiFv } from './componentiConfigurazione';
+import { completaArticoloFv } from './componentiConfigurazione';
 import type { FvTipoServizio } from './tipi';
 import { leggiDisegnoCommerciale, pannelliDaRivedere } from '../../../supabase/functions/_shared/fvDisegnoCommerciale';
 const serviceTypes: FvTipoServizio[] = ['pratica_gse', 'allaccio_e_distribuzione', 'asseverazione', 'smaltimento_amianto', 'opere_edili_accessorie', 'smaltimento_imballaggi', 'oneri_sicurezza', 'altro'];
@@ -39,7 +40,8 @@ export function problemiConfigurazioneFv(data: Configurazione, listino?: Listino
     ] as const) {
       if (!id) { issues.push(`Seleziona un modello di ${label} dal listino: nessun prezzo standard viene confermato automaticamente`); continue; }
       if (!catalogue) continue; // Step navigation can run while catalogue data is loading.
-      const article = catalogue.find(row => row.id === id);
+      const trovato = catalogue.find(row => row.id === id);
+      const article = trovato && completaArticoloFv(trovato, data.dettagli_componenti);
       if (!article) issues.push(`Il ${label} selezionato non è disponibile nel listino caricato`);
       else if (!positive(Number(article.prezzo_vendita)) && !(data.prezzo_vendita_manuale! > 0)) issues.push(`Prezzo del ${label} da verificare`);
       if (article?.prezzo_acquisto != null && !nonnegative(Number(article.prezzo_acquisto))) issues.push(`Costo del ${label} non valido`);

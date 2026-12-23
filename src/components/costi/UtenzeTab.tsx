@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, Droplet, Flame, Phone, Plug, Zap } from "lucide-react";
+import { Droplet, Flame, Phone, Plug, Zap } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -19,6 +19,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AnnullaCostoDialog } from "@/components/costi/AnnullaCostoDialog";
 import { motivoBolletta } from "@/lib/costi/annulloCosto";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { DaSistemare } from "@/components/shared/DaSistemare";
+import { OperationalHelp } from "@/components/orders/OperationalHelp";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -41,7 +44,7 @@ const Icona = ({ tipo }: { tipo: string }) =>
   tipo === "luce" ? <Zap className="h-4 w-4 text-amber-500" />
   : tipo === "gas" ? <Flame className="h-4 w-4 text-orange-600" />
   : tipo === "acqua" ? <Droplet className="h-4 w-4 text-sky-600" />
-  : tipo === "telefono" ? <Phone className="h-4 w-4 text-violet-600" />
+  : tipo === "telefono" ? <Phone className="h-4 w-4 text-sky-600" />
   : <Plug className="h-4 w-4 text-muted-foreground" />;
 // La data di oggi in Italia, non in UTC: dopo mezzanotte italiana UTC è ancora «ieri».
 const oggi = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
@@ -58,7 +61,7 @@ export default function UtenzeTab() {
   const companyId = useEffectiveCompanyId();
   const permessi = usePermissions();
   const qc = useQueryClient();
-  const puoDecidere = permessi.canViewCosts && !permessi.solaLettura;
+  const puoDecidere = permessi.canViewCosts && !permessi.solaLettura && (!permessi.studioDelegato || !!permessi.studioOperativo);
   // Le date di riferimento si fissano all'apertura della scheda.
   const [annoFa] = useState(() => new Date(Date.now() - 365 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Europe/Rome" }));
 
@@ -134,13 +137,13 @@ export default function UtenzeTab() {
   }
 
   return (
-    <div className="space-y-5">
-      {daDecidere.length > 0 && (
-        <section className="rounded-xl border border-amber-300 bg-amber-50/60 p-4 dark:bg-amber-950/20" aria-label={t("Bollette da decidere")}>
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><AlertTriangle className="h-4 w-4 text-amber-600" />{t("Bollette da decidere ({n})", { n: daDecidere.length })}</h3>
-          <ul className="mt-2 space-y-2 text-sm">
+    <>
+      <OperationalSummary
+        compatto fascia label={t("Utenze")} title={t("Riepilogo")} icon={Plug}
+        destra={<>
+          <DaSistemare n={daDecidere.length} etichetta={t("Bollette da decidere")}>
             {daDecidere.map((b) => (
-              <li key={b.id} className="flex flex-wrap items-center justify-between gap-2">
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span>{t("Bolletta {numero}", { numero: b.numero ?? t("senza numero") })}{b.data ? t(" del {data}", { data: formatDateShort(b.data) }) : ""}: {b.avvisi[0]?.testo ?? t("possibile doppione")}</span>
                 {puoDecidere && (
                   <span className="flex gap-2">
@@ -150,24 +153,21 @@ export default function UtenzeTab() {
                 )}
               </li>
             ))}
-          </ul>
-        </section>
-      )}
-
-      {data.costiDaAnnullare.length > 0 && (
-        <section className="rounded-xl border border-amber-300 bg-amber-50/60 p-4 dark:bg-amber-950/20" aria-label={t("Costi da annullare")}>
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><AlertTriangle className="h-4 w-4 text-amber-600" />{t("Costi ancora nei conti ({n})", { n: data.costiDaAnnullare.length })}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">{t("La bolletta è scartata o doppia, ma il suo costo era già registrato: annullalo, così esce da conti, commesse e cassa.")}</p>
-          <ul className="mt-2 space-y-2 text-sm">
+          </DaSistemare>
+          <DaSistemare n={data.costiDaAnnullare.length} etichetta={t("Costi da annullare")} intro={t("La bolletta è scartata o doppia, ma il suo costo era già registrato: annullalo, così esce da conti, commesse e cassa.")}>
             {data.costiDaAnnullare.map((x) => (
-              <li key={`${x.bolletta.id}-${x.costo.id}`} className="flex flex-wrap items-center justify-between gap-2">
+              <li key={`${x.bolletta.id}-${x.costo.id}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span>{t("Bolletta {numero}", { numero: x.bolletta.numero ?? t("senza numero") })}{x.bolletta.data ? t(" del {data}", { data: formatDateShort(x.bolletta.data) }) : ""} ({x.bolletta.stato === "scartata" ? t("scartata") : t("possibile doppione")}): {t("costo «{nome}», {importo}", { nome: x.costo.name, importo: formatCurrency(x.costo.amount) })}</span>
                 {puoDecidere && <Button size="sm" variant="outline" onClick={() => setDaAnnullare(x)}>{t("Annulla costo")}</Button>}
               </li>
             ))}
-          </ul>
-        </section>
-      )}
+          </DaSistemare>
+          <OperationalHelp>{t("Il codice (POD o PDR) identifica il contatore anche se cambia il fornitore; l'indirizzo di fornitura è solo un aiuto. Collegando un'utenza, le sue bollette col costo non ancora assegnato vanno sulla commessa del periodo; quelle già assegnate a mano non si toccano.")}</OperationalHelp>
+        </>}
+      >
+        <OperationalSummaryMetric label={t("Utenze")} value={data.utenze.length} tone="blue" />
+        <OperationalSummaryMetric label={t("Da collegare")} value={data.utenze.filter((u) => !destinazioneAttuale(data.destinazioni, u.id)).length} tone="orange" />
+      </OperationalSummary>
       <AnnullaCostoDialog
         costId={daAnnullare?.costo.id ?? null}
         nome={daAnnullare?.costo.name}
@@ -190,10 +190,7 @@ export default function UtenzeTab() {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {t("Il codice (POD o PDR) identifica il contatore anche se cambia il fornitore; l'indirizzo di fornitura è solo un aiuto. Collegando un'utenza, le sue bollette col costo non ancora assegnato vanno sulla commessa del periodo; quelle già assegnate a mano non si toccano.")}
-      </p>
-    </div>
+    </>
   );
 }
 

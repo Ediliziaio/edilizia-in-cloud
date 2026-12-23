@@ -10,8 +10,11 @@ import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { NuovaRichiestaStudio } from "@/components/accountant/NuovaRichiestaStudio";
+import { PropostaRipartoStudio } from "@/components/accountant/PropostaRipartoStudio";
+import { esitoRichiesta } from "@/lib/commercialista/ripartoProposta";
 import { RichiestaStudioDettagli } from "@/components/accountant/RichiestaStudioDettagli";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import {
   CheckCircle2,
@@ -29,17 +32,24 @@ import {
 } from "@/hooks/accountant/useAccountantChangeRequests";
 import { useAccountantCompanies, useAccountantFirm } from "@/hooks/accountant/useAccountantPortalData";
 
-function StatusBadge({ status }: { status: ChangeRequestRow["status"] }) {
+function StatusBadge({ req }: { req: ChangeRequestRow }) {
+  const { status } = req;
   if (status === "pending")
     return (
       <Badge variant="secondary" className="gap-1">
         <Clock className="h-3 w-3" /> In attesa
       </Badge>
     );
+  if (status === "approved" && esitoRichiesta(req) === "Approvata, da eseguire")
+    return (
+      <Badge variant="outline" className="gap-1 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+        <Clock className="h-3 w-3" /> Approvata, da eseguire
+      </Badge>
+    );
   if (status === "approved")
     return (
       <Badge className="gap-1 bg-emerald-600 hover:bg-emerald-700">
-        <CheckCircle2 className="h-3 w-3" /> Approvata
+        <CheckCircle2 className="h-3 w-3" /> Approvata e applicata
       </Badge>
     );
   if (status === "rejected")
@@ -73,6 +83,7 @@ function resourceLabel(t: string) {
     foto_cantiere: "Foto cantiere",
     bank_transaction: "Movimento bancario",
     commessa_descrizione: "Descrizione commessa",
+    fattura_riparto: "Riparto fattura",
     proposta: "Richiesta libera",
   };
   return map[t] ?? t;
@@ -86,7 +97,7 @@ const REQUEST_FILTERS = [
 ] as const;
 
 export default function AccountantRequests() {
-  useSEO({ title: "Le mie richieste — Studio", noindex: true });
+  useSEO({ title: "Richieste di modifica", noindex: true });
 
   const [params, setParams] = useSearchParams();
   const { data: firm } = useAccountantFirm();
@@ -98,6 +109,8 @@ export default function AccountantRequests() {
   const companyFilter = params.get("filtroAzienda") || "all";
   const aziendaIniziale = params.get("azienda") ?? "";
   const commessaIniziale = params.get("commessa") ?? "";
+  // Dalla scheda di una commessa si arriva per cambiarne la descrizione; altrimenti si parte dal riparto.
+  const tipo = params.get("tipo") === "altra" || commessaIniziale ? "altra" : "riparto";
   const [composerOverride, setComposerOverride] = useState<boolean | null>(null);
   const composerOpen = composerOverride ?? Boolean(aziendaIniziale || commessaIniziale);
 
@@ -123,7 +136,7 @@ export default function AccountantRequests() {
 
   return (
     <div className="space-y-5">
-      <StudioPageHeader title="Le mie richieste" icon={ListChecks}
+      <StudioPageHeader title="Richieste di modifica" icon={ListChecks}
         description="Proposte inviate alle aziende con accesso «Con approvazione»." action={
           <Button type="button" variant={composerOpen ? "outline" : "default"} aria-expanded={composerOpen}
             aria-controls={composerOpen ? "studio-request-composer" : undefined}
@@ -135,8 +148,20 @@ export default function AccountantRequests() {
       {composerOpen && (
         <div id="studio-request-composer">
           {firm && deleghePronte ? (
-            <NuovaRichiestaStudio key={JSON.stringify([aziendaIniziale, commessaIniziale])} studioId={firm.id}
-              aziende={aziendeApprovazione} aziendaIniziale={aziendaIniziale} commessaIniziale={commessaIniziale} />
+            <div className="space-y-3">
+              <div role="group" aria-label="Cosa proporre" className="flex flex-wrap gap-1">
+                {([["riparto", "Riparto di una fattura"], ["altra", "Altra modifica"]] as const).map(([v, label]) => (
+                  <button key={v} type="button" aria-pressed={tipo === v} onClick={() => updateFilter("tipo", v === "riparto" ? "" : v)}
+                    className={cn("h-9 rounded-md px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", tipo === v ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted")}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {tipo === "riparto"
+                ? <PropostaRipartoStudio key={aziendaIniziale} studioId={firm.id} aziende={aziendeApprovazione} aziendaIniziale={aziendaIniziale} />
+                : <NuovaRichiestaStudio key={JSON.stringify([aziendaIniziale, commessaIniziale])} studioId={firm.id}
+                    aziende={aziendeApprovazione} aziendaIniziale={aziendaIniziale} commessaIniziale={commessaIniziale} />}
+            </div>
           ) : delegheError ? (
             <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-4 text-sm">
               Impossibile verificare le deleghe.
@@ -227,7 +252,7 @@ function RequestsSection({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge status={req.status} />
+                <StatusBadge req={req} />
                 <Badge variant="outline">
                   {operationLabel(req.operation)} · {resourceLabel(req.resource_type)}
                 </Badge>

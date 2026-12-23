@@ -74,7 +74,7 @@ export function ImputazioneContabile({ companyId, scadenzaId, pagamentiIds, paga
       </div>
       {registrazioni.isPending && pagamentiIds.length > 0 ? <p role="status" className="text-sm text-muted-foreground">{tr("Caricamento…")}</p>
         : registrazioni.isError ? <p role="alert" className="text-sm text-destructive">{tr("Non riesco a leggere la registrazione contabile.")}</p>
-        : !scritture.length ? <p className="text-sm text-muted-foreground">{tr("Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.")}</p>
+        : !scritture.length ? <p className="text-sm text-muted-foreground">{pagata || pagamentiIds.length > 0 ? tr("Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.") : tr("Si registra in contabilità quando la segni pagata.")}</p>
         : scritture.map((x) => (
           <div key={x.id} className="space-y-1">
             <p className="text-xs text-muted-foreground">{tr("Scrittura n. {numero}/{esercizio} del {data} · {causale}", { numero: x.numero, esercizio: x.esercizio, data: formatDateIt(x.data_registrazione), causale: x.causale })}</p>

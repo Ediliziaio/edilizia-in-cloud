@@ -34,10 +34,10 @@ export function CostiDaCompletareCommessa({ orderId }: { orderId: string }) {
     ...data.mezzi.map((m) => t("{nome} (mezzo senza costo orario)", { nome: m.nome })),
   ];
   return (
-    <div role="status" aria-label={t("Costi da completare")} className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+    <div role="status" aria-label={t("Costi da completare")} className="flex gap-2 text-xs text-muted-foreground">
+      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-800 dark:text-orange-300" aria-hidden="true" />
       <p>
-        <strong>{t("Costo da completare")}</strong> {t(voci.length === 1 ? "per una voce: {voci}." : "per {n} voci: {voci}.", { n: voci.length, voci: voci.join(", ") })}
+        <strong className="text-orange-800 dark:text-orange-300">{t("Costo da completare")}</strong> {t(voci.length === 1 ? "per una voce: {voci}." : "per {n} voci: {voci}.", { n: voci.length, voci: voci.join(", ") })}
         {" "}{t("Finché manca il costo orario, manodopera e mezzi della commessa sono parziali e la marginalità è incompleta.")}
         {data.persone.some((p) => p.employee_id) ? ` ${t("Il costo si completa nella scheda del dipendente.")}` : ""}
       </p>

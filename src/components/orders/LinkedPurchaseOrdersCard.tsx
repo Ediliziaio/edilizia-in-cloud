@@ -148,14 +148,14 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
             ? t("{n} di {tot} {unita}", { n: cifra(a.arrivato), tot: cifra(a.ordinato), unita: a.unita })
             : t("{n} di {tot} righe", { n: a.arrivato, tot: a.ordinato })}</span>}
           <span className="block whitespace-nowrap text-xs text-muted-foreground">{bolle}
-            {!!ddt?.non_conformi && <span className="text-amber-700"> · {ddt.non_conformi === 1 ? t("1 non conforme") : t("{n} non conformi", { n: ddt.non_conformi })}</span>}</span>
+            {!!ddt?.non_conformi && <span className="text-orange-800 dark:text-orange-300"> · {ddt.non_conformi === 1 ? t("1 non conforme") : t("{n} non conformi", { n: ddt.non_conformi })}</span>}</span>
         </button>
       );
     } },
     { titolo: t("Consegna"), soloSePiena: true, cella: (po) => {
       const a = avanzamentoOrdine(po, oggi);
       if (!a.aperto || !po.expected_delivery_date) return CELLA_VUOTA;
-      return <span className={a.inRitardo ? "whitespace-nowrap font-medium text-amber-700 dark:text-amber-400" : "whitespace-nowrap"}>{a.inRitardo ? `${t("In ritardo")}, ` : ""}{dataIt(po.expected_delivery_date)}</span>;
+      return <span className={a.inRitardo ? "whitespace-nowrap font-medium text-orange-800 dark:text-orange-300" : "whitespace-nowrap"}>{a.inRitardo ? `${t("In ritardo")}, ` : ""}{dataIt(po.expected_delivery_date)}</span>;
     } },
     ...(letturaSenzaPrezzi() ? [] : [{ titolo: t("Imponibile"), destra: true, cella: (po: (typeof linkedPOs)[number]) => (
       <span title={t("{importo} IVA inclusa", { importo: formatCurrency(Number(po.total)) })} className="whitespace-nowrap font-medium">{formatCurrency(Number(po.subtotal ?? po.total))}</span>
@@ -180,7 +180,7 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
 
   return (
     <>
-    <RiquadroCommessa
+    <RiquadroCommessa vista
       icona={<Package aria-hidden="true" />}
       descrizione={t("Acquisti della commessa, consegne previste e documenti collegati.")}
       titolo={t("Ordini d’acquisto")} conteggio={linkedPOs.length}

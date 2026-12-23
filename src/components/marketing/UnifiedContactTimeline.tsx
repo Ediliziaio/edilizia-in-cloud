@@ -539,14 +539,14 @@ export function UnifiedContactTimeline({
         type: "message_whatsapp_locale",
         category: "message",
         direction: wl.direction === "inbound" ? "inbound" : "outbound",
-        channelLabel: "WA Locale",
+        channelLabel: "WhatsApp QR Code",
         files: !platformLocal && wl.media_url
           ? [contactFile(wl.id, wl.media_url, "media_type" in wl && typeof wl.media_type === "string" ? wl.media_type : undefined)]
           : undefined,
         status: wl.direction === "outbound" ? wl.status : undefined,
         icon: <MessageSquare className="h-3 w-3" />,
         color: "",
-        title: "WA Locale",
+        title: "WhatsApp QR Code",
         description: wl.body || (wl.media_url ? "📎 Allegato" : "(messaggio)"),
         timestamp: wl.created_at,
       });

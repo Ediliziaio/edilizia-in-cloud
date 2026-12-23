@@ -1,7 +1,11 @@
+import { useEffect, useRef } from "react";
+import { LayoutGroup, MotionConfig, motion } from "framer-motion";
 import { HardHat, LayoutDashboard, Package, Receipt, Wallet } from "lucide-react";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ORDER_DETAIL_TABS } from "@/lib/orders/detailNavigation";
+import { seguiLuce } from "@/lib/luceVetro";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import "@/components/ui/fish-agent-pipeline.css";
 
 const icons = {
   panoramica: LayoutDashboard,
@@ -11,20 +15,24 @@ const icons = {
   finanza: Wallet,
 };
 
-export function OrderDetailNavigation({operational=false,conCosti=true,onAnticipa}:{operational?:boolean;conCosti?:boolean;
+export function OrderDetailNavigation({selected,operational=false,conCosti=true,onAnticipa}:{selected:string;operational?:boolean;conCosti?:boolean;
   /** Il puntatore o il focus è sulla scheda: chi vuole ne prepara i dati prima del clic. */
   onAnticipa?:(tab:string)=>void}) {
   const t = useT();
   const schede = ORDER_DETAIL_TABS.filter(tab => (!operational || tab.value !== "finanza") && (conCosti || tab.value !== "costi"));
+  const barra = useRef<HTMLDivElement>(null);
+  useEffect(() => seguiLuce(barra.current), []);
   return (
+    <MotionConfig reducedMotion="user"><LayoutGroup id="aree-commessa">
     <div
+      ref={barra}
       id="order-detail-sections"
       data-order-navigation
-      className="sticky top-0 z-20 -mx-3 bg-slate-50/95 px-3 py-1.5 backdrop-blur sm:-mx-6 sm:px-6 sm:py-2 scroll-mt-4"
+      className="eic-workspace commessa-fascia-ferma sticky top-0 z-20 scroll-mt-4"
     >
       <TabsList
         aria-label={t("Aree della commessa")}
-        className="commessa-main-tabs flex h-auto w-full items-stretch gap-1"
+        className="commessa-main-tabs eic-workspace-tabs eic-barra-vetro flex h-auto w-full items-stretch gap-1"
       >
         {schede.map((tab) => {
           const Icon = icons[tab.value];
@@ -35,15 +43,20 @@ export function OrderDetailNavigation({operational=false,conCosti=true,onAnticip
               onPointerEnter={onAnticipa && (() => onAnticipa(tab.value))}
               onFocus={onAnticipa && (() => onAnticipa(tab.value))}
               aria-label={t(tab.label)}
-              className="min-h-11 min-w-0 flex-1 flex-col gap-0.5 whitespace-normal px-1 py-1.5 text-[11px] leading-tight sm:gap-1 sm:py-2 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-800 lg:flex-row lg:gap-1.5 lg:px-3 sm:text-sm"
+              title={t(tab.label)}
+              className="eic-workspace-tab relative isolate min-h-11 min-w-0 flex-1 flex-col gap-0.5 whitespace-normal px-1 py-1.5 text-[11px] leading-tight sm:gap-1 sm:py-2 md:whitespace-nowrap lg:flex-row lg:gap-1.5 lg:px-3 sm:text-sm"
             >
+              {selected === tab.value && <motion.span aria-hidden="true" className="eic-workspace-tab-marker" layoutId="area-scelta"
+                transition={{ type: "spring", stiffness: 500, damping: 38, mass: 0.65 }} />}
               <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="2xl:hidden">{t(tab.shortLabel)}</span>
-              <span className="hidden 2xl:inline">{t(tab.label)}</span>
+              {/* Nomi interi ovunque ci stiano (richiesta dell'utente): quelli corti solo sul telefono. */}
+              <span className="md:hidden">{t(tab.shortLabel)}</span>
+              <span className="hidden max-w-full truncate md:block"><span className="eic-scheda-testo" data-testo={t(tab.label)}>{t(tab.label)}</span></span>
             </TabsTrigger>
           );
         })}
       </TabsList>
     </div>
+    </LayoutGroup></MotionConfig>
   );
 }

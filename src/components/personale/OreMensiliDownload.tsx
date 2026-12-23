@@ -1,3 +1,4 @@
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, FileSpreadsheet, FileText, ChevronDown } from "lucide-react";
@@ -99,8 +100,8 @@ export function OreMensiliDownload({ mese, source, companyId, label, disabled, s
 
   const contenuto = <div className="relative" aria-label={t("Download diretto delle ore mensili")}>
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button className="min-h-11 gap-2" disabled={menuBloccato || !!busy}>
-        <Download aria-hidden="true" className="size-4" />{busy ? t("Preparazione…") : t("Scarica")}<ChevronDown aria-hidden="true" className="size-3.5" />
+      <DropdownMenuTrigger asChild><Button size="sm" variant="outline" className={`${BOTTONE_SECONDARIO} max-sm:hidden`} disabled={menuBloccato || !!busy}>
+        <Download aria-hidden="true" />{busy ? t("Preparazione…") : t("Scarica")}<ChevronDown aria-hidden="true" />
       </Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
         <DropdownMenuLabel className="space-y-1 whitespace-normal">

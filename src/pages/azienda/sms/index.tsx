@@ -12,7 +12,8 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   BarChart3,
@@ -22,6 +23,7 @@ import {
   Users,
   FileText,
   History,
+  MessageSquare,
 } from "lucide-react";
 import { useSmsProviderConfig } from "@/hooks/useSmsProviderConfig";
 import { useTelnyxSetup } from "@/hooks/useTelnyxSetup";
@@ -99,21 +101,21 @@ export default function SmsPage({ defaultTab = "panoramica", platformMode = fals
   if (isScopriPlan) return <UpgradeScopriWall type="marketing" inline />;
 
   return (
-    <div className="space-y-6 max-md:space-y-3">
-      {/* Header — solo il titolo (e il credito), come sul telefono: da tablet
-          c'erano icona e lo slogan «Campagne bulk, invii singoli, automazioni». */}
-      <div className="flex items-start justify-between gap-4 flex-wrap max-md:items-center max-md:gap-2">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground max-md:text-lg">SMS</h1>
+    <div className="eic-workspace space-y-3">
+      {/* Testata: icona, titolo e credito. */}
+      <header className="flex flex-wrap items-center justify-between gap-3 max-md:gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="eic-workspace-icon eic-icona-pagina"><MessageSquare aria-hidden="true" className="size-5" /></span>
+          <h1 className="text-xl font-bold leading-tight tracking-tight max-md:text-lg">SMS</h1>
         </div>
         {onboardingOk && <SmsWalletBadge onRicarica={() => setRicaricaOpen(true)} />}
-      </div>
+      </header>
 
       {esitoRicarica === "annullata" && (
-        <div role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">{t("Pagamento annullato. Puoi avviare un’altra ricarica.")}</div>
+        <div role="status" className="rounded-xl border bg-card p-3 text-sm">{t("Pagamento annullato. Puoi avviare un’altra ricarica.")}</div>
       )}
       {sessioneValida && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3 text-sm">
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3 text-sm">
           {ricevuta.data ? (
             <span><strong>{t("Crediti accreditati.")}</strong> {t("{importo} aggiunti al portafoglio SMS.", { importo: formatCurrency(ricevuta.data.credit_cents / 100) })}</span>
           ) : (
@@ -142,67 +144,46 @@ export default function SmsPage({ defaultTab = "panoramica", platformMode = fals
         )
       ) : (
         <Tabs value={schedaVisibile} onValueChange={setActiveTab}>
-          {/* Da tablet le schede prendono la larghezza del testo e le icone
-              compaiono solo da 1280: in sette colonne uguali a 1024 le icone
-              venivano schiacciate a zero e sparivano da metà delle schede. */}
-          <TabsList className="grid w-full max-w-4xl grid-cols-3 sm:grid-cols-7 md:inline-flex md:w-auto md:max-w-none max-md:h-auto max-md:p-1">
-            <TabsTrigger value="panoramica" className="gap-1.5 max-md:text-[13px]">
-              <BarChart3 className="hidden h-4 w-4 xl:block" />
-              <span className="hidden sm:inline max-md:inline">{t("Panoramica")}</span>
-            </TabsTrigger>
-            <TabsTrigger value="invia" className="gap-1.5 max-md:text-[13px]">
-              <Send className="hidden h-4 w-4 xl:block" />
-              <span className="hidden sm:inline max-md:inline">{t("Invia ora")}</span>
-            </TabsTrigger>
-            <TabsTrigger value="campagne" className="gap-1.5 max-md:hidden">
-              <Megaphone className="hidden h-4 w-4 xl:block" />
-              <span className="hidden sm:inline">{t("Campagne")}</span>
-            </TabsTrigger>
-            <TabsTrigger value="automazioni" className="gap-1.5 max-md:hidden">
-              <Zap className="hidden h-4 w-4 xl:block" />
-              <span className="hidden sm:inline">{t("Automazioni")}</span>
-            </TabsTrigger>
-            <TabsTrigger value="contatti" className="gap-1.5 max-md:hidden">
-              <Users className="hidden h-4 w-4 xl:block" />
-              <span className="hidden sm:inline">{t("Contatti")}</span>
-            </TabsTrigger>
-            <TabsTrigger value="template" className="gap-1.5 max-md:hidden">
-              <FileText className="hidden h-4 w-4 xl:block" />
-              <span className="hidden sm:inline">{t("Template")}</span>
-            </TabsTrigger>
-            <TabsTrigger value="storico" className="gap-1.5 max-md:text-[13px]">
-              <History className="hidden h-4 w-4 xl:block" />
-              <span className="hidden sm:inline max-md:inline">{t("Storico")}</span>
-            </TabsTrigger>
-          </TabsList>
+          {/* Sette voci: sul tablet la barra perde le icone e resta su una riga (eic-barra-fitta). */}
+          <div className="eic-barra-fissa eic-barra-fitta mb-3">
+            <WorkspaceTabs label="SMS" selected={schedaVisibile} items={[
+              { id: "panoramica", label: t("Panoramica"), icon: BarChart3 },
+              { id: "invia", label: t("Invia ora"), icon: Send },
+              { id: "campagne", label: t("Campagne"), icon: Megaphone },
+              { id: "automazioni", label: t("Automazioni"), icon: Zap },
+              { id: "contatti", label: t("Contatti"), icon: Users },
+              { id: "template", label: t("Template"), icon: FileText },
+              { id: "storico", label: t("Storico"), icon: History },
+            ].filter((voce) => !isMobile || SCHEDE_TELEFONO.includes(voce.id))} />
+          </div>
 
-          <TabsContent value="panoramica" className="mt-4">
+          <TabsContent value="panoramica" className="mt-0">
             <SmsMarketingDashboard onRicarica={() => setRicaricaOpen(true)} />
           </TabsContent>
 
-          <TabsContent value="invia" className="mt-4">
+          <TabsContent value="invia" className="mt-0">
             <div className="max-w-lg">
               <SmsCompose />
             </div>
           </TabsContent>
 
-          <TabsContent value="campagne" className="mt-4">
+          <TabsContent value="campagne" className="mt-0">
             <SmsCampagneList />
           </TabsContent>
 
-          <TabsContent value="automazioni" className="mt-4">
+          <TabsContent value="automazioni" className="mt-0">
             <SmsAutomations />
           </TabsContent>
 
-          <TabsContent value="contatti" className="mt-4">
+          <TabsContent value="contatti" className="mt-0">
             <SmsContattiList />
           </TabsContent>
 
-          <TabsContent value="template" className="mt-4">
+          <TabsContent value="template" className="mt-0">
             <SmsTemplateList />
           </TabsContent>
 
-          <TabsContent value="storico" className="mt-4">
+          <TabsContent value="storico" className="mt-0">
             <SmsHistory />
           </TabsContent>
         </Tabs>

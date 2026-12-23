@@ -27,7 +27,7 @@ const CLASSE_STATO: Record<StatoRigaIncasso, string> = {
   incassata: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   parziale: 'bg-sky-50 text-sky-800 ring-sky-200',
   scaduta: 'bg-red-50 text-red-800 ring-red-200',
-  da_incassare: 'bg-amber-50 text-amber-800 ring-amber-200',
+  da_incassare: 'bg-orange-50 text-orange-800 ring-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:ring-orange-900',
   altro: 'bg-muted text-muted-foreground ring-border',
 };
 const CLASSE_FATTURA: Record<TonoFattura, string> = {
@@ -85,7 +85,7 @@ export function TabellaIncassi({ voci, importoRata, scheda, urlDocumento, tipoDo
           cella: (r) => r.dataFattura ? <span className="whitespace-nowrap tabular-nums">{dataIt(r.dataFattura)}</span> : VUOTO },
         { titolo: t('Voce'), chiave: 'voce', principale: true, valore: nome,
           // Senza rata la voce è il documento: il numero è già nella colonna accanto.
-          cella: (r) => <span className="font-medium">{!r.voce.rata && r.voce.documento?.numero ? tipoDocumento(r.voce.documento) : nome(r)}</span> },
+          cella: (r) => <span className="block font-medium sm:min-w-36">{!r.voce.rata && r.voce.documento?.numero ? tipoDocumento(r.voce.documento) : nome(r)}</span> },
         { titolo: t('N. fattura'), chiave: 'numero', valore: (r) => r.numeroFattura,
           cella: (r) => r.voce.documento
             ? <Link to={urlDocumento(r.voce.documento)} className="whitespace-nowrap text-primary hover:underline">{r.numeroFattura || t('senza numero')}</Link>

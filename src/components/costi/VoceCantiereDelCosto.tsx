@@ -40,7 +40,7 @@ export function VoceCantiereDelCosto({ costo, tipoFornitore, importo, mappa, cla
       title={titolo}
       className={cn(
         "inline-block max-w-full truncate rounded px-1.5 py-0.5 align-middle text-xs",
-        daClassificare ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700",
+        daClassificare ? "bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300" : "bg-slate-100 text-slate-700",
         className,
       )}
     >

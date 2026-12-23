@@ -8,11 +8,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import SettingsCatalog from "@/pages/azienda/settings/SettingsCatalog";
 import { articoloEsempio } from "@/lib/listino/esempiListino";
 import type { FamilyWithAxes } from "@/types/articleFamily";
+import { IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 const state = vi.hoisted(() => ({
   role: "company_admin" as string,
@@ -22,6 +23,7 @@ const state = vi.hoisted(() => ({
   cestinoInErrore: false,
   updateFamily: vi.fn(),
   restoreFamily: vi.fn(),
+  duplicateFamily: vi.fn(),
   error: vi.fn(),
   success: vi.fn(),
 }));
@@ -36,7 +38,8 @@ vi.mock("@/hooks/useFamilies", () => ({
 const mutazione = () => ({ mutateAsync: vi.fn(), isPending: false });
 vi.mock("@/hooks/useFamilyMutations", () => ({
   useFamilyMutations: () => ({
-    deleteFamily: mutazione(), hardDeleteFamily: mutazione(), duplicateFamily: mutazione(),
+    deleteFamily: mutazione(), hardDeleteFamily: mutazione(),
+    duplicateFamily: { mutateAsync: state.duplicateFamily, isPending: false },
     restoreFamily: { mutateAsync: state.restoreFamily, isPending: false },
     updateFamily: { mutateAsync: state.updateFamily, isPending: false },
   }),
@@ -99,6 +102,7 @@ beforeEach(() => {
   state.cestinoInErrore = false;
   state.updateFamily.mockReset().mockResolvedValue(undefined);
   state.restoreFamily.mockReset().mockResolvedValue(undefined);
+  state.duplicateFamily.mockReset().mockResolvedValue("copia");
   state.error.mockClear();
   state.success.mockClear();
   try { localStorage.removeItem("listino:view"); } catch { /* niente */ }
@@ -256,4 +260,29 @@ it("in Bagni nasconde gli strumenti per infissi pur avendo serramenti in catalog
   expect(await screen.findAllByRole("menuitem")).toHaveLength(2);
   expect(screen.getByRole("menuitem", {name:/Associazioni/})).toBeTruthy();
   expect(screen.getByRole("menuitem", {name:/Modelli pronti/})).toBeTruthy();
+});
+
+describe("Duplica: il prezzo della copia battuto un tasto alla volta", () => {
+  const duplica = async () => {
+    await apri();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Azioni per Finestra A" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Duplica" }));
+    const finestra = await screen.findByRole("dialog");
+    fireEvent.change(document.getElementById("dup-name")!, { target: { value: "Finestra A copia" } });
+    return { campo: document.getElementById("dup-prezzo")!, conferma: () => fireEvent.click(within(finestra).getByRole("button", { name: "Duplica" })) };
+  };
+
+  it.each(IMPORTI_BATTUTI)("«%s» vale %s", async (scritto, letto) => {
+    const { campo, conferma } = await duplica();
+    riscrivi(campo, scritto);
+    conferma();
+    await waitFor(() => expect(state.duplicateFamily).toHaveBeenCalledWith(expect.objectContaining({ newPrezzoVendita: letto })));
+  });
+  it("«12o» lo dice sul campo e non duplica", async () => {
+    const { campo, conferma } = await duplica();
+    riscrivi(campo, "12o");
+    expect(campo).toHaveAttribute("aria-invalid", "true");
+    conferma();
+    expect(state.duplicateFamily).not.toHaveBeenCalled();
+  });
 });

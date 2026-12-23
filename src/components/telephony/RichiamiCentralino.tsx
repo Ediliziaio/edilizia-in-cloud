@@ -64,7 +64,7 @@ function CallbackTaskEditor({ id, companyId, close }: { id: string; companyId: s
 /** Esito e nota già scritti: cambiare filtro o scheda smonta la riga, ma non deve cancellarli. */
 const bozzeEsito = new Map<string, { outcome: FishCallbackOutcome | ""; detail: string }>();
 
-function CallbackRow({ callback, companyId, focused, canViewContact, canEdit, canDial, closed, statusLabel, mioId }: {
+function CallbackRow({ callback, companyId, focused, canViewContact, canEdit, canDial, closed, statusLabel, mioId, primo }: {
   callback: FishCallbackTask;
   companyId: string;
   focused: boolean;
@@ -74,6 +74,8 @@ function CallbackRow({ callback, companyId, focused, canViewContact, canEdit, ca
   closed: boolean;
   statusLabel: string;
   mioId?: string;
+  /** Il richiamo scaduto da più tempo: l'unico col pulsante pieno. */
+  primo?: boolean;
 }) {
   const t = useT();
   const detailId = useId();
@@ -170,8 +172,7 @@ function CallbackRow({ callback, companyId, focused, canViewContact, canEdit, ca
             : <span className="centralino-etichetta" data-tono={closed ? "chiuso" : "futuro"}>{statusLabel}</span>}
         </span>
         <div className="centralino-azioni">
-          {/* Pulsante pieno solo sui richiami scaduti: sono quelli da chiamare per primi. */}
-          {canCall && <Button size="sm" variant={scadenza?.tono === "scaduto" ? "default" : "outline"} className={scadenza?.tono === "scaduto" ? undefined : "centralino-richiama"} disabled={!phone || !softphone || callBusy || result.isPending}
+          {canCall && <Button size="sm" variant={primo ? "default" : "outline"} className={primo ? undefined : "centralino-richiama"} disabled={!phone || !softphone || callBusy || result.isPending}
             title={phone ?? t("Recapito del richiamo non disponibile")} onClick={callBack}>
             <Phone className="mr-1.5 h-4 w-4" /> {t("Richiama")}
           </Button>}
@@ -253,6 +254,8 @@ export function RichiamiCentralino({ callbackId, mioId }: { callbackId?: string;
   const { statuses } = useTaskStatuses(allowed ? companyId : undefined);
   const closedStatuses=closedCallbackStatuses(statuses);
   const query = useFishCallbacks(companyId, { callbackId, closedStatuses: !callbackId && !showAll ? closedStatuses : undefined }, allowed);
+  const primo = query.data?.filter(r => !closedStatuses.includes(r.status) && scadenzaRichiamo(r.due_date)?.tono === "scaduto")
+    .sort((a, b) => Date.parse(a.due_date!) - Date.parse(b.due_date!))[0]?.id;
   if (permissions.isLoading) return <p role="status" className="text-sm">{t("Verifico i permessi…")}</p>;
   if (!allowed) return <p className="rounded-lg border p-3 text-sm">{t("Serve l’accesso alle attività per consultare i richiami.")}</p>;
   return (
@@ -279,7 +282,7 @@ export function RichiamiCentralino({ callbackId, mioId }: { callbackId?: string;
           </p>
         )
           : <div className="centralino-righe">{query.data.map(callback => (
-            <CallbackRow mioId={mioId} key={callback.id} companyId={companyId} callback={callback}
+            <CallbackRow mioId={mioId} key={callback.id} primo={callback.id === primo} companyId={companyId} callback={callback}
               focused={!!callbackId} statusLabel={getTaskStatusLabel(callback.status, statuses)} canViewContact={permissions.canViewMarketingContacts}
               closed={closedStatuses.includes(callback.status)} canDial={permissions.isAdmin || permissions.canViewMarketingAiAgent}
               canEdit={!permissions.solaLettura && (permissions.isAdmin || permissions.canEditOrders)} />

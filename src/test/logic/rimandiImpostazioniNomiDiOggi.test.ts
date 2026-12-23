@@ -24,11 +24,11 @@ const RIMANDI: { file: string; nuovi: [string, number][] }[] = [
   { file: "src/components/serramenti/ServiziSection.tsx", nuovi: [[MANODOPERA, 5], ["«Manodopera e servizi» del listino", 1]] },
   { file: "src/components/quotes/MatchTariffaPickerDialog.tsx", nuovi: [[MANODOPERA, 1]] },
   { file: "src/components/serramenti/StepContenuti.tsx", nuovi: [[MODULO_SERRAMENTI, 3], ["libreria dei modelli", 6]] },
-  { file: "src/components/marketing/preventivi/ApplyBundleDialog.tsx", nuovi: [[KIT, 1], ["installa i pacchetti di esempio", 1]] },
+  { file: "src/components/marketing/preventivi/ApplyBundleDialog.tsx", nuovi: [[KIT, 1], ["con «Si usa in» su «Tutti i preventivi» o «Preventivo classico»", 1]] },
   { file: "src/components/serramenti/ListinoPickerDialog.tsx", nuovi: [["collegale da Impostazioni → Listino.", 1], ["(Impostazioni → Listino).", 1]] },
-  { file: "src/components/listino/TariffaProdottiCollegati.tsx", nuovi: [["Vai in <strong>Listino → modifica un prodotto", 1], ["Vai al listino per collegarne altri", 1]] },
+  { file: "src/components/listino/TariffaProdottiCollegati.tsx", nuovi: [["<strong>{t(\"Listino → modifica un prodotto → sezione Manodopera\")}</strong>", 1], ["Vai al listino per collegarne altri", 1]] },
   { file: "src/components/fotovoltaico/FotovoltaicoTemplateEditor.tsx", nuovi: [["Apri il listino", 1], ["Impostazioni → Modelli preventivi e contratti", 1]] },
-  { file: "src/components/listino/MacroCategorieManager.tsx", nuovi: [["Impostazioni → Modelli preventivi e contratti → Moduli → Serramenti (o Fotovoltaico)", 1], ["<strong>Listino</strong>", 1]] },
+  { file: "src/components/listino/MacroCategorieManager.tsx", nuovi: [["Impostazioni → Modelli preventivi e contratti → Moduli → Serramenti (o Fotovoltaico)", 1], ["<strong>{tr(\"Listino\")}</strong>", 1]] },
   { file: "src/components/listino/DynamicFieldsRenderer.tsx", nuovi: [[TIPOLOGIE, 1]] },
 ];
 
@@ -69,11 +69,17 @@ describe("Rimandi alle Impostazioni: i nomi di oggi esistono nel menu", () => {
 
   it("«Modelli preventivi e contratti» ha la scheda Modelli, e dentro i Moduli (serramenti, fotovoltaico…)", () => {
     expect(schede("Modelli preventivi e contratti")).toContain("Modelli");
-    expect(leggi("src/pages/azienda/settings/SettingsQuoteTemplates.tsx")).toMatch(/<TabsTrigger value="moduli-vendita"[\s\S]*?Moduli/);
+    // Dal 21/11/2026 le schede stanno in ModelliPreventivi, la pagina che la rotta apre davvero.
+    expect(leggi("src/routes/companyRoutes.tsx")).toContain('import("@/pages/azienda/settings/SettingsQuoteTemplates/ModelliPreventivi")');
+    const pagina = leggi("src/pages/azienda/settings/SettingsQuoteTemplates/ModelliPreventivi.tsx");
+    const linguetta = pagina.match(/<TabsTrigger value="moduli-vendita"[\s\S]*?<\/TabsTrigger>/)?.[0] ?? "";
+    expect(linguetta).toContain('{t("Moduli")}');
+    expect(linguetta).toContain("serramenti, fotovoltaico");
+    expect(pagina).toMatch(/<TabsContent value="moduli-vendita"[^>]*>\s*<ModuliVenditaPanel/);
   });
 
   it("«Tipologie» è il pulsante del Listino che apre la gestione delle tipologie", () => {
-    expect(leggi("src/components/listino/ListinoBarra.tsx")).toMatch(/<span className="hidden sm:inline">Tipologie<\/span>/);
+    expect(leggi("src/components/listino/ListinoBarra.tsx")).toContain('<span className="hidden sm:inline">{t("Tipologie")}</span>');
   });
 
   it("le frasi dei rimandi usano proprio quei nomi", () => {

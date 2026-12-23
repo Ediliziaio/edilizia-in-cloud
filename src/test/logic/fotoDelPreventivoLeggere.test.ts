@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { inspectModule68, MODULE68_MODELS } from "@/test/audits/module68ContentAudit";
 
 const radice = process.cwd();
 const leggi = (f: string) => readFileSync(resolve(radice, f), "utf8");
@@ -25,9 +26,24 @@ describe("foto di serie dei PDF", () => {
     expect(pesanti.map((f) => f.replace(radice, ""))).toEqual([]);
   });
 
-  it("insieme pesano meno di 20 MB (prima 32)", () => {
-    const totale = foto.reduce((s, f) => s + statSync(f).size, 0);
-    expect(totale).toBeLessThan(20_000_000);
+  // Dal 14/12/2026 il catalogo ha 602 offerte, ognuna con la sua copertina: quelle cartelle crescono con le offerte,
+  // non con il documento. Il tetto complessivo resta sulle foto comuni; per il catalogo si pesa la singola offerta.
+  const CATALOGO = /\/pdf-stock\/(interventi|settori|edizioni|sport|fasi)\//;
+
+  it("quelle comuni insieme pesano meno di 20 MB (prima 32)", () => {
+    const comuni = foto.filter((f) => !CATALOGO.test(f));
+    expect(comuni.length).toBeGreaterThan(150);
+    expect(comuni.reduce((s, f) => s + statSync(f).size, 0)).toBeLessThan(20_000_000);
+  });
+
+  it("nessuna offerta del catalogo porta nel documento più di 2 MB di foto", () => {
+    const pesi = MODULE68_MODELS.map((m) => {
+      const usate = new Set(inspectModule68(m.area, m.id).photos.map((p) => p.url).filter((u) => u.startsWith("/pdf-stock/")));
+      return { offerta: m.key, foto: usate.size, peso: [...usate].reduce((s, u) => s + statSync(join(radice, "public", u)).size, 0) };
+    });
+    expect(pesi.length).toBe(602);
+    expect(pesi.filter((p) => p.foto === 0)).toEqual([]);
+    expect(pesi.filter((p) => p.peso > 2_000_000)).toEqual([]);
   });
 
   it("le foto del fotovoltaico, che stanno tutte nel documento, pesano meno di 5 MB", () => {

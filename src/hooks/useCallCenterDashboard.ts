@@ -2,9 +2,10 @@
  * Dati della Dashboard Call Center. Le regole su chi vede cosa stanno nelle funzioni SQL
  * (`callcenter_operatori_ammessi`): operatore vuoto = se stesso, o tutto il team per l'amministratore.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { applicaAssegnati, applicaPresetContatti, DI_NESSUNO } from "@/lib/marketing/presetContatti";
 
 export type CategoriaCoda = "richiamo" | "nuovo" | "ritentare" | "arretrato";
 
@@ -95,21 +96,47 @@ export function useCodaCallCenter(operatoreId: string | null) {
   });
 }
 
+const letturaNumeri = (companyId: string | null | undefined, operatoreId: string | null, da: string, a: string) => ({
+  queryKey: ["callcenter-numeri", companyId, operatoreId, da, a],
+  enabled: !!companyId,
+  staleTime: 30_000,
+  queryFn: async () => {
+    const { data, error } = await rpc("get_callcenter_numeri", {
+      p_company_id: companyId,
+      p_operatore_id: operatoreId,
+      p_da: da,
+      p_a: a,
+    });
+    if (error) throw error;
+    return data as NumeriCallCenter;
+  },
+});
+
 export function useNumeriCallCenter(operatoreId: string | null, da: string, a: string) {
+  return useQuery(letturaNumeri(useEffectiveCompanyId(), operatoreId, da, a));
+}
+
+/** Gli stessi numeri, una lettura a operatore: scegliendone uno la pagina li ha già. */
+export function useNumeriOperatori(operatori: readonly string[], da: string, a: string) {
+  const companyId = useEffectiveCompanyId();
+  return useQueries({ queries: operatori.map((id) => letturaNumeri(companyId, id, da, a)) });
+}
+
+/**
+ * I lead nuovi senza commerciale e senza operatore: finché sono di nessuno non entrano nella coda
+ * di nessuno. Contati con le stesse regole dell'elenco dei Contatti che si apre da qui.
+ */
+export function useLeadDiNessuno(attivo: boolean) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
-    queryKey: ["callcenter-numeri", companyId, operatoreId, da, a],
-    enabled: !!companyId,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const { data, error } = await rpc("get_callcenter_numeri", {
-        p_company_id: companyId,
-        p_operatore_id: operatoreId,
-        p_da: da,
-        p_a: a,
-      });
+    queryKey: ["callcenter-di-nessuno", companyId],
+    enabled: attivo && !!companyId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<number> => {
+      const lead = supabase.from("marketing_contacts").select("id", { count: "exact", head: true }).eq("company_id", companyId!).is("deleted_at", null);
+      const { count, error } = await applicaAssegnati(applicaPresetContatti(lead, "mai_contattati"), DI_NESSUNO);
       if (error) throw error;
-      return data as NumeriCallCenter;
+      return count ?? 0;
     },
   });
 }
@@ -124,7 +151,7 @@ export function useAppuntamentiCallCenter(operatoreId: string | null) {
       const { data, error } = await rpc("get_callcenter_appuntamenti", {
         p_company_id: companyId,
         p_operatore_id: operatoreId,
-        p_limite: 20,
+        p_limite: 100,
       });
       if (error) throw error;
       return (data ?? []) as AppuntamentoCallCenter[];

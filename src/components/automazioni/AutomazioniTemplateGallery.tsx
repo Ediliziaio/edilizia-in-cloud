@@ -239,9 +239,9 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {group.operational.map(entry => (
-              <div key={entry.id} className="bg-card rounded-xl border border-border p-4 flex flex-col gap-3 hover:shadow-md transition-all">
+              <div key={entry.id} className="bg-card rounded-xl border border-border p-4 flex flex-col gap-3">
                 <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-xl flex-shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-[color:var(--scelta-fondo)] flex items-center justify-center text-xl flex-shrink-0">
                     {entry.category === "cantieri" ? "🏗️" : "✅"}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -252,7 +252,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
                 <p className="truncate text-xs text-muted-foreground" title={tr(entry.needs)}>{tr("Nasce disattivata: scegli tu responsabile e approvazioni.")}</p>
                 <div className="flex items-center justify-between gap-2 mt-auto">
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">{tr("Con approvazioni")}</span>
-                  <Button size="sm" className="h-7 text-xs" onClick={() => handleUseOperational(entry.id)} disabled={activatingId !== null || !canCreate}>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handleUseOperational(entry.id)} disabled={activatingId !== null || !canCreate}>
                     <Zap className="w-3.5 h-3.5 mr-1" />{tr("Crea bozza disattivata")}
                   </Button>
                 </div>
@@ -266,10 +266,10 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
               return (
                 <div
                   key={template.id}
-                  className="bg-card rounded-xl border border-border p-4 flex flex-col gap-3 hover:shadow-md transition-all"
+                  className="bg-card rounded-xl border border-border p-4 flex flex-col gap-3"
                 >
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-xl flex-shrink-0">
+                    <div className="w-10 h-10 rounded-lg bg-[color:var(--scelta-fondo)] flex items-center justify-center text-xl flex-shrink-0">
                       {template.icona}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -298,7 +298,8 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
                       {template.prontoAllUso && (
                         <Button
                           size="sm"
-                          className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700"
+                          variant="scelta"
+                          className="h-7 text-xs"
                           onClick={() => handleUseTemplate(template, true)}
                           disabled={isActivating || !canCreate}
                           title={tr("Completo così com'è: lo pubblica subito, operativo dal prossimo evento")}
@@ -312,7 +313,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
                       )}
                       <Button
                         size="sm"
-                        variant={template.prontoAllUso ? "outline" : "default"}
+                        variant="outline"
                         className="h-7 text-xs"
                         onClick={() => handleUseTemplate(template)}
                         disabled={isActivating || !canCreate}

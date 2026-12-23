@@ -7,8 +7,12 @@ import { AuthContext } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import Scadenzario from "@/pages/azienda/billing/Scadenzario";
 
-const state = vi.hoisted(() => ({ fail: false, summaryFail: false, extraRows: false, senzaData: false, exportCompleto: false, exportCsv: vi.fn(), writes: vi.fn(), projectionErrors: vi.fn(), documento: "" }));
+const state = vi.hoisted(() => ({ studio: false, fail: false, summaryFail: false, extraRows: false, senzaData: false, exportCompleto: false, exportCsv: vi.fn(), writes: vi.fn(), projectionErrors: vi.fn(), documento: "" }));
 vi.mock("@/components/charts/grafici/GraficoEntrateUscite", () => ({ GraficoEntrateUscite: (): null => null }));
+vi.mock("@/hooks/usePermissions", async (importa) => {
+  const vero = await importa<typeof import("@/hooks/usePermissions")>();
+  return { ...vero, usePermissions: () => ({ ...vero.usePermissions(), ...(state.studio ? { studioDelegato: true, isAdmin: false } : {}) }) };
+});
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/csvExport", () => ({ exportToCSV: state.exportCsv }));
 vi.mock("@/components/fatturazione/GestionaleEsterno", () => ({ invalidaFattureImportate: vi.fn() }));
@@ -276,4 +280,13 @@ it.each(["nativa","importata"])("dall'incasso apre la fattura %s completa nel po
   expect(doc.closest('[role="dialog"]')).toHaveClass("scadenzario-documento-completo");
   expect(screen.getByRole("button",{name:"Apri PDF"})).toBeVisible();
   expect(state.writes).not.toHaveBeenCalled();
+});
+it("lo studio delegato consulta lo scadenzario: niente nuova scadenza, e lo sa", async () => {
+  state.studio = true;
+  try {
+    setup();
+    expect(await screen.findByText("Pagamento aperto")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Nuova/ })).toBeNull();
+    expect(screen.getByText(/Hai la sola consultazione/)).toBeInTheDocument();
+  } finally { state.studio = false; }
 });

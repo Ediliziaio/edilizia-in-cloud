@@ -25,12 +25,14 @@ import {
   ClipboardList,
   Users,
   LayoutGrid,
+  CalendarClock,
+  FileDown,
+  FileText,
   Target,
   CalendarDays,
   Euro,
   NotebookPen,
   Package,
-  BarChart3,
   Sparkles,
   Mail,
 } from "lucide-react";
@@ -39,6 +41,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { usePermissions } from "@/hooks/usePermissions";
 import type { Permissions } from "@/hooks/usePermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useSidebar } from "@/components/ui/sidebar";
 import { MobileAppGrid } from "@/components/layouts/MobileAppGrid";
 import { useAuth } from "@/contexts/AuthContext";
 import { getSmartCruscottoPath } from "@/lib/dashboardRouting";
@@ -151,6 +154,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
   const permissions = usePermissions();
   const { role, effectiveCompany } = useAuth();
   const isMobile = useIsMobile();
+  const { setOpenMobile } = useSidebar();
   const [appGridOpen, setAppGridOpen] = useState(false);
   // Comprimi la barra durante lo scorrimento della pagina. Liste interne,
   // tabelle orizzontali e finestre non devono spostare la navigazione.
@@ -170,12 +174,13 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
     return () => main.removeEventListener("scroll", onScroll);
   }, []);
   const commercialistaParams = new URLSearchParams(location.search);
-  const isCommercialistaMode = commercialistaParams.get("commercialistaMode") === "1";
+  // Come in CompanyLayout: chi ha il ruolo dello studio resta in questa vista anche se un link perde i parametri.
+  const isCommercialistaMode = commercialistaParams.get("commercialistaMode") === "1" || role === "accountant";
   const commercialistaSearch = isCommercialistaMode
     ? new URLSearchParams({
         commercialistaMode: "1",
-        commercialistaCompany: commercialistaParams.get("commercialistaCompany") ?? "",
-        commercialistaCompanyName: commercialistaParams.get("commercialistaCompanyName") ?? "",
+        commercialistaCompany: commercialistaParams.get("commercialistaCompany") ?? effectiveCompany?.id ?? "",
+        commercialistaCompanyName: commercialistaParams.get("commercialistaCompanyName") ?? effectiveCompany?.name ?? "",
         returnTo: commercialistaParams.get("returnTo") || "/commercialista",
       }).toString()
     : "";
@@ -186,21 +191,21 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
   if (isCommercialistaMode) {
     const scopedItems: BottomNavItem[] = [
       { label: "Studio", icon: LayoutDashboard, href: commercialistaParams.get("returnTo") || "/commercialista", exact: true },
-      { label: "Cantieri", icon: ClipboardList, href: appendSearchToAziendaUrl("/azienda/ordini", commercialistaSearch) },
-      { label: "Magazzino", icon: Package, href: appendSearchToAziendaUrl("/azienda/magazzino", commercialistaSearch) },
-      { label: "Controllo", icon: BarChart3, href: appendSearchToAziendaUrl("/azienda/controllo-gestione", commercialistaSearch) },
-      { label: "Finanza", icon: Euro, href: appendSearchToAziendaUrl("/azienda/documenti", commercialistaSearch) },
+      { label: "Fatture", icon: FileText, href: appendSearchToAziendaUrl("/azienda/documenti", commercialistaSearch), exact: true },
+      { label: "Ricevute", icon: FileDown, href: appendSearchToAziendaUrl("/azienda/documenti/fatture-ricevute", commercialistaSearch) },
+      { label: "Scadenze", icon: CalendarClock, href: appendSearchToAziendaUrl("/azienda/scadenzario", commercialistaSearch) },
     ];
 
     return (
       <nav
-        className="shrink-0 bg-background border-t border-border/50 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] md:hidden"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 md:hidden print:hidden"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
         aria-label={t("Navigazione commercialista")}
       >
-        <div className="flex items-stretch h-16">
+        <div className="pointer-events-auto flex h-16 items-stretch rounded-[28px] border border-border/40 bg-background/80 shadow-lg shadow-black/10 backdrop-blur-xl">
           {scopedItems.map((item) => {
-            const active = item.exact ? location.pathname === item.href : location.pathname.startsWith(item.href.split("?")[0]);
+            const percorso = item.href.split("?")[0];
+            const active = item.exact ? location.pathname === percorso : location.pathname.startsWith(percorso);
             const Icon = item.icon;
             return (
               <Link
@@ -213,7 +218,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
                 <div
                   className={cn(
                     "flex items-center justify-center rounded-2xl transition-all duration-200",
-                    active ? "bg-blue-50 w-12 h-8" : "w-10 h-8",
+                    active ? "bg-blue-100/90 w-12 h-8" : "w-10 h-8",
                   )}
                 >
                   <Icon
@@ -234,6 +239,10 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
               </Link>
             );
           })}
+          <button type="button" onClick={() => setOpenMobile(true)} aria-label={t("Apri menu app")} className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-muted-foreground">
+            <span className="flex h-8 w-10 items-center justify-center"><LayoutGrid aria-hidden="true" className="h-5 w-5 stroke-[1.5]" /></span>
+            <span className="text-[10px] font-medium leading-none">{t("Menu")}</span>
+          </button>
         </div>
       </nav>
     );

@@ -32,7 +32,8 @@ function mount(save: (t: BgnTemplatePdf) => void, id: FullBgnModuleId = "complet
 describe("editor Bagni: confine locale/online", () => {
   it("usa Rinnovo estetico con finiture e copia locale indipendente", async () => {
     const save = vi.fn(); mount(save, "rinnovo");
-    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue("Il tuo bagno, un nuovo tono.\nSenza cambiare tutto.");
+    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue(template("rinnovo").cover_title);
+    expect(template("rinnovo").cover_title).not.toBe(template().cover_title);
     fireEvent.click(screen.getByRole("button", { name: "Anteprima PDF" }));
     const preview = calls.preview.mock.calls[0][0];
     expect(preview.progetto.tipo_intervento).toBe("Rinnovo estetico");
@@ -45,7 +46,8 @@ describe("editor Bagni: confine locale/online", () => {
   });
   it("usa il modulo accessibilità senza marcarlo conforme né scrivere online", async () => {
     const save = vi.fn(); mount(save, "accessibilita");
-    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue("Il bagno, vicino a te.\nSpazio ai tuoi gesti.");
+    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue(template("accessibilita").cover_title);
+    expect(template("accessibilita").cover_title).not.toBe(template().cover_title);
     fireEvent.click(screen.getByRole("button", { name: "Anteprima PDF" }));
     const preview = calls.preview.mock.calls[0][0];
     expect(preview.progetto.tipo_intervento).toBe("Bagno accessibile");
@@ -60,7 +62,8 @@ describe("editor Bagni: confine locale/online", () => {
   });
   it("usa il computo Sanitari senza scritture online", async () => {
     const save = vi.fn(); mount(save, "sanitari");
-    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue("Nuovi gesti quotidiani.\nScelte che si fanno notare.");
+    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue(template("sanitari").cover_title);
+    expect(template("sanitari").cover_title).not.toBe(template().cover_title);
     fireEvent.click(screen.getByRole("button", { name: "Anteprima PDF" }));
     const preview = calls.preview.mock.calls[0][0];
     expect(preview.progetto.tipo_intervento).toBe("Sanitari e rubinetteria");
@@ -74,7 +77,8 @@ describe("editor Bagni: confine locale/online", () => {
   });
   it("mantiene Rifacimento zona doccia nell'editor e nell'anteprima originali", async () => {
     const save = vi.fn(); mount(save, "doccia");
-    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue("La tua doccia, rinnovata.\nOgni dettaglio conta.");
+    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue(template("doccia").cover_title);
+    expect(template("doccia").cover_title).not.toBe(template().cover_title);
     fireEvent.click(screen.getByRole("button", { name: "Anteprima PDF" }));
     const preview = calls.preview.mock.calls[0][0];
     expect(preview.progetto.tipo_intervento).toBe("Rifacimento zona doccia");
@@ -89,7 +93,8 @@ describe("editor Bagni: confine locale/online", () => {
   });
   it("usa copertina, computo e salvataggio propri per Da vasca a doccia", async () => {
     const save = vi.fn(); mount(save, "vasca-doccia");
-    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue("Dalla vasca alla doccia.\nPiù spazio al quotidiano.");
+    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue(template("vasca-doccia").cover_title);
+    expect(template("vasca-doccia").cover_title).not.toBe(template().cover_title);
     fireEvent.click(screen.getByRole("button", { name: "Anteprima PDF" }));
     const preview = calls.preview.mock.calls[0][0];
     expect(preview.progetto.tipo_intervento).toBe("Da vasca a doccia");

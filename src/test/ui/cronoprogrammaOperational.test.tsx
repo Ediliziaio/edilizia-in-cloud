@@ -63,7 +63,8 @@ describe("cronoprogramma utilizzabile senza alterare dati", () => {
     expect(screen.queryByText("Costo previsto")).not.toBeInTheDocument(); expect(screen.queryByText("Venduto")).not.toBeInTheDocument();
   });
   it("un errore sui rapportini non diventa un consuntivo vuoto e Riprova li ricarica", () => {
-    m.reportError = true; draw(); expect(screen.queryByRole("region", {name: "Cronoprogramma della commessa"})).not.toBeInTheDocument();
+    m.reportError = true; draw(); // Il riquadro resta (23/12/2026), con l'errore dentro al posto della tabella.
+    expect(screen.getByRole("alert")).toBeInTheDocument(); expect(screen.queryByRole("table", {name: "Tabella del cronoprogramma"})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", {name: "Riprova"})); expect(m.refetchPhases).toHaveBeenCalledOnce(); expect(m.refetchReports).toHaveBeenCalledOnce();
   });
   it("segnala le fasi senza date e manda la pianificazione all'editor esistente", () => {

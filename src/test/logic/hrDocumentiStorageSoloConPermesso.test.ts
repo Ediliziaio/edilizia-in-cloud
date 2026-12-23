@@ -213,7 +213,7 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
     expect(profili).toMatch(/const importa = canEdit && permissions\.isAdmin && !!companyId;/);
     // L'unico comando che lo apre sta dietro quella condizione.
     expect(profili.match(/setContrattiOpen\(true\)/g)).toHaveLength(1);
-    expect(profili).toMatch(/\{importa && <DropdownMenuItem onSelect=\{\(\) => setContrattiOpen\(true\)\}>/);
+    expect(profili).toMatch(/\.\.\.\(importa \? \[\{[^\n]*onSelect: \(\) => setContrattiOpen\(true\) \}\] : \[\]\)/);
     // Le due sezioni vivono dentro la scheda profilo o la scheda Documenti del Personale.
     const montano = (nome: string) =>
       elenca("src")

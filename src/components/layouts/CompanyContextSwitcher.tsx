@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { Building2, Check, ChevronsUpDown, Clock3, Search, Star } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Building2, ChartNoAxesColumn, Check, ChevronsUpDown, Clock3, Search, Star } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { getCompanyAccessRoleLabel } from "@/lib/auth/multiCompany";
 import { cn } from "@/lib/utils";
@@ -83,6 +84,8 @@ export const CompanyContextSwitcher = memo(function CompanyContextSwitcher({
   const [recentCompanyIds, setRecentCompanyIds] = useState<string[]>([]);
 
   const hasMultipleCompanies = multiCompanyAccesses.length > 1;
+  // Il quadro marketing di tutte le aziende non serve allo studio, che ha il suo in /commercialista.
+  const haQuadroMarketing = multiCompanyAccesses.filter((access) => ["company_admin", "company_staff"].includes(access.access_role)).length > 1;
   const activeCompanyName = effectiveCompany?.name ?? t("Azienda");
   const activeAccess = multiCompanyAccesses.find((access) => access.company_id === selectedMultiCompanyId);
   const activeRoleLabel = getCompanyAccessRoleLabel(activeAccess?.access_role);
@@ -310,6 +313,12 @@ export const CompanyContextSwitcher = memo(function CompanyContextSwitcher({
             })
           )}
         </div>
+        {haQuadroMarketing && (
+          <Link to="/agenzia" onClick={() => setOpen(false)} className="mt-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium hover:bg-accent">
+            <ChartNoAxesColumn className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {t("Quadro marketing di tutte le aziende")}
+          </Link>
+        )}
         {showSecurityNote && (
           <div className="mt-2 rounded-lg bg-muted/60 px-2.5 py-2 text-[11px] leading-snug text-muted-foreground">
             {t("Il cambio azienda resetta cache, permessi e dati caricati per evitare contaminazioni tra società.")}

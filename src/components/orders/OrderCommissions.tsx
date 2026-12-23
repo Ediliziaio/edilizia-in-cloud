@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Card } from "@/components/ui/card";
+import { TestataSezione } from "./SezioneCommessa";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -239,10 +240,9 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
 
   if (isLoading) {
     return (
-      <Card className="flex items-center gap-2 px-5 py-4 text-sm font-medium">
-        <UserCheck className="h-4 w-4 text-muted-foreground" />
-        {t("Provvigioni Venditori")}
-        <Loader2 className="ml-auto h-4 w-4 animate-spin text-muted-foreground" />
+      <Card className="rounded-2xl p-3 shadow-none sm:px-4">
+        <TestataSezione livello="h3" icona={<UserCheck />} titolo={t("Provvigioni Venditori")}
+          azioni={<Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />} />
       </Card>
     );
   }
@@ -255,23 +255,16 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
 
   return (
     <>
-      <Card>
-        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
-          <div className="min-w-0 sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-3">
-            <h3 className="flex items-center gap-2 text-base font-semibold">
-              <UserCheck className="h-4 w-4 shrink-0 text-muted-foreground" />
-              {t("Provvigioni Venditori")}
-            </h3>
-            {/* Telefono: senza commerciali il riquadro è una riga sola (titolo e «Aggiungi»). */}
-            {orderSalespeople.length === 0 && (
-              <p className="text-sm text-muted-foreground max-sm:hidden">{t("Nessun commerciale assegnato a questa commessa.")}</p>
-            )}
-          </div>
-          {!readOnly && (
-            <Button variant="outline" size="sm" className="shrink-0" onClick={() => { chiudi(); setAggiungi(true); }}>
-              <Plus className="mr-1 h-3.5 w-3.5" /><span className="max-sm:hidden">{t("Aggiungi Commerciale")}</span><span className="sm:hidden">{t("Aggiungi")}</span>
-            </Button>
-          )}
+      <Card className="rounded-2xl shadow-none">
+        <div className="p-3 sm:px-4">
+          {/* Telefono: senza commerciali il riquadro è una riga sola (titolo e «Aggiungi»). */}
+          <TestataSezione livello="h3" icona={<UserCheck />} titolo={t("Provvigioni Venditori")}
+            sotto={orderSalespeople.length === 0 && <span className="max-sm:hidden">{t("Nessun commerciale assegnato a questa commessa.")}</span>}
+            azioni={!readOnly && (
+              <Button variant="outline" size="sm" onClick={() => { chiudi(); setAggiungi(true); }}>
+                <Plus className="h-4 w-4" /><span className="max-sm:hidden">{t("Aggiungi Commerciale")}</span><span className="sm:hidden">{t("Aggiungi")}</span>
+              </Button>
+            )} />
         </div>
 
         {orderSalespeople.length > 0 && (
@@ -281,7 +274,7 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
         )}
 
         {orderSalespeople.length > 1 && (
-          <dl className="flex flex-wrap items-baseline justify-end gap-x-6 gap-y-1 border-t px-4 py-3 text-sm sm:px-5">
+          <dl className="flex flex-wrap items-baseline justify-end gap-x-6 gap-y-1 border-t px-4 py-3 text-sm sm:px-4">
             <div className="flex items-baseline gap-2">
               <dt className="text-muted-foreground">{t("Da pagare")}</dt>
               <dd className="tabular-nums">{formatCurrency(totaleDaPagare)}</dd>
@@ -346,7 +339,7 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
     const dataLunga = (iso: string) => format(new Date(iso), "d MMMM yyyy", { locale: dateFnsCampo() });
 
     return (
-      <li key={sp.id} className="px-4 py-3 sm:px-5">
+      <li key={sp.id} className="px-4 py-3 sm:px-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1 basis-40">
             <p className="font-medium">{nome(sp)}</p>
@@ -354,14 +347,14 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
               {regola(sp.commission_type, sp.commission_value, sp.salesperson.compensation_mode)}
               {Number(sp.deduction_amount) > 0 && <> · {t("Decurtazione")} {formatCurrency(sp.deduction_amount)}</>}
             </p>
-            {daImpostare && <p className="text-sm text-amber-700">{t("Provvigione a zero: imposta la percentuale o l'importo.")}</p>}
+            {daImpostare && <p className="text-sm text-orange-800 dark:text-orange-300">{t("Provvigione a zero: imposta la percentuale o l'importo.")}</p>}
             {adesso !== null && Math.abs(adesso - netto(sp)) > 0.01 && (
-              <p className="text-sm text-amber-700">
+              <p className="text-sm text-orange-800 dark:text-orange-300">
                 {t("Col venduto di adesso sarebbe {importo}. Per ricalcolarla, annulla il pagamento.", { importo: formatCurrency(adesso) })}
               </p>
             )}
             {!sp.is_paid && sp.payment_expected_date && (
-              <p className={cn("text-sm", inRitardo ? "text-amber-700" : "text-muted-foreground")}>
+              <p className={cn("text-sm", inRitardo ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
                 {t("Pagamento previsto il {data}", { data: dataLunga(sp.payment_expected_date) })}
               </p>
             )}

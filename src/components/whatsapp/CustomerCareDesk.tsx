@@ -45,7 +45,7 @@ export function CareInbox() {
     );
   if (!line)
     return (
-      <p className="rounded-xl border p-4 text-sm">
+      <p className="rounded-xl border bg-card p-4 text-sm">
         Nessun numero Meta di assistenza configurato.
       </p>
     );

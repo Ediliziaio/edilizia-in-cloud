@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { formatCurrencyCompact } from "@/lib/formatters";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import type { RiepilogoDirezione, RiepilogoPeriodo as Riepilogo } from "@/lib/finance/riepilogoPeriodoTipi";
 import { saldoNettoAtteso, type SettimanaScadenzario } from "@/lib/finance/settimanaScadenzario";
@@ -33,13 +34,14 @@ const ROSSO = "text-rose-600 dark:text-rose-400";
 /** Le due direzioni in due righe piccole: «incassare 700 €» e «pagare 90 €». */
 function Coppia({ incassare, pagare, rosso }: { incassare: number; pagare: number; rosso?: boolean }) {
   const t = useT();
-  const riga = (nome: string, n: number) => (
-    <span className="flex min-w-0 items-baseline justify-between gap-1 text-[11px] leading-[17px] sm:gap-1.5 sm:text-xs">
-      <span className="min-w-0 truncate text-[10px] text-muted-foreground sm:text-[11px]">{nome}</span>
+  const riga = (nome: string, n: number, segno: "+" | "−", colore: string) => (
+    <span className="flex min-w-0 items-baseline justify-between gap-1 text-[11px] leading-[17px] max-sm:justify-start max-sm:gap-0 sm:gap-1.5 sm:text-xs">
+      <span aria-hidden="true" className={cn("font-bold sm:hidden", colore)}>{segno}</span>
+      <span className="min-w-0 truncate text-[10px] text-muted-foreground max-sm:sr-only sm:text-[11px]">{nome}</span>
       <span className={cn("shrink-0 font-bold tabular-nums", rosso && n > 0 && ROSSO)}>{eur(n)}</span>
     </span>
   );
-  return <span className="block">{riga(t("Incassare"), incassare)}{riga(t("Pagare"), pagare)}</span>;
+  return <span className="block">{riga(t("Incassare"), incassare, "+", "text-sky-600 dark:text-sky-400")}{riga(t("Pagare"), pagare, "−", "text-orange-600 dark:text-orange-400")}</span>;
 }
 
 /**
@@ -52,7 +54,7 @@ export function RiepilogoPeriodo({ riepilogo: r, inErrore, attivo, conArretrato,
   const t = useT();
   const voce = (id: RiquadroPeriodo, titolo: string, corpo: ReactNode, { spento = false, spiega, soloGrande = false, avviso }: { spento?: boolean; spiega?: string; soloGrande?: boolean; avviso?: string } = {}) => (
     <button type="button" key={id} disabled={spento} aria-busy={inAggiornamento || undefined} aria-pressed={attivo === id} title={spiega} onClick={() => onScegli(id)}
-      className={cn("flex h-[66px] min-w-0 flex-col justify-between bg-card px-2 py-1.5 text-left transition-colors enabled:hover:bg-muted/50 sm:px-3", inAggiornamento && "opacity-50",
+      className={cn("flex h-[66px] min-w-0 flex-col justify-between bg-card px-2 py-1.5 text-left transition-colors enabled:hover:bg-muted/50 max-sm:px-1.5 sm:px-3", inAggiornamento && "opacity-50",
         soloGrande && "max-lg:hidden", attivo === id && "bg-orange-50 shadow-[inset_0_-2px_0] shadow-orange-500 enabled:hover:bg-orange-50 dark:bg-orange-950/40")}>
       <span className="flex items-baseline gap-1 truncate text-[10px] font-semibold uppercase leading-3 tracking-wide text-muted-foreground">
         {titolo}{avviso && <span className="font-medium normal-case">{avviso}</span>}
@@ -73,15 +75,21 @@ export function RiepilogoPeriodo({ riepilogo: r, inErrore, attivo, conArretrato,
       ? t("Incassati {fatto} su {totale}", { fatto: eur(d.saldato.importo), totale: eur(d.totale.importo) })
       : t("Pagati {fatto} su {totale}", { fatto: eur(d.saldato.importo), totale: eur(d.totale.importo) });
     const scaduto = d.scaduto.importo > 0 ? t("{importo} scaduti", { importo: eur(d.scaduto.importo) }) : null;
+    // Da telefono la colonna è stretta: cifre abbreviate, invece di una riga tagliata a metà.
+    const breve = d.scaduto.importo > 0
+      ? t("{importo} scaduti", { importo: formatCurrencyCompact(d.scaduto.importo) })
+      : id === "incassare"
+        ? t("{fatto} incassati", { fatto: formatCurrencyCompact(d.saldato.importo) })
+        : t("{fatto} pagati", { fatto: formatCurrencyCompact(d.saldato.importo) });
     const effetti = d.coperto && d.coperto.importo > 0 ? t("{importo} in assegni", { importo: eur(d.coperto.importo) }) : null;
     return voce(id, titolo, <>
       <span className="flex min-w-0 items-baseline gap-1.5">
-        <span className="shrink-0 text-[15px] font-bold leading-5 tabular-nums sm:text-base sm:leading-5">{eur(d.aperto.importo)}</span>
+        <span className="shrink-0 text-[15px] font-bold leading-5 tabular-nums max-sm:text-sm sm:text-base sm:leading-5">{eur(d.aperto.importo)}</span>
         <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground sm:inline">
           {d.aperto.n}{scaduto && <> · <span className={cn("font-medium", ROSSO)}>{scaduto}</span></>}{effetti && <> · <span data-testid="di-cui-effetti" className="text-sky-700 dark:text-sky-400">{effetti}</span></>}
         </span>
       </span>
-      <span className="truncate text-[11px] leading-[14px] text-muted-foreground"><span className={cn("sm:hidden", scaduto && ROSSO)}>{scaduto ?? fatto}</span><span className="hidden sm:inline">{fatto}</span></span>
+      <span className="truncate text-[11px] leading-[14px] text-muted-foreground"><span className={cn("sm:hidden", scaduto && ROSSO)}>{breve}</span><span className="hidden sm:inline">{fatto}</span></span>
     </>, { avviso, spiega: [t("{n} scadenze aperte", { n: d.aperto.n }), scaduto, effetti, fatto].filter(Boolean).join(" · ") });
   };
 

@@ -71,6 +71,11 @@ describe("i preventivi", () => {
     }
   });
 
+  it("la vista si salva da sola: restano i filtri, non la ricerca e le date", () => {
+    expect(elenco).toContain('["tipi", "stati", "comm", "min", "max", "sort"]');
+    expect(elenco).not.toContain("Vista personale\")");
+  });
+
   it("anche importi, date e stati del pannello finiscono nell'indirizzo", () => {
     // Prima ne andavano solo tre (tipi, commerciale, ordine): gli altri si perdevano
     // anche col tasto indietro.
@@ -173,7 +178,7 @@ describe("i contatti", () => {
   it("le deviazioni dai grafici stanno nell'indirizzo ma non in memoria", () => {
     // Chi arriva da un grafico deve vedere quel taglio e nient'altro, se no il numero del
     // grafico e quello dell'elenco non tornano.
-    expect(pagina).toContain('nonRicordare: ["filter", "mese", "source"]');
+    expect(pagina).toContain('nonRicordare: ["filter", "assegnati", "mese", "source"]');
   });
 });
 

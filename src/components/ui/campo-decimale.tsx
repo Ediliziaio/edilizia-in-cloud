@@ -1,47 +1,53 @@
-import { useState, type ComponentProps } from "react";
-import { Input } from "@/components/ui/input";
-
 /**
- * Campo per numeri con virgola/punto decimale (superfici, misure, prezzi…).
+ * Il campo di un numero per chi tiene il NUMERO: superfici, misure, quantità, prezzi, costi e percentuali
+ * dei preventivatori edili e del listino. Chi tiene il testo usa `CampoNumeroIT`.
  *
- * Un <input type="number"> cancella da solo un valore a metà come "10." —
- * non è un numero valido per il browser — prima ancora che il codice lo veda:
- * scrivere "10,5" un carattere alla volta perdeva il punto e la cifra dopo si
- * attaccava a quella prima ("10,5" → "105"). Qui si scrive testo libero, si
- * mostra esattamente quello che l'utente ha digitato mentre scrive, e il
- * valore numerico (comma o punto, clampato se serve) arriva solo quando è
- * valido; il formato "pulito" rientra quando si esce dal campo.
+ * Il testo resta qui finché si scrive, così la virgola appena battuta non sparisce (con un
+ * <input type="number">, o tenendo solo il numero, «10,5» diventava 105). Uscendo si rivede il numero
+ * com'è stato capito.
+ *
+ * Fino al 23/12/2026 era in dieci copie che leggevano con `Number(testo.replace(",", "."))`: un prezzo
+ * «1.250» valeva 1,25 e «1.020,5» lasciava la voce senza quantità, senza dirlo.
  */
-interface CampoDecimaleProps extends Omit<ComponentProps<typeof Input>, "type" | "value" | "onChange" | "onBlur"> {
+import { useState, type ComponentProps } from "react";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
+import { numeroConSegno, testoDelNumero } from "@/lib/parseDecimalIT";
+
+interface Props extends Omit<ComponentProps<typeof CampoNumeroIT>, "testo" | "onTesto" | "onBlur"> {
+  /** `NaN` = «quello che c'è scritto non si legge»: chi tiene solo il numero lo conserva così, e non salva. */
   value: number | null | undefined;
-  onCommit: (valore: number | null) => void;
-  /** Es. `(v) => Math.max(0, v)`: applicato solo al valore numerico, mai al testo mostrato. */
-  clamp?: (v: number) => number;
-  /** Come mostrare il numero a riposo (fuori focus). Default: il numero così com'è. */
-  format?: (v: number) => string;
+  /** A ogni tasto. `null` se il campo è vuoto o se quello che c'è scritto non si legge (`illeggibile`). */
+  onCommit: (valore: number | null, illeggibile: boolean) => void;
 }
 
-export function CampoDecimale({ value, onCommit, clamp, format, ...rest }: CampoDecimaleProps) {
+export function CampoDecimale({ value, onCommit, leggi = numeroConSegno, ...rest }: Props) {
   const [bozza, setBozza] = useState<string | null>(null);
-  const mostrato = bozza ?? (value == null ? "" : format ? format(value) : String(value));
+  const [visto, setVisto] = useState(value);
+  if (!Object.is(value, visto)) {
+    setVisto(value);
+    // Il valore è cambiato per un motivo diverso dalla digitazione (annulla, «Usa come quantità», un
+    // massimo applicato, il cestino): vince lui. Il vuoto che per chi usa il campo vale 0 non è un cambio,
+    // e un testo che non si legge torna qui come NaN o come vuoto.
+    if (bozza !== null) {
+      const scritto = leggi(bozza);
+      const eQuello = Number.isNaN(scritto)
+        ? Number.isNaN(value) || (!value && !Number.isNaN(visto))
+        : (scritto ?? 0) === (value ?? 0);
+      if (!eQuello) setBozza(null);
+    }
+  }
+  // Il campo è stato smontato (un'altra scheda, un'altra pagina) con un testo che non si leggeva: il testo
+  // non c'è più, ma chi salva è ancora fermo e si deve vedere dove.
+  const daRiscrivere = bozza === null && Number.isNaN(value);
   return (
-    <Input
-      type="text"
-      inputMode="decimal"
-      value={mostrato}
-      onChange={(e) => {
-        const testo = e.target.value;
+    <CampoNumeroIT {...rest} leggi={(testo) => (daRiscrivere ? Number.NaN : leggi(testo))}
+      testo={bozza ?? testoDelNumero(Number.isNaN(value) ? null : value)}
+      onTesto={(testo) => {
+        const n = leggi(testo);
+        const illeggibile = Number.isNaN(n);
         setBozza(testo);
-        const pulito = testo.trim().replace(",", ".");
-        if (pulito === "") {
-          onCommit(null);
-          return;
-        }
-        const n = Number(pulito);
-        onCommit(Number.isFinite(n) ? (clamp ? clamp(n) : n) : null);
+        onCommit(illeggibile ? null : n, illeggibile);
       }}
-      onBlur={() => setBozza(null)}
-      {...rest}
-    />
+      onBlur={() => { if (bozza !== null && !Number.isNaN(leggi(bozza))) setBozza(null); }} />
   );
 }

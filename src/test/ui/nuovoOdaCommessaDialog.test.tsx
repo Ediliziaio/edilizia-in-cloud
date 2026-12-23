@@ -4,6 +4,7 @@ vi.mock("@/lib/orders/leggiPdfTabellareOda", () => ({ leggiPdfTabellareOda: () =
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 const state = vi.hoisted(() => ({
   inserti: [] as Array<{ tabella: string; righe: unknown }>,
@@ -399,4 +400,59 @@ it("l'originale resta accanto ai campi dopo un errore di lettura; resize e chius
     await waitFor(()=>expect(revoca).toHaveBeenCalledExactlyOnceWith("blob:oda-originale"));
     expect(state.inserti).toHaveLength(0);expect(state.caricati).toHaveLength(0);
   } finally {URL.createObjectURL=primaCrea;URL.revokeObjectURL=primaRevoca;}
+});
+
+// Un tasto alla volta (23/12/2026): «1.250» pezzi diventavano 1,25, e negli sconti la virgola appena battuta spariva.
+describe("I numeri della riga scritti a mano", () => {
+  const aVoce = async () => {
+    disegna();
+    fireEvent.click(screen.getByRole("button", { name: /A voce/ }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Fornitore" }));
+    fireEvent.click(screen.getByRole("option", { name: "Edil Forniture" }));
+  };
+  const conGliSconti = async () => {
+    disegna(); fireEvent.click(screen.getByRole("button", { name: /Su documento/ }));
+    const source = "Descrizione;Quantità;Prezzo;IVA;Sconto %;Sconto €;Fornitore;Partita IVA;Codice\nVite;300;1,01;22;10;0,01;Edil Forniture;01234567890;V1";
+    const file = new File([source], "ordine.csv", { type: "text/csv" });
+    Object.defineProperty(file, "arrayBuffer", { value: async () => new TextEncoder().encode(source).buffer });
+    Object.defineProperty(file, "text", { value: async () => source });
+    fireEvent.change(screen.getByLabelText("File del documento d'ordine"), { target: { files: [file] } });
+    await waitFor(() => expect(screen.getByText(/Letto: 1 riga/)).toBeInTheDocument());
+  };
+  const campo = (nome: string) => screen.getByRole("textbox", { name: new RegExp(`^${nome}`) });
+  const creata = async () => {
+    screen.queryAllByRole("checkbox", { name: /Ho confrontato/ }).forEach((casella) => fireEvent.click(casella));
+    fireEvent.click(screen.getByRole("button", { name: "Crea la bozza" }));
+    await waitFor(() => expect(state.richieste).toHaveLength(1));
+    return (state.richieste[0].p_righe as Array<Record<string, unknown>>)[0];
+  };
+
+  describe.each([["Quantità di Mattoni forati", "quantity"], ["Prezzo di Mattoni forati", "unit_price"]])("%s", (nome, colonna) => {
+    it.each(IMPORTI_BATTUTI)("«%s» si ordina %s", async (scritto, letto) => {
+      await aVoce();
+      riscrivi(campo(nome), scritto);
+      expect(campo(nome)).toHaveValue(scritto);
+      expect((await creata())[colonna]).toBe(letto);
+    });
+  });
+
+  it.each([
+    ["Sconto percentuale di Vite", "discount_percent", "2,5", 2.5], ["Sconto fisso di Vite", "discount_fixed", "1,05", 1.05], ["IVA di Vite", "vat_rate", "9,5", 9.5],
+  ])("%s: %s, «%s» vale %s", async (nome, colonna, scritto, letto) => {
+    await conGliSconti();
+    riscrivi(campo(nome), scritto);
+    expect(campo(nome)).toHaveValue(scritto);
+    expect((await creata())[colonna]).toBe(letto);
+  });
+
+  it.each(["Quantità di Vite", "Prezzo di Vite", "Sconto percentuale di Vite", "Sconto fisso di Vite", "IVA di Vite"])("%s: «12o» resta nel campo col motivo e la bozza non parte", async (nome) => {
+    await conGliSconti();
+    riscrivi(campo(nome), "12o");
+    fireEvent.blur(campo(nome));
+    expect(campo(nome)).toHaveValue("12o");
+    expect(campo(nome)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Numero non valido")).toBeInTheDocument();
+    screen.queryAllByRole("checkbox", { name: /Ho confrontato/ }).forEach((casella) => fireEvent.click(casella));
+    expect(screen.getByRole("button", { name: "Crea la bozza" })).toBeDisabled();
+  });
 });

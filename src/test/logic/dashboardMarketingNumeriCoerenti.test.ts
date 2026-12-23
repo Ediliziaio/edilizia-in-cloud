@@ -81,13 +81,20 @@ describe("le regole di Sales OS", () => {
 describe("nella pagina", () => {
   const pagina = leggi("src/pages/azienda/marketing/MarketingDashboard.tsx");
   const hook = leggi("src/hooks/useMarketingDashboard.ts");
+  // 23/12/2026: pagina rifatta. Le letture oltre ai numeri principali stanno in un file a parte.
+  const altreLetture = leggi("src/hooks/useCruscottoMarketing.ts");
 
-  it("«Lead periodo» sono i lead nuovi, non il totale", () => {
-    expect(pagina).toContain("const leadsNew = safeNumber(kpi?.leads_new);");
+  it("«Lead nuovi» sono i lead arrivati nel periodo, non il totale", () => {
+    expect(pagina).toContain("const leadNuovi = safeNumber(kpi?.leads_new);");
     expect(pagina).not.toContain("safeNumber(kpi?.leads_total)");
   });
   it("il grafico dei 12 mesi riceve i filtri della pagina", () => {
-    expect(pagina).toMatch(/rpc\("marketing_trend_12m"[\s\S]{0,200}p_assigned_user_ids: effectiveAssignedIds/);
+    expect(altreLetture).toMatch(/"marketing_trend_12m", \{\s+p_company_id: companyId, p_assigned_user_ids: persone, p_sources: [^\n]+ p_pipeline_id: pipelineId/);
+    expect(pagina).toContain("useAndamentoMarketing(companyId, effectiveAssignedIds, filters, !telefono)");
+  });
+  it("il periodo è quello comune delle dashboard, non uno suo", () => {
+    expect(hook).toContain("usePeriodoCruscotti()");
+    expect(hook).not.toContain('getDateRange("month")');
   });
   it("con «Vista come» i propri numeri sono quelli della persona simulata", () => {
     expect(hook).toContain("const proprioId = viewAsActive && viewAsUserId ? viewAsUserId : user?.id;");
@@ -138,11 +145,10 @@ describe("percorso dei lead, lavoro del team e cose da fare (20281021220000, 202
     expect(altri).toContain("or exists (select 1 from staff_permissions sp where sp.user_id = p.chi and sp.company_id = p_company_id)");
   });
 
-  it("nella pagina: una sola scelta della pipeline e «Aggiorna» ricarica tutto", () => {
+  // 23/12/2026: «Aggiorna i dati» sta nella cornice delle dashboard e rilegge tutto ciò che la pagina
+  // sta mostrando (corniceCruscotti.test.tsx): non serve più l'elenco delle letture scritto a mano.
+  it("nella pagina: una sola scelta della pipeline, nei filtri della testata", () => {
     expect(leggi("src/components/marketing/dashboard/tabs/TabPipeline.tsx")).not.toContain("SelectTrigger");
-    const pagina = leggi("src/pages/azienda/marketing/MarketingDashboard.tsx");
-    for (const k of ["marketing-percorso-lead", "marketing-attivita-team", "marketing-da-fare", "marketing-dashboard-trend-12m"]) {
-      expect(pagina).toContain(`queryKey: ["${k}"]`);
-    }
+    expect(leggi("src/components/dashboard/CorniceCruscotti.tsx")).toContain('refetchQueries({ type: "active" })');
   });
 });

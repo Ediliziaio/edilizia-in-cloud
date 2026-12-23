@@ -49,7 +49,7 @@ export default function CompanyWhatsappLocaleAdmin(
     }
   };
   if (q.isError) {
-    return <p role="alert">Stato WhatsApp Locale non disponibile.</p>;
+    return <p role="alert">Stato WhatsApp QR Code non disponibile.</p>;
   }
   if (!q.data) return null;
   const access = q.data.access ??
@@ -57,7 +57,7 @@ export default function CompanyWhatsappLocaleAdmin(
   return (
     <Card className="mt-4">
       <CardHeader>
-        <CardTitle>WhatsApp Locale aziendale</CardTitle>
+        <CardTitle>WhatsApp QR Code aziendale</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <Label className="flex items-center gap-2">
@@ -67,7 +67,7 @@ export default function CompanyWhatsappLocaleAdmin(
             disabled={busy}
             onChange={(e) =>
               void update({ ...access, enabled: e.target.checked })}
-          />Abilita WhatsApp Locale
+          />Abilita WhatsApp QR Code
         </Label>
         <Label className="flex items-center gap-2">
           <input
@@ -320,7 +320,7 @@ export function CompanyWhatsappLocaleMonitor() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>WhatsApp Locale · aziende</CardTitle>
+        <CardTitle>WhatsApp QR Code · aziende</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {!!data?.alerts?.length && (

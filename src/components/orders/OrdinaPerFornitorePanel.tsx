@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { parseDecimalIT } from "@/lib/parseDecimalIT";
+import { TestataSezione } from "./SezioneCommessa";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Package, Loader2, AlertTriangle, HardHat, ArrowRight, FileQuestion } from "lucide-react";
@@ -236,32 +237,27 @@ export function OrdinaPerFornitorePanel({ orderId, orderCode, items }: PanelProp
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <div className="overflow-hidden rounded-2xl border bg-card">
       {/* Testata: il quadro e l'azione che risparmia piu' tempo. Prima erano
           quattro bottoni primari identici in colonna: nessuna gerarchia e
           nessun modo di ordinare tutto insieme. */}
       {/* Con niente da comprare la testata direbbe solo «0 articoli · 0 fornitori». */}
-      {(gruppi.length > 0 || senzaFornitore.length > 0) && <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2 text-sm">
-          <Package className="h-4 w-4 shrink-0 text-blue-600" />
-          <span className="font-semibold">{t("Acquisti per fornitore")}</span>
-          <span className="text-muted-foreground">
-            {t(nArticoli === 1 ? "{n} articolo pronto" : "{n} articoli pronti", { n: nArticoli })} · {t(pronti.length === 1 ? "{n} fornitore" : "{n} fornitori", { n: pronti.length })}{canViewCosts && <> · <span className="tabular-nums">{t("{importo} + IVA", { importo: eur.format(totale) })}</span></>}
-          </span>
-        </div>
-        {gruppi.length > 1 && canEditOrders && canViewCosts && !gruppi.some(([sid]) => blockedSuppliers.has(sid)) && (
-          <Button size="sm" className="shrink-0 gap-1.5" disabled={creatingAll || creaOda.isPending} onClick={creaTutti}>
+      {(gruppi.length > 0 || senzaFornitore.length > 0) && <div className="border-b p-3 sm:px-4">
+        <TestataSezione livello="h3" icona={<Package />} titolo={t("Acquisti per fornitore")}
+          sotto={<>{t(nArticoli === 1 ? "{n} articolo pronto" : "{n} articoli pronti", { n: nArticoli })} · {t(pronti.length === 1 ? "{n} fornitore" : "{n} fornitori", { n: pronti.length })}{canViewCosts && <> · <span className="tabular-nums">{t("{importo} + IVA", { importo: eur.format(totale) })}</span></>}</>}
+          azioni={gruppi.length > 1 && canEditOrders && canViewCosts && !gruppi.some(([sid]) => blockedSuppliers.has(sid)) && (
+          <Button size="sm" disabled={creatingAll || creaOda.isPending} onClick={creaTutti}>
             {creatingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />}
             {t("Prepara tutte le bozze ({n})", { n: gruppi.length })}
           </Button>
-        )}
+        )} />
       </div>}
 
       {/* Una riga per fornitore: nome, articoli e totale sulla stessa linea,
           azione secondaria a destra. Il dettaglio delle righe sta gia'
           nell'elenco articoli qui sotto: non va ripetuto due volte. */}
       <div className="divide-y">
-        {!!unmapped.data?.length && <div className="p-3 bg-amber-50/60 dark:bg-amber-950/20 space-y-2 text-sm">
+        {!!unmapped.data?.length && <div className="p-3 space-y-2 text-sm">
           <p className="font-medium">{t("Ordini da riconciliare con gli articoli")}</p>
           <p className="text-xs text-muted-foreground">{t("Questi OdA contengono righe non collegate o sono vuoti. Verificali prima di creare altri ordini allo stesso fornitore: le quantità residue potrebbero essere già coperte.")}</p>
           <div className="flex flex-wrap gap-2">{unmapped.data.map(o => <Button key={o.id} size="sm" variant="outline" onClick={() => navigate(`/azienda/ordini-acquisto/${o.id}`)}>{t("Apri {numero}", { numero: o.oda_number })}</Button>)}</div>
@@ -270,7 +266,7 @@ export function OrdinaPerFornitorePanel({ orderId, orderCode, items }: PanelProp
           const tot = gruppo.reduce((s2, i) => s2 + (Number(i.purchase_price) || 0) * (Number(i.quantity) || 0), 0);
           const busy = (creaOda.isPending && creatingFor === sid) || creatingAll;
           return (
-            <div key={sid} className="flex items-center justify-between gap-3 px-3 py-2">
+            <div key={sid} className="flex items-center justify-between gap-3 px-3 py-2 sm:px-4">
               <div className="min-w-0 flex-1 text-sm">
                 <span className="font-medium">{supplierName(sid)}</span>
                 {canViewCosts && <span className="text-muted-foreground"> · <span className="tabular-nums">{t("{importo} + IVA", { importo: eur.format(tot) })}</span></span>}

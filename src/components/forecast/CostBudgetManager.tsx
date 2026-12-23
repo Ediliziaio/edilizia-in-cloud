@@ -183,7 +183,7 @@ export function CostBudgetManager({ dynamicCategories, allCostsSorted, soloLettu
 
   const pctBudget = budgetAnno && budgetAnno.budget > 0 ? (budgetAnno.speso / budgetAnno.budget) * 100 : 0;
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {budgetAnno && budgetAnno.budget > 0 && (
         <div className="grid gap-4 rounded-xl border bg-card p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 md:grid-cols-[280px_minmax(0,1fr)]">
           <div>

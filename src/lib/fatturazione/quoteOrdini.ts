@@ -66,10 +66,5 @@ export function quotaIvata(quota: number, imponibileFattura: number | null, tota
   return centesimi(quota * (Math.abs(totaleFattura) / Math.abs(imponibileFattura)));
 }
 
-/** «1.234,56», «1234,56» e «1234.56» valgono tutti 1234,56. */
-export function leggiImporto(testo: string): number {
-  const t = testo.trim().replace(/\s|€/g, "");
-  if (t === "") return NaN;
-  const normale = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
-  return /^-?\d+(\.\d+)?$/.test(normale) ? Number(normale) : NaN;
-}
+/** «1.234,56», «1234,56» e «1234.56» valgono tutti 1234,56; «1.250» vale 1250. `NaN` se è vuoto o non si legge. */
+export { parseDecimalITStrict as leggiImporto } from "@/lib/parseDecimalIT";

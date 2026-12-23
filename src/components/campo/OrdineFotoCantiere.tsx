@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 import { Camera, Plus, X } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { RiquadroCommessa } from "@/components/orders/TabellaCommessa";
 import { Button } from "@/components/ui/button";
 import { useFotoCantiere } from "@/hooks/useFotoCantiere";
 import { FotoGrid } from "@/components/foto-cantiere/FotoGrid";
@@ -22,15 +22,11 @@ export function OrdineFotoCantiere({ orderId }: { orderId: string }) {
   const [caricaAperto, setCaricaAperto] = useState(false);
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Camera className="h-4 w-4" />
-          {t("Foto cantiere")}
-          {foto.length > 0 && (
-            <span className="text-sm font-normal text-muted-foreground">({foto.length})</span>
-          )}
-        </CardTitle>
+    <RiquadroCommessa
+      icona={<Camera />}
+      titolo={t("Foto cantiere")}
+      conteggio={foto.length}
+      azioni={
         <Button
           type="button"
           variant="outline"
@@ -39,11 +35,12 @@ export function OrdineFotoCantiere({ orderId }: { orderId: string }) {
           aria-controls="foto-cantiere-carica"
           onClick={() => setCaricaAperto((aperto) => !aperto)}
         >
-          {caricaAperto ? <X className="mr-1.5 h-4 w-4" /> : <Plus className="mr-1.5 h-4 w-4" />}
+          {caricaAperto ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
           {caricaAperto ? t("Chiudi") : t("Aggiungi foto")}
         </Button>
-      </CardHeader>
-      <CardContent className="space-y-4">
+      }
+    >
+      <div className="space-y-3">
         {caricaAperto && (
           <div id="foto-cantiere-carica">
             <FotoUploader
@@ -57,7 +54,7 @@ export function OrdineFotoCantiere({ orderId }: { orderId: string }) {
           </div>
         )}
         <FotoGrid foto={foto} isLoading={isLoading} onElimina={elimina} getSignedUrl={getSignedUrl} />
-      </CardContent>
-    </Card>
+      </div>
+    </RiquadroCommessa>
   );
 }
