@@ -237,6 +237,14 @@ describe("funzione ferma", () => {
     await chiamate("openrouter-sonda", 500, [26, 3, 0.2]);
     expect((await controlla()).guasti).toMatchObject([{ servizio: "elastic-email-esiti", conteggio: 3 }]);
   });
+
+  it("tentativi falliti tutti in pochi minuti no: conta quanto dura il guasto, non da quando", async () => {
+    // 22/12: sei SMS in quattro minuti senza un numero mittente, poi più nessuna chiamata.
+    await chiamate("telnyx-proxy", 500, [17.07, 17.05, 17.04, 17.03, 17.02, 17]);
+    expect((await controlla()).guasti).toEqual([]);
+    await chiamate("telnyx-proxy", 500, [14]); // tre ore dopo non va ancora
+    expect((await controlla()).guasti).toMatchObject([{ servizio: "telnyx-proxy", conteggio: 7 }]);
+  });
 });
 
 describe("cadenze, riassunto e rientro", () => {
