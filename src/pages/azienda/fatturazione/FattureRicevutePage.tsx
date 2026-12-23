@@ -1882,8 +1882,9 @@ export default function FattureRicevutePage() {
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[13px] font-semibold leading-tight">{f.cedente_ragione_sociale}</div>
                 <div className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
+                  {/* La scadenza per prima: in coda veniva tagliata. */}
+                  {colonne.has("scadenza") && `${tr("scad. {data}", { data: String(dataScadenza(f) ?? "") })} · `}
                   {protocolli.di(f.id) && `${tr("Prot. {protocollo}", { protocollo: String(protocolli.etichetta(protocolli.di(f.id)!) ?? "") })} · `}{tr("N. {numero} · emessa {data}", { numero: String(f.numero_fattura ?? ""), data: formatDateShort(f.data_fattura) })}
-                  {colonne.has("scadenza") && ` · ${tr("scad. {data}", { data: String(dataScadenza(f) ?? "") })}`}
                   {f.data_ricezione_sdi ? ` · ${tr("arrivata {data_ricezione_sdi}", { data_ricezione_sdi: formatDateShort(f.data_ricezione_sdi) })}` : ""}
                   {f.categoria_ai ? ` · ${etichettaCategoria(f.categoria_ai)}` : ""}
                 </div>
