@@ -6,6 +6,20 @@ export interface RiferimentoVerifica {
   campo: "larghezza" | "profondita" | "altezza" | "verso" | "posizione" | "contorno";
 }
 
+/** Un riquadro del foglio di cui non si sa cosa è: il posto c'è, l'oggetto lo sceglie chi ha misurato. */
+export interface SiglaDaChiarire {
+  /** La scritta com'è sul foglio («D.»); vuota se sul foglio non c'è scritto niente. */
+  scritta: string;
+  /** I sanitari più probabili, da proporre per primi. */
+  possibili: string[];
+  livelloId: string;
+  /** Centro, rotazione e misure del riquadro, come per gli oggetti della pianta. */
+  posizione: { x: number; y: number };
+  rotazione: number;
+  larghezza: number;
+  profondita: number;
+}
+
 export interface VerificaLettura {
   id: string;
   tipo: "quota" | "geometria" | "aperture" | "elementi" | "nota";
@@ -16,6 +30,8 @@ export interface VerificaLettura {
   esitoQuota?: "compatibile" | "discordante" | "senza_quota";
   /** Zone indicate sulla foto salvata: coordinate 0–1, indipendenti dallo zoom. Non sono conferme della quota. */
   zoneFoto?: ZonaFotoDocumento[];
+  /** Presente quando la domanda è «cosa c'è qui?»: finché resta aperta l'oggetto non è nel disegno. */
+  sigla?: SiglaDaChiarire;
   conferma?: { firma: string; quando: string; nota?: string; valoreCm?: number };
 }
 
@@ -27,6 +43,17 @@ export function zonaFotoValida(v: unknown): v is ZonaFotoDocumento {
   return [r.x, r.y, r.larghezza, r.altezza].every((n) => typeof n === "number" && Number.isFinite(n))
     && r.x >= 0 && r.y >= 0 && r.larghezza >= 0.002 && r.altezza >= 0.002
     && r.x + r.larghezza <= 1.000001 && r.y + r.altezza <= 1.000001;
+}
+
+function siglaValida(v: unknown): v is SiglaDaChiarire {
+  if (!v || typeof v !== "object") return false;
+  const s = v as SiglaDaChiarire;
+  const numeri = [s.posizione?.x, s.posizione?.y, s.rotazione, s.larghezza, s.profondita];
+  return typeof s.scritta === "string" && s.scritta.length <= 20
+    && Array.isArray(s.possibili) && s.possibili.length <= 10 && s.possibili.every((p) => typeof p === "string" && /^[a-z0-9_]{1,40}$/.test(p))
+    && typeof s.livelloId === "string" && /^[a-zA-Z0-9_-]{1,150}$/.test(s.livelloId)
+    && numeri.every((n) => typeof n === "number" && Number.isFinite(n))
+    && s.larghezza > 0 && s.larghezza <= 100000 && s.profondita > 0 && s.profondita <= 100000;
 }
 
 export interface LetturaDocumento {
@@ -50,6 +77,7 @@ export function verificheLetturaValide(v: unknown): v is VerificaLettura[] {
     if (r.valoriLettiCm !== undefined && (!Array.isArray(r.valoriLettiCm) || r.valoriLettiCm.length > 20 || !r.valoriLettiCm.every((n: unknown) => typeof n === "number" && Number.isFinite(n) && n > 0 && n <= 100000))) return false;
     if (r.esitoQuota !== undefined && (r.tipo !== "quota" || !["compatibile", "discordante", "senza_quota"].includes(r.esitoQuota))) return false;
     if (r.zoneFoto !== undefined && (!Array.isArray(r.zoneFoto) || r.zoneFoto.length > 8 || !r.zoneFoto.every(zonaFotoValida))) return false;
+    if (r.sigla !== undefined && !siglaValida(r.sigla)) return false;
     if (r.riferimento !== undefined) {
       const a = r.riferimento;
       if (!a || typeof a !== "object" || ![a.livelloId, a.oggettoId].every((s) => typeof s === "string" && /^[a-zA-Z0-9_-]{1,150}$/.test(s)) || !["locale", "apertura"].includes(a.tipo) || !["larghezza", "profondita", "altezza", "verso", "posizione", "contorno"].includes(a.campo)) return false;

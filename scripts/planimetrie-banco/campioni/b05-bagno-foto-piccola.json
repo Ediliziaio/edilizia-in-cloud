@@ -91,7 +91,8 @@
     160,
     128
    ],
-   "lato_muro": "destra"
+   "lato_muro": "destra",
+   "scritta": "WC"
   },
   {
    "tipo": "lavabo",
@@ -101,7 +102,8 @@
     45,
     130
    ],
-   "lato_muro": "sinistra"
+   "lato_muro": "sinistra",
+   "scritta": "Lav."
   }
  ],
  "misura_utente": null

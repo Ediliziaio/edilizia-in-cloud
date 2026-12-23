@@ -44,6 +44,8 @@ export interface InfoGenerazione {
   catene_da_rivedere?: string[];
   /** Segmenti sul documento originale, prima di scala e aggancio ai muri. Solo per il controllo visivo. */
   aperture_sorgente?: Array<{ id: string; tipo: string; da: [number, number]; a: [number, number]; sistema: "immagine" | "metri"; larghezzaScrittaCm?: number }>;
+  /** Oggetti letti da una lettera sola («D.»): escono dal disegno e diventano una domanda, con il loro posto. */
+  sigle_da_chiarire?: Array<{ id: string; scritta: string; possibili: string[] }>;
   verifica_aperture?: { controllate: boolean; confermate: number; escluse: number; dubbie: number };
   /** Contorni che non tornano con i metri quadri scritti nella stanza. */
   superfici_da_rivedere?: Array<{ locale_id: string; nome: string; scritta: number; calcolata: number }>;

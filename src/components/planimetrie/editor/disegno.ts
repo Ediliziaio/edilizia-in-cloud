@@ -5,6 +5,7 @@
 import type { Apertura, Muro, Pianta, Punto, StatoElemento } from "./adattatore";
 import { direzione, lunghezzaMuro, puntoSulMuro, uguali } from "./geometria";
 import type { Vista } from "./comandi";
+import type { SiglaDaChiarire } from "../../../../shared/planimetrie/letturaTipi.ts";
 import { anteDi, eAvvolgibile, misureOscurante, misureZanzariera, sistemaDi } from "../../../../shared/planimetrie/serramenti.ts";
 
 /** Poligono del corpo della parete; si allunga di mezzo spessore dove tocca un'altra parete, così gli angoli si chiudono. */
@@ -26,6 +27,14 @@ export function corpoParete(muro: Muro, pianta: Pianta): Punto[] {
 }
 
 export const punti = (ps: Punto[]) => ps.map((p) => `${p.x},${p.y}`).join(" ");
+
+/** Il riquadro del foglio che aspetta una risposta, nelle coordinate dell'editor (y verso il basso). */
+export function riquadroSigla({ posizione, rotazione, larghezza, profondita }: SiglaDaChiarire): { centro: Punto; angoli: Punto[] } {
+  const centro = { x: posizione.x, y: 0 - posizione.y }, giro = (-rotazione * Math.PI) / 180, l = larghezza / 2, p = profondita / 2;
+  return { centro, angoli: [[-l, -p], [l, -p], [l, p], [-l, p]].map(([x, y]) => ({
+    x: centro.x + x * Math.cos(giro) - y * Math.sin(giro), y: centro.y + x * Math.sin(giro) + y * Math.cos(giro),
+  })) };
+}
 
 /** Il buco nella parete dove sta l'apertura (un po' più spesso, per coprire il bordo). */
 export function vanoApertura(a: Apertura, muro: Muro): Punto[] {

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { bagnoDaVerificare } from "../fixtures/bagnoDaVerificare";
+import { bagnoConSigla, bagnoDaVerificare } from "../fixtures/bagnoDaVerificare";
 import { ConfrontoDocumentoPianta } from "@/components/planimetrie/ConfrontoDocumentoPianta";
 import { valoreSulDisegno, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
 
@@ -185,4 +185,49 @@ it("la scala è la prima cosa: se torna non cambia il disegno, altrimenti lo rid
   fireEvent.click(screen.getByRole("button", { name: "Conferma la scala" }));
   const xs = salva.mock.calls[1][0].livelli[0].fatto.locali[0].contorno.map((p: { x: number }) => p.x);
   expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(389, 3);
+});
+
+it("una lettera sola sul foglio: la domanda ha i bottoni, un tocco disegna e si può cambiare idea", () => {
+  let attuale = bagnoConSigla();
+  const tipi = () => attuale.livelli[0].fatto.elementi.map(e => e.tipo);
+  function Confronto() {
+    const [d, setD] = useState(attuale);
+    return <ConfrontoDocumentoPianta documento={d} onAggiorna={n => { attuale = n; setD(n); }} onSeleziona={vi.fn()} />;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><Confronto /></QueryClientProvider>);
+  const voce = () => within(screen.getByRole("region", { name: /Sul foglio c'è scritto solo «D\.»/ }));
+  const vaiAllaSigla = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Vedi tutte" }));
+    fireEvent.click(within(screen.getByRole("list", { name: "Tutte le verifiche" })).getByRole("button", { name: /«D\.»/ }));
+  };
+  // è la prima domanda che si vede, in parole semplici, e non c'è un «Conferma» che la chiude senza rispondere
+  expect(voce().getByText("Sul foglio c’è scritto solo «D.»: cosa c’è qui?")).toBeInTheDocument();
+  expect(voce().getByText(/^Riquadro di 80 × 95 cm, tratteggiato sulla pianta/)).toBeInTheDocument();
+  const risposte = () => within(voce().getByRole("group", { name: "Cosa c’è nel riquadro" })).getAllByRole("button");
+  expect(risposte().map(b => b.textContent)).toEqual(["Doccia", "Lavabo", "WC", "Bidet", "Vasca", "Lavatrice", "Nessuno di questi"]);
+  for (const b of risposte()) expect(b).toHaveAttribute("aria-pressed", "false");
+  expect(voce().queryByRole("button", { name: "Conferma" })).not.toBeInTheDocument();
+  expect(tipi()).toEqual(["vasca"]);
+
+  fireEvent.click(voce().getByRole("button", { name: "Doccia" }));
+  expect(tipi()).toEqual(["vasca", "doccia"]);
+  // passa alla domanda dopo; tornando indietro si legge la risposta
+  expect(screen.queryByRole("region", { name: /«D\.»/ })).not.toBeInTheDocument();
+  vaiAllaSigla();
+  expect(voce().getByText("Verificata · Doccia")).toBeInTheDocument();
+  fireEvent.click(voce().getByRole("button", { name: "Riapri controllo" }));
+  expect(voce().getByRole("button", { name: "Doccia" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(voce().getByRole("button", { name: "Nessuno di questi" }));
+  expect(tipi()).toEqual(["vasca"]);
+  vaiAllaSigla();
+  expect(voce().getByText("Verificata · Nessun sanitario: non disegnato")).toBeInTheDocument();
+});
+
+it("in sola lettura le risposte si vedono ma non si toccano", () => {
+  const aggiorna = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={bagnoConSigla()} onAggiorna={aggiorna} solaLettura /></QueryClientProvider>);
+  const doccia = screen.getByRole("button", { name: "Doccia" });
+  expect(doccia).toBeDisabled();
+  fireEvent.click(doccia);
+  expect(aggiorna).not.toHaveBeenCalled();
 });

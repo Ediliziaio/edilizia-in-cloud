@@ -131,7 +131,8 @@
     120,
     45
    ],
-   "lato_muro": "alto"
+   "lato_muro": "alto",
+   "scritta": "Lav."
   },
   {
    "tipo": "wc",
@@ -141,7 +142,8 @@
     180,
     198
    ],
-   "lato_muro": "destra"
+   "lato_muro": "destra",
+   "scritta": "WC"
   }
  ],
  "misura_utente": null

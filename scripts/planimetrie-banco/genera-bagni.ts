@@ -328,7 +328,7 @@ async function main() {
       aperture: b.aperture.map(({ scritta: _s, ...a }) => a),
       catene: b.catene,
       punti: b.punti,
-      sanitari: b.sanitari.map(({ scritta: _s, ...x }) => x),
+      sanitari: b.sanitari,
       misura_utente: null,
     };
     writeFileSync(join(OUT, `${b.id}.json`), JSON.stringify(verita, null, 1));

@@ -622,6 +622,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/planimetrie/CollegamentiPianta.tsx",
     "src/components/planimetrie/ComputoStudioInCommessa.tsx",
     "src/components/planimetrie/ConfrontoDocumentoPianta.tsx",
+    "src/components/planimetrie/RispostaSigla.tsx",
+    "src/lib/planimetrie/domandaVerifica.ts",
     "src/components/planimetrie/ConfrontoTavoleFascicolo.tsx",
     "src/components/planimetrie/ControlloGeometriaDwg.tsx",
     "src/components/planimetrie/ControlloPrimaDellUso.tsx",

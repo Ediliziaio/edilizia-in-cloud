@@ -19,6 +19,7 @@ import { controllaGenerata, type ProblemaGenerazione } from "./controlloAI.ts";
 import { costruisciPiani, ErroreCostruzione } from "./costruisci.ts";
 import { estraiJson, leggiRispostaAI } from "./rispostaAI.ts";
 import { controllaScala, controllaSuperfici, pulisciLocali } from "./pulizia.ts";
+import { docciaDaConfermare, sigleComeAvvisi } from "./sigle.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { controllaDisposizione, type MisuraAttesa, type ProblemaDisposizione } from "../../../shared/planimetrie/controlloDisposizione.ts";
 import { riparaAccessiPianta } from "../../../shared/planimetrie/riparaAccessi.ts";
@@ -141,7 +142,8 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
   } catch {
     return { pianta: null, errori: [{ codice: "json", dettaglio: "La risposta non era un JSON valido." }], nonLeggibile: null };
   }
-  const letta = leggiRispostaAI(grezza, req.ingresso === "documento" ? "immagine" : "metri");
+  const risposto = leggiRispostaAI(grezza, req.ingresso === "documento" ? "immagine" : "metri");
+  const letta = req.ingresso === "schizzo" ? docciaDaConfermare(risposto) : risposto;
   const pulita = req.ingresso === "documento" || req.ingresso === "schizzo" ? pulisciLocali(letta) : { risposta: letta, scartati: [] as string[], rinominati: [] as string[] };
   const conAuto = req.ingresso === "documento" && req.autoRaster?.length
     ? associaAutoAlGarage(pulita.risposta, req.autoRaster)
@@ -163,7 +165,7 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
       altezzaImmagine: req.file?.altezza ?? null,
       sorgentePath: req.sorgentePath ?? null,
     });
-    const conControlli = ["documento", "schizzo"].includes(req.ingresso) ? collegaControlliDocumento(costruita, risposta) : costruita;
+    const conControlli = ["documento", "schizzo"].includes(req.ingresso) ? collegaControlliDocumento(costruita, risposta) : sigleComeAvvisi(costruita);
     const g = req.ingresso === "documento" ? controllaScala(controllaSuperfici(conControlli)) : conControlli;
     g.generazione.avvisi.push(...asse.note, ...catene.note, ...totali.discordanze);
     if (totali.discordanze.length) g.generazione.catene_da_rivedere = totali.discordanze;

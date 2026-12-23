@@ -11,6 +11,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import EditorPlanimetria from "@/components/planimetrie/editor/EditorPlanimetria";
 import { aPlanimetria } from "@/components/planimetrie/editor/adattatore";
 import { piantaEsempio } from "@/components/planimetrie/editor/esempio";
+import { bagnoConSigla } from "../fixtures/bagnoDaVerificare";
 import trilocale from "../../../shared/planimetrie/esempi/trilocale.json";
 import { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocumento.ts";
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
@@ -182,4 +183,36 @@ it("in una stanza piena di rientranze le misure non si coprono tra loro", () => 
   expect(riquadri.length).toBeGreaterThan(3);
   riquadri.forEach((a, i) => riquadri.slice(i + 1).forEach(b =>
     expect(Math.abs(a.x - b.x) >= a.mx + b.mx - 0.01 || Math.abs(a.y - b.y) >= a.my + b.my - 0.01).toBe(true)));
+});
+
+it.each([["da computer", false], ["sul telefono", true]])("%s: il riquadro con una lettera sola è tratteggiato e un tocco apre la sua domanda", (_dove, telefono) => {
+  schermo.telefono = telefono;
+  const { container } = render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><EditorPlanimetria piantaIniziale={bagnoConSigla()} /></MemoryRouter></QueryClientProvider>);
+  const riquadro = () => container.querySelector('[data-tipo="sigla"]');
+  const oggetti = () => new Set([...container.querySelectorAll('[data-tipo="elemento"]')].map(e => e.getAttribute("data-id"))).size;
+  expect(riquadro()).toHaveTextContent("D.?");
+  expect(oggetti()).toBe(1);
+  // il nome della stanza si sposta: sotto il riquadro non si leggerebbe
+  const angoli = riquadro()!.querySelector("polygon")!.getAttribute("points")!.split(" ").map(p => p.split(",").map(Number));
+  const nome = [...container.querySelectorAll('text[data-tipo="locale"]')].find(e => e.textContent === "Bagno")!;
+  const dentro = (v: number, i: number) => v > Math.min(...angoli.map(p => p[i])) && v < Math.max(...angoli.map(p => p[i]));
+  expect(dentro(Number(nome.getAttribute("x")), 0) && dentro(Number(nome.getAttribute("y")), 1)).toBe(false);
+  if (!telefono) apri("Foto e verifiche");
+  expect(screen.queryByRole("complementary", { name: "Confronto foto e pianta" })).not.toBeInTheDocument();
+  const tocco = { button: 0, pointerId: 1, clientX: 300, clientY: 300 };
+  fireEvent.pointerDown(riquadro()!, tocco);
+  fireEvent.pointerUp(riquadro()!, tocco);
+  const domanda = () => within(screen.getByRole("region", { name: /Sul foglio c'è scritto solo «D\.»/ }));
+  expect(domanda().getByRole("button", { name: "Doccia" })).toBeEnabled();
+  // si apre solo la domanda: la scheda della stanza, sul telefono, coprirebbe la pianta
+  expect(screen.queryByLabelText("Nome della stanza")).not.toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /^Quota evidenziata sulla pianta: Sul foglio c'è scritto solo «D\.»/ })).toBeInTheDocument();
+  fireEvent.click(domanda().getByRole("button", { name: "Doccia" }));
+  expect(riquadro()).toBeNull();
+  expect(oggetti()).toBe(2);
+  // «Annulla» toglie l'oggetto e riapre la domanda
+  if (telefono) apri("Modifica");
+  fireEvent.click(screen.getAllByRole("button", { name: /^Annulla/ })[0]);
+  expect(riquadro()).toHaveTextContent("D.?");
+  expect(oggetti()).toBe(1);
 });

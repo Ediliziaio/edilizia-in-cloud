@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bagnoConSigla } from "../fixtures/bagnoDaVerificare";
 import { makeSurveyDetail } from "../fixtures/surveyDetail";
 import { ambientiDaAppunti, bozzaDaAmbienti } from "@/lib/planimetrie/avvioGuidato";
 import { collegamentoArea, misureDelLocale } from "@/lib/bagni/catenaSopralluogo";
@@ -190,6 +191,24 @@ describe("Sopralluogo: schizzo → pianta", () => {
     await waitFor(() => expect(finti.updateArea).toHaveBeenCalledTimes(2));
     dati = finti.updateArea.mock.calls[1][1].area_data;
     expect(dati.superficie).toBe(5.04);
+  });
+
+  it("una lettera sola sul foglio: chi è sul posto dice cos'è, e solo allora l'oggetto entra nella pianta", async () => {
+    const letta = bagnoConSigla(), sue = misureDelLocale(letta, { nome: "Bagno" })!;
+    finti.pianta = { data: { riga: { id: PIANTA, titolo: "Bagno" }, versione: { numero: 3, documento: letta } }, isLoading: false, isError: false };
+    finti.salvaNuovaVersione.mockResolvedValue(4);
+    monta(area({ _pianta: collegamentoArea(PIANTA, sue, {}) }), { ufficio: false });
+    const domanda = screen.getByText("Sul foglio c’è scritto solo «D.»: cosa c’è qui? (80 × 95 cm)").closest("li")!;
+    expect(within(domanda).queryByRole("button", { name: "Verificato" })).not.toBeInTheDocument();
+    fireEvent.click(within(domanda).getByRole("button", { name: "Doccia" }));
+    expect(screen.queryByText(/«D\.»: cosa c’è qui/)).not.toBeInTheDocument();
+    expect(finti.salvaNuovaVersione).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Salva 1 conferme" }));
+    await waitFor(() => expect(finti.salvaNuovaVersione).toHaveBeenCalledTimes(1));
+    const salvata = finti.salvaNuovaVersione.mock.calls[0][0];
+    expect(salvata).toMatchObject({ planimetriaId: PIANTA, versioneAttesa: 3 });
+    expect(salvata.documento.livelli[0].fatto.elementi.map((e: { tipo: string }) => e.tipo)).toEqual(["vasca", "doccia"]);
+    expect(salvata.documento.letturaDocumento.verifiche[0].conferma.nota).toBe("Doccia");
   });
 
   it("dal telefono del tecnico niente editor né preventivo; senza permesso di modifica niente lettura", () => {
