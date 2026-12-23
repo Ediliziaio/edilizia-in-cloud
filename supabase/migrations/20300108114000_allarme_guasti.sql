@@ -1,6 +1,6 @@
 -- Allarme «servizio email fermo» e «funzione ferma» (22/12/2026): strutture.
 -- DA APPLICARE PRIMA del deploy di ops-canarino. Il cron sta nel file
--- 20291231100100 e si applica solo DOPO il deploy.
+-- 20300109090000 e si applica solo DOPO il deploy.
 -- Richiede public.ai_allarme_intervallo (20281005224500). Idempotente.
 
 create table if not exists public.ops_guasti_allarmi (

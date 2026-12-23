@@ -27,7 +27,7 @@ it("valida i collegamenti, le autorizzazioni e il ripristino senza perdere rifer
     insert into orders values ('${id(6)}',auth.uid()),('${id(7)}',auth.uid());
     insert into tasks(id,company_id,activity_scope,updated_at,order_id) values(auth.uid(),auth.uid(),'ufficio','2026-01-01','${id(6)}');`);
     await db.exec(sql("migrations"));
-    await db.exec(readFileSync("supabase/migrations/20291231202244_attivita_collegamenti_cantiere.sql","utf8"));
+    await db.exec(readFileSync("supabase/migrations/20300108113000_attivita_collegamenti_cantiere.sql","utf8"));
     for (const [table,cols] of Object.entries({
       appointments:"appointment_date date,title text,assigned_to uuid",
       surveys:"code text,address text,deleted_at timestamptz",

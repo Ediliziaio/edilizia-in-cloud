@@ -18,7 +18,7 @@ export const registroSchema = z.object({
     persona: z.string().nullable(),
     operazioni: z.array(z.object({ tabella: z.string(), azione, numero: z.number(), esempio: z.string().nullable() })),
   })),
-  // Assenti finché il database non ha la migrazione 20291231202446.
+  // Assenti finché il database non ha la migrazione 20300108125000.
   andamento: z.array(z.object({ chiave: z.string(), creazioni: z.number(), modifiche: z.number(), eliminazioni: z.number() })).optional(),
   eventi: z.array(z.object({
     id: z.string(),

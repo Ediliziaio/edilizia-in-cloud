@@ -1,6 +1,6 @@
 -- Pagamenti dei contratti di servizio: correggerne uno solo e incassare più mesi insieme.
 --
--- Segue 20291231201537 (storico dei pagamenti). Dal browser lo storico si legge
+-- Segue 20300108102000 (storico dei pagamenti). Dal browser lo storico si legge
 -- soltanto: per correggere l'importo o la data di un pagamento vecchio bisognava
 -- azzerare il mese e riscriverli tutti. E un bonifico che salda tre mesi andava
 -- segnato tre volte, col rischio di fermarsi a metà. Tutto o niente, solo super admin.

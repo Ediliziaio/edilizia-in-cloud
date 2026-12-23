@@ -6,7 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
-const SQL = readFileSync("supabase/migrations/20291231202042_salva_orari_calendario_in_un_colpo.sql", "utf8");
+const SQL = readFileSync("supabase/migrations/20300108111000_salva_orari_calendario_in_un_colpo.sql", "utf8");
 const A = "00000000-0000-0000-0000-00000000000a", B = "00000000-0000-0000-0000-00000000000b", CAL = "00000000-0000-0000-0000-0000000000c1";
 let db: PGlite;
 

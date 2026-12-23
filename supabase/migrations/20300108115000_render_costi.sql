@@ -1,5 +1,5 @@
 -- Una riga per ogni immagine di render pagata al fornitore: la scrive registroCostoRender.ts quando l'immagine arriva.
--- Va applicata PRIMA di pubblicare le funzioni dei render e prima di 20291231110000 (pagina Consumi), che la legge.
+-- Va applicata PRIMA di pubblicare le funzioni dei render e prima di 20300108120000 (pagina Consumi), che la legge.
 -- Senza la tabella i render funzionano lo stesso: il costo non viene registrato e la pagina usa la stima.
 -- session_id non ha chiave esterna: le sessioni stanno in dieci tabelle, e il costo resta anche se il render si cancella.
 CREATE TABLE IF NOT EXISTS public.render_costi (

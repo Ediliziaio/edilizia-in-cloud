@@ -1,6 +1,6 @@
 -- Pagina /admin/marketing/reportistica, schede «Riepilogo», «Trattative», «Videochiamate» e «Prove e abbonamenti»:
 -- i dati della vendita dell'abbonamento negli ultimi 24 mesi. Solo lettura. Va applicata PRIMA di pubblicare la pagina,
--- insieme a 20291231120000_admin_report_lead.
+-- insieme a 20300108121000_admin_report_lead.
 BEGIN;
 SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='30s';

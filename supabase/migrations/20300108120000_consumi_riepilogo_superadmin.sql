@@ -66,7 +66,7 @@ REVOKE ALL ON FUNCTION private.consumi_ai(timestamptz,timestamptz,uuid) FROM PUB
 -- testo e controlli), non il costo vero. Gli infissi non salvano la qualità scelta: contano come standard.
 -- Lì vale il listino OpenAI di gpt-image-2 in formato rettangolare (22/12/2026): 0,165 $ in qualità alta, 0,041 $ standard.
 -- Ogni altro importo registrato resta com'è. La stima vale solo per i render vecchi: quelli nuovi hanno una riga
--- per immagine pagata in render_costi (20291231105000, da applicare prima), comprese le scartate e le rifatte. Email: 20 $ ogni 50.000, il primo piano a pagamento di Resend (Elastic è quasi uguale);
+-- per immagine pagata in render_costi (20300108115000, da applicare prima), comprese le scartate e le rifatte. Email: 20 $ ogni 50.000, il primo piano a pagamento di Resend (Elastic è quasi uguale);
 -- le caselle proprie (smtp) non costano a invio.
 CREATE OR REPLACE FUNCTION private.consumi_render_email(p_dal timestamptz, p_al timestamptz)
 RETURNS TABLE(company_id uuid, quando timestamptz, render numeric, email numeric)
