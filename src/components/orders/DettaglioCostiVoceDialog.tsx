@@ -114,7 +114,7 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
               {righe.length > 0 && <div role="group" aria-label="Raggruppa documenti" className="flex flex-wrap gap-1">
                 {(["documenti","fornitore","fase","mese"] as const).map((v,i) =>
                   <button type="button" key={v} aria-pressed={vista === v} onClick={() => scegli(v)}
-                    className="rounded-md border px-3 py-1.5 text-xs font-medium aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+                    className="rounded-md border px-3 py-1.5 text-xs font-medium aria-pressed:bg-orange-50 dark:aria-pressed:bg-orange-500/15 aria-pressed:text-orange-700 dark:aria-pressed:text-orange-300">
                     {["Documenti","Fornitore","Fase","Mese documento"][i]}
                   </button>)}
               </div>}

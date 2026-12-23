@@ -13,7 +13,6 @@ import { LifeBuoy, Wrench } from "lucide-react";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const TicketsList = lazy(() => import("@/pages/azienda/TicketsList"));
@@ -60,23 +59,17 @@ export default function AssistenzaPage() {
         <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:flex-nowrap">
         {/* Titolo come le altre pagine (20px); su telefono resta per i lettori di schermo. */}
         <h1 className="text-xl font-bold tracking-tight max-sm:sr-only">{t("Assistenza e manutenzioni")}</h1>
-        <TabsList className="h-auto gap-2 bg-transparent p-0 max-sm:flex-wrap max-sm:gap-1.5" aria-label={t("Assistenza e Manutenzione")}>
+        <TabsList className="h-auto gap-1 max-sm:flex-wrap max-sm:gap-1.5" aria-label={t("Assistenza e Manutenzione")}>
           {[
             { key: "assistenza" as const, label: t("Assistenza"), icon: LifeBuoy },
             { key: "manutenzioni" as const, label: t("Manutenzioni"), icon: Wrench },
           ].map((s) => {
-            const on = s.key === attiva;
             const Icona = s.icon;
             return (
               <TabsTrigger
                 key={s.key}
                 value={s.key}
-                className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 py-0 text-xs font-semibold transition-colors max-sm:h-11 max-sm:rounded-full max-sm:px-3.5 max-sm:py-0 max-sm:text-sm max-sm:font-medium max-sm:shadow-none",
-                  on
-                    ? "border-orange-300 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-800 shadow-sm dark:border-orange-800 dark:data-[state=active]:bg-orange-950/40 dark:data-[state=active]:text-orange-200"
-                    : "border-border bg-background text-muted-foreground hover:bg-accent",
-                )}
+                className="gap-1.5 text-xs font-semibold max-sm:text-sm max-sm:font-medium"
               >
                 <Icona className="h-3.5 w-3.5 max-sm:hidden" aria-hidden="true" />
                 {s.label}

@@ -306,7 +306,7 @@ function Editor({
           </label>
           <div className="hidden 2xl:block">
             <Button
-              variant={section === "copertina" ? "default" : "ghost"}
+              variant={section === "copertina" ? "scelta" : "ghost"}
               className="justify-start 2xl:w-full"
               onClick={() => select("copertina")}
             >
@@ -315,7 +315,7 @@ function Editor({
             {form.pages.map((p, i) => (
               <Button
                 key={p.id}
-                variant={section === p.id ? "default" : "ghost"}
+                variant={section === p.id ? "scelta" : "ghost"}
                 className="gap-2 text-left 2xl:mt-1 2xl:h-auto 2xl:w-full 2xl:whitespace-normal"
                 onClick={() => select(p.id)}
               >

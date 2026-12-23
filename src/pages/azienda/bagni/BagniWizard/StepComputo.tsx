@@ -34,11 +34,11 @@ import ComputoEditor from "@/components/bagni/ComputoEditor/ComputoEditor";
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
 import { LavorazioniDelModello } from "@/components/moduli/InterventoScelto";
 import type { StatoSalvataggio } from "@/components/preventivatore";
+import { MisureNelComputo, MisurePasso2Provider, VociConsigliatePasso2 } from "@/components/preventivatore/MisurePasso2";
+import { segnaVociNuove, type MisurePasso2 } from "@/lib/preventivatore/misurePasso2";
+import { pickedToComputoVoce, type PickedVoce } from "@/components/bagni/ComputoEditor/types";
 import { dettagliPerSalvataggio } from "@/lib/computo/vociDettagli";
-import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-import { quantitaDalLocale } from "@/lib/bagni/catenaSopralluogo";
-
-const numeroLocale = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 });
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
   aiContext?: NativeComputoAiContext;
@@ -54,13 +54,15 @@ interface Props {
   model?: SalesIntervention;
   /** Foto e allegati già caricati nel progetto (StepMedia): l'AI li legge senza un nuovo upload. */
   media?: BgnProgettoMedia[];
-  /** Pavimento e rivestimento del locale (passo «Dati del bagno»): riempiono le voci a m² ancora senza quantità. */
-  locale?: { pavimentoMq: number | null; rivestimentoMq: number | null; netto: boolean };
+  /** Le misure scritte al passo 2: quantità proposte alle voci, mai scritte da sole. */
+  misure: MisurePasso2;
+  /** Bagno accessibile (passo 2): maniglioni, piatto a filo e sanitari si propongono come voci. */
+  accessibile?: boolean | null;
 }
 
 const LISTINO_SETTINGS_HREF = percorsoManodoperaDelModulo("bgn");
 
-export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media, locale }: Props) {
+export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media, misure, accessibile }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const saveMut = useSaveComputo(progettoId);
@@ -74,22 +76,15 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
   const nativeAi = !!aiContext && consentiPreventivoConversazionale(companyId);
 
   // Hint listino vuoto: una ricerca "" restituisce fino a 40 voci → se 0, vuoto.
-  const listino = useListinoVociSearch("");
+  const listino = useListinoVociSearch("", null, true, 1000);
   const listinoVuoto = !listino.isLoading && (listino.data?.length ?? 0) === 0;
 
-  const handleChange = (next: BgnComputoVoce[]) => {
+  const handleChange = (righe: BgnComputoVoce[]) => {
+    // Le voci appena aggiunte con la quantità del passo 2 se lo ricordano; le altre restano come arrivano.
+    const next = segnaVociNuove(computo, righe, misure);
     setComputo(next);
     setDirty(true);
     onVociChange?.(next);
-  };
-
-  // Le voci a m² di pavimento e rivestimento senza quantità: il locale le sa, ma le scrive solo chi lo chiede.
-  const dalLocale = useMemo(() => (locale ? quantitaDalLocale(computo, locale) : []), [computo, locale]);
-  const scriviDalLocale = () => {
-    if (!dalLocale.length) return;
-    const perId = new Map(dalLocale.map((q) => [q.id, q.quantita]));
-    handleChange(computo.map((v) => (perId.has(v.id) ? { ...v, quantita: perId.get(v.id)! } : v)));
-    toast.success(t("Quantità scritte su {n} voci: puoi correggerle riga per riga.", { n: dalLocale.length }));
   };
 
   // Import AI: le voci estratte (già riviste nel modale) → BgnComputoVoce, accodate.
@@ -268,20 +263,9 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
         </div>
       )}
 
-      {locale && dalLocale.length > 0 && (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-1.5 text-[11px] text-emerald-950 max-sm:rounded-none max-sm:border-x-0 max-sm:bg-transparent max-sm:px-0">
-          <span>{t("{n} voci a m² sono ancora senza quantità.", { n: dalLocale.length })}</span>
-          <span className="tabular-nums text-emerald-800">
-            {[dalLocale.some((q) => q.tipo === "pavimento") && locale.pavimentoMq ? t("pavimento {mq} m²", { mq: numeroLocale(locale.pavimentoMq) }) : null,
-              dalLocale.some((q) => q.tipo === "rivestimento") && locale.rivestimentoMq ? `${t("rivestimento {mq} m²", { mq: numeroLocale(locale.rivestimentoMq) })}${locale.netto ? ` (${t("al netto di porte e finestre")})` : ""}` : null,
-            ].filter(Boolean).join(" · ")}
-          </span>
-          <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={scriviDalLocale}>{t("Scrivi le quantità")}</Button>
-        </p>
-      )}
-
       {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}
       {companyId ? (
+        <MisurePasso2Provider misure={misure} voci={computo}>
         <ComputoEditor
           kitDove="bagni"
           value={computo}
@@ -293,12 +277,25 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
               <Button type="button" size="sm" variant="outline" className="bg-white" onClick={() => setImportOpen(true)}>
                 <FileUp className="mr-1 h-3.5 w-3.5 text-orange-500" /> {t("Importa voci")}
               </Button>
-              <Button type="button" size="sm" className="bg-blue-950 text-white hover:bg-blue-900" onClick={() => setVoiceOpen(true)}>
+              <Button type="button" size="sm" variant="outline" onClick={() => setVoiceOpen(true)}>
                 <Mic className="mr-1 h-3.5 w-3.5 text-orange-300" /> {nativeAi ? t("Apri Silvio AI") : t("Descrivi a voce (AI)")}
               </Button>
             </>
           }
+          avvisi={(cambia) => (
+            <>
+              <MisureNelComputo voci={computo} onCambia={cambia} />
+              <VociConsigliatePasso2
+                dati={{ accessibile }}
+                voci={computo}
+                listino={listino.data}
+                crea={(scelta: PickedVoce, capitolo_nome, ordine) => pickedToComputoVoce(scelta, { progetto_id: progettoId, company_id: companyId, capitolo_nome, ordine })}
+                onCambia={cambia}
+              />
+            </>
+          )}
         />
+        </MisurePasso2Provider>
       ) : (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-10 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> {t("Caricamento azienda…")}

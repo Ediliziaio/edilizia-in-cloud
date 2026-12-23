@@ -155,10 +155,10 @@ function HostedAutomazioniUnified() {
       </div>
 
       {!isMobile && (
-        <div role="tablist" aria-label={t("Automazioni")} className="flex items-center gap-1 border-b">
+        <div role="tablist" aria-label={t("Automazioni")} className="flex w-fit items-center gap-1 rounded-xl border bg-card p-1">
           {[{ id: false, label: t("Le mie automazioni") }, { id: true, label: t("Modelli pronti") }].map(tab => (
             <button key={String(tab.id)} type="button" role="tab" aria-selected={vistaTemplates === tab.id} onClick={() => setVistaTemplates(tab.id)}
-              className={cn("-mb-px border-b-2 px-3 py-2 text-sm transition-colors", vistaTemplates === tab.id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+              className={cn("rounded-[0.55rem] border px-3 py-1.5 text-sm font-semibold transition-colors", vistaTemplates === tab.id ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground")}>
               {tab.label}
             </button>
           ))}

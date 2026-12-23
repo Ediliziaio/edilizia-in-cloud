@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { StatoSaldoDocumento } from "@/components/fatturazione/StatoSaldoDocumento";
 import { proiezioneSaldoDocumento, importataSaldoDaVerificare } from "@/lib/fatturazione/saldoDocumento";
 import { useIdDocumento, useNavigaDocumento } from "@/lib/orders/documentoPopup";
@@ -232,6 +233,7 @@ export default function DettaglioFatturaImportata() {
             </Button>
           </>
         )}
+        <NuovaAttivitaCollegata kind="invoices" id={f.id} />
         {importataPagabile(doc) && (
           <Button variant="outline" size="sm" onClick={() => setIncasso(doc)} className="gap-1.5">
             <CreditCard className="h-4 w-4" /> {t("Segna pagata")}
@@ -302,7 +304,7 @@ export default function DettaglioFatturaImportata() {
           </p>
         </div>
         <div className="mx-auto flex max-w-4xl justify-center overflow-x-auto rounded-xl border bg-muted/30 p-6 shadow-inner">
-          <PreviewFattura documento={doc as unknown as EditorState} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} scale={0.9} />
+          <PreviewFattura documento={doc as unknown as EditorState} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} marchio={effectiveCompany} scale={0.9} />
         </div>
         <p className="mx-auto mt-2 max-w-4xl text-center text-xs text-muted-foreground">
           {(doc.righe ?? []).length === 0

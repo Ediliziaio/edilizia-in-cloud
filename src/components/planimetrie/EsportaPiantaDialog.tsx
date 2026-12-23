@@ -423,7 +423,8 @@ export function EsportaPiantaDialog({
       setErroreEsportazione("");
       try {
         const { scaricaComputoPlanimetria } = await import("@/lib/planimetrie/computoPlanimetriaExport");
-        await scaricaComputoPlanimetria(documento, { titolo, varianteId: selezioneComputo, versione, includiPrezzi: !!permessi.canViewPreventivi, modoImpianti: modoReti }, formato === "computo-pdf" ? "pdf" : "csv");
+        const fontiPrezzi = permessi.canViewPreventivi && effectiveCompany?.id ? await caricaFontiPrezzi(effectiveCompany.id, ["nuovo_tramezzo"]) : undefined;
+        await scaricaComputoPlanimetria(documento, { titolo, varianteId: selezioneComputo, versione, includiPrezzi: !!permessi.canViewPreventivi, modoImpianti: modoReti, fontiPrezzi }, formato === "computo-pdf" ? "pdf" : "csv");
       } catch (errore) {
         setErroreEsportazione(messaggioErrore(errore));
       } finally {

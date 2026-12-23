@@ -113,7 +113,7 @@ export default function ComputoPreventivo() {
   const editorProps = { storageKey: key, consentiListini: true,
     consentiRiuso: permessi.canViewPreventivi && permessi.canEditPreventivi && !permessi.solaLettura,
     ai: consentiPreventivoConversazionale(effectiveCompany.id) ? { companyId: effectiveCompany.id, draftId: id } : undefined, azienda: effectiveCompany.business_name || effectiveCompany.name,
-    dettagliAzienda: dettagli, colore: effectiveCompany.brand_primary_color ?? undefined, fase,
+    dettagliAzienda: dettagli, colore: effectiveCompany.brand_primary_color ?? undefined, coloreSecondario: effectiveCompany.brand_secondary_color ?? undefined, fase,
     datiAzienda: { partitaIva: effectiveCompany.vat_number, indirizzo: [effectiveCompany.legal_address, effectiveCompany.legal_city].filter(Boolean).join(", "), email: effectiveCompany.email, telefono: effectiveCompany.phone },
     modello: modello.data?.modello ? conCondizioniDellArchivio(modello.data.modello, archivio.modelli) : undefined,
     datiIniziali: prefillPianta.data ? { ...prefill.data, ...prefillPianta.data.bozza } : prefill.data,

@@ -250,7 +250,7 @@ function RegiaOperativa() {
   return (
     <div className="space-y-5 pb-6">
       <OnboardingChecklist />
-      <header className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/[0.07] via-background to-background p-5 sm:p-6">
+      <header className="relative overflow-hidden rounded-2xl border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -313,7 +313,7 @@ function RegiaOperativa() {
                     <li
                       key={b.id}
                       className={cn(
-                        "rounded-lg border-l-2 px-3",
+                        "rounded-lg border px-3",
                         b.grave
                           ? "border-rose-300 bg-rose-50/40 dark:border-rose-500/60 dark:bg-rose-500/10"
                           : "border-amber-300 bg-amber-50/40 dark:border-amber-500/60 dark:bg-amber-500/10",
@@ -409,7 +409,7 @@ function RegiaOperativa() {
           </CardHeader>
           <CardContent className="pt-0">
             <div role="group" aria-label={tr("Periodo dell’agenda")} className="mb-3 mt-2 flex flex-wrap gap-1 border-b pb-3">
-              {([['oggi', 'Oggi'], ['domani', 'Domani'], ['7', '7 giorni'], ['14', '14 giorni']] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={periodo === id} onClick={() => { setPeriodo(id); setAgendaEstesa(false); }} className={cn("min-h-11 rounded-lg px-3 py-2 text-xs font-medium transition sm:min-h-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", periodo === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{tr(label)}</button>)}
+              {([['oggi', 'Oggi'], ['domani', 'Domani'], ['7', '7 giorni'], ['14', '14 giorni']] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={periodo === id} onClick={() => { setPeriodo(id); setAgendaEstesa(false); }} className={cn("min-h-11 rounded-lg px-3 py-2 text-xs font-medium transition sm:min-h-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", periodo === id ? "border border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "border border-transparent text-muted-foreground hover:bg-muted")}>{tr(label)}</button>)}
             </div>
             <div
               className="mb-4 flex flex-wrap gap-1 rounded-lg bg-muted/60 p-1"

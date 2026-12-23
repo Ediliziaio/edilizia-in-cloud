@@ -18,9 +18,10 @@ import { ConfrontoUnita } from "./ConfrontoUnita";
 import { euroMq, mediaMq, superficieUnita, lordoScenario, percentuale, type RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { NOMI_STATO, etichettaPiano, type ElencoUnita, type UnitaGenerale } from "@/lib/orders/generali/unita";
+import { inAffitto, nomeStatoUnita } from "@/lib/orders/generali/affitti";
+import { etichettaPiano, type ElencoUnita, type UnitaGenerale } from "@/lib/orders/generali/unita";
 import { NOMI_CRITERIO, formattaNumero, pagamentiUnita, type ContiUnita, type RiepilogoVendite } from "@/lib/orders/generali/unitaConti";
-import { STILE_STATO, dataBreve, euroPreciso as euro } from "@/components/orders/generali/unita/aspetto";
+import { dataBreve, euroPreciso as euro, stileUnita } from "@/components/orders/generali/unita/aspetto";
 import { useSalvaUnita } from "@/hooks/useGeneraleUnita";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -300,12 +301,13 @@ export function TabellaUnita({ chiaveScenari, criteri, salvaRiparto, piano, valo
       case "varianti": return conto?.varianti ? euro(conto.varianti) : vuoto;
       case "stato":
         return (
-          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs", STILE_STATO[u.stato].casella)}>
-            <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", STILE_STATO[u.stato].punto)} aria-hidden="true" />
-            {tr(NOMI_STATO[u.stato].una)}
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs", stileUnita(u).casella)}>
+            <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", stileUnita(u).punto)} aria-hidden="true" />
+            {tr(nomeStatoUnita(u))}
           </span>
         );
-      case "acquirente": return u.acquirente ? <span className="block max-w-[12rem] truncate" dir="auto" title={u.acquirente}>{u.acquirente}</span> : vuoto;
+      case "acquirente": if (inAffitto(u) && u.affitto?.inquilino) return <span className="block max-w-[12rem] truncate text-muted-foreground" dir="auto" title={u.affitto.inquilino}>{u.affitto.inquilino}</span>;
+        return u.acquirente ? <span className="block max-w-[12rem] truncate" dir="auto" title={u.acquirente}>{u.acquirente}</span> : vuoto;
       case "agenzia": return u.agenzia ? <span className="block max-w-[10rem] truncate" dir="auto" title={u.agenzia}>{u.agenzia}</span> : vuoto;
       case "provvigione": return u.provvigione ? euro(u.provvigione) : vuoto;
       case "rogitoPrevisto":
@@ -402,7 +404,7 @@ export function TabellaUnita({ chiaveScenari, criteri, salvaRiparto, piano, valo
         {margini && conPiano && <div role="group" aria-label="Base di calcolo" className="flex items-center rounded-md border bg-background p-0.5">
           <span className="px-2 text-xs text-muted-foreground">Calcola margine</span>
           {[true,false].map(v => <button key={String(v)} type="button" aria-pressed={stima === v} onClick={() => cambiaStima(v)}
-            className={cn("rounded px-3 py-1 text-xs font-medium", stima === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
+            className={cn("rounded px-3 py-1 text-xs font-medium", stima === v ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}>
             {v ? "Stima finale" : "Oggi"}
           </button>)}
         </div>}

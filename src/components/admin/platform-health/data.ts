@@ -1,5 +1,6 @@
 import { format, formatDistance } from "date-fns";
 import { it } from "date-fns/locale";
+import { partenzaPrecedente } from "./pianificazione";
 
 export const prestazioniKey = ["admin-prestazioni"] as const;
 export const segnalazioniKey = ["admin-errori-raggruppati"] as const;
@@ -60,22 +61,35 @@ export interface Salute {
   calcolato_il: string;
 }
 
-export type StatoJob = "guasti" | "rientrati" | "regolari" | "senza-esecuzioni" | "disattivati";
+export type StatoJob = "guasti" | "fermi" | "rientrati" | "regolari" | "senza-esecuzioni" | "disattivati";
 
 export const statiJob = {
   guasti: "Da verificare",
+  fermi: "Non partito",
   rientrati: "Errore isolato",
   regolari: "Regolare",
-  "senza-esecuzioni": "Nessuna esecuzione",
+  "senza-esecuzioni": "In attesa",
   disattivati: "Disattivato",
 } satisfies Record<StatoJob, string>;
 
 export const ordineStatiJob: Record<StatoJob, number> = {
-  guasti: 0, rientrati: 1, regolari: 2, "senza-esecuzioni": 3, disattivati: 4,
+  guasti: 0, fermi: 1, rientrati: 2, regolari: 3, "senza-esecuzioni": 4, disattivati: 5,
 };
 
-export function statoJob(job: JobRiga, storico?: JobRiga): StatoJob {
+const TOLLERANZA = 30 * 60_000;
+
+/** Doveva partire (da almeno mezz'ora, nelle ultime 24) e non risulta partito. */
+function saltato(job: JobRiga, storico: JobRiga | undefined, riferimento: string | undefined) {
+  const adesso = Date.parse(riferimento ?? "");
+  const attesa = partenzaPrecedente(job.schedule, adesso - TOLLERANZA)?.getTime();
+  if (attesa == null || attesa < adesso - 86_400_000) return false;
+  const ultima = Math.max(Date.parse(job.ultima ?? "") || 0, Date.parse(storico?.ultima ?? "") || 0);
+  return ultima < attesa - 60_000;
+}
+
+export function statoJob(job: JobRiga, storico?: JobRiga, riferimento?: string): StatoJob {
   if (job.attivo === false) return "disattivati";
+  if (saltato(job, storico, riferimento)) return "fermi";
   if (storico) return storico.guasto === false ? "rientrati" : "guasti";
   if (job.falliti > 0) return job.ultimo_esito === "succeeded" ? "rientrati" : "guasti";
   return job.esecuzioni > 0 ? "regolari" : "senza-esecuzioni";
@@ -100,4 +114,65 @@ export function tempoSalute(value: string | null | undefined, riferimento: strin
 
 export function latenzaSalute(value: number | null | undefined) {
   return value == null || !Number.isFinite(value) ? "—" : value + " ms";
+}
+
+/** Righe scritte nella stessa tabella delle funzioni, ma che funzioni non sono. */
+const NON_FUNZIONI = new Set(["ddl_trigger", "ErrorBoundary"]);
+export const soloFunzioni = (righe: FunzioneRiga[]) => righe.filter((riga) => !NON_FUNZIONI.has(riga.funzione));
+
+export interface RigaErrore {
+  origine: string;
+  id: string;
+  avvenuto_il: string;
+  componente: string | null;
+  messaggio: string | null;
+  codice: number | null;
+  azienda_nome: string | null;
+  gravita: string;
+  categoria: "azione_richiesta" | "errore_tecnico";
+  numero_eventi: number;
+  primo_evento: string;
+}
+
+const nomi: Record<string, string> = {
+  "elastic-email-esiti": "Esiti delle email Elastic",
+  "openrouter-sonda": "Controllo dell’AI (OpenRouter)",
+  "whatsapp-send": "Invio WhatsApp",
+  "whatsapp-ai-recovery": "Recupero risposte WhatsApp",
+  "process-automation": "Automazioni",
+  "bank-distyra": "Collegamento banca",
+  "google-calendar-sync": "Calendario Google",
+  "outlook-calendar-sync": "Calendario Outlook",
+  "apple-calendar-sync": "Calendario Apple",
+  "ops-canarino": "Controllo interno della piattaforma",
+  "email-poll-inbox": "Ricezione email",
+  "email-sequenze-tick": "Sequenze email",
+  "outreach-dispatch": "Invio email a freddo",
+  "sdi-stato-tick": "Stato fatture SDI",
+  "openapi-fatture-ricevute": "Fatture ricevute",
+  "meta-leads-backfill": "Recupero contatti Meta",
+  "meta-process-leads": "Contatti Meta",
+  "company-backup": "Backup aziende",
+  "create-checkout-session": "Pagamento abbonamento",
+  "sync-stripe-mrr": "Dati Stripe",
+  "delete-company-user": "Eliminazione utente",
+  "manage-totp": "Verifica in due passaggi",
+  "push-notifica": "Notifiche push",
+  "maps-proxy": "Mappe",
+};
+export const nomeFunzione = (nome: string) => nomi[nome] ?? null;
+
+const codici: Record<number, string> = {
+  400: "richiesta non valida", 401: "accesso non riconosciuto", 402: "credito o pagamento mancante", 403: "permesso negato",
+  404: "elemento non trovato", 409: "richiesta in conflitto", 429: "troppe richieste", 500: "errore interno",
+  502: "errore di un servizio collegato", 503: "servizio non raggiungibile", 504: "tempo scaduto",
+};
+
+/** Il motivo leggibile: estrae il testo dal JSON e spiega i codici nudi («HTTP 502»). */
+export function messaggioLeggibile(messaggio: string | null, codice: number | null): string {
+  const testo = messaggio?.trim() ?? "";
+  const dalJson = /"(?:errore|error|message|messaggio)"\s*:\s*"((?:[^"\\]|\\.)+)/.exec(testo)?.[1];
+  const pulito = (dalJson ?? testo).replaceAll('\\"', '"');
+  if (pulito && !/^HTTP \d+$/.test(pulito)) return pulito;
+  return codice == null ? pulito || "Nessun dettaglio registrato" : "Errore " + codice + (codici[codice] ? ": " + codici[codice] : "");
 }

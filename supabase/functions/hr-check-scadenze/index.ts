@@ -6,7 +6,7 @@
 // Personale — per ogni documento (hr_documenti) in scadenza entro
 // `alert_giorni_prima` o già scaduto, avvisa gli admin dell'azienda: notifica in
 // campanella (tabella notifications) + email best-effort + evento per le
-// automazioni.
+// automazioni. Chi ha già il documento rinnovato, o non lavora più lì, non si avvisa.
 //
 // Mezzi (dal 24/09/2026) — assicurazione, bollo, revisione, contratti,
 // verifiche e prossimo tagliando dei mezzi aziendali, letti dalla vista
@@ -33,7 +33,7 @@
 // rapida a pg_net (withMetricsRapida): il lavoro finisce sotto waitUntil.
 // ============================================================================
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { loadProviderSettings, sendViaProviderWithFailover } from "../_shared/emailProvider.ts";
+import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 // Mancava: `cronSecretValido` era usata sotto ma mai importata → ReferenceError
 // alla prima richiesta, quindi 500 a OGNI esecuzione. Il cron delle 07:30
 // risultava "succeeded" in job_run_details (pg_net accodava bene la chiamata)
@@ -41,11 +41,28 @@ import { loadProviderSettings, sendViaProviderWithFailover } from "../_shared/em
 // scadenza dei documenti del personale non sono mai partiti.
 import { type EventoScadenza, eventoScadenzaDocumentoAzienda, eventoScadenzaMezzo, eventoScadenzaSicurezza } from "./eventiScadenze.ts";
 import { cronSecretValido } from "../_shared/cronAuth.ts";
+import { sostituzioniDocumenti } from "../_shared/documentiSostituiti.ts";
 import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
 
-type Provider = Awaited<ReturnType<typeof loadProviderSettings>> | null;
 type Esito = { companies: number; notified: number; emails: number };
 const NESSUNO: Esito = { companies: 0, notified: 0, emails: 0 };
+
+/**
+ * Il riepilogo delle scadenze via email, dal mittente comune (23/12/2026: prima
+ * andava dritto a Resend e non restava traccia nel registro degli invii).
+ * L'azienda sta nei metadati e non in companyId: l'avviso lo manda la
+ * piattaforma, non deve consumare le email comprese nel piano del cliente.
+ */
+async function inviaRiepilogo(
+  admin: SupabaseClient, companyId: string, modello: string, to: string, subject: string, html: string,
+): Promise<boolean> {
+  const r = await sendEmailUnified({
+    companyId: null, stream: "transactional", to, subject, html, templateName: modello,
+    skipCredits: true, adminClient: admin, metadata: { company_id: companyId },
+  });
+  if (!r.ok) console.error(`[hr-check-scadenze] email ${modello}:`, r.status);
+  return r.ok;
+}
 
 const CAT_LABEL: Record<string, string> = {
   contratto: "Contratto", visita_medica: "Visita medica", corso_sicurezza: "Corso sicurezza",
@@ -97,14 +114,21 @@ async function emettiEventiScadenza(admin: SupabaseClient, tutti: EventoScadenza
   }
 }
 
-async function controllaPersonale(admin: SupabaseClient, provider: Provider): Promise<Esito> {
+async function controllaPersonale(admin: SupabaseClient): Promise<Esito> {
   // Documenti con scadenza entro la finestra di alert (o già scaduti), col nome del dipendente.
   const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date());
-  const { data: docsRaw, error: documentiError } = await admin
-    .from("hr_documenti")
-    .select("id, company_id, hr_profilo_id, categoria, titolo, data_scadenza, alert_giorni_prima, hr_profili!inner(nome, cognome, user_id)")
-    .eq("archiviato",false).not("data_scadenza", "is", null);
-  if(documentiError)throw new Error("Documenti HR non disponibili: "+documentiError.message);
+  // A pagine: la lettura si ferma a mille righe, e un rinnovo rimasto fuori farebbe ripartire l'avviso del vecchio.
+  const docsRaw: unknown[] = [];
+  for (let da = 0; ; da += 1000) {
+    const { data, error: documentiError } = await admin
+      .from("hr_documenti")
+      .select("id, company_id, hr_profilo_id, categoria, titolo, data_scadenza, alert_giorni_prima, hr_profili!inner(nome, cognome, user_id, attivo)")
+      .eq("hr_profili.attivo",true).eq("archiviato",false).not("data_scadenza", "is", null)
+      .order("id").range(da, da + 999);
+    if(documentiError)throw new Error("Documenti HR non disponibili: "+documentiError.message);
+    docsRaw.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
 
   type Doc = {
     id: string; company_id: string; hr_profilo_id: string; categoria: string;
@@ -113,7 +137,12 @@ async function controllaPersonale(admin: SupabaseClient, provider: Provider): Pr
   };
   const todayMs = new Date(today + "T00:00:00Z").getTime();
   // Tieni solo quelli realmente in scadenza/scaduti (data_scadenza <= oggi + alert).
-  const docs = ((docsRaw ?? []) as Doc[]).filter((d) => {
+  // Chi è già rinnovato non si avvisa più (22/12/2026): a una sola persona arrivavano 367 avvisi in un mese, quasi
+  // tutti per corsi che avevano già il loro aggiornamento. Stessa regola delle pagine.
+  const tutti = docsRaw as Doc[];
+  const sostituzioni = sostituzioniDocumenti(tutti);
+  const docs = tutti.filter((d) => {
+    if (sostituzioni.get(d.id)?.certa) return false;
     const sc = new Date(d.data_scadenza + "T00:00:00Z").getTime();
     return sc <= todayMs + (d.alert_giorni_prima ?? 30) * 864e5;
   });
@@ -233,34 +262,28 @@ async function controllaPersonale(admin: SupabaseClient, provider: Provider): Pr
     }
 
     // Email best-effort: un digest per admin con i documenti nuovi di oggi.
-    if (provider?.apiKey) {
-      for (const a of admins) {
-        const news = perAdminNew.get(a.id);
-        if (!a.email || !news?.length) continue;
-        const righe = news.map((d) => {
-          const prof = Array.isArray(d.hr_profili) ? d.hr_profili[0] : d.hr_profili;
-          const nomeDip = `${prof?.nome ?? ""} ${prof?.cognome ?? ""}`.trim();
-          const cat = CAT_LABEL[d.categoria] ?? "Documento";
-          const sc = new Date(d.data_scadenza + "T00:00:00Z").getTime();
-          const stato = sc < todayMs ? "SCADUTO" : "in scadenza";
-          return `<tr><td style="padding:6px 10px;border-bottom:1px solid #eee">${nomeDip}</td><td style="padding:6px 10px;border-bottom:1px solid #eee">${cat}${d.titolo ? " · " + d.titolo : ""}</td><td style="padding:6px 10px;border-bottom:1px solid #eee;white-space:nowrap"><b>${stato}</b> ${fmtDate(d.data_scadenza)}</td></tr>`;
-        }).join("");
-        const html = `<div style="font-family:system-ui,Arial,sans-serif;max-width:560px">
-          <h2 style="color:#0EA5E9;margin:0 0 4px">Scadenze personale</h2>
-          <p style="color:#444;margin:0 0 12px">Ci sono ${news.length} documento/i del personale da controllare:</p>
-          <table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="text-align:left;color:#888;font-size:12px">
-            <th style="padding:6px 10px">Dipendente</th><th style="padding:6px 10px">Documento</th><th style="padding:6px 10px">Scadenza</th></tr></thead>
-            <tbody>${righe}</tbody></table>
-          <p style="margin:16px 0 0"><a href="https://app.ediliziaincloud.com/azienda/personale?tab=profili" style="background:#0EA5E9;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;display:inline-block">Apri il personale</a></p>
-        </div>`;
-        try {
-          const r = await sendViaProviderWithFailover("transactional", provider, {
-            from: provider.fromDefault, to: [a.email],
-            subject: `Scadenze personale: ${news.length} da controllare`, html,
-          });
-          if (r.ok) emailsSent++;
-        } catch (e) { console.error("[hr-check-scadenze] email:", e instanceof Error ? e.message : String(e)); }
-      }
+    for (const a of admins) {
+      const news = perAdminNew.get(a.id);
+      if (!a.email || !news?.length) continue;
+      const righe = news.map((d) => {
+        const prof = Array.isArray(d.hr_profili) ? d.hr_profili[0] : d.hr_profili;
+        const nomeDip = `${prof?.nome ?? ""} ${prof?.cognome ?? ""}`.trim();
+        const cat = CAT_LABEL[d.categoria] ?? "Documento";
+        const sc = new Date(d.data_scadenza + "T00:00:00Z").getTime();
+        const stato = sc < todayMs ? "SCADUTO" : "in scadenza";
+        return `<tr><td style="padding:6px 10px;border-bottom:1px solid #eee">${nomeDip}</td><td style="padding:6px 10px;border-bottom:1px solid #eee">${cat}${d.titolo ? " · " + d.titolo : ""}</td><td style="padding:6px 10px;border-bottom:1px solid #eee;white-space:nowrap"><b>${stato}</b> ${fmtDate(d.data_scadenza)}</td></tr>`;
+      }).join("");
+      const html = `<div style="font-family:system-ui,Arial,sans-serif;max-width:560px">
+        <h2 style="color:#0EA5E9;margin:0 0 4px">Scadenze personale</h2>
+        <p style="color:#444;margin:0 0 12px">Ci sono ${news.length} documento/i del personale da controllare:</p>
+        <table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="text-align:left;color:#888;font-size:12px">
+          <th style="padding:6px 10px">Dipendente</th><th style="padding:6px 10px">Documento</th><th style="padding:6px 10px">Scadenza</th></tr></thead>
+          <tbody>${righe}</tbody></table>
+        <p style="margin:16px 0 0"><a href="https://app.ediliziaincloud.com/azienda/personale?tab=profili" style="background:#0EA5E9;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;display:inline-block">Apri il personale</a></p>
+      </div>`;
+      try {
+        if (await inviaRiepilogo(admin, companyId, "scadenze_personale", a.email, `Scadenze personale: ${news.length} da controllare`, html)) emailsSent++;
+      } catch (e) { console.error("[hr-check-scadenze] email:", e instanceof Error ? e.message : String(e)); }
     }
   }
 
@@ -293,7 +316,7 @@ function nomeMezzo(s: ScadenzaMezzo): string {
   return s.targa ? `${s.mezzo_nome} (${s.targa})` : s.mezzo_nome;
 }
 
-async function controllaMezzi(admin: SupabaseClient, provider: Provider): Promise<Esito> {
+async function controllaMezzi(admin: SupabaseClient): Promise<Esito> {
   const { data, error } = await admin
     .from("mezzi_scadenze")
     .select("company_id, mezzo_id, mezzo_nome, targa, origine, riferimento_id, categoria, titolo, data_scadenza, contatore_scadenza, contatore_attuale, contatore_unita, stato")
@@ -369,7 +392,6 @@ async function controllaMezzi(admin: SupabaseClient, provider: Provider): Promis
     }
     await emettiEventiScadenza(admin, [...nuove.values()].map((s) => eventoScadenzaMezzo(s, CAT_MEZZO[s.categoria] ?? "Documento")), "mezzi");
 
-    if (!provider?.apiKey) continue;
     for (const [u, nuove] of nuovePerUtente) {
       const email = emailDi.get(u);
       if (!email || !nuove.length) continue;
@@ -386,11 +408,7 @@ async function controllaMezzi(admin: SupabaseClient, provider: Provider): Promis
         <p style="margin:16px 0 0"><a href="https://app.ediliziaincloud.com/azienda/mezzi" style="background:#ea580c;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;display:inline-block">Apri i mezzi</a></p>
       </div>`;
       try {
-        const r = await sendViaProviderWithFailover("transactional", provider, {
-          from: provider.fromDefault, to: [email],
-          subject: `Scadenze mezzi: ${nuove.length} da controllare`, html,
-        });
-        if (r.ok) emails++;
+        if (await inviaRiepilogo(admin, cid, "scadenze_mezzi", email, `Scadenze mezzi: ${nuove.length} da controllare`, html)) emails++;
       } catch (e) { console.error("[hr-check-scadenze] email mezzi:", e instanceof Error ? e.message : String(e)); }
     }
   }
@@ -425,7 +443,7 @@ function quandoDitta(s: ScadenzaDitta): string {
   return `scade ${g === 1 ? "domani" : `fra ${g} giorni`}, il ${fmtDate(s.data_scadenza)}`;
 }
 
-async function controllaDocumentiAzienda(admin: SupabaseClient, provider: Provider): Promise<Esito> {
+async function controllaDocumentiAzienda(admin: SupabaseClient): Promise<Esito> {
   const { data, error } = await admin
     .from("azienda_documenti_stato")
     .select("id, company_id, titolo, categoria, ente, numero, data_scadenza, giorni_mancanti, stato, alert_destinatari")
@@ -495,7 +513,6 @@ async function controllaDocumentiAzienda(admin: SupabaseClient, provider: Provid
     else console.error("[hr-check-scadenze] notifiche documenti azienda:", insErr.message);
     await emettiEventiScadenza(admin, [...nuove.values()].map((s) => eventoScadenzaDocumentoAzienda(s, CAT_DITTA[s.categoria] ?? "Documento")), "documenti azienda");
 
-    if (!provider?.apiKey) continue;
     for (const [u, nuove] of nuovePerUtente) {
       const email = emailDi.get(u);
       if (!email || !nuove.length) continue;
@@ -512,11 +529,7 @@ async function controllaDocumentiAzienda(admin: SupabaseClient, provider: Provid
         <p style="margin:16px 0 0"><a href="https://app.ediliziaincloud.com/azienda/impostazioni/documenti-azienda" style="background:#0EA5E9;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;display:inline-block">Apri documenti e scadenze</a></p>
       </div>`;
       try {
-        const r = await sendViaProviderWithFailover("transactional", provider, {
-          from: provider.fromDefault, to: [email],
-          subject: `Carte della ditta: ${nuove.length} da rinnovare`, html,
-        });
-        if (r.ok) emails++;
+        if (await inviaRiepilogo(admin, cid, "scadenze_documenti_azienda", email, `Carte della ditta: ${nuove.length} da rinnovare`, html)) emails++;
       } catch (e) { console.error("[hr-check-scadenze] email documenti azienda:", e instanceof Error ? e.message : String(e)); }
     }
   }
@@ -575,7 +588,7 @@ function quandoSicurezza(s: ScadenzaSicurezza): string {
   return `scade ${g === 1 ? "domani" : `fra ${g} giorni`}, il ${fmtDate(s.data_scadenza)}`;
 }
 
-async function controllaSicurezza(admin: SupabaseClient, provider: Provider): Promise<Esito> {
+async function controllaSicurezza(admin: SupabaseClient): Promise<Esito> {
   const { data, error } = await admin
     .from("sicurezza_scadenze")
     .select("company_id, order_id, order_code, client_name, origine, riferimento_id, tipo, titolo, subappaltatore_id, subappaltatore, data_scadenza, giorni_mancanti, stato")
@@ -657,7 +670,6 @@ async function controllaSicurezza(admin: SupabaseClient, provider: Provider): Pr
     else console.error("[hr-check-scadenze] notifiche sicurezza:", insErr.message);
     await emettiEventiScadenza(admin, [...nuove.values()].map((s) => eventoScadenzaSicurezza(s, cosaSicurezza(s))), "sicurezza");
 
-    if (!provider?.apiKey) continue;
     for (const [u, nuove] of nuovePerUtente) {
       const email = emailDi.get(u);
       if (!email || !nuove.length) continue;
@@ -674,11 +686,7 @@ async function controllaSicurezza(admin: SupabaseClient, provider: Provider): Pr
         <p style="margin:16px 0 0"><a href="https://app.ediliziaincloud.com/azienda/sicurezza-cantiere?tab=scadenze" style="background:#b45309;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;display:inline-block">Apri la sicurezza</a></p>
       </div>`;
       try {
-        const r = await sendViaProviderWithFailover("transactional", provider, {
-          from: provider.fromDefault, to: [email],
-          subject: `Sicurezza cantieri: ${nuove.length} da sistemare`, html,
-        });
-        if (r.ok) emails++;
+        if (await inviaRiepilogo(admin, cid, "scadenze_sicurezza", email, `Sicurezza cantieri: ${nuove.length} da sistemare`, html)) emails++;
       } catch (e) { console.error("[hr-check-scadenze] email sicurezza:", e instanceof Error ? e.message : String(e)); }
     }
   }
@@ -692,23 +700,22 @@ serveConMetricheRapida("hr-check-scadenze", async (req) => {
     return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { "Content-Type": "application/json" } });
   }
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const provider: Provider = await loadProviderSettings("transactional").catch(() => null);
 
   // Un guasto sui mezzi non deve fermare gli avvisi del personale, e viceversa.
   const [personale, mezzi, ditta, sicurezza] = await Promise.all([
-    controllaPersonale(admin, provider).catch((e) => {
+    controllaPersonale(admin).catch((e) => {
       console.error("[hr-check-scadenze] personale:", e instanceof Error ? e.message : String(e));
       return NESSUNO;
     }),
-    controllaMezzi(admin, provider).catch((e) => {
+    controllaMezzi(admin).catch((e) => {
       console.error("[hr-check-scadenze] mezzi:", e instanceof Error ? e.message : String(e));
       return NESSUNO;
     }),
-    controllaDocumentiAzienda(admin, provider).catch((e) => {
+    controllaDocumentiAzienda(admin).catch((e) => {
       console.error("[hr-check-scadenze] documenti azienda:", e instanceof Error ? e.message : String(e));
       return NESSUNO;
     }),
-    controllaSicurezza(admin, provider).catch((e) => {
+    controllaSicurezza(admin).catch((e) => {
       console.error("[hr-check-scadenze] sicurezza:", e instanceof Error ? e.message : String(e));
       return NESSUNO;
     }),

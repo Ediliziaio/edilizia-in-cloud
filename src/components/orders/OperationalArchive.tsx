@@ -37,7 +37,7 @@ export function OperationalArchive({
           className={cn(
             "inline-flex h-8 items-center gap-2 rounded-md px-2.5 text-xs font-medium focus-visible:ring-2 focus-visible:ring-primary",
             scope === value
-              ? "bg-slate-900 text-white"
+              ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
               : "text-muted-foreground hover:bg-muted",
           )}
         >
@@ -45,7 +45,7 @@ export function OperationalArchive({
           <span
             className={cn(
               "rounded-full px-1.5 text-[10px] tabular-nums",
-              scope === value ? "bg-white/15" : "bg-slate-100",
+              scope === value ? "bg-orange-100 dark:bg-orange-500/20" : "bg-slate-100 dark:bg-white/10",
             )}
           >
             {count}

@@ -879,7 +879,7 @@ function CustomersListInner() {
     // 25/11/2026: blocchi a 16px l'uno dall'altro anche da tablet (erano 24).
     <div className="space-y-4">
       {/* Header */}
-      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-3 py-3 sm:py-5 shadow-sm sm:px-6">
+      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-3 py-3 sm:py-5 shadow-sm sm:px-6 dark:border-border">
         <div className="flex flex-col gap-3 sm:gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
             <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
@@ -887,16 +887,16 @@ function CustomersListInner() {
             </div>
             {/* Da tablet Clienti/Committenti sta accanto al titolo (25/11/2026): era una riga sotto. */}
             <div className="min-w-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1">
-              <h1 className="text-lg font-bold leading-tight tracking-tight text-slate-900 sm:text-xl">
+              <h1 className="text-lg font-bold leading-tight tracking-tight text-foreground sm:text-xl">
                 {sonoCommittenti ? t("Committenti") : t("Clienti")}
               </h1>
-              <p className="hidden sm:block mt-0.5 text-sm text-slate-500">
+              <p className="hidden sm:block mt-0.5 text-sm text-slate-500 dark:text-muted-foreground">
                 {sonoCommittenti
                   ? t("Le imprese che ti passano lavori in appalto: contratto, listino concordato e lavori che ti danno.")
                   : t("Gestisci anagrafica, ordini, accessi al portale e import da file o AI.")}
               </p>
               {moduloAppaltatori && (
-                <div className="mt-2 inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-medium shadow-sm sm:mt-0">
+                <div className="mt-2 inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-medium dark:border-white/15 dark:bg-transparent sm:mt-0">
                   {([
                     { v: "privato" as const, label: t("Clienti") },
                     { v: "appaltatore" as const, label: t("Committenti") },
@@ -907,8 +907,8 @@ function CustomersListInner() {
                       aria-pressed={divisione === v}
                       onClick={() => cambiaDivisione(v)}
                       className={cn(
-                        "rounded-md px-3 py-1.5 transition-colors sm:py-1 max-sm:min-h-9 max-sm:px-4 max-sm:text-[13px]",
-                        divisione === v ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100",
+                        "rounded-md border px-3 py-1.5 transition-colors sm:py-1 max-sm:min-h-9 max-sm:px-4 max-sm:text-[13px]",
+                        divisione === v ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "border-transparent text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:bg-muted",
                       )}
                     >
                       {label}
@@ -1018,41 +1018,41 @@ function CustomersListInner() {
       {/* Senza l'etichetta «Clienti»: ripeteva il titolo della pagina. */}
       {/* 25/11/2026: i quattro numeri su una riga sola (87 → 34px); la nota di ogni
           numero è nel suo titolo, la variazione del mese resta scritta. */}
-      <div className="hidden rounded-xl bg-eic-navy-deep px-3 py-1.5 sm:block">
+      <div className="eic-riepilogo hidden px-3 py-1.5 sm:block">
         {statsLoading ? (
           <div className="flex items-center gap-6 py-0.5">
             {[...Array(4)].map((_, i) => (
-              <Skeleton key={i} className="h-4 w-28 bg-white/20" />
+              <Skeleton key={i} className="h-4 w-28" />
             ))}
           </div>
         ) : statsError ? (
           <div className="flex items-center gap-2 text-sm">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-orange-300" />
-            <p className="font-semibold text-white">{t("Dashboard non disponibile")}</p>
-            <p className="truncate text-xs text-blue-100">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+            <p className="font-semibold text-foreground">{t("Dashboard non disponibile")}</p>
+            <p className="truncate text-xs text-muted-foreground">
               {statsError instanceof Error ? statsError.message : t("Errore statistiche")}
             </p>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
             {([
-              { label: t("Totale clienti"), value: stats?.total ?? 0, sub: "in anagrafica", icon: Users, tone: "text-blue-100" },
+              { label: t("Totale clienti"), value: stats?.total ?? 0, sub: "in anagrafica", icon: Users, tone: "text-muted-foreground" },
               {
                 label: t("Nuovi questo mese"),
                 value: stats?.month_current ?? 0,
                 sub: trend != null ? `${trend.positive ? "+" : ""}${trend.value}% vs mese scorso` : "vs mese scorso",
                 icon: UserPlus,
-                tone: "text-emerald-300",
+                tone: "text-emerald-600 dark:text-emerald-300",
                 subScritta: trend != null,
               },
-              { label: t("Con ordini"), value: stats?.with_orders ?? 0, sub: "almeno 1 ordine", icon: ShoppingBag, tone: "text-blue-100" },
-              { label: t("Senza accesso al portale"), value: stats?.portal_disabled ?? 0, sub: "clienti con accesso disattivato", icon: ShieldOff, tone: "text-blue-100" },
+              { label: t("Con ordini"), value: stats?.with_orders ?? 0, sub: "almeno 1 ordine", icon: ShoppingBag, tone: "text-muted-foreground" },
+              { label: t("Senza accesso al portale"), value: stats?.portal_disabled ?? 0, sub: "clienti con accesso disattivato", icon: ShieldOff, tone: "text-muted-foreground" },
             ]).map(({ label, value, sub, icon: Icon, tone, subScritta }) => (
               <span key={label} title={sub} className="flex min-w-0 items-center gap-2 text-sm">
                 <Icon className={cn("h-3.5 w-3.5 shrink-0", tone)} />
-                <span className="text-blue-100">{label}</span>
-                <span className="text-lg font-semibold tabular-nums leading-6 text-white">{value}</span>
-                {subScritta && <span className="text-[11px] text-blue-50/70">{sub}</span>}
+                <span className="text-muted-foreground">{label}</span>
+                <span className="text-lg font-semibold tabular-nums leading-6 text-[color:var(--blu)]">{value}</span>
+                {subScritta && <span className="text-[11px] text-muted-foreground">{sub}</span>}
               </span>
             ))}
           </div>
@@ -1073,7 +1073,7 @@ function CustomersListInner() {
               placeholder={t("Cerca cliente…")}
               value={searchQuery}
               onChange={(e) => wrapSet(setSearchQuery)(e.target.value)}
-              className="pl-8 pr-9 h-10 sm:h-8 sm:text-xs max-sm:h-9 max-sm:bg-white"
+              className="pl-8 pr-9 h-10 sm:h-8 sm:text-xs max-sm:h-9 max-sm:bg-white dark:max-sm:bg-card"
               aria-label={t("Cerca per nome, email, telefono o codice fiscale")}
             />
             {searchQuery && (
@@ -1090,7 +1090,7 @@ function CustomersListInner() {
           <Button
             variant="outline"
             size="sm"
-            className="tap-compact relative h-10 sm:h-8 sm:px-2.5 sm:text-xs shrink-0 max-sm:h-9 max-sm:bg-white sm:order-last"
+            className="tap-compact relative h-10 sm:h-8 sm:px-2.5 sm:text-xs shrink-0 max-sm:h-9 max-sm:bg-white sm:order-last dark:max-sm:bg-card"
             onClick={() => setAdvOpen(true)}
             aria-label={t("Apri filtri avanzati")}
             title={t("Filtri avanzati")}
@@ -1122,7 +1122,7 @@ function CustomersListInner() {
           type="button"
           onClick={() => setQuickFiltersOpen((v) => !v)}
           // Mobile no: una riga in più sotto la ricerca per due filtri poco usati.
-          className="mt-2 hidden w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+          className="mt-2 hidden w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:text-muted-foreground dark:hover:bg-muted"
           aria-expanded={quickFiltersOpen}
           aria-label={t("Apri filtri rapidi")}
         >
@@ -1276,16 +1276,16 @@ function CustomersListInner() {
       {/* Analisi anomalie: strumento da scrivania → nascosto su mobile
           ("il troppo non va bene" sul telefono). */}
       {customers.length > 0 && anomalyTotals.total > 0 && (
-        <Card className="hidden md:block border-l-4 border-l-amber-500 bg-amber-50/40 dark:bg-amber-950/10">
+        <Card className="hidden md:block border-amber-200 bg-amber-50/40 dark:border-amber-500/30 dark:bg-amber-950/10">
           {/* 25/11/2026: più bassa (77 → ~44px): ogni cliente su una riga sola. */}
           <CardContent className="py-1.5">
             <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-sm font-semibold text-slate-900" title={t("Controllo operativo sui clienti visibili: dati mancanti, portale, venditore e cantiere.")}>{t("Anomalie clienti")}</h2>
-                  <Badge variant="outline" className="border-red-300 bg-white text-red-700">{t("{n} critiche", { n: anomalyTotals.high ?? 0 })}</Badge>
-                  <Badge variant="outline" className="border-amber-300 bg-white text-amber-700">{t("{n} da gestire", { n: anomalyTotals.medium ?? 0 })}</Badge>
-                  <Badge variant="outline" className="border-slate-300 bg-white text-slate-700">{t("{n} leggere", { n: anomalyTotals.low ?? 0 })}</Badge>
+                  <h2 className="text-sm font-semibold text-foreground" title={t("Controllo operativo sui clienti visibili: dati mancanti, portale, venditore e cantiere.")}>{t("Anomalie clienti")}</h2>
+                  <Badge variant="outline" className="border-red-300 bg-white text-red-700 dark:border-red-500/30 dark:bg-card dark:text-red-300">{t("{n} critiche", { n: anomalyTotals.high ?? 0 })}</Badge>
+                  <Badge variant="outline" className="border-amber-300 bg-white text-amber-700 dark:border-amber-500/30 dark:bg-card dark:text-amber-300">{t("{n} da gestire", { n: anomalyTotals.medium ?? 0 })}</Badge>
+                  <Badge variant="outline" className="border-slate-300 bg-white text-slate-700 dark:border-border dark:bg-card dark:text-muted-foreground">{t("{n} leggere", { n: anomalyTotals.low ?? 0 })}</Badge>
                 </div>
               </div>
 
@@ -1294,10 +1294,10 @@ function CustomersListInner() {
                   const main = row.anomalies[0];
                   const Icon = main.icon;
                   const colorClass = row.severity === "high"
-                    ? "border-red-200 bg-red-50 text-red-800"
+                    ? "border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
                     : row.severity === "medium"
-                      ? "border-amber-200 bg-amber-50 text-amber-800"
-                      : "border-slate-200 bg-white text-slate-800";
+                      ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                      : "border-slate-200 bg-white text-slate-800 dark:border-border dark:bg-card dark:text-foreground";
                   return (
                     <button
                       key={row.customer.id}
@@ -1321,7 +1321,7 @@ function CustomersListInner() {
 
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (
-        <Card className="border-l-4 border-l-primary bg-primary/5">
+        <Card className="border-primary/30 bg-primary/5">
           <CardContent className="py-3 flex flex-wrap items-center gap-3 justify-between">
             <div className="flex items-center gap-2">
               <Badge className="bg-primary text-primary-foreground">{selectedIds.size}</Badge>
@@ -1447,7 +1447,7 @@ function CustomersListInner() {
                     </Avatar>
                     <div className="flex-1 min-w-0">
                       <p className="truncate text-sm font-semibold leading-tight">{fullName}</p>
-                      <p className={cn("truncate text-xs", cleanPhone || cleanEmail ? "text-muted-foreground" : "text-amber-700")}>
+                      <p className={cn("truncate text-xs", cleanPhone || cleanEmail ? "text-muted-foreground" : "text-amber-700 dark:text-amber-300")}>
                         {cleanPhone || cleanEmail || t("Nessun contatto")}
                         {customer.city ? ` · ${customer.city}` : ""}
                       </p>
@@ -1456,7 +1456,7 @@ function CustomersListInner() {
                       <span
                         className={cn(
                           "shrink-0 text-[11px] font-medium",
-                          severity === "high" ? "text-red-600" : severity === "medium" ? "text-amber-600" : "text-slate-500",
+                          severity === "high" ? "text-red-600 dark:text-red-300" : severity === "medium" ? "text-amber-600 dark:text-amber-300" : "text-slate-500 dark:text-muted-foreground",
                         )}
                         title={anomalies.map((a) => a.label).join(", ")}
                       >
@@ -1574,7 +1574,7 @@ function CustomersListInner() {
                               <TooltipProvider delayDuration={200}>
                                 <Tooltip>
                                   <TooltipTrigger asChild>
-                                    <ShieldOff className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                                    <ShieldOff className="h-3.5 w-3.5 text-amber-600 shrink-0 dark:text-amber-300" />
                                   </TooltipTrigger>
                                   <TooltipContent>
                                     <p className="text-xs max-w-[200px]">
@@ -1604,10 +1604,10 @@ function CustomersListInner() {
                                   variant="outline"
                                   className={
                                     severity === "high"
-                                      ? "border-red-500/40 bg-red-50 text-red-700"
+                                      ? "border-red-500/40 bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300"
                                       : severity === "medium"
-                                        ? "border-amber-500/40 bg-amber-50 text-amber-700"
-                                        : "border-slate-300 text-slate-700"
+                                        ? "border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                                        : "border-slate-300 text-slate-700 dark:border-border dark:text-muted-foreground"
                                   }
                                 >
                                   {severity === "high" ? t("Critico") : severity === "medium" ? t("Da gestire") : t("Da completare")}
@@ -1639,7 +1639,7 @@ function CustomersListInner() {
                             <span className="truncate max-w-[200px]">{cleanEmail}</span>
                           </a>
                         ) : (
-                          <span className="text-xs text-amber-700">{t("Email non inserita")}</span>
+                          <span className="text-xs text-amber-700 dark:text-amber-300">{t("Email non inserita")}</span>
                         )}
                       </TableCell>
                     )}
@@ -1741,7 +1741,7 @@ function CustomersListInner() {
                         ) : (
                           <Badge
                             variant={customer.order_count > 3 ? "default" : "secondary"}
-                            className={customer.order_count > 3 ? "bg-amber-100 text-amber-800 border-amber-200 font-bold" : ""}
+                            className={customer.order_count > 3 ? "bg-amber-100 text-amber-800 border-amber-200 font-bold dark:bg-amber-500/10 dark:text-amber-200 dark:border-amber-500/30" : ""}
                           >
                             {customer.order_count}
                           </Badge>
@@ -1924,7 +1924,7 @@ function CustomersListInner() {
                 </Button>
               </div>
             </div>
-            <div className="rounded-lg border border-orange-300/30 bg-orange-50/50 dark:bg-orange-900/10 p-4">
+            <div className="rounded-lg border border-orange-300/30 bg-orange-50/50 dark:bg-orange-900/10 p-4 dark:border-orange-500/30">
               <p className="text-sm">
                 <strong>{t("Importante:")}</strong> {t("Comunica questa password al cliente in modo sicuro.")}
               </p>

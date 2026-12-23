@@ -3,6 +3,7 @@ import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { haManutenzioniNelleCommesse, senzaManutenzioni } from "@/hooks/useCommesseGenerali";
 import { useAuth } from "@/contexts/AuthContext";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -76,10 +77,12 @@ function RevenueDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
     queryKey: ["drill-revenue", effectiveCompany?.id, dateFrom.toISOString(), dateTo.toISOString()],
     queryFn: async () => {
       // Come il KPI: commesse non nel cestino, contratto più varianti approvate (IVA esclusa).
-      const { data, error, count } = await supabase.from("orders")
+      const manutenzioni = await haManutenzioniNelleCommesse(effectiveCompany!.id);
+      const { data, error, count } = await senzaManutenzioni(supabase.from("orders")
         .select("id, order_code, description, total_amount, created_at, customer:profiles!orders_customer_id_fkey(first_name, last_name), variazioni:ordini_variazione(status, impatto_economico)", { count: "exact" })
         .eq("company_id", effectiveCompany!.id)
-        .or("workflow_kind.neq.generale") // le commesse generali sono contenitori, non lavori
+        .neq("order_type", "interna")
+        .or("workflow_kind.neq.generale"), manutenzioni) // le commesse generali sono contenitori, non lavori
         .is("deleted_at", null)
         .gte("created_at", dateFrom.toISOString())
         .lte("created_at", dateTo.toISOString())
@@ -119,10 +122,12 @@ function MarginDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
     queryKey: ["drill-margin", effectiveCompany?.id, dateFrom.toISOString(), dateTo.toISOString()],
     queryFn: async ({ signal }) => {
       // Le commesse come nel dettaglio del venduto; gli stessi numeri della scheda commessa.
-      const { data: orders, error, count } = await supabase.from("orders")
+      const manutenzioni = await haManutenzioniNelleCommesse(effectiveCompany!.id);
+      const { data: orders, error, count } = await senzaManutenzioni(supabase.from("orders")
         .select("id, order_code, description", { count: "exact" })
         .eq("company_id", effectiveCompany!.id)
-        .or("workflow_kind.neq.generale") // le commesse generali sono contenitori, non lavori
+        .neq("order_type", "interna")
+        .or("workflow_kind.neq.generale"), manutenzioni) // le commesse generali sono contenitori, non lavori
         .is("deleted_at", null)
         .gte("created_at", dateFrom.toISOString())
         .lte("created_at", dateTo.toISOString())
@@ -174,7 +179,7 @@ function MarginDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
             <div className="flex gap-4 text-xs text-muted-foreground">
               <span>{t("Ricavo: {revenue}", { revenue: fmtCur(revenue) })}</span>
               <span>{t("Costo: {cost}", { cost: fmtCur(cost) })}</span>
-              {!senzaCosti && <span>{t("Margine: {margin}", { margin: fmtCur(margin) })}</span>}
+              {!senzaCosti && <span>{t("Contratto − costi: {margin}", { margin: fmtCur(margin) })}</span>}
             </div>
           </div>
         );
@@ -195,6 +200,7 @@ function LateOrdersDrill() {
       const { data, error, count } = await supabase.from("orders")
         .select("id, order_code, description, expected_date, customer:profiles!orders_customer_id_fkey(first_name, last_name)", { count: "exact" })
         .eq("company_id", effectiveCompany!.id)
+        .neq("order_type", "interna")
         .or("workflow_kind.neq.generale") // le commesse generali sono contenitori, non lavori
         .lt("expected_date", todayStr)
         .is("work_end_date", null)

@@ -545,7 +545,7 @@ function SchedaAppuntamento({
       `ID appuntamento: ${appointmentId}`,
     ].filter(Boolean).join("\n");
 
-    const { error } = await supabase.from("tasks").insert({
+    const followUp = {
       company_id: companyId,
       title: followUpTitle.trim() || `Follow-up: ${title.trim()}`,
       notes,
@@ -557,8 +557,14 @@ function SchedaAppuntamento({
       opportunity_id: selectedOpportunity?.id || null,
       created_by: user.id,
       category: "commerciale",
-    });
-    if (error) throw error;
+    };
+    const linked = { ...followUp, linked_documents: [{kind:"appointments",id:appointmentId}] };
+    const { error } = await supabase.from("tasks").insert(linked);
+    // Versione precedente del database o appuntamento non accessibile dopo la riassegnazione.
+    if (error && ["PGRST204","42703","42501"].includes(error.code)) {
+      const fallback = await supabase.from("tasks").insert(followUp);
+      if (fallback.error) throw fallback.error;
+    } else if (error) throw error;
 
     await Promise.allSettled([
       queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all }),

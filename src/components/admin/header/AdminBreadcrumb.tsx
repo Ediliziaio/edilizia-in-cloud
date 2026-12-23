@@ -71,7 +71,6 @@ const ROUTE_MAP: Record<string, string> = {
   "/admin/marketing/automazioni": "Automazioni",
   "/admin/marketing/automazioni/nuova": "Nuova automazione",
   "/admin/marketing/agenti-ai": "Agenti AI",
-  "/admin/marketing/lead-forms": "Moduli lead Meta",
   "/admin/marketing/form-builder": "Form Builder",
   "/admin/marketing/reportistica": "Report",
   "/admin/marketing/sales-os": "Sales OS",

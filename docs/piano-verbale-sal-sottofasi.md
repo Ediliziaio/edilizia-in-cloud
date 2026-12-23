@@ -72,6 +72,26 @@ Difetti visti su una commessa vera con computo a misura, da sistemare insieme:
   in `sal_certificati` letta da `certificatoProposto`. Per ora l'arrotondamento si scrive a mano.
   Non fatto neanche l'avviso «eseguito non ancora certificato».
 - Resta D (le sottofasi seguono il verbale emesso).
+- **22/12/2026, la scheda «SAL al cliente» rivista** (`SalTab.tsx`, `SalScheda.tsx`):
+  - **Una bozza alla volta.** Il database ne ammette una sola per commessa: finché c'è, il pulsante è
+    «Continua la bozza n. X» e non apre un secondo verbale.
+  - **Bozza riaperta** (`campiDelCertificatoSalvato`): un valore del certificato uguale al calcolo torna
+    vuoto e segue i lavori; se è diverso è stato scritto a mano e resta, zero compreso. Vale per recupero
+    dell'acconto, altre detrazioni, quota di variante e arrotondamento.
+  - **Numeri all'italiana** (`campoSal`, `campoQuantita`): «8.000,00» è ottomila e «1.020» m² sono mille
+    e venti. Un testo che non si legge ferma il riepilogo, col nome della voce.
+  - **Oltre il contratto** (`oltreContratto.ts`): i metri dichiarati in più non entrano nel SAL (il tetto
+    resta contratto più varianti approvate), ma il verbale li mostra col loro valore e porta alle varianti.
+  - **Certificato approvato o firmato:** non si modifica (lo vieta `sal_certificati_controlla`); la voce
+    «Modifica certificato» resta nel menu, spenta, col motivo.
+  - **Rate non lette** (`statoRate`, da `OrderDetail`): se la lettura delle rate fallisce non è «nessuna
+    rata». Prima l'acconto da recuperare diventava zero e il SAL lo fatturava una seconda volta. Ora SAL e
+    fattura restano fermi, con l'avviso e «Riprova»; mentre le rate arrivano si aspetta, senza avvisi.
+    Stessa regola in «Fatture e incassi» (niente totali e niente «Come si paga questa commessa?»: scegliere
+    un piano cancellava le rate vere) e in «Modifica commessa»: il modulo si apre solo quando ha letto tutto
+    ciò che il salvataggio riscrive per intero (rate, righe bonus, materiali, venditore).
+  - **SAL non letti nella finestra «Crea fattura»**: anche lì non è «nessun SAL». La rata di un verbale si
+    sarebbe fatturata a importo, senza le righe e le trattenute del verbale: la finestra si ferma e lo dice.
 
 ## Lotti
 

@@ -321,7 +321,7 @@ export default function SupplierRfqsList() {
     <article
       className={cn(
         "rounded-lg border border-slate-200 bg-white p-2 shadow-sm",
-        overdue(r) && "border-orange-300",
+        overdue(r) && "border-amber-300",
       )}
     >
       <PipelineCardHeading>
@@ -357,7 +357,7 @@ export default function SupplierRfqsList() {
       <p
         className={cn(
           "flex items-center gap-1 text-xs",
-          overdue(r) ? "text-orange-700" : "text-muted-foreground",
+          overdue(r) ? "text-amber-700" : "text-muted-foreground",
         )}
       >
         <CalendarClock className="h-3.5 w-3.5" />
@@ -696,7 +696,7 @@ export default function SupplierRfqsList() {
                   <td
                     className={cn(
                       "p-3 whitespace-nowrap",
-                      overdue(r) && "text-orange-700",
+                      overdue(r) && "text-amber-700",
                     )}
                   >
                     {dataIt(r.scadenza_offerte)}

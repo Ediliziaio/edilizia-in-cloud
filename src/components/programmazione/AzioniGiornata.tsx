@@ -136,7 +136,7 @@ export function AzioniGiornata(p: {
         )}
         {p.modifica && (
           <Button
-            className="hidden h-9 gap-2 bg-orange-700 hover:bg-orange-800 sm:flex"
+            className="hidden h-9 gap-2 sm:flex"
             onClick={p.pubblica}
           >
             <Send size={16} />
@@ -217,7 +217,7 @@ export function AzioniGiornata(p: {
                   className={
                     "flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium " +
                     (titolo === "Pubblica"
-                      ? "bg-orange-700 text-white"
+                      ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 font-semibold"
                       : attivo
                         ? "bg-blue-50 text-blue-800"
                         : "text-slate-700")

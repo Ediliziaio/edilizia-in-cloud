@@ -28,7 +28,12 @@ export function useIvaCommessa(orderId: string, abilitato = true) {
   });
 }
 
-export function IvaCommessa({ orderId, compatta = false, aperta = false }: { orderId: string; compatta?: boolean; aperta?: boolean }) {
+export function IvaCommessa({ orderId, compatta: richiudibile = false, aperta = false, soloDettaglio = false }: {
+  orderId: string; compatta?: boolean; aperta?: boolean;
+  /** Solo le righe del calcolo, senza cornice né saldi: chi lo monta li mostra già. */
+  soloDettaglio?: boolean;
+}) {
+  const compatta = richiudibile || soloDettaglio;
   const t = useT();
   const q = useIvaCommessa(orderId);
   const d = q.data;
@@ -37,6 +42,7 @@ export function IvaCommessa({ orderId, compatta = false, aperta = false }: { ord
     const stato = <p role={q.isLoading ? "status" : "alert"} className="text-sm text-muted-foreground">
       {messaggio}{q.isError && <>. <button type="button" className="underline" onClick={() => void q.refetch()}>{t("Riprova")}</button></>}
     </p>;
+    if (soloDettaglio) return stato;
     return compatta ? (
       <SezioneRichiudibile titolo={t("IVA della commessa")} icona={<Landmark className="h-4 w-4" />} riepilogo={messaggio} aperta={aperta}>
         {stato}
@@ -95,6 +101,7 @@ export function IvaCommessa({ orderId, compatta = false, aperta = false }: { ord
       </CardContent>
     </Card>
   );
+  if (soloDettaglio) return contenuto;
   return compatta ? (
     <SezioneRichiudibile titolo={t("IVA della commessa")} icona={<Landmark className="h-4 w-4" />} aperta={aperta}
       riepilogo={<>

@@ -31,7 +31,7 @@ function RingCountdown({ deadline }: { deadline: number }) {
     <div className="space-y-1.5">
       <progress
         aria-label={t("Tempo prima del ritorno all’AI")}
-        className="h-2 w-full accent-sky-700"
+        className="h-2 w-full accent-orange-700"
         max={FISH_DEMO_HANDOFF_MS / 1000}
         value={remaining}
       />
@@ -58,7 +58,7 @@ export function FishHandoffSimulation({
     }[state.phase];
   return (
     <section
-      className="space-y-2 rounded-lg border border-sky-200 bg-sky-50/60 p-2.5 dark:border-sky-900 dark:bg-sky-950/30"
+      className="space-y-2 rounded-lg border border-slate-200 bg-slate-100/60 p-2.5 dark:border-slate-700 dark:bg-slate-900/30"
       aria-label={t("Banco prova del passaggio")}
     >
       <h3 className="text-sm font-semibold">
@@ -75,7 +75,7 @@ export function FishHandoffSimulation({
               !operator.available
                 ? "bg-muted text-muted-foreground"
                 : operator.name === state?.operator
-                  ? "border-sky-400 bg-sky-100 font-medium text-sky-900 dark:bg-sky-900 dark:text-sky-100"
+                  ? "border-orange-400 bg-orange-100 font-medium text-orange-900 dark:bg-orange-900 dark:text-orange-100"
                   : "bg-background"
             }`}
           >

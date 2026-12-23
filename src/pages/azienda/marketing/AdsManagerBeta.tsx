@@ -1995,7 +1995,7 @@ export default function AdsManagerBeta() {
           className="mt-5 max-sm:mt-3"
         >
           <div className="overflow-x-auto pb-2 max-sm:hidden">
-            <TabsList className="h-auto min-w-max justify-start gap-1 rounded-xl bg-white p-0.5 shadow-sm">
+            <TabsList className="h-auto min-w-max justify-start gap-1">
               {TABS.map((tab) => {
                 const Icon = tab.icon;
                 return (
@@ -5927,7 +5927,7 @@ function CreativeStudioTab({ companyId }: { companyId?: string }) {
                     onClick={() => setMediaKindFilter(k)}
                     className={cn(
                       "rounded-md px-2 py-1 text-[11px] font-medium transition",
-                      mediaKindFilter === k ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100"
+                      mediaKindFilter === k ? "bg-orange-50 text-orange-700 ring-1 ring-orange-200" : "text-slate-500 hover:bg-slate-100"
                     )}>
                     {k === "all" ? t("Tutti") : k === "image" ? t("🖼️ Img") : t("🎬 Video")}
                   </button>
@@ -5939,7 +5939,7 @@ function CreativeStudioTab({ companyId }: { companyId?: string }) {
                     onClick={() => setMediaFormatFilter(f)}
                     className={cn(
                       "rounded-md px-2 py-1 text-[11px] font-medium transition",
-                      mediaFormatFilter === f ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100"
+                      mediaFormatFilter === f ? "bg-orange-50 text-orange-700 ring-1 ring-orange-200" : "text-slate-500 hover:bg-slate-100"
                     )}>
                     {f === "all" ? t("Tutti") : f}
                   </button>
@@ -6534,7 +6534,7 @@ function CampaignDetailEditor({
       {dirty && (
         <div className="sticky top-4 z-20 flex flex-col gap-3 rounded-2xl border-2 border-orange-300 bg-orange-50 p-3 shadow-md sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 text-sm">
-            <AlertTriangle className="h-4 w-4 text-orange-600" />
+            <AlertTriangle className="h-4 w-4 text-amber-600" />
             <span className="font-semibold text-orange-900">{t("Modifiche non salvate")}</span>
             <span className="text-orange-700">{t("— ricordati di salvare prima di uscire.")}</span>
           </div>

@@ -32,6 +32,7 @@ export interface AziendaPerAnteprima {
   id?: string | null;
   nome: string;
   colore?: string | null;
+  coloreSecondario?: string | null;
   partitaIva?: string | null;
   email?: string | null;
   telefono?: string | null;
@@ -40,25 +41,26 @@ export interface AziendaPerAnteprima {
 
 /** L'azienda che si sta guardando, nei campi che servono all'anteprima. Un posto solo per tutte le pagine. */
 export function aziendaPerAnteprima(c: {
-  id?: string | null; business_name?: string | null; name?: string | null; brand_primary_color?: string | null; vat_number?: string | null;
+  id?: string | null; business_name?: string | null; name?: string | null; brand_primary_color?: string | null; brand_secondary_color?: string | null; vat_number?: string | null;
   email?: string | null; phone?: string | null; legal_address?: string | null;
 } | null | undefined): AziendaPerAnteprima {
   return {
     id: c?.id ?? null, nome: c?.business_name || c?.name || "La tua azienda",
-    colore: c?.brand_primary_color ?? null, partitaIva: c?.vat_number ?? null,
+    colore: c?.brand_primary_color ?? null, coloreSecondario: c?.brand_secondary_color ?? null, partitaIva: c?.vat_number ?? null,
     email: c?.email ?? null, telefono: c?.phone ?? null, indirizzo: c?.legal_address ?? null,
   };
 }
 
 /** I dati del documento: un preventivo d'esempio che stampa solo le condizioni di questo modello. */
-export function datiAnteprimaCondizioni(modello: ModelloArchivio, azienda: AziendaPerAnteprima) {
+/** `valori`: i campi già compilati su un preventivo vero. Senza, al loro posto resta la riga da riempire. */
+export function datiAnteprimaCondizioni(modello: ModelloArchivio, azienda: AziendaPerAnteprima, valori?: unknown) {
   const dati = costruisciDatiEdile({
     modulo: { chiave: "generico", etichetta: "Preventivo", titoloCopertina: "Preventivo", sottotitoloCopertina: null, titoloComputo: "Lavorazioni" },
     progetto: {
       code: DATI_DI_ESEMPIO.numero, tipo_intervento: "Lavori", cliente_nome: DATI_DI_ESEMPIO.cliente, cliente_cognome: null,
       cantiere_indirizzo: DATI_DI_ESEMPIO.cantiere, cantiere_citta: null, cantiere_cap: null, cantiere_provincia: null,
       immobile_tipo: null, immobile_superficie_mq: null, immobile_anno: null, immobile_piani: null,
-      created_at: new Date().toISOString(), mostra_finanziamento: false,
+      created_at: new Date().toISOString(), mostra_finanziamento: false, contratto_valori: valori,
     },
     template: {
       condizioni_legali_attivo: true,
@@ -70,7 +72,7 @@ export function datiAnteprimaCondizioni(modello: ModelloArchivio, azienda: Azien
     azienda: {
       name: azienda.nome, ragione_sociale: azienda.nome, partita_iva: azienda.partitaIva ?? null,
       email: azienda.email ?? null, telefono: azienda.telefono ?? null, indirizzo: azienda.indirizzo ?? null,
-      colore_marca: azienda.colore ?? null,
+      colore_marca: azienda.colore ?? null, colore_secondario: azienda.coloreSecondario ?? null,
     },
     capitoli: [],
     totali: {
@@ -94,8 +96,8 @@ function datiSocietariDi(id: string): Promise<DatiSocietari | null> {
 }
 
 /** Il foglio dell'anteprima: le clausole del modello e i dati societari, nient'altro. */
-export function foglioAnteprima(modello: ModelloArchivio, azienda: AziendaPerAnteprima, societari: DatiSocietari | null) {
-  const dati = datiAnteprimaCondizioni(modello, azienda);
+export function foglioAnteprima(modello: ModelloArchivio, azienda: AziendaPerAnteprima, societari: DatiSocietari | null, valori?: unknown) {
+  const dati = datiAnteprimaCondizioni(modello, azienda, valori);
   const riserva = datiSocietariDa({ business_name: azienda.nome, legal_address: azienda.indirizzo, vat_number: azienda.partitaIva }, null);
   return (
     <FoglioCondizioniPDF titolo={dati.titoloDocumento ?? modello.nome} autore={azienda.nome}
@@ -104,8 +106,8 @@ export function foglioAnteprima(modello: ModelloArchivio, azienda: AziendaPerAnt
 }
 
 /** Il PDF, pronto per il pannello dell'anteprima. */
-export async function anteprimaCondizioniUrl(modello: ModelloArchivio, azienda: AziendaPerAnteprima): Promise<string> {
+export async function anteprimaCondizioniUrl(modello: ModelloArchivio, azienda: AziendaPerAnteprima, valori?: unknown): Promise<string> {
   const societari = azienda.id ? await datiSocietariDi(azienda.id) : null;
-  const blob = await pdf(foglioAnteprima(modello, azienda, societari)).toBlob();
+  const blob = await pdf(foglioAnteprima(modello, azienda, societari, valori)).toBlob();
   return createPdfPreviewUrl(blob);
 }

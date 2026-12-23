@@ -46,7 +46,7 @@ export function CampaignRecipientsDialog({ companyId, campaign, onClose }: Props
     onError: (error: Error) => { if (mounted.current) toast.error(error.message); },
   });
   return <Dialog open onOpenChange={open => { if (!open && !save.isPending) onClose(); }}>
-    <DialogContent className="sm:max-w-2xl max-h-[90dvh] overflow-y-auto">
+    <DialogContent className="eic-tinta sm:max-w-2xl max-h-[90dvh] overflow-y-auto">
       <DialogHeader><DialogTitle>{t("Destinatari — {nome}", { nome: String(campaign.nome ?? "") })}</DialogTitle></DialogHeader>
       <p className="text-sm text-muted-foreground">{t("Seleziona contatti CRM con consenso marketing registrato. Numeri duplicati ed esclusioni sono ricontrollati al salvataggio. Questa lista prepara la bozza, non una coda di chiamate.")}</p>
       <Input aria-label={t("Cerca destinatari CRM")} placeholder={t("Cerca nome, cognome o telefono…")} value={search} onChange={e => setSearch(e.target.value)} disabled={save.isPending} />

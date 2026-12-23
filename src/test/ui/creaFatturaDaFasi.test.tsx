@@ -12,6 +12,7 @@ type Righe = Array<Record<string, unknown>>;
 const mocks = vi.hoisted(() => ({
   pianoIncerto: false, pianoErrore: false,
   tabelle: {} as Record<string, unknown[]>,
+  guaste: [] as string[],
   crea: vi.fn(),
   rpc: vi.fn(),
   collega: vi.fn(),
@@ -25,7 +26,7 @@ vi.mock("@/integrations/supabase/client", () => {
     for (const m of ["select", "eq", "order", "limit", "in", "or", "is"]) q[m] = () => q;
     q.or = (...args: unknown[]) => { if (tabella === "anagrafiche_native") mocks.ricercaPerNome(...args); return q; };
     q.maybeSingle = async () => ({ data: null as unknown, error: tabella === "anagrafiche_native" ? mocks.anagraficaError : null });
-    q.then = (ok: (v: unknown) => unknown) => ok({ data: mocks.tabelle[tabella] ?? [], error: null });
+    q.then = (ok: (v: unknown) => unknown) => ok(mocks.guaste.includes(tabella) ? { data: null, error: { message: "guasto di prova" } } : { data: mocks.tabelle[tabella] ?? [], error: null });
     return q;
   };
   return { supabase: { from: costruttore, rpc: (...args: unknown[]) => mocks.rpc(...args) } };
@@ -37,10 +38,10 @@ vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ 
 vi.mock("@/hooks/useBonusFiscaliFlags", () => ({ useBonusFiscaliFlags: () => ({ bonusMultipli: false }) }));
 vi.mock("@/components/fatturazione/PreviewFattura", () => ({ PreviewFattura: (): null => null }));
 
-const apri = (installments: Installment[] = [], customerId: string | null = null, client = new QueryClient({ defaultOptions: { queries: { retry: false } } }), onApriBozza?: (id: string) => void, vatSplit?:QuoteIvaMista, totalAmount=30000) => render(
+const apri = (installments: Installment[] = [], customerId: string | null = null, client = new QueryClient({ defaultOptions: { queries: { retry: false } } }), onApriBozza?: (id: string) => void, vatSplit?:QuoteIvaMista, totalAmount=30000, rataIniziale?: string) => render(
   <QueryClientProvider client={client}>
     <MemoryRouter>
-      <CreaFatturaDialog open onOpenChange={vi.fn()} orderId="o1" orderCode="ORD-1" orderDescription="Lavori" totalAmount={totalAmount} vatRate={vatSplit ? 13.6 : 10} vatSplit={vatSplit} customerId={customerId} customerName="Mario" installments={installments} onApriBozza={onApriBozza} />
+      <CreaFatturaDialog open onOpenChange={vi.fn()} orderId="o1" orderCode="ORD-1" orderDescription="Lavori" totalAmount={totalAmount} vatRate={vatSplit ? 13.6 : 10} vatSplit={vatSplit} customerId={customerId} customerName="Mario" installments={installments} onApriBozza={onApriBozza} rataIniziale={rataIniziale} />
     </MemoryRouter>
   </QueryClientProvider>,
 );
@@ -51,7 +52,7 @@ const apriFasi = async () => { fireEvent.click(await screen.findByRole("button",
 const creaFattura = async () => { await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Crea fattura ·/ })); }); };
 
 beforeEach(() => {
-  mocks.pianoIncerto=false; mocks.pianoErrore=false;
+  mocks.pianoIncerto=false; mocks.pianoErrore=false; mocks.guaste=[];
   mocks.rpc.mockImplementation(async (nome: string) => nome === 'fattura_quote_per_commessa'
     ? { data: (mocks.tabelle.documenti_fiscali ?? []).map((d: any) => ({ fattura_id:d.id, stato:'intera', importo:null as null })), error:null }
     : {error:null});
@@ -284,6 +285,40 @@ it("il doppio clic attende anche il collegamento alla commessa e crea una sola b
 });
 
 
+describe("Crea fattura dalla riga di una rata", () => {
+  const rate = [
+    { id: "r1", position: 0, type: "deposit", label: "Acconto", amount: 9900, is_paid: false },
+    { id: "r2", position: 1, type: "balance", label: "Saldo lavori", amount: 3300, is_paid: false },
+  ] as unknown as Installment[];
+
+  it("parte dalla rata cliccata, non dalla prima e non dalle fasi maturate", async () => {
+    apri(rate, null, undefined, undefined, undefined, undefined, "r2");
+    expect(await screen.findByRole("button", { name: "Un importo", pressed: true })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Crea fattura ·/ })).toHaveTextContent("3.300,00"));
+    await creaFattura();
+    expect(righeCreate()).toEqual([expect.objectContaining({ id: "importo-rata", prezzo_unitario: 3000, descrizione: "Saldo lavori — commessa n. ORD-1\nLavori" })]);
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("collega_rata_fattura", { p_rata_id: "r2", p_documento_id: "nuova-fattura" }));
+  });
+
+  // 23/12/2026: chi fattura ma non vede gli importi riceve le rate senza cifra. «0,00 €» era un numero inventato.
+  it("una rata di cui non si può leggere l'importo mostra il nome, mai «0,00 €»", async () => {
+    apri(rate.map((r) => ({ ...r, amount: null as number | null })) as unknown as Installment[], null, undefined, undefined, undefined, 0);
+    expect(await screen.findByRole("button", { name: "Acconto", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Saldo lavori", pressed: false })).toBeInTheDocument();
+    expect(screen.queryByText(/rata prevista|^Contratto/)).toBeNull();
+  });
+
+  it("se la rata è quella di un SAL si parte dal suo SAL, anche se ce n'è uno più vecchio", async () => {
+    mocks.tabelle.sal_records = [
+      { id: "s2", numero_sal: 2, stato: "approvato", importo_totale: 12000, installment_id: "r2", sal_voci: [{ descrizione: "Opere", importo_sal: 12000 }] },
+      { id: "s1", numero_sal: 1, stato: "approvato", importo_totale: 9000, installment_id: "r1", sal_voci: [{ descrizione: "Opere", importo_sal: 9000 }] },
+    ];
+    apri(rate, null, undefined, undefined, undefined, undefined, "r2");
+    expect(await screen.findByRole("button", { name: "SAL", pressed: true })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByLabelText("Descrizione della riga").map((d) => (d as HTMLTextAreaElement).value).join(" ")).toContain("SAL n. 2"));
+  });
+});
+
 it("SAL successivo: fattura soltanto la quota nuova e la collega alla commessa e alla rata esistenti", async () => {
   mocks.tabelle.sal_records = [
     {id:"s1",numero_sal:1,stato:"approvato",importo_totale:400,installment_id:"r1",sal_voci:[{descrizione:"Opere",importo_sal:400}]},
@@ -406,4 +441,25 @@ it.each(['incerto','errore'])('non crea fatture quando il piano rate è %s',asyn
  expect(await screen.findByRole('alert')).toHaveTextContent('Il piano rate è da verificare');
  expect(screen.getByRole('button',{name:/Crea fattura ·/})).toBeDisabled();
  expect(mocks.crea).not.toHaveBeenCalled();
+});
+
+// Le rate sulla commessa non si sono lette (22/12/2026): la fattura nasceva senza la sua rata, sugli importi vecchi dell'ordine.
+it('coi SAL non letti la rata di un verbale non si fattura a importo: la finestra si ferma e lo dice',async()=>{
+ mocks.guaste=['sal_records'];
+ apri([{id:'r1',position:0,label:'SAL 1',type:'deposit',amount:11000,is_paid:false}]);
+ expect(await screen.findByText('Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.')).toBeInTheDocument();
+ const crea=screen.getByRole('button',{name:/Crea fattura ·/});
+ expect(crea).toBeDisabled();
+ fireEvent.click(crea);
+ expect(mocks.crea).not.toHaveBeenCalled();
+});
+it.each([['errore',true],['in_caricamento',false]] as const)('con le rate «%s» la fattura non si crea',async(statoRate,avvisa)=>{
+ render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter>
+  <CreaFatturaDialog open onOpenChange={vi.fn()} orderId="o1" orderCode="ORD-1" orderDescription="Lavori" totalAmount={30000} vatRate={10} customerId={null} customerName="Rossi" installments={[]} statoRate={statoRate} />
+ </MemoryRouter></QueryClientProvider>);
+ // Il resto è arrivato: se il comando è spento, è per le rate.
+ await screen.findByRole('button',{name:'Fasi',pressed:true});
+ expect(screen.getByRole('button',{name:/Crea fattura ·/})).toBeDisabled();
+ if(avvisa) expect(await screen.findByRole('alert')).toHaveTextContent('Il piano rate è da verificare');
+ else expect(screen.queryByRole('alert')).toBeNull();
 });

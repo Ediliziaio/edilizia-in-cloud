@@ -4,7 +4,6 @@
  */
 import { useMemo, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Button } from "@/components/ui/button";
 import {
   useCashFlowManuali,
   useUpsertCashFlowManuale,
@@ -22,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button } from "@/components/controllo-gestione/ui/stile";
 
 const MESI_LABELS = [
   "Gen", "Feb", "Mar", "Apr", "Mag", "Giu",
@@ -129,7 +129,7 @@ export function CashFlowManualiEditor({
 
         {/* Form di inserimento rapido */}
         <div className="mt-4 space-y-3 rounded-xl border bg-muted/20 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-medium text-muted-foreground">
             {t("Aggiungi voce")}
           </p>
           <div className="grid grid-cols-2 gap-2">
@@ -216,7 +216,7 @@ export function CashFlowManualiEditor({
         {/* Tabella esistenti */}
         <div className="mt-6">
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               {t("Voci esistenti ({n})", { n: q.data?.length ?? 0 })}
             </p>
             <p className="text-xs text-muted-foreground">

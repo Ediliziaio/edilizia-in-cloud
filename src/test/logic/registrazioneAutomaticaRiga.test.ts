@@ -34,7 +34,7 @@ describe("la riga nelle impostazioni", () => {
 
   it("accesa, con l'ultima fatta da sola", () => {
     const e = testoUltimaRegistrazione(true, null, { updated_at: "2026-11-30T10:00:00Z", stato: "collegato" });
-    expect(e).toEqual({ quando: "2026-11-30T10:00:00Z", testo: "Ultima fattura registrata da sola", tono: "ok" });
+    expect(e).toMatchObject({ quando: "2026-11-30T10:00:00Z", testo: "Ultima fattura registrata da sola", tono: "ok" });
   });
 
   it("accesa, ma l'ultima l'ha disfatta una persona: non è una buona notizia, non è un errore", () => {

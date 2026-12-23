@@ -16,7 +16,7 @@ import {
 } from "@/types/automationBuilder";
 import { ConditionValueInput } from "./ConditionValueInput";
 import { filterConditionError, filterErrors } from "../../../../supabase/functions/_shared/automationFilters";
-import { CUSTOM_TRIGGER_OBJECTS,customFilterType } from "../../../../supabase/functions/_shared/automationFieldContract";
+import { AUTOMATION_CUSTOM_OBJECTS,CUSTOM_TRIGGER_OBJECTS,customFilterType } from "../../../../supabase/functions/_shared/automationFieldContract";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -39,7 +39,9 @@ function mapCustomFieldType(fieldType: string): TriggerFieldDef["type"] {
 export function TriggerConditionBuilder({ triggerCategory, filters, onChange, errors, companyId }: Props) {
   const t = useT();
   const baseFields = getFieldsForCategory(triggerCategory);
-  const {data:definitions=[],isError:customError}=useAutomationFieldDefinitions(companyId,CUSTOM_TRIGGER_OBJECTS[triggerCategory]);
+  // Solo gli oggetti che il motore sa leggere: gli altri farebbero fallire il flusso.
+  const oggetto=CUSTOM_TRIGGER_OBJECTS[triggerCategory];
+  const {data:definitions=[],isError:customError}=useAutomationFieldDefinitions(companyId,oggetto&&AUTOMATION_CUSTOM_OBJECTS.has(oggetto)?oggetto:null);
   const customFields:TriggerFieldDef[]=definitions.map(f=>({key:`custom_field.${f.id}`,label:f.name,type:mapCustomFieldType(f.field_type),group:"Campi personalizzati",options:f.options?.map(v=>({value:v,label:v}))}));
 
   const fields = [...baseFields, ...customFields];
@@ -168,13 +170,13 @@ function LogicToggle({ value, onChange }: { value: "AND" | "OR"; onChange: (v: "
   return (
     <div className="inline-flex rounded-md border border-border overflow-hidden text-[10px]">
       <button
-        className={cn("px-2 py-0.5 transition-colors", value === "AND" ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}
+        className={cn("px-2 py-0.5 transition-colors", value === "AND" ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background hover:bg-muted")}
         onClick={() => onChange("AND")}
       >
         {t("Tutte (E)")}
       </button>
       <button
-        className={cn("px-2 py-0.5 transition-colors", value === "OR" ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}
+        className={cn("px-2 py-0.5 transition-colors", value === "OR" ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background hover:bg-muted")}
         onClick={() => onChange("OR")}
       >
         {t("Almeno una (O)")}

@@ -8,15 +8,17 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentGenerale as DialogContent } from "@/components/orders/generali/design/DialogGenerale";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AffittoUnita } from "@/components/orders/generali/unita/AffittoUnita";
 import { CambioStato } from "@/components/orders/generali/unita/CambioStato";
 import { DatiUnita } from "@/components/orders/generali/unita/DatiUnita";
 import { MargineUnita } from "@/components/orders/generali/unita/MargineUnita";
 import { PagamentiUnita } from "@/components/orders/generali/unita/PagamentiUnita";
 import { VariantiUnita } from "@/components/orders/generali/varianti/VariantiUnita";
-import { STILE_STATO, dataBreve, euroPreciso as euro } from "@/components/orders/generali/unita/aspetto";
+import { dataBreve, euroPreciso as euro, stileUnita } from "@/components/orders/generali/unita/aspetto";
 import { MaterialeUnita } from "@/components/orders/generali/vendita/MaterialeUnita";
 import { SchedaVendita } from "@/components/orders/generali/vendita/SchedaVendita";
-import { NOMI_STATO, etichettaPiano, prezzoConVarianti, type ElencoUnita, type UnitaGenerale } from "@/lib/orders/generali/unita";
+import { nomeStatoUnita } from "@/lib/orders/generali/affitti";
+import { etichettaPiano, prezzoConVarianti, type ElencoUnita, type UnitaGenerale } from "@/lib/orders/generali/unita";
 import { formattaNumero, pagamentiUnita, type ContiUnita } from "@/lib/orders/generali/unitaConti";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -70,7 +72,7 @@ function Contenuto({ stima, provvisoria, generaleId, operazione, u, elenco, cont
   const permessi = elenco.permessi;
   const garanzia = elenco.modello === "sviluppo" && (u.stato === "prenotata" || u.stato === "compromesso")
     && u.movimenti.some(m => m.tipo !== "saldo");
-  const divisibile = gestisci && !u.divisaIl && u.stato === "libera" && u.movimenti.length === 0;
+  const divisibile = gestisci && !u.divisaIl && u.stato === "libera" && !u.affitto && u.movimenti.length === 0;
   const conMargine = permessi.margini && (conti.perUnita.get(u.orderId)?.margine ?? null) !== null;
   const vendita = <>
     {garanzia && <p className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
@@ -83,6 +85,7 @@ function Contenuto({ stima, provvisoria, generaleId, operazione, u, elenco, cont
         <div className="space-y-4 p-4">
           <CambioStato generaleId={generaleId} unita={u} permessi={permessi} telefono={telefono} />
           <DettagliVendita u={u} vedeImporti={permessi.importi} />
+          <AffittoUnita generaleId={generaleId} u={u} modifica={gestisci && permessi.importi && !!elenco.affitti} />
         </div>
       </section>
       {!u.divisaIl && <MaterialeUnita generaleId={generaleId} modello={elenco.modello}
@@ -108,9 +111,9 @@ function Contenuto({ stima, provvisoria, generaleId, operazione, u, elenco, cont
     <Tabs value={schedaAttiva} onValueChange={cambiaScheda}
         className="flex min-h-0 flex-1 flex-col">
         <div className="unita-dettaglio-nav shrink-0 border-y bg-muted/25 px-4 sm:px-6">
-          <TabsList aria-label={t("Schede dell’unità")} className="h-auto bg-transparent px-0 py-2">
+          <TabsList aria-label={t("Schede dell’unità")} className="my-2 h-auto">
             {schede.map(({ id, nome, icona: Icona }) => <TabsTrigger key={id} value={id}
-              className="gap-1.5 rounded-md px-3 text-sm data-[state=active]:bg-blue-100 data-[state=active]:text-blue-950 data-[state=active]:shadow-none motion-reduce:transition-none dark:data-[state=active]:bg-blue-950 dark:data-[state=active]:text-blue-100">
+              className="gap-1.5 rounded-md px-3 text-sm motion-reduce:transition-none">
               <Icona className="size-4" aria-hidden="true" /> {t(nome)}
             </TabsTrigger>)}
           </TabsList>
@@ -159,9 +162,9 @@ function IntestazioneUnita({ u, vedeImporti }: { u: UnitaGenerale; vedeImporti: 
             {u.sigla}{u.tipologia && <span className="ml-2 text-sm font-normal text-muted-foreground">{u.tipologia}</span>}
           </DialogTitle>
           <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
-            u.divisaIl ? "bg-muted text-muted-foreground" : STILE_STATO[u.stato].casella)}>
-            {!u.divisaIl && <span className={cn("size-1.5 rounded-full", STILE_STATO[u.stato].punto)} aria-hidden="true" />}
-            {u.divisaIl ? t("Divisa") : t(NOMI_STATO[u.stato].una)}
+            u.divisaIl ? "bg-muted text-muted-foreground" : stileUnita(u).casella)}>
+            {!u.divisaIl && <span className={cn("size-1.5 rounded-full", stileUnita(u).punto)} aria-hidden="true" />}
+            {u.divisaIl ? t("Divisa") : t(nomeStatoUnita(u))}
           </span>
         </div>
         <DialogDescription className={cn("mt-1", !posizione && "sr-only")}>{posizione || t("Unità {nome}", { nome: String(u.sigla ?? "") })}</DialogDescription>

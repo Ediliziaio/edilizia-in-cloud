@@ -9,6 +9,7 @@ import { enrichComputoRowsFromListino } from '@/lib/preventivi/wizardAiListino';
 import { QUOTE_LISTINO_SOURCES } from '../../../supabase/functions/_shared/quoteListinoSource';
 import type { WizardAiCommercialDraft } from '@/lib/preventivi/wizardAiCommercial';
 import type { QuoteItemPro } from '@/types/quoteItem';
+import { schedaLavoroAi } from '@/lib/preventivi/schedaLavoroAi';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export type NativeComputoAiContext = {
@@ -18,7 +19,7 @@ export type NativeComputoAiContext = {
 function NativeDraftPreview({ context, document, rows, error }: { context: NativeComputoAiContext; document: ChatDocument; rows: NativeComputoRow[]; error?: string }) {
   const t = useT();
   return <section className="rounded-2xl border bg-white p-4" aria-label={t("Anteprima modello {modulo}", { modulo: context.module })}><h2 className="font-semibold text-blue-950">{context.title}</h2><p className="mb-3 mt-1 text-xs text-slate-500">{t("PDF del modello già selezionato · anteprima della bozza, nessun salvataggio")}</p>
-    {error ? <p role="alert" className="text-sm text-orange-800">{error}</p> : <div className="h-[65dvh] min-h-[320px]"><PdfBlobLivePreviewPanel
+    {error ? <p role="alert" className="text-sm text-amber-800">{error}</p> : <div className="h-[65dvh] min-h-[320px]"><PdfBlobLivePreviewPanel
       renderBlobUrl={() => nativeComputoPreview(context.module, { progetto: context.project, computo: rows, template: context.template, media: context.media })}
       depsKey={JSON.stringify([context, rows])} debounceMs={1000} downloadFileName={`Bozza-${context.module}.pdf`} /></div>}
     <p className="mt-3 text-xs text-slate-500">{t("{n} proposte fuori dal documento. Cliente, IVA e condizioni restano quelli del wizard.", { n: document.lines.filter(row => !chatDraftLineSelected(row)).length })}</p>
@@ -59,6 +60,7 @@ export default function NativeComputoAiDialog({ context, rows, companyId, projec
   const reconcile = (draft: ChatDocument, chapters: Record<string, string> = {}) => reconcileComputoDraft(seed.base, seed.document, draft, { companyId, projectId }, chapters, { allowIncomplete: true });
   return <QuoteWizardAiDialog open={open} onOpenChange={onOpenChange} companyId={companyId} title={seed.context.title} document={seed.document} project={project}
     fingerprint={wizardDraftFingerprint([rows, context, companyId, projectId])} commercial={{ draft: commercial, defaultVat: project.tax!.defaultRate, module: context.module }} chapters
+    datiLavoro={schedaLavoroAi(seed.context.module, nativeProject)}
     preview={(draft, chapters) => { try { return <NativeDraftPreview context={seed.context} document={draft} rows={reconcile(draft, chapters).rows} />; } catch (e) { return <NativeDraftPreview context={seed.context} document={draft} rows={[]} error={(e as Error).message} />; } }}
     review={(draft, chapters) => reconcile(draft, chapters)} listinoSourceId={QUOTE_LISTINO_SOURCES[context.module].id}
     onApply={async (draft, chapters) => onApply(await enrichComputoRowsFromListino(context.module, reconcile(draft, chapters).rows))} />;

@@ -25,6 +25,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { protectedPhaseUrl } from "@/lib/orders/protectedPhaseRequests";
 
 const MIGRAZIONE = resolve(process.cwd(), "supabase/migrations/20281006130000_fasi_venduto_solo_con_importi.sql");
 const sql = readFileSync(MIGRAZIONE, "utf8");
@@ -110,13 +111,17 @@ describe("l'app scrive il venduto solo con gli stessi due permessi", () => {
     expect(conVenduto).toEqual([
       "src/components/orders/CreaFatturaDialog.tsx", // legge le fasi vendute per preparare le righe fattura
       "src/components/orders/OrderWorkPhases.tsx",
+      "src/components/orders/VendutoOltreContratto.tsx", // somma le fasi già lette; scrive solo la funzione con conferma e motivo
       "src/components/silvio-commessa/presentazione.ts", // solo dizionario etichette
       "src/hooks/useOrderWorkPhases.ts",
+      "src/lib/attivita/registro.ts", // solo dizionario etichette: il registro dice quale campo è cambiato, mai il valore
       "src/lib/orders/dossierEconomico.ts", // lettura del dossier, non aggiorna il venduto
       "src/lib/orders/economiaFasi.ts",
       "src/lib/orders/leggiFasiPerSal.ts", // le fasi per il verbale SAL: solo lettura (11/11/2026)
       "src/lib/orders/registroCommessa.ts", // solo dizionario etichette
       "src/lib/orders/salDaFasi.ts",
+      "src/lib/orders/verificheMargine.ts", // solo conti sulle fasi già lette, nessun accesso ai dati
+      "src/lib/rendiconti/avanzamentoDelGiorno.ts", // legge dalla vista che dà l'importo solo a chi ha «Venduto e importi»
     ]);
   });
 
@@ -134,14 +139,48 @@ describe("l'app scrive il venduto solo con gli stessi due permessi", () => {
     }
   });
 
+  it("i controlli del margine e l'avanzamento del giorno leggono il venduto e non lo scrivono", () => {
+    const senzaCommenti = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/^\s*\/\/.*$/gm, "");
+    const margine = senzaCommenti("src/lib/orders/verificheMargine.ts");
+    expect(margine).not.toMatch(/supabase|\.from\(|\.rpc\(|^import /m);
+
+    const avanzamento = senzaCommenti("src/lib/rendiconti/avanzamentoDelGiorno.ts");
+    const tutte = avanzamento.match(/importo_venduto/g) ?? [];
+    const letture = avanzamento.match(/\.select\("id, importo_venduto"\)|importo_venduto: number \| null|\bf\.importo_venduto\b/g) ?? [];
+    expect(letture).toHaveLength(tutte.length);
+    expect(tutte.length).toBeGreaterThan(0);
+    expect(avanzamento).not.toMatch(/from\("order_work_phases"\)\s*\.(?:insert|update|upsert|delete)\(/);
+    // La lettura passa dalla vista che nasconde l'importo a chi non ha il permesso.
+    expect(protectedPhaseUrl("https://x.test/rest/v1/order_work_phases?select=id%2Cimporto_venduto", "GET"))
+      .toContain("/rest/v1/order_work_phases_visibili?");
+  });
+
+  it("il registro delle attività conosce solo il nome del venduto, non lo legge", () => {
+    const registro = readFileSync(resolve(process.cwd(), "src/lib/attivita/registro.ts"), "utf8");
+    expect(registro.match(/importo_venduto/g)).toHaveLength(1);
+    expect(registro).toMatch(/^ {2}Importo: "[^"]*\bimporto_venduto\b[^"]*",$/m);
+    expect(registro).not.toMatch(/supabase|\.from\("|\.rpc\(/);
+  });
+
   it("la pagina delle lavorazioni salva il venduto solo con i due permessi", () => {
     const pagina = readFileSync(resolve(process.cwd(), "src/components/orders/OrderWorkPhases.tsx"), "utf8");
     const salvataggi = [...pagina.matchAll(/onSalvaVenduto=\{([^?]+)\?/g)].map((m) => m[1].trim());
     expect(salvataggi).toEqual(["canEditOrders && canViewOrderAmounts", "canEditOrders && canViewOrderAmounts"]);
-    // E ogni scrittura del venduto sta dentro uno di quei salvataggi.
-    const scritture = pagina.match(/importo_venduto: importo\b/g) ?? [];
-    const protette = pagina.match(/onSalvaVenduto=\{canEditOrders && canViewOrderAmounts \? \([^)]*\) => [^}]*importo_venduto: importo\b/g) ?? [];
-    expect(scritture).toHaveLength(2);
-    expect(protette).toHaveLength(scritture.length);
+    // Dal 22/12/2026 si scrive da un punto solo, che oltre contratto chiede conferma e motivo:
+    // ogni salvataggio della pagina passa da lì, e nessuno scrive il venduto per conto suo.
+    // Tre volte: preso dall'hook, dato alla conferma, e per rimettere l'importo di prima se la voce non si salva.
+    // Quest'ultima si raggiunge solo da `vendutoConVoce`, che chiede gli stessi due permessi.
+    expect(pagina.match(/\bscriviVenduto\b/g)).toHaveLength(3);
+    expect(pagina).toContain("ripristinaFase: (v) => scriviVenduto(faseId, v)");
+    expect(pagina).toMatch(/function vendutoConVoce\([^)]*\) \{\s+if \(importo === undefined \|\| !canEditOrders \|\| !canViewOrderAmounts\) return null;/);
+    expect(pagina.match(/salvaConVenduto\(/g)).toHaveLength(2);
+    expect(pagina).toContain("scrivi: scriviVenduto,");
+    expect(pagina).toMatch(/if\(patch\.importo_venduto!==undefined && Object\.keys\(patch\)\.length===2\) return venduto\.salva\(/);
+    expect(pagina).toContain("onSalvaVenduto={canEditOrders && canViewOrderAmounts ? venduto.salva : undefined}");
+    expect(pagina.match(/onSalvaVenduto=\{canEditOrders && canViewOrderAmounts \? \(importo\) => onUpdatePhase\(\{ importo_venduto: importo \}\)/g)).toHaveLength(1);
+    expect(pagina.match(/importo_venduto: importo\b/g)).toHaveLength(1);
+    expect(pagina).not.toMatch(/updatePhase\.mutate(?:Async)?\(\{[^}]*importo_venduto/);
   });
 });

@@ -409,7 +409,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                   ] as Array<[FiltroStato, string, number]>).filter(([v, , n]) => v === "tutti" || n > 0 || filtri.stato === v).map(([v, etichetta, n]) => (
                     <button key={v} type="button" aria-pressed={filtri.stato === v} onClick={() => cambiaFiltri({ stato: v })}
                       className={cn("rounded-full border px-2.5 py-1 text-xs font-medium",
-                        filtri.stato === v ? "border-slate-900 bg-slate-900 text-white" : "border-border bg-white text-slate-700 hover:bg-slate-100")}>
+                        filtri.stato === v ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : "border-border bg-white text-slate-700 hover:bg-slate-100")}>
                       {etichetta} <span className="tabular-nums opacity-70">{n}</span>
                     </button>
                   ))}
@@ -421,7 +421,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                   ] as Array<[FiltroTipo, string]>).map(([v, etichetta]) => (
                     <button key={v} type="button" aria-pressed={filtri.tipo === v} onClick={() => cambiaFiltri({ tipo: v })}
                       className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium",
-                        filtri.tipo === v ? "border-blue-700 bg-blue-700 text-white" : "border-border bg-white text-slate-700 hover:bg-slate-100")}>
+                        filtri.tipo === v ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : "border-border bg-white text-slate-700 hover:bg-slate-100")}>
                       {v === "trasporti" && <Truck className="h-3 w-3" />}{etichetta}
                       {v === "trasporti" && <span className="tabular-nums opacity-70">{conteggi.trasporti}</span>}
                     </button>

@@ -4,8 +4,8 @@ import { it } from "date-fns/locale";
 // ── Avatar helpers ──
 
 export const AVATAR_COLORS = [
-  "bg-blue-500", "bg-emerald-500", "bg-violet-500", "bg-amber-500",
-  "bg-rose-500", "bg-cyan-500", "bg-indigo-500", "bg-orange-500",
+  "bg-tinta-blue-500", "bg-emerald-500", "bg-tinta-violet-500", "bg-amber-500",
+  "bg-rose-500", "bg-cyan-500", "bg-tinta-indigo-500", "bg-orange-500",
 ];
 
 export function getInitials(first: string, last?: string | null) {

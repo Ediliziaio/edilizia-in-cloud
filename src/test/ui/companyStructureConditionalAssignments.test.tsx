@@ -1,20 +1,24 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { calculateCompanyStructureSnapshot, type StructureEmployee, type StructureOrder } from '@/lib/controlloGestione/strutturaCommessa';
+import { calculateCompanyStructureSnapshot, isOperationalEmployee, personaleInterno, type StructureEmployee, type StructureOrder } from '@/lib/controlloGestione/strutturaCommessa';
 const m = vi.hoisted(() => ({ tables: {} as Record<string, Array<Record<string, unknown>>>, calls: [] as Array<{ table: string; method: string; args: unknown[] }>, cap: 1000, failOperationalPage: false }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ effectiveCompany: { id: 'company-a' } }) }));
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: (table: string) => {
+vi.mock('@/integrations/supabase/client', () => ({ supabase: {
+ // Il totale d'ufficio lo somma il database: qui è fisso, la classificazione si controlla su ruoliInterni.
+ rpc: (nome: string) => Promise.resolve({ data: nome === 'struttura_personale_ufficio' && m.tables.employees.length ? [{ dal: null, al: null, importo: 4321 }] : [], error: null }),
+ from: (table: string) => {
  let start = 0, end = 999, columns = '*', counted = false;
  const predicates: Array<(r: Record<string, unknown>) => boolean> = [];
  const get = (r: Record<string, unknown>, key: string) => key.startsWith('orders.') ? m.tables.orders.find(o => o.id === r.order_id)?.[key.slice(7)] : r[key];
  const builder: Record<string, unknown> = {};
- for (const method of ['select', 'eq', 'is', 'or', 'order', 'range', 'in']) builder[method] = (...args: unknown[]) => {
+ for (const method of ['select', 'eq', 'neq', 'is', 'or', 'order', 'range', 'in']) builder[method] = (...args: unknown[]) => {
    m.calls.push({ table, method, args });
    if (method === 'select') { columns = String(args[0]); counted = (args[1] as {count?: string} | undefined)?.count === 'exact'; }
    if (method === 'range') [start, end] = [Number(args[0]), Number(args[1])];
    if (method === 'in') predicates.push(r => (args[1] as unknown[]).includes(get(r, String(args[0]))));
    if (method === 'eq' || method === 'is') predicates.push(r => get(r, String(args[0])) === args[1]);
+   if (method === 'neq') predicates.push(r => get(r, String(args[0])) !== args[1]);
    return builder;
  };
  builder.then = (resolve: (value: unknown) => unknown) => {
@@ -30,10 +34,21 @@ import { useCompanyStructure } from '@/hooks/controlloGestione/useCompanyStructu
 const order = (id: string, extra = {}) => ({ id, company_id: 'company-a', deleted_at: null as string | null, status: 'in_corso', percentuale_avanzamento: 25, ...extra });
 const employee = (id: string, extra = {}) => ({ id, company_id: 'company-a', is_active: true, gross_salary: 1000, inps_rate: 0, ...extra });
 function open() { const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); return renderHook(() => useCompanyStructure(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> }); }
-function expected(operationalEmployeeIds: string[]) { return calculateCompanyStructureSnapshot({ fixedCosts: [], employees: [...m.tables.employees].sort((a,b)=>String(a.id).localeCompare(String(b.id))) as unknown as StructureEmployee[], orders: m.tables.orders.filter(o => o.company_id === 'company-a' && o.deleted_at === null) as unknown as StructureOrder[], operationalEmployeeIds, statiChiusi: new Set(), today: new Date().toLocaleDateString('en-CA') }); }
+function expected(operationalEmployeeIds: string[]) {
+ const employees = [...m.tables.employees].sort((a,b)=>String(a.id).localeCompare(String(b.id))) as unknown as StructureEmployee[];
+ const snapshot = calculateCompanyStructureSnapshot({ fixedCosts: [], employees, orders: m.tables.orders.filter(o => o.company_id === 'company-a' && o.deleted_at === null) as unknown as StructureOrder[], operationalEmployeeIds, statiChiusi: new Set(), today: new Date().toLocaleDateString('en-CA'), personaleUfficioMensile: 4321 });
+ const ruoliInterni = Object.fromEntries(employees.filter(personaleInterno).map(e => [e.id, isOperationalEmployee(e, operationalEmployeeIds.includes(e.id)) ? 'operativo' : 'ufficio']));
+ return { ...snapshot, ruoliInterni };
+}
 beforeEach(() => { m.tables = { company_costs: [], employees: [], orders: [order('o1')], order_employees: [], costo_personale_parametri: [], order_statuses: [] }; m.calls=[];m.cap=1000;m.failOperationalPage=false; });
 afterEach(cleanup);
 describe('Struttura condizionale con stessa classificazione', () => {
+ it('una commessa interna non prende una fetta di struttura', async () => {
+  m.tables = { orders: [order('a', { order_type: 'cliente' }), order('interna', { order_type: 'interna' })], company_costs: [], employees: [], order_employees: [] };
+  const { result } = open();
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data?.activeOrders).toBe(1);
+ });
  it('salta le assegnazioni per tutti i ruoli classificabili dall’anagrafica', async () => {
    m.tables.employees = [employee('office', {role_type:'impiegato'}), employee('field', {role_type:'operaio'}), employee('qualification', {qualifica:'Installatore'}), employee('sub', {role_type:'subappaltatore'})];
    const { result } = open(); await waitFor(() => expect(result.current.isSuccess).toBe(true));

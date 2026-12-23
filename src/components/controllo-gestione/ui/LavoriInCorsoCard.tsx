@@ -8,8 +8,6 @@
  * nessun numero.
  */
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,6 +22,7 @@ import {
   type LavoriInCorso,
 } from "@/hooks/controlloGestione/useLavoriInCorso";
 import { useT, intlCampo, sostituisci } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 export function serveLavoriInCorso(d: LavoriInCorso | null | undefined): boolean {
   if (!d) return false;
@@ -78,9 +77,9 @@ export function LavoriInCorsoCard({ anno }: LavoriInCorsoCardProps) {
       : t("tutte le {n} commesse", { n: d.commesse_misurate });
 
   return (
-    <Card className="rounded-2xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
           <HardHat className="h-4 w-4 text-muted-foreground" />
           {t("Lavori in corso su ordinazione")}
         </CardTitle>
@@ -101,7 +100,7 @@ export function LavoriInCorsoCard({ anno }: LavoriInCorsoCardProps) {
         <p className="text-sm text-muted-foreground">{spiegaVariazione(d, anno, t)}</p>
 
         {d.commesse_senza_avanzamento > 0 && (
-          <div className="flex gap-2 rounded-xl border border-amber-300 bg-amber-50/70 p-3 text-xs dark:border-amber-900 dark:bg-amber-950/30">
+          <div className="flex gap-2 rounded-xl border bg-muted/40 p-3 text-xs [&_svg]:text-amber-600">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
               {(d.commesse_senza_avanzamento === 1 ? t("Fuori dal conto restano {n} commessa per {importo}: non hanno fasi con un avanzamento, e senza avanzamento il lavoro eseguito non si può misurare. Non vale zero: vale che non lo sappiamo. Segna le percentuali sulle fasi e rientrano.", { n: d.commesse_senza_avanzamento, importo: formatCurrency(d.valore_senza_avanzamento) }) : t("Fuori dal conto restano {n} commesse per {importo}: non hanno fasi con un avanzamento, e senza avanzamento il lavoro eseguito non si può misurare. Non vale zero: vale che non lo sappiamo. Segna le percentuali sulle fasi e rientrano.", { n: d.commesse_senza_avanzamento, importo: formatCurrency(d.valore_senza_avanzamento) }))}

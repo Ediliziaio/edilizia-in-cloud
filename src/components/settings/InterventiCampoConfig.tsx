@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
+import { ScelteNonLette } from "@/components/impostazioni/ScelteNonLette";
 import { Label } from "@/components/ui/label";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
@@ -62,17 +63,14 @@ export function InterventiCampoConfig({ companyId, canEdit }: { companyId: strin
 
   return (
     <SezioneImpostazione id="interventi-brevi" titolo={t("Interventi e manutenzioni dal telefono")}
-      descrizione={t("Per le richieste di assistenza con tecnico e data: il tecnico le vede nell'app, le inizia e le chiude. Si salva subito.")}>
+      descrizione={t("Il tecnico vede le richieste nell'app, le inizia e le chiude. Si salva subito.")}>
       {isError ? (
-        <div className="p-4 text-sm text-muted-foreground">
-          {t("Non riesco a leggere questa impostazione.")}{" "}
-          <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button>
-        </div>
+        <ScelteNonLette onRiprova={() => void refetch()} />
       ) : (
-        <div className="grid gap-4 p-4 sm:grid-cols-2">
+        <div className="grid gap-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-3">
           <div className="grid gap-1">
             <Label htmlFor="intervento-firma" className="text-sm font-medium">{t("Firma del cliente a fine intervento")}</Label>
-            <UniformSelect id="intervento-firma" className="h-10 w-full rounded-md border bg-background px-3 text-sm" disabled={fermo}
+            <UniformSelect id="intervento-firma" className="h-9 w-full rounded-md border bg-background px-3 text-sm" disabled={fermo}
               value={attuale.firma} onChange={e => void salva({ ...attuale, firma: e.target.value as Firma })}>
               <option value="facoltativa">{t("Facoltativa: se il cliente c'è")}</option>
               <option value="obbligatoria">{t("Obbligatoria: senza firma non si chiude")}</option>
@@ -80,23 +78,23 @@ export function InterventiCampoConfig({ companyId, canEdit }: { companyId: strin
           </div>
           <div className="grid gap-1">
             <Label htmlFor="intervento-stato" className="text-sm font-medium">{t("Quando il tecnico finisce, la richiesta va in")}</Label>
-            <UniformSelect id="intervento-stato" className="h-10 w-full rounded-md border bg-background px-3 text-sm" disabled={fermo}
+            <UniformSelect id="intervento-stato" className="h-9 w-full rounded-md border bg-background px-3 text-sm" disabled={fermo}
               value={attuale.stato} onChange={e => void salva({ ...attuale, stato: e.target.value as StatoFine })}>
               <option value="risolto">{t("Risolto: poi controlla l'ufficio")}</option>
               <option value="da_fatturare">{t("Da fatturare")}</option>
               <option value="chiuso">{t("Chiuso subito")}</option>
             </UniformSelect>
           </div>
-          <div className="grid gap-1 sm:col-span-2">
+          <div className="grid gap-1 sm:col-span-2 lg:col-span-1">
             <Label htmlFor="telefono-cliente" className="text-sm font-medium">{t("Chi vede il telefono del cliente nell'app")}</Label>
-            <UniformSelect id="telefono-cliente" className="h-10 w-full rounded-md border bg-background px-3 text-sm" disabled={fermo}
+            <UniformSelect id="telefono-cliente" className="h-9 w-full rounded-md border bg-background px-3 text-sm" disabled={fermo}
               value={attuale.telefono} onChange={e => void salva({ ...attuale, telefono: e.target.value as Telefono })}>
               <option value="tutti">{t("Tutti i tecnici dell'intervento (nel cantiere solo il capocantiere)")}</option>
               <option value="autorizzati">{t("Solo chi ha «Vede il telefono dei clienti» nella scheda del personale")}</option>
               <option value="nessuno">{t("Nessuno: il cliente lo chiama l'ufficio")}</option>
             </UniformSelect>
           </div>
-          {!canEdit && <p className="text-xs text-muted-foreground sm:col-span-2">{t("La cambia chi può modificare la configurazione delle commesse.")}</p>}
+          {!canEdit && <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">{t("La cambia chi può modificare la configurazione delle commesse.")}</p>}
         </div>
       )}
     </SezioneImpostazione>

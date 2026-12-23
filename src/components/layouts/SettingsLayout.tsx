@@ -90,7 +90,7 @@ export function SettingsLayout() {
         {schede.length > 1 && (
           <nav
             aria-label={t("Schede di {titolo}", { titolo: t(title) })}
-            className={cn("-mb-3 mt-2 flex gap-1 overflow-x-auto md:-mb-2.5 max-sm:mb-0 max-sm:mt-1 max-sm:border-b", gruppo?.id === "modelli" && "max-md:hidden")}
+            className={cn("mt-2 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1 max-sm:mt-1 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0", gruppo?.id === "modelli" && "max-md:hidden")}
           >
             {schede.map((scheda) => {
               const attiva = scheda === schedaAttiva;
@@ -100,10 +100,10 @@ export function SettingsLayout() {
                   to={scheda.to}
                   aria-current={attiva ? "page" : undefined}
                   className={cn(
-                    "whitespace-nowrap border-b-2 px-2.5 py-1.5 text-xs transition-colors",
+                    "whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors max-sm:rounded-full",
                     attiva
-                      ? "border-primary font-semibold text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground",
+                      ? "border-orange-200 bg-orange-50 text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white"
+                      : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground max-sm:border-border",
                   )}
                 >
                   {t(scheda.etichetta)}

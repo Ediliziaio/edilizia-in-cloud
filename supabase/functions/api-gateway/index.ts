@@ -1,6 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 
+/** Un elenco non vuoto di permessi «risorsa:azione»; mai «*», che vale tutto. */
+function permessiValidi(scopes: unknown): scopes is string[] {
+  return Array.isArray(scopes) && scopes.length > 0 && scopes.every((s) => typeof s === "string" && /^[a-z]+:[a-z]+$/.test(s));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: getCorsHeaders(req) });
@@ -52,6 +57,8 @@ Deno.serve(async (req) => {
     switch (action) {
       case "generate_key": {
         const { name, scopes, rate_limit_per_minute, rate_limit_per_day, expires_at } = params;
+        // Qui scrive il service role, che salta la regola del database sulle chiavi «tutto»: va ripetuta.
+        if (!permessiValidi(scopes)) return errorResponse("Permessi della chiave non validi", 400);
 
         // Generate a random API key
         const rawKey = `eic_${crypto.randomUUID().replace(/-/g, "")}`;
@@ -68,7 +75,7 @@ Deno.serve(async (req) => {
           name: name || "Default",
           key_hash: keyHash,
           key_prefix: keyPrefix,
-          scopes: scopes || ["read"],
+          scopes,
           rate_limit_per_minute: rate_limit_per_minute || 60,
           rate_limit_per_day: rate_limit_per_day || 10000,
           is_active: true,
@@ -96,7 +103,7 @@ Deno.serve(async (req) => {
         const { key_id } = params;
         const { error } = await admin
           .from("api_keys")
-          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .update({ is_active: false, revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() })
           .eq("id", key_id)
           .eq("company_id", companyId);
 
@@ -106,6 +113,9 @@ Deno.serve(async (req) => {
 
       case "update_key": {
         const { key_id, name, scopes, rate_limit_per_minute, rate_limit_per_day, is_active } = params;
+        if (scopes !== undefined && !permessiValidi(scopes)) return errorResponse("Permessi della chiave non validi", 400);
+        // Una chiave revocata non torna attiva: se ne crea una nuova.
+        if (is_active === true) return errorResponse("Una chiave revocata non si può riattivare", 400);
         const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
         if (name !== undefined) updates.name = name;
         if (scopes !== undefined) updates.scopes = scopes;

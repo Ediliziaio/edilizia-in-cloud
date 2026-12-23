@@ -63,5 +63,5 @@
 .commessa-modal-body textarea { min-height: 80px; max-height: 240px; field-sizing: content; }
 @media (max-width: 639px) {
   [role="dialog"].dialog-readable,
-  [role="dialog"].dialog-readable[data-ampiezza] { width: 100%; max-width: 100%; max-height: 94dvh; }
+  [role="dialog"].dialog-readable[data-ampiezza] { width: 100%; max-width: 100%; max-height: 100dvh; }
 }

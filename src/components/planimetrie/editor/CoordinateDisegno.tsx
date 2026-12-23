@@ -28,8 +28,8 @@ export function CoordinateDisegno({ etichetta, precedente, onApri, onPunto }: {
     setAperto(v);
     if (v) { setErrore(false); onApri(); }
   }}>
-    <PopoverTrigger asChild><Button type="button" variant="outline" size="sm"><Crosshair /> {t("Coordinate X/Y")}</Button></PopoverTrigger>
-    <PopoverContent align="start" className="w-[min(21rem,calc(100vw-2rem))] space-y-3" aria-label={t("Coordinate X/Y")}>
+    <PopoverTrigger asChild><Button type="button" variant="outline" size="sm"><Crosshair /> {t("Posizione precisa")}</Button></PopoverTrigger>
+    <PopoverContent align="start" className="w-[min(21rem,calc(100vw-2rem))] space-y-3" aria-label={t("Posizione precisa")}>
       <div>
         <p className="text-sm font-semibold">{etichetta}</p>
         <p className="text-xs text-muted-foreground">{t("X verso destra, Y verso l’alto.")}</p>

@@ -37,7 +37,7 @@ const TIPO_CONFIG: Record<
   vocale: {
     label: "Vocale",
     icon: Phone,
-    headerClass: "border-b border-sky-100 bg-gradient-to-br from-sky-50 to-background dark:border-sky-950 dark:from-sky-950/65",
+    headerClass: "border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50",
     badgeClass: "bg-primary/15 text-primary border-primary/25",
   },
   chat: {
@@ -175,7 +175,7 @@ export function AgentCardUnified({
       <CardContent className="flex flex-1 flex-col p-4">
         {/* Status badge */}
         <div className="flex items-center gap-2 mb-2">
-          <Badge variant={statoCfg.variant} className="text-xs gap-1">
+          <Badge variant={statoCfg.variant} className={`text-xs gap-1 ${agente.stato === "attivo" ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200" : ""}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${statoCfg.dotClass}`} />
             {t(statoCfg.label)}
           </Badge>

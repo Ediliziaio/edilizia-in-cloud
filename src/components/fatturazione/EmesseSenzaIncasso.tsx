@@ -79,7 +79,7 @@ export function BannerSenzaIncasso({ companyId, senzaIncasso, soloQueste, onSolo
         <span className="font-medium">{t(tutte.length === 1 ? "{fatture} risulta incassata senza un incasso registrato" : "{fatture} risultano incassate senza un incasso registrato", { fatture: fatture(tutte.length, t) })}</span>
         <span className="text-muted-foreground">{storiche ? ` (${t("{storiche} dello storico già chiuso", { storiche })})` : ""}: {t("nessun incasso, nessuna scadenza incassata, nessun bonifico abbinato.")}</span>
       </p>
-      <Button size="sm" variant={soloQueste ? "default" : "outline"} onClick={() => onSoloQueste(!soloQueste)}>{soloQueste ? t("Mostra tutte") : t("Mostra solo queste")}</Button>
+      <Button size="sm" variant={soloQueste ? "scelta" : "outline"} onClick={() => onSoloQueste(!soloQueste)}>{soloQueste ? t("Mostra tutte") : t("Mostra solo queste")}</Button>
       <Button size="sm" variant="outline" onClick={() => setChiedi(true)}>{t("Riportale da incassare")}</Button>
       <AlertDialog open={chiedi} onOpenChange={(v) => { if (!riporta.isPending) setChiedi(v); }}>
         <AlertDialogContent>

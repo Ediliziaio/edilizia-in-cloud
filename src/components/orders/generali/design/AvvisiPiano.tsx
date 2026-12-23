@@ -1,3 +1,4 @@
+import { eImmobiliare } from "@/lib/orders/commesseGenerali";
 import { AlertTriangle, ArrowUpRight } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
@@ -27,7 +28,7 @@ export function AvvisiPiano({
 }) {
   const n = useGeneralePianoNumeri(riepilogo);
   // Il quinto passo: da dove arrivano i soldi (era in «Per partire», che col piano non compare più).
-  const conFonti = riepilogo.generale.modello !== "appalto" && riepilogo.permessi.margini;
+  const conFonti = eImmobiliare(riepilogo.generale.modello) && riepilogo.permessi.margini;
   const fonti = useFontiGenerale(riepilogo.generale.id, conFonti);
   const [parametri, setParametri] = useSearchParams();
   const telefono = useIsMobile();

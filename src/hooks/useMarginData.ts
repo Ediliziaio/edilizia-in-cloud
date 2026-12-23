@@ -146,6 +146,7 @@ export function useMarginData(opzioni: { conVendutoMensile?: boolean } = {}): Ma
       const ordini = await readAllOrderRows<{ id: string }>((from, to) => supabase.from("orders")
         .select("id")
         .eq("company_id", companyId!)
+        .neq("order_type", "interna") // un lavoro per sé non è una vendita
         .is("deleted_at", null)
         .gte("created_at", cutoff.toISOString())
         .order("id")
@@ -188,7 +189,7 @@ export function useMarginData(opzioni: { conVendutoMensile?: boolean } = {}): Ma
       const [ordini, rate] = await Promise.all([
         readAllOrderRows<Ordine>((from, to) => supabase.from("orders")
           .select("id, created_at, work_start_date, deposit_expected_date, deposit_paid_date")
-          .eq("company_id", companyId!).is("deleted_at", null).order("id").range(from, to)),
+          .eq("company_id", companyId!).neq("order_type", "interna").is("deleted_at", null).order("id").range(from, to)),
         // Solo le date, da una funzione: order_installments passa dalla vista dei diritti
         // per rata, lenta su tutto il database (14/11/2026).
         (supabase as any).rpc("cruscotto_date_rate", { p_company_id: companyId! })

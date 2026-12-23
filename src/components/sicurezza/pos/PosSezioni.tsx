@@ -136,7 +136,7 @@ export function SezioneOpera({ d, modifica, ro, mancanti, lettore }: BaseProps &
           onChange={(v) => modifica((x) => { x.opera.turni_lavoro = v; })} />
       </div>
       {o.modalita_organizzative_da_verificare && (
-        <label className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
+        <label className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
           <Checkbox checked={false} disabled={ro} onCheckedChange={(c) => c === true && modifica((x) => { x.opera.modalita_organizzative_da_verificare = false; })} />
           {t("Le modalità organizzative le ha proposte l'AI: le ho rilette e adattate a questo cantiere.")}
         </label>
@@ -217,7 +217,7 @@ export function SezioneFigure({ d, modifica, ro, mancanti }: BaseProps) {
             <div className="grid gap-3 pr-10 sm:grid-cols-2">
               <Campo id={`dir-${n}-nome`} label={t("Nominativo")} value={x.nominativo} readOnly={ro} onChange={(v) => modifica((y) => { y.dirigenti[n].nominativo = v; })} />
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-slate-700">{t("Ruolo")}</Label>
+                <Label className="text-xs font-medium text-slate-700 dark:text-slate-200">{t("Ruolo")}</Label>
                 <Select value={x.ruolo} disabled={ro} onValueChange={(v) => modifica((y) => { y.dirigenti[n].ruolo = v as typeof x.ruolo; })}>
                   <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -249,7 +249,7 @@ export function SezioneFigure({ d, modifica, ro, mancanti }: BaseProps) {
             <div className="grid gap-3 pr-10 sm:grid-cols-2">
               <Campo id={`pre-${n}-nome`} label={t("Nominativo")} value={x.nominativo} readOnly={ro} onChange={(v) => modifica((y) => { y.preposti[n].nominativo = v; })} />
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-slate-700">{t("Ruolo")}</Label>
+                <Label className="text-xs font-medium text-slate-700 dark:text-slate-200">{t("Ruolo")}</Label>
                 <Select value={x.ruolo} disabled={ro} onValueChange={(v) => modifica((y) => { y.preposti[n].ruolo = v as typeof x.ruolo; })}>
                   <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -272,7 +272,7 @@ export function SezioneFigure({ d, modifica, ro, mancanti }: BaseProps) {
       <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
         <h3 className="text-sm font-semibold sm:col-span-2">{t("Responsabile del servizio di prevenzione e protezione (RSPP)")}</h3>
         <div className="space-y-1">
-          <Label htmlFor="pos-rspp-svolto-da" className="text-xs font-medium text-slate-700">{t("Il ruolo è svolto da")}</Label>
+          <Label htmlFor="pos-rspp-svolto-da" className="text-xs font-medium text-slate-700 dark:text-slate-200">{t("Il ruolo è svolto da")}</Label>
           <Select value={d.rspp.svolto_da} disabled={ro} onValueChange={(v) => modifica((y) => {
             y.rspp.svolto_da = v as RsppSvoltoDa;
             if (v === "datore" && !y.rspp.nominativo) y.rspp.nominativo = y.impresa.datore_lavoro;
@@ -309,7 +309,7 @@ export function SezioneFigure({ d, modifica, ro, mancanti }: BaseProps) {
       <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
         <h3 className="text-sm font-semibold sm:col-span-2">{t("Rappresentante dei lavoratori per la sicurezza")}</h3>
         <div className="space-y-1">
-          <Label htmlFor="pos-rls-tipo" className="text-xs font-medium text-slate-700">{t("Tipo")}</Label>
+          <Label htmlFor="pos-rls-tipo" className="text-xs font-medium text-slate-700 dark:text-slate-200">{t("Tipo")}</Label>
           <Select value={d.rls.tipo} disabled={ro} onValueChange={(v) => modifica((y) => { y.rls.tipo = v as "rls" | "rlst"; })}>
             <SelectTrigger id="pos-rls-tipo" className="h-9"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -363,7 +363,7 @@ export function SezioneEmergenze({ d, modifica, ro, mancanti, lettura }: BasePro
                 {fonti.map((fonte, i) => <li key={i} className="rounded-md border px-2.5 py-2 text-sm">
                   {fonte.fase && <p className="font-medium">{fonte.fase}</p>}
                   <p>{fonte.estratto}</p>
-                  <p className={cn("mt-1 text-xs", superata ? "text-amber-800" : "text-muted-foreground")}>
+                  <p className={cn("mt-1 text-xs", superata ? "text-amber-800 dark:text-amber-200" : "text-muted-foreground")}>
                     {superata ? `${t("Fonte da riesaminare ·")} ` : ""}{t("PSC rev. {revisione} · pagina {pagina}", { revisione: String(fonte.revisione ?? ""), pagina: String(fonte.pagina ?? "") })}{fonte.metodo === "ocr" ? ` ${t("· OCR")}` : ""}
                   </p>
                 </li>)}
@@ -698,7 +698,7 @@ export function SezioneLavorazioni({ d, modifica, ro, mancanti, contesto, onProp
       ) : undefined}>
       <FunzioniAvanzatePos d={d} ro={ro} modifica={modifica} />
       {contesto && (contesto.mezzi.length > 0 || contesto.subappaltatori.length > 0) && (
-        <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
+        <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700 dark:bg-white/5 dark:text-slate-200">
           {contesto.mezzi.length > 0 && <p><span className="font-medium">{t("Mezzi sulla commessa:")}</span> {contesto.mezzi.map((m) => m.targa ? `${m.nome} (${m.targa})` : m.nome).join(", ")}</p>}
           {contesto.subappaltatori.length > 0 && <p className="mt-1"><span className="font-medium">{t("Subappaltatori della commessa:")}</span> {contesto.subappaltatori.map((s) => s.tipo_lavori ? `${s.ragione_sociale} (${s.tipo_lavori})` : s.ragione_sociale).join(", ")}</p>}
         </div>
@@ -715,7 +715,7 @@ export function SezioneLavorazioni({ d, modifica, ro, mancanti, contesto, onProp
       </div>}
       {d.lavorazioni.length === 0 && <p className="text-sm text-muted-foreground">{t("Nessuna lavorazione. Parti da una scheda standard, dalle lavorazioni della commessa o da una proposta AI.")}</p>}
       {d.lavorazioni.map((l, n) => (
-        <div key={l.id} data-pos-lavorazione={l.id} className={`rounded-xl border ${l.origine !== "utente" && !l.verificata ? "border-amber-300 bg-amber-50/30" : "bg-slate-50/50"}`}>
+        <div key={l.id} data-pos-lavorazione={l.id} className={`rounded-xl border ${l.origine !== "utente" && !l.verificata ? "border-amber-300 bg-amber-50/30 dark:border-amber-500/40" : "bg-slate-50/50"}`}>
           <div className={cn("flex flex-wrap items-center gap-2 px-3 py-2", schedaAperta(l.id) && "border-b")}>
             <button type="button" data-pos-apri-scheda onClick={() => alternaScheda(l.id)} aria-expanded={schedaAperta(l.id)} aria-label={schedaAperta(l.id) ? t("Chiudi la lavorazione {n}", { n: n + 1 }) : t("Apri la lavorazione {n}", { n: n + 1 })}
               className="flex h-8 shrink-0 items-center gap-0.5 rounded-md bg-slate-200 px-1.5 text-xs font-bold">
@@ -723,17 +723,17 @@ export function SezioneLavorazioni({ d, modifica, ro, mancanti, contesto, onProp
             </button>
             <input
               aria-label={t("Titolo della lavorazione {n}", { n: n + 1 })}
-              className="min-w-0 flex-1 rounded-md border bg-white px-2 py-1 text-sm font-medium disabled:bg-transparent max-sm:basis-[calc(100%-3.25rem)]"
+              className="min-w-0 flex-1 rounded-md border bg-white px-2 py-1 text-sm font-medium disabled:bg-transparent max-sm:basis-[calc(100%-3.25rem)] dark:bg-white/5"
               value={l.titolo}
               disabled={ro}
               placeholder={t("Titolo della lavorazione")}
               onChange={(e) => modifica((x) => { x.lavorazioni[n].titolo = e.target.value; invalidaProdottiLavorazione(x.lavorazioni[n]); if(x.lavorazioni[n].origine!=="utente") x.lavorazioni[n].verificata=false; })}
             />
             {(mancantiPerScheda.get(l.id) ?? 0) > 0
-              ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200" aria-label={t("{id} voci da completare in questa scheda", { id: String(mancantiPerScheda.get(l.id) ?? "") })}>{mancantiPerScheda.get(l.id)}<span className="max-sm:hidden"> {t("da completare")}</span></span>
+              ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-200" aria-label={t("{id} voci da completare in questa scheda", { id: String(mancantiPerScheda.get(l.id) ?? "") })}>{mancantiPerScheda.get(l.id)}<span className="max-sm:hidden"> {t("da completare")}</span></span>
               : <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-label={t("Scheda completa")} />}
             {l.origine !== "utente" && (
-              <Badge variant="outline" className={l.verificata ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-300 bg-amber-100 text-amber-900"}>
+              <Badge variant="outline" className={l.verificata ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300" : "border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-500/40"}>
                 {l.origine === "modello" ? (l.verificata ? t("Riuso confermato") : t("Da adattare al cantiere")) : (l.verificata ? t("AI, confermata") : t("Proposta dall'AI"))}
               </Badge>
             )}
@@ -848,7 +848,7 @@ export function SezioneLavorazioni({ d, modifica, ro, mancanti, contesto, onProp
             <Campo id={`lv-${n}-durata`} label={t("Durata presunta (giorni)")} type="number" value={l.durata_giorni == null ? "" : String(l.durata_giorni)} readOnly={ro}
               onChange={(v) => modifica((x) => { x.lavorazioni[n].durata_giorni = v === "" ? null : Math.max(0, Math.round(Number(v) || 0)); invalidaProdottiLavorazione(x.lavorazioni[n]); if(x.lavorazioni[n].origine!=="utente") x.lavorazioni[n].verificata=false; })} />
             <div className="space-y-1">
-              <Label htmlFor={`lv-${n}-svolgimento`} className="text-xs font-medium text-slate-700">{t("Svolgimento")}</Label>
+              <Label htmlFor={`lv-${n}-svolgimento`} className="text-xs font-medium text-slate-700 dark:text-slate-200">{t("Svolgimento")}</Label>
               <Select value={l.svolgimento} disabled={ro} onValueChange={(v) => modifica((x) => { x.lavorazioni[n].svolgimento = v as Svolgimento; invalidaProdottiLavorazione(x.lavorazioni[n]); if(x.lavorazioni[n].origine!=="utente") x.lavorazioni[n].verificata=false; })}>
                 <SelectTrigger id={`lv-${n}-svolgimento`} className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -863,7 +863,7 @@ export function SezioneLavorazioni({ d, modifica, ro, mancanti, contesto, onProp
             )}
             {d.versione_requisiti_addetti===1&&companyId&&orderId&&<RequisitiLavorazionePos companyId={companyId} orderId={orderId} d={d} l={l} n={n} modifica={modifica} ro={ro}/>}
             {l.origine !== "utente" && (
-              <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-white p-2 text-sm sm:col-span-2">
+              <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-white p-2 text-sm sm:col-span-2 dark:border-amber-500/30 dark:bg-white/5">
                 <Checkbox id={`lv-${n}-conferma`} checked={l.verificata} disabled={ro || ocrPscDaConfermare(l.fonti_scheda?.psc) || !!l.fonti_scheda?.quesiti?.some(q => !q.risposta.trim()) || pscSchedaDaRiesaminare(l.fonti_scheda?.psc, d.procedure_psc.documento)} onCheckedChange={(c) => modifica((x) => { x.lavorazioni[n].verificata = c === true; })} className="mt-0.5" />
                 {t("Ho letto questa scheda, l'ho adattata al cantiere e la confermo")}
               </label>
@@ -931,7 +931,7 @@ export function SezionePsc({ d, modifica, ro, mancanti, companyId, orderId, lett
           {p.voci.map((v, n) => (
             <Riga key={`psc-${n}`} readOnly={ro} etichettaRimuovi={tr("Togli la procedura {n}", { n: n + 1 })} onRemove={() => modifica((x) => { x.procedure_psc.voci.splice(n, 1); })}>
               <div className="grid gap-3 pr-10 sm:grid-cols-2">
-                {(v.fonte_estratto?.metodo === "ocr" || pscSchedaDaRiesaminare(v.fonte_estratto, p.documento)) && <div className="space-y-1 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900 sm:col-span-2">
+                {(v.fonte_estratto?.metodo === "ocr" || pscSchedaDaRiesaminare(v.fonte_estratto, p.documento)) && <div className="space-y-1 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900 sm:col-span-2 dark:border-amber-500/30 dark:bg-amber-500/10">
                   <p>{pscSchedaDaRiesaminare(v.fonte_estratto, p.documento) ? tr("La citazione proviene da una revisione diversa del PSC.") : tr("Citazione acquisita con OCR e collegata al riesame della lavorazione.")}</p>
                   {!ro && <Button type="button" size="sm" variant="outline" onClick={() => modifica(x => {
                     const procedura = x.procedure_psc.voci[n];
@@ -995,7 +995,7 @@ export function SezioneAllegati({ d, modifica, ro, mancanti, companyId, posId }:
       {!ro && (
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
-            <Label htmlFor="pos-allegato-tipo" className="text-xs font-medium text-slate-700">{t("Tipo di allegato")}</Label>
+            <Label htmlFor="pos-allegato-tipo" className="text-xs font-medium text-slate-700 dark:text-slate-200">{t("Tipo di allegato")}</Label>
             <Select value={tipo} onValueChange={(v) => setTipo(v as TipoAllegato)}>
               <SelectTrigger id="pos-allegato-tipo" className="h-9 w-56"><SelectValue /></SelectTrigger>
               <SelectContent>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { MetricheFunzioni } from "@/components/admin/MetricheFunzioni";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -38,8 +39,10 @@ function SyncLogs() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [dateRange, setDateRange] = useState<DateRange>("week");
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("sync");
-  const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set(["sync"]));
+  // ?registro=stripe: ci arriva la scheda Stripe di Integrazioni.
+  const [parametri] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(parametri.get("registro") === "stripe" ? "stripe" : "sync");
+  const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set([activeTab]));
   const onTabChange = (v: string) => {
     setActiveTab(v);
     setVisitedTabs((prev) => {

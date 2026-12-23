@@ -532,7 +532,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
         {(elencoRichieste.length > 1 || ricerca || statoFiltro) && <div className="flex flex-wrap items-center gap-2">
           <Input type="search" className="h-9 min-w-48 flex-1" aria-label={t("Cerca richieste")} placeholder={t("Ditta, fase, lavorazione o riferimento")} value={ricerca} onChange={e => setRicerca(e.target.value)} />
           {["Bozze", "In attesa", "Da completare", "Pronte", "Con contratto"].map(stato =>
-            <Button key={stato} size="sm" variant={statoFiltro === stato ? "default" : "outline"} aria-pressed={statoFiltro === stato}
+            <Button key={stato} size="sm" variant={statoFiltro === stato ? "scelta" : "outline"} aria-pressed={statoFiltro === stato}
               onClick={() => setStatoFiltro(statoFiltro === stato ? "" : stato)}>{t(stato)}</Button>)}
           {(ricerca || statoFiltro) && <Button size="sm" variant="ghost" onClick={azzeraFiltri}>{t("Azzera filtri")}</Button>}
         </div>}

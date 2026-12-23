@@ -29,18 +29,14 @@ export default function SalMaturaConfig({
     <SezioneImpostazione
       id="sal"
       titolo={t("Quando matura la rata di un SAL")}
-      descrizione={t("Una rata «al SAL n.» diventa da incassare quando il verbale matura. La scelta vale per tutte le commesse dell'azienda, anche per quelle già aperte.")}
+      descrizione={t("Da quel momento la rata è da incassare. Anche per le commesse già aperte.")}
       ambito={<AmbitoImpostazione>{t("Tutte le commesse")}</AmbitoImpostazione>}
       azione={
-        disponibile && !isLoading ? (
-          <span role="status">
-            {impostazioni.isPending ? t("Salvataggio…") : puoModificare ? t("Salvataggio con conferma") : t("Sola lettura")}
-          </span>
-        ) : undefined
+        impostazioni.isPending ? <span role="status">{t("Salvataggio…")}</span> : undefined
       }
       evidenziata={evidenziata}
     >
-      <div className="px-4 py-4">
+      <div className="px-4 py-2">
         {isLoading ? (
           <p role="status" className="text-sm text-muted-foreground">
             {t("Caricamento regola SAL…")}
@@ -64,12 +60,12 @@ export default function SalMaturaConfig({
               if(ok && puoSalvare)impostazioni.mutate({ salMatura: v as SalMatura });
             }}
             disabled={!puoSalvare}
-            className="gap-3"
+            className="-mx-2 gap-0"
           >
             {SAL_MATURA.map((s) => (
               <div
                 key={s.valore}
-                className="flex items-start gap-3 rounded-lg border p-3"
+                className="flex items-start gap-3 rounded-md px-2 py-2 hover:bg-muted/50"
               >
                 <RadioGroupItem
                   value={s.valore}
@@ -79,13 +75,13 @@ export default function SalMaturaConfig({
                 />
                 <Label
                   htmlFor={`sal-matura-${s.valore}`}
-                  className="cursor-pointer space-y-0.5 font-normal"
+                  className="min-w-0 flex-1 cursor-pointer font-normal leading-normal"
                 >
                   <span className="block text-sm font-medium">
-                    {s.etichetta}
+                    {t(s.etichetta)}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {s.spiegazione}
+                    {t(s.spiegazione)}
                   </span>
                 </Label>
               </div>

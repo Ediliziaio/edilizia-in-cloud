@@ -16,7 +16,7 @@ import { tipoCostruzione } from "./nuovaCostruzione";
  * salvate con la commessa (commessa_previsioni_lavori) dicono con quali regole sono nate, e il
  * confronto col consuntivo non mescola regole diverse.
  */
-export const VERSIONE_REGOLE_PREVISIONE = "2026-11-28";
+export const VERSIONE_REGOLE_PREVISIONE = "2026-12-22";
 
 interface RegolaPosa {
   /** Quantità al giorno per una squadra di due persone (nell'unità della voce). */
@@ -39,6 +39,9 @@ export const REGOLE_POSA: Record<TipoLavorazione, RegolaPosa> = {
   demolizione_tramezzo: { resa: 20, manodopera: 0.85, fase: "Demolizioni" },
   demolizione_muratura: { resa: 6, manodopera: 0.8, fase: "Demolizioni" },
   rimozione_serramento: { resa: 8, manodopera: 0.9, fase: "Demolizioni" },
+  rimozione_apparecchio: { resa: 8, manodopera: 0.9, fase: "Demolizioni" },
+  rimozione_pavimento: { resa: 25, manodopera: 0.85, fase: "Demolizioni" },
+  rimozione_rivestimento: { resa: 25, manodopera: 0.85, fase: "Demolizioni" },
   macerie: { resa: 2, manodopera: 0.4, fase: "Demolizioni" },
   nuovo_tramezzo: { resa: 12, manodopera: 0.55, fase: "Murature" },
   nuova_muratura: { resa: 6, manodopera: 0.5, fase: "Murature" },
@@ -55,6 +58,12 @@ export const REGOLE_POSA: Record<TipoLavorazione, RegolaPosa> = {
   pavimento: { resa: 18, manodopera: 0.4, fase: "Pavimenti e rivestimenti" },
   rivestimento: { resa: 12, manodopera: 0.45, fase: "Pavimenti e rivestimenti" },
   battiscopa: { resa: 40, manodopera: 0.5, fase: "Pavimenti e rivestimenti" },
+  impermeabilizzazione: { resa: 40, manodopera: 0.5, fase: "Pavimenti e rivestimenti" },
+  // Solo materiale: arriva in cantiere, non occupa la squadra.
+  fornitura_pavimento: { resa: Infinity, manodopera: 0, fase: "Pavimenti e rivestimenti" },
+  posa_pavimento: { resa: 18, manodopera: 0.8, fase: "Pavimenti e rivestimenti" },
+  posa_rivestimento: { resa: 12, manodopera: 0.8, fase: "Pavimenti e rivestimenti" },
+  installazione_sanitari: { resa: 4, manodopera: 0.8, fase: "Finiture impianti" },
   tinteggiatura: { resa: 60, manodopera: 0.75, fase: "Tinteggiature" },
   // Nuova costruzione: rese di una squadra di due persone, con i mezzi dove servono (escavatore, autopompa).
   ponteggio: { resa: 120, manodopera: 0.6, fase: "Opere provvisionali" },
@@ -225,6 +234,8 @@ export interface Previsione {
   /** Voci fuori dalla previsione: senza prezzo, senza quantità o di un genere che non so stimare. */
   fuori: { senzaPrezzo: number; senzaQuantita: number; nonStimate: number };
   indicativi: number;
+  /** Le opere «a parte» (gli esterni di una sopraelevazione): fuori dal totale, come nel computo. */
+  aParte?: { voci: number; importo: number };
 }
 
 const euro2 = (n: number) => Math.round(n * 100) / 100;
@@ -239,11 +250,12 @@ export function extraPredefiniti(righe: readonly Pick<RigaStudio, "id" | "descri
 }
 
 export function previsioneLavori(
-  righe: readonly RigaStudio[],
-  extraAccesi: readonly string[] = extraPredefiniti(righe),
+  tutte: readonly RigaStudio[],
+  extraAccesi: readonly string[] = extraPredefiniti(tutte),
   /** Giorni veri / giorni previsti per fase, dalle commesse chiuse dell'azienda (correzioneRese). */
   correzione: Partial<Record<FasePrevisione, number>> = {},
 ): Previsione {
+  const righe = tutte.filter((r) => !r.aParte), opzioni = tutte.filter((r) => r.aParte);
   const perFase = new Map<FasePrevisione, FaseStimata & { giorniEsatti: number }>();
   const accumula = (fase: FasePrevisione, giorni: number, importo = 0, manodopera = 0, voci = 0) => {
     const f = perFase.get(fase) ?? { fase, importo: 0, manodopera: 0, materiali: 0, giorni: 0, giorniBase: 0, attesa: 0, voci: 0, giorniEsatti: 0 };
@@ -318,5 +330,7 @@ export function previsioneLavori(
     intervallo: { minimo: euro2(totale - imprevisti - lavori * incertezza), probabile: totale, massimo: euro2(totale + lavori * incertezza), incertezzaPct: Math.round(incertezza * 100) },
     giorniLavoro, giorniAttesa, giorniCalendario: giorniLavoro ? Math.ceil(giorniLavoro * 7 / 5) + giorniAttesa : 0,
     fuori, indicativi,
+    ...(opzioni.length ? { aParte: { voci: opzioni.length,
+      importo: euro2(opzioni.reduce((s, r) => s + (r.quantita !== null && r.prezzo?.unita === r.unita ? euro2(r.quantita * r.prezzo.importo) : 0), 0)) } } : {}),
   };
 }

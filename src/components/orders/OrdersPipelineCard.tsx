@@ -22,6 +22,7 @@ import {
 } from "@/lib/orders/etichettePipeline";
 import type { PipelineTarget } from "./PipelineDrag";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { eInterna } from "@/lib/orders/commessaInterna";
 
 type Tr = ReturnType<typeof useT>;
 
@@ -75,6 +76,7 @@ function getPaymentTypeLabel(paymentType?: string | null) {
 }
 
 function getCustomerName(order: OrderWithDetails, t: Tr) {
+  if (eInterna(order)) return t("Commessa interna");
   const nome = formatPersonName(order.customer) || order.client_name?.trim();
   if (!nome) return t("Cliente non indicato");
   return nome.replace(/\p{L}+(?:\.\p{L}+)*/gu, parola => {
@@ -197,7 +199,7 @@ export const OrdersPipelineCard = memo(function OrdersPipelineCard({
   const due = showAmounts ? getAmountDue(order) : 0;
   const collected = showAmounts ? getAmountCollected(order) : 0;
   const incassabile = collected + due;
-  const valore = showAmounts ? formatCurrency(getGrossOrderAmount(order)) : null;
+  const valore = showAmounts && !eInterna(order) ? formatCurrency(getGrossOrderAmount(order)) : null;
   const aMisura = order.order_type === "appaltatore_lavoro" && order.valorizzazione === "a_misura";
   const pagamento = statoIncasso(incassabile, collected, due);
   const passo = prossimoPasso({
@@ -251,7 +253,7 @@ export const OrdersPipelineCard = memo(function OrdersPipelineCard({
     </div>
   );
 
-  const aspetto = cn("min-w-0 rounded-xl border border-border/80 bg-card text-card-foreground shadow-sm", ritardo > 0 && "border-l-2 border-l-orange-400");
+  const aspetto = cn("min-w-0 rounded-xl border border-border/80 bg-card text-card-foreground shadow-sm", ritardo > 0 && "border-l-2 border-l-amber-400");
   const anteprimaDrag = (
     <div className={aspetto}>
       {dettagli}

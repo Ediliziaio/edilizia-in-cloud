@@ -111,4 +111,29 @@ describe("uscita dalla bozza POS", () => {
     await waitFor(() => expect(screen.getByText("Elenco POS")).toBeVisible());
     expect(window.location.pathname).toBe("/elenco");
   });
+  it("due «indietro» insieme: bozza, indirizzo e conferma restano d'accordo", async () => {
+    window.history.replaceState({ idx: 0 }, "", "/inizio");
+    window.history.pushState({ idx: 1 }, "", "/elenco");
+    window.history.pushState({ idx: 2 }, "", "/pos");
+    render(<BrowserRouter><Albero /></BrowserRouter>);
+    modifica();
+    act(() => { window.history.back(); window.history.back(); });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continua" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Continua" }));
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    expect(window.location.pathname).toBe("/pos");
+    expect(screen.getByLabelText("Bozza")).toHaveValue("Modifica importante");
+  });
+  it("se il browser scarta il ritorno, si riprova e la conferma non resta bloccata", async () => {
+    window.history.replaceState({ idx: 0 }, "", "/elenco");
+    window.history.pushState({ idx: 1 }, "", "/pos");
+    render(<BrowserRouter><Albero /></BrowserRouter>);
+    modifica();
+    const go = vi.spyOn(window.history, "go").mockImplementationOnce(() => undefined);
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continua" })).toBeEnabled(), { timeout: 2000 });
+    expect(go).toHaveBeenCalledTimes(2);
+    expect(window.location.pathname).toBe("/pos");
+    expect(screen.getByLabelText("Bozza")).toHaveValue("Modifica importante");
+  });
 });

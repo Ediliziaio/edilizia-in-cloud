@@ -14,6 +14,7 @@
  *   - I dati carta NON transitano mai da noi: la carta si inserisce sulla
  *     pagina ospitata di Stripe (PCI-compliant).
  */
+import { aliquotaIvaPiani } from "../_shared/ivaAbbonamento.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
@@ -294,6 +295,8 @@ Deno.serve(conMetriche("public-checkout", async (req) => {
         "metadata[plan_id]": String(plan.id),
         "subscription_data[metadata][company_id]": companyId,
         "subscription_data[metadata][plan_slug]": planSlug,
+        // I prezzi dei piani sono IVA esclusa.
+        "subscription_data[default_tax_rates][0]": await aliquotaIvaPiani(stripeSecretKey),
       });
 
       const sessionRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {

@@ -8,6 +8,7 @@ import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { createPortal } from "react-dom";
 import { TICKET_STATI, TICKET_STATI_CHIUSI, TICKET_FASI } from "@/types/tickets";
+import { chiudeUnaVisita, proponiVisitaFatta } from "@/lib/manutenzione/visitaDaSegnare";
 import { calcolaFermo, CLASSI_FERMO } from "@/lib/assistenzaSla";
 import { AssistenzaPipeline } from "@/components/tickets/AssistenzaPipeline";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -463,7 +464,10 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
       }
     },
     onSuccess: async (_data, variables) => {
+      // Lo stato di prima si legge qui: dopo l'aggiornamento l'elenco ha già quello nuovo.
+      const chiusi = tickets.filter((r) => variables.ids.includes(r.id) && chiudeUnaVisita(r.status, variables.updates.status)).map((r) => r.id);
       await invalidateTickets();
+      if (effectiveCompany?.id) void proponiVisitaFatta({ companyId: effectiveCompany.id, ids: chiusi, t: tr, queryClient });
       toast.success(variables.ids.length === 1 ? tr("Ticket aggiornato") : tr("{n} ticket aggiornati", { n: variables.ids.length }));
     },
     onError: (error: Error) => toast.error(error.message || tr("Aggiornamento non riuscito")),
@@ -721,7 +725,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
 
       {/* Tab tipo (supporto / intervento / emergenza / tutti) */}
       {/* Mobile: il tipo sta nel pannello dei filtri (una riga di pillole in meno). */}
-      <div className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm max-sm:hidden">
+      <div className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm max-sm:hidden dark:border-white/15 dark:bg-white/5">
         {[
           { value: "all",           label: tr("Tutti"),        icon: ClipboardList },
           { value: "supporto",      label: tr("Supporto"),     icon: LifeBuoy },
@@ -762,7 +766,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
             aria-pressed={f.attivo}
             className={cn(
               "tap-compact flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium",
-              f.attivo ? "border-orange-200 bg-orange-50 text-orange-700" : "bg-white text-slate-700",
+              f.attivo ? "border-orange-200 bg-orange-50 text-orange-700" : "bg-white text-slate-700 dark:bg-white/5 dark:text-slate-200",
             )}
           >
             {f.label}
@@ -826,7 +830,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
             type="button"
             variant="outline"
             size="icon"
-            className="tap-compact relative h-9 w-9 shrink-0 bg-white lg:hidden"
+            className="tap-compact relative h-9 w-9 shrink-0 bg-white lg:hidden dark:bg-white/5"
             onClick={() => setFiltriMobileAperti(true)}
             aria-label={tr("Filtri")}
           >
@@ -962,14 +966,14 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
       </div>
 
       {hasMoreTickets && (
-        <Alert className="border-amber-200 bg-amber-50 text-amber-900">
+        <Alert className="border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <span>{tr("Vista limitata ai primi {n} ticket su {totalTickets}. Usa filtri e ricerca per lavorare con precisione su archivi molto grandi.", { n: tickets.length.toLocaleString(intlCampo()), totalTickets: totalTickets.toLocaleString(intlCampo()) })}</span>
             <Button
               variant="outline"
               size="sm"
-              className="shrink-0 border-amber-300 bg-white"
+              className="shrink-0 border-amber-300 bg-white dark:border-amber-500/40 dark:bg-white/5"
               disabled={isFetching}
               onClick={() => setFetchLimit((n) => n + TICKETS_FETCH_LIMIT)}
             >
@@ -1238,7 +1242,7 @@ function ScadenzaCell({ iso, chiuso = false }: { iso: string | null | undefined;
   if (chiuso) return <span className="text-sm tabular-nums text-muted-foreground">{formatScadenza(iso)}</span>;
   const styles: Record<ScadenzaBucket, string> = {
     scaduto: "bg-red-100 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-300",
-    oggi: "bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-950 dark:text-orange-300",
+    oggi: "bg-allerta-100 text-allerta-800 border-allerta-300 dark:bg-allerta-950 dark:text-allerta-300",
     settimana: "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300",
     futuro: "bg-muted text-muted-foreground border-transparent",
     nessuna: "",
@@ -1290,14 +1294,14 @@ function BadgeMerceRichiami({ ticket }: { ticket: Record<string, unknown> }) {
     <div className="flex flex-wrap items-center gap-1">
       {merceStato === "arrivata_parziale" && (
         <Badge
-          className="bg-red-100 text-red-800 border border-red-200 text-[10px] px-1.5 py-0"
+          className="bg-red-100 text-red-800 border border-red-200 text-[10px] px-1.5 py-0 dark:border-red-500/30"
           title={mancante ? t("Manca: {mancante}", { mancante: String(mancante ?? "") }) : t("Merce arrivata incompleta")}
         >
           {t("Bolla incompleta")}
         </Badge>
       )}
       {merceStato === "da_ordinare" && (
-        <Badge className="bg-orange-100 text-orange-800 border border-orange-200 text-[10px] px-1.5 py-0">
+        <Badge className="bg-allerta-100 text-allerta-800 border border-allerta-200 text-[10px] px-1.5 py-0">
           Materiale da ordinare
         </Badge>
       )}
@@ -1307,13 +1311,13 @@ function BadgeMerceRichiami({ ticket }: { ticket: Record<string, unknown> }) {
         </Badge>
       )}
       {entro && (
-        <Badge className={`text-[10px] px-1.5 py-0 border ${entro <= oggiIso ? "bg-red-100 text-red-800 border-red-200" : "bg-muted text-foreground border-transparent"}`}>
+        <Badge className={`text-[10px] px-1.5 py-0 border ${entro <= oggiIso ? "bg-red-100 text-red-800 border-red-200 dark:border-red-500/30" : "bg-muted text-foreground border-transparent"}`}>
           Serve entro {new Date(`${entro}T12:00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}
         </Badge>
       )}
       {richiami > 0 && (
         <Badge
-          className={`text-[10px] px-1.5 py-0 border ${richiami >= 3 ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-muted text-muted-foreground border-transparent"}`}
+          className={`text-[10px] px-1.5 py-0 border ${richiami >= 3 ? "bg-amber-100 text-amber-900 border-amber-300 dark:border-amber-500/40" : "bg-muted text-muted-foreground border-transparent"}`}
           title={t("Volte che il cliente ha sollecitato")}
         >{t("{richiami}× richiamo", { richiami: String(richiami ?? "") })}</Badge>
       )}
@@ -1414,7 +1418,7 @@ function DesktopTicketRow({
   const bucketS = bucketScadenza(scadenza);
   const isOverdue = (bucketS === "scaduto" || bucketS === "oggi") && !TICKET_STATI_CHIUSI.includes(ticket.status as never);
   return (
-    <TableRow tabIndex={0} onKeyDown={e=>{if(e.target===e.currentTarget && e.key==="Enter") apri(ticket.id)}} onClick={() => apri(ticket.id)} className={cn("cursor-pointer", isUrgent && "bg-red-50/50 dark:bg-red-950/10", isOverdue && !isUrgent && "bg-orange-50/50 dark:bg-orange-950/10")}>
+    <TableRow tabIndex={0} onKeyDown={e=>{if(e.target===e.currentTarget && e.key==="Enter") apri(ticket.id)}} onClick={() => apri(ticket.id)} className={cn("cursor-pointer", isUrgent && "bg-red-50/50 dark:bg-red-950/10", isOverdue && !isUrgent && "bg-amber-50/50 dark:bg-amber-950/10")}>
       <TableCell onClick={(event) => event.stopPropagation()}>
         <Checkbox checked={selected} onCheckedChange={onToggleSelected} aria-label={t("Seleziona {subject}", { subject: String(ticket.subject ?? "") })} />
       </TableCell>
@@ -1697,7 +1701,7 @@ function PilloleFiltro({ titolo, valore, onScegli, scelte }: {
               aria-pressed={attiva}
               className={cn(
                 "tap-compact h-8 rounded-full border px-3 text-xs font-medium transition-colors",
-                attiva ? "border-orange-200 bg-orange-50 text-orange-700" : "bg-background text-slate-700",
+                attiva ? "border-orange-200 bg-orange-50 text-orange-700" : "bg-background text-slate-700 dark:text-slate-200",
               )}
             >
               {c.label}

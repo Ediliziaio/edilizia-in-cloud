@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chiaveSoggetto, contoAPartite, htmlMastrino, mastrino, partitario } from "@/lib/contabilita/mastrini";
+import { chiaveSoggetto, conSoggetti, contoAPartite, htmlMastrino, mastrino, partitario, type EsitoPartite } from "@/lib/contabilita/mastrini";
 import type { ContoContabile, Scrittura } from "@/lib/contabilita/libroGiornale";
 
 const clienti: ContoContabile = {
@@ -75,4 +75,51 @@ it("due scritture manuali senza identità non si compensano per somiglianza del 
   expect(righe.map(r => r.saldo).sort((a,b) => a-b)).toEqual([-100,100]);
   expect(righe.every(r => !r.identificata)).toBe(true);
   for (const r of righe) expect(mastrino(manuali,"clienti",r.chiave).saldo).toBe(r.saldo);
+});
+
+// 22/12/2026: di chi è una riga lo dice il database, dalla partita IVA o dalla scheda del documento.
+describe("i partitari con l'identità letta dal database", () => {
+  const vuoto: EsitoPartite = { scritture: {}, soggetti: {}, riporto: [] };
+  const documento = (numero: number, data: string, dare: number, avere: number, descrizione: string, extra: Partial<Scrittura> = {}): Scrittura =>
+    ({ ...s(numero, data, [["clienti", dare, avere, descrizione]]), origine: "fattura_emessa", origine_id: `doc-${numero}`, ...extra });
+
+  it("fattura e incasso con due diciture diverse finiscono nella stessa partita, col nome dell'anagrafica", () => {
+    const righe = conSoggetti([documento(1, "2026-01-01", 100, 0, "EDIL. ALFA"), documento(2, "2026-02-01", 0, 60, "bonifico alfa costr.", { origine: "incasso" })],
+      { ...vuoto, scritture: { s1: "id:alfa", s2: "id:alfa" }, soggetti: { "id:alfa": "Edil Alfa S.r.l." } });
+    expect(partitario(righe, "clienti")).toMatchObject([{ chiave: "id:alfa", soggetto: "EDIL ALFA SRL", identificata: true, movimenti: 2, saldo: 40 }]);
+  });
+
+  it("chi si conosce solo per nome resta una partita a sé, non identificata", () => {
+    const righe = conSoggetti([documento(1, "2026-01-01", 100, 0, "Rossi"), documento(2, "2026-02-01", 50, 0, "Rossi")],
+      { ...vuoto, scritture: { s1: "id:rossi", s2: "nome:rossi" }, soggetti: { "id:rossi": "Rossi", "nome:rossi": "Rossi" } });
+    expect(partitario(righe, "clienti").map((p) => [p.chiave, p.identificata, p.saldo])).toEqual([["id:rossi", true, 100], ["nome:rossi", false, 50]]);
+  });
+
+  it("uno storno chiude la partita di quello che storna, con e senza identità", () => {
+    const noto = [documento(1, "2026-01-01", 100, 0, "Alfa"), documento(2, "2026-02-01", 0, 100, "Storno", { origine: "storno", origine_id: null, storno_di: "s1" })];
+    expect(partitario(conSoggetti(noto, { ...vuoto, scritture: { s1: "id:alfa" } }), "clienti")).toMatchObject([{ chiave: "id:alfa", saldo: 0, movimenti: 2 }]);
+    expect(partitario(conSoggetti(noto, vuoto), "clienti")).toMatchObject([{ saldo: 0, movimenti: 2, identificata: false }]);
+  });
+
+  it("l'apertura dell'anno dopo si divide per soggetto senza cambiare il totale del conto", () => {
+    const apertura = { ...s(1, "2026-01-01", [["clienti", 300, 0, "Apertura conti"], ["banca", 50, 0, null]]), origine: "apertura" };
+    const riporto = [{ conto_id: "clienti", chiave: "id:alfa", nome: "Alfa Srl", saldo: 320 }, { conto_id: "clienti", chiave: "id:beta", nome: "Beta Spa", saldo: -20 }];
+    const righe = conSoggetti([apertura, documento(2, "2026-01-10", 0, 320, "Incasso", { origine: "incasso" })], { ...vuoto, scritture: { s2: "id:alfa" }, riporto });
+    expect(partitario(righe, "clienti").map((p) => [p.soggetto, p.saldo])).toEqual([["BETA SPA", -20], ["ALFA SRL", 0]]);
+    expect(mastrino(righe, "clienti").saldo).toBe(-20);
+    expect(mastrino(righe, "banca").saldo).toBe(50);
+  });
+
+  it("se il riporto non torna col conto, la differenza resta in una riga sua", () => {
+    const apertura = { ...s(1, "2026-01-01", [["clienti", 300, 0, "Apertura conti"]]), origine: "apertura" };
+    const righe = conSoggetti([apertura], { ...vuoto, riporto: [{ conto_id: "clienti", chiave: "id:alfa", nome: "Alfa Srl", saldo: 280 }] });
+    expect(partitario(righe, "clienti").map((p) => p.saldo)).toEqual([280, 20]);
+    expect(mastrino(righe, "clienti").saldo).toBe(300);
+  });
+
+  it("un'apertura stornata non si divide, e senza risposta del database resta tutto com'è", () => {
+    const apertura = { ...s(1, "2026-01-01", [["clienti", 300, 0, "Apertura conti"]]), origine: "apertura", stornata: true };
+    expect(conSoggetti([apertura], { ...vuoto, riporto: [{ conto_id: "clienti", chiave: "id:alfa", nome: "Alfa", saldo: 300 }] })[0].contabilita_righe).toHaveLength(1);
+    expect(conSoggetti(scritture, null)).toEqual(scritture);
+  });
 });

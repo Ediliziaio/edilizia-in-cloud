@@ -1,7 +1,7 @@
 
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-/** Informativa contestuale, prima del consenso OAuth e della riconnessione. */
+/** Informativa contestuale, accanto ai pulsanti che aprono il consenso OAuth. */
 export function GoogleEmailPrivacyNotice() {
   const t = useT();
   return (

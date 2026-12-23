@@ -76,17 +76,25 @@ la velocità di disegno ma la semplicità delle interazioni.
 | `adattatore.ts` | **unico punto di contatto col modello della fase 1**: documento ⇄ pianta di lavoro (`daPlanimetria`, `aPlanimetria`), stanze/mq/problemi della vista (`datiVista`) |
 | `comandi.ts` | ogni modifica è una funzione pura `pianta → pianta` (stanze, pareti, aperture, stato, stimate) |
 | `geometria.ts` | proiezioni e aggancio del cursore (angoli, pareti, dritto, allineamento, griglia 5 cm) |
+| `spostaPareti.ts` | sposta una parete e tutto ciò che le sta attaccato (punta a punta, a T, sul filo, di sbieco); nel progetto ciò che c'è oggi resta fermo |
+| `inquadratura.ts` | dove sta il disegno sulla tela: il foglio non salta quando compare una riga o un pannello |
 | `storia.ts` | annulla/ripeti (al massimo 200 passi) |
 | `misure.ts` | lettura e scrittura delle misure all'italiana |
 | `disegno.ts` | forme da disegnare: corpo delle pareti, simboli di porte e finestre |
 | `TelaPlanimetria.tsx` | il disegno SVG, senza logica dei gesti |
 | `PannelloDettagli.tsx` | pannello a destra (sul telefono: in basso) |
 | `EditorPlanimetria.tsx` | gesti, tastiera, barra, stato |
+| `EditorConSalvataggio.tsx` | l'editor dentro la pagina: testata, primo salvataggio senza ricaricare, conflitti di versione |
+| `TotaleLavori.tsx` | il totale in testata, apribile per fase: è lo stesso conto di scheda, PDF, computo e offerta |
 | `esempio.ts` | bilocale per la pagina di prova |
 
 Test: `src/test/logic/planimetrieEditor.test.ts` (comandi) e
 `planimetrieEditorModello.test.ts` (il giro documento → editor → documento su bilocale
 e trilocale non cambia nessuna quantità).
+
+Chi tocca `spostaPareti.ts`, `shared/planimetrie/ripartizione.ts` (di chi è ogni pezzo di pavimento)
+o `ricostruisciLocali` rilancia `planimetrieStessoSpazio.test.ts` e `planimetrieMisuraLato.test.ts`:
+controllano che dopo ogni modifica non ci siano pavimenti contati due volte, buchi o lati storti.
 
 La pianta di lavoro usa coordinate dello schermo (y in giù) e tiene le stanze sull'asse
 dei muri, così spostando una parete gli angoli la seguono. Il documento ha y in su e

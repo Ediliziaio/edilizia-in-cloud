@@ -34,14 +34,14 @@ export function FishAssistanceSetup({
   const t = useT();
   return (
     <section
-      className="space-y-5 rounded-2xl border border-emerald-200 bg-emerald-50/30 p-5"
+      className="eic-workspace-card space-y-4 rounded-xl border bg-card p-3 sm:p-4"
       aria-label={t("Assistenza completa con Silvio")}
     >
       <div>
-        <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800">
+        <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
           <ShieldCheck className="h-3.5 w-3.5" /> {t("Collegata a Silvio")}
         </div>
-        <h2 className="text-lg font-semibold">{t("Dal problema all’appuntamento")}</h2>
+        <h2 className="font-semibold">{t("Dal problema all’appuntamento")}</h2>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">
           {t("Le regole sono già pronte. Scegli l’agenda in cui l’assistente può prenotare.")}
         </p>
@@ -68,11 +68,11 @@ export function FishAssistanceSetup({
           return (
             <li
               key={String(title)}
-              className="rounded-xl border bg-background p-3"
+              className="grid grid-cols-[1rem_minmax(0,1fr)] content-start gap-x-2.5"
             >
-              <StepIcon className="mb-2 h-4 w-4 text-emerald-700" />
+              <StepIcon aria-hidden="true" className="row-span-2 mt-0.5 h-4 w-4 text-[color:var(--blu)]" />
               <p className="text-sm font-medium">{t(String(title))}</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
                 {t(String(description))}
               </p>
             </li>
@@ -122,7 +122,7 @@ export function FishAssistanceSetup({
           </a>
         )}
       </div>
-      <p className="flex items-start gap-2 text-xs leading-5 text-emerald-900">
+      <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground">
         <Check className="mt-0.5 h-4 w-4 shrink-0" /> {t("Cliente, ticket, conversazione e appuntamento restano collegati. Se serve una persona, l’assistente propone il passaggio o concorda un richiamo.")}
       </p>
     </section>

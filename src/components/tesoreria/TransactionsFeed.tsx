@@ -741,7 +741,7 @@ function ScopedFeed({
             <Button
               key={s}
               size="sm"
-              variant={filters.state === s ? "default" : "outline"}
+              variant={filters.state === s ? "scelta" : "outline"}
               onClick={() => change("state", s)}
             >
               {tr(states[s])}

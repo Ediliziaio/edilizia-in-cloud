@@ -817,14 +817,14 @@ export function CustomerImportDialog({
       </DialogHeader>
 
       <div className="space-y-2">
-        <div className="rounded-lg border-l-4 border-l-emerald-500 p-3 bg-emerald-50/50 dark:bg-emerald-900/10">
+        <div className="rounded-lg border border-emerald-200 p-3 bg-emerald-50/50 dark:border-emerald-500/30 dark:bg-emerald-900/10">
           <p className="font-semibold text-emerald-700 dark:text-emerald-400">
             {t("{n} clienti importati con successo", { n: importResult?.success ?? 0 })}
           </p>
         </div>
 
         {(importResult?.errors?.length ?? 0) > 0 && (
-          <div className="rounded-lg border-l-4 border-l-amber-500 p-3 bg-amber-50/50 dark:bg-amber-900/10 space-y-2">
+          <div className="rounded-lg border border-amber-200 p-3 bg-amber-50/50 dark:border-amber-500/30 dark:bg-amber-900/10 space-y-2">
             <p className="font-semibold text-amber-700 dark:text-amber-400">
               {t("{n} errori", { n: importResult?.errors.length ?? 0 })}
             </p>

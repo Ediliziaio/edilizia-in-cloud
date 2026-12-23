@@ -15,7 +15,7 @@ import {
   type Supplier,
   type SupplierFormData,
 } from "@/lib/suppliers/anagraficaFornitore";
-import { useState, useMemo } from "react";
+import { useState, useMemo, type ReactNode } from "react";
 import { etichettaPagamentoFornitore } from "@/lib/impostazioni/pagamentiFornitori";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -24,19 +24,31 @@ import {
   Pencil,
   Trash2,
   Loader2,
-  Search,
   AlertCircle,
   Merge,
   ArrowUpDown,
+  MapPin,
+  PhoneOff,
+  Tags,
 } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { getVatRateLabel } from "@/lib/vatUtils";
+import { useOperationalSuppliers, type SupplierWithStats } from "@/hooks/useOperationalSuppliers";
+import {
+  CLASSI_TABELLA,
+  DueRighe,
+  euro,
+  useRicordato,
+  type MemoriaElenco,
+  ElencoVuoto,
+  PannelloElenco,
+  RigaNumeri,
+  StatoFornitore,
+  suRiga,
+} from "@/components/suppliers/ElencoFornitoriPezzi";
 import { logger } from "@/utils/logger";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -72,7 +84,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -260,216 +271,231 @@ function descrizioneErrore(error: unknown, ripiego: string, t: (s: string) => st
   return userErrorMessage(error, ripiego);
 }
 
+/** Un fornitore a cui non si può scrivere né telefonare: né recapiti aziendali né del referente. */
+const senzaContatti = (s: Supplier) =>
+  !s.email && !s.phone && !s.contact_email && !s.contact_phone;
+const tipoDaScegliere = (s: Supplier) =>
+  !isTipoFornitore((s as { tipo?: string | null }).tipo);
+
+function TipoDelFornitore({ supplier }: { supplier: Supplier }) {
+  const t = useT();
+  const tipo = (supplier as { tipo?: string | null }).tipo;
+  // Lo stesso tipo di «Tipi dei fornitori»: decide dove vanno i costi delle sue fatture.
+  return isTipoFornitore(tipo) ? (
+    <span className="text-xs">{t(INFO_TIPO_FORNITORE[tipo as TipoFornitore].etichetta)}</span>
+  ) : (
+    <Link
+      to="/azienda/documenti/tipi-fornitori"
+      className="text-xs underline decoration-dotted underline-offset-2 hover:text-foreground"
+    >
+      {t("Da scegliere")}
+    </Link>
+  );
+}
+
+function Contatti({ s, dita }: { s: Supplier; /** Sul telefono i due recapiti sono più alti, da toccare col dito. */ dita?: boolean }) {
+  const email = s.contact_email || s.email;
+  const telefono = s.contact_phone || s.phone;
+  if (!email && !telefono) return <>Nessun contatto</>;
+  if (dita)
+    return (
+      <span className="-my-1.5 flex min-w-0 gap-3">
+        {telefono && <a className="shrink-0 py-2" href={`tel:${telefono.replace(/\s+/g, "")}`}>{telefono}</a>}
+        {email && <a className="min-w-0 truncate py-2" href={`mailto:${email}`}>{email}</a>}
+      </span>
+    );
+  return (
+    <>
+      {telefono && <a className="hover:underline" href={`tel:${telefono.replace(/\s+/g, "")}`}>{telefono}</a>}
+      {/* Sul tablet e fra 1280 e 1360 px la colonna è stretta: col telefono presente, l'email sta nella scheda. */}
+      {email && (
+        <span className={telefono ? "max-lg:hidden xl:max-[1359px]:hidden" : undefined}>
+          {telefono && " · "}
+          <a className="hover:underline" href={`mailto:${email}`} title={email}>{email}</a>
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Ordine alfabetico, con chi non ha il dato sempre in fondo. */
+const vuotiInFondo = (a?: string | null, b?: string | null) =>
+  Number(!a) - Number(!b) || (a ?? "").localeCompare(b ?? "", "it");
+
 function SupplierTable({
   suppliers,
+  movimenti,
   onEdit,
   onDelete,
   onApri,
-  emptyMessage = "Nessun fornitore in questa categoria",
   productCounts = {},
   puoModificare = true,
 }: {
   suppliers: Supplier[];
+  /** Ordini e pagamenti per fornitore; vuoto finché non sono letti (si mostra «—», mai uno zero inventato). */
+  movimenti: Map<string, SupplierWithStats>;
   onEdit: (s: Supplier) => void;
   onDelete: (s: Supplier) => void;
   onApri?: (id: string) => void;
-  emptyMessage?: string;
   productCounts?: Record<string, number>;
   /** Senza il permesso la tabella si legge soltanto: niente colonna «Azioni». */
   puoModificare?: boolean;
 }) {
   const t = useT();
   const mobile = useIsMobile();
-  if (suppliers.length === 0) {
-    return (
-      <div className="text-center py-10 text-muted-foreground border rounded-lg bg-muted/20">
-        <Truck className="h-12 w-12 mx-auto mb-4 opacity-50" />
-        <p className="font-medium text-foreground">{t("Nessun fornitore trovato")}</p>
-        <p className="text-sm mt-1">{t(emptyMessage)}</p>
-      </div>
+
+  const nome = (s: Supplier, className = "") =>
+    onApri ? (
+      <button
+        type="button"
+        className={cn("max-w-full text-left font-semibold text-primary hover:underline", className)}
+        title={s.name}
+        onClick={() => onApri(s.id)}
+      >
+        {s.name}
+      </button>
+    ) : (
+      <span className={cn("font-semibold", className)}>{s.name}</span>
     );
-  }
+  const comandi = (s: Supplier) => (
+    <div className="flex items-center justify-end">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8"
+        onClick={() => onEdit(s)}
+        aria-label={t("Modifica {name}", { name: String(s.name ?? "") })}
+      >
+        <Pencil className="h-4 w-4" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+        onClick={() => onDelete(s)}
+        aria-label={t("Elimina {name}", { name: String(s.name ?? "") })}
+      >
+        <Trash2 className="h-4 w-4" />
+      </Button>
+    </div>
+  );
 
   if (mobile)
     return (
-      <div className="space-y-3">
-        {suppliers.map((s) => (
-          <article key={s.id} className="space-y-3 rounded-xl border p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                {onApri ? (
-                  <button
-                    className="break-words text-left font-semibold text-primary hover:underline"
-                    onClick={() => onApri(s.id)}
-                  >
-                    {s.name}
-                  </button>
-                ) : (
-                  <p className="break-words font-semibold">{s.name}</p>
-                )}
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {[categorieFornitore(s).join(" · "), s.city].filter(Boolean).join(" · ") ||
-                    t("Categoria e città non indicate")}
-                </p>
+      <div className="divide-y">
+        {suppliers.map((s) => {
+          const m = movimenti.get(s.id);
+          return (
+            <article key={s.id} className="px-3 py-1.5" onClick={onApri ? suRiga(() => onApri(s.id)) : undefined}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">{nome(s, "block truncate")}</div>
+                {!s.is_active && <StatoFornitore attivo={false} testo={t("Inattivo")} />}
+                {puoModificare && comandi(s)}
               </div>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {s.is_active ? t("Attivo") : t("Inattivo")}
-              </span>
-            </div>
-            <div className="rounded-md bg-muted/30 p-3 text-sm">
-              <p className="text-xs text-muted-foreground">{t("Referente")}</p>
-              <p className="break-words font-medium">
-                {s.contact_name || t("Da aggiungere")}
-                {s.contact_role ? ` · ${s.contact_role}` : ""}
+              <p className="truncate text-xs text-muted-foreground">
+                {[s.contact_name, categorieFornitore(s).join(" · "), s.city].filter(Boolean).join(" · ") ||
+                  t("Categoria e città non indicate")}
               </p>
-              {(s.contact_email || s.contact_phone) && (
-                <p className="mt-1 break-words text-xs text-muted-foreground">
-                  {[s.contact_email, s.contact_phone]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              )}
-            </div>
-            <p className="break-words text-xs text-muted-foreground">
-              {[s.email, s.phone].filter(Boolean).join(" · ") ||
-                t("Recapiti aziendali non indicati")}
-            </p>
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span>{getPaymentMethodLabel(s.payment_method)}</span>
-              {puoModificare && (
-                <div className="flex gap-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onEdit(s)}
-                    aria-label={t("Modifica {name}", { name: String(s.name ?? "") })}
-                  >
-                    <Pencil className="mr-1 h-3 w-3" />
-                    {t("Modifica")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => onDelete(s)}
-                    aria-label={t("Elimina {name}", { name: String(s.name ?? "") })}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
-              )}
-            </div>
-          </article>
-        ))}
+              <div className="mt-1 flex items-center justify-between gap-3 text-xs">
+                <div className="min-w-0 text-muted-foreground"><Contatti s={s} dita /></div>
+                {(m?.scadenze_importo ?? 0) > 0 && (
+                  <p className="shrink-0 tabular-nums">
+                    Da pagare <strong>{euro(m?.scadenze_importo ?? 0)}</strong>
+                  </p>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
     );
 
   return (
-    <Table>
+    <Table className={CLASSI_TABELLA}>
       <TableHeader>
         <TableRow>
-          {/* Da 768 a 1536 meno colonne: a 1024 la tabella chiedeva 984px su
-              638. Pagamento e P.IVA tornano da 1280, IVA e prodotti da 1536.
-              Sul telefono restano tutte (la tabella scorre come prima). */}
-          <TableHead>{t("Nome del fornitore")}</TableHead>
-          <TableHead>{t("Categoria")}</TableHead>
-          <TableHead>{t("Tipo")}</TableHead>
-          <TableHead className="max-2xl:hidden">{t("Pagamento")}</TableHead>
-          <TableHead>{t("Città")}</TableHead>
-          <TableHead>{t("Stato")}</TableHead>
-          <TableHead className="md:max-xl:hidden">P.IVA</TableHead>
-          <TableHead className="md:max-2xl:hidden">{t("Aliquota IVA")}</TableHead>
-          <TableHead className="md:max-2xl:hidden">{t("Prodotti")}</TableHead>
-          {puoModificare && <TableHead className="w-[100px]">{t("Azioni")}</TableHead>}
+          {/* Le colonne meno usate spariscono quando lo spazio si stringe: la tabella non scorre mai di lato. */}
+          <TableHead className="w-[23%] max-lg:w-[34%]">{t("Nome del fornitore")}</TableHead>
+          <TableHead className="max-lg:w-[30%]">Referente e contatti</TableHead>
+          <TableHead className="w-[19%] max-xl:hidden">Categoria e tipo</TableHead>
+          <TableHead className="w-[9%] max-2xl:hidden">{t("Pagamento")}</TableHead>
+          <TableHead className="w-[8%] max-2xl:hidden">{t("Prodotti")}</TableHead>
+          <TableHead className="w-[6.5rem] text-right max-lg:hidden">Ordini</TableHead>
+          <TableHead className="w-[7.75rem] text-right">Da pagare</TableHead>
+          {puoModificare && <TableHead className="w-[5.5rem] text-right">{t("Azioni")}</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {suppliers.map((supplier) => (
-          <TableRow key={supplier.id}>
-            <TableCell className="min-w-[190px] font-medium">
-              {onApri ? (
-                <button
-                  className="text-left text-primary hover:underline"
-                  onClick={() => onApri(supplier.id)}
-                >
-                  {supplier.name}
-                </button>
-              ) : (
-                supplier.name
-              )}
-              <p className="mt-1 text-xs font-normal text-muted-foreground">
-                {supplier.contact_name
-                  ? `${supplier.contact_name}${supplier.contact_role ? ` · ${supplier.contact_role}` : ""}`
-                  : t("Referente da aggiungere")}
-              </p>
-            </TableCell>
-            <TableCell>
-              {categorieFornitore(supplier).length > 0 ? (
-                <span className="inline-flex rounded-full border bg-muted/40 px-2 py-0.5 text-xs">
-                  {categorieFornitore(supplier).join(" · ")}
-                </span>
-              ) : (
-                "—"
-              )}
-            </TableCell>
-            <TableCell>
-              {/* Lo stesso tipo di «Tipi dei fornitori»: decide dove vanno i costi delle sue fatture. */}
-              {isTipoFornitore((supplier as { tipo?: string | null }).tipo) ? (
-                <span className="whitespace-nowrap text-xs">{t(INFO_TIPO_FORNITORE[(supplier as unknown as { tipo: TipoFornitore }).tipo].etichetta)}</span>
-              ) : (
-                <Link to="/azienda/documenti/tipi-fornitori" className="whitespace-nowrap text-xs text-amber-700 underline-offset-2 hover:underline dark:text-amber-400">{t("Da scegliere")}</Link>
-              )}
-            </TableCell>
-            <TableCell className="max-2xl:hidden">
-              {getPaymentMethodLabel(supplier.payment_method)}
-            </TableCell>
-            <TableCell>{supplier.city || "—"}</TableCell>
-            <TableCell>
-              <span
-                className={`inline-flex rounded-full px-2 py-0.5 text-xs ${supplier.is_active ? "bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground"}`}
-              >
-                {supplier.is_active ? t("Attivo") : t("Inattivo")}
-              </span>
-            </TableCell>
-            <TableCell className="md:max-xl:hidden">
-              {supplier.vat_number || "—"}
-            </TableCell>
-            <TableCell className="md:max-2xl:hidden">
-              {getVatRateLabel(supplier.vat_rate ?? 22)}
-            </TableCell>
-            <TableCell className="md:max-2xl:hidden">
-              {(productCounts[supplier.id] ?? 0) > 0 ? (
-                <span
-                  className="inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700"
-                  title={t("Prodotti del listino collegati a questo fornitore")}
-                >{t("{valore} prod.", { valore: String(productCounts[supplier.id] ?? "") })}</span>
-              ) : (
-                <span className="text-xs text-muted-foreground">—</span>
-              )}
-            </TableCell>
-            {puoModificare && (
+        {suppliers.map((supplier) => {
+          const m = movimenti.get(supplier.id);
+          const prodotti = productCounts[supplier.id] ?? 0;
+          return (
+            <TableRow
+              key={supplier.id}
+              className={cn(onApri && "cursor-pointer")}
+              onClick={onApri ? suRiga(() => onApri(supplier.id)) : undefined}
+            >
               <TableCell>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => onEdit(supplier)}
-                    aria-label={t("Modifica {name}", { name: String(supplier.name ?? "") })}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => onDelete(supplier)}
-                    aria-label={t("Elimina {name}", { name: String(supplier.name ?? "") })}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
+                <DueRighe
+                  sopra={
+                    <span className="flex min-w-0 items-center gap-2">
+                      {nome(supplier, "min-w-0 truncate")}
+                      {!supplier.is_active && <StatoFornitore attivo={false} testo={t("Inattivo")} />}
+                    </span>
+                  }
+                  sotto={
+                    [supplier.city, supplier.vat_number && `P.IVA ${supplier.vat_number}`].filter(Boolean).join(" · ") ||
+                    "Città e P.IVA da aggiungere"
+                  }
+                />
               </TableCell>
-            )}
-          </TableRow>
-        ))}
+              <TableCell>
+                <DueRighe
+                  sopra={
+                    supplier.contact_name ? (
+                      <span title={[supplier.contact_name, supplier.contact_role].filter(Boolean).join(" · ")}>
+                        {supplier.contact_name}
+                        {supplier.contact_role && <span className="text-muted-foreground"> · {supplier.contact_role}</span>}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">{t("Referente da aggiungere")}</span>
+                    )
+                  }
+                  sotto={<Contatti s={supplier} />}
+                />
+              </TableCell>
+              <TableCell className="max-xl:hidden">
+                <DueRighe
+                  sopra={categorieFornitore(supplier).join(" · ") || t("Senza categoria")}
+                  sotto={<TipoDelFornitore supplier={supplier} />}
+                />
+              </TableCell>
+              <TableCell className="text-xs max-2xl:hidden">{getPaymentMethodLabel(supplier.payment_method)}</TableCell>
+              <TableCell className="text-xs max-2xl:hidden" title={t("Prodotti del listino collegati a questo fornitore")}>
+                {prodotti || "—"}
+              </TableCell>
+              <TableCell className="max-lg:hidden">
+                <DueRighe
+                  destra
+                  sopra={m?.oda_count ? euro(m.oda_total ?? 0) : "—"}
+                  sotto={m?.oda_count ? `${m.oda_count} ${m.oda_count === 1 ? "ordine" : "ordini"}` : undefined}
+                />
+              </TableCell>
+              <TableCell>
+                <DueRighe
+                  destra
+                  sopra={m?.scadenze_aperte ? <strong>{euro(m.scadenze_importo ?? 0)}</strong> : "—"}
+                  sotto={
+                    (m?.scaduto_importo ?? 0) > 0 ? (
+                      <span className="text-red-700">{euro(m?.scaduto_importo ?? 0)} scaduti</span>
+                    ) : undefined
+                  }
+                />
+              </TableCell>
+              {puoModificare && <TableCell>{comandi(supplier)}</TableCell>}
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );
@@ -609,8 +635,16 @@ function UnisciFornitoriDialogAperta({
 export function SuppliersConfig({
   puoModificare = true,
   onApriFornitore,
+  nuovoDallaPagina = false,
+  avviso,
+  memoria,
 }: {
+  /** Quello che la pagina deve segnalare: sta nella riga del conteggio, così niente si sposta. */
+  avviso?: ReactNode;
+  memoria?: MemoriaElenco;
   puoModificare?: boolean;
+  /** La pagina ha già «Nuovo fornitore» accanto alle schede: qui non si ripete. */
+  nuovoDallaPagina?: boolean;
   onApriFornitore?: (id: string) => void;
 }) {
   const t = useT();
@@ -618,12 +652,18 @@ export function SuppliersConfig({
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState("italiani");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("all");
-  const [provinceFilter, setProvinceFilter] = useState("all");
-  const [sortBy, setSortBy] = useState("name");
+  const [paese, setPaese] = useRicordato(memoria, "paese", "tutti");
+  const [daSistemare, setDaSistemare] = useRicordato<"tipo" | "contatti" | null>(memoria, "daSistemare", null);
+  const { suppliers: conMovimenti, isError: movimentiErrore } = useOperationalSuppliers();
+  const movimenti = useMemo(
+    () => new Map((movimentiErrore ? [] : conMovimenti).map((s) => [s.id, s])),
+    [conMovimenti, movimentiErrore],
+  );
+  const [searchQuery, setSearchQuery] = useRicordato(memoria, "cerca", "");
+  const [statusFilter, setStatusFilter] = useRicordato(memoria, "stato", "all");
+  const [categoryFilter, setCategoryFilter] = useRicordato(memoria, "categoria", "all");
+  const [provinceFilter, setProvinceFilter] = useRicordato(memoria, "provincia", "all");
+  const [sortBy, setSortBy] = useRicordato(memoria, "ordine", "name");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [mergeDialogOpen, setMergeDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -721,20 +761,26 @@ export function SuppliersConfig({
       const matchesProvince =
         provinceFilter === "all" ||
         s.province?.toUpperCase() === provinceFilter;
+      const matchesPaese =
+        paese === "tutti" || (paese === "esteri") === !!s.is_foreign;
+      const matchesDaSistemare =
+        !daSistemare ||
+        (daSistemare === "tipo" ? tipoDaScegliere(s) : senzaContatti(s));
       return (
-        matchesSearch && matchesStatus && matchesCategory && matchesProvince
+        matchesSearch && matchesStatus && matchesCategory && matchesProvince &&
+        matchesPaese && matchesDaSistemare
       );
     });
 
     return [...filtered].sort((a, b) => {
       if (sortBy === "category")
         return (
-          categorieFornitore(a).join(" · ").localeCompare(categorieFornitore(b).join(" · ")) ||
+          vuotiInFondo(categorieFornitore(a).join(" · "), categorieFornitore(b).join(" · ")) ||
           a.name.localeCompare(b.name)
         );
       if (sortBy === "city")
         return (
-          (a.city || "").localeCompare(b.city || "") ||
+          vuotiInFondo(a.city, b.city) ||
           a.name.localeCompare(b.name)
         );
       if (sortBy === "status")
@@ -746,8 +792,25 @@ export function SuppliersConfig({
     });
   };
 
-  const italiani = applyFilters(suppliers?.filter((s) => !s.is_foreign) || []);
-  const esteri = applyFilters(suppliers?.filter((s) => s.is_foreign) || []);
+  const tutti = suppliers ?? [];
+  const elenco = applyFilters(tutti);
+  const filtriAttivi =
+    !!searchQuery || !!daSistemare || paese !== "tutti" ||
+    [statusFilter, categoryFilter, provinceFilter].some((f) => f !== "all");
+  const togliFiltri = () => {
+    setSearchQuery("");
+    setDaSistemare(null);
+    setPaese("tutti");
+    setStatusFilter("all");
+    setCategoryFilter("all");
+    setProvinceFilter("all");
+  };
+  const conta = (prova: (s: Supplier) => boolean): number | string =>
+    suppliers ? tutti.filter(prova).length : "…";
+  const daSistemareNumeri = {
+    tipo: conta(tipoDaScegliere),
+    contatti: conta(senzaContatti),
+  };
 
   const {
     data: deletingUsage = emptyUsageCounts,
@@ -1057,51 +1120,32 @@ export function SuppliersConfig({
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
 
+  const lettura = isLoading || isError;
+  const testoDoppioni = (
+    <>{duplicateCandidates.length}<span className="max-sm:sr-only"> possibili</span> doppioni</>
+  );
+
   return (
-    <Card>
-      {puoModificare && (
-        <CardHeader>
-          {/* v8.6.74 — flex-wrap su mobile: prima i 2 button (Unisci doppioni +
-              Nuovo fornitore) tagliavano fuori dal viewport iPhone 375px.
-              Il titolo «Fornitori» lo mette già la testata delle Impostazioni:
-              qui restano solo i bottoni, a destra. */}
-          <div className="flex flex-wrap items-start justify-between gap-2 md:justify-end">
-            <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-              <Button
-                variant="outline"
-                size="sm"
-                className="flex-1 sm:flex-none"
-                disabled={isLoading || isError || isSaving}
-                onClick={() => setMergeDialogOpen(true)}
-              >
-                <Merge className="h-4 w-4 mr-2" />
-                {t("Unisci doppioni")}
-              </Button>
-              <Button variant="outline" size="sm" className="flex-1 sm:flex-none" asChild>
-                <Link to="/azienda/documenti/tipi-fornitori">{t("Tipi dei fornitori")}</Link>
-              </Button>
-              <Button
-                size="sm"
-                className="flex-1 sm:flex-none"
-                disabled={isLoading || isError || isSaving}
-                onClick={handleOpenCreate}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                <span className="hidden sm:inline">{t("Nuovo fornitore")}</span>
-                <span className="sm:hidden">{t("Nuovo fornitore")}</span>
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
+    <div className="space-y-3">
+      {!isError && (
+        <RigaNumeri
+          numeri={[
+            { icon: Truck, valore: conta(() => true), etichetta: "Fornitori", nota: suppliers ? `${conta((s) => s.is_active)} ${conta((s) => s.is_active) === 1 ? "attivo" : "attivi"}` : undefined },
+            { icon: MapPin, valore: conta((s) => !s.is_foreign), etichetta: "Italiani", nota: suppliers ? `${conta((s) => s.is_foreign)} ${conta((s) => s.is_foreign) === 1 ? "estero" : "esteri"}` : undefined },
+            {
+              icon: Tags, valore: daSistemareNumeri.tipo, etichetta: "Tipo da scegliere",
+              attenzione: Number(daSistemareNumeri.tipo) > 0, premuto: daSistemare === "tipo",
+              onClick: () => setDaSistemare(daSistemare === "tipo" ? null : "tipo"),
+            },
+            {
+              icon: PhoneOff, valore: daSistemareNumeri.contatti, etichetta: "Senza contatti",
+              attenzione: Number(daSistemareNumeri.contatti) > 0, premuto: daSistemare === "contatti",
+              onClick: () => setDaSistemare(daSistemare === "contatti" ? null : "contatti"),
+            },
+          ]}
+        />
       )}
-      <CardContent className={cn(!puoModificare && "pt-6")}>
-        {isLoading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        ) : isError ? (
+      {isError ? (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>{t("Impossibile caricare i fornitori")}</AlertTitle>
@@ -1122,22 +1166,19 @@ export function SuppliersConfig({
               </Button>
             </AlertDescription>
           </Alert>
-        ) : (
-          <div className="space-y-4">
-            {/* Filtri compatti: due colonne sul telefono, una sola riga sui desktop ampi. */}
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-[minmax(180px,1fr)_140px_160px_120px_140px]">
-              <div className="relative col-span-2 md:col-span-4 xl:col-span-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder={t("Cerca azienda, referente, email o P.IVA…")}
-                  aria-label={t("Cerca un fornitore")}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
-                />
-              </div>
+      ) : (
+        <PannelloElenco
+          titolo="Elenco dei fornitori"
+          ricerca={{
+            valore: searchQuery,
+            onCambia: setSearchQuery,
+            segnaposto: "Cerca nome, referente, P.IVA…",
+            etichetta: t("Cerca un fornitore"),
+          }}
+          filtri={
+            <>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger aria-label={t("Filtra per stato")}>
+                <SelectTrigger className="max-md:hidden" aria-label={t("Filtra per stato")}>
                   <SelectValue placeholder={t("Stato")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -1161,8 +1202,9 @@ export function SuppliersConfig({
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={provinceFilter} onValueChange={setProvinceFilter}>
-                <SelectTrigger aria-label={t("Filtra per provincia")}>
+              {/* Un filtro senza niente da scegliere è solo ingombro. */}
+              {(existingProvinces.length > 1 || provinceFilter !== "all") && <Select value={provinceFilter} onValueChange={setProvinceFilter}>
+                <SelectTrigger className="max-md:hidden" aria-label={t("Filtra per provincia")}>
                   <SelectValue placeholder={t("Provincia")}>
                     {provinceFilter === "all" ? t("Provincia") : provinceFilter}
                   </SelectValue>
@@ -1175,7 +1217,17 @@ export function SuppliersConfig({
                     </SelectItem>
                   ))}
                 </SelectContent>
-              </Select>
+              </Select>}
+              {(tutti.some((s) => s.is_foreign) || paese !== "tutti") && <Select value={paese} onValueChange={setPaese}>
+                <SelectTrigger className="max-md:hidden" aria-label="Filtra per paese">
+                  <SelectValue>{paese === "tutti" ? "Paese" : paese === "italiani" ? t("Italiani") : t("Esteri")}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tutti">Italiani ed esteri</SelectItem>
+                  <SelectItem value="italiani">{t("Italiani")}</SelectItem>
+                  <SelectItem value="esteri">{t("Esteri")}</SelectItem>
+                </SelectContent>
+              </Select>}
               <Select value={sortBy} onValueChange={setSortBy}>
                 <SelectTrigger aria-label={t("Ordina i fornitori")}>
                   <ArrowUpDown className="mr-2 h-4 w-4" />
@@ -1188,62 +1240,104 @@ export function SuppliersConfig({
                   <SelectItem value="status">{t("Stato")}</SelectItem>
                 </SelectContent>
               </Select>
+            </>
+          }
+          conto={
+            isLoading ? "Leggo i fornitori…" : (
+              <>
+                <strong className="text-foreground">{elenco.length}</strong>
+                {elenco.length === tutti.length ? (tutti.length === 1 ? " fornitore" : " fornitori") : ` di ${tutti.length} fornitori`}
+                {filtriAttivi && (
+                  <button type="button" className="tap-compact -my-2 ml-2 py-2 underline underline-offset-2 hover:text-foreground" onClick={togliFiltri}>
+                    Togli i filtri
+                  </button>
+                )}
+                {duplicateCandidates.length > 0 && (
+                  puoModificare ? (
+                    <button
+                      type="button"
+                      /* Con un filtro acceso, sul telefono la riga è già piena: i doppioni tornano togliendolo. */
+                      className={cn("tap-compact -my-2 ml-2 py-2 font-medium text-amber-800 underline underline-offset-2", filtriAttivi && "max-sm:hidden")}
+                      aria-label={`${duplicateCandidates.length} possibili doppioni`}
+                      disabled={isSaving}
+                      onClick={() => setMergeDialogOpen(true)}
+                    >
+                      {testoDoppioni}
+                    </button>
+                  ) : <span className="ml-2 font-medium text-amber-800">{testoDoppioni}</span>
+                )}
+                {avviso}
+                {movimentiErrore && <span className="ml-2 text-red-700">Ordini e pagamenti non letti</span>}
+              </>
+            )
+          }
+          azioni={
+            puoModificare && (
+              <>
+                <Button variant="ghost" size="sm" asChild className="max-sm:h-8 max-sm:!min-h-8">
+                  <Link to="/azienda/documenti/tipi-fornitori">
+                    <Tags className="mr-1.5 h-4 w-4 max-sm:hidden" />
+                    {t("Tipi dei fornitori")}
+                  </Link>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  /* Sul telefono, quando c'è «N doppioni» accanto al conteggio, apre già la stessa finestra. */
+                  className={duplicateCandidates.length > 0 ? "max-sm:hidden" : "max-sm:h-8 max-sm:!min-h-8"}
+                  title={t("Unisci doppioni")}
+                  disabled={lettura || isSaving}
+                  onClick={() => setMergeDialogOpen(true)}
+                >
+                  <Merge className="h-4 w-4 sm:mr-1.5" />
+                  <span className="max-sm:sr-only">{t("Unisci doppioni")}</span>
+                </Button>
+                {!nuovoDallaPagina && (
+                  <Button size="sm" disabled={lettura || isSaving} onClick={handleOpenCreate}>
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    {t("Nuovo fornitore")}
+                  </Button>
+                )}
+              </>
+            )
+          }
+        >
+          {isLoading ? (
+            <div className="space-y-2 p-3">
+              <Skeleton className="h-11 w-full" />
+              <Skeleton className="h-11 w-full" />
+              <Skeleton className="h-11 w-full" />
             </div>
-            {duplicateCandidates.length > 0 && (
-              <Alert>
-                <Merge className="h-4 w-4" />
-                <AlertTitle>{t("Possibili doppioni")}</AlertTitle>
-                <AlertDescription className="text-xs">
-                  {puoModificare
-                    ? t("{n} fornitori hanno nome o partita IVA simili. Usa «Unisci doppioni» per portare lo storico sul fornitore giusto.", { n: duplicateCandidates.length })
-                    : t("{n} fornitori hanno nome o partita IVA simili.", { n: duplicateCandidates.length })}
-                </AlertDescription>
-              </Alert>
-            )}
-            <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="grid w-full grid-cols-2 max-w-xs">
-                <TabsTrigger value="italiani">{t("Italiani ({n})", { n: italiani.length })}</TabsTrigger>
-                <TabsTrigger value="esteri">{t("Esteri ({n})", { n: esteri.length })}</TabsTrigger>
-              </TabsList>
-              <TabsContent value="italiani">
-                <SupplierTable
-                  onApri={onApriFornitore}
-                  suppliers={italiani}
-                  onEdit={handleOpenEdit}
-                  onDelete={handleOpenDelete}
-                  productCounts={productCounts}
-                  puoModificare={puoModificare}
-                  emptyMessage={
-                    puoModificare
-                      ? t("Modifica ricerca o filtri, oppure crea un nuovo fornitore italiano.")
-                      : t("Modifica ricerca o filtri.")
-                  }
-                />
-              </TabsContent>
-              <TabsContent value="esteri">
-                <SupplierTable
-                  onApri={onApriFornitore}
-                  suppliers={esteri}
-                  onEdit={handleOpenEdit}
-                  onDelete={handleOpenDelete}
-                  productCounts={productCounts}
-                  puoModificare={puoModificare}
-                  emptyMessage={
-                    puoModificare
-                      ? t("Modifica ricerca o filtri, oppure crea un nuovo fornitore estero.")
-                      : t("Modifica ricerca o filtri.")
-                  }
-                />
-              </TabsContent>
-            </Tabs>
-          </div>
-        )}
-      </CardContent>
+          ) : elenco.length === 0 ? (
+            <ElencoVuoto
+              titolo={t("Nessun fornitore trovato")}
+              testo={
+                tutti.length > 0
+                  ? "Nessun fornitore corrisponde a questi filtri."
+                  : puoModificare
+                    ? "Aggiungi il primo con «Nuovo fornitore»."
+                    : undefined
+              }
+              azione={filtriAttivi && <Button variant="outline" size="sm" onClick={togliFiltri}>Togli i filtri</Button>}
+            />
+          ) : (
+            <SupplierTable
+              onApri={onApriFornitore}
+              suppliers={elenco}
+              movimenti={movimenti}
+              onEdit={handleOpenEdit}
+              onDelete={handleOpenDelete}
+              productCounts={productCounts}
+              puoModificare={puoModificare}
+            />
+          )}
+        </PannelloElenco>
+      )}
 
       <FornitoreEditor
         aperta={puoModificare && dialogOpen}
         fornitore={editingSupplier}
-        esteroIniziale={activeTab === "esteri"}
+        esteroIniziale={paese === "esteri"}
         fornitori={suppliers ?? []}
         categorieEsistenti={existingCategories}
         salvataggio={isSaving}
@@ -1334,6 +1428,6 @@ export function SuppliersConfig({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </div>
   );
 }

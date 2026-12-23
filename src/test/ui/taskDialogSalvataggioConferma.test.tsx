@@ -212,3 +212,33 @@ it("in creazione da contatto il vincolo personale prevale sul suggerimento inizi
   fireEvent.click(screen.getByRole("button", { name: "Crea attività" }));
   await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ assigned_to: "me", contact_id: "contact" })));
 });
+
+it("dalle schede crea con la finestra leggera: scelte in fila, commessa dentro le opzioni", async () => {
+  render(<MemoryRouter><TaskDialog workspace open defaultAssignedTo="me" onSaved={vi.fn()} onOpenChange={vi.fn()} /></MemoryRouter>);
+  expect(screen.getByRole("dialog")).toHaveClass("task-create-dialog");
+  expect(screen.queryByRole("button", { name: "Per me" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Commessa" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Collegamenti e opzioni" }));
+  expect(screen.getByRole("combobox", { name: "Commessa" })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Controllo" } });
+  fireEvent.click(screen.getByRole("button", { name: "Crea attività" }));
+  await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ title: "Controllo", assigned_to: "me" })));
+});
+
+it("chiudere con un titolo scritto chiede conferma; da vuota si chiude subito", async () => {
+  // Fuori dall'app non c'è la finestra di conferma: useConfirm ripiega su window.confirm.
+  const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const { close } = setup();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  expect(ask).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Da non perdere" } });
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText("Titolo *")).toHaveValue("Da non perdere");
+  ask.mockReturnValue(true);
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  await waitFor(() => expect(close).toHaveBeenCalledTimes(2));
+  ask.mockRestore();
+});

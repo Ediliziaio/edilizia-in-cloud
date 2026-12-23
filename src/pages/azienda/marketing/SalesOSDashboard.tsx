@@ -62,7 +62,8 @@ import {
   Clock3,
   Gauge,
 } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { useAreaNavigate, usePercorsoArea } from "@/hooks/useAreaNavigate";
 import { COLORI_GRAFICO, StatGrafico, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, testoLegenda } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { DealHealthOverview } from "@/components/opportunities/DealHealthOverview";
@@ -400,7 +401,7 @@ function QuoteRevenueCard({
   pipelineId?: string;
 }) {
   const t = useT();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const { data, isLoading, isError, error } = useQuoteRevenue(companyId, dateFrom, dateTo, pipelineId);
   const showSlowFallback = useSlowQueryFallback(isLoading);
   const showLoading = isLoading && !showSlowFallback;
@@ -498,7 +499,7 @@ function SalesFocusPanel({
   pipelineId?: string;
 }) {
   const t = useT();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const queryClient = useQueryClient();
   const { data: velocity, isError: erroreVelocity } = useSalesVelocity(companyId, daysBack, pipelineId);
   const { data: stalled, isLoading: stalledLoading, isError: erroreFerme } = useStalledOpportunities(companyId, pipelineId);
@@ -692,7 +693,7 @@ function SalesFocusPanel({
 function WeightedPipelineChart({ companyId, pipelineId }: { companyId: string; pipelineId?: string }) {
   const t = useT();
   const { data: stages, isLoading, isError, error } = useWeightedPipeline(companyId, pipelineId);
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const fermo = usePreferisceMenoMovimento();
 
   if (isLoading || isError || !stages || stages.length === 0) {
@@ -777,7 +778,7 @@ function SalesForecastChart({ companyId, pipelineId }: { companyId: string; pipe
   const tr = useT();
   const { data: forecast, isLoading, isError, error, scadute, soloAggregato } = usePrevisioneReport(companyId,pipelineId);
   const fermo = usePreferisceMenoMovimento();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
 
   if (isLoading || isError || !forecast || forecast.length === 0) {
     return (
@@ -853,7 +854,8 @@ function SalesForecastChart({ companyId, pipelineId }: { companyId: string; pipe
 function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: string; pipelineId?: string }) {
   const t = useT();
   const { data: stalled, isLoading, isError, error } = useStalledOpportunities(companyId, pipelineId);
-  const navigate = useNavigate();
+  const percorso = usePercorsoArea();
+  const navigate = useAreaNavigate();
   // Opportunità con il nome del contatto: CSV solo con «Esporta Clienti».
   const { canExportClients, canEditMarketingOpportunities } = usePermissions();
   const queryClient = useQueryClient();
@@ -962,7 +964,7 @@ function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: strin
         return (
           <RigaMobile
             key={s.opportunity_id}
-            to={`/azienda/marketing/opportunita?apri=${s.opportunity_id}`}
+            to={percorso(`/azienda/marketing/opportunita?apri=${s.opportunity_id}`)}
             titolo={s.opportunity_name}
             sottotitolo={[s.contact_name, s.stage_name].filter(Boolean).join(" · ")}
             valore={fmt(s.value)}
@@ -1115,7 +1117,7 @@ function RicalcolaScore({ companyId }: { companyId: string }) {
 
 function RimandoClassificaVenditori({ onApri }: { onApri?: () => void }) {
   const t = useT();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const permissions = usePermissions();
   if (!permissions.canViewMarketingReports) return null;
   return (
@@ -1140,7 +1142,7 @@ function RimandoClassificaVenditori({ onApri }: { onApri?: () => void }) {
 
 function ConversionBySourceChart({ companyId, dateFrom, dateTo, pipelineId }: { companyId: string; dateFrom: string | null; dateTo: string; pipelineId?: string }) {
   const t = useT();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const { data: sources, isLoading, isError, error } = useConversionBySource(companyId, dateFrom, dateTo, pipelineId);
 
   if (isLoading || isError) {
@@ -1221,7 +1223,8 @@ function ConversionBySourceChart({ companyId, dateFrom, dateTo, pipelineId }: { 
 
 function TopLeadsTable({ companyId, limit = 10 }: { companyId: string; limit?: number }) {
   const t = useT();
-  const navigate = useNavigate();
+  const percorso = usePercorsoArea();
+  const navigate = useAreaNavigate();
   const { data: leads, isLoading, isError, error } = useTopLeads(companyId, limit);
   // Nomi dei lead: CSV solo con «Esporta Clienti».
   const { canExportClients } = usePermissions();
@@ -1306,7 +1309,7 @@ function TopLeadsTable({ companyId, limit = 10 }: { companyId: string; limit?: n
         return (
           <RigaMobile
             key={lead.id}
-            to={`/azienda/marketing/contatti/${lead.id}`}
+            to={percorso(`/azienda/marketing/contatti/${lead.id}`)}
             titolo={lead.full_name}
             sottotitolo={[lead.company_name, lead.source].filter(Boolean).join(" · ")}
             valore={hasScore ? `${lead.lead_score}` : "N/D"}
@@ -1532,24 +1535,24 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
 
       {/* Tabs principali */}
       <Tabs value={schedaAttiva} onValueChange={handleTabChange}>
-        <TabsList className="flex h-auto w-full max-w-full justify-start gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:grid sm:max-w-2xl sm:grid-cols-5 max-sm:rounded-xl max-sm:p-1 max-sm:shadow-none">
-          <TabsTrigger value="pipeline" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 max-sm:flex-1 max-sm:justify-center">
+        <TabsList className="flex h-auto w-full max-w-full justify-start gap-1 overflow-x-auto sm:grid sm:max-w-2xl sm:grid-cols-5">
+          <TabsTrigger value="pipeline" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:flex-1 max-sm:justify-center">
             <TrendingUp className="h-3.5 w-3.5" />
             {t("Pipeline")}
           </TabsTrigger>
-          <TabsTrigger value="stalled" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 max-sm:flex-1 max-sm:justify-center">
+          <TabsTrigger value="stalled" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:flex-1 max-sm:justify-center">
             <AlertTriangle className="h-3.5 w-3.5" />
             {t("Ferme")}
           </TabsTrigger>
-          <TabsTrigger value="team" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 max-sm:flex-1 max-sm:justify-center">
+          <TabsTrigger value="team" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:flex-1 max-sm:justify-center">
             <Flame className="h-3.5 w-3.5" />
             Lead
           </TabsTrigger>
-          <TabsTrigger value="analisi" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 max-sm:hidden">
+          <TabsTrigger value="analisi" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:hidden">
             <Zap className="h-3.5 w-3.5" />
             {t("Analisi")}
           </TabsTrigger>
-          <TabsTrigger value="config" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 max-sm:hidden">
+          <TabsTrigger value="config" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:hidden">
             <Settings2 className="h-3.5 w-3.5" />
             {t("Config")}
           </TabsTrigger>

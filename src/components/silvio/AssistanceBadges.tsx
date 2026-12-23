@@ -17,14 +17,14 @@ export function AssistanceBadges({
     stopped: "Interrotto",
   };
   return (
-    <div className="flex flex-wrap gap-2 px-5 pt-2 text-xs">
+    <div className="flex flex-wrap gap-1.5 text-xs empty:hidden">
       {urgentTicket(row) && (
-        <span className="rounded-md bg-amber-100 px-2 py-1 font-medium text-amber-950">
+        <span className="rounded-md bg-amber-100 px-2 py-0.5 font-medium text-amber-950 dark:bg-amber-950/60 dark:text-amber-100">
           {t(row.ticket?.priority === "urgente" ? "Urgente" : "Priorità alta")}
         </span>
       )}
       {row.ticket && (
-        <span className="rounded-md bg-muted px-2 py-1">
+        <span className="rounded-md bg-muted px-2 py-0.5">
           {t(
             pendingAssignment(row)
               ? "Da assegnare"
@@ -36,7 +36,7 @@ export function AssistanceBadges({
       )}
       {calendar &&
         row.messages?.map((m) => (
-          <span key={m.kind} className="rounded-md border px-2 py-1">
+          <span key={m.kind} className="rounded-md border px-2 py-0.5">
             WhatsApp · {t(m.kind === "conferma" ? "Conferma" : "Promemoria")} ·{" "}
             {t(states[m.state] || "Da verificare")}
           </span>

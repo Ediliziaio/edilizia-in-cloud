@@ -249,7 +249,7 @@ const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
 const STATUS_BADGE_CLASS: Record<VariableCompensationStatus, string> = {
   estimated: "border-slate-200 bg-slate-50 text-slate-700",
   matured: "border-amber-200 bg-amber-50 text-amber-800",
-  held: "border-orange-200 bg-orange-50 text-orange-800",
+  held: "border-allerta-200 bg-allerta-50 text-allerta-800",
   approval: "border-blue-200 bg-blue-50 text-blue-800",
   payable: "border-emerald-200 bg-emerald-50 text-emerald-800",
   paid: "border-slate-200 bg-slate-100 text-slate-700",
@@ -420,13 +420,14 @@ function calculateDraftAmounts(args: {
   bonus: number;
   deduction: number;
 }) {
-  const totalAmount = numeric(args.order?.total_amount);
+  // Venduto = contratto più varianti approvate, come nel database e nella scheda commessa.
+  const totalAmount = agreedContractValue(numeric(args.order?.total_amount), args.order?.variazioni ?? []);
   const collectedAmount = args.type === "percentage_collected" && args.order
     // Stessa base dell'incassato della scheda commessa: contratto più varianti, saldo come residuo,
     // rata della finanziaria compresa e il suo costo solo se il pagamento è a finanziamento.
     ? calculateCollectedNetFromInstallments({
       installments: args.order.installments ?? [],
-      totalAmount: agreedContractValue(totalAmount, args.order.variazioni ?? []),
+      totalAmount,
       vatRate: args.order.vat_rate ?? 22,
       financingCostMode: args.order.financing_cost_mode,
       financingCost: args.order.payment_type === "financing" ? args.order.financing_cost ?? 0 : 0,

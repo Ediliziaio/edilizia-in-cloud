@@ -9,6 +9,7 @@ import {
 } from "./emailProvider.ts";
 import { addEmailCredits, deductEmailCredits } from "./emailCredits.ts";
 import { logEmailDelivery } from "./email-log.ts";
+import { canaleProvider } from "./canaleEmail.ts";
 import { resolveSender } from "./resolveSender.ts";
 import {
   getSuppressedEmailMap,
@@ -50,8 +51,10 @@ export interface UnifiedEmailArgs {
   /**
    * Pre-resolved sender. When provided, the internal `company_email_domains`
    * lookup is skipped and these values are used verbatim.
-   * Used by `send-transactional-v2` which relies on `_shared/resolveSender.ts`
-   * for stream-aware dual-provider (Resend / SendGrid / Elastic Email) routing.
+   * L'indirizzo deve stare su un dominio verificato sul provider da cui l'email
+   * esce davvero (vedi `_shared/canaleEmail.ts`): notifiche.… solo per le email
+   * di accesso, che partono da Resend. Per scrivere a nome della piattaforma
+   * basta `platformSender`.
    */
   senderOverride?: {
     from: string;
@@ -80,9 +83,9 @@ export interface UnifiedEmailArgs {
   /**
    * Email di servizio (stream transazionale: regole di soppressione e conteggi
    * restano quelli) spedita però dal provider del marketing, con la classe
-   * transazionale di Elastic Email. Serve quando il mittente scelto sta su un
-   * dominio verificato solo sul provider del marketing: le email degli
-   * appuntamenti di Edilizia in Cloud da mkt.ediliziaincloud.com (22/09/2026).
+   * transazionale di Elastic Email. Dal 23/12/2026 è la regola per TUTTE le
+   * email di servizio che non sono di accesso (vedi `_shared/canaleEmail.ts`):
+   * questo flag serve solo a forzarla.
    * Niente tracciamento dei link: il link della videochiamata resta quello vero.
    * Senza senderOverride il mittente si risolve sul canale marketing (dominio
    * verificato su Elastic dell'azienda, altrimenti quello di riserva del
@@ -169,7 +172,10 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
   // ── 1. Provider settings ─────────────────────────────────────────────────
   // Per mailboxOverride (casella SMTP propria) l'apiKey EE non serve: l'invio
   // non passa dal provider-with-failover. In quel caso non blocchiamo qui.
-  const streamProvider = args.viaMarketingProvider ? "marketing" : args.stream;
+  // Da Resend escono solo le email di accesso; il resto, anche di servizio, da
+  // Elastic (vedi canaleEmail.ts). Lo stream logico resta args.stream.
+  const streamProvider = canaleProvider(args);
+  const servizioDaElastic = args.stream === "transactional" && streamProvider === "marketing";
   const settings = await loadProviderSettings(streamProvider);
   if (!settings.apiKey && !args.mailboxOverride) {
     return {
@@ -357,13 +363,14 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
     usingCustomDomain  = Boolean(args.senderOverride.usingCustomDomain);
     senderSource       = args.senderOverride.source ?? "override";
     effectiveReplyTo   = args.senderOverride.replyTo ?? effectiveReplyTo;
-  } else if (!args.companyId && args.viaMarketingProvider) {
-    // Email di piattaforma (nessuna azienda) dal provider del marketing
-    // (08/11/2026): il mittente va risolto sul canale marketing, sul suo dominio
-    // di riserva verificato su Elastic (email_marketing_fallback_subdomain,
-    // mkt.eic-mail.com). Prima restava settings.fromDefault, cioè
-    // «noreply@ediliziaincloud.it», che Elastic rifiuta («From email address …
-    // not allowed»): la prova dell'email del mattino è fallita così.
+  } else if ((!args.companyId || args.platformSender) && streamProvider === "marketing") {
+    // Email di piattaforma dal provider del marketing (08/11/2026): il mittente
+    // va risolto sul canale marketing, sul suo dominio di riserva verificato su
+    // Elastic (email_marketing_fallback_subdomain, mkt.eic-mail.com). Prima
+    // restava settings.fromDefault, cioè «noreply@ediliziaincloud.it», che
+    // Elastic rifiuta («From email address … not allowed»): la prova dell'email
+    // del mattino è fallita così. Vale anche con platformSender (23/12/2026):
+    // l'azienda resta nel registro, a scrivere è la piattaforma.
     try {
       const resolved = await resolveSender(null, "marketing", admin, { senzaSuffisso: true });
       fromAddress = resolved.from;
@@ -378,7 +385,7 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
       // Dal provider del marketing il mittente deve stare su un dominio
       // verificato lì: si risolve sul canale marketing, ma come email di
       // servizio (senza suffisso). Lo stream logico resta args.stream.
-      const resolved = args.viaMarketingProvider
+      const resolved = servizioDaElastic
         ? await resolveSender(args.companyId, "marketing", admin, { senzaSuffisso: true })
         : await resolveSender(args.companyId, args.stream, admin);
       fromAddress = resolved.from;
@@ -455,8 +462,8 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
       }, {
         domain: providerDomain ?? customDomain ?? settings.domain ?? undefined,
         stream: streamProvider,
-        disableNativeTracking: args.stream === "marketing" || args.viaMarketingProvider === true,
-        elasticTransactionalClass: args.viaMarketingProvider === true ? true : undefined,
+        disableNativeTracking: streamProvider === "marketing",
+        elasticTransactionalClass: servizioDaElastic ? true : undefined,
         idempotencyKey: args.idempotencyKey,
       });
     }

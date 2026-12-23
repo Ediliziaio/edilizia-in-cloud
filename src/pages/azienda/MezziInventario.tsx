@@ -96,7 +96,7 @@ function ElencoInventari() {
                 to={`/azienda/mezzi/inventario/${i.id}`}
                 className="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-orange-200 hover:bg-orange-50/30"
               >
-                <ClipboardCheck className={cn("h-5 w-5 shrink-0", i.chiuso_at ? "text-muted-foreground" : "text-orange-600")} />
+                <ClipboardCheck className={cn("h-5 w-5 shrink-0", i.chiuso_at ? "text-muted-foreground" : "text-allerta-600")} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{i.titolo}</span>
                   <span className="block truncate text-xs text-muted-foreground">
@@ -104,7 +104,7 @@ function ElencoInventari() {
                     {i.dove === "magazzino" ? ` ${t("· in magazzino")}` : ` ${t("· ovunque")}`}
                   </span>
                 </span>
-                <Badge variant="outline" className={cn("shrink-0 text-[11px]", i.chiuso_at ? "" : "border-orange-200 bg-orange-50 text-orange-800")}>
+                <Badge variant="outline" className={cn("shrink-0 text-[11px]", i.chiuso_at ? "" : "border-allerta-200 bg-allerta-50 text-allerta-800")}>
                   {i.chiuso_at ? t("Chiuso") : t("In corso")}
                 </Badge>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />

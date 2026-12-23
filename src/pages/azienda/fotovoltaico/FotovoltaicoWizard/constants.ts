@@ -117,6 +117,8 @@ export const INITIAL: WizardData = {
   // Condizioni contrattuali: come il modello dell'azienda, finché non si decide diversamente per questo preventivo.
   condizioni_nel_pdf: null,
   condizioni_testo: null,
+  contratto_valori: null,
+  condizioni_origine: null,
 };
 
 /** Preset rapidi per la modalità di pagamento diretto (Fase 6). */

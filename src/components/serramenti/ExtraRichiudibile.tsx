@@ -16,6 +16,8 @@ interface Props {
   /** Telefono: il titolo corto, se quello intero non ci sta in una riga. */
   titoloBreve?: string;
   icona: ReactNode;
+  /** Una riga sotto il titolo che dice cosa c'è dentro: si legge anche a telefono. */
+  descrizione?: string;
   /** Quello che si legge anche da chiusa, anche a telefono. Vuoto = niente da dire. */
   stato?: ReactNode;
   /** Il dettaglio dello stato, da tablet in su: a telefono si toglie per far stare il titolo. */
@@ -29,7 +31,7 @@ interface Props {
 }
 
 export function ExtraRichiudibile({
-  titolo, titoloBreve, icona, stato, statoDettaglio, statoTono = "verde", aperto, onApertoChange, children, className,
+  titolo, titoloBreve, icona, descrizione, stato, statoDettaglio, statoTono = "verde", aperto, onApertoChange, children, className,
 }: Props) {
   const t = useT();
   return (
@@ -44,13 +46,16 @@ export function ExtraRichiudibile({
           className="flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left max-md:px-3 md:min-h-10"
         >
           <span className="shrink-0 text-slate-700">{icona}</span>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-            {titoloBreve ? (
-              <>
-                <span className="sm:hidden">{titoloBreve}</span>
-                <span className="max-sm:hidden">{titolo}</span>
-              </>
-            ) : titolo}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">
+              {titoloBreve ? (
+                <>
+                  <span className="sm:hidden">{titoloBreve}</span>
+                  <span className="max-sm:hidden">{titolo}</span>
+                </>
+              ) : titolo}
+            </span>
+            {descrizione && <span className="mt-0.5 block text-xs text-muted-foreground">{descrizione}</span>}
           </span>
           {stato || statoDettaglio ? (
             <span

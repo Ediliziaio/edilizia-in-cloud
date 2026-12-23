@@ -11,6 +11,7 @@
 // I file stanno nell'archivio della commessa dell'unità (order_attachments) e si riconoscono con
 // le voci della checklist documenti (documenti.ts): quale file è la planimetria lo dice la stessa
 // regola della scheda Documenti. Solo parole e conti, senza React né database.
+import { inAffitto } from "@/lib/orders/generali/affitti";
 import type { AziendaDossier } from "@/lib/orders/generali/rendiconto";
 import {
   calcolaChecklist,
@@ -116,10 +117,13 @@ export interface AziendaVendita {
   email: string | null;
   partitaIva: string | null;
   logo: string | null;
+  colore?: string | null;
+  coloreSecondario?: string | null;
 }
 
 export const aziendaVendita = (a: AziendaDossier): AziendaVendita => ({
   nome: a.nome, indirizzo: a.indirizzo, telefono: a.telefono, email: a.email, partitaIva: a.partitaIva, logo: a.logo,
+  colore: a.colore, coloreSecondario: a.coloreSecondario,
 });
 
 export interface DatiSchedaVendita {
@@ -223,7 +227,8 @@ export function componiListino(p: {
   conPrezzi: boolean;
   data: string;
 }): DatiListino {
-  const edifici = raggruppaTabellone(p.unita);
+  // Un'unità in affitto non si propone a chi compra.
+  const edifici = raggruppaTabellone(p.unita.filter((u) => !inAffitto(u)));
   const righe: RigaListino[] = [];
   // Nel listino si legge dal basso in alto: piano terra prima dell'attico.
   for (const e of edifici) {

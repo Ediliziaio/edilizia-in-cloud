@@ -8,6 +8,7 @@ import { numeroEditor } from "@/lib/computo/editorNativo";
 import { unitaCompatibili } from "@/lib/prezzario/confronto";
 import { misuraStrutturaleBloccata, type ScelteVoce } from "@/lib/planimetrie/completaVoceStudio";
 import { oggiIso } from "@/lib/planimetrie/dataPrezzi";
+import { fonteDaConfermare } from "@/lib/planimetrie/prezziProposti";
 import type { RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
 import type { PrezzoVocePlanimetria } from "../../../shared/planimetrie/modello";
 
@@ -70,7 +71,7 @@ export function CompletaVoceStudioDialog({ riga, editor, puoPrezzo, onClose, onS
             <label className="block text-sm">Fonte e motivo della misura<Input value={motivo} maxLength={500} placeholder="Es. rilievo in cantiere, parete lato ingresso" onChange={e => setMotivo(e.target.value)} /></label></>}
         </fieldset>}
       {puoPrezzo && <fieldset disabled={occupato} className="space-y-2 border-t pt-3">
-        {riga.prezzo && <p className="text-sm">Prezzo assegnato · {riga.prezzo.importo.toLocaleString("it-IT")} €/{riga.unita} · {riga.prezzo.fonte}</p>}
+        {riga.prezzo && <p className="text-sm">{fonteDaConfermare(riga.prezzo.fonte) ? t("Prezzo proposto") : t("Prezzo assegnato")} · {riga.prezzo.importo.toLocaleString("it-IT")} €/{riga.unita} · {riga.prezzo.fonte}</p>}
         <label className="block text-sm">Prezzo per questa proposta (€/{riga.unita})<Input value={prezzo} inputMode="decimal" onChange={e => { setPrezzo(e.target.value); setVoce(undefined); }} /></label>
         {voce && <p className="text-xs">{voce.fonte} · {voce.tariffa}</p>}
         <Button type="button" variant="outline" size="sm" onClick={() => setListino(true)}>Scegli dal listino</Button>

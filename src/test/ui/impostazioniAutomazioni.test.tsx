@@ -5,30 +5,37 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { readFileSync } from "node:fs";
 
 const state = vi.hoisted(() => ({
   role: "company_admin" as string,
   acceso: false,
+  letturaFallita: false,
+  riprovato: 0,
+  permessi: { canViewCosts: true } as Record<string, boolean>,
   salvati: [] as boolean[],
-  esito: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore" },
-  esitoTesoreria: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore" },
-  esitoSubappalti: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore" },
-  esitoBollette: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore" },
-  esitoFornitori: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore" },
+  esito: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore"; frase?: string; valori?: Record<string, number>; attesa?: number },
+  esitoTesoreria: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore"; frase?: string; valori?: Record<string, number>; attesa?: number },
+  esitoSubappalti: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore"; frase?: string; valori?: Record<string, number>; attesa?: number },
+  esitoBollette: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore"; frase?: string; valori?: Record<string, number>; attesa?: number },
+  esitoFornitori: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore"; frase?: string; valori?: Record<string, number>; attesa?: number },
 }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company-1" }, role: state.role }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company-1" }, role: state.role, isImpersonating: false }) }));
 // La misura ha il suo test (misuraAutomazioni.test.tsx).
 vi.mock("@/components/settings/automazioni/MisuraAutomazioni", () => ({ MisuraAutomazioni: (): null => null }));
+// «Cosa ha fatto da sola» ha il suo test (cosaHaFatto.test.tsx).
+vi.mock("@/components/settings/automazioni/CosaHaFatto", () => ({ CosaHaFatto: () => <p>Ultime operazioni</p> }));
 // Il riquadro «Da fare» ha il suo test (daFareAcquisti.test.tsx).
-vi.mock("@/components/settings/automazioni/DaFareAcquisti", () => ({ DaFareAcquisti: (): null => null }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true }) }));
+vi.mock("@/components/settings/automazioni/DaFareAcquisti", () => ({ DaFareAcquisti: ({ children }: { children?: React.ReactNode }) => <section aria-label="Da fare">{children}</section> }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => state.permessi }));
+vi.mock("@/components/operazioni/EccezioniOperative", () => ({ EccezioniOperative: () => <p>Elenco delle verifiche</p> }));
 vi.mock("@/hooks/useVerificaCollegamenti", () => ({
   useVerificaCollegamenti: () => ({ data: undefined as unknown, isLoading: false, error: null as Error | null }),
   useCambiaStatoCollegamenti: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/useCollegamentoAutomatico", () => ({
-  useCollegamentoAutomatico: () => ({ data: state.acceso, isLoading: false }),
+  useCollegamentoAutomatico: () => ({ data: state.letturaFallita ? undefined : state.acceso, isLoading: false, isError: state.letturaFallita, refetch: () => { state.riprovato += 1; } }),
   useSalvaCollegamentoAutomatico: () => ({ mutate: (v: boolean) => state.salvati.push(v), isPending: false }),
 }));
 vi.mock("@/hooks/useUltimoCollegamento", async (importOriginal) => ({
@@ -52,17 +59,22 @@ vi.mock("@/hooks/useUltimoEsitoBollette", async (importOriginal) => ({
 
 import SettingsAutomazioni from "@/pages/azienda/settings/SettingsAutomazioni";
 import { testoUltimoEsitoTesoreria, type StatoTesoreria } from "@/hooks/useUltimoEsitoTesoreria";
+import { FRASI_ESITO } from "@/components/settings/automazioni/esito";
+import { MOTIVI_BREVI } from "@/lib/acquisti/motiviRegistrazione";
 import { AUTOMATISMI } from "@/components/settings/automazioni/registroAutomatismi";
 import { testoUltimoCollegamento } from "@/hooks/useUltimoCollegamento";
 
 function open() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><SettingsAutomazioni /></QueryClientProvider>);
+  render(<MemoryRouter><QueryClientProvider client={client}><SettingsAutomazioni /></QueryClientProvider></MemoryRouter>);
 }
 afterEach(() => {
   cleanup();
   state.role = "company_admin";
   state.acceso = false;
+  state.letturaFallita = false;
+  state.riprovato = 0;
+  state.permessi = { canViewCosts: true };
   state.salvati = [];
   state.esito = null;
   state.esitoTesoreria = null;
@@ -72,9 +84,9 @@ afterEach(() => {
 });
 
 describe("Impostazioni → Automazioni", () => {
-  it("una riga per automatismo: cosa fa, spento di base, nessun esito ancora", () => {
+  it("un riquadro per interruttore: cosa fa, spento di base, nessun esito ancora", () => {
     open();
-    expect(screen.getByRole("heading", { level: 2, name: "Automazioni" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Automazioni" })).toBeNull(); // il titolo è già nella testata;
     const riga = document.getElementById("collegamento-documenti")!;
     expect(within(riga).getByText("Collegamento automatico dei documenti")).toBeInTheDocument();
     expect(within(riga).getByText(/Quando un collegamento è certo/)).toBeInTheDocument();
@@ -89,6 +101,24 @@ describe("Impostazioni → Automazioni", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Collegamento automatico dei documenti" }));
     expect(state.salvati).toEqual([true]);
     expect(screen.getByText("2 collegamenti proposti aspettano la tua conferma")).toBeInTheDocument();
+  });
+
+  it("«Da fare» sta sopra gli interruttori e le voci non ripetono quello che c'è già lì", () => {
+    state.esito = { quando: null, testo: "2 collegamenti proposti aspettano la tua conferma", tono: "attenzione", attesa: 2 };
+    open();
+    const daFare = screen.getByRole("region", { name: "Da fare" });
+    expect(daFare.compareDocumentPosition(screen.getAllByRole("switch")[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const riga = document.getElementById("collegamento-documenti")!;
+    expect(within(riga).getByText("Aspetta te: è in «Da fare»")).toBeInTheDocument();
+    expect(within(riga).queryByText(/2 collegamenti proposti/)).toBeNull();
+    cleanup();
+    // Chi non ha «Da fare» in pagina continua a leggere l'esito qui.
+    state.role = "company_staff";
+    state.permessi = {};
+    open();
+    expect(screen.queryByRole("region", { name: "Da fare" })).toBeNull();
+    expect(screen.getByText("2 collegamenti proposti aspettano la tua conferma")).toBeInTheDocument();
+    expect(screen.queryByText(/Cosa ha fatto da sola/)).toBeNull();
   });
 
   it("dalla riga si aprono le proposte da confermare di tutta l'azienda", () => {
@@ -112,11 +142,8 @@ describe("Impostazioni → Automazioni", () => {
     const riga = document.getElementById("subappalti-fattura-contratto-sal")!;
     expect(within(riga).getByText("Fattura del subappaltatore al suo contratto e SAL")).toBeInTheDocument();
     expect(within(riga).getByText(/senza AI/)).toBeInTheDocument();
-    const interruttore = within(riga).getByRole("switch", { name: "Fattura del subappaltatore al suo contratto e SAL" });
-    expect(interruttore).toBeChecked();
+    expect(within(riga).queryByRole("switch")).toBeNull();
     expect(within(riga).getByText("Ultimo collegamento fatto da solo")).toBeInTheDocument();
-    fireEvent.click(interruttore);
-    expect(state.salvati).toEqual([false]);
   });
 
   it("Bollette: la riga dice cosa fa, segue lo stesso interruttore e mostra cosa aspetta", () => {
@@ -124,13 +151,15 @@ describe("Impostazioni → Automazioni", () => {
     open();
     const riga = document.getElementById("bollette-utenze")!;
     expect(within(riga).getByText(/dal POD o dal PDR/)).toBeInTheDocument();
-    expect(within(riga).getByRole("switch", { name: "Bollette di luce e gas: utenza e commessa" })).not.toBeChecked();
+    expect(within(riga).queryByRole("switch")).toBeNull();
     expect(within(riga).getByText("2 bollette da decidere: possibili doppioni")).toBeInTheDocument();
+    expect(within(riga).getByRole("link", { name: "Utenze" })).toHaveAttribute("href", "/azienda/costi?tab=utenze");
   });
 
   it("testo dell'ultimo esito delle bollette: prima i doppioni, poi le utenze da collegare", async () => {
     const { testoUltimoEsitoBollette } = await import("@/hooks/useUltimoEsitoBollette");
     expect(testoUltimoEsitoBollette(1, 5, null)?.testo).toMatch(/doppione/);
+    expect(testoUltimoEsitoBollette(2, 5, null)?.attesa).toBe(7); // «Da fare» le conta tutte
     expect(testoUltimoEsitoBollette(0, 5, null)?.testo).toMatch(/5 bollette con l'utenza da collegare/);
     expect(testoUltimoEsitoBollette(0, 0, "2026-11-15T10:00:00Z")).toMatchObject({ tono: "ok" });
     expect(testoUltimoEsitoBollette(0, 0, null)).toBeNull();
@@ -140,11 +169,15 @@ describe("Impostazioni → Automazioni", () => {
     state.esitoFornitori = { quando: null, testo: "3 cedenti delle fatture non sono in rubrica: rivedili in Fornitori → «Rivedi e crea»", tono: "attenzione" };
     open();
     const riga = document.getElementById("fornitori-dalle-fatture")!;
-    expect(within(riga).getByRole("switch", { name: "Fornitori dalle fatture" })).not.toBeChecked();
+    expect(within(riga).queryByRole("switch")).toBeNull();
     expect(within(riga).getByText(/Da spento non crea niente/)).toBeInTheDocument();
     expect(within(riga).getByText(/3 cedenti delle fatture/)).toBeInTheDocument();
-    fireEvent.click(within(riga).getByRole("switch", { name: "Fornitori dalle fatture" }));
-    expect(state.salvati).toEqual([true]);
+    // Senza il permesso sui Fornitori niente collegamento verso una pagina vietata.
+    expect(within(riga).queryByRole("link")).toBeNull();
+    cleanup();
+    state.permessi = { canViewCosts: true, canViewSettingsSuppliers: true };
+    open();
+    expect(screen.getByRole("link", { name: "Fornitori" })).toHaveAttribute("href", "/azienda/impostazioni/fornitori");
   });
 
   it("testo dell'ultimo esito dei fornitori: prima i cedenti che aspettano, poi quanti ne ha creati", async () => {
@@ -160,6 +193,74 @@ describe("Impostazioni → Automazioni", () => {
     for (const a of AUTOMATISMI) {
       expect(a.titolo && a.cosaFa && a.daSpento && a.area).toBeTruthy();
       expect(a.id).toMatch(/^[a-z0-9-]+$/);
+    }
+  });
+
+  it("un interruttore per ogni scelta vera: chi segue quello comune sta sotto, senza il suo", () => {
+    open();
+    expect(screen.getAllByRole("switch")).toHaveLength(2);
+    const comune = screen.getByRole("region", { name: "Collegamento automatico dei documenti" });
+    for (const a of AUTOMATISMI.filter((x) => x.segue)) {
+      const capo = AUTOMATISMI.find((x) => x.id === a.segue)!;
+      expect(capo.segue).toBeUndefined();
+      expect(a.useStato).toBe(capo.useStato);
+      expect(comune).toContainElement(document.getElementById(a.id));
+    }
+    // Chi ha un interruttore suo non può essere lo stesso di un altro: sarebbe di nuovo un doppione.
+    const veri = AUTOMATISMI.filter((x) => !x.segue).map((x) => x.useStato);
+    expect(new Set(veri).size).toBe(veri.length);
+  });
+
+  it("se lo stato non si legge non dice «Spento»: lo ammette, blocca l'interruttore e fa riprovare", () => {
+    state.letturaFallita = true;
+    open();
+    const riga = document.getElementById("collegamento-documenti")!;
+    expect(within(riga).queryByText("Spento")).toBeNull();
+    expect(within(riga).getByRole("switch")).toBeDisabled();
+    fireEvent.click(within(riga).getByRole("button", { name: "Riprova" }));
+    expect(state.riprovato).toBe(1);
+  });
+
+  it("il lavoro da fare sta in Attività; chi non ha quella scheda lo apre qui", () => {
+    open(); // amministratore
+    expect(screen.getByRole("link", { name: "Fatture e materiali da verificare" })).toHaveAttribute("href", "/azienda/attivita?tab=eccezioni");
+    cleanup();
+    state.role = "company_staff";
+    open(); // solo i costi: in Attività la scheda Eccezioni non c'è
+    expect(screen.queryByRole("link", { name: "Fatture e materiali da verificare" })).toBeNull();
+    expect(screen.queryByText("Elenco delle verifiche")).toBeNull();
+    const riquadro = screen.getByText("Fatture e materiali da verificare").closest("details")!;
+    riquadro.open = true;
+    fireEvent(riquadro, new Event("toggle"));
+    expect(screen.getByText("Elenco delle verifiche")).toBeInTheDocument();
+  });
+
+  it("il commercialista esterno vede le commesse ma in Attività non ha le Eccezioni: l'elenco resta qui", () => {
+    state.role = "accountant";
+    state.permessi = { canViewCosts: true, canViewOrders: true };
+    open();
+    expect(screen.queryByRole("link", { name: "Fatture e materiali da verificare" })).toBeNull();
+    expect(screen.getByText("Fatture e materiali da verificare").closest("details")).not.toBeNull();
+    // La regola dei ruoli è una copia di AttivitaRouter: se cambia là, deve cambiare qui.
+    const lista = /\["company_admin", "company_staff", "salesperson", "call_center", "employee", "subcontractor"\]/;
+    expect(readFileSync("src/routes/companyRoutes.tsx", "utf8")).toMatch(lista);
+    expect(readFileSync("src/pages/azienda/settings/SettingsAutomazioni.tsx", "utf8")).toMatch(lista);
+  });
+
+  it("ogni testo del registro è tradotto in tutte le lingue", () => {
+    for (const lingua of ["ro", "sq", "arMA", "arEG", "de", "fr", "en", "es"]) {
+      const dizionario = readFileSync(`src/lib/campo/lingua/dizionari/${lingua}.ts`, "utf8");
+      for (const a of AUTOMATISMI)
+        for (const testo of [a.titolo, a.inBreve, a.cosaFa, a.daSpento, a.dove?.etichetta])
+          if (testo) expect(dizionario.includes(`${JSON.stringify(testo)}:`), `${lingua}: ${testo}`).toBe(true);
+    }
+  });
+
+  it("ogni esito e ogni motivo breve è tradotto in tutte le lingue, coi segnaposto al loro posto", () => {
+    const testi = [...FRASI_ESITO, ...MOTIVI_BREVI.map(([, b]) => b.testo)];
+    for (const lingua of ["ro", "sq", "arMA", "arEG", "de", "fr", "en", "es"]) {
+      const dizionario = readFileSync(`src/lib/campo/lingua/dizionari/${lingua}.ts`, "utf8");
+      for (const testo of testi) expect(dizionario.includes(`${JSON.stringify(testo)}:`), `${lingua}: ${testo}`).toBe(true);
     }
   });
 
@@ -189,10 +290,7 @@ describe("Tesoreria: incassi e giroconti dalla banca", () => {
     expect(within(riga).getByText("Incassi e giroconti dalla banca")).toBeInTheDocument();
     expect(within(riga).getByText(/registra l'incasso da solo/)).toBeInTheDocument();
     expect(within(riga).getByText("2 movimenti certi aspettano la conferma")).toBeInTheDocument();
-    const interruttore = within(riga).getByRole("switch", { name: "Incassi e giroconti dalla banca" });
-    expect(interruttore).toBeChecked();
-    fireEvent.click(interruttore);
-    expect(state.salvati).toEqual([false]); // è lo stesso interruttore del collegamento automatico
+    expect(within(riga).queryByRole("switch")).toBeNull();
     const a = AUTOMATISMI.find((x) => x.id === "incassi-giroconti-banca")!;
     expect(a.useStato).toBe(AUTOMATISMI.find((x) => x.id === "collegamento-documenti")!.useStato);
   });

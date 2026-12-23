@@ -60,6 +60,8 @@ export type QuoteWizardAiDialogProps = {
   initialMessages?: Array<{ role: "user" | "assistant"; text: string }>;
   autoStart?: boolean;
   commercial?: { draft: QuoteDraft; defaultVat: number | null; module?: NativeComputoModule };
+  /** I dati del passo 2 in parole: li legge solo l'AI, non entrano nelle note né nel documento. */
+  datiLavoro?: string;
 };
 
 export function QuoteWizardAiIssue({ open, onOpenChange, message }: { open: boolean; onOpenChange: (open: boolean) => void; message: string }) {
@@ -344,7 +346,7 @@ function WizardAiSession(props: QuoteWizardAiDialogProps & { initialSeed: { docu
     {conflict ? (!progettoAperto || identityChanged) && <div role="alert" className="quote-wizard-ai-alert">{identityChanged ? t("L’account o l’azienda attiva è cambiata.") : t("Il preventivo è cambiato mentre lavoravi qui.")} {t("Chiudi e riapri Silvio AI per ripartire dai dati aggiornati. Nessuna modifica verrà applicata.")}</div> :
     chatVisitata && <fieldset hidden={progettoAperto} disabled={applying || saving || progettoAperto} className="quote-wizard-ai-body min-w-0"><Suspense fallback={<p role="status" className="p-8">{t("Preparo chat e modello del preventivo…")}</p>}><Workspace companyId={props.companyId} companyName={effectiveCompany?.name} simulated={false}
       transport={transport} transcribeAudio={transcribe} cadReader={cadReader} onBack={close}
-      embedded={{ title: props.title, document: seed.document, project: seed.project, initial: ripresa ?? undefined, onSnapshot: receiveSnapshot, savedLocally: !!props.saved, commercial: props.commercial, fixedSourceId: props.listinoSourceId, preferredSourceId: props.preferredSourceId, onPriceSourceChange: props.onPriceSourceChange, priceSourceSlot, initialFile: props.initialFile, initialFiles: props.initialFiles, nativeDraftId: props.nativeDraftId, initialInput: props.initialInput, presentation: props.presentation, initialMessages: props.initialMessages, autoStart: props.autoStart, onChange: receive, proposedWork: props.computo ? review.changes : undefined, reviewValid: !review.error, lineMetadata: props.computo,
+      embedded={{ title: props.title, document: seed.document, project: seed.project, initial: ripresa ?? undefined, onSnapshot: receiveSnapshot, savedLocally: !!props.saved, commercial: props.commercial, datiLavoro: props.datiLavoro, fixedSourceId: props.listinoSourceId, preferredSourceId: props.preferredSourceId, onPriceSourceChange: props.onPriceSourceChange, priceSourceSlot, initialFile: props.initialFile, initialFiles: props.initialFiles, nativeDraftId: props.nativeDraftId, initialInput: props.initialInput, presentation: props.presentation, initialMessages: props.initialMessages, autoStart: props.autoStart, onChange: receive, proposedWork: props.computo ? review.changes : undefined, reviewValid: !review.error, lineMetadata: props.computo,
         progettoCollegato: props.progettoCollegato, sessionId: conversazione ? sessionId : undefined,
         preview: (document, visible) => props.preview(document, chapters, visible),
         costPreview: costPreview ? (document, controlli) => costPreview(document, chapters, controlli) : undefined,
@@ -376,7 +378,7 @@ function WizardAiSession(props: QuoteWizardAiDialogProps & { initialSeed: { docu
         <AlertDialogTitle>{t("Vuoi salvare il lavoro con Silvio AI?")}</AlertDialogTitle>
         <AlertDialogDescription>{t("Salva chat, foto, disegni e lavorazioni in questo browser per riprenderli qui. Il preventivo nel gestionale si aggiorna solo con «Rivedi e applica». Chiudendo senza salvare perdi le modifiche alla chat successive all’ultimo salvataggio.")}</AlertDialogDescription>
         {busy && <p role="status" className="text-sm text-slate-600">{t("Silvio sta ancora lavorando. Attendi per salvare, oppure chiudi senza salvare per interrompere la richiesta.")}</p>}
-        {conflict && <p role="status" className="text-sm text-orange-800">{t("Account, azienda o preventivo cambiato: salvataggio disabilitato per non mescolare i dati.")}</p>}
+        {conflict && <p role="status" className="text-sm text-amber-800">{t("Account, azienda o preventivo cambiato: salvataggio disabilitato per non mescolare i dati.")}</p>}
         {closeError && <p role="alert" className="text-sm text-red-700">{closeError}</p>}
         <div className="flex flex-wrap justify-end gap-2 [&>button]:rounded-xl">
           <AlertDialogCancel disabled={saving}>{t("Continua a lavorare")}</AlertDialogCancel>

@@ -977,10 +977,10 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     ...(vedePreventivi && propostaAperta && contattoStabile ? [{tab:"quotes" as const, data:propostaAperta.expires_at?.slice(0,10),
       titolo:[tr(propostaAperta.viewed_at?"Ricontatta il cliente sul preventivo":propostaAperta.sent_at?"Verifica preventivo":"Prepara preventivo"),propostaAperta.quote_number].filter(Boolean).join(" ")}] : []),
   ].sort((a,b)=>(a.data || "9999").localeCompare(b.data || "9999"));
-  const banner = <div className={cn("flex items-center flex-wrap gap-2 rounded-xl border p-3 mb-4",scaduta?"bg-destructive/5 border-destructive/30":"bg-orange-50 border-orange-200 dark:bg-orange-950/30")}>
-    <Clock3 className={cn("w-5 h-5", scaduta ? "text-destructive" : "text-orange-700")}/>
+  const banner = <div className={cn("flex items-center flex-wrap gap-2 rounded-xl border p-3 mb-4",scaduta?"bg-destructive/5 border-destructive/30":"bg-amber-50 border-amber-200 dark:bg-amber-950/30")}>
+    <Clock3 className={cn("w-5 h-5 shrink-0", scaduta ? "text-destructive" : "text-amber-700")}/>
     <div className="flex-1 min-w-[145px] max-sm:basis-[80%] text-sm">
-      <div className={cn("text-xs font-semibold mb-1",scaduta?"text-destructive":"text-orange-800 dark:text-orange-200")}>
+      <div className={cn("text-xs font-semibold mb-1",scaduta?"text-destructive":"text-amber-800 dark:text-amber-200")}>
         {scaduta ? tr("In ritardo") : richiamo(azione) ? tr("Da richiamare") : tr("Prossima azione")}
         {dataAzione && " · "+(dataAzione===oggi?tr("Oggi"):dataAzione.split("-").reverse().join("/"))}
         {orario && " "+tr("alle")+" "+orario}
@@ -1003,7 +1003,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     </div>}
     {promemoria.isError && <Button variant="outline" onClick={()=>void promemoria.refetch()}>{tr("Richiamo non verificato · Riprova")}</Button>}
   </div>;
-  const copiaNumero = <button className="ml-auto text-primary flex items-center gap-1 text-xs" onClick={async()=>{
+  const copiaNumero = <button className="ml-auto shrink-0 whitespace-nowrap text-primary flex items-center gap-1 text-xs" onClick={async()=>{
     try{await navigator.clipboard.writeText(contactPhone);toast.success(tr("Numero copiato"))}
     catch{toast.error(tr("Seleziona il numero e copialo manualmente."))}
   }}><Copy className="w-3 h-3"/>{tr("Copia")}</button>;
@@ -1023,7 +1023,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
           stringeva e si allungava a ogni sezione — Note e Attività corte,
           Dettagli lunga — e la barra laterale saltava. Ora ogni sezione scorre
           dentro lo stesso riquadro. Su telefono resta a tutto schermo. */}
-      <DialogContent className="w-screen h-[100dvh] max-w-none max-h-[100dvh] rounded-none sm:w-[96vw] sm:max-w-[1190px] overflow-hidden sm:h-[min(88vh,880px)] sm:max-h-[92vh] sm:rounded-lg flex flex-col p-0 gap-0 [&>button]:hidden">
+      <DialogContent className="w-screen h-[100dvh] [overflow-wrap:anywhere] max-w-none max-h-[100dvh] rounded-none sm:w-[96vw] sm:max-w-[1190px] overflow-hidden sm:h-[min(88vh,880px)] sm:max-h-[92vh] sm:rounded-lg flex flex-col p-0 gap-0 [&>button]:hidden">
         {/* Header */}
         <div className="sticky top-0 z-10 bg-background px-3 sm:px-6 pt-3 sm:pt-5 pb-2 sm:pb-3 border-b sm:border-b-0">
           <div className="flex flex-wrap items-start gap-2 pr-1">
@@ -1106,7 +1106,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                   }}
                   // Mobile: tre schede a tutta larghezza (Dettagli, Registro,
                   // Appunti); le altre sette scorrevano di lato fuori schermo.
-                  className={`shrink-0 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs whitespace-nowrap sm:whitespace-normal transition-colors text-left rounded-lg sm:rounded-none tap-compact max-sm:flex-1 max-sm:justify-center max-sm:py-2 ${
+                  className={`shrink-0 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-2 lg:px-4 py-2.5 text-xs whitespace-nowrap transition-colors text-left rounded-lg sm:rounded-none tap-compact max-sm:flex-1 max-sm:justify-center max-sm:py-2 ${
                     MOBILE_TABS.has(t.key) ? "" : "max-sm:hidden"
                   } ${
                     tab === t.key
@@ -1116,7 +1116,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                   aria-label={t.label}
                   aria-current={tab === t.key ? "page" : undefined}
                 >
-                  <span className="max-sm:hidden">{t.icon}</span>
+                  <span className="max-lg:hidden">{t.icon}</span>
                   <span className="leading-tight sm:hidden">{t.mobileLabel || t.label}</span>
                   <span className="leading-tight hidden sm:inline">{t.key==="details"?tr("Riepilogo"):t.key==="appointments"?tr("Appuntamenti"):t.key==="registro"?tr("Cronologia"):t.label}</span>
                 </button>
@@ -1128,7 +1128,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
           <div className="flex flex-1 min-h-0">
           <ScrollArea key={tab} className={cn("flex-1 min-w-0",tab==="appointments" && contattoStabile && !!companyId && "hidden")}>
             <div className="px-4 pt-3 lg:hidden">
-              {contactPhone && <div className="flex items-center text-sm mb-2 gap-2"><Phone className="h-4 w-4"/>{contactPhone}{copiaNumero}</div>}
+              {contactPhone && <div className="flex items-center text-sm mb-2 gap-2"><Phone className="h-4 w-4 shrink-0"/><span className="min-w-0">{contactPhone}</span>{copiaNumero}</div>}
               {azioni}
               {tab==="details" && <div className="mt-2">{prossimaVisita}</div>}
             </div>
@@ -1136,7 +1136,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
               <Button size="sm" onClick={recuperaBozza}>{tr("Ripristina")}</Button>
               <Button size="sm" variant="outline" onClick={eliminaBozza}>{tr("Elimina bozza")}</Button>
             </div>}
-            {duplicati.data && tab==="details" && <p role="status" className="mx-4 mt-3 p-2 text-sm rounded-lg bg-orange-50 text-orange-900">{tr("Possibile duplicato. Un altro contatto usa questo telefono o questa email. Controlla prima di salvare.")}</p>}
+            {duplicati.data && tab==="details" && <p role="status" className="mx-4 mt-3 p-2 text-sm rounded-lg bg-amber-50 text-amber-900">{tr("Possibile duplicato. Un altro contatto usa questo telefono o questa email. Controlla prima di salvare.")}</p>}
             {(tab==="details"||tab==="activities"||tab==="notes")&&<div className="px-4 sm:px-5 pt-4 -mb-5">{banner}</div>}
             <div className="p-4 sm:p-5" ref={element => { if (element) element.inert = isSaving; }}>
               {tab === "details" && (
@@ -1850,11 +1850,11 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                 </span>
                 <h3 className="min-w-0 break-words text-base font-semibold text-orange-900 dark:text-orange-100">{fullName}</h3>
               </div>
-              {contactPhone && <div className="flex gap-2 items-center"><Phone className="w-4 h-4"/>{contactPhone}{copiaNumero}</div>}
-              {contactEmail && <div className="flex gap-2 items-center text-xs break-all"><Mail className="w-4 h-4"/>{contactEmail}</div>}
+              {contactPhone && <div className="flex gap-2 items-center"><Phone className="w-4 h-4 shrink-0"/><span className="min-w-0">{contactPhone}</span>{copiaNumero}</div>}
+              {contactEmail && <div className="flex gap-2 items-center text-xs break-all"><Mail className="w-4 h-4 shrink-0"/><span className="min-w-0">{contactEmail}</span></div>}
               {contattoStabile && recapito && <a className="block text-xs text-primary hover:underline break-words" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(recapito)}`}>{recapito} ↗</a>}
               <dl className="text-xs space-y-1.5">
-                {[[tr("Quando chiamare"),preferenza],[tr("Venditore"),nomiStaff.get(assignedTo)],[tr("Call center"),nomiStaff.get(callCenterId)],[tr("Follower"),nomiStaff.get(followerId)]].map(([label,v])=>v && <div key={label} className="flex justify-between gap-2"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium break-words text-right">{v}</dd></div>)}
+                {[[tr("Quando chiamare"),preferenza],[tr("Venditore"),nomiStaff.get(assignedTo)],[tr("Call center"),nomiStaff.get(callCenterId)],[tr("Follower"),nomiStaff.get(followerId)]].map(([label,v])=>v && <div key={label} className="flex justify-between gap-2"><dt className="shrink-0 text-muted-foreground">{label}</dt><dd className="min-w-0 font-medium text-right">{v}</dd></div>)}
               </dl>
               {azioni}
               {contattoStabile && <button className="text-xs font-semibold text-primary" onClick={()=>lascia(`${routePrefix}/contatti/${opportunity.contact_id}`)}>{tr("Apri scheda contatto")} ↗</button>}
@@ -1862,8 +1862,8 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
             {tab !== "notes" && <section className="rounded-xl border bg-background p-3 space-y-3">
               <button type="button" className="block w-full text-left space-y-1.5" onClick={()=>{setRicercaNote("");filtraOrigine("");setTab("notes")}}>
                 <span className="flex items-center justify-between gap-2">
-                  <strong className="text-sm">{tr("Ultimo appunto")}</strong>
-                  <span className="text-xs text-primary">{tr("Vedi tutti")} →</span>
+                  <strong className="shrink-0 text-sm">{tr("Ultimo appunto")}</strong>
+                  <span className="shrink-0 text-xs text-primary">{tr("Vedi tutti")} →</span>
                 </span>
                 {ultimaNotaRegistro && <span className="block text-xs text-muted-foreground break-words">
                   {ultimaNotaRegistro.opportunity_id ? tr("Opportunità") : tr("Contatto")} · {firmaNota(ultimaNotaRegistro.created_at, ultimaNotaRegistro.profiles)}
@@ -1912,7 +1912,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
               <span className="sm:hidden">{tr("Gestisci campi")}</span>
             </button>
             {/* Va a capo invece di troncare: la fonte è in fondo alla riga ed è la parte che serve. */}
-            <span className="text-[11px] leading-tight text-muted-foreground" title={testoCreazione}>
+            <span className="min-w-0 text-[11px] leading-tight text-muted-foreground" title={testoCreazione}>
               {testoCreazione}
             </span>
           </div>

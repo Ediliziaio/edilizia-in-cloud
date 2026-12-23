@@ -26,6 +26,16 @@ export function readSavedCompanyViews(serialized: string | null): SavedCompanyVi
   } catch { return []; }
 }
 
+/** Indirizzo completo di una vista salvata. */
+export function indirizzoVista(vista: SavedCompanyView): URLSearchParams {
+  const params = new URLSearchParams(vista.params);
+  return vista.segments ? withCompanySegments(params, vista.segments as CompanyFilters) : params;
+}
+/** Uguale per due indirizzi con le stesse scelte, anche in ordine diverso. Vuota = nessuna scelta. */
+export function impronta(params: URLSearchParams): string {
+  return [...params].map(([k, v]) => `${k}=${v}`).sort().join("&");
+}
+
 /** Malformed external filters are ignored; only the existing segment contract is accepted. */
 export function readCompanySegments(serialized: string | null): CompanyFilters | undefined {
   if (!serialized || serialized.length > 6000) return undefined;

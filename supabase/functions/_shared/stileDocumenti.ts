@@ -8,6 +8,10 @@
  * Vale per rapportino e fine lavori, ordini/RDO/trasporti/servizi/economia, rendiconto, contratti (cliente e
  * subappalto), SAL, giornale dei lavori, riepilogo commessa, varianti. NON per i preventivi, che hanno i loro modelli.
  *
+ * Dal 22/12/2026 i colori possono essere due: chi in «Marchio e colori» ha scelto un secondario lo ritrova nelle
+ * evidenze (filetto della testata, numero che conta, barre), mentre i titoli di sezione restano nel marchio: vedi
+ * `evidenzaDocumento`. Senza secondario l'evidenza è l'accento, e il documento esce identico a prima.
+ *
  * Modulo puro (niente import di librerie): lo usano react-pdf, jsPDF, pdf-lib e l'HTML stampato. Misure in punti.
  *
  * ── LA PAGINA ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -49,6 +53,8 @@
  *   centrate 7 pt `testoTenue`; il numero di pagina «Pag. n / m» centrato sotto. Riferimenti tecnici (impronta,
  *   edizione, «generato il») in una sola riga 6,5 pt `testoTenue` sopra il piè, mai in mezzo al documento.
  */
+
+import { normalizzaHex, testoSuChiaro } from "./temaColori.ts";
 
 export const colore = Object.freeze({
   /** Testo principale. */
@@ -127,6 +133,23 @@ export function accentoDocumento(opz: { coloreVeste?: string | null; coloreAzien
   return colore.accentoPredefinito;
 }
 
+/**
+ * Il colore delle evidenze: filetto della testata, il numero che conta, le barre. È il secondario dell'azienda, scurito
+ * quanto basta per leggersi su bianco. Resta l'accento, cioè il documento a un colore solo, quando:
+ * - l'azienda ha una veste propria (Vulcano);
+ * - il modello di quel documento ha un colore suo, diverso dal marchio: chi l'ha scelto lì vuole quello;
+ * - il secondario non c'è.
+ */
+export function evidenzaDocumento(opz: {
+  coloreVeste?: string | null; coloreModello?: string | null; coloreAzienda?: string | null; secondarioAzienda?: string | null;
+}): string {
+  const accento = accentoDocumento({ coloreVeste: opz.coloreVeste, coloreAzienda: opz.coloreModello || opz.coloreAzienda });
+  const secondario = normalizzaHex(opz.secondarioAzienda);
+  const modello = normalizzaHex(opz.coloreModello);
+  if (!secondario || normalizzaHex(opz.coloreVeste) || (modello && modello !== normalizzaHex(opz.coloreAzienda))) return accento;
+  return testoSuChiaro(secondario);
+}
+
 /** #RRGGBB → [r, g, b] 0-255 (jsPDF). */
 export function rgb255(hex: string): [number, number, number] {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
@@ -137,11 +160,11 @@ export function rgb01(hex: string): [number, number, number] {
   return rgb255(hex).map((v) => v / 255) as [number, number, number];
 }
 
-/** Il blocco CSS dello stile, per i documenti HTML stampati (SAL, giornale). `accento` da accentoDocumento. */
-export function cssDocumento(accento: string): string {
+/** Il blocco CSS dello stile, per i documenti HTML stampati (SAL, giornale). `accento` da accentoDocumento, `evidenza` da evidenzaDocumento. */
+export function cssDocumento(accento: string, evidenza: string = accento): string {
   return `
-:root{--ink:${colore.inchiostro};--muted:${colore.testoTenue};--line:${colore.linea};--soft:${colore.fondoTenue};--th:${colore.fondoIntestazione};--accent:${accento};--ok:${colore.positivo};--warn:${colore.avviso}}
-.doc-testata{display:flex;justify-content:space-between;align-items:flex-end;gap:16pt;padding-bottom:${testata.filettoDistanza}pt;border-bottom:${testata.filettoSpessore}pt solid var(--accent);margin-bottom:${testata.spazioDopo}pt}
+:root{--ink:${colore.inchiostro};--muted:${colore.testoTenue};--line:${colore.linea};--soft:${colore.fondoTenue};--th:${colore.fondoIntestazione};--accent:${accento};--evidenza:${evidenza};--ok:${colore.positivo};--warn:${colore.avviso}}
+.doc-testata{display:flex;justify-content:space-between;align-items:flex-end;gap:16pt;padding-bottom:${testata.filettoDistanza}pt;border-bottom:${testata.filettoSpessore}pt solid var(--evidenza);margin-bottom:${testata.spazioDopo}pt}
 .doc-testata .logo img{display:block;object-fit:contain;object-position:left center}
 .doc-testata .ragione{font-size:${testata.ragioneSocialeCorpo}pt;font-weight:700;color:var(--ink)}
 .doc-testata .titolo{text-align:right}
@@ -158,7 +181,7 @@ table.doc-tabella tr.totale td{font-weight:700;border-top:${tabella.filettoTotal
 .doc-riquadro .etichetta{font-size:${riquadro.etichettaCorpo}pt;text-transform:uppercase;color:var(--muted);letter-spacing:.5pt}
 .doc-riquadro .valore{font-size:${riquadro.valoreCorpo}pt;color:var(--ink)}
 .doc-riquadro .numero{font-size:${riquadro.numeroCorpo}pt;color:var(--ink)}
-.doc-riquadro .numero.conta{color:var(--accent)}
+.doc-riquadro .numero.conta{color:var(--evidenza)}
 .doc-etichetta{display:inline-block;font-size:7pt;font-weight:700;text-transform:uppercase;padding:2pt 6pt;border-radius:3pt;background:var(--soft);border:.75pt solid var(--line);color:var(--muted)}
 .doc-etichetta.ok{color:var(--ok)}
 `;

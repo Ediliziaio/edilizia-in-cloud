@@ -83,7 +83,7 @@ export function CallCenterTrendChart({ data, isLoading }: Props) {
         {(["volumi", "tassi"] as Vista[]).map(v => (
           <Button
             key={v}
-            variant={vista === v ? "default" : "outline"}
+            variant={vista === v ? "scelta" : "outline"}
             size="sm"
             className="text-xs h-7"
             onClick={() => setVista(v)}

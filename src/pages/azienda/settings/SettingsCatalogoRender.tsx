@@ -200,7 +200,7 @@ export default function SettingsCatalogoRender() {
               <Button
                 key={v.value}
                 size="sm"
-                variant={v.value === verticale ? "default" : "outline"}
+                variant={v.value === verticale ? "scelta" : "outline"}
                 aria-pressed={v.value === verticale}
                 onClick={() => cambiaVerticale(v.value)}
               >

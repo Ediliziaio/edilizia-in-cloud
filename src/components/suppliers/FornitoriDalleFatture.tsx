@@ -9,7 +9,6 @@
  */
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileSearch } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -95,14 +94,15 @@ export function FornitoriDalleFatture({ companyId }: { companyId: string }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-800 dark:bg-amber-950/30">
-        <p>
-          {t("{fatture} fatture ricevute non hanno un fornitore: vengono da {fornitori} fornitori da creare o da collegare.", { fatture: fattureTot, fornitori: cedenti.length })}
-        </p>
-        <Button size="sm" variant="outline" onClick={() => setAperto(true)}>
-          <FileSearch className="mr-1 h-4 w-4" /> {t("Rivedi e crea")}
-        </Button>
-      </div>
+      {/* Una voce nella riga del conteggio, non una fascia: quando arriva, l'elenco non si sposta. */}
+      <button
+        type="button"
+        className="ml-2 text-left font-medium text-amber-800 underline underline-offset-2"
+        title={t("{fatture} fatture ricevute non hanno un fornitore: vengono da {fornitori} fornitori da creare o da collegare.", { fatture: fattureTot, fornitori: cedenti.length })}
+        onClick={() => setAperto(true)}
+      >
+        {fattureTot === 1 ? "1 fattura" : `${fattureTot} fatture`} senza fornitore · {t("Rivedi e crea")}
+      </button>
       <Dialog open={aperto} onOpenChange={setAperto}>
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
           <DialogHeader>

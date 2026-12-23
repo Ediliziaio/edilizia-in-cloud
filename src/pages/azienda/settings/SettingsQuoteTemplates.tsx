@@ -82,7 +82,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 function KindPreview({ form, kind }: { form: Partial<QuoteTemplate>; kind: QuoteTemplateKind }) {
   const t = useT();
   const meta = KIND_META[kind];
-  const A4 = "w-[420px] aspect-[1/1.414] bg-white shadow-xl border border-slate-300 overflow-hidden flex flex-col";
+  const A4 = "foglio-bianco w-[420px] aspect-[1/1.414] bg-white shadow-xl border border-slate-300 overflow-hidden flex flex-col";
 
   if (kind === 'copertina') {
     return (
@@ -1687,7 +1687,7 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
                       <Button
                         key={p.value}
                         type="button"
-                        variant={(form.font_size_base ?? 10) === p.value ? "default" : "outline"}
+                        variant={(form.font_size_base ?? 10) === p.value ? "scelta" : "outline"}
                         aria-pressed={(form.font_size_base ?? 10) === p.value}
                         size="sm"
                         className="h-7 px-2 text-[11px]"
@@ -1731,7 +1731,7 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
                       <Button
                         key={p.value}
                         type="button"
-                        variant={(form.line_height ?? 1.4) === p.value ? "default" : "outline"}
+                        variant={(form.line_height ?? 1.4) === p.value ? "scelta" : "outline"}
                         aria-pressed={(form.line_height ?? 1.4) === p.value}
                         size="sm"
                         className="h-7 px-2 text-[11px]"

@@ -405,6 +405,81 @@ describe("F24: righe di versamento (layout reale, dati di fantasia)", () => {
   });
 });
 
+describe("F24 con tributi che non sono delle paghe (dati di fantasia)", () => {
+  const facciata = [
+    "SEZIONE ERARIO",
+    "1001 | 0009 | 2026 | 500 00 | , | ,",
+    "IMPOSTE DIRETTE – IVA | 6009 | 2026 | 1200 00",
+    "1631 | 2026 | 80 00",
+    "TOTALE | A | 1700 00 | , | B | 80 00 | , | + | 1620 00 | ,",
+    "SEZIONE INPS",
+    "5100 CF 12345678901234567 | 072026 | 092026 | 1050 25 | , | ,",
+    "5100 DM10 5138147962 | 092026 | 900 00 | , | ,",
+    "TOTALE | C | 1950 25 | , | D | , | + | 1950 25 | ,",
+    "SEZIONE IMU E ALTRI TRIBUTI LOCALI | IDENTIFICATIVO OPERAZIONE",
+    "F 83 9 | X | 1 | 3918 | 2026 | 350 00 | , | ,",
+    "TOTALE | G | 350 00 | , | H | , | + | 350 00 | ,",
+    "SEZIONE ALTRI ENTI PREVIDENZIALI E ASSICURATIVI",
+    "1 4 6 0 0 | 1 2 3 4 5 6 7 8 | 9 0 | 9 0 2 0 2 6 | P | 410 00 | , | ,",
+    "TOTALE | I | 410 00 | , | L | , | + | 410 00 | ,",
+    "FIRMA | SALDO FINALE",
+    "EURO | + | 4330 25",
+  ];
+  const leggiCopie = (n = 1, righe = facciata) => leggiF24(Array.from({ length: n }, (_, indice) => ({ righe, indice })));
+
+  it("legge anche i tributi senza rateazione, l'IMU con le crocette, gli artigiani e l'INAIL", () => {
+    const l = leggiCopie();
+    expect(l.righe.map((r) => [r.sezione, r.causale ?? r.codice, r.debito, r.credito])).toEqual([
+      ["erario", "1001", 500, 0], ["erario", "6009", 1200, 0], ["erario", "1631", 0, 80],
+      ["inps", "CF", 1050.25, 0], ["inps", "DM10", 900, 0], ["locali", "3918", 350, 0], ["inail", "P", 410, 0],
+    ]);
+    expect(l.righe.find((r) => r.codice === "6009")).toMatchObject({ rateazione: null, mese: null, anno: 2026 });
+    expect(l.righe.at(-1)).toMatchObject({ codice: "INAIL", ente: "14600", anno: 2026 });
+    expect([l.quadra, l.saldoFinale, l.avvisi]).toEqual([true, 4330.25, []]);
+  });
+  it("il mese è quello dei dipendenti, non il trimestre degli artigiani", () => {
+    const l = leggiCopie(1, facciata.map((r) => r.replace("5100 CF 12345678901234567 | 072026 | 092026", "5100 CF 12345678901234567 | 042026 | 062026")));
+    expect([l.mese, l.anno]).toEqual([9, 2026]);
+    expect(leggiPagina(["MODELLO DI PAGAMENTO", "UNIFICATO", ...facciata], 0)).toMatchObject({ tipo: "f24", mese: 9, anno: 2026 });
+  });
+  it("le copie dello stesso modello si contano una volta sola", () => {
+    const l = leggiCopie(3);
+    expect(l.righe).toHaveLength(7);
+    expect([l.quadra, l.saldoFinale]).toEqual([true, 4330.25]);
+  });
+  it("altri enti previdenziali non si leggono: il modello risulta da controllare", () => {
+    const l = leggiCopie(1, [...facciata.slice(0, -2), "TOTALE | M | 120 00 | , | N | , | + | 120 00 | ,", "FIRMA | SALDO FINALE", "EURO | + | 4450 25"]);
+    expect(l.quadra).toBe(false);
+    expect(l.avvisi.join(" ")).toContain("altri enti previdenziali");
+  });
+});
+
+describe("il mese di un F24 senza contributi INPS (dati di fantasia)", () => {
+  const f24 = (righe: string[], data = "1 6 1 0 2 0 2 6 | 03032 | 40100") => leggiF24([{ righe: ["SEZIONE ERARIO", ...righe, data], indice: 0 }]);
+  const mese = (l: ReturnType<typeof leggiF24>) => [l.mese, l.anno];
+
+  it("l'IVA lo dice nel codice: mensile, trimestrale, acconto", () => {
+    expect(mese(f24(["6009 | 2026 | 1500 00 | , | ,"]))).toEqual([9, 2026]);
+    expect(mese(f24(["6032 | 2026 | 1500 00 | , | ,"], "2 0 0 8 2 0 2 6 | 03032"))).toEqual([6, 2026]);
+    expect(mese(f24(["6013 | 2026 | 1500 00 | , | ,"], "2 8 1 2 2 0 2 6 | 03032"))).toEqual([12, 2026]);
+  });
+  it("le ritenute lo dicono nella rateazione; fra più righe vale la più recente", () => {
+    expect(mese(f24(["1040 | 0009 | 2026 | 200 00 | , | ,"]))).toEqual([9, 2026]);
+    expect(mese(f24(["6008 | 2026 | 90 00 | , | ,", "1040 | 0009 | 2026 | 200 00 | , | ,"]))).toEqual([9, 2026]);
+  });
+  it("imposte senza mese: quello prima del versamento, anche a gennaio", () => {
+    expect(mese(f24(["2003 | 0101 | 2025 | 700 00 | , | ,"], "3 0 0 6 2 0 2 6 | 03032"))).toEqual([5, 2026]);
+    expect(mese(f24(["2003 | 0101 | 2025 | 700 00 | , | ,"], "1 6 0 1 2 0 2 7 | 03032"))).toEqual([12, 2026]);
+  });
+  it("senza data né mese non si inventa", () => {
+    expect(mese(f24(["2003 | 0101 | 2025 | 700 00 | , | ,"], "FIRMA"))).toEqual([null, null]);
+    expect(mese(f24(["2003 | 0101 | 2025 | 700 00 | , | ,"], "1 6 4 5 2 0 2 6 | 03032"))).toEqual([null, null]);
+  });
+  it("coi contributi dei dipendenti il mese resta il loro, anche se l'IVA è di un altro", () => {
+    expect(mese(f24(["6033 | 2026 | 1500 00 | , | ,", "SEZIONE INPS", "5100 DM10 5138147962 | 102026 | 900 00 | , | ,"], "1 6 1 1 2 0 2 6 | 03032"))).toEqual([10, 2026]);
+  });
+});
+
 describe("accantonamenti in busta: TFR del mese, ratei e fondo", () => {
   // Righe come le estrae il lettore da una busta Ranocchi vera (nessun dato personale).
   const righeBusta = [

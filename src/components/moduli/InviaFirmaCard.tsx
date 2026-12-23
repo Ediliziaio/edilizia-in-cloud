@@ -142,7 +142,10 @@ export function InviaFirmaCard(props: PropsInvio) {
     setWorking(true);
     try {
       // Le clausole da approvare a parte si leggono dal PDF stesso: il cliente approva quelle del suo contratto.
-      const { risultato: pdfBlob, clausole } = await conClausoleDelDocumento(() => props.generaPdfBlob("firma"));
+      const { risultato: pdfBlob, clausole, campiNonValidi } = await conClausoleDelDocumento(() => props.generaPdfBlob("firma"));
+      if (campiNonValidi.length > 0) {
+        throw new Error(t("Nel contratto c'è un dato scritto male: {campi}. Correggilo o lascialo vuoto.", { campi: campiNonValidi.join(", ") }));
+      }
       const row = await (props.preparaPreventivo ?? upsertModuleQuote)({
         companyId: props.companyId,
         userId: user.id,
@@ -293,7 +296,7 @@ export function InviaFirmaCard(props: PropsInvio) {
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("Chi firma")}>
               {(["privato", "azienda"] as const).map((v) => (
                 <Button key={v} type="button" role="radio" aria-checked={chiFirma === v} size="sm" className="min-h-11"
-                  variant={chiFirma === v ? "default" : "outline"} onClick={() => setChiFirma(v)}>
+                  variant={chiFirma === v ? "scelta" : "outline"} onClick={() => setChiFirma(v)}>
                   {v === "privato" ? t("Privato") : t("Azienda (con P.IVA)")}
                 </Button>
               ))}
@@ -430,9 +433,10 @@ export function InviaFirmaCard(props: PropsInvio) {
     );
   }
 
+  // Da computer lo stato commerciale sta nella testata (StatoCommercialeModulo); dal telefono il computo lo tiene qui.
   return (
     <>
-    {faseCommerciale}
+    {props.moduleKey === "computo" && isMobile && faseCommerciale}
     <Card className="border-emerald-200 bg-emerald-50/40">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center justify-between gap-2">

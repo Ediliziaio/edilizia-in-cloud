@@ -43,10 +43,10 @@ export function MovementReviewDialog({ open, operation, warehouse, counterpart, 
   return <Dialog open={open} onOpenChange={(value) => { if (!pending) onOpenChange(value); }}>
     <DialogContent struttura="scorrevole" className="max-w-3xl">
       <DialogHeader><DialogTitle>{incoming ? t("Controlla il carico") : t("Controlla il prelievo")}</DialogTitle><DialogDescription>{t("Verifica magazzino, articoli e quantità prima di registrare il movimento.")}</DialogDescription></DialogHeader>
-      <dl className="grid grid-cols-2 gap-2 rounded-lg bg-eic-navy-deep p-3 text-sm text-white sm:grid-cols-[1fr_1fr_auto] [&>div]:min-w-0 [&_dd]:break-words">
-        <div><dt className="text-xs text-blue-100">{incoming ? t("Magazzino di arrivo") : t("Magazzino di partenza")}</dt><dd className="mt-1 font-semibold">{warehouse}</dd></div>
-        <div><dt className="text-xs text-blue-100">{incoming ? t("Fornitore / riferimento") : t("Destinazione")}</dt><dd className="mt-1 font-semibold">{counterpart || t("Non indicato")}</dd></div>
-        <div className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:block"><dt className="text-xs text-blue-100">{t("Righe da registrare")}</dt><dd className="mt-1 font-semibold">{entries.length}</dd></div>
+      <dl className="grid grid-cols-2 gap-2 eic-riepilogo p-3 text-sm sm:grid-cols-[1fr_1fr_auto] [&>div]:min-w-0 [&_dd]:break-words">
+        <div><dt className="text-xs text-muted-foreground">{incoming ? t("Magazzino di arrivo") : t("Magazzino di partenza")}</dt><dd className="mt-1 font-semibold">{warehouse}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">{incoming ? t("Fornitore / riferimento") : t("Destinazione")}</dt><dd className="mt-1 font-semibold">{counterpart || t("Non indicato")}</dd></div>
+        <div className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:block"><dt className="text-xs text-muted-foreground">{t("Righe da registrare")}</dt><dd className="mt-1 font-semibold">{entries.length}</dd></div>
       </dl>
       <ul aria-label={t("Articoli da confermare")} className="divide-y rounded-lg border">
         {entries.map((entry) => <li key={entry.clientUuid} className="space-y-1 p-3">

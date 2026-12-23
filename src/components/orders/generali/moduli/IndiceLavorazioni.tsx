@@ -3,7 +3,7 @@ import { Building2, ChevronDown, FileSpreadsheet, Layers3, Search } from "lucide
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useEdificiPriorita } from "@/hooks/useDettagliPrioritaOperazione";
-import { DEFINIZIONI_MODELLI, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
+import { eImmobiliare, DEFINIZIONI_MODELLI, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { cercaNellOperazione } from "@/lib/orders/generali/registroOperazione";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -23,7 +23,7 @@ export function IndiceLavorazioni({ riepilogo, attiva, tutta, apriTutte, apriCom
   const [ricerca, setRicerca] = useState("");
   const [mobileAperto, setMobileAperto] = useState(false);
   const corpo = useId();
-  const { data: edifici } = useEdificiPriorita(generale.modello !== "appalto" ? generale.id : undefined);
+  const { data: edifici } = useEdificiPriorita(eImmobiliare(generale.modello) ? generale.id : undefined);
   const gruppi = useMemo(() => {
     const edificioDi = new Map(edifici?.map(r => [r.order_id, r.edificio]));
     const perGruppo = new Map<string, typeof figlie>();

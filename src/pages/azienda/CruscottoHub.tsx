@@ -1125,7 +1125,7 @@ function DashboardPermissionsDialog({
                       <div className={cn(
                         "flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold shrink-0 uppercase transition-colors",
                         hasAccess
-                          ? "bg-primary text-white"
+                          ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                           : "bg-muted text-muted-foreground",
                       )}>
                         {member.first_name[0]}{member.last_name[0]}

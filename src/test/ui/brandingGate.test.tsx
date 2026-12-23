@@ -240,7 +240,7 @@ describe("Marchio: le parole sono in italiano e i campi hanno il loro nome", () 
     expect(screen.getByRole("radio", { name: /Colori standard/ })).toBeChecked();
     expect(screen.getByRole("button", { name: "Usa il colore #1E40AF" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "Usa il colore #0F766E" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("group", { name: "Oppure parti da uno di questi" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Oppure scegli solo il colore del marchio" })).toBeInTheDocument();
   });
 
   it("i tre «Carica» dicono per cosa sono", () => {
@@ -279,6 +279,20 @@ describe("Marchio: gli errori dicono il motivo", () => {
     fireEvent.click(screen.getByRole("button", { name: "Salva sottodominio" }));
     await waitFor(() => expect(stato.error).toHaveBeenCalledOnce());
     expect(stato.error).toHaveBeenCalledWith("Sottodominio non salvato", { description: "Questo sottodominio è già di un'altra azienda: provane un altro." });
+  });
+
+  it("i nomi della piattaforma (app, clienti…) non si possono prendere: l'indirizzo non sarebbe mai dell'azienda", () => {
+    apri("/azienda/impostazioni/branding?tab=indirizzo");
+    fireEvent.change(screen.getByLabelText("Il tuo sottodominio"), { target: { value: "app" } });
+    expect(screen.getByText("Questo nome lo usa già la piattaforma: provane un altro.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salva sottodominio" })).toBeDisabled();
+  });
+
+  it("se il piano non si legge non dice «funzione a pagamento»: dice che non riesce a leggere", () => {
+    conWhiteLabel({ isWhiteLabel: false, isError: true });
+    apri();
+    expect(screen.getByRole("alert")).toHaveTextContent("Non riesco a leggere il marchio dell'azienda");
+    expect(screen.queryByRole("button", { name: "Chiedi l'attivazione" })).toBeNull();
   });
 
   it("un dominio già di un'altra azienda: si legge la frase della funzione, non «non-2xx»", async () => {

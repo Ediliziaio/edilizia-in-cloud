@@ -134,7 +134,7 @@ export function QuadroDocumentaleCommessa({
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
-            variant={filtro === "tutti" ? "default" : "outline"}
+            variant={filtro === "tutti" ? "scelta" : "outline"}
             onClick={() => {
               setFiltro("tutti");
               setPagina(0);

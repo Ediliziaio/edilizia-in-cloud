@@ -7,6 +7,7 @@
  * Prima si vedevano solo aprendo la scheda della generale.
  * 14/11/2026: commesseGenerali.ts ora importa generali/datiOperazione.ts (scheda «Dati», titolo
  * edilizio in scadenza fra gli avvisi della pagina): ripubblicata perché il bundle li comprenda.
+ * 22/12/2026: accordo quadro in scadenza con un residuo non usato (generali/accordoQuadro.ts).
  *
  * UN GIRO (cron `generali-avvisi`, migrazione 20281105111000):
  *   1. fino a 20 generali non ancora guardate oggi, le meno recenti prima
@@ -165,6 +166,7 @@ async function mandaEmail(
     const invio = await sendEmailUnified({
       companyId: p.company_id,
       stream: "transactional",
+      viaMarketingProvider: true, // avviso dell'azienda ai suoi: Elastic, non Resend (22/12/2026)
       to: [p.email],
       subject: email.oggetto,
       html: email.html,

@@ -13,7 +13,6 @@ import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { useAuth } from "@/contexts/AuthContext";
@@ -39,18 +38,19 @@ import {
 } from "@/lib/controlloGestione/indiciBanca";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
-import { Calendar, Shield, Banknote, Clock, TrendingUp, AlertTriangle, Receipt, Package } from "lucide-react";
+import { Shield, Banknote, Clock, AlertTriangle, Receipt } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { BarraScheda, Card, CardContent, CardHeader, CardTitle, Stato, StrisciaNumeri, type TonoStato } from "@/components/controllo-gestione/ui/stile";
 
 interface Props {
   anno: number;
 }
 
-const TONO: Record<Giudizio, string> = {
-  buono: "bg-emerald-50",
-  medio: "bg-amber-50",
-  critico: "bg-rose-50",
-  na: "bg-muted/40",
+const TONO: Record<Giudizio, TonoStato> = {
+  buono: "buono",
+  medio: "attenzione",
+  critico: "critico",
+  na: "neutro",
 };
 
 const TESTO_GIUDIZIO: Record<Giudizio, string> = {
@@ -81,6 +81,7 @@ export function TabIndiciAvanzati({ anno }: Props) {
         .from("orders")
         .select("work_start_date, work_end_date")
         .eq("company_id", effectiveCompany!.id)
+        .neq("order_type", "interna")
         .eq("status", "completato")
         .not("work_start_date", "is", null)
         .not("work_end_date", "is", null)
@@ -101,7 +102,7 @@ export function TabIndiciAvanzati({ anno }: Props) {
     },
   });
 
-  if (q.isLoading) return <Skeleton className="h-96 w-full rounded-2xl" />;
+  if (q.isLoading) return <Skeleton className="h-96 w-full rounded-xl" />;
   if (q.isError) return <ErrorBlock onRetry={() => q.refetch()} />;
   if (!q.data) return <ErrorBlock onRetry={() => void q.refetch()} />;
 
@@ -136,11 +137,13 @@ export function TabIndiciAvanzati({ anno }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <EsportaMenu anno={anno} sezioni={["indici", "bep", "imposte"]} titolo="Indici avanzati" />
-      </div>
+      <BarraScheda azioni={<EsportaMenu anno={anno} sezioni={["indici", "bep", "imposte"]} titolo="Indici avanzati" />}>
+        {annoInCorso && giorni !== null && (
+          <p className="min-w-0 flex-1 text-xs text-muted-foreground">{t("Anno in corso: gli indici usano i {giorni} giorni trascorsi dal 1° gennaio, non l'anno intero.", { giorni: String(giorni ?? "") })}</p>
+        )}
+      </BarraScheda>
       {spNonQuadra && (
-        <div role="alert" className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div role="alert" className="flex items-start gap-2 rounded-xl border bg-card px-4 py-3 text-sm [&>svg]:text-amber-600">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
             <p className="font-semibold">{t("Indici provvisori")}</p>
@@ -156,17 +159,13 @@ export function TabIndiciAvanzati({ anno }: Props) {
         </div>
       )}
 
-      {annoInCorso && giorni !== null && (
-        <p className="text-xs text-muted-foreground">{t("Anno in corso: gli indici usano i {giorni} giorni trascorsi dal 1° gennaio, non l'anno intero.", { giorni: String(giorni ?? "") })}</p>
-      )}
-
       {/* Imposte IRES + IRAP */}
       {imp.isError && <ErrorBlock onRetry={() => void imp.refetch()} />}
       {sp.isError && <ErrorBlock onRetry={() => void sp.refetch()} />}
       {imp.data && (
-        <Card className="rounded-2xl">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
               <Receipt className="h-4 w-4" /> {t("Imposte stimate (IRES e IRAP)")}
             </CardTitle>
             <p className="text-xs text-muted-foreground">
@@ -177,26 +176,25 @@ export function TabIndiciAvanzati({ anno }: Props) {
             </p>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <BoxImposta titolo="IRES" valore={imp.data.ires.imposta} tono="bg-blue-50"
+            <StrisciaNumeri fuori="rounded-lg" className="grid-cols-2 lg:grid-cols-4">
+              <BoxImposta titolo="IRES" valore={imp.data.ires.imposta}
                 nota={t("Base {base_imponibile} × {aliquota}", { base_imponibile: formatCurrency(imp.data.ires.base_imponibile), aliquota: formatPct(imp.data.ires.aliquota) })} />
-              <BoxImposta titolo="IRAP" valore={imp.data.irap.imposta} tono="bg-violet-50"
+              <BoxImposta titolo="IRAP" valore={imp.data.irap.imposta}
                 nota={t("Base {base_imponibile} × {aliquota}", { base_imponibile: formatCurrency(imp.data.irap.base_imponibile), aliquota: formatPct(imp.data.irap.aliquota, 2) })} />
-              <BoxImposta titolo={t("Imposte totali")} valore={imp.data.totali.imposte_totali} tono="bg-rose-50"
-                testo="text-rose-700"
+              <BoxImposta titolo={t("Imposte totali")} valore={imp.data.totali.imposte_totali}
                 nota={t("Peso sull'utile: {tax_rate_eff_pct}", { tax_rate_eff_pct: formatPct(imp.data.totali.tax_rate_eff_pct) })} />
-              <BoxImposta titolo={t("Utile dopo le imposte")} valore={imp.data.totali.utile_post} tono="bg-emerald-50"
-                testo={imp.data.totali.utile_post < 0 ? "text-rose-700" : "text-emerald-700"}
+              <BoxImposta titolo={t("Utile dopo le imposte")} valore={imp.data.totali.utile_post}
+                testo={imp.data.totali.utile_post < 0 ? "text-red-700 dark:text-red-400" : undefined}
                 nota={t("Prima delle imposte: {utile_ante}", { utile_ante: formatCurrency(imp.data.totali.utile_ante) })} />
-            </div>
+            </StrisciaNumeri>
           </CardContent>
         </Card>
       )}
 
       {/* Giorni di incasso, pagamento, magazzino */}
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
             <Clock className="h-4 w-4" /> {t("Quanto restano fermi i soldi")}
           </CardTitle>
           <p className="text-xs text-muted-foreground">
@@ -204,13 +202,12 @@ export function TabIndiciAvanzati({ anno }: Props) {
           </p>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StrisciaNumeri fuori="rounded-lg" className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             <BoxGiorni
               titolo={t("Giorni medi di incasso")}
               sigla="DSO"
               giorni={rot.dso}
               giudizio={giudizioDso(rot.dso)}
-              icona={<Calendar className="h-4 w-4" />}
               righe={[
                 ["Crediti verso clienti", rotRpc.crediti_clienti],
                 rotRpc.ricavi_iva_compresa != null ? ["Ricavi del periodo, IVA compresa", rotRpc.ricavi_iva_compresa] : ["Ricavi del periodo", rotRpc.ricavi],
@@ -222,7 +219,6 @@ export function TabIndiciAvanzati({ anno }: Props) {
               sigla="DPO"
               giorni={rot.dpo}
               giudizio={giudizioDpo(rot.dpo)}
-              icona={<Banknote className="h-4 w-4" />}
               righe={[
                 [rotRpc.debiti_fornitori_fonte === "scadenzario" ? "Debiti fornitori (scadenzario)" : "Debiti verso fornitori", rotRpc.debiti_fornitori],
                 rotRpc.acquisti_iva_compresa != null ? ["Acquisti del periodo, IVA compresa", rotRpc.acquisti_iva_compresa] : ["Acquisti del periodo", rotRpc.acquisti],
@@ -235,7 +231,6 @@ export function TabIndiciAvanzati({ anno }: Props) {
               sigla="DSI"
               giorni={rot.dsi}
               giudizio={giudizioDsi(rot.dsi)}
-              icona={<Package className="h-4 w-4" />}
               righe={[
                 ["Rimanenze", rotRpc.rimanenze],
                 ["Costo del venduto", rotRpc.costo_venduto],
@@ -243,13 +238,11 @@ export function TabIndiciAvanzati({ anno }: Props) {
               soglie="Fino a 60 giorni bene · oltre 120 materiale fermo"
               motivo={rot.dsi === null ? "Nessun costo del venduto nel periodo." : null}
             />
-            <Card className={cn("rounded-2xl border-0", TONO[giudizioCcc(rot.ccc)])}>
-              <CardContent className="p-4">
+            <div className="px-4 py-3">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-medium">{t("Ciclo del circolante (CCC)")}</p>
-                  <TrendingUp className="h-4 w-4" />
                 </div>
-                <p className="mt-1 text-3xl font-bold tabular-nums">{formatGiorni(rot.ccc)}</p>
+                <p className="mt-1 text-2xl font-semibold tabular-nums">{formatGiorni(rot.ccc)}</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
                   {t("Incasso + magazzino − pagamento: i giorni in cui anticipi tu i soldi.")}
                 </p>
@@ -269,17 +262,16 @@ export function TabIndiciAvanzati({ anno }: Props) {
                 {giorniPosa.data && (
                   <p className="mt-1 text-[11px] text-muted-foreground">{t("Ultimi 12 mesi · {n} commesse chiuse · durata media dei lavori {media} giorni", { media: String(giorniPosa.data.media ?? ""), n: String(giorniPosa.data.n ?? "") })}</p>
                 )}
-                <p className="mt-2 text-xs font-medium">{t(TESTO_GIUDIZIO[giudizioCcc(rot.ccc)])}</p>
-              </CardContent>
-            </Card>
-          </div>
+                <Stato className="mt-2" tono={TONO[giudizioCcc(rot.ccc)]}>{t(TESTO_GIUDIZIO[giudizioCcc(rot.ccc)])}</Stato>
+            </div>
+          </StrisciaNumeri>
         </CardContent>
       </Card>
 
       {/* Z-score di Altman */}
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
             <Shield className="h-4 w-4" /> {t("Z-score di Altman: rischio di insolvenza")}
           </CardTitle>
           <p className="text-xs text-muted-foreground">
@@ -290,18 +282,14 @@ export function TabIndiciAvanzati({ anno }: Props) {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div
               className={cn(
-                "rounded-2xl p-6",
-                zProvvisorio && "ring-2 ring-amber-300",
-                altman.classe === "safe" && "bg-emerald-50",
-                altman.classe === "grey" && "bg-amber-50",
-                altman.classe === "distress" && "bg-rose-50",
-                !altman.classe && "bg-muted/40",
+                "rounded-lg border p-4",
+                zProvvisorio && "border-amber-400",
               )}
             >
               <p className="text-xs text-muted-foreground">{t("Z-score")}{zProvvisorio ? ` ${t("· provvisorio")}` : ""}</p>
               <p
                 className={cn(
-                  "mt-1 text-4xl font-bold tabular-nums",
+                  "mt-1 text-3xl font-semibold tabular-nums",
                   altman.classe === "safe" && "text-emerald-700",
                   altman.classe === "grey" && "text-amber-700",
                   altman.classe === "distress" && "text-rose-700",
@@ -317,7 +305,7 @@ export function TabIndiciAvanzati({ anno }: Props) {
               )}
             </div>
 
-            <div className="rounded-2xl border p-4 text-sm lg:col-span-2">
+            <div className="rounded-lg border p-4 text-sm lg:col-span-2">
               <p className="font-semibold">{t("Come si legge")}</p>
               <ul className="mt-2 space-y-1.5">
                 <SogliaRiga colore="bg-emerald-500" testo={t("Area di sicurezza")} soglia={t("da 2,90 in su")} />
@@ -334,9 +322,9 @@ export function TabIndiciAvanzati({ anno }: Props) {
       </Card>
 
       {/* DSCR */}
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
             <Banknote className="h-4 w-4" /> {t("Copertura delle rate dei mutui (DSCR)")}
           </CardTitle>
           <p className="text-xs text-muted-foreground">
@@ -347,20 +335,15 @@ export function TabIndiciAvanzati({ anno }: Props) {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div
               className={cn(
-                "rounded-2xl p-6",
-                dscr.classe === "eccellente" && "bg-emerald-50",
-                dscr.classe === "buono" && "bg-blue-50",
-                dscr.classe === "critico" && "bg-amber-50",
-                dscr.classe === "insufficiente" && "bg-rose-50",
-                dscr.classe === "na" && "bg-muted/40",
+                "rounded-lg border p-4",
               )}
             >
               <p className="text-xs text-muted-foreground">DSCR{spNonQuadra && dscr.valore !== null ? ` ${t("· provvisorio")}` : ""}</p>
               <p
                 className={cn(
-                  "mt-1 text-4xl font-bold tabular-nums",
+                  "mt-1 text-3xl font-semibold tabular-nums",
                   dscr.classe === "eccellente" && "text-emerald-700",
-                  dscr.classe === "buono" && "text-blue-700",
+                  dscr.classe === "buono" && "text-emerald-700",
                   dscr.classe === "critico" && "text-amber-700",
                   dscr.classe === "insufficiente" && "text-rose-700",
                 )}
@@ -370,7 +353,7 @@ export function TabIndiciAvanzati({ anno }: Props) {
               <p className="mt-2 text-sm font-medium">{ETICHETTA_DSCR[dscr.classe]}</p>
             </div>
 
-            <div className="rounded-2xl border p-4 text-sm lg:col-span-2">
+            <div className="rounded-lg border p-4 text-sm lg:col-span-2">
               <p className="font-semibold">{t("Da dove viene")}</p>
               <div className="overflow-x-auto">
                 <table className="mt-3 w-full text-xs">
@@ -401,43 +384,38 @@ export function TabIndiciAvanzati({ anno }: Props) {
   );
 }
 
-function BoxImposta({ titolo, valore, nota, tono, testo }: {
-  titolo: string; valore: number; nota: string; tono: string; testo?: string;
+function BoxImposta({ titolo, valore, nota, testo }: {
+  titolo: string; valore: number; nota: string; testo?: string;
 }) {
   return (
-    <Card className={cn("rounded-2xl border-0", tono)}>
-      <CardContent className="p-4">
+    <div className="px-4 py-3">
         <p className="text-xs font-medium text-muted-foreground">{titolo}</p>
-        <p className={cn("mt-1 text-xl font-bold tabular-nums sm:text-2xl", testo)}>{formatCurrency(valore)}</p>
+        <p className={cn("mt-1 text-lg font-semibold tabular-nums", testo)}>{formatCurrency(valore)}</p>
         <p className="mt-1 text-[11px] text-muted-foreground">{nota}</p>
-      </CardContent>
-    </Card>
+    </div>
   );
 }
 
 function BoxGiorni({
-  titolo, sigla, giorni, giudizio, icona, righe, soglie, motivo,
+  titolo, sigla, giorni, giudizio, righe, soglie, motivo,
 }: {
   titolo: string;
   sigla: string;
   giorni: number | null;
   giudizio: Giudizio;
-  icona: React.ReactNode;
   righe: [string, number | null | undefined][];
   soglie: string;
   motivo?: string | null;
 }) {
   const t = useT();
   return (
-    <Card className={cn("rounded-2xl border-0", TONO[giudizio])}>
-      <CardContent className="p-4">
+    <div className="px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-medium">
             {titolo} <span className="text-muted-foreground">({sigla})</span>
           </p>
-          {icona}
         </div>
-        <p className="mt-1 text-3xl font-bold tabular-nums">{giorni === null ? "—" : formatGiorni(giorni)}</p>
+        <p className="mt-1 text-2xl font-semibold tabular-nums">{giorni === null ? "—" : formatGiorni(giorni)}</p>
         {giorni === null && motivo && <p className="mt-1 text-[11px] text-muted-foreground">{t(motivo)}</p>}
         <p className="mt-2 text-[11px] text-muted-foreground">
           {righe.map(([l, v]) => (
@@ -447,9 +425,8 @@ function BoxGiorni({
           ))}
         </p>
         <p className="mt-1 text-[11px] text-muted-foreground">{t(soglie)}</p>
-        <p className="mt-1 text-xs font-medium">{t(TESTO_GIUDIZIO[giudizio])}</p>
-      </CardContent>
-    </Card>
+        <Stato className="mt-2" tono={TONO[giudizio]}>{t(TESTO_GIUDIZIO[giudizio])}</Stato>
+    </div>
   );
 }
 

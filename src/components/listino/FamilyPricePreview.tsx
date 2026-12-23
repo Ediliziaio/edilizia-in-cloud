@@ -310,7 +310,7 @@ export function FamilyPricePreview({ family }: Props) {
                     }}
                     className={`px-2 py-0.5 rounded border ${
                       unit === u
-                        ? "bg-primary text-primary-foreground border-primary"
+                        ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                         : "border-border hover:bg-muted"
                     }`}
                   >

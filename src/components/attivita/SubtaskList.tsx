@@ -1,21 +1,23 @@
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, CalendarDays, Check, CheckCircle2, CircleDashed, Flag, Loader2, LockKeyhole, UserRound } from "lucide-react";
-import { addDays, format, parseISO } from "date-fns";
+import { ArrowUpRight, CheckCircle2, Circle, Flag, Loader2, LockKeyhole, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { getTaskStatusLabel, type TaskStatusDefinition } from "@/lib/taskStatuses";
+import { getTaskStatusDefinition, TASK_STATUS_TONE_CLASSES, type TaskStatusDefinition } from "@/lib/taskStatuses";
+import { cn } from "@/lib/utils";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
-import { matchesTask, taskToday } from "@/lib/attivita/workspace";
+import { taskToday } from "@/lib/attivita/workspace";
+import { dataBreve } from "@/lib/attivita/dataBreve";
 import { canReceiveTask } from "@/lib/attivita/recipients";
 import type { MailRow } from "@/lib/attivita/collaboration";
 import { editable, editSubtask, failed, priorities, type Field, type Access } from "@/lib/attivita/editSubtask";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { FieldPicker, PRIORITY_DOT, etichetteCampo as labels, type Option } from "./CampoRapido";
 import "./subtask-list.css";
 
 type Item = { task: MailRow; blocking?: boolean };
@@ -26,11 +28,6 @@ type Props = {
   base?: string;
   newTab?: boolean;
   wrap?: (task: MailRow, child: ReactNode) => ReactNode;
-};
-type Option = { value: string; label: string };
-const labels = {
-  assigned_to: "Cambia assegnatario", status: "Cambia stato",
-  priority: "Cambia priorità", due_date: "Cambia scadenza",
 };
 
 export function SubtaskList({ company, readOnly, rows, base = "/azienda/attivita", newTab, wrap }: Props) {
@@ -52,7 +49,17 @@ export function SubtaskList({ company, readOnly, rows, base = "/azienda/attivita
     status: statuses.filter(s => s.stage !== "blocked").map(s => ({ value: s.value, label: t(s.label) })),
     due_date: [],
   };
-  return <div className="min-w-0 divide-y">
+  return <div className={wrap ? "min-w-0 divide-y" : "subtask-table"}>
+    {!wrap && <div className="subtask-row subtask-head" aria-hidden>
+      <div className="subtask-line">
+        <span className="subtask-title">{t("Titolo")}</span>
+        <div className="subtask-fields">
+          <span>{t("Responsabile")}</span><span>{t("Stato")}</span>
+          <span title={t("Priorità")}><Flag className="subtask-flag" /><span className="subtask-priority">{t("Priorità")}</span></span>
+          <span>{t("Scadenza")}</span>
+        </div>
+      </div>
+    </div>}
     {rows.map(({ task, blocking }) => {
       const row = <SubtaskRow task={task} blocking={blocking} access={access} statuses={statuses}
         name={task.assigned_to ? name(task.assigned_to) : t("Da assegnare")}
@@ -73,7 +80,7 @@ function SubtaskRow({ task, blocking, access, statuses, name, options, base, new
   const saving = useRef(false);
   const [active, setActive] = useState<Field | null>(null);
   const [snapshot, setSnapshot] = useState(task);
-  const update = useMutation({
+  const update = useMutation({ meta: { avvisoProprio: true },
     mutationKey: key,
     retry: false,
     mutationFn: ({ field, value, source }: { field: Field; value: string; source?:MailRow }) =>
@@ -94,14 +101,14 @@ function SubtaskRow({ task, blocking, access, statuses, name, options, base, new
   const due = task.due_date?.slice(0, 10);
   const today = taskToday();
   const late = !done && task.stage !== "blocked" && task.status !== "in_attesa" && due && due < today;
-  const control = (field: Field, icon: ReactNode, text: string, tone = "") => {
+  const control = (field: Field, icon: ReactNode, text: string, tone = "", badge = "") => {
     const enabled = editable(task, field, access, statuses) && (field === "due_date" || !!options[field].length);
     const label = t(labels[field]) + " · " + task.title;
     const style = "subtask-value " + tone;
     const hint = field === "due_date" && late ? t("In ritardo") + " · " + text : text;
-    const content = <>{icon}<span className="truncate">{text}</span></>;
+    const content = <>{icon}<span className={cn("truncate", badge)}>{text}</span></>;
     if (!enabled) return <span className={style} title={hint}>{content}</span>;
-    return <Popover open={active === field} onOpenChange={open => {
+    return <Popover modal open={active === field} onOpenChange={open => {
       if (open) { setSnapshot(task); setActive(field); }
       else setActive(current => current === field ? null : current);
     }}>
@@ -120,61 +127,41 @@ function SubtaskRow({ task, blocking, access, statuses, name, options, base, new
       </PopoverContent>
     </Popover>;
   };
-  const action=task.stage==="review"&&access.admin?["done","Verifica e completa"]:task.assigned_to===access.user&&task.stage==="todo"?["active","Prendi in carico"]:task.assigned_to===access.user&&task.stage==="active"?["review","Invia in verifica"]:null;
-  const destination=action&&statuses.find(s=>s.stage===action[0]);
+  // La posta unisce «da fare» e «in corso»: per il colore vale lo stato vero.
+  const stato = getTaskStatusDefinition(task.status, statuses);
+  const next = statuses.find(s => s.stage === (done ? "todo" : "done"));
+  const canToggle = !!next && editable(task, "status", access, statuses);
+  const toggle = t(done ? "Riapri" : "Segna come fatta");
+  const mark = busy ? <Loader2 aria-hidden className="animate-spin" /> : done ? <CheckCircle2 aria-hidden /> : <Circle aria-hidden />;
+  const initials = name.split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+  const dueText = !due ? t("Senza data") : due === today ? t("Oggi") : dataBreve(due, today);
   return <div className="subtask-row" aria-busy={busy}>
     <div className="subtask-line">
-      <Link to={base + "?tab=posta&scheda=" + encodeURIComponent(task.id)}
-        target={newTab ? "_blank" : undefined} rel={newTab ? "noopener noreferrer" : undefined}
-        title={newTab ? t("Apri in una nuova scheda") : task.title}
-        className="flex min-h-9 min-w-0 items-center gap-2 text-sm font-medium hover:text-primary">
-        {busy && <Loader2 aria-label={t("Salvataggio in corso…")} size={15} className="shrink-0 animate-spin" />}
-        {blocking && !done && <LockKeyhole size={14} className="shrink-0 text-destructive" aria-label={t("Bloccante")} />}
-        <span className="[overflow-wrap:anywhere]">{task.title}</span>
-        <ArrowUpRight size={14} aria-hidden className="shrink-0 text-muted-foreground" />
-      </Link>
+      <div className="subtask-title">
+        {canToggle ? <button type="button" className="subtask-mark" data-done={done || undefined} disabled={busy}
+          title={toggle} aria-label={toggle + " · " + task.title}
+          onClick={() => {
+            if (busy || saving.current) return;
+            saving.current = true;
+            update.mutate({ field: "status", value: next.value, source: task });
+          }}>{mark}</button> : <span className="subtask-mark" data-done={done || undefined}>{mark}</span>}
+        <Link to={base + "?tab=posta&scheda=" + encodeURIComponent(task.id)}
+          target={newTab ? "_blank" : undefined} rel={newTab ? "noopener noreferrer" : undefined}
+          title={task.title}
+          className={"subtask-link hover:text-primary" + (done ? " text-muted-foreground line-through" : "")}>
+          {blocking && !done && <LockKeyhole size={14} className="shrink-0 text-destructive" aria-label={t("Bloccante")} />}
+          <span className="line-clamp-2 [overflow-wrap:anywhere]">{task.title}</span>
+          <ArrowUpRight size={14} aria-hidden className="subtask-open" />
+        </Link>
+      </div>
       <div className="subtask-fields">
-        {control("assigned_to", <UserRound />, name)}
-        {control("status", done ? <CheckCircle2 /> : <CircleDashed />, t(getTaskStatusLabel(task.status, statuses)),
-          done ? "text-emerald-700 dark:text-emerald-300" : "text-primary")}
-        {control("priority", <Flag />, options.priority.find(o => o.value === task.priority)?.label ?? t("Normale"),
-          task.priority === "urgente" ? "text-destructive" : task.priority === "alta" ? "text-amber-700 dark:text-amber-300" : "")}
-        {control("due_date", <CalendarDays />, !due ? t("Senza data") : due === today ? t("Oggi") : due.split("-").reverse().join("/"),
-          late ? "text-destructive" : "")}
+        {control("assigned_to", task.assigned_to ? <span aria-hidden className="subtask-avatar">{initials}</span> : <UserRound aria-hidden />, name,
+          task.assigned_to ? "" : "text-muted-foreground")}
+        {control("status", null, t(stato.label), "", "rounded-md border px-2 py-0.5 " + TASK_STATUS_TONE_CLASSES[stato.tone].badge)}
+        {control("priority", <span aria-hidden className={cn("size-2 shrink-0 rounded-full", PRIORITY_DOT[task.priority] ?? PRIORITY_DOT.normale)} />,
+          options.priority.find(o => o.value === task.priority)?.label ?? t("Normale"), "subtask-prio text-muted-foreground")}
+        {control("due_date", null, dueText, "tabular-nums " + (late ? "text-destructive" : due === today && !done ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"))}
       </div>
     </div>
-  </div>;
-}
-
-function FieldPicker({ field, current, options, save }: {
-  field: Field; current: string; options: Option[]; save: (value: string) => void;
-}) {
-  const t = useT();
-  const [search, setSearch] = useState("");
-  const [date, setDate] = useState(current.slice(0, 10));
-  const results = options.filter(o => matchesTask(search, o.label));
-  const item = "flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-start text-sm hover:bg-muted focus-visible:bg-muted aria-pressed:bg-primary/10";
-  return <div className="space-y-1" onKeyDown={e => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
-    <p className="px-2 py-1 text-xs font-medium text-muted-foreground">{t(labels[field])}</p>
-    {field === "due_date" ? <>
-      <input type="date" aria-label={t("Scadenza")} className="w-full rounded-md border bg-background p-2"
-        value={date} onChange={e => setDate(e.target.value)} />
-      <button type="button" className="min-h-10 w-full rounded-md bg-primary text-sm text-primary-foreground disabled:opacity-50"
-        disabled={!date} onClick={() => save(date)}>{t("Salva")}</button>
-      <button type="button" className={item} onClick={() => save(taskToday())}>{t("Oggi")}</button>
-      <button type="button" className={item} onClick={() => save(format(addDays(parseISO(taskToday()), 1), "yyyy-MM-dd"))}>{t("Domani")}</button>
-      {current && <button type="button" className={item + " text-destructive"} onClick={() => save("")}>{t("Rimuovi data")}</button>}
-    </> : <>
-      {field === "assigned_to" && <input type="search" value={search} onChange={e => setSearch(e.target.value)}
-        placeholder={t("Cerca una persona…")} aria-label={t("Cerca una persona")} className="w-full rounded-md border bg-background p-2" />}
-      <div className="max-h-56 overflow-y-auto">
-        {results.map(o => <button key={o.value} type="button" className={item}
-          aria-pressed={o.value === current} onClick={() => save(o.value)}>
-          <span className="flex-1 [overflow-wrap:anywhere]">{o.label}</span>
-          {o.value === current && <Check size={15} />}
-        </button>)}
-        {!results.length && <p className="p-2 text-sm">{t("Nessun risultato")}</p>}
-      </div>
-    </>}
   </div>;
 }

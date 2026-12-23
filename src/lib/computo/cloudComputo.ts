@@ -66,7 +66,9 @@ export async function leggiComputoCloud(companyId: string, id: string, { includi
   const { data, error } = await db.from("computo_preventivo_drafts").select("id, revision, payload, updated_at").eq("company_id", companyId).eq("id", id).maybeSingle();
   if (error) throw new Error("Il gestionale non risponde. La copia su questo computer non è stata toccata.");
   if (!data) return null;
-  const bozza = leggiBozzaComputo(JSON.stringify(data.payload));
+  let bozza: ReturnType<typeof leggiBozzaComputo>;
+  try { bozza = leggiBozzaComputo(JSON.stringify(data.payload)); }
+  catch (e) { console.error("Bozza computo non leggibile", id, e); throw new Error("Questo preventivo ha dati che non si riescono a leggere. Non è stato modificato: riprova o contatta l’assistenza.", { cause: e }); }
   if (!includiCosti) {costiPresenti.delete(id);return { id: data.id, revision: data.revision, updatedAt: data.updated_at, bozza };}
   // Chi non ha il permesso riceve zero righe: la bozza resta senza costi, come deve.
   const { data: riga } = await db.from("computo_preventivo_costi").select("costi").eq("company_id", companyId).eq("draft_id", id).maybeSingle();

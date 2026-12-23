@@ -11,7 +11,7 @@ import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Bookmark, BookmarkPlus, Check, Trash2, Users } from "lucide-react";
+import { Bookmark, BookmarkPlus, Trash2, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +24,10 @@ import {
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useRitornoFuoco } from "./useRitornoFuoco";
+import { tendina } from "./taskViewStyles";
 
 /** I filtri che compongono una vista. Deliberatamente piatto: finisce in jsonb. */
 export interface FiltriVista {
@@ -58,6 +61,7 @@ interface Props {
 }
 
 function Audience({company,value,change}:{company:string;value:string;change:(s:string)=>void}){
+ const t=useT();
  const ready=useQuery({queryKey:["task-view-audience",company],retry:false,queryFn:async()=>{
  const {error}=await supabase.from("task_saved_views").select("shared_profile,shared_office",{head:true}).eq("company_id",company).limit(1);
  if(error)throw error;
@@ -65,15 +69,17 @@ function Audience({company,value,change}:{company:string;value:string;change:(s:
  }});
  const offices=useUfficiAttivi(company);
  const {data:staff=[]}=useCompanyStaffUsers(company);
- if(!ready.data)return <p className="text-xs text-muted-foreground">{ready.isError?"Condivisione mirata non disponibile. La vista resta personale.":"Verifica condivisione…"}</p>;
- return <label className="block text-sm">Destinatario della vista<select className="block w-full rounded-md border bg-background p-2" value={value} onChange={e=>change(e.target.value)}>
- <option value="">Solo io</option><optgroup label="Uffici">{offices.data.map(o=><option key={o.id} value={"o"+o.id}>{o.nome}</option>)}</optgroup>
- <optgroup label="Persone">{staff.map(u=><option key={u.id} value={"p"+u.id}>{u.first_name} {u.last_name}</option>)}</optgroup></select></label>
+ if(!ready.data)return <p className="text-xs text-muted-foreground">{t(ready.isError?"Condivisione mirata non disponibile. La vista resta personale.":"Verifica condivisione…")}</p>;
+ return <label className="block text-sm">{t("Destinatario della vista")}<select className={tendina + " mt-1 block h-9 w-full rounded-md border bg-background px-2 text-sm"} value={value} onChange={e=>change(e.target.value)}>
+ <option value="">{t("Solo io")}</option><optgroup label={t("Uffici")}>{offices.data.map(o=><option key={o.id} value={"o"+o.id}>{o.nome}</option>)}</optgroup>
+ <optgroup label={t("Persone")}>{staff.map(u=><option key={u.id} value={"p"+u.id}>{u.first_name} {u.last_name}</option>)}</optgroup></select></label>
 }
 export function VistiSalvate({ companyId, userId, filtriCorrenti, onApplica }: Props) {
   const t = useT();
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const [dialogAperto, setDialogAperto] = useState(false);
+  const ritorno = useRitornoFuoco(dialogAperto);
   const [nome, setNome] = useState("");
   const [condivisa, setCondivisa] = useState(false);
   const [target,select]=useState("");
@@ -127,15 +133,20 @@ export function VistiSalvate({ companyId, userId, filtriCorrenti, onApplica }: P
     onError: (e: Error) => toast.error(t("Eliminazione non riuscita"), { description: e.message }),
   });
 
+  const chiediEElimina = async (vista: VistaSalvata) => {
+    if (await confirm({ title: t("Eliminare la vista \"{nome}\"?", { nome: vista.name }), confirmLabel: t("Elimina"), variant: "destructive",
+      description: t(vista.is_shared ? "Sparisce anche per i colleghi con cui è condivisa." : "I filtri salvati non si potranno recuperare.") })) elimina.mutate(vista.id);
+  };
+
   if (!companyId || !userId) return null;
 
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-9 gap-2" aria-label={t("Viste salvate")}>
-            <Bookmark className="h-4 w-4" />
-            {viste.length > 0 ? t("Viste ({n})", { n: viste.length }) : t("Viste")}
+          <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" aria-label={t("Viste salvate")}>
+            <Bookmark aria-hidden className="size-3.5" />
+            {t("Viste salvate")}{viste.length > 0 && ` (${viste.length})`}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
@@ -151,15 +162,14 @@ export function VistiSalvate({ companyId, userId, filtriCorrenti, onApplica }: P
               className="flex items-center gap-2"
               onSelect={(e) => { e.preventDefault(); onApplica(v.filters ?? {}); toast.success(t("Vista \"{nome}\"", { nome: v.name })); }}
             >
-              <Check className="h-3.5 w-3.5 opacity-0" />
               <span className="flex-1 truncate">{v.name}</span>
               {v.is_shared && <Users className="h-3 w-3 text-muted-foreground" aria-label={t("condivisa")} />}
               {v.user_id === userId && (
                 <button
                   type="button"
-                  className="text-muted-foreground hover:text-destructive"
+                  className="tap-compact -my-1 grid size-7 place-items-center rounded text-muted-foreground hover:text-destructive"
                   aria-label={t("Elimina la vista {nome}", { nome: v.name })}
-                  onClick={(e) => { e.stopPropagation(); elimina.mutate(v.id); }}
+                  onClick={(e) => { e.stopPropagation(); void chiediEElimina(v); }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -175,7 +185,7 @@ export function VistiSalvate({ companyId, userId, filtriCorrenti, onApplica }: P
       </DropdownMenu>
 
       <Dialog open={dialogAperto} onOpenChange={open=>{setDialogAperto(open);if(!open){select("");setCondivisa(false)}}}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent {...ritorno} className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("Salva la vista")}</DialogTitle>
             <DialogDescription>

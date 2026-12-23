@@ -511,7 +511,7 @@ export function FascicoloDocumenti({
         {subId && !documentoSelezionato && !q.isError && !!q.data?.length && (
           <div className="flex flex-wrap gap-2" role="group" aria-label={t("Priorità del fascicolo")}>
             {filtriFascicolo.map(filtro=><Button type="button" size="sm" key={filtro} aria-pressed={priorita===filtro}
-              variant={priorita===filtro?"default":"outline"} onClick={()=>setPriorita(filtro)}>
+              variant={priorita===filtro?"scelta":"outline"} onClick={()=>setPriorita(filtro)}>
               {t(filtro)} · {gruppi.filter(g=>g.includes(filtro)).length}
             </Button>)}
             {(priorita!=="Tutti"||cerca||contesto!=="tutti"||storico) && <Button variant="ghost" size="sm" onClick={()=>{

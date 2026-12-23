@@ -30,9 +30,26 @@ function apri() {
           ...m,
           codice: "30.70",
           descrizione: "Commissioni per servizi bancari",
+          stato: "aggiungibile",
         },
-        { ...m, codice: "30.71", descrizione: "Commissioni POS e carte" },
-        { ...m, codice: "30.72", descrizione: "Telefonia e internet" },
+        // Lo stato lo calcola il server: 30.71 è già nel piano come «X».
+        {
+          ...m,
+          codice: "30.71",
+          descrizione: "Commissioni POS e carte",
+          stato: "equivalente",
+          codice_conto: "X",
+          descrizione_conto: "Altro",
+        },
+        { ...m, codice: "30.72", descrizione: "Telefonia e internet", stato: "aggiungibile" },
+        {
+          ...m,
+          codice: "30.73",
+          descrizione: "Spese postali",
+          stato: "disattivato",
+          codice_conto: "30.200",
+          descrizione_conto: "Posta",
+        },
       ],
     })
     .mockResolvedValue({ data: {} });
@@ -69,9 +86,26 @@ it("include solo i conti filtrati e disponibili dopo conferma", async () => {
   expect(rpc).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByText("Aggiungi al piano (1)"));
   await waitFor(() =>
-    expect(rpc).toHaveBeenCalledWith("contabilita_integra_costi", {
+    expect(rpc).toHaveBeenCalledWith("contabilita_conti_da_catalogo", {
       p_company: "a",
       p_codici: ["30.70"],
+      p_scelte: {},
+    }),
+  );
+});
+it("un conto equivalente disattivato si riattiva, non si duplica", async () => {
+  apri();
+  await screen.findByText(/Riattiva 30\.200 · Posta/);
+  fireEvent.change(screen.getByLabelText("Cerca nel catalogo"), {
+    target: { value: "postali" },
+  });
+  fireEvent.click(screen.getByText(/Seleziona visibili/));
+  fireEvent.click(screen.getByText("Aggiungi al piano (1)"));
+  await waitFor(() =>
+    expect(rpc).toHaveBeenCalledWith("contabilita_conti_da_catalogo", {
+      p_company: "a",
+      p_codici: ["30.73"],
+      p_scelte: { "30.73": "riattiva" },
     }),
   );
 });

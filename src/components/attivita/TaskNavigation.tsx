@@ -1,6 +1,7 @@
 import {
   BriefcaseBusiness,
-  Check,
+  ChevronsLeft,
+  ChevronsRight,
   MailCheck,
   HardHat,
   History,
@@ -14,7 +15,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
 import "./task-navigation.css";
 
-const sections = [
+export const sections = [
   ["messages", "Messaggi", MessagesSquare],
   ["jobs", "Incarichi", BriefcaseBusiness],
   ["files", "Allegati", Paperclip],
@@ -22,12 +23,16 @@ const sections = [
   ["people", "Persone", Users],
   ["history", "Cronologia", History],
 ] as const;
-const tools = [
+export const tools = [
   ["site", "Cantiere", HardHat],
   ["external", "Esterni", Mail],
 ] as const;
 export type TaskSection =
   (typeof sections)[number][0] | (typeof tools)[number][0];
+
+// Otto voci uguali: prima due righe con due stili facevano sembrare Cantiere ed Esterni un'altra cosa.
+const tab =
+  "task-section flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-sm";
 
 type Props = {
   active: TaskSection;
@@ -36,6 +41,9 @@ type Props = {
   messages: number;
   jobs: number;
   people: number;
+  /** Solo nella scheda grande: il pannello accanto si può chiudere. */
+  closed?: boolean;
+  onToggle?: () => void;
 };
 export function TaskNavigation({
   active,
@@ -44,14 +52,21 @@ export function TaskNavigation({
   people,
   messages,
   onRead,
+  closed,
+  onToggle,
 }: Props) {
   const t = useT();
   return (
-    <div className="task-navigation">
+    <div className="task-navigation space-y-1">
+      {onToggle && <button type="button" onClick={onToggle} aria-expanded={!closed} className="task-rail-toggle"
+        aria-label={closed ? t("Mostra pannello") : t("Chiudi pannello")} title={closed ? t("Mostra pannello") : t("Chiudi pannello")}>
+        {closed ? <ChevronsLeft size={18} aria-hidden /> : <ChevronsRight size={18} aria-hidden />}
+      </button>}
+      <div className="task-rail grid grid-cols-4 gap-1 rounded-xl bg-muted/60 p-1">
       <div
         role="group"
         aria-label={t("Collaborazione ·").replace(/ ·$/, "")}
-        className="task-section-list grid grid-cols-6 gap-0.5 border-b"
+        className="contents"
       >
         {sections.map(([key, label, Icon]) => {
           const selected = key === active;
@@ -68,27 +83,26 @@ export function TaskNavigation({
               type="button"
               key={key}
               aria-label={t(label)}
+              title={t(label)}
               aria-description={count ? String(count) : undefined}
               aria-pressed={selected}
               onClick={() => onChange(key)}
               className={cn(
-                "task-section relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-t-lg border-b-2 px-0.5 py-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
-                selected
-                  ? "border-primary text-primary bg-primary/[0.065] font-semibold"
-                  : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+                tab,
+                selected && "font-semibold",
               )}
             >
-              <Icon aria-hidden size={18} strokeWidth={selected ? 2.3 : 1.8} />
-              <span className="min-w-0 [overflow-wrap:anywhere]">
+              <Icon aria-hidden size={16} strokeWidth={selected ? 2.3 : 1.8} />
+              <span className="task-section-label min-w-0 [overflow-wrap:anywhere]">
                 {t(label)}
               </span>
               {count > 0 && (
                 <span
                   className={cn(
-                    "task-section-count absolute end-0.5 top-1 rounded-full px-1 text-[10px] leading-4 font-semibold tabular-nums",
+                    "task-section-count shrink-0 rounded-full px-1.5 text-[11px] leading-4 font-semibold tabular-nums",
                     selected
                       ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground",
+                      : "bg-background text-muted-foreground",
                   )}
                 >
                   {count > 99 ? "99+" : count}
@@ -98,30 +112,30 @@ export function TaskNavigation({
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-1 border-b bg-muted/40 px-1 py-0.5">
         <div
           role="group"
           aria-label={t("Altri strumenti")}
-          className="task-tools flex flex-wrap gap-1"
+          className="contents"
         >
           {tools.map(([key, label, Icon]) => (
             <button
               type="button"
               key={key}
+              title={t(label)}
               aria-pressed={active === key}
               onClick={() => onChange(key)}
-              className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary/10 aria-pressed:text-primary"
+              className={cn(tab, active === key && "font-semibold")}
             >
               <Icon size={16} aria-hidden />
-              {t(label)}
-              {active === key && <Check size={14} aria-hidden />}
+              <span className="task-section-label">{t(label)}</span>
             </button>
           ))}
         </div>
+      </div>
         {active === "messages" && messages > 0 && onRead && (
           <button
             type="button"
-            className="task-mark-read ms-auto flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-background hover:text-primary"
+            className="task-mark-read ms-auto flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-primary"
             aria-label={t("Segna conversazione come letta")}
             title={t("Segna conversazione come letta")}
             onClick={onRead}
@@ -130,7 +144,6 @@ export function TaskNavigation({
             <span>{t("Segna come letta")}</span>
           </button>
         )}
-      </div>
     </div>
   );
 }

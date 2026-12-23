@@ -6,7 +6,7 @@ import { BankConsentScreen } from "./BankConsentScreen";
 import { isNative } from "@/lib/mobile/platform";
 /** Collegamento, recupero e sincronizzazione dei conti tramite Distyra. */
 import BankAccountSelection from "@/components/tesoreria/BankAccountSelection";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDistyraReturn } from "@/hooks/useDistyraReturn";
 import { supabase } from "@/integrations/supabase/client";
@@ -148,13 +148,15 @@ function CompanyBankConnections({
   const [daRimuovere, scegli] = useState<BankConnection | null>(null);
   const tentativo = daRimuovere?.status === "pending";
   const [disconnecting, setDisconnecting] = useState(false);
+  const [svuota, setSvuota] = useState(false);
   const observedSync = useRef<string | null>(null);
   const invalidateBanking = () => {
     BANKING_QUERY_KEYS.forEach(key => qc.invalidateQueries({ queryKey: [key] }));
     onChanged?.();
   };
 
-  const { data: connections = [] } = useConnessioniBanca(canViewTesoreria);
+  const elencoBanche = useConnessioniBanca(canViewTesoreria);
+  const connections = useMemo(() => elencoBanche.data ?? [], [elencoBanche.data]);
   const [ora,aggiornaOra]=useState(()=>Date.now());
   useEffect(()=>{
     const scadenze=connections.flatMap(c=>{
@@ -195,6 +197,21 @@ function CompanyBankConnections({
     },
   });
 
+  // L'aggiornamento delle 7 e delle 18 vale per tutti (`bank_sync_automatico`), salvo chi ce l'ha spento:
+  // quello deve saperlo, altrimenti aspetta movimenti che non arriveranno.
+  const conBanca = connections.some(c => c.status === "linked");
+  const automatico = useQuery({
+    queryKey: ["bank-sync-automatico", companyId],
+    enabled: !!companyId && canViewTesoreria && conBanca,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("bank_sync_settings").select("automatic_sync").eq("company_id", companyId!).maybeSingle();
+      if (error) throw error;
+      // Con la riga gli orari li mostra già la scelta dei conti, qui sopra.
+      return !data ? "tutti" as const : data.automatic_sync ? "scelti" as const : "spento" as const;
+    },
+  });
+
   useDistyraReturn(companyId, onChanged, handleReturn && canEditSettingsIntegrations && canViewBankBalances);
 
   const syncNow = async (connectionId: string) => {
@@ -212,6 +229,26 @@ function CompanyBankConnections({
     } finally {
       setSyncingId(null);
     }
+  };
+
+  // Uno alla volta: il server controlla su ognuno che non ci sia un consenso già dato.
+  const svuotaCronologia = async (vecchi: BankConnection[]) => {
+    setDisconnecting(true);
+    let tolti = 0;
+    let motivo: string | null = null;
+    for (const c of vecchi) {
+      try {
+        await invokeDistyra(companyId, { action: "discard-attempt", connection_id: c.id });
+        tolti++;
+      } catch (e) {
+        motivo ??= e instanceof Error ? e.message : tr("Tentativo non rimosso");
+      }
+    }
+    if (motivo) toast.error(tr("Rimossi {n} tentativi su {tot}. {motivo}", { n: tolti, tot: vecchi.length, motivo }));
+    else toast.success(tr("Tentativi rimossi: {n}", { n: tolti }));
+    invalidateBanking();
+    setDisconnecting(false);
+    setSvuota(false);
   };
 
   const disconnectConnection = async () => {
@@ -275,7 +312,8 @@ function CompanyBankConnections({
   );
 
   const {principali,storico}=raggruppaBanche(connections,ora);
-  const mostraBanca=(c:BankConnection)=>{
+  const attesaAttuali = principali.filter(c=>c.status==="pending").length;
+  const mostraBanca=(c:BankConnection, inCronologia=false)=>{
       const attesa = c.status === "pending";
       const st = STATUS_LABEL[c.status==="linked" && giorniAllaScadenza(c)<=0 ? "expired" : c.status ?? ""] ?? { label: c.status ?? "—", cls: "bg-muted text-muted-foreground" };
       const accs = accounts.filter((a) => a.connection_id === c.id);
@@ -284,7 +322,7 @@ function CompanyBankConnections({
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex flex-wrap items-center gap-2">
               <Circle aria-hidden="true" className={`h-2.5 w-2.5 fill-current ${c.status==="linked"&&!contoDaRicollegare(c)?"text-emerald-500":c.status==="disconnected"?"text-red-500":"text-amber-500"}`} /><span className="font-medium text-sm">{attesa && c.institution_name==="Banca da scegliere" ? tr("Collegamento bancario") : c.institution_name ?? tr("Banca")}</span>
-              <Badge className={`text-[10px] px-1.5 py-0 border-0 ${st.cls}`}>{tr(st.label)}</Badge>
+              {!inCronologia && <Badge className={`text-[10px] px-1.5 py-0 border-0 ${st.cls}`}>{tr(st.label)}</Badge>}
               {attesa && c.created_at && <time className="text-xs text-muted-foreground" dateTime={c.created_at}>{new Date(c.created_at).toLocaleString(intlCampo())}</time>}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -316,7 +354,7 @@ function CompanyBankConnections({
               <Button size="sm" variant="outline" disabled={connecting||!!syncingId} onClick={()=>{setRetryBank(c.institution_name ?? undefined);setStarting(true);}}>{tr("Riprova collegamento")}</Button>}
           </div>}
           {c.status==="linked" && canViewBankBalances && companyId && accs.length>0 && <StoricoBanca azienda={companyId} conti={accs.map(a=>a.id)} sync={c.last_sync_at}/>}
-          {attesa && !/banco\s*bpm/i.test(c.institution_name??"") && <p className="text-sm">{tr(guidaBanca(c.institution_name))}</p>}
+          {attesa && !inCronologia && !/banco\s*bpm/i.test(c.institution_name??"") && <p className="text-sm">{tr(guidaBanca(c.institution_name))}</p>}
           {ritardoBanca(c,ora) && <p role="status" className="rounded-md bg-amber-50 p-2 text-sm text-amber-950">{tr(c.last_sync_at?"Nessun aggiornamento da almeno 24 ore. Aggiorna i movimenti e verifica il consenso se il problema continua.":"Prima importazione non confermata. Controlla i conti selezionati e aggiorna i movimenti.")}</p>}
           {c.status==="error" && <p className="text-sm">{tr("Verifica il consenso esistente prima di creare un nuovo collegamento.")}</p>}
           {c.error_message && (
@@ -354,44 +392,77 @@ function CompanyBankConnections({
         </div>
       );
   };
-  const elenco = connections.length === 0 ? (
-    <p className="text-sm text-muted-foreground">
-      {senzaCornice
-        ? tr("Nessun conto collegato.")
-        : tr("Collega il conto corrente dell'azienda per importare i movimenti e riconciliarli con fatture e costi.")}
+  const puoGestire = canEditSettingsIntegrations && canViewBankBalances;
+  // Prima di dire «nessun conto collegato» l'elenco deve essere stato letto davvero.
+  const elenco = elencoBanche.isError && !elencoBanche.data ? (
+    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+      {tr("Non riesco a leggere le banche collegate. I collegamenti non sono stati toccati.")}
+      <Button size="sm" variant="outline" onClick={() => void elencoBanche.refetch()}>{tr("Riprova")}</Button>
+    </div>
+  ) : elencoBanche.isLoading ? (
+    <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {tr("Leggo le banche collegate…")}
     </p>
   ) : (
-    <>{tentativi.length>1 && <p className="text-sm text-muted-foreground">{tentativi.length} {tr("tentativi in attesa. Verifica il più recente della tua banca prima di iniziarne un altro. Rimuovi solo quelli che riconosci come superati.")}</p>}
-    {[...principali].sort((a,b)=>Number(a.status==="pending")-Number(b.status==="pending")).map(mostraBanca)}
+    <>{principali.length === 0 && <p className="text-sm text-muted-foreground">
+      {senzaCornice
+        ? tr("Nessun conto collegato.")
+        : tr("Nessuna banca collegata. Collega il conto corrente dell'azienda per importare i movimenti e riconciliarli con fatture e costi.")}
+    </p>}
+    {automatico.data === "tutti" && <p className="text-xs text-muted-foreground">{tr("Aggiornamento automatico alle 7:00 e alle 18:00 · ora italiana.")}</p>}
+    {automatico.data === "spento" && <p className="rounded-md bg-muted/50 p-2 text-sm">
+      {tr("Per questa azienda l'aggiornamento automatico non è attivo: i movimenti nuovi arrivano quando premi «Aggiorna movimenti».")}
+    </p>}
+    {attesaAttuali>1 && <p className="text-sm text-muted-foreground">{tr("{n} collegamenti da completare. Verifica il più recente della tua banca prima di iniziarne un altro.", { n: attesaAttuali })}</p>}
+    {[...principali].sort((a,b)=>Number(a.status==="pending")-Number(b.status==="pending")).map(c=>mostraBanca(c))}
     {storico.length>0 && <details className="space-y-2 rounded-lg border p-3">
-      <summary className="cursor-pointer text-sm font-medium">{tr("Cronologia tentativi in attesa")} · {storico.length}</summary>
-      <p className="text-xs">{tr("Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.")}</p>
-      {storico.map(mostraBanca)}
+      <summary className="cursor-pointer text-sm font-medium">{tr("Tentativi non completati")} · {storico.length}</summary>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">{tr("Collegamenti iniziati e mai conclusi. Non importano nulla: se non ti servono puoi toglierli.")}</p>
+        {puoGestire && storico.length>1 && <Button size="sm" variant="outline" disabled={disconnecting || !!syncingId} onClick={()=>setSvuota(true)}>
+          <Trash2 className="mr-1 h-3.5 w-3.5" />{tr("Rimuovi tutti")}
+        </Button>}
+      </div>
+      {storico.map(c=>mostraBanca(c,true))}
     </details>}</>
   );
 
   const dialoghi = (
     <>
       {(starting || renewBank) && <BankConsentScreen retryBank={starting ? retryBank : undefined} bank={renewBank?.institution_name ?? undefined}
-        busy={connecting} retry={starting && connections.some(c=>c.status==="pending")}
+        busy={connecting} retry={starting && attesaAttuali>0}
         onClose={()=>{setStarting(false);setRenewBank(null);}}
         onContinue={()=>void collegaConDistyra(renewBank ?? undefined)} />}
       {external && external.company===companyId && canEditSettingsIntegrations && canViewBankBalances &&
         <AlertDialog open onOpenChange={open=>{if(!open)setExternal(null);}}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Continua nel browser</AlertDialogTitle>
-              <AlertDialogDescription>Completa la procedura nella scheda esterna. Al rientro verificheremo il consenso. Se il browser non si apre, usa «Verifica collegamento» prima di riprovare.</AlertDialogDescription>
+              <AlertDialogTitle>{tr("Continua nel browser")}</AlertDialogTitle>
+              <AlertDialogDescription>{tr("Completa la procedura nella scheda esterna. Al rientro verificheremo il consenso. Se il browser non si apre, usa «Verifica collegamento» prima di riprovare.")}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
               <AlertDialogAction asChild>
                 <a href={external.url} target="_blank" rel="noopener noreferrer"
-                  onClick={()=>ricordaTentativo(external.company,external.id,external.renewal)}>Apri nel browser</a>
+                  onClick={()=>ricordaTentativo(external.company,external.id,external.renewal)}>{tr("Apri nel browser")}</a>
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>}
+      <AlertDialog open={svuota} onOpenChange={(o) => { if (!o && !disconnecting) setSvuota(false); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Rimuovere i {n} tentativi non completati?", { n: storico.length })}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("Si tolgono solo dal gestionale. Le banche già collegate e i movimenti restano come sono; un tentativo che risulta autorizzato dalla banca non viene rimosso.")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={disconnecting}>{tr("Annulla")}</AlertDialogCancel>
+            <AlertDialogAction disabled={disconnecting} onClick={(e) => { e.preventDefault(); void svuotaCronologia(storico); }}>
+              {disconnecting ? tr("Rimozione…") : tr("Rimuovi tutti")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!daRimuovere} onOpenChange={(o) => { if (!o && !disconnecting) scegli(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -432,7 +503,7 @@ function CompanyBankConnections({
       <CardHeader className="flex flex-row items-center justify-between gap-2 bg-muted/20 px-4 py-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <Landmark className="h-4 w-4 text-blue-600" />
-          {tr("Conti e banche")} <span className="text-xs font-normal text-muted-foreground">{tr("· collegamento sicuro")}</span>
+          {tr("Conti e banche")} <span className="text-xs font-normal text-muted-foreground max-sm:hidden">{tr("· collegamento sicuro")}</span>
         </CardTitle>
         {pulsanteCollega}
       </CardHeader>

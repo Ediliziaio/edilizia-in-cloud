@@ -514,7 +514,7 @@ export function LavoriMisureSubDialog({
                             ? tTesto("Rilevazioni e verifiche")
                             : tTesto("Prepara SAL")
                       }
-                      variant={tab === t ? "default" : "outline"}
+                      variant={tab === t ? "scelta" : "outline"}
                       disabled={busy || (!quadro && t !== "lavori")}
                       aria-pressed={tab === t}
                       onClick={() => {

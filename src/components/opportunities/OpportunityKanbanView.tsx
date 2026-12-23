@@ -221,7 +221,7 @@ const StageColumn = memo(function StageColumn({
                 className="h-3.5 w-3.5 shrink-0"
               />
             )}
-            <h3 className="text-sm font-bold text-foreground leading-snug truncate">{stage.name}</h3>
+            <h3 className="text-sm font-bold text-foreground leading-snug min-w-0 whitespace-normal [overflow-wrap:anywhere]">{stage.name}</h3>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {/* Conteggio della fase, dal database: tutte le opportunità della

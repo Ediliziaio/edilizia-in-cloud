@@ -1,4 +1,4 @@
-import type { RigaF24 } from "./riepilogoF24";
+import { codiceTributo, righeDelleBuste, type RigaF24 } from "./riepilogoF24";
 
 const mesi = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split(" ");
 const importo = /^(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}$/;
@@ -83,15 +83,17 @@ export function leggiPrimaNota(pagine: string[][], cf: string, anno: number, mes
     ratei:voce("Totale Ratei del mese")!,inail:voce("Totale Inail del mese")!};
 }
 
+/** Il confronto riguarda i tributi del personale del mese: IVA, professionisti e altri periodi restano fuori. */
 export function confrontoPrimaNota(p:ReturnType<typeof leggiPrimaNota>, righe:RigaF24[]) {
   const modello = new Map<string,number>();
-  for (const r of righe) {
-    const codice=r.sezione==="inps"?r.causale:r.codice;
-    const precedente = (codice==="3802" || codice==="3848") && r.anno===p.anno-1;
-    if (!codice || (r.anno!==p.anno && !precedente) || r.mese!==p.mese || ![r.debito,r.credito].every(n=>Number.isFinite(n)&&n>=0))
-      throw new Error("Verifica il periodo e gli importi delle singole righe F24.");
+  const {paghe,altri}=righeDelleBuste(righe,p.anno,p.mese,p.attesi);
+  const presi=new Set(paghe.map(r=>r.codice));
+  // Un tributo del prospetto che nell'F24 c'è solo per un altro periodo: il modello non è quello del mese.
+  if (altri.some(r=>Object.hasOwn(p.attesi,codiceTributo(r)) && !presi.has(codiceTributo(r))) ||
+    righe.some(r=>!codiceTributo(r) || ![r.debito,r.credito].every(n=>Number.isFinite(n)&&n>=0)))
+    throw new Error("Verifica il periodo e gli importi delle singole righe F24.");
+  for (const {codice,riga:r} of paghe)
     modello.set(codice,(modello.get(codice)??0)+Math.round(r.debito*100)-Math.round(r.credito*100));
-  }
   return [...new Set([...Object.keys(p.attesi),...modello.keys()])].map(codice=>{
     const previsto=Object.hasOwn(p.attesi,codice)?p.attesi[codice]:undefined;
     const effettivo=modello.get(codice);

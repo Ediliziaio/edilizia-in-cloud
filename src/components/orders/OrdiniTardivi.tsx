@@ -2,13 +2,31 @@ import { Link } from "react-router-dom";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency as euro } from "@/lib/formatters";
 import { totaliAcquisti } from "@/lib/orders/impegniAcquisti";
-import { oltreFine } from "@/lib/orders/verificheMargine";
+import { oltreFine, pesoNettoOrdini } from "@/lib/orders/verificheMargine";
+import { valorizzaRighe } from "@/lib/orders/economiaFasi";
+import { useCostiMaterialiFasi } from "@/hooks/useCostiMaterialiFasi";
 
 type Riga = { id: string; oda_number: string | null; issue_date: string | null;
   ordinato: number; registrato: number; impegno: number };
 const data = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
-export function OrdiniTardivi({ fine, ordini, link }: { fine: string; ordini: Riga[]; link: boolean }) {
+/** Quanto questi ordini tolgono al margine diretto, e come sarebbe senza. */
+function EffettoSulMargine({ orderId, margine, lordo, ids }: { orderId: string; margine: number; lordo: number; ids: string[] }) {
+  const t = useT();
+  const { data } = useCostiMaterialiFasi(orderId, true);
+  if (!data) return null;
+  const netto = pesoNettoOrdini(lordo, new Set(ids), data.righeOda, valorizzaRighe(data.acquisti, data.movimenti).resiPerArticolo);
+  return <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+    {netto == null
+      ? t("Questi ordini pesano sul margine per {importo}, prima dei resi.", { importo: euro(lordo) })
+      : <>{t("Questi ordini pesano sul margine per {importo}, al netto dei resi.", { importo: euro(netto) })}{" "}
+        <strong>{t("Senza, il margine diretto sul contratto passerebbe da {prima} a {dopo}.", { prima: euro(margine), dopo: euro(margine + netto) })}</strong></>}
+  </p>;
+}
+
+export function OrdiniTardivi({ fine, ordini, link, orderId, margine }: {
+  fine: string; ordini: Riga[]; link: boolean; orderId?: string; margine?: number | null;
+}) {
   const t = useT();
   const righe = ordini.filter(o => oltreFine(o.issue_date, fine))
     .sort((a, b) => (a.issue_date ?? "").localeCompare(b.issue_date ?? "") ||
@@ -22,6 +40,8 @@ export function OrdiniTardivi({ fine, ordini, link }: { fine: string; ordini: Ri
         <h3 className="font-semibold">{t("Ordini di acquisto dopo la fine lavori · {n}", { n: righe.length })}</h3>
         <span className="text-sm text-muted-foreground">Fine lavori {data(fine)}</span>
       </div>
+      {orderId && margine != null && <EffettoSulMargine orderId={orderId} margine={margine}
+        lordo={totale.registrato + totale.impegno} ids={righe.map(r => r.id)} />}
       <div className="overflow-auto rounded border bg-background">
         <table className="w-full whitespace-nowrap text-right text-sm tabular-nums [&_th]:p-2 [&_td]:p-2">
           <thead className="bg-muted"><tr><th className="text-left">Ordine</th><th>Emissione</th>

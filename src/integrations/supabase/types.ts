@@ -18904,6 +18904,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -18972,6 +18973,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -19040,6 +19042,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -27163,6 +27166,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -27231,6 +27235,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -27299,6 +27304,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -35599,6 +35605,7 @@ export type Database = {
       }
       condizioni_modelli_versioni: {
         Row: {
+          ambito: string | null
           clausole: Json
           creata_da: string | null
           creata_il: string
@@ -35607,6 +35614,7 @@ export type Database = {
           versione: number
         }
         Insert: {
+          ambito?: string | null
           clausole: Json
           creata_da?: string | null
           creata_il?: string
@@ -35615,6 +35623,7 @@ export type Database = {
           versione: number
         }
         Update: {
+          ambito?: string | null
           clausole?: Json
           creata_da?: string | null
           creata_il?: string
@@ -44672,6 +44681,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -44740,6 +44750,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -44808,6 +44819,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -55242,6 +55254,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           consumo_annuo_kwh: number | null
           contratto_firmato: Json | null
           costo_kwh_attuale: number | null
@@ -55363,6 +55376,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           consumo_annuo_kwh?: number | null
           contratto_firmato?: Json | null
           costo_kwh_attuale?: number | null
@@ -55484,6 +55498,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           consumo_annuo_kwh?: number | null
           contratto_firmato?: Json | null
           costo_kwh_attuale?: number | null
@@ -66056,6 +66071,7 @@ export type Database = {
           indennita_disagio_eur: number | null
           indennita_trasferta_eur: number | null
           lordo: number | null
+          mensilita: string
           mese: number
           netto: number | null
           note: string | null
@@ -66095,6 +66111,7 @@ export type Database = {
           indennita_disagio_eur?: number | null
           indennita_trasferta_eur?: number | null
           lordo?: number | null
+          mensilita?: string
           mese: number
           netto?: number | null
           note?: string | null
@@ -66134,6 +66151,7 @@ export type Database = {
           indennita_disagio_eur?: number | null
           indennita_trasferta_eur?: number | null
           lordo?: number | null
+          mensilita?: string
           mese?: number
           netto?: number | null
           note?: string | null
@@ -67066,6 +67084,7 @@ export type Database = {
           file_path: string
           hr_profilo_id: string | null
           id: string
+          mensilita: string
           mese: number | null
           nome_letto: string | null
           pagine: number
@@ -67088,6 +67107,7 @@ export type Database = {
           file_path: string
           hr_profilo_id?: string | null
           id?: string
+          mensilita?: string
           mese?: number | null
           nome_letto?: string | null
           pagine?: number
@@ -67110,6 +67130,7 @@ export type Database = {
           file_path?: string
           hr_profilo_id?: string | null
           id?: string
+          mensilita?: string
           mese?: number | null
           nome_letto?: string | null
           pagine?: number
@@ -69194,6 +69215,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           conto_termico: Json | null
           copia_di: string | null
           created_at: string
@@ -69264,6 +69286,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           conto_termico?: Json | null
           copia_di?: string | null
           created_at?: string
@@ -69334,6 +69357,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           conto_termico?: Json | null
           copia_di?: string | null
           created_at?: string
@@ -96487,6 +96511,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -96555,6 +96580,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -96623,6 +96649,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -98052,6 +98079,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -98120,6 +98148,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -98188,6 +98217,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -113856,6 +113886,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -113926,6 +113957,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -113996,6 +114028,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -128565,6 +128598,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           consulente_id: string | null
           consulenza_at: string | null
           consulenza_luogo: string | null
@@ -128674,6 +128708,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           consulente_id?: string | null
           consulenza_at?: string | null
           consulenza_luogo?: string | null
@@ -128783,6 +128818,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           consulente_id?: string | null
           consulenza_at?: string | null
           consulenza_luogo?: string | null
@@ -136456,6 +136492,7 @@ export type Database = {
           fish_call_id: string | null
           id: string
           is_recurring: boolean
+          linked_documents: Json
           notes: string | null
           office_stage: string | null
           opportunity_id: string | null
@@ -136502,6 +136539,7 @@ export type Database = {
           fish_call_id?: string | null
           id?: string
           is_recurring?: boolean
+          linked_documents?: Json
           notes?: string | null
           office_stage?: string | null
           opportunity_id?: string | null
@@ -136548,6 +136586,7 @@ export type Database = {
           fish_call_id?: string | null
           id?: string
           is_recurring?: boolean
+          linked_documents?: Json
           notes?: string | null
           office_stage?: string | null
           opportunity_id?: string | null
@@ -138334,6 +138373,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -138401,6 +138441,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -138468,6 +138509,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -148772,6 +148814,7 @@ export type Database = {
           employee_name: string | null
           id: string | null
           lordo: number | null
+          mensilita: string | null
           mese: number | null
           netto: number | null
           note: string | null
@@ -150960,7 +151003,9 @@ export type Database = {
       }
       order_external_teams_senza_prezzi: {
         Row: {
+          ce_contratto_id: string | null
           cost_preventivo: number | null
+          cost_preventivo_manuale: number | null
           costo_origine: string | null
           costo_unitario: number | null
           created_at: string | null
@@ -150978,7 +151023,9 @@ export type Database = {
           vat_rate: number | null
         }
         Insert: {
+          ce_contratto_id?: string | null
           cost_preventivo?: never
+          cost_preventivo_manuale?: number | null
           costo_origine?: string | null
           costo_unitario?: never
           created_at?: string | null
@@ -150996,7 +151043,9 @@ export type Database = {
           vat_rate?: number | null
         }
         Update: {
+          ce_contratto_id?: string | null
           cost_preventivo?: never
+          cost_preventivo_manuale?: number | null
           costo_origine?: string | null
           costo_unitario?: never
           created_at?: string | null
@@ -151301,6 +151350,7 @@ export type Database = {
           costo_stimato_iniziale: number | null
           created_at: string | null
           data_fabbisogno: string | null
+          ddt_riga_origine_id: string | null
           delivery_date: string | null
           deposit_amount: number | null
           deposit_expected_date: string | null
@@ -151340,7 +151390,9 @@ export type Database = {
           planimetria_documento_id: string | null
           position: number | null
           posizioni: Json | null
+          preparazione_prezzo: Json | null
           prezzo_aggiornato_il: string | null
+          prezzo_da_definire: boolean | null
           prezzo_fonte: string | null
           prezzo_prima_ordine: Json | null
           product_code: string | null
@@ -151368,6 +151420,8 @@ export type Database = {
           unita_misura: string | null
           updated_at: string | null
           vat_rate: number | null
+          warehouse_reserved_quantity: number | null
+          warehouse_supply_quantity: number | null
         }
         Insert: {
           article_template_id?: string | null
@@ -151384,6 +151438,7 @@ export type Database = {
           costo_stimato_iniziale?: never
           created_at?: string | null
           data_fabbisogno?: string | null
+          ddt_riga_origine_id?: string | null
           delivery_date?: string | null
           deposit_amount?: never
           deposit_expected_date?: string | null
@@ -151423,7 +151478,9 @@ export type Database = {
           planimetria_documento_id?: string | null
           position?: number | null
           posizioni?: Json | null
+          preparazione_prezzo?: Json | null
           prezzo_aggiornato_il?: string | null
+          prezzo_da_definire?: boolean | null
           prezzo_fonte?: string | null
           prezzo_prima_ordine?: never
           product_code?: string | null
@@ -151451,6 +151508,8 @@ export type Database = {
           unita_misura?: string | null
           updated_at?: string | null
           vat_rate?: number | null
+          warehouse_reserved_quantity?: number | null
+          warehouse_supply_quantity?: number | null
         }
         Update: {
           article_template_id?: string | null
@@ -151467,6 +151526,7 @@ export type Database = {
           costo_stimato_iniziale?: never
           created_at?: string | null
           data_fabbisogno?: string | null
+          ddt_riga_origine_id?: string | null
           delivery_date?: string | null
           deposit_amount?: never
           deposit_expected_date?: string | null
@@ -151506,7 +151566,9 @@ export type Database = {
           planimetria_documento_id?: string | null
           position?: number | null
           posizioni?: Json | null
+          preparazione_prezzo?: Json | null
           prezzo_aggiornato_il?: string | null
+          prezzo_da_definire?: boolean | null
           prezzo_fonte?: string | null
           prezzo_prima_ordine?: never
           product_code?: string | null
@@ -151534,6 +151596,8 @@ export type Database = {
           unita_misura?: string | null
           updated_at?: string | null
           vat_rate?: number | null
+          warehouse_reserved_quantity?: number | null
+          warehouse_supply_quantity?: number | null
         }
         Relationships: [
           {
@@ -152744,6 +152808,7 @@ export type Database = {
           company_id: string | null
           created_at: string | null
           description: string | null
+          destinazioni_previste: Json | null
           discount_percent: number | null
           id: string | null
           line_total: number | null
@@ -152779,6 +152844,7 @@ export type Database = {
           company_id?: string | null
           created_at?: string | null
           description?: string | null
+          destinazioni_previste?: Json | null
           discount_percent?: never
           id?: string | null
           line_total?: never
@@ -152814,6 +152880,7 @@ export type Database = {
           company_id?: string | null
           created_at?: string | null
           description?: string | null
+          destinazioni_previste?: Json | null
           discount_percent?: never
           id?: string | null
           line_total?: never
@@ -157682,6 +157749,14 @@ export type Database = {
       }
     }
     Functions: {
+      attivita_collegamenti: {
+        Args: { p_company: string; p_kind: string; p_id?: string | null; p_search?: string }
+        Returns: Json
+      }
+      attivita_sposta: {
+        Args: { p_company: string; p_task: string; p_from: string; p_to: string; p_version: string }
+        Returns: string
+      }
       salva_quadro_piano: {
         Args: { p_company_id: string; p_modello: string; p_vista: string; p_base: string; p_iva: boolean; p_picco: boolean }
         Returns: undefined
@@ -162164,6 +162239,19 @@ export type Database = {
         }
         Returns: Json
       }
+      commessa_salva_sotto_fasi: {
+        Args: {
+          p_bonus?: Json
+          p_campi?: Json
+          p_commessa: string
+          p_motivo: string
+          p_rate?: Json
+          p_venditore?: Json
+          p_versione?: number
+          p_voci?: Json
+        }
+        Returns: Json
+      }
       commessa_sigla_protocollo: {
         Args: { p_commessa: string; p_sigla: string }
         Returns: Json
@@ -162464,6 +162552,10 @@ export type Database = {
           p_voce_cee: string
         }
         Returns: string
+      }
+      contabilita_costi_senza_conto: {
+        Args: { p_anno: number; p_company: string }
+        Returns: Json
       }
       contabilita_data_utile: {
         Args: { p_company: string; p_data: string }

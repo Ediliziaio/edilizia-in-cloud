@@ -24,8 +24,11 @@ BEGIN
   IF (SELECT count(DISTINCT value->>'id') FROM jsonb_array_elements(manifest))<>jsonb_array_length(manifest) THEN
     RAISE EXCEPTION 'Duplicate invoice in repair manifest' USING ERRCODE='22023';
   END IF;
+  -- Two reviewed bodies: before and after 20300115092000. For this command the newer one only adds a refusal
+  -- of implausible years (everything rolls back); it lifts an exclusion only for entries requested by a
+  -- person, never for origine='fattura_ricevuta', the only origin repaired here.
   IF NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid='public.contabilita_inserisci_scrittura(uuid,date,text,text,text,date,jsonb,text,uuid,uuid)'::regprocedure
-                AND md5(prosrc)='60d7615dea8b6a397de3afe6fe34a952' AND prosecdef)
+                AND md5(prosrc) IN('60d7615dea8b6a397de3afe6fe34a952','d159c43593946f8b765fa731d4f584b6') AND prosecdef)
      OR has_function_privilege('authenticated','public.contabilita_inserisci_scrittura(uuid,date,text,text,text,date,jsonb,text,uuid,uuid)','EXECUTE')
      OR has_function_privilege('anon','public.contabilita_inserisci_scrittura(uuid,date,text,text,text,date,jsonb,text,uuid,uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'Unexpected native journal command contract';

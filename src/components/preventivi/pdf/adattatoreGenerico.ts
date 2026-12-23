@@ -55,7 +55,7 @@ export function datiGenerici(input: { quote: Riga; items: Riga[]; righePerIva?: 
   const dati = costruisciDatiEdile({
     companyId: typeof q.company_id === "string" ? q.company_id : null,
     modulo: { chiave: "generico", etichetta: "Preventivo", titoloCopertina: str(q.title) || "La tua *proposta*.", sottotitoloCopertina: str(q.description), titoloComputo: "Lavorazioni e forniture" },
-    progetto, azienda: { name: str(c?.business_name || c?.name), indirizzo: str(c?.address), email: str(c?.email), telefono: str(c?.phone), partita_iva: str(c?.vat_number), logo_url: str(c?.logo_url), logo_chiaro_url: str(c?.brand_logo_dark_url), colore_marca: str(c?.brand_primary_color) },
+    progetto, azienda: { name: str(c?.business_name || c?.name), indirizzo: str(c?.address), email: str(c?.email), telefono: str(c?.phone), partita_iva: str(c?.vat_number), logo_url: str(c?.logo_url), logo_chiaro_url: str(c?.brand_logo_dark_url), colore_marca: str(c?.brand_primary_color), colore_secondario: str(c?.brand_secondary_color) },
     template: { ...t, color_primary: t.primary_color, color_secondary: t.secondary_color, color_accent: t.accent_color,
       pdf_cover_hero: conNomeLeggibile(t.cover_title), pdf_cover_subhero: conNomeLeggibile(t.cover_subtitle), pdf_cover_image_url: t.show_cover_image === false ? null : t.cover_image_url,
       pdf_cover_logo_position: t.pdf_cover_logo_position ?? t.cover_logo_position

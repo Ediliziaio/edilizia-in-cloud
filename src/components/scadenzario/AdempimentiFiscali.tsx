@@ -64,7 +64,7 @@ const TIPO_LABELS: Record<string, string> = {
 };
 
 const STATO_COLORS: Record<string, string> = {
-  aperto: "bg-orange-100 text-orange-800",
+  aperto: "bg-amber-100 text-amber-800",
   pagato: "bg-green-100 text-green-800",
   prorogato: "bg-blue-100 text-blue-800",
   non_dovuto: "bg-muted text-muted-foreground",
@@ -189,8 +189,8 @@ export default function AdempimentiFiscali() {
           )}
           {inScadenza.length > 0 && (
             <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-orange-50 border border-orange-200 text-sm">
-              <Clock className="h-4 w-4 text-orange-600" aria-hidden="true" />
-              <span className="text-orange-700 font-medium">{t("{n} in scadenza entro 30gg", { n: inScadenza.length })}</span>
+              <Clock className="h-4 w-4 text-amber-600" aria-hidden="true" />
+              <span className="text-amber-700 font-medium">{t("{n} in scadenza entro 30gg", { n: inScadenza.length })}</span>
             </div>
           )}
         </div>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { piantaVuota, quantitaLocale, contornoInterno, type Pianta } from "@/components/planimetrie/editor/adattatore";
 import {
   aggiungiApertura,
+  apertureSbarrate,
   aggiungiParete,
   aggiungiStanza,
   aggiungiStanzaDaMisure,
@@ -281,6 +282,37 @@ describe("stato di fatto e progetto", () => {
   });
 });
 
+describe("una parete davanti a una porta", () => {
+  // Muro di 400 cm con una porta da 80 al centro (160-240) e una finestra più in là (290-370).
+  const muro = aggiungiParete(piantaVuota(), { x: 0, y: 0 }, { x: 400, y: 0 });
+  const conPorta = aggiungiApertura(muro.pianta, muro.id!, "porta", 200);
+  const base = aggiungiApertura(conPorta.pianta, muro.id!, "finestra", 330).pianta;
+  const porta = base.aperture[0], finestra = base.aperture[1];
+  const con = (a: { x: number; y: number }, b: { x: number; y: number }, vista: "fatto" | "progetto" = "progetto") =>
+    apertureSbarrate(base, aggiungiParete(base, a, b, vista === "progetto" ? { stato: "nuovo" } : {}).pianta, vista).map((x) => x.id);
+
+  it("lo dice quando la parete arriva nel vano, anche solo di spigolo o fino alla faccia del muro", () => {
+    expect(con({ x: porta.posizione, y: 0 }, { x: porta.posizione, y: 300 })).toEqual([porta.id]);
+    expect(con({ x: finestra.posizione, y: muro.pianta.muri[0].spessore / 2 }, { x: finestra.posizione, y: 300 })).toEqual([finestra.id]);
+    expect(con({ x: porta.posizione - porta.larghezza / 2, y: -200 }, { x: porta.posizione - porta.larghezza / 2, y: 200 })).toEqual([porta.id]);
+  });
+
+  it("tace se la parete sta di fianco, è lontana, corre parallela o era già lì", () => {
+    expect(con({ x: porta.posizione - porta.larghezza / 2 - 10, y: 0 }, { x: porta.posizione - porta.larghezza / 2 - 10, y: 300 })).toEqual([]);
+    expect(con({ x: porta.posizione, y: 100 }, { x: porta.posizione, y: 300 })).toEqual([]);
+    expect(con({ x: 0, y: 12 }, { x: 400, y: 12 })).toEqual([]);
+    const gia = aggiungiParete(base, { x: porta.posizione, y: 0 }, { x: porta.posizione, y: 300 }, { stato: "nuovo" }).pianta;
+    expect(apertureSbarrate(gia, spostaParete(gia, gia.muri[1].id, { x: 5, y: 0 }), "progetto")).toEqual([]);
+  });
+
+  it("in «Com'è oggi» una parete del progetto non conta, e una porta da demolire non si difende", () => {
+    const nuova = aggiungiParete(base, { x: porta.posizione, y: 0 }, { x: porta.posizione, y: 300 }, { stato: "nuovo" }).pianta;
+    expect(apertureSbarrate(base, nuova, "fatto")).toEqual([]);
+    const senzaPorta = { ...nuova, aperture: nuova.aperture.map((a) => (a.id === porta.id ? { ...a, stato: "da_demolire" as const } : a)) };
+    expect(apertureSbarrate(base, senzaPorta, "progetto")).toEqual([]);
+  });
+});
+
 describe("misure stimate", () => {
   it("si vedono come stimate e si confermano una per una o tutte insieme", () => {
     const r = aggiungiStanza(piantaVuota(), rettangolo({ x: 0, y: 0 }, { x: 410, y: 510 }), { origine: "stimata" });
@@ -302,6 +334,18 @@ describe("misure stimate", () => {
     const m = senzaStanza.muri.find((x) => x.id === p.id)!;
     expect(Math.hypot(m.p2.x - m.p1.x, m.p2.y - m.p1.y)).toBeGreaterThan(500);
     expect(prossimaStimata(confermaTutte(r.pianta))).toBeNull();
+  });
+
+  it("in «Com'è oggi» non si contano le misure delle cose che ci sono solo nel progetto", () => {
+    const oggi = aggiungiStanza(piantaVuota(), rettangolo({ x: 0, y: 0 }, { x: 410, y: 510 }), { origine: "stimata" });
+    const { pianta, id: nuova } = aggiungiStanza(oggi.pianta, rettangolo({ x: 600, y: 0 }, { x: 900, y: 300 }), { origine: "stimata", stato: "nuovo" });
+    expect([contaStimate(pianta, "fatto"), contaStimate(pianta, "progetto"), contaStimate(pianta)]).toEqual([5, 10, 10]);
+    const soloOggi = confermaTutte(pianta, "fatto");
+    expect(contaStimate(soloOggi, "fatto")).toBe(0);
+    expect(prossimaStimata(soloOggi, "fatto")).toBeNull();
+    // Il progetto resta da controllare: una conferma non passa mai su ciò che non si vede.
+    expect(contaStimate(soloOggi, "progetto")).toBe(5);
+    expect(prossimaStimata(soloOggi, "progetto")).toEqual({ tipo: "locale", id: nuova });
   });
 
   it("scrivere una misura la rende rilevata", () => {
@@ -332,6 +376,23 @@ describe("aggancio del cursore", () => {
     expect(a.punto.x).toBe(404);
     const b = aggancia(p, { x: 396, y: 505 }, { tolleranza: 10, da: { x: 600, y: 500 } });
     expect(b).toMatchObject({ punto: { x: 400, y: 500 }, guida: "allineato" });
+  });
+  it("tirata dritta contro un muro resta dritta: il punto a metà del muro, che non si vede, non la storce", () => {
+    // Il muro in basso va da 0 a 400: la sua metà è a 200, a 15 cm dalla linea che si sta tirando.
+    expect(aggancia(p, { x: 187, y: 297 }, { tolleranza: 24, da: { x: 185, y: 0 } })).toMatchObject({ punto: { x: 185, y: 300 }, guida: "parete" });
+    expect(aggancia(p, { x: 397, y: 137 }, { tolleranza: 24, da: { x: 0, y: 135 } })).toMatchObject({ punto: { x: 400, y: 135 }, guida: "parete" });
+    // Chi la metà la vuole davvero ci va sopra; e se è già in linea resta agganciata lì.
+    expect(aggancia(p, { x: 201, y: 299 }, { tolleranza: 24, da: { x: 185, y: 0 } })).toMatchObject({ punto: { x: 200, y: 300 }, guida: "medio" });
+    expect(aggancia(p, { x: 208, y: 290 }, { tolleranza: 24, da: { x: 200, y: 0 } })).toMatchObject({ punto: { x: 200, y: 300 }, guida: "medio" });
+    // Un angolo vero invece si vede: lì ci si ferma come prima.
+    expect(aggancia(p, { x: 390, y: 296 }, { tolleranza: 24, da: { x: 385, y: 0 } })).toMatchObject({ punto: { x: 400, y: 300 }, guida: "angolo" });
+  });
+  it("contro un muro storto la fine cade sul suo asse", () => {
+    const storto = aggiungiParete(piantaVuota(), { x: 0, y: 300 }, { x: 400, y: 340 }).pianta;
+    const a = aggancia(storto, { x: 102, y: 306 }, { tolleranza: 10, da: { x: 100, y: 0 } });
+    expect(a.guida).toBe("parete");
+    expect(a.punto.x).toBeCloseTo(100, 6);
+    expect(a.punto.y).toBeCloseTo(310, 6);
   });
   it("altrimenti la griglia di 5 cm", () => {
     expect(aggancia(p, { x: 812, y: 913 }, { tolleranza: 10 })).toEqual({ punto: { x: 810, y: 915 }, guida: "griglia" });

@@ -106,7 +106,7 @@ export function RiepilogoFase({ fase, giorno, scelta, onScegli, children, serviz
         <div className="border-t border-slate-100 p-2">
           <button type="button" onClick={() => { onScegli(scelta ? null : fase.id); setAperto(false); }}
             className={cn("flex w-full items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium",
-              scelta ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-orange-500 text-white hover:bg-orange-600")}>
+              scelta ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 hover:bg-orange-100")}>
             {scelta ? (servizio ? "Rimuovi lavorazione" : "Lavorano su tutto il cantiere") : <><Check className="h-3.5 w-3.5" /> Oggi lavorano su questa</>}
           </button>
         </div>

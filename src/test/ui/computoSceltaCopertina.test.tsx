@@ -31,4 +31,13 @@ describe("scelta della copertina con frecce", () => {
     expect(screen.getByRole("radio", { name: "Architettura" })).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
   });
+  it("mostra il secondario nelle miniature e senza secondario resta sul principale", () => {
+    const evidenze = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>("[data-evidenza]")].map(e => e.style.background);
+    const props = { modello: modelloComputoDiSerie(), colore: "#244C3A", font: "Arial", onChange: vi.fn() };
+    const uno = render(<ComputoSceltaCopertina {...props} />); const senza = evidenze(uno.container); uno.unmount();
+    const uguale = render(<ComputoSceltaCopertina {...props} coloreSecondario="" />); expect(evidenze(uguale.container)).toEqual(senza); uguale.unmount();
+    const due = render(<ComputoSceltaCopertina {...props} coloreSecondario="#EA580C" />);
+    expect(senza.length).toBeGreaterThan(0);
+    expect(evidenze(due.container)).not.toEqual(senza);
+  });
 });

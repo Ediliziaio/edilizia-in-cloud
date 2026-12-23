@@ -258,7 +258,7 @@ function WizardAgente({ open, tipoPreselezionato, onClose, onSuccess }: Props) {
   if(open && fishWizard)return <FishOnboardingWizard open onClose={()=>{resetWizard();onClose();}} onSuccess={id=>{resetWizard();onSuccess(id);}} onChangeType={()=>{setFishWizard(false);setCurrentStep(0);}}/>;
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+      <DialogContent className="eic-tinta sm:max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Bot className="h-5 w-5 text-primary" />
@@ -276,7 +276,7 @@ function WizardAgente({ open, tipoPreselezionato, onClose, onSuccess }: Props) {
                 onClick={() => i < currentStep && setCurrentStep(i)}
                 className={`flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full transition-all ${
                   i === currentStep
-                    ? "bg-primary text-primary-foreground"
+                    ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                     : i < currentStep
                       ? "bg-primary/10 text-primary cursor-pointer"
                       : "text-muted-foreground"
@@ -342,7 +342,7 @@ function StepTipo({ state, update, onSelectAndNext }: { state: WizardState; upda
               }}
               className={`flex items-start gap-3 p-3 rounded-xl border-2 text-left transition-all ${
                 selected
-                  ? "border-primary bg-primary/5"
+                  ? "border-orange-300 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40"
                   : "border-border hover:border-primary/30 hover:bg-accent/50"
               }`}
             >
@@ -412,7 +412,7 @@ function StepIdentita({ state, update }: { state: WizardState; update: (p: Parti
               onClick={() => handlePurposeSelect(p.id)}
               className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${
                 state.scopo === p.label
-                  ? "bg-primary text-primary-foreground border-primary"
+                  ? "border-orange-300 bg-orange-50 font-semibold text-orange-700 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-300"
                   : "bg-card border-border text-muted-foreground hover:border-primary/30"
               }`}
             >
@@ -496,7 +496,7 @@ function StepVoce({ state, update }: { state: WizardState; update: (p: Partial<W
             onClick={() => update({ voice_id: v.id, voice_nome: v.name })}
             className={`flex items-center gap-2.5 p-3 rounded-lg border-2 text-left transition-all ${
               state.voice_id === v.id
-                ? "border-primary bg-primary/5"
+                ? "border-orange-300 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40"
                 : "border-border hover:border-primary/30"
             }`}
           >

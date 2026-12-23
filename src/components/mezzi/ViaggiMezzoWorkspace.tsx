@@ -156,7 +156,7 @@ export function ViaggiMezzoWorkspace({
   return (
     <section
       aria-label={orderId ? t("Viaggi e tratte della commessa") : t("Viaggi e tratte del mezzo")}
-      className={orderId ? "space-y-3" : "space-y-3 rounded-2xl border border-blue-100 bg-white p-3 sm:p-4"}
+      className={orderId ? "space-y-3" : "space-y-3 rounded-2xl border border-blue-100 bg-white p-3 sm:p-4 dark:border-blue-500/30 dark:bg-card"}
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         {integrato ? <div className="space-y-1.5">
@@ -175,7 +175,7 @@ export function ViaggiMezzoWorkspace({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-blue-950"
+          className="flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-blue-950 dark:text-blue-200"
         >
           <Route className="h-4 w-4" />
           {t("Viaggi e tratte")}
@@ -270,7 +270,7 @@ export function ViaggiMezzoWorkspace({
             </label>
           </div>}
           {!rangeValid && (
-            <p role="alert" className="text-sm text-amber-800">
+            <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">
               {t("Scegli un periodo valido, al massimo 366 giorni.")}
             </p>
           )}
@@ -286,7 +286,7 @@ export function ViaggiMezzoWorkspace({
           {rangeValid && list.isError && (
             <p
               role="alert"
-              className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"
+              className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"
             >
               {list.error.message}{" "}
               <Button variant="outline" onClick={() => void list.refetch()}>
@@ -498,7 +498,7 @@ function ViaggioRiga({
               (audit.isPending ? (
                 <p className="text-xs">{tr("Carico storico…")}</p>
               ) : audit.isError ? (
-                <p role="alert" className="text-xs text-red-700">
+                <p role="alert" className="text-xs text-red-700 dark:text-red-300">
                   {audit.error.message}
                 </p>
               ) : (
@@ -542,7 +542,7 @@ export function ViaggiCommessa({
   </div> : null;
   return (
     <details
-      className="rounded-xl border bg-white p-3"
+      className="rounded-xl border bg-white p-3 dark:bg-card"
       onToggle={(e) => {
         if (e.currentTarget.open) setOpen(true);
       }}

@@ -291,14 +291,14 @@ export function MarketingDocumentsPanel({ contactId, opportunityId, companyId, l
           <button
             type="button"
             onClick={() => setFiltroCategoria("tutte")}
-            className={cn("rounded-full border px-2.5 py-1 text-[11px]", filtroCategoria === "tutte" ? "bg-primary text-primary-foreground border-primary" : "text-muted-foreground hover:bg-muted")}
+            className={cn("rounded-full border px-2.5 py-1 text-[11px]", filtroCategoria === "tutte" ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}
           >{t("Tutti {n}", { n: documents.length })}</button>
           {CATEGORIE_DOCUMENTO.filter((c) => conteggiCategorie[c.chiave] > 0).map((c) => (
             <button
               key={c.chiave}
               type="button"
               onClick={() => setFiltroCategoria(c.chiave)}
-              className={cn("rounded-full border px-2.5 py-1 text-[11px]", filtroCategoria === c.chiave ? "bg-primary text-primary-foreground border-primary" : "text-muted-foreground hover:bg-muted")}
+              className={cn("rounded-full border px-2.5 py-1 text-[11px]", filtroCategoria === c.chiave ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}
             >
               {t(c.etichetta)} {conteggiCategorie[c.chiave]}
             </button>

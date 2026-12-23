@@ -14,6 +14,7 @@ import { logger } from "@/utils/logger";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
 import { toast } from "sonner";
 import type { DatiRegistrazione, PrimaNotaEntry } from "@/hooks/usePrimaNota";
 import { useContiPrimaNota } from "@/hooks/useContiPrimaNota";
@@ -105,6 +106,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
+  const puoScritture = useContabilitaPuoScrivere(companyId);
   const rataCollegata = !!entry?.installment_id && !entry.invoice_id && !entry.bank_transaction_id;
   const conti = useContiPrimaNota(companyId, open);
   const metodiAzienda = useQuery({
@@ -710,10 +712,10 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
             <a className="underline" href="/azienda/impostazioni/banca?tab=manuali">{t("Gestisci i conti manuali")}</a>
             {conti.data?.some((c) => c.bancaCollegata) && <> · <a className="underline" href="/azienda/tesoreria?tab=conti">{t("Conti collegati in Tesoreria")}</a></>}
           </p>
-          <div className="rounded-lg border p-3 text-sm">
+          {puoScritture && <div className="rounded-lg border p-3 text-sm">
             <p>{t("Per un pagamento con commissioni, arrotondamenti o sconti usa una scrittura con più righe Dare/Avere.")}</p>
             <a className="mt-1 inline-block text-primary underline" href="/azienda/contabilita-generale?vista=scritture&nuova=scrittura">{t("Apri scrittura con più conti")}</a>
-          </div>
+          </div>}
           </>}
 
           {/* Riferimento, allegato e note: ci sono anche sul telefono, ma piegati. */}

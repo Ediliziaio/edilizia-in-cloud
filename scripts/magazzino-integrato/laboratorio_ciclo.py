@@ -49,10 +49,11 @@ def prerequisiti(storico_solo=False):
     yield estratto(20281023100000, 30, 48)
     yield estratto(20290115180000)
     yield estratto(20290116220000)
+    # Prima le pubbliche: il nome delle copie private si calcola dal loro OID.
+    yield estratto(20290830110000, 67, 102).replace("private.commercial_raw_rpc_@ID@","public.materiali_da_regolarizzare") + ";"
+    yield estratto(20290830200000, 45, 98).replace("private.commercial_raw_rpc_@ID@","public.materiali_scarica_magazzino") + ";"
     yield estratto(20290830110000)
     yield estratto(20290830200000)
-    yield estratto(20290830110000, 59, 94).replace("private.commercial_raw_rpc_1152716","public.materiali_da_regolarizzare")
-    yield estratto(20290830200000, 42, 95).replace("private.commercial_raw_rpc_1152717","public.materiali_scarica_magazzino")
     yield estratto(20281028110000, 75).split("\n);")[0] + "\n);"
     yield estratto(20281028130000, 49).split("\n);")[0] + "\n);"
     yield estratto(20281028130000, 69, 105)

@@ -78,7 +78,7 @@ export default function AnagraficheList({
               <Users className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900">
+              <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground">
                 {t("Clienti fiscali")}
               </h1>
               <p className="mt-0.5 text-sm text-slate-500">

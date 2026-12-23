@@ -1,3 +1,4 @@
+import { resoAcquisto } from "./costiFaseDdt";
 import type { TotalePrevistoSalvato } from "./previsionaleSalvato";
 
 /**
@@ -218,36 +219,6 @@ export function costoPrevistoRiga(r: Pick<RigaContrattoFase, "quantity" | "purch
   return numero(r.quantity) * unitario;
 }
 
-// Una sola riga OdA può coprire articoli con unità e prezzi diversi.
-// Valgono i prezzi dei lotti se il dettaglio ricostruisce l'intero acquisto.
-// In caso di dati incompleti resta il criterio proporzionale storico.
-function valoreResiMisti(movimenti: MovimentoMagazzino[], valore: number): number | null {
-  if (valore <= 0) return null;
-  const articoli = new Set<string>();
-  const lotti = new Map<string, { prezzo: number; uscito: number; reso: number }>();
-  for (const m of movimenti) {
-    const prezzo = numero(m.unit_cost);
-    const q = numero(m.quantity);
-    if (!m.stock_item_id || !m.lot_number?.trim() || m.costo_provvisorio ||
-        prezzo <= 0 || q <= 0 || m.notes?.startsWith("Divisione tra le fasi:")) return null;
-    articoli.add(m.stock_item_id);
-    const chiave = JSON.stringify([m.stock_item_id, m.lot_number]);
-    const lotto = lotti.get(chiave) ?? { prezzo, uscito: 0, reso: 0 };
-    if (prezzo !== lotto.prezzo) return null;
-    if (m.movement_type === "scarico") lotto.uscito += q;
-    else lotto.reso += q;
-    lotti.set(chiave, lotto);
-  }
-  if (articoli.size < 2) return null;
-  let uscito = 0, reso = 0;
-  for (const l of lotti.values()) {
-    if (l.reso > l.uscito + 1e-9) return null;
-    uscito += l.uscito * l.prezzo;
-    reso += l.reso * l.prezzo;
-  }
-  return Math.round(uscito * 100) === Math.round(valore * 100) ? Math.min(reso, valore) : null;
-}
-
 /**
  * Costo sostenuto per ogni riga del contratto: le righe degli ordini
  * d'acquisto emessi, più gli scarichi di magazzino (meno i resi, mai sotto
@@ -274,30 +245,22 @@ export function valorizzaRighe(acquisti: ReadonlyArray<RigaAcquisto>, movimenti:
   }
   // Le divisioni tra fasi neutralizzano lo scarico duplicato, non sono veri resi.
   const dettaglio = new Map<string, MovimentoMagazzino[]>();
-  const scaricato = new Map<string, number>();
-  const rientrato = new Map<string, number>();
   for (const m of movimenti) {
     if (!m.order_item_id || !coperte.has(m.order_item_id)) continue;
     if (m.movement_type !== "scarico" && !(m.movement_type === "carico" && m.rientro_commessa)) continue;
     const lista = dettaglio.get(m.order_item_id) ?? [];
     lista.push(m);
     dettaglio.set(m.order_item_id, lista);
-    const q = numero(m.quantity);
-    const divisione = (m.notes ?? "").startsWith("Divisione tra le fasi:");
-    if (m.movement_type === "scarico") scaricato.set(m.order_item_id, (scaricato.get(m.order_item_id) ?? 0) + q);
-    else if (m.movement_type === "carico" && m.rientro_commessa) {
-      if (divisione) scaricato.set(m.order_item_id, (scaricato.get(m.order_item_id) ?? 0) - q);
-      else rientrato.set(m.order_item_id, (rientrato.get(m.order_item_id) ?? 0) + q);
-    }
   }
-  for (const [id, tornato] of rientrato) {
-    if (tornato <= 0) continue;
-    const base = Math.max(scaricato.get(id) ?? 0, quantitaOda.get(id) ?? 0, tornato);
+  const resiDaVerificare: string[] = [];
+  for (const [id, lista] of dettaglio) {
     const valore = costo.get(id) ?? 0;
-    const reso = valoreResiMisti(dettaglio.get(id) ?? [], valore) ?? valore * Math.min(1, tornato / base);
-    resiAcquisti += reso;
-    resiPerArticolo.set(id, reso);
-    costo.set(id, valore - reso);
+    const { importo, daVerificare } = resoAcquisto(lista, valore, quantitaOda.get(id) ?? 0);
+    if (daVerificare) resiDaVerificare.push(id);
+    if (importo === 0) continue;
+    resiAcquisti += importo;
+    resiPerArticolo.set(id, importo);
+    costo.set(id, valore - importo);
   }
   const magazzino = new Map<string, number>();
   for (const m of movimenti) {
@@ -307,7 +270,7 @@ export function valorizzaRighe(acquisti: ReadonlyArray<RigaAcquisto>, movimenti:
     magazzino.set(m.order_item_id, (magazzino.get(m.order_item_id) ?? 0) + delta);
   }
   for (const [id, valore] of magazzino) costo.set(id, (costo.get(id) ?? 0) + Math.max(0, valore));
-  return { costo, resiPerArticolo, resiAcquisti: centesimi(resiAcquisti) };
+  return { costo, resiPerArticolo, resiDaVerificare, resiAcquisti: centesimi(resiAcquisti) };
 }
 
 function chiudi(s: Somme, { venduto: lordo, fonte }: { venduto: number; fonte: FonteVenduto }): EconomiaFase {

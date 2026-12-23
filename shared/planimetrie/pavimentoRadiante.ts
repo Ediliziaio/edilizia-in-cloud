@@ -10,7 +10,8 @@ interface LocaleRadiante {
   contorno: Punto[];
 }
 
-export const COLORE_RADIANTE = "#be3455";
+/** Arancio chiaro: la serpentina riempie la stanza e non deve coprire muri e altre reti. */
+export const COLORE_RADIANTE = "#e08a3c";
 
 export function superficiePerRadiante(locale: LocaleRadiante): number {
   if (!eAmbienteInterno(locale) || locale.contorno.length < 3 || contornoIncrociato(locale.contorno)) return 0;

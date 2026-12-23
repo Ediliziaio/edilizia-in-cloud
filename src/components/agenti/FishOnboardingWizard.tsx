@@ -241,7 +241,7 @@ export function FishOnboardingWizard({
       }}
     >
       <DialogContent
-        className="flex max-h-[94dvh] flex-col gap-0 overflow-hidden p-0 motion-reduce:!animate-none sm:max-w-[52rem]"
+        className="eic-tinta flex max-h-[94dvh] flex-col gap-0 overflow-hidden p-0 motion-reduce:!animate-none sm:max-w-[52rem]"
         onEscapeKeyDown={(event) => {
           if (busy) event.preventDefault();
         }}
@@ -251,7 +251,7 @@ export function FishOnboardingWizard({
       >
         <DialogHeader className="shrink-0 border-b py-2.5 pl-3 pr-12 sm:pl-4">
           <DialogTitle className="flex items-center gap-2 text-base leading-tight">
-            <span className="shrink-0 rounded-md bg-sky-50 p-1.5 text-sky-700 dark:bg-sky-950 dark:text-sky-200">
+            <span className="shrink-0 rounded-md bg-slate-100 p-1.5 text-[color:var(--blu)] dark:bg-slate-900 dark:text-slate-200">
               <Bot className="size-4" />
             </span>
             {agentId
@@ -276,10 +276,10 @@ export function FishOnboardingWizard({
                   setError("");
                   setStep(index);
                 }}
-                className={`flex min-h-9 w-full flex-col items-center justify-center gap-1 rounded-md text-[11px] enabled:hover:bg-sky-50 dark:enabled:hover:bg-sky-950 sm:min-h-7 sm:flex-row sm:gap-1.5 sm:text-xs ${step === index ? "font-semibold text-sky-800 dark:text-sky-200" : "text-muted-foreground"}`}
+                className={`flex min-h-9 w-full flex-col items-center justify-center gap-1 rounded-md text-[11px] enabled:hover:bg-orange-50 dark:enabled:hover:bg-orange-950 sm:min-h-7 sm:flex-row sm:gap-1.5 sm:text-xs ${step === index ? "font-semibold text-orange-800 dark:text-orange-200" : "text-muted-foreground"}`}
               >
                 <span
-                  className={`flex size-5 items-center justify-center rounded-full ${step === index ? "bg-sky-700 text-white" : index < step ? "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-200" : "border bg-background"}`}
+                  className={`flex size-5 items-center justify-center rounded-full ${step === index ? "bg-orange-700 text-white" : index < step ? "bg-orange-50 text-orange-700 dark:bg-orange-950 dark:text-orange-200" : "border bg-background"}`}
                 >
                   {index < step ? <Check className="h-3.5 w-3.5" /> : index + 1}
                 </span>
@@ -448,7 +448,7 @@ export function FishOnboardingWizard({
                       {t("Scegli la voce e la frase da cui parte ogni conversazione.")}
                     </p>
                   </div>
-                  <div className="space-y-2 rounded-lg border bg-sky-50/50 p-3 dark:bg-sky-950/25">
+                  <div className="space-y-2 rounded-lg border bg-slate-100/50 p-3 dark:bg-slate-900/25">
                     <Label htmlFor="onboarding-voice">
                       {t("Voce dell’assistente")}
                     </Label>
@@ -593,7 +593,7 @@ export function FishOnboardingWizard({
               <div>
                 <h2
                   id="onboarding-summary"
-                  className="text-xs font-semibold text-sky-700 dark:text-sky-300"
+                  className="text-xs font-semibold text-[color:var(--blu)] dark:text-slate-200"
                 >
                   {t("Riepilogo assistente")}
                 </h2>
@@ -610,7 +610,7 @@ export function FishOnboardingWizard({
                   <li key={label} className="flex items-start gap-2">
                     <Check
                       aria-hidden="true"
-                      className="mt-0.5 size-3 shrink-0 text-sky-700 dark:text-sky-300"
+                      className="mt-0.5 size-3 shrink-0 text-[color:var(--blu)] dark:text-slate-200"
                     />
                     {label}
                   </li>
@@ -671,7 +671,7 @@ export function FishOnboardingWizard({
             </Button>
           ) : (
             <Button
-              className="eic-motion-button bg-sky-700 text-white hover:bg-sky-800"
+              className="eic-motion-button bg-orange-700 text-white hover:bg-orange-800"
               disabled={busy || !canManage || !companyId}
               onClick={next}
             >

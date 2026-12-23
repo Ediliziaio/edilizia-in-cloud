@@ -111,12 +111,12 @@ export function SocialMediaUploader({
       }}
       className={cn(
         "flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-4 text-center transition",
-        dragOver ? "border-orange-400 bg-orange-50" : "border-slate-300 bg-slate-50",
+        dragOver ? "border-orange-400 bg-orange-50" : "border-slate-300 bg-slate-50 dark:border-white/20 dark:bg-white/5",
         className,
       )}
     >
-      <p className="text-sm font-semibold text-slate-700">{label}</p>
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{label}</p>
+      {hint && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
       <input
         ref={inputRef}
         type="file"

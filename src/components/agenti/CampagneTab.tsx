@@ -316,7 +316,7 @@ export function CampagneTab() {
                             <Trash2 className="h-3.5 w-3.5 text-destructive" />
                           </Button>
                         </AlertDialogTrigger>
-                        <AlertDialogContent>
+                        <AlertDialogContent className="eic-tinta">
                           <AlertDialogHeader>
                             <AlertDialogTitle>{t("Eliminare la campagna?")}</AlertDialogTitle>
                             <AlertDialogDescription>{t("Questa azione non può essere annullata.")}</AlertDialogDescription>
@@ -338,7 +338,7 @@ export function CampagneTab() {
 
       {/* Create Dialog — 3-step wizard */}
       <Dialog open={!!confirmCampaign} onOpenChange={open => { if (!open && !controlMutation.isPending) setConfirmCampaign(null); }}>
-        <DialogContent>
+        <DialogContent className="eic-tinta">
           <DialogHeader><DialogTitle>{t("Avviare {nome}?", { nome: String(confirmCampaign?.nome ?? "") })}</DialogTitle></DialogHeader>
           <p className="text-sm">{t("Le chiamate consumano credito e partono una alla volta. Fascia {inizio}–{fine} ({fuso}), nei giorni configurati; per le nuove campagne, dal lunedì al venerdì.", { inizio: confirmCampaign?.orario_inizio?.slice(0,5) || "09:00", fine: confirmCampaign?.orario_fine?.slice(0,5) || "18:00", fuso: confirmCampaign?.fuso_orario || "Europe/Rome" })}</p>
           <p className="text-sm text-muted-foreground">{t("Puoi mettere in pausa le chiamate successive. I contatti non più idonei vengono esclusi; i timeout incerti bloccano la campagna per verifica, senza richiamare automaticamente.")}</p>
@@ -349,7 +349,7 @@ export function CampagneTab() {
       </Dialog>
       {recipientCampaign && companyId && <CampaignRecipientsDialog key={`${companyId}:${recipientCampaign.id}`} companyId={companyId} campaign={recipientCampaign} onClose={() => setRecipientCampaign(null)} />}
       <Dialog open={showCreateDialog} onOpenChange={open => { if (!createMutation.isPending) setShowCreateDialog(open); }}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="eic-tinta sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("Nuova Campagna — Step {createStep}/3", { createStep: String(createStep ?? "") })}</DialogTitle>
           </DialogHeader>

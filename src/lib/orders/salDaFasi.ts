@@ -14,6 +14,7 @@
  * Modulo puro: niente React, niente Supabase.
  */
 import { avanzamentoFase } from "./cronoprogramma";
+import { campoSal } from "./salDraft";
 import { percentualeFaseDaSottofasi, sottofasiPerSal, type SottofasePerSal, type SottofaseSalDraft } from "./salSottofasi";
 
 export interface FasePerSal {
@@ -128,7 +129,7 @@ export function vociSalDaFasi(fasi: ReadonlyArray<FasePerSal>, precedenti: Perce
         : importoPrima != null && importoPrima > 0 ? importoPrima : null;
       const voce: VoceSalDraft = {
         descrizione: f.name.trim(),
-        importo_contrattuale: venduto != null ? String(venduto) : "",
+        importo_contrattuale: venduto != null ? campoSal(venduto) : "",
         percentuale_avanzamento: String(certificata != null && certificata > cantiere ? certificata : cantiere),
         note: "",
       };

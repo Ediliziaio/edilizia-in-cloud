@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
+import { documentoCambiato, salvataggioRifiutato, scadenzaDaRinnovo } from "@/lib/documentiAzienda/regole";
 import { leggiPdfVincolato } from "../../../supabase/functions/generate-quote-pdf/pdfVincolato";
 
 function leggiTra(file: string, inizio: string, fine: string) {
@@ -71,7 +72,7 @@ describe("originali dei documenti aziendali e del personale", () => {
     const query = queryConEsito(data, problema);
     const rimuoviFileDocumento = vi.fn(async (_path: string) => {});
     const collega = carica(fonte + "\ncollegaFileDocumento", {
-      db: { from: () => query }, rimuoviFileDocumento,
+      db: { from: () => query }, rimuoviFileDocumento, documentoCambiato, salvataggioRifiutato,
     });
     const esito = collega("azienda", originale, caricato);
     return { esito, query, rimuoviFileDocumento };
@@ -125,11 +126,7 @@ describe("originali dei documenti aziendali e del personale", () => {
 });
 
 it("rinnova alla fine del mese di destinazione", () => {
-  const file = "src/pages/azienda/settings/SettingsDocumentiAzienda.tsx";
-  const sorgente = leggiTra(file, "function dataISO(", "const OGGI") +
-    leggiTra(file, "function scadenzaDaRinnovo(", "/**") + "\nscadenzaDaRinnovo";
-  const calcola = carica(sorgente, {});
-  expect(calcola("2026-01-31", 3)).toBe("2026-04-30");
-  expect(calcola("2028-01-31", 1)).toBe("2028-02-29");
-  expect(calcola("2026-12-15", 1)).toBe("2027-01-15");
+  expect(scadenzaDaRinnovo("2026-01-31", 3)).toBe("2026-04-30");
+  expect(scadenzaDaRinnovo("2028-01-31", 1)).toBe("2028-02-29");
+  expect(scadenzaDaRinnovo("2026-12-15", 1)).toBe("2027-01-15");
 });

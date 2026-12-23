@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bozzaVuota, voceVuota } from "@/lib/computo/editorNativo";
 import { analisiVuota, risorsaVuota } from "@/lib/preventivi/analisiCosti";
@@ -27,6 +27,19 @@ describe("lettura privata dei costi nel passo Economia", () => {
     render(<ComputoEconomia {...props()} vediMargini={false} />);
     expect(mock.hook).not.toHaveBeenCalled();
     expect(screen.queryByRole("region", { name: "Margini e cassa" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mostra i margini" })).not.toBeInTheDocument();
+  });
+  it("a chi ha il permesso offre di mostrarli e di nasconderli dalla pagina", () => {
+    const mostra = vi.fn();
+    const view = render(<ComputoEconomia {...props()} vediMargini={false} onMostraMargini={mostra} />);
+    expect(screen.queryByText("80,00 €")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mostra i margini" }));
+    expect(mostra).toHaveBeenLastCalledWith(true);
+    view.rerender(<ComputoEconomia {...props()} onMostraMargini={mostra} />);
+    // 100 di vendita e 20 di costo: al 20% di margine si può scendere fino a 25.
+    expect(screen.getByText(/puoi togliere ancora 75,00 €/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Nascondi" }));
+    expect(mostra).toHaveBeenLastCalledWith(false);
   });
   it("mostra uno zero esplicito senza invogliare a reinserire un costo inesistente", () => {
     mock.stato = { analisi: analisiVuota(), attesa: false, errore: undefined };

@@ -399,7 +399,7 @@ export function KnowledgeBaseTab() {
 
       {/* Add Document Dialog */}
       <Dialog open={showAdd} onOpenChange={(v) => !v && resetForm()}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="eic-tinta sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{tr("Aggiungi documento")}</DialogTitle>
           </DialogHeader>
@@ -414,7 +414,7 @@ export function KnowledgeBaseTab() {
                     onClick={() => setAddType(t)}
                     className={`flex flex-col items-center gap-1.5 p-3 rounded-lg border-2 transition-all ${
                       addType === t
-                        ? "border-primary bg-primary/5"
+                        ? "border-orange-300 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40"
                         : "border-border hover:border-primary/30"
                     }`}
                   >
@@ -452,7 +452,7 @@ export function KnowledgeBaseTab() {
               <div
                 {...getRootProps()}
                 className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-                  isDragActive ? "border-primary bg-primary/5" : "border-border hover:border-primary/30"
+                  isDragActive ? "border-orange-300 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40" : "border-border hover:border-primary/30"
                 }`}
               >
                 <input {...getInputProps()} />

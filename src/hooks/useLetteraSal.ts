@@ -65,7 +65,7 @@ export function useAziendaLettera(companyId: string | null | undefined) {
     queryFn: async (): Promise<AziendaLettera | null> => {
       const { data, error } = await supabase
         .from("companies")
-        .select("name, business_name, legal_address, legal_city, legal_postal_code, legal_province, vat_number, fiscal_code, pec, email, phone, logo_url, brand_primary_color")
+        .select("name, business_name, legal_address, legal_city, legal_postal_code, legal_province, vat_number, fiscal_code, pec, email, phone, logo_url, brand_primary_color, brand_secondary_color")
         .eq("id", companyId!)
         .maybeSingle();
       if (error) throw error;
@@ -83,6 +83,7 @@ export function useAziendaLettera(companyId: string | null | undefined) {
         telefono: t(data.phone),
         logoUrl: t(data.logo_url),
         colore: t(data.brand_primary_color),
+        coloreSecondario: t(data.brand_secondary_color),
       };
     },
   });

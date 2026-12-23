@@ -123,12 +123,12 @@ function evento(formId: string, i: number, extra: Partial<Evento> = {}): Evento 
   };
 }
 
-function monta(comeAdmin = false) {
+function monta() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <FacebookFormsPage comeAdmin={comeAdmin} />
+        <FacebookFormsPage />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -237,13 +237,6 @@ describe("titolo e testi", () => {
       "Moduli collegati",
       "Lead che rientrano",
     ]);
-  });
-
-  it("nel pannello admin tiene il suo titolo e la lista per la revisione dell'app Meta", async () => {
-    monta(true);
-    await screen.findByText("Preventivo fotovoltaico");
-    expect(screen.getByRole("heading", { level: 1, name: "Moduli Lead Ads" })).toBeInTheDocument();
-    expect(screen.getByText(/Meta App Review/)).toBeInTheDocument();
   });
 
   it("niente istruzioni per sviluppatori: il codice del modulo sta chiuso, le parole sono in italiano", async () => {

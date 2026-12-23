@@ -43,10 +43,14 @@ import {
   type IngressoAI,
   type RichiestaAI,
 } from "@/components/planimetrie/editor/generazione";
-import type { CollegamentiPlanimetria, OrigineVersione } from "@/lib/planimetrie/archivio";
+import type { AssociazioniPlanimetria, CollegamentiPlanimetria, OrigineVersione } from "@/lib/planimetrie/archivio";
 import { percorsiPlanimetrie, ritornoProgettoValido, type ModoNuovaPianta } from "@/lib/planimetrie/render/percorsi";
 import { ACCETTA_DOCUMENTO_PIANTA, eHeic, normalizzaDocumento, notaLetturaPianta, type RitaglioPianta } from "@/lib/planimetrie/documentoImmagine";
 import { chiediLetturaPianta, messaggioErroreLettura } from "@/lib/planimetrie/letturaPianta";
+import { AvvisoFoto } from "@/components/planimetrie/AvvisoFoto";
+import { CaricaDocumentoPianta } from "@/components/planimetrie/CaricaDocumentoPianta";
+import { ContestoNuovaPianta } from "@/components/planimetrie/ContestoNuovaPianta";
+import { UltimePiante } from "@/components/planimetrie/UltimePiante";
 import { AttesaLetturaPianta } from "@/components/planimetrie/AttesaLetturaPianta";
 import { EsitoLetturaPianta } from "@/components/planimetrie/EsitoLetturaPianta";
 import { dwgDisponibile, eDwg, erroreDwg, leggiTavolaDwg, ricostruisciModelloDwg } from "@/lib/planimetrie/dwgLocale";
@@ -73,7 +77,8 @@ const DocumentoPiantaIngrandito = lazy(() => import("@/components/planimetrie/Do
 interface DaDove {
   intervento?: Intervento;
   scegli?: (id:string)=>void;
-  collegamenti?: CollegamentiPlanimetria;
+  collegamenti?: AssociazioniPlanimetria;
+  collega?: (tipo: "commessa" | "cliente", id: string | null) => void;
   sopralluogo?: string;
   titolo: string;
   indietro: string;
@@ -104,11 +109,13 @@ function quotaInCentimetri(testo: string): number | null {
 }
 
 const ORIGINI = [
-  {modo:"documento",titolo:"Importa tavola",icona:FileUp},
-  {modo:"disegno",titolo:"Disegna",icona:PenLine},
-  {modo:"testo",titolo:"Descrivi a parole",icona:MessageSquareText},
-  {modo:"sopralluogo",titolo:"Dal sopralluogo",icona:ClipboardList},
+  {modo:"documento",titolo:"Una foto o un PDF",icona:FileUp},
+  {modo:"testo",titolo:"Le misure delle stanze",icona:MessageSquareText},
+  {modo:"sopralluogo",titolo:"Un sopralluogo",icona:ClipboardList},
+  {modo:"disegno",titolo:"Niente: disegno da zero",icona:PenLine},
 ] as const;
+
+const UUID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 
 const TITOLO_NUOVA = "Nuova planimetria";
 
@@ -125,6 +132,12 @@ export default function RenderPlanimetriaNuova() {
   if (!companyId) return null;
   // Arrivando da un'unità di una commessa generale: la pianta nasce collegata alla sua commessa.
   const commessa = params.get("commessa");
+  const cliente = UUID.test(params.get("cliente") ?? "") ? params.get("cliente") : null;
+  const cambiaParametro = (nome: string, valore: string | null) => {
+    const n = new URLSearchParams(params);
+    if (valore) n.set(nome, valore); else n.delete(nome);
+    setParams(n, { replace: true });
+  };
   const sopralluogo = modo === "sopralluogo" ? params.get("sopralluogo") ?? "" : "";
   const indietro = ritornoProgettoValido(params.get("torna")) ?? percorsiPlanimetrie.elenco;
   const titolo = params.get("titolo") ?? "";
@@ -136,10 +149,11 @@ export default function RenderPlanimetriaNuova() {
     return `${base}${query.size ? `?${query}` : ""}`;
   };
   const per: DaDove = {
-    collegamenti: commessa ? { orderId: commessa } : undefined,
-    sopralluogo: /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(sopralluogo) ? sopralluogo : undefined,
+    collegamenti: commessa || cliente ? { ...(commessa ? { orderId: commessa } : {}), ...(cliente ? { customerId: cliente } : {}) } : undefined,
+    collega: cambiaParametro,
+    sopralluogo: UUID.test(sopralluogo) ? sopralluogo : undefined,
     titolo: titolo || intervento?.[1] || "", indietro, percorso, intervento,
-    scegli: id=>{const n=new URLSearchParams(params);n.set("intervento",id);setParams(n,{replace:true});},
+    scegli: id => cambiaParametro("intervento", id === intervento?.[0] ? null : id),
   };
   return <NuovaPiantaAzienda key={`${companyId}:${modo}:${per.sopralluogo ?? ""}`} companyId={companyId} modo={modo} per={per} />;
 }
@@ -185,29 +199,42 @@ function NuovaPiantaAzienda({ companyId, modo, per, fileIniziale, onSalvata }: {
   if (onSalvata) return <ChiediPianta companyId={companyId} modo="documento" percorsoDisegno={per.percorso("disegno")}
     fileIniziale={fileIniziale} onPronta={setGenerata} onImportata={setImportata} />;
   return <div className="mx-auto max-w-5xl space-y-5 pb-12 sm:space-y-6">
-    <TestataPlanimetrie indietro={per.indietro} titolo={t(TITOLO_NUOVA)} sottotitolo={t("Hai una pianta? Importala qui. Se hai solo le misure, scegli Disegna e inserisci i due lati della prima stanza.")}/>
+    <TestataPlanimetrie frecciaSoloComputer indietro={modo ? per.percorso() : per.indietro} titolo={t(TITOLO_NUOVA)}
+      sottotitolo={modo ? undefined : t("Che cosa hai in mano?")}/>
+    <nav aria-label={t("Origine della planimetria")} className={modo ? "flex gap-1.5 overflow-x-auto pb-1" : "grid gap-2.5 md:grid-cols-4"}>
+      {ORIGINI.map(({modo:valore,titolo,icona:Icona})=>{
+        const attiva=modo===valore;
+        if (modo) return <Link key={valore} to={per.percorso(valore)} aria-current={attiva ? "page" : undefined}
+          className={cn("flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            attiva ? "border-primary bg-primary/[0.07]" : "bg-card text-muted-foreground hover:border-primary/40")}>
+          <Icona className="h-4 w-4 text-primary" aria-hidden="true"/>{t(titolo)}
+        </Link>;
+        const descrizione=valore==="documento" ? (dwgDisponibile() ? t("Anche un DWG. L’AI legge la pianta e prepara la bozza.") : t("L’AI legge la pianta e prepara la bozza."))
+          : valore==="disegno" ? t("Apri il foglio bianco e traccia muri e stanze.")
+          : valore==="testo" ? t("Scrivile come in un messaggio: «Cucina 3,20 × 4,10».") : t("Rilievo, schizzo o scheda salvata");
+        return <Link key={valore} to={per.percorso(valore)}
+          className="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex-col md:items-start md:p-4">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+            <Icona className="h-5 w-5" aria-hidden="true"/>
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold">{t(titolo)}</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{descrizione}</span>
+            {per.intervento?.[3]===valore && <span className="text-xs font-medium text-primary">{t("Consigliato")}</span>}
+          </span>
+        </Link>;
+      })}
+    </nav>
     {!modo && per.scegli && <AvvioIntervento key={per.intervento?.[0]} scelta={per.intervento} cambia={per.scegli}
       apri={documento=>setImportata({documento,origine:"manuale",titolo:documento.livelli[0].fatto.locali[0].nome,
         propostaIniziale:documento.livelli[0].proposte[0]?.id,
         sottotitolo:t("Editor · Stanza da misure"),avvisi:[t("Controlla altezza, spessori e aperture prima di usare le quantità.")]})}/>}
-    <nav aria-label={t("Origine della planimetria")} className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-      {ORIGINI.map(({modo:valore,titolo,icona:Icona})=>{
-        const attiva=modo===valore;
-        const descrizione=valore==="documento" ? (dwgDisponibile() ? t("DWG, PDF o foto") : t("PDF o foto"))
-          : valore==="disegno" ? t("Inserisci le misure o disegna a mano")
-          : valore==="testo" ? t("Descrivi le stanze in chat") : t("Rilievo, schizzo o scheda salvata");
-        return <Link key={valore} to={per.percorso(valore)} aria-current={attiva ? "page" : undefined}
-          className={cn("min-w-0 rounded-xl border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4",
-            attiva ? "border-primary bg-primary/[0.07] ring-1 ring-primary/30" : "bg-card hover:border-primary/40 hover:bg-muted/40")}>
-          <span className={cn("mb-2.5 grid h-8 w-8 place-items-center rounded-md",attiva ? "bg-primary text-primary-foreground" : "bg-muted text-primary")}>
-            <Icona className="h-4 w-4" aria-hidden="true"/>
-          </span>
-          <span className="block text-sm font-semibold">{t(titolo)}</span>
-          {!modo && per.intervento?.[3]===valore && <span className="text-xs font-medium text-primary">{t("Consigliato")}</span>}
-          <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{descrizione}</span>
-        </Link>;
-      })}
-    </nav>
+    {!modo && per.collega && <div className="space-y-3">
+      <h2 className="text-base font-semibold">{t("Per chi è?")} <span className="text-sm font-normal text-muted-foreground">{t("Facoltativo")}</span></h2>
+      <ContestoNuovaPianta companyId={companyId} commessa={per.collegamenti?.orderId ?? null} cliente={per.collegamenti?.customerId ?? null} onCambia={per.collega} />
+    </div>}
+    {!modo && <UltimePiante companyId={companyId} />}
+    {modo && per.collega && <ContestoNuovaPianta companyId={companyId} commessa={per.collegamenti?.orderId ?? null} cliente={per.collegamenti?.customerId ?? null} onCambia={per.collega} />}
     {modo && <ChiediPianta companyId={companyId} modo={modo} orderId={per.collegamenti?.orderId} sopralluogo={per.sopralluogo}
       percorsoDisegno={per.percorso("disegno")} onPronta={setGenerata} onImportata={setImportata} />}
   </div>;
@@ -757,8 +784,74 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
   const letturaAi = <Button type="button" variant={daDwg || provaSenzaAI || modo !== "documento" ? "outline" : "default"}
     className={modo === "documento" ? "w-full" : undefined} disabled={provaSenzaAI || !pronto || occupato} onClick={avvia}>
     {inCorso ? <Loader2 className="mr-2 h-4 w-4 motion-safe:animate-spin" /> : modo === "sopralluogo" ? <ClipboardList className="mr-2 h-4 w-4" /> : <Wand2 className="mr-2 h-4 w-4" />}
-    {inCorso ? tr("Lettura in corso…") : daDwg && !provaSenzaAI ? tr("Ricava la pianta con AI · 1 credito") : tr("Ricava la pianta")}
+    {inCorso ? tr("Lettura in corso…") : daDwg && !provaSenzaAI ? tr("Ricava la pianta con AI · 1 credito") : modo === "documento" ? tr("Leggi con l’AI") : tr("Ricava la pianta")}
   </Button>;
+
+  const avvisoErrore = errore && (
+    <div role="alert" className="space-y-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+      <p>{errore}</p>
+      {modo==="documento" && puoRicalcare ? <Button size="sm" variant="outline" disabled={occupato} onClick={() => void apriRicalco()}>
+        <PenLine className="mr-2 h-4 w-4" /> {tr("Ricalca la stessa tavola")}
+      </Button> : <Button asChild size="sm" variant="outline">
+        <Link to={percorsoDisegno}>
+          <PenLine className="mr-2 h-4 w-4" /> {tr("Disegnala a mano")}
+        </Link>
+      </Button>}
+    </div>
+  );
+  const ricalco = (
+    <section className="space-y-3 rounded-xl border bg-card p-4">
+      <div className="flex items-start gap-3">
+        <PenLine className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        <div>
+          <h2 className="text-sm font-semibold">{tr("Oppure ricalcala tu")}</h2>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{tr("Usa la tavola come sfondo. Imposta la scala e disegna muri e ambienti.")}</p>
+        </div>
+      </div>
+      {file?.type === "application/pdf" && pagine > 1 && (
+        <PianiDaPdf piani={pianiPdf} pagina={pagina} pronto={pronto} errore={errorePianiPdf} onAggiungi={aggiungiPagina}
+          onMostra={setPagina} onModifica={modificaPianoPdf}
+          onRimuovi={(paginaDaTogliere) => setPianiPdf((correnti) => correnti.filter((piano) => piano.pagina !== paginaDaTogliere))} />
+      )}
+      <Button type="button" variant={daDwg || provaSenzaAI || pianiPdf.length ? "default" : "outline"} className="w-full gap-2"
+        disabled={!puoRicalcare || occupato} onClick={apriRicalco}>
+        {pianiPdf.length > 1 ? tr("Apri {n} piani nell’editor", { n: pianiPdf.length }) : pianiPdf.length ? tr("Apri il piano nell’editor") : tr("Ricalca nell’editor")}
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </Button>
+    </section>
+  );
+  const letturaSezione = (
+    <section className={cn("space-y-3 rounded-xl border bg-card p-4", !daDwg && !provaSenzaAI && "border-primary/40")}>
+      <div className="flex items-start gap-3">
+        <Wand2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        <div>
+          <h2 className="text-sm font-semibold">{tr("Fai leggere la pianta all’AI")}</h2>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            {provaSenzaAI ? tr("Lettura AI disattivata in questa prova locale.")
+              : pagine > 1 ? tr("Legge la pagina visibile e prepara una bozza da controllare. Usa 1 credito AI, rimborsato se la lettura non riesce.")
+              : tr("Prepara una bozza da controllare nell’editor. Usa 1 credito AI, rimborsato se la lettura non riesce.")}
+          </p>
+        </div>
+      </div>
+      {file && !daDwg && !provaSenzaAI && <AvvisoFoto file={file} ritaglio={ritaglio} />}
+      {!provaSenzaAI && <details className="rounded-lg border bg-muted/30 px-3 py-2">
+        <summary className="cursor-pointer text-xs font-medium">{tr("Opzioni di lettura")}</summary>
+        <div className="mt-3 space-y-3">
+          {!daDwg && <div className="space-y-1.5">
+            <Label htmlFor="tipo-tavola">{tr("Che cosa carichi?")}</Label>
+            <Select value={tipo} onValueChange={(valore: "documento" | "schizzo") => setTipo(valore)}>
+              <SelectTrigger id="tipo-tavola"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="documento">{tr("Disegno in scala")}</SelectItem><SelectItem value="schizzo">{tr("Schizzo con misure")}</SelectItem></SelectContent>
+            </Select>
+          </div>}
+          <div className="space-y-1.5"><Label htmlFor="ambito-pianta">{tr("Cosa rappresenta?")}</Label><Select value={ambito} onValueChange={(v) => setAmbito(v as "completa" | "ambiente")}><SelectTrigger id="ambito-pianta"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="completa">{tr("Pianta completa")}</SelectItem><SelectItem value="ambiente">{tr("Un solo ambiente")}</SelectItem></SelectContent></Select></div>
+          {ambito === "ambiente" && <div className="space-y-1.5"><Label htmlFor="nome-ambiente-pianta">{tr("Quale ambiente?")}</Label><Input id="nome-ambiente-pianta" value={nomeAmbiente} maxLength={60} placeholder={tr("Es. Bagno")} onChange={(e) => setNomeAmbiente(e.target.value)} /></div>}
+          <div className="space-y-1.5"><Label htmlFor="nota-lettura-pianta">{tr("Indicazioni per l’AI")}</Label><Textarea id="nota-lettura-pianta" rows={2} maxLength={tipo === "schizzo" ? 120 : 300} value={nota} onChange={(e) => setNota(e.target.value)} placeholder={tr("Facoltativo. Es. leggi solo la cucina.")} /></div>
+        </div>
+      </details>}
+      {letturaAi}
+    </section>
+  );
 
   return (
     <div className="space-y-4">
@@ -796,18 +889,12 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
                 </>}
             </>
           ) : modo === "documento" ? (
-            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,0.53fr)]">
+            <div className={cn("grid items-start gap-4", file && "lg:grid-cols-[minmax(0,1fr)_minmax(19rem,0.53fr)]")}>
               <div className="min-w-0 space-y-3">
-                <div className="space-y-3 rounded-xl border border-dashed border-primary/30 bg-primary/[0.035] p-4">
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><FileUp className="h-5 w-5" aria-hidden="true" /></span>
-                    <div>
-                      <Label htmlFor="file-pianta" className="text-sm font-semibold">{importaDwg ? tr("DWG, PDF o foto della pianta") : tr("PDF o foto della pianta")}</Label>
-                      <p className="mt-0.5 text-xs text-muted-foreground">{importaDwg ? tr("DWG fino a 64 MB · PDF e foto fino a 10 MB") : tr("PDF, JPG, PNG, WebP, HEIC e HEIF fino a 10 MB")}</p>
-                    </div>
-                  </div>
-                  <Input id="file-pianta" type="file" className="bg-card" accept={importaDwg ? `.dwg,${ACCETTA_DOCUMENTO_PIANTA}` : ACCETTA_DOCUMENTO_PIANTA} onClick={(e) => { e.currentTarget.value = ""; }} onChange={(e) => { void scegliFile(e.target.files?.[0] ?? null); }} />
-                </div>
+                <CaricaDocumentoPianta compatta={!!file} occupato={occupato}
+                  etichetta={importaDwg ? tr("DWG, PDF o foto della pianta") : tr("PDF o foto della pianta")}
+                  formati={importaDwg ? tr("DWG fino a 64 MB · PDF e foto fino a 10 MB") : tr("PDF, JPG, PNG, WebP, HEIC e HEIF fino a 10 MB")}
+                  accetta={importaDwg ? `.dwg,${ACCETTA_DOCUMENTO_PIANTA}` : ACCETTA_DOCUMENTO_PIANTA} onFile={(f) => { void scegliFile(f); }} />
                 {file && anteprima && (
                   <section ref={pannelloAnteprima} aria-label={tr("Anteprima della tavola")} className="space-y-3 rounded-xl border bg-muted/20 p-3 motion-safe:animate-in motion-safe:fade-in-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -848,7 +935,9 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
                   </section>
                 )}
               </div>
-              <aside aria-label={tr("Azioni di importazione")} className="min-w-0 space-y-3">
+              {file && <aside aria-label={tr("Azioni di importazione")} className="min-w-0 space-y-3">
+                {avvisoErrore}
+                {inCorso && <AttesaLetturaPianta inVista fase={fase} anteprima={anteprima} />}
                 {analisiTavola && <AnalisiTavolaImportata lettura={analisiTavola} ritaglioApplicato={!!ritaglioApplicato}
                   revisione={letturaCorrente && anteprima && vista?.geometria ? {
                     src: anteprima, larghezza: vista.geometria.larghezza, altezza: vista.geometria.altezza,
@@ -867,55 +956,10 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
                   <PianiDaDwg riferimento={fonteCad.riferimento} ritaglio={ritaglio} occupato={modellando} onAggiunto={() => preparaPagina({ ritaglio: null })}
                     onRicostruisci={(richiesta, tagli, quote) => { void ricavaDalCad(richiesta, tagli, quote); }} />
                 )}
-                <section className="space-y-3 rounded-xl border bg-card p-4">
-                  <div className="flex items-start gap-3">
-                    <PenLine className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                    <div>
-                      <h2 className="text-sm font-semibold">{tr("Ricalco manuale")}</h2>
-                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{tr("Usa la tavola come sfondo. Imposta la scala e disegna muri e ambienti.")}</p>
-                    </div>
-                  </div>
-                  {file?.type === "application/pdf" && pagine > 1 && (
-                    <PianiDaPdf piani={pianiPdf} pagina={pagina} pronto={pronto} errore={errorePianiPdf} onAggiungi={aggiungiPagina}
-                      onMostra={setPagina} onModifica={modificaPianoPdf}
-                      onRimuovi={(paginaDaTogliere) => setPianiPdf((correnti) => correnti.filter((piano) => piano.pagina !== paginaDaTogliere))} />
-                  )}
-                  <Button type="button" variant={daDwg || provaSenzaAI || pianiPdf.length ? "default" : "outline"} className="w-full gap-2"
-                    disabled={!puoRicalcare || occupato} onClick={apriRicalco}>
-                    {pianiPdf.length > 1 ? tr("Apri {n} piani nell’editor", { n: pianiPdf.length }) : pianiPdf.length ? tr("Apri il piano nell’editor") : tr("Ricalca nell’editor")}
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                </section>
-                <section className="space-y-3 rounded-xl border bg-card p-4">
-                  <div className="flex items-start gap-3">
-                    <Wand2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                    <div>
-                      <h2 className="text-sm font-semibold">{tr("Lettura automatica")}</h2>
-                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                        {provaSenzaAI ? tr("Lettura AI disattivata in questa prova locale.")
-                          : pagine > 1 ? tr("Ricava una bozza dalla pagina visibile. La lettura usa 1 credito AI.")
-                          : tr("Ricava una bozza da controllare nell’editor. La lettura usa 1 credito AI.")}
-                      </p>
-                    </div>
-                  </div>
-                  {!provaSenzaAI && <details className="rounded-lg border bg-muted/30 px-3 py-2">
-                    <summary className="cursor-pointer text-xs font-medium">{tr("Opzioni di lettura")}</summary>
-                    <div className="mt-3 space-y-3">
-                      {!daDwg && <div className="space-y-1.5">
-                        <Label htmlFor="tipo-tavola">{tr("Che cosa carichi?")}</Label>
-                        <Select value={tipo} onValueChange={(valore: "documento" | "schizzo") => setTipo(valore)}>
-                          <SelectTrigger id="tipo-tavola"><SelectValue /></SelectTrigger>
-                          <SelectContent><SelectItem value="documento">{tr("Disegno in scala")}</SelectItem><SelectItem value="schizzo">{tr("Schizzo con misure")}</SelectItem></SelectContent>
-                        </Select>
-                      </div>}
-                      <div className="space-y-1.5"><Label htmlFor="ambito-pianta">{tr("Cosa rappresenta?")}</Label><Select value={ambito} onValueChange={(v) => setAmbito(v as "completa" | "ambiente")}><SelectTrigger id="ambito-pianta"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="completa">{tr("Pianta completa")}</SelectItem><SelectItem value="ambiente">{tr("Un solo ambiente")}</SelectItem></SelectContent></Select></div>
-                      {ambito === "ambiente" && <div className="space-y-1.5"><Label htmlFor="nome-ambiente-pianta">{tr("Quale ambiente?")}</Label><Input id="nome-ambiente-pianta" value={nomeAmbiente} maxLength={60} placeholder={tr("Es. Bagno")} onChange={(e) => setNomeAmbiente(e.target.value)} /></div>}
-                      <div className="space-y-1.5"><Label htmlFor="nota-lettura-pianta">{tr("Indicazioni per l’AI")}</Label><Textarea id="nota-lettura-pianta" rows={2} maxLength={tipo === "schizzo" ? 120 : 300} value={nota} onChange={(e) => setNota(e.target.value)} placeholder={tr("Facoltativo. Es. leggi solo la cucina.")} /></div>
-                    </div>
-                  </details>}
-                  {letturaAi}
-                </section>
-              </aside>
+                {daDwg && ricalco}
+                {letturaSezione}
+                {!daDwg && ricalco}
+              </aside>}
             </div>
           ) : <ChatAvvioPlanimetria messaggi={messaggi} testo={testo} limite={limiteChat} ambienti={ambienti} onTesto={setTesto} onInvia={invia}
             onTogli={(indice) => setMessaggi((correnti) => correnti.filter((_, i) => i !== indice))} />}
@@ -923,20 +967,9 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
 
           {(preparandoFile || anteprimaInCorso || ricalcando) && <p role="status" className="flex items-center gap-2 rounded-lg bg-primary/5 p-3 text-sm"><Loader2 className="h-4 w-4 motion-safe:animate-spin" />{ricalcando ? tr("Preparo la tavola per l’editor…") : preparandoFile && daDwg ? tr("Leggo il disegno DWG…") : preparandoFile ? tr("Preparo il file…") : tr("Aggiorno l’anteprima del foglio…")}</p>}
           {modellando && <p role="status" className="flex items-center gap-2 rounded-lg bg-primary/5 p-3 text-sm"><Loader2 className="h-4 w-4 motion-safe:animate-spin" />{tr("Leggo geometrie e scritte dei piani selezionati…")}</p>}
-          {inCorso && <AttesaLetturaPianta fase={fase} anteprima={anteprima} />}
+          {inCorso && modo !== "documento" && <AttesaLetturaPianta fase={fase} anteprima={anteprima} />}
 
-          {errore && (
-            <div role="alert" className="space-y-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
-              <p>{errore}</p>
-              {modo==="documento" && puoRicalcare ? <Button size="sm" variant="outline" disabled={occupato} onClick={() => void apriRicalco()}>
-                <PenLine className="mr-2 h-4 w-4" /> {tr("Ricalca la stessa tavola")}
-              </Button> : <Button asChild size="sm" variant="outline">
-                <Link to={percorsoDisegno}>
-                  <PenLine className="mr-2 h-4 w-4" /> {tr("Disegnala a mano")}
-                </Link>
-              </Button>}
-            </div>
-          )}
+          {!(modo === "documento" && file) && avvisoErrore}
 
           {(modo === "testo" || (modo === "sopralluogo" && sorgenteRilievo === "nuovo")) &&
             <div className="-mx-4 flex flex-wrap items-center gap-2 rounded-b-lg border-t bg-card px-4 py-3 sm:-mx-6 sm:px-6">
@@ -1002,6 +1035,7 @@ function PiantaGenerata({ companyId, generata, onAggiorna, per, onSalvata }: {
       titoloProposto={per.titolo || generata.titolo}
       origine={generata.origine}
       onSalvata={onSalvata && (esito => onSalvata(esito.id))}
+      bloccoSalvataggio={rileggendo ? "Rilettura in corso…" : undefined}
       avvisi={[
         t("Le misure in viola con «≈» sono stimate: controllale e correggile toccandole."),
       ]}

@@ -447,7 +447,7 @@ function EditorAutomazione({
                       key={g.n}
                       type="button"
                       onClick={() => toggleGiorno(g.n)}
-                      className={`rounded-md border px-2 py-1 text-xs ${giorni.includes(g.n) ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground"}`}
+                      className={`rounded-md border px-2 py-1 text-xs ${giorni.includes(g.n) ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background text-muted-foreground"}`}
                     >
                       {tr(g.label)}
                     </button>
@@ -480,7 +480,7 @@ function EditorAutomazione({
                       key={g.n}
                       type="button"
                       onClick={() => toggleGiorno(g.n)}
-                      className={`rounded-md border px-2 py-1 text-xs ${giorni.includes(g.n) ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground"}`}
+                      className={`rounded-md border px-2 py-1 text-xs ${giorni.includes(g.n) ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background text-muted-foreground"}`}
                     >
                       {tr(g.label)}
                     </button>

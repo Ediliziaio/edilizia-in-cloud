@@ -362,7 +362,7 @@ function AllegatiPerTicket({
                 type="button"
                 size="sm"
                 key={v}
-                variant={filtro === v ? "default" : "outline"}
+                variant={filtro === v ? "scelta" : "outline"}
                 aria-pressed={filtro === v}
                 onClick={() => filtra(v)}
               >

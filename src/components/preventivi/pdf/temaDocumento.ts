@@ -58,7 +58,19 @@ export interface TemaDocumento {
   inchiostroMarca: string;
   tinta: string;
   tintaForte: string;
+  /**
+   * Il secondo colore dell'azienda: filetti, numeri dei capitoli, totali, sopratitolo, evidenze.
+   * Senza secondario è il colore del marchio, e il documento resta com'era.
+   */
   secondario: string;
+  /** Il secondario adatto a scrivere sul bianco. */
+  inchiostroSecondario: string;
+  /** Il secondario adatto a fare da fondo al testo bianco (la riga del totale). */
+  fondoSecondario: string;
+  /** Tinta chiara del secondario, per i fondi delicati. */
+  tintaSecondaria: string;
+  /** Tinta media del secondario, per i filetti di sezione. */
+  tintaSecondariaForte: string;
   accento: string;
   inchiostro: string;
   grigio: string;
@@ -78,6 +90,7 @@ export function creaTema(colori: {
 }): TemaDocumento {
   const marca = normalizzaHex(colori.primario) ?? COLORE_DI_SERIE;
   const fondo = fondoPerTestoBianco(marca);
+  const secondario = normalizzaHex(colori.secondario) ?? marca;
   return {
     caratteri: CARATTERI[colori.tipografia ?? "lineare"],
     marca,
@@ -86,8 +99,12 @@ export function creaTema(colori: {
     inchiostroMarca: testoSuChiaro(marca),
     tinta: schiarisci(marca, 0.92),
     tintaForte: schiarisci(marca, 0.8),
-    secondario: normalizzaHex(colori.secondario) ?? marca,
-    accento: normalizzaHex(colori.accento) ?? marca,
+    secondario,
+    inchiostroSecondario: testoSuChiaro(secondario),
+    fondoSecondario: fondoPerTestoBianco(secondario),
+    tintaSecondaria: schiarisci(secondario, 0.92),
+    tintaSecondariaForte: schiarisci(secondario, 0.8),
+    accento: normalizzaHex(colori.accento) ?? secondario,
     inchiostro: "#14181F",
     grigio: "#5B6472",
     grigioChiaro: "#8A93A0",
@@ -99,13 +116,26 @@ export function creaTema(colori: {
 }
 
 /** I colori della copertina: fondo scelto (o quello dell'azienda) e testo leggibile sopra. */
+/**
+ * Secondari messi di serie dai seed, che nessuno ha scelto: `#3B82F6` (modelli preventivo,
+ * accanto al blu di piattaforma) e `#F97316` (modelli dei moduli). Nel PDF valgono «vuoto»,
+ * così il documento resta del colore del marchio finché il secondario non lo sceglie qualcuno.
+ */
+const SECONDARI_DI_SERIE = new Set(["#3B82F6", "#F97316"]);
+
+export function secondarioDelModello(colore: string | null | undefined): string | null {
+  const hex = normalizzaHex(colore);
+  if (!hex || SECONDARI_DI_SERIE.has(hex.toUpperCase())) return null;
+  return hex;
+}
+
 export function coloriCopertina(tema: TemaDocumento, scelti: { fondo?: string | null; testo?: string | null }) {
   const fondo = normalizzaHex(scelti.fondo) ?? tema.fondoScuro;
   const testoScelto = normalizzaHex(scelti.testo);
   const testo = testoScelto ?? testoSopra(fondo);
-  // L'evidenza (occhiello, parola in corsivo): la tinta dell'azienda schiarita
+  // L'evidenza (occhiello, parola in corsivo): il secondo colore dell'azienda (o il marchio) schiarito
   // finché si legge sul fondo della copertina.
-  const evidenza = testoSuScuro(schiarisci(tema.marca, 0.45), fondo, 4.5);
+  const evidenza = testoSuScuro(schiarisci(tema.secondario, 0.45), fondo, 4.5);
   return { fondo, testo, evidenza };
 }
 

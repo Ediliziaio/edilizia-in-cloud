@@ -13,10 +13,12 @@ import { testoLinkAccesso } from "@/lib/campo/linkAccesso";
 import { linkWhatsApp } from "@/lib/opportunita/appuntamentoPrecompilato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function LinkAccessoDialog({ aperto, onAperto, employeeIds, onUsaEmail }: {
+export function LinkAccessoDialog({ aperto, onAperto, employeeIds, telefoni, onUsaEmail }: {
   aperto: boolean;
   onAperto: (v: boolean) => void;
   employeeIds: string[];
+  /** Il numero che si legge nella scheda, per chi non ce l'ha ancora fra gli operai. */
+  telefoni?: Record<string, string>;
   /** Una persona sola, con l'email: la strada di prima resta. */
   onUsaEmail?: () => void;
 }) {
@@ -29,8 +31,7 @@ export function LinkAccessoDialog({ aperto, onAperto, employeeIds, onUsaEmail }:
 
   useEffect(() => {
     if (!aperto || !chiave) return;
-    setMandati(new Set());
-    crea.mutate(chiave.split(","));
+    crea.mutate(chiave.split(","), { onSuccess: () => setMandati(new Set()) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aperto, chiave]);
 
@@ -62,7 +63,7 @@ export function LinkAccessoDialog({ aperto, onAperto, employeeIds, onUsaEmail }:
         )}
         <ul className="divide-y">
           {risultati.map((r) => {
-            const wa = r.url ? linkWhatsApp(r.telefono, testoLinkAccesso(r.nome, azienda, r.url)) : null;
+            const wa = r.url ? linkWhatsApp(r.telefono || telefoni?.[r.employee_id], testoLinkAccesso(r.nome, azienda, r.url)) : null;
             const mandato = mandati.has(r.employee_id);
             return (
               <li key={r.employee_id} className="flex items-center gap-2 py-2">

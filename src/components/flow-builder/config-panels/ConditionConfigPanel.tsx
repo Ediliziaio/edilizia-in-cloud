@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAutomationFieldDefinitions } from "@/hooks/useAutomationFieldDefinitions";
-import { CUSTOM_TRIGGER_OBJECTS,customFieldId,customFilterType } from "../../../../supabase/functions/_shared/automationFieldContract";
+import { AUTOMATION_CUSTOM_OBJECTS,CUSTOM_TRIGGER_OBJECTS,customFieldId,customFilterType } from "../../../../supabase/functions/_shared/automationFieldContract";
 import { ConditionValueInput } from "@/components/marketing/automations/ConditionValueInput";
 import { conditionOperatorAliases } from "../../../../supabase/functions/_shared/automationValidation";
 import { OPERATORI_DATA } from "../../../../supabase/functions/_shared/condizioniData";
@@ -80,7 +80,9 @@ export function ConditionConfigPanel({ config, onChange, companyId, triggerCateg
     .filter((v) => v.type === "number" && !v.id.includes("."))
     .map((v) => ({ value: `segnale.${v.id}`, label: v.label }));
   const t = useT();
-  const scope=String(config.custom_object_type??CUSTOM_TRIGGER_OBJECTS[triggerCategory??""]??"contact");
+  // Il motore legge solo questi oggetti: un campo dell'assistenza, scelto qui, farebbe fallire il flusso.
+  const diPartenza=CUSTOM_TRIGGER_OBJECTS[triggerCategory??""]??"";
+  const scope=String(config.custom_object_type??(AUTOMATION_CUSTOM_OBJECTS.has(diPartenza)?diPartenza:"contact"));
   const {data:customFields=[],isError}=useAutomationFieldDefinitions(companyId,scope);
   const condizioni: ConditionRow[] = config.condizioni || [{ campo: "", operatore: "uguale", valore: "" }];
   const logica = config.operatore_logico || "AND";
@@ -120,7 +122,7 @@ export function ConditionConfigPanel({ config, onChange, companyId, triggerCateg
               className={cn(
                 "px-5 py-1.5 text-xs font-semibold transition-colors",
                 logica === l
-                  ? "bg-primary text-primary-foreground"
+                  ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                   : "text-muted-foreground hover:bg-accent/50"
               )}
             >

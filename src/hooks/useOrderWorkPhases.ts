@@ -1,5 +1,6 @@
 import type { pianoIncarichi } from "@/lib/orders/pianoIncarichi";
 import { messaggioErrore } from "@/lib/orders/sottofasi";
+import { oltreContratto } from "@/lib/orders/limiteVenduto";
 import { MODELLI_STANDARD } from "@/lib/orders/modelliStandard";
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -569,6 +570,24 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
     onError,
   });
 
+  /**
+   * Il venduto della fase, a mano. Fuori dalle mutation perché oltre contratto e varianti (EC001)
+   * non è un errore da mostrare: chi chiama apre la conferma col motivo, e il gestore globale
+   * aggiungerebbe un avviso generico.
+   */
+  const scriviVenduto = async (id: string, importo_venduto: number | null) => {
+    try {
+      const { data: righe, error } = await db.from("order_work_phases")
+        .update({ importo_venduto, updated_at: new Date().toISOString() }).eq("id", id).select("id");
+      if (error) throw error;
+      scritto(righe);
+      invalidate();
+    } catch (e) {
+      if (!oltreContratto(e)) onError(e);
+      throw e;
+    }
+  };
+
   // Una transazione sola; la versione letta impedisce di sovrascrivere un altro riordino.
   const riordinaFasi = useMutation({
     mutationFn: async (ids: ReadonlyArray<string>) => {
@@ -842,7 +861,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
     totals: { ...totals, scostamento: totals.consuntivo - totals.preventivo },
     addPhase,
     applyTemplate,
-    updatePhase,
+    updatePhase, scriviVenduto,
     spostaDate, piano, modificaPiano,
     riordinaFasi,
     deletePhase, deletePhases,

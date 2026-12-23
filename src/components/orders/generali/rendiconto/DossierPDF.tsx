@@ -15,14 +15,12 @@ import {
   Anello, BarraImpilata, BarreConfronto, BarreMensili, Cascata, FilaGrafici, Linee, RiquadroGrafico, Torta,
 } from "@/components/orders/generali/pdf/GraficiPdf";
 import { LARGHEZZE_PIANO, TabellaPianoPdf } from "@/components/orders/generali/pdf/TabellaPianoPdf";
+import { ColoriPdf, stiliPdf, tavolozzaPdf, type TavolozzaPdf } from "@/components/orders/generali/pdf/tavolozza";
 
 // Le parole non si spezzano col trattino («giardi-no»): vanno a capo intere.
 Font.registerHyphenationCallback((word) => [word]);
 
-const C = {
-  navy: "#1E3A5F",
-  navyChiaro: "#dbe4ef",
-  orange: "#F97316",
+const BASE = {
   gray50: "#f9fafb",
   gray100: "#f3f4f6",
   gray200: "#e5e7eb",
@@ -40,12 +38,12 @@ const C = {
 };
 
 const TONO: Record<Tono, { fondo: string; testo: string; nome: string }> = {
-  verde: { fondo: C.greenChiaro, testo: C.green, nome: "Bene" },
-  giallo: { fondo: C.amberChiaro, testo: C.amber, nome: "Da guardare" },
-  rosso: { fondo: C.redChiaro, testo: C.red, nome: "Intervenire" },
+  verde: { fondo: BASE.greenChiaro, testo: BASE.green, nome: "Bene" },
+  giallo: { fondo: BASE.amberChiaro, testo: BASE.amber, nome: "Da guardare" },
+  rosso: { fondo: BASE.redChiaro, testo: BASE.red, nome: "Intervenire" },
 };
 
-const s = StyleSheet.create({
+const creaStili = (C: typeof BASE & TavolozzaPdf) => StyleSheet.create({
   page: { fontFamily: "Helvetica", fontSize: 9, color: C.gray900, padding: 40, paddingBottom: 64 },
   // Copertina
   coverBand: { backgroundColor: C.navy, marginHorizontal: -40, marginTop: -40, paddingHorizontal: 40, paddingTop: 48, paddingBottom: 36 },
@@ -54,7 +52,7 @@ const s = StyleSheet.create({
   coverAziendaNome: { fontSize: 14, fontFamily: "Helvetica-Bold", color: C.white },
   coverAziendaMeta: { fontSize: 8, color: C.navyChiaro, marginTop: 2 },
   // Senza spaziatura tra le lettere: il testo del PDF resta copiabile e cercabile.
-  coverKicker: { fontSize: 10, color: C.orange, fontFamily: "Helvetica-Bold", marginBottom: 8 },
+  coverKicker: { fontSize: 10, color: C.orangeSuFascia, fontFamily: "Helvetica-Bold", marginBottom: 8 },
   coverTitolo: { fontSize: 26, fontFamily: "Helvetica-Bold", color: C.white, lineHeight: 1.2 },
   coverSotto: { fontSize: 11, color: C.navyChiaro, marginTop: 8 },
   coverDati: { flexDirection: "row", flexWrap: "wrap", marginTop: 28, gap: 10 },
@@ -101,6 +99,7 @@ const s = StyleSheet.create({
   footer: { position: "absolute", bottom: 24, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", borderTop: `0.5pt solid ${C.gray200}`, paddingTop: 6 },
   footerText: { fontSize: 7, color: C.gray500 },
 });
+const { stile, useStile } = stiliPdf(BASE, creaStili);
 
 // «always»: in italiano Intl non mette il punto nelle cifre a quattro (3000 invece di 3.000).
 const EURO = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" });
@@ -122,6 +121,7 @@ const valoreNumero = (n: NumeroChiave) =>
       : n.valore === null ? "—" : String(n.valore);
 
 function Titolo({ sezione, sotto }: { sezione: keyof typeof NOMI_SEZIONE; sotto?: string }) {
+  const { s } = useStile();
   return (
     <View>
       <Text style={s.h2}>{NOMI_SEZIONE[sezione].nome}</Text>
@@ -131,6 +131,7 @@ function Titolo({ sezione, sotto }: { sezione: keyof typeof NOMI_SEZIONE; sotto?
 }
 
 function Numero({ n }: { n: NumeroChiave }) {
+  const { C, s } = useStile();
   const negativo = typeof n.valore === "number" && n.valore < 0;
   return (
     <View style={s.numero}>
@@ -148,6 +149,7 @@ interface Col { titolo: string; w: string; destra?: boolean }
  * con quello che la precede (`prima`: il titolo della sezione o un'etichetta).
  */
 function Tabella({ col, righe, totale, prima }: { col: Col[]; righe: (string | ReactNode)[][]; totale?: string[]; prima?: ReactNode }) {
+  const { s } = useStile();
   const riga = (r: (string | ReactNode)[], i: number) => (
     <View key={i} style={s.tr} wrap={false}>
       {r.map((v, j) => typeof v === "string"
@@ -173,8 +175,10 @@ function Tabella({ col, righe, totale, prima }: { col: Col[]; righe: (string | R
   );
 }
 
-function Barra({ quota, colore = C.navy }: { quota: number; colore?: string }) {
+function Barra({ quota, colore: scelto }: { quota: number; colore?: string }) {
+  const { C, s } = useStile();
   const q = Math.max(0, Math.min(100, quota));
+  const colore = scelto ?? C.navy;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
       <View style={s.barraFondo}>
@@ -187,6 +191,7 @@ function Barra({ quota, colore = C.navy }: { quota: number; colore?: string }) {
 
 /** Due barre orizzontali a confronto (previsto e stima) per una riga. */
 function Confronto({ etichetta, a, b, max }: { etichetta: string; a: number; b: number; max: number }) {
+  const { C, s } = useStile();
   const w = (v: number) => `${Math.max(0, Math.min(100, (Math.abs(v) / (max || 1)) * 100))}%`;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 5 }} wrap={false}>
@@ -204,6 +209,7 @@ function Confronto({ etichetta, a, b, max }: { etichetta: string; a: number; b: 
 }
 
 function Legenda({ voci }: { voci: { colore: string; testo: string }[] }) {
+  const { C } = useStile();
   return (
     <View style={{ flexDirection: "row", gap: 12, marginTop: 2, marginBottom: 6 }}>
       {voci.map((v) => (
@@ -219,6 +225,7 @@ function Legenda({ voci }: { voci: { colore: string; testo: string }[] }) {
 // ── Le sezioni ──────────────────────────────────────────────────────────────
 
 function Sintesi({ d }: { d: DatiDossier }) {
+  const { s } = useStile();
   if (!d.sintesi) return null;
   return (
     <View style={s.sezione}>
@@ -245,6 +252,7 @@ function Sintesi({ d }: { d: DatiDossier }) {
 
 /** Il cruscotto in testa alla sintesi: lavori, vendite, incassi, spesa. Solo gli anelli con i dati. */
 function AnelliSintesi({ d }: { d: DatiDossier }) {
+  const { C } = useStile();
   const anelli: { quota: number | null; valore: string; etichetta: string; sotto?: string; colore?: string }[] = [];
   const a = d.avanzamento;
   if (a && a.medio !== null) anelli.push({ quota: a.medio / 100, valore: `${a.medio}%`, etichetta: "Lavori", sotto: "avanzamento" });
@@ -271,6 +279,7 @@ function AnelliSintesi({ d }: { d: DatiDossier }) {
 }
 
 function Avanzamento({ d }: { d: DatiDossier }) {
+  const { C, s } = useStile();
   const a = d.avanzamento;
   if (!a) return null;
   const conImporti = a.scala !== null;
@@ -318,6 +327,7 @@ function Avanzamento({ d }: { d: DatiDossier }) {
 }
 
 function Foto({ d }: { d: DatiDossier }) {
+  const { s } = useStile();
   if (d.foto.length === 0) return null;
   return (
     <View style={s.sezione}>
@@ -339,6 +349,7 @@ function Foto({ d }: { d: DatiDossier }) {
 }
 
 function Piano({ d }: { d: DatiDossier }) {
+  const { C, s } = useStile();
   const p = d.piano;
   if (!p) return null;
   const t = p.totali;
@@ -371,7 +382,7 @@ function Piano({ d }: { d: DatiDossier }) {
       {p.costi.length > 0 ? <View style={{ marginTop: 4 }}><TabellaPianoPdf titolo="Costi" righe={p.costi} totale={t.costi} costi /></View> : null}
       <View style={[s.trTot, { backgroundColor: C.navy, marginTop: 6 }]} wrap={false}>
         {tot(t.margine, "Margine").map((v, j) => (
-          <Text key={j} style={[s.td, s.bold, { color: j === 4 ? C.orange : C.white, width: LARGHEZZE_PIANO[j] }, j > 0 ? s.destra : {}]}>{v}</Text>
+          <Text key={j} style={[s.td, s.bold, { color: j === 4 ? C.orangeSuFascia : C.white, width: LARGHEZZE_PIANO[j] }, j > 0 ? s.destra : {}]}>{v}</Text>
         ))}
       </View>
       <View style={[s.numeri, { marginTop: 8 }]} wrap={false}>
@@ -397,6 +408,7 @@ const cifraBreve = (n: number) => {
 };
 
 function Andamento({ d }: { d: DatiDossier }) {
+  const { C, s } = useStile();
   const a = d.andamento;
   if (!a || a.length === 0) return null;
   const ultimo = a[a.length - 1];
@@ -431,6 +443,7 @@ function Andamento({ d }: { d: DatiDossier }) {
 }
 
 function Cassa({ d }: { d: DatiDossier }) {
+  const { C, s } = useStile();
   const c = d.cassa;
   if (!c) return null;
   const picco = c.mesi.findIndex((m) => m.mese === c.meseCapitaleMassimo);
@@ -487,6 +500,7 @@ function allinea(mesi: string[], serie: { mese: string; cumulato: number }[]): (
 }
 
 function Fonti({ d }: { d: DatiDossier }) {
+  const { C, s } = useStile();
   const f = d.fonti;
   if (!f) return null;
   const max = Math.max(1, ...f.copertura.map((x) => x.impegno));
@@ -537,6 +551,7 @@ function Fonti({ d }: { d: DatiDossier }) {
 }
 
 function Investitori({ d }: { d: DatiDossier }) {
+  const { s } = useStile();
   const inv = d.investitori;
   if (!inv || inv.length === 0) return null;
   return (
@@ -560,6 +575,7 @@ function Investitori({ d }: { d: DatiDossier }) {
 }
 
 function Unita({ d }: { d: DatiDossier }) {
+  const { C, s } = useStile();
   const u = d.unita;
   if (!u) return null;
   const stati = [
@@ -575,8 +591,9 @@ function Unita({ d }: { d: DatiDossier }) {
         <Titolo sezione="unita" sotto={`${u.totale} ${d.operazione.figliaTante.toLowerCase()}`} />
         <View style={{ flexDirection: "row", height: 12, borderRadius: 3, overflow: "hidden", marginBottom: 3 }}>
           {stati.map((x) => (u.conteggi[x.k] > 0 ? <View key={x.k} style={{ flex: u.conteggi[x.k], backgroundColor: x.colore }} /> : null))}
+          {u.affittate ? <View style={{ flex: u.affittate, backgroundColor: C.gray500 }} /> : null}
         </View>
-        <Legenda voci={stati.map((x) => ({ colore: x.colore, testo: `${x.nome} ${u.conteggi[x.k]}` }))} />
+        <Legenda voci={[...stati.map((x) => ({ colore: x.colore, testo: `${x.nome} ${u.conteggi[x.k]}` })), ...(u.affittate ? [{ colore: C.gray500, testo: `In affitto ${u.affittate}${u.canoni ? `, ${soldi(u.canoni)} al mese` : ""}` }] : [])]} />
       </View>
       {conImporti ? (
         <View style={s.numeri} wrap={false}>
@@ -620,6 +637,7 @@ function Unita({ d }: { d: DatiDossier }) {
 const euroSal = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
 function Contratto({ d }: { d: DatiDossier }) {
+  const { C, s } = useStile();
   const k = d.contratto;
   if (!k) return null;
   const v = k.valore;
@@ -668,14 +686,15 @@ function Contratto({ d }: { d: DatiDossier }) {
 }
 
 const STATO_DOC: Record<string, { testo: string; colore: string }> = {
-  presente: { testo: "Presente", colore: C.green },
-  mancante: { testo: "Manca", colore: C.red },
-  in_scadenza: { testo: "In scadenza", colore: C.amber },
-  scaduto: { testo: "Scaduto", colore: C.red },
-  non_serve: { testo: "Non serve", colore: C.gray500 },
+  presente: { testo: "Presente", colore: BASE.green },
+  mancante: { testo: "Manca", colore: BASE.red },
+  in_scadenza: { testo: "In scadenza", colore: BASE.amber },
+  scaduto: { testo: "Scaduto", colore: BASE.red },
+  non_serve: { testo: "Non serve", colore: BASE.gray500 },
 };
 
 function Documenti({ d }: { d: DatiDossier }) {
+  const { s } = useStile();
   const k = d.documenti;
   if (!k) return null;
   const titolo = <Titolo sezione="documenti" sotto={`${k.conteggi.presenti} presenti su ${k.conteggi.richiesti} richiesti · ${k.conteggi.mancanti} mancanti · ${k.conteggi.scaduti} scaduti · ${k.conteggi.inScadenza} in scadenza`} />;
@@ -706,6 +725,7 @@ function Documenti({ d }: { d: DatiDossier }) {
 }
 
 function Note({ d }: { d: DatiDossier }) {
+  const { s } = useStile();
   if (!d.note) return null;
   return (
     <View style={s.sezione} wrap={false}>
@@ -716,6 +736,7 @@ function Note({ d }: { d: DatiDossier }) {
 }
 
 function Copertina({ d }: { d: DatiDossier }) {
+  const { s } = useStile();
   const o = d.operazione;
   const indice = d.sezioni.map((x) => NOMI_SEZIONE[x].nome);
   const periodo = d.periodo.dal ? `dal ${giornoIt(d.periodo.dal)} al ${giornoIt(d.periodo.al)}` : `fino al ${giornoIt(d.periodo.al)}`;
@@ -762,6 +783,7 @@ function Copertina({ d }: { d: DatiDossier }) {
 }
 
 function Piede({ d, platformName = "Edilizia in Cloud" }: { d: DatiDossier; platformName?: string }) {
+  const { s } = useStile();
   return (
     <View style={s.footer} fixed>
       <Text style={s.footerText}>{d.azienda.nome} · {d.operazione.nome}</Text>
@@ -772,9 +794,12 @@ function Piede({ d, platformName = "Edilizia in Cloud" }: { d: DatiDossier; plat
 }
 
 export function DossierPDF({ d }: { d: DatiDossier }) {
+  const tinte = tavolozzaPdf(d.azienda);
+  const { s } = stile(tinte);
   const interne = d.sezioni.some((x) => x !== "sintesi");
   return (
     <Document title={`Rendiconto ${d.operazione.nome} ${d.data}`} author={d.azienda.nome} subject={d.titolo}>
+      <ColoriPdf.Provider value={tinte}>
       <Copertina d={d} />
       {d.sintesi ? (
         <Page size="A4" style={s.page}>
@@ -800,11 +825,13 @@ export function DossierPDF({ d }: { d: DatiDossier }) {
           <Piede d={d} />
         </Page>
       ) : null}
+      </ColoriPdf.Provider>
     </Document>
   );
 }
 
 function Testata({ d }: { d: DatiDossier }) {
+  const { s } = useStile();
   return (
     <View style={s.header} fixed>
       <Text style={s.headerSx}>{d.operazione.nome}</Text>

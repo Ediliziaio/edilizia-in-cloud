@@ -41,7 +41,7 @@ export function RischiLavorazionePos({ l, n, ro, cambia }: Props) {
         {campo("misure", tr("Misure preventive e protettive"), 4, tr("Una per riga"))}
         {campo("dpi", "DPI", 3, tr("Uno per riga, con la norma se la conosci"))}
         {!ro && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed bg-white p-2 text-xs text-muted-foreground sm:col-span-2">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed bg-white p-2 text-xs text-muted-foreground sm:col-span-2 dark:bg-white/5">
             <span className="min-w-0 flex-1">{tr("Per ogni rischio, le sue misure e i suoi DPI: così li legge chi controlla il POS.")}</span>
             <Button type="button" size="sm" variant="outline" className="tap-compact shrink-0" onClick={() => cambia((lav) => applicaValutazione(lav, valutazioneDaElenchi(lav)))}>
               <ListChecks className="mr-1 h-4 w-4" aria-hidden="true" />{tr("Organizza per rischio")}
@@ -59,7 +59,7 @@ export function RischiLavorazionePos({ l, n, ro, cambia }: Props) {
   return (
     <section id={`lv-${n}-rischi-misure`} tabIndex={-1} className="space-y-2 sm:col-span-2" aria-label={tr("Rischi, misure e DPI della lavorazione {n}", { n: n + 1 })}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium text-slate-700">{tr("Rischi, misure e DPI")}</p>
+        <p className="text-xs font-medium text-slate-700 dark:text-slate-200">{tr("Rischi, misure e DPI")}</p>
         {!ro && (
           <div className="flex min-w-0 flex-wrap gap-1">
             <Button type="button" size="sm" variant="outline" className="tap-compact h-8" onClick={() => modificaValutazione((x) => { x.righe.push(rigaVuota()); })}>
@@ -71,16 +71,16 @@ export function RischiLavorazionePos({ l, n, ro, cambia }: Props) {
         )}
       </div>
       {v.righe.map((r, k) => (
-        <div key={k} className="space-y-2 rounded-lg border bg-white p-2.5">
+        <div key={k} className="space-y-2 rounded-lg border bg-white p-2.5 dark:bg-white/5">
           <div className="flex flex-wrap items-end gap-2 max-sm:flex-nowrap max-sm:flex-col max-sm:items-stretch">
             <div className="min-w-0 flex-1 space-y-1">
-              <Label htmlFor={`lv-${n}-r${k}-rischio`} className="text-xs font-medium text-slate-700">{tr("Rischio {livello}", { livello: k + 1 })}</Label>
+              <Label htmlFor={`lv-${n}-r${k}-rischio`} className="text-xs font-medium text-slate-700 dark:text-slate-200">{tr("Rischio {livello}", { livello: k + 1 })}</Label>
               <Input id={`lv-${n}-r${k}-rischio`} className="h-9" value={r.rischio} disabled={ro} placeholder={tr("Es. Caduta dall’alto")}
                 onChange={(e) => modificaRiga(k, (x) => { x.rischio = e.target.value; })} />
             </div>
             <div className="flex items-end gap-1">
               <div className="space-y-1 max-sm:flex-1">
-                <Label htmlFor={`lv-${n}-r${k}-residuo`} className="text-xs font-medium text-slate-700">{tr("Rischio residuo")}</Label>
+                <Label htmlFor={`lv-${n}-r${k}-residuo`} className="text-xs font-medium text-slate-700 dark:text-slate-200">{tr("Rischio residuo")}</Label>
                 <Select value={r.residuo || NESSUN_LIVELLO} disabled={ro}
                   onValueChange={(val) => modificaRiga(k, (x) => { x.residuo = val === NESSUN_LIVELLO ? "" : (val as LivelloRischio); })}>
                   <SelectTrigger id={`lv-${n}-r${k}-residuo`} className="h-9 w-full min-w-[7.5rem]"><SelectValue /></SelectTrigger>
@@ -111,7 +111,7 @@ export function RischiLavorazionePos({ l, n, ro, cambia }: Props) {
         </div>
       ))}
       <div className="space-y-2 rounded-lg border border-dashed bg-slate-50/70 p-2.5">
-        <p className="text-xs font-medium text-slate-700">{tr("Comuni a tutta la lavorazione")}</p>
+        <p className="text-xs font-medium text-slate-700 dark:text-slate-200">{tr("Comuni a tutta la lavorazione")}</p>
         <div className="grid gap-2 sm:grid-cols-2">
           <Area id={`lv-${n}-comuni-misure`} label={tr("Misure valide per tutti i rischi")} rows={2} value={v.misure_comuni} readOnly={ro} placeholder={tr("Es. formazione specifica, sorveglianza del preposto")}
             onChange={(t) => modificaValutazione((x) => { x.misure_comuni = t; })} />

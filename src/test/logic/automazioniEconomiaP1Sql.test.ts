@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Simulazione locale della bozza docs/automazioni/bozze-database/automazioni_economia_p1_eventi.sql.
+// Simulazione locale della bozza supabase/migrations/20291222104000_automazioni_economia_eventi.sql.
 // Database vero (PGlite) con le tabelle ridotte all'osso: nessun database remoto, nessun invio.
 // Prova che ogni collegamento P1 emetta l'evento giusto, una volta sola, senza pregresso,
 // solo per le aziende che hanno flussi pubblicati, e che il catalogo combaci con la bozza.
@@ -10,7 +10,7 @@ import {
   ECONOMIA_TRIGGERS, ECONOMIA_TRIGGER_EVENT_MAP, gradinoDaEmettere, residuoScadenza, sogliaBudgetDaSegnalare,
 } from "@/lib/automations/economiaCatalog";
 
-const BOZZA = "docs/automazioni/bozze-database/automazioni_economia_p1_eventi.sql";
+const BOZZA = "supabase/migrations/20291222104000_automazioni_economia_eventi.sql";
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const [AZ, MUTA, ALTRA] = [1, 2, 3].map(id); // AZ e ALTRA ascoltano, MUTA non ha flussi pubblicati
 const OGGI = "2026-12-18";
@@ -80,7 +80,7 @@ beforeAll(async () => {
     create table scadenze_saldi_operativi(id uuid primary key, company_id uuid, direction text, description text, amount numeric, paid_amount numeric,
       due_date date, status text, is_previsionale boolean default false, piano_nc_da_verificare boolean default false,
       invoice_id uuid, order_id uuid, contact_id uuid, rata_numero integer);
-    create table private.operazioni_eccezioni(id uuid primary key default gen_random_uuid(), company_id uuid not null, tipo text not null,
+    create table public.operazioni_eccezioni(id uuid primary key default gen_random_uuid(), company_id uuid not null, tipo text not null,
       origine_id uuid not null, commessa_id uuid, responsabile uuid, scadenza date not null, titolo text not null, dati jsonb not null,
       aperta_il timestamptz not null default now(), aggiornata_il timestamptz not null default now(), chiusa_il timestamptz,
       unique (company_id, tipo, origine_id));
@@ -93,7 +93,7 @@ beforeEach(async () => {
   await db.exec(`
     truncate automation_trigger_events, automation_flows, orders cascade;
     truncate private.office_order_economics_base, costi_previsti, order_installments, sal_records, fatture_ricevute, hr_profili, employees,
-      scadenze_saldi_operativi, private.operazioni_eccezioni, private.commessa_budget_avvisi, private.automazioni_economia_giri;
+      scadenze_saldi_operativi, public.operazioni_eccezioni, private.commessa_budget_avvisi, private.automazioni_economia_giri;
   `);
   await db.query(`insert into automation_flows(company_id, status) values ($1,'published'),($2,'draft'),($3,'published')`, [AZ, MUTA, ALTRA]);
 });
@@ -356,7 +356,7 @@ describe("controllo acquisti (eccezioni operative)", () => {
   // Stessa scrittura di private.operazioni_eccezione_salva: aggiorna solo se cambia qualcosa.
   async function salva(origine: number, dati: object, over: { tipo?: string; commessa?: number | null; titolo?: string } = {}) {
     await db.query(
-      `insert into private.operazioni_eccezioni as e(company_id,tipo,origine_id,commessa_id,scadenza,titolo,dati)
+      `insert into public.operazioni_eccezioni as e(company_id,tipo,origine_id,commessa_id,scadenza,titolo,dati)
        values ($1,$2,$3,$4,'2026-12-20',$5,$6)
        on conflict(company_id,tipo,origine_id) do update set commessa_id=excluded.commessa_id, scadenza=excluded.scadenza,
          titolo=excluded.titolo, dati=excluded.dati, chiusa_il=null,
@@ -366,7 +366,7 @@ describe("controllo acquisti (eccezioni operative)", () => {
       [AZ, over.tipo ?? "pagamento", id(origine), over.commessa === null ? null : id(over.commessa ?? 60), over.titolo ?? "Fattura da verificare", JSON.stringify(dati)]);
   }
   const chiudi = (origine: number) => db.query(
-    `update private.operazioni_eccezioni set chiusa_il=clock_timestamp(), aggiornata_il=now() where origine_id=$1 and chiusa_il is null`, [id(origine)]);
+    `update public.operazioni_eccezioni set chiusa_il=clock_timestamp(), aggiornata_il=now() where origine_id=$1 and chiusa_il is null`, [id(origine)]);
 
   it("apertura, ricalcolo identico (niente), cambio dei dati, chiusura, riapertura", async () => {
     const problemi = { problemi: ["prezzo più alto dell'ordine"] };

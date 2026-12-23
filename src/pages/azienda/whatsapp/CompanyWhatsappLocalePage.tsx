@@ -112,9 +112,9 @@ function CompanyWhatsappLocaleWorkspace(
           onValueChange={(value) =>
             setParams({ tab: value }, { replace: true })}
         >
-          <TabsList className="h-auto w-full justify-start overflow-x-auto rounded-none border-b bg-transparent p-0">
+          <TabsList className="h-auto w-fit max-w-full justify-start overflow-x-auto">
             {tabs.map(({ id, label, icon: Icon }) => (
-              <TabsTrigger key={id} value={id} className="shrink-0 gap-1.5 rounded-none border-b-2 border-transparent py-2.5 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">
+              <TabsTrigger key={id} value={id} className="shrink-0 gap-1.5">
                 <Icon className="h-4 w-4" />
                 {label}
               </TabsTrigger>

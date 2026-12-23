@@ -1,5 +1,5 @@
 // src/routes/company/CommessaClienteGuard.tsx
-// «Commessa cliente» spenta in Impostazioni → Commesse generali: la pagina di
+// «Commessa cliente» spenta in Impostazioni → Tipi di commessa: la pagina di
 // creazione non si apre più, nemmeno dai collegamenti sparsi (scheda cliente,
 // azioni rapide della dashboard, un vecchio link, l'indirizzo scritto a mano).
 //

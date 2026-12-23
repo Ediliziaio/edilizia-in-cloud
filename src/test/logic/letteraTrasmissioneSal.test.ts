@@ -114,6 +114,22 @@ describe("HTML", () => {
     expect(h).toContain("Spett.le<br/>&lt;Comune&gt;");
   });
 
+  it("i colori sono quelli del verbale: il blu di fabbrica non conta, il secondario tinge il filetto (23/12/2026)", () => {
+    const stile = (x: Partial<AziendaLettera>) => {
+      const h = htmlLettera(l, n, { ...azienda, ...x });
+      return [h.match(/h2 \{[^}]*color: (#\w{6})/)![1], h.match(/border-bottom: 1\.5pt solid (#\w{6})/)![1]];
+    };
+    expect(stile({})).toEqual(["#15803D", "#15803D"]);
+    // «#1E40AF» è il valore con cui nasce la colonna: nessuno l'ha scelto, e il verbale usa il suo blu.
+    expect(stile({ colore: "#1E40AF" })).toEqual(["#1E3A5F", "#1E3A5F"]);
+    expect(stile({ colore: null })).toEqual(["#1E3A5F", "#1E3A5F"]);
+    expect(stile({ colore: "#1E40AF", coloreSecondario: "#B45309" })).toEqual(["#1E40AF", "#B45309"]);
+  });
+
+  it("nell'oggetto il numero del SAL non resta solo sulla riga dopo", () => {
+    expect(htmlLettera(l, n, azienda)).toContain("stato di avanzamento n.&nbsp;1");
+  });
+
   it("Word: namespace Office e pagina A4", () => {
     const h = htmlLettera(l, n, azienda, { formato: "word" });
     expect(h).toContain('xmlns:w="urn:schemas-microsoft-com:office:word"');

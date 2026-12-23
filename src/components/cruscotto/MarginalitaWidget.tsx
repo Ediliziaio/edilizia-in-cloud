@@ -1,3 +1,4 @@
+import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -5,7 +6,7 @@ import { loadArchivedOrderIds } from "@/lib/orders/archivedOrderScope";
 import { leggiEconomiaCommesse } from "@/lib/economiaCommesse";
 import { Ciambella } from "@/components/charts/grafici/Ciambella";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import { leggiIdGenerali } from "@/hooks/useCommesseGenerali";
+import { leggiIdFuoriDalVenduto } from "@/hooks/useCommesseGenerali";
 import { formatCurrency } from "@/lib/formatters";
 import {
   computeScostamenti,
@@ -44,7 +45,7 @@ export function MarginalitaWidget() {
     queryFn: async () => {
       // Fuori anche le commesse generali: sono contenitori a importo zero, i loro
       // costi comuni le farebbero sembrare un cantiere in perdita.
-      const [archivedIds, generali] = await Promise.all([loadArchivedOrderIds(companyId!), leggiIdGenerali(companyId!)]);
+      const [archivedIds, generali] = await Promise.all([loadArchivedOrderIds(companyId!), leggiIdFuoriDalVenduto(companyId!)]);
       // 14/11/2026: non più la vista v_ordine_marginalita (ricalcola tutte le commesse,
       // oltre 3 s): le ultime commesse da orders, poi l'economia solo di quelle.
       const fuori = new Set([...archivedIds, ...generali]);
@@ -156,7 +157,7 @@ export function MarginalitaWidget() {
             {t("Marginalità Cantieri")}
           </CardTitle>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
-            <span className={cn("text-sm font-semibold", tonoMedio.testo)}>{t("Margine sul totale: {avgPerc}%", { avgPerc: avgPerc === null ? "—" : avgPerc.toFixed(1) })}</span>
+            <span title={t(TITOLO_CONTRATTO_MENO_COSTI)} className={cn("text-sm font-semibold", tonoMedio.testo)}>{t("Contratto − costi: {avgPerc}%", { avgPerc: avgPerc === null ? "—" : avgPerc.toFixed(1) })}</span>
             {summary.nInPerdita > 0 && (
               <span className="flex items-center gap-1 text-xs text-red-600">
                 <AlertTriangle className="h-3 w-3" />
@@ -172,6 +173,9 @@ export function MarginalitaWidget() {
             )}
             {summary.nDaCompletare > 0 && (
               <span className="text-xs font-medium text-amber-700">{t("{nDaCompletare} da completare", { nDaCompletare: String(summary.nDaCompletare ?? "") })}</span>
+            )}
+            {summary.nSenzaContratto > 0 && (
+              <span className="text-xs font-medium text-amber-700">{t("{n} senza contratto", { n: String(summary.nSenzaContratto) })}</span>
             )}
           </div>
           {/* L'universo, scritto: non è il periodo del filtro in alto. */}
@@ -248,7 +252,7 @@ export function MarginalitaWidget() {
           <span className="font-medium">{formatCurrency(summary.preventivoValutabile)}</span>
         </div>
         <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">{t("Margine diretto")}</span>
+          <span className="text-muted-foreground">{t("Contratto − costi registrati")}</span>
           <span className={cn("font-semibold", tonoMedio.testo)}>
             {formatCurrency(summary.margineTotale)}
           </span>

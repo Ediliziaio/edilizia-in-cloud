@@ -235,7 +235,7 @@ export default function Preventivi() {
   ];
 
   const fonti = puoCreare && <div className="flex flex-wrap gap-2 px-4 pb-3 sm:px-6">
-    {localAiEnabled && <Button variant="outline" type="button" className="gap-1 border-teal-200 text-teal-800 dark:text-teal-200" onClick={()=>{handleQuoteDialog(false);setShowAiQuote(true)}}><Sparkles className="size-4"/>{t("Preventivo AI")}</Button>}
+    {localAiEnabled && <Button variant="outline" type="button" className="gap-1" onClick={()=>{handleQuoteDialog(false);setShowAiQuote(true)}}><Sparkles className="size-4"/>{t("Preventivo AI")}</Button>}
     <Button variant="outline" type="button" onClick={()=>{handleQuoteDialog(false);setShowSmartImportModal(true)}}><FileUp className="mr-1 size-4"/>{t("Importa documento")}</Button>
     <Button variant="outline" type="button" onClick={()=>{handleQuoteDialog(false);setShowComputoModal(true)}}>{t("Computo metrico")}</Button>
     <Button variant="outline" type="button" onClick={()=>{handleQuoteDialog(false);setShowFotoModal(true)}}>{t("Foto, schizzi o audio")}</Button>
@@ -254,7 +254,7 @@ export default function Preventivi() {
         <>
           {vistaCompatta ? (
             <div className="flex items-center justify-between gap-2">
-              <h1 className="text-lg font-bold text-slate-900">{t("Preventivi")}</h1>
+              <h1 className="text-lg font-bold text-foreground">{t("Preventivi")}</h1>
               <div className="flex shrink-0 items-center gap-2">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>

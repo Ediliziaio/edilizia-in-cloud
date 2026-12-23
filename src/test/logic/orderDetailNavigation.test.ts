@@ -34,7 +34,7 @@ describe("Navigazione unica della commessa", () => {
     expect(resolveOrderDetailDestination(next.search, next.hash)).toEqual({ tab: "finanza" });
   });
   it.each([
-    ["section-pagamenti", "pagamenti"], ["section-ritenute", "pagamenti"], ["esposizione-commessa", "margini"],
+    ["section-pagamenti", "pagamenti"], ["section-ritenute", "margini"], ["section-iva-commessa", "margini"], ["esposizione-commessa", "margini"],
     ["section-sal", "sal"], ["section-varianti", "varianti"], ["section-fatturazione", "pagamenti"], ["section-conto-economico", "margini"],
   ])("l'ancora economica %s monta la vista corretta", (section, view) => {
     expect(resolveEconomiaView("?vista_economia=altra", section)).toBe(view);

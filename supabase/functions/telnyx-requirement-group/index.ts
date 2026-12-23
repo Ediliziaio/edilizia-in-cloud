@@ -10,6 +10,7 @@
 // ============================================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, jsonResponse, errorResponse } from "../_shared/headers.ts";
+import { ruoliNellAzienda } from "../_shared/amministraAzienda.ts";
 import { decryptMaybeEncrypted, getEncryptionKey } from "../_shared/encryption.ts";
 
 const TELNYX_API = "https://api.telnyx.com/v2";
@@ -32,19 +33,28 @@ Deno.serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // ── Auth: l'utente può inviare solo per la PROPRIA azienda ──
+    // ── Auth: invia solo chi amministra QUESTA azienda (o il super admin). Prima si ignorava l'azienda della pagina e
+    // si usava quella del profilo: da un'altra azienda si inviavano i dati di quella sbagliata, e poteva farlo chiunque. ──
     const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
     if (!token) return errorResponse("Unauthorized", 401, cors);
     const anon = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!);
     const { data: { user } } = await anon.auth.getUser(token);
     if (!user) return errorResponse("Unauthorized", 401, cors);
     const { data: profile } = await admin.from("profiles").select("company_id").eq("id", user.id).single();
-    const companyId = profile?.company_id;
+    const richiesta = await req.json().catch((): null => null) as { company_id?: unknown } | null;
+    const companyId = typeof richiesta?.company_id === "string" ? richiesta.company_id : profile?.company_id;
     if (!companyId) return errorResponse("Azienda non trovata", 400, cors);
+    const ruoli = await ruoliNellAzienda(admin, user.id, companyId);
+    if (!ruoli.includes("company_admin") && !ruoli.includes("super_admin")) {
+      return errorResponse("Solo un amministratore dell'azienda può inviare questi dati.", 403, cors);
+    }
 
     const { data: c } = await admin
       .from("company_telephony_compliance").select("*").eq("company_id", companyId).maybeSingle();
     if (!c) return errorResponse("Compila prima i dati normativi", 400, cors);
+
+    // Un'approvazione già data non torna «in revisione» per un secondo invio.
+    if (c.stato === "approvato") return errorResponse("I dati sono già approvati.", 409, cors);
 
     // Validazione minima server-side.
     const missing: string[] = [];

@@ -77,7 +77,8 @@ export function CampoVenduto({
 }: {
   economia: EconomiaFase;
   nomeFase: string;
-  onSalva: (importo: number | null) => void;
+  /** `false`: non è stato scritto (superamento non confermato), il campo torna com'era. */
+  onSalva: (importo: number | null) => void | Promise<boolean>;
   /** In una tabella il campo sembra testo finché non ci si passa sopra o lo si usa. */
   inTabella?: boolean;
 }) {
@@ -110,7 +111,9 @@ export function CampoVenduto({
     }
     setErrore(false);
     setTesto(testoDi(valore));
-    if (valore !== scritto) onSalva(valore);
+    if (valore !== scritto) void Promise.resolve(onSalva(valore)).then((salvato) => {
+      if (salvato === false && !inScrittura.current) setTesto(testoDi(scritto));
+    });
   };
 
   return (
@@ -179,7 +182,7 @@ export function EconomiaFaseRiga({
   vedeCosti: boolean;
   vedeMargini: boolean;
   /** Chi può scrivere il venduto della fase. */
-  onSalvaVenduto?: (importo: number | null) => void;
+  onSalvaVenduto?: (importo: number | null) => void | Promise<boolean>;
 }) {
   const tr = useT();
   if (!vedeVenduto && !vedeCosti) return null;

@@ -224,6 +224,8 @@ export interface PayrollRow {
   contributi_datore?: Money;
   /** La scadenza dello stipendio nello Scadenzario: se è aperta, l'uscita c'è già lì. */
   scadenza_id?: string | null;
+  /** Assente = ordinaria. A dicembre la tredicesima può avere il suo cedolino. */
+  mensilita?: string | null;
 }
 /** Un mutuo o finanziamento (cg_loans). */
 export interface MutuoCG {
@@ -483,6 +485,16 @@ export interface ForecastSources {
     mese: number | null;
     tributo_code: string | null;
     stato?: string;
+  }[];
+  /**
+   * F24 letti dal PDF del consulente (f24_versamenti). Qui il mese è quello dei CEDOLINI, non del pagamento:
+   * la loro uscita è già nello Scadenzario, quindi per quei cedolini non si stima niente.
+   */
+  f24Consulente?: {
+    id: string;
+    anno: number;
+    mese: number;
+    righe: { codice: string | null; causale: string | null; debito: Money; anno: number | null; mese: number | null }[] | null;
   }[];
   loans?: MutuoCG[];
   teams: TeamRow[];
@@ -1414,6 +1426,21 @@ export function buildForecastLedger(
     const cent = t.importo == null ? Infinity : Math.max(0, toCents(t.importo));
     coperto1040.set(mese, (coperto1040.get(mese) ?? 0) + cent);
   }
+  // Le ritenute d'acconto dentro l'F24 del consulente sono già nella sua scadenza.
+  const pdfCon = (codice: string) =>
+    new Set(
+      (s.f24Consulente ?? [])
+        .filter((v) => v.righe?.some((r) => r.codice === codice || r.causale === codice))
+        .map((v) => `${v.anno}-${String(v.mese).padStart(2, "0")}`),
+    );
+  const pdfIrpef = pdfCon("1001");
+  const pdfInps = pdfCon("DM10");
+  for (const v of s.f24Consulente ?? [])
+    for (const r of v.righe ?? []) {
+      if (r.codice !== "1040" || !r.anno || !r.mese) continue;
+      const mese = r.anno + "-" + String(r.mese).padStart(2, "0");
+      coperto1040.set(mese, (coperto1040.get(mese) ?? 0) + Math.max(0, toCents(r.debito)));
+    }
   for (const f of [...(s.receivedInvoices ?? [])].sort((a,b) => a.id.localeCompare(b.id))) {
     if (!(Number(f.ritenuta_importo) > 0) || f.storico_esterno) continue;
     if (["rifiutata", "annullata", "scartata", "eliminata"].includes(f.stato ?? "")) continue;
@@ -1719,12 +1746,15 @@ export function buildForecastLedger(
       7,
     );
     const vi = perMese.get(pagamento) ?? { irpef: 0, inps: 0, n: 0 };
-    vi.irpef += toCents(p.ritenute_irpef ?? 0);
-    vi.n += 1;
+    if (!pdfIrpef.has(competenza)) {
+      vi.irpef += toCents(p.ritenute_irpef ?? 0);
+      vi.n += 1;
+    }
     perMese.set(pagamento, vi);
     const vc = perMese.get(competenza) ?? { irpef: 0, inps: 0, n: 0 };
-    vc.inps +=
-      toCents(p.contributi_dipendente ?? 0) + toCents(p.contributi_datore ?? 0);
+    if (!pdfInps.has(competenza))
+      vc.inps +=
+        toCents(p.contributi_dipendente ?? 0) + toCents(p.contributi_datore ?? 0);
     perMese.set(competenza, vc);
   }
   for (const [key, v] of perMese) {
@@ -1838,7 +1868,8 @@ export function buildForecastLedger(
     s.payroll
       .filter((p) => p.stato !== "bozza")
       .map(
-        (p) => `${p.employee_id}:${p.anno}-${String(p.mese).padStart(2, "0")}`,
+        // La busta della sola tredicesima non è lo stipendio di dicembre: chiude soltanto la sua stima.
+        (p) => `${p.mensilita && p.mensilita !== "ordinaria" ? `${p.mensilita}:` : ""}${p.employee_id}:${p.anno}-${String(p.mese).padStart(2, "0")}`,
       ),
   );
   const employeesById = new Map(s.employees.map((e) => [e.id, e]));
@@ -1854,7 +1885,7 @@ export function buildForecastLedger(
     );
     add({
       id: `cedolino:${p.id}`,
-      description: `Cedolino ${p.mese}/${p.anno}`,
+      description: `${p.mensilita === "tredicesima" ? "Tredicesima" : p.mensilita === "quattordicesima" ? "Quattordicesima" : "Cedolino"} ${p.mese}/${p.anno}`,
       counterparty: employee
         ? `${employee.first_name} ${employee.last_name}`
         : "Personale",
@@ -1931,7 +1962,7 @@ export function buildForecastLedger(
       });
       aggiungiF24(date.slice(0, 7), e);
       // Tredicesima: a dicembre una mensilità in più, nello stesso giorno dello stipendio.
-      if (date.slice(5, 7) === "12" && toCents(e.net_salary) > 0) {
+      if (date.slice(5, 7) === "12" && toCents(e.net_salary) > 0 && !payrollPeriods.has(`tredicesima:${e.id}:${date.slice(0, 7)}`)) {
         add({
           id: `tredicesima:${e.id}:${date.slice(0, 4)}`,
           description: "Tredicesima prevista",
@@ -1951,7 +1982,7 @@ export function buildForecastLedger(
   }
   for (const [mese, v] of f24Stimati) {
     const [y, m] = mese.split("-").map(Number);
-    if (f24Dipendenti.has(`${y}-${m}`) || f24Contributi.has(`${y}-${m}`)) continue;
+    if (f24Dipendenti.has(`${y}-${m}`) || f24Contributi.has(`${y}-${m}`) || pdfIrpef.has(mese) || pdfInps.has(mese)) continue;
     const date = sediciDelMeseDopo(`${mese}-01`);
     if (date < today) continue;
     add({

@@ -93,12 +93,15 @@ function setup(indirizzo = "/") {
 beforeEach(() => {
   // Ogni prova parte in una nuova scheda, senza i filtri della prova precedente.
   sessionStorage.clear();
+  localStorage.clear();
   state.fail = false; state.summaryFail = false; state.extraRows = false; state.senzaData = false; state.exportCompleto = false;
   state.documento = ""; state.exportCsv.mockClear(); state.writes.mockClear(); state.projectionErrors.mockClear();
 });
 afterEach(cleanup);
 
 // «Esporta» apre una finestra (colonne, ordine, Excel, PDF, CSV): la pagina ne monta due (barra mobile e barra comandi).
+// «Da incassare» e «Da pagare» sono i numeri del riepilogo (22/12/2026), non più linguette.
+const numero = (nome: RegExp) => within(screen.getByRole("group", { name: "Riepilogo del periodo" })).getByRole("button", { name: nome });
 const bottoniEsporta = (hidden = false) => screen.getAllByRole("button", { name: "Esporta", hidden });
 async function esportaCsv() {
   fireEvent.click(bottoniEsporta()[0]);
@@ -162,7 +165,7 @@ describe("Scadenzario: viste aperte e recupero errori", () => {
     await screen.findByText("Incasso già saldato");
     fireEvent.mouseDown(screen.getByRole("tab", { name: /^Aperte/ }), { button: 0, ctrlKey: false });
     await waitFor(() => expect(screen.queryByText("Incasso già saldato")).toBeNull());
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /^Da Incassare/ }), { button: 0, ctrlKey: false });
+    fireEvent.click(numero(/^Da incassare/));
     await screen.findByText("Incasso aperto");
     expect(screen.queryByText("Incasso già saldato")).toBeNull();
     expect(screen.getByText("Incasso parziale")).toBeTruthy();
@@ -170,7 +173,7 @@ describe("Scadenzario: viste aperte e recupero errori", () => {
     await esportaCsv();
     await waitFor(() => expect(state.exportCsv).toHaveBeenCalled());
     expect(state.exportCsv.mock.calls[0][0].map((r: { lavorazione: string }) => r.lavorazione)).toEqual(["Incasso aperto", "Incasso parziale"]);
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /^Da Pagare/ }), { button: 0, ctrlKey: false });
+    fireEvent.click(numero(/^Da pagare/));
     await screen.findByText("Pagamento aperto");
     expect(screen.queryByText("Pagamento già saldato")).toBeNull();
     expect(state.writes).not.toHaveBeenCalled();
@@ -179,7 +182,7 @@ describe("Scadenzario: viste aperte e recupero errori", () => {
     state.extraRows = true;
     setup();
     await screen.findByText("Incasso aperto");
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /^Da Incassare/ }), { button: 0, ctrlKey: false });
+    fireEvent.click(numero(/^Da incassare/));
     await screen.findByText("Incasso parziale");
     await esportaCsv();
     await waitFor(() => expect(state.exportCsv).toHaveBeenCalledTimes(1));
@@ -239,14 +242,18 @@ describe("Scadenzario: periodo nell'indirizzo", () => {
   it("ignora mese e date non valide e si apre sul mese corrente", async () => {
     setup("/?periodo=mese%3A2026-13&dal=abc&al=31-12-2026");
     const adesso = new Date().toLocaleDateString("it-IT", { month: "long", year: "numeric" });
-    expect(await screen.findByRole("button", { name: new RegExp(adesso, "i") })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: new RegExp(`periodo: ${adesso}`, "i") })).toBeTruthy();
+    // Anche la striscia dei mesi si accende sul mese corrente, e solo su quello.
+    expect(within(screen.getByRole("group", { name: "Scegli il mese" })).getAllByRole("button", { pressed: true })).toHaveLength(1);
   });
 });
 
 it("rende visibili gli importi senza data anche con l'anno corrente e li esporta", async () => {
   state.senzaData = true; setup();
   await screen.findByText("Commessa senza data");
-  fireEvent.click(await screen.findByRole("button", { name: /mostra senza data|1 senza data/i }));
+  // Stanno fra le cose da sistemare: un bottone solo, poi la voce (22/12/2026).
+  fireEvent.click(await screen.findByRole("button", { name: /1 da sistemare/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /1\s*importi aperti senza data/ }));
   await waitFor(() => expect(screen.queryByText("Incasso aperto")).toBeNull());
   expect(await screen.findByText("Commessa senza data")).toBeInTheDocument();
   await esportaCsv();

@@ -129,7 +129,7 @@ export function AllegatiFattura({
   madre,
   /** Documento SDI non ancora inviato: si può scegliere cosa parte con la fattura. */
   invioSdi = false,
-  sola_lettura = false,
+  sola_lettura: soloConsultazione = false,
   titolo = "Allegati",
   /** false: nessun tipo da scegliere, si allega qualsiasi documento (es. sul movimento bancario). */
   scegliTipo = true,
@@ -163,6 +163,19 @@ export function AllegatiFattura({
       return (data ?? []) as Allegato[];
     },
   });
+  // A chi non ha il permesso «Fatturazione» (lo studio esterno, l'ufficio con la sola Prima nota) il database risponde
+  // con un elenco vuoto: «Nessun allegato» sarebbe falso, e «Allega» fallirebbe. Solo un «no» esplicito lo dice.
+  const { data: consentiti = true } = useQuery({
+    queryKey: ["fattura-allegati-consentiti", companyId],
+    enabled: !!companyId && !isLoading && !isError && allegati.length === 0,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    queryFn: async () => {
+      const [aziende, admin] = await Promise.all([db.rpc("aziende_con_permesso", { _permission: "can_view_billing" }), db.rpc("utente_super_admin")]);
+      return admin.data === true || !!aziende.error || !Array.isArray(aziende.data) || aziende.data.includes(companyId);
+    },
+  });
+  const sola_lettura = soloConsultazione || !consentiti;
   const aggiorna = () => {
     void queryClient.invalidateQueries({ queryKey: ["fattura-allegati-conteggi"] });
     void queryClient.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all });
@@ -244,7 +257,7 @@ export function AllegatiFattura({
 
       {isError ? <div className="rounded-lg border p-3 text-xs" role="alert">{tr("Impossibile caricare gli allegati.")} <Button variant="link" size="sm" onClick={() => void refetch()}>{tr("Riprova")}</Button></div> : isLoading ? <p className="text-xs text-muted-foreground">{tr("Caricamento allegati…")}</p> : allegati.length === 0 ? (
         <p className="rounded-lg border border-dashed px-3 py-3 text-center text-xs text-muted-foreground">
-          {sola_lettura ? tr("Nessun allegato.") : tr("Nessun allegato: trascina qui un file o usa «Allega».")}
+          {!consentiti ? tr("Gli allegati li vede e li carica chi ha il permesso «Fatturazione».") : sola_lettura ? tr("Nessun allegato.") : tr("Nessun allegato: trascina qui un file o usa «Allega».")}
         </p>
       ) : (
         <ul className="divide-y rounded-lg border">

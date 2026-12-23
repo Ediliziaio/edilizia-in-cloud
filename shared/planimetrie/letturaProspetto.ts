@@ -9,7 +9,7 @@
 // «stimata» se è presa dalle proporzioni del disegno. Una misura stimata non va
 // mai presentata come rilevata.
 
-import { TIPI_PUNTO_RILIEVO, tipoPuntoRilievoDa, type TipoPuntoRilievo } from "./puntiRilievo.ts";
+import { ETICHETTA_WC_O_LAVATRICE, siglaWcOLavatrice, TIPI_PUNTO_RILIEVO, tipoPuntoRilievoDa, type TipoPuntoRilievo } from "./puntiRilievo.ts";
 
 export type OrigineLettura = "da_documento" | "stimata";
 
@@ -178,7 +178,8 @@ export function leggiLetturaProspetto(grezzo: unknown): LetturaProspetto {
   for (const raw of (Array.isArray(o.punti) ? o.punti : []).slice(0, 80)) {
     const r = oggetto(raw);
     if (!r) continue;
-    const tipo = tipoPuntoRilievoDa(r.tipo);
+    const sigla = siglaWcOLavatrice(r.tipo, r.nota, r.serve);
+    const tipo = sigla ? "scarico" : tipoPuntoRilievoDa(r.tipo);
     if (!tipo) continue;
     const spigolo = lato(r.da_spigolo);
     const distanza = cm(r.distanza_cm);
@@ -187,7 +188,7 @@ export function leggiLetturaProspetto(grezzo: unknown): LetturaProspetto {
     const l = oggetto(r.misure_lette) ?? oggetto(r.origine) ?? {};
     const x = daSinistra(distanza, spigolo, larghezza);
     punti.push({
-      tipo, serve: testo(r.serve, 40), da_spigolo: spigolo, distanza_cm: distanza, x_cm: x, quota_cm: quota,
+      tipo, serve: sigla ? ETICHETTA_WC_O_LAVATRICE : testo(r.serve, 40), da_spigolo: spigolo, distanza_cm: distanza, x_cm: x, quota_cm: quota,
       interasse_cm: cm(r.interasse_cm),
       origine: {
         x: spigolo === "destra" && origine(lette.larghezza, larghezza) === "stimata" ? "stimata" : origine(l.distanza ?? l.x, x),
@@ -204,6 +205,10 @@ export function leggiLetturaProspetto(grezzo: unknown): LetturaProspetto {
     if (!descrizione) continue;
     dubbi.push({ descrizione, valori_cm: [...new Set((Array.isArray(r?.valori_cm) ? r.valori_cm : []).map(cm).filter((n): n is number => n !== null && n > 0))].slice(0, 12) });
   }
+
+  const dubbioSigla = "La scritta «LVC» può essere un WC scritto a mano oppure l'attacco della lavatrice: guarda il foglio.";
+  // La lettura si rilegge anche da salvata: il dubbio non si raddoppia.
+  if (punti.some((p) => p.serve === ETICHETTA_WC_O_LAVATRICE) && !dubbi.some((d) => d.descrizione === dubbioSigla)) dubbi.push({ descrizione: dubbioSigla, valori_cm: [] });
 
   // Fuori parete: resta, ma lo si dice. Chi disegna non deve scoprirlo dal disegno.
   if (larghezza !== null) {

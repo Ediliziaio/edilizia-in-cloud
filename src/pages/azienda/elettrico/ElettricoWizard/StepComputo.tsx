@@ -34,6 +34,8 @@ import ComputoEditor from "@/components/elettrico/ComputoEditor/ComputoEditor";
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
 import { LavorazioniDelModello } from "@/components/moduli/InterventoScelto";
 import type { StatoSalvataggio } from "@/components/preventivatore";
+import { MisureNelComputo, MisurePasso2Provider } from "@/components/preventivatore/MisurePasso2";
+import { segnaVociNuove, type MisurePasso2 } from "@/lib/preventivatore/misurePasso2";
 import { dettagliPerSalvataggio } from "@/lib/computo/vociDettagli";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -51,11 +53,13 @@ interface Props {
   model?: SalesIntervention;
   /** Foto e allegati già caricati nel progetto (StepMedia): l'AI li legge senza un nuovo upload. */
   media?: EleProgettoMedia[];
+  /** Le misure scritte al passo 2: quantità proposte alle voci, mai scritte da sole. */
+  misure: MisurePasso2;
 }
 
 const LISTINO_SETTINGS_HREF = percorsoManodoperaDelModulo("ele");
 
-export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media }: Props) {
+export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media, misure }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const saveMut = useSaveComputo(progettoId);
@@ -72,7 +76,9 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
   const listino = useListinoVociSearch("");
   const listinoVuoto = !listino.isLoading && (listino.data?.length ?? 0) === 0;
 
-  const handleChange = (next: EleComputoVoce[]) => {
+  const handleChange = (righe: EleComputoVoce[]) => {
+    // Le voci appena aggiunte con la quantità del passo 2 se lo ricordano; le altre restano come arrivano.
+    const next = segnaVociNuove(computo, righe, misure);
     setComputo(next);
     setDirty(true);
     onVociChange?.(next);
@@ -256,6 +262,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
 
       {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}
       {companyId ? (
+        <MisurePasso2Provider misure={misure} voci={computo}>
         <ComputoEditor
           kitDove="elettrico"
           value={computo}
@@ -267,12 +274,14 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
               <Button type="button" size="sm" variant="outline" className="bg-white" onClick={() => setImportOpen(true)}>
                 <FileUp className="mr-1 h-3.5 w-3.5 text-orange-500" /> {t("Importa voci")}
               </Button>
-              <Button type="button" size="sm" className="bg-blue-950 text-white hover:bg-blue-900" onClick={() => setVoiceOpen(true)}>
+              <Button type="button" size="sm" variant="outline" onClick={() => setVoiceOpen(true)}>
                 <Mic className="mr-1 h-3.5 w-3.5 text-orange-300" /> {nativeAi ? t("Apri Silvio AI") : t("Descrivi a voce (AI)")}
               </Button>
             </>
           }
+          avvisi={(cambia) => <MisureNelComputo voci={computo} onCambia={cambia} />}
         />
+        </MisurePasso2Provider>
       ) : (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-10 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> {t("Caricamento azienda…")}

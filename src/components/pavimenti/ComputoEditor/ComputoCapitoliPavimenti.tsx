@@ -9,6 +9,7 @@
  * Il pannello "Dettagli" per voce è quello già comune agli otto preventivatori
  * edili (`VoceDettagli`): non si duplica, si richiama così com'è.
  */
+import { NotaMisuraPasso2 } from "@/components/preventivatore/MisurePasso2";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, Copy, HardHat, Package, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -266,8 +267,8 @@ export default function ComputoCapitoliPavimenti({ value, onChange, emptyCapitol
             {!!value.length && (
               <div role="group" aria-label={t("Filtra lavorazioni")} className="flex flex-wrap items-center gap-0.5">
                 {([["tutte", "Tutte", null], ["senza-prezzo", "Da prezzare", value.filter(daPrezzare).length], ["con-misure", "Con misure", value.filter((v) => (v.misure?.length ?? 0) > 0).length]] as const).map(([id, label, count]) => (
-                  <button key={id} type="button" aria-pressed={stato === id} onClick={() => setStato(id)} className={`inline-flex h-8 items-center gap-1.5 rounded px-2 text-xs ${stato === id ? "bg-slate-800 font-medium text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-                    {label}{count != null && <span className={stato === id ? "text-slate-200" : "text-slate-400"}>{count}</span>}
+                  <button key={id} type="button" aria-pressed={stato === id} onClick={() => setStato(id)} className={`inline-flex h-8 items-center gap-1.5 rounded px-2 text-xs ${stato === id ? "font-medium border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-slate-600 hover:bg-slate-100"}`}>
+                    {label}{count != null && <span className={stato === id ? "text-current" : "text-slate-400"}>{count}</span>}
                   </button>
                 ))}
               </div>
@@ -378,6 +379,7 @@ export default function ComputoCapitoliPavimenti({ value, onChange, emptyCapitol
                                             )}
                                           </div>
                                         )}
+                                        <NotaMisuraPasso2 voce={voce} />
                                         {/* Costi e margine della riga: solo con il permesso. Senza, la riga non li mostra e non li fa scrivere. */}
                                         {conCosti && (
                                           <Collapsible open={costoAperto.has(voce.id)} onOpenChange={(open) => setCostoAperto((prev) => { const next = new Set(prev); if (open) next.add(voce.id); else next.delete(voce.id); return next; })}>

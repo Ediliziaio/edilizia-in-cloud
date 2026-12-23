@@ -4,6 +4,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { cgRpc } from "@/hooks/controlloGestione/cgRpc";
 
@@ -138,8 +139,9 @@ export function useDeleteLoan() {
   return useMutation({
     mutationFn: async (id: string) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { error } = await (supabase as any).from("cg_loans").delete().eq("id", id);
+      const { data, error } = await (supabase as any).from("cg_loans").delete().eq("id", id).select("id");
       if (error) throw error;
+      pretendiRigheToccate(data);
       return id;
     },
     onSuccess: () => {

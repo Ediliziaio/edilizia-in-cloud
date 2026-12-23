@@ -39,7 +39,7 @@ import {
 import { vesteContratto } from "@/lib/subappaltatori/vesteContratto";
 import { modelloPredefinitoDellAzienda } from "../../../supabase/functions/_shared/condizioniArchivio";
 import { caricaDatiSocietari, righeSocietarie } from "../../../supabase/functions/_shared/datiSocietari";
-import { clausoleArchivioDelContratto, testoComprende, totaleElencoLavori, unisciArticoliPersonalizzati, type DatiContrattoSubappalto, type RigaElencoLavori } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
+import { clausoleArchivioDelContratto, valoriCampiDelContratto, testoComprende, totaleElencoLavori, unisciArticoliPersonalizzati, type DatiContrattoSubappalto, type RigaElencoLavori } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
 import { OfficeSelect } from "./OfficeSelect";
 import { AbbinaListinoDialog } from "./AbbinaListinoDialog";
 import { useAffidamentiCommessa } from "@/hooks/useAffidamentiCommessa";
@@ -763,6 +763,7 @@ function ContrattoDitta({ orderId, companyId, ditta, elenco, periodo, nomiFasi, 
         modalitaPagamento: c.modalita_pagamento, penali: c.penali, garanzie: c.garanzie, durataGaranziaMesi: Number(c.durata_garanzia_mesi) || 12,
         note: c.note, elencoLavori: Array.isArray(c.elenco_lavori) ? c.elenco_lavori : [],
         articoliPersonalizzati: unisciArticoliPersonalizzati(modello?.articoli, c.articoli_personalizzati),
+        valoriCampi: valoriCampiDelContratto(c),
         clausoleArchivio: clausoleArchivioDelContratto(c, modelloArchivio), societarie: righeSocietarie(societari),
       };
       const { generaPdfContrattoSubappalto } = await import("@/components/subappaltatori/ContrattoSubappaltoPDF");

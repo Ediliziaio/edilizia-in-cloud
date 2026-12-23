@@ -34,6 +34,7 @@ export function useSalLegatiARate(orderId: string | undefined) {
 export function useSostituisciRate(orderId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { silent: true },
     mutationFn: async (rate: ReadonlyArray<Record<string, unknown>>): Promise<number> => {
       const { data, error } = await supabase.rpc("order_rate_sostituisci" as never, { p_order_id: orderId, p_rate: rate } as never);
       if (error) throw error;

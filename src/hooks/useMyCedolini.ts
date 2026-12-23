@@ -21,6 +21,7 @@ export interface Cedolino {
   note: string | null;
   /** Il PDF caricato dal consulente, se c'è (si apre con apriDocumentoPaghe). */
   documento_id: string | null;
+  mensilita?: string | null;
 }
 
 export function useMyCedolini() {
@@ -55,7 +56,7 @@ export function useMyCedolini() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("cedolini")
-        .select("id, mese, anno, lordo, netto, contributi_dipendente, ritenute_irpef, stato, note, documento_id")
+        .select("id, mese, anno, lordo, netto, contributi_dipendente, ritenute_irpef, stato, note, documento_id, mensilita")
         .eq("employee_id", employeeId!)
         // Una bozza non è ancora stata consegnata: il dipendente non la vede.
         .neq("stato", "bozza")

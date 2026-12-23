@@ -284,7 +284,7 @@ export default function RenderCasaDialog({ documento, vista, propostaId, modo = 
       stanzePerUnita.set(unita, [...(stanzePerUnita.get(unita) ?? []), l]);
     }
   }
-  const pulsanti = (elenco: Inquadratura[]) => elenco.map(l => <Button key={l.id} size="sm" variant={l.id === selezionata ? "default" : "outline"}
+  const pulsanti = (elenco: Inquadratura[]) => elenco.map(l => <Button key={l.id} size="sm" variant={l.id === selezionata ? "scelta" : "outline"}
     aria-pressed={l.id === selezionata} onClick={() => setSelezionata(l.id)}>
     {esiti[l.id]?.png && <Check className="size-4" aria-hidden="true" />}{l.nome}
   </Button>);

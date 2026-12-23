@@ -7,8 +7,9 @@
 
 export type AccessMode = "read_only" | "operational" | "approval_required";
 
-// Cosa fa ogni livello DAVVERO nel portale studio (usePermissions.ts): «Operativo»
-// sblocca la modifica di commesse, magazzino, clienti e ticket.
+// Cosa fa ogni livello DAVVERO, misurato sulle regole del database (20300115091000): «Operativo»
+// scrive contabilità generale, IVA, F24, prima nota, scadenze, costi e ticket. Commesse, magazzino e
+// clienti no: nessuna regola lo lascia scrivere lì, anche se qui era promesso.
 export const ACCESS_MODE_OPTIONS: Array<{ value: AccessMode; label: string; description: string }> = [
   {
     value: "read_only",
@@ -18,7 +19,7 @@ export const ACCESS_MODE_OPTIONS: Array<{ value: AccessMode; label: string; desc
   {
     value: "operational",
     label: "Operativo",
-    description: "Può modificare commesse, magazzino, clienti e ticket.",
+    description: "Può registrare in contabilità, IVA e F24, gestire prima nota, scadenze e costi, e modificare i ticket.",
   },
   {
     value: "approval_required",

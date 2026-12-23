@@ -47,7 +47,7 @@ function HistoryControls() {
 }
 const show = (url = "/admin/aziende") => render(<MemoryRouter initialEntries={[url]}><HistoryControls /><CompaniesList /></MemoryRouter>);
 describe("Aziende: viste e recupero paginazione", () => {
-  it("porta ricerca ed elenco davanti alle priorità e mostra solo le colonne essenziali", () => {
+  it("porta ricerca ed elenco davanti alle priorità e mostra le colonne che entrano nella finestra", () => {
     show();
     const search = screen.getByRole("textbox", { name: "Cerca azienda per nome o email" });
     const table = screen.getByRole("table", { name: "Elenco aziende" });
@@ -58,20 +58,23 @@ describe("Aziende: viste e recupero paginazione", () => {
     expect(table).toBeInTheDocument();
     const headers = within(table).getAllByRole("columnheader").map(header => header.textContent);
     expect(headers).toContain("Piano");
-    expect(headers).toContain("Ultimo Accesso");
-    expect(headers.some(header => header?.includes("Attività"))).toBe(true);
-    expect(headers).not.toContain("MRR pagante");
+    expect(headers).toContain("Canone");
+    expect(headers).toContain("Accesso");
     expect(headers.some(header => header?.includes("Staff"))).toBe(false);
   });
   it("aggiorna il vecchio layout predefinito e conserva le colonne personalizzate", () => {
     localStorage.setItem("companies_visible_cols", JSON.stringify(["plan", "mrr", "users", "lastAccess", "health"]));
     const first = show();
-    expect(within(screen.getByRole("table", { name: "Elenco aziende" })).queryByRole("columnheader", { name: /MRR pagante/ })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("table", { name: "Elenco aziende" })).queryByRole("columnheader", { name: /Staff/ })).not.toBeInTheDocument();
     first.unmount();
     localStorage.setItem("companies_visible_cols", JSON.stringify(["plan", "mrr", "users"]));
     show();
-    expect(within(screen.getByRole("table", { name: "Elenco aziende" })).getByRole("columnheader", { name: /MRR pagante/ })).toBeInTheDocument();
+    expect(within(screen.getByRole("table", { name: "Elenco aziende" })).getByRole("columnheader", { name: /Canone/ })).toBeInTheDocument();
     expect(within(screen.getByRole("table", { name: "Elenco aziende" })).getByRole("columnheader", { name: /Staff/ })).toBeInTheDocument();
+  });
+  it("il nome resta fermo a sinistra, su un fondo pieno", () => {
+    show(); const cella = screen.getAllByText("Impresa sintetica")[0].closest("td");
+    expect(cella).toHaveClass("sticky", "left-0", "bg-card");
   });
   it("JSON null nello storage non blocca l'elenco", async () => {
     localStorage.setItem("companies_saved_views", "null"); show();
@@ -89,16 +92,16 @@ describe("Aziende: viste e recupero paginazione", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Filtri aziende/ }));
     fireEvent.click(screen.getByRole("button", { name: "Applica regione sintetica" }));
     fireEvent.click(screen.getByRole("button", { name: "Mostra risultati" }));
-    fireEvent.click(screen.getByRole("button", { name: "+ Salva vista" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Le mie viste/ }));
     fireEvent.change(screen.getByRole("textbox", { name: "Nome della vista aziende" }), { target: { value: "Regione" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     const stored = JSON.parse(localStorage.getItem("companies_saved_views")!);
     expect(stored.find((view: { name: string }) => view.name === "Regione").segments.regions).toEqual(["Lombardia"]);
-    fireEvent.click(screen.getByRole("button", { name: "Vista storica" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Le mie viste/ })); fireEvent.click(screen.getByRole("button", { name: "Vista storica" })); await waitFor(() => expect(screen.getByRole("button", { name: "Le mie viste, scelta: Vista storica" })).toHaveFocus());
     fireEvent.click(screen.getByRole("button", { name: /^Filtri aziende/ }));
     await waitFor(() => expect(qa.segments?.regions).toEqual([]));
     fireEvent.click(screen.getByRole("button", { name: "Mostra risultati" }));
-    fireEvent.click(screen.getByRole("button", { name: "Regione" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Le mie viste/ })); fireEvent.click(screen.getByRole("button", { name: "Regione" })); await waitFor(() => expect(screen.getByRole("button", { name: "Le mie viste, scelta: Regione" })).toHaveFocus());
     fireEvent.click(screen.getByRole("button", { name: /^Filtri aziende/ }));
     await waitFor(() => expect(qa.segments?.regions).toEqual(["Lombardia"]));
   });
@@ -140,7 +143,7 @@ describe("Aziende: viste e recupero paginazione", () => {
   });
   it("salva anche una ricerca non ancora inviata al server", () => {
     show(); fireEvent.change(screen.getByRole("textbox", { name: "Cerca azienda per nome o email" }), { target: { value: "rapida" } });
-    fireEvent.click(screen.getByRole("button", { name: "+ Salva vista" })); fireEvent.change(screen.getByRole("textbox", { name: "Nome della vista aziende" }), { target: { value: "Rapida" } }); fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Le mie viste/ })); fireEvent.change(screen.getByRole("textbox", { name: "Nome della vista aziende" }), { target: { value: "Rapida" } }); fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     const saved: { params: string }[] = JSON.parse(localStorage.getItem("companies_saved_views")!); expect(new URLSearchParams(saved[0].params).get("q")).toBe("rapida");
   });
   it("durante il caricamento di un nuovo filtro non espone le righe precedenti", async () => {

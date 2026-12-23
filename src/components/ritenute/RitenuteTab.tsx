@@ -14,10 +14,12 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 interface Props {
   orderId: string;
   aperta?: boolean;
+  /** Solo il contenuto, senza cornice né riepilogo: chi lo monta li mostra già. */
+  soloDettaglio?: boolean;
 }
 
 /** Ritenute del cliente e dei subappaltatori, collegate al registro esistente. */
-export function RitenuteTab({ orderId, aperta }: Props) {
+export function RitenuteTab({ orderId, aperta, soloDettaglio = false }: Props) {
   const t = useT();
   const [modalOpen, setModalOpen] = useState(false);
   const cliente = useRitenuteClienteCommessa(orderId);
@@ -48,12 +50,7 @@ export function RitenuteTab({ orderId, aperta }: Props) {
     : totaleRitenuto > 0 ? t("{importo} da svincolare", { importo: formatCurrency(totaleRitenuto) }) : t("Nessun importo da svincolare");
   const puoGestire = !cliente.permissions.solaLettura;
 
-  return (
-    <SezioneRichiudibile titolo={t("Ritenute di garanzia")} icona={<ShieldCheck className="h-4 w-4" />} aperta={aperta}
-      riepilogo={<>
-        <span><span className="text-muted-foreground">{t("Cliente")} </span><strong>{statoCliente}</strong></span>
-        <span><span className="text-muted-foreground">{t("Subappalti")} </span><strong>{statoSubappalti}</strong></span>
-      </>}>
+  const corpo = <>
       <RitenuteClienteCommessa orderId={orderId} dati={cliente} />
       <section aria-label={t("Ritenute ai subappaltatori")} className="mt-3 space-y-2 border-t pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -94,6 +91,15 @@ export function RitenuteTab({ orderId, aperta }: Props) {
         onSubmit={aggiungi}
         isSubmitting={isAggiungendo}
       />
+  </>;
+  if (soloDettaglio) return corpo;
+  return (
+    <SezioneRichiudibile titolo={t("Ritenute di garanzia")} icona={<ShieldCheck className="h-4 w-4" />} aperta={aperta}
+      riepilogo={<>
+        <span><span className="text-muted-foreground">{t("Cliente")} </span><strong>{statoCliente}</strong></span>
+        <span><span className="text-muted-foreground">{t("Subappalti")} </span><strong>{statoSubappalti}</strong></span>
+      </>}>
+      {corpo}
     </SezioneRichiudibile>
   );
 }

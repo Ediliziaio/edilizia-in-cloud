@@ -1,3 +1,5 @@
+import { COLORE_FATTURA_DI_SERIE, marchioScelto, normalizzaHex } from "../../../../supabase/functions/_shared/temaColori";
+import { temaFattura } from "../../../../supabase/functions/_shared/documentoFiscaleVista";
 import { FreeUpgrade } from "@/components/billing/FreeUpgrade";
 import { isNativeFree } from "../../../../shared/freemium";
 import { ComuneAutocomplete } from "@/components/shared/ComuneAutocomplete";
@@ -60,6 +62,7 @@ const sezioneValida = (s: string | null): string => (s && SEZIONI.includes(s) ? 
 
 /** Il logo delle fatture pesa al massimo questo. */
 const LOGO_MAX_BYTE = 2 * 1024 * 1024;
+
 const COLORI_PDF = [
   ["#0ea5e9", "Azzurro"], ["#10b981", "Verde"], ["#8b5cf6", "Viola"], ["#ef4444", "Corallo"],
   ["#f59e0b", "Ambra"], ["#64748b", "Grigio"], ["#0f172a", "Antracite"], ["#dc2626", "Rosso"],
@@ -185,6 +188,12 @@ export default function ImpostazioniFatturazione() {
   const profilo = (effectiveCompany ?? null) as ProfiloAzienda | null;
   const provvisori = campiProvvisori(azienda as unknown as Record<string, unknown> | null | undefined);
   const current: Record<string, any> = { ...(azienda?.id ? schedaDaMostrare(azienda as unknown as Record<string, unknown>) : schedaDalProfilo(profilo)), ...form };
+  // I colori della fattura: un colore scelto qui, oppure quelli di «Marchio e colori» (temaFattura decide).
+  const marchioAzienda = normalizzaHex(effectiveCompany?.brand_secondary_color)
+    ? normalizzaHex(effectiveCompany?.brand_primary_color)
+    : marchioScelto(effectiveCompany?.brand_primary_color);
+  const temaCorrente = temaFattura(current.colore_primario, effectiveCompany);
+  const seguiAzienda = !!marchioAzienda && temaCorrente.accento === marchioAzienda;
   const logoFattura = logoDiRiserva(current.logo_url, effectiveCompany?.logo_url);
   const updateField = (key: string, value: any) => setForm((p) => ({ ...p, [key]: value }));
   // Gli altri conti dell'azienda: si scrivono qui, si scelgono in fattura.
@@ -326,8 +335,8 @@ export default function ImpostazioniFatturazione() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Il titolo lo mette la pagina (Fatturazione): qui solo il pulsante, a destra, e gli avvisi sullo stato della scheda. */}
+    <div className="space-y-4">
+      {/* Il titolo lo mette la pagina (Fatturazione): qui solo gli avvisi sullo stato della scheda. */}
       {isError && (
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
@@ -351,28 +360,29 @@ export default function ImpostazioniFatturazione() {
           <AlertDescription>{t("La scheda è nata con la prima fattura, con valori provvisori al posto di: {provvisori}. Compila i campi vuoti e salva: finché non lo fai, l'invio allo SDI non si può attivare.", { provvisori: provvisori.join(", ") })}</AlertDescription>
         </Alert>
       )}
-      <div className="flex justify-end">
-        <Button onClick={handleSave} disabled={saving || isError || (!isDirty && !senzaScheda)} className="gap-1.5">
+      {senzaScheda && !isDirty && (
+        <Button onClick={handleSave} disabled={saving || isError} size="sm" className="gap-1.5">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          {senzaScheda ? t("Crea la scheda e salva") : t("Salva modifiche")}
+          {t("Crea la scheda e salva")}
         </Button>
-      </div>
+      )}
 
       {/* Modifiche non salvate: si vedono da qualunque scheda, con il pulsante accanto.
           Fabio (Renova) aveva scritto l'IBAN in Pagamenti e non l'aveva salvato perché il
-          pulsante «Salva modifiche» sta in alto e non lo si nota. */}
+          pulsante «Salva modifiche» stava in alto e non lo si notava. Dal 22/12/2026 è l'unico:
+          quello fisso in alto era quasi sempre spento e occupava una riga vuota. */}
       {isDirty && (
         <div className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 shadow-sm dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200" role="status">
           <span className="flex items-center gap-2 font-medium"><AlertTriangle className="h-4 w-4 shrink-0" /> {t("Hai modifiche non salvate.")}</span>
-          <Button size="sm" onClick={handleSave} disabled={saving} className="gap-1.5">
+          <Button size="sm" onClick={handleSave} disabled={saving || isError} className="gap-1.5">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            {t("Salva ora")}
+            {senzaScheda ? t("Crea la scheda e salva") : t("Salva modifiche")}
           </Button>
         </div>
       )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="flex flex-wrap h-auto gap-1 p-1 w-full justify-start bg-muted/50">
+        <TabsList className="flex flex-wrap h-auto w-full justify-start">
           <TabsTrigger value="azienda" className="gap-1.5 text-xs"><Building2 className="h-3.5 w-3.5" />{t("Azienda")}</TabsTrigger>
           <TabsTrigger value="fiscale" className="gap-1.5 text-xs"><Receipt className="h-3.5 w-3.5" />{t("Dati fiscali")}</TabsTrigger>
           <TabsTrigger value="elettronica" className="gap-1.5 text-xs"><Globe className="h-3.5 w-3.5" />{t("Fattura elettronica")}</TabsTrigger>
@@ -652,10 +662,19 @@ export default function ImpostazioniFatturazione() {
                   <div className="space-y-2">
                     <Label htmlFor="colore-fattura">{t("Colore di titoli e righe")}</Label>
                     <div className="flex flex-wrap items-center gap-3">
-                      <input id="colore-fattura" type="color" value={current.colore_primario ?? "#0ea5e9"} onChange={(e) => updateField("colore_primario", e.target.value)} className="h-10 w-10 rounded border cursor-pointer" />
+                      <input id="colore-fattura" type="color" value={temaCorrente.accento.toLowerCase()} onChange={(e) => updateField("colore_primario", e.target.value)} className="h-10 w-10 rounded border cursor-pointer" />
                       <div className="flex flex-wrap gap-2">
-                        {COLORI_PDF.map(([c, nome]) => {
-                          const selezionato = (current.colore_primario ?? "#0ea5e9").toLowerCase() === c;
+                        {marchioAzienda && (
+                          <button type="button" aria-pressed={seguiAzienda} onClick={() => updateField("colore_primario", marchioAzienda.toLowerCase())}
+                            className={`flex h-9 items-center gap-2 rounded-full border-2 pl-1 pr-3 text-xs font-medium transition-colors ${seguiAzienda ? "ring-2 ring-ring ring-offset-2" : "hover:border-foreground/30"}`}>
+                            <span aria-hidden className="h-6 w-6 rounded-full border"
+                              style={{ background: `linear-gradient(135deg, ${marchioAzienda} 50%, ${normalizzaHex(effectiveCompany?.brand_secondary_color) ?? marchioAzienda} 50%)` }} />
+                            {t("Colori dell’azienda")}
+                          </button>
+                        )}
+                        {/* Con due colori aziendali l'azzurro di serie vuol dire «segui l'azienda»: non è un'altra scelta. */}
+                        {COLORI_PDF.filter(([c]) => !(c === "#0ea5e9" && temaFattura(c, effectiveCompany).accento !== COLORE_FATTURA_DI_SERIE)).map(([c, nome]) => {
+                          const selezionato = !seguiAzienda && temaCorrente.accento.toLowerCase() === c;
                           return <button key={c} type="button" title={t(nome)} aria-label={t(nome)} aria-pressed={selezionato} className={`h-9 w-9 rounded-full border-2 transition-colors ${selezionato ? "ring-2 ring-ring ring-offset-2" : "border-transparent hover:border-foreground/30"}`}
                             style={{ backgroundColor: c }}
                             onClick={() => updateField("colore_primario", c)} />;
@@ -691,7 +710,7 @@ export default function ImpostazioniFatturazione() {
                 </div>
               </CardHeader>
               <FatturaTemplatePreview tipo={tipoAnteprima} azienda={current as AnagraficaAzienda}
-                logoAziendale={effectiveCompany?.logo_url} numero={numeriAnteprima[tipoAnteprima]} />
+                logoAziendale={effectiveCompany?.logo_url} marchio={effectiveCompany} numero={numeriAnteprima[tipoAnteprima]} />
             </Card>}
           />
         </TabsContent>

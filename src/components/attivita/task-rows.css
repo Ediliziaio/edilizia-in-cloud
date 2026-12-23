@@ -1,0 +1,20 @@
+/* Le colonne si tolgono in base allo spazio dell'elenco, non dello schermo: accanto c'è l'agenda.
+   Quello che perde la colonna passa sotto il titolo. */
+.task-rows { container-type: inline-size; }
+.task-rows :is(.task-under-order, .task-under-person, .task-under-status) { display: none; }
+@container (max-width: 859px) {
+  .task-rows .task-col-order { display: none; }
+  .task-rows .task-under-order { display: inline; }
+}
+@container (max-width: 699px) {
+  .task-rows .task-col-person { display: none; }
+  .task-rows .task-under-person { display: inline; }
+}
+@container (max-width: 599px) {
+  .task-rows .task-col-priority { width: 0.5rem; }
+  .task-rows .task-col-priority > span:last-child:not([aria-hidden]), .task-rows .task-col-priority > * > span:last-child:not([aria-hidden]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container (max-width: 479px) {
+  .task-rows .task-col-status { display: none; }
+  .task-rows .task-under-status { display: inline; }
+}

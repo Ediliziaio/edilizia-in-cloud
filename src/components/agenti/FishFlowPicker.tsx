@@ -28,8 +28,8 @@ export function FishFlowPicker({ value, onChange, disabled, quickStart = false }
         <label key={id} className="relative min-w-0" title={t(flow.description)}>
           <input type="radio" name={name} checked={id === value} value={id} onChange={() => onChange(id)}
             aria-labelledby={`${optionId}-label`} aria-describedby={`${optionId}-description`} className="peer sr-only" />
-          <span className="flex h-full min-h-11 cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 py-2 transition-colors hover:border-sky-400 peer-checked:border-sky-600 peer-checked:bg-sky-50 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-600 peer-disabled:cursor-not-allowed peer-disabled:opacity-60 dark:peer-checked:bg-sky-950/45">
-            <span className={`grid size-3.5 shrink-0 place-items-center rounded-full border ${id === value ? "border-sky-700 bg-sky-700 text-white" : "border-muted-foreground/45"}`} aria-hidden="true">
+          <span className="flex h-full min-h-11 cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 py-2 transition-colors hover:border-orange-400 peer-checked:border-orange-700 peer-checked:bg-orange-50 peer-focus-visible:ring-2 peer-focus-visible:ring-orange-700 peer-disabled:cursor-not-allowed peer-disabled:opacity-60 dark:peer-checked:bg-orange-950/45">
+            <span className={`grid size-3.5 shrink-0 place-items-center rounded-full border ${id === value ? "border-orange-700 bg-orange-700 text-white" : "border-muted-foreground/45"}`} aria-hidden="true">
               {id === value && <Check className="size-3" />}
             </span>
             <span className="grid min-w-0 gap-0.5">
@@ -47,7 +47,7 @@ export function FishFlowPicker({ value, onChange, disabled, quickStart = false }
     return (
       <section key={label} aria-label={t(label)}>
         <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold">
-          <Icon aria-hidden="true" className="size-3.5 text-sky-700 dark:text-sky-300" /> {t(label)}
+          <Icon aria-hidden="true" className="size-3.5 text-[color:var(--blu)] dark:text-slate-200" /> {t(label)}
         </h3>
         <div className="grid gap-1.5 min-[360px]:grid-cols-2">{renderOptions(options)}</div>
       </section>

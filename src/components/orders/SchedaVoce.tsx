@@ -4,6 +4,7 @@ import { CostoDaListino } from "./CostoDaListino";
 // Tutto di una voce in una finestra grande: si apre dalla riga e si scorre alla voce dopo senza chiuderla.
 import { numeroEditor, arrotondaDecimale } from "@/lib/computo/editorNativo";
 import { fineDaDurata, durataDaDate } from "@/lib/orders/durataGantt";
+import { oltreContratto, VendutoNonConfermato } from "@/lib/orders/limiteVenduto";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { useState, useRef, useImperativeHandle, type Ref, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -189,7 +190,7 @@ export function DatiLavorazione({ riga: r, vedeVenduto, vedeCosti, onSalva, onCh
   const [c, setC] = useState(iniziale);
   const [fisso, setFisso] = useState(base === null);
   const [inviato, setInviato] = useState(false);
-  const [errore, setErrore] = useState(false);
+  const [errore, setErrore] = useState<"annullata" | "guasto" | null>(null);
   const q = positivo(c.q);
   // Conserva il rapporto originale anche se il valore visualizzato è arrotondato.
   const prezzo = c.p === iniziale.p ? base : positivo(c.p);
@@ -219,12 +220,12 @@ export function DatiLavorazione({ riga: r, vedeVenduto, vedeCosti, onSalva, onCh
   async function salva() {
     if (!valido || inviato || q == null) return;
     setInviato(true);
-    setErrore(false);
+    setErrore(null);
     try {
       await onSalva(r, valori!);
       onChiudi?.();
-    } catch {
-      setErrore(true);
+    } catch (e) {
+      setErrore(e instanceof VendutoNonConfermato ? "annullata" : "guasto");
     } finally {
       setInviato(false);
     }
@@ -281,7 +282,8 @@ export function DatiLavorazione({ riga: r, vedeVenduto, vedeCosti, onSalva, onCh
       {q != null && l != null && m != null && l + m > 0 && <p className="col-span-2 text-xs">{tr("Lavoro e materiali: {importo}", { importo: formatCurrency(q * (l + m)) })}</p>}
     </div>}
     {!valido && cambiato && <p role="alert" className="text-xs text-rose-700">{sottoMinimo ? tr("La quantità è inferiore a quella già eseguita.") : tr("Completa i valori con numeri non negativi.")}</p>}
-    {errore && <p role="alert">{tr("Salvataggio non riuscito. Riprova.")}</p>}
+    {errore === "annullata" && <p role="status">{tr("Modifica annullata")}</p>}
+    {errore === "guasto" && <p role="alert">{tr("Salvataggio non riuscito. Riprova.")}</p>}
     {!bozza && <div className="flex flex-wrap items-center justify-end gap-2">
       {cambiato && <span className="mr-auto text-xs text-muted-foreground">{tr("Modifiche da salvare")}</span>}
       {onChiudi && <Button type="button" variant="outline" size="sm" disabled={inviato} onClick={onChiudi}>{tr("Annulla")}</Button>}
@@ -393,7 +395,7 @@ function Contenuto({ onScheda, lavorativo, incorporata, riga: r, orderId, aliquo
     if(!Object.keys(dati).length){setAvviso(t("Nessuna modifica da salvare."));return;}
     setBusy(true);setAvviso("");
     try{await onScheda(r,dati);setModo(null);setAvviso(t("Modifiche salvate."));}
-    catch(err){setAvviso((err as {code?:string})?.code==="PT409"?t("Un altro operatore ha modificato la scheda. Riaprila prima di riprovare."):userErrorMessage(err));}
+    catch(err){setAvviso((err as {code?:string})?.code==="PT409"?t("Un altro operatore ha modificato la scheda. Riaprila prima di riprovare."):err instanceof VendutoNonConfermato?t("Modifica annullata"):oltreContratto(err)?(err as Error).message:userErrorMessage(err));}
     finally{setBusy(false);}
   }
   const ritardo = !r.fatta && !!r.fine && !!oggi && r.fine < oggi;

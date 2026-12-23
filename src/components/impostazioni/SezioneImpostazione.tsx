@@ -50,7 +50,7 @@ export function SezioneImpostazione({
       data-evidenziata={evidenziata ? "true" : undefined}
       className={cn("scroll-mt-28 rounded-lg border bg-card transition-shadow duration-500", evidenziata && "ring-2 ring-primary/50")}
     >
-      <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-b px-4 py-3">
+      <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-b px-4 py-3 sm:flex-nowrap">
         <div className="min-w-0">
           <h2 id={`${id}-titolo`} className="text-base font-semibold leading-tight">
             {titolo}
@@ -58,7 +58,7 @@ export function SezioneImpostazione({
           {descrizione && <p className="mt-0.5 text-sm text-muted-foreground">{descrizione}</p>}
         </div>
         {(ambito || azione) && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:shrink-0">
             {ambito}
             {azione}
           </div>
@@ -76,6 +76,7 @@ export function RigaImpostazione({
   htmlFor,
   ambito,
   comando,
+  impilata = false,
   children,
 }: {
   titolo: ReactNode;
@@ -84,11 +85,13 @@ export function RigaImpostazione({
   htmlFor?: string;
   ambito?: ReactNode;
   comando?: ReactNode;
+  /** Sul telefono il comando va sotto il testo, a tutta larghezza: per menu e campi larghi. */
+  impilata?: boolean;
   /** Sotto il testo: dettagli, note, un elenco. */
   children?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 px-4 py-3">
+    <div className={cn("flex justify-between px-4 py-3", impilata ? "flex-col gap-2 sm:flex-row sm:items-start sm:gap-4" : "items-start gap-4")}>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Label htmlFor={htmlFor} className="text-sm font-medium leading-snug">

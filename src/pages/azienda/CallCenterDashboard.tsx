@@ -361,10 +361,9 @@ export default function CallCenterDashboard() {
 
   return (
     <div className="space-y-4 p-3 sm:p-6">
-      <DashboardSelectorBar title={t("Dashboard Call Center")} />
-
       <DashboardPageHeader
         title={t("Dashboard Call Center")}
+        leftAccessory={<DashboardSelectorBar title={t("Dashboard Call Center")} soloSelettore />}
         subtitle={t("Chi chiamare adesso, gli appuntamenti fissati e i numeri del tuo lavoro")}
         icon={Headphones}
         toolbar={
@@ -449,7 +448,7 @@ export default function CallCenterDashboard() {
               <div className="grid grid-cols-3 gap-3">
                 <Riquadro etichetta={t("Chiamate")} valore={numero(numeriOggi.data.chiamate)} />
                 <Riquadro etichetta={t("Raggiunti")} valore={numero(numeriOggi.data.contatti_raggiunti)} />
-                <Riquadro etichetta={t("Fissati")} valore={numero(numeriOggi.data.appuntamenti_fissati)} nota={t("appuntamenti")} />
+                <Riquadro etichetta={t("Fissati")} valore={numero(numeriOggi.data.appuntamenti_fissati)} />
               </div>
             )}
           </CardContent>

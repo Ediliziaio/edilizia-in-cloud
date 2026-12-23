@@ -21,8 +21,8 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
-import { loadProviderSettings, sendViaProviderWithFailover } from "../_shared/emailProvider.ts";
 import { notificaInterna } from "../_shared/notificaInterna.ts";
+import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -311,7 +311,6 @@ Deno.serve(async (req) => {
       .in("id", companyIds);
     const companyById = new Map(((companies ?? []) as any[]).map((c) => [c.id, c]));
 
-    const settings = await loadProviderSettings("transactional");
     let sent = 0;
     const details: Array<Record<string, unknown>> = [];
 
@@ -338,11 +337,18 @@ Deno.serve(async (req) => {
       }
 
       const html = buildEmailHtml(company?.name ?? "", lows);
-      const res = await sendViaProviderWithFailover("transactional", settings, {
-        from: settings.fromDefault,
+      // companyId sta nei metadati: è un avviso della piattaforma, non deve
+      // consumare le email comprese nel piano di chi sta finendo i crediti.
+      const res = await sendEmailUnified({
+        companyId: null,
+        stream: "transactional",
         to: [recipient],
         subject: `Crediti in esaurimento — ${lows.map((l) => l.label).join(", ")}`,
         html,
+        templateName: "crediti_in_esaurimento",
+        skipCredits: true,
+        adminClient: supabase,
+        metadata: { company_id: companyId, wallets: lows.map((l) => l.wallet) },
       });
 
       if (res.ok) {

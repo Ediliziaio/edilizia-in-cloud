@@ -397,10 +397,13 @@ export default function MarketingDashboard() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <DashboardSelectorBar title={tr("Dashboard Marketing")} />
+      <div className="sm:hidden">
+        <DashboardSelectorBar title={tr("Dashboard Marketing")} />
+      </div>
 
       <DashboardPageHeader
         title={tr("Dashboard Marketing")}
+        leftAccessory={<DashboardSelectorBar title={tr("Dashboard Marketing")} soloSelettore />}
         subtitle={tr("Regia commerciale, pipeline e conversioni — {todayCap}", { todayCap: String(todayCap ?? "") })}
         icon={LayoutDashboard}
         compactTitle
@@ -452,14 +455,14 @@ export default function MarketingDashboard() {
       {/* P3.4 — skeleton placeholder durante il primo caricamento */}
       {isLoading && !data?.kpi && (
         <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          <div className="flex flex-col gap-3 bg-eic-navy-deep px-4 py-3 text-white xl:flex-row xl:items-center xl:gap-4">
+          <div className="eic-riepilogo flex flex-col gap-3 rounded-none border-0 px-4 py-3 xl:flex-row xl:items-center xl:gap-4">
             <div className="flex items-center gap-3 xl:w-[360px] xl:shrink-0">
-              <Loader2 className="h-4 w-4 animate-spin text-orange-200" />
-              <p className="text-sm text-blue-50/85">{tr("Caricamento KPI commerciali…")}</p>
+              <Loader2 className="h-4 w-4 animate-spin text-orange-600" />
+              <p className="text-sm text-muted-foreground">{tr("Caricamento KPI commerciali…")}</p>
             </div>
             <div className="grid flex-1 grid-cols-2 gap-2 lg:grid-cols-4">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-[58px] animate-pulse rounded-lg border border-white/12 bg-white/9" />
+                <div key={i} className="h-[58px] animate-pulse rounded-lg border bg-slate-50/70 dark:bg-white/5" />
               ))}
             </div>
           </div>
@@ -491,7 +494,7 @@ export default function MarketingDashboard() {
             {/* 25/11/2026: una sola fascia bassa — stato e bottone a sinistra, i quattro
                 numeri in fila (cifre a 16px). Il grafico dei 12 mesi sta sotto, col bottone
                 «Grafici». Telefono: titolo, bottone e quattro numeri 2×2, come prima. */}
-            <div className="bg-eic-navy-deep px-4 py-3 text-white max-sm:p-4">
+            <div className="eic-riepilogo rounded-none border-0 px-4 py-3 max-sm:p-4">
               <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:gap-4">
                 <div className="flex min-w-0 items-start justify-between gap-3 xl:w-[360px] xl:shrink-0">
                   <div className="flex min-w-0 gap-2.5">
@@ -499,14 +502,15 @@ export default function MarketingDashboard() {
                       {executiveState.tone === "green" ? <ShieldCheck className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
                     </div>
                     <div className="min-w-0">
-                      <h2 className="text-[15px] font-semibold leading-5 text-white max-sm:text-base">{executiveState.title}</h2>
-                      <p className="mt-0.5 line-clamp-2 text-xs leading-4 text-blue-50/80 max-sm:hidden" title={executiveState.detail}>{executiveState.detail}</p>
+                      <h2 className="text-[15px] font-semibold leading-5 text-foreground max-sm:text-base">{executiveState.title}</h2>
+                      <p className="mt-0.5 line-clamp-2 text-xs leading-4 text-muted-foreground max-sm:hidden" title={executiveState.detail}>{executiveState.detail}</p>
                     </div>
                   </div>
                   <Button
                     asChild
                     size="sm"
-                    className="h-8 w-fit shrink-0 bg-card px-2.5 text-xs text-orange-600 shadow-sm hover:bg-orange-50"
+                    variant="outline"
+                    className="h-8 w-fit shrink-0 px-2.5 text-xs"
                   >
                     <Link to={executiveState.route}>
                       {executiveState.cta}
@@ -519,24 +523,24 @@ export default function MarketingDashboard() {
                   {executiveKpis.map((item, i) => {
                     const Icon = item.icon;
                     return (
-                      <Comparsa key={item.label} indice={i} className="min-w-0 rounded-lg border border-white/12 bg-white/9 px-3 py-1.5 transition-colors hover:bg-white/[0.13] max-sm:py-2">
+                      <Comparsa key={item.label} indice={i} className="min-w-0 rounded-lg border bg-slate-50/70 px-3 py-1.5 transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-white/10 max-sm:py-2">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <Icon
                             className={cn(
                               "h-3.5 w-3.5 shrink-0 max-sm:hidden",
-                              item.tone === "green" && "text-emerald-200",
-                              item.tone === "red" && "text-red-200",
-                              item.tone === "orange" && "text-orange-200",
-                              item.tone === "blue" && "text-blue-200",
+                              item.tone === "green" && "text-emerald-600",
+                              item.tone === "red" && "text-red-600",
+                              item.tone === "orange" && "text-orange-600",
+                              item.tone === "blue" && "text-muted-foreground",
                             )}
                           />
-                          <span className="block truncate text-[11px] font-semibold uppercase tracking-wide text-blue-100 max-sm:font-medium max-sm:normal-case max-sm:tracking-normal">{item.label}</span>
+                          <span className="block truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground max-sm:font-medium max-sm:normal-case max-sm:tracking-normal">{item.label}</span>
                         </span>
                         <span className="flex min-w-0 items-center gap-1.5">
-                          <span className="block shrink-0 truncate text-base font-bold tabular-nums text-white">{item.value}</span>
-                          <PillolaVariazione pct={item.variazione} suScuro titolo={tr("Rispetto al periodo precedente")} className="shrink-0" />
+                          <span className="block shrink-0 truncate text-base font-bold tabular-nums text-[color:var(--blu)]">{item.value}</span>
+                          <PillolaVariazione pct={item.variazione} titolo={tr("Rispetto al periodo precedente")} className="shrink-0" />
                         </span>
-                        <span className="block truncate text-[11px] leading-4 text-blue-50/70 max-sm:hidden" title={item.hint}>{item.hint}</span>
+                        <span className="block truncate text-[11px] leading-4 text-muted-foreground max-sm:hidden" title={item.hint}>{item.hint}</span>
                       </Comparsa>
                     );
                   })}

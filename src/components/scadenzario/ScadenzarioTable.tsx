@@ -14,7 +14,7 @@ import { DEF_SCADENZE, TESTA_A_DESTRA } from "@/lib/scadenzario/colonneScadenzar
 import { percheScadenzaNonModificabile } from "@/lib/finance/modificaScadenza";
 import { controparteScadenza, type Scadenza } from "@/hooks/useScadenzario";
 import { CLASSE_TONO, giorniDaOggi } from "@/lib/finance/collegamentiFinanza";
-import { siAnnullaIncasso } from "@/lib/finance/annulloIncassoScadenza";
+import { siAnnullaIncasso, siTogliePagamento } from "@/lib/finance/annulloIncassoScadenza";
 import { formatCurrency } from "@/lib/formatters";
 import { etichettaMetodo, gruppoMetodo } from "@/lib/finance/metodoScadenza";
 import { eCoperta, statoConEffetti, testoBadgeEffetti, titoloBadgeEffetti, type Effetto } from "@/lib/finance/effettiScadenzario";
@@ -89,6 +89,9 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
   const mostrate = colonne ?? colonneVisibili(DEF_SCADENZE);
   const tTesto = useT();
   const azionePagamento = (s: Scadenza) => pagaSulPosto?.(s) ? tTesto("Paga") : scadenzaDaFonte(s) ? tTesto("Apri fonte") : s.direction === "entrata" ? tTesto("Incassa") : tTesto("Paga");
+  /** Il comando per disfare ciò che è stato segnato da qui: l'incasso di un cliente, o un pagamento (stipendi, F24…). */
+  const annullo = (s: Scadenza) => siAnnullaIncasso(s) ? { testo: tTesto("Annulla incasso"), nome: tTesto("Annulla l'incasso di {descrizione}", { descrizione: String(s.description ?? "") }) }
+    : siTogliePagamento(s) ? { testo: tTesto("Togli il pagamento"), nome: tTesto("Togli il pagamento di {descrizione}", { descrizione: String(s.description ?? "") }) } : null;
   // «Senza data» fa anche da chiave del gruppo: si traduce solo quando si mostra.
   const meseMostrato = (d: Date | null) => d ? monthLabel(d) : tTesto("Senza data");
   // Totali per mese delle righe in pagina (16/11/2026): si legge il mese senza sommare a mente.
@@ -204,14 +207,15 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                     {azionePagamento(s)}
                   </button>
                 )}
-                {onAnnullaIncasso && siAnnullaIncasso(s) && (
+                {onAnnullaIncasso && annullo(s) && (
                   <button
                     type="button"
-                    className="block min-h-11 w-full text-right text-xs font-medium leading-tight text-primary"
-                    aria-label={tTesto("Annulla l'incasso di {descrizione}", { descrizione: String(s.description ?? "") })}
+                    // Sul telefono «Togli il pagamento» sta nel dettaglio che si apre toccando la riga.
+                    className={`block min-h-11 w-full text-right text-xs font-medium leading-tight text-primary ${s.direction === "uscita" ? "max-sm:hidden" : ""}`}
+                    aria-label={annullo(s)!.nome}
                     onClick={(e) => { e.stopPropagation(); onAnnullaIncasso(s); }}
                   >
-                    {tTesto("Annulla incasso")}
+                    {annullo(s)!.testo}
                   </button>
                 )}
               </div>
@@ -257,7 +261,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
             const isDueToday = !isPaid && !isCancelled && daysLeft === 0;
             const isDueSoon = !isPaid && !isCancelled && daysLeft > 0 && daysLeft <= 7;
             const tipoInfo = TIPO_LABELS[s.tipo] || { label: s.tipo, color: "bg-muted text-muted-foreground" };
-            const rowStyle = isCancelled ? "opacity-50" : isPaid ? "opacity-70" : isOverdue ? "bg-destructive/5" : isDueToday ? "bg-amber-50 dark:bg-amber-950/20" : isDueSoon ? "bg-orange-50/50 dark:bg-orange-950/10" : "";
+            const rowStyle = isCancelled ? "opacity-50" : isPaid ? "opacity-70" : isOverdue ? "bg-destructive/5" : isDueToday ? "bg-amber-50 dark:bg-amber-950/20" : isDueSoon ? "bg-allerta-50/50 dark:bg-allerta-950/10" : "";
             const controparte = controparteScadenza(s);
             const documento = s.invoices?.invoice_number ? `Fatt. ${s.invoices.invoice_number}` : s.company_costs?.name ? "Costo" : null;
             const commesse = commesseScadenza(s);
@@ -354,9 +358,9 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                         <CreditCard className="mr-1 h-3.5 w-3.5" />{azionePagamento(s)}
                       </Button>
                     )}
-                    {onAnnullaIncasso && siAnnullaIncasso(s) && (
-                      <Button variant="ghost" size="icon" className="h-7 w-7" title={tTesto("Annulla incasso")}
-                        aria-label={tTesto("Annulla l'incasso di {descrizione}", { descrizione: String(s.description ?? "") })} onClick={() => onAnnullaIncasso(s)}>
+                    {onAnnullaIncasso && annullo(s) && (
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title={annullo(s)!.testo}
+                        aria-label={annullo(s)!.nome} onClick={() => onAnnullaIncasso(s)}>
                         <Undo2 className="h-3.5 w-3.5" />
                       </Button>
                     )}

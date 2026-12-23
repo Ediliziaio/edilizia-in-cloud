@@ -375,7 +375,7 @@ export function ControlloMese({
       {prove && (
         <div className="flex flex-wrap items-center gap-2">
           <button
-            className="rounded-md border px-3 py-2 aria-pressed:bg-[#183c62] aria-pressed:text-white"
+            className="rounded-md border px-3 py-2 aria-pressed:border-orange-200 aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:border-orange-500/40 dark:aria-pressed:bg-orange-500/15 dark:aria-pressed:text-orange-300"
             type="button"
             aria-pressed={!annuale}
             onClick={() => mostraAnno(false)}
@@ -384,7 +384,7 @@ export function ControlloMese({
           </button>
           {cassa && corrente && (
             <button
-              className="rounded-md border px-3 py-2 aria-pressed:bg-[#183c62] aria-pressed:text-white"
+              className="rounded-md border px-3 py-2 aria-pressed:border-orange-200 aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:border-orange-500/40 dark:aria-pressed:bg-orange-500/15 dark:aria-pressed:text-orange-300"
               type="button"
               aria-pressed={annuale}
               onClick={() => mostraAnno(true)}
@@ -399,7 +399,7 @@ export function ControlloMese({
           <div>
             <h2 className="font-semibold">Margine e struttura</h2>
           </div>
-          <div className="grid gap-2 rounded-xl bg-[#19395e] p-4 text-white sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-2 eic-riepilogo p-4 sm:grid-cols-2 lg:grid-cols-4">
             {(
               [
                 ["Ricavi meno costi diretti", m?.margine],
@@ -417,8 +417,8 @@ export function ControlloMese({
               ] as const
             ).map(([k, v]) => (
               <div key={k}>
-                <div className="text-xs text-blue-100">{k}</div>
-                <strong className="text-lg tabular-nums">
+                <div className="text-xs text-muted-foreground">{k}</div>
+                <strong className="text-lg tabular-nums text-[color:var(--blu)]">
                   {typeof v === "string" ? v : euro(v ?? null)}
                 </strong>
               </div>

@@ -15,13 +15,25 @@
 import { htmlDocumentoContabile, type AziendaIntestazione } from "./documentoContabile";
 import type { RighiLipe } from "./lipeXml";
 
+/**
+ * La stima di un periodo non confermato. Il risultato (VP14, positivo se da versare) c'è quando il calcolo
+ * è completo: conta anche i riporti dal periodo prima, i crediti e gli interessi. Se mancano dati restano
+ * solo gli importi delle fatture.
+ */
+export type StimaLiquidazioneIva = Pick<RighiLipe, "vp2" | "vp3" | "vp4" | "vp5"> & { risultato?: number };
+
+/** Quanto resta da versare (positivo) o a credito (negativo) secondo la stima. */
+export function risultatoStima(s: StimaLiquidazioneIva): number {
+  return cent(s.risultato ?? s.vp4 - s.vp5) / 100;
+}
+
 /** Gli importi noti di un periodo: i righi della LIPE confermata o la stima dalle fatture. */
 export interface RigaLiquidazioneIva {
   periodo: string;
   /** I righi completi della liquidazione confermata; assenti se il periodo non è confermato. */
   righi?: RighiLipe;
-  /** La stima dalle fatture, quando il periodo non è confermato. */
-  stima?: Pick<RighiLipe, "vp2" | "vp3" | "vp4" | "vp5">;
+  /** La stima, quando il periodo non è confermato. */
+  stima?: StimaLiquidazioneIva;
   /** «Confermata», «Inviata», «Da confermare», «In corso»… in italiano, come a video. */
   stato: string;
   /** Il quarto trimestre dei trimestrali su opzione: il saldo si fa in dichiarazione. */
@@ -47,23 +59,30 @@ export function risultatoLiquidazioneIva(r: RigaLiquidazioneIva): string {
     if (r.righi.vp14_credito > 0) return `A credito ${euro(r.righi.vp14_credito)}`;
     return "Nessun importo";
   }
-  const v = r.stima;
-  if (!v) return "";
-  const saldo = cent(v.vp4 - v.vp5) / 100;
+  if (!r.stima) return "";
+  const saldo = risultatoStima(r.stima);
   return `${saldo >= 0 ? "Stima: da versare" : "Stima: a credito"} ${euro(Math.abs(saldo))}`;
 }
 
+/**
+ * I totali dei periodi confermati. Operazioni e IVA si sommano; il risultato no, perché passa da un periodo
+ * all'altro: il credito di marzo è già dentro quello di aprile (VP8) e il debito sotto la soglia si versa
+ * col periodo dopo (VP7). Quindi il credito è quello dell'ultimo periodo, e dal versato si toglie il
+ * debito riportato, che altrimenti si conterebbe due volte.
+ */
 export function totaliLiquidazioneIva(righe: readonly RigaLiquidazioneIva[]) {
   const confermati = righe.filter((r) => !!r.righi);
   const somma = (f: (r: RighiLipe) => number) => confermati.reduce((t, r) => t + cent(f(r.righi!)), 0) / 100;
+  const periodici = confermati.filter((r) => !r.saldoAnnuale);
+  const daVersare = periodici.reduce((t, r, i) => t + cent(r.righi!.vp14_debito) - (i > 0 ? cent(r.righi!.vp7) : 0), 0) / 100;
   return {
     confermati: confermati.length,
     vp2: somma((x) => x.vp2),
     vp3: somma((x) => x.vp3),
     vp4: somma((x) => x.vp4),
     vp5: somma((x) => x.vp5),
-    daVersare: somma((x) => x.vp14_debito),
-    aCredito: somma((x) => x.vp14_credito),
+    daVersare,
+    aCredito: cent(periodici[periodici.length - 1]?.righi?.vp14_credito ?? 0) / 100,
   };
 }
 
@@ -88,7 +107,7 @@ export function htmlLiquidazioniIva(d: {
       { etichetta: "IVA esigibile (VP4)", valore: euro(t.vp4) },
       { etichetta: "IVA detratta (VP5)", valore: euro(t.vp5) },
       { etichetta: "Da versare", valore: euro(t.daVersare) },
-      { etichetta: "A credito", valore: euro(t.aCredito) },
+      { etichetta: "Credito a fine periodo", valore: euro(t.aCredito) },
     ],
     colonne: [
       { intestazione: "Periodo", valore: (r) => r.periodo, larghezza: "14%" },
@@ -106,6 +125,7 @@ export function htmlLiquidazioniIva(d: {
       { etichetta: "IVA esigibile dei periodi confermati", valore: euro(t.vp4) },
       { etichetta: "IVA detratta dei periodi confermati", valore: euro(t.vp5) },
       { etichetta: "Totale da versare", valore: euro(t.daVersare), forte: true },
+      ...(t.aCredito > 0 ? [{ etichetta: "Credito dell'ultimo periodo confermato, da riportare", valore: euro(t.aCredito), forte: true }] : []),
     ],
     vuoto: "Nessun periodo da liquidare in questo anno.",
   });

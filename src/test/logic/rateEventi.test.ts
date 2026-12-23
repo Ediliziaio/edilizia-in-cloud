@@ -164,6 +164,8 @@ describe("catalogo eventi", () => {
       "merce_magazzino", "consegna_cantiere",
       "inizio_lavori", "data_posa", "sal_numero", "fine_lavori",
       "fattura_acconto", "fattura_saldo", "stato_commessa",
+      // 20290313140000 ha allargato il CHECK; l'elenco qui era rimasto a dodici.
+      "sal_percentuale", "fase_completata", "collaudo",
     ];
     expect([...EVENTI_RATA.map((e) => e.value)].sort()).toEqual([...ammessiDalDb].sort());
   });

@@ -22,6 +22,7 @@ import {
 } from "@/lib/orders/officeWorkspace";
 import { campoWorkDay } from "@/lib/campo/workDay";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useRitornoFuoco } from "@/components/attivita/useRitornoFuoco";
 
 export function OfficeTemplateApplyDialog({
   open,
@@ -120,6 +121,7 @@ export function OfficeTemplateApplyDialog({
       void preview.refetch();
     },
   });
+  const ritorno = useRitornoFuoco(open);
   return (
     <Dialog
       open={open}
@@ -127,7 +129,7 @@ export function OfficeTemplateApplyDialog({
         if (!apply.isPending) onOpenChange(v);
       }}
     >
-      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+      <DialogContent {...ritorno} className="max-h-[85vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("Applica il modello a questa commessa")}</DialogTitle>
           <DialogDescription>

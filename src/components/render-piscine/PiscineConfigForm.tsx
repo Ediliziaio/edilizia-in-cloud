@@ -513,7 +513,7 @@ export function PiscineConfigForm({ value, onChange, disabled }: Props) {
                 disabled={disabled}
                 aria-pressed={selected}
                 onClick={() => toggleAccessorio(item.value)}
-                className={`flex min-h-[52px] items-center gap-2 rounded-lg border p-1.5 text-left text-xs font-medium leading-tight transition-colors max-md:text-[13px] ${selected ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary/60"}`}
+                className={`flex min-h-[52px] items-center gap-2 rounded-lg border p-1.5 text-left text-xs font-medium leading-tight transition-colors max-md:text-[13px] ${selected ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "hover:border-primary/60"}`}
               >
                 {foto && <MiniaturaPiscina foto={foto} alt={t(item.label)} />}
                 <span className="min-w-0">{t(item.label)}</span>

@@ -1739,7 +1739,7 @@ function StepAnalysis({
                             <Button
                               type="button"
                               size="sm"
-                              variant={transomChoice === "mantieni" ? "default" : "outline"}
+                              variant={transomChoice === "mantieni" ? "scelta" : "outline"}
                               onClick={() => onTransomChange("mantieni")}
                               className="text-xs h-8"
                             >
@@ -1748,7 +1748,7 @@ function StepAnalysis({
                             <Button
                               type="button"
                               size="sm"
-                              variant={transomChoice === "rimuovi" ? "default" : "outline"}
+                              variant={transomChoice === "rimuovi" ? "scelta" : "outline"}
                               onClick={() => onTransomChange("rimuovi")}
                               className="text-xs h-8"
                             >
@@ -1757,7 +1757,7 @@ function StepAnalysis({
                             <Button
                               type="button"
                               size="sm"
-                              variant={transomChoice === "auto" ? "default" : "outline"}
+                              variant={transomChoice === "auto" ? "scelta" : "outline"}
                               onClick={() => onTransomChange("auto")}
                               className="text-xs h-8"
                             >
@@ -2090,7 +2090,7 @@ function StepFiniture({
                   onClick={() => setTab(item)}
                   className={cn(
                     "flex-1 px-3 py-2 text-xs font-bold transition",
-                    tab === item ? "bg-slate-800 text-white" : "bg-slate-50 text-slate-700 hover:bg-slate-100",
+                    tab === item ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-slate-50 text-slate-700 hover:bg-slate-100",
                     index > 0 && "border-l",
                   )}
                 >
@@ -3193,7 +3193,7 @@ function MiniBadge({
     <span
       className={cn(
         "rounded-full px-2.5 py-1 text-[11px] font-semibold",
-        intent === "warning" && "bg-orange-100 text-orange-700",
+        intent === "warning" && "bg-amber-100 text-amber-700",
         intent === "info" && "bg-blue-100 text-blue-700",
         intent === "neutral" && "bg-slate-100 text-slate-700",
       )}

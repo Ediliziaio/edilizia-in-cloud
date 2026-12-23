@@ -4,6 +4,7 @@
 // un'unità non si prenota, senza i dati fiscali dell'azienda una fattura non si emette.
 // I conteggi arrivano da generale_prerequisiti (20290330170000). Un valore che non si sa
 // (lettura fallita) non produce avvisi: meglio tacere che dire una cosa falsa.
+import { eImmobiliare } from "../commesseGenerali.ts";
 import type { ModelloGenerale } from "../commesseGenerali.ts";
 
 export interface PrerequisitiGenerale {
@@ -49,7 +50,7 @@ export function mancanzeOperazione(p: PrerequisitiGenerale | null, modello: Mode
     });
   }
   // L'appalto ha un committente (scheda Dati); sviluppo e compravendita vendono a degli acquirenti.
-  if (modello !== "appalto" && p.clienti === 0) {
+  if (eImmobiliare(modello) && p.clienti === 0) {
     fuori.push({
       id: "clienti",
       cosa: "i clienti",

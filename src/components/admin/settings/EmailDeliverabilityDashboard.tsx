@@ -148,7 +148,7 @@ export function EmailDeliverabilityDashboard() {
         <CardHeader>
           <CardTitle className="text-base">Per stream</CardTitle>
           <CardDescription>
-            Transactional (Resend default) vs Marketing (Elastic Email). Stream diversi
+            Transactional (servizio e accessi) vs Marketing (campagne). Stream diversi
             hanno soglie bounce/spam diverse.
           </CardDescription>
         </CardHeader>
@@ -166,7 +166,7 @@ export function EmailDeliverabilityDashboard() {
           <CardTitle className="text-base">Per provider</CardTitle>
           <CardDescription>
             Distribuzione volume per provider attivo. Utile per evidenziare sbilanciamenti
-            (es. transactional vuoto su Resend → check API key).
+            (da Resend escono solo le email di accesso, tutto il resto da Elastic Email).
           </CardDescription>
         </CardHeader>
         <CardContent>

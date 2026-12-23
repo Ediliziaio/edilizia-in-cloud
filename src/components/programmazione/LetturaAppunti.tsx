@@ -25,7 +25,7 @@ function Orario({fascia, salva, chiudi}: {
     <label>Inizio <input type="time" value={inizio} onChange={e=>da(e.target.value)} className="rounded border p-1.5 text-sm" /></label>
     <label>Fine <input type="time" value={fine} onChange={e=>a(e.target.value)} className="rounded border p-1.5 text-sm" /></label>
     <button type="button" disabled={!valido || (inizio===fascia.inizio && fine===fascia.fine)}
-      className="rounded-md bg-slate-800 px-3 py-2 font-medium text-white disabled:opacity-40"
+      className="rounded-md bg-orange-500 px-3 py-2 font-medium text-white hover:bg-orange-600 disabled:opacity-40"
       onClick={()=>salva(inizio+"–"+fine)}>Aggiorna appunti</button>
     <button type="button" className="p-2" onClick={chiudi}>Annulla</button>
     {!valido && <span role="alert" className="text-red-700">La fine deve essere successiva all’inizio.</span>}
@@ -65,8 +65,8 @@ export function LetturaAppunti({esito, inAttesa, seleziona, aggiorna}:Props) {
               className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 font-medium text-blue-800 hover:bg-blue-50"
               onClick={()=>cambia(modifica===r?null:r)}><Pencil size={12}/>Orario</button>}
           </div>
-          {problemi.map((c,i)=><div key={i} role="status" className="flex items-start gap-2 rounded-lg bg-orange-50 px-2 py-2 text-orange-950">
-            <AlertTriangle size={15} className="shrink-0 text-orange-700"/>
+          {problemi.map((c,i)=><div key={i} role="status" className="flex items-start gap-2 rounded-lg bg-amber-50 px-2 py-2 text-amber-950">
+            <AlertTriangle size={15} className="shrink-0 text-amber-700"/>
             <span><strong>{c.risorse}</strong> · Sovrapposizione con {c.altro} dalle <strong>{c.da}</strong> alle <strong>{c.a}</strong></span>
           </div>)}
           {fascia && aggiorna && modifica===r && !inAttesa && <Orario fascia={fascia} chiudi={()=>cambia(null)}

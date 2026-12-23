@@ -122,22 +122,22 @@
 }
 .generale-operativo-card .commessa-totali {
   max-width: none;
-  background: var(--generale-navy);
-  color: white;
-  border: 0;
+  background: hsl(var(--muted) / 0.4);
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
   border-radius: 10px;
   padding: 18px;
 }
 .generale-operativo-card .commessa-totali dt {
-  color: hsl(214 50% 86%);
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
 }
 .generale-operativo-card .commessa-totali dd {
-  color: white;
+  color: var(--blu, hsl(var(--foreground)));
   font-size: clamp(17px, 1.6vw, 24px);
 }
 .generale-operativo-card .commessa-totali dd.text-xs {
-  color: hsl(214 50% 83%);
+  color: hsl(var(--muted-foreground));
   font-size: 10px;
   margin-top: 5px;
 }
@@ -189,20 +189,21 @@
   font-weight: 500;
 }
 .generale-operativo-dialog .commessa-document-bar {
-  background: var(--generale-navy);
-  color: white;
+  background: hsl(var(--muted) / 0.4);
+  border-bottom: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
   padding-top: 14px;
   padding-bottom: 14px;
 }
 .generale-operativo-dialog .commessa-document-bar h2 {
-  color: white;
+  color: hsl(var(--foreground));
   font-size: 13px;
 }
 .generale-operativo-dialog .commessa-document-bar a {
-  color: hsl(214 50% 86%);
+  color: hsl(var(--muted-foreground));
 }
 .generale-operativo-dialog:has(.commessa-document-bar) > button {
-  color: white;
+  color: hsl(var(--foreground));
   opacity: 0.85;
 }
 .generale-operativo-dialog .commessa-payment-summary {
@@ -214,12 +215,13 @@
   gap: 8px;
   padding: 16px;
   border-radius: 10px;
-  background: var(--generale-navy);
-  color: white;
+  background: hsl(var(--muted) / 0.4);
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
 }
 .generale-operativo-dialog .commessa-document-summary dt {
   font-size: 10px;
-  color: hsl(214 50% 86%);
+  color: hsl(var(--muted-foreground));
 }
 .generale-operativo-dialog .commessa-document-summary dd {
   margin-top: 7px;
@@ -231,7 +233,6 @@
 }
 .generale-operativo-dialog .commessa-payment-summary > div {
   border: 1px solid hsl(var(--border));
-  border-top: 3px solid var(--generale-navy);
   background: hsl(var(--muted) / 0.2);
   padding: 16px 12px;
   border-radius: 10px;
@@ -297,8 +298,9 @@
   justify-content: space-between;
   padding: 12px 16px;
   border-radius: 10px;
-  background: var(--generale-navy);
-  color: white;
+  background: hsl(var(--muted) / 0.4);
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
   font-size: 12px;
 }
 .generale-documento-context :is(a, span) {

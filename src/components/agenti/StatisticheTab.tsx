@@ -1,3 +1,4 @@
+import { ContenutoNumero } from "@/components/ui/riquadro-numero";
 import {AndamentoAI} from "./AndamentoAI";
 import {useCompanyAiSpendStats} from "@/hooks/ai-provider";
 import {giorniAI,importoAI,scaricaDatiAI,tassoAI} from "@/lib/agentMeasures";
@@ -107,12 +108,12 @@ export function StatisticheTab({periodo,cambiaPeriodo,apriCrediti}:{periodo?:num
   const complete=analytics.chiamate.completate;
   const durata=Math.round(analytics.chiamate.durata_media_sec);
   const kpis = [
-    { label: t("Chiamate"), value: analytics.chiamate.totali, icon: Phone, color: "text-blue-600", bg: "bg-blue-50 ring-1 ring-inset ring-blue-100" },
-    { label: t("Completamento"), value: tassoAI(analytics.chiamate.completate,analytics.chiamate.totali), icon: TrendingUp, color: "text-blue-600", bg: "bg-blue-50 ring-1 ring-inset ring-blue-100" },
-    { label: t("Chat"), value: analytics.chat.totali, icon: MessageSquare, color: "text-orange-600", bg: "bg-orange-50 ring-1 ring-inset ring-orange-100" },
-    { label: t("Durata media chiamate"), value: analytics.chiamate.totali ? `${Math.floor(durata/60)} min ${durata%60} s` : "—", icon: Clock, color: "text-orange-600", bg: "bg-orange-50 ring-1 ring-inset ring-orange-100" },
-    { label: t("Costo addebitato"), value: importoAI(analytics.crediti.totale_consumato), icon: CreditCard, color: "text-blue-600", bg: "bg-blue-50 ring-1 ring-inset ring-blue-100" },
-    { label: t("Agenti attivi ora"), value: analytics.agenti.reduce((s, a) => s + a.count, 0), icon: Bot, color: "text-orange-600", bg: "bg-orange-50 ring-1 ring-inset ring-orange-100" },
+    { label: t("Chiamate"), value: analytics.chiamate.totali, icon: Phone, colore: "blu" },
+    { label: t("Completamento"), value: tassoAI(analytics.chiamate.completate,analytics.chiamate.totali), icon: TrendingUp, colore: "blu" },
+    { label: t("Chat"), value: analytics.chat.totali, icon: MessageSquare, colore: "arancio" },
+    { label: t("Durata media chiamate"), value: analytics.chiamate.totali ? `${Math.floor(durata/60)} min ${durata%60} s` : "—", icon: Clock, colore: "arancio" },
+    { label: t("Costo addebitato"), value: importoAI(analytics.crediti.totale_consumato), icon: CreditCard, colore: "blu" },
+    { label: t("Agenti attivi ora"), value: analytics.agenti.reduce((s, a) => s + a.count, 0), icon: Bot, colore: "arancio" },
   ];
 
   const agentiAttivi = analytics.agenti.map((a) => ({
@@ -158,17 +159,9 @@ export function StatisticheTab({periodo,cambiaPeriodo,apriCrediti}:{periodo?:num
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <Card key={kpi.label}>
-              <CardContent className="p-3 flex flex-wrap items-center gap-2">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${kpi.bg}`}>
-                  <Icon className={`h-4 w-4 ${kpi.color}`} />
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-foreground leading-tight">{kpi.value}</p>
-                  <p className="text-[11px] text-muted-foreground">{kpi.label}</p>
-                </div>
-              </CardContent>
-            </Card>
+            <div key={kpi.label} className="eic-numero" data-colore={kpi.colore}>
+              <ContenutoNumero icon={Icon} valore={kpi.value} etichetta={kpi.label} />
+            </div>
           );
         })}
       </div>
@@ -188,8 +181,8 @@ export function StatisticheTab({periodo,cambiaPeriodo,apriCrediti}:{periodo?:num
                   <YAxis allowDecimals={false} tick={{fontSize:11}}/>
                   <Tooltip contentStyle={{backgroundColor:"hsl(var(--card))",borderRadius:8}}/>
                   <Legend/>
-                  <Bar dataKey="telefonate" name={t("Chiamate")} fill="#2563eb" maxBarSize={28} radius={[3,3,0,0]}/>
-                  <Bar dataKey="sessioni" name={t("Chat")} fill="#ea580c" maxBarSize={28} radius={[3,3,0,0]}/>
+                  <Bar dataKey="telefonate" name={t("Chiamate")} fill="var(--blu)" maxBarSize={28} radius={[3,3,0,0]}/>
+                  <Bar dataKey="sessioni" name={t("Chat")} fill="rgb(var(--brand-orange-600, 234 88 12))" maxBarSize={28} radius={[3,3,0,0]}/>
                 </BarChart>
               </ResponsiveContainer>
               <p className="my-3 text-sm">{t("Giorno più attivo")} <b>{picco.giorno}</b> · {picco.telefonate} {t("chiamate")} · {picco.sessioni} {t("chat")}</p>

@@ -118,3 +118,15 @@ it("separa le spese fuori periodo dalla quota senza aggiungere costi", () => {
   expect(screen.queryByText(/Ufficio · attiva/)).toBeNull();
   expect(screen.getAllByText(/10,00/)).toHaveLength(2);
 });
+
+it("con una stima mancante il margine finale resta un massimo, non un dato da verificare", () => {
+  const aperta = previsioneAFinire({
+    ricavi: { budget: 100, maturati: 50, finali: 100 },
+    struttura: { budget: 5, maturata: 3, futura: 2 },
+    voci: [{ key: "manodopera", label: "Manodopera", budget: 130, maturato: 130, coperto: 0, libero: null }],
+  });
+  const { container } = render(<ComposizioneConto tipo="margineDopo" periodo="finale" p={aperta} apri={vi.fn()} />);
+  expect(container.textContent).toMatch(/Costi diretti≥ 130,00/);
+  expect(container.textContent).toMatch(/Margine diretto≤ .?30,00/);
+  expect(container.textContent).toMatch(/Margine dopo struttura≤ .?35,00/);
+});

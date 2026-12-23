@@ -53,6 +53,501 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261223-preventivo-scaduto",
+  "slug": "preventivo-edile-scaduto-verifica-costi-margine",
+  "title": "Preventivo edile scaduto: cosa ricontrollare prima di riattivarlo",
+  "excerpt": "Verifica lo stato della trattativa, aggiorna costi, squadre e incassi e confronta il margine prima di inviare una nuova offerta per un lavoro edile.",
+  "category": "Commerciale",
+  "tags": [
+    "guida generale",
+    "preventivo edile scaduto",
+    "validità preventivo",
+    "margine commessa"
+  ],
+  "publishedAt": "2026-12-23",
+  "readTime": 12,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/preventivo-edile-scaduto-verifica-costi-margine.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo di questa guida generato con intelligenza artificiale. L’impresa e i numeri dell’esempio sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "Prima di riattivare un preventivo edile scaduto, verifica che non esista già un accordo vincolante, poi confronta quantità, condizioni dei fornitori, ore di lavoro, disponibilità delle squadre e piano degli incassi con quelli su cui avevi costruito il prezzo. Se il lavoro è ancora fattibile, puoi decidere di confermare l'importo oppure formulare una nuova offerta, distinguendola chiaramente dalla precedente. Non basta cambiare la data sul PDF: un prezzo rimasto fermo mentre il costo di esecuzione è cambiato può ridurre molto il margine, anche quando il cliente non chiede uno sconto. Questa guida riguarda il titolare di un'impresa che riceve una richiesta di riprendere una trattativa non conclusa, non chi vuole modificare unilateralmente un contratto già accettato."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/preventivo-edile-scaduto-verifica-costi-margine.jpg",
+      "alt": "Calcolatrice, campioni di finitura, metro e documenti di preventivo sul tavolo di un ufficio edile.",
+      "caption": "Illustrazione originale generata con IA. Non raffigura un’impresa reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Immagina che il cliente abbia ricevuto un'offerta per rifare alcuni locali di un appartamento a ottobre e richiami a dicembre chiedendo se il lavoro si può fare a gennaio. Nel sistema il preventivo risulta scaduto. Potrebbe essere una buona notizia: una richiesta che sembrava persa torna concreta. Ma l'etichetta visualizzata nel programma commerciale non stabilisce da sola la situazione giuridica. Serve leggere il documento effettivamente trasmesso e verificare ciò che è accaduto dopo, anche nei canali diversi da quello usato per inviarlo.",
+      "heading": "Prima di parlare del nuovo prezzo, ricostruisci lo stato della trattativa"
+    },
+    {
+      "type": "section",
+      "body": "Controlla quale revisione ha ricevuto il cliente, data di invio, termine indicato per l'accettazione, modalità previste, eventuali successive proroghe o comunicazioni, ordini e acconti. Un messaggio arrivato prima della scadenza potrebbe non essere stato registrato nella scheda della trattativa. Può anche esserci un accordo per iscritto su alcune modifiche. Non cancellare nessuna di queste evidenze e non classificare la richiesta come nuova trattativa finché non hai chiarito i passaggi mancanti."
+    },
+    {
+      "type": "section",
+      "body": "Nella disciplina generale della conclusione del contratto, l'[articolo 1326 del Codice civile](https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.codiceRedazionale=042U0262&art.dataPubblicazioneGazzetta=1942-04-04&art.flagTipoArticolo=2&art.idArticolo=1326&art.idGruppo=165&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.progressivo=0&art.versione=1) considera rilevanti la conoscenza dell'accettazione, il termine e l'eventuale forma richiesta; contempla inoltre l'ipotesi dell'accettazione tardiva che il proponente decide di considerare efficace dandone subito avviso. L'[articolo 1329](https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.codiceRedazionale=042U0262&art.dataPubblicazioneGazzetta=1942-04-04&art.flagTipoArticolo=2&art.idArticolo=1329&art.idGruppo=165&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.progressivo=0&art.versione=1) disciplina invece la proposta che si è promesso di mantenere ferma per un periodo. Esistono anche condizioni particolari in cui l'inizio dell'esecuzione assume rilievo, previste dall'[articolo 1327](https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.codiceRedazionale=042U0262&art.dataPubblicazioneGazzetta=1942-04-04&art.flagTipoArticolo=2&art.idArticolo=1327&art.idGruppo=165&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.progressivo=0&art.versione=1). Prima di aggiornare un prezzo in presenza di dubbi sulla validità o su obblighi già assunti, fai esaminare la documentazione dal professionista competente."
+    },
+    {
+      "type": "section",
+      "body": "Nel caso operativo qui considerato, per ipotesi il preventivo non è stato accettato, non sono state assunte obbligazioni per iniziare i lavori e non c'è una proposta da mantenere ancora ferma. Il cliente chiede soltanto una nuova valutazione. Precisare questa premessa consente di discutere come ricostruire il prezzo senza trasformare la guida in un consiglio per sciogliersi da un impegno esistente."
+    },
+    {
+      "type": "section",
+      "body": "Recupera il computo, le misure e le esclusioni della versione originaria. Non partire dal totale. Due preventivi dello stesso importo possono descrivere forniture molto diverse e due documenti con descrizioni apparentemente uguali possono includere un diverso numero di ripristini. L'impresa dovrebbe individuare ciò che intende confermare, ciò che vuole cambiare e ciò che rimane sconosciuto. Questa distinzione permette al commerciale di sapere se può passare alla verifica dei costi oppure deve coinvolgere prima il tecnico.",
+      "heading": "Controlla se stai quotando ancora lo stesso intervento"
+    },
+    {
+      "type": "section",
+      "body": "Prendi il caso di una ristrutturazione interna. Al primo sopralluogo le superfici erano libere da arredi e il cliente aveva scelto di acquistare in proprio alcune finiture. Adesso è previsto di mantenere mobili ingombranti nei locali e la fornitura delle finiture è richiesta all'impresa. Sono differenze che possono incidere sulle lavorazioni, sulle protezioni, sulle tempistiche e sull'approvvigionamento. Chiedere al cliente di confermare la situazione con qualche informazione aggiornata evita di trattare come aumento del prezzo un ampliamento del perimetro."
+    },
+    {
+      "type": "section",
+      "body": "Ci sono anche modifiche che non cambiano necessariamente le quantità: una consegna disponibile soltanto in una fascia ristretta, un accesso che prima era libero, oppure un deposito temporaneo che ora non si può usare. Prima di stimare il lavoro, valuta con chi conosce il luogo se le informazioni raccolte sono sufficienti o se occorre un nuovo rilievo. Non dare per definitiva una soluzione tecnica sulla base del solo fatto che era già descritta nel vecchio preventivo."
+    },
+    {
+      "type": "section",
+      "body": "Per ogni voce significativa mantieni il riferimento della precedente quantità, la nuova quantità se confermata e il motivo del cambiamento. Per i criteri generali di redazione di un’offerta puoi approfondire la [guida ai preventivi professionali](/blog/preventivi-edilizia-guida/). Qui interessa soprattutto confrontare le due versioni dello stesso intervento. Se il cliente non ha ancora scelto il modello di un materiale, indica come saranno definite le alternative. Qualunque importo provvisorio dovrebbe avere un perimetro riconoscibile. Una voce generica che cambia insieme all'intero documento impedisce al cliente di capire quale parte del costo dipende da una scelta effettivamente diversa."
+    },
+    {
+      "type": "section",
+      "body": "La validità commerciale dell'offerta al cliente è distinta da quella delle offerte ricevute dai fornitori. Una proposta di fornitura può avere un periodo più breve, essere riferita a una determinata disponibilità o dipendere da un quantitativo minimo. Non presumere che sia ancora utilizzabile perché il codice del prodotto è lo stesso oppure perché, consultando il listino interno, trovi ancora quel prezzo. Una riga di costo priva della sua fonte è difficile da riconfermare.",
+      "heading": "Metti una data anche alle condizioni di acquisto"
+    },
+    {
+      "type": "section",
+      "body": "Per le voci più pesanti verifica il listino effettivo, l'eventuale sconto, la disponibilità e le spese accessorie. Chiediti se il trasporto iniziale era compreso oppure se prevedeva un ordine insieme ad altri materiali. Anche gli anticipi o le condizioni di pagamento possono essere diversi. Conserva la data del riferimento economico e, quando appropriato, il documento da cui deriva. Se il prezzo non è ancora stato confermato, trattalo come ipotesi di stima, non come costo garantito."
+    },
+    {
+      "type": "section",
+      "body": "Non serve telefonare indistintamente a tutti i fornitori ogni volta che una trattativa torna attiva. In una piccola impresa è più utile individuare le voci che pesano sul risultato e quelle per cui il costo potrebbe essere incerto. Un materiale di valore molto basso e già disponibile può richiedere un controllo rapido; una fornitura su ordinazione che rappresenta una parte importante del prezzo richiede maggiore attenzione. In entrambi i casi conta la disponibilità effettiva nella finestra di lavoro prevista."
+    },
+    {
+      "type": "section",
+      "body": "Considera anche il tempo fra la nuova offerta e l'ordine. Se una fornitura è confermata solo fino a una certa data ma il cliente potrà decidere molto più tardi, il rischio rimane. Non risolverlo scrivendo una scadenza arbitrariamente breve per accelerare la firma. Definisci condizioni commerciali comprensibili e coerenti con le disponibilità che puoi documentare. Dove serve una condizione particolare, falla valutare secondo la natura dell'accordo e chiariscila prima della trasmissione al cliente."
+    },
+    {
+      "type": "section",
+      "body": "Il preventivo originario potrebbe essere stato preparato per una squadra che aveva già lavorato insieme nella stessa zona, con attrezzature disponibili e una sequenza nota. Al momento della ripresa, quella squadra può essere impegnata altrove. Il nuovo incarico va valutato tenendo conto delle risorse che saranno davvero disponibili, non delle risorse che erano state considerate nella stima iniziale. È possibile che il perimetro sia identico ma la stima delle ore sia cambiata.",
+      "heading": "Ricostruisci il costo di manodopera, trasferte e accessi"
+    },
+    {
+      "type": "section",
+      "body": "Se hai uno storico di lavori confrontabili, usa le ore effettivamente registrate come elemento per riconsiderare la stima, verificando che includano attività analoghe. Preparazione, movimentazione, ripristini, attesa e uscita dal cantiere possono essere organizzati diversamente. Se il precedente computo prevedeva già alcune attività preparatorie, non aggiungerle una seconda volta solo perché sono elencate nella pianificazione della squadra."
+    },
+    {
+      "type": "section",
+      "body": "Distingui il costo per ora produttiva dalle ore che puoi realmente vendere. Se la tua valutazione usa un costo orario che include già alcune componenti, non conteggiarle nuovamente nei costi di struttura. Per le lavorazioni affidate all'esterno, verifica il nuovo preventivo del subappaltatore e cosa comprende. Per l'attrezzatura a noleggio, ricalcola il periodo rispetto alle date attuali e controlla che le ipotesi di ritiro e consegna restino plausibili."
+    },
+    {
+      "type": "section",
+      "body": "Una squadra potrebbe eseguire il lavoro in quattro giornate ma non avere quattro giornate consecutive nella finestra che il cliente desidera. Non considerare equivalente una sequenza dispersa fra diversi cantieri senza valutare l'effetto sulle mobilitazioni e sul completamento. Le date richieste diventano una parte concreta della nuova proposta. Se l'impresa può sostenere soltanto una partenza successiva, la comunicazione commerciale dovrebbe rappresentarlo senza promettere la precedente disponibilità."
+    },
+    {
+      "type": "section",
+      "body": "Usiamo un caso fittizio di ristrutturazione interna, con stesso perimetro nelle due revisioni e valori al netto dell'IVA. Il preventivo iniziale è di ventiquattromila euro. I materiali stimati costavano ottomiladuecento euro, le ore di lavoro interne seimilacinquecento, le prestazioni esterne duemilacento e i noleggi e la logistica millecento. Il totale dei costi diretti era €17.900. Il margine diretto atteso era quindi €6.100, pari al 25,42% dei ricavi. Non è un utile netto: mancano ancora i costi generali attribuibili e le eventuali componenti che l'impresa considera nel risultato finale.",
+      "heading": "Un esempio: quanto cambia il margine sul vecchio prezzo?"
+    },
+    {
+      "type": "section",
+      "body": "Quando il cliente richiama, le nuove offerte indicano €8.900 di materiali, la nuova stima di manodopera è €6.950, le prestazioni esterne restano €2.100 e noleggi e logistica salgono a €1.350. Il costo diretto previsto diventa €19.300. Mantenere il prezzo di €24.000 significa prevedere un margine diretto di €4.700, pari al 19,58% dei ricavi. La differenza di €1.400 nei costi si trasferisce interamente sul margine diretto previsto se il prezzo non cambia."
+    },
+    {
+      "type": "section",
+      "body": "Supponiamo che l'impresa imputi allo specifico intervento €2.000 di costi di struttura, con lo stesso criterio e senza duplicare componenti del costo orario. Nel primo scenario restano €4.100 dopo i costi considerati; nel secondo €2.700. Il risultato atteso è cambiato molto più di quanto possa sembrare guardando il solo incremento di alcuni materiali. Questi importi non sono dati di mercato né un bilancio: servono a mostrare il rapporto fra condizioni economiche aggiornate e risultato atteso del lavoro."
+    },
+    {
+      "type": "section",
+      "body": "Se il titolare vuole conservare il margine diretto iniziale in valore assoluto, il nuovo prezzo ipotetico sarebbe €25.400, dato dal costo aggiornato di €19.300 più €6.100. Il margine percentuale sul nuovo ricavo diventerebbe circa il 24,02%, non il 25,42% originario. Per mantenere esattamente la stessa percentuale occorrerebbe dividere il costo aggiornato per il complemento a uno del margine iniziale, utilizzando il rapporto non arrotondato. Il prezzo teorico sarebbe €25.877,09 circa. Nessuno dei due risultati è automaticamente il prezzo giusto da proporre."
+    },
+    {
+      "type": "section",
+      "body": "Questo confronto serve perché il titolare possa decidere intenzionalmente. Può mantenere il vecchio prezzo per ragioni commerciali, accettando un risultato atteso inferiore, può modificare il prezzo della nuova offerta oppure può rinunciare al lavoro se non riesce a conciliare risultato e risorse. Se sceglie una soluzione tecnica diversa, deve essere validata e descritta nel nuovo perimetro; non va presentata come identica pur di ottenere lo stesso margine. Una decisione commerciale deve essere riconoscibile come tale e non come una conseguenza involontaria di dati vecchi."
+    },
+    {
+      "type": "section",
+      "body": "Due incarichi con identico margine diretto previsto possono richiedere quantità diverse di denaro anticipato dall'impresa. Nel caso ipotetico, se il cliente versa un acconto del trenta per cento sul vecchio prezzo di €24.000, l'incasso iniziale imponibile considerato nel modello è €7.200. Se il fornitore richiede ora il pagamento integrale dei materiali, €8.900, prima del primo stato di avanzamento, resta una differenza di €1.700, senza contare altre uscite. Nel confronto dei flussi reali bisognerà includere gli importi effettivamente pagati e incassati, i tempi e gli aspetti fiscali pertinenti.",
+      "heading": "Verifica il piano dei pagamenti insieme alla data di inizio"
+    },
+    {
+      "type": "section",
+      "body": "La domanda non è soltanto se l'impresa può finanziare quella differenza, ma quando deve farlo. Un fornitore può chiedere un pagamento all'ordine prima che il cliente versi l'acconto; una seconda consegna può precedere l'incasso successivo. Verifica le date su una sequenza temporale, distinguendo gli impegni di pagamento dalle somme già presenti sul conto. Il margine calcolato sul prezzo intero non è denaro già disponibile per coprire questi anticipi."
+    },
+    {
+      "type": "section",
+      "body": "Se la nuova finestra di avvio coincide con altre commesse che richiedono acquisti rilevanti, il titolare deve vedere l'effetto complessivo. Spostare la partenza di un lavoro può cambiare sia la pianificazione della squadra sia il momento degli ordini. La stima economica deve consentire di riconoscere questi rapporti. Non promettere condizioni di pagamento che il cliente non ha concordato, né dare per disponibile un finanziamento che non è stato verificato."
+    },
+    {
+      "type": "section",
+      "body": "Una volta verificati i dati, il preventivo aggiornato dovrebbe identificare la richiesta a cui risponde, la data, la nuova revisione e le condizioni applicabili. Mantieni disponibile il documento precedente senza sovrascriverlo: in futuro servirà sapere cosa era stato proposto e a quali condizioni. Collega ogni variazione rilevante al passaggio che l'ha motivata. Il tecnico può così verificare il perimetro, chi segue gli acquisti può ritrovare le condizioni di fornitura e l'amministrazione può ricostruire il piano previsto.",
+      "heading": "Prepara due versioni leggibili e conserva la precedente"
+    },
+    {
+      "type": "section",
+      "body": "Nel messaggio di accompagnamento non serve inserire tutto il foglio interno dei costi. Serve spiegare quali elementi dell'intervento sono rimasti uguali, quali sono cambiati e quale versione è sottoposta alla valutazione del cliente. Se oggi manca ancora una scelta, indicane le conseguenze senza lasciare che il cliente interpreti come inclusa una prestazione non definita. Evita di attribuire tutto a un generico aumento del mercato: puoi spiegare con precisione quali condizioni non sono più le stesse, senza divulgare prezzi riservati o inventare motivazioni."
+    },
+    {
+      "type": "section",
+      "body": "Prima di inviare la nuova proposta, controlla il documento effettivamente prodotto e ogni allegato. Se il riepilogo è aggiornato ma il computo riporta quantità vecchie, o se il piano dei pagamenti appartiene alla versione precedente, l'incoerenza ricompare. Anche il collegamento trasmesso al cliente dovrebbe portare al documento corretto. Nei casi dubbi sullo stato della proposta precedente, sospendi la nuova trasmissione finché non sono state chiarite le conseguenze."
+    },
+    {
+      "type": "section",
+      "body": "Un gestionale per imprese edili è utile se permette di mantenere collegati le offerte, i loro riferimenti economici e le informazioni operative. Per valutare questo processo puoi consultare la [sezione dedicata ai preventivi edilizi](/funzionalita/preventivi-edilizia/) e confrontarla con le esigenze della tua impresa. Una prova ragionata dovrebbe partire da due versioni fittizie dello stesso intervento: prima quella scaduta, poi quella aggiornata. Controlla se riesci a riconoscere le differenze nei costi, a ritrovare il documento effettivamente inviato e a passare alla commessa partendo dalla versione pertinente, senza dover interpretare le informazioni a memoria.",
+      "heading": "Dal nuovo preventivo al lavoro realmente sostenibile"
+    },
+    {
+      "type": "section",
+      "body": "Il controllo finale, prima di riattivare la trattativa, consiste nel rispondere a quattro domande: il motivo per cui l'offerta precedente non è stata conclusa è noto? Il perimetro attuale è definito con fonti aggiornate? L'impresa ha verificato il margine, la disponibilità e il fabbisogno di liquidità? Il cliente riceverà un documento riconoscibile, con condizioni coerenti? Se manca una risposta, assegna la verifica alla persona competente invece di riaprire automaticamente il vecchio preventivo. Il vantaggio commerciale di una richiesta ritrovata non dipende dalla velocità con cui cambi la scadenza, ma dalla possibilità di firmare un nuovo lavoro che l'impresa possa effettivamente sostenere."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Come posso riattivare un preventivo edile scaduto?",
+      "a": "Controlla prima lo stato effettivo della trattativa e gli eventuali impegni già assunti. Se si tratta davvero di una nuova offerta, verifica perimetro, costi, disponibilità e flussi finanziari, conserva la versione precedente e identifica quella aggiornata."
+    },
+    {
+      "q": "Devo sempre aumentare il prezzo del preventivo scaduto?",
+      "a": "No. Nel caso di una trattativa non conclusa, il prezzo si decide dopo aver verificato costi, margini e vincoli. La conferma del prezzo precedente può essere una scelta commerciale consapevole, non una conseguenza automatica del riutilizzo del documento."
+    },
+    {
+      "q": "È sufficiente cambiare la scadenza sul documento?",
+      "a": "No: verifica condizioni dei fornitori, ore, logistica, tempi e piano degli incassi. Se ci sono dubbi sulla validità o su accordi già accettati, chiariscili con il professionista competente prima di inviare una nuova proposta."
+    }
+  ]
+},
+{
+  "id": "eic-20261222-ordine-fornitore-riduzione-conferma",
+  "slug": "modificare-ordine-fornitore-quantita-conferma",
+  "title": "Ordine al fornitore: cosa controllare prima di ridurre le quantità",
+  "excerpt": "Il cantiere richiede 42 pezzi, ma ne risultano ancora 60 ordinati? Distingui la variante, la modifica inviata e le quantità confermate dal fornitore.",
+  "category": "Gestione Cantieri",
+  "tags": [
+    "guida generale",
+    "ordine fornitore edilizia",
+    "modifica ordine fornitore",
+    "conferma quantità"
+  ],
+  "publishedAt": "2026-12-22",
+  "readTime": 12,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/modificare-ordine-fornitore-quantita-conferma.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo di questa guida generato con intelligenza artificiale. Le quantità, i prezzi e le risposte del fornitore nell’esempio sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "Quando una variante riduce il fabbisogno dopo l’invio di un ordine al fornitore, il primo numero da aggiornare è la quantità necessaria al cantiere. Non è automaticamente la quantità che il fornitore consegnerà. Prima di ordinare il materiale sostitutivo, separa ciò che il cliente ha approvato da ciò che il venditore ha confermato, individua le righe dell’ordine già impegnate, chiedi una modifica riferita al documento originario e conserva entrambe le situazioni fino alla risposta. Questo evita di programmare una consegna immaginaria o di perdere traccia di una fornitura ancora aperta."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/modificare-ordine-fornitore-quantita-conferma.jpg",
+      "alt": "Documenti di acquisto, metro e campioni di finitura su un tavolo di lavoro.",
+      "caption": "Illustrazione originale generata con IA. Non raffigura un ordine reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "In una ristrutturazione può capitare che il cliente rinunci a una finitura in due locali quando l’ufficio acquisti ha già ordinato il rivestimento per l’intero intervento. Il preventivo aggiornato descrive meno materiale e il tecnico prepara il nuovo computo. Queste operazioni possono essere del tutto corrette, ma non dicono se il fornitore abbia ricevuto o possa accettare la richiesta di riduzione. Il dato commerciale della commessa e il dato dell’acquisto seguono due percorsi distinti. Confonderli è particolarmente facile se entrambi vengono letti dallo stesso gestionale.",
+      "heading": "Un preventivo firmato non risponde al fornitore"
+    },
+    {
+      "type": "section",
+      "body": "La differenza diventa importante non appena un materiale è in preparazione. A parità di quantità richiesta, un articolo ordinario disponibile a magazzino e una fornitura configurata appositamente possono avere condizioni di modifica molto diverse. Dal nome del materiale non si ricava la possibilità di annullare una riga. Servono i riferimenti dell’offerta del venditore, il documento inviato, le condizioni applicabili e una comunicazione che permetta di ricostruire il riscontro. Questa è una guida organizzativa: non stabilisce diritti di recesso, penali o effetti contrattuali per il singolo caso."
+    },
+    {
+      "type": "section",
+      "body": "Il controllo si distingue da quello previsto dal [registro varianti di cantiere](/blog/registro-varianti-cantiere-versioni-costi/), che ricostruisce richiesta, valutazione ed esito della modifica relativa al lavoro. Qui il passaggio da esaminare è quello successivo: il materiale non serve più nella stessa quantità, ma l’ordine originario potrebbe ancora produrre una consegna. L’ufficio acquisti deve evitare che una pratica internamente conclusa faccia scomparire un impegno esterno ancora da chiarire."
+    },
+    {
+      "type": "section",
+      "body": "Cerca il riferimento dell’ordine effettivamente trasmesso, non quello del file più recente creato sul computer. Annota l’identificativo, la versione, il destinatario, le righe interessate, il riferimento commerciale usato dal venditore e la data della trasmissione. Se la proposta era soltanto una bozza non comunicata, il problema si esaurisce nella revisione interna, una volta verificate eventuali altre comunicazioni. Se è stata trasmessa, verifica quali risposte hai ricevuto e non trattare il semplice aggiornamento del file come una sostituzione compiuta.",
+      "heading": "Individua il punto in cui si trova l’ordine"
+    },
+    {
+      "type": "section",
+      "body": "Distingui una ricevuta di consegna del messaggio da una conferma commerciale. Un sistema può registrare l’avvenuta trasmissione senza sapere se una persona abbia esaminato la richiesta; una risposta automatica può attestare la ricezione senza descrivere quantità e date. Anche una conversazione telefonica che segnala la possibilità di una riduzione non contiene necessariamente il riscontro definitivo che l’ufficio si aspetta. Conserva le informazioni disponibili e chiedi di precisare la riga, la quantità e le condizioni interessate."
+    },
+    {
+      "type": "section",
+      "body": "I sistemi di acquisto strutturati rendono esplicita questa distinzione. La documentazione [Peppol BIS Advanced Ordering](https://docs.peppol.eu/poacc/upgrade-3/profiles/65-advanced-ordering/) illustra, fra gli altri, uno scenario in cui il compratore propone di cambiare le righe di un ordine confermato e il venditore risponde accettando o rifiutando il cambiamento. Lo standard utilizza messaggi differenti per ordine iniziale, modifica e risposta. L’esempio è utile come principio di organizzazione, non come regola giuridica generale o obbligo di adottare Peppol per gli acquisti di cantiere."
+    },
+    {
+      "type": "section",
+      "body": "La modifica dovrebbe identificare esattamente il documento a cui si riferisce e la sua portata. Immagina di aver ordinato sessanta profili di una determinata lunghezza e di aver scoperto che ne servono soltanto quarantadue. La richiesta non dovrebbe descrivere genericamente un acquisto nuovo di quarantadue profili. Deve chiedere di verificare la riduzione di diciotto pezzi sulla riga originaria, specificando che le eventuali altre righe restano immutate. È bene indicare in modo esplicito la quantità totale desiderata dopo la modifica, oltre alla differenza.",
+      "heading": "Scrivi una differenza leggibile da entrambe le parti"
+    },
+    {
+      "type": "section",
+      "body": "Conserva i riferimenti tecnici del pezzo: codice del produttore o del fornitore, unità di vendita, lunghezza o altra configurazione rilevante e destinazione. Una quantità modificata in metri può essere scambiata per un numero di pezzi; nel caso di una confezione multipla, l’informazione commerciale potrebbe richiedere un confronto differente. La guida sull’[importazione del listino fornitori](/blog/importare-listino-fornitori-gestionale-edile-unita-misura/) spiega come riconoscere queste differenze. Prima di inviare la richiesta, accertati che il termine con cui esprimi la variazione significhi la stessa cosa per entrambi."
+    },
+    {
+      "type": "section",
+      "body": "Se il venditore propone un’alternativa, conserva tale risposta come proposta, con il riferimento alle condizioni originarie. Una consegna in una giornata diversa, un articolo equivalente o un prezzo modificato possono coinvolgere altri responsabili dell’impresa. Il tecnico dovrebbe poter convalidare l’equivalenza richiesta mentre chi cura gli acquisti verifica il prezzo e la disponibilità. Il dato che arriva alla squadra non deve essere un riassunto ambiguo: occorre distinguere chiaramente ciò che può già organizzare da ciò che aspetta un esito."
+    },
+    {
+      "type": "section",
+      "body": "Supponiamo che l’ordine riguardi soltanto sessanta elementi a diciotto euro l’uno, con lo stesso prezzo unitario applicabile anche alla quantità ridotta, più altre righe non interessate dal cambiamento. Per semplicità consideriamo soltanto questa riga, senza IVA e senza altre componenti. L’ordine originale vale milleottanta euro e il fornitore ne ha confermato la consegna. Prima di qualsiasi ricevimento, una nuova scelta del committente riduce il fabbisogno a quarantadue elementi. Il materiale richiesto ora dalla commessa vale settecentocinquantasei euro; la differenza è di diciotto pezzi, pari a trecentoventiquattro euro.",
+      "heading": "Esempio: 60 pezzi ordinati, 42 ancora necessari"
+    },
+    {
+      "type": "section",
+      "body": "Prima di inviare la richiesta di riduzione, registra i due numeri in colonne separate: sessanta come quantità dell’ordine originario confermato e quarantadue come fabbisogno aggiornato del cantiere. La differenza di diciotto è un punto aperto verso il venditore. Non rappresenta ancora una cancellazione avvenuta e non dovrebbe scomparire dal controllo degli acquisti. Se il programma ordini mostra soltanto il fabbisogno, l’ufficio può avere l’illusione di aver liberato trecentoventiquattro euro che rimangono invece da verificare."
+    },
+    {
+      "type": "section",
+      "body": "Nel caso ipotetico in cui il venditore accetti integralmente la riduzione alle medesime condizioni, la quantità confermata diventa quarantadue e il valore della riga settecentocinquantasei euro. I diciotto elementi in meno cessano di far parte del nuovo impegno concordato nell’esempio. La registrazione conserva il riferimento originario, la richiesta e il riscontro: la seconda situazione non cancella la storia della prima. Si aggiorna poi l’attesa di consegna a quarantadue elementi e si controlla che il documento destinato al ricevimento riporti il riferimento corretto."
+    },
+    {
+      "type": "section",
+      "body": "Consideriamo invece una risposta intermedia. Il fornitore è disposto a ridurre l’ordine di soli dodici pezzi perché dodici dei diciotto elementi in eccesso non sono ancora stati impegnati nella sua preparazione. Supponendo che l’impresa accetti per iscritto quella soluzione e che non cambino prezzo e altre condizioni, i pezzi concordati diventano quarantotto: quarantadue per il fabbisogno e sei da destinare. Il valore della riga è ottocentosessantaquattro euro. La riduzione rispetto all’origine è duecentosedici euro, mentre il valore dei sei elementi eccedenti è centotto euro. Sono importi ipotetici, non condizioni di mercato."
+    },
+    {
+      "type": "section",
+      "body": "Infine, se la riduzione venisse rifiutata e rimanessero ferme le condizioni originarie, nell’esempio i sessanta elementi resterebbero da gestire. Il preventivo aggiornato potrebbe non includere alcun importo per quei diciotto pezzi, ma l’ufficio non dovrebbe dedurre che la fornitura sia cessata. Il punto diventa una decisione sulla destinazione dei materiali e sull’impatto economico, eventualmente accompagnata da verifiche contrattuali. Prima di trattarlo come un costo definitivamente perduto, verifica l’effettiva possibilità di riutilizzare i pezzi o di concordare condizioni differenti, senza attribuire un valore alla scorta per il semplice fatto che esiste una riga nel magazzino."
+    },
+    {
+      "type": "section",
+      "body": "Un errore particolarmente costoso consiste nell’inviare al venditore un secondo documento che contiene le quantità corrette ma non dice se debba sostituire oppure integrare il primo. Riprendendo il caso, due ordini indipendenti di sessanta e quarantadue pezzi potrebbero essere letti come centodue elementi. Alle condizioni ipotetiche indicate, il loro valore complessivo sarebbe milleottocentotrentasei euro. Non sosteniamo che il venditore li produrrebbe necessariamente entrambi: questo è il massimo della domanda documentale in quello scenario se entrambi i documenti vengono trattati come ordini distinti.",
+      "heading": "Il rischio di inoltrare un secondo ordine"
+    },
+    {
+      "type": "section",
+      "body": "Prima che un collaboratore trasmetta una seconda richiesta, fagli trovare la copia già inviata e l’eventuale risposta del fornitore. Se occorre cambiare il documento, definisci la procedura concordata per presentare una revisione dello stesso ordine. Alcuni sistemi consentono di registrare una richiesta di modifica che mantiene visibile l’impegno corrente. È la logica illustrata, per esempio, nel [ciclo di revisione degli ordini descritto da Oracle Procurement](https://docs.oracle.com/en/cloud/saas/procurement/25c/oaprc/change-order-life-cycle.html). Il software e le modalità di comunicazione possono essere differenti; il controllo consiste nel non scambiare la preparazione, l’invio e l’esito di una revisione."
+    },
+    {
+      "type": "section",
+      "body": "Se il primo documento è stato inviato alla persona sbagliata, verifica anche se il destinatario corretto o altri interlocutori lo abbiano già acquisito. Non cancellare dalla memoria della pratica un messaggio semplicemente perché la rubrica veniva corretta. Al contrario, se due fornitori diversi devono quotare lo stesso articolo, separa queste richieste di prezzo dagli ordini effettivi. Chi subentra nel pomeriggio deve poter riconoscere i contatti attivi senza dover interpretare l’intera cronologia delle chat aziendali."
+    },
+    {
+      "type": "section",
+      "body": "Durante l’attesa di una risposta, la previsione deve permettere di leggere la differenza senza sommare due volte le stesse quantità. Nel caso dei sessanta pezzi, il costo di acquisto originariamente confermato è milleottanta euro. Il costo dei quarantadue che ora servono è compreso in quei milleottanta euro: non va aggiunto per formare una previsione di milleottocentotrentasei euro, se non è stato effettivamente creato un secondo impegno. La cifra da recuperare attraverso una possibile modifica è al momento una condizione aperta, non un risparmio acquisito.",
+      "heading": "Cosa riportare nella previsione dei costi della commessa"
+    },
+    {
+      "type": "section",
+      "body": "Si possono quindi conservare tre grandezze: impegno originario ancora documentato, valore del fabbisogno attuale e quota oggetto di confronto. Un quarto campo può mostrare la nuova quantità concordata quando c’è il riscontro pertinente. Il responsabile che legge la previsione non deve interpretare questi importi come quattro costi da sommare. La distinzione serve a decidere quale scenario utilizzare per le prossime consegne e quale incertezza segnalare mentre prepara il controllo dei costi."
+    },
+    {
+      "type": "section",
+      "body": "Alla risposta intermedia dell’esempio, il nuovo valore concordato è ottocentosessantaquattro euro, di cui settecentocinquantasei per i pezzi richiesti dal cantiere e centotto per i sei ulteriori. Decidere in quale modo attribuire la parte eccedente richiede i riferimenti sulla destinazione effettiva del materiale e le regole aziendali. La guida non definisce il valore contabile della scorta o la competenza delle fatture. Per mantenere leggibili costo di acquisto, valore utilizzato ed eventuali effetti sul risultato del lavoro si può partire dal percorso sulla [contabilità di cantiere](/blog/contabilita-di-cantiere-guida/)."
+    },
+    {
+      "type": "section",
+      "body": "Il magazziniere o il caposquadra può ricevere la consegna mentre l’ufficio attende ancora la conferma della riduzione. Non deve modificare il documento di ricevimento sulla base di quanto sente raccontare sulla variante. Chiedigli di segnalare la discrepanza indicando riferimento del documento di trasporto, quantità effettiva e condizioni osservate, prima di procedere secondo le istruzioni aziendali. Una consegna di sessanta pezzi non dimostra da sola quali condizioni siano applicabili all’acquisto, così come la richiesta di riduzione non dimostra ciò che sia fisicamente arrivato.",
+      "heading": "Quando il materiale arriva prima della risposta"
+    },
+    {
+      "type": "section",
+      "body": "Se il materiale è già stato consegnato, il percorso è diverso dalla modifica preventiva dell’ordine. Entra in gioco la verifica di eventuali restituzioni, quantità ricevute e riscontri del venditore; per quella fase è utile il caso di [reso parziale al fornitore](/blog/reso-materiale-fornitore-commessa-gestionale-edile/). Non usare lo stesso stato per indicare contemporaneamente una riduzione attesa, una restituzione richiesta e una restituzione già avvenuta. Anche il programma della squadra deve distinguere i pezzi che potrà davvero utilizzare da quelli soltanto presenti nella previsione."
+    },
+    {
+      "type": "section",
+      "body": "In una piccola impresa una stessa persona può controllare preventivi, fornitori e consegne. Ciò non elimina la necessità di sapere a quale passaggio si riferisca ogni informazione. Prepara una vista semplice delle richieste di modifica aperte, con l’ultima quantità confermata, la quantità desiderata, la data della richiesta, il riferimento al riscontro e il nome di chi ne segue la soluzione. Tenere traccia di un ordine in sospeso è più utile che riaprire indiscriminatamente tutta la pratica di acquisto.",
+      "heading": "Organizza le risposte prima dell’inoltro alla squadra"
+    },
+    {
+      "type": "section",
+      "body": "Se il fornitore ha risposto su due righe ma non sulla terza, non chiudere automaticamente tutte le modifiche della commessa. Nella documentazione Microsoft dedicata alla [collaborazione con i venditori](https://learn.microsoft.com/en-us/dynamics365/supply-chain/procurement/vendor-collaboration-work-external-vendors) si trovano esempi di risposte relative anche alle singole righe, tra cui quantità, date e suddivisioni di consegna. È un riferimento metodologico: nella tua impresa la stessa chiarezza può essere ottenuta anche usando un prospetto concordato, a condizione di non attribuire effetti che la risposta non esprime."
+    },
+    {
+      "type": "section",
+      "body": "Chi pianifica l’avvio della posa ha bisogno di sapere soprattutto quale quantità sia prevista e quando. Chi si occupa dei materiali deve controllare i documenti originari e successivi. Chi segue il cliente deve evitare di promettere una data aggiornata prima di conoscere le condizioni necessarie alla consegna. Questa divisione non richiede per forza tre persone separate, ma richiede che nessun passaggio venga considerato compiuto soltanto perché un altro reparto ha aggiornato il proprio documento."
+    },
+    {
+      "type": "section",
+      "body": "Se vuoi capire come uno strumento digitale gestisce il percorso, prova questo caso con dati di fantasia in un ambiente dimostrativo isolato. Parti dall’ordine di sessanta pezzi confermati e introduci il fabbisogno di quarantadue. Prima di simulare la risposta del venditore, verifica se riesci a riconoscere la quantità precedente, la proposta di riduzione e le righe non interessate dalla modifica. Non usare ordini reali, non inviare richieste al fornitore e non correggere quantità di magazzino durante una prova commerciale.",
+      "heading": "Una prova pratica da preparare prima di scegliere un gestionale"
+    },
+    {
+      "type": "section",
+      "body": "Poi registra nel percorso di prova una risposta che riduce la fornitura a quarantotto elementi. Controlla se è possibile ricostruire l’ordine corrente, l’eccedenza di sei pezzi e la situazione precedente alla risposta. Il modo in cui ottieni queste evidenze dipende dai percorsi effettivamente disponibili: non presupporre che esista una funzione automatica di revisione solo perché il programma ha una schermata degli ordini. Se una parte richiede un controllo esterno documentato, includila nella procedura che valuti anziché attribuire al software una capacità non verificata."
+    },
+    {
+      "type": "section",
+      "body": "In una [demo di Edilizia in Cloud](/demo/) porta l’esempio e chiedi di distinguere l’ordine originale, il fabbisogno della commessa, gli stati disponibili e i documenti che consentono di verificare il riscontro. L’obiettivo non è trovare un campo con un certo nome, ma capire quali numeri restano leggibili quando una scelta cambia. Il risultato atteso del metodo è una decisione di acquisto che tiene conto dell’impegno ancora aperto: se il venditore non ha confermato la riduzione, il cantiere sa che cosa gli serve ma l’ufficio deve ancora chiudere il confronto."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Come modificare le quantità di un ordine già inviato al fornitore?",
+      "a": "Identifica il documento precedente e le righe interessate, indica quantità originaria, riduzione richiesta e nuovo totale desiderato. Mantieni l’ultima situazione confermata separata dalla richiesta e registra il riscontro del fornitore prima di usarlo come dato certo."
+    },
+    {
+      "q": "Se il cliente approva una variante, posso già annullare una parte dell’ordine al fornitore?",
+      "a": "La scelta del committente non dimostra l’esito della modifica verso il venditore. Verifica le condizioni dell’acquisto, la quantità già confermata e la risposta relativa alla riduzione."
+    },
+    {
+      "q": "Come evitare un ordine doppio quando cambia una quantità?",
+      "a": "Prima di trasmettere un nuovo documento, controlla il riferimento della versione inviata e concorda come richiedere la modifica dell’ordine esistente. Rendi inequivocabile se il documento propone una sostituzione o un’integrazione."
+    }
+  ]
+},
+{
+  "id": "eic-20261221-scelte-cliente-finiture",
+  "slug": "scadenze-scelte-cliente-finiture-ordine-cantiere",
+  "title": "Scelte del cliente in cantiere: quando confermare le finiture",
+  "excerpt": "Calcola a ritroso la data utile per approvare una finitura: dalla posa al controllo della consegna e all’ordine, con un esempio in giorni di lavoro.",
+  "category": "Gestione Cantieri",
+  "tags": [
+    "guida generale",
+    "scelte del cliente",
+    "finiture cantiere",
+    "pianificazione commessa"
+  ],
+  "publishedAt": "2026-12-22",
+  "readTime": 11,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/scadenze-scelte-cliente-finiture-ordine-cantiere.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo di questa guida generato con intelligenza artificiale. Commessa, tempi e date dell’esempio sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "La scadenza per far scegliere una finitura al cliente non è il giorno in cui la squadra deve posarla. Si calcola tornando indietro dalla posa e sottraendo, nell’ordine, il tempo per ricevere e controllare il materiale, il termine confermato dal fornitore e i giorni che servono all’impresa per trasformare la scelta in un ordine completo. Scrivi la data di decisione accanto alla variante o al campione preciso da approvare. Se la risposta non arriva, prepara in anticipo cosa si può continuare a fare e cosa resta fermo: non dare per approvato ciò che il cliente non ha scelto."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/scadenze-scelte-cliente-finiture-ordine-cantiere.jpg",
+      "alt": "Due campioni di piastrella da confrontare su un banco di cantiere, vicino a una tavola arrotolata.",
+      "caption": "Illustrazione originale generata con IA. Non raffigura un cantiere reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Il punto non è riempire il cliente di solleciti. È far vedere due scadenze diverse: quella in cui la decisione permette ancora di rispettare il programma e quella in cui la scelta diventa irrevocabile verso il fornitore. In alcune commesse coincidono quasi; in altre c’è il tempo per confermare il campione, correggere la quantità o spostare la finestra se il materiale non arriva. Un’impresa che ha una sola casella «attesa cliente» non sa se è ferma una stanza, un ordine o l’intera squadra. Con una riga per decisione, invece, sa a chi chiedere cosa e può discutere alternative prima di spostare il lavoro."
+    },
+    {
+      "type": "section",
+      "body": "Prendi una zona del cantiere, non tutta la commessa. Per la posa di un rivestimento, chiediti quali dati devono essere certi nel momento in cui l’ufficio emette l’ordine: finitura, formato, quantità, eventuali pezzi speciali compatibili, ambiente e riferimento della scelta. Non tutte le decisioni hanno lo stesso peso. Se due finiture hanno caratteristiche e tempi diversi, la decisione può cambiare sia la consegna sia il pacchetto da ordinare. Se una tinta di un accessorio non condiziona l’ordine principale e può essere confermata dopo, tenerla sullo stesso blocco può ritardare inutilmente una fornitura già definita.",
+      "heading": "Parti da ciò che non può iniziare senza una scelta"
+    },
+    {
+      "type": "section",
+      "body": "Separerei tre elementi. La scelta è il risultato richiesto, ad esempio un campione approvato per il bagno al piano terra. Il vincolo è ciò che impedisce di andare avanti, ad esempio la mancata verifica con la scheda del prodotto. La conseguenza è il lavoro che perderebbe la sua data se quel vincolo non si risolve. Non è sempre l’attività che per prima compare sotto la scelta in un elenco: una partita arrivata in ritardo può bloccare una squadra assegnata anche a un’altra commessa, mentre la preparazione di una zona indipendente potrebbe non dipendere affatto dalla finitura. Scriverlo riduce gli allarmi generici."
+    },
+    {
+      "type": "section",
+      "body": "Il [Lean Construction Institute](https://leanconstruction.org/lean-topics/last-planner-system/) distingue le attività previste da quelle che sono state messe nelle condizioni di partire, attraverso la verifica anticipata dei vincoli. È un riferimento metodologico, non l’obbligo di applicare un sistema completo. Per una piccola impresa basta partire da una domanda concreta: che cosa deve essere disponibile e confermato prima di promettere a una squadra che il lavoro sarà eseguibile? La risposta comprende la scelta del cliente, ma anche i dati tecnici e gli impegni degli altri che servono per rispettarla."
+    },
+    {
+      "type": "section",
+      "body": "Nell’esempio fittizio, il rivestimento deve iniziare il giorno lavorativo 20 della commessa. Il giorno 19 è riservato al controllo dei colli e della corrispondenza con l’ordine; la merce deve materialmente arrivare entro la fine del giorno 18. Il fornitore indica, solo per il modello dell’esempio, dodici giorni lavorativi dopo aver ricevuto un ordine completo. Con questa convenzione, ordine completo entro la fine del giorno 6 significa arrivo entro la fine del giorno 18. L’impresa impiega altri due giorni lavorativi dopo la scelta per controllare distinta, quantità e condizioni e mandare l’ordine, quindi deve ottenere una scelta completa entro il giorno 4.",
+      "heading": "Come calcolare la data a ritroso con un esempio semplice"
+    },
+    {
+      "type": "section",
+      "body": "Se la scelta completa arriva soltanto il giorno 7, l’ordine slitta al giorno 9, la consegna attesa al 21 e la verifica al 22. In assenza di ogni altro vincolo la prima nuova data utile per iniziare è il 23, tre giorni lavorativi dopo l’obiettivo. Non significa che la squadra sia libera il giorno 23 o che tutto il cantiere ritardi automaticamente di tre giorni. Se la squadra ha già una seconda commessa o se una fase successiva dipende dalla stessa posa, bisogna verificare il calendario reale. Il calcolo indica una data tecnica da cui ripartire, non una nuova promessa al cliente."
+    },
+    {
+      "type": "section",
+      "body": "Ho usato giorni numerati per rendere leggibile il conto: nella pratica l’ufficio deve usare i calendari che valgono per la ditta, il trasportatore e il fornitore. Se il fornitore non riceve ordini il venerdì pomeriggio, la sua scadenza operativa può anticiparsi anche se il numero di giorni non cambia. Se il termine comincia dopo conferma scritta, dopo acconto o dopo un rilievo, annota quale evento lo attiva. Una data ottenuta sottraendo dodici giorni a un calendario sbagliato sembra precisa, ma non è più utile di una stima a voce. Considera anche se la ricezione del materiale richieda accesso autorizzato o una persona disponibile al controllo."
+    },
+    {
+      "type": "section",
+      "body": "La [guida del Government Accountability Office alla pianificazione](https://www.gao.gov/assets/gao-16-89g.pdf#page=44) spiega il calcolo a ritroso delle date tardive partendo dalle dipendenze del programma. Il piccolo esempio sopra prende in prestito quel principio e lo applica a un solo ordine. Non calcola il percorso critico dell’intera commessa: per farlo servono gli altri lavori, le loro sequenze e un calendario coerente. Se vuoi un margine di sicurezza, mettilo come passaggio visibile, con una motivazione. Per esempio, un giorno addizionale fa anticipare il termine obiettivo dal giorno 4 al 3; non rende vero un tempo di consegna ancora da confermare."
+    },
+    {
+      "type": "section",
+      "body": "Per iniziare non occorre costruire un cronoprogramma separato per tutte le stanze. Scegli qualche decisione che può bloccare un ordine o una squadra. In una riga annota commessa e zona, oggetto esatto, opzioni compatibili che il cliente può davvero valutare, documento con versione, responsabile della risposta, data massima e prossimo passo. Affianca alla scelta una colonna «stato acquisto»: non disponibile, preventivato, ordinabile dopo conferma, ordinato, oppure ricevuto e verificato. Sono stati pratici, non un catalogo universale. La persona che prepara l’ordine deve poter distinguere una preferenza espressa al telefono da una decisione tracciata sulla versione giusta.",
+      "heading": "Una tabella di decisioni che serve anche a chi ordina"
+    },
+    {
+      "type": "section",
+      "body": "La domanda che invii vorrebbe risolversi in una risposta corta. «Va bene il bagno?» non identifica nulla. «Per il bagno del piano terra, confermi il campione B della scheda revisione 2, quello opaco, per le superfici segnate?» individua ambiente, supporto e scelta. Puoi riportare l’ultima data utile, dire che cosa cade oltre quella data e indicare come restituire la conferma. Se una successiva comunicazione cambia anche prezzo, quantità o perimetro del lavoro, non cancellare la precedente. A quel punto serve la procedura concordata per [registrare una variante di cantiere](/blog/registro-varianti-cantiere-versioni-costi/), non una semplice spunta nella tabella delle decisioni."
+    },
+    {
+      "type": "section",
+      "body": "Chi controlla l’ordine ha bisogno di qualcosa di diverso da chi sceglie. La finitura piacevole nella foto non prova che il codice ordinato sia quello corretto. In una revisione assegna esplicitamente chi controlla le quantità e chi verifica con il fornitore che prodotto, lotti e accessori richiesti siano disponibili nella finestra. Non tutti i lavori richiedono le stesse verifiche: fai indicare dal responsabile quelle pertinenti alla commessa. Quando chiude la riga, conserva il riferimento dell’ordine trasmesso e la conferma ricevuta separatamente. La mail spedita non è, da sola, la conferma che il fornitore abbia accettato prezzo, quantità e data."
+    },
+    {
+      "type": "section",
+      "body": "Prima che manchi la risposta, individua ciò che il capocantiere può realmente eseguire senza anticipare una scelta. Per esempio, la squadra potrebbe completare lavorazioni già approvate in un altro ambiente, ma soltanto se accessi, materiali, sequenze e condizioni necessarie sono confermati. Spostare una squadra dove «c’è qualcosa da fare» può produrre una visita in più o interrompere un’altra impresa. Anche l’alternativa ha un costo e richiede un riferimento concreto. Tienila nel programma come seconda opzione, non come lavoro promesso, fino a quando chi gestisce capacità e dipendenze la convalida.",
+      "heading": "Se la scadenza passa, non bloccare per forza tutto il cantiere"
+    },
+    {
+      "type": "section",
+      "body": "Valuta cosa è reversibile. Mettere in riserva una finestra di consegna, se il fornitore lo consente a condizioni chiare, non è lo stesso che ordinare materiale realizzato per quella commessa. È un fatto da verificare prima di presentare l’opzione, non un’ipotesi da usare come garanzia in chat. Spostare la posa può risultare meno oneroso che lanciare un ordine non modificabile sulla base di un «credo vadano bene». Se una preferenza cambia mentre l’ordine è già in lavorazione, chiedi che il fornitore indichi conseguenze e disponibilità prima di ipotizzare penali o sostituzioni. Non serve attribuire costi o responsabilità senza una base verificabile."
+    },
+    {
+      "type": "section",
+      "body": "Nell’esempio, un promemoria al giorno 2 lascia ancora due giorni prima della soglia del giorno 4. Se alla fine del giorno 4 la decisione è in sospeso, puoi avvisare che il giorno 20 non è più garantito e chiedere la scelta tra una nuova data da concordare o una finitura alternativa tra quelle già autorizzate per la valutazione. Non sostituire materiali o prestazioni autonomamente. L’impresa verifica l’alternativa, non la promette: potrebbe avere una fornitura rapida ma non essere comparabile per dimensioni, aspetto o prezzo. Il cliente può decidere solo su opzioni abbastanza definite da capirne le conseguenze."
+    },
+    {
+      "type": "section",
+      "body": "Una volta alla settimana apri l’elenco delle decisioni e guardane poche: quelle che hanno un ordine vicino, quelle che dipendono da più di un fornitore e quelle che portano a uno spostamento della squadra. Per ognuna verifica se la conferma esiste, se è sulla revisione corrente e se quella revisione è passata alla persona che deve fare l’ordine. Le tre risposte possono essere diverse. Se una scelta è confermata ma manca il riepilogo delle quantità, non va riportata allo stato «attesa cliente»: bisogna far avanzare il compito interno e assegnare la persona giusta.",
+      "heading": "Come usare il registro nel giro settimanale della squadra"
+    },
+    {
+      "type": "section",
+      "body": "Non serve copiare integralmente i messaggi nel registro. Un riferimento rintracciabile alla scheda e alla conferma, con data e persona responsabile, è sufficiente per rileggere il percorso. In un file condiviso o in un gestionale puoi mettere la scheda accanto alla commessa, alla data della squadra e alla richiesta d’acquisto. Non trattare una spunta come conferma del cliente e non inviare ordini da un’automazione che legge soltanto lo stato della tabella. Se scatta un promemoria, fallo arrivare a una persona che può controllare l’evidenza. Se la richiesta è già stata risolta, evita di sollecitare ancora."
+    },
+    {
+      "type": "section",
+      "body": "A fine mese scegli due righe che hanno causato uno spostamento. Ricostruisci dove è saltata la sequenza: il cliente ha ricevuto tardi le opzioni, il fornitore ha confermato un termine diverso, oppure la squadra non era più disponibile dopo l’aggiornamento? Migliora il passaggio più frequente, non aggiungere campi a tutte le commesse. Per i casi in cui il vero limite è la disponibilità delle squadre, confronta anche la guida sulla [capacità effettiva di avvio delle commesse](/blog/capacita-squadre-nuove-commesse-budget-pubblicita/). Il registro delle scelte non crea giorni liberi: li rende visibili prima di assegnarli una seconda volta."
+    },
+    {
+      "type": "section",
+      "body": "Scegli una posa già pianificata e una sola decisione che la condiziona. Scrivi data di posa e data di consegna necessaria, ottieni dal fornitore il tempo utile e sottrai i giorni davvero necessari per preparare l’ordine. Verifica poi che la scelta possa essere fatta con le informazioni che il cliente ha già. Se gli manca un campione o un’opzione documentata, quella è la prima scadenza da mettere nel calendario: anticipare la data di risposta senza rendere disponibile ciò che serve a decidere aggiunge soltanto pressione.",
+      "heading": "La prima applicazione su una commessa reale"
+    },
+    {
+      "type": "section",
+      "body": "Prima della riunione, prepara una riga di piano alternativo con l’attività che può proseguire e il punto oltre il quale serve una nuova decisione. Se il materiale arriva, controlla cosa è stato consegnato prima di liberare la posa. Se arriva dopo, confronta l’effetto sulle lavorazioni dipendenti, non soltanto sulla data nel foglio. Un registro è riuscito quando chi legge sa quale decisione serve, entro quale giorno, a chi compete e che cosa accade oltre quella data. È così che una telefonata in meno può valere più di cinque promemoria automatici."
+    },
+    {
+      "type": "section",
+      "body": "Proverei il foglio anche con due decisioni dal peso diverso. Per una finitura prodotta su richiesta, oltre all’ultima data utile è importante sapere quale conferma rende impegnativo l’ordine. Il punto delicato è dichiarare la scelta completa prima di aver controllato lo stesso campione riportato nel preventivo. Per un articolo sostituibile, invece, il problema può essere la disponibilità reale dei pezzi dalla stessa consegna, non la possibilità teorica di reperirli a catalogo: anche qui serve un riscontro. Il registro deve distinguere queste due differenze, altrimenti le righe sembrano uguali ma il piano alternativo non lo è.",
+      "heading": "Verifica il metodo su due tipi di scelta"
+    },
+    {
+      "type": "section",
+      "body": "Nella prima settimana lascia visibili anche le decisioni chiuse che hanno subito uno spostamento. Riguarda la data iniziale, la data rivista e il motivo; puoi poi annotare se il problema ha toccato il fornitore, il cliente o la tua organizzazione. Non sostituire la data iniziale con quella nuova: senza le due date non sai neppure se stai migliorando la preparazione. Una scadenza anticipata che genera soltanto richiami non è un risultato. Un esito più utile è una decisione formulata bene, con opzioni verificabili e un ordine che parte con i dati completi. È quello che confronti tra le prossime commesse, prima di estendere il metodo a tutto il programma."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Qual è la scadenza per scegliere le finiture in cantiere?",
+      "a": "È l’ultimo giorno in cui una scelta completa consente ancora di emettere l’ordine, ricevere e controllare il materiale entro la posa prevista. Usa i tempi e i calendari confermati per la specifica fornitura."
+    },
+    {
+      "q": "Se il cliente risponde in ritardo devo fermare tutto?",
+      "a": "No. Individua quali lavorazioni dipendono davvero dalla scelta e, se possibile, convalida un’attività indipendente. Non ordinare né sostituire una finitura senza una conferma valida."
+    },
+    {
+      "q": "Un ordine inviato conferma anche la consegna?",
+      "a": "Non da solo. Serve verificare che il fornitore abbia ricevuto l’ordine completo e confermato data e condizioni, incluso l’evento da cui decorre il termine."
+    }
+  ]
+},
+{
   "id": "eic-20261220-fatture-rate-xml",
   "slug": "fatture-rate-scadenze-importazione-xml-gestionale-edile",
   "publishedAt": "2026-12-20",

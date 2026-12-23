@@ -20,6 +20,7 @@ import { leggiImportoItaliano } from "@/lib/orders/salCertificato";
 import { ContiPerRuolo, useContiMovimentabili, type RuoloConto } from "./ContiPerRuolo";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { MessaggioPerUtente, righeToccate } from "@/lib/impostazioni/erroriPerUtente";
 
 const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
 const dataIt = (d: string) => d.split("-").reverse().join("/");
@@ -61,8 +62,16 @@ export const TIPI_RATEI_RISCONTI: Record<TipoRateoRisconto, { nome: string; spie
 };
 const TIPI = Object.keys(TIPI_RATEI_RISCONTI) as TipoRateoRisconto[];
 
-export interface VoceRateoRisconto { id: string; tipo: TipoRateoRisconto; descrizione: string; conto: string; importo: number; dal: string; al: string; quota: number }
-export interface EsitoRateiRisconti { voci: VoceRateoRisconto[]; totale: number; registrata: boolean; da_aggiornare: boolean; conti_mancanti: string[] }
+export interface VoceRateoRisconto {
+  id: string; tipo: TipoRateoRisconto; descrizione: string; conto: string; importo: number; dal: string; al: string; quota: number;
+  /** L'anno in cui è stata inserita: un risconto pluriennale torna da solo finché il suo periodo non finisce. */
+  esercizio: number | null; da_anni_prima: boolean;
+}
+export interface EsitoRateiRisconti {
+  voci: VoceRateoRisconto[]; totale: number; registrata: boolean; da_aggiornare: boolean; conti_mancanti: string[];
+  /** Voci di anni prima ancora in corso che aspettano la registrazione dell'anno prima. */
+  da_anni_prima_sospese: number;
+}
 
 /** La risposta della funzione, letta in modo sicuro. */
 export function leggiEsitoRateiRisconti(j: Json): EsitoRateiRisconti {
@@ -75,12 +84,14 @@ export function leggiEsitoRateiRisconti(j: Json): EsitoRateiRisconti {
       return {
         id: String(v.id ?? ""), tipo, descrizione: String(v.descrizione ?? ""), conto: String(v.conto ?? ""),
         importo: Number(v.importo) || 0, dal: String(v.dal ?? ""), al: String(v.al ?? ""), quota: Number(v.quota) || 0,
+        esercizio: Number(v.esercizio) || null, da_anni_prima: v.da_anni_prima === true,
       };
     }),
     totale: Number(o.totale) || 0,
     registrata: o.registrata === true,
     da_aggiornare: o.da_aggiornare === true,
     conti_mancanti: Array.isArray(o.conti_mancanti) ? o.conti_mancanti.map(String) : [],
+    da_anni_prima_sospese: Number(o.da_anni_prima_sospese) || 0,
   };
 }
 
@@ -122,8 +133,9 @@ export function RateiRiscontiFineAnno({ companyId, anno, chiuso }: { companyId: 
   });
   const togli = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("contabilita_ratei_risconti").delete().eq("id", id).eq("company_id", companyId);
+      const { data, error } = await supabase.from("contabilita_ratei_risconti").delete().eq("id", id).eq("company_id", companyId).select("id");
       if (error) throw error;
+      if (righeToccate(data) === 0) throw new MessaggioPerUtente(tTesto("Salvataggio non riuscito: controlla i permessi o riprova."));
     },
     onSuccess: aggiorna,
     onError: errore(tTesto("Voce non tolta")),
@@ -160,14 +172,15 @@ export function RateiRiscontiFineAnno({ companyId, anno, chiuso }: { companyId: 
               <tr><td colSpan={6} className="p-4 text-center text-muted-foreground">{tTesto("Nessun rateo o risconto per il {anno}.", { anno })}</td></tr>
             ) : e.voci.map((v) => (
               <tr key={v.id} className="border-t">
-                <td className="p-2">{v.descrizione}<p className="text-xs text-muted-foreground">{tTesto(TIPI_RATEI_RISCONTI[v.tipo].nome)}</p></td>
+                <td className="p-2">{v.descrizione}<p className="text-xs text-muted-foreground">{tTesto(TIPI_RATEI_RISCONTI[v.tipo].nome)}{v.da_anni_prima && v.esercizio ? ` · ${tTesto("inserita nel {anno}, ancora in corso", { anno: v.esercizio })}` : ""}</p></td>
                 <td className="p-2 text-xs">{v.conto}</td>
                 <td className="p-2 whitespace-nowrap text-xs">{dataIt(v.dal)} – {dataIt(v.al)}</td>
                 <td className="p-2 text-right tabular-nums text-muted-foreground">{euro(v.importo)}</td>
                 <td className="p-2 text-right font-medium tabular-nums">{euro(v.quota)}</td>
                 <td className="p-2 text-right">
-                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={tTesto("Togli {descrizione}", { descrizione: String(v.descrizione ?? "") })} disabled={chiuso || togli.isPending}
-                    onClick={() => togli.mutate(v.id)}><Trash2 className="h-4 w-4" /></Button>
+                  {/* Quella di un anno prima si toglie dal suo anno: qui è la stessa riga, e toglierla cambierebbe anche quello. */}
+                  {v.da_anni_prima ? null : <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={tTesto("Togli {descrizione}", { descrizione: String(v.descrizione ?? "") })} disabled={chiuso || togli.isPending}
+                    onClick={() => togli.mutate(v.id)}><Trash2 className="h-4 w-4" /></Button>}
                 </td>
               </tr>
             ))}
@@ -175,6 +188,11 @@ export function RateiRiscontiFineAnno({ companyId, anno, chiuso }: { companyId: 
         </table>
       </TabellaContabile>
 
+      {e.da_anni_prima_sospese > 0 && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+          {tTesto("{n} voci del {prima} coprono anche il {anno}: entrano qui dopo aver registrato i ratei e risconti del {prima}.", { n: e.da_anni_prima_sospese, prima: anno - 1, anno })}
+        </p>
+      )}
       {!chiuso && (
         <div className="space-y-2 rounded-lg border p-3">
           <div className="grid gap-2 sm:grid-cols-6">

@@ -70,15 +70,15 @@ function macroVoce(cost: UnifiedCost): string {
 
 const VOCE_COLORS = [
   "#f97316", // orange — Personale (di solito la voce più grossa)
-  "#0ea5e9", // sky
-  "#8b5cf6", // violet
+  "hsl(var(--chart-1))", // blu del marchio
+  "hsl(var(--chart-4))", // grigio azzurro
   "#10b981", // emerald
   "#f59e0b", // amber
   "#ec4899", // pink
   "#64748b", // slate
   "#14b8a6", // teal
   "#ef4444", // red
-  "#6366f1", // indigo
+  "rgb(var(--brand-blu-300, 163 181 205))", // blu chiaro
 ];
 
 interface VocePeriodo {
@@ -314,7 +314,7 @@ export function CostsOverviewTab({
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
                   mode === opt.id
-                    ? "bg-orange-500 text-white shadow-sm"
+                    ? "bg-orange-50 text-orange-700 ring-1 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40"
                     : "text-muted-foreground hover:bg-muted",
                 )}
               >
@@ -324,15 +324,16 @@ export function CostsOverviewTab({
           </div>
         </div>
       </div>
-      {/* Testata navy di famiglia: il periodo scelto in tre card in vetro.
+      {/* Riepilogo: il periodo scelto in tre card.
           Mobile: due numeri, nome e cifra (vedi sotto). */}
-      <div className="overflow-hidden rounded-2xl border border-border shadow-sm max-sm:hidden">
+      <div className="max-sm:hidden">
         {/* Senza il titoletto «Panoramica — Dove vanno i soldi · settembre»:
             il periodo è nel selettore sopra e «Dove vanno i soldi» è il titolo
             del riquadro subito sotto. */}
-        <div className="bg-eic-navy-deep px-3 py-2 text-white">
+        <div className="eic-riepilogo px-3 py-2">
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
             <NavyStatCard
+              chiaro
               label={tr("Totale {labelPeriodo}", { labelPeriodo })}
               value={formatCurrency(totalePeriodo)}
               sub={tr("{n} categorie · prima {importo}", { n: voci.length, importo: formatCurrency(totalePrec) })}
@@ -342,6 +343,7 @@ export function CostsOverviewTab({
               variazione={totalePrec > 0 ? { pct: ((totalePeriodo - totalePrec) / totalePrec) * 100, piuEMeglio: false, nota: tr("Rispetto al periodo prima") } : undefined}
             />
             <NavyStatCard
+              chiaro
               label={tr("Spese registrate")}
               value={formatCurrency(registrati)}
               sub={tr("Per scadenza · IVA esclusa")}
@@ -349,12 +351,13 @@ export function CostsOverviewTab({
               tone="text-emerald-200"
             />
             <NavyStatCard
+              chiaro
               label={tr("Personale stimato")}
               value={data.personaleIncluso ? formatCurrency(personaleStimato) : "—"}
               sub={data.personaleIncluso ? tr("Lordo e oneri · esclusi straordinari") : tr("Escluso dai totali per il tuo profilo")}
               icon={HardHat}
             />
-            {altriModuli !== 0 && <div className="col-span-full px-2 py-1 text-xs text-blue-100">{tr("Nel totale anche costi da altri moduli")} · {formatCurrency(altriModuli)}</div>}
+            {altriModuli !== 0 && <div className="col-span-full px-2 py-1 text-xs text-muted-foreground">{tr("Nel totale anche costi da altri moduli")} · {formatCurrency(altriModuli)}</div>}
           </div>
         </div>
       </div>

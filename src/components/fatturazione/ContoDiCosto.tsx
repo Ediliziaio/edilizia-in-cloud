@@ -6,6 +6,7 @@ import { useContoGeneraleFattura } from "@/hooks/useContoGeneraleFattura";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { queryKeys } from "@/lib/queryKeys";
 import { CATEGORIE_DI_BASE, contiDaCreare } from "@/lib/fatturazione/contoPerRiga";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -69,11 +70,12 @@ function CategoriaStorica({ companyId, fatturaId, costoId, attuale, onCambiato }
 
   const cambia = useMutation({
     mutationFn: async (categoria: string) => {
-      const { error } = costoId
-        ? await supabase.from("company_costs").update({ category: categoria }).eq("id", costoId).eq("company_id", companyId)
+      const { data: salvate, error } = costoId
+        ? await supabase.from("company_costs").update({ category: categoria }).eq("id", costoId).eq("company_id", companyId).select("id")
         : await supabase.from("fatture_ricevute").update({ categoria_ai: categoria, conto_costo_origine: "manuale" })
-          .eq("id", fatturaId).eq("company_id", companyId);
+          .eq("id", fatturaId).eq("company_id", companyId).select("id");
       if (error) throw error;
+      pretendiRigheToccate(salvate);
       // La contabilità generale segue: niente da fare se la fattura non c'è ancora.
       const { data, error: errGiornale } = await (supabase as unknown as {
         rpc: (fn: string, args: Record<string, unknown>) => Promise<{

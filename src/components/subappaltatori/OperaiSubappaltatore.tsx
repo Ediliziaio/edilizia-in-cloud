@@ -268,7 +268,7 @@ export function OperaiSubappaltatore({
           </div>
           <div role="group" aria-label={t("Addetti assegnati per giorno")} className="grid w-full grid-cols-7 gap-1">
             {settimana.map((g,i)=><button type="button" key={g.data} aria-pressed={giorno===g.data}
-              className="rounded-lg border bg-card px-0.5 py-2 text-xs aria-pressed:border-primary aria-pressed:bg-primary/10"
+              className="rounded-lg border bg-card px-0.5 py-2 text-xs aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-primary/10"
               onClick={()=>setGiorno(g.data)}>
               {t(["Lun","Mar","Mer","Gio","Ven","Sab","Dom"][i])} {g.data.slice(-2)}
               <strong className="block text-base">{g.cantieri.size}{g.sovrapposti>0 && <span className="text-amber-700"> !</span>}</strong>

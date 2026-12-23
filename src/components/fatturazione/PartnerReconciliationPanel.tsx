@@ -170,7 +170,7 @@ export function PartnerReconciliationPanel({
             ].map(([value, label]) => (
               <Button
                 key={value}
-                variant={status === value ? "default" : "outline"}
+                variant={status === value ? "scelta" : "outline"}
                 onClick={() => {
                   setStatus(value);
                   setPage(0);

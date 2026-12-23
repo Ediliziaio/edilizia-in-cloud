@@ -82,11 +82,16 @@ describe("Timbra nella barra in alto", () => {
     expect(await screen.findByText("Pagina cedolini")).toBeInTheDocument();
   });
 
-  it("un ruolo senza schede personali (es. call center) timbra, ma non vede «Il mio stato»", () => {
+  it("venditori e call center con una scheda trovano anche «Il mio stato»; un ruolo esterno no", () => {
     state.ruolo = "call_center";
     mostra();
     fireEvent.click(screen.getByRole("button", { name: "Timbra e il mio stato" }));
     expect(screen.getByRole("button", { name: /^Entrata$/ })).toBeInTheDocument();
+    expect(screen.getByText("Il mio stato")).toBeInTheDocument();
+    cleanup();
+    state.ruolo = "customer";
+    mostra();
+    fireEvent.click(screen.getByRole("button", { name: "Timbra e il mio stato" }));
     expect(screen.queryByText("Il mio stato")).not.toBeInTheDocument();
   });
 

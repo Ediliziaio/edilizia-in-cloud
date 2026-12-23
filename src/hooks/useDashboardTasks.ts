@@ -5,6 +5,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 import { loadArchivedOrderIds, excludeArchivedOrders } from "@/lib/orders/archivedOrderScope";
 import { loadDashboardRows, type DashboardTask } from "@/lib/attivita/dashboardTasks";
+import { prioritaNota } from "@/lib/taskPriorities";
 
 type PrioritaTeamTask = Pick<DashboardTask, "id" | "title" | "status" | "priority" | "due_date" | "category" | "assigned_to" | "estimated_hours" | "actual_hours" | "assignee">;
 
@@ -41,7 +42,7 @@ export function dashboardTaskOptions(scope: "personal" | "projects" | "team", us
       if (!ready || (scope !== "personal" && !seesTeam)) throw new Error("Non hai accesso alle attività richieste");
       const archived = await loadArchivedOrderIds(companyId!);
       type Row = (DashboardTask | PrioritaTeamTask) & { created_at?: string };
-      return loadDashboardRows<Row>((from, to, last) => {
+      const rows = await loadDashboardRows<Row>((from, to, last) => {
         let q = supabase.from((scope === "personal" ? "tasks_personali_e_aree" : "tasks") as "tasks")
           .select(scope === "team" ? CAMPI_PRIORITA_TEAM : scope === "projects" ? CAMPI_AGENDA.replace("area_mia,", "created_at, sort_order, planned_start, estimated_hours, actual_hours,") : CAMPI_AGENDA)
           .eq("company_id", companyId!).order("created_at", { ascending: false }).order("id");
@@ -62,6 +63,7 @@ export function dashboardTaskOptions(scope: "personal" | "projects" | "team", us
           error: { message: string } | null;
         }>;
       }, scope === "projects" ? 500 : 250);
+      return rows.map(row => ({ ...row, priority: prioritaNota(row.priority) }));
     },
   };
 }

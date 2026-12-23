@@ -40,7 +40,6 @@ vi.mock("@/components/credits/SmsWalletCard", () => ({ SmsWalletCard: (): null =
 vi.mock("@/components/credits/UnifiedAutoTopupCard", () => ({ UnifiedAutoTopupCard: () => <p>Ricarica automatica</p> }));
 vi.mock("@/components/credits/ConsumptionByService", () => ({ ConsumptionByService: (): null => null }));
 vi.mock("@/components/credits/CreditsHistory", () => ({ CreditsHistory: (): null => null }));
-vi.mock("@/components/credits/ConsumoForecastChart", () => ({ ConsumoForecastChart: (): null => null }));
 vi.mock("@/components/email-marketing/EmailQuotaWidget", () => ({ EmailQuotaWidget: (): null => null }));
 vi.mock("@/components/credits/TeamAIUsage", () => ({ default: (): null => null }));
 // La finestra vera si monta solo cliccando una voce del menu: qui basta sapere quale portafoglio apre.

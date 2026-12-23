@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ChevronDown, ChevronRight, Download, Layers3, Loader2 } from "lucide-react";
+import { Download, Layers3, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatCurrency } from "@/lib/formatters";
@@ -7,9 +7,11 @@ import { nettoSal } from "@/lib/orders/salNetto";
 import type { SalCertificato } from "@/lib/orders/salCertificato";
 import { detrazioniDelPeriodo } from "@/lib/orders/salNuovoVerbale";
 import { calcolaVociDelPeriodo, voceAvanzata, type SalVoce, type SalVoceSottofase } from "@/lib/orders/salPeriodo";
+import { quantitaOltreContratto } from "@/lib/orders/salSottofasi";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { useFraseOltreContratto } from "./oltreContratto";
 
 const formattaQuantita = (n: number) => Number(n).toLocaleString(intlCampo(), { maximumFractionDigits: 3 });
 const euro = (n: number | null | undefined) => n == null ? "—" : formatCurrency(n);
@@ -20,6 +22,12 @@ function quantitaDellaVoce(voce: SalVoceSottofase) {
   const eseguita = voce.quantita_a_oggi == null ? "—" : formattaQuantita(voce.quantita_a_oggi);
   const prevista = voce.quantita_contratto == null ? "" : ` / ${formattaQuantita(voce.quantita_contratto)}`;
   return `${eseguita}${prevista}${voce.unita ? ` ${voce.unita}` : ""}`;
+}
+
+/** I metri fatti oltre il contratto non sono nel SAL: chi legge le quantità lo deve sapere lì. */
+function oltreDellaVoce(voce: SalVoce | SalVoceSottofase, conImporti: boolean) {
+  if (!("quantita_a_oggi" in voce) || ["corpo", "a corpo"].includes((voce.unita ?? "").trim().toLocaleLowerCase("it"))) return null;
+  return quantitaOltreContratto({ quantita_contratto: voce.quantita_contratto, unita: voce.unita, quantita_a_oggi: voce.quantita_a_oggi, importo_contrattuale: conImporti ? voce.importo_contrattuale : null });
 }
 
 export function SalRecordPhases({ fasi, fasiPrecedenti, totale, precedente, certificato, certificatoPrima, nota, vedeImporti, pdfInCorso, onScaricaPdf }: {
@@ -35,7 +43,9 @@ export function SalRecordPhases({ fasi, fasiPrecedenti, totale, precedente, cert
   onScaricaPdf: (formato: "periodo" | "completo") => void;
 }) {
   const t = useT();
-  const [faseId, setFaseId] = useState<string | null>(fasi[0]?.id ?? null);
+  const fraseOltre = useFraseOltreContratto();
+  // Si apre sul verbale intero (22/12/2026): partiva dalla prima macrofase, e sembrava che le altre non ci fossero.
+  const [faseId, setFaseId] = useState<string | null>(fasi.length === 1 ? fasi[0].id : null);
   const [soloPeriodo, setSoloPeriodo] = useState(false);
   const [soloAvanzate, setSoloAvanzate] = useState(false);
   const titoloId = useId();
@@ -62,7 +72,7 @@ export function SalRecordPhases({ fasi, fasiPrecedenti, totale, precedente, cert
   const quota = nettoSal(totale, precedente).daFatturare;
   const detrazioni = certificato ? detrazioniDelPeriodo(quota, certificato, certificatoPrima, fasiPrecedenti !== null) : [];
   const etichettaImporto = soloPeriodo ? t("Importo del periodo") : t("Cumulativo SAL");
-  const avanza = (v: number, delta: number | null | undefined) => soloPeriodo ? deltaPercentuale(delta) : `${v}%`;
+  const avanza = (v: number, delta: number | null | undefined) => soloPeriodo ? deltaPercentuale(delta) : `${String(v).replace(".", ",")}%`;
   // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026, «fai lo stesso anche nella
   // commessa normale»). Le colonne seguono la vista: «Contrattuale» c'è solo nel cumulativo.
   type RigaSal = (typeof righe)[number];
@@ -132,16 +142,16 @@ export function SalRecordPhases({ fasi, fasiPrecedenti, totale, precedente, cert
             <table className="sal-record-table w-full text-xs">
               <thead><tr>{tab.teste()}</tr></thead>
               <tbody>
-                {tab.ordina(righe).map(({ voce, quantita, delta }) => (
-                  <tr key={voce.id}>
+                {tab.ordina(righe).map(({ voce, quantita, delta }) => {
+                  const oltre = soloPeriodo ? null : oltreDellaVoce(voce, vedeImporti);
+                  return <tr key={voce.id}>
                     {tab.celle({
                       voce: (
                         <th scope="row" className="text-left font-medium">
                           {fase ? voce.descrizione : (
-                            <button type="button" className="inline-flex items-center gap-1 text-left hover:underline" onClick={() => setFaseId(voce.id)}>
-                              {voce.descrizione}<ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                            </button>
+                            <button type="button" className="text-left text-primary hover:underline" onClick={() => setFaseId(voce.id)}>{voce.descrizione}</button>
                           )}
+                          {oltre && <small className="sal-oltre">{fraseOltre(oltre)}</small>}
                         </th>
                       ),
                       quantita: <td className="text-right text-muted-foreground">{quantita}</td>,
@@ -149,8 +159,8 @@ export function SalRecordPhases({ fasi, fasiPrecedenti, totale, precedente, cert
                       contrattuale: <td className="text-right text-muted-foreground">{euro(voce.importo_contrattuale)}</td>,
                       importo: <td className="text-right font-medium">{euro(soloPeriodo ? delta?.importo : voce.importo_sal)}</td>,
                     })}
-                  </tr>
-                ))}
+                  </tr>;
+                })}
               </tbody>
             </table>
           </div> : <p className="sal-record-phase-note" role="status">{t("Nessuna voce con avanzamento verificabile nel periodo.")}</p>}
@@ -171,14 +181,14 @@ export function SalRecordPhases({ fasi, fasiPrecedenti, totale, precedente, cert
             {certificato && (
               <CollapsibleTrigger className="sal-record-phase-certificate">
                 <span>{t("Netto del certificato")}<strong>{euro(certificato.netto)}</strong></span>
-                <ChevronDown className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="sal-record-phase-dettaglio">{t("Dettaglio")}</span>
               </CollapsibleTrigger>
             )}
           </div>
           {certificato && <CollapsibleContent className="sal-record-phase-deductions">
             <dl aria-label={t("Detrazioni del certificato")}>
               <div><dt>{t("Lavori del periodo")}</dt><dd>{euro(quota)}</dd></div>
-              {detrazioni.map(({ label, amount }) => <div key={label}><dt>{label}</dt><dd>{euro(amount)}</dd></div>)}
+              {detrazioni.map(({ chiave, valori, amount }) => <div key={chiave}><dt>{t(chiave, valori)}</dt><dd>{euro(amount)}</dd></div>)}
               <div className="font-semibold"><dt>{t("Netto certificato · IVA esclusa")}</dt><dd>{euro(certificato.netto)}</dd></div>
             </dl>
             {detrazioni.length === 0 && <p className="sal-record-phase-note">{t("Nessuna detrazione nel periodo.")}</p>}

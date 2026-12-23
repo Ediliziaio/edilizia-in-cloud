@@ -1992,13 +1992,13 @@ function DriveAzienda() {
         <Button size="sm" variant="ghost" className="hidden sm:flex" aria-pressed={laterale} onClick={()=>mostraLaterale(!laterale)}>
           <Folder className="mr-1 size-4"/>{laterale?t("Nascondi cartelle"):t("Cartelle")}
         </Button>
-        {anteprimaArchivio.altre && <Button size="sm" variant={recenti?"default":"ghost"} onClick={()=>{mostraTutti();ordina("recenti");mostraStorico(false);}}>{t("Recenti")}</Button>}
-        <Button size="sm" variant={!recenti && raccolta==="tutti"?"default":"ghost"} onClick={()=>{mostraTutti();mostraStorico(true);}}>{t("Tutto il Drive")}</Button>
-        {(["preferiti","copie","spazio"] as const).map(tipo=><Button key={tipo} size="sm" variant={raccolta===tipo?"default":"ghost"}
+        {anteprimaArchivio.altre && <Button size="sm" variant={recenti?"scelta":"ghost"} onClick={()=>{mostraTutti();ordina("recenti");mostraStorico(false);}}>{t("Recenti")}</Button>}
+        <Button size="sm" variant={!recenti && raccolta==="tutti"?"scelta":"ghost"} onClick={()=>{mostraTutti();mostraStorico(true);}}>{t("Tutto il Drive")}</Button>
+        {(["preferiti","copie","spazio"] as const).map(tipo=><Button key={tipo} size="sm" variant={raccolta===tipo?"scelta":"ghost"}
           onClick={()=>{cambiaRaccolta(raccolta===tipo?"tutti":tipo);setPaginaMobile(1);}}>
           {tipo==="preferiti"?t("Preferiti"):tipo==="copie"?t("Possibili copie"):t("Spazio")}
         </Button>)}
-        {mediaLoadResult.cestinoDisponibile && <Button size="sm" variant={nelCestino?"default":"ghost"} onClick={()=>{mostraTutti();if(!nelCestino)cambiaRaccolta("cestino");}}>{t("Cestino")}</Button>}
+        {mediaLoadResult.cestinoDisponibile && <Button size="sm" variant={nelCestino?"scelta":"ghost"} onClick={()=>{mostraTutti();if(!nelCestino)cambiaRaccolta("cestino");}}>{t("Cestino")}</Button>}
         <div className="ml-auto flex items-center gap-1">
           {location.hostname==="localhost" && mediaLoadResult.letturaMs!=null && !vistaClienti &&
             <span className="hidden text-xs text-muted-foreground lg:block" title={t("Tempo di lettura dei dati, esclusa la visualizzazione")}>

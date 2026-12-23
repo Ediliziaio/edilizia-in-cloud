@@ -47,6 +47,7 @@ import { vistePdfTetto } from "../_shared/fvVistePdf.ts";
 import { inquadraturaSatellitePdf, type SatelliteDocumentoFv } from "../_shared/fvSatelliteDocumento.ts";
 import { PIANO_ALTEZZA, PIANO_LARGHEZZA, PIANO_ZOOM, leggiPiano } from "../_shared/fvPianoTetto.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
+import { campiNonValidi, valoriConNoti, valoriPerIlDocumento } from "../_shared/campiContratto.ts";
 import { buildMergeContext, substituteMergeTags } from "../_shared/quoteTemplateComposer.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
@@ -62,7 +63,7 @@ import {
 } from "../_shared/fvHtmlTemplate.ts";
 import { eFotoDiSerie } from "../_shared/blocchiPreventivo.ts";
 import { calcolaEnergyFlows, finanziatoConAnticipo, quotaAutoconsumo, type FvProfiloAutoconsumo } from "../_shared/fvCalcoli.ts";
-import { coloreDelDocumento } from "../_shared/temaColori.ts";
+import { coloriFotovoltaico } from "../_shared/temaColori.ts";
 import { condizioniStandard } from "../_shared/condizioniStandard.ts";
 import { haTesto, perLaFirma } from "../_shared/condizioniDelPreventivo.ts";
 import { condizioniDelPreventivoDalServer } from "../_shared/condizioniArchivio.ts";
@@ -201,7 +202,7 @@ Deno.serve(async (req: Request) => {
         .eq("progetto_id", p.progetto_id),
       supabaseAdmin
         .from("companies")
-        .select("name, vat_number, pec, phone, email, website, brand_primary_color, recensioni_online, logo_url")
+        .select("name, vat_number, pec, phone, email, website, brand_primary_color, brand_secondary_color, recensioni_online, logo_url")
         .eq("id", prog.company_id)
         .maybeSingle(),
       supabaseAdmin
@@ -791,6 +792,14 @@ Deno.serve(async (req: Request) => {
       condizioniStandard("fotovoltaico"),
     );
 
+    // I campi {{contratto.…}} di questo impianto. Letti a parte: se la colonna non c'è ancora, il documento esce lo stesso.
+    const { data: rigaValori } = await supabaseAdmin.from("fv_progetti").select("contratto_valori").eq("id", prog.id).maybeSingle();
+    const contrattoValori = valoriConNoti((rigaValori as { contratto_valori?: unknown } | null)?.contratto_valori, prog);
+    const nonValidi = p.con_condizioni === true ? campiNonValidi(testoCondizioni, contrattoValori) : [];
+    if (nonValidi.length > 0) {
+      return errorResponse(`Nel contratto c'è un dato scritto male: ${nonValidi.map((c) => c.etichetta).join(", ")}. Correggilo o lascialo vuoto.`, 400, corsHeaders);
+    }
+
     // ── Costruzione data context ──────────────────────────────────────────
     const data: FvPdfTemplateData = {
       azienda: {
@@ -970,12 +979,8 @@ Deno.serve(async (req: Request) => {
         pdf_cover_text_color: template.pdf_cover_text_color ?? null,
         // Il modello rimasto al blu di fabbrica prende il colore scelto in «Brand &
         // Azienda»: le aziende vere non hanno mai aperto il modello del Fotovoltaico.
-        colore_primario: coloreDelDocumento(
-          (template as { colore_primario?: string | null }).colore_primario,
-          (company as { brand_primary_color?: string | null }).brand_primary_color,
-          "#1E3A5F",
-        ),
-        colore_accento: (template as { colore_accento?: string | null }).colore_accento ?? null,
+        // Lo stesso vale per l'accento rimasto all'arancio di serie: prende il secondo colore.
+        ...coloriFotovoltaico(template, company),
         pdf_cover_text_align: template.pdf_cover_text_align ?? null,
         pdf_cover_logo_position: template.pdf_cover_logo_position ?? null,
         pdf_cover_show_client_card: template.pdf_cover_show_client_card ?? null,
@@ -1038,6 +1043,7 @@ Deno.serve(async (req: Request) => {
                     ? [{ label: "Anticipo", percent: modalitaPagamento.anticipo_pct, amount: modalitaPagamento.anticipo_eur }]
                     : [],
                 created_at: prog.created_at,
+                custom_field_values: { _template_values: valoriPerIlDocumento(testoCondizioni, contrattoValori) },
               },
               company: {
                 name: (template as { ragione_sociale?: string | null }).ragione_sociale ?? (company as { name?: string | null }).name ?? "",

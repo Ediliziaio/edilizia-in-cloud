@@ -10,7 +10,7 @@
  * su bianco e il titolo a destra, filetto d'accento, riquadri e etichette tenui, dati societari nel piè.
  */
 import { eventiPerTipo, oraBreve, problemaAperto, type EventoGiornale } from "./eventiGiornale.ts";
-import { accentoHtml, piedeSocietarioCss, vesteHtml } from "./vesteHtml.ts";
+import { coloriHtml, piedeSocietarioCss, vesteHtml } from "./vesteHtml.ts";
 import { cssDocumento, pagina, testata } from "./stileDocumenti.ts";
 import { senzaEmoji } from "./senzaEmoji.ts";
 
@@ -86,6 +86,8 @@ export interface AziendaDocumentoGiornale {
   colore_primario: string | null;
   /** Il colore del marchio scelto in «Brand & Azienda» (coloreMarchioAzienda), se l'anagrafica non ne ha uno. */
   colore_marchio?: string | null;
+  /** Il secondario, per filetto e numeri in evidenza. */
+  colore_secondario?: string | null;
   logo_url: string | null;
   indirizzo?: string | null;
   citta?: string | null;
@@ -188,7 +190,7 @@ function htmlGiornale(
   // A4 meno i margini laterali dello stile unico.
   const veste = vesteHtml(companyId, 210 - (2 * pagina.margineLaterale * 25.4) / 72);
   // L'accento dello stile unico (10/11/2026): il colore della veste, poi quello dell'azienda, poi il predefinito.
-  const colore = accentoHtml(companyId, azienda.colore_primario, azienda.colore_marchio);
+  const { accento: colore, evidenza } = coloriHtml(companyId, azienda);
   const title = order
     ? `Giornale dei Lavori — ${order.order_code ? `#${order.order_code} ` : ""}${order.description}`
     : "Giornale dei Lavori";
@@ -258,7 +260,7 @@ function htmlGiornale(
     .giornata-testa { background: var(--soft); border-bottom: .75pt solid var(--line); padding: 6pt 10pt; display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
     .giornata-corpo { padding: 10pt; }
     .riferimenti { margin-top: 24pt; font-size: 6.5pt; color: var(--muted); }
-    ${cssDocumento(colore)}
+    ${cssDocumento(colore, evidenza)}
     .doc-testata .logo { flex-shrink: 0; }${piede}${veste.css}
   </style>
 </head>

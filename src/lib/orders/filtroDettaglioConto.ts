@@ -1,6 +1,6 @@
 import { partiPerCategoria } from "@/lib/costi/partiPerCategoria";
 import { quotaAllocata } from "@/lib/orders/quoteCostoCommessa";
-import type { VoceConto } from "@/lib/orders/contoEconomicoCommessa";
+import { voceOrdineAcquisto, type VoceConto } from "@/lib/orders/contoEconomicoCommessa";
 import {
   partiPerVoce,
   type MappaContoVoce,
@@ -11,7 +11,8 @@ export type FiltroCostiVoce =
   /** Solo i costi diretti della voce: senza le fatture degli ordini d'acquisto. */
   | { per: "conto"; voce: VoceConto }
   | { per: "tipo"; tipo: string }
-  | { per: "ordini" }
+  /** Le fatture degli ordini d'acquisto; con la voce, solo quelle dei fornitori di quella voce. */
+  | { per: "ordini"; voce?: VoceConto }
   | { per: "fase"; faseId: string };
 
 export interface CostoDellaVoce {
@@ -64,13 +65,13 @@ export function costiDellaVoce(
       continue;
     }
     if (filtro.per === "ordini") {
-      if (c.purchase_order_id) righe.push({ costo: c, quota });
+      if (c.purchase_order_id && (!filtro.voce || voceOrdineAcquisto(c.suppliers?.tipo) === filtro.voce)) righe.push({ costo: c, quota });
       continue;
     }
-    // Le fatture degli ordini d'acquisto stanno nei materiali («Acquisti e ordini ai fornitori»):
+    // Le fatture degli ordini d'acquisto stanno nella voce del fornitore («Acquisti e ordini ai fornitori»):
     // aprendo tutta la voce si vedono, aprendo solo i costi diretti o un tipo di fornitore no, sennò si conterebbero due volte.
     if (c.purchase_order_id) {
-      if (filtro.per === "voce" && filtro.voce === "materiali")
+      if (filtro.per === "voce" && filtro.voce === voceOrdineAcquisto(c.suppliers?.tipo))
         righe.push({ costo: c, quota });
       continue;
     }
@@ -106,17 +107,19 @@ const CONTO_DEL_DETTAGLIO: Record<
 > = {
   "fatture-materiali": "materiali",
   "fatture-subappalti": "subappalti",
+  "fatture-noleggi": "noleggi",
+  "fatture-professionisti": "professionisti",
   "costi-personale": "manodopera",
 };
 
 /** Che cosa apre una riga di dettaglio: una fase di lavoro, i costi diretti di una voce, oppure niente. */
-export function filtroDelDettaglio(id: string): FiltroCostiVoce | null {
+export function filtroDelDettaglio(id: string, voce?: VoceConto): FiltroCostiVoce | null {
   const fase =
     /^fase-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-\d+$/i.exec(
       id,
     );
   if (fase) return { per: "fase", faseId: fase[1] };
-  if (id === "acquisti") return { per: "ordini" };
+  if (id === "acquisti") return voce ? { per: "ordini", voce } : { per: "ordini" };
   return CONTO_DEL_DETTAGLIO[id]
     ? { per: "conto", voce: CONTO_DEL_DETTAGLIO[id] }
     : null;

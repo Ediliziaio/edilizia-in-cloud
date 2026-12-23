@@ -188,6 +188,9 @@ export interface SrProgettoRow {
    */
   condizioni_nel_pdf?: boolean | null;
   condizioni_testo?: string | null;
+  /** La versione delle condizioni fissata quando il preventivo è partito, e i valori dei campi {{contratto.…}}. */
+  condizioni_origine?: unknown;
+  contratto_valori?: unknown;
   /**
    * Schema pagamento di alto livello: guida i template default per le
    * milestone e mostra/nasconde la sezione finanziaria.

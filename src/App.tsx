@@ -1,3 +1,5 @@
+// Prima del router: vedi il commento nel file.
+import "@/lib/guardiaIndietro";
 import { ascoltaCalendario } from "@/lib/programmazione/aggiornaCalendario";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { FinancialRefreshBridge } from "@/components/orders/FinancialRefreshBridge";
@@ -64,6 +66,7 @@ import { customerRoutes, employeeRoutes, salespersonRoutes, partnerRoutes, produ
 // (TecnicoRoutesContainer/CampoRoutesContainer sopra) → rimossi gli import diretti
 // che non erano più usati (lint error: 'tecnicoRoutes'/'campoRoutes' defined but never used).
 import { userErrorMessage, isTransientTimeoutError, isNetworkError } from "@/lib/userErrorMessage";
+import { avvisaScritturaFallita } from "@/lib/avvisoScritturaFallita";
 import { segnalaErroreDiRete } from "@/hooks/useOnlineStatus";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 
@@ -214,6 +217,7 @@ const TerminiServizio = lazy(() => import("@/pages/TerminiServizio"));
 const CookiePolicy = lazy(() => import("@/pages/CookiePolicy"));
 const DataDeletion = lazy(() => import("@/pages/DataDeletion"));
 const MetaOAuthDone = lazy(() => import("@/pages/MetaOAuthDone"));
+const CalendarOAuthCallbackPage = lazy(() => import("@/pages/azienda/settings/CalendarOAuthCallbackPage"));
 const AvvisoLegale = lazy(() => import("@/pages/AvvisoLegale"));
 const CondizioniUtilizzoSito = lazy(() => import("@/pages/CondizioniUtilizzoSito"));
 const DPA = lazy(() => import("@/pages/DPA"));
@@ -436,7 +440,9 @@ const queryClient = new QueryClient({
       // background): la "Riprova" generica non aiuta e l'azione si ripete da sé; i
       // flussi utente hanno comunque il proprio onError locale. Niente falso allarme.
       if (isTransientTimeoutError(error)) return;
-      toast.error(userErrorMessage(error));
+      // Chi mostra già il proprio avviso, più preciso, non ne vuole un secondo generico: l'errore resta registrato qui sopra.
+      if ((mutation.meta as { avvisoProprio?: boolean } | undefined)?.avvisoProprio) return;
+      avvisaScritturaFallita(error);
     },
   }),
   defaultOptions: {
@@ -766,6 +772,9 @@ const Gestionale = () => (
                   edge: supabase.co non può servire HTML eseguibile) — postMessage + close */}
               <Route path="/meta-oauth-done" element={<MetaOAuthDone />} />
               <Route path="/oauth-done" element={<MetaOAuthDone />} />
+              {/* Ritorno di Google Calendar, dentro la finestra di accesso: fuori dall'area azienda perché il superadmin,
+                  che non ha un'azienda, veniva rimandato a /admin e la finestra non avvisava né si chiudeva. */}
+              <Route path="/azienda/impostazioni/integrazioni/calendar-callback" element={<CalendarOAuthCallbackPage />} />
               <Route path="/cancellazione-dati" element={<DataDeletion />} />
               <Route path="/avviso-legale" element={<AvvisoLegale />} />
               <Route path="/condizioni-utilizzo" element={<CondizioniUtilizzoSito />} />

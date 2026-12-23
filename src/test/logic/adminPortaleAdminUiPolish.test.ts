@@ -58,7 +58,7 @@ describe("Admin Portale — UI polish round 3", () => {
     it("select audience wrapped in {!isAdminContext}", () => {
       expect(portalPageSource).toMatch(
         // Il testo dell'etichetta può essere letterale o tradotto: {t("Accesso")}
-        /\{!isAdminContext && \(\s*<div className="space-y-2">\s*<label className="text-sm font-medium text-slate-700"[^>]*>(?:Accesso|\{(?:t|tr|tTesto)\("Accesso"\)\})<\/label>/,
+        /\{!isAdminContext && \(\s*<div className="space-y-2">\s*<label className="text-sm font-medium text-slate-700[^"]*"[^>]*>(?:Accesso|\{(?:t|tr|tTesto)\("Accesso"\)\})<\/label>/,
       );
     });
   });

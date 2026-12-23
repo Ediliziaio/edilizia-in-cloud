@@ -20,6 +20,8 @@ vi.mock("@/lib/planimetrie/render/renderDallaPianta", () => ({ pngDaSvg: async (
 } }));
 import { esportaFascicolo, type DatiFascicolo } from "@/lib/planimetrie/fascicoloPdf";
 import {salvaCalcoliCasa} from "@/lib/planimetrie/dimensionamentoCasa";
+import { contaAperture } from "@/lib/planimetrie/abachi";
+import { piantaCollaudoConVariante } from "../fixtures/piantaCollaudo";
 const dati = (): Omit<DatiFascicolo, "documento"> => ({ titolo: "Verifica software - dati sintetici", versione: 1, ambito: "fatto", renders: [], cartiglio: { azienda: { nome: "Verifica locale" }, data: new Date("2026-11-10T12:00:00Z") } });
 afterEach(() => {
   immagini.schemi.length = 0;
@@ -231,11 +233,29 @@ it("allega input, fonte e risultati dei calcoli senza perdere precisione e segna
   expect(testi).toContain("Schede di collaudo dichiarate");
   expect(testi).toContain("0,0225 ohm");expect(testi).toContain("Carico termico preliminare: 5 kW");
   expect(testi).toContain("(1-eta)");
+  // la risposta in parole viene prima dei dati e della formula
+  expect(testi).toContain("Per scaldarla servono circa 5 kW. Il generatore scelto basta: avanzano 1 kW.");
+  expect(testi.indexOf("Per scaldarla servono")).toBeLessThan(testi.indexOf("Carico termico preliminare: 5 kW"));
   expect(testi).toContain("Dati mancanti:");
   calcolato.livelli[0].proposte[0].locali[0].altezza+=10;
   scrittura.mockClear();
   await esportaFascicolo({...dati(),documento:calcolato,ambito:"progetto:A",modalita:"preliminare",viste3DPreliminari:false});
   testi=scrittura.mock.calls.map(([s])=>s).join("\n");expect(testi).toContain("MODELLO MODIFICATO");
+  // numeri di un altro disegno: nessuna risposta data per buona
+  expect(testi).not.toContain("Per scaldarla servono");
+ }finally{scrittura.mockRestore();}
+});
+
+it("conta le aperture che la casa avrà e dice a parte quelle che spariscono",async()=>{
+ const documento=piantaCollaudoConVariante();
+ const {presenti,daRimuovere}=contaAperture(documento.livelli[0].proposte[0]);
+ expect(daRimuovere).toBe(1);
+ const scrittura=vi.spyOn(PDFPage.prototype,"drawText");
+ try{
+  await esportaFascicolo({...dati(),documento,ambito:"progetto:A",modalita:"preliminare",viste3DPreliminari:false});
+  const testi=scrittura.mock.calls.map(([s])=>s);
+  expect(testi.some(s=>s.includes(`${presenti} aperture, 1 da rimuovere`))).toBe(true);
+  expect(testi.filter(s=>s.includes(`${presenti+1} aperture`))).toEqual([]);
  }finally{scrittura.mockRestore();}
 });
 

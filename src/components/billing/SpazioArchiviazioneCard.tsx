@@ -70,7 +70,7 @@ export function SpazioArchiviazioneCard({ compatta = false }: { compatta?: boole
                 <ul className="space-y-1">
                   {data.voci.map((v) => (
                     <li key={v.categoria} className="flex items-center gap-2 text-sm">
-                      <span className="flex-1 min-w-0 truncate">{v.categoria}</span>
+                      <span className="flex-1 min-w-0 truncate">{t(v.categoria)}</span>
                       <span className="text-xs text-muted-foreground tabular-nums">{t("{file} file", { file: String(v.file ?? "") })}</span>
                       <span className="w-20 text-right tabular-nums">{gb(v.byte)}</span>
                     </li>

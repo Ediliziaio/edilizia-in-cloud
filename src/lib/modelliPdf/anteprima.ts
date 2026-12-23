@@ -3,10 +3,24 @@ import type {
   DocumentoOperativo,
   TipoDocumentoOperativo,
 } from "@/lib/documentiOperativi/modello";
+import type { ContenutoVero } from "./documentiVeri";
 import type { ModelloPdf, RaggruppamentoPeriodo, TipoModelloPdf } from "./catalogo";
+/** Cosa mostrare nell'anteprima: un ordine coi prezzi, uno mandato a prezzi da confermare, uno che occupa più pagine. */
+export type EsempioAnteprima = "prezzi" | "senza_prezzi" | "lungo";
+/** Le stesse righe ripetute, numerate, finché il documento passa alla pagina dopo. */
+const allunga = <T extends { descrizione: string }>(righe: T[], volte = 9): T[] =>
+  Array.from({ length: volte }, (_, i) => righe.map((r) => (i ? { ...r, descrizione: `${r.descrizione} · ${i + 1}` } : r))).flat();
+
 export function documentoEsempio(
   tipo: TipoDocumentoOperativo,
+  esempio: EsempioAnteprima = "prezzi",
 ): DocumentoOperativo {
+  const documento = documentoCorto(tipo);
+  if (esempio === "senza_prezzi" && (tipo === "materiali" || tipo === "servizi")) return { ...documento, prezziDaConfermare: true };
+  const righe = tipo === "economia" ? documento.righe.map((r) => ({ ...r, gruppo: "Intervento del 06/11/2026" })) : documento.righe;
+  return { ...documento, righe: esempio === "lungo" ? allunga(righe) : righe };
+}
+function documentoCorto(tipo: TipoDocumentoOperativo): DocumentoOperativo {
   return {
     tipo,
     numero: tipo === "richiesta" ? "RDO-ESEMPIO-001" : "DOC-ESEMPIO-001",
@@ -58,6 +72,21 @@ export function documentoEsempio(
         oreMezzo: 1,
         ddt: "DDT-002",
       },
+      {
+        descrizione: "Nolo di attrezzatura per il sollevamento",
+        unita: "giorno",
+        quantita: 2,
+        prezzo: 65,
+        iva: 22,
+        gruppo: "Mezzi e noli",
+        data: "2026-11-09",
+        carico: "Magazzino principale",
+        scarico: "Cantiere Via Roma",
+        mezzo: "Autogrù",
+        oreUomo: 2,
+        oreMezzo: 2,
+        ddt: "DDT-003",
+      },
     ],
   };
 }
@@ -74,14 +103,16 @@ export const eModelloRendiconto = (tipo: TipoModelloPdf): tipo is (typeof RENDIC
 export function rendicontoEsempio(
   tipo: "rendiconto_giorno" | "rendiconto_periodo",
   raggruppamento: RaggruppamentoPeriodo = "giorno",
+  esempio: EsempioAnteprima = "prezzi",
 ): DocumentoOperativo {
-  const voci = [
+  const base = [
     { giorno: "2026-11-06", numero: 12, persona: "Mario Rossi", descrizione: "Mario Rossi", unita: "ora", quantita: 8, prezzo: 34 },
     { giorno: "2026-11-06", numero: 12, persona: "Luca Bianchi", descrizione: "Luca Bianchi", unita: "ora", quantita: 6, prezzo: 31 },
     { giorno: "2026-11-06", numero: 12, persona: null, descrizione: "Miniescavatore", unita: "ora", quantita: 4, prezzo: 45 },
     { giorno: "2026-11-07", numero: 13, persona: "Mario Rossi", descrizione: "Mario Rossi", unita: "ora", quantita: 8, prezzo: 34 },
     { giorno: "2026-11-07", numero: 13, persona: null, descrizione: "Miniescavatore", unita: "ora", quantita: 2, prezzo: 45 },
   ];
+  const voci = esempio === "lungo" ? allunga(base) : base;
   const giorni = tipo === "rendiconto_giorno" ? voci.filter((v) => v.giorno === "2026-11-06") : voci;
   const perGiorno = tipo === "rendiconto_giorno" || raggruppamento === "giorno";
   const giornoIt = (d: string) => d.split("-").reverse().join("/");
@@ -118,7 +149,7 @@ export function rendicontoEsempio(
 }
 
 /** Il rendiconto d'appalto di esempio: due cantieri, ritenuta del 4%, come lo riceve il committente. */
-async function anteprimaRendicontoAppalto(config: ModelloPdf, company: AziendaDocumento): Promise<Blob> {
+async function anteprimaRendicontoAppalto(config: ModelloPdf, company: AziendaDocumento, esempio: EsempioAnteprima): Promise<Blob> {
   const [{ pdf }, { RendicontoAppaltoPDF }, { raggruppaPerCantiere }, { supabase }, societari] = await Promise.all([
     import("@react-pdf/renderer"),
     import("@/components/orders/RendicontoAppaltoPDF"),
@@ -136,11 +167,13 @@ async function anteprimaRendicontoAppalto(config: ModelloPdf, company: AziendaDo
     order_id, data, descrizione, unita_misura, prezzo_unitario, quantita,
     maggiorazione_pct: 0, importo: prezzo_unitario * quantita, extra_contratto: false, note: null,
   });
-  const righe = [
+  const corte = [
     riga("o1", "2026-11-03", "Operaio specializzato", "uomo_giorno", 290, 3),
     riga("o1", "2026-11-10", "Posa cappotto a parete", "mq", 24.5, 120),
+    riga("o1", "2026-11-11", "Nolo piattaforma", "giorno", 140, 2),
     riga("o2", "2026-11-12", "Operaio comune", "uomo_giorno", 230, 4),
   ];
+  const righe = esempio === "lungo" ? allunga(corte).map((r, i) => ({ ...r, id: `${r.id}-${i}` })) : corte;
   const totale = righe.reduce((s, r) => s + r.importo, 0);
   const ritenuta = Math.round(totale * 4) / 100;
   const blob = await pdf(
@@ -153,6 +186,7 @@ async function anteprimaRendicontoAppalto(config: ModelloPdf, company: AziendaDo
         name: company.business_name || company.name,
         logo_url: company.logo_url ?? null,
         colore: company.brand_primary_color ?? null,
+        coloreSecondario: company.brand_secondary_color ?? null,
       },
       committente: {
         ragione_sociale: "Committente di esempio S.r.l.",
@@ -181,19 +215,55 @@ async function anteprimaRendicontoAppalto(config: ModelloPdf, company: AziendaDo
   return blob;
 }
 
+const reportEsempio = (tipo: "rapportino" | "fine_lavori", esempio: EsempioAnteprima) => ({
+  id: "00000000-0000-4000-8000-000000000001",
+  data_lavoro: "2026-11-06",
+  ore_lavorate: 8,
+  lavoro_completato: tipo === "fine_lavori",
+  descrizione_lavori:
+    "Posa e controllo dei materiali. Preparazione delle superfici e verifica delle lavorazioni eseguite.",
+  autore: { first_name: "Mario", last_name: "Rossi" },
+  ordine: {
+    order_code: "C-001",
+    description: "Ristrutturazione appartamento",
+    client_name: "Cliente di esempio",
+    work_address: "Via Roma 18, Milano",
+  },
+  stato: "bozza",
+  role_type: "employee",
+  presenze: Array.from({ length: esempio === "lungo" ? 12 : 1 }, (_, i) => [
+    { nome: `Mario Rossi${i ? ` ${i + 1}` : ""}`, ore: 8 },
+    { nome: `Luca Bianchi${i ? ` ${i + 1}` : ""}`, ore: 8 },
+    { nome: `Omar Haddad${i ? ` ${i + 1}` : ""}`, ore: 6 },
+  ]).flat(),
+});
+
 export async function anteprimaModello(
   tipo: TipoModelloPdf,
   config: ModelloPdf,
   company: AziendaDocumento,
+  esempio: EsempioAnteprima = "prezzi",
+  /** Un documento vero dell'azienda (`documentiVeri.ts`) al posto dei dati di esempio. */
+  vero?: ContenutoVero,
 ): Promise<Blob> {
-  if (tipo === "rendiconto_appalto") return anteprimaRendicontoAppalto(config, company);
+  if (vero?.genere === "operativo") {
+    const { generaPdfOperativo } = await import("@/lib/documentiOperativi/pdf");
+    return generaPdfOperativo(vero.documento, company, config);
+  }
+  if (vero?.genere === "appalto") {
+    const [{ pdf }, { RendicontoAppaltoPDF }] = await Promise.all([
+      import("@react-pdf/renderer"), import("@/components/orders/RendicontoAppaltoPDF"),
+    ]);
+    return pdf(RendicontoAppaltoPDF({ ...vero.dati, modello: config })).toBlob();
+  }
+  if (tipo === "rendiconto_appalto") return anteprimaRendicontoAppalto(config, company, esempio);
   if (tipo === "rendiconto_giorno" || tipo === "rendiconto_periodo") {
     const { generaPdfOperativo } = await import("@/lib/documentiOperativi/pdf");
-    return generaPdfOperativo(rendicontoEsempio(tipo, config.raggruppamentoPeriodo), company, config);
+    return generaPdfOperativo(rendicontoEsempio(tipo, config.raggruppamentoPeriodo, esempio), company, config);
   }
   if (tipo !== "rapportino" && tipo !== "fine_lavori") {
     const { generaPdfOperativo } = await import("@/lib/documentiOperativi/pdf");
-    return generaPdfOperativo(documentoEsempio(tipo), company, config);
+    return generaPdfOperativo(documentoEsempio(tipo, esempio), company, config);
   }
   const { renderRapportino } =
     await import("../../../supabase/functions/genera-pdf-rapportino/render");
@@ -204,39 +274,31 @@ export async function anteprimaModello(
   const { bytes } = await renderRapportino(
     {
       modelloPdf: config,
-      report: {
-        id: "00000000-0000-4000-8000-000000000001",
-        data_lavoro: "2026-11-06",
-        ore_lavorate: 8,
-        lavoro_completato: tipo === "fine_lavori",
-        descrizione_lavori:
-          "Posa e controllo dei materiali. Preparazione delle superfici e verifica delle lavorazioni eseguite.",
-        autore: { first_name: "Mario", last_name: "Rossi" },
-        ordine: {
-          order_code: "C-001",
-          description: "Ristrutturazione appartamento",
-          client_name: "Cliente di esempio",
-          work_address: "Via Roma 18, Milano",
-        },
-        stato: "bozza",
-        role_type: "employee",
-        presenze: [{ nome: "Mario Rossi", ore: 8 }],
-      },
+      report: vero?.report ?? reportEsempio(tipo, esempio),
       company: { ...company, name: company.business_name || company.name },
       branding: {
         logoUrl: company.logo_url ?? undefined,
         primaryColor: company.brand_primary_color || branding.primaryColor,
+        secondaryColor: company.brand_secondary_color ?? null,
         hidePoweredBy: branding.hidePoweredBy,
         platformName: branding.platformName,
       },
       phases: [],
       punches: [],
       warnings: [],
+      ...vero?.attorno,
       revision: "ANTEPRIMA",
-      generatedAt: "2026-11-06T12:00:00Z",
+      generatedAt: vero ? new Date().toISOString() : "2026-11-06T12:00:00Z",
     },
     async (ref, kind) => {
-      if (kind !== "logo") return null;
+      if (kind !== "logo") {
+        // Foto e firme del rapportino vero: solo file di questa azienda, come nella funzione che lo stampa.
+        const { reportAsset } = await import("../../../supabase/functions/genera-pdf-rapportino/model");
+        const file = vero && reportAsset(ref, company.id, import.meta.env.VITE_SUPABASE_URL);
+        if (!file) return null;
+        const { data } = await supabase.storage.from(file.bucket).download(file.path);
+        return data ? new Uint8Array(await data.arrayBuffer()) : null;
+      }
       const response = await fetch(ref, { signal: AbortSignal.timeout(10000) });
       if (!response.ok) return null;
       return new Uint8Array(await response.arrayBuffer());

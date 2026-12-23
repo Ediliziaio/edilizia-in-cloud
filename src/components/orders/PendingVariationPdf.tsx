@@ -11,8 +11,10 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 type Variation = Database["public"]["Tables"]["ordini_variazione"]["Row"];
 
 /** Download-only: no auth refresh, RPC, uploads, token or database mutation. */
-export function PendingVariationPdf({ variation, orderId, companyId, context, onOpenDocuments }: {
+export function PendingVariationPdf({ variation, orderId, companyId, context, onOpenDocuments, compatto = false }: {
   variation: Variation; orderId: string; companyId: string; context: VariationContext; onOpenDocuments?: () => void;
+  /** In una riga d'elenco: solo «PDF», col nome intero per chi usa il lettore di schermo. */
+  compatto?: boolean;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -38,19 +40,20 @@ export function PendingVariationPdf({ variation, orderId, companyId, context, on
       const pdf = await variationProposalPdf(publicTerms, { ...context, proposalNumber: variation.numero_odv, proposalRegisteredAt: variation.created_at });
       if (alive.current && currentSnapshot.current === snapshot) {
         setReady({ url: pdf.output("datauristring"), filename: variationPdfFilename(context.orderCode, `OdV-${variation.numero_odv}-${variation.titolo}`), snapshot });
-      } else if (alive.current) setError(t("La proposta o la commessa sono cambiate. Controlla il riepilogo e prepara di nuovo il PDF."));
+      } else if (alive.current) setError(t("La variante o la commessa sono cambiate. Controlla il riepilogo e prepara di nuovo il PDF."));
     } catch (e) { if (alive.current) setError(e instanceof Error ? e.message : t("PDF non disponibile. Riprova.")); }
     finally { lock.current = false; if (alive.current) setBusy(false); }
   };
 
   return <>
-    <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setOpen(true); setError(""); setReady(null); }}>
-      <FileDown className="mr-1 h-3 w-3" /> {t("Proposta PDF")}
+    <Button size="sm" variant="outline" className={compatto ? "commessa-azione gap-1" : "h-8 text-xs"} aria-label={compatto ? t("PDF della variante") : undefined} title={compatto ? t("PDF della variante") : undefined}
+      onClick={() => { setOpen(true); setError(""); setReady(null); }}>
+      <FileDown className={compatto ? "h-3 w-3" : "mr-1 h-3 w-3"} /> {compatto ? "PDF" : t("PDF della variante")}
     </Button>
     <Dialog open={open} onOpenChange={value => { if (!lock.current) { setOpen(value); setReady(null); } }}>
       <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden p-0 sm:max-w-xl">
         <DialogHeader className="shrink-0 border-b p-4 pr-10">
-          <DialogTitle>{t("Proposta PDF · OdV #{numero}", { numero: variation.numero_odv })}</DialogTitle>
+          <DialogTitle>{t("PDF della variante #{numero}", { numero: variation.numero_odv })}</DialogTitle>
           <DialogDescription>{t("Scarica e invia come preferisci. Non serve usare il link di firma.")}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 space-y-3 overflow-y-auto p-4">
@@ -68,7 +71,7 @@ export function PendingVariationPdf({ variation, orderId, companyId, context, on
             {context.siteAddress && <p className="break-words">{t("Cantiere: {indirizzo}", { indirizzo: context.siteAddress })}</p>}
             {variation.impatto_giorni > 0 && <p>{t("Giorni aggiuntivi registrati: {giorni}", { giorni: variation.impatto_giorni })}</p>}
           </div>
-          <p className="text-xs text-muted-foreground">{t("Ristampa dai dati registrati e dall'anagrafica attuale, non copia dell'originale inviato. Il PDF è una proposta non firmata: non registra un'approvazione né cambia gli importi.")}</p>
+          <p className="text-xs text-muted-foreground">{t("Ristampa dai dati registrati e dall'anagrafica attuale, non copia dell'originale inviato. Il PDF non è firmato: non registra un'approvazione né cambia gli importi.")}</p>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           {ready?.snapshot === snapshot && <p role="status" className="text-sm">{t("PDF pronto. Scaricalo prima di chiudere.")}</p>}
           {onOpenDocuments && <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setOpen(false); setReady(null); onOpenDocuments(); }}>{t("Apri Documenti commessa")}</Button>}
@@ -76,8 +79,8 @@ export function PendingVariationPdf({ variation, orderId, companyId, context, on
         </div>
         <DialogFooter className="shrink-0 gap-2 border-t p-4">
           <Button className="min-h-11" variant="outline" disabled={busy} onClick={() => { setOpen(false); setReady(null); }}>{t("Chiudi")}</Button>
-          {ready?.snapshot === snapshot ? <a href={ready.url} download={ready.filename} className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-center text-sm font-medium text-primary-foreground">{t("Scarica proposta PDF")}</a> :
-            <Button className="min-h-11" disabled={busy} onClick={() => void prepare()}>{busy ? t("Preparo PDF…") : t("Prepara proposta PDF")}</Button>}
+          {ready?.snapshot === snapshot ? <a href={ready.url} download={ready.filename} className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-center text-sm font-medium text-primary-foreground">{t("Scarica il PDF")}</a> :
+            <Button className="min-h-11" disabled={busy} onClick={() => void prepare()}>{busy ? t("Preparo PDF…") : t("Prepara il PDF")}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

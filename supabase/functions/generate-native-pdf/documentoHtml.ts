@@ -124,7 +124,7 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
   const addebito = piano.usaBase && doc.origine !== "importata" && eAddebitoSulCliente(doc.metodo_pagamento_codice)
     ? snap.coordinate_addebito
     : undefined;
-  const tema = temaFattura(azienda.colore_primario);
+  const tema = temaFattura(azienda.colore_primario, azienda);
   const etichetta = etichettaTipoDocumento(doc.tipo);
   const conSconto = righe.some((r) => (Number(r.sconto_percentuale) || 0) > 0);
   const fiscale = TIPI_FISCALI.includes(doc.tipo);

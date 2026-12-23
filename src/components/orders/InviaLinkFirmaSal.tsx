@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { CalendarClock, CheckCircle2, Copy, FileSignature, Loader2, Mail, MessageCircle } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
-import { buildSalEmailBody, buildSalEmailSubject, type SalEmailDati } from "@/lib/orders/salEmail";
+import { buildSalEmailBody, buildSalEmailSubject, type RiepilogoSalLink, type SalEmailDati } from "@/lib/orders/salEmail";
 import { emailValida, leggiContattoSal, linkWhatsAppConTesto, testoInvitoFirma } from "@/lib/orders/salInvioLink";
 import { creaLinkFirmaSal } from "@/lib/orders/salFirmaFea";
 import { EmailComposeDialog, type ComposeContext } from "@/pages/azienda/email/components/EmailComposeDialog";
@@ -19,12 +19,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-/** I numeri del SAL che l'email riassume: tutti facoltativi, senza il riquadro sparisce. */
-export type RiepilogoSalLink = Pick<
-  SalEmailDati,
-  "periodo" | "aTuttoIlSal" | "lavoriDelSal" | "ritenuta" | "ritenutaPct" | "anticipazione" | "netto"
->;
 
 /** Il SAL da mandare in firma: il link lo crea la finestra, dopo aver chiesto chi firma. */
 export interface RichiestaFirmaSal {

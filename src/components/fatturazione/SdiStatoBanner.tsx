@@ -109,7 +109,7 @@ export function SdiStatoBanner({
         {inviabile && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button size="sm" className="tap-compact h-8 text-xs gap-1 bg-blue-600 hover:bg-blue-700 text-white" disabled={isInvio}>
+              <Button size="sm" className="tap-compact h-8 text-xs gap-1" disabled={isInvio}>
                 {isInvio ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                 {scartata ? t("Rimanda allo SDI") : t("Invia allo SDI")}
               </Button>

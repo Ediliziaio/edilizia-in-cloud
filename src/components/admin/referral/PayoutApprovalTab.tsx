@@ -548,7 +548,7 @@ export function PayoutApprovalTab() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-orange-500" />
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
               Conferma Approvazione Payout
             </AlertDialogTitle>
             <AlertDialogDescription className="space-y-2">

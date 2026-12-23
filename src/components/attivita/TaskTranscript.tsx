@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -71,14 +72,16 @@ export function TaskTranscript({
       {status === "ready" ? (
         <>
           <textarea
-            className="block w-full rounded-md border bg-background p-2"
+            className="block w-full rounded-lg border bg-background p-2 text-sm"
+            rows={3}
             aria-label={t("Trascrizione")}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
+          <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => navigator.clipboard.writeText(text)}
+            onClick={() => navigator.clipboard.writeText(text).then(() => toast.success(t("Testo copiato")), () => toast.error(t("Copia non riuscita")))}
           >
             {t("Copia")}
           </button>
@@ -91,6 +94,7 @@ export function TaskTranscript({
               {t("Delega")}
             </button>
           )}
+          </div>
         </>
       ) : (
         <>
@@ -106,7 +110,7 @@ export function TaskTranscript({
             )}
           </button>
           {status === "failed" && (
-            <p role="alert">{t("Trascrizione non riuscita")}</p>
+            <p role="alert" className="text-destructive">{t("Trascrizione non riuscita")}</p>
           )}
         </>
       )}

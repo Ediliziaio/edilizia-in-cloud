@@ -1,3 +1,4 @@
+import { eAbbonamentoDelPiano } from "../_shared/statoAbbonamentoStripe.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
@@ -23,6 +24,8 @@ type FlowBody = {
   flow?: "change_plan" | "cancel";
   plan_id?: string;
   billing_period?: "monthly" | "yearly";
+  /** Pagina dell'app a cui tornare (solo un percorso interno). */
+  return_to?: string;
 };
 
 const ACTIVE_SUB_STATUSES = new Set(["active", "trialing", "past_due"]);
@@ -110,6 +113,11 @@ Deno.serve(async (req) => {
     const origin = req.headers.get("origin") || Deno.env.get("SITE_URL") || "https://app.ediliziaincloud.com";
     const billingPageUrl = `${origin}/azienda/impostazioni/abbonamento?tab=abbonamenti`;
 
+    // Senza flusso si tornava a «/impostazioni», una pagina che non esiste.
+    const ritorno = typeof body.return_to === "string" && /^\/(?!\/)[\w/-]*$/.test(body.return_to)
+      ? `${origin}${body.return_to}`
+      : billingPageUrl;
+
     // ── Flusso dedicato: serve la subscription attiva su Stripe ──
     let flowData: Stripe.BillingPortal.SessionCreateParams.FlowData | undefined;
 
@@ -119,7 +127,8 @@ Deno.serve(async (req) => {
         status: "all",
         limit: 10,
       });
-      const activeSub = subs.data.find((s: Stripe.Subscription) => ACTIVE_SUB_STATUSES.has(s.status));
+      // Mai un add-on: «Annulla il piano» deve annullare il piano, non WhatsApp o gli Agenti AI.
+      const activeSub = subs.data.find((s: Stripe.Subscription) => ACTIVE_SUB_STATUSES.has(s.status) && eAbbonamentoDelPiano(s));
 
       if (!activeSub) {
         console.warn(`[customer-portal] flow=${body.flow} richiesto ma nessuna subscription attiva per ${company.stripe_customer_id} — fallback portale generico`);
@@ -166,7 +175,7 @@ Deno.serve(async (req) => {
 
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: company.stripe_customer_id,
-      return_url: body.flow ? billingPageUrl : `${origin}/impostazioni`,
+      return_url: body.flow ? billingPageUrl : ritorno,
       ...(flowData ? { flow_data: flowData } : {}),
     });
 

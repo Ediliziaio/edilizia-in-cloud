@@ -792,7 +792,7 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{p.nome}</span>
                         <span className="block truncate text-xs text-muted-foreground">{[p.citta || (p.provincia && nomeProvincia(p.provincia)), p.stato].filter(Boolean).join(" · ")}</span>
-                        {p.nota && <span className={"block truncate text-xs " + (p.urgente ? "font-medium text-orange-700 dark:text-orange-400" : "text-muted-foreground")}>{p.nota}</span>}
+                        {p.nota && <span className={"block truncate text-xs " + (p.urgente ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>{p.nota}</span>}
                       </span>
                     </button>
                   ))}

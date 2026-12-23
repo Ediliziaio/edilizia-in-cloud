@@ -31,6 +31,8 @@ export interface VoceMestiere {
   parete?: string;
   testo: string;
   stimata: boolean;
+  /** Per chi monta: il pezzo c'è già, è nuovo o va tolto. */
+  stato?: "esistente" | "nuovo" | "da_demolire";
   rif: { genere: "punto" | "elemento" | "muro" | "apertura" | "rivestimento" | "pavimento"; id: string };
 }
 
@@ -81,10 +83,10 @@ export function schedeMestiere(locale: Locale, stato: StatoPianta, opzioni: Opzi
   const pareti = prospettiDelLocale(locale, stato, opzioni);
   const voci: VoceMestiere[] = [];
   const contatori = new Map<string, number>();
-  const aggiungi = (mestiere: Mestiere, parete: string | undefined, testo: string, stimata: boolean, rif: VoceMestiere["rif"]) => {
+  const aggiungi = (mestiere: Mestiere, parete: string | undefined, testo: string, stimata: boolean, rif: VoceMestiere["rif"], statoVoce?: VoceMestiere["stato"]) => {
     const chiave = `${mestiere}:${parete ?? ""}`, n = (contatori.get(chiave) ?? 0) + 1;
     contatori.set(chiave, n);
-    voci.push({ n, mestiere, ...(parete ? { parete } : {}), testo, stimata, rif });
+    voci.push({ n, mestiere, ...(parete ? { parete } : {}), testo, stimata, ...(statoVoce ? { stato: statoVoce } : {}), rif });
   };
   const perTipo = new Map<TipoPunto, string[]>();
 
@@ -100,8 +102,8 @@ export function schedeMestiere(locale: Locale, stato: StatoPianta, opzioni: Opzi
       // Una vasca o una doccia ad angolo si vede su due pareti, ma il montatore la trova una volta sola.
       if (e.diProfilo || e.appoggiato === false) continue;
       const quota = e.z1 <= 0.5 ? "a pavimento" : `base a H ${circa(e.z1, e.quotaStimata)}`;
-      aggiungi("montatori", lett, `${e.nome} ${cm(e.u2 - e.u1)}x${cm(e.z2 - e.z1)}: asse a ${daSpigolo(e.u, L, e.posizioneStimata)}, ${quota}, filo superiore H ${circa(e.z2, e.quotaStimata)}`,
-        e.quotaStimata || e.posizioneStimata, { genere: "elemento", id: e.id });
+      aggiungi("montatori", lett, `${e.nome} ${cm(e.u2 - e.u1)}x${cm(e.z2 - e.z1)}: asse a ${daSpigolo(e.u, L, e.posizioneStimata)}, ${quota}, filo superiore H ${circa(e.z2, e.quotaStimata)}${e.stato === "nuovo" ? "" : " (già presente)"}`,
+        e.quotaStimata || e.posizioneStimata, { genere: "elemento", id: e.id }, e.stato === "nuovo" ? "nuovo" : "esistente");
       if (e.tipo === "nicchia_doccia") aggiungi("muratore", lett, `Nicchia da ricavare ${cm(e.u2 - e.u1)}x${cm(e.z2 - e.z1)}: asse a ${daSpigolo(e.u, L, e.posizioneStimata)}, base a H ${circa(e.z1, e.quotaStimata)}`,
         e.quotaStimata || e.posizioneStimata, { genere: "elemento", id: e.id });
     }
@@ -114,6 +116,13 @@ export function schedeMestiere(locale: Locale, stato: StatoPianta, opzioni: Opzi
       if (ap.stato === "esistente") continue;
       aggiungi("muratore", lett, `Vano ${ap.tipo} da aprire ${cm(ap.u2 - ap.u1)}x${cm(ap.z2 - ap.z1)}: a ${daSpigolo(ap.u1, L, ap.stimata)}${ap.z1 > 0 ? `, davanzale H ${circa(ap.z1, ap.stimata)}` : ""}`, ap.stimata, { genere: "apertura", id: ap.id });
     }
+    // Ciò che oggi c'è e il progetto toglie: senza queste righe nessuno sa del bidet da smontare o della finestra da chiudere.
+    for (const e of p.daTogliere?.elementi ?? [])
+      aggiungi("montatori", lett, `Da smontare: ${e.nome} ${cm(e.u2 - e.u1)}x${cm(e.z2 - e.z1)}, asse a ${daSpigolo(e.u, L, e.posizioneStimata)}`, e.posizioneStimata, { genere: "elemento", id: e.id }, "da_demolire");
+    for (const pt of p.daTogliere?.punti ?? [])
+      aggiungi(mestiereDelPunto(pt.tipo), lett, `Da eliminare: ${pt.nome}, ${daSpigolo(pt.u, L, pt.uStimata)}, ${pt.z <= 0.5 ? "a pavimento" : `H ${circa(pt.z, pt.zStimata)}`}`, pt.uStimata || pt.zStimata, { genere: "punto", id: pt.id }, "da_demolire");
+    for (const ap of p.daTogliere?.aperture ?? [])
+      aggiungi("muratore", lett, `${ap.sostituita ? `Vecchio vano ${ap.tipo} da togliere, sostituito` : `Vano ${ap.tipo} da chiudere`}: ${cm(ap.u2 - ap.u1)}x${cm(ap.z2 - ap.z1)}, a ${daSpigolo(ap.u1, L, ap.stimata)}${ap.z1 > 0 ? `, davanzale H ${circa(ap.z1, ap.stimata)}` : ""}`, ap.stimata, { genere: "apertura", id: ap.id }, "da_demolire");
     for (const r of p.rivestimento) {
       const dettagli = [r.materiale, r.formatoCm && `formato ${r.formatoCm.map(cm).join("x")} cm`, versoDiPosa(r.posaGradi), r.fugaMm !== undefined && `fuga ${cm(r.fugaMm)} mm`].filter(Boolean).join(", ");
       const dove = r.id === "fascia" ? `Rivestimento fino a H ${cm(r.z2)}` : `${r.nome}: da ${cm(r.u1)} a ${cm(r.u2)} da spigolo sx, da H ${cm(r.z1)} a H ${cm(r.z2)}`;
@@ -151,8 +160,13 @@ export function schedeMestiere(locale: Locale, stato: StatoPianta, opzioni: Opzi
   if (!rivestimentoNettoMq && (locale.destinazione === "bagno" || locale.destinazione === "cucina") && !(opzioni.altezzaRivestimentoCm ?? locale.finiture?.rivestimento?.altezza))
     riepiloghi.piastrellista.push("Altezza del rivestimento non indicata: rivestimento delle pareti non calcolato");
   riepiloghi.piastrellista.push(`Pavimento: ${mq(pavimentoMq)} m²`);
-  const daMontare = voci.filter(v => v.mestiere === "montatori").length;
+  const quanti = (s: VoceMestiere["stato"]) => voci.filter(v => v.mestiere === "montatori" && v.stato === s).length;
+  const daMontare = quanti("nuovo"), presenti = quanti("esistente"), daSmontare = quanti("da_demolire");
   if (daMontare) riepiloghi.montatori.push(`${daMontare} ${daMontare === 1 ? "elemento" : "elementi"} da montare`);
+  if (daSmontare) riepiloghi.montatori.push(`${daSmontare} ${daSmontare === 1 ? "elemento" : "elementi"} da smontare`);
+  if (presenti) riepiloghi.montatori.push(`${presenti} ${presenti === 1 ? "elemento già presente" : "elementi già presenti"}`);
+  const vani = pareti.flatMap(p => p.daTogliere?.aperture ?? []).filter(a => !a.sostituita).length;
+  if (vani) riepiloghi.muratore.push(`${vani} ${vani === 1 ? "vano" : "vani"} da chiudere`);
   const costruire = murature.filter(m => m.stato === "nuovo").length, demolire = murature.length - costruire;
   if (costruire) riepiloghi.muratore.push(`${costruire} ${costruire === 1 ? "parete o muretto" : "pareti o muretti"} da costruire`);
   if (demolire) riepiloghi.muratore.push(`${demolire} ${demolire === 1 ? "parete" : "pareti"} da demolire`);

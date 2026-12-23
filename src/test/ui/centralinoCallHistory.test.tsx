@@ -37,13 +37,13 @@ describe("Centralino call detail",()=>{
  it("loads the scoped transcript only when a call is opened, and requests audio on demand",async()=>{
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><CentralinoCallHistory/></MemoryRouter></QueryClientProvider>);
   expect(state.filters).toEqual([]);
-  fireEvent.click(screen.getByRole("button",{name:/Cliente Demo/}));
+  fireEvent.click(screen.getByRole("button",{name:/^Cliente Demo/}));
   await screen.findByText("Richiesta assistenza ricevuta");
   expect(state.filters).toContainEqual(["company_id","company-a"]);expect(state.filters).toContainEqual(["id","call-a"]);
   expect(screen.getByRole("link",{name:"Apri scheda cliente"})).toHaveAttribute("href","/azienda/clienti/customer-a");
   expect(await screen.findByRole("link",{name:"Apri richiamo"})).toHaveAttribute("href","/azienda/centralino?tab=richiami&richiamo=60396be0-94db-4b51-9bab-8ca6e9ca030c");
   expect(state.api).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button",{name:"Verifica registrazione Fish"}));
+  fireEvent.click(screen.getByRole("button",{name:"Carica registrazione"}));
   await waitFor(()=>expect(state.api).toHaveBeenCalledWith("company-a","agent-a","call_recording",{call_id:"call-a"}));
  });
  it("ignores a recording request after leaving its call detail",async()=>{
@@ -52,12 +52,12 @@ describe("Centralino call detail",()=>{
    finishRecording = () => resolve({status:"complete",tracks:[{role:"agent",url:"https://audio.example.invalid/expired-dialog"}]});
   }));
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><CentralinoCallHistory/></MemoryRouter></QueryClientProvider>);
-  fireEvent.click(screen.getByRole("button",{name:/Cliente Demo/}));
-  fireEvent.click(screen.getByRole("button",{name:"Verifica registrazione Fish"}));
+  fireEvent.click(screen.getByRole("button",{name:/^Cliente Demo/}));
+  fireEvent.click(screen.getByRole("button",{name:"Carica registrazione"}));
   fireEvent.click(screen.getByRole("button",{name:"Chiudi"}));
-  fireEvent.click(screen.getByRole("button",{name:/Cliente Demo/}));
+  fireEvent.click(screen.getByRole("button",{name:/^Cliente Demo/}));
   await act(async () => { finishRecording(); });
-  expect(screen.getByRole("button",{name:"Verifica registrazione Fish"})).toBeEnabled();
+  expect(screen.getByRole("button",{name:"Carica registrazione"})).toBeEnabled();
   expect(screen.getByRole("dialog").querySelector("audio")).toBeNull();
  });
  it("opens one linked callback in Centralino and reads the transcript from the same call",async()=>{
