@@ -5,6 +5,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: calls.remot
 vi.mock("@/hooks/usePavimentiProgetto", () => ({ getPavTemplatePdf: calls.remote }));
 vi.mock("@/lib/serramenti/pdfImageUtils", () => ({ toDataUrl: calls.image }));
 import { enrichPavimentiPdf } from "@/hooks/usePavimentiPDF";
+import { conCapitoloVisibile } from "@/components/preventivi/pdf/ordineCapitoli";
 beforeEach(() => vi.clearAllMocks());
 const payload = () => buildPavModulePreview("a", createFullPavTemplate({ company_id: "a" }, "parquet"), "parquet");
 describe("Pavimenti local enrichment", () => {
@@ -14,7 +15,14 @@ describe("Pavimenti local enrichment", () => {
     expect(result.totali.totale).toBe(2830.4);
     const template = result.template as unknown as Record<string, any>;
     expect(template.pdf_voti_online).toEqual([]);
-    for (const key of ["comeFunziona", "protezione", "controlli", "documenti"]) expect(template.pdf_blocchi_foto[key]).toHaveLength(1);
+    for (const key of ["comeFunziona", "protezione", "controlli"]) expect(template.pdf_blocchi_foto[key]).toHaveLength(1);
+    // «Documenti consegnati» è facoltativo dal 15/12/2026: la sua foto si prepara solo se l'azienda lo accende.
+    expect(template.pdf_blocchi_foto.documenti).toBeUndefined();
+    const acceso = payload();
+    const modello = acceso.template as unknown as Record<string, unknown>;
+    modello.pdf_ordine_capitoli = conCapitoloVisibile(modello.pdf_ordine_capitoli, modello.pdf_pagine_libere, "documenti", true);
+    const conDocumenti = (await enrichPavimentiPdf(acceso)).template as unknown as Record<string, any>;
+    expect(conDocumenti.pdf_blocchi_foto.documenti).toHaveLength(1);
     expect(template.pdf_pagine_foto.chiusura).toBe("data:image/jpeg;base64,local");
   });
   it.each(["https://example.invalid/photo.jpg", "//example.invalid/photo.jpg", "bucket/private.jpg"])("rejects %s before fetching", async url => {

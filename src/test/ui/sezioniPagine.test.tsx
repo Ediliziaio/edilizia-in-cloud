@@ -93,7 +93,7 @@ describe("la sezione di una pagina, negli editor edili", () => {
     expect(screen.getByText("Protezione degli ambienti")).toBeInTheDocument();
     const interruttore = screen.getByRole("switch", { name: "Mostra «Protezione degli ambienti» nel PDF" });
     expect(interruttore).toBeChecked();
-    fireEvent.change(screen.getByDisplayValue("Trattiamo la tua casa *come se fosse la nostra*."), { target: { value: "La tua casa, *protetta*." } });
+    fireEvent.change(screen.getByDisplayValue("Come preparare *gli spazi*"), { target: { value: "La tua casa, *protetta*." } });
     expect(salvato().blocchi).toEqual({ protezione: { titolo: "La tua casa, *protetta*." } });
     fireEvent.click(interruttore);
     expect(visibile(salvato().ordine, "protezione")).toBe(false);
@@ -141,7 +141,8 @@ describe("la sezione di una pagina, negli editor edili", () => {
     expect(screen.getByText(/Una tavola esce da sola e intera/)).toBeInTheDocument();
     const dallaLibreria = (nome: string) => {
       fireEvent.click(screen.getAllByRole("button", { name: /Scegli dalla libreria/ })[0]);
-      fireEvent.click(screen.getAllByText(nome, { selector: "span" })[0].closest("button") as HTMLButtonElement);
+      // Dalla foto, non dal nome: anche le icone delle voci si chiamano «installazione» o «protezione».
+      fireEvent.click(screen.getAllByAltText(nome)[0].closest("button") as HTMLButtonElement);
     };
     dallaLibreria("installazione");
     expect(salvato().blocchi.controlli.foto).toEqual(["/pdf-stock/bagni/installazione.jpg"]);

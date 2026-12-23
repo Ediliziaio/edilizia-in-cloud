@@ -4,7 +4,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { erroreStatoFirma } from "../../../supabase/functions/_shared/statoFirma";
-import { TOKEN_RIPRESA_BACKUP } from "../../../supabase/functions/_shared/backupBlocchi";
+import { riduciBloccoGrande, TOKEN_RIPRESA_BACKUP } from "../../../supabase/functions/_shared/backupBlocchi";
 import { pianoDellaProva } from "../../../supabase/functions/_shared/ripristinoBlocchi";
 
 function caricaFile(file: string, fine: string, contesto: Record<string, unknown>) {
@@ -171,7 +171,7 @@ describe("firme congiunte e backup ripetuti", () => {
       Deno: { env: { get: () => "locale" } },
       serveConMetricheRapida: () => {}, BLOCCO_INIZIALE: 500, BLOCCO_MASSIMO: 500,
       TETTO_TESTO_PER_CHIAMATA: 100, MASSIMO_CHIAMATE: 8,
-      prossimoLimite: (x: number) => x, limiteDopoErrore: (): null => null,
+      prossimoLimite: (x: number) => x, limiteDopoErrore: (): null => null, riduciBloccoGrande,
       fetch: async () => {
         const filiera = mode === "continua";
         return new Response(JSON.stringify({

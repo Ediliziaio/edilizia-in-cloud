@@ -1,6 +1,5 @@
 import React from "react";
 import { describe, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
 // The repository's shared setup requires jsdom. Select the native Node renderer
 // explicitly instead of the package's browser entry for this buffer regression.
 import { renderToBuffer } from "@react-pdf/renderer/lib/react-pdf.js";
@@ -10,6 +9,7 @@ import { FacciatePDF } from "@/components/facciate/facPdfAdapter";
 import { buildFacModulePreview, createFullFacTemplate } from "@/lib/moduli-vendita/fullFacModules";
 import { edileSectionDestination } from "@/components/preventivi/pdf/sectionDestinations";
 import { MODULI_EDILI } from "@/components/preventivi/pdf/moduliEdili";
+import { pagineDelPdf } from "@/test/helpers/testoPdf";
 
 // Real native pagination, offline text fixture; no backend/enrichment/browser.
 function fixture() {
@@ -45,7 +45,7 @@ async function readNative(element: React.ReactElement) {
   };
   const names = document.catalog.lookup(PDFName.of("Names"), PDFDict);
   walk(names.lookup(PDFName.of("Dests"), PDFDict));
-  const pages = execFileSync("pdftotext", ["-", "-"], { input: bytes, encoding: "utf8" }).split("\f").filter(text => text.trim());
+  const pages = await pagineDelPdf(bytes);
   const pageOf = (key: string) => found.get(edileSectionDestination(key));
   return { found, pages, pageOf };
 }

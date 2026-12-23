@@ -71,7 +71,8 @@ describe("le tavole di serie", () => {
 describe("i motori", () => {
   it("Piano dei lavori: la tavola intera con le voci accanto, e nessun capitolo sale sulla sua pagina", () => {
     const edile = leggi("src/components/preventivi/pdf/DocumentoEdilePDF.tsx");
-    expect(edile).toContain("{tavola != null ? <TavolaBlocco tema={tema} blocco={blocco} proporzione={tavola} /> : (");
+    // Dal 14/12/2026 le viste di settore compongono solo i blocchi senza tavola: con una tavola vince sempre lei.
+    expect(edile).toMatch(/\{studio && tavola == null \? \([\s\S]{0,400}?\) : tavola != null \? \(\s*<TavolaBlocco tema=\{tema\} blocco=\{blocco\} proporzione=\{tavola\} studio=\{studio\} \/>/);
     expect(edile).toContain('objectFit: "contain"');
     expect(edile).toContain("tavolaDelBlocco(modello.blocchi[b.chiave]) != null)) continue;");
   });

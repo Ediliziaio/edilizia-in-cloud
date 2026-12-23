@@ -46,6 +46,7 @@ vi.mock("@/lib/serramenti/pdfImageUtils", async (importOriginal) => ({
 }));
 
 import { enrichRistrutturazionePdf } from "@/hooks/useRistrutturazionePDF";
+import { conCapitoloVisibile } from "@/components/preventivi/pdf/ordineCapitoli";
 import { RistrutturazionePDF } from "@/components/ristrutturazione/RistrutturazionePDF";
 import { buildRstModulePreview, createFullRstTemplate, type FullRstModuleId } from "@/lib/moduli-vendita/fullRstModules";
 import type { RstTemplatePdf } from "@/types/ristrutturazione";
@@ -53,9 +54,10 @@ import type { RstTemplatePdf } from "@/types/ristrutturazione";
 interface Voce { y: number; corpo: number; testo: string }
 interface Pagina { numero: number; voci: Voce[] }
 
-async function documento(modulo: FullRstModuleId): Promise<Pagina[]> {
+async function documento(modulo: FullRstModuleId, accesi: string[] = []): Promise<Pagina[]> {
   const base = { id: "online", company_id: "qa", default_iva_pct: 10, ragione_sociale: "Impresa esempio", logo_url: null } as unknown as RstTemplatePdf;
   const template = createFullRstTemplate(base, modulo);
+  for (const chiave of accesi) template.pdf_ordine_capitoli = conCapitoloVisibile(template.pdf_ordine_capitoli, template.pdf_pagine_libere, chiave, true);
   const anteprima = buildRstModulePreview("qa", template, modulo);
   const enriched = await enrichRistrutturazionePdf({ ...anteprima, company: { name: "Impresa esempio", logo_url: null } } as never);
   const bytes = await renderToBuffer(<RistrutturazionePDF {...(enriched as unknown as ComponentProps<typeof RistrutturazionePDF>)} />);
@@ -96,8 +98,11 @@ describe.each(["completa", "cucina", "computo"] as FullRstModuleId[])("preventiv
 });
 
 describe("preventivo edile: le stime d'altezza seguono i corpi", () => {
-  it("con i caratteri più grandi il documento ha le stesse pagine di prima (15 per il modello completo, 16 con le aperture portanti)", async () => {
-    expect((await documento("completa")).length).toBe(15);
-    expect((await documento("aperture-portanti")).length).toBe(16);
+  it("con i caratteri più grandi nessuna pagina in più: 13 di serie, 15 e 16 accendendo i due capitoli facoltativi", async () => {
+    expect((await documento("completa")).length).toBe(13);
+    expect((await documento("aperture-portanti")).length).toBe(13);
+    // Fino al 15/12/2026 «Documenti consegnati» e «Diario fotografico» erano accesi di serie: qui restano le pagine di allora.
+    expect((await documento("completa", ["documenti", "diario"])).length).toBe(15);
+    expect((await documento("aperture-portanti", ["documenti", "diario"])).length).toBe(16);
   });
 });

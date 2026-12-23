@@ -119,14 +119,14 @@ async function datiDi(s: Scenario): Promise<DatiMock> {
   return dati;
 }
 
-/** Quante immagini disegna la pagina del prezzo (quella con «Importo chiaro»): la foto sotto il prezzo è l'unica. */
+/** Quante immagini disegna la pagina del prezzo (quella con «Il tuo investimento»): la foto sotto il prezzo è l'unica. */
 async function immaginiNelPrezzo(dati: DatiMock): Promise<number> {
   const bytes = await renderToBuffer(SerramentoPDF(dati) as Parameters<typeof renderToBuffer>[0]);
   const pdf = await getDocument({ data: new Uint8Array(bytes), useSystemFonts: true }).promise;
   for (let i = 1; i <= pdf.numPages; i++) {
     const pagina = await pdf.getPage(i);
     const testo = (await pagina.getTextContent()).items.map((x) => ("str" in x ? x.str : "")).join(" ");
-    if (!/Importo chiaro/.test(testo)) continue;
+    if (!/Il tuo investimento/.test(testo)) continue;
     const ops = await pagina.getOperatorList();
     return ops.fnArray.filter((f) => f === OPS.paintImageXObject || f === OPS.paintInlineImageXObject).length;
   }
@@ -309,13 +309,16 @@ describe("serramenti: le sezioni brevi non si spezzano su pagine vuote", () => {
   it("garanzie e domande stanno sullo stesso foglio anche con un confronto vuoto in mezzo (era una pagina ciascuna)", async () => {
     // Con poche domande: le otto di serie stanno insieme su un foglio loro (vedi sopra), e non salgono.
     const faq_items = [1, 2, 3].map((n) => ({ domanda: `Domanda ${n}?`, risposta: "Una risposta di una riga." }));
-    const pagine = await leggi(await datiDi({ sintesi: 200, template: { faq_items } }));
+    // Dal 13/12/2026 quattro garanzie brevi portano anche una foto grande, che riempie il foglio: con una descrizione
+    // più lunga la foto non esce, e il posto per le domande c'è.
+    const garanzie = [1, 2, 3, 4].map((n) => ({ titolo: `Garanzia ${n}`, descrizione: n === 1 ? "Una garanzia spiegata per esteso. ".repeat(6) : "Una garanzia di una riga." }));
+    const pagine = await leggi(await datiDi({ sintesi: 200, template: { faq_items, garanzie } }));
     const dove = (occhiello: string) => pagine.filter((p) => piatto(p.testo).includes(occhiello)).map((p) => p.numero);
-    const garanzie = dove("garanzieeassistenza");
+    const foglioGaranzie = dove("garanzieeassistenza");
     const domande = dove("primadiconfermare");
-    expect(garanzie).toHaveLength(1);
+    expect(foglioGaranzie).toHaveLength(1);
     expect(domande).toHaveLength(1);
-    expect(domande[0], "la prima domanda sta sul foglio delle garanzie").toBe(garanzie[0]);
+    expect(domande[0], "la prima domanda sta sul foglio delle garanzie").toBe(foglioGaranzie[0]);
   });
 });
 

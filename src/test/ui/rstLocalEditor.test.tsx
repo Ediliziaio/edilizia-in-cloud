@@ -52,7 +52,8 @@ describe("editor Ristrutturazioni: confine locale/online", () => {
   });
   it("apre l'Intervento a computo con dati e salvataggio locali propri", async () => {
     const save = vi.fn(); mount(save, "computo");
-    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue("Ogni lavorazione.\nUn prezzo leggibile.");
+    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue(template("computo").cover_title);
+    expect(template("computo").cover_title).not.toBe(template().cover_title);
     fireEvent.click(screen.getByRole("button", { name: "Anteprima PDF" }));
     const preview = calls.preview.mock.calls[0][0];
     expect(preview.progetto.tipo_intervento).toBe("Intervento a computo");
@@ -65,7 +66,8 @@ describe("editor Ristrutturazioni: confine locale/online", () => {
   });
   it("usa layout, importi e salvataggio propri della Redistribuzione", async () => {
     const save = vi.fn(); mount(save, "spazi");
-    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue("Nuovi spazi.\nLa stessa casa, ripensata.");
+    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue(template("spazi").cover_title);
+    expect(template("spazi").cover_title).not.toBe(template().cover_title);
     fireEvent.click(screen.getByRole("button", { name: "Anteprima PDF" }));
     const preview = calls.preview.mock.calls[0][0];
     expect(preview.progetto.tipo_intervento).toBe("Redistribuzione degli spazi");
@@ -78,7 +80,8 @@ describe("editor Ristrutturazioni: confine locale/online", () => {
   });
   it("usa il computo ufficio e il salvataggio indipendente del modulo commerciale", async () => {
     const save = vi.fn(); mount(save, "commerciale");
-    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue("Spazi che lavorano.\nUn progetto per la tua attività.");
+    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue(template("commerciale").cover_title);
+    expect(template("commerciale").cover_title).not.toBe(template().cover_title);
     fireEvent.click(screen.getByRole("button", { name: "Anteprima PDF" }));
     const preview = calls.preview.mock.calls[0][0];
     expect(preview.progetto.immobile_tipo).toBe("Ufficio");
@@ -91,7 +94,8 @@ describe("editor Ristrutturazioni: confine locale/online", () => {
   });
   it("mantiene titolo, immagini, computo e salvataggio della Parziale separati dalla Completa", async () => {
     const save = vi.fn(); mount(save, "parziale");
-    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue("Cambia ciò che serve.\nConserva ciò che ami.");
+    expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue(template("parziale").cover_title);
+    expect(template("parziale").cover_title).not.toBe(template().cover_title);
     fireEvent.click(screen.getByRole("button", { name: "Anteprima PDF" }));
     const preview = calls.preview.mock.calls[0][0];
     expect(preview.progetto.tipo_intervento).toBe("Ristrutturazione parziale");
