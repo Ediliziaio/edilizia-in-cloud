@@ -10,6 +10,10 @@ import {
 import { movePlan } from "@/lib/attivita/operazioni";
 import { schedulePreview, type ScheduleRow } from "@/lib/attivita/piano";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
+import { dataBreve } from "@/lib/attivita/dataBreve";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
+import { ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 
 export function BulkSchedule({
@@ -21,9 +25,11 @@ export function BulkSchedule({
   rows: ScheduleRow[];
   clear: () => void;
 }) {
+  const t = useT();
   const [snapshot, set] = useState<ScheduleRow[]>([]);
   const [date, setDate] = useState("");
   const [delta, shift] = useState(1);
+  const ritorno = useDialogFocusReturn();
   const changes = schedulePreview(snapshot, date, delta);
   const valid =
     changes.length > 0 &&
@@ -50,12 +56,12 @@ export function BulkSchedule({
     onSuccess: () => {
       set([]);
       clear();
-      toast.success("Scadenze aggiornate");
+      toast.success(t("Scadenze aggiornate"));
     },
     onError: () => {
       set([]);
       toast.error(
-        "Piano non modificato. Verifica date, attività chiuse e modifiche recenti.",
+        t("Piano non modificato. Verifica date, attività chiuse e modifiche recenti."),
       );
     },
     onSettled: () =>
@@ -70,13 +76,14 @@ export function BulkSchedule({
       <Button
         size="sm"
         variant="outline"
+        className="h-8 px-3 text-xs"
         onClick={() => {
           setDate("");
           shift(1);
           set(rows);
         }}
       >
-        Ripianifica
+        {t("Ripianifica")}
       </Button>
       <Dialog
         open={!!snapshot.length}
@@ -84,18 +91,17 @@ export function BulkSchedule({
           if (!open && !save.isPending) set([]);
         }}
       >
-        <DialogContent struttura="scorrevole">
-          <DialogTitle>Ripianifica · {snapshot.length} attività</DialogTitle>
+        <DialogContent {...ritorno} struttura="scorrevole">
+          <DialogTitle>{t("Ripianifica")} · {snapshot.length} {t("attività")}</DialogTitle>
           <p className="text-sm text-muted-foreground">
-            Sposta le scadenze di attività aperte. Le date di inizio restano
-            invariate.
+            {t("Sposta le scadenze delle attività aperte. Le date di inizio restano invariate.")}
           </p>
           <fieldset
             disabled={save.isPending}
             className="flex flex-wrap gap-3 text-sm"
           >
             <label>
-              Giorni di spostamento
+              {t("Giorni di spostamento")}
               <input
                 className="block rounded-md border bg-background p-2"
                 type="number"
@@ -109,7 +115,7 @@ export function BulkSchedule({
               />
             </label>
             <label>
-              Scadenza comune
+              {t("Scadenza comune")}
               <input
                 className="block rounded-md border bg-background p-2"
                 type="date"
@@ -122,12 +128,13 @@ export function BulkSchedule({
             {changes.map((c) => (
               <li
                 key={c.id}
-                className="flex flex-wrap justify-between gap-2 py-2"
+                className="flex items-baseline justify-between gap-3 py-2"
               >
-                <span className="break-words">{c.title}</span>
-                <span className={c.valid ? "tabular-nums" : "text-destructive"}>
-                  {c.before || "Senza data"} →{" "}
-                  {c.valid ? c.end : "Verifica date e versione"}
+                <span className="min-w-0 [overflow-wrap:anywhere]">{c.title}</span>
+                <span className={"inline-flex shrink-0 items-center gap-1.5 " + (c.valid ? "tabular-nums" : "text-destructive")}>
+                  <span className="text-muted-foreground">{c.before ? dataBreve(c.before) : t("Senza data")}</span>
+                  <ArrowRight size={13} aria-hidden className="text-muted-foreground rtl:rotate-180" />
+                  {c.valid && c.end ? dataBreve(c.end) : t("Verifica date e versione")}
                 </span>
               </li>
             ))}
@@ -138,13 +145,13 @@ export function BulkSchedule({
               disabled={save.isPending}
               onClick={() => set([])}
             >
-              Annulla
+              {t("Annulla")}
             </Button>
             <Button
               disabled={!valid || save.isPending}
               onClick={() => save.mutate()}
             >
-              Applica scadenze
+              {t("Applica scadenze")}
             </Button>
           </DialogFooter>
         </DialogContent>

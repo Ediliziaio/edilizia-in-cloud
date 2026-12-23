@@ -1,8 +1,8 @@
-import { Download } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { costruisciCsv, scaricaCsv } from "@/lib/csv";
-import { voceDaAzione } from "@/lib/users/logAttivitaUtente";
-import { Button } from "@/components/ui/button";
+import { serieRegistro, titoloOperazione, type Azione, type Riepilogo } from "@/lib/attivita/registro";
+import { cn } from "@/lib/utils";
 
 // Stesse fonti di registro_fonti(). Il riepilogo copre il periodo intero,
 // anche quando la cronologia visualizza solo 40 eventi.
@@ -16,32 +16,42 @@ const sources = {
 const moduleByTable = new Map(Object.entries(sources).flatMap(([area, tables]) =>
   tables.map(table => [table, area] as const)));
 
-type Summary = {
-  user_id: string;
-  persona?: string | null;
-  operazioni: { tabella: string; azione: "insert" | "update" | "delete"; numero: number }[];
-};
+type Traduci = ReturnType<typeof useT>;
+type Periodo = { summary: Riepilogo; from: string; day: string };
 
-export default function RegistroOverview({ previous, summary, areas, from, day, area, person, onArea, onPerson }: {
-  previous?: { summary: Summary[]; from: string; day: string };
-  summary: Summary[];
+/** Il riepilogo del periodo (e di quello prima, se si confrontano) in un file CSV. */
+export function scaricaRiepilogo(t: Traduci, italiano: boolean, areas: Record<string, string>, corrente: Periodo, prima?: Periodo) {
+  const righe = [corrente, ...(prima ? [prima] : [])].flatMap(({ summary, from, day }) => summary.flatMap(row => row.operazioni.map(op => ({
+    period: from === day ? day : from+" – "+day,
+    name: row.persona || t("Nome non disponibile"),
+    module: areas[moduleByTable.get(op.tabella) ?? ""] ?? t("Altro"),
+    action: titoloOperazione(t, italiano, op),
+    count: op.numero,
+  }))));
+  scaricaCsv(`registro-${corrente.from}-${corrente.day}.csv`, costruisciCsv(righe, [
+    {label:t("Periodo"), valore:r=>r.period},
+    {label:t("Persona"), valore:r=>r.name.trimStart()},
+    {label:t("Modulo"), valore:r=>r.module},
+    {label:t("Operazione"), valore:r=>r.action},
+    {label:t("Operazioni"), valore:r=>r.count},
+  ]));
+}
+
+export default function RegistroOverview({ previous, summary, areas, area, person, onArea, onPerson, children }: {
+  previous?: Periodo;
+  summary: Riepilogo;
   areas: Record<string, string>;
-  from: string;
-  day: string;
   area: string;
   person: string;
   onArea: (id: string) => void;
   onPerson: (id: string, name: string) => void;
+  /** L'andamento, sulla stessa riga dei due riepiloghi. */
+  children?: ReactNode;
 }) {
   const t = useT();
-  type Counts = Record<"insert"|"update"|"delete", number>;
+  type Counts = Record<Azione, number>;
   const blank = (): Counts => ({ insert: 0, update: 0, delete: 0 });
-  const series = [
-    ["insert", t("Creazioni"), "bg-teal-600"],
-    ["update", t("Modifiche"), "bg-amber-500"],
-    ["delete", t("Eliminazioni"), "bg-rose-500"],
-  ] as const;
-  function aggregate(summary: Summary[]) {
+  function aggregate(summary: Riepilogo) {
     const totals = new Map<string, Counts>();
     const people = summary.map(row => {
       let count = 0;
@@ -62,71 +72,47 @@ export default function RegistroOverview({ previous, summary, areas, from, day, 
   }
   const { modules, people } = aggregate(summary);
   const before = previous && aggregate(previous.summary);
-  const exportSummary = () => {
-    const exportRows = ({ summary, from, day }: { summary: Summary[]; from: string; day: string }) => summary.flatMap(row => row.operazioni.map(op => ({
-      period: from === day ? day : from+" – "+day,
-      name: row.persona || t("Nome non disponibile"),
-      module: areas[moduleByTable.get(op.tabella) ?? ""] ?? t("Altro"),
-      action: t(voceDaAzione({...op, id:row.user_id, created_at:day}).titolo),
-      count: op.numero,
-    })));
-    const rows = exportRows({ summary, from, day });
-    if (previous) rows.push(...exportRows(previous));
-    scaricaCsv(`registro-${from}-${day}.csv`, costruisciCsv(rows, [
-      {label:t("Periodo"), valore:r=>r.period},
-      {label:t("Persona"), valore:r=>r.name.trimStart()},
-      {label:t("Modulo"), valore:r=>r.module},
-      {label:t("Operazione"), valore:r=>r.action},
-      {label:t("Operazioni"), valore:r=>r.count},
-    ]));
-  };
   function bars(title: string, rows: typeof people, byArea: boolean) {
     const old = before && (byArea ? before.modules : before.people);
     const counts = new Map(old?.map(row => [row.id, row.count]));
     const ids = new Set(rows.map(row => row.id));
     const all = rows.concat((old ?? []).filter(row => !ids.has(row.id))
       .map(row => ({ ...row, count: 0, breakdown: blank() })));
+    // Una voce sola ripeterebbe il totale scritto sopra.
+    if (all.length < 2) return null;
     return <section aria-label={title} className="min-w-0">
-      <h4 className="mb-1 text-xs font-semibold text-muted-foreground">{title} · {all.length}
-        {before && <span className="float-end">{t("Periodo precedente")} → {t("Periodo")} · {t("Variazione")}</span>}
-      </h4>
-      <div className="max-h-48 overflow-y-auto">
+      <h4 className="text-xs font-semibold text-muted-foreground">{title} · {all.length}</h4>
+      <div className="mt-1 max-h-36 overflow-y-auto">
         {all.map(({id,name,count,breakdown})=>{
           const prior = counts.get(id) ?? 0;
           const delta = count - prior;
           const change = (delta > 0 ? "+" : "") + delta;
           const selected = id === (byArea ? area : person);
           return <button type="button" key={id} aria-label={name+" "+count+(before ? " · "+t("Periodo precedente")+" "+prior+" · "+t("Variazione")+" "+change : "")} aria-pressed={selected}
-            disabled={byArea && !areas[id]} title={name+" · "+series.map(([key,label])=>label+" "+breakdown[key]).join(" · ")}
+            disabled={byArea && !areas[id]} title={name+" · "+serieRegistro.map(s=>t(s.nome)+" "+breakdown[s.azione]).join(" · ")}
             onClick={()=>byArea ? onArea(selected ? "" : id) : onPerson(selected ? "" : id, selected ? "" : name)}
-            className="grid min-h-9 w-full grid-cols-[minmax(0,1.3fr)_1fr_auto] items-center gap-3 rounded-md px-2 text-start text-sm hover:bg-muted aria-pressed:bg-primary/5 aria-pressed:text-primary">
+            className="grid h-7 !min-h-0 w-full grid-cols-[minmax(0,1.2fr)_1fr_auto] items-center gap-2.5 rounded-md px-1.5 text-start text-[13px] hover:bg-muted aria-pressed:bg-orange-50 aria-pressed:text-primary">
             <span className="truncate">{name}</span>
-            <span aria-hidden className="flex h-2 overflow-hidden rounded-full bg-muted">
-              {series.map(([key,,tone]) => <span key={key} className={tone}
-                style={{width:100*breakdown[key]/Math.max(1,rows[0]?.count ?? 0)+"%"}}/>)}
+            <span aria-hidden className="flex h-1.5 gap-px overflow-hidden rounded-full bg-muted">
+              {serieRegistro.map(s => breakdown[s.azione] > 0 && <span key={s.azione} className={cn("min-w-[2px]", s.fondo)}
+                style={{width:100*breakdown[s.azione]/Math.max(1,rows[0]?.count ?? 0)+"%"}}/>)}
             </span>
-            <span className="flex items-center justify-end gap-1 tabular-nums">
-              {before && <span className="text-xs text-muted-foreground">{prior} →</span>}
-              <strong className="min-w-5 text-end">{count}</strong>
-              {before && <span className="min-w-10 rounded bg-muted px-1 text-center text-xs">{change}</span>}
+            <span className="flex items-baseline justify-end gap-1.5 tabular-nums">
+              {before && <span className="text-xs text-muted-foreground">{t("prima")} {prior}</span>}
+              <strong className="min-w-6 text-end">{count}</strong>
             </span>
           </button>;
         })}
       </div>
     </section>;
   }
-  return <div className="border-b px-4 py-3">
-    <div className="grid gap-5 md:grid-cols-2">
-      {bars(t("Moduli"), modules, true)}
-      {bars(t("Persone"), people, false)}
-    </div>
-    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-        {series.map(([key,label,tone])=><span key={key} className="flex items-center gap-1"><span className={"size-2 rounded-full "+tone}/>{label}</span>)}
-      </div>
-      <Button variant="outline" size="sm" onClick={exportSummary}>
-        <Download className="me-2 size-4"/>{t("Esporta CSV")}
-      </Button>
+  const liste = [bars(t("Moduli"), modules, true), bars(t("Persone"), people, false)].filter(Boolean);
+  if (!liste.length && !children) return null;
+  return <div className="hidden border-b px-4 py-3 sm:block">
+    <div className={cn("grid gap-x-8 gap-y-4", children && liste.length === 2 ? "md:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1fr] [&>:first-child]:md:max-xl:col-span-2"
+      : children && !liste.length ? "" : liste.length + (children ? 1 : 0) === 2 ? "md:grid-cols-2" : "")}>
+      {children}
+      {liste.map((lista, i) => <Fragment key={i}>{lista}</Fragment>)}
     </div>
   </div>;
 }

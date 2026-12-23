@@ -1,29 +1,243 @@
 @media (min-width: 640px) {
-  [role="dialog"].dialog-readable.task-editor-dialog { width: min(720px, calc(100vw - 48px)); }
+  [role="dialog"].dialog-readable.task-editor-dialog { width: min(820px, calc(100vw - 48px)); }
 }
-.task-editor-dialog :is(input, textarea, [role="combobox"]) { border-radius: 0.75rem; }
-
+.task-editor-dialog :is(input:not([type="checkbox"]), textarea, [role="combobox"]) { border-radius: 0.75rem; }
 .task-editor-dialog textarea { resize: vertical; }
 
-.task-workspace-body > section { min-width: 0; }
-@media (min-width: 1024px) {
-  [role="dialog"].dialog-readable.task-workspace-dialog {
-    width: min(1280px, calc(100vw - 64px));
-    max-width: calc(100vw - 64px);
-  }
-  .task-workspace-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
-    gap: 1.25rem;
-    align-items: start;
-  }
-  .task-workspace-body > section {
-    position: sticky;
-    top: 0;
-    margin-top: 0;
-    max-height: 65dvh;
-    overflow-y: auto;
-  }
+/* Dentro le sezioni a scomparsa: campi nativi ed etichette uguali a quelli della parte alta. */
+.task-section-body :is(label, h4) { font-size: 0.875rem; font-weight: 500; }
+.task-section-body :is(select, input:not([type="checkbox"])) {
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  border-color: hsl(var(--input));
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.task-section-body label > :is(select, input:not([type="checkbox"])) { margin-top: 0.375rem; }
+.task-section-body select {
+  appearance: none;
+  padding-inline-end: 2rem;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}
+[dir="rtl"] .task-section-body select { background-position: left 0.75rem center; }
+.task-section-body :is(select, input):focus-visible {
+  outline: 2px solid hsl(var(--primary) / 0.45);
+  outline-offset: 0;
+}
+
+/* Tabella «nome | valore»: righe con un divisore leggero, il riquadro del campo compare solo dove si scrive. */
+.task-line-icon { display: none; }
+.task-lines { overflow: hidden; border: 1px solid var(--task-line); border-radius: 0.75rem; font-size: 0.875rem; }
+.task-lines > * { box-shadow: 0 -1px var(--task-line); }
+.task-lines .task-line {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 32%) minmax(0, 1fr);
+  min-height: 2.5rem;
+  margin: 0;
+}
+.task-lines .task-line > :first-child {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.75rem;
+  border-inline-end: 1px solid var(--task-line);
+  background: hsl(var(--muted) / 0.35);
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.task-lines .task-line > :not(:first-child) { grid-column: 2; min-width: 0; margin: 0; }
+.task-lines .task-line > :first-child:nth-last-child(n + 3) { grid-row: 1 / span 2; }
+.task-lines .task-line-icon { display: block; flex-shrink: 0; }
+.task-lines .task-line .grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.task-lines .task-line .grid > * { grid-column: 1; }
+.task-lines .task-line .grid > * + * { box-shadow: 0 -1px var(--task-line); }
+.task-lines [data-line-note] { padding: 0 0.625rem 0.5rem; }
+.dialog-readable .task-lines :is(select, input:not([type="checkbox"]), [role="combobox"]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  margin: 0;
+  padding-inline: 0.625rem;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.dialog-readable :is(.task-lines, .task-side) select { appearance: none; padding-inline-end: 2rem; background-repeat: no-repeat; background-position: right 0.625rem center; background-size: 1rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+[dir="rtl"] .dialog-readable :is(.task-lines, .task-side) select { background-position: left 0.625rem center; }
+.task-lines :is(select, input, [role="combobox"]):hover:not(:disabled) { background-color: hsl(var(--muted) / 0.5); }
+.task-lines :is(select, input, [role="combobox"]):focus-visible { outline: 2px solid hsl(var(--primary) / 0.6); outline-offset: -2px; }
+.task-lines [role="combobox"] > svg:last-child { opacity: 0.4; }
+.task-lines [role="combobox"]:disabled { opacity: 1; }
+.task-lines [role="combobox"]:disabled > svg:last-child { display: none; }
+@media (max-width: 479px) {
+  .task-lines .task-line > :first-child { padding-inline: 0.625rem 0.375rem; }
+  .task-lines .task-line-icon { display: none; }
+}
+.task-lines input[type="number"] { appearance: textfield; }
+.task-lines input[type="number"]::-webkit-inner-spin-button { display: none; }
+.dialog-readable select.task-quiet-select, .task-quiet-select {
+  appearance: none;
+  min-height: 2.25rem;
+  max-width: 100%;
+  padding-inline: 0.5rem 1.5rem;
+  border-radius: 0.5rem;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.375rem center / 0.875rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.75rem !important;
+}
+[dir="rtl"] .task-quiet-select { background-position: left 0.375rem center; }
+/* La barra nativa ha il fondo grigio scuro: qui è un filo, come quella del pannello Incarichi. */
+.task-barra { appearance: none; overflow: hidden; border: 0; border-radius: 999px; background: hsl(var(--border)); }
+.task-barra::-webkit-progress-bar { background: hsl(var(--border)); }
+.task-barra::-webkit-progress-value { background: hsl(var(--success)); }
+.task-barra::-moz-progress-bar { background: hsl(var(--success)); }
+.task-quiet-select:hover { background-color: hsl(var(--muted)); }
+.task-jobs { border-top: 1px solid var(--task-line); }
+
+/* Scheda aperta: barra in alto, titolo grande, proprietà senza riquadri, icone e pannello a lato. */
+[role="dialog"].dialog-readable.task-workspace-dialog { padding: 0; gap: 0; }
+.task-workspace-dialog > .commessa-modal-body { padding: 0; scrollbar-gutter: auto; }
+.task-workspace-dialog > .commessa-modal-body > * + * { margin-top: 0; }
+/* La X resta sopra la barra che si ferma in alto. */
+.task-workspace-dialog > button:last-child { z-index: 6; top: calc(1rem + env(safe-area-inset-top)); }
+/* Altezza ferma anche sul tablet: cambiando sezione le voci restano sotto il dito. */
+@media (min-width: 640px) and (max-width: 1023px) { [role="dialog"].dialog-readable.task-workspace-dialog { height: 92dvh; } }
+@media (max-width: 639px) { .task-workspace-dialog > button:last-child { top: calc(env(safe-area-inset-top) + 0.125rem); right: 0.125rem; width: 2.75rem; height: 2.75rem; } }
+.task-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  min-height: 3rem;
+  padding: max(0.375rem, env(safe-area-inset-top)) 3rem 0.375rem 0.75rem;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+}
+[dir="rtl"] .task-topbar { padding-inline: 3rem 0.75rem; }
+.task-tabs { width: calc(100% + 2.25rem); margin-inline-end: -2.25rem; }
+.task-workspace-dialog > [data-ui="dialog-footer"] {
+  padding: 0.5rem 1rem max(0.5rem, env(safe-area-inset-bottom));
+  align-items: center;
+}
+.task-workspace-dialog .task-editor-main { padding: 1.25rem 1rem 1.5rem; }
+/* Divisori leggeri: uno tra i blocchi e uno per riga, così la scheda respira. */
+.task-editor-dialog { --task-line: hsl(var(--border) / 0.7); }
+.task-editor-dialog :is(.task-fold, button.task-row) { border-top: 1px solid var(--task-line); }
+.task-editor-dialog .task-row { min-height: 3rem; border-radius: 0; }
+.task-workspace-dialog .task-props { margin-top: 1rem; padding-block: 1rem; border-block: 1px solid var(--task-line); }
+.task-workspace-dialog .task-notes-block { padding-block: 0.75rem 1rem; }
+.task-workspace-dialog .task-collaboration { border: 0; border-radius: 0; box-shadow: none; padding: 1rem; }
+.task-workspace-dialog .task-side-head { min-height: 3rem; border-bottom: 1px solid var(--task-line); padding-bottom: 0.5rem; }
+/* I nomi negli incarichi restano su una riga: il dialogo manderebbe a capo i testi tagliati. */
+[role="dialog"].dialog-readable .task-one-line .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-one-line input { font-family: inherit; }
+.task-workspace-dialog #task-title {
+  field-sizing: content;
+  min-height: 2.5rem;
+  max-height: 10rem;
+  font-size: clamp(1.3rem, 2vw, 1.7rem);
+  line-height: 1.3;
+  resize: none;
+  overflow-wrap: anywhere;
+}
+.task-workspace-dialog #task-notes {
+  field-sizing: content;
+  min-height: 4.5rem;
+  max-height: 18rem;
+  resize: none;
+}
+
+.task-props { display: grid; gap: 0.5rem 2rem; padding-inline: 0.5rem; }
+.task-prop {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: start;
+  min-width: 0;
+}
+.task-prop > :is(label, span):first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: hsl(var(--muted-foreground));
+}
+.task-prop > :is(label, span):first-child > svg { flex-shrink: 0; }
+.task-prop > :nth-child(2) { align-self: start; min-height: 2.25rem; }
+.task-props [role="combobox"] {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  min-height: 2.25rem;
+  justify-self: start;
+  gap: 0.375rem;
+  padding: 0.25rem 0.5rem;
+  border-color: transparent !important;
+  border-radius: 0.5rem;
+  box-shadow: none !important;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.task-props [role="combobox"]:not(.task-status-pill) { background: transparent; }
+.task-props [role="combobox"]:not(.task-status-pill):hover:not(:disabled) { background: hsl(var(--muted)); }
+.task-props [role="combobox"]:disabled { opacity: 1; cursor: default; }
+.task-props [role="combobox"]:disabled > svg { display: none; }
+.task-props [role="combobox"] > svg { opacity: 0.45; }
+.task-props [role="combobox"].task-status-pill { min-height: 1.75rem; padding-block: 0.125rem; border-radius: 0.375rem; font-size: 0.8125rem; font-weight: 600; }
+.task-dates { display: flex; flex-wrap: wrap; min-height: 2.25rem; align-items: center; gap: 0.25rem; }
+.task-dates label { position: relative; display: block; border-radius: 0.5rem; font-size: 0.875rem; font-weight: 500; }
+.task-dates label:hover { background: hsl(var(--muted)); }
+.task-dates label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.task-dates .is-empty > span {
+  inset: 0;
+  width: auto;
+  height: auto;
+  display: flex;
+  align-items: center;
+  padding-inline: 0.5rem;
+  clip-path: none;
+  pointer-events: none;
+  color: hsl(var(--muted-foreground));
+}
+.dialog-readable .task-dates .is-empty:not(:focus-within) > input[type="date"] { width: 5.25rem; }
+.task-dates .is-empty:focus-within > span { display: none; }
+.task-dates .is-empty:not(:focus-within) > input { color: transparent; }
+.dialog-readable .task-dates input[type="date"] {
+  width: 6.6rem;
+  min-height: 2.25rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  font-size: 0.875rem;
+}
+.task-dates input::-webkit-calendar-picker-indicator { display: none; }
+.task-dates input:focus-visible { outline: 2px solid hsl(var(--primary) / 0.45); }
+.task-rail-toggle { display: none; }
+@media (max-width: 479px) {
+  .task-prop { grid-template-columns: 6.75rem minmax(0, 1fr); }
+  .task-dates { gap: 0; }
+  .dialog-readable .task-dates input[type="date"] { width: 6.4rem; padding-inline: 0.375rem; }
+}
+.task-workspace-dialog .task-follow-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Due colonne solo se ci stanno: conta lo spazio della scheda, non lo schermo. */
+.task-workspace-dialog .task-editor-main { container: scheda / inline-size; }
+@container scheda (min-width: 620px) {
+  .task-props { grid-template-columns: minmax(21.75rem, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 1023px) {
   .task-chat-open > [data-ui="dialog-footer"],
@@ -31,44 +245,122 @@
   .task-workspace-body.show-collaboration > .task-editor-main { display: none; }
 }
 @media (min-width: 1024px) {
+  /* Altezza stabile: le due colonne scorrono da sole e i comandi restano fermi. */
+  [role="dialog"].dialog-readable.task-workspace-dialog {
+    width: min(1320px, calc(100vw - 48px));
+    max-width: calc(100vw - 48px);
+    height: min(92dvh, 860px);
+  }
   [role="dialog"].dialog-readable.task-workspace-dialog.task-expanded {
     width: calc(100vw - 24px);
     max-width: calc(100vw - 24px);
     height: calc(100dvh - 24px);
     max-height: calc(100dvh - 24px);
   }
-}
-
-.task-workspace-dialog textarea#task-title {
-  field-sizing: content;
-  min-height: 2.75rem;
-  max-height: 10rem;
-  font-size: clamp(1.2rem, 1.6vw, 1.6rem);
-  line-height: 1.35;
-  resize: none;
-  overflow-wrap: anywhere;
-}
-.task-workspace-dialog #task-notes {
-  field-sizing: content;
-  min-height: 4.5rem;
-  max-height: 14rem;
-}
-@media (min-width: 1024px) {
-  .task-workspace-body > .task-collaboration {
-    border-width: 0 0 0 1px;
-    border-radius: 0;
-    padding: 0 .25rem .75rem 1rem;
-    box-shadow: none;
-    scrollbar-gutter: stable;
+  .task-workspace-dialog > .commessa-modal-body { display: flex; flex-direction: column; overflow: hidden; }
+  .task-workspace-dialog .task-workspace-body {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(24rem, 38%);
+  }
+  .task-panel-closed .task-workspace-body { grid-template-columns: minmax(0, 1fr) 3.25rem; }
+  .task-workspace-dialog .task-editor-main { overflow-y: auto; scrollbar-width: thin; margin-top: 0; padding: 1.75rem 2.5rem 2rem 3rem; }
+  .task-workspace-dialog .task-workspace-body .task-editor-main > * { max-width: 54rem; margin-inline: auto; }
+  .task-workspace-dialog .task-collaboration {
+    display: grid;
+    grid-template: minmax(0, 1fr) / 3.25rem minmax(0, 1fr);
+    margin-top: 0;
+    padding: 0;
+    container-type: normal;
+  }
+  .task-workspace-dialog.task-panel-closed .task-collaboration { grid-template-columns: 3.25rem; border-inline-start: 1px solid hsl(var(--border)); }
+  .task-workspace-dialog .task-topbar { padding-inline: 1.5rem 3.5rem; }
+  .task-workspace-dialog > [data-ui="dialog-footer"] { padding: 0.75rem 1.5rem; }
+  .task-workspace-dialog > [data-ui="dialog-footer"] button { min-height: 2.25rem; }
+  .task-workspace-dialog .task-rail-box { overflow-y: auto; scrollbar-width: none; padding: 0.75rem 0.375rem; }
+  .task-workspace-dialog .task-rail-box[hidden] { display: block; visibility: hidden; }
+  .task-rail-toggle {
+    display: grid;
+    width: 2.5rem;
+    height: 2.25rem;
+    place-items: center;
+    border-radius: 0.5rem;
+    color: hsl(var(--muted-foreground));
+  }
+  .task-rail-toggle:hover { background: hsl(var(--muted)); }
+  .task-rail-toggle:focus-visible { outline: 2px solid hsl(var(--primary)); }
+  .task-workspace-dialog .task-rail { display: flex; flex-direction: column; gap: 0.25rem; padding: 0; background: none; }
+  .task-workspace-dialog .task-rail .task-section { position: relative; width: 2.5rem; height: 2.25rem; }
+  .task-workspace-dialog .task-rail .task-section:hover { background: hsl(var(--muted) / 0.6); }
+  .task-workspace-dialog .task-rail .task-section[aria-pressed="true"] { background: hsl(var(--muted)); box-shadow: none; }
+  .task-workspace-dialog .task-section > svg { width: 18px; height: 18px; }
+  .task-workspace-dialog .task-section-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .task-workspace-dialog .task-section-count { position: absolute; inset-block-start: -0.125rem; inset-inline-end: -0.125rem; padding-inline: 0.25rem; font-size: 0.625rem; background: hsl(var(--muted)); color: hsl(var(--foreground)); box-shadow: 0 0 0 2px hsl(var(--background)); }
+  .task-workspace-dialog .task-mark-read { width: 2.5rem; justify-content: center; margin-top: 0.25rem; }
+  .task-workspace-dialog .task-mark-read > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .task-workspace-dialog .task-side {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    margin-top: 0 !important;
+    padding: 0.375rem 1.5rem 0;
+    border-inline-start: 1px solid hsl(var(--border));
+  }
+  .task-workspace-dialog.task-panel-closed .task-side { display: none; }
+  /* I messaggi riempiono la colonna e si scrive sempre in fondo. */
+  .task-workspace-dialog .task-side > .task-panel:not([hidden]),
+  .task-workspace-dialog .task-panel > .task-messages:not([hidden]),
+  .task-workspace-dialog .task-messages > .task-comments {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .task-workspace-dialog .task-panel:not(:has(> .task-messages:not([hidden]))) { padding-bottom: 1rem; }
+  .task-workspace-dialog .task-message-list { flex: 1 1 12rem; max-height: none; min-height: 12rem; height: 0; }
+  .task-workspace-dialog .task-composer-area {
+    margin: auto -1.5rem 0 !important;
+    padding: 1rem 1.5rem;
+    background: hsl(var(--muted) / 0.6);
   }
 }
 
-.task-grid-pinned tr > .task-grid-title { position: sticky !important; inset-inline-start: 0; z-index: 2; background: hsl(var(--card)); box-shadow: 1px 0 hsl(var(--border)); }
-.task-workspace-dialog #task-title {font-size:clamp(1.1rem,1.5vw,1.55rem);line-height:1.35;field-sizing:content;min-height:2.5rem;}
-.task-workspace-dialog .task-workspace-body > .task-editor-main {padding-inline-end:.4rem;}
-@media (min-width:1024px) {
- .task-workspace-dialog .task-workspace-body > section {border-inline-start:1px solid hsl(var(--border));padding-inline-start:1rem;}
+/* Creazione: titolo grande, descrizione libera e scelte in fila, come la scheda aperta. */
+[role="dialog"].dialog-readable.task-create-dialog { padding: 0; gap: 0; }
+.task-create-dialog > .commessa-modal-body { padding: 0; scrollbar-gutter: auto; }
+.task-create-dialog [data-ui="dialog-header"] { padding: 1rem 3.5rem 1rem 1.25rem; border-bottom: 1px solid var(--task-line); }
+.task-create-dialog .task-editor-main { padding: 1.25rem 1rem 1.5rem; }
+.task-create-dialog > [data-ui="dialog-footer"] { padding: 0.75rem 1.25rem max(0.75rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--task-line); }
+.dialog-readable .task-create-title { height: 3rem; font-size: clamp(1.2rem, 2vw, 1.5rem) !important; }
+.task-create-title::placeholder { font-weight: 500; }
+.task-create-dialog #task-notes { field-sizing: content; min-height: 4rem; max-height: 16rem; resize: none; }
+.task-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.25rem 0.5rem 1rem; }
+.task-pill { min-width: 0; max-width: 100%; }
+.dialog-readable .task-pill [role="combobox"] {
+  width: auto;
+  max-width: 100%;
+  height: 2.5rem;
+  gap: 0.375rem;
+  padding: 0 0.625rem;
+  border-radius: 0.5rem;
+  box-shadow: none;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
+.task-pill [role="combobox"]:hover:not(:disabled) { background: hsl(var(--muted)); }
+.task-due-pill { display: flex; flex-wrap: wrap; min-height: 2.5rem; align-items: center; gap: 0.25rem; padding-inline: 0.625rem 0.375rem; border: 1px solid hsl(var(--input)); border-radius: 0.5rem; }
+@media (min-width: 640px) {
+  .task-create-dialog [data-ui="dialog-header"] { padding-inline: 2rem 4rem; }
+  .task-create-dialog .task-editor-main { padding: 1.5rem 1.5rem 1.75rem; }
+  .task-create-dialog #task-notes { min-height: 6rem; }
+  .task-create-dialog > [data-ui="dialog-footer"] { padding-inline: 2rem; }
+}
+
+.task-grid-pinned tr > .task-grid-title { position: sticky; inset-inline-start: 0; z-index: 2; background: hsl(var(--card)); box-shadow: 1px 0 hsl(var(--border)); }
+/* Nella testata il titolo sta sopra sia alle righe sia alle altre colonne che gli scorrono sotto. */
+.task-grid-pinned thead tr > .task-grid-title { z-index: 20; background: hsl(var(--muted)); }
 
 .task-direct-edit > div > .divide-y > section {
   border-radius: 0;
@@ -79,4 +371,13 @@
 }
 @media (max-width: 1023px) {
   .task-direct-edit.show-collaboration > div { display: none; }
+}
+
+/* Ciò che si apre dentro la scheda entra con un passo breve: si capisce da dove viene, senza aspettare. */
+@keyframes task-in { from { opacity: 0; transform: translateY(-0.375rem); } }
+@keyframes task-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .task-editor-dialog :is(form[data-modulo], .task-fold[open] > .task-section-body) { animation: task-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .task-editor-dialog .task-side > :not([hidden]), .task-editor-dialog .task-panel > :not([hidden]) { animation: task-fade 160ms ease-out; }
+  .task-editor-dialog :is(.task-row, .task-section, .task-rail-toggle) { transition: background-color 120ms ease, color 120ms ease; }
 }

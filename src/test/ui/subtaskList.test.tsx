@@ -31,7 +31,7 @@ vi.mock("@/hooks/useTaskStatuses", async () => {
     ...DEFAULT_TASK_STATUS_DEFINITIONS, { value: "verificata", stage: "done", label: "Verificata" },
   ] }) };
 });
-vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string) => s }));
+vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string) => s, dateFnsCampo: (): undefined => undefined }));
 vi.mock("sonner", () => ({ toast: { success: db.success, error: db.error } }));
 setupRadixMenus();
 afterEach(cleanup);
@@ -103,6 +103,18 @@ it("applica la data scelta solo dopo Salva", async () => {
   await click("Salva");
   await waitFor(() => expect(db.update).toHaveBeenCalledWith({ due_date: "2027-01-02" }));
 });
+it("propone le date vicine senza ripeterle e segna quella scelta", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 20, 12)); // domenica: «Domani» e «Lunedì prossimo» sono lo stesso giorno
+  try {
+    mount({ due_date: "2026-12-21" });
+    await field("scadenza");
+    expect(screen.getByRole("button", { name: /^Domani/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: /^Lunedì prossimo/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Tra una settimana/ }));
+    await waitFor(() => expect(db.update).toHaveBeenCalledWith({ due_date: "2026-12-27" }));
+  } finally { vi.useRealTimers(); }
+});
 it("rimuove la data controllando la scadenza precedente", async () => {
   mount({ due_date: "2027-01-02" });
   await field("scadenza");
@@ -132,4 +144,13 @@ it.each([
   await waitFor(() => expect(db.error).toHaveBeenCalledWith(message));
   expect(db.success).not.toHaveBeenCalled();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["task-children"] });
+});
+it("il cerchio completa l'incarico in un clic e lo riapre", async () => {
+  mount();
+  await click("Segna come fatta · Posa");
+  await waitFor(() => expect(db.update).toHaveBeenCalledWith({ status: "completata", completed_at: expect.any(String) }));
+  cleanup();
+  mount({ status: "completata", stage: "done" });
+  await click("Riapri · Posa");
+  await waitFor(() => expect(db.update).toHaveBeenLastCalledWith({ status: "da_fare", completed_at: null }));
 });

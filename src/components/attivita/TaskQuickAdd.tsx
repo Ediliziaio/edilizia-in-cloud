@@ -2,15 +2,16 @@ import { useTaskDraft } from "@/lib/attivita/useTaskDraft";
 import { usePermissions } from "@/hooks/usePermissions";
 import { quickIntent } from "@/lib/attivita/quickIntent";
 import { taskToday } from "@/lib/attivita/workspace";
+import { dataBreve } from "@/lib/attivita/dataBreve";
+import { PRIORITY_CONFIG } from "@/lib/taskPriorities";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, UserPlus } from "lucide-react";
+import { Loader2, Plus, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { logTaskActivity } from "@/lib/taskActivityLog";
@@ -18,14 +19,13 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface TaskQuickAddProps {
   defaultAssignedTo?: string | null;
-  onAdvancedCreate?: () => void;
 }
 
-export function TaskQuickAdd({ defaultAssignedTo, onAdvancedCreate }: TaskQuickAddProps) {
+export function TaskQuickAdd({ defaultAssignedTo }: TaskQuickAddProps) {
   const {user,effectiveCompany}=useAuth();
-  return <QuickForm key={JSON.stringify([effectiveCompany?.id,user?.id,defaultAssignedTo])} defaultAssignedTo={defaultAssignedTo} onAdvancedCreate={onAdvancedCreate}/>;
+  return <QuickForm key={JSON.stringify([effectiveCompany?.id,user?.id,defaultAssignedTo])} defaultAssignedTo={defaultAssignedTo}/>;
 }
-function QuickForm({defaultAssignedTo,onAdvancedCreate}:TaskQuickAddProps){
+function QuickForm({defaultAssignedTo}:TaskQuickAddProps){
   const t = useT();
   const { user, effectiveCompany, role, isImpersonating } = useAuth();
   const {solaLettura,isLoading} = usePermissions();
@@ -104,56 +104,51 @@ function QuickForm({defaultAssignedTo,onAdvancedCreate}:TaskQuickAddProps){
   };
 
   if (solaLettura || isLoading) return null;
-  // Una riga sola, senza riquadro né titolo: sta nella barra dei filtri della
-  // pagina Attività (prima era una scheda a sé, con intestazione, e spingeva
-  // la tabella sotto la piega).
+  const creando = createMutation.isPending, scritto = !!value.trim();
+  // La prima riga dell'elenco, con lo stesso aspetto di quella dell'agenda personale.
+  // Mentre salva il campo resta attivo (sola lettura): così si scrive subito la prossima.
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-      <div className="relative min-w-[200px] flex-1">
-        <Plus className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={value}
-          onChange={(e) => {setValue(e.target.value);}}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleSubmit();
-          }}
-          placeholder={t("Nuova attività: scrivi il titolo e premi Invio...")}
-          className="h-9 pl-9"
-          disabled={createMutation.isPending}
-          maxLength={200}
-          aria-label={t("Aggiunta rapida attività")}
-        />
-      </div>
-      {intent.parsed && <button type="button" onClick={()=>setLiteral(true)} className="rounded-md bg-primary/10 px-2 py-1 text-xs text-primary">{intent.due} · {intent.priority} ×</button>}
-      <Select disabled={createMutation.isPending} value={assignedTo} onValueChange={next=>{
-        if(next===assignedTo) return;
-        setAssignedTo(next);
-      }}>
-        <SelectTrigger className="h-9 w-full sm:w-[190px]" aria-label={t("Assegna a")}>
-          <UserPlus className="mr-2 h-4 w-4 text-muted-foreground" />
-          <SelectValue placeholder={t("Assegna a")} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="none">{t("Da assegnare")}</SelectItem>
-          {assignableUsers.map((member) => (
-            <SelectItem key={member.id} value={member.id}>
-              {member.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <div className="flex items-center gap-2">
-        {/* Contorno, non pieno: l'azione in evidenza della pagina è «Nuova attività». */}
-        <Button variant="outline" className="h-9 gap-2" onClick={handleSubmit} disabled={!value.trim() || createMutation.isPending}>
-          <Plus className="h-4 w-4" />
-          {t("Aggiungi")}
+    <div className="flex items-center gap-2.5">
+      <Plus aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <input
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSubmit();
+          if (e.key === "Escape") { setValue(""); e.currentTarget.blur(); }
+        }}
+        placeholder={t("Aggiungi attività…")}
+        readOnly={creando}
+        maxLength={200}
+        aria-label={t("Aggiunta rapida attività")}
+        className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+      />
+      {/* Quello che si è capito dal testo («domani», «urgente»), prima di salvare. */}
+      {intent.parsed && <p role="status" className="shrink-0 text-xs text-muted-foreground">
+        {intent.due ? dataBreve(intent.due) : t("Senza data")} · {t(PRIORITY_CONFIG[intent.priority].label)}
+        <button type="button" className="ms-2 text-primary underline" onClick={() => setLiteral(true)}>{t("Annulla")}</button>
+      </p>}
+      {/* Persona e conferma servono solo quando c'è un titolo. */}
+      {scritto && <>
+        <Select disabled={creando} value={assignedTo} onValueChange={(next) => { if (next !== assignedTo) setAssignedTo(next); }}>
+          <SelectTrigger className="h-7 w-auto max-w-52 shrink-0 gap-1.5 px-2.5 text-xs" aria-label={t("Assegna a")}>
+            <UserPlus aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="truncate"><SelectValue placeholder={t("Assegna a")} /></span>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">{t("Da assegnare")}</SelectItem>
+            {assignableUsers.map((member) => (
+              <SelectItem key={member.id} value={member.id}>
+                {member.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {/* Contorno, non pieno: l'azione in evidenza della pagina è «Nuova». */}
+        <Button variant="outline" size="sm" className="h-7 shrink-0 px-2.5 text-xs" onClick={handleSubmit} disabled={creando}>
+          {creando ? <Loader2 aria-label={t("Salvataggio…")} className="size-3.5 animate-spin" /> : t("Aggiungi")}
         </Button>
-        {onAdvancedCreate && (
-          <Button variant="ghost" size="sm" className="h-9 px-2 text-xs whitespace-nowrap" onClick={onAdvancedCreate}>
-            {t("Scheda completa")}
-          </Button>
-        )}
-      </div>
+      </>}
     </div>
   );
 }

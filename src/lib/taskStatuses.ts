@@ -206,16 +206,6 @@ export function loadStoredTaskStatuses(companyId?: string | null): TaskStatusDef
   }
 }
 
-export function saveStoredTaskStatuses(companyId: string | null | undefined, statuses: TaskStatusDefinition[]) {
-  if (typeof window === "undefined") return;
-  const normalized = statuses
-    .filter((status) => status.value && status.label)
-    .map((status, index) => normalizeTaskStatusDefinition({ ...status, order: (index + 1) * 10 }, index));
-
-  window.localStorage.setItem(storageKey(companyId), JSON.stringify(normalized));
-  window.dispatchEvent(new CustomEvent(TASK_STATUS_STORAGE_EVENT, { detail: { companyId } }));
-}
-
 export function resetStoredTaskStatuses(companyId?: string | null) {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(storageKey(companyId));
@@ -303,8 +293,8 @@ export function getTaskStatusEventType(beforeStatus: string | null | undefined, 
 export function getTaskStatusTransitionDescription(beforeStatus: string | null | undefined, afterStatus: string, statuses = DEFAULT_TASK_STATUS_DEFINITIONS) {
   const before = getTaskStatusDefinition(beforeStatus, statuses);
   const after = getTaskStatusDefinition(afterStatus, statuses);
-  if (after.stage === "done") return "ha chiuso l'attivita";
-  if (before.stage === "done") return "ha riaperto l'attivita";
-  if (after.stage === "review") return "ha mandato l'attivita in revisione";
-  return `ha spostato l'attivita da ${before.label} a ${after.label}`;
+  if (after.stage === "done") return "ha chiuso l'attività";
+  if (before.stage === "done") return "ha riaperto l'attività";
+  if (after.stage === "review") return "ha mandato l'attività in revisione";
+  return `ha spostato l'attività da ${before.label} a ${after.label}`;
 }

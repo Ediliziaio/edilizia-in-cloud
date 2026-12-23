@@ -11,6 +11,8 @@ type Props = {
   row?: MailRow;
   children: ReactNode | ((toggle: ReactNode) => ReactNode);
   columns?: number;
+  /** La freccia con il numero la mette la riga, sotto il titolo: così le colonne restano in fila. */
+  inRiga?: boolean;
   path?: string[];
 };
 export function TaskBranch({
@@ -19,6 +21,7 @@ export function TaskBranch({
   row,
   children,
   columns,
+  inRiga,
   path = [],
 }: Props) {
   const t = useT();
@@ -57,7 +60,7 @@ export function TaskBranch({
   const toggle = (
     <button
       type="button"
-      className="inline-flex min-h-9 min-w-8 gap-0.5 shrink-0 items-center justify-center rounded-md hover:bg-muted"
+      className="inline-flex min-h-9 min-w-8 shrink-0 items-center justify-center rounded-md hover:bg-muted"
       aria-expanded={open}
       aria-label={t("Incarichi") + " · " + row.title}
       onClick={(e) => {
@@ -69,7 +72,21 @@ export function TaskBranch({
         size={18}
         className={open ? "rotate-90" : "rtl:rotate-180"}
       />
-      {columns && <span className="text-xs tabular-nums">{row.children}</span>}
+    </button>
+  );
+  const piccola = (
+    <button
+      type="button"
+      className="tap-compact relative z-10 -ms-1 inline-flex min-h-6 shrink-0 items-center gap-0.5 rounded px-1 tabular-nums hover:bg-muted hover:text-foreground"
+      aria-expanded={open}
+      aria-label={t("Incarichi") + " · " + row.title}
+      onClick={(e) => {
+        e.stopPropagation();
+        setOpen(!open);
+      }}
+    >
+      <ChevronRight size={14} className={open ? "rotate-90" : "rtl:rotate-180"} />
+      {t(row.children === 1 ? "{n} incarico" : "{n} incarichi", { n: row.children })}
     </button>
   );
   const nested = open && (
@@ -114,7 +131,7 @@ export function TaskBranch({
   if (columns)
     return (
       <>
-        {render(toggle)}
+        {render(piccola)}
         {open && (
           <tr className="bg-muted/25">
             <td colSpan={columns} className="px-4 py-1">
@@ -123,6 +140,13 @@ export function TaskBranch({
           </tr>
         )}
       </>
+    );
+  if (inRiga)
+    return (
+      <div className="min-w-0">
+        {render(piccola)}
+        {nested && <div className="px-3 pb-2 ps-9">{nested}</div>}
+      </div>
     );
   return (
     <div className="min-w-0">

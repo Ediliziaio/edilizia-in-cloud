@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { RelatedTasks } from "@/components/attivita/TaskDocuments";
 import { TaskCorrelationPicker } from "@/components/attivita/TaskCorrelationPicker";
 
-const state = vi.hoisted(()=>({allowed:true, eq:vi.fn(), or:vi.fn(), from:vi.fn()}));
+const state = vi.hoisted(()=>({allowed:true, filled:true, eq:vi.fn(), or:vi.fn(), from:vi.fn()}));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:"u"},effectiveCompany:{id:"c"}})}));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({
   canViewCosts:state.allowed,canViewWarehouse:state.allowed,canViewTickets:state.allowed
@@ -16,13 +16,14 @@ vi.mock("@/components/attivita/ProgettiInterni",()=>({useInternalProjects:vi.fn(
 const id="dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 beforeEach(()=>{
   state.allowed=true;
+  state.filled=true;
   state.from.mockImplementation((table:string)=>({
     select(){return this;},
     eq(key:string,value:string){state.eq(key,value);return this;},
     or(filter:string){state.or(filter);return this;},
     order(){return this;},
     limit:async()=>({data:[{id:"task",title:"Verifica",status:"da_fare"}]}),
-    single:async()=>({data:{cost_id:id,stock_item_id:id,ticket_id:id}}),
+    single:async()=>({data:state.filled?{cost_id:id,stock_item_id:id,ticket_id:id}:{ticket_id:id}}),
     then(resolve:(data:unknown)=>void){resolve({data:[{id,label:table}]});},
   }));
 });
@@ -34,7 +35,7 @@ function mount(child:React.ReactNode){
 
 it.each([["costi","costo","cost_id"],["magazzino","articolo","stock_item_id"]])("ritorno da %s",async(path,param,field)=>{
   mount(<RelatedTasks company="c" path={"/azienda/"+path} search={"?"+param+"="+id}/>);
-  expect(await screen.findByText(/Verifica/)).toHaveAttribute("href","/azienda/attivita?tab=posta&scheda=task");
+  expect(await screen.findByRole("link",{name:/Verifica/})).toHaveAttribute("href","/azienda/attivita?tab=posta&scheda=task");
   expect(state.eq).toHaveBeenCalledWith("company_id","c");
   expect(state.eq).toHaveBeenCalledWith(field,id);
 });
@@ -61,4 +62,17 @@ it("apre il record corretto e prepara la rimozione soltanto nel modulo",async()=
   }
   fireEvent.click(screen.getByRole("button",{name:/Rimuovi correlazione.*Ticket/}));
   expect(onChange).toHaveBeenCalledWith({ticket_id:null});
+});
+
+it("mostra solo i collegamenti pieni e offre gli altri in «Collega a…»",async()=>{
+  state.filled=false;
+  mount(<TaskCorrelationPicker company="c" taskId="task" patch={{}} onChange={vi.fn()} disabled={false}>
+    {(free,open)=>free.map(d=><button key={d.key} onClick={()=>open(d.key)}>{"+ "+d.label}</button>)}
+  </TaskCorrelationPicker>);
+  await screen.findByRole("link",{name:"tickets"});
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(screen.queryByText("+ Ticket")).toBeNull();
+  fireEvent.click(screen.getByText("+ Costo"));
+  expect(screen.getByRole("searchbox",{name:"Costo"})).toBeInTheDocument();
+  expect(screen.queryByText("+ Costo")).toBeNull();
 });

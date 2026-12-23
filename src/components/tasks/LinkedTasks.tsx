@@ -24,6 +24,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { PRIORITY_CONFIG, prioritaNota } from "@/lib/taskPriorities";
 
 interface LinkedTasksProps {
   orderId?: string;
@@ -237,7 +238,7 @@ export function LinkedTasks({
       else if (ticketId) {
         if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ticketId)) return [];
         const secondary = await supabase.from("tasks").select(SELECT_TASK).eq("company_id",companyId)
-          .contains("linked_documents",[{kind:"tickets",id:ticketId}]);
+          .contains("linked_documents",JSON.stringify([{kind:"tickets",id:ticketId}]));
         if (secondary.error && !["42703","PGRST204"].includes(secondary.error.code)) throw secondary.error;
         const direct = await query.or("ticket_id.eq." + ticketId + ",and(source_kind.eq.tickets,source_id.eq." + ticketId + ")");
         if (direct.error) throw direct.error;
@@ -470,9 +471,9 @@ export function LinkedTasks({
                 </button>
                 <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                   <Badge
-                    className={`text-[10px] px-1.5 py-0 ${PRIORITY_COLORS[task.priority] || ""}`}
+                    className={`text-[10px] px-1.5 py-0 ${PRIORITY_COLORS[prioritaNota(task.priority)]}`}
                   >
-                    {task.priority}
+                    {tr(PRIORITY_CONFIG[prioritaNota(task.priority)].label)}
                   </Badge>
                   {/* L'ufficio viene prima della persona: e' lui a rispondere
                       del passo, la persona e' chi ci sta mettendo le mani. */}

@@ -1,5 +1,7 @@
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { TaskWorkspaceDialog } from "@/components/attivita/TaskWorkspaceDialog";
 import { TaskById } from "@/components/attivita/TaskById";
+import { dataBreve } from "@/lib/attivita/dataBreve";
 import { TaskLinks } from "@/components/attivita/TaskLinks";
 import type { Extra } from "@/components/attivita/TaskDocuments";
 import { useUfficiAttivi } from "@/hooks/useUffici";
@@ -54,6 +56,7 @@ import {
   ChevronDown,
   Plus,
   X,
+  Flag,
 } from "lucide-react";
 import { TaskTemplatePicker } from "./TaskTemplatePicker";
 import { TaskOrderLink } from "./TaskOrderLink";
@@ -73,11 +76,13 @@ import { queryKeys } from "@/lib/queryKeys";
 import { EntityCustomFieldsSection } from "@/components/shared/EntityCustomFieldsSection";
 import { describeTaskChanges, logTaskActivity } from "@/lib/taskActivityLog";
 import { collegamentiAttivita } from "@/lib/attivita/collegamenti";
+import { prioritaNota } from "@/lib/taskPriorities";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import {
   buildTaskStatusUpdate,
   getTaskStatusEventType,
   getTaskStatusTransitionDescription,
+  TASK_STATUS_TONE_CLASSES,
 } from "@/lib/taskStatuses";
 
 const RECURRENCE_OPTIONS = [
@@ -128,6 +133,8 @@ interface TaskDialogProps {
   defaultTicketId?: string;
   defaultAssignedTo?: string | null;
   defaultActivityScope?: "generale" | "ufficio";
+  /** Collegamenti già messi quando l'attività nasce dalla scheda di un documento. */
+  defaultLinks?: Extra["linked_documents"];
 }
 
 const PRIORITIES = [
@@ -290,10 +297,12 @@ function TaskEditor({
   defaultTicketId,
   defaultAssignedTo,
   defaultActivityScope,
+  defaultLinks,
 }: TaskDialogProps) {
   const t = useT();
   const fieldId = useId();
   const deleteFocusReturn = useDialogFocusReturn();
+  const confirm = useConfirm();
   const savingRef = useRef(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const taskQueryClient = useQueryClient();
@@ -301,7 +310,7 @@ function TaskEditor({
   const companyId = effectiveCompany?.id;
   // La bozza e la versione da confrontare devono provenire dalla stessa apertura.
   const [task] = useState(sourceTask);
-  const [secondary, setSecondary] = useState<Extra>({});
+  const [secondary, setSecondary] = useState<Extra>(() => defaultLinks?.length ? { linked_documents: defaultLinks } : {});
   const isEditing = !!task?.id;
   const {
     onlyAssigned: onlyAssignedCrm,
@@ -313,11 +322,14 @@ function TaskEditor({
     canViewMarketingOpportunities,
   } = usePermissions();
   const isMobile = useIsMobile();
+  // Creazione dalle schede: stesso aspetto della pagina Attività, scelte in fila e poche righe.
+  const leggera = !!workspace && !isEditing;
+  const commessaDecisa = !!(defaultOrderId || task?.order_id);
 
   const [title, setTitle] = useState(task?.title ?? "");
   const [notes, setNotes] = useState(task?.notes ?? "");
   const [status, setStatus] = useState(task?.status || "da_fare");
-  const [priority, setPriority] = useState(task?.priority || "normale");
+  const [priority, setPriority] = useState(() => prioritaNota(task?.priority));
   const [dueDate, setDueDate] = useState(() =>
     task?.due_date ? parseISO(task.due_date) : undefined,
   );
@@ -785,6 +797,17 @@ function TaskEditor({
     }
   };
 
+  // Titolo o testo già scritti non si buttano via con un Esc o un tocco fuori.
+  const chiudi = async () => {
+    if (savingRef.current) return;
+    const sporca = !officeReadOnly && (isEditing
+      ? title !== (task?.title ?? "") || notes !== (task?.notes ?? "") || status !== (task?.status || "da_fare") || priority !== prioritaNota(task?.priority)
+      : !!(title.trim() || notes.trim()));
+    if (sporca && !await confirm({ title: t("Uscire senza salvare?"), description: t("Le modifiche che hai fatto andranno perse."),
+      confirmLabel: t("Esci senza salvare"), cancelLabel: t("Continua a modificare"), variant: "destructive" })) return;
+    onOpenChange(false);
+  };
+
   const handleDelete = async () => {
     if (savingRef.current || !task?.id || !companyId || !user || officeReadOnly)
       return;
@@ -828,12 +851,47 @@ function TaskEditor({
     }
   };
 
+  // Nella versione leggera sta in «Collegamenti e opzioni», salvo quando è già decisa.
+  const commessa = (canViewOrders || task?.order_id || defaultOrderId) && (
+                <TaskOrderLink
+                  companyId={companyId}
+                  value={orderId}
+                  onChange={setOrderId}
+                  disabled={saving || officeReadOnly || !canEditOrders}
+                  fixed={
+                    !!defaultOrderId ||
+                    (!!task?.order_id &&
+                      task.activity_scope !== undefined &&
+                      task.activity_scope !== "generale")
+                  }
+                />
+              );
+
+  // Creata da una colonna della bacheca: lo stato già scelto si vede subito, non dentro le opzioni.
+  const statoInVista = leggera && !!task?.status && statusOptions.find((s) => s.value === task.status)?.stage !== "todo";
+  const statoScelto = statusOptions.find((s) => s.value === status);
+  const sceltaStato = (
+    <Select value={status} onValueChange={setStatus}>
+      <SelectTrigger id={`${fieldId}-status`}>
+        {statoInVista && statoScelto && <span aria-hidden className={cn("size-2 shrink-0 rounded-full", TASK_STATUS_TONE_CLASSES[statoScelto.tone].dot)} />}
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {statusOptions.map((s) => (
+          <SelectItem key={s.value} value={s.value}>
+            {t(s.label)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
   return (
     <>
-      <TaskWorkspaceDialog editing={false} expanded={false} chat={false}
+      <TaskWorkspaceDialog create={leggera} editing={false} expanded={false} chat={false}
         open={open}
         onOpenChange={(next) => {
-          if (!savingRef.current) onOpenChange(next);
+          if (!next) void chiudi();
         }}
       >
 
@@ -885,9 +943,9 @@ function TaskEditor({
             aria-busy={saving}
             className="contents"
           >
-            <div className="grid gap-3 py-1 max-sm:py-0">
+            <div className={leggera ? "task-editor-main grid gap-3" : "grid gap-3 py-1 max-sm:py-0"}>
               <div className="space-y-2">
-                <Label htmlFor="title">{t("Titolo *")}</Label>
+                <Label htmlFor="title" className={leggera ? "sr-only" : undefined}>{t("Titolo *")}</Label>
                 {!isEditing && defaultActivityScope === "ufficio" && (
                   <p className="text-xs text-primary">
                     {t("Attività d’ufficio · collegata alla commessa corrente")}
@@ -896,6 +954,7 @@ function TaskEditor({
                 <Input
                   required
                   id="title"
+                  className={leggera ? "task-create-title border-transparent bg-transparent px-2 font-bold tracking-tight shadow-none focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:ring-offset-0" : undefined}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder={t("Es. Ordinare prodotto X")}
@@ -915,13 +974,14 @@ function TaskEditor({
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor={`${fieldId}-assignee`}>{t("Assegna a")}</Label>
+              <div className={leggera ? "task-pills" : "contents"}>
+              <div className={leggera ? "task-pill" : "space-y-2"}>
+                <Label htmlFor={`${fieldId}-assignee`} className={leggera ? "sr-only" : undefined}>{t("Assegna a")}</Label>
                 {/* Mobile: basta il menu qui sotto (dentro ci sono «Nessuno», te e il team). */}
-                <div className="hidden sm:grid grid-cols-3 gap-2">
+                {!leggera && <div className="hidden sm:grid grid-cols-3 gap-2">
                   <Button
                     type="button"
-                    variant={assignMode === "me" ? "default" : "outline"}
+                    variant={assignMode === "me" ? "scelta" : "outline"}
                     className="gap-1.5"
                     aria-pressed={assignMode === "me"}
                     onClick={() => setAssignMode("me")}
@@ -932,7 +992,7 @@ function TaskEditor({
                   </Button>
                   <Button
                     type="button"
-                    variant={assignMode === "team" ? "default" : "outline"}
+                    variant={assignMode === "team" ? "scelta" : "outline"}
                     className="gap-1.5"
                     aria-pressed={assignMode === "team"}
                     onClick={() => setAssignMode("team")}
@@ -944,7 +1004,7 @@ function TaskEditor({
                   <Button
                     type="button"
                     variant={
-                      assignMode === "unassigned" ? "default" : "outline"
+                      assignMode === "unassigned" ? "scelta" : "outline"
                     }
                     className="gap-1.5"
                     aria-pressed={assignMode === "unassigned"}
@@ -954,17 +1014,18 @@ function TaskEditor({
                     <UserX className="h-4 w-4" />
                     {t("Da assegnare")}
                   </Button>
-                </div>
+                </div>}
                 <Select
                   value={assignedTo || "none"}
                   onValueChange={setAssignedTo}
                   disabled={onlyAssigned}
                 >
                   <SelectTrigger id={`${fieldId}-assignee`}>
+                    {leggera && <User className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
                     <SelectValue placeholder={t("Nessun assegnatario")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">{t("Nessuno")}</SelectItem>
+                    <SelectItem value="none">{leggera ? t("Da assegnare") : t("Nessuno")}</SelectItem>
                     {assigneeOptions.map((u) => (
                       <SelectItem key={u.id} value={u.id}>
                         {u.first_name} {u.last_name}
@@ -974,11 +1035,12 @@ function TaskEditor({
                 </Select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label htmlFor={`${fieldId}-priority`}>{t("Priorità")}</Label>
+              <div className={leggera ? "contents" : "grid grid-cols-2 gap-3"}>
+                <div className={leggera ? "task-pill" : "space-y-2"}>
+                  <Label htmlFor={`${fieldId}-priority`} className={leggera ? "sr-only" : undefined}>{t("Priorità")}</Label>
                   <Select value={priority} onValueChange={setPriority}>
                     <SelectTrigger id={`${fieldId}-priority`}>
+                      {leggera && <Flag className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -990,22 +1052,27 @@ function TaskEditor({
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor={`${fieldId}-due`}>{t("Scadenza")}</Label>
+                {statoInVista && <div className="task-pill">
+                  <Label htmlFor={`${fieldId}-status`} className="sr-only">{t("Stato iniziale")}</Label>
+                  {sceltaStato}
+                </div>}
+                <div className={leggera ? "task-pill" : "space-y-2"}>
+                  <Label htmlFor={`${fieldId}-due`} className={leggera ? "sr-only" : undefined}>{t("Scadenza")}</Label>
                   <Popover>
                     <PopoverTrigger asChild>
                       <Button
                         id={`${fieldId}-due`}
                         variant="outline"
                         className={cn(
-                          "w-full justify-start text-left font-normal",
+                          "justify-start text-left font-normal",
+                          leggera ? "h-10 px-2.5" : "w-full",
                           !dueDate && "text-muted-foreground",
                         )}
                       >
                         <CalendarDays className="mr-2 h-4 w-4" />
                         {dueDate
-                          ? format(dueDate, "dd/MM/yyyy")
-                          : isMobile
+                          ? dataBreve(format(dueDate, "yyyy-MM-dd"))
+                          : leggera ? t("Scadenza") : isMobile
                             ? t("Data")
                             : t("Seleziona data")}
                       </Button>
@@ -1021,30 +1088,18 @@ function TaskEditor({
                   </Popover>
                 </div>
               </div>
+              </div>
               {workspace && companyId && !isEditing && !officeReadOnly && (
-                <fieldset disabled={saving} className="min-w-0">
+                <fieldset disabled={saving} className="task-lines mx-2 min-w-0 empty:hidden">
                   <TaskLinks company={companyId} patch={secondary} change={setSecondary}/>
                 </fieldset>
               )}
-              {(canViewOrders || task?.order_id || defaultOrderId) && (
-                <TaskOrderLink
-                  companyId={companyId}
-                  value={orderId}
-                  onChange={setOrderId}
-                  disabled={saving || officeReadOnly || !canEditOrders}
-                  fixed={
-                    !!defaultOrderId ||
-                    (!!task?.order_id &&
-                      task.activity_scope !== undefined &&
-                      task.activity_scope !== "generale")
-                  }
-                />
-              )}
+              {(!leggera || commessaDecisa) && commessa && <div className={leggera ? "px-2" : undefined}>{commessa}</div>}
 
-              <div className="rounded-md border bg-muted/20">
+              <div className={leggera ? undefined : "rounded-md border bg-muted/20"}>
                 <button
                   type="button"
-                  className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left"
+                  className={cn("flex items-center gap-3 text-left", leggera ? "w-fit rounded-lg px-2 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" : "w-full justify-between px-3 py-2")}
                   aria-expanded={advancedOpen}
                   onClick={() => setAdvancedOpen((value) => !value)}
                 >
@@ -1062,9 +1117,10 @@ function TaskEditor({
               </div>
 
               {advancedOpen && (
-                <div className="space-y-4 rounded-md border p-3">
+                <div className={cn("space-y-4", leggera ? "px-2" : "rounded-md border p-3")}>
+                  {leggera && !commessaDecisa && commessa}
                   {!isEditing && !isMobile && (
-                    <div className="flex items-start gap-2 rounded-lg bg-primary/5 p-1.5">
+                    <div className="flex items-start gap-2">
                       <Label htmlFor="task-ai-brief" className="sr-only">
                         {t("Assistente AI")}
                       </Label>
@@ -1072,14 +1128,16 @@ function TaskEditor({
                         id="task-ai-brief"
                         value={aiBrief}
                         onChange={(e) => setAiBrief(e.target.value)}
-                        placeholder="A parole: «Luigi, montaggio finestre domani, 4 ore»"
+                        /* L'esempio serve in italiano: «domani» e «ore» nelle altre lingue non si riconoscono. */
+                        placeholder={(dateFnsCampo()?.code ?? "it") === "it" ? "A parole: «Luigi, montaggio finestre domani, 4 ore»" : t("Descrivi l’attività a parole")}
                         rows={1}
-                        className="min-h-9 resize-none bg-background py-2 text-sm"
+                        className="min-h-9 resize-none py-2 text-sm"
                         maxLength={800}
                       />
                       <Button
                         type="button"
-                        className="h-9 shrink-0 gap-1.5"
+                        variant="outline"
+                        className="h-10 shrink-0 gap-1.5"
                         onClick={applySmartDraft}
                       >
                         <Sparkles className="h-4 w-4" />
@@ -1107,17 +1165,17 @@ function TaskEditor({
                         <ListChecks className="h-3.5 w-3.5 text-muted-foreground" />
                         {t("Checklist iniziale")}
                       </Label>
-                      <div className="rounded-md border bg-muted/20 p-2">
+                      <div>
                         {initialChecklistItems.length > 0 && (
-                          <div className="mb-2 space-y-1.5">
+                          <div className="mb-1.5">
                             {initialChecklistItems.map((item, index) => (
                               <div
                                 key={`checklist-${index}`}
-                                className="flex items-center gap-2 rounded-md bg-background px-2 py-1.5"
+                                className="flex items-center gap-1.5 rounded-md ps-1 hover:bg-muted/50"
                               >
                                 <span
                                   aria-hidden="true"
-                                  className="h-4 w-4 shrink-0 rounded-sm border border-primary"
+                                  className="size-4 shrink-0 rounded-sm border border-muted-foreground/50"
                                 />
                                 <Input
                                   aria-label={t("Elemento checklist {n}", {
@@ -1130,7 +1188,7 @@ function TaskEditor({
                                       e.target.value,
                                     )
                                   }
-                                  className="h-7 border-0 bg-transparent px-1 text-sm shadow-none focus-visible:ring-0"
+                                  className="h-9 border-0 bg-transparent px-1 text-sm shadow-none focus-visible:ring-1 sm:h-8"
                                   maxLength={200}
                                 />
                                 <Button
@@ -1153,12 +1211,6 @@ function TaskEditor({
                           </div>
                         )}
                         <div className="flex gap-2">
-                          <div className="flex h-9 items-center pl-2">
-                            <span
-                              aria-hidden="true"
-                              className="h-4 w-4 shrink-0 rounded-sm border border-primary opacity-50"
-                            />
-                          </div>
                           <Input
                             id="initial-checklist-item"
                             aria-label={t("Testo del nuovo elemento checklist")}
@@ -1171,14 +1223,14 @@ function TaskEditor({
                               }
                             }}
                             placeholder={t("Aggiungi elemento checklist...")}
-                            className="h-9"
+                            className="h-10"
                             maxLength={200}
                           />
                           <Button
                             type="button"
                             variant="outline"
                             size="icon"
-                            className="h-9 w-9 shrink-0"
+                            className="size-10 shrink-0"
                             aria-label={t("Aggiungi elemento alla checklist")}
                             onClick={addInitialChecklistItem}
                             disabled={!checklistDraft.trim()}
@@ -1292,23 +1344,12 @@ function TaskEditor({
                       </Select>
                     </div>
 
-                    <div className="space-y-2">
+                    {!statoInVista && <div className="space-y-2">
                       <Label htmlFor={`${fieldId}-status`}>
                         {isEditing ? t("Stato") : t("Stato iniziale")}
                       </Label>
-                      <Select value={status} onValueChange={setStatus}>
-                        <SelectTrigger id={`${fieldId}-status`}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {statusOptions.map((s) => (
-                            <SelectItem key={s.value} value={s.value}>
-                              {t(s.label)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                      {sceltaStato}
+                    </div>}
                     <div className="space-y-2">
                       <Label
                         htmlFor="estimated-hours"
@@ -1579,7 +1620,7 @@ function TaskEditor({
             )}
             <Button
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => void chiudi()}
               disabled={saving}
             >
               {t("Annulla")}

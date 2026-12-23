@@ -4,13 +4,11 @@
  *
  * Fino al 2026-09-02 vivevano solo in localStorage: chi creava uno stato era
  * l'unico a vederlo, cambiando computer spariva e il backend non ne sapeva
- * nulla. Ora stanno in `company_task_statuses`; il localStorage resta come
- * scorta locale, e la prima volta che si apre la pagina gli stati salvati sul
- * vecchio computer vengono portati su nel database (una sola volta, senza
- * sovrascrivere quelli già condivisi).
+ * nulla. Ora stanno in `company_task_statuses`. Gli stati rimasti su un vecchio
+ * computer salgono una volta sola, e solo se l'azienda non ne ha già di suoi.
  *
- * L'interfaccia del hook non cambia: chi lo usava continua a leggere
- * `statuses` e a chiamare `saveStatuses` / `resetStatuses`.
+ * `saveStatuses` / `resetStatuses` finiscono quando il database ha confermato e
+ * falliscono con l'errore: chi li chiama tiene aperta la finestra e lo dice.
  */
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,7 +21,6 @@ import {
   mergeTaskStatusDefinitions,
   normalizeTaskStatusDefinition,
   resetStoredTaskStatuses,
-  saveStoredTaskStatuses,
 } from "@/lib/taskStatuses";
 
 interface RigaStato {
@@ -51,10 +48,10 @@ function daRiga(r: RigaStato, index: number): TaskStatusDefinition {
 
 export function useTaskStatuses(companyId?: string | null, observedStatuses: string[] = []) {
   const queryClient = useQueryClient();
-  const chiave = ["company-task-statuses", companyId ?? null];
+  const chiave = useMemo(() => ["company-task-statuses", companyId ?? null], [companyId]);
   const migrazioneFatta = useRef(false);
 
-  const { data: customStatuses = [] } = useQuery<TaskStatusDefinition[]>({
+  const { data: customStatuses = [], isSuccess } = useQuery<TaskStatusDefinition[]>({
     queryKey: chiave,
     enabled: !!companyId,
     // Il vocabolario cambia di rado: non ha senso richiederlo a ogni montaggio.
@@ -86,48 +83,57 @@ export function useTaskStatuses(companyId?: string | null, observedStatuses: str
         }));
 
       // Sostituzione completa: quello che l'utente vede nel dialogo è la lista
-      // definitiva, comprese le righe tolte.
-      const { error: errDelete } = await supabase
-        .from("company_task_statuses")
-        .delete()
-        .eq("company_id", companyId)
-        .not("value", "in", `(${righe.map((r) => r.value).join(",") || "''"})`);
-      if (errDelete) throw errDelete;
-
+      // definitiva, comprese le righe tolte. Prima si scrive e poi si toglie:
+      // se la scrittura fallisce non si è perso niente.
       if (righe.length > 0) {
         const { error } = await supabase
           .from("company_task_statuses")
           .upsert(righe, { onConflict: "company_id,value" });
         if (error) throw error;
       }
+      const { error: errDelete } = await supabase
+        .from("company_task_statuses")
+        .delete()
+        .eq("company_id", companyId)
+        .not("value", "in", `(${righe.map((r) => r.value).join(",") || "''"})`);
+      if (errDelete) throw errDelete;
     },
     [companyId],
   );
 
-  const salva = useMutation({
+  const { mutateAsync: salva } = useMutation({
     mutationFn: scriviSulDb,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: chiave }),
-    onError: (e: Error) =>
-      toast.error("Stati non salvati per tutti", {
-        description: `${e.message}. Restano attivi su questo computer.`,
-      }),
+    // L'errore lo dice la finestra degli stati, che resta aperta.
+    meta: { avvisoProprio: true },
+    onSuccess: () => {
+      // La copia sul computer è superata: rimessa in giro farebbe tornare gli stati di prima.
+      resetStoredTaskStatuses(companyId);
+      return queryClient.invalidateQueries({ queryKey: chiave });
+    },
   });
 
-  // Migrazione una tantum: gli stati rimasti nel localStorage salgono nel DB.
+  // Una tantum: gli stati rimasti nel localStorage salgono nel DB. Solo dopo aver
+  // letto che l'azienda non ne ha: prima della risposta «nessuno» vuol dire «non lo so»,
+  // e scriverli allora cancellerebbe quelli decisi dai colleghi.
   useEffect(() => {
-    if (!companyId || migrazioneFatta.current) return;
+    if (!companyId || !isSuccess || migrazioneFatta.current) return;
     const locali = loadStoredTaskStatuses(companyId);
-    if (locali.length === 0 || customStatuses.length > 0) return;
+    if (locali.length === 0) return;
     migrazioneFatta.current = true;
+    if (customStatuses.length > 0) {
+      resetStoredTaskStatuses(companyId);
+      return;
+    }
     void scriviSulDb(locali)
       .then(() => {
+        resetStoredTaskStatuses(companyId);
         queryClient.invalidateQueries({ queryKey: chiave });
         toast.success("Stati attività condivisi con il team", {
           description: "Erano salvati solo su questo computer: ora li vedono tutti.",
         });
       })
       .catch(() => { /* niente permessi o rete: restano locali, nessun rumore */ });
-  }, [companyId, customStatuses.length, scriviSulDb, queryClient, chiave]);
+  }, [companyId, isSuccess, customStatuses.length, scriviSulDb, queryClient, chiave]);
 
   // Un collega cambia il vocabolario da un'altra scheda: ricarichiamo.
   useEffect(() => {
@@ -142,19 +148,7 @@ export function useTaskStatuses(companyId?: string | null, observedStatuses: str
     [customStatuses, observedStatuses],
   );
 
-  const saveStatuses = useCallback(
-    (nextStatuses: TaskStatusDefinition[]) => {
-      // Scorta locale: se il salvataggio condiviso fallisce l'utente non perde il lavoro.
-      saveStoredTaskStatuses(companyId, nextStatuses);
-      salva.mutate(nextStatuses);
-    },
-    [companyId, salva],
-  );
+  const resetStatuses = useCallback(() => salva([]), [salva]);
 
-  const resetStatuses = useCallback(() => {
-    resetStoredTaskStatuses(companyId);
-    salva.mutate([]);
-  }, [companyId, salva]);
-
-  return { statuses, customStatuses, saveStatuses, resetStatuses };
+  return { statuses, customStatuses, saveStatuses: salva, resetStatuses };
 }

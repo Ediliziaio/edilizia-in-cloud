@@ -24,7 +24,9 @@ export function useTaskMailbox(mode: Parameters<typeof mail>[1] = "unread", page
     refetchInterval: 30000,
     staleTime: 15000,
     gcTime: 0,
-    retry: false,
+    // Un singolo intoppo di rete non deve svuotare la Posta.
+    retry: 1,
+    retryDelay: 400,
   });
   return { list, key, enabled };
 }

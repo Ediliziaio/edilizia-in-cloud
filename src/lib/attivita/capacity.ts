@@ -1,25 +1,23 @@
+import type { DashboardTask } from "./dashboardTasks";
 import type { lavoroSquadra } from "./squadra";
 type Groups = ReturnType<typeof lavoroSquadra>;
+
+/** Ore ancora da fare entro il giorno indicato. L'arretrato è lavoro da fare adesso, quindi conta. */
+export function caricoEntro(rows: DashboardTask[], until: string) {
+  const entro = rows.filter((r) => r.due_date && r.due_date.slice(0, 10) <= until);
+  return {
+    ore: entro.reduce((sum, r) => sum + Math.max(0, (r.estimated_hours ?? 0) - (r.actual_hours ?? 0)), 0),
+    senzaStima: entro.filter((r) => r.estimated_hours == null).length,
+  };
+}
 
 export function capacityPlan(
   groups: Groups,
   hours: Record<string, string>,
-  today: string,
   until: string,
 ) {
   const people = groups.map((group, index) => {
-    const week = group.open.filter(
-      (r) =>
-        r.due_date &&
-        r.due_date.slice(0, 10) >= today &&
-        r.due_date.slice(0, 10) <= until,
-    );
-    const missing = week.filter((r) => r.estimated_hours == null).length;
-    const need = week.reduce(
-      (sum, r) =>
-        sum + Math.max(0, (r.estimated_hours ?? 0) - (r.actual_hours ?? 0)),
-      0,
-    );
+    const { ore: need, senzaStima: missing } = caricoEntro(group.open, until);
     const raw = hours[group.id]?.trim();
     const available =
       group.id !== "none" && raw && Number.isFinite(+raw) && +raw >= 0

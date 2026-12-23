@@ -41,7 +41,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe("Agenda della Dashboard", () => {
   it("spiega la visibilità personale e separa lo scadenzario aziendale", () => {
     page();
-    expect(screen.getByRole("heading", { name: "Agenda personale" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Calendario" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Attività aperte" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByRole("button", { name: "Incassi e pagamenti" })).toBeNull();
     expect(screen.getByRole("link", { name: "scadenzario aziendale" })).toBeTruthy();
@@ -70,7 +70,8 @@ describe("Agenda della Dashboard", () => {
   });
   it("Giorno mantiene la selezione invece di saltare a oggi", () => {
     page({ selectedDate: "2026-10-31" }); fireEvent.click(screen.getByRole("button", { name: "giorno" }));
-    expect(state.calls.at(-1)).toEqual(["2026-10-31", "2026-10-31"]);
+    // «Giorno» legge la settimana e quella dopo: servono i segni sulla striscia e «Prossimi giorni».
+    expect(state.calls.at(-1)).toEqual(["2026-10-26", "2026-11-08"]);
     expect(screen.getByRole("button", { name: "sabato 31 ottobre" })).toBeTruthy();
   });
   it("Settimana carica anche la domenica del mese successivo", () => {
@@ -81,7 +82,7 @@ describe("Agenda della Dashboard", () => {
   it("nessun salto automatico al mese dell'ultima attività; si parte da oggi", () => {
     page({ tasks: [{ ...task, due_date: "2027-02-20" }] });
     // Default «giorno»: si parte da oggi, non dal mese dell'ultima attività (feb 2027).
-    expect(state.calls[0]).toEqual(["2026-10-14", "2026-10-14"]);
+    expect(state.calls[0]).toEqual(["2026-10-12", "2026-10-25"]);
     // E anche passando a «mese» si resta sul mese corrente, non salta al 2027.
     fireEvent.click(screen.getByRole("button", { name: "mese" }));
     expect(state.calls.at(-1)).toEqual(["2026-09-28", "2026-11-01"]);
@@ -120,6 +121,16 @@ describe("Agenda della Dashboard", () => {
     expect(screen.getByRole("button", { name: "giorno" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByRole("button", { name: "Attività" })).toBeNull();
   });
+});
+
+it("il giorno mostra anche i prossimi, in ordine di data, senza ripetere quello scelto", () => {
+  page({ tasks: [task, { ...task, id: "dopo", title: "Consegna infissi", due_date: "2026-10-20" }, { ...task, id: "prima", title: "Collaudo", due_date: "2026-10-16" }, { ...task, id: "lontana", title: "Fuori periodo", due_date: "2026-11-20" }] });
+  const prossimi = within(screen.getByRole("region", { name: "Prossimi giorni" }));
+  expect(prossimi.getAllByRole("button").map(b => b.getAttribute("title"))).toEqual(["Collaudo", "Consegna infissi"]);
+  expect(screen.queryByText("Fuori periodo")).toBeNull();
+  fireEvent.click(prossimi.getByRole("button", { name: "Apri attività: Collaudo" }));
+  expect(handlers.onTaskOpen).toHaveBeenLastCalledWith("prima");
+  expect(screen.getByRole("button", { name: "venerdì 16 ottobre 2026" })).toHaveAttribute("title", "1 evento");
 });
 
 it("filtra per giorno dalla settimana e annulla la selezione sul giorno attivo", () => {

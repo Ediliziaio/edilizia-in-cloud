@@ -12,12 +12,12 @@ import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
 setupRadixMenus();
 const state = vi.hoisted(() => ({
   tasks: [] as import("@/lib/attivita/dashboardTasks").DashboardTask[], role: "company_admin", readonly: false, teamPermission: true, mailCount: 0, reportPermission: false, permissionsLoading: false,
-  fail: false, calls: [] as { method: string; args: unknown[] }[],
+  mobile: false, fail: false, calls: [] as { method: string; args: unknown[] }[],
   success: vi.fn(), error: vi.fn(), extraStatuses: [] as import("@/lib/taskStatuses").TaskStatusDefinition[],
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "me" }, effectiveCompany: { id: "company" }, role: state.role }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: state.role === "company_admin", canViewTeamTasks: state.teamPermission, canViewAllTeamCalendar: true, isLoading: state.permissionsLoading, canViewOrders: true, solaLettura: state.readonly, canViewMarketingContacts: false, canViewMarketingOpportunities: false }) }));
-vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => state.mobile }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [{ id: "anna", first_name: "Anna", last_name: "Rossi" }, { id: "outsider", first_name: "Persona", last_name: "Esterna" }] }) }));
 vi.mock("@/hooks/useUffici", () => ({ useUfficiAttivi: () => ({ data: [{ id: "office", nome: "Tecnica", membri: ["me", "anna"] }], isError: false }) }));
 vi.mock("@/hooks/useDashboardTasks", () => ({ useDashboardTasks: () => ({ data: state.tasks, isLoading: false, isError: false, refetch: vi.fn() }) }));
@@ -30,6 +30,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: un
   for (const method of ["insert", "update", "delete", "eq", "in", "select"]) builder[method] = (...args: unknown[]) => { state.calls.push({ method, args }); return builder; };
   const reply = () => state.fail ? { data: null as null, error: { message: "Salvataggio rifiutato" } } : { data: { id: "task" }, error: null as null };
   builder.single = () => Promise.resolve(reply());
+  builder.maybeSingle = builder.single;
   builder.then = (ok: (value: unknown) => unknown) => Promise.resolve(reply()).then(ok);
   return builder;
 } } }));
@@ -49,7 +50,7 @@ function page(props = {}) {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 9, 14, 12));
   state.tasks = [task("today"), task("old", { due_date: "2026-10-13" }), task("other", { assigned_to: "other" })];
-  state.role = "company_admin"; state.readonly = false; state.teamPermission = true; state.mailCount = 0; state.reportPermission = false; state.permissionsLoading = false; state.fail = false; state.calls = []; state.extraStatuses = []; state.success.mockClear(); state.error.mockClear();
+  state.role = "company_admin"; state.readonly = false; state.teamPermission = true; state.mailCount = 0; state.reportPermission = false; state.permissionsLoading = false; state.mobile = false; state.fail = false; state.calls = []; state.extraStatuses = []; state.success.mockClear(); state.error.mockClear();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -118,12 +119,30 @@ describe("Task manager della Dashboard", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Cerca attività" }), { target: { value: "Attività" } });
     expect(screen.getByText("1–20 di 25 attività")).toBeTruthy();
   });
+  it("sul telefono la riga dice solo quello che serve", () => {
+    state.mobile = true;
+    state.tasks = [task("old", { due_date: "2026-10-13", order_id: "order", order: { order_code: "ORD-1" } }), task("urgente", { priority: "urgente", status: "in_corso" })]; page();
+    const riga = (nome: string) => screen.getByRole("button", { name: nome }).parentElement!;
+    expect(riga("Attività old")).toHaveTextContent("13 ott −1 gg");
+    expect(within(riga("Attività old")).getByRole("link", { name: "ORD-1" })).toHaveAttribute("href", "/azienda/ordini/order");
+    expect(within(riga("Attività old")).queryByText("Da fare")).toBeNull();
+    expect(within(riga("Attività old")).queryByText("Normale")).toBeNull();
+    expect(within(riga("Attività urgente")).getByText("Urgente")).toBeVisible();
+    expect(within(riga("Attività urgente")).getByText("In corso")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Azioni attività" })).toHaveLength(2);
+  });
+  it("sul telefono l'attività di un'area si può prendere in carico dalla riga", () => {
+    state.mobile = true; state.tasks = [task("area", { ufficio_id: "office", assigned_to: null, area_mia: true })]; page();
+    fireEvent.click(screen.getByRole("button", { name: "Me ne occupo io" }));
+    expect(state.calls.some(c => c.method === "rpc")).toBe(true);
+  });
   it("la riga apre il dettaglio corretto e le commesse hanno identificativi reali", () => {
     state.tasks = [task("linked", { order_id: "order", order: { order_code: "ORD-1" } })]; page();
     expect(screen.getByRole("link", { name: /ORD-1/ }).getAttribute("href")).toBe("/azienda/ordini/order");
     fireEvent.click(screen.getByRole("button", { name: "Attività linked" }));
     expect((within(screen.getByRole("dialog")).getByLabelText("Titolo *") as HTMLInputElement).value).toBe("Attività linked");
-    expect(screen.getByRole("link", { name: "Apri Attività del team" }).getAttribute("href")).toBe("/azienda/attivita?tab=regia&attivita=linked");
+    fireEvent.pointerDown(within(screen.getByRole("dialog")).getByRole("button", { name: "Altre azioni" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    expect(screen.getByRole("menuitem", { name: "Apri Attività del team" }).getAttribute("href")).toBe("/azienda/attivita?tab=regia&attivita=linked");
   });
   it("un evento dell'agenda apre la stessa attività nel modulo", async () => {
     page({ request: { id: "today", requestId: 1 } });
@@ -147,11 +166,14 @@ describe("Task manager della Dashboard", () => {
     expect((screen.getByRole("button", { name: /Passa a .*: Attività today/ }) as HTMLButtonElement).disabled).toBe(true);
   });
   it("rispetta il passaggio di revisione della Regia e conferma la riga salvata", async () => {
+    state.tasks = [{ ...task("today"), updated_at: "2026-10-10T10:00:00Z" } as DashboardTask];
     page(); fireEvent.click(screen.getByRole("button", { name: /Passa a .*: Attività today/ }));
-    await waitFor(() => expect(state.success).toHaveBeenCalledWith("Attività aggiornata"));
+    await waitFor(() => expect(state.success).toHaveBeenCalledWith("In revisione: Attività today", expect.objectContaining({ action: expect.objectContaining({ label: "Annulla" }) })));
     expect(state.calls.find(c => c.method === "update")?.args[0]).toEqual({ status: "in_revisione", completed_at: null });
     expect(state.calls).toContainEqual({ method: "eq", args: ["company_id", "company"] });
-    expect(state.calls).toContainEqual({ method: "select", args: ["id"] });
+    expect(state.calls).toContainEqual({ method: "eq", args: ["updated_at", "2026-10-10T10:00:00Z"] });
+    // Prima dalla riga non restava traccia: ora finisce nella cronologia della scheda, come dalla pagina del team.
+    expect(state.calls.find(c => c.args[0] === "log_activity")?.args[1]).toMatchObject({ p_target_id: "today", p_event_type: expect.any(String) });
   });
   it("le attività in attesa non si avanzano manualmente e non diventano scadute", () => {
     state.tasks = [task("waiting", { status: "in_attesa", due_date: "2026-10-01" })]; page();
@@ -309,7 +331,7 @@ it("passa da Progetti a Pipeline mantenendo filtro e attività della squadra", a
   const open = vi.fn();
   const view = (mode: "progetti" | "pipeline") => <MemoryRouter><QueryClientProvider client={client}>
     <VisteLavoro mode={mode} companyId="company" userId="me" admin team readOnly={false}
-      busy={false} canOpenOffice={false} canLink open={open} create={vi.fn()} move={vi.fn()} />
+      busy={false} canOpenOffice={false} canLink open={open} create={vi.fn()} cambia={vi.fn()} />
   </QueryClientProvider></MemoryRouter>;
   const page = render(view("progetti"));
   for (const row of state.tasks) expect(screen.getByText(row.title)).toBeInTheDocument();
@@ -428,6 +450,15 @@ it.each(["","?vista=elenco","?vista=agenda"])("mostra l'agenda personale al prim
   expect(screen.getByRole("button",{name:"Attività today"})).toBeVisible();
 });
 
+it("sopra l'elenco il calendario nasce chiuso e si apre con un tocco", () => {
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<MemoryRouter initialEntries={["/azienda/attivita"]}><QueryClientProvider client={client}><TabAttivita/></QueryClientProvider></MemoryRouter>);
+  const apri = screen.getAllByRole("button",{name:"Calendario"}).at(-1)!;
+  expect(apri).toHaveAttribute("aria-expanded","false");
+  fireEvent.click(apri);
+  expect(apri).toHaveAttribute("aria-expanded","true");
+});
+
 it("apre una sola scheda centrale ed espande senza duplicare la finestra", () => {
   page();
   fireEvent.click(screen.getByRole("button", { name: "Attività today" }));
@@ -455,15 +486,34 @@ it.each([false,true])("mostra l'ambito team solo con il permesso dedicato (%s)",
     expect(teamButton).toHaveAttribute("aria-pressed","false");
   } else expect(teamButton).toBeNull();
   expect(nav.queryByRole("button",{name:"Bacheca"})).toBeNull();
-  const calendar = nav.getByRole("button",{name:"Calendario"});
+  // Il primo è quello accanto all'elenco (schermo largo): la scelta resta per la prossima volta.
+  const calendar = nav.getAllByRole("button",{name:"Calendario"})[0];
+  expect(calendar).toHaveAttribute("aria-expanded","true");
+  expect(screen.getByRole("separator",{name:"Larghezza calendario"})).toHaveAttribute("aria-valuenow","34");
   fireEvent.click(calendar);
   expect(calendar).toHaveAttribute("aria-expanded","false");
+  expect(screen.queryByRole("separator",{name:"Larghezza calendario"})).toBeNull();
+  expect(localStorage.getItem("attivita:calendario:larghezza")).toBe("0");
+  localStorage.removeItem("attivita:calendario:larghezza");
   fireEvent.click(nav.getByRole("button",{name:"Progetti"}));
   const projectViews = within(screen.getByRole("group",{name:"Vista"}));
   expect(!!projectViews.queryByRole("button",{name:"Cronoprogramma"})).toBe(team);
-  expect(!!projectViews.queryByRole("button",{name:"Team"})).toBe(team);
+  // «Di chi» sono si sceglie a parte, e vale per ogni vista: prima «Team» era una copia dell'elenco.
+  const diChi = screen.queryByRole("group",{name:"Di chi"});
+  expect(!!diChi).toBe(team);
+  if (diChi) expect(within(diChi).getByRole("button",{name:"Mie"})).toHaveAttribute("aria-pressed","true");
   fireEvent.click(projectViews.getByRole("button",{name:"Bacheca"}));
   expect(nav.getByRole("button",{name:"Progetti"})).toHaveAttribute("aria-pressed","true");
+  if (team) {
+    fireEvent.click(within(screen.getByRole("group",{name:"Di chi"})).getByRole("button",{name:"Tutto il team"}));
+    await waitFor(()=>expect(within(screen.getByRole("group",{name:"Di chi"})).getByRole("button",{name:"Tutto il team"})).toHaveAttribute("aria-pressed","true"));
+    // La vista resta quella scelta.
+    expect(within(screen.getByRole("group",{name:"Vista"})).getByRole("button",{name:"Bacheca"})).toHaveAttribute("aria-pressed","true");
+    expect(screen.getByRole("button",{name:"Progetti"})).toHaveAttribute("aria-pressed","true");
+    expect(await screen.findByText("Attività other")).toBeVisible();
+    fireEvent.click(within(screen.getByRole("group",{name:"Di chi"})).getByRole("button",{name:"Mie"}));
+    await waitFor(()=>expect(screen.queryByText("Attività other")).toBeNull());
+  }
   await waitFor(()=>expect(state.calls.some(c=>c.args[0]==="registro_accesso")).toBe(true));
   expect(screen.queryByRole("tab",{name:"Report"})).toBeNull();
   expect(screen.queryByText("Attività other")).toBeNull();
@@ -475,7 +525,7 @@ it("tiene separati i progetti personali e di area da quelli di altri colleghi", 
   const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
   render(<MemoryRouter><QueryClientProvider client={client}>
     <VisteLavoro mode="progetti" companyId="company" userId="me" admin team={false} readOnly={false}
-      busy={false} canOpenOffice={false} canLink open={vi.fn()} create={vi.fn()} move={vi.fn()} />
+      busy={false} canOpenOffice={false} canLink open={vi.fn()} create={vi.fn()} cambia={vi.fn()} />
   </QueryClientProvider></MemoryRouter>);
   expect(screen.getByText("Attività mia")).toBeVisible();
   expect(screen.getByText("Attività area")).toBeVisible();
@@ -526,9 +576,10 @@ it("Team e Posta usano lo stesso modulo dell'agenda e non inviano modifiche prim
   render(<MemoryRouter><QueryClientProvider client={client}>
     <TaskDetailPanel task={row} onClose={close}/>
   </QueryClientProvider></MemoryRouter>);
-  const dialog=await screen.findByRole("dialog",{}, {timeout:8000});
+  // La finestra c'è da subito, con la sagoma: poi arriva la scheda.
+  expect(await screen.findByText("Pianificazione",{}, {timeout:8000})).toBeVisible();
+  const dialog=screen.getByRole("dialog");
   expect(dialog).toHaveClass("task-workspace-dialog");
-  expect(within(dialog).getByText("Pianificazione")).toBeVisible();
   expect(within(dialog).getByText("Collegamenti e organizzazione")).toBeVisible();
   fireEvent.change(within(dialog).getByLabelText("Titolo *"),{target:{value:"Rilievo aggiornato"}});
   expect(state.calls.filter(c=>c.method==="update")).toHaveLength(0);
