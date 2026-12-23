@@ -2358,7 +2358,7 @@ function OrderDetailInner() {
                 lavoriExtra={permissions.canViewOrderAmounts && !interna && effectiveCompany?.id ? <LavoriExtraPopup onArea={area=>area==="cronoprogramma"
                   ? navigateTo({tab:"cantiere",cantiereView:"cronoprogramma"})
                   : vaiAllaFinanza(area==="sal"?"section-sal":"section-fatturazione")} orderId={id!} companyId={effectiveCompany.id} context={contestoVarianti}
-                  className="h-9 border-transparent bg-transparent px-2.5 font-medium hover:bg-accent"
+                  className="h-9 border-transparent bg-transparent px-2.5 font-medium hover:bg-accent max-sm:px-2 max-sm:[&_svg]:hidden"
                   onOpenDocuments={()=>navigateTo({tab:"panoramica",section:"section-documenti"})} /> : undefined} />
             </div>
             </>}
