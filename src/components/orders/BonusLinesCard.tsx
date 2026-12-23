@@ -272,7 +272,7 @@ export function BonusLinesCard({
                   className="h-7 px-2 text-[11px]"
                   onClick={() => copiaCausale(line)}
                 >
-                  <Copy className="h-3 w-3 mr-1" />
+                  <Copy className="h-3 w-3" />
                   {t("Copia")}
                 </Button>
               </div>
@@ -298,7 +298,7 @@ export function BonusLinesCard({
                         patch(line.position, { causale: causaleBonificoParlante(line, datiCausale) })
                       }
                     >
-                      <Wand2 className="h-3 w-3 mr-1" />
+                      <Wand2 className="h-3 w-3" />
                       {t("Rigenera con CF e P.IVA")}
                     </Button>
                   )}
@@ -312,7 +312,7 @@ export function BonusLinesCard({
       {!readOnly && (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" className="h-8" onClick={aggiungi}>
-            <Plus className="h-3.5 w-3.5 mr-1" />
+            <Plus className="h-3.5 w-3.5" />
             {t("Aggiungi agevolazione")}
           </Button>
           {lines.length > 0 && !quadrato && (

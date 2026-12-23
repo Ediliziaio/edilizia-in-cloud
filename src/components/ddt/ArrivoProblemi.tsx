@@ -91,10 +91,10 @@ export function ArrivoProblemi({ elenco }: { elenco: ElencoArrivo }) {
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button type="button" variant="outline" className="min-h-11 flex-1" disabled={scelti.length === 0}
             onClick={preparaReclamo}>
-            <Mail className="mr-2 h-4 w-4" aria-hidden="true" />{t("Scrivi il reclamo")}
+            <Mail className="h-4 w-4" aria-hidden="true" />{t("Scrivi il reclamo")}
           </Button>
           <Button type="button" className="min-h-11 flex-1" disabled={daRiordinare.length === 0} onClick={() => setChiediRiordino(true)}>
-            <RotateCw className="mr-2 h-4 w-4" aria-hidden="true" />{t("Riordina solo questi")}
+            <RotateCw className="h-4 w-4" aria-hidden="true" />{t("Riordina solo questi")}
           </Button>
         </div>
       )}
@@ -124,7 +124,7 @@ export function ArrivoProblemi({ elenco }: { elenco: ElencoArrivo }) {
           </DialogHeader>
           <div className="space-y-2">
             <Button type="button" className="min-h-12 w-full" disabled={riordina.isPending} onClick={() => riordinaOra(true)}>
-              {riordina.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}{t("Li sostituisce gratis il fornitore")}
+              {riordina.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{t("Li sostituisce gratis il fornitore")}
             </Button>
             <Button type="button" variant="outline" className="min-h-12 w-full" disabled={riordina.isPending} onClick={() => riordinaOra(false)}>
               {t("Si pagano, allo stesso prezzo")}

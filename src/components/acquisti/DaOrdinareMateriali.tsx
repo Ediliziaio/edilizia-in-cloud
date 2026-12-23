@@ -86,7 +86,7 @@ export function DaOrdinareMateriali({
                 orderIdDi: (m) => m.order_id,
                 codiceDi: (m) => (m as MaterialeAcquisti).commessa,
               }, { onSuccess: () => setSelezione(new Set()) })}>
-              <ShoppingCart className="mr-1 h-3.5 w-3.5" /> {tr("Crea ordine")}
+              <ShoppingCart className="h-3.5 w-3.5" /> {tr("Crea ordine")}
             </Button>
           </div>
         </div>

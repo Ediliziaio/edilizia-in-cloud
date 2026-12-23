@@ -351,7 +351,7 @@ export function MaterialiDaConfermare({ orderId, fasi, faseIniziale, aperto, onA
               </Button>
             )}
             <Button size="sm" className="ml-auto h-8" disabled={occupato || (scelti.length === 0 && fasiDitta.length === 0)} onClick={() => conferma.mutate(scelti.map((m) => m.id))}>
-              {conferma.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden />}
+              {conferma.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
               {[scelti.length || !fasiDitta.length ? t("Inserisci {n} negli articoli", { n: scelti.length }) : t("Conferma"),
                 fasiDitta.length ? t(fasiDitta.length === 1 ? "{n} fase alla ditta" : "{n} fasi alla ditta", { n: fasiDitta.length }) : null].filter(Boolean).join(" · ")}
             </Button>

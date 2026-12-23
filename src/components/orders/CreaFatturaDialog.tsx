@@ -2207,16 +2207,16 @@ export function CreaFatturaDialog({
             </Button>
             {rataGiaFatturata(selectedInstallment) ? (
               <Button onClick={apriFatturaCollegata} disabled={!idFatturaCollegata}>
-                <Receipt className="mr-1.5 h-4 w-4" /> {tr("Apri fattura")}
+                <Receipt className="h-4 w-4" /> {tr("Apri fattura")}
               </Button>
             ) : <Button
               onClick={() => { void handleCreaFattura(); }}
               disabled={(salvataggio || createMutation.isPending) || salNonLetti || documentiErrore || documentiLoading || !companyId || !pianoRateAffidabile || previewRighe.length === 0 || (!!customerId && (anagraficaPending || anagraficaError))}
             >
               {(salvataggio || createMutation.isPending) ? (
-                <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Receipt className="h-4 w-4 mr-1.5" />
+                <Receipt className="h-4 w-4" />
               )}
               {(salvataggio || createMutation.isPending)
                 ? tr("Creazione in corso...")
@@ -2249,7 +2249,7 @@ export function CreaFatturaDialog({
               onClick={() => { setAnteprima(false); void handleCreaFattura(); }}
               disabled={(salvataggio || createMutation.isPending)}
             >
-              <Receipt className="h-4 w-4 mr-1.5" /> {tr("Crea fattura · {importo}", { importo: fmt(totali.totale_documento) })}
+              <Receipt className="h-4 w-4" /> {tr("Crea fattura · {importo}", { importo: fmt(totali.totale_documento) })}
             </Button>
           </DialogFooter>
         </DialogContent>

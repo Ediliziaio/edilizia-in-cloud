@@ -249,7 +249,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
             {puoOrdinare && (
               <Button size="sm" className="h-8 text-xs" onClick={() => setConferma(true)} disabled={ordina.isPending || righeScelte.length === 0}
                 title={righeScelte.length === 0 ? t("Completa i dati tecnici e assegna il fornitore alle righe da ordinare") : undefined}>
-                {ordina.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <ShoppingCart className="mr-1 h-4 w-4" aria-hidden />}
+                {ordina.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ShoppingCart className="h-4 w-4" aria-hidden />}
                 {righeScelte.length === 0 ? t("Crea la bozza d'ordine") : bozze.length === 1 ? t("Crea la bozza d'ordine") : t("Crea {n} bozze d'ordine", { n: bozze.length })}
               </Button>
             )}
@@ -583,7 +583,7 @@ function VistaPerFasi({ righe, tutte, oggi, scelti, cambia, sceltaGruppo, puoSce
                     {proposte.slice(0, 4).map(([id, p]) => (
                       <Button key={id} size="sm" variant="outline" className="h-6 px-2 text-xs" disabled={assegnando}
                         onClick={() => assegnaSuggerito(p.ids, id)} title={tr("Assegna {fornitore} a {n} materiali di questa fase", { fornitore: String(p.fornitore ?? ""), n: p.ids.length })}>
-                        {p.fornitore} · {p.ids.length} <ArrowRight className="ml-1 h-3 w-3" aria-hidden /> {tr("Assegna")}
+                        {p.fornitore} · {p.ids.length} <ArrowRight className="h-3 w-3" aria-hidden /> {tr("Assegna")}
                       </Button>
                     ))}
                   </div>
@@ -745,7 +745,7 @@ function Riga({ r, oggi, puoDatare, scelta, inCommessa }: {
         <Badge variant="outline" className="whitespace-nowrap bg-muted/40 font-normal">{stato}</Badge>
         {!inCommessa && (
           <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs">
-            <Link to={linkMateriali(r)}>{t("Apri")} <ArrowRight className="ml-1 h-3 w-3" aria-hidden /></Link>
+            <Link to={linkMateriali(r)}>{t("Apri")} <ArrowRight className="h-3 w-3" aria-hidden /></Link>
           </Button>
         )}
       </div>

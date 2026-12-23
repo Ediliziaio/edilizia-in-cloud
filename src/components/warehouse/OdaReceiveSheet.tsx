@@ -257,9 +257,9 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
                 </p>
                 <Button onClick={() => setScannerOpen(true)} disabled={lookup.isPending || matcher.isPending}>
                   {(lookup.isPending || matcher.isPending) ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Camera className="h-4 w-4 mr-2" />
+                    <Camera className="h-4 w-4" />
                   )}
                   {t("Scansiona primo articolo")}
                 </Button>
@@ -356,7 +356,7 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
 
         <div className="border-t p-3 flex gap-2 shrink-0 bg-card">
           <Button variant="outline" onClick={() => onOpenChange(false)} className="flex-1">
-            <ArrowLeft className="h-4 w-4 mr-2" />
+            <ArrowLeft className="h-4 w-4" />
             {t("Annulla")}
           </Button>
           {step === "warehouse-pick" && (
@@ -366,7 +366,7 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
               className="flex-[2]"
             >
               {t("Inizia scansione")}
-              <ArrowRight className="h-4 w-4 ml-2" />
+              <ArrowRight className="h-4 w-4" />
             </Button>
           )}
         </div>

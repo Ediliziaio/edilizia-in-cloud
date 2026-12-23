@@ -534,7 +534,7 @@ function ContenutoDDTRicezioneDetail() {
         <p role={erroreDDT ? "alert" : undefined} className="text-muted-foreground">{erroreDDT ? t("Non riesco a caricare il DDT. Riprova; il documento non è stato eliminato.") : t("DDT non trovato")}</p>
         {erroreDDT && <Button variant="outline" onClick={() => rileggiDDT()}>{t("Riprova")}</Button>}
         <Button variant="outline" onClick={() => navigate("/azienda/ordini?tab=ddt")}>
-          <ArrowLeft className="h-4 w-4 mr-1" /> {t("Torna ai DDT")}
+          <ArrowLeft className="h-4 w-4" /> {t("Torna ai DDT")}
         </Button>
       </div>
     );
@@ -1108,7 +1108,7 @@ function ContenutoDDTRicezioneDetail() {
                                 disabled={isReceiptsLoading || isReceiptsError || nonAllineata || !po || !["inviato", "confermato", "parziale"].includes(po.status)}
                                 className="shrink-0"
                               >
-                                <Plus className="h-3.5 w-3.5 mr-1" /> {t("Ricevi")}
+                                <Plus className="h-3.5 w-3.5" /> {t("Ricevi")}
                               </Button>
                             )}
                             {!isReceiving && pending === 0 && (
@@ -1187,7 +1187,7 @@ function ContenutoDDTRicezioneDetail() {
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                   ) : (
                                     <>
-                                      <CheckCircle2 className="h-3.5 w-3.5 mr-1" />{" "}
+                                      <CheckCircle2 className="h-3.5 w-3.5" />{" "}
                                       {t("Conferma ricezione")}
                                     </>
                                   )}
@@ -1197,7 +1197,7 @@ function ContenutoDDTRicezioneDetail() {
                                   variant="ghost"
                                   onClick={() => setReceiveItemId(null)}
                                 >
-                                  <X className="h-3.5 w-3.5 mr-1" /> {t("Annulla")}
+                                  <X className="h-3.5 w-3.5" /> {t("Annulla")}
                                 </Button>
                               </div>
                             </div>
@@ -1234,7 +1234,7 @@ function ContenutoDDTRicezioneDetail() {
                 </CardTitle>
                 {!isEditingConsegna ? (
                   <Button size="sm" variant="ghost" className="-mr-3" onClick={startEditConsegna}>
-                    <Edit3 className="h-3.5 w-3.5 sm:mr-1" />
+                    <Edit3 className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">{t("Modifica")}</span>
                   </Button>
                 ) : (
@@ -1258,7 +1258,7 @@ function ContenutoDDTRicezioneDetail() {
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         <>
-                          <Save className="h-3.5 w-3.5 mr-1" /> {t("Salva")}
+                          <Save className="h-3.5 w-3.5" /> {t("Salva")}
                         </>
                       )}
                     </Button>
@@ -1494,7 +1494,7 @@ function ContenutoDDTRicezioneDetail() {
                 </CardTitle>
                 {!isEditingQC ? (
                   <Button size="sm" variant="ghost" className="-mr-3" onClick={startEditQC}>
-                    <Edit3 className="h-3.5 w-3.5 sm:mr-1" />
+                    <Edit3 className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">{t("Modifica")}</span>
                   </Button>
                 ) : (
@@ -1515,7 +1515,7 @@ function ContenutoDDTRicezioneDetail() {
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         <>
-                          <Save className="h-3.5 w-3.5 mr-1" /> {t("Salva")}
+                          <Save className="h-3.5 w-3.5" /> {t("Salva")}
                         </>
                       )}
                     </Button>

@@ -704,7 +704,7 @@ function SezioneFase({
               )}
               {principale === "valida" && secondarie.includes("rimanda") && (
                 <Button size="sm" variant="outline" className="tap-compact h-8 px-2.5 text-xs sm:h-7" onClick={() => onAzione("rimanda")}>
-                  <Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden />{t(ETICHETTA_AZIONE_PRINCIPALE.rimanda)}
+                  <Undo2 className="h-3.5 w-3.5" aria-hidden />{t(ETICHETTA_AZIONE_PRINCIPALE.rimanda)}
                 </Button>
               )}
               {principale !== "valida" && secondarie.length > 0 && (
@@ -1092,7 +1092,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
             </label>
             <Button size="sm" variant="ghost" className="tap-compact h-8 px-2 text-xs"
               onClick={() => apriTutteLeViste(!tutteAperte)}>
-              {tutteAperte ? <ChevronsDownUp className="mr-1 h-3.5 w-3.5" aria-hidden /> : <ChevronsUpDown className="mr-1 h-3.5 w-3.5" aria-hidden />}
+              {tutteAperte ? <ChevronsDownUp className="h-3.5 w-3.5" aria-hidden /> : <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden />}
               {tutteAperte ? t("Chiudi tutte") : t("Apri tutte")}
             </Button>
             {vuote > 0 && (
@@ -1196,7 +1196,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                 </Button>
                 <Button size="sm" className="h-8" disabled={!sceltiAcquistabili.some((m) => m.ordinabile) || azioni.creaOrdini.isPending}
                   onClick={() => azioni.creaOrdini.mutate({ materiali: sceltiAcquistabili.filter((m) => m.ordinabile) }, { onSuccess: () => setSelezione(new Set()) })}>
-                  <ShoppingCart className="mr-1.5 h-3.5 w-3.5" aria-hidden /> {t("Crea ordine")}
+                  <ShoppingCart className="h-3.5 w-3.5" aria-hidden /> {t("Crea ordine")}
                 </Button>
               </>
             )}
@@ -1239,7 +1239,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
             </p>
             {permessi.canEditOrders && (
               <Button size="sm" className="mt-3 h-8 text-xs" onClick={() => setGenera(true)}>
-                <Sparkles className="mr-1 h-3.5 w-3.5" aria-hidden />
+                <Sparkles className="h-3.5 w-3.5" aria-hidden />
                 {nomeComputo ? t("Genera i materiali dal computo «{nome}»", { nome: nomeComputo }) : t("Carica il computo e genera i materiali")}
               </Button>
             )}
@@ -1251,7 +1251,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
               : t("Le fasi della commessa non hanno ancora materiali.")}</span>
             {!filtrato && permessi.canEditOrders && !invitoGenera && !proposti.data?.length && (
               <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setGenera(true)}>
-                <Sparkles className="mr-1 h-3.5 w-3.5" aria-hidden />{nomeComputo ? t("Genera dal computo") : t("Carica il computo e genera i materiali")}
+                <Sparkles className="h-3.5 w-3.5" aria-hidden />{nomeComputo ? t("Genera dal computo") : t("Carica il computo e genera i materiali")}
               </Button>
             )}
           </div>

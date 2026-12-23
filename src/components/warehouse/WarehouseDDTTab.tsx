@@ -228,7 +228,7 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
               <AlertTriangle className="h-10 w-10 text-destructive/70" aria-hidden="true" />
               <p className="text-sm text-destructive">{t("Errore nel caricamento dei DDT. Riprova tra qualche secondo.")}</p>
               <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
-                <RefreshCw className={`h-4 w-4 mr-2 ${isRefetching ? "animate-spin" : ""}`} aria-hidden="true" />
+                <RefreshCw className={`h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} aria-hidden="true" />
                 {t("Riprova")}
               </Button>
             </CardContent>
@@ -329,7 +329,7 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
               <AlertTriangle className="h-10 w-10 text-destructive/70" aria-hidden="true" />
               <p className="text-sm text-destructive">{t("Errore nel caricamento dei DDT in uscita. Riprova tra qualche secondo.")}</p>
               <Button variant="outline" size="sm" onClick={() => refetchUscite()} disabled={isRefetchingUscite}>
-                <RefreshCw className={`h-4 w-4 mr-2 ${isRefetchingUscite ? "animate-spin" : ""}`} aria-hidden="true" />
+                <RefreshCw className={`h-4 w-4 ${isRefetchingUscite ? "animate-spin" : ""}`} aria-hidden="true" />
                 {t("Riprova")}
               </Button>
             </CardContent>
@@ -404,9 +404,9 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
                               aria-label={t("Scarica PDF del DDT {numero}", { numero: String(d.numero ?? "") })}
                             >
                               {isGenerating ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin sm:mr-1.5" />
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
                               ) : (
-                                <Download className="h-3.5 w-3.5 sm:mr-1.5" />
+                                <Download className="h-3.5 w-3.5" />
                               )}
                               <span className="hidden sm:inline">{t("Scarica DDT")}</span>
                             </Button>

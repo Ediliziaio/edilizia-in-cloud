@@ -672,7 +672,7 @@ export default function SupplierRfqDetail() {
                           : f.suppliers?.email ?? tTesto("nessuna email in anagrafica")}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {!chiusa && f.status === "da_inviare" && (<Button size="sm" className="h-8 text-xs" disabled={editingOffers.some(id=>fornitori.some(f=>f.id===id)) || loadingAnagrafiche || erroreAnagrafiche || editingRfqId === rfq.id || items.length===0 || addItem.isPending || updateItem.isPending || deleteItem.isPending || updateRfq.isPending || updateFornitore.isPending} onClick={()=>{setSendMode("pdf");setInviaA(f);}} aria-label={tTesto("Email con PDF a {fornitore}", { fornitore: f.suppliers?.name ?? tTesto("fornitore") })}><Paperclip className="mr-1 h-3.5 w-3.5"/>{tTesto("Invia richiesta")}</Button>)}
+                    {!chiusa && f.status === "da_inviare" && (<Button size="sm" className="h-8 text-xs" disabled={editingOffers.some(id=>fornitori.some(f=>f.id===id)) || loadingAnagrafiche || erroreAnagrafiche || editingRfqId === rfq.id || items.length===0 || addItem.isPending || updateItem.isPending || deleteItem.isPending || updateRfq.isPending || updateFornitore.isPending} onClick={()=>{setSendMode("pdf");setInviaA(f);}} aria-label={tTesto("Email con PDF a {fornitore}", { fornitore: f.suppliers?.name ?? tTesto("fornitore") })}><Paperclip className="h-3.5 w-3.5"/>{tTesto("Invia richiesta")}</Button>)}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild><Button size="sm" variant="outline" aria-label={tTesto("Documenti e invio per {fornitore}", { fornitore: f.suppliers?.name ?? tTesto("fornitore") })}>{tTesto("Documenti e invio")}</Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="start">
@@ -790,7 +790,7 @@ export default function SupplierRfqDetail() {
                   )}
 
                   <div className="flex items-center gap-1">
-                    {!chiusa && f.status !== "risposta" && f.status !== "da_inviare" && <Button size="sm" variant="outline" className="h-7 flex-1 text-xs" disabled={registraOfferta.isPending} onClick={()=>registraOfferta.mutate(f)}><Inbox className="mr-1 h-3 w-3"/>{tTesto("Ho l’offerta")}</Button>}
+                    {!chiusa && f.status !== "risposta" && f.status !== "da_inviare" && <Button size="sm" variant="outline" className="h-7 flex-1 text-xs" disabled={registraOfferta.isPending} onClick={()=>registraOfferta.mutate(f)}><Inbox className="h-3 w-3"/>{tTesto("Ho l’offerta")}</Button>}
                     {!chiusa && f.status !== "risposta" && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -1086,7 +1086,7 @@ export default function SupplierRfqDetail() {
                 );
               }}
             >
-              <Send className="h-4 w-4 mr-1.5" />
+              <Send className="h-4 w-4" />
               {aggiudica.isPending ? tTesto("Creazione ordine...") : tTesto("Scegli fornitore e crea bozza")}
             </Button>
           </DialogFooter>

@@ -523,7 +523,7 @@ export default function SupplierRfqsList() {
           </Select>
           {!!active && (
             <Button size="sm" variant="ghost" onClick={clear}>
-              <X className="mr-1 h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" />
               {t("Azzera ({n})", { n: active })}
             </Button>
           )}
@@ -569,7 +569,7 @@ export default function SupplierRfqsList() {
               })
             }
           >
-            <AlertTriangle className="mr-1 h-3.5 w-3.5" />
+            <AlertTriangle className="h-3.5 w-3.5" />
             {t("Risposta scaduta ({n})", { n: base.filter(overdue).length })}
           </Button>
         </div>

@@ -434,7 +434,7 @@ export function DaDoveViene({ orderId, open, onOpenChange, puoModificare, vedeCo
               disabled={salvaPrezzo.isPending}
               onClick={() => correggi && salvaPrezzo.mutate(correggi)}
             >
-              {salvaPrezzo.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              {salvaPrezzo.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {tr("Salva")}
             </Button>
           </DialogFooter>

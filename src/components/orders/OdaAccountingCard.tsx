@@ -259,7 +259,7 @@ export function OdaAccountingCard({
             className="w-full h-8"
             onClick={() => setPagamentiAperti(true)}
           >
-            <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+            <CheckCircle2 className="h-3.5 w-3.5" />
             {t("Pagamenti e residuo")}
           </Button>
         )}

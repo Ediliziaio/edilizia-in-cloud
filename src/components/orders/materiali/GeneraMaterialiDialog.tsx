@@ -687,7 +687,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
       <span className="min-w-0 flex-1">{tr("L'ultimo file («{file}») non si è letto: {motivo}.", { file: nonLetto.file_name, motivo: nonLetto.extraction_error || tr("riprova con il PDF di PriMus o l'XPWE") })}</span>
       <Button type="button" size="sm" variant="outline" className="h-7 bg-white" disabled={riprova.isPending}
         onClick={() => riprova.mutate(nonLetto.id, { onError: (e) => toast.error(e instanceof Error ? e.message : tr("Lettura non riuscita.")) })}>
-        {riprova.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden />}{tr("Riprova la lettura")}
+        {riprova.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}{tr("Riprova la lettura")}
       </Button>
     </div>
   );
@@ -741,12 +741,12 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                 <span className="text-slate-500">{scelto.stato}{voci.data ? ` · ${tr("{n} voci", { n: voci.data.length })}` : ""}</span>
                 <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => { setVoceInRevisione(null); setPasso("voci"); }}>{scelto.ripartizione_origine_id ? tr("Vedi voci") : tr("Modifica voci")}</Button>
                 <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setApriComputo(true)}>{tr("Documento e misure")}</Button>
-                <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={bozzaVoce} onClick={() => setImporta(true)}><Upload className="mr-1 h-3.5 w-3.5" aria-hidden />{tr("Carica un altro")}</Button>
+                <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={bozzaVoce} onClick={() => setImporta(true)}><Upload className="h-3.5 w-3.5" aria-hidden />{tr("Carica un altro")}</Button>
               </div>
             ) : !computi.isLoading && companyId ? (
               <div className="flex flex-1 items-center gap-2 text-xs text-slate-600">
                 <span>{soloOriginaliRipartiti ? tr("Il computo è ripartito. Assegna una quota a questa commessa per usarlo qui.") : tr("Nessun computo: i materiali vengono dalle tavole contate.")}</span>
-                <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setImporta(true)}><Upload className="mr-1 h-3.5 w-3.5" aria-hidden />{tr("Carica il computo")}</Button>
+                <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setImporta(true)}><Upload className="h-3.5 w-3.5" aria-hidden />{tr("Carica il computo")}</Button>
               </div>
             ) : null}
           </div>
@@ -909,7 +909,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                   </p>
                   {incerti.length > 0 && permessi.canEditOrders && <Button type="button" size="sm" variant="outline" disabled={!user?.id || suggerimentiAI.isFetching}
                     onClick={() => { if (fasiAiRichieste) void suggerimentiAI.refetch(); else setRichiestaFasiAI({ contesto: contestoFasiAI, richiesta: true }); }}>
-                    <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden />{tr("Proponi fasi con l’AI")}
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden />{tr("Proponi fasi con l’AI")}
                   </Button>}
                   <ul className="divide-y rounded-md border bg-white">
                     {capitoli.map((c) => {
@@ -1008,7 +1008,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                         <span className="text-muted-foreground">{tr("le regole non le riconoscono: l'AI propone, tu accendi.")}</span>
                         <button type="button" className="text-primary underline underline-offset-2" onClick={() => setVediSenza((v) => !v)}>{vediSenza ? tr("Nascondi") : tr("Quali")}</button>
                         <Button size="sm" className="ml-auto h-7 text-xs" disabled={proponendo} onClick={proponiAI}>
-                          {proponendo ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden /> : <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden />}
+                          {proponendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Sparkles className="h-3.5 w-3.5" aria-hidden />}
                           {proponendo ? tr("L'AI sta proponendo…") : tr("Proponi con l'AI")}
                         </Button>
                       </div>

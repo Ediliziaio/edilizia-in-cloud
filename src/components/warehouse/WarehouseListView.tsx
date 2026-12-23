@@ -382,7 +382,7 @@ function WarehouseListView({
                         {!isSupplierGroup && (
                           <Button variant="ghost" size="sm" asChild className="sm:hidden">
                             <Link to={`/azienda/ordini/${group.orderId}`} className="text-xs">
-                              <ExternalLink className="h-3 w-3 mr-1" />
+                              <ExternalLink className="h-3 w-3" />
                               {t("Vai alla commessa")}
                             </Link>
                           </Button>

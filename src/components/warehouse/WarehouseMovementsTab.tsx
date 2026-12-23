@@ -184,7 +184,7 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter, sott
           <AlertDescription className="flex items-center justify-between">
             <span>{t("Impossibile caricare i movimenti.")}</span>
             <Button variant="outline" size="sm" onClick={() => refetch()} className="ml-4">
-              <RefreshCw className="h-4 w-4 mr-2" /> {t("Riprova")}
+              <RefreshCw className="h-4 w-4" /> {t("Riprova")}
             </Button>
           </AlertDescription>
         </Alert>

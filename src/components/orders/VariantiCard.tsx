@@ -167,7 +167,7 @@ export function VariantiCard({ orderId, companyId, readOnly = false }: VariantiC
               )}
               {!readOnly && (
                 <Button size="sm" onClick={() => setDialogOpen(true)}>
-                  <Plus className="h-4 w-4 mr-1" aria-hidden="true" />
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                   {t("Aggiungi variante")}
                 </Button>
               )}
@@ -187,7 +187,7 @@ export function VariantiCard({ orderId, companyId, readOnly = false }: VariantiC
               </p>
               {!readOnly && (
                 <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
-                  <Plus className="h-4 w-4 mr-1" /> {t("Crea prima variante")}
+                  <Plus className="h-4 w-4" /> {t("Crea prima variante")}
                 </Button>
               )}
             </div>

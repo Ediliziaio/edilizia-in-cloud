@@ -116,7 +116,7 @@ export function ReserveStockDialog({ items, initialItem, warehouseNames = {}, on
       {unavailable && <Alert variant="destructive"><AlertDescription>{t("Non è possibile verificare quantità o materiali.")} <Button variant="outline" size="sm" onClick={() => { void stock.refetch(); void lines.refetch(); void returns.refetch(); void protocol.refetch(); }}>{t("Riprova verifica")}</Button></AlertDescription></Alert>}
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {!canWrite && <p role="alert" className="text-sm text-destructive">{t("Servono i permessi di modifica del Magazzino e delle commesse.")}</p>}
-      <DialogFooter>{saved ? <Button onClick={onClose}>{t("Chiudi")}</Button> : <><Button variant="outline" disabled={operation.isPending} onClick={() => review ? setReview(false) : onClose()}>{review ? t("Modifica dati") : t("Annulla")}</Button><Button disabled={!valid || operation.isPending} onClick={() => review ? void confirm() : setReview(true)}>{operation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{review ? t("Conferma prenotazione") : t("Controlla prenotazione")}</Button></>}</DialogFooter>
+      <DialogFooter>{saved ? <Button onClick={onClose}>{t("Chiudi")}</Button> : <><Button variant="outline" disabled={operation.isPending} onClick={() => review ? setReview(false) : onClose()}>{review ? t("Modifica dati") : t("Annulla")}</Button><Button disabled={!valid || operation.isPending} onClick={() => review ? void confirm() : setReview(true)}>{operation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{review ? t("Conferma prenotazione") : t("Controlla prenotazione")}</Button></>}</DialogFooter>
     </DialogContent>
   </Dialog>;
 }

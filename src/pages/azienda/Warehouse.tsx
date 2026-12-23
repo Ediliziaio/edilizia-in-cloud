@@ -923,7 +923,7 @@ function WarehousePage() {
           <AlertDescription className="flex items-center justify-between">
             <span>{t("Impossibile caricare i dati del magazzino.")}</span>
             <Button variant="outline" size="sm" onClick={refetch} className="ml-4">
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4" />
               {t("Riprova")}
             </Button>
           </AlertDescription>
@@ -1270,7 +1270,7 @@ function WarehousePage() {
               disabled={!hasActiveFilters}
               className="flex-1"
             >
-              <X className="h-4 w-4 mr-2" />
+              <X className="h-4 w-4" />
               {t("Pulisci tutto")}
             </Button>
             <Button onClick={() => setFiltersSheetOpen(false)} className="flex-1">
@@ -1384,7 +1384,7 @@ function WarehousePage() {
                   className="ml-auto"
                   onClick={() => setSelectedItemIds(new Set())}
                 >
-                  <X className="h-4 w-4 mr-1" />
+                  <X className="h-4 w-4" />
                   {t("Deseleziona")}
                 </Button>
               </CardContent>
@@ -1455,7 +1455,7 @@ function WarehousePage() {
               onClick={() => setPage(Math.max(0, page - 1))}
               disabled={page === 0}
             >
-              <ChevronLeft className="h-4 w-4 mr-1" />
+              <ChevronLeft className="h-4 w-4" />
               {t("Precedente")}
             </Button>
             <Button
@@ -1465,7 +1465,7 @@ function WarehousePage() {
               disabled={page >= totalPages - 1}
             >
               {t("Successiva")}
-              <ChevronRight className="h-4 w-4 ml-1" />
+              <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
         </div>

@@ -420,11 +420,11 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
               <div className="flex gap-2">
                 {documento && lettura !== "leggo" && (
                   <Button type="button" size="sm" variant="ghost" onClick={() => void leggi(documento)}>
-                    <ScanText className="h-3.5 w-3.5 mr-1" /> {tr("Rileggi")}
+                    <ScanText className="h-3.5 w-3.5" /> {tr("Rileggi")}
                   </Button>
                 )}
                 <Button type="button" size="sm" variant="outline" disabled={lettura === "leggo" || salvando} onClick={() => inputDocumento.current?.click()}>
-                  <Upload className="h-3.5 w-3.5 mr-1" /> {documento ? tr("Cambia file") : tr("Carica PDF, foto o Excel / CSV")}
+                  <Upload className="h-3.5 w-3.5" /> {documento ? tr("Cambia file") : tr("Carica PDF, foto o Excel / CSV")}
                 </Button>
               </div>
             </div>
@@ -456,7 +456,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
                         <span>{tr("Fornitore sul documento: {nome}. Non l'ho trovato con certezza in rubrica: sceglilo dall'elenco.", { nome: esitoLettura.fornitoreLetto })}</span>
                         {documentoLetto?.fornitore.nome && (
                           <Button type="button" size="sm" variant="outline" className="h-7" disabled={creoFornitore} onClick={() => void aggiungiFornitore()}>
-                            {creoFornitore ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Plus className="h-3.5 w-3.5 mr-1" />}
+                            {creoFornitore ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
                             {tr("Aggiungi ai fornitori")}
                           </Button>
                         )}
@@ -515,10 +515,10 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
             <Label>{tr("Altre righe")}</Label>
             <div className="flex gap-2">
               <Button type="button" size="sm" variant="outline" onClick={() => setElencoAperto((v) => !v)} aria-expanded={elencoAperto}>
-                <ClipboardList className="h-3.5 w-3.5 mr-1" /> {tr("Incolla un elenco")}
+                <ClipboardList className="h-3.5 w-3.5" /> {tr("Incolla un elenco")}
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => { setLibere((rr) => [...rr, rigaLibera(`libera:${contatore}`)]); setContatore((c) => c + 1); }}>
-                <Plus className="h-3.5 w-3.5 mr-1" /> {tr("Aggiungi riga")}
+                <Plus className="h-3.5 w-3.5" /> {tr("Aggiungi riga")}
               </Button>
             </div>
           </div>
@@ -597,7 +597,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
         <DialogFooter>
           <Button variant="outline" onClick={() => chiudi(false)} disabled={salvando}>{tr("Annulla")}</Button>
           <Button onClick={() => void crea()} disabled={!!errore || salvando || lettura === "leggo" || !!richiestaPend || !!erroreRecupero || !revisioneConfermata}>
-            {salvando && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
+            {salvando && <Loader2 className="h-4 w-4 animate-spin" />}
             {tr("Crea la bozza")}
           </Button>
         </DialogFooter>

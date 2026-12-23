@@ -186,10 +186,10 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
       titolo={t("Ordini d’acquisto")} conteggio={linkedPOs.length}
       azioni={<>
         <Button variant="outline" size="sm" disabled={!canEditOrders} onClick={() => setLinkDialogOpen(true)}>
-          <Link2 className="mr-1.5 h-4 w-4" />{t("Collega ordine")}
+          <Link2 className="h-4 w-4" />{t("Collega ordine")}
         </Button>
         {canEditOrders && canViewCosts && (
-          <Button size="sm" onClick={() => setNuovoOpen(true)}><Plus className="mr-1.5 h-4 w-4" />{t("Nuovo ordine")}</Button>
+          <Button size="sm" onClick={() => setNuovoOpen(true)}><Plus className="h-4 w-4" />{t("Nuovo ordine")}</Button>
         )}
       </>}
       numeri={riepilogo}

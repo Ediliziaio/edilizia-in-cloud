@@ -205,9 +205,9 @@ export function WarehouseAssignmentsDialog({
             disabled={!newUserId || isAssigning}
           >
             {isAssigning ? (
-              <Loader2 className="h-4 w-4 mr-1 animate-spin" aria-hidden="true" />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
-              <UserPlus className="h-4 w-4 mr-1" aria-hidden="true" />
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
             )}
             {t("Aggiungi")}
           </Button>

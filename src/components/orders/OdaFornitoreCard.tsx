@@ -59,7 +59,7 @@ export function OdaFornitoreCard({supplier,canEdit=true}: {supplier?: Supplier |
   ];
   const haAnagrafica = !!sede || anagrafica.some(([,valore]) => !vuoto(valore));
   return <>
-    <QuoteCard title={t("Fornitore")} icon={<Truck className="h-4 w-4" />} action={canEdit && (permissions.canEditSettingsSuppliers || permissions.canManageSuppliers) && <Button variant="outline" size="sm" onClick={()=>setEditing(true)}><Pencil className="mr-1.5 h-3.5 w-3.5" />{t("Modifica fornitore")}</Button>}>
+    <QuoteCard title={t("Fornitore")} icon={<Truck className="h-4 w-4" />} action={canEdit && (permissions.canEditSettingsSuppliers || permissions.canManageSuppliers) && <Button variant="outline" size="sm" onClick={()=>setEditing(true)}><Pencil className="h-3.5 w-3.5" />{t("Modifica fornitore")}</Button>}>
       <p className="text-base font-semibold text-slate-900">{supplier.name}</p>
       <div className="mt-3 space-y-2 text-sm">
         <p className="flex items-start gap-2"><Mail className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /><span className="min-w-0 break-all"><span className="block text-xs text-slate-500">{t("Email per gli ordini")}</span>{recapiti.destinatario.email ? <a className="text-blue-800 hover:underline" href={`mailto:${recapiti.destinatario.email}`}>{recapiti.destinatario.email}</a> : t("Non indicata")}</span></p>

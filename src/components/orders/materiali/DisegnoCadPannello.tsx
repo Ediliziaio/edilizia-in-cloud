@@ -242,7 +242,7 @@ export default function DisegnoCadPannello({ orderId, companyId, fasi, puoScrive
       <div className="flex flex-wrap items-center gap-2">
         <input ref={input} type="file" accept=".dxf,.dwg" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) apri(f); e.target.value = ""; }} />
         <Button size="sm" className="h-8" disabled={stato !== null || scaricando || salvo || caricoDocumento} onClick={() => input.current?.click()}>
-          <FileUp className="mr-1.5 h-3.5 w-3.5" /> {t("Apri un disegno DXF / DWG")}
+          <FileUp className="h-3.5 w-3.5" /> {t("Apri un disegno DXF / DWG")}
         </Button>
         {file && <span className="text-xs text-slate-600">{file.name} · {fmt(file.size / 1_048_576, 1)} MB</span>}
       </div>
@@ -255,7 +255,7 @@ export default function DisegnoCadPannello({ orderId, companyId, fasi, puoScrive
         <div className="flex items-center gap-2" role="status">
           {stato === "lettura" && <Progress value={Math.round((avanzamento ?? 0) * 100)} className="h-2 w-64" />}
           <span className="text-xs text-slate-600">{stato === "conversione" ? (conversioneDwgLocaleDisponibile() ? t("Converto il DWG sul tuo computer…") : t("Converto il DWG per questa commessa…")) : t("Leggo il disegno… {n}%", { n: Math.round((avanzamento ?? 0) * 100) })}</span>
-          <Button size="sm" variant="ghost" className="h-7" onClick={interrompi}><X className="mr-1 h-3.5 w-3.5" /> {t("Annulla")}</Button>
+          <Button size="sm" variant="ghost" className="h-7" onClick={interrompi}><X className="h-3.5 w-3.5" /> {t("Annulla")}</Button>
         </div>
       )}
       {errore && <p role="alert" className="text-xs text-orange-800 font-medium">{errore}</p>}

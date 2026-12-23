@@ -50,7 +50,7 @@ export function VariazioniVariante({ orderId, puoDecidere }: { orderId: string; 
         {puoDecidere && cambiano.length > 1 && (
           <Button size="sm" className="ml-auto h-7 px-2 text-xs" disabled={decidi.isPending}
             onClick={() => decidi.mutate({ ids: cambiano.map((v) => v.id), applica: true })}>
-            {decidi.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden />}{t("Applica tutte")}
+            {decidi.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}{t("Applica tutte")}
           </Button>
         )}
       </div>

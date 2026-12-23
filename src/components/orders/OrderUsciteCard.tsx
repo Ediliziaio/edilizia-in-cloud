@@ -94,7 +94,7 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
     <div className={vuota ? "max-sm:hidden" : undefined}>
       <RiquadroCommessa icona={<ArrowUpFromLine aria-hidden />} titolo={t("Uscite di magazzino")}
         conteggio={uscite.length} riassunto={canViewCosts && valoreTotale > 0 ? formatCurrency(valoreTotale) : undefined}
-        azioni={puoRegistrare ? <Button size="sm" onClick={() => setNuova(true)}><ArrowUpFromLine className="mr-1.5 h-4 w-4" aria-hidden />{t("Uscita merce")}</Button> : undefined}>
+        azioni={puoRegistrare ? <Button size="sm" onClick={() => setNuova(true)}><ArrowUpFromLine className="h-4 w-4" aria-hidden />{t("Uscita merce")}</Button> : undefined}>
         {isLoading ? (
           <div className="py-6 text-center text-sm text-muted-foreground">{t("Caricamento…")}</div>
         ) : isError ? (

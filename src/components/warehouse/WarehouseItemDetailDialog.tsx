@@ -559,7 +559,7 @@ export default function WarehouseItemDetailDialog({
                       onClick={() => setReceiveOpen(true)}
                       disabled={isUpdating}
                     >
-                      <FileText className="h-3 w-3 mr-1" />
+                      <FileText className="h-3 w-3" />
                       {t("Carica DDT")}
                     </Button>
                   )}
@@ -589,7 +589,7 @@ export default function WarehouseItemDetailDialog({
                       </div>
                       {c.ddt?.ddt_file_url && (
                         <Button variant="ghost" size="sm" onClick={() => void openWarehouseDocument(c.ddt!.ddt_file_url!)} className="h-7 shrink-0 px-2 text-xs">
-                          <FileText className="mr-1 h-3 w-3" />{t("Allegato")}
+                          <FileText className="h-3 w-3" />{t("Allegato")}
                         </Button>
                       )}
                     </div>
@@ -623,14 +623,14 @@ export default function WarehouseItemDetailDialog({
                           {receipt.ddt_ricezione_id && (
                             <Button variant="outline" size="sm" asChild className="h-7 px-2 text-xs">
                               <Link to={`/azienda/ddt/${receipt.ddt_ricezione_id}`}>
-                                <ExternalLink className="h-3 w-3 mr-1" />
+                                <ExternalLink className="h-3 w-3" />
                                 {t("Apri DDT")}
                               </Link>
                             </Button>
                           )}
                           {fileUrl && (
                             <Button variant="ghost" size="sm" onClick={() => void openWarehouseDocument(fileUrl)} className="h-7 px-2 text-xs">
-                              <FileText className="h-3 w-3 mr-1" />{t("Allegato")}
+                              <FileText className="h-3 w-3" />{t("Allegato")}
                             </Button>
                           )}
                         </div>

@@ -83,7 +83,7 @@ export function OrderRichiesteOfferta({ orderId, orderCode, commesse }: {
       <RiquadroCommessa vista
         icona={<FileQuestion aria-hidden="true" />}
         titolo={t("Richieste d’offerta")} conteggio={dellaCommessa.length}
-        azioni={puoCreare ? <Button size="sm" onClick={() => setNuova(true)}><Plus className="mr-1.5 h-4 w-4" />{commesse ? t("Nuova richiesta sulla generale") : t("Nuova richiesta")}</Button> : undefined}
+        azioni={puoCreare ? <Button size="sm" onClick={() => setNuova(true)}><Plus className="h-4 w-4" />{commesse ? t("Nuova richiesta sulla generale") : t("Nuova richiesta")}</Button> : undefined}
         numeri={dellaCommessa.length > 0 ? (
           <ContatoriFiltro etichetta={t("Richieste per stato")} attivo={filtro} onScegli={setFiltro} voci={[
             { chiave: "aperte", etichetta: t("Aperte"), valore: conta("aperte") },
@@ -211,7 +211,7 @@ function NuovaRichiesta({ orderId, orderCode, onChiudi }: { orderId: string; ord
         <DialogFooter>
           <Button variant="ghost" onClick={onChiudi} disabled={occupato}>{t("Annulla")}</Button>
           <Button onClick={() => void crea()} disabled={!titolo.trim() || occupato}>
-            {occupato && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{t("Crea richiesta")}
+            {occupato && <Loader2 className="h-4 w-4 animate-spin" />}{t("Crea richiesta")}
           </Button>
         </DialogFooter>
       </DialogContent>

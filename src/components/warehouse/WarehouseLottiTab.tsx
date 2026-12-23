@@ -445,7 +445,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
             </div>
             {!readOnly && (
               <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
-                <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" /> {t("Crea primo lotto")}
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {t("Crea primo lotto")}
               </Button>
             )}
           </CardContent>
@@ -799,8 +799,8 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
               {t("Annulla")}
             </Button>
             <Button onClick={handleCreate} disabled={isSaving}>
-              {isSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              <ListPlus className="h-4 w-4 mr-1" />
+              {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+              <ListPlus className="h-4 w-4" />
               {isSaving ? t("Salvataggio...") : t("Crea lotto")}
             </Button>
           </DialogFooter>

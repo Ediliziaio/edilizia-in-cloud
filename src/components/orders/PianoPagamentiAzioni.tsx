@@ -95,7 +95,7 @@ export function PianoPagamentiAzioni({ orderId, salPayment, totalAmount, vatRate
       {!senzaRate && puoScegliere && (
         <div className="flex justify-end">
           <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setAperto(true)}>
-            <Banknote className="mr-1 h-3.5 w-3.5" />{t("Cambia il piano")}
+            <Banknote className="h-3.5 w-3.5" />{t("Cambia il piano")}
           </Button>
         </div>
       )}

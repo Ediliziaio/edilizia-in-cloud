@@ -38,7 +38,7 @@ export function RevisioneTecnico({ revisione, onApriFase, onValida, inCorso }: {
         </div>
         {validabili.length > 0 && (
           <Button size="sm" onClick={() => setConferma(true)} disabled={inCorso}>
-            {inCorso && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden />}
+            {inCorso && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
             {validabili.length === revisione.length ? t("Valida tutte") : validabili.length === 1 ? t("Valida la fase pronta") : t("Valida le {n} pronte", { n: validabili.length })}
           </Button>
         )}

@@ -259,7 +259,7 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
               disabled={conferma.isPending}
               onClick={() => confermaUnaVolta(selezionate.length ? selezionate : daConfermare.map((i) => i.id))}
             >
-              {conferma.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-1.5 h-4 w-4" />}
+              {conferma.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
               {t((selezionate.length || daConfermare.length) === 1 ? "Conferma {n} misura" : "Conferma {n} misure", { n: selezionate.length || daConfermare.length })}
             </Button>
           )}
@@ -269,7 +269,7 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
           <span>{t("Soglia scarto:")} <strong className="tabular-nums">{soglia} mm</strong></span>
           {puoConfermare && (
             <Button variant="ghost" size="sm" className="ml-auto h-9 px-2 text-xs" onClick={() => setImpostazioni({ gioco: String(gioco), soglia: String(soglia) })}>
-              <Settings2 className="mr-1 h-3.5 w-3.5" /> {t("Cambia")}
+              <Settings2 className="h-3.5 w-3.5" /> {t("Cambia")}
             </Button>
           )}
         </div>
@@ -348,13 +348,13 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 {puoScrivere && (
                   <Button size="sm" variant="outline" className="min-h-9 text-xs" onClick={() => openEdit(item)}>
-                    <Pencil className="mr-1 h-3 w-3" />
+                    <Pencil className="h-3 w-3" />
                     {item.misure_rilevate ? t("Modifica misure") : t("Rileva misure")}
                   </Button>
                 )}
                 {puoConfermare && item.measure_status === "rilevato" && (
                   <Button size="sm" variant="outline" className="min-h-9 text-xs" disabled={conferma.isPending} onClick={() => confermaUnaVolta([item.id])}>
-                    <CheckCircle2 className="mr-1 h-3 w-3" /> {t("Conferma")}
+                    <CheckCircle2 className="h-3 w-3" /> {t("Conferma")}
                   </Button>
                 )}
                 {quantitaRiga && (

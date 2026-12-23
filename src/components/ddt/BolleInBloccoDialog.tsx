@@ -1462,7 +1462,7 @@ function BolleAperte({
             {salvando && (
               <Loader2
                 aria-hidden="true"
-                className="mr-1.5 h-4 w-4 animate-spin"
+                className="h-4 w-4 animate-spin"
               />
             )}
             {daDividere.length > 0

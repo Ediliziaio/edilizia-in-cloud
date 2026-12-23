@@ -617,7 +617,7 @@ export function DDTRigheCard({
         {consegnaDiretta && <p className="mt-3 text-xs text-emerald-800">{t("Consegna diretta in cantiere: le righe documentano la consegna e non generano carichi di magazzino.")}</p>}
         {modificabile && !consegnaDiretta && !gestioneConsegneEsplicita && daRegistrare.length > 0 && (
           <Button size="sm" className="mt-3" disabled={registraArrivo.isPending} onClick={() => void chiediRegistrazione()}>
-            {registraArrivo.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+            {registraArrivo.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
             {t("Registra arrivo sugli ordini")}
           </Button>
         )}

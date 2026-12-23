@@ -236,7 +236,7 @@ export function CollegamentiDDTCard({
           </CardTitle>
           {modificabile && datiPronti && qualcosaModificabile && !bozza && (
             <Button size="sm" variant="ghost" className="-mr-3" onClick={apriModifica}>
-              <Edit3 className="h-3.5 w-3.5 sm:mr-1" />
+              <Edit3 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t("Modifica")}</span>
             </Button>
           )}
@@ -538,10 +538,10 @@ function FormCollegamenti({
       </div>
       <div className="flex justify-end gap-2 pt-1">
         <Button type="button" size="sm" variant="ghost" onClick={onAnnulla}>
-          <X className="mr-1 h-3.5 w-3.5" /> {t("Annulla")}
+          <X className="h-3.5 w-3.5" /> {t("Annulla")}
         </Button>
         <Button type="button" size="sm" onClick={onSalva}>
-          {inCorso ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Save className="mr-1 h-3.5 w-3.5" /> {t("Salva")}</>}
+          {inCorso ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Save className="h-3.5 w-3.5" /> {t("Salva")}</>}
         </Button>
       </div>
     </fieldset>

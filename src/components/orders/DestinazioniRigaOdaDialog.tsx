@@ -112,7 +112,7 @@ export function DestinazioniRigaOdaDialog({
               chiave: Math.max(-1, ...v.map(q => q.chiave)) + 1, tipo: "commessa", id: commessaId,
               quantita: totaleQuote < totale ? testoDelNumero((totale - totaleQuote) / 1000) : "",
             }])}>
-            <Plus className="mr-1.5 h-4 w-4" /> {t("Aggiungi destinazione")}
+            <Plus className="h-4 w-4" /> {t("Aggiungi destinazione")}
           </Button>
           <span className={quote.length && !valido ? "text-orange-800" : "text-muted-foreground"} aria-live="polite">
             {quote.length ? t("{assegnati} di {totale} assegnati", { assegnati: formato.format(totaleQuote / 1000), totale: formato.format(totale / 1000) }) : t("Usa la destinazione dell’ordine")}

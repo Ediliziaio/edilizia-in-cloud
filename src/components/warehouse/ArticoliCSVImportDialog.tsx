@@ -296,7 +296,7 @@ export function ArticoliCSVImportDialog({ trigger, warehouseId = null, onComplet
       {!hideTrigger && <DialogTrigger asChild>
         {trigger ?? (
           <Button variant="outline" size="sm">
-            <Upload className="mr-2 h-4 w-4" />
+            <Upload className="h-4 w-4" />
             {t("Importa CSV/XLSX")}
           </Button>
         )}
@@ -448,7 +448,7 @@ export function ArticoliCSVImportDialog({ trigger, warehouseId = null, onComplet
                 disabled={validCount === 0 || importMutation.isPending}
                 onClick={() => importMutation.mutate()}
               >
-                {importMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {importMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {t("Importa {validCount} articoli", { validCount })}
               </Button>
             </DialogFooter>

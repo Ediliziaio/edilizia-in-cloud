@@ -1412,7 +1412,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             onClick={() => onOpenChange(false)}
             className="h-12 flex-1 sm:h-9"
           >
-            <ArrowLeft className="mr-2 h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" />
             {t("Annulla")}
           </Button>
           <Button
@@ -1421,7 +1421,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             className={cn(BOTTONE_NUOVO, "h-12 min-w-0 flex-[2] whitespace-normal text-[15px] leading-tight sm:h-9 sm:text-sm")}
           >
             {entries.length > 0 ? t("Controlla carico") : receiveMode === "manual" ? t("Aggiungi articoli") : continueLabel}
-            <ArrowRight className="ml-2 h-4 w-4" />
+            <ArrowRight className="h-4 w-4" />
           </Button>
         </DialogFooter>
       </DialogContent>

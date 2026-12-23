@@ -883,7 +883,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                     onClick={handleBatchMove}
                     disabled={!batchTargetSection || batchMoveMutation.isPending}
                   >
-                    <MoveRight className="h-4 w-4 mr-1" />
+                    <MoveRight className="h-4 w-4" />
                     {t("Sposta")}
                   </Button>
                 </>
@@ -893,7 +893,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                 size="sm"
                 onClick={() => { setSelectedIds(new Set()); setBatchTargetSection(""); }}
               >
-                <X className="h-4 w-4 mr-1" />
+                <X className="h-4 w-4" />
                 {t("Deseleziona")}
               </Button>
             </CardContent>
@@ -1021,7 +1021,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                 onClick={() => setStockPage(Math.max(0, stockPage - 1))}
                 disabled={stockPage === 0}
               >
-                <ChevronLeft className="h-4 w-4 mr-1" />
+                <ChevronLeft className="h-4 w-4" />
                 {t("Precedente")}
               </Button>
               <Button
@@ -1031,7 +1031,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                 disabled={stockPage >= stockTotalPages - 1}
               >
                 {t("Successiva")}
-                <ChevronRight className="h-4 w-4 ml-1" />
+                <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
           </div>

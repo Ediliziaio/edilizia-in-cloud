@@ -85,7 +85,7 @@ function DatePickerField({ label, date, onDateChange, disabled = false }: {
           )}
           disabled={disabled}
         >
-          <CalendarIcon className="mr-1 h-3 w-3" />
+          <CalendarIcon className="h-3 w-3" />
           {date ? format(date, "dd/MM/yyyy", { locale: dateFnsCampo() }) : label}
         </Button>
       </PopoverTrigger>
@@ -856,7 +856,7 @@ export function FinancialSummary({
                   {/* Una rata alla volta: il menu «numero rate» rifaceva il piano da capo e
                       buttava via nomi, importi ed eventi scritti a mano. */}
                   <Button type="button" variant="outline" size="sm" onClick={aggiungiRata}>
-                    <Plus className="mr-1.5 h-3.5 w-3.5" />{t("Aggiungi una rata")}
+                    <Plus className="h-3.5 w-3.5" />{t("Aggiungi una rata")}
                   </Button>
                 </div>
                 {invoiceLinksError && <p role="alert" className="text-xs text-destructive">

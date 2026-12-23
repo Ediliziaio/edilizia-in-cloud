@@ -1471,7 +1471,7 @@ export default function PurchaseOrdersList() {
               className="h-8 px-2 text-xs"
               onClick={clearFilters}
             >
-              <X className="mr-1 h-3 w-3" /> {tTesto("Azzera")}
+              <X className="h-3 w-3" /> {tTesto("Azzera")}
             </Button>
           )}
           <Link
@@ -1579,7 +1579,7 @@ export default function PurchaseOrdersList() {
           )}
           {!activeFiltersCount && puoAgire && (
             <Button onClick={() => setNewOpen(true)} className="mt-2">
-              <Plus className="h-4 w-4 mr-1" /> {tTesto("Crea il primo OdA")}
+              <Plus className="h-4 w-4" /> {tTesto("Crea il primo OdA")}
             </Button>
           )}
         </div>
@@ -1760,7 +1760,7 @@ export default function PurchaseOrdersList() {
             <DialogDescription>{tTesto("Scegli come acquisti e il fornitore. Nel passaggio successivo aggiungi articoli, quantità e prezzi.")}</DialogDescription>
           </DialogHeader>
           <Button type="button" variant="outline" className="justify-start" onClick={() => { setNewOpen(false); setImportDocumentOpen(true); }}>
-            <FileSpreadsheet className="mr-2 h-4 w-4" />{tTesto("Importa da PDF, foto o Excel / CSV")}
+            <FileSpreadsheet className="h-4 w-4" />{tTesto("Importa da PDF, foto o Excel / CSV")}
           </Button>
           <div className="space-y-4">
             {/* Prima domanda: come stai ordinando. Decide i passaggi che

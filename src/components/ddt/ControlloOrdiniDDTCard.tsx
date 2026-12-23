@@ -303,7 +303,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 size="sm"
                 onClick={() => setCollega((v) => !v)}
               >
-                <Plus className="mr-1 h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" />
                 {tTesto("Collega ordine")}
               </Button>
             )}

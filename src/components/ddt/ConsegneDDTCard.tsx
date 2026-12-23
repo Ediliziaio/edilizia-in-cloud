@@ -1111,7 +1111,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                         onClick={() => salva.mutate()}
                       >
                         {salva.isPending && (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          <Loader2 className="h-4 w-4 animate-spin" />
                         )}
                         {t(righeDaInviare.length === 1 ? "Conferma {n} consegna" : "Conferma {n} consegne", { n: righeDaInviare.length })}
                       </Button>

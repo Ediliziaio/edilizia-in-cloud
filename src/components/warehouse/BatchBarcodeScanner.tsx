@@ -1097,9 +1097,9 @@ function BatchBarcodeScannerSession({
                 className="min-w-0 flex-1 h-14 sm:h-11 text-sm font-medium whitespace-normal leading-tight"
               >
                 {onBack ? (
-                  <ArrowLeft className="h-5 w-5 sm:h-4 sm:w-4 mr-2" />
+                  <ArrowLeft className="h-5 w-5 sm:h-4 sm:w-4" />
                 ) : (
-                  <X className="h-5 w-5 sm:h-4 sm:w-4 mr-2" />
+                  <X className="h-5 w-5 sm:h-4 sm:w-4" />
                 )}
                 {onBack ? backLabel : tr("Chiudi")}
               </Button>
@@ -1111,12 +1111,12 @@ function BatchBarcodeScannerSession({
               >
                 {isConfirming ? (
                   <>
-                    <Loader2 className="h-5 w-5 sm:h-4 sm:w-4 mr-2 animate-spin" />
+                    <Loader2 className="h-5 w-5 sm:h-4 sm:w-4 animate-spin" />
                     {tr("Salvataggio...")}
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="h-5 w-5 sm:h-4 sm:w-4 mr-2" />
+                    <CheckCircle2 className="h-5 w-5 sm:h-4 sm:w-4" />
                     {confirmLabel} ({entries.length})
                   </>
                 )}
@@ -1197,17 +1197,17 @@ function ConfirmAddPanel({
 
       <div className="flex gap-2">
         <Button type="button" variant="ghost" onClick={onCancel} className="min-h-12 flex-1">
-          <X className="h-4 w-4 mr-1" /> {t("Annulla")}
+          <X className="h-4 w-4" /> {t("Annulla")}
         </Button>
         {matched ? (
           <Button type="button" disabled={!serialized && !quantityValid} onClick={() => onConfirmAdd(serialized ? Math.max(1, result.serialNumbers.length || 1) : qty)} className="min-h-12 min-w-0 flex-[2] whitespace-normal leading-tight">
-            <Check className="h-4 w-4 mr-1" /> {t("Conferma e aggiungi")}
+            <Check className="h-4 w-4" /> {t("Conferma e aggiungi")}
           </Button>
         ) : (
           <Button type="button" disabled={!canCreate || creating}
             onClick={async () => { setCreating(true); try { await onCreate(); } finally { setCreating(false); } }}
             className="min-h-12 min-w-0 flex-[2] whitespace-normal leading-tight">
-            {creating ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <PackagePlus className="h-4 w-4 mr-1" />} {t("Crea articolo")}
+            {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackagePlus className="h-4 w-4" />} {t("Crea articolo")}
           </Button>
         )}
       </div>
@@ -1267,22 +1267,22 @@ function LookupResultPanel({
         {matched ? (
           <>
             <Button onClick={onFilterInTable} className="min-h-12 w-full justify-start whitespace-normal text-left">
-              <Filter className="h-4 w-4 mr-2" />
+              <Filter className="h-4 w-4" />
               {t("Filtra in tabella")}
             </Button>
             <Button onClick={onEditItem} variant="outline" className="min-h-12 w-full justify-start whitespace-normal text-left">
-              <Edit className="h-4 w-4 mr-2" />
+              <Edit className="h-4 w-4" />
               {t("Modifica articolo")}
             </Button>
           </>
         ) : (
           <Button onClick={onCreateNew} className="min-h-12 w-full justify-start whitespace-normal text-left">
-            <Plus className="h-4 w-4 mr-2" />
+            <Plus className="h-4 w-4" />
             {t("Crea nuovo articolo con questo codice")}
           </Button>
         )}
         <Button onClick={onScanAgain} variant="ghost" className="min-h-12 w-full justify-start whitespace-normal text-left">
-          <ScanLine className="h-4 w-4 mr-2" />
+          <ScanLine className="h-4 w-4" />
           {t("Scansiona di nuovo")}
         </Button>
       </div>

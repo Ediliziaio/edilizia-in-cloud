@@ -199,7 +199,7 @@ export function VerificaCollegamentiDialog({
       <DialogTrigger asChild>
         {trigger ?? (
           <Button variant="link" size="sm" className="h-auto min-h-0 p-0 text-xs">
-            <ListChecks className="mr-1 h-3.5 w-3.5" /> {t("Verifica collegamenti")}
+            <ListChecks className="h-3.5 w-3.5" /> {t("Verifica collegamenti")}
           </Button>
         )}
       </DialogTrigger>

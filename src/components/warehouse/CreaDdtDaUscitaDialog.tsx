@@ -160,7 +160,7 @@ function Modulo({
           {appenaRegistrata ? t("Più tardi") : t("Annulla")}
         </Button>
         <Button className={cn(BOTTONE_NUOVO, "h-9 text-sm")} onClick={conferma} disabled={crea.isPending}>
-          {crea.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <FileText className="h-4 w-4 mr-2" />}
+          {crea.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
           {t("Crea il DDT")}
         </Button>
       </DialogFooter>

@@ -369,7 +369,7 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
                     <span className="truncate">{pendingItem.name}</span>
                   ) : (
                     <>
-                      <Plus className="h-3.5 w-3.5 mr-2 opacity-50 shrink-0" />
+                      <Plus className="h-3.5 w-3.5 opacity-50 shrink-0" />
                       <span className="text-muted-foreground truncate">
                         {tr("Cerca articolo per nome o codice…")}
                       </span>

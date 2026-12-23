@@ -49,7 +49,7 @@ export function OrderWarehouseExitsCard({ companyId, orderId }: { companyId: str
       riassunto={t("articolo per articolo")}
       azioni={(
         <Button variant="outline" size="sm" disabled={uscite.isFetching} onClick={() => void uscite.refetch()}>
-          <RefreshCw aria-hidden className="mr-1.5 h-3.5 w-3.5" />
+          <RefreshCw aria-hidden className="h-3.5 w-3.5" />
           {t("Aggiorna uscite")}
         </Button>
       )}

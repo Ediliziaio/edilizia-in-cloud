@@ -724,7 +724,7 @@ export function NewDDTDialog({
               {tr("Annulla")}
             </Button>
             <Button variant="outline" onClick={() => void salvaDopo()} disabled={!documento || isSubmitting}>
-              {isSubmitting && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />}
+              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {tr("Salva e compila dopo")}
             </Button>
             <Button onClick={compilaOra} disabled={isSubmitting}>
@@ -983,7 +983,7 @@ export function NewDDTDialog({
                   <p className="w-full text-xs text-muted-foreground">{tr("Non hai ancora un magazzino: crealo ora, oppure registra la bolla e il carico resta in sospeso.")}</p>
                   <Input aria-label={tr("Nome del magazzino")} value={nomeMagazzino} onChange={(e) => setNomeMagazzino(e.target.value)} className="h-9 max-w-xs text-sm" />
                   <Button type="button" size="sm" variant="outline" disabled={creandoMagazzino} onClick={() => void creaMagazzino()}>
-                    {creandoMagazzino && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                    {creandoMagazzino && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
                     {tr("Crea il magazzino")}
                   </Button>
                 </div>

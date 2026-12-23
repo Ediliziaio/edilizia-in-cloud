@@ -220,43 +220,23 @@ interface OrderItemsListProps {
   azioneTestata?: ReactNode;
 }
 
-export const STATUS_CONFIG: Record<OrderItemStatus, { label: string; badgeColor: string }> = {
-  da_ordinare: { 
-    label: "Da ordinare", 
-    badgeColor: "bg-orange-500 text-white hover:bg-orange-500"
-  },
-  ordinato: {
-    label: "Ordinato",
-    badgeColor: "bg-blue-500 text-white hover:bg-blue-500"
-  },
-  in_produzione: {
-    label: "In produzione",
-    badgeColor: "bg-cyan-500 text-white hover:bg-cyan-500"
-  },
-  in_lavorazione: {
-    // Stato realmente in uso (14 righe in produzione) ma mai censito qui: senza
-    // una voce corrispondente <SelectValue> non trovava l'etichetta e il menu
-    // restava VUOTO — un riquadro colorato e illeggibile. Ambra come il
-    // fallback che mostrava finora, cosi' le righe non cambiano colore.
-    label: "In lavorazione",
-    badgeColor: "bg-orange-600 text-white hover:bg-orange-600"
-  },
-  in_arrivo: {
-    label: "In arrivo",
-    badgeColor: "bg-indigo-500 text-white hover:bg-indigo-500"
-  },
-  in_magazzino: { 
-    label: "In magazzino", 
-    badgeColor: "bg-emerald-500 text-white hover:bg-emerald-500"
-  },
-  in_cantiere: {
-    label: "In cantiere",
-    badgeColor: "bg-teal-600 text-white hover:bg-teal-600"
-  },
-  installato: { 
-    label: "Installato", 
-    badgeColor: "bg-gray-500 text-white hover:bg-gray-500"
-  },
+// Quattro colori come in Magazzino: arancione da fare, blu in corso, verde arrivato, grigio finito.
+const DA_FARE = { badgeColor: "border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300", punto: "bg-orange-500" };
+const IN_CORSO = { badgeColor: "border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-50 dark:border-blue-500/40 dark:bg-blue-500/15 dark:text-blue-300", punto: "bg-blue-500" };
+const ARRIVATO = { badgeColor: "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300", punto: "bg-emerald-500" };
+const FINITO = { badgeColor: "border-border bg-muted text-muted-foreground hover:bg-muted", punto: "bg-slate-400" };
+
+export const STATUS_CONFIG: Record<OrderItemStatus, { label: string; badgeColor: string; punto: string }> = {
+  da_ordinare: { label: "Da ordinare", ...DA_FARE },
+  ordinato: { label: "Ordinato", ...IN_CORSO },
+  in_produzione: { label: "In produzione", ...IN_CORSO },
+  // Stato realmente in uso (14 righe in produzione) ma mai censito qui: senza una voce corrispondente
+  // <SelectValue> non trovava l'etichetta e il menu restava VUOTO.
+  in_lavorazione: { label: "In lavorazione", ...IN_CORSO },
+  in_arrivo: { label: "In arrivo", ...IN_CORSO },
+  in_magazzino: { label: "In magazzino", ...ARRIVATO },
+  in_cantiere: { label: "In cantiere", ...ARRIVATO },
+  installato: { label: "Installato", ...FINITO },
 };
 
 /**
@@ -270,7 +250,7 @@ export function statusConfig(status?: string | null) {
   if (!status) return STATUS_CONFIG.da_ordinare;
   return {
     label: status.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()),
-    badgeColor: "bg-slate-500 text-white hover:bg-slate-500",
+    ...FINITO,
   };
 }
 
@@ -1353,7 +1333,7 @@ export function OrderItemsList({
                       className={cn("w-full justify-start text-left font-normal", !itemPaidDate && "text-muted-foreground")}
                       type="button"
                     >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      <CalendarIcon className="h-4 w-4" />
                       {itemPaidDate ? format(itemPaidDate, "dd/MM/yyyy", { locale: dateFnsCampo() }) : tr("Seleziona data...")}
                     </Button>
                   </PopoverTrigger>
@@ -1392,7 +1372,7 @@ export function OrderItemsList({
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button variant="outline" className={cn("w-full justify-start text-left font-normal text-sm h-9", !itemDepositPaidDate && "text-muted-foreground")} type="button">
-                          <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+                          <CalendarIcon className="h-3.5 w-3.5" />
                           {itemDepositPaidDate ? format(itemDepositPaidDate, "dd/MM/yyyy", { locale: dateFnsCampo() }) : tr("Seleziona data...")}
                         </Button>
                       </PopoverTrigger>
@@ -1406,7 +1386,7 @@ export function OrderItemsList({
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button variant="outline" className={cn("w-full justify-start text-left font-normal text-sm h-9", !itemDepositExpectedDate && "text-muted-foreground")} type="button">
-                          <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+                          <CalendarIcon className="h-3.5 w-3.5" />
                           {itemDepositExpectedDate ? format(itemDepositExpectedDate, "dd/MM/yyyy", { locale: dateFnsCampo() }) : tr("Data prevista...")}
                         </Button>
                       </PopoverTrigger>
@@ -1431,7 +1411,7 @@ export function OrderItemsList({
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button variant="outline" className={cn("w-full justify-start text-left font-normal text-sm h-9", !itemBalancePaidDate && "text-muted-foreground")} type="button">
-                          <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+                          <CalendarIcon className="h-3.5 w-3.5" />
                           {itemBalancePaidDate ? format(itemBalancePaidDate, "dd/MM/yyyy", { locale: dateFnsCampo() }) : tr("Seleziona data...")}
                         </Button>
                       </PopoverTrigger>
@@ -1445,7 +1425,7 @@ export function OrderItemsList({
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button variant="outline" className={cn("w-full justify-start text-left font-normal text-sm h-9", !itemBalanceExpectedDate && "text-muted-foreground")} type="button">
-                          <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+                          <CalendarIcon className="h-3.5 w-3.5" />
                           {itemBalanceExpectedDate ? format(itemBalanceExpectedDate, "dd/MM/yyyy", { locale: dateFnsCampo() }) : tr("Data prevista...")}
                         </Button>
                       </PopoverTrigger>
@@ -1475,7 +1455,7 @@ export function OrderItemsList({
                   type="button"
                   className={cn("flex-1 justify-start text-left font-normal", !itemDeliveryDate && "text-muted-foreground")}
                 >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  <CalendarIcon className="h-4 w-4" />
                   {itemDeliveryDate ? format(itemDeliveryDate, "dd/MM/yyyy", { locale: dateFnsCampo() }) : tr("Quando arriva la merce…")}
                 </Button>
               </PopoverTrigger>
@@ -1714,7 +1694,7 @@ export function OrderItemsList({
             <div className="flex shrink-0 items-center gap-2">
               {azioneTestata}
               <Button type="button" size="sm" onClick={openAddDialog} className="tap-compact shrink-0">
-                <Plus className="mr-1 h-4 w-4" aria-hidden />{tr("Aggiungi")}
+                <Plus className="h-4 w-4" aria-hidden />{tr("Aggiungi")}
               </Button>
             </div>
           )}
@@ -1874,7 +1854,7 @@ export function OrderItemsList({
             ) as [OrderItemStatus, number][]).map(([status, count]) => (
               <span
                 key={status}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${statusConfig(status).badgeColor}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusConfig(status).badgeColor}`}
               >
                 {count} {tr(statusConfig(status).label)}
               </span>
@@ -1931,7 +1911,7 @@ export function OrderItemsList({
                         {Object.entries(STATUS_CONFIG).map(([status, config]) => (
                           <SelectItem key={status} value={status}>
                             <span className="flex items-center gap-2">
-                              <span className={cn("w-2 h-2 rounded-full", config.badgeColor.split(' ')[0])} />
+                              <span className={cn("w-2 h-2 rounded-full", config.punto)} />
                               {tr(config.label)}
                             </span>
                           </SelectItem>

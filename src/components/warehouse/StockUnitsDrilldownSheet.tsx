@@ -151,7 +151,7 @@ function StockUnitsDrilldownSheetSession({
               onClick={() => setExportOpen(true)}
               title={t("Esporta lista per registrazione garanzia fornitore")}
             >
-              <ShieldCheck className="h-3.5 w-3.5 mr-1.5" />
+              <ShieldCheck className="h-3.5 w-3.5" />
               {t("Esporta per garanzia ({n})", { n: units.length })}
             </Button>
           </div>

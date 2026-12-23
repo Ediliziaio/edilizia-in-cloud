@@ -411,7 +411,7 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true, vista }:
       icona={<Truck aria-hidden="true" />}
       descrizione={t("Merce ricevuta, provenienza e verifica delle consegne, anche senza ordine d’acquisto.")}
       titolo={t("Bolle e DDT")} conteggio={data.length}
-      azioni={puoCaricare ? <div className="contents"><Button size="sm" variant="outline" onClick={() => setCaricaPiu(true)}>{t("Più bolle")}</Button><Button size="sm" onClick={() => setCarica(true)}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("Carica bolla")}</Button></div> : undefined}
+      azioni={puoCaricare ? <div className="contents"><Button size="sm" variant="outline" onClick={() => setCaricaPiu(true)}>{t("Più bolle")}</Button><Button size="sm" onClick={() => setCarica(true)}><Plus className="h-4 w-4" aria-hidden="true" />{t("Carica bolla")}</Button></div> : undefined}
       numeri={data.length > 0 ? (
         <ContatoriFiltro etichetta={t("Bolle per stato e provenienza")} attivo={filtro} onScegli={setFiltro} voci={[
           { chiave: "daConfermare", etichetta: t("Da confermare"), valore: conta("daConfermare") },
@@ -958,7 +958,7 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
       icona={<Receipt className="h-5 w-5 text-primary" aria-hidden="true" />}
       descrizione={t("Fatture, quote della commessa, controlli e pagamenti della stessa spesa.")}
       titolo={t("Fatture dei fornitori")} conteggio={collegate.length}
-      azioni={puoModificare ? <Button size="sm" onClick={() => setCollegaRicevuta(true)}><Link2 className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("Collega fattura")}</Button> : undefined}
+      azioni={puoModificare ? <Button size="sm" onClick={() => setCollegaRicevuta(true)}><Link2 className="h-4 w-4" aria-hidden="true" />{t("Collega fattura")}</Button> : undefined}
       numeri={mostraImporti && !isLoading && !isError && collegate.length > 0 ? (
         <NumeriCosti etichetta={t("Totali delle fatture dei fornitori")} voci={[
           { titolo: t("Costo sulla commessa"), valore: costoCommessa, nota: t("IVA esclusa") },

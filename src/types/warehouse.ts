@@ -57,49 +57,26 @@ export interface OrderWithItems {
   items: WarehouseItem[];
 }
 
+/** Arancione da fare, blu in corso, verde merce che c'è, grigio finito. `accento` è la barretta in testa alla colonna della Pipeline. */
+const DA_FARE = { color: "text-orange-700", bgColor: "bg-orange-50/50 dark:bg-orange-950/20", accento: "bg-orange-400" };
+const IN_CORSO = { color: "text-blue-700", bgColor: "bg-blue-50/50 dark:bg-blue-950/20", accento: "bg-blue-400" };
+const PRONTA = { color: "text-emerald-700", bgColor: "bg-emerald-50/50 dark:bg-emerald-950/20", accento: "bg-emerald-500" };
+const FINITA = { color: "text-muted-foreground", bgColor: "bg-muted/30", accento: "bg-slate-300" };
+
 export const STATUS_CONFIG: Record<OrderItemStatus, {
   label: string;
   color: string;
   bgColor: string;
+  accento: string;
   icon: typeof Package;
 }> = {
-  da_ordinare: {
-    label: "Da ordinare",
-    color: "text-orange-700",
-    bgColor: "bg-orange-50/50 dark:bg-orange-950/20",
-    icon: ShoppingCart,
-  },
-  ordinato: {
-    label: "Ordinato",
-    color: "text-blue-700",
-    bgColor: "bg-blue-50/50 dark:bg-blue-950/20",
-    icon: Truck,
-  },
-  in_arrivo: {
-    label: "In arrivo",
-    color: "text-blue-700",
-    bgColor: "bg-blue-50/50 dark:bg-blue-950/20",
-    icon: Truck,
-  },
-  in_magazzino: {
-    label: "In magazzino",
-    color: "text-emerald-700",
-    bgColor: "bg-emerald-50/50 dark:bg-emerald-950/20",
-    icon: Package,
-  },
-  in_cantiere: {label:"In cantiere",color:"text-emerald-700",bgColor:"bg-emerald-50/50 dark:bg-emerald-950/20",icon:CheckCircle2},
-  prenotato: {
-    label: "Prenotato",
-    color: "text-sky-700",
-    bgColor: "bg-sky-50/50 dark:bg-sky-950/20",
-    icon: Package,
-  },
-  installato: {
-    label: "Installato",
-    color: "text-muted-foreground",
-    bgColor: "bg-muted/30",
-    icon: CheckCircle2,
-  },
+  da_ordinare: { label: "Da ordinare", ...DA_FARE, icon: ShoppingCart },
+  ordinato: { label: "Ordinato", ...IN_CORSO, icon: Truck },
+  in_arrivo: { label: "In arrivo", ...IN_CORSO, icon: Truck },
+  in_magazzino: { label: "In magazzino", ...PRONTA, icon: Package },
+  in_cantiere: { label: "In cantiere", ...PRONTA, icon: CheckCircle2 },
+  prenotato: { label: "Prenotato", ...PRONTA, icon: Package },
+  installato: { label: "Installato", ...FINITA, icon: CheckCircle2 },
 };
 
 export const COST_CATEGORIES = ["Materiali", "Magazzino", "Attrezzature", "Consumabili", "Altro"];

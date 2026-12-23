@@ -430,7 +430,7 @@ export function OdaArrivoMerceSheet({
     : daRicevere.length > 0
     ? t("Le quantità sono già quelle che mancavano. Se è arrivato tutto conferma, altrimenti correggi solo la riga che non torna.")
     : null;
-  const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || richiestaPendente || !!numeroBolla.trim() || righeSelezionate === 0 || !user?.id || !permissions.canEditWarehouse || permissions.solaLettura} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{mancaQualcosa ? t("Conferma ricezione parziale senza DDT") : t("Conferma ricezione senza DDT")}</Button>;
+  const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || richiestaPendente || !!numeroBolla.trim() || righeSelezionate === 0 || !user?.id || !permissions.canEditWarehouse || permissions.solaLettura} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{mancaQualcosa ? t("Conferma ricezione parziale senza DDT") : t("Conferma ricezione senza DDT")}</Button>;
   const apriBolla = !onOpenDdt ? null : popup ? () => setModalitaDdt("scelta") : onOpenDdt;
   const azioneBolla = apriBolla
     ? <Button className="w-full min-h-11" onClick={apriBolla}>{t("Registra la bolla")}</Button>
@@ -504,7 +504,7 @@ export function OdaArrivoMerceSheet({
                 {t("È arrivato tutto")}
               </Button>}
               {daRicevere.length > 1 && <Button size="sm" variant="ghost" onClick={azzera}>
-                <RotateCcw className="mr-1 h-3.5 w-3.5" /> {t("Azzera")}
+                <RotateCcw className="h-3.5 w-3.5" /> {t("Azzera")}
               </Button>}
             </div>
 
@@ -571,9 +571,9 @@ export function OdaArrivoMerceSheet({
                 onClick={() => fileRef.current?.click()}
               >
                 {analisiInCorso ? (
-                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Camera className="mr-1 h-3.5 w-3.5" />
+                  <Camera className="h-3.5 w-3.5" />
                 )}
                 {t("Foto bolla")}
               </Button>

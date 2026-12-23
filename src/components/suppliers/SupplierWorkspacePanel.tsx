@@ -118,7 +118,7 @@ export function SupplierWorkspacePanel({ supplierId }: { supplierId: string }) {
           </div>
           {workspace.canEdit && (
             <Button size="sm" onClick={() => setEditing(null)}>
-              <Plus className="mr-1 h-4 w-4" />
+              <Plus className="h-4 w-4" />
               {t("Aggiungi contratto")}
             </Button>
           )}
@@ -208,7 +208,7 @@ export function SupplierWorkspacePanel({ supplierId }: { supplierId: string }) {
                       variant="ghost"
                       onClick={() => void workspace.download(d).catch(fail)}
                     >
-                      <Download className="mr-1 h-4 w-4" />
+                      <Download className="h-4 w-4" />
                       {t("Scarica")}
                     </Button>
                   </div>
@@ -337,7 +337,7 @@ function PartnerRoleEditor({ workspace: w }: { workspace: Workspace }) {
                 to={`/azienda/subappaltatori/${relation.subappaltatore_id}`}
               >
                 {t("Apri scheda subappaltatore")}
-                <ArrowUpRight className="ml-1 h-4 w-4" />
+                <ArrowUpRight className="h-4 w-4" />
               </Link>
             </Button>
           )}

@@ -815,7 +815,7 @@ function ContenutoPurchaseOrderDetail() {
                   nessunaLabel={order.ticket_id ? t("Nessuna commessa collegata") : t("Magazzino / consumo (senza commessa)")}
                   className="h-8 text-xs"
                 />
-                {order.order_id && permissions.canEditOrders && <Button size="sm" variant="ghost" className="h-auto w-full justify-start whitespace-normal px-0 py-2 text-left text-xs text-slate-600 hover:bg-transparent hover:underline" disabled={update.isPending || editingDetails} onClick={()=>handleCommessaChange(null)}><Package className="mr-1.5 h-3.5 w-3.5 shrink-0" />{t("Togli dalla commessa: è per il magazzino")}</Button>}
+                {order.order_id && permissions.canEditOrders && <Button size="sm" variant="ghost" className="h-auto w-full justify-start whitespace-normal px-0 py-2 text-left text-xs text-slate-600 hover:bg-transparent hover:underline" disabled={update.isPending || editingDetails} onClick={()=>handleCommessaChange(null)}><Package className="h-3.5 w-3.5 shrink-0" />{t("Togli dalla commessa: è per il magazzino")}</Button>}
               </div>
 
             </div>
@@ -921,7 +921,7 @@ function ContenutoPurchaseOrderDetail() {
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
-                            <p className="font-medium truncate font-mono text-slate-900">{ddt.numero_ddt}</p>
+                            <p className="truncate font-medium text-slate-900">{ddt.numero_ddt}</p>
                             <ExternalLink className="h-3 w-3 text-slate-400 opacity-0 group-hover:opacity-100 shrink-0" />
                           </div>
                           <p className="text-slate-500 mt-0.5">

@@ -1069,7 +1069,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
           </Select>
           {!!activeFiltersCount && (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
-              <X className="mr-1 h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" />
               {t("Azzera ({n})", { n: activeFiltersCount })}
             </Button>
           )}
@@ -1562,7 +1562,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                       >
                         <Link to={`/azienda/ddt/${ddt.id}`}>
                           {t("Apri")}
-                          <ArrowRight className="ml-1 h-3 w-3" />
+                          <ArrowRight className="h-3 w-3" />
                         </Link>
                       </Button>
                     </td>
@@ -1656,7 +1656,7 @@ function EmptyState({
           variant="outline"
           className="mt-2"
         >
-          <Plus className="h-4 w-4 mr-1" /> {t("Registra primo DDT")}
+          <Plus className="h-4 w-4" /> {t("Registra primo DDT")}
         </Button>
       )}
     </div>

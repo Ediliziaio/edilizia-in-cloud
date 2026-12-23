@@ -379,7 +379,7 @@ export function DDTMainFilePreview({
                 className="h-7 text-xs"
                 onClick={() => setLightboxOpen(true)}
               >
-                <Eye className="h-3 w-3 mr-1" />
+                <Eye className="h-3 w-3" />
                 {t("Anteprima")}
               </Button>
               <Button
@@ -390,7 +390,7 @@ export function DDTMainFilePreview({
                 className="h-7 text-xs"
               >
                 <DocumentFileLink href={url} target="_blank" rel="noreferrer">
-                  <ExternalLink className="h-3 w-3 mr-1" />
+                  <ExternalLink className="h-3 w-3" />
                   {t("Apri")}
                 </DocumentFileLink>
               </Button>
@@ -402,7 +402,7 @@ export function DDTMainFilePreview({
                 className="h-7 text-xs"
               >
                 <DocumentFileLink href={url} download={name}>
-                  <Download className="h-3 w-3 mr-1" />
+                  <Download className="h-3 w-3" />
                   {t("Scarica")}
                 </DocumentFileLink>
               </Button>
@@ -521,7 +521,7 @@ export function DDTFileRiga({
         <div className="flex shrink-0 items-center gap-0.5">
           <Button type="button" variant="ghost" size="sm" asChild className="h-7 px-2 text-xs">
             <DocumentFileLink href={url} target="_blank" rel="noreferrer">
-              <ExternalLink className="h-3.5 w-3.5 sm:mr-1" />
+              <ExternalLink className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t("Apri")}</span>
             </DocumentFileLink>
           </Button>
@@ -536,7 +536,7 @@ export function DDTFileRiga({
           </DocumentFileLink>
           {onReplace && (
             <Button type="button" variant="ghost" size="sm" onClick={onReplace} className="h-7 px-2 text-xs" aria-label={t("Sostituisci {name}", { name: String(name ?? "") })}>
-              <RefreshCw className="h-3.5 w-3.5 sm:mr-1" />
+              <RefreshCw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t("Sostituisci")}</span>
             </Button>
           )}

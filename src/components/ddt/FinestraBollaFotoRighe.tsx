@@ -662,7 +662,7 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
                 title={bloccata ?? undefined}
                 onClick={conferma.onConferma}
               >
-                {conferma.inCorso && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />}
+                {conferma.inCorso && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                 {conferma.etichetta}
               </Button>
             )}

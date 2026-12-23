@@ -90,7 +90,7 @@ export function ArticoliDoppiCard({ item }: { item: StockItem }) {
               : t("Ci sono altri {n} articoli con un nome quasi uguale in questo magazzino", { n: elenco.length })}
         </p>
         <Button size="sm" onClick={() => void chiedi()} disabled={unisci.isPending}>
-          {unisci.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+          {unisci.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
           {t("Unisci in questo")}
         </Button>
       </div>

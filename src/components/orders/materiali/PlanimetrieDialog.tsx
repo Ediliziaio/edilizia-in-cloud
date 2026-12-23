@@ -294,12 +294,12 @@ function TavoleCommessa({ orderId, open, onOpenChange, onGenera }: PropsTavole) 
             <>
               <input ref={inputFile} type="file" accept=".pdf,application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) carica.mutate(f); e.target.value = ""; }} />
               <Button size="sm" variant="outline" className="h-8" disabled={carica.isPending} onClick={() => inputFile.current?.click()}>
-                <FileUp className="mr-1.5 h-3.5 w-3.5" /> {carica.isPending ? tr("Carico…") : tr("Carica tavola PDF")}
+                <FileUp className="h-3.5 w-3.5" /> {carica.isPending ? tr("Carico…") : tr("Carica tavola PDF")}
               </Button>
               <Button size="sm" className="h-8" disabled={!tavola || !!lavoro} onClick={leggi}>
-                <Hash className="mr-1.5 h-3.5 w-3.5" /> {tr("Conta le sigle")}
+                <Hash className="h-3.5 w-3.5" /> {tr("Conta le sigle")}
               </Button>
-              <Button size="sm" variant="outline" className="h-8" disabled={!tavola || !!lavoro} onClick={() => void rilevaLegenda()}><ScanSearch className="mr-1.5 h-3.5 w-3.5" /> {tr("Leggi legenda con AI")}</Button>
+              <Button size="sm" variant="outline" className="h-8" disabled={!tavola || !!lavoro} onClick={() => void rilevaLegenda()}><ScanSearch className="h-3.5 w-3.5" /> {tr("Leggi legenda con AI")}</Button>
             </>
           )}
           {pagine > 1 && <label className="text-xs">{tr("Pagina")}<select aria-label={tr("Pagina della tavola")} className="ml-2 h-8 rounded border bg-background px-2" value={pagina} disabled={!!lavoro} onChange={e => { interrompi(); setPagina(Number(e.target.value)); setLettura(null); }}>{Array.from({length:pagine},(_,i) => <option key={i} value={i+1}>{i+1}</option>)}</select></label>}
@@ -358,7 +358,7 @@ function TavoleCommessa({ orderId, open, onOpenChange, onGenera }: PropsTavole) 
               </Select>
               <Button size="sm" className="h-8" disabled={!sceltaSigle.size || !!lavoro} onClick={salvaSigle}>{tr("Salva le sigle scelte")}</Button>
               <Button size="sm" variant="outline" className="h-8" disabled={!sceltaSimboli.size || !!lavoro} onClick={contaSimboli}>
-                <ScanSearch className="mr-1.5 h-3.5 w-3.5" /> {tr("Conta i simboli scelti con l'AI")}
+                <ScanSearch className="h-3.5 w-3.5" /> {tr("Conta i simboli scelti con l'AI")}
               </Button>
             </div>
           </div>

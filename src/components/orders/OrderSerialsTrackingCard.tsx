@@ -59,7 +59,7 @@ export function OrderSerialsTrackingCard({ orderId, orderItems }: OrderSerialsTr
     } },
     { titolo: t("Azione"), intestazione: <span className="sr-only">{t("Azione")}</span>, destra: true, cella: (it) => (
       <Button variant="outline" size="sm" className="h-8" onClick={() => setGestito(it)}>
-        <ScanLine className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t("Gestisci seriali")}
+        <ScanLine className="h-3.5 w-3.5" aria-hidden />{t("Gestisci seriali")}
       </Button>
     ) },
   ];
