@@ -79,6 +79,7 @@ describe("useWarehouses: la stessa regola del server", () => {
     expect(nomi(r)).toEqual(["nord"]);
     expect(r.defaultWarehouse?.id).toBe("nord");
     expect(r.senzaAssegnazioni).toBe(false);
+    expect(r.altriDepositi).toBe(true);
   });
 
   it("chi non è assegnato a nessuno li ha tutti", async () => {
@@ -86,6 +87,7 @@ describe("useWarehouses: la stessa regola del server", () => {
     expect(nomi(r)).toEqual(["centrale", "nord"]);
     expect(r.defaultWarehouse?.id).toBe("centrale");
     expect(r.senzaAssegnazioni).toBe(true);
+    expect(r.altriDepositi).toBe(false);
     expect(nomi(await leggi(false))).toEqual(["centrale", "nord", "chiuso"]);
   });
 
@@ -96,6 +98,14 @@ describe("useWarehouses: la stessa regola del server", () => {
     expect(r.error).toBeNull();
     expect(r.senzaAssegnazioni).toBe(false);
     expect(nomi(await leggi(false))).toEqual(["chiuso"]);
+  });
+
+  it("chi è assegnato all'unico deposito attivo dell'azienda non ne ha altri fuori dai suoi", async () => {
+    m.tabelle.warehouses = [deposito("centrale"), deposito("chiuso", { is_active: false })];
+    m.tabelle.warehouse_assignments = [legame("centrale")];
+    const r = await leggi();
+    expect(nomi(r)).toEqual(["centrale"]);
+    expect(r.altriDepositi).toBe(false);
   });
 
   it("non contano le assegnazioni spente, quelle di un collega e quelle in un'altra azienda", async () => {

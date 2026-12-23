@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
-import { depositiUsabili } from "@/lib/magazzino/depositiUsabili";
+import { depositiUsabili, type DepositiUsabili } from "@/lib/magazzino/depositiUsabili";
 import { toast } from "sonner";
 
 export interface Warehouse {
@@ -50,7 +50,7 @@ export function useWarehouses(onlyActive = true) {
     queryKey: [QUERY_KEY, companyId, onlyActive, isAdmin, userId],
     enabled: !!companyId && !!userId && (!isLoadingPermissions || role === "company_admin" || role === "super_admin"),
     staleTime: 5 * 60 * 1000,
-    queryFn: async (): Promise<{ depositi: Warehouse[]; senzaAssegnazioni: boolean }> => {
+    queryFn: async (): Promise<DepositiUsabili<Warehouse>> => {
       let q = supabase
         .from("warehouses")
         .select("*")
@@ -63,7 +63,7 @@ export function useWarehouses(onlyActive = true) {
         if (onlyActive) q = q.eq("is_active", true);
         const { data, error } = await q;
         if (error) throw error;
-        return { depositi: (data ?? []) as Warehouse[], senzaAssegnazioni: false };
+        return { depositi: (data ?? []) as Warehouse[], senzaAssegnazioni: false, altriDepositi: false };
       }
 
       // Non-admin: servono anche i disattivati, per sapere se un'assegnazione c'è.
@@ -224,6 +224,8 @@ export function useWarehouses(onlyActive = true) {
     defaultWarehouse,
     /** Non amministra e non è assegnato a nessun magazzino: li usa tutti. */
     senzaAssegnazioni: data?.senzaAssegnazioni ?? false,
+    /** È assegnato solo ad alcuni: l'azienda ha altri magazzini attivi che lui non usa. */
+    altriDepositi: data?.altriDepositi ?? false,
     isLoading,
     /** L'elenco è arrivato almeno una volta: solo allora «vuoto» vuol dire «nessun magazzino». */
     isFetched,
