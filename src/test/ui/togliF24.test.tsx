@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -27,7 +28,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       q.maybeSingle = async () => ({ data: null as null, error: null as null });
       return q;
     },
-    rpc: async (nome: string, args: Record<string, unknown>) => {
+    rpc: async (nome: string, args: Record<string, unknown>): Promise<Esito> => {
       stato.chiamate.push({ nome, args });
       if (nome !== "paghe_togli_f24") return { data: [] as unknown[], error: null as null };
       if (args.p_conferma) stato.allaConferma();
@@ -39,7 +40,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 const scadenza = { descrizione: "F24 settembre 2026 — erario, INPS", importo: 520, scade: "2026-10-16", pagata: false };
 const risposta = (extra: Record<string, unknown> = {}): Esito => ({ data: { tolto: false, scadenza, prima_nota: null, aveva_sostituito: 0, ...extra } });
 const togliere = () => stato.chiamate.filter((c) => c.nome === "paghe_togli_f24").map((c) => c.args);
-const cornice = (figlio: JSX.Element) => render(
+const cornice = (figlio: ReactElement) => render(
   <MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{figlio}</QueryClientProvider></MemoryRouter>,
 );
 async function apri(puoTogliere = true) {
@@ -58,7 +59,7 @@ beforeEach(() => {
     }],
     scadenze: [{ id: "s1", status: "da_pagare", paid_date: null }], documenti: [],
     permessi: { isAdmin: true, canViewBilling: true, solaLettura: false, isLoading: false },
-    controllo: risposta(), conferma: { data: { tolto: true } }, chiamate: [], allaConferma: () => undefined,
+    controllo: risposta(), conferma: { data: { tolto: true } }, chiamate: [], allaConferma: (): void => undefined,
   });
   Object.values(avvisi).forEach((f) => f.mockClear());
 });

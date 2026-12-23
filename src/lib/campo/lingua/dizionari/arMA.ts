@@ -80008,13 +80008,13 @@ const dizionario: Dizionario = {
   "Poi torna qui e toglilo.": "من بعد رجع لهنا وحيّدو.",
   "La scadenza di {importo} del {data} sparisce dallo Scadenzario e l'importo esce da costi e prima nota.": "الاستحقاق ديال {importo} بتاريخ {data} كيتحيّد من جدول الاستحقاقات، والمبلغ كيخرج من التكاليف ومن البريمانوطا.",
   "Non ha una scadenza da pagare: esce solo da costi e prima nota.": "ما عندو حتى استحقاق للخلاص: كيخرج غير من التكاليف ومن البريمانوطا.",
-  "Il PDF resta in archivio e si può caricare di nuovo.": "PDF كيبقى فالأرشيف ويمكن يتحمّل مرة أخرى.",
-  "Aveva preso il posto di un altro F24, che non torna da solo: il suo PDF ricompare tra i documenti dell'azienda. Se era quello giusto, caricalo di nuovo.": "كان خدا بلاصة F24 آخر، اللي ما كيرجعش بوحدو: PDF ديالو كيبان مرة أخرى فوثائق الشركة. إلا كان هو الصحيح، حمّلو مرة أخرى.",
+  "Il PDF resta in archivio e si può caricare di nuovo.": "PDF كيبقى فالأرشيف ويمكن يتطلّع مرة أخرى.",
+  "Aveva preso il posto di un altro F24, che non torna da solo: il suo PDF ricompare tra i documenti dell'azienda. Se era quello giusto, caricalo di nuovo.": "كان خدا بلاصة F24 آخر، اللي ما كيرجعش بوحدو: PDF ديالو كيبان مرة أخرى فوثائق الشركة. إلا كان هو الصحيح، طلّعو مرة أخرى.",
   "F24 di {periodo} tolto: il PDF resta in archivio.": "F24 ديال {periodo} تحيّد: PDF كيبقى فالأرشيف.",
   "Non sono riuscito a togliere l'F24. Riprova tra poco.": "ما قدرتش نحيّد F24. عاود من بعد شوية.",
   "tolto": "محيّد",
   "non registrato": "ما مسجلش",
   "Tolto il {data}": "تحيّد نهار {data}",
-  "Non è nello Scadenzario: se serve, caricalo di nuovo.": "ماشي فجدول الاستحقاقات: إلا كان لازم، حمّلو مرة أخرى.",
+  "Non è nello Scadenzario: se serve, caricalo di nuovo.": "ماشي فجدول الاستحقاقات: إلا كان لازم، طلّعو مرة أخرى.",
 };
 export default dizionario;
