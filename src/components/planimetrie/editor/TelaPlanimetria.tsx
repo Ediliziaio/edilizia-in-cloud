@@ -23,6 +23,7 @@ import {
   corpoParete,
   metaParete,
   punti,
+  riquadroSigla,
   segniSerramento,
   vanoApertura,
 } from "./disegno";
@@ -95,6 +96,8 @@ interface Props extends Gestori {
   vista: Vista;
   selezione: Selezione | null;
   verificaEvidenziata?: VerificaLettura;
+  /** Le domande «cosa c'è qui?» ancora aperte su questo piano: il loro riquadro resta tratteggiato. */
+  riquadriInAttesa?: VerificaLettura[];
   /** I pezzi della parete fra cui scegliere cosa demolire, numerati come nel pannello; `indicato` è quello acceso. */
   trattiDaScegliere?: { muroId: string; tratti: TrattoParete[]; indicato: number | null } | null;
   animazioneChat?: AnimazioneChatTela | null;
@@ -148,7 +151,7 @@ const SELEZIONE = "#2563eb";
 
 
 export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPlanimetria(
-    { pianta, dati, latiModificabili, misureSoloSelezione, vista, selezione, verificaEvidenziata, trattiDaScegliere, animazioneChat, confrontoChat, confrontoTramezzo, layerDwg, gruppo,
+    { pianta, dati, latiModificabili, misureSoloSelezione, vista, selezione, verificaEvidenziata, riquadriInAttesa, trattiDaScegliere, animazioneChat, confrontoChat, confrontoTramezzo, layerDwg, gruppo,
       lineeImpianti, statoOpere, interventiEdilizi, lavoriLocali, statoRadiante, statoBattiscopa, modificaTracciati, tracciato, tracciatoPrima, attraversamentiTracciato, puntoTracciatoAttivo,
       sfondo, camera, larghezza, altezza, sovrapposizioni, inModifica, className, ...gestori },
     ref,
@@ -171,7 +174,7 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
       const l = e.larghezza / 2, p = e.profondita / 2;
       return riquadroDi([{ x: -l, y: -p }, { x: l, y: -p }, { x: l, y: p }, { x: -l, y: p }]
         .map(v => somma(e.centro, ruota(v, e.rotazione))));
-    }), [elementiVisibili]);
+    }).concat((riquadriInAttesa ?? []).map(v => riquadroDi(riquadroSigla(v.sigla).angoli))), [elementiVisibili, riquadriInAttesa]);
     const istantanea = useMemo(() => ({ pianta, locali }), [pianta, locali]);
     const nelGruppo = (tipo: Selezione["tipo"], id: string) =>
       !!gruppo && (tipo === "elemento" ? gruppo.elementi : tipo === "quota" ? gruppo.quote : tipo === "testo" ? gruppo.testi : []).includes(id);
@@ -351,6 +354,20 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
                 </g>
               );
             })}
+
+          {/* riquadri del foglio da chiarire: sotto nomi e misure, che restano leggibili */}
+          {riquadriInAttesa?.map((v) => {
+            const { centro, angoli } = riquadroSigla(v.sigla);
+            return (
+              <g key={v.id} data-tipo="sigla" data-id={v.id} style={{ cursor: "pointer" }}>
+                <title>{tr("Tocca per dire cosa c’è qui")}</title>
+                {/* bersaglio largo per prenderlo col dito */}
+                <polygon points={punti(angoli)} fill="transparent" stroke="transparent" strokeWidth={px(16)} />
+                <polygon points={punti(angoli)} fill="#ffedd5" fillOpacity={0.6} stroke="#ea580c" strokeWidth={px(1.6)} strokeDasharray={`${px(6)} ${px(4)}`} />
+                <text x={centro.x} y={centro.y} textAnchor="middle" dominantBaseline="middle" fontSize={px(14)} fontWeight={700} fill="#9a3412" pointerEvents="none">{v.sigla.scritta}?</text>
+              </g>
+            );
+          })}
 
           {/* Pareti stimate: prima tutti i bordi, poi i pieni sopra. Resta il contorno dell'insieme, senza righe negli incroci. */}
           {muri.filter(m => m.origine === "stimata" && m.stato === "esistente").map(m => <polygon key={`bordo-${m.id}`} data-bordo-stimato={m.id}

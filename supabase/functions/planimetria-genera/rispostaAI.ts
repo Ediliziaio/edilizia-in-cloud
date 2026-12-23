@@ -9,7 +9,7 @@
 import { ARREDI_CATALOGO } from "../../../shared/planimetrie/catalogoArredi.ts";
 import { lunghezzaInMetri, superficieInMq } from "../../../shared/planimetrie/misureTavola.ts";
 import { DESTINAZIONI, TIPI_AREA, type Destinazione, type SistemaApertura, type TipoApertura, type TipoArea } from "../../../shared/planimetrie/modello.ts";
-import { ETICHETTA_WC_O_LAVATRICE, siglaWcOLavatrice, tipoPuntoRilievoDa, type TipoPuntoRilievo } from "../../../shared/planimetrie/puntiRilievo.ts";
+import { ETICHETTA_WC_O_LAVATRICE, SANITARI_POSSIBILI, siglaSanitario, siglaWcOLavatrice, tipoPuntoRilievoDa, type SiglaSanitario, type TipoPuntoRilievo } from "../../../shared/planimetrie/puntiRilievo.ts";
 import { leggiStatoDiFatto, type StatoDiFatto } from "../../../shared/planimetrie/statoDiFatto.ts";
 
 export type Coppia = [number, number];
@@ -70,6 +70,10 @@ export interface ElementoAI {
   /** Da che parte sta lo schienale o l'attacco (sull'immagine). */
   lato_muro: "alto" | "basso" | "sinistra" | "destra" | null;
   piano?: string | null;
+  /** La parola o la sigla scritta nel riquadro, lettera per lettera; null se riconosciuto solo dal disegno. */
+  scritta?: string | null;
+  /** Una lettera sola: `tipo` è solo un'ipotesi per portare il riquadro fin qui, l'oggetto non si disegna. */
+  sigla?: SiglaSanitario;
 }
 
 export interface AperturaAI {
@@ -413,20 +417,28 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
   }
   // Una sigla «LVC» non sceglie da sola fra WC e lavatrice: il dubbio va a chi ha misurato.
   const dubbiSigla: VerificaDocumentoAI[] = [];
-  const dubbioSigla = (dove: string, piano: unknown) => dubbiSigla.push({
-    descrizione: `La scritta «LVC»${dove} può essere un WC scritto a mano oppure l'attacco della lavatrice: guarda il foglio e metti l'oggetto giusto.`,
+  const dubbioSigla = (descrizione: string, piano: unknown) => dubbiSigla.push({
+    descrizione: `${descrizione}: guarda il foglio e metti l'oggetto giusto.`,
     locale_nome: locali.length === 1 ? locali[0].nome : null, piano: testoOpzionale(piano), apertura_indice: null, campo: "posizione", ambito_misura: "dettaglio", valori_cm: [],
   });
   const elementi: ElementoAI[] = [];
   for (const raw of Array.isArray(o.elementi) ? o.elementi : []) {
     if (!raw || typeof raw !== "object") continue;
     const r = raw as Record<string, unknown>;
-    const tipo = sistemaAtteso === "immagine" ? tipoElementoTavola(r.tipo) : tipoElementoDa(r.tipo);
-    if (!tipo && siglaWcOLavatrice(r.tipo)) dubbioSigla("", r.piano);
+    const riconosciuto = sistemaAtteso === "immagine" ? tipoElementoTavola(r.tipo) : tipoElementoDa(r.tipo);
+    // Sul rilievo a mano una lettera sola non decide, nemmeno quando il modello un tipo l'ha scelto.
+    const scritta = testoOpzionale(r.scritta);
+    const daSigla = sistemaAtteso === "metri" ? siglaSanitario(scritta) ?? siglaSanitario(r.tipo) : null;
+    const sigla = daSigla && { scritta: daSigla.scritta, possibili: [...new Set([...daSigla.possibili, ...(riconosciuto ? [riconosciuto] : [])])] };
+    const tipo = riconosciuto ?? (sigla ? sigla.possibili[0] ?? SANITARI_POSSIBILI[0] : null);
     const q = Array.isArray(r.riquadro) ? r.riquadro.map(numero) : [];
-    if (!tipo || q.length < 4 || q.some((v) => v === null)) continue;
     const [x0, y0, x1, y1] = q as number[];
-    if (Math.abs(x1 - x0) <= 0 || Math.abs(y1 - y0) <= 0) continue;
+    const lati = q.length < 4 || q.some((v) => v === null) ? null : [Math.abs(x1 - x0), Math.abs(y1 - y0)];
+    if (sigla && (!lati || (sistema === "metri" && lati.some((l) => l < 0.1 || l > 15)))) {
+      dubbioSigla(`Sul foglio c'è scritto «${sigla.scritta}», ma non si capisce dove va e la sigla non dice quale sanitario è`, r.piano);
+      continue;
+    }
+    if (!tipo || !lati || lati.some((l) => l <= 0)) continue;
     const lato = r.lato_muro === "alto" || r.lato_muro === "basso" || r.lato_muro === "sinistra" || r.lato_muro === "destra" ? r.lato_muro : null;
     const provaScala = r.evidenza_scala;
     const lettura = r.lettura_simbolo;
@@ -435,7 +447,8 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     elementi.push({ tipo,
       ...(lettura !== undefined ? { letturaSimbolo: r.vertici_ingombro != null && (vertici.length !== 4 || vertici.some(p => !p)) ? "incerto" : letturaSimbolo } : {}),
       ...(vertici.length === 4 && vertici.every((p): p is Coppia => p !== null) ? { verticiIngombro: vertici } : {}),
-      ...(tipo === "scala" && (provaScala === "gradini_e_freccia" || provaScala === "gradini_e_pianerottolo") ? { evidenzaScala: provaScala } : {}), riquadro: [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)], lato_muro: lato, piano: testoOpzionale(r.piano) });
+      ...(tipo === "scala" && (provaScala === "gradini_e_freccia" || provaScala === "gradini_e_pianerottolo") ? { evidenzaScala: provaScala } : {}), riquadro: [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)], lato_muro: lato, piano: testoOpzionale(r.piano),
+      ...(sistemaAtteso === "metri" ? { scritta } : {}), ...(sigla ? { sigla } : {}) });
   }
   const aree: AreaAI[] = [];
   for (const raw of Array.isArray(o.aree) ? o.aree : []) {
@@ -463,7 +476,7 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     const distanza = numero(r.distanza_angolo_cm);
     const larghezza = numero(r.larghezza_cm);
     const quota = numero(r.quota_pavimento_cm);
-    if (sigla) dubbioSigla(distanza !== null ? ` a ${String(distanza).replace(".", ",")} cm dallo spigolo` : "", r.piano);
+    if (sigla) dubbioSigla(`La scritta «LVC»${distanza !== null ? ` a ${String(distanza).replace(".", ",")} cm dallo spigolo` : ""} può essere un WC scritto a mano oppure l'attacco della lavatrice`, r.piano);
     punti.push({ tipo, posizione,
       ...(distanza !== null && distanza >= 0 && distanza <= 2000 ? { distanza_angolo_cm: distanza } : {}),
       ...(r.riferimento === "asse" || r.riferimento === "bordo" ? { riferimento: r.riferimento } : {}),

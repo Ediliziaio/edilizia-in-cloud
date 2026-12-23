@@ -110,8 +110,9 @@ describe("rilievo di un bagno: i difetti della lettura", () => {
 
   it("3 · un elemento «LVC» non diventa una lavatrice e una colonna di scarico non è un pilastro", () => {
     const r = leggiRispostaAI(bagno({ elementi: [{ tipo: "LVC", riquadro: [0, 0, 0.6, 0.6], lato_muro: "alto" }, { tipo: "colonna scarico", riquadro: [1.5, 0, 1.7, 0.2] }, { tipo: "colonna", riquadro: [1, 1, 1.3, 1.3] }] }), "metri");
-    expect(r.elementi.map((e) => e.tipo)).toEqual(["pilastro"]);
-    expect(r.verifiche_documento?.map((v) => v.descrizione).join()).toContain("«LVC»");
+    expect(r.elementi.filter((e) => !e.sigla).map((e) => e.tipo)).toEqual(["pilastro"]);
+    // il riquadro resta, senza nome: WC o lavatrice lo dice chi ha misurato
+    expect(r.elementi.find((e) => e.sigla)?.sigla).toEqual({ scritta: "LVC", possibili: ["wc", "lavatrice"] });
   });
 
   it("4 · il prompt porta il glossario di cantiere, senza licenza di inventare", () => {

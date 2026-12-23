@@ -46,6 +46,43 @@ export const siglaWcOLavatrice = (...scritte: unknown[]): boolean =>
 
 export const ETICHETTA_WC_O_LAVATRICE = "WC o lavatrice?";
 
+/** I sanitari che un riquadro del foglio può essere, nell'ordine in cui si propongono. */
+export const SANITARI_POSSIBILI = ["doccia", "lavabo", "wc", "bidet", "vasca", "lavatrice"] as const;
+
+export interface SiglaSanitario {
+  /** La lettera com'è sul foglio: «D.». */
+  scritta: string;
+  /** I più probabili, da proporre per primi: mai una scelta già fatta. */
+  possibili: string[];
+}
+
+const SIGLE_SANITARIO: Readonly<Record<string, readonly string[]>> = {
+  d: ["doccia"], v: ["vasca", "wc"], b: ["bidet"], l: ["lavabo", "lavatrice"], w: ["wc"],
+};
+
+/** La doccia è scritta per esteso, non dedotta. */
+export const nominaDoccia = (v: unknown): boolean => typeof v === "string" && !siglaSanitario(v) && /docc|piatto|\bbox\b/i.test(v);
+
+/**
+ * Una lettera sola non dice quale sanitario è. Il 23/12/2026, sullo stesso rilevatore, «D.» era una doccia
+ * in un bagno e tutt'altro in quello accanto: chi legge il foglio tiene il posto e fa la domanda.
+ * «Lav.», «WC», «Vasca 70×160» sono parole, «F» e «P» sono finestra e porta: qui tornano null.
+ */
+export function siglaSanitario(v: unknown): SiglaSanitario | null {
+  if (typeof v !== "string") return null;
+  // «doccia (D.)», «D. = doccia»: sul foglio c'è la lettera, la parola l'ha aggiunta chi ha letto.
+  const spiegata = /^[^(«"]+[(«"]\s*([a-z]\.?)\s*[)»"]\s*$/i.exec(v);
+  const t = (spiegata ? spiegata[1] : v.replace(/\s*(\([^)]*[a-z]{3,}[^)]*\)|(=|→|->).*$)/gi, "")).trim().replace(/^[«"'“(]+|[»"'”)]+$/g, "").trim();
+  if (siglaWcOLavatrice(t) && !/lavat|\bw\.?c\b|vaso/i.test(t)) return { scritta: "LVC", possibili: ["wc", "lavatrice"] };
+  // Accanto alla lettera può esserci altro: «D. 54×33», «D. gradino H 17». «L 120» e «H 17» invece sono misure, non nomi.
+  const m = /^([a-z])(\.?)(?=$|[\s\d(?,;:–-])\s*\??\s*(.*)$/i.exec(t);
+  if (!m || /docc|piatto|vasca|lavab|lavan|lavat|\bw\.?c\b|vaso|water|bid/i.test(m[3])) return null;
+  const lettera = m[1].toLowerCase();
+  const possibili = SIGLE_SANITARIO[lettera];
+  if (m[3] ? !possibili || lettera === "l" : "fhpx".includes(lettera)) return null;
+  return { scritta: m[1].toUpperCase() + m[2], possibili: [...(possibili ?? [])] };
+}
+
 // L'ordine conta: «colonna con attacco WC» è una colonna, «attacco lavatrice» non è una lavatrice.
 const SINONIMI: Array<[RegExp, TipoPuntoRilievo]> = [
   [/colonn|montante|braga|^col\.?(\s|$)/i, "colonna_scarico"],
