@@ -363,8 +363,10 @@ it("delega in sola lettura: le scritture si leggono e si esportano, senza comand
   {
     apri("scritture");
     expect(await screen.findByText("Fattura emessa F1")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Stampa libro giornale/ })).toBeTruthy();
     for (const nome of ["Nuova scrittura", "Aggiorna adesso"]) expect(screen.queryByRole("button", { name: nome })).toBeNull();
+    // La stampa sta nel «…» della testata, anche per chi può solo leggere.
+    fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni" }), { key: "Enter", code: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: /Stampa libro giornale/ })).toBeTruthy();
     cleanup();
     // Lo studio con delega operativa lavora come l'amministrazione.
     state.puoScrivere = true;
