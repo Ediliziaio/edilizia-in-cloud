@@ -22,7 +22,6 @@ import { oraDiRoma, rapportoClientiMarketing, ricordaPriorita } from "./clienti-
 import { statoPiattaforma } from "./stato.ts";
 import { controllaCreditoAI, provaAvvisoCreditoAI } from "./creditoAI.ts";
 import { controllaGuasti } from "./guasti.ts";
-import { inviaConRipiego } from "../_shared/invioConRipiego.ts";
 import { controllaBackupMancanti, provaAvvisoBackup } from "./backupMancanti.ts";
 import { controllaAllegatiMancanti, provaAvvisoAllegati } from "./allegatiMancanti.ts";
 import { controllaQuadratura, type EsitoQuadratura, provaAvvisoQuadratura } from "./quadratura.ts";
@@ -255,9 +254,12 @@ serveConMetricheRapida("ops-canarino", async (req) => {
       if (!destinatari.length) {
         return new Response(JSON.stringify({ ok: false, reason: "nessun super_admin con email" }), { headers: corsH });
       }
-      // Se il provider del marketing non spedisce, il rapporto esce dall'altro
-      // (22/12/2026: trenta mattine perse col piano Elastic scaduto).
-      const sendResult = await inviaConRipiego({
+      // Senza riserva su Resend (deciso dal titolare il 23/12/2026): se Elastic si
+      // ferma lo dice il modo «guasti», con campanella e push.
+      const sendResult = await sendEmailUnified({
+        companyId: null,
+        stream: "transactional",
+        skipCredits: true,
         to: destinatari,
         subject,
         html,
@@ -312,7 +314,7 @@ serveConMetricheRapida("ops-canarino", async (req) => {
           console.error("[ops-canarino mattino] quadratura:", e);
         }
       }
-      return new Response(JSON.stringify({ ok: true, subject, destinatari: destinatari.length, prova, da_sistemare: daSistemare.length, quadratura, ripiego: sendResult.ripiego, stesso_provider: sendResult.stessoProvider }), { headers: corsH });
+      return new Response(JSON.stringify({ ok: true, subject, destinatari: destinatari.length, prova, da_sistemare: daSistemare.length, quadratura }), { headers: corsH });
     } catch (err) {
       console.error("[ops-canarino mattino]", err);
       return new Response(JSON.stringify({ ok: false, error: motivo(err) }), { status: 500, headers: corsH });

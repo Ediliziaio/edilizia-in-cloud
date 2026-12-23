@@ -3,9 +3,13 @@
  *
  * Email ferme e funzioni ferme: legge i conteggi (`ops_guasti_dati`), decide con
  * guastiRegole.ts, tiene un solo allarme aperto per servizio e tipo di invio
- * (`ops_guasti_allarmi`) e avvisa il titolare: un solo riassunto per giro, con
- * il ripiego sull'altro provider, più campanella e push. Cadenze, ritentativi e
- * presa in carico stanno nel database. `anteprima` non registra e non spedisce.
+ * (`ops_guasti_allarmi`) e avvisa il titolare: un solo riassunto per giro, più
+ * campanella e push. Cadenze, ritentativi e presa in carico stanno nel database.
+ * `anteprima` non registra e non spedisce.
+ *
+ * L'email esce da Elastic, come ogni email che non è un accesso, e non ha una
+ * riserva su Resend: l'ha deciso il titolare il 23/12/2026 (canaleEmail.ts). Se il
+ * guasto è Elastic, l'avviso arriva da campanella e push.
  *
  * La campanella arriva a tutto lo staff di piattaforma: lì solo il servizio, la
  * causa e il rimedio, mai il testo dell'errore.
@@ -14,7 +18,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { avvisaSuperAdmin } from "../_shared/avvisaSuperAdmin.ts";
 import { destinatariDa, htmlAvviso } from "../_shared/avvisoEmail.ts";
 import { CAUSE, type CausaEmail, servizioEmail } from "../_shared/causeEmail.ts";
-import { inviaConRipiego } from "../_shared/invioConRipiego.ts";
+import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { type AllarmeGuasto, type DatiGuasti, type Guasto, valutaGuasti } from "./guastiRegole.ts";
 
 export interface EsitoGuasti {
@@ -82,12 +86,12 @@ async function destinatari(supabase: SupabaseClient, riserva: () => Promise<stri
   return env.length ? env : await riserva();
 }
 
-/** Email (con ripiego) e/o campanella per un gruppo di guasti o di rientri. */
+/** Email e/o campanella per un gruppo di guasti o di rientri. */
 async function comunica(
   supabase: SupabaseClient,
   righe: DaComunicare[],
   rientrato: boolean,
-  opzioni: { to: string[]; evita: ReadonlySet<string>; esito: EsitoGuasti },
+  opzioni: { to: string[]; esito: EsitoGuasti },
 ): Promise<void> {
   const { esito } = opzioni;
   const perEmail = righe.filter((r) => r.email);
@@ -96,17 +100,19 @@ async function comunica(
     let partita = false;
     if (opzioni.to.length) {
       try {
-        const r = await inviaConRipiego({
+        const r = await sendEmailUnified({
+          companyId: null,
+          stream: "transactional",
+          skipCredits: true,
+          viaMarketingProvider: true,
           adminClient: supabase,
           to: opzioni.to,
           subject: c.oggetto,
           html: htmlAvviso({ titolo: c.oggetto, testo: c.esteso, url: c.url }, Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com"),
           templateName: "ops_guasto",
           metadata: { internal_alert: true },
-          evita: opzioni.evita,
         });
         partita = r.ok;
-        if (r.stessoProvider) esito.errori.push("i due canali email usano lo stesso provider: non c'è una seconda via");
       } catch (e) {
         esito.errori.push(`invio: ${motivoErrore(e)}`);
       }
@@ -188,13 +194,6 @@ export async function controllaGuasti(
     else if (chiuso) esito.rientrati.push(allarme.servizio);
   }
 
-  // I provider guasti adesso o con un allarme ancora aperto: l'avviso non parte da lì per primo.
-  const rientrati = new Set(rientri.map((r) => r.allarme.id));
-  const evita = new Set([
-    ...guasti.filter((g) => g.tipo === "email").map((g) => g.servizio),
-    ...aperti.filter((a) => a.tipo === "email" && !rientrati.has(a.id)).map((a) => a.servizio),
-  ]);
-
   const { data: prese, error: erroreCoda } = await supabase.rpc("ops_guasti_da_notificare");
   if (erroreCoda) {
     errori.push(`ops_guasti_da_notificare: ${erroreCoda.message}`);
@@ -205,7 +204,7 @@ export async function controllaGuasti(
   const to = await destinatari(supabase, opzioni.riservaDestinatari);
   if (!to.length) errori.push("nessun destinatario per gli avvisi");
   for (const rientrato of [false, true]) {
-    await comunica(supabase, righe.filter((r) => (r.chiuso_il !== null) === rientrato), rientrato, { to, evita, esito });
+    await comunica(supabase, righe.filter((r) => (r.chiuso_il !== null) === rientrato), rientrato, { to, esito });
   }
   return esito;
 }
