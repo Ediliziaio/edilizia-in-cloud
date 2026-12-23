@@ -5,6 +5,7 @@ import { describe,it,expect,vi } from 'vitest';
 import { PLATFORM_ADMIN_COMPANY_ID,PLATFORM_ACTION_IDS,COMPANY_ONLY_ACTION_IDS,isPlatformCompany } from '../../../supabase/functions/_shared/platformAutomation';
 import { actionConfigErrors } from '../../../supabase/functions/_shared/automationValidation';
 import { commercialActionAllowed,commercialRenderFence } from '../../../supabase/functions/_shared/commercialAutomation';
+import { azioneVersoIlContatto,eLeadDiProva } from '../../../supabase/functions/_shared/leadDiProva';
 const company='11111111-1111-4111-8111-111111111111',session='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',actor='33333333-3333-4333-8333-333333333333',contact='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const sentAt='2026-12-01T10:00:00.000Z';
 const queueId='44444444-4444-4444-8444-444444444444';
@@ -29,7 +30,7 @@ function engine(status='queued',flowExists=true,sentProof:'present'|'missing'|'e
   throw new Error(`Unexpected runtime RPC: ${name}`);
  });
  const db={rpc,from(table:string){const q:any=new Proxy({}, {get(_o,m){if(m==='then')return (yes:any)=>Promise.resolve(response(table)).then(yes);return (...args:any[])=>{calls.push([table,m,...args]);return q;};}});return q;}};
- const run=vm.runInNewContext(`${code};executeAction`,{console,Date,Set,Map,Number,String,commercialActionAllowed,commercialRenderFence,PLATFORM_ADMIN_COMPANY_ID,PLATFORM_ACTION_IDS,COMPANY_ONLY_ACTION_IDS,isPlatformCompany,UUID_RE:/^[0-9a-f-]{36}$/i,solariaSkipOutgoing:()=>false,isSolariaCompat:()=>false,runSolariaAction:async():Promise<null>=>null,actionConfigErrors,resolveAutomationRecord:async()=>({id:contact,phone:'+393330000000'}),resolveContactText:textResolver,senzaSpazioPrimaDellaVirgola:(s:string)=>s,enqueueCompanyOpenWa:enqueue});
+ const run=vm.runInNewContext(`${code};executeAction`,{azioneVersoIlContatto,eLeadDiProva,console,Date,Set,Map,Number,String,commercialActionAllowed,commercialRenderFence,PLATFORM_ADMIN_COMPANY_ID,PLATFORM_ACTION_IDS,COMPANY_ONLY_ACTION_IDS,isPlatformCompany,UUID_RE:/^[0-9a-f-]{36}$/i,solariaSkipOutgoing:()=>false,isSolariaCompat:()=>false,runSolariaAction:async():Promise<null>=>null,actionConfigErrors,resolveAutomationRecord:async()=>({id:contact,phone:'+393330000000'}),resolveContactText:textResolver,senzaSpazioPrimaDellaVirgola:(s:string)=>s,enqueueCompanyOpenWa:enqueue});
  return {enqueue,calls,rpc,textResolver,run:(cid=company,patch:any={},rinvii?:number)=>run(db,{...patch,item_id:'invia_whatsapp_locale_azienda',sessione_locale:session,messaggio:'Promemoria',finalita:'marketing'},contact,cid,{id:queueId,flow_id:'55555555-5555-4555-8555-555555555555',current_node_id:'node',entity_type:'contact',context_json:{payload:{},...(rinvii===undefined?{}:{_defer_count:rinvii})}})};
 }
 describe('Actual automation runtime company queue branch',()=>{

@@ -52,13 +52,15 @@ export interface ImportoPreventivoFvInput {
   kit_bundle_id?: string | null;
   kit_prezzo?: number | string | null;
   iva_aliquota?: number | string | null;
+  sconto_valore?: number | string | null;
+  sconto_eur_applicato?: number | string | null;
 }
 
 /**
  * Importo IVA inclusa da mostrare in elenco e scheda.
  *
- * Il prezzo a corpo vince: il calcolo lo usa così com'è (lo sconto non si
- * applica), quindi il totale è già noto anche prima di ricalcolare. Poi il
+ * Il prezzo scritto a mano vince, meno lo sconto che il calcolo ci ha applicato:
+ * il totale è già noto anche prima di ricalcolare. Poi il
  * totale calcolato, che per un kit tiene conto dello sconto; il prezzo del kit
  * solo se il calcolo non è mai partito.
  */
@@ -66,8 +68,11 @@ export function importoPreventivoFv(p: ImportoPreventivoFvInput): number | null 
   const ivato = (imponibile: number) =>
     Math.round(imponibile * (1 + aliquotaIvaFv(p.iva_aliquota)) * 100) / 100;
 
-  const manuale = p.kit_bundle_id ? null : positivo(p.prezzo_vendita_manuale);
-  if (manuale != null) return ivato(manuale);
+  const manuale = positivo(p.prezzo_vendita_manuale);
+  if (manuale != null) {
+    const sconto = positivo(p.sconto_valore) != null ? positivo(p.sconto_eur_applicato) ?? 0 : 0;
+    return ivato(Math.max(0, manuale - sconto));
+  }
 
   const calcolato = positivo(p.prezzo_vendita_iva_inclusa);
   if (calcolato != null) return calcolato;

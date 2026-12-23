@@ -16,6 +16,8 @@ import { controllaSessioneFirma, firmatarioIdentificato, ipDellaRichiesta } from
 import { rileggiDocumentoCongelato } from "../_shared/documentoCongelato.ts";
 import { conservaProveFirma } from "../_shared/proveFirma.ts";
 
+const FV_ANNULLATO = "Questo preventivo è stato annullato dall'impresa e non si può più firmare. Chiedile quello aggiornato.";
+
 // Risolve l'utente "proprietario" del documento a cui inviare la notifica:
 //  - quote → quotes.assigned_to || quotes.created_by
 //  - order/odv/fv → orders.assigned_to || orders.created_by
@@ -145,6 +147,15 @@ Deno.serve(async (req: Request) => {
         return errore(409, "L'impresa sta aggiornando questo preventivo: chiedile il link nuovo prima di firmare.");
       }
     }
+    // Fotovoltaico annullato (o firmato su carta) mentre il link era aperto.
+    if (sigReq.fv_progetto_id) {
+      const { data: fv } = await supabaseAdmin.from("fv_progetti")
+        .select("stato, annullato, deleted_at, firma_modo").eq("id", sigReq.fv_progetto_id).eq("company_id", sigReq.company_id).maybeSingle();
+      if (fv?.annullato || fv?.stato === "annullato" || fv?.deleted_at) return errore(409, FV_ANNULLATO);
+      if (fv?.stato === "firmato" && ["carta", "importato"].includes(String(fv.firma_modo ?? ""))) {
+        return errore(409, "Questo preventivo risulta già firmato su carta: non serve firmarlo di nuovo.");
+      }
+    }
     if (!(await controllaSessioneFirma(sigReq, sessione_firma))) {
       return new Response(JSON.stringify({ error: "Il tempo per firmare è scaduto: richiedi un nuovo codice.", code: "sessione_scaduta" }), {
         status: 401, headers: { ...corsH, "Content-Type": "application/json" },
@@ -235,6 +246,7 @@ Deno.serve(async (req: Request) => {
         p_richiesta: sigReq.id, p_sessione_hash: sigReq.sessione_firma_hash,
         p_scadenza: sigReq.expires_at, p_firma: updatePayload,
       }).maybeSingle();
+      if (gruppoErr?.code === "PT409") return errore(409, FV_ANNULLATO);
       if (gruppoErr) {
         console.error("Firma congiunta non confermata:", gruppoErr);
         return errore(503, "Non è stato possibile confermare la firma congiunta. Riprova tra qualche istante.");
@@ -308,7 +320,7 @@ Deno.serve(async (req: Request) => {
         .from("fv_progetti")
         .update({ stato: "firmato", firmato_il: ora })
         .eq("id", sigReq.fv_progetto_id)
-        .eq("company_id", sigReq.company_id);
+        .eq("company_id", sigReq.company_id).eq("annullato", false);
       if (fvErr) console.error("Stato firmato sul preventivo fotovoltaico non aggiornato:", fvErr);
     }
     if (chiudeDocumento && sigReq.quote_id) {

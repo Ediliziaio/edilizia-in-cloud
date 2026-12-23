@@ -1,4 +1,5 @@
 // 29/10/2026: il protocollo in _shared/quoteConversation.ts accetta il prezzo che l'utente scrive in chat (userPrice), verificato sul testo dell'utente, e i prezzi indicativi di mercato (marketPrice) solo se l'utente li chiede. Questo commento fa ripubblicare la funzione: la CI guarda solo i file sotto la cartella della funzione.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { verificaPermessoAzienda } from "../_shared/permessoAzienda.ts";
@@ -20,6 +21,7 @@ import { catalogueCodeVariants } from '../_shared/quoteCatalogueCodes.ts';
 import { classifyQuoteFailure } from '../_shared/quoteFailure.ts';
 import { quoteCompanyEnabled, QUOTE_DEMO_COMPANY } from '../_shared/quoteAvailability.ts';
 import { isListinoSourceId, listinoSourceName, searchListinoSource } from '../_shared/quoteListinoSource.ts';
+import { cercaPrezziPassati } from '../_shared/quotePrezziAzienda.ts';
 import { readQuoteCadAccess } from '../_shared/quoteCadAccess.ts';
 import { checkQuoteRateLimit, QUOTE_RATE_LIMIT_MESSAGE } from '../_shared/quoteRateLimit.ts';
 import { companyCreditResponse, creditDecisionResponse, precheckCreditoAudio, QUOTE_COMPANY_CREDIT_MESSAGE } from '../_shared/quoteCreditGuard.ts';
@@ -132,6 +134,10 @@ Deno.serve(async req => {
     const rawTurns: QuoteChatTurn[] = []; let calls = 0, inputTokens = 0, outputTokens = 0, cost = 0; let knownCost = true;
     const result = await runQuoteChat(request, {
       progress,
+      // Coi permessi dell'UTENTE, non col service role: chi vede solo i preventivi assegnati riusa solo quei prezzi.
+      history: experiment ? undefined : targets => cercaPrezziPassati(
+        createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false, autoRefreshToken: false } }),
+        request.companyId, targets, { signal: AbortSignal.any([req.signal, AbortSignal.timeout(4_000)]) }),
       sourceLabel: experiment ? QUOTE_BENCHMARK_REFERENCE.sourceName : sourceName,
       decode: text => { const raw = extractJsonFromLLM<unknown>(text); if (experiment) rawTurns.push(readQuoteChatTurn(raw)); return raw; },
       complete: async (messages, stage, responseFormat) => {

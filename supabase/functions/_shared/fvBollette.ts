@@ -98,6 +98,27 @@ export const profiloInizialeFv = (azienda = false): ProfiloOrarioFv => ({
   pesiMensili: Array(12).fill(1),
   aumentoConsumiPct: 0,
 });
+/**
+ * Quando non c'è l'analisi completa, il profilo scelto nei Consumi diventa un anno orario: così il risparmio
+ * si calcola in un modo solo. Fino al 23/12/2026 senza analisi si applicava una quota fissa della produzione
+ * (35% di un impianto grande copriva «il 100%» dei consumi, anche di notte e senza batteria) e lo stesso
+ * impianto rientrava in 5 anni o in 18 a seconda della strada presa.
+ */
+export function profiloOrarioDaCodice(codice: string | null | undefined): ProfiloOrarioFv {
+  const base = profiloInizialeFv();
+  // «azienda» qui vuol dire soltanto «senza il picco serale di una casa».
+  const senzaPicco = { ...base, tipo: "azienda" as const };
+  switch (codice) {
+    case "sera": return { ...base, oraInizio: 17, oraFine: 24, quotaFuoriOrario: .22 };
+    case "giorno": return { ...senzaPicco, oraInizio: 8, oraFine: 18, quotaFuoriOrario: .6 };
+    case "sempre": return { ...senzaPicco, oraInizio: 7, oraFine: 22, quotaFuoriOrario: .5 };
+    case "pmi_diurno": return profiloInizialeFv(true);
+    case "pmi_h24": return { ...senzaPicco, oraInizio: 0, oraFine: 24, quotaFuoriOrario: 1 };
+    default: return base;
+  }
+}
+/** Il ricavo dell'energia ceduta da cui si parte, uguale al parametro `prezzo_rid_eur_kwh` del calcolo. */
+export const PREZZO_IMMISSIONE_INIZIALE = .1;
 export const analisiConsumiIniziale = (azienda = false): AnalisiConsumiFv => ({
   versione: 1,
   documenti: [],
@@ -107,7 +128,7 @@ export const analisiConsumiIniziale = (azienda = false): AnalisiConsumiFv => ({
   profilo: profiloInizialeFv(azienda),
   obiettivo: "spesa",
   coperturaObiettivo: .8,
-  prezzoImmissione: 0,
+  prezzoImmissione: PREZZO_IMMISSIONE_INIZIALE,
 });
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);

@@ -17,6 +17,7 @@ import {
   ComplementiFinestra, ComplementiSuTutteLeFinestre, EliminaComplementoDialog,
 } from "@/components/serramenti/ComplementiFinestra";
 import { ListinoPickerDialog, type ListinoPickResult } from "@/components/serramenti/ListinoPickerDialog";
+import { IntestazioneRigheSerramenti } from "@/components/serramenti/RigaSerramentoChiusa";
 import { SerramentoRow } from "@/components/serramenti/StepBom";
 import { useComplementiFinestre, type SalvataggiComplementi } from "@/components/serramenti/useComplementiFinestre";
 import type { SupplierProductLine } from "@/features/serramenti-listini/types";
@@ -130,6 +131,9 @@ const POSIZIONI_INIZIALI = (): SrSerramentoRow[] => [
   posizione("es-w3", 2, "Finestra 2 Ante", "es-f2a", 1000, 1300, 2, "Camere"),
   posizione("es-w4", 3, "Porta blindata classe 3", "es-bli", 900, 2100, 1, "Ingresso"),
   posizione("es-w5", 4, "Persiana 2 ante", "es-pers", 1200, 1400, 1, "Bagno"),
+  // Fuori listino: una voce ancora senza prezzo e un importo a corpo.
+  { ...posizione("es-w6", 5, "Davanzale in marmo", "", 1300, 250, 2, "Camere"), family_id: null, tipologia: "voce_manuale", prezzo_unitario: 0, prezzo_totale: 0 },
+  { ...posizione("es-w7", 6, "Smontaggio e smaltimento vecchi infissi", "", 0, 0, 1, ""), family_id: null, tipologia: "a_corpo", larghezza_mm: null, altezza_mm: null, prezzo_unitario: 650, prezzo_totale: 650, note: "A CORPO" },
 ];
 
 const nuovoComplemento = (riga: Partial<SrAccessorioRow>): SrAccessorioRow => ({
@@ -276,6 +280,7 @@ export default function PreventivoSerramentiAnteprima() {
         >
           {complementi.barraTutte && <ComplementiSuTutteLeFinestre {...complementi.barraTutte} />}
           <div className="mb-3 space-y-2">
+            <IntestazioneRigheSerramenti />
             {serramenti.map((s, idx) => {
               const famiglia = s.family_id ? famigliePerId.get(s.family_id) : undefined;
               const blocco = complementi.blocco(s, idx);
@@ -297,6 +302,7 @@ export default function PreventivoSerramentiAnteprima() {
                   richiestaBulk={null}
                   richiestaBulkPosa={null}
                   testoComplementi={complementi.riepilogo(s.id)}
+                  importoComplementi={complementi.importo(s.id)}
                   complementi={blocco ? <ComplementiFinestra {...blocco} /> : null}
                 />
               );

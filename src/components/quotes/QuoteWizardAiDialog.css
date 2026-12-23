@@ -136,18 +136,7 @@
 }
 .quote-computo-chat-actions button:hover:not(:disabled), .quote-computo-lines-actions button:hover:not(:disabled) { background: #eaf2ff; }
 .quote-computo-chat-actions button:disabled, .quote-computo-lines-actions button:disabled { opacity: .5; }
-.quote-computo-workspace .quote-lab-messages .quote-computo-turn {
-  flex: 0 0 auto;
-  padding: 9px 10px;
-  border: 1px solid #f2decd;
-  border-radius: 12px;
-  background: #fffcf8;
-}
-.quote-computo-workspace .quote-computo-turn .quote-live-reply-inline {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
+.quote-computo-workspace .quote-lab-messages .quote-computo-turn { flex: 0 0 auto; }
 .quote-computo-workspace .quote-lab-chat .quote-chat-follow-up { margin-top: 7px; padding: 0; }
 .quote-computo-workspace .quote-chat-follow-up .quote-chat-choices[data-compact] { margin-top: 4px; }
 .quote-computo-workspace .quote-chat-choices[data-compact] .quote-choice-options { gap: 5px; }
@@ -157,21 +146,23 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 10px;
-  margin-top: 7px;
-  padding-top: 5px;
-  border-top: 1px solid #e8e2db;
-  font-size: 11px;
+  margin-top: 6px;
+  color: #536784;
+  font-size: 13px;
   white-space: normal;
 }
+.quote-computo-workspace .quote-computo-turn-result .quote-turn-details, .quote-computo-turn-result .quote-turn-details-content section > strong { font-size: 13px; color: #536784; }
+.quote-computo-turn-proposal strong { font-weight: 600; color: #1e385e; }
 .quote-computo-turn-proposal, .quote-computo-turn-review {
   display: inline-flex;
   align-items: center;
   gap: 5px;
 }
 .quote-computo-turn-review {
-  min-height: 30px;
+  min-height: 32px;
   padding-inline: 2px;
-  color: #234a80;
+  color: #1b56c4;
+  font-weight: 600;
   text-align: left;
 }
 .quote-computo-turn-review:hover { text-decoration: underline; }
@@ -265,7 +256,7 @@
 .quote-computo-lines-table th:nth-child(5), .quote-computo-lines-table th:nth-child(6),
 .quote-computo-lines-table .quote-cme-prezzo, .quote-computo-lines-table .quote-cme-importo { text-align: right; }
 .quote-computo-lines-table .quote-cme-importo { color: #172b4d; font-weight: 600; white-space: nowrap; }
-.quote-computo-lines-table col.quote-cme-stato { width: 98px; }
+.quote-computo-lines-table col.quote-cme-stato { width: 112px; }
 .quote-computo-line > td > input {
   width: 100%; min-width: 0; height: 32px; padding: 5px 6px;
   border: 1px solid #e0e7f0; border-radius: 6px; background: #fff;
@@ -304,7 +295,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: #536784;
-  font-size: 10px;
+  font-size: 12px;
 }
 .quote-computo-line-filter {
   display: flex;
@@ -389,7 +380,7 @@
   .quote-computo-lines-table .quote-computo-line > td { border: 0; padding-block: 2px; }
   .quote-computo-lines-table td.quote-cme-nome { grid-column: 1 / -1; padding: 0; }
   .quote-computo-lines-table td.quote-cme-stato { grid-column: 1 / -1; }
-  .quote-computo-line > td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: #536784; font-size: 10px; font-weight: 400; }
+  .quote-computo-line > td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: #536784; font-size: 11px; font-weight: 400; white-space: nowrap; }
   .quote-computo-line > td > input { font-size: 16px; height: 40px; }
   .quote-computo-lines-table .quote-cme-importo { align-self: stretch; padding-top: 2px; }
   .quote-computo-lines-table .quote-cme-importo output { display: block; padding-block: 10px; }
@@ -413,9 +404,7 @@
 .quote-wizard-ai-inline .quote-main-chat-table .quote-computo-lines-pane{overflow:visible;max-height:none;min-height:0}
 .quote-wizard-ai-inline .quote-main-chat-table .quote-computo-lines-fieldset{max-height:none;overflow:visible}
 .quote-wizard-ai-inline .quote-chat-compose-region{padding:10px max(16px,calc((100% - 900px)/2))}
-.quote-wizard-ai-inline .quote-chat-privacy{margin:0 auto 6px;max-width:900px;padding:0 16px;font-size:10px}
 .quote-wizard-ai-inline .quote-wizard-ai-footer{flex-shrink:0;padding:8px 16px;background:#fff}
-.quote-wizard-ai-inline .quote-wizard-ai-review{max-height:30dvh;padding:12px 16px}
 .quote-wizard-ai-inline .quote-computo-lines-actions{flex-wrap:wrap;gap:8px}
 .quote-wizard-ai-inline .quote-computo-lines-actions small{color:#64748b;font-size:11px}
 @media(max-width:640px){.quote-wizard-ai-inline .quote-lab-messages{padding:12px}.quote-wizard-ai-inline .quote-chat-compose-region{padding:8px}.quote-wizard-ai-inline .quote-wizard-ai-footer{padding:8px}.quote-wizard-ai-inline .quote-wizard-ai-footer>p{font-size:11px}}
@@ -437,7 +426,7 @@
 }
 .quote-wizard-ai-dialog.quote-wizard-ai-computo .quote-cme-nome > button { padding-block: 9px; }
 .quote-wizard-ai-dialog.quote-wizard-ai-computo .quote-computo-line-source { margin-top: 3px; }
-.quote-wizard-ai-dialog.quote-wizard-ai-computo .quote-wizard-ai-change { padding: 3px 6px; font-size: 10px; }
+.quote-wizard-ai-dialog.quote-wizard-ai-computo .quote-wizard-ai-change { padding: 3px 6px; font-size: 11px; text-transform: none; }
 .quote-wizard-ai-dialog.quote-wizard-ai-computo .quote-computo-line[data-kind] { background: #fafcff; }
 .quote-wizard-ai-dialog.quote-wizard-ai-computo .quote-computo-line[data-open] { background: #f0f5fc; }
 .quote-wizard-ai-dialog.quote-wizard-ai-computo .quote-computo-line:hover { background: #f5f8fc; }
@@ -445,4 +434,163 @@
 .quote-wizard-ai-computo .quote-wizard-ai-title > .quote-price-source-slot { flex: 0 1 auto; }
 @media (max-width:767px) {
   .quote-price-source-slot button { max-width: 150px; }
+}
+
+/* Stato di ogni voce: sempre scritto, così la colonna non resta vuota. */
+.quote-cme-stato > span + span { margin-top: 4px; }
+.quote-computo-stato { display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 1.35; color: #536784; }
+.quote-computo-stato svg { flex-shrink: 0; color: #166044; }
+.quote-computo-stato[data-stato=prezzo], .quote-computo-stato[data-stato=dati] { color: #894219; font-weight: 600; }
+.quote-computo-conferma {
+  display: inline-flex; width: fit-content; justify-self: start; align-items: center; gap: 6px; min-height: 36px; margin-top: 6px; padding: 0 12px;
+  border: 1px solid #b9cbe2; border-radius: 8px; background: #fff; color: #1e385e; font-size: 13px; font-weight: 600;
+}
+.quote-computo-conferma:hover { background: #eaf2ff; }
+.quote-computo-lines-table .quote-computo-capitolo :is(th, td) {
+  position: static; padding: 10px 8px 6px; border-bottom: 1px solid #dbe3ef; background: #f4f7fb;
+  color: #1e385e; font-size: 12px; font-weight: 650; text-align: left;
+}
+.quote-computo-lines-table .quote-computo-capitolo td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Il totale resta in fondo alla scheda: scorrono solo le voci. */
+.quote-computo-totale {
+  display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: 10px 12px; border-top: 1px solid #dbe3ef; background: #f8faff; color: #1e385e;
+}
+.quote-computo-totale dl { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 4px 18px; margin: 0 0 0 auto; }
+.quote-computo-totale dl > div { display: flex; align-items: baseline; gap: 6px; }
+.quote-computo-totale dt { color: #536784; font-size: 12px; }
+.quote-computo-totale dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quote-computo-totale [data-forte] dd { color: #172b4d; font-size: 17px; font-weight: 700; }
+.quote-computo-totale-avviso, .quote-computo-totale-pronto { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.quote-computo-totale-avviso { color: #894219; font-weight: 600; text-align: left; }
+button.quote-computo-totale-avviso { min-height: 36px; padding: 4px 10px; border: 1px solid #f0cfae; border-radius: 8px; background: #fff7ed; }
+button.quote-computo-totale-avviso:hover { background: #ffedd5; }
+.quote-computo-totale-pronto { color: #166044; }
+
+/* Dati mancanti: l'avviso sopra il messaggio e la scheda per rispondere. */
+.quote-mancanti-apri {
+  display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; margin: 0 14px 8px; padding: 6px 12px;
+  border: 1px solid #f0cfae; border-radius: 10px; background: #fff7ed; color: #894219; font-size: 13px; font-weight: 600; text-align: left;
+}
+.quote-mancanti-apri:hover:not(:disabled) { background: #ffedd5; }
+.quote-mancanti-apri:disabled { opacity: .55; }
+.quote-mancanti-apri svg { flex-shrink: 0; }
+.quote-lab-chat .quote-mancanti {
+  display: grid; flex-shrink: 0; gap: 4px; max-height: 46dvh; margin: 0 10px 2px; padding: 8px 12px; overflow-y: auto;
+  border: 1px solid #dbe3ef; border-radius: 12px; background: #fff; color: #1e385e; font-size: 13px; line-height: 1.5;
+}
+.quote-lab-chat .quote-mancanti header { padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; }
+.quote-lab-chat .quote-mancanti p { margin: 0; }
+.quote-lab-chat .quote-mancanti form { display: grid; align-items: stretch; gap: 6px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.quote-lab-chat .quote-mancanti header > span { margin-left: auto; color: #536784; font-size: 13px; font-variant-numeric: tabular-nums; }
+/* Domanda e voce di seguito: una riga sola, due se il nome è lungo. */
+.quote-lab-chat .quote-mancanti label { display: -webkit-box; overflow: hidden; line-height: 1.4; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.quote-lab-chat .quote-mancanti label b { margin-right: 4px; color: #172b4d; font-size: 15px; font-weight: 650; }
+.quote-lab-chat .quote-mancanti label span { color: #536784; font-size: 13px; }
+.quote-lab-chat .quote-mancanti small { color: #536784; font-size: 12px; }
+.quote-lab-chat .quote-mancanti button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: auto; min-height: 38px; padding: 0 12px; border: 1px solid #b9cbe2; border-radius: 8px; background: #fff; color: #1e385e; font-size: 13px; font-weight: 600; }
+.quote-lab-chat .quote-mancanti button:hover:not(:disabled) { background: #eaf2ff; }
+.quote-lab-chat .quote-mancanti button:disabled { opacity: .5; }
+.quote-lab-chat .quote-mancanti button[data-primario] { border-color: #2563eb; background: #2563eb; color: #fff; }
+.quote-lab-chat .quote-mancanti button[data-primario]:hover:not(:disabled) { background: #1d4fd0; }
+.quote-lab-chat .quote-mancanti .quote-mancanti-chiudi { display: grid; place-items: center; width: 32px; min-height: 32px; margin: -4px -6px -4px 0; padding: 0; border-color: transparent; color: #536784; }
+.quote-lab-chat .quote-mancanti-tutti { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-block: 2px; padding: 8px 10px; border-radius: 10px; background: #fff7ed; }
+.quote-lab-chat .quote-mancanti-tutti p { flex: 1 1 220px; }
+.quote-lab-chat .quote-mancanti-risposta { display: flex; flex-wrap: wrap; gap: 8px; }
+.quote-lab-chat .quote-mancanti-risposta input { flex: 1 1 110px; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid #b9cbe2; border-radius: 8px; background: #fff; font-size: 14px; }
+.quote-lab-chat .quote-mancanti-risposta input:focus { outline: 2px solid #2563eb; outline-offset: 1px; border-color: transparent; }
+.quote-lab-chat .quote-mancanti [role=alert] { color: #9f1239; }
+.quote-lab-chat .quote-mancanti summary { cursor: pointer; color: #234a80; }
+.quote-lab-chat .quote-mancanti details ul { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.quote-lab-chat .quote-mancanti details button { display: block; width: 100%; padding: 6px 10px; border-color: #e3eaf3; font-weight: 500; text-align: left; }
+.quote-lab-chat .quote-mancanti details button b { font-weight: 600; }
+.quote-lab-chat .quote-mancanti details button span { display: block; overflow: hidden; color: #536784; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Nella finestra del computo i testi di servizio restano leggibili. */
+.quote-wizard-ai-computo :is(.quote-composer-hint, .quote-composer-footer .quote-composer-hint, .quote-composer-footer .quote-composer-tool-trigger, .quote-chat-privacy) { font-size: 12px; color: #536784; }
+.quote-wizard-ai-computo .quote-computo-line-fields small { font-size: 12px; }
+
+@media (max-width: 1050px) {
+  .quote-lab-chat .quote-mancanti-risposta input { font-size: 16px; }
+}
+@media (max-width: 620px) {
+  /* Sul telefono si vede solo quello che chiede qualcosa. */
+  .quote-computo-lines-table td.quote-cme-stato[data-vuoto] { display: none; }
+  .quote-computo-lines-table .quote-computo-capitolo { display: flex; justify-content: space-between; background: #f4f7fb; border-bottom: 1px solid #dbe3ef; }
+  .quote-computo-lines-table .quote-computo-capitolo :is(th, td) { border: 0; }
+  .quote-computo-lines-table .quote-computo-capitolo td[aria-hidden] { display: none; }
+  .quote-computo-totale { padding: 8px 12px; gap: 6px 12px; }
+  .quote-computo-totale dl { gap: 2px 14px; }
+  .quote-computo-gruppo, .quote-computo-turn-review, .quote-lab-chat .quote-mancanti button, .quote-mancanti-apri, button.quote-computo-totale-avviso, .quote-computo-conferma { min-height: 44px; }
+  .quote-lab-chat .quote-mancanti .quote-mancanti-chiudi { width: 44px; min-height: 44px; margin: -8px -10px -8px 0; }
+  .quote-lab-chat .quote-mancanti-risposta input { flex-basis: 100%; height: 44px; }
+  .quote-lab-chat .quote-mancanti summary { min-height: 44px; padding-block: 12px; }
+  .quote-lab-chat .quote-mancanti details { margin-block: -6px -8px; }
+  /* Con la domanda aperta i messaggi cedono spazio: il campo e i suoi comandi restano sempre interi. */
+  .chat-only-workspace.quote-computo-workspace .quote-lab-chat:has(.quote-mancanti) .quote-lab-messages { min-height: 64px; }
+  .quote-lab-chat .quote-mancanti-risposta button { flex: 1 1 auto; }
+  .quote-lab-chat .quote-mancanti .quote-mancanti-tutti button { width: 100%; }
+}
+
+/* ── Aspetto della finestra del computo (23/12/2026) ──────────────────────────
+   Un blu solo per le azioni, l'arancio solo dove c'è qualcosa da fare, i campi
+   della tabella sempre riconoscibili: quantità, unità e prezzi si correggono lì. */
+.quote-wizard-ai-dialog.quote-wizard-ai-computo { background: #eef3fa; }
+.quote-wizard-ai-computo .quote-wizard-ai-title { min-height: 56px; border-bottom-color: #e3eaf3; }
+.quote-wizard-ai-computo .quote-wizard-ai-title h2 { font-size: 17px; font-weight: 650; }
+.quote-wizard-ai-computo .quote-wizard-ai-footer { border-top-color: #e3eaf3; }
+.quote-wizard-ai-computo .quote-wizard-ai-footer > p { font-size: 13px; color: #536784; }
+.quote-wizard-ai-computo .quote-computo-workspace .quote-workbench-layout .quote-workbench { border: 1px solid #e0e8f2; border-radius: 16px; background: #fff; box-shadow: 0 1px 2px #1e385e0a; }
+
+.quote-wizard-ai-computo .quote-computo-workspace .quote-workbench .quote-workbench-tabs { min-height: 52px; gap: 2px; padding: 8px 10px; border-bottom: 0; background: #fff; }
+.quote-wizard-ai-computo .quote-computo-workspace .quote-workbench .quote-workbench-tabs [role=tab] { min-height: 36px; border-radius: 9px; background: transparent; color: #536784; font-size: 14px; font-weight: 600; box-shadow: none; }
+.quote-wizard-ai-computo .quote-computo-workspace .quote-workbench .quote-workbench-tabs [role=tab]:hover { background: #f3f6fb; }
+.quote-wizard-ai-computo .quote-computo-workspace .quote-workbench .quote-workbench-tabs [role=tab][data-state=active] { background: #e8f0fd; color: #1b468c; }
+.quote-wizard-ai-computo .quote-workbench-tabs [role=tab] .quote-tab-count { background: #edf1f7; color: #536784; font-size: 12px; }
+.quote-wizard-ai-computo .quote-workbench-tabs [role=tab][data-state=active] .quote-tab-count { background: #fff; color: #1b468c; }
+
+.quote-wizard-ai-computo .quote-lab-chat .quote-chat-response { font-size: 14px; line-height: 1.6; }
+.quote-wizard-ai-computo .quote-lab-messages .quote-lab-message.user { border: 0; background: #e8f0fd; font-size: 14px; }
+.quote-wizard-ai-computo .quote-computo-chat-actions { gap: 8px; margin-top: 14px; }
+.quote-wizard-ai-computo .quote-computo-chat-actions button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 13px; border-color: #d5e0ee; border-radius: 99px; background: #fff; color: #1e385e; font-size: 13px; }
+.quote-wizard-ai-computo .quote-computo-chat-actions button svg { flex-shrink: 0; color: #2563eb; }
+.quote-wizard-ai-computo .quote-computo-chat-actions button:hover:not(:disabled) { border-color: #a9c3ea; background: #f3f7fe; }
+
+.quote-wizard-ai-computo :is(.quote-computo-lines-pane, .quote-computo-lines-toolbar) { background: #fff; }
+.quote-wizard-ai-computo .quote-computo-lines-toolbar { padding: 4px 12px 10px; border-bottom: 0; }
+.quote-computo-gruppo { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px 0 12px; border-radius: 99px; background: #e8f0fd; color: #1b468c; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.quote-computo-gruppo:hover { background: #d8e6fb; }
+.quote-wizard-ai-computo .quote-computo-search { height: 38px; border-color: transparent; border-radius: 10px; background: #f3f6fb; }
+.quote-wizard-ai-computo .quote-computo-search input { font-size: 14px; }
+.quote-wizard-ai-computo .quote-computo-lines-table { font-size: 13px; }
+.quote-wizard-ai-computo .quote-computo-lines-table col.quote-cme-quantita { width: 100px; }
+.quote-wizard-ai-computo .quote-computo-lines-table col.quote-cme-stato { width: 128px; }
+.quote-wizard-ai-computo .quote-computo-lines-table :is(th, td):last-child { padding-right: 14px; }
+.quote-wizard-ai-computo .quote-computo-lines-table th { padding-block: 9px; border-bottom-color: #e3eaf3; background: #fff; color: #5b6f8c; font-size: 12px; font-weight: 600; }
+.quote-wizard-ai-computo .quote-computo-lines-table td { padding-block: 6px; border-bottom-color: #eef2f7; }
+.quote-wizard-ai-computo .quote-computo-line-heading strong { color: #22354f; }
+.quote-wizard-ai-computo .quote-computo-line-chevron { color: #8a9bb3; }
+.quote-wizard-ai-computo .quote-computo-line > td > input { border-color: #d5dfec; border-radius: 8px; background: #fff; font-size: 13px; }
+.quote-wizard-ai-computo .quote-computo-line > td > input:hover { border-color: #9ab2cf; }
+.quote-wizard-ai-computo .quote-computo-line > td > input:placeholder-shown { border-color: #f0cfae; background: #fffaf4; }
+.quote-wizard-ai-computo .quote-computo-line > td > input:focus { border-color: transparent; background: #fff; }
+.quote-wizard-ai-dialog.quote-wizard-ai-computo .quote-computo-line:hover { background: #f8fafd; }
+.quote-wizard-ai-computo .quote-computo-lines-table .quote-computo-capitolo :is(th, td) { padding: 16px 8px 7px; border-bottom-color: #e3eaf3; background: #fff; color: #172b4d; font-size: 13px; }
+.quote-wizard-ai-computo .quote-computo-stato:is([data-stato=prezzo], [data-stato=dati]) { width: fit-content; padding: 3px 9px; border-radius: 99px; background: #fff3e4; white-space: nowrap; }
+.quote-wizard-ai-computo .quote-computo-totale { padding: 12px 16px; border-top-color: #e3eaf3; background: #fff; }
+.quote-wizard-ai-computo .quote-computo-totale dt { font-size: 13px; }
+.quote-wizard-ai-computo .quote-computo-totale dd { font-size: 15px; }
+.quote-wizard-ai-computo .quote-computo-totale [data-forte] dd { font-size: 21px; letter-spacing: -.02em; }
+.quote-wizard-ai-computo :is(button.quote-computo-totale-avviso, .quote-mancanti-apri) { border-color: transparent; background: #fff3e4; }
+.quote-wizard-ai-computo :is(button.quote-computo-totale-avviso, .quote-mancanti-apri):hover:not(:disabled) { background: #ffe9d1; }
+@media (max-width: 1050px) {
+  .quote-wizard-ai-computo .quote-computo-search input { font-size: 16px; }
+}
+@media (max-width: 620px) {
+  .quote-wizard-ai-computo .quote-computo-line > td > input { font-size: 16px; }
+  .quote-wizard-ai-computo .quote-computo-lines-table .quote-computo-line { padding-bottom: 10px; }
+  .quote-wizard-ai-computo .quote-computo-lines-table .quote-computo-capitolo :is(th, td) { padding-block: 12px 8px; background: #f6f9fd; }
+  .quote-wizard-ai-computo .quote-computo-chat-actions button { min-height: 44px; }
+  .quote-wizard-ai-computo .quote-computo-totale [data-forte] dd { font-size: 19px; }
 }

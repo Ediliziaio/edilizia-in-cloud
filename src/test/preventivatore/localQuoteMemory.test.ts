@@ -26,6 +26,21 @@ describe("Memoria IndexedDB locale, isolamento e atomicità", () => {
     expect(readLocalQuoteSnapshot(localSnapshot()).componentDecisions).toBeUndefined();
     expect(() => readLocalQuoteSnapshot({ ...snapshot, componentDecisions: [{ ...snapshot.componentDecisions[0], component: 'inventato' }] })).toThrow();
   });
+  it('riprende i file allegati e la scheda dei prezzi, e rifiuta quelli al posto sbagliato', () => {
+    const snapshot = localSnapshot(), scheda = { fonte: 'Prezzario Campania 2026', voci: ['tav_par_01'], edizioneDiversa: true, nonCompresi: ['CON 05: CAM25_E17.030.010.A'], nota: 'Prova' };
+    snapshot.messages = [{ role: 'user', text: 'Leggi queste 2 tavole: «a.pdf», «b.pdf».', allegati: ['a.pdf', 'b.pdf'] }, { role: 'assistant', text: 'Fatto.', prezziTavole: scheda }];
+    expect(readLocalQuoteSnapshot(JSON.parse(JSON.stringify(snapshot))).messages).toEqual(snapshot.messages);
+    expect(() => readLocalQuoteSnapshot({ ...snapshot, messages: [{ role: 'user', text: 'x', prezziTavole: scheda }] })).toThrow();
+    expect(() => readLocalQuoteSnapshot({ ...snapshot, messages: [{ role: 'assistant', text: 'x', allegati: ['a.pdf'] }] })).toThrow();
+  });
+  it('riprende le tavole tecniche lette e rifiuta una lettura manomessa', async () => {
+    const repo = createLocalQuoteMemory(store); const snapshot = localSnapshot(); snapshot.plan = null; snapshot.rectangle = null;
+    snapshot.tavole = [{ version: 1, id: 'a'.repeat(64), name: 'abaco.pdf', size: 10, page: 1, titolo: 'ABACO', scala: 100, scalaDa: 'barra', locali: [], tipi: [], misure: [{ tipi: ['PAR 01'], metri: 4.9, metriTratteggiati: 1.25, mq: null, pezzi: null, approssimato: false }], avvisi: [] }];
+    await repo.save(memoryScope, snapshot, 0);
+    expect((await repo.load(memoryScope)).snapshot?.tavole).toEqual(snapshot.tavole);
+    expect(readLocalQuoteSnapshot(localSnapshot()).tavole).toBeUndefined();
+    expect(() => readLocalQuoteSnapshot({ ...snapshot, tavole: [{ ...snapshot.tavole![0], scala: -1 }] })).toThrow();
+  });
   it('recupera il computo Bagni solo nel modello locale corretto', async () => {
     const repo = createLocalQuoteMemory(store); const snapshot = localSnapshot(); snapshot.plan = null; snapshot.rectangle = null;
     snapshot.bagniDraft = { modelId: 'completo', clientName: 'Cliente sintetico', iva: 10, rows: [{ id: snapshot.document.lines[0].id, chapter: 'Finiture', discount: 5 }] };

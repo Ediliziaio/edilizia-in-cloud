@@ -71,6 +71,11 @@ describe("i preventivi", () => {
     }
   });
 
+  it("la vista si salva da sola: restano i filtri, non la ricerca e le date", () => {
+    expect(elenco).toContain('["tipi", "stati", "comm", "min", "max", "sort"]');
+    expect(elenco).not.toContain("Vista personale\")");
+  });
+
   it("anche importi, date e stati del pannello finiscono nell'indirizzo", () => {
     // Prima ne andavano solo tre (tipi, commerciale, ordine): gli altri si perdevano
     // anche col tasto indietro.

@@ -26,6 +26,13 @@ export function quantitaDaTesto(testo: string): number | undefined {
   return Number.isInteger(pezzi) && pezzi >= 1 ? pezzi : undefined;
 }
 
+/** Un prezzo scritto nel campo: vuoto toglie il prezzo, col meno è un abbuono; non un numero non si salva. */
+export function prezzoDaTesto(testo: string): number | null | undefined {
+  if (testo.trim() === "") return null;
+  const prezzo = Number(testo);
+  return Number.isFinite(prezzo) ? prezzo : undefined;
+}
+
 /** La quantità di un servizio: anche mezze unità e zero; vuoto o negativo non è valido e non si salva. */
 export function quantitaServizioDaTesto(testo: string): number | undefined {
   if (testo.trim() === "") return undefined;

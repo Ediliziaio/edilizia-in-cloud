@@ -1,4 +1,5 @@
 import { parsePvgis } from "../_shared/fvPvgisResponse.ts";
+import { cellaNasa, leggiClimaNasa, stimaDaClima, urlNasa, type ClimaSole } from "../_shared/fvSoleNasa.ts";
 /**
  * Edge Function: fv-pvgis-fetch (§10)
  *
@@ -6,6 +7,7 @@ import { parsePvgis } from "../_shared/fvPvgisResponse.ts";
  * Chiama PVGIS JRC con cache 365 giorni.
  *
  * Body: { lat, lng, kwp, tilt?, azimuth_solar?, loss_pct? }
+ * Se PVGIS non risponde: medie NASA POWER (fonte 'nasa'), mai salvate al posto di PVGIS.
  * Output: { fonte: 'pvgis', produzione_annua_kwh, produzione_mensile[], elevation, raddatabase }
  *
  * Conversione azimut: PVGIS aspect 0=S, -90=E, +90=O (range -180..+180).
@@ -94,11 +96,16 @@ Deno.serve(async (req: Request) => {
 
     let result: ReturnType<typeof parsePvgis>;
     try {
-      const resp = await fetch(url, { signal: AbortSignal.timeout(20000) });
+      const resp = await fetch(url, { signal: AbortSignal.timeout(12000) });
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       result = parsePvgis(await resp.json());
     } catch (error) {
       console.error("[fv-pvgis-fetch] PVGIS", error);
+      try {
+        return jsonResponse(stimaDaClima(await climaNasa(supabaseAdmin, p.lat, p.lng), p.lat, p.kwp, tilt, azimuthSolar), 200, corsHeaders);
+      } catch (riserva) {
+        console.error("[fv-pvgis-fetch] NASA", riserva);
+      }
       return errorResponse("PVGIS non disponibile. Riprova o inserisci i dati manualmente.", 502, corsHeaders);
     }
 
@@ -118,6 +125,22 @@ Deno.serve(async (req: Request) => {
     return errorResponse("Errore interno", 500, corsHeaders);
   }
 });
+
+/** Le medie di una zona non cambiano: si chiedono una volta e valgono per ogni falda. */
+// deno-lint-ignore no-explicit-any
+async function climaNasa(admin: any, lat: number, lng: number): Promise<ClimaSole> {
+  const cacheKey = `nasa:climatologia:${cellaNasa(lat)},${cellaNasa(lng)}`;
+  const { data: cached } = await admin.from("fv_pvgis_cache").select("response").eq("cache_key", cacheKey)
+    .gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (cached?.response) return cached.response as ClimaSole;
+  const resp = await fetch(urlNasa(lat, lng), { signal: AbortSignal.timeout(10000) });
+  if (!resp.ok) throw new Error("HTTP " + resp.status);
+  const clima = leggiClimaNasa(await resp.json());
+  await admin.from("fv_pvgis_cache").upsert({
+    cache_key: cacheKey, response: clima, expires_at: new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString(),
+  }, { onConflict: "cache_key" });
+  return clima;
+}
 
 function buildMockPvgis(lat: number, _lng: number, kwp: number, tilt: number, _azimuth: number): Record<string, unknown> {
   // Ore di picco equivalenti LORDE (irraggiamento sul piano), coerenti con H(i)_y di PVGIS

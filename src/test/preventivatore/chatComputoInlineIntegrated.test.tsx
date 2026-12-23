@@ -95,6 +95,8 @@ describe('Chat principale → revisione nativa con workspace reale', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rivedi e salva' }));
     const review = screen.getByRole('region', { name: 'Riepilogo modifiche prima di applicare' });
     expect(within(review).getAllByRole('textbox', { name: /^Capitolo di/ })).toHaveLength(incomplete ? 2 : 3);
+    // Una correzione fatta nel riepilogo entra nella bozza vera e arriva nel salvataggio immediato.
+    if (!incomplete) fireEvent.change(within(review).getByRole('spinbutton', { name: 'Prezzo voce 1' }), { target: { value: '1000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salva preventivo' }));
     await waitFor(() => expect(apply).toHaveBeenCalledOnce());
     const rows = apply.mock.calls[0][0] as VoceEditor[];
@@ -102,7 +104,9 @@ describe('Chat principale → revisione nativa con workspace reale', () => {
       expect(rows.map(r => r.prezzo)).toEqual(['', '']); expect(rows.map(r => r.quantita)).toEqual(['120', '']);
     } else {
       expect(rows).toHaveLength(3);
-      expect(rows.reduce((sum, r) => sum + (calcolaVoce(r).importo ?? 0), 0)).toBe(2130);
+      expect(rows[0].prezzo).toBe('1000');
+      // 2130 € con la prima voce a 25 €/mq; a 1000 €/mq per 6 mq diventano 7980.
+      expect(rows.reduce((sum, r) => sum + (calcolaVoce(r).importo ?? 0), 0)).toBe(7980);
     }
     expect(close).not.toHaveBeenCalled();
   });

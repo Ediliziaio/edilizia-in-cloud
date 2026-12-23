@@ -1,14 +1,14 @@
 import { Button } from "@/components/ui/button";
 import type { WizardData } from "@/pages/azienda/fotovoltaico/FotovoltaicoWizard/types";
 import type { ArticoloFv } from "@/lib/fotovoltaico/componentiConfigurazione";
-import { stimaProduzioneFv } from "@/lib/fotovoltaico/anteprima";
+import { suggerimentoPannelliFv } from "@/lib/fotovoltaico/suggerimentoPannelli";
 import { leggiDisegnoCommerciale } from "../../../supabase/functions/_shared/fvDisegnoCommerciale";
+import { fontePvgis } from "../../../supabase/functions/_shared/fvMappa";
 import { leggiPiano } from "../../../supabase/functions/_shared/fvPianoTetto";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const numero = (n: number, decimali = 0) =>
   n.toLocaleString(intlCampo(), { maximumFractionDigits: decimali, useGrouping: "always" });
-const positivo = (n: number) => Number.isFinite(n) && n > 0;
 
 /** Prima indicazione energetica; la posa e gli scenari verificano il tetto e gli orari. */
 export function FvSuggerimentoPannelli({
@@ -23,19 +23,10 @@ export function FvSuggerimentoPannelli({
   onApplica: (p: Pick<WizardData, "numero_pannelli_scelti" | "potenza_kwp">) => void;
 }) {
   const t = useT();
-  const consumo = Number(data.consumo_annuo_kwh);
-  const aumento = data.analisi_consumi?.profilo.aumentoConsumiPct ?? 0;
-  const fabbisogno = consumo * (1 + aumento / 100);
-  const resa = data.tetto_mock ? 0 : stimaProduzioneFv({ ...data, potenza_kwp: 1 });
-  const watt = Number(pannelli.find((p) => p.id === data.pannello_id)?.potenza_w);
-  const pronto = positivo(consumo) && positivo(fabbisogno) && positivo(resa);
-  const potenza = pronto ? fabbisogno / resa : 0;
-  const quantita = pronto && positivo(watt)
-    ? Math.ceil(potenza * 1000 / watt)
-    : null;
+  const { aumento, consumiPronti, fabbisogno, resa, watt, pronto, potenza, quantita } = suggerimentoPannelliFv(data, pannelli);
   const disegno = leggiDisegnoCommerciale(data.layout_overlay) ?? leggiPiano(data.layout_overlay);
   const fonte = data.fonte_dati_tetto === "pvgis"
-    ? "PVGIS"
+    ? fontePvgis(data.qualita_dati_tetto)
     : data.fonte_dati_tetto === "solar_api"
     ? "Google Solar API"
     : "stima manuale";
@@ -49,7 +40,7 @@ export function FvSuggerimentoPannelli({
       {!pronto
         ? (
           <p role="status" className="mt-2 text-sm text-slate-700">
-            {!positivo(consumo) || !positivo(fabbisogno)
+            {!consumiPronti
               ? t("Conferma i consumi della bolletta nella fase Consumi: il suggerimento si calcola automaticamente.")
               : t("Calcola la stima solare in Impianto · Posa sul tetto per ottenere il suggerimento. Puoi usare PVGIS anche senza disegnare le falde.")}
           </p>

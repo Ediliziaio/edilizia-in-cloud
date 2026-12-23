@@ -26,6 +26,7 @@ import { AppuntiPreventivo } from "./AppuntiPreventivo";
 import { useAccessoAppunti } from "./useAccessoAppunti";
 import { useAuth } from "@/contexts/AuthContext";
 import { ContrattoFirmatoCard, FirmatoSuCartaDialog } from "./FirmatoSuCarta";
+import { numeroFv, SchedaFotovoltaico, useImpiantoFotovoltaico } from "./SchedaFotovoltaico";
 import { StampaPdf, type DocumentoFirmato } from "./StampaPdf";
 import { openAttachmentInTab } from "@/components/orders/filePreviewUtils";
 import { statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
@@ -155,6 +156,7 @@ const moduloCommessa: Partial<Record<PreventivoTipo, ModuloCommessa>> = {
   pavimenti: "pav",
   piscine: "pis",
 };
+const conUnita = (v: string | null, unita: string) => (v == null ? null : `${v} ${unita}`);
 type Targa = { label: string; className: string };
 const giorno = (d?: string | null) => (d ? new Date(d).toLocaleDateString("it-IT") : null);
 const momento = (d?: string | null) =>
@@ -355,6 +357,10 @@ export function AnteprimaHub({
   });
   const progetto = useDatiProgetto(r, company, r.tipo !== "classico", vedeCosti);
   const p = progetto.data;
+  const fotovoltaico = r.tipo === "fotovoltaico";
+  const impianto = useImpiantoFotovoltaico(company, r.id, r.data ?? null, fotovoltaico);
+  // Una bozza si apre direttamente nella modifica: il bottone lo dice.
+  const apriInModifica = modifica && r.stato_unif === "bozza" && r.href.endsWith("/modifica");
   const commessaQuote = useCommessaDelPreventivo(company, q?.id);
   const commessa = p?.ordineId ?? commessaQuote.data ?? null;
   const computo = useCollegamentiComputo(company, r.id, r.tipo === "computo");
@@ -560,6 +566,42 @@ export function AnteprimaHub({
       </Badge>
     );
 
+  const costoEMargine = (
+    <>
+      <Numero
+        label={t("Costo")}
+        valore={!perm.canViewCosts || caricaCosti ? "—" : costo == null ? "—" : eur(costo)}
+        nota={
+          !perm.canViewCosts
+            ? t("Non visibile per il tuo ruolo")
+            : caricaCosti
+              ? t("Caricamento…")
+              : costo == null
+                ? t("Costi delle voci non scritti")
+                : costo === 0
+                  ? t("Da verificare")
+                  : p?.vociSenzaCosto
+                    ? t("Parziale: {n} voci senza costo", { n: p.vociSenzaCosto })
+                    : undefined
+        }
+        tono={costo === 0 || !!p?.vociSenzaCosto ? "attenzione" : undefined}
+      />
+      <Numero
+        label={t("Margine")}
+        valore={!perm.canViewMargins || marginePct == null ? "—" : marginePct.toLocaleString("it-IT") + "%"}
+        nota={p?.imponibile != null && perm.canViewMargins && marginePct != null ? t("sull'imponibile") : undefined}
+      />
+    </>
+  );
+  const attesaFv = impianto.isLoading ? <Skeleton className="mt-1 h-5 w-16" /> : "—";
+  const numeriFv = (
+    <>
+      <Numero label={t("Potenza")} valore={conUnita(numeroFv(impianto.data?.potenza_kwp), "kWp") ?? attesaFv} />
+      <Numero label={t("Rientro")} valore={conUnita(numeroFv(impianto.data?.payback_anni, 1), t("anni")) ?? attesaFv} />
+      <Numero label={t("Risparmio anno 1")} valore={impianto.data?.risparmio_anno1 != null ? eur(impianto.data.risparmio_anno1) : attesaFv} />
+    </>
+  );
+
   const andamento = [
     [t("Creato"), momento(creato)],
     [t("Inviato"), momento(q?.sent_at ?? r.inviatoIl)],
@@ -579,8 +621,7 @@ export function AnteprimaHub({
         <DialogContent
           struttura="scorrevole"
           // Altezza fissa da tablet in su: mentre arrivano i dati i bottoni non si spostano.
-          // Il fotovoltaico ha meno sezioni (niente nota interna né documento): più basso, senza mezzo popup vuoto.
-          className={cn(r.tipo === "fotovoltaico" ? "sm:h-[min(35rem,92dvh)]" : "sm:h-[min(44rem,92dvh)]", "sm:w-[94vw] sm:max-w-6xl [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center max-sm:[&>button]:right-0")}
+          className={cn("sm:h-[min(44rem,92dvh)] sm:w-[94vw] sm:max-w-6xl [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center max-sm:[&>button]:right-0")}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             if (apertoDa?.isConnected) apertoDa.focus();
@@ -646,32 +687,16 @@ export function AnteprimaHub({
               <div className="min-w-0 space-y-6 max-sm:space-y-4">
                 {/* Sul telefono si vedono solo i numeri che ci sono: gli appunti restano più vicini. */}
                 <dl className={cn("gap-px overflow-hidden rounded-lg border bg-border max-sm:flex max-sm:flex-wrap sm:grid sm:grid-cols-4",
-                  !caricaCosti && (costo == null || !perm.canViewCosts) && (marginePct == null || !perm.canViewMargins) && !r.scadenza && "max-sm:hidden")}>
-                  <Numero
-                    label={t("Costo")}
-                    valore={!perm.canViewCosts || caricaCosti ? "—" : costo == null ? "—" : eur(costo)}
-                    nota={
-                      !perm.canViewCosts
-                        ? t("Non visibile per il tuo ruolo")
-                        : caricaCosti
-                          ? t("Caricamento…")
-                          : costo == null
-                            ? t("Costi delle voci non scritti")
-                            : costo === 0
-                              ? t("Da verificare")
-                              : p?.vociSenzaCosto
-                                ? t("Parziale: {n} voci senza costo", { n: p.vociSenzaCosto })
-                                : undefined
-                    }
-                    tono={costo === 0 || !!p?.vociSenzaCosto ? "attenzione" : undefined}
-                  />
-                  <Numero
-                    label={t("Margine")}
-                    valore={!perm.canViewMargins || marginePct == null ? "—" : marginePct.toLocaleString("it-IT") + "%"}
-                    nota={p?.imponibile != null && perm.canViewMargins && marginePct != null ? t("sull'imponibile") : undefined}
-                  />
-                  <Numero label={t("Versione")} valore={q?.revision_number ?? "—"} soloLargo />
-                  <Numero label={t("Scadenza")} valore={giorno(r.scadenza) ?? "—"} nota={notaScadenza} />
+                  // Cinque numeri sulla stessa riga: un po' più stretti, così non si tagliano.
+                  fotovoltaico && "sm:grid-cols-5 [&>div]:sm:px-3 [&_dd]:text-base [&_dd+dd]:text-xs",
+                  !fotovoltaico && !caricaCosti && (costo == null || !perm.canViewCosts) && (marginePct == null || !perm.canViewMargins) && !r.scadenza && "max-sm:hidden")}>
+                  {fotovoltaico ? numeriFv : costoEMargine}
+                  {fotovoltaico ? costoEMargine : (
+                    <>
+                      <Numero label={t("Versione")} valore={q?.revision_number ?? "—"} soloLargo />
+                      <Numero label={t("Scadenza")} valore={giorno(r.scadenza) ?? "—"} nota={notaScadenza} />
+                    </>
+                  )}
                 </dl>
 
                 <div className="grid gap-6 max-sm:gap-4 sm:grid-cols-2">
@@ -739,6 +764,8 @@ export function AnteprimaHub({
                     </div>
                   </Sezione>
                 </div>
+
+                {impianto.data && <SchedaFotovoltaico impianto={impianto.data} />}
 
                 {mostraAppunti && (
                   <AppuntiPreventivo
@@ -892,7 +919,7 @@ export function AnteprimaHub({
                     </p>
                   </Sezione>
                 )}
-                {(isError || progetto.isError) && <p role="alert" className="text-red-700">{t("Errore nel caricamento dei dati")}</p>}
+                {(isError || progetto.isError || impianto.isError) && <p role="alert" className="text-red-700">{t("Errore nel caricamento dei dati")}</p>}
               </aside>
             </div>
           </div>
@@ -921,7 +948,9 @@ export function AnteprimaHub({
                 </Button>
               )}
               <Button asChild>
-                <Link to={r.href} aria-label={t("Apri preventivo")}>{t(telefonino ? "Apri" : "Apri preventivo")}</Link>
+                <Link to={r.href} aria-label={t(apriInModifica ? "Modifica preventivo" : "Apri preventivo")}>
+                  {t(apriInModifica ? (telefonino ? "Modifica" : "Modifica preventivo") : telefonino ? "Apri" : "Apri preventivo")}
+                </Link>
               </Button>
             </div>
           </DialogFooter>

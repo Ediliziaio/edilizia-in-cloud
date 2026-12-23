@@ -73,7 +73,7 @@
 .chat-only-workspace .thinking-composer--inline .quote-composer-icon { width: 34px; height: 36px; border-radius: 50%; color: #94a3b8; }
 .chat-only-workspace .thinking-composer--inline .thinking-composer-send-tools > button[data-busy] { width: 36px; height: 36px; border-radius: 50%; background: #f97316; box-shadow: none; }
 .chat-only-workspace .thinking-composer--inline .thinking-composer-send-tools > button[data-busy]:disabled { background: #f1f5f9; color: #94a3b8; opacity: 1; }
-.quote-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 5px 0; }
+.quote-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 5px 0; }
 .quote-composer-footer .quote-composer-tool-trigger { display: inline-flex; align-items: center; gap: 5px; padding: 5px 2px; color: #64748b; font-size: 10px; border-radius: 5px; white-space: nowrap; }
 .quote-composer-footer .quote-composer-tool-trigger:hover:not(:disabled) { color: #1d4ed8; }
 .quote-composer-footer .quote-composer-tool-trigger:disabled { opacity: .4; }
@@ -120,9 +120,83 @@
 @media (prefers-reduced-motion: reduce) { .quote-turn-details > summary::before { transition: none; } }
 @media (max-width: 900px) { .quote-composer-footer .quote-composer-hint > span:first-child { display: none; } }
 @media (max-width: 480px) { .chat-only-workspace .quote-composer-dock .thinking-composer--inline { padding-left: 14px; gap: 4px; }.chat-only-workspace .thinking-composer--inline .quote-composer-icon { width: 30px; }.chat-only-workspace .thinking-composer--inline .thinking-composer-send-tools { gap: 0; } }
-.quote-chat-privacy { flex-shrink: 0; padding: 7px 18px 11px; font-size: 9px; color: #7688a2; }
-.quote-chat-privacy > summary { cursor: pointer; width: fit-content; }.quote-chat-privacy > summary span { color: #526e96; }
-.quote-chat-privacy > p { max-height: 90px; overflow: auto; line-height: 1.65; margin-top: 6px; }
+/* Una riga sola sotto il campo: strumenti, promemoria, note. Le note aperte vanno a capo, a tutta larghezza. */
+.quote-composer-footer { flex-wrap: wrap; }
+.quote-composer-footer .quote-composer-hint { flex: 1 1 0; justify-content: center; min-width: 0; }
+.quote-chat-privacy { flex-shrink: 0; font-size: 12px; color: #536784; }
+.quote-chat-privacy > summary { width: fit-content; min-height: 24px; padding: 3px 2px; cursor: pointer; list-style: none; text-decoration: underline; text-decoration-color: #c3d0e0; text-underline-offset: 3px; }
+.quote-chat-privacy > summary::-webkit-details-marker { display: none; }
+.quote-chat-privacy > summary:hover { color: #1d4ed8; }
+.quote-chat-privacy[open] { order: 1; flex-basis: 100%; }
+.quote-chat-privacy > p { max-height: 90px; overflow: auto; line-height: 1.6; margin: 4px 0 0; }
+/* Mentre si legge la nota i messaggi cedono spazio, se no sul telefono il testo finisce sotto il bordo. */
+.chat-only-workspace .quote-lab-chat:has(.quote-chat-privacy[open]) .quote-lab-messages { min-height: 0; }
+/* In una colonna stretta le tre scritte non ci stanno in fila: il promemoria resta solo per chi ascolta la pagina
+   (la barra in fondo dice già che il preventivo non è cambiato). Conta la larghezza della colonna, non dello schermo. */
+.quote-chat-compose-region { container: quote-piede / inline-size; }
+@container quote-piede (max-width: 430px) {
+  .quote-composer-footer:has(.quote-chat-privacy) .quote-composer-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 480px) {
+  .quote-composer-footer:has(.quote-chat-privacy) { padding-top: 0; }
+  .quote-composer-footer:has(.quote-chat-privacy) .quote-composer-tool-trigger { min-height: 44px; }
+  .quote-composer-footer .quote-chat-privacy > summary { display: flex; align-items: center; min-height: 44px; }
+}
+
+/* File inviati: un messaggio, i nomi in fila. */
+.quote-lab-message .quote-file-inviati { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0 1px; padding: 0; list-style: none; }
+.quote-file-inviati li { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 9px; border-radius: 99px; background: #fff; color: #1e385e; font-size: 12px; font-weight: 600; line-height: 1.5; }
+.quote-file-inviati svg { flex-shrink: 0; color: #2563eb; }
+.quote-file-inviati span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Il risultato delle tavole: numeri, barra e tre righe da toccare. */
+.quote-esito { --fatto: #2f9e6e; --tuo: #2563eb; --fare: #e58a2e; --vuoto: #a9b7c9; padding: 14px 14px 6px; border: 1px solid #dbe3ef; border-radius: 14px; background: #fff; color: #1e385e; font-size: 14px; line-height: 1.45; white-space: normal; }
+.quote-esito-titolo { display: block; font-size: 16px; font-weight: 700; color: #172b4d; }
+.quote-esito > p { margin: 2px 0 0; color: #536784; font-size: 13px; }
+.quote-esito i { background: var(--vuoto); }
+.quote-esito i[data-tipo=progetto] { background: var(--fatto); }
+.quote-esito i[data-tipo=tuoi] { background: var(--tuo); }
+.quote-esito i[data-tipo=confermare] { background: var(--fare); }
+.quote-esito i[data-tipo=senza-quantita] { background: transparent; box-shadow: inset 0 0 0 2px var(--vuoto); }
+.quote-esito-barra { display: flex; gap: 3px; height: 8px; margin: 12px 0 6px; }
+.quote-esito-barra i { flex: 1 1 0; min-width: 8px; border-radius: 99px; }
+.quote-esito > ul { margin: 0; padding: 0; list-style: none; }
+.quote-esito > ul > li + li { border-top: 1px solid #eef2f7; }
+.quote-esito > ul button { display: flex; align-items: center; gap: 10px; width: calc(100% + 16px); min-height: 44px; margin: 0 -8px; padding: 7px 8px; border-radius: 8px; color: inherit; text-align: left; }
+.quote-esito > ul button:hover { background: #f3f7fe; }
+.quote-esito > ul button:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.quote-esito > ul button > i { flex-shrink: 0; width: 10px; height: 10px; border-radius: 50%; }
+.quote-esito-nome { flex: 1; min-width: 0; }
+.quote-esito-nome b { display: block; font-weight: 600; }
+.quote-esito-nome small { display: block; color: #536784; font-size: 12px; }
+.quote-esito-azione { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; color: #1b56c4; font-size: 13px; font-weight: 600; }
+.quote-esito details { padding: 8px 0; border-top: 1px solid #eef2f7; font-size: 13px; }
+.quote-esito details > summary { cursor: pointer; color: #536784; }
+.quote-esito-parti { margin: 6px 0 0; padding-left: 18px; list-style: disc; overflow-wrap: anywhere; }
+
+/* Le tavole lette: aperte finché manca un passo, poi una riga. */
+.quote-tavole { padding: 12px 14px; border: 1px solid #dbe3ef; border-radius: 14px; background: #fff; color: #1e385e; font-size: 14px; line-height: 1.45; }
+.quote-tavole ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.quote-tavole li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 0; }
+.quote-tavole li + li { border-top: 1px solid #eef2f7; }
+.quote-tavole li > svg { flex-shrink: 0; color: #2563eb; }
+.quote-tavole li > span { flex: 1; min-width: 0; }
+.quote-tavole li b { display: -webkit-box; overflow: hidden; font-weight: 500; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.quote-tavole li small { color: #536784; font-size: 12px; }
+.quote-tavole-togli { display: grid; flex-shrink: 0; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #536784; }
+.quote-tavole-togli:hover:not(:disabled) { background: #f3f6fb; color: #172b4d; }
+.quote-tavole button:not(.quote-tavole-togli) { min-height: 40px; margin-top: 10px; padding: 0 16px; border: 1px solid #b9cbe2; border-radius: 10px; background: #fff; font-weight: 600; }
+.quote-tavole button[data-primario] { border-color: #2563eb; background: #2563eb; color: #fff; }
+.quote-tavole button[data-primario]:hover:not(:disabled) { background: #1d4fd0; }
+.quote-tavole button:disabled { opacity: .5; }
+.quote-tavole summary { cursor: pointer; color: #536784; font-size: 13px; }
+.quote-tavole:has(> details:not([open])) { padding-block: 8px; }
+@media (max-width: 620px) {
+  .quote-tavole-togli { width: 44px; height: 44px; }
+  .quote-tavole button:not(.quote-tavole-togli) { width: 100%; min-height: 44px; }
+  .quote-tavole summary, .quote-esito summary { min-height: 44px; padding-block: 12px; }
+  .quote-chat-privacy > summary { min-height: 32px; padding-block: 6px; }
+}
 .quote-composer-menu { min-width: 245px; max-width: min(340px, calc(100vw - 24px)); padding: 6px; border-color: #dbe3ef; border-radius: 12px; box-shadow: 0 12px 35px #1e3a5f18; }
 .quote-composer-menu [role=menuitem] { gap: 9px; font-size: 12px; padding: 9px 10px; border-radius: 7px; color: #294767; cursor: pointer; }.quote-composer-menu [role=menuitem] svg { flex-shrink: 0; color: #7389a7; }
 .quote-composer-dialog { max-width: 540px; max-height: 90dvh; overflow-y: auto; border-radius: 20px; border-color: #dbe3ef; color: #1c3559; }
@@ -255,10 +329,6 @@
 .chat-only-workspace .chat-operation-status.working i { animation: none; background: #ea580c; }
 .chat-only-workspace .quote-live-reply {
   width: 100%;
-  padding: 12px 14px;
-  border: 1px solid #f2decd;
-  border-radius: 14px;
-  background: #fffcf8;
 }
 .quote-live-reply-text { animation: quote-soft-arrive 180ms ease-out both; }
 .quote-live-reply-status {

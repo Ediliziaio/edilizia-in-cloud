@@ -45,10 +45,12 @@ interface Props {
   form: Partial<Record<CampoFiscaleCliente, string | null>>;
   onChange: (campo: CampoFiscaleCliente, valore: string | null) => void;
   className?: string;
+  /** Dove aziende ed enti si salvano solo con la ragione sociale (fotovoltaico). */
+  ragioneObbligatoria?: boolean;
 }
 
 /** I dati fiscali del tipo scelto in `SceltaTipoCliente`. */
-export function DatiFiscaliCliente({ form, onChange, className }: Props) {
+export function DatiFiscaliCliente({ form, onChange, className, ragioneObbligatoria = false }: Props) {
   const t = useT();
   const id = useId();
   const tipo = tipoCliente(form.cliente_tipo);
@@ -67,8 +69,8 @@ export function DatiFiscaliCliente({ form, onChange, className }: Props) {
     // Due colonne al massimo, la ragione sociale o l'ente su tutta la riga (07/11/2026): in una scheda stretta
     // tre o quattro colonne tagliavano etichette e suggerimenti («Codice fiscale (se diverso)» andava a capo).
     <div className={cn("grid items-start gap-3 max-sm:gap-2 sm:grid-cols-2", className)}>
-      {tipo === "azienda" && campo("cliente_ragione_sociale", "Ragione sociale", Building2, { placeholder: "Rossi Costruzioni S.r.l.", maxLength: 200, largo: true })}
-      {tipo === "pa" && campo("cliente_ragione_sociale", t("Ente"), Landmark, { placeholder: "Comune di …", maxLength: 200, largo: true })}
+      {tipo === "azienda" && campo("cliente_ragione_sociale", ragioneObbligatoria ? "Ragione sociale *" : "Ragione sociale", Building2, { placeholder: "Rossi Costruzioni S.r.l.", maxLength: 200, largo: true })}
+      {tipo === "pa" && campo("cliente_ragione_sociale", ragioneObbligatoria ? `${t("Ente")} *` : t("Ente"), Landmark, { placeholder: "Comune di …", maxLength: 200, largo: true })}
       {tipo === "azienda" && campo("cliente_partita_iva", "Partita IVA", FileBadge, { placeholder: t("11 cifre"), maxLength: 20, mono: true, numeri: true }, avvisi.partitaIva)}
       {campo("cliente_codice_fiscale", tipo === "azienda" ? "C.F. (se diverso)" : "Codice fiscale", FileBadge,
         { placeholder: tipo === "azienda" ? t("Vuoto = P.IVA") : tipo === "pa" ? t("11 cifre dell'ente") : t("16 caratteri"), maxLength: 20, mono: true, maiuscolo: true }, avvisi.codiceFiscale)}

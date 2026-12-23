@@ -5,6 +5,12 @@ import { patchChatLine, type ChatDocument } from './quoteChatDocument';
 export type QuoteMissingField = 'unit' | 'quantity' | 'specification' | 'price';
 export const quoteMissingFieldLabel: Record<QuoteMissingField, string> = { unit: 'unità', quantity: 'quantità', specification: 'specifica', price: 'prezzo' };
 export type QuoteMissingDatum = { key: string; lineId: string; row: number; revision: number; field: QuoteMissingField; title: string; question: string; deferred: boolean };
+/** «PAR 20 · controparete…»: la sigla del progetto basta a riconoscere la voce, il resto si legge sotto. */
+export function nomeBreveVoce(title: string): { sigla: string | null; resto: string } {
+  const taglio = title.indexOf(' · ');
+  return taglio > 0 && taglio <= 14 ? { sigla: title.slice(0, taglio), resto: title.slice(taglio + 3) } : { sigla: null, resto: title };
+}
+export const unitaVisibile = (unit: string) => ({ mq: 'm²', mc: 'm³' } as Record<string, string>)[unit] ?? unit;
 const unknown = (n: number | null | undefined) => n == null || !Number.isFinite(n);
 const deferred = (value: { stato: string; motivo?: string } | undefined) => !!value && (value.stato === 'attesa_misura' || value.stato === 'attesa_fornitore' || /(?:non (?:lo )?so|salta|pi[uù] avanti|dopo|rinvi|sopralluogo)/i.test(value.motivo ?? ''));
 const materialDeferred = (value: { stato: string; motivo?: string } | undefined, field: 'unit' | 'specification') => {

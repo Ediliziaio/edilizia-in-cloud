@@ -144,8 +144,8 @@ describe("Fase 6, controllo economico interno", () => {
     render(<FvControlloEconomico guard={guard} variant="warn" title="Economia da rivedere" />);
     expect(screen.getByText("Margine reale")).toBeTruthy();
     expect(screen.getByText("Margine lordo")).toBeTruthy();
-    expect(screen.getByText("CPL massimo")).toBeTruthy();
-    expect(testoPagina()).toMatch(/sotto target/);
+    expect(screen.getByText("Spesa massima per un contatto")).toBeTruthy();
+    expect(testoPagina()).toMatch(/sotto l'obiettivo/);
   });
 
   it("senza il permesso: niente, né margini né costo del lead né i motivi che li citano", () => {
@@ -168,7 +168,7 @@ describe("Fase 5, prodotti extra: il costo d'acquisto", () => {
   const apriConUnProdottoExtra = async () => {
     seminaBozza();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><FotovoltaicoWizard /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole("button", { name: "2. Prodotti" }, { timeout: 8000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "1. Prodotti" }, { timeout: 8000 }));
     fireEvent.click(await screen.findByRole("button", { name: /Prodotto libero/ }, { timeout: 8000 }));
     await screen.findByText("Vendita € (unit.)");
   };
