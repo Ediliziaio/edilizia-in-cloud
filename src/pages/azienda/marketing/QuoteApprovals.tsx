@@ -201,20 +201,13 @@ export default function QuoteApprovals() {
     decided.length > 0
       ? Math.round(((approvedCount + counterCount) / decided.length) * 100)
       : null;
-  const avgApprovedDiscount = useMemo(() => {
-    const approvedOnes = decided.filter(
-      (a) =>
-        (a.decision === "approved" || a.decision === "counter_proposed") &&
-        (a.decision==="approved" || a.sconto_autorizzato_pct != null)
-    );
-    if (approvedOnes.length === 0) return null;
-    return (
-      approvedOnes.reduce(
-        (s, a) => s + (a.sconto_autorizzato_pct ?? a.sconto_richiesto_pct),
-        0
-      ) / approvedOnes.length
-    );
-  }, [decided]);
+  const approvedOnes = decided.filter(
+    (a) => a.decision === "approved" || (a.decision === "counter_proposed" && a.sconto_autorizzato_pct != null)
+  );
+  const avgApprovedDiscount =
+    approvedOnes.length === 0
+      ? null
+      : approvedOnes.reduce((s, a) => s + (a.sconto_autorizzato_pct ?? a.sconto_richiesto_pct), 0) / approvedOnes.length;
   const pendingValue = pending.reduce((s, a) => s + a.importo_preventivo, 0);
 
   const telefono = useIsMobile(640);

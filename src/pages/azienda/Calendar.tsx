@@ -404,7 +404,7 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
 
   // Una scrittura sola dell'indirizzo: togliere la mappa e cambiare vista in due colpi farebbe perdere il primo.
   const ultimoPeriodo = useRef<CalendarViewType>(planningView ? vistaPredefinita(isMobile) : view);
-  if (!planningView) ultimoPeriodo.current = view;
+  useEffect(() => { if (!planningView) ultimoPeriodo.current = view; }, [planningView, view]);
   const cambiaScheda = (scheda: SchedaCalendario) => {
     if (scheda === "mappa") return impostaVistaMappa("giorno");
     const vista = normalizeCalendarView(scheda === "calendario" ? ultimoPeriodo.current : scheda, isMobile, canViewTeam);
