@@ -23,6 +23,7 @@
 
 import { useSearchParams } from "react-router-dom";
 import { Loader2, ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,8 @@ import { SubappaltatoriTab } from "@/components/settings/SubappaltatoriTab";
 import { AccessGovernancePanel } from "@/components/settings/AccessGovernancePanel";
 import { PermissionTemplatesManager } from "@/components/settings/PermissionTemplatesManager";
 import { AccountantAccessTab } from "@/components/settings/AccountantAccessTab";
+import { StudioCheTiSegue } from "@/components/settings/StudioCheTiSegue";
+import { RichiesteDegliStudi } from "@/components/settings/RichiesteDegliStudi";
 import { AccountantChangeRequestsQueue } from "@/components/settings/AccountantChangeRequestsQueue";
 import Employees from "@/pages/azienda/Employees";
 import SettingsTeams from "@/pages/azienda/settings/SettingsTeams";
@@ -79,6 +82,8 @@ export default function SettingsPeople() {
   const canManagePermissionTemplates = isAdmin;
   // Utenti, venditori, dipendenti, subappaltatori, deleghe: solo l'amministratore.
   const puoGestirePersone = isAdmin;
+  // Dopo una decisione su uno studio, l'elenco delle deleghe si rilegge da capo.
+  const [giroDeleghe, setGiroDeleghe] = useState(0);
   // Le squadre esterne le modifica anche chi ha «Configurazione Ordini — Modifica».
   const puoGestireSquadre = isAdmin || permissions.canEditSettingsOrders;
   // La scheda di una persona si apre da «Controllo accessi» a chi può vederla.
@@ -275,8 +280,10 @@ export default function SettingsPeople() {
       {canViewUsers && (
         <TabsContent value="commercialista" className="space-y-4">
           {!puoGestirePersone && <AvvisoSolaLettura />}
+          {puoGestirePersone && <RichiesteDegliStudi onCambio={() => setGiroDeleghe((g) => g + 1)} />}
+          {puoGestirePersone && <StudioCheTiSegue />}
           <AccountantChangeRequestsQueue />
-          <AccountantAccessTab soloLettura={!puoGestirePersone} />
+          <AccountantAccessTab key={giroDeleghe} soloLettura={!puoGestirePersone} />
         </TabsContent>
       )}
 

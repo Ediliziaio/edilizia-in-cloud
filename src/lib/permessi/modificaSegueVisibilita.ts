@@ -13,8 +13,9 @@ import type { Permissions } from "@/hooks/usePermissions";
  * divergere dalla regola scritta nel database.
  */
 
-/** Costi, budget per categoria, categorie costi: segue `can_view_costs`. */
-export function puoModificareCosti(p: Pick<Permissions, "isAdmin" | "canViewCosts" | "solaLettura">): boolean {
+/** Costi, budget per categoria, categorie costi: segue `can_view_costs`. Lo studio li scrive solo con la delega operativa. */
+export function puoModificareCosti(p: Pick<Permissions, "isAdmin" | "canViewCosts" | "solaLettura" | "studioDelegato" | "studioOperativo">): boolean {
+  if (p.studioDelegato && !p.studioOperativo) return false;
   return p.isAdmin || (p.canViewCosts && !p.solaLettura);
 }
 

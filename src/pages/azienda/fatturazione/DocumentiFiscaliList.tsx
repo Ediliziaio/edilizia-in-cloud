@@ -1347,7 +1347,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                       {/* Azioni: l'icona «Segna incassata» finché c'è da incassare, il resto nel menu. */}
                       <TableCell className={elencoEmesse ? "sticky right-0 z-[1] bg-card py-2" : undefined} onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1">
-                        {!isTrash && (doc.origine === "importata" ? importataPagabile(doc) : isDocumentoPagabile(doc)) && (
+                        {!isTrash && (doc.origine === "importata" ? !permissions.studioDelegato && importataPagabile(doc) : isDocumentoPagabile(doc)) && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -1372,17 +1372,17 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                                 <DropdownMenuItem onClick={() => apriDocumento(doc)}>
                                   <Eye className="h-4 w-4 mr-2" /> {tr("Visualizza")}
                                 </DropdownMenuItem>
-                                {importataPagabile(doc) && (
+                                {!permissions.studioDelegato && importataPagabile(doc) && (
                                   <DropdownMenuItem onClick={() => setIncassoImportata(doc)}>
                                     <CreditCard className="h-4 w-4 mr-2" /> {tr("Segna pagata")}
                                   </DropdownMenuItem>
                                 )}
-                                {siRiportaDaIncassare(doc) && (
+                                {!permissions.studioDelegato && siRiportaDaIncassare(doc) && (
                                   <DropdownMenuItem onClick={() => setDaRiaprire(doc)}>
                                     <RotateCcw className="h-4 w-4 mr-2" /> {tr("Riporta da incassare")}
                                   </DropdownMenuItem>
                                 )}
-                                {puoCreare && ncImportataDisponibile(doc) && (
+                                {puoCreare && !permissions.studioDelegato && ncImportataDisponibile(doc) && (
                                   <>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem onClick={() => handleAction("nc_importata", doc)}>

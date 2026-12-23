@@ -177,6 +177,12 @@ export interface Permissions {
    *  Serve anche dove non c'è una colonna di modifica: appuntamenti, attività,
    *  sopralluoghi (in DB policy RESTRICTIVE con utente_sola_lettura). */
   solaLettura: boolean;
+  /** Studio commercialista che guarda un'azienda cliente, con qualunque delega. Le fatture
+   *  importate le legge soltanto; costi, scadenze e prima nota li scrive solo con la delega operativa. */
+  studioDelegato?: boolean;
+  /** Studio commercialista con delega operativa su questa azienda: registra contabilità e IVA
+   *  (il server lo ricontrolla con contabilita_puo_scrivere). Non è un amministratore. */
+  studioOperativo?: boolean;
 }
 
 // Esportato per il test contratto permissionsRegistryParity: ogni permesso
@@ -415,6 +421,7 @@ const NO_PERMISSIONS: Permissions = {
 // Edit per default = false (sola lettura). Per access_mode='operational'
 // in futuro si potranno abilitare i canEdit*.
 const COMMERCIALISTA_PERMISSIONS: Permissions = {
+  studioDelegato: true,
   canViewDashboard: true,
   canViewCruscotto: true,
   canViewControlloGestione: true,
@@ -913,6 +920,7 @@ function usePermessiGrezzi(): Permissions {
     if (mode === "operational") {
       return {
         ...COMMERCIALISTA_PERMISSIONS,
+        studioOperativo: true,
         canEditOrders: true,
         canEditWarehouse: true,
         canEditCustomers: true,

@@ -11,11 +11,11 @@ import {
   Clock,
   ExternalLink,
   Loader2,
-  Mail,
   X,
   XCircle,
 } from "lucide-react";
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
+import { ReferenteNuoviClienti, type ClienteAccettato } from "@/components/accountant/area/ReferenteNuoviClienti";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -55,10 +55,14 @@ export default function AccountantInbox() {
   const rejectingId = rejectInvite.isPending ? rejectInvite.variables : undefined;
 
   const pendingInvites = companies.filter((c) => c.status === "invited");
+  // Accettati in questa visita: si sceglie subito chi li segue.
+  const [accettati, setAccettati] = useState<ClienteAccettato[]>([]);
 
   async function handleAccept(accessId: string, companyName?: string) {
     try {
       await acceptInvite.mutateAsync(accessId);
+      const accettato = companies.find((c) => c.id === accessId);
+      if (accettato) setAccettati((a) => [...a.filter((x) => x.company_id !== accettato.company_id), { company_id: accettato.company_id, nome: accettato.company?.name ?? "Azienda" }]);
       toast({
         title: "Invito accettato",
         description: companyName
@@ -91,6 +95,7 @@ export default function AccountantInbox() {
   return (
     <div className="space-y-5">
       <StudioPageHeader title="Inbox" icon={Bell} description="Inviti dalle aziende e notifiche dello studio." />
+      <ReferenteNuoviClienti clienti={accettati} onFatto={(id) => setAccettati((a) => a.filter((x) => x.company_id !== id))} />
 
       {/* Inviti pending */}
       <Card>
@@ -118,9 +123,7 @@ export default function AccountantInbox() {
             <Button variant="outline" size="sm" onClick={() => void refetchCompanies()}>Riprova</Button>
           </div>}
           {!companiesError && !companiesLoading && pendingInvites.length === 0 && (
-            <div className="p-6 text-center text-sm text-muted-foreground">
-              Nessun invito in attesa.
-            </div>
+            <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-5">Nessun invito in attesa.</p>
           )}
           {pendingInvites.length > 0 && (
             <div className="divide-y">
@@ -216,10 +219,7 @@ export default function AccountantInbox() {
             </div>
           )}
           {!notificationsError && !notificationsLoading && visibleNotifications.length === 0 && (
-            <div className="flex flex-col items-center gap-2 p-8 text-center">
-              <Mail className="h-10 w-10 text-muted-foreground/40" />
-              <p className="text-sm font-medium">{unreadOnly ? "Nessuna notifica da leggere" : "Nessuna notifica"}</p>
-            </div>
+            <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-5">{unreadOnly ? "Nessuna notifica da leggere." : "Nessuna notifica."}</p>
           )}
           {visibleNotifications.length > 0 && (
             <div className="divide-y border-t">

@@ -49,6 +49,7 @@ function resourceLabel(t: string) {
     foto_cantiere: "Foto cantiere",
     bank_transaction: "Movimento bancario",
     commessa_descrizione: "Descrizione commessa",
+    fattura_riparto: "Riparto fattura",
     proposta: "Richiesta libera",
   };
   return map[t] ?? t;
@@ -179,7 +180,9 @@ export function AccountantChangeRequestsQueue() {
             </DialogTitle>
             <DialogDescription>
               {dialogState?.decision === "approved"
-                ? dialogState.req.resource_type === "commessa_descrizione"
+                ? dialogState.req.resource_type === "fattura_riparto"
+                  ? t("Con la conferma il costo della fattura viene ripartito sulle commesse come proposto. La fattura e il debito verso il fornitore non cambiano.")
+                  : dialogState.req.resource_type === "commessa_descrizione"
                   ? t("Con la conferma viene salvata la descrizione proposta sulla commessa.")
                   : t("La decisione sarà visibile al commercialista. Registra poi la modifica nei dati dell’azienda.")
                 : t("Scrivi al commercialista perché la rifiuti: lo vedrà accanto alla richiesta.")}

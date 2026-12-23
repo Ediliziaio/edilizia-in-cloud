@@ -1065,7 +1065,9 @@ export default function CompanyCostsManager({
           </div>
           {soloLettura && (
             <AvvisoSolaLettura>
-              {t("Sola lettura: qui serve il permesso «Costi», e chi ce l'ha in «Sola lettura» non può scrivere.")}
+              {permissions.studioDelegato
+                ? t("Lo studio consulta i costi registrati. Costi presi dalle commesse e nomi dei fornitori li vede solo l'azienda.")
+                : t("Sola lettura: qui serve il permesso «Costi», e chi ce l'ha in «Sola lettura» non può scrivere.")}
             </AvvisoSolaLettura>
           )}
 

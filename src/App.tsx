@@ -253,8 +253,29 @@ const DisegnoPersianeAnteprima = lazy(() => import("@/pages/dev/DisegnoPersianeA
 const DisegnoFamigliaAnteprima = lazy(() => import("@/pages/dev/DisegnoFamigliaAnteprima"));
 const AccountantLayout = lazy(() => import("@/pages/accountant/AccountantLayout"));
 const AccountantDashboard = lazy(() => import("@/pages/accountant/AccountantDashboard"));
+const AccountantClients = lazy(() => import("@/pages/accountant/AccountantClients"));
 const AccountantCompaniesList = lazy(() => import("@/pages/accountant/AccountantCompaniesList"));
 const AccountantCompanyDetail = lazy(() => import("@/pages/accountant/AccountantCompanyDetail"));
+const AccountantOverview = lazy(() => import("@/pages/accountant/AccountantOverview"));
+const AccountantClient = lazy(() => import("@/pages/accountant/AccountantClient"));
+const AccountantDeadlines = lazy(() => import("@/pages/accountant/AccountantDeadlines"));
+const AccountantClosings = lazy(() => import("@/pages/accountant/AccountantClosings"));
+const AccountantReport = lazy(() => import("@/pages/accountant/AccountantReport"));
+const AccountantExports = lazy(() => import("@/pages/accountant/AccountantExports"));
+const AgenziaLayout = lazy(() => import("@/pages/agenzia/AgenziaLayout"));
+const AgenziaClienti = lazy(() => import("@/pages/agenzia/AgenziaClienti"));
+const AgenziaCliente = lazy(() => import("@/pages/agenzia/AgenziaCliente"));
+const AgenziaLead = lazy(() => import("@/pages/agenzia/AgenziaLead"));
+const AgenziaCampagne = lazy(() => import("@/pages/agenzia/AgenziaCampagne"));
+const AgenziaCommerciale = lazy(() => import("@/pages/agenzia/AgenziaCommerciale"));
+const AgenziaCollegamenti = lazy(() => import("@/pages/agenzia/AgenziaCollegamenti"));
+const AgenziaObiettivi = lazy(() => import("@/pages/agenzia/AgenziaObiettivi"));
+const AgenziaReport = lazy(() => import("@/pages/agenzia/AgenziaReport"));
+const AgenziaReportSalvato = lazy(() => import("@/pages/agenzia/AgenziaReportSalvato"));
+const AgenziaAttivita = lazy(() => import("@/pages/agenzia/AgenziaAttivita"));
+const AgenziaPercorso = lazy(() => import("@/pages/agenzia/AgenziaPercorso"));
+const AgenziaRegole = lazy(() => import("@/pages/agenzia/AgenziaRegole"));
+const AgenziaTeam = lazy(() => import("@/pages/agenzia/AgenziaTeam"));
 const AccountantInbox = lazy(() => import("@/pages/accountant/AccountantInbox"));
 const AccountantTeam = lazy(() => import("@/pages/accountant/AccountantTeam"));
 const AccountantTeamJoin = lazy(() => import("@/pages/accountant/AccountantTeamJoin"));
@@ -878,10 +899,34 @@ const Gestionale = () => (
                 <Route index element={<AccountantDashboard />} />
                 <Route path="aziende" element={<AccountantCompaniesList />} />
                 <Route path="aziende/:companyId" element={<AccountantCompanyDetail />} />
+                <Route path="quadro" element={<AccountantOverview />} />
+                <Route path="clienti" element={<AccountantClients />} />
+                <Route path="clienti/:companyId" element={<AccountantClient />} />
+                <Route path="scadenzario" element={<AccountantDeadlines />} />
+                <Route path="chiusure" element={<AccountantClosings />} />
+                <Route path="report" element={<AccountantReport />} />
+                <Route path="esportazioni" element={<AccountantExports />} />
                 <Route path="inbox" element={<AccountantInbox />} />
                 <Route path="richieste" element={<AccountantRequests />} />
                 <Route path="team" element={<AccountantTeam />} />
                 <Route path="profilo" element={<AccountantSettings />} />
+              </Route>
+              {/* Area agenzia: chi segue il marketing di più aziende. Cosa si vede lo decide il
+                  server dagli accessi multi-azienda, quindi basta essere entrati. */}
+              <Route path="/agenzia" element={<ProtectedRoute><AgenziaLayout /></ProtectedRoute>}>
+                <Route index element={<AgenziaClienti />} />
+                <Route path="clienti/:companyId" element={<AgenziaCliente />} />
+                <Route path="lead" element={<AgenziaLead />} />
+                <Route path="campagne" element={<AgenziaCampagne />} />
+                <Route path="commerciale" element={<AgenziaCommerciale />} />
+                <Route path="percorso" element={<AgenziaPercorso />} />
+                <Route path="regole" element={<AgenziaRegole />} />
+                <Route path="team" element={<AgenziaTeam />} />
+                <Route path="collegamenti" element={<AgenziaCollegamenti />} />
+                <Route path="obiettivi" element={<AgenziaObiettivi />} />
+                <Route path="report" element={<AgenziaReport />} />
+                <Route path="report/:reportId" element={<AgenziaReportSalvato />} />
+                <Route path="attivita" element={<AgenziaAttivita />} />
               </Route>
               {/* Legacy redirect: vecchie URL /commercialista/azienda/:id */}
               <Route

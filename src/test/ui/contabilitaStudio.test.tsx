@@ -92,6 +92,8 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
+const permessi = vi.hoisted(() => ({ isAdmin: true, solaLettura: false }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-finta" } }) }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: { ragione_sociale: "Prova srl" } }) }));
 vi.mock("@/lib/csv", () => ({ scaricaCsv: state.csv }));
@@ -339,4 +341,20 @@ it("se il permesso non risponde i pulsanti restano: decide il server", async () 
   apri("scritture");
   expect(await screen.findByRole("button", { name: "Aggiorna adesso" })).toBeInTheDocument();
   expect(screen.queryByText(/Hai la sola consultazione/)).toBeNull();
+});
+
+it("delega in sola lettura: le scritture si leggono e si esportano, senza comandi che il server rifiuterebbe", async () => {
+  state.puoScrivere = false;
+  {
+    apri("scritture");
+    expect(await screen.findByText("Fattura emessa F1")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Stampa libro giornale/ })).toBeTruthy();
+    for (const nome of ["Nuova scrittura", "Aggiorna adesso"]) expect(screen.queryByRole("button", { name: nome })).toBeNull();
+    cleanup();
+    // Lo studio con delega operativa lavora come l'amministrazione.
+    state.puoScrivere = true;
+    apri("scritture");
+    expect(await screen.findByRole("button", { name: "Nuova scrittura" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Aggiorna adesso" })).toBeTruthy();
+  }
 });

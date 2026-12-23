@@ -1,3 +1,4 @@
+import { rientroAlloStudio } from "@/lib/commercialistaImpersonation";
 import { toast as supportToast } from "sonner";
 import {RelatedTasks} from "@/components/attivita/TaskDocuments";
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
@@ -83,6 +84,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QuickLoginReturnBanner } from "@/components/admin/QuickLoginReturnBanner";
 import { ViewAsBanner } from "@/components/admin/ViewAsBanner";
+import { FasciaAgenzia } from "@/components/agenzia/FasciaAgenzia";
 import { ViewAsDropdown } from "@/components/admin/ViewAsDropdown";
 import { SuperAdminCompanySwitcher } from "@/components/admin/SuperAdminCompanySwitcher";
 import { AnnouncementBanner } from "@/components/company/AnnouncementBanner";
@@ -101,6 +103,8 @@ import { useGarePilot } from "@/modules/gare-appalti/useGarePilot";
 import { currentGareSection, sectionHref } from "@/modules/gare-appalti/navigation";
 import { macroAreas, type NavItem, type MacroArea } from "@/lib/sidebarConfig";
 import { voceSidebarAttiva } from "@/lib/sidebarAttiva";
+import { areeCommercialista, voceCommercialistaAccesa } from "@/lib/commercialista/menuAzienda";
+import { useContabilitaGeneraleAttiva } from "@/components/contabilita/ContabilitaInCasa";
 import { getSmartCruscottoPath } from "@/lib/dashboardRouting";
 import { canAccessMediaLibrary } from "@/lib/mediaLibrary";
 import { useBillingMode } from "@/contexts/BillingModeContext";
@@ -310,22 +314,20 @@ const CommercialistaModeBanner = memo(function CommercialistaModeBanner({
   const resolvedCompanyName = companyName ?? t("azienda selezionata");
 
   return (
-    <div className="border-b-2 border-blue-300 bg-gradient-to-r from-blue-100 to-blue-50 px-3 py-3 text-blue-950">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
-            <Shield className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-700">
+    <div className="border-b border-blue-200 bg-blue-50 px-3 py-1.5 text-blue-950 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Shield aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" />
+          <div className="min-w-0 sm:flex sm:items-baseline sm:gap-2">
+            <p className="shrink-0 text-xs text-blue-800 max-sm:sr-only dark:text-blue-200">
               {t("Modalità Commercialista — stai operando per")}
             </p>
-            <p dir="auto" className="truncate text-sm font-bold text-blue-950">
+            <p dir="auto" className="truncate text-sm font-semibold">
               {resolvedCompanyName}
             </p>
           </div>
         </div>
-        <Button asChild size="sm" variant="outline" className="h-9 shrink-0 border-blue-300 bg-white font-medium hover:bg-blue-50">
+        <Button asChild size="sm" variant="outline" className="h-8 shrink-0 bg-background">
           <Link to={returnTo}>← {t("Torna allo studio")}</Link>
         </Button>
       </div>
@@ -354,22 +356,10 @@ const SCOPRI_LOCKED_ROUTES = [
   "/azienda/automazioni",
 ];
 
-// Aree permesse in vista commercialista: tutto tranne Marketing, Automazioni
-// e Contenuti (richiesta utente — il commercialista vede ciò che serve allo
-// studio per consulenza/controllo, non gli strumenti di vendita).
-const COMMERCIALISTA_ALLOWED_AREA_IDS = new Set([
-  "area_cruscotto",
-  "area_controllo_gestione",
-  "area_cantieri",
-  "area_finanza",
-  "area_persone",
-]);
-
 /* Dal 30/11/2026 il giornale dei lavori non ha più una voce sua: sta dentro
    Commesse → Rapportini, terza pillola accanto a Rendiconti. Anche il commercialista ci
    arriva da lì (`/azienda/ordini` è fra i suoi percorsi). L'indirizzo
    `/azienda/giornale-lavori` resta valido per i collegamenti a una singola giornata. */
-const COMMERCIALISTA_EXTRA_CANTIERI_ITEMS: NavItem[] = [];
 
 function appendSearchToAziendaUrl(url: string, search: string) {
   if (!search || !url.startsWith("/azienda")) return url;
@@ -382,7 +372,7 @@ function appendSearchToAziendaUrl(url: string, search: string) {
 // in quella corrente: una voce può stare in un'area e avere l'indirizzo annidato sotto quello di un'altra.
 const ALL_NAV_URLS: string[] = macroAreas.flatMap(a => a.items.map(i => i.url));
 
-function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange, isScopriPlan = false, isFeaturePreview, isModuleDemo, toHref = (url) => url }: {
+function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange, isScopriPlan = false, isFeaturePreview, isModuleDemo, toHref = (url) => url, urlAccesa }: {
   area: MacroArea;
   visibleItems: NavItem[];
   pathname: string;
@@ -394,6 +384,8 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
   /** v8.6.83 — usato per mostrare badge "Demo" sulle voci moduleKey non incluse. */
   isModuleDemo?: (moduleKey: string) => boolean;
   toHref?: (url: string) => string;
+  /** La voce accesa, quando la decide chi monta il menu (vista commercialista); null = nessuna. */
+  urlAccesa?: string | null;
 }) {
   // Helper: è una voce in modalità DEMO (l'utente la vede ma non può agire)?
   const isDemoItem = (item: NavItem): boolean => {
@@ -424,6 +416,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
   const searchCorrente = useLocation().search;
 
   const isActive = (url: string) => {
+    if (urlAccesa !== undefined) return url === urlAccesa;
     if ((pathname === "/azienda/gare" || pathname.startsWith("/azienda/gare/")) && (url === "/azienda/gare" || url.startsWith("/azienda/gare/"))) return url === sectionHref(currentGareSection(pathname));
     return voceSidebarAttiva(url, pathname, searchCorrente, ALL_NAV_URLS);
   };
@@ -963,7 +956,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     commercialistaParams.get("commercialistaCompanyName") ??
     effectiveCompany?.name ??
     "azienda selezionata";
-  const commercialistaReturnTo = commercialistaParams.get("returnTo") || "/commercialista";
+  const commercialistaReturnTo = rientroAlloStudio(commercialistaParams.get("returnTo"));
   const commercialistaSearch = useMemo(() => {
     if (!isCommercialistaMode) return "";
     const params = new URLSearchParams({
@@ -990,21 +983,19 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   const isDriveRoute = location.pathname.startsWith("/azienda/contenuti-multimediali");
   const { setOpenMobile } = useSidebar();
 
-  // Close mobile sidebar on every navigation
+  // Close mobile sidebar on every navigation.
+  // Il menu del commercialista porta anche a schede della stessa pagina: lì cambia solo la query.
+  const dovePannello = isCommercialistaMode ? location.pathname + location.search : location.pathname;
   useEffect(() => {
     setOpenMobile(false);
-  }, [location.pathname, setOpenMobile]);
+  }, [dovePannello, setOpenMobile]);
 
   // Exclusive accordion: only one macro-area open at a time
   const findActiveAreaId = useCallback((path: string): string | null => {
-    if (isCommercialistaMode && path.startsWith("/azienda/giornale-lavori")) {
-      return "area_cantieri";
-    }
     let bestAreaId: string | null = null;
     let bestUrlLength = 0;
     for (const area of macroAreas) {
       if (area.id === "area_cruscotto") continue;
-      if (isCommercialistaMode && !COMMERCIALISTA_ALLOWED_AREA_IDS.has(area.id)) continue;
       for (const item of area.items) {
         if (path === item.url || path.startsWith(item.url + "/")) {
           if (item.url.length > bestUrlLength) {
@@ -1015,10 +1006,18 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       }
     }
     return bestAreaId;
-  }, [isCommercialistaMode]);
+  }, []);
+
+  // Dentro l'azienda di un cliente il commercialista ha il suo menu, con una voce accesa per volta.
+  const { attiva: contabilitaInCasa } = useContabilitaGeneraleAttiva(isCommercialistaMode);
+  const areeStudio = useMemo(() => (isCommercialistaMode ? areeCommercialista(contabilitaInCasa === true) : null), [isCommercialistaMode, contabilitaInCasa]);
+  const accesaStudio = areeStudio ? voceCommercialistaAccesa(areeStudio, location.pathname, location.search) : null;
 
   const [openAreaId, setOpenAreaId] = useSidebarOpenArea(
-    location.pathname, findActiveAreaId(location.pathname),
+    location.pathname,
+    areeStudio
+      ? (accesaStudio?.area ?? (location.pathname.startsWith("/azienda/giornale-lavori") ? "area_cantieri" : null))
+      : findActiveAreaId(location.pathname),
   );
 
   // L'aspetto comune dell'area azienda (styles/area-azienda.css). Sul body: vale anche per finestre e menu.
@@ -1089,7 +1088,12 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     const applyCommercialistaScope = (visibleItems: NavItem[]) => {
       const scoped = visibleItems.filter(item => isCompanyPathAvailable(effectiveCompany?.management_mode, item.url));
       if (!isCommercialistaMode) return scoped;
-      return scoped.filter((item) => COMMERCIALISTA_ALLOWED_URLS.has(item.url));
+      return scoped.filter((item) => {
+        // Le schede del menu studio («?tab=sdi») e le sottopagine dei percorsi permessi; «Programmazione» no.
+        const path = item.url.split("?")[0];
+        if (path === "/azienda/ordini" && path !== item.url) return false;
+        return COMMERCIALISTA_ALLOWED_URLS.has(path) || path === "/azienda/documenti/fatture-ricevute";
+      });
     };
 
     if (permissions.isLoading || gatingLoading) {
@@ -1184,8 +1188,9 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   const isCollapsed = sidebarState === "collapsed" && !sidebarAPannello;
   const showMenuSkeleton = gatingLoading && !menuLoadingFallback;
 
-  // Su mobile la navigazione è gestita dalla bottom nav + App Grid — niente sidebar
-  if (isMobile) return null;
+  // Su mobile la navigazione è gestita dalla bottom nav + App Grid — niente sidebar.
+  // Il commercialista non ha l'App Grid: il suo menu si apre come pannello da «Menu» nella barra in basso.
+  if (isMobile && !isCommercialistaMode) return null;
 
   return (
     <Sidebar className="border-r" collapsible="icon">
@@ -1217,18 +1222,18 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
         ) : (
           <>
             {isCommercialistaMode && (
-              <div className="mx-3 mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-950">
-                <Badge variant="outline" className="mb-2 border-blue-200 bg-white text-blue-700">
-                  {t("Vista commercialista")}
-                </Badge>
-                <p dir="auto" className="text-sm font-semibold leading-tight">{commercialistaCompanyName}</p>
-                <p className="mt-1 text-xs text-blue-800">
-                  {t("Menu limitato a cantieri, magazzino, controllo gestione e finanza.")}
-                </p>
-                <Button asChild size="sm" variant="outline" className="mt-3 h-8 w-full bg-white">
-                  <Link to={commercialistaReturnTo}>{t("Torna allo studio")}</Link>
-                </Button>
-              </div>
+              <SidebarGroup className="pb-1 pt-2">
+                <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild tooltip={t("Torna allo studio")} className={VOCE_MENU_COMPATTA}>
+                      <Link to={commercialistaReturnTo} className="flex items-center gap-2.5 rounded-md px-3 py-1.5 font-medium text-sidebar-foreground/80">
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>{t("Torna allo studio")}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroup>
             )}
             {/* Cruscotto — standalone items */}
             {!isCommercialistaMode && <CruscottoNavItems filterNavItems={filterNavItems} badgePronti={badgePronti} />}
@@ -1247,15 +1252,10 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                 ))}
               </div>
             ) : (
-              macroAreas
+              (areeStudio ?? macroAreas)
                 .filter(a => a.id !== "area_cruscotto" && a.id !== "area_contenuti")
-                .filter(a => !isCommercialistaMode || COMMERCIALISTA_ALLOWED_AREA_IDS.has(a.id))
                 .map(area => {
-                  const sourceItems =
-                    isCommercialistaMode && area.id === "area_cantieri" && COMMERCIALISTA_EXTRA_CANTIERI_ITEMS.length
-                      ? [...area.items, ...COMMERCIALISTA_EXTRA_CANTIERI_ITEMS]
-                      : area.items;
-                  const visibleItems = filterNavItems(sourceItems);
+                  const visibleItems = filterNavItems(area.items);
                   if (visibleItems.length === 0) return null;
                   return (
                     <MacroAreaCollapsible
@@ -1268,6 +1268,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                       isFeaturePreview={isSuperAdminViewer ? undefined : isFeaturePreview}
                       isModuleDemo={isModuleDemo}
                       toHref={withCommercialistaSearch}
+                      urlAccesa={areeStudio ? accesaStudio?.url ?? null : undefined}
                       onOpenChange={(isOpen) => {
                         const newId = isOpen ? area.id : null;
                         setOpenAreaId(newId);
@@ -1443,7 +1444,7 @@ function useCompanyLayoutTenantSetup(){
     commercialistaParams.get("commercialistaCompanyName") ??
     effectiveCompany?.name ??
     null;
-  const commercialistaReturnTo = commercialistaParams.get("returnTo") || "/commercialista";
+  const commercialistaReturnTo = rientroAlloStudio(commercialistaParams.get("returnTo"));
 
   const verificareDelega = isCommercialistaMode && (role === "accountant" || userRoles?.includes("accountant"));
 
@@ -1642,9 +1643,16 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     },
   });
   useEffect(() => () => { supportToast.dismiss(supportScope); }, [supportScope, showSupport]);
-  const { area, areaIcon: AreaIcon, page, pageUrl } = useBreadcrumb();
+  const percorso = useBreadcrumb();
   const location = useLocation();
   const {isCommercialistaMode,commercialistaCompanyId,commercialistaCompanyName,commercialistaReturnTo,verificareDelega}=tenant;
+  // Il percorso in testata segue il menu che si ha davanti: quello dello studio, per il commercialista.
+  const { attiva: contabilitaInCasa } = useContabilitaGeneraleAttiva(isCommercialistaMode);
+  const areeStudio = isCommercialistaMode ? areeCommercialista(contabilitaInCasa === true) : [];
+  const accesaStudio = voceCommercialistaAccesa(areeStudio, location.pathname, location.search);
+  const areaStudio = areeStudio.find((a) => a.id === accesaStudio?.area);
+  const area = areaStudio?.title ?? percorso.area, AreaIcon = areaStudio?.icon ?? percorso.areaIcon;
+  const page = areaStudio?.items.find((v) => v.url === accesaStudio?.url)?.title ?? percorso.page, pageUrl = percorso.pageUrl;
 
   // True only when the current path goes deeper than the matched nav item (sub-page)
   const isSubPage = !!pageUrl && location.pathname !== pageUrl;
@@ -1756,6 +1764,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
           <AvvisoAziendaServer commercialista={isCommercialistaMode} />
           <ImpersonationBanner />
           <ViewAsBanner />
+          <FasciaAgenzia />
           {isCommercialistaMode && (
             <CommercialistaModeBanner
               companyName={commercialistaCompanyName}

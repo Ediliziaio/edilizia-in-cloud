@@ -10,7 +10,7 @@ const s = vi.hoisted(() => ({
 }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
 vi.mock("@/hooks/usePermissions", () => ({
-  usePermissions: () => ({ canViewPrimaNota: true, solaLettura: false }),
+  usePermissions: () => ({ isAdmin: true, solaLettura: false }),
 }));
 vi.mock("@/hooks/useImpostazioniIVA", () => ({
   useImpostazioniIVA: () => ({ impostazioni: s.imp, isLoading: false }),
