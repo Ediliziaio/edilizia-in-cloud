@@ -72294,6 +72294,8 @@ const dizionario: Dizionario = {
   "Email con cui mandi i documenti": "Email used to send your documents",
   "Gentile {cliente},": "Dear {cliente},",
   "Già lette": "Already read",
+  "Non aperte da me": "Not opened by me",
+  "Letta da": "Read by",
   "Il documento viene allegato in PDF; nel testo dell'email restano il riepilogo, la scadenza e l'IBAN.": "The document is attached as a PDF; the email text keeps the summary, the due date and the IBAN.",
   "Il messaggio comincia sotto il saluto «Gentile <cliente>,». Lasciando vuoto si usa il testo di serie.": "The message starts below the greeting «Dear <customer>,». Leave it empty to use the standard text.",
   "Oggetto e messaggio che si scrivono da soli quando mandi una fattura al cliente. Il documento parte sempre in allegato, in PDF; chi spedisce può modificare il testo prima di inviare.": "Subject and message filled in automatically when you send an invoice to a customer. The document is always attached as a PDF; whoever sends it can edit the text first.",

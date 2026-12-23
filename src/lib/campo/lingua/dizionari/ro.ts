@@ -72402,6 +72402,8 @@ const dizionario: Dizionario = {
   "Scatta foto del sopralluogo": "Fă o fotografie la vizita pe teren",
   "Scegli foto del sopralluogo": "Alege fotografii de la vizita pe teren",
   "Già lette": "Deja citite",
+  "Non aperte da me": "Nedeschise de mine",
+  "Letta da": "Citită de",
   "Contabilizzate (registrate a costo)": "Contabilizate (înregistrate ca și cost)",
   "Stato contabile: contabilizzata vuol dire registrata a costo": "Stare contabilă: contabilizată înseamnă înregistrată ca și cost",
   "Se qualcuno ha aperto la fattura": "Dacă cineva a deschis factura",

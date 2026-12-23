@@ -72294,6 +72294,8 @@ const dizionario: Dizionario = {
   "Email con cui mandi i documenti": "E-mail avec lequel vous envoyez les documents",
   "Gentile {cliente},": "Cher/Chère {cliente},",
   "Già lette": "Déjà lues",
+  "Non aperte da me": "Non ouvertes par moi",
+  "Letta da": "Lue par",
   "Il documento viene allegato in PDF; nel testo dell'email restano il riepilogo, la scadenza e l'IBAN.": "Le document est joint en PDF ; dans le texte de l'e-mail restent le récapitulatif, l'échéance et l'IBAN.",
   "Il messaggio comincia sotto il saluto «Gentile <cliente>,». Lasciando vuoto si usa il testo di serie.": "Le message commence sous la formule « Cher <client>, ». Laissez vide pour utiliser le texte standard.",
   "Oggetto e messaggio che si scrivono da soli quando mandi una fattura al cliente. Il documento parte sempre in allegato, in PDF; chi spedisce può modificare il testo prima di inviare.": "Objet et message qui s'écrivent tout seuls quand vous envoyez une facture au client. Le document part toujours en pièce jointe, en PDF ; l'expéditeur peut modifier le texte avant l'envoi.",

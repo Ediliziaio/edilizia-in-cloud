@@ -72294,6 +72294,8 @@ const dizionario: Dizionario = {
   "Email con cui mandi i documenti": "Correo con el que envías los documentos",
   "Gentile {cliente},": "Estimado/a {cliente},",
   "Già lette": "Ya leídas",
+  "Non aperte da me": "No abiertas por mí",
+  "Letta da": "Leída por",
   "Il documento viene allegato in PDF; nel testo dell'email restano il riepilogo, la scadenza e l'IBAN.": "El documento se adjunta en PDF; en el texto del correo quedan el resumen, el vencimiento y el IBAN.",
   "Il messaggio comincia sotto il saluto «Gentile <cliente>,». Lasciando vuoto si usa il testo di serie.": "El mensaje empieza debajo del saludo «Estimado/a <cliente>,». Si lo dejas vacío se usa el texto estándar.",
   "Oggetto e messaggio che si scrivono da soli quando mandi una fattura al cliente. Il documento parte sempre in allegato, in PDF; chi spedisce può modificare il testo prima di inviare.": "Asunto y mensaje que se escriben solos cuando envías una factura al cliente. El documento sale siempre adjunto, en PDF; quien lo envía puede modificar el texto antes.",

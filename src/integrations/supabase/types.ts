@@ -150334,6 +150334,27 @@ export type Database = {
           },
         ]
       }
+      fatture_ricevute_letture: {
+        Row: {
+          aperta_il: string
+          company_id: string
+          fattura_id: string
+          user_id: string
+        }
+        Insert: {
+          aperta_il?: string
+          company_id: string
+          fattura_id: string
+          user_id: string
+        }
+        Update: {
+          aperta_il?: string
+          company_id?: string
+          fattura_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       fatture_ricevute_pagamento: {
         Row: {
           company_id: string | null
@@ -164599,6 +164620,10 @@ export type Database = {
         Returns: undefined
       }
       fattura_numero: { Args: { p: string }; Returns: number }
+      fattura_ricevuta_aperta: {
+        Args: { p_company: string; p_fattura: string }
+        Returns: Json
+      }
       fattura_ricevuta_cantiere: {
         Args: { p_fattura: string }
         Returns: string
@@ -164718,6 +164743,7 @@ export type Database = {
         Args: { p_company_id: string; p_limite?: number }
         Returns: number
       }
+      fatture_ricevute_lettori: { Args: { p_company: string }; Returns: Json }
       fatture_ricevute_protocolla_anno: {
         Args: { p_anno: number; p_company: string; p_primo?: number }
         Returns: number

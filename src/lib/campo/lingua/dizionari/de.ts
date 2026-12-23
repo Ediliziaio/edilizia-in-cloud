@@ -72294,6 +72294,8 @@ const dizionario: Dizionario = {
   "Email con cui mandi i documenti": "E-Mail, mit der Sie die Dokumente versenden",
   "Gentile {cliente},": "Sehr geehrte(r) {cliente},",
   "Già lette": "Bereits gelesen",
+  "Non aperte da me": "Von mir nicht geöffnet",
+  "Letta da": "Gelesen von",
   "Il documento viene allegato in PDF; nel testo dell'email restano il riepilogo, la scadenza e l'IBAN.": "Das Dokument wird als PDF angehängt; im E-Mail-Text bleiben Zusammenfassung, Fälligkeit und IBAN.",
   "Il messaggio comincia sotto il saluto «Gentile <cliente>,». Lasciando vuoto si usa il testo di serie.": "Die Nachricht beginnt unter der Anrede «Sehr geehrte(r) <Kunde>,». Leer lassen, um den Standardtext zu verwenden.",
   "Oggetto e messaggio che si scrivono da soli quando mandi una fattura al cliente. Il documento parte sempre in allegato, in PDF; chi spedisce può modificare il testo prima di inviare.": "Betreff und Nachricht, die beim Versand einer Rechnung an den Kunden automatisch eingetragen werden. Das Dokument geht immer als PDF im Anhang; wer versendet, kann den Text vorher ändern.",
