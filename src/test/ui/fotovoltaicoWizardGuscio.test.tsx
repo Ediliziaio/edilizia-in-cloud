@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { INITIAL } from "@/pages/azienda/fotovoltaico/FotovoltaicoWizard/constants";
 
 const { stato, ARTICOLI, NESSUNO, apiInvoke, aggiorna } = vi.hoisted(() => ({
-  stato: { margini: true, id: undefined as string | undefined },
+  stato: { margini: true, id: undefined as string | undefined, progetto: undefined as unknown, componenti: undefined as unknown },
   apiInvoke: vi.fn(),
   aggiorna: vi.fn((_args:unknown) => Promise.resolve({})),
   ARTICOLI: {
@@ -48,11 +48,11 @@ vi.mock("@/lib/fotovoltaico/queries", () => {
   const niente = { data: undefined as unknown, isLoading: false };
   const mutazione = { mutateAsync: vi.fn(() => Promise.resolve({})), mutate: vi.fn(), isPending: false };
   return {
-    useProgetto: () => niente,
+    useProgetto: () => (stato.progetto ? { data: stato.progetto, isLoading: false } : niente),
     useAggiornaProgetto: () => ({ ...mutazione, mutateAsync: aggiorna }),
     useProfiliAutoconsumo: () => lista,
     useArticoliFv: (categoria: string) => ({ data: ARTICOLI[categoria] ?? NESSUNO, isLoading: false }),
-    useComponentiProgetto: () => niente,
+    useComponentiProgetto: () => (stato.componenti ? { data: stato.componenti, isLoading: false } : niente),
     useListinoPerFv: () => lista,
     useUpsertComponenti: () => mutazione,
     useUpsertManodopera: () => mutazione,
@@ -94,17 +94,18 @@ function seminaBozza(step: number, extra: Record<string, unknown> = {}, completa
   }));
 }
 
-const monta = () => render(
+const pagina = () => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <FotovoltaicoWizard />
-  </QueryClientProvider>,
+  </QueryClientProvider>
 );
+const monta = () => render(pagina());
 const tab = (nome: string) => within(screen.getByRole("navigation", { name: "Fasi del preventivo fotovoltaico" })).getByRole("button", { name: nome });
 const barra = () => tab("Configurazione").closest(".sticky") as HTMLElement;
 const anteprima = () => screen.getByRole("complementary", { name: "Anteprima del preventivo", hidden: true });
 const arrivaAllaFase5 = async () => { await screen.findByText("Prezzo di vendita e IVA"); };
 
-beforeEach(() => { stato.margini = true; stato.id = undefined; apiInvoke.mockReset().mockResolvedValue({ data: null, error: null }); aggiorna.mockClear(); localStorage.clear(); localStorage.setItem("preventivatore_anteprima_nascosta", "0"); });
+beforeEach(() => { stato.margini = true; stato.id = undefined; stato.progetto = undefined; stato.componenti = undefined; apiInvoke.mockReset().mockResolvedValue({ data: null, error: null }); aggiorna.mockClear(); localStorage.clear(); localStorage.setItem("preventivatore_anteprima_nascosta", "0"); });
 afterEach(() => cleanup());
 
 describe("Fotovoltaico nel guscio comune", () => {
@@ -559,4 +560,25 @@ describe("Il sole del disegno", () => {
     expect(await screen.findByText("calcolata dal disegno")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Usa il valore del disegno", hidden: true })).toBeNull();
   });
+  it("sul capannone, dove l'ombra si scrive a mano, non offre un valore che la azzererebbe", async () => {
+    const { CAPANNONE_BASE, POSA_BASE, configuraCapannone, fonteCapannone } = await import("@/components/fotovoltaico/tetto/capannone");
+    const piano = configuraCapannone(fonteCapannone(CAPANNONE_BASE), { corto: 1.134, lungo: 1.762, stimato: false }, POSA_BASE, 20, 1.2);
+    seminaBozza(5, { latitudine: 42, longitudine: 12, fonte_dati_tetto: "manuale", perdita_ombreggiamento_pct: .1, layout_overlay: { ...piano, ombre: "manuale", vicini: [{ id: "v", tipo: "edificio", azimut: 180, distanza: 6, altezza: 20, larghezza: 25 }] } });
+    monta(); await arrivaAllaFase5();
+    fireEvent.click(screen.getByRole("button", { name: "2. Posa sul tetto" }));
+    expect((await screen.findByLabelText("Ombra da alberi o edifici vicini (opzionale)", { selector: "input" }) as HTMLInputElement).value).toBe("10");
+    expect(screen.queryByRole("button", { name: "Usa il valore del disegno", hidden: true })).toBeNull();
+  });
+});
+
+it("i materiali salvati tornano anche se le righe arrivano prima del preventivo", async () => {
+  stato.id = "progetto-materiali";
+  stato.componenti = [{ id: "c1", categoria: "altro", unita_misura: "pz", descrizione: "Staffe speciali", quantita: 4, prezzo_unitario_vendita: 35, prezzo_unitario_netto: 20 }];
+  seminaBozza(5);
+  const vista = monta();
+  await new Promise((r) => setTimeout(r, 60));
+  stato.progetto = { id: "progetto-materiali", stato: "bozza", layout_overlay: null };
+  vista.rerender(pagina());
+  await waitFor(() => expect(JSON.parse(localStorage.getItem("fv_wizard_draft_v1_progetto-materiali::u1:c1:generale")!).data.prodotti_extra)
+    .toEqual([expect.objectContaining({ descrizione: "Staffe speciali", quantita: 4, prezzo_vendita: 35 })]), { timeout: 4000 });
 });

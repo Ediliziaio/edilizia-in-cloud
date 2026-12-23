@@ -168,7 +168,7 @@ import { etichettaAzimut } from "@/lib/fotovoltaico/tetto";
 import type { FvDisegnoPreventivoProps } from "@/components/fotovoltaico/FvDisegnoPreventivo";
 import FvEditorTetto from "@/components/fotovoltaico/tetto/FvEditorTetto";
 import { conNomiRighe, datiDalDisegno, riconosciRigheDisegno } from "@/lib/fotovoltaico/disegnoPreventivo";
-import { applicaOmbre, chiaveSole, conSoleCalcolato, disegnoDiPartenza, faldeDaStimare, oreProvvisorie, ritoccaDisegno, senzaSoleCalcolato } from "@/lib/fotovoltaico/soleDisegno";
+import { applicaOmbre, chiaveSole, conSoleCalcolato, disegnoDiPartenza, faldeDaStimare, ombreCalcolate, oreProvvisorie, ritoccaDisegno, senzaSoleCalcolato } from "@/lib/fotovoltaico/soleDisegno";
 import { leggiDisegnoCommerciale, pannelliDaRivedere, type DisegnoCommercialeFv } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
 
 import { cambiaModalitaProgettazione, preventivoSenzaMappa, validaDatiTettoFv } from "../../../../supabase/functions/_shared/fvModalitaProgettazione";
@@ -754,7 +754,7 @@ function FotovoltaicoWizard() {
             })), disegnoDiPartenza(progettoEsistente.layout_overlay)?.nomiRighe),
           },
     );
-  }, [componentiEsistenti, progettoId]);
+  }, [componentiEsistenti, progettoEsistente, progettoId]);
 
   // Pannello, inverter e accumulo scelti vivono nelle righe dei componenti:
   // senza ripristinarli, riaprendo una bozza la Fase 5 chiedeva di nuovo i
@@ -3107,7 +3107,10 @@ export function Step4Tetto({
 }) {
   const t = useT();
   const senzaMappa = preventivoSenzaMappa(data.layout_overlay);
-  const pianoTetto = disegnoDiPartenza(data.layout_overlay);
+  const pianoTetto = useMemo(() => disegnoDiPartenza(data.layout_overlay), [data.layout_overlay]);
+  const latitudineOmbre = data.riferimento_tetto?.posizione.lat ?? data.latitudine;
+  // Per i capannoni il disegno non sa calcolare l'ombra: offrirne il valore azzererebbe quello scritto.
+  const ombraDalDisegno = useMemo(() => !senzaMappa && pianoTetto?.ombre === "manuale" ? ombreCalcolate(pianoTetto, latitudineOmbre) : null, [senzaMappa, pianoTetto, latitudineOmbre]);
   const wattModulo = data.numero_pannelli_scelti > 0 && data.potenza_kwp > 0
     ? Math.round((data.potenza_kwp * 1000) / data.numero_pannelli_scelti) : 540;
   const localitaRichiesta = useRef<string | null>(null);
@@ -3336,7 +3339,7 @@ export function Step4Tetto({
                     disabled={readOnlyMode} onCambia={(v) => update("perdita_ombreggiamento_pct", v / 100)}/>
                   <span className="text-sm text-slate-600">%</span>
                   {pianoTetto?.ombre === "calcolata" && <span className="text-xs text-emerald-700">{t("calcolata dal disegno")}</span>}
-                  {pianoTetto?.ombre === "manuale" && !preventivoSenzaMappa(data.layout_overlay) && !readOnlyMode && <button type="button" className="text-xs underline" onClick={() => update("layout_overlay", { ...pianoTetto, ombre: "calcolata" })}>{t("Usa il valore del disegno")}</button>}
+                  {pianoTetto && ombraDalDisegno && !readOnlyMode && <button type="button" className="text-xs underline" onClick={() => update("layout_overlay", { ...pianoTetto, ombre: "calcolata" })}>{t("Usa il valore del disegno")}</button>}
                 </div>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed sm:pt-6 max-md:hidden">

@@ -5,7 +5,7 @@
  */
 import { AlertTriangle, Cable, CheckCircle2, ClipboardCheck } from "lucide-react";
 import { inverterTipico, progettaStringhe, type GruppoPannelli, type ProblemaStringhe } from "@/lib/fotovoltaico/stringhe";
-import { specModuloTipico } from "@/lib/fotovoltaico/catalogoProdotti";
+import { specModuloTipico, vocPossibile } from "@/lib/fotovoltaico/catalogoProdotti";
 import type { ElettricoFv } from "../../../supabase/functions/_shared/fvDisegnoCommerciale";
 import { CampoNumero } from "./tetto/CampoNumero";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,10 @@ export function FvDimensionamentoStringhe({ gruppi, potenzaModuloW, modulo: misu
   // «Torna» solo coi dati veri: su valori tipici, o se il conto lo fa la scheda degli ottimizzatori, resta da confermare.
   const confermati = !ottimizzatori && Object.keys(scritti).length === CAMPI_INVERTER.length + CAMPI_PANNELLO.length;
 
+  // Volt del pannello non confermati: se il modello più alto di questa misura romperebbe l'inverter, si avvisa.
+  const vocAlto = !ottimizzatori && scritti.voc === undefined ? vocPossibile(potenzaModuloW, misure) : null;
+  const filaRischiosa = vocAlto ? r.stringhe.find((s) => s.vocFreddo <= spec.vMaxDc && s.vocFreddo * vocAlto / dati.voc > spec.vMaxDc) : undefined;
+
   const frase = (p: ProblemaStringhe) => {
     if (p.tipo === "finestra") return t("Questo inverter non è adatto a questi pannelli: i suoi limiti di tensione non lasciano nessuna combinazione possibile.");
     if (p.tipo === "pochi") return p.falda
@@ -91,6 +95,7 @@ export function FvDimensionamentoStringhe({ gruppi, potenzaModuloW, modulo: misu
         {quantita > 1 ? ` × ${quantita}` : ""}{inverter?.kw ? ` · ${n(inverter.kw, 1)} kW` : ""} · {t("{n} pannelli", { n: pannelli })} · {n(kwp, 2)} kWp
       </p>
       {problemi.length > 0 && <ul className="mt-2 space-y-1">{problemi.map((p, i) => <li key={i} className="flex items-start gap-1.5 text-xs text-amber-800"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0"/>{frase(p)}</li>)}</ul>}
+      {vocAlto && filaRischiosa && <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-800"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0"/>{t("Alcuni pannelli di questa misura arrivano a {volt} V: con {n} in fila l’inverter si guasterebbe. Prima di ordinare scrivi i volt a vuoto dalla scheda del pannello.", { volt: n(vocAlto), n: filaRischiosa.pannelli })}</p>}
       {ottimizzatori ? <p className="mt-2 text-xs text-slate-600">{t("Con gli ottimizzatori la tensione la regola l’inverter: quanti pannelli mettere in ogni fila lo dice la sua scheda.")}</p>
         : <>
           {r.stringhe.length > 0 && <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-xs tabular-nums">

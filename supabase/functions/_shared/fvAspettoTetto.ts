@@ -13,11 +13,12 @@ export function aspettoTettoFv(copertura?: CoperturaFv, industriale = false) {
   return { tipo, colore: tipo === "tegole" ? "#ba6845" : tipo === "antracite" ? "#515963" : "#829099", parete: "#eee9dd", pannello: "#122332", cornice: "#88959f" };
 }
 /** La prima inquadratura privilegia la falda con più pannelli, poi l’area. */
-export function azimutVistaTettoFv(falde: Array<{ id: string; azimut: number | null; area: number }>, pannelli: Array<{ faldaId: string }>) {
+export function azimutVistaTettoFv(falde: Array<{ id: string; azimut: number | null; area: number; pendenza?: number | null }>, pannelli: Array<{ faldaId: string }>) {
   const conta = new Map<string, number>();
   for (const p of pannelli) conta.set(p.faldaId, (conta.get(p.faldaId) ?? 0) + 1);
   const principale = [...falde].sort((a, b) => (conta.get(b.id) ?? 0) - (conta.get(a.id) ?? 0) || b.area - a.area)[0];
-  return (principale?.azimut ?? 180) + 25;
+  // Un tetto piano o quasi (i capannoni hanno 1-3 gradi per l'acqua) non guarda da nessuna parte: si parte da sud, come le file sui supporti.
+  return ((principale?.pendenza ?? 90) < 5 ? 180 : principale?.azimut ?? 180) + 25;
 }
 
 /** Motivi illustrativi in metri, condivisi tra facciate WebGL e tavole SVG. */

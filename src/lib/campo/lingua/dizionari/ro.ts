@@ -80612,5 +80612,6 @@ const dizionario: Dizionario = {
   "Ho controllato, i dati sono giusti": "Am verificat, datele sunt corecte",
   "Stima solare provvisoria": "Estimare solară provizorie",
   "PVGIS non rispondeva: le ore vengono dai dati NASA, un po’ meno precisi. Ricalcola quando torna disponibile.": "PVGIS nu răspundea: orele provin din datele NASA, puțin mai puțin precise. Recalculează când revine.",
+  "Alcuni pannelli di questa misura arrivano a {volt} V: con {n} in fila l’inverter si guasterebbe. Prima di ordinare scrivi i volt a vuoto dalla scheda del pannello.": "Unele panouri de această dimensiune ajung la {volt} V: cu {n} în rând invertorul s-ar defecta. Înainte de comandă, scrie tensiunea în gol din fișa panoului.",
 };
 export default dizionario;

@@ -80327,5 +80327,6 @@ const dizionario: Dizionario = {
   "Ho controllato, i dati sono giusti": "Checked, the data are correct",
   "Stima solare provvisoria": "Provisional solar estimate",
   "PVGIS non rispondeva: le ore vengono dai dati NASA, un po’ meno precisi. Ricalcola quando torna disponibile.": "PVGIS was not responding: the hours come from NASA data, slightly less accurate. Recalculate when it is back.",
+  "Alcuni pannelli di questa misura arrivano a {volt} V: con {n} in fila l’inverter si guasterebbe. Prima di ordinare scrivi i volt a vuoto dalla scheda del pannello.": "Some panels of this size reach {volt} V: with {n} in a row the inverter would be damaged. Before ordering, enter the open-circuit volts from the panel’s data sheet.",
 };
 export default dizionario;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creaDisegnoTetto, disponiModuliAutomaticamente, leggiDisegnoCommerciale, type DisegnoCommercialeFv } from "../../../supabase/functions/_shared/fvDisegnoCommerciale";
+import { creaDisegnoTetto, disponiModuliAutomaticamente, leggiDisegnoCommerciale, svgDisegnoCommerciale, type DisegnoCommercialeFv } from "../../../supabase/functions/_shared/fvDisegnoCommerciale";
 import { ombreDelDisegno } from "../../../supabase/functions/_shared/fvOmbreTetto";
 import { orientaFalda } from "../../../supabase/functions/_shared/fvSoleTetto";
 import { resaMappaFv } from "../../../supabase/functions/_shared/fvMappa";
@@ -11,7 +11,11 @@ import { materialiFissaggio, righeFissaggio } from "@/lib/fotovoltaico/fissaggiT
 import { spostaPinTettoFv } from "@/lib/fotovoltaico/spostaPinTetto";
 import { specModuloTipico } from "@/lib/fotovoltaico/catalogoProdotti";
 import { inverterTipico, progettaStringhe } from "@/lib/fotovoltaico/stringhe";
-import { aggiornaPianoDaMappaFv } from "@/components/fotovoltaico/tetto/mappaGeometria";
+import { azimutVistaTettoFv } from "../../../supabase/functions/_shared/fvAspettoTetto";
+import { aggiornaPianoDaMappaFv, edificioDaMappaFv } from "@/components/fotovoltaico/tetto/mappaGeometria";
+import { schemaDalDisegno } from "@/components/fotovoltaico/tetto/schema3d";
+import { intornoAllaCasa } from "@/components/fotovoltaico/tetto/intornoAllaCasa";
+import { dalDisegnoAlMondo, sagomeOstacoliEdificio, spostamentoSulloSchermo } from "@/components/fotovoltaico/tetto/tettoReale";
 import { CAPANNONE_BASE, POSA_BASE, configuraCapannone, fonteCapannone } from "@/components/fotovoltaico/tetto/capannone";
 
 const casa = (n = 6) => disponiModuliAutomaticamente(orientaFalda(creaDisegnoTetto("due_falde", 12, 10), "falda-2", 180), n);
@@ -173,5 +177,66 @@ describe("corrente", () => {
     const m = specModuloTipico(440, modulo), inv = { ...inverterTipico(10), vMaxDc: 500 }, g = [{ nome: "Sud", pannelli: 20 }];
     expect(progettaStringhe(g, m, inv).ingressiUsati).toBe(1);
     expect(progettaStringhe(g, m, { ...inv, iscMax: 20 }).ingressiUsati).toBe(2);
+  });
+});
+
+describe("pianta e 3D guardano la casa dallo stesso lato", () => {
+  it("camino a sud-est e palazzo a est: nel 3D stanno a sud-est e a est", () => {
+    const camino = { id: "o1", x: 10, y: 8, w: 1, h: 1, tipo: "camino" as const, altezza: 1 };
+    const piano: DisegnoCommercialeFv = { ...orientaFalda(creaDisegnoTetto("due_falde", 12, 10), "falda-2", 180), ostacoli: [camino], vicini: [{ ...palazzo, azimut: 90 }] };
+    const { runtime, piano: tavola } = schemaDalDisegno(piano), { sud, vicini } = intornoAllaCasa(piano, runtime.edificio);
+    const punti = sagomeOstacoliEdificio(runtime.edificio, tavola)[0].vertici;
+    const c = { x: punti.reduce((n, p) => n + p.x, 0) / 4, y: punti.reduce((n, p) => n + p.y, 0) / 4 };
+    // Visto dall'alto l'est sta un quarto di giro in senso antiorario dal sud.
+    const est = { x: -sud!.y, y: sud!.x }, lungo = (p: { x: number; y: number }, d: { x: number; y: number }) => p.x * d.x + p.y * d.y;
+    expect(lungo(c, sud!)).toBeGreaterThan(1);
+    expect(lungo(c, est)).toBeGreaterThan(1);
+    expect(lungo(vicini[0], est)).toBeGreaterThan(6);
+    expect(runtime.edificio.facce.find((f) => f.id === "falda-2")!.azimut).toBeCloseTo(180, 0);
+  });
+  it("capannoni e tetti dalla mappa: la tavola si gira, le scritte restano dritte", () => {
+    const p = configuraCapannone(fonteCapannone(CAPANNONE_BASE), modulo, POSA_BASE, 20, 1.2);
+    const svg = svgDisegnoCommerciale(p);
+    expect(svg).toMatch(/<g transform="matrix\(1 0 0 -1 0 /);
+    expect(svg).toMatch(/<text [^>]*transform="matrix\(1 0 0 -1 0 [^>]*text-anchor/);
+    expect(svgDisegnoCommerciale(casa())).not.toContain("matrix(");
+  });
+});
+
+describe("quello che si vede e quello che si sposta", () => {
+  it("sulla foto le frecce muovono dove indicano, da qualunque parte guardi la falda", () => {
+    const origine = { lat: 45, lng: 9 }, punti = [{ x: -6, y: -4 }, { x: 6, y: -4 }, { x: 6, y: 4 }, { x: -6, y: 4 }];
+    for (const azimut of [0, 20, 90, 180, 200, 270]) {
+      const p = aggiornaPianoDaMappaFv({ versione: 1, origine, ricerca: { indirizzo: "x", posizione: origine }, distanzaOstacoli: .3, falde: [{ id: "a", nome: "A", punti, azimut, inclinazione: 25, inclinazioneStimata: false }] } as never, null as never);
+      const ed = edificioDaMappaFv(p.mappa!, 8), v = p.falde[0].punti, da = { x: (v[0].x + v[2].x) / 2, y: (v[0].y + v[2].y) / 2 };
+      for (const f of [{ x: 0, y: .05 }, { x: 0, y: -.05 }, { x: .05, y: 0 }, { x: -.05, y: 0 }]) {
+        const d = spostamentoSulloSchermo(ed, "a", da, f), a = dalDisegnoAlMondo(ed, "a", da), b = dalDisegnoAlMondo(ed, "a", { x: da.x + d.x, y: da.y + d.y });
+        expect(Math.hypot(d.x, d.y)).toBeCloseTo(.05, 6);
+        expect(((b.x - a.x) * f.x + (b.y - a.y) * f.y) / .05 / Math.hypot(b.x - a.x, b.y - a.y), `falda ${azimut}`).toBeGreaterThan(.85);
+      }
+    }
+  });
+  it("in 3D le frecce seguono lo schermo da qualunque lato si guardi, anche sui tetti poco pendenti", () => {
+    const origine = { lat: 45, lng: 9 }, punti = [{ x: -6, y: -4 }, { x: 6, y: -4 }, { x: 6, y: 4 }, { x: -6, y: 4 }];
+    const frecce = [{ x: 0, y: .05 }, { x: 0, y: -.05 }, { x: .05, y: 0 }, { x: -.05, y: 0 }], viste = [0, 25, 70, 115, 160, 205, 250, 295, 340];
+    // Quanto lo spostamento nel mondo va dove indica la freccia, con `su` in alto sullo schermo.
+    const va = (d: { x: number; y: number }, su: { x: number; y: number }, f: { x: number; y: number }) =>
+      ((d.x * su.y - d.y * su.x) * f.x + (d.x * su.x + d.y * su.y) * f.y) / .05 / Math.hypot(d.x, d.y);
+    for (const g of viste) for (const f of frecce) {
+      const su = { x: Math.sin(g * Math.PI / 180), y: Math.cos(g * Math.PI / 180) };
+      const foglio = spostamentoSulloSchermo({ facce: [] } as never, null, { x: 1, y: 1 }, f, su);
+      expect(va({ x: foglio.x, y: -foglio.y }, su, f), `foglio, vista ${g}`).toBeGreaterThan(.7);
+      for (const inclinazione of [0, 3, 5, 25]) for (const azimut of [0, 90, 180]) {
+        const p = aggiornaPianoDaMappaFv({ versione: 1, origine, ricerca: { indirizzo: "x", posizione: origine }, distanzaOstacoli: .3, falde: [{ id: "a", nome: "A", punti, azimut, inclinazione, inclinazioneStimata: false }] } as never, null);
+        const ed = edificioDaMappaFv(p.mappa!, 8), v = p.falde[0].punti, da = { x: (v[0].x + v[2].x) / 2, y: (v[0].y + v[2].y) / 2 };
+        const d = spostamentoSulloSchermo(ed, "a", da, f, su), a = dalDisegnoAlMondo(ed, "a", da), b = dalDisegnoAlMondo(ed, "a", { x: da.x + d.x, y: da.y + d.y });
+        expect(va({ x: b.x - a.x, y: b.y - a.y }, su, f), `falda ${azimut}, ${inclinazione} gradi, vista ${g}`).toBeGreaterThan(.7);
+      }
+    }
+  });
+  it("il capannone piano si apre da sud, il tetto inclinato dalla sua falda", () => {
+    expect(azimutVistaTettoFv([{ id: "a", azimut: 0, area: 10, pendenza: 0 }], [])).toBe(205);
+    expect(azimutVistaTettoFv([{ id: "a", azimut: 0, area: 10, pendenza: 2 }], [])).toBe(205);
+    expect(azimutVistaTettoFv([{ id: "a", azimut: 0, area: 10, pendenza: 25 }], [])).toBe(25);
   });
 });

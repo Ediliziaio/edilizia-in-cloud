@@ -7,7 +7,10 @@ import type { VicinoNelMondo } from "./VistaTettoReale3D";
 export function intornoAllaCasa(piano: DisegnoCommercialeFv | null, edificio: EdificioReale | undefined): { vicini: VicinoNelMondo[]; sud: { x: number; y: number } | null } {
   const verso = (azimut: number) => {
     const a = azimut * Math.PI / 180;
-    return piano?.mappa ? { x: Math.sin(a), y: Math.cos(a) } : piano ? versoNelDisegno(piano, azimut) : null;
+    if (piano?.mappa) return { x: Math.sin(a), y: Math.cos(a) };
+    // Il foglio ha la y che scende: nel mondo del 3D si gira, come in schemaDalDisegno.
+    const d = piano ? versoNelDisegno(piano, azimut) : null;
+    return d && { x: d.x, y: -d.y };
   };
   const punti = edificio?.facce.filter((f) => f.tipo === "RoofSurface").flatMap((f) => f.anelli[0]) ?? [];
   const sud = verso(180);
