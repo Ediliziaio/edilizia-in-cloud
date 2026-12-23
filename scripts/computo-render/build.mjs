@@ -2,7 +2,7 @@
 // Deno-caricabile per l'edge computo-whatsapp (07/12/2026). Stesso schema di bgn-render.
 // Rigenerare dopo aver toccato il documento del computo:  node scripts/computo-render/build.mjs
 
-import * as esbuild from "esbuild";
+import { build } from "../pacchetti-generati.mjs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -23,7 +23,7 @@ const nodePrefix = {
   },
 };
 
-await esbuild.build({
+await build({
   entryPoints: [path.join(here, "entry.ts")],
   bundle: true,
   minify: true,

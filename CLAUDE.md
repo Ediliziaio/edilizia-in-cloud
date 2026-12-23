@@ -115,19 +115,17 @@ più piccola.
   può non cambiare anche se le pagine sono cambiate. Per verificare che una
   modifica sia online, guardare il chunk giusto (es. `adminRoutes-*.js`), non
   `index-*.js`.
-- Il PDF del bagno che il bot manda su WhatsApp (`bgn-genera-pdf`) non usa il
-  codice del documento edile direttamente: usa un pacchetto precompilato,
-  `supabase/functions/bgn-genera-pdf/_render.mjs`, che non si aggiorna da solo.
-  Toccare `DocumentoEdilePDF`, `adattatoreEdile`, i testi di `condizioniStandard`,
-  `blocchiPreventivo` o altro che il documento importa vuol dire rigenerarlo
-  (`node scripts/bgn-render/build.mjs`, pochi secondi) e committarlo insieme.
-  Il 07/10/2026 era fermo al 28/09 e mandava ancora «Firma del contratto» e la
-  testata di allora, senza che nessun controllo lo dicesse.
-- Stessa cosa per il **computo metrico** che il bot WhatsApp crea e stampa
-  (`computo-whatsapp`, dal 07/12/2026): usa `supabase/functions/computo-whatsapp/_render.mjs`,
-  costruito da `node scripts/computo-render/build.mjs`. Toccare il documento del computo
-  (`src/lib/computo/esportaComputo.ts`, `preventivoComputoPdf.ts`, `documentoComputo.ts`,
-  `modelloComputo.ts`, `editorNativo.ts`…) vuol dire rigenerarlo e committarlo insieme.
+- **Dieci file delle funzioni sono codice di `src/` già compilato, e non si aggiornano da
+  soli**: i documenti e i calcoli che il server condivide con l'app (preventivi, bagno e
+  computo del bot WhatsApp, lavori extra, connettore MCP). Se cambia il sorgente e il
+  pacchetto no, l'app è a posto e il server resta alla versione di prima, senza errori.
+  Un comando solo li rigenera tutti in pochi secondi, e i file cambiati vanno nello
+  stesso commit: `node scripts/pacchetti-generati.mjs`. In CI «Critical tests» li
+  ricostruisce e li confronta (`--controlla`): se uno è vecchio si ferma e dice quale.
+  Un pacchetto nuovo va aggiunto a `PACCHETTI` in quello script.
+  È già successo due volte: il PDF del bagno, scoperto il 07/10/2026, era fermo al 28/09
+  e mandava ancora la testata di allora; i lavori extra, scoperti il 23/12/2026, erano
+  fermi al 10/11 e il server buttava via il costo delle voci a ogni salvataggio.
 
 ## Segreti
 

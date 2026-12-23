@@ -784,8 +784,47 @@ function variationDraftPublicTerms(content) {
     return { titolo: content.title.trim() || "Bozza variante", descrizione: content.description.trim() || "Bozza da completare", motivazione: null, impatto_economico: 0, impatto_giorni: 0, richiesto_da: null, note_interne: null };
   }
 }
+
+// src/lib/orders/extraOperativo.ts
+function costoExtra(lines) {
+  let cent = 0;
+  if (!lines.length) return null;
+  for (const line of lines) {
+    const q = variationDecimal(line.quantity), p = variationDecimal(line.cost ?? "");
+    if (q == null || q <= 0 || p == null || p < 0) return null;
+    cent += Math.round(q * p * 100);
+  }
+  return cent / 100;
+}
+
+// src/lib/orders/variationCampi.ts
+var numeroItaliano = (n) => String(Math.round(n * 100) / 100).replace(".", ",");
+
+// src/lib/orders/variationCosti.ts
+function senzaCosti(bozza) {
+  if (!bozza?.content) return bozza;
+  const { lines } = bozza.content;
+  return { ...bozza, content: {
+    ...bozza.content,
+    estimatedCost: "",
+    lines: Array.isArray(lines) ? lines.map(({ cost: _costo, ...voce }) => voce) : lines
+  } };
+}
+function conCostiSalvati(content, salvata) {
+  const costi = new Map((salvata?.lines ?? []).map((voce) => [voce.id, voce.cost]));
+  const lines = content.lines.map(({ cost: _inviato, ...voce }) => {
+    const cost = costi.get(voce.id);
+    return cost ? { ...voce, cost } : voce;
+  });
+  const previsto = salvata?.estimatedCost ?? "", somma = salvata?.pricing === "voci" ? costoExtra(salvata.lines ?? []) : null;
+  if (somma === null || variationDecimal(previsto) !== somma) return { ...content, lines, estimatedCost: previsto };
+  const totale = content.pricing === "voci" ? costoExtra(lines) : null;
+  return { ...content, lines, estimatedCost: totale === null ? "" : numeroItaliano(totale) };
+}
 export {
+  conCostiSalvati,
   prepareVariation,
+  senzaCosti,
   validateVariationWorkspace,
   variationDocumentParts,
   variationDraftPublicTerms,
