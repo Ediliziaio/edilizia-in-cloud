@@ -53,6 +53,214 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261223-scadenzario-fornitori-parziale",
+  "slug": "scadenzario-fornitori-pagamento-parziale-verifica-rata",
+  "title": "Scadenzario fornitori nel gestionale: come verificare un pagamento parziale",
+  "excerpt": "Valuta la registrazione di un pagamento parziale con due rate dello stesso importo: controlla l’attribuzione, il residuo e il piano di cassa senza operazioni reali.",
+  "category": "Finanza",
+  "tags": [
+    "guida generale",
+    "scadenzario fornitori",
+    "pagamento parziale fattura",
+    "gestionale edilizia"
+  ],
+  "publishedAt": "2026-12-23",
+  "readTime": 13,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/scadenzario-fornitori-pagamento-parziale-verifica-rata.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo generato con intelligenza artificiale. Questa guida utilizza dati fittizi e non documenta pagamenti reali o un test eseguito su Edilizia in Cloud."
+    },
+    {
+      "type": "intro",
+      "body": "Per verificare un pagamento parziale nello scadenzario fornitori di un gestionale edile non basta controllare che il totale da pagare sia diminuito. Devi sapere quale rata della fattura è stata interessata, quanto rimane da pagare su ciascuna scadenza e quale movimento giustifica il nuovo saldo. Se il programma distribuisce automaticamente il versamento sulle scadenze più vecchie, questa regola deve essere chiara prima della conferma. Se invece permette di indicare una rata precisa, il risultato della registrazione deve essere coerente con quella scelta. Con numeri dimostrativi puoi controllare entrambe le cose, senza collegare la banca o disporre pagamenti veri. Questa è una guida generale per valutare il flusso di lavoro di un gestionale, non la descrizione di una sequenza di pulsanti o di una funzionalità già collaudata in un prodotto specifico."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/scadenzario-fornitori-pagamento-parziale-verifica-rata.jpg",
+      "alt": "Mani di un addetto amministrativo che confronta una fattura con uno scadenzario sul tavolo di un ufficio di cantiere.",
+      "caption": "Illustrazione editoriale originale generata con IA: non raffigura un’impresa o documenti reali.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "heading": "Un fornitore, una fattura, due date: perché il totale non risponde a tutte le domande",
+      "body": "Pensa a una piccola impresa di ristrutturazioni che ordina due consegne di materiali per una commessa. L'ufficio amministrativo riceve una fattura con due scadenze. Il titolare vuole sapere cosa deve ancora uscire durante il mese; chi segue il cantiere vuole capire se ci sono partite da verificare con il rivenditore prima della prossima consegna. Avere un unico importo per fornitore è comodo nella vista riepilogativa, ma non basta a rispondere alla seconda domanda. Due fatture dello stesso importo possono riguardare cantieri diversi oppure consegne diverse dello stesso lavoro."
+    },
+    {
+      "type": "section",
+      "body": "La stessa esigenza si presenta dentro una fattura. La scadenza identifica una porzione del debito con una data e un importo; non necessariamente coincide con un movimento di denaro già avvenuto. La [documentazione Oracle sulle rate delle fatture](https://docs.oracle.com/en/cloud/saas/financials/26a/fappp/invoice-installments.html) distingue infatti le informazioni sulle rate dalle condizioni da cui derivano date e importi e descrive la possibilità di intervenire sulle rate in specifiche circostanze. Non significa che tutti i programmi offrano la stessa procedura. Significa che la singola rata può essere un oggetto distinto della gestione e merita di essere riconoscibile anche durante la verifica di un pagamento."
+    },
+    {
+      "type": "section",
+      "body": "L'importo dovuto in origine serve per ricostruire gli accordi e leggere la fattura; il residuo fotografa quello che resta da regolare dopo gli importi correttamente attribuiti. La data di scadenza indica quando quel residuo era previsto, mentre la data di registrazione o quella effettiva del pagamento appartengono alla storia dell'operazione. È utile mantenere separate queste informazioni perché ogni vista risponde a una domanda diversa. Il titolare che apre soltanto l'elenco delle uscite previste deve poter risalire al dettaglio, altrimenti un cambiamento di mese nel residuo potrebbe sembrare una variazione del fabbisogno quando in realtà è cambiata solamente l'attribuzione."
+    },
+    {
+      "type": "section",
+      "heading": "Prepara una prova sicura prima di coinvolgere le fatture vere",
+      "body": "Prima di confrontare i programmi, chiedi una dimostrazione con un'azienda fittizia isolata dai dati effettivi. La prova non prevede collegamenti a conti, ordini di bonifico, invio di file bancari, emissione di fatture elettroniche, modifiche a partite reali o invio di comunicazioni ai fornitori. Se il software non mette a disposizione un ambiente separato, chiedi al referente una dimostrazione registrata o un caso preparato appositamente. Non inventare documenti nei registri operativi dell'impresa soltanto per vedere cosa accade."
+    },
+    {
+      "type": "section",
+      "body": "Lo scenario usa una fattura simulata di 2.400 euro complessivamente da versare a un fornitore. Per semplicità i numeri rappresentano il pagamento dovuto e non il costo imponibile della commessa. Non ci sono note di credito, sconti, compensazioni, conti in valuta diversa dall'euro o commissioni. Le due rate sono rispettivamente di 1.400 euro con data 20 gennaio e di 1.000 euro con data 20 febbraio. È già stato registrato nella simulazione un versamento di 400 euro attribuito alla prima rata. La prima resta dunque aperta per 1.000 euro e la seconda è ancora interamente aperta, anch'essa per 1.000 euro."
+    },
+    {
+      "type": "section",
+      "body": "Chiedi di poter aprire il documento e riconoscere senza ambiguità le due scadenze. Annota il numero di fattura dimostrativo, l'identità di ciascuna rata, gli importi concordati, le date, il residuo e il collegamento al primo movimento simulato. Il riferimento della singola riga può essere un numero di rata, un identificativo stabile o un'altra chiave che permetta di distinguerla anche dopo aver ordinato l'elenco. Non affidarti alla sola posizione sulla schermata: ordinando per data, importo o fornitore, la prima e la seconda riga visibile possono cambiare."
+    },
+    {
+      "type": "section",
+      "heading": "Il caso che mette alla prova l'attribuzione di un pagamento",
+      "body": "Ora immagina che, in questo esempio dimostrativo, il fornitore abbia indicato espressamente la seconda rata come riferimento del successivo versamento fittizio di 1.000 euro. Il primo residuo di pari importo è ancora aperto. Non stiamo discutendo il diritto di imputare un pagamento reale a una rata anziché a un'altra, né suggerendo una scelta da compiere con un fornitore: il riferimento è già stabilito nelle condizioni del caso di prova. Il compito del programma è mostrare come intende rappresentare quella scelta."
+    },
+    {
+      "type": "section",
+      "body": "Se il sistema permette di associare il pagamento proprio alla seconda scadenza e l'associazione è quella confermata nella simulazione, il residuo della prima rata rimane di 1.000 euro e quello della seconda scende a zero. Il saldo complessivo della fattura è di 1.000 euro. Se invece la procedura applica una priorità cronologica e copre la rata più vecchia, nella nostra copia di prova il residuo della prima diventa zero mentre quello della seconda resta di 1.000 euro. Anche in questo caso il totale è di 1.000 euro."
+    },
+    {
+      "type": "section",
+      "body": "È proprio l'identità dei due importi che rende utile il test: guardando soltanto la somma non riusciresti a distinguere i due risultati. A parità di denaro versato e di totale ancora dovuto, una vista delle scadenze indica gennaio come mese aperto nel primo scenario e febbraio nel secondo. Una previsione costruita sulle date delle rate deve poter spiegare la differenza, altrimenti il titolare rischia di interpretare un residuo del passato come un impegno futuro o viceversa. La scelta del programma va valutata rispetto al flusso concordato con chi segue la contabilità, non sulla base della convenienza apparente di una data."
+    },
+    {
+      "type": "table",
+      "headers": [
+        "Rata",
+        "Associazione specifica a febbraio",
+        "Priorità cronologica"
+      ],
+      "rows": [
+        [
+          "20 gennaio",
+          "€ 1.000",
+          "€ 0"
+        ],
+        [
+          "20 febbraio",
+          "€ 0",
+          "€ 1.000"
+        ],
+        [
+          "Totale residuo",
+          "€ 1.000",
+          "€ 1.000"
+        ]
+      ]
+    },
+    {
+      "type": "section",
+      "heading": "Come leggere la regola di associazione prima della conferma",
+      "body": "Esistono programmi in cui la selezione della rata è parte dell'operazione, come illustra il [manuale dello scadenzario Namirial](https://docs.namirial.app/products/fattureplus/customer/manuals/11-scadenzario) nella descrizione dei pagamenti passivi. Altri distinguono esplicitamente la registrazione del movimento e la sua successiva associazione, ad esempio nel caso in cui sia stato indicato il fornitore ma non il documento: è un esempio descritto dalla [guida di Contabilità in Cloud sull'associazione alle scadenze](https://help.reviso.com/it/articles/61321-associare-il-pagamento-ad-una-scadenza-fornitore). Sono modalità documentate nei rispettivi prodotti, non promesse di equivalenza tra tutti i gestionali."
+    },
+    {
+      "type": "section",
+      "body": "La domanda da porre è concreta: quando seleziono una riga di scadenza, quell'identificativo viene mantenuto nell'attribuzione o serve solo a proporre un importo da registrare sulla fattura? Se esiste una priorità automatica, quali condizioni fanno partire quella regola? Un assistente dimostrativo dovrebbe poter mostrare il criterio, anche quando il risultato non corrisponde alla riga che avevi evidenziato. Se il gestionale non permette di indicare esattamente quella rata, non deve lasciare credere il contrario: chiedi quale percorso supportato esiste per gestire l'associazione specifica o se occorre un intervento amministrativo successivo."
+    },
+    {
+      "type": "section",
+      "body": "Distingui inoltre la schermata che propone un'operazione dalla registrazione definitiva. Un importo precompilato, una spunta o un'icona possono rappresentare una selezione provvisoria, non un movimento avvenuto. Prima di procedere con il caso simulato, fai mostrare la destinazione prevista dell'importo e le eventuali condizioni che impediscono l'associazione. Se l'anteprima dice solo il totale senza precisare la rata, segnala che manca un'informazione utile al controllo. Il risultato atteso deve essere scritto prima di osservare la schermata finale, così non si adatta a posteriori alla risposta del programma."
+    },
+    {
+      "type": "section",
+      "heading": "Riapri la fattura e verifica il movimento, non soltanto il messaggio di successo",
+      "body": "Dopo la registrazione fittizia, chiudi il dettaglio e riaprilo dall'elenco. Confronta gli importi originari di entrambe le rate con quelli annotati prima della prova; devono rimanere riconoscibili nello storico, anche quando il software mostra solo le righe aperte nella vista principale. Fai aprire, se prevista, una vista delle scadenze saldate o il dettaglio completo della fattura. La scomparsa della riga da un elenco filtrato non dimostra da sola che l'attribuzione sia stata quella desiderata."
+    },
+    {
+      "type": "section",
+      "body": "Controlla poi che i 1.000 euro simulati risultino collegati a un singolo movimento aggiuntivo, con la data e il metodo annotati. Se l'informazione è riportata nella vista del fornitore, nel dettaglio della fattura e nella prima nota gestionale, chiedi di riconoscere che si tratta dello stesso evento e non di tre versamenti distinti. Se il programma accetta dati bancari importati in un secondo momento, la corrispondenza tra movimento già registrato e prova importata diventa un altro controllo, non un nuovo pagamento da aggiungere senza verifica."
+    },
+    {
+      "type": "section",
+      "body": "Per una dimostrazione ordinaria, non occorre importare un estratto reale. Puoi chiedere che il referente illustri questo passaggio con un file di esercitazione o con una funzione simulata già disponibile. L'esito utile è vedere se la riconciliazione conferma un pagamento presente oppure ne crea un altro, e verificare come si gestisce un caso in cui la corrispondenza non è certa. Se non è possibile stabilirlo con una prova isolata, annota il controllo come non eseguito. Non trasformare un'assenza di verifica in un esito positivo."
+    },
+    {
+      "type": "section",
+      "heading": "Perché una rata con lo stesso importo non è sempre la rata giusta",
+      "body": "Il metodo di pagamento previsto sulla scadenza è un'informazione utile per preparare le uscite finanziarie, ma non basta a identificare il pagamento effettivo. Davanti a due rate da 1.000 euro con lo stesso metodo, il riferimento e la fattura sono ancora necessari. Cambiare il metodo previsto per la seconda rata non dimostra che un importo successivamente registrato venga attribuito alla seconda. Sono due verifiche differenti: una riguarda la pianificazione e la configurazione delle rate, l'altra riguarda la copertura di quelle rate da parte dei movimenti."
+    },
+    {
+      "type": "section",
+      "body": "Nella prova chiedi di mantenere il metodo identico su entrambe le scadenze, senza creare differenze che aiutino artificialmente a riconoscere la destinazione. Soltanto dopo aver superato il caso base ha senso realizzare un secondo scenario con modalità differenti, per vedere se nella registrazione e nello storico rimane distinguibile il mezzo effettivamente utilizzato. Se il mezzo effettivo differisce da quello inizialmente previsto, deve esserci un modo supportato per chiarire il dato: riscrivere a mano tutte le vecchie informazioni per far coincidere le colonne cancellerebbe una parte del percorso di controllo."
+    },
+    {
+      "type": "section",
+      "body": "La [guida Microsoft sulle impostazioni di liquidazione](https://learn.microsoft.com/it-it/dynamics365/finance/cash-bank-management/configure-settlement) è un esempio di documentazione che tratta separatamente l'associazione automatica, la priorità e le differenze di importo. Il fatto che queste opzioni esistano in uno specifico software non autorizza a presumere una regola comune a qualsiasi gestionale. In particolare non dedurre l'ordine di attribuzione dal nome di un filtro, da una vista bancaria o da un colore. Chiedi come è documentata la configurazione effettiva proposta al tuo ufficio."
+    },
+    {
+      "type": "section",
+      "heading": "Che cosa succede quando l'importo non chiude nessuna delle rate?",
+      "body": "Riparti da una copia pulita del caso base, con 1.000 euro aperti su gennaio e 1.000 su febbraio. In una seconda prova registra soltanto 250 euro simulati, indicando febbraio se la procedura prevede una scelta per rata. Se l'attribuzione specifica viene confermata nella simulazione, gennaio resta a 1.000 e febbraio scende a 750 euro: il totale è 1.750 euro. Se la regola applicata copre invece gennaio per primo, l'esito previsto è gennaio a 750 e febbraio a 1.000 euro. Non mischiare gli esiti delle due prove nello stesso documento di esercitazione, perché perderesti il punto di partenza che serve per il confronto."
+    },
+    {
+      "type": "section",
+      "body": "Un'ulteriore verifica riguarda una somma già disponibile nel registro ma ancora non attribuita. Se il gestionale consente di mantenere un versamento in attesa di identificazione, il fatto che l'importo sia presente in banca non deve far sparire arbitrariamente una rata. Il programma dovrebbe rendere riconoscibile ciò che resta da associare. Potresti così vedere una differenza temporanea tra ciò che è uscito dal conto e ciò che è ancora segnato come aperto nei documenti. Se quella differenza esiste, è importante che chi riconcilia i conti possa spiegarne lo stato."
+    },
+    {
+      "type": "callout",
+      "variant": "info",
+      "body": "Prova distinta da 250 euro: su una copia con 2.000 euro aperti il residuo complessivo è sempre 1.750 euro. Verifica la coppia dei residui: gennaio 1.000 / febbraio 750 oppure gennaio 750 / febbraio 1.000, secondo la regola confermata."
+    },
+    {
+      "type": "section",
+      "body": "Il caso base esclude deliberatamente eventuali note di credito e sconti. Una nota di credito può ridurre un importo ancora da regolare senza costituire una nuova uscita bancaria; un importo trattenuto o una rettifica richiedono invece le rispettive evidenze. Sono casi in cui un saldo si può modificare anche per ragioni diverse dal versamento. Non inserire automaticamente la differenza come \"pagamento\" solo per azzerare una riga. Chiedi un movimento con la natura corretta e conserva l'origine del cambiamento; per il trattamento contabile confrontati con chi segue l'amministrazione dell'impresa."
+    },
+    {
+      "type": "section",
+      "heading": "Dallo scadenzario al piano di cassa dell'impresa edile",
+      "body": "Supponi di avere, sempre nella simulazione, altri 6.000 euro di scadenze aperte a gennaio e 4.500 euro a febbraio, entrambi estranei alla fattura in prova. Se il primo scenario mantiene gennaio aperto per 1.000 euro, i totali per mese sono 7.000 e 4.500 euro. Se il versamento simulato viene invece attribuito alla rata più vecchia, i totali diventano 6.000 e 5.500 euro. In entrambe le viste il totale dei due gruppi è 11.500 euro. Il mese in cui l'ufficio deve approfondire la partita aperta, però, non è lo stesso."
+    },
+    {
+      "type": "section",
+      "body": "Questi raggruppamenti non sono una promessa che il denaro verrà effettivamente versato in quei mesi. Una scadenza già superata o un versamento atteso dopo una contestazione possono richiedere un trattamento distinto nella previsione. Il controllo utile è verificare che la vista finanziaria sappia dichiarare se usa la data originaria, un piano aggiornato oppure una categoria per le partite già scadute. Il titolare può allora distinguere il debito esistente dalla stima delle future uscite, invece di usare indistintamente due date dalle origini diverse."
+    },
+    {
+      "type": "section",
+      "body": "La previsione di cassa non va confusa neppure con il margine del cantiere. La fattura può riguardare materiale consegnato per un lavoro di dicembre anche se le rate sono previste a gennaio e febbraio. L'attribuzione di un versamento cambia lo stato del debito e le informazioni finanziarie, non dovrebbe essere interpretata da sola come riduzione del costo del materiale o incremento dell'utile della commessa. Per l'imprenditore valgono due domande separate: quanto costa eseguire il lavoro e quando devono essere disponibili i soldi necessari per pagarlo. La stessa prova di scadenzario deve aiutare nella seconda, senza trarre conclusioni improprie sulla prima."
+    },
+    {
+      "type": "section",
+      "heading": "Come trasformare la prova in un criterio di scelta del gestionale",
+      "body": "Una dimostrazione utile lascia un prospetto leggibile con i dati prima e dopo, le prove di associazione e le regole del programma. Chiedi chi può preparare una registrazione, chi può confermarla e quali informazioni restano consultabili da chi non ha permessi di modifica. In un'impresa edile può essere utile che il responsabile di commessa legga lo stato di un documento senza poter modificare la contabilità; la decisione sui permessi va presa secondo il modo in cui l'impresa attribuisce responsabilità e accessi."
+    },
+    {
+      "type": "section",
+      "body": "Quando il risultato è diverso da quello atteso, non modificare al volo i dati simulati per far tornare la somma. Conserva una breve descrizione della prova, il risultato previsto e quello visto. Verifica prima se era attiva una regola dichiarata oppure se il programma richiedeva un passaggio diverso. Se la funzione non supporta l'associazione alla singola rata, decidi con l'ufficio se il flusso alternativo è accettabile, quanto lavoro manuale richiede e come sarà controllato in pratica. Una procedura semplice ma esplicita vale più di una schermata apparentemente automatica di cui non riesci a ricostruire i risultati."
+    },
+    {
+      "type": "section",
+      "body": "Per completare la valutazione, ricollega questo test alla verifica delle condizioni e delle scadenze di partenza, descritta nella [guida sulle rate dopo l'importazione XML](/blog/fatture-rate-scadenze-importazione-xml-gestionale-edile/). Là il quesito è se il piano atteso è riportato correttamente nel gestionale; qui il punto è scoprire che cosa avviene quando arrivano più movimenti su quello stesso piano. Sono verifiche complementari. Se l'impresa sta scegliendo un nuovo software, inseriscile entrambe nella propria lista di prove, sempre sullo stesso insieme di dati dimostrativi e con criteri di esito scritti."
+    },
+    {
+      "type": "section",
+      "body": "Il risultato da cercare non è semplicemente la scritta \"pagata\". È un'informazione spiegabile: di quella precisa fattura, a quella data, la rata identificata ha quel residuo perché il programma ha attribuito quel movimento secondo una regola comprensibile. Se hai questa catena puoi risalire da un totale insolito al documento che lo spiega. Se manca un anello, hai una domanda precisa da portare alla prossima dimostrazione invece di una generica impressione che lo scadenzario non funzioni."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Come verificare un pagamento parziale nello scadenzario fornitori?",
+      "a": "In un ambiente dimostrativo controlla fattura, singola rata, importi originari, residuo prima e dopo e riferimento del movimento. Se il programma applica una priorità automatica, verifica quale rata viene coperta e con quale regola."
+    },
+    {
+      "q": "Il residuo totale della fattura basta a capire quale rata è stata pagata?",
+      "a": "No. Due rate con residuo di 1.000 euro ciascuna possono produrre lo stesso totale restante di 1.000 euro dopo un versamento, anche quando vengono attribuite a scadenze diverse."
+    },
+    {
+      "q": "Registrazione e associazione del pagamento coincidono sempre?",
+      "a": "Dipende dal gestionale. Alcuni flussi permettono di registrare il movimento e associarlo successivamente a un documento o a una scadenza. Verifica il percorso e il riferimento effettivo nella documentazione del software."
+    },
+    {
+      "q": "Posso usare una fattura reale per valutare il gestionale?",
+      "a": "Per la valutazione usa un ambiente di esercitazione separato, con dati fittizi e senza collegamenti a conti, ordini di pagamento o documenti fiscali reali. Se non è disponibile, chiedi una dimostrazione su dati preparati."
+    }
+  ]
+},
+{
   "id": "eic-20261223-preventivo-scaduto",
   "slug": "preventivo-edile-scaduto-verifica-costi-margine",
   "title": "Preventivo edile scaduto: cosa ricontrollare prima di riattivarlo",
