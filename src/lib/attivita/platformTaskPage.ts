@@ -6,7 +6,7 @@ import { isTaskCompletedThisWeek } from "./statFilters";
 import { type TaskReport, fetchTaskRows, TASK_PAGE_SIZE } from "./serverPage";
 
 export type PlatformIndex = {rows:DashboardTask[]; statuses:TaskStatusDefinition[]; version:number};
-export function platformSummary(index:PlatformIndex, filters:Record<string,string>, offset:number, today:string) {
+export function platformSummary(index:PlatformIndex, filters:Record<string,string>, offset:number, today:string, size=TASK_PAGE_SIZE) {
   const people=new Map<string,string>();
   const stages=new Map(index.statuses.map(s=>[s.value,s]));
   const stats={active:0,inReview:0,overdue:0,expiring:0,completedThisWeek:0};
@@ -76,10 +76,10 @@ export function platformSummary(index:PlatformIndex, filters:Record<string,strin
     return String(x).localeCompare(String(y),"it",{numeric:true})*(filters.sort && filters.direction==="desc"?-1:1);
   });
   if (report?.sample) report.avgHours=Math.round(hours/report.sample);
-  return {stats, report, columns, total:index.rows.length,filtered_total:matches.length,ids:matches.slice(offset,offset+TASK_PAGE_SIZE).map(r=>r.id),
+  return {stats, report, columns, total:index.rows.length,filtered_total:matches.length,ids:matches.slice(offset,offset+size).map(r=>r.id),
     statuses:[...new Set(index.rows.map(r=>r.status))],assignees:Array.from(people,([id,name])=>({id,name}))};
 }
-export async function platformTaskPage(index:PlatformIndex, filters:Record<string,string>, offset:number,today:string){
-  const summary=platformSummary(index,filters,offset,today);
+export async function platformTaskPage(index:PlatformIndex, filters:Record<string,string>, offset:number,today:string,size=TASK_PAGE_SIZE){
+  const summary=platformSummary(index,filters,offset,today,size);
   return {...summary,tasks:await fetchTaskRows(PLATFORM_ADMIN_COMPANY_ID,summary.ids,true)};
 }

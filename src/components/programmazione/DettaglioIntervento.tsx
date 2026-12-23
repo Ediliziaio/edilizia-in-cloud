@@ -179,7 +179,7 @@ export function DettaglioIntervento({
                 <button key={etichetta} type="button" aria-pressed={!i.inizio && (i.momento ?? null) === m}
                   onClick={() => onCambia({ inizio: null, fine: null, momento: m })}
                   className={cn("rounded px-1 py-1 text-[11px] leading-tight",
-                    !i.inizio && (i.momento ?? null) === m ? "bg-amber-500 font-semibold text-white" : "bg-slate-50 text-slate-700 hover:bg-amber-50")}>
+                    !i.inizio && (i.momento ?? null) === m ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 font-semibold" : "bg-slate-50 text-slate-700 hover:bg-amber-50")}>
                   {etichetta}
                 </button>
               ))}
@@ -311,11 +311,11 @@ export function DettaglioIntervento({
                 <li key={f.id}>
                   <button type="button" onClick={() => onCambia({ faseId: i.faseId === f.id ? null : f.id })}
                     className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs",
-                      i.faseId === f.id ? "bg-orange-500 font-medium text-white" : "bg-slate-50 text-slate-700 hover:bg-orange-50")}>
-                    <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", i.faseId === f.id ? "bg-white" : f.attivaOggi ? "bg-orange-500" : "bg-slate-300")} aria-hidden="true" />
+                      i.faseId === f.id ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 font-medium" : "bg-slate-50 text-slate-700 hover:bg-orange-50")}>
+                    <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", i.faseId === f.id ? "bg-orange-400" : f.attivaOggi ? "bg-orange-500" : "bg-slate-300")} aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate">{f.nome}</span>
                     {f.attivaOggi && i.faseId !== f.id && <span className="shrink-0 text-[10px] text-orange-600">in calendario oggi</span>}
-                    <span className={cn("shrink-0 tabular-nums", i.faseId === f.id ? "text-white/80" : "text-slate-400")}>{Math.round(f.percentuale)}%</span>
+                    <span className={cn("shrink-0 tabular-nums", i.faseId === f.id ? "text-orange-600 dark:text-orange-300" : "text-slate-400")}>{Math.round(f.percentuale)}%</span>
                   </button>
                 </li>
               ))}

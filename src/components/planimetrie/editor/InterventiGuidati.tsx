@@ -7,6 +7,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { ReferenceThumb } from "@/components/render/ReferenceThumb";
 import { fotoCampioneFinitura } from "@/lib/planimetrie/campioniFoto";
 import { studioVariante } from "@/lib/planimetrie/studioImmobiliare";
+import { conPrezziProposti, type FontiPrezzi } from "@/lib/planimetrie/prezziProposti";
 import { PAVIMENTI_STANZA } from "../../../../shared/planimetrie/finiture";
 import { eAmbienteInterno } from "../../../../shared/planimetrie/modello";
 import type { LocaleVista, Planimetria } from "./adattatore";
@@ -22,11 +23,12 @@ type Props = {
   locali: LocaleVista[];
   iniziale?: string;
   costi?: PassaggioCosti;
+  fonti?: FontiPrezzi;
   applica: (locale: LocaleVista, materiale: string) => void;
   chiudi: () => void;
 };
 
-export function InterventiGuidati({documento, variante, locali, iniziale, costi, applica, chiudi}: Props) {
+export function InterventiGuidati({documento, variante, locali, iniziale, costi, fonti, applica, chiudi}: Props) {
   const t = useT();
   const nomi = nomiAmbienti(locali);
   const stanze = locali.filter(eAmbienteInterno);
@@ -61,7 +63,7 @@ export function InterventiGuidati({documento, variante, locali, iniziale, costi,
           {PAVIMENTI_STANZA.map(p=>{
             const foto = fotoCampioneFinitura(p,"pavimento");
             return <button key={p.id} type="button" aria-pressed={scelta===p.id}
-              className="relative rounded-lg border p-1.5 text-left text-xs hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary/5"
+              className="relative rounded-lg border p-1.5 text-left text-xs hover:border-primary aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-primary/5"
               onClick={()=>scegli(scelta===p.id ? "" : p.id)}>
               <span className="mb-1 block h-14 overflow-hidden rounded" style={{backgroundColor:p.colore}} aria-hidden="true">
                 {foto && <ReferenceThumb photo={foto} alt=""/>}
@@ -79,7 +81,7 @@ export function InterventiGuidati({documento, variante, locali, iniziale, costi,
       </section>}
       {costi && studio && studio.righe.length>0 && <section className="space-y-2 border-t pt-3 text-sm">
         <p className="font-semibold">{t("Lavorazioni della variante")} · {studio.righe.length}</p>
-        <p>{t("Da misurare")} · {studio.righe.filter(r=>r.quantita===null).length} · {t("Da quotare")} · {studio.righe.filter(r=>r.prezzo?.unita!==r.unita).length}</p>
+        <p>{t("Da misurare")} · {studio.righe.filter(r=>r.quantita===null).length} · {t("Da quotare")} · {(fonti ? conPrezziProposti(studio.righe,fonti) : studio.righe).filter(r=>r.prezzo?.unita!==r.unita).length}</p>
         {!!sospeso && <p className="text-amber-800">{t("Verifica scala, contorni e spostamenti nello studio prima del computo.")}</p>}
         {costi.blocco && <p role="status">{t(costi.blocco)}</p>}
         {!modifica && <div className="flex flex-wrap gap-2">

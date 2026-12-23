@@ -124,7 +124,7 @@ describe("Marginalità cantieri", () => {
   it("distingue i due margini e mostra i dettagli costi soltanto quando richiesti", async () => {
     apri();
     await waitFor(() => expect(codici()).toHaveLength(6));
-    expect(screen.getByRole("columnheader", {name:"Margine diretto €"})).toBeVisible();
+    expect(screen.getByRole("columnheader", {name:"Contratto − costi €"})).toBeVisible();
     expect(screen.getByRole("columnheader", {name:"Dopo struttura"})).toBeVisible();
     expect(screen.queryByRole("columnheader", {name:"Materiali"})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", {name:"Dettagli costi"}));

@@ -257,10 +257,10 @@ export default function RegistroIncassi({
   }, [allInvoices]);
 
   const urgencyStyles = {
-    scaduta: "bg-red-50 border-l-4 border-red-400",
-    oggi: "bg-amber-50 border-l-4 border-amber-400",
-    settimana: "bg-yellow-50 border-l-4 border-yellow-300",
-    futuro: "bg-muted/30 border-l-4 border-muted",
+    scaduta: "bg-red-50 dark:bg-red-500/10",
+    oggi: "bg-amber-50 dark:bg-amber-500/10",
+    settimana: "bg-yellow-50 dark:bg-yellow-500/10",
+    futuro: "bg-muted/30",
   };
 
   return (
@@ -280,7 +280,7 @@ export default function RegistroIncassi({
               <Wallet className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900">
+              <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground">
                 {t("Registro Incassi")}
               </h1>
               <p className="mt-0.5 text-sm text-slate-500">

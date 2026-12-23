@@ -25,14 +25,14 @@ export function EsitoVendite({r,modifica}:{r:RiepilogoGenerale;modifica:boolean}
       {affittate.size>0 && <span>In affitto <b>{affittate.size}</b></span>}
       {visibile && <span>Da incassare sui rogiti <b>{euro(rogiti.reduce((s,f)=>s+Math.max(0,f.residuoUnita??0),0))}</b></span>}
       {modifica && r.permessi.margini && r.permessi.costi && completo && !chiusa && !conferma &&
-        <button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>setConferma(true)}>Verifica chiusura</button>}
+        <button type="button" className="rounded bg-gradient-to-br from-orange-500 to-eic-amber px-3 py-2 text-white" onClick={()=>setConferma(true)}>Verifica chiusura</button>}
     </div>
     {visibile && aperti.length>0 && <p className="mt-2">Saldi da verificare · {aperti.map(f=>f.nome).join(", ")}</p>}
     {modifica && r.permessi.margini && r.permessi.costi && completo && !chiusa && conferma && <div className="mt-3 border-t pt-3">
       <ConsuntivoSviluppo r={r} verifica />
       <p>Tutte le unità risultano rogitate e saldate. Controlla anche costi e fatture. Chiudendo, la stima finale usa solo gli importi registrati. Puoi riaprire dal piano economico.</p>
       <button type="button" className="mr-3 underline" disabled={chiusura.isPending} onClick={()=>setConferma(false)}>Annulla</button>
-      <button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground" disabled={chiusura.isPending} onClick={()=>chiusura.mutate(true,{onSuccess:()=>setConferma(false)})}>Conferma chiusura</button>
+      <button type="button" className="rounded bg-gradient-to-br from-orange-500 to-eic-amber px-3 py-2 text-white" disabled={chiusura.isPending} onClick={()=>chiusura.mutate(true,{onSuccess:()=>setConferma(false)})}>Conferma chiusura</button>
       {chiusura.isError && <p role="alert">Chiusura non riuscita. Ricarica e verifica lo stato.</p>}
     </div>}
   </section>

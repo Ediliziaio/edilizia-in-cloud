@@ -37,7 +37,7 @@ export function FvConfrontoConfigurazioni({ confronto, modificabile, pannelliSal
         {!s.posaValorizzata && <p className="mt-2 text-xs text-amber-800">{t("Posa da valorizzare: il rientro resta da verificare.")}</p>}
         {s.prezzoCorpoDaRivedere && <p className="mt-2 text-xs text-amber-800">{t("Il prezzo a corpo riguarda la configurazione precedente. Applicando questa proposta viene tolto e va riconfermato sul nuovo impianto.")}</p>}
         {s.saldo10 != null && s.saldo10 < 0 && <p className="mt-2 text-xs text-amber-800">{t("Nei 10 anni del confronto il beneficio non recupera l’investimento indicato.")}</p>}
-        <Button type="button" variant={selezionata === s.id ? "default" : "outline"} className="mt-3 w-full whitespace-normal" disabled={!modificabile || s.configurazione.numero_pannelli_scelti < 1} onClick={() => pannelliSalvati > 0 ? setSostituzione(s) : onScegli(s)}>{t("Usa questa configurazione")}</Button>
+        <Button type="button" variant={selezionata === s.id ? "scelta" : "outline"} aria-pressed={selezionata === s.id} className="mt-3 w-full whitespace-normal" disabled={!modificabile || s.configurazione.numero_pannelli_scelti < 1} onClick={() => pannelliSalvati > 0 ? setSostituzione(s) : onScegli(s)}>{t("Usa questa configurazione")}</Button>
       </article>)}
     </div>
     {!confronto.proposte.some(s => s.id === "accumulo") && <p className="mt-3 text-xs text-slate-600">{t("Per confrontare l’accumulo aggiungi al catalogo un modello con capacità e prezzo.")}</p>}

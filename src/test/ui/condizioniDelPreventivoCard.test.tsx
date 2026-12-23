@@ -9,7 +9,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const stato = vi.hoisted(() => ({ permessi: {} as Record<string, unknown>, modelli: [] as unknown[] }));
+const stato = vi.hoisted(() => ({ permessi: {} as Record<string, unknown>, modelli: [] as unknown[], fissate: null as unknown }));
+vi.mock("@/hooks/useCondizioniFissate", () => ({ useCondizioniFissate: () => stato.fissate }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => stato.permessi }));
 vi.mock("@/hooks/useCondizioniArchivio", () => ({ useCondizioniArchivio: () => ({ modelli: stato.modelli }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { name: "Edile Prova" } }) }));
@@ -36,6 +37,7 @@ function disegna(progetto: Record<string, unknown> | null = null) {
 }
 
 beforeEach(() => {
+  stato.fissate = null;
   stato.permessi = { isAdmin: false, canRiscrivereCondizioni: true };
   stato.modelli = [modello(), modello({ id: "m2", nome: "Cliente grande", predefinito: false, clausole: [{ titolo: "Pagamenti", testo: "60 giorni fine mese." }] })];
 });
@@ -78,5 +80,59 @@ describe("L'anteprima è il PDF di quello che esce", () => {
     disegna({ condizioni_testo: "<p>Solo per Rossi.</p>" });
     fireEvent.click(screen.getByRole("button", { name: /Anteprima/ }));
     expect(screen.getByTestId("anteprima-pdf").textContent).toMatch(/^documento:1:/);
+  });
+});
+
+describe("I dati del contratto (22/12/2026)", () => {
+  beforeEach(() => {
+    stato.permessi = { isAdmin: false, canRiscrivereCondizioni: false };
+    stato.modelli = [modello({ clausole: [{ titolo: "Penale", testo: "Penale {{contratto.importo_penale}}, unità {{contratto.unita}}." }] })];
+  });
+
+  it("si compilano su ogni preventivo, anche senza il permesso di riscrivere", () => {
+    const onChange = disegna({ contratto_valori: { unita: "Int. 4" } });
+    // Nessun campo è obbligatorio: niente asterischi, conteggi o avvisi.
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/da compilare/)).toBeNull();
+    expect(screen.getByLabelText("Unita")).toHaveValue("Int. 4");
+    fireEvent.change(screen.getByLabelText("Importo penale"), { target: { value: "100" } });
+    expect(onChange).toHaveBeenCalledWith({ contratto_valori: { unita: "Int. 4", importo_penale: "100" } });
+  });
+
+  it("il comune del cantiere si trova già scritto, e si può correggere", () => {
+    stato.modelli = [modello({ clausole: [{ titolo: "Oggetto", testo: "In {{contratto.cantiere_comune}}, foglio {{contratto.catasto_foglio}}." }] })];
+    const onChange = disegna({ cantiere_citta: "Lecco" });
+    expect(screen.getByLabelText("Comune del cantiere")).toHaveValue("Lecco");
+    fireEvent.change(screen.getByLabelText("Comune del cantiere"), { target: { value: "Como" } });
+    expect(onChange).toHaveBeenCalledWith({ contratto_valori: { cantiere_comune: "Como" } });
+  });
+
+  it("si sceglie un altro contratto senza poterlo riscrivere", () => {
+    stato.modelli = [modello(), modello({ id: "m2", nome: "Appalto", predefinito: false, versione: 5 })];
+    const onChange = disegna();
+    changeFormControl(screen.getByLabelText("Contratto da usare per questo preventivo"), { target: { value: "m2" } });
+    expect(onChange).toHaveBeenCalledWith({ condizioni_origine: expect.objectContaining({ modello_id: "m2", versione: 5 }) });
+  });
+
+  it("un contratto scelto, diverso dal predefinito, non viene detto vecchio", () => {
+    const m2 = modello({ id: "m2", nome: "Appalto", predefinito: false });
+    stato.modelli = [modello(), m2]; stato.fissate = m2;
+    disegna({ condizioni_origine: { modello_id: "m2", versione: 2 } });
+    expect(screen.queryByRole("button", { name: "Usa la versione di oggi" })).toBeNull();
+  });
+
+  it("un testo senza campi non mostra niente", () => {
+    stato.modelli = [modello()];
+    disegna();
+    expect(screen.queryByText("Dati del contratto")).toBeNull();
+  });
+
+  it("un preventivo partito dice la versione fissata, e passa a quella di oggi solo se lo si chiede", () => {
+    stato.fissate = modello({ versione: 1, clausole: [{ titolo: "Pagamenti", testo: "Testo di allora." }] });
+    const onChange = disegna({ condizioni_origine: { modello_id: "m1", versione: 1 } });
+    expect(screen.getByText(/«Standard», versione 1/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Usa la versione di oggi" }));
+    expect(onChange).toHaveBeenCalledWith({ condizioni_origine: expect.objectContaining({ modello_id: "m1", versione: 2 }) });
   });
 });

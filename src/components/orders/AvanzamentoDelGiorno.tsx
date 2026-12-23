@@ -29,9 +29,11 @@ import { ChevronDown, ChevronRight, Loader2, Save, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CampoNumeroIT } from "@/components/orders/CampoNumeroIT";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import {
   anteprimaAOggi, chiaveLavorazione, dichiaratoAltrove, eseguitoAllaPercentuale, leggiImportiLavorazioni,
   leggiLavorazioniDelGiorno, percentualeEsatta, residuoAOggi, righeDaSalvare, salvaAvanzamentoDelGiorno,
@@ -80,7 +82,18 @@ export function AvanzamentoDelGiorno(props: Props) {
 function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chiuso = false }: Props) {
   const t = useT();
   const qc = useQueryClient();
-  const [scritte, setScritte] = useState<Record<string, number | null>>({});
+  // Si tiene il testo com'è stato battuto, e il numero se ne ricava: col numero nello stato la virgola
+  // appena scritta spariva e «12,5» si salvava 125 (22/12/2026). Sta qui e non nel campo perché la
+  // ricerca e le fasi chiuse smontano i campi, non quello che ci si è scritto.
+  const [testi, setTesti] = useState<Record<string, string>>({});
+  const scritte = useMemo(() => {
+    const letti: Record<string, number | null> = {};
+    for (const [chiave, testo] of Object.entries(testi)) {
+      const n = numeroScritto(testo);
+      if (!Number.isNaN(n)) letti[chiave] = n;
+    }
+    return letti;
+  }, [testi]);
   const [cerca, setCerca] = useState("");
   const [fase, setFase] = useState<string | null>(null);
   const [aperte, setAperte] = useState<Record<string, boolean>>({});
@@ -148,7 +161,7 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
     onSuccess: async (esito) => {
       if (!esito) return;
       const ferme = new Set(esito.motivi.map(m => m.sottofase ? "sottofase:" + m.sottofase : "fase:" + m.fase));
-      setScritte(s => esito.fermi ? Object.fromEntries(Object.entries(s).filter(([id]) => ferme.has(id))) : {});
+      setTesti(s => esito.fermi ? Object.fromEntries(Object.entries(s).filter(([id]) => ferme.has(id))) : {});
       await qc.invalidateQueries({ queryKey: ["avanzamento-del-giorno", orderId] });
       for (const nome of ["order-work-phases", "order_work_phases", "order_work_subphases", "anteprima-computo"]) {
         void qc.invalidateQueries({ queryKey: [nome, orderId] });
@@ -215,30 +228,28 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
     return [...m.entries()];
   }, [visibili]);
 
-  const daSalvare = righeDaSalvare(righe, scritte).length;
+  const illeggibili = righe.filter((l) => Number.isNaN(numeroScritto(testi[chiaveLavorazione(l)] ?? "")));
+  const daSalvare = righeDaSalvare(righe, scritte).length + illeggibili.length;
   const siScrive = puoModificare && !chiuso && !!documentoId;
+
+  // Un numero che non si legge ferma tutto, e dice di chi è: il campo può essere nascosto dalla ricerca.
+  const premiSalva = () => {
+    if (illeggibili.length) toast.error(`${illeggibili[0].lavorazione} · ${t("Numero non valido")}`);
+    else salva.mutate();
+  };
 
   /** Il campo che si scrive: la quantità del giorno, o la percentuale raggiunta. */
   const campo = (l: LavorazioneDelGiorno) => {
-    const scritto = valore(l);
+    const chiave = chiaveLavorazione(l);
     const aQuantita = l.modo === "quantita";
     return (
       <div className={aQuantita ? "sal-quantity-field" : "sal-percent-field"}>
-        <Input inputMode="decimal" className="h-8 text-right" disabled={!siScrive || salva.isPending}
-          aria-label={aQuantita
+        <CampoNumeroIT className="h-8 text-right" disabled={!siScrive || salva.isPending}
+          etichetta={aQuantita
             ? t("Quantità fatta oggi di {nome}", { nome: l.lavorazione })
             : t("Percentuale raggiunta oggi di {nome}", { nome: l.lavorazione })}
-          value={scritto == null ? "" : String(scritto).replace(".", ",")}
-          onChange={(e) => {
-            const testo = e.target.value.trim();
-            const n = Number(testo.replace(",", "."));
-            if (!Number.isFinite(n) || n < 0) return;
-            const chiave = chiaveLavorazione(l);
-            setScritte((s) => ({
-              ...s,
-              [chiave]: testo === "" ? null : (Number.isFinite(n) && n >= 0 ? n : (s[chiave] ?? null)),
-            }));
-          }} />
+          testo={testi[chiave] ?? testoDelNumero(valoreDelGiorno(l))}
+          onTesto={(testo) => setTesti((s) => ({ ...s, [chiave]: testo }))} />
         {aQuantita ? <small>{t("su {quantita} {unita}", { quantita: quantita(l.quantita_contratto), unita: l.unita ?? "" })}</small> : <span>%</span>}
       </div>
     );
@@ -350,7 +361,7 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
                 className="h-9 pl-8" value={cerca} onChange={(e) => setCerca(e.target.value)} />
             </div>
             {siScrive && (
-              <Button type="button" size="sm" disabled={daSalvare === 0 || salva.isPending} onClick={() => salva.mutate()}>
+              <Button type="button" size="sm" disabled={daSalvare === 0 || salva.isPending} onClick={premiSalva}>
                 {salva.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}
                 {daSalvare === 0
                   ? t("Salva l'avanzamento")

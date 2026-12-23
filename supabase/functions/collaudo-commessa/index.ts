@@ -1,3 +1,4 @@
+// 22/12/2026: i testi passano da _shared/testoDocumento.ts (pallini, «≥» ed emoji non escono più come «?»), vedi printable in genera-pdf-rapportino/render.ts.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import {

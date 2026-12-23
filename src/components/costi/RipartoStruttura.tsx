@@ -11,6 +11,7 @@ import {
   type CriterioStruttura,
 } from "@/lib/controlloGestione/ripartoStruttura";
 import { Button } from "@/components/ui/button";
+import { MesiStruttura } from "./MesiStruttura";
 
 export default function RipartoStruttura({
   company,
@@ -206,52 +207,7 @@ function RipartoAzienda({
           manca, alla scadenza.
         </p>
       )}
-      {dati.storico?.quadrature?.length > 0 && (
-        <details className="rounded-xl border p-3 text-sm">
-          <summary className="cursor-pointer font-medium">
-            Quadratura mensile della struttura normalizzata
-          </summary>
-          <p className="my-2 text-muted-foreground">
-            Fissi e personale di struttura maturati fino a oggi. I giorni senza
-            cantieri restano in azienda. Le spese variabili si verificano nella
-            scheda Verifica.
-          </p>
-          <div className="overflow-auto">
-            <table className="w-full whitespace-nowrap text-right tabular-nums">
-              <thead>
-                <tr>
-                  {[
-                    "Mese",
-                    "Maturato",
-                    "Commesse",
-                    "In azienda",
-                    "Giorni senza cantieri",
-                    "Scarto",
-                  ].map((t) => (
-                    <th key={t} className="p-2">
-                      {t}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[...dati.storico.quadrature].reverse().map((q) => (
-                  <tr className="border-t" key={q.mese}>
-                    <th className="p-2">{q.mese}</th>
-                    <td>{euro(q.origine)}</td>
-                    <td>{euro(q.attribuito)}</td>
-                    <td>{euro(q.azienda)}</td>
-                    <td>{q.giorniScoperti}</td>
-                    <td className={q.scarto ? "text-amber-700" : ""}>
-                      {euro(q.scarto)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      )}
+      <MesiStruttura dati={dati} />
       <p className="text-sm">
         Simulazione su {dati.activeOrders} cantieri attivi oggi. I pesi usano i
         valori cumulati di ogni cantiere. Non modifica contratti, contabilità o
@@ -272,7 +228,7 @@ function RipartoAzienda({
               size="sm"
               key={k}
               aria-pressed={criterio === k}
-              variant={criterio === k ? "default" : "outline"}
+              variant={criterio === k ? "scelta" : "outline"}
               onClick={() => {
                 scegli(k);
                 try {

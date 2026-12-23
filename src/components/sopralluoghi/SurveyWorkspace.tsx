@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import {
   forwardRef,
   lazy,
@@ -475,6 +476,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
               {!access.field && !solaLettura && ["fotovoltaico", "climatizzazione"].includes(detail.template.category) && <Button variant="outline" className="min-h-11 rounded-xl" disabled={editState.dirty || editState.saving} onClick={()=>navigate(()=>routeTo(energyQuoteHref(detail)))}>{tr("Prepara preventivo dal rilievo")}</Button>}
               {!access.field && !solaLettura && <DocumentoDalRilievo detail={detail} disabled={editState.dirty || editState.saving} />}
               {!access.field && <TecnicoDalCommerciale survey={survey} disabled={editState.dirty || editState.saving} />}
+              {!access.field && !survey.deleted_at && <NuovaAttivitaCollegata kind="surveys" id={survey.id} className="min-h-10 rounded-xl max-sm:w-10" />}
               {!access.field && !solaLettura && onEdit && !eSuCarta(survey) && (
                 <Button
                   variant="outline"

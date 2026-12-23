@@ -44,7 +44,8 @@ function configura() {
   });
   mocks.from.mockReset().mockReturnValue({
     select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
-    order: vi.fn().mockResolvedValue({ data: [
+    order: vi.fn().mockReturnThis(),
+    range: vi.fn().mockResolvedValue({ data: [
       { id: "contanti", natura: "attivo", codice: "1", descrizione: "Cassa" },
       { id: "pos", natura: "attivo", codice: "2", descrizione: "POS in transito" },
       { id: "ricavi", natura: "ricavo", codice: "3", descrizione: "Ricavi" },

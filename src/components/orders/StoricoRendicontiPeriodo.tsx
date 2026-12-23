@@ -159,7 +159,7 @@ export default function StoricoRendicontiPeriodo() {
   );
   const pastiglia = (id: string, etichetta: string, n: number) => (
     <button key={id} type="button" aria-pressed={stato === id} onClick={() => setStato(stato === id ? "" : id)}
-      className={cn("whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px]", stato === id ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400")}>
+      className={cn("whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px]", stato === id ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400")}>
       {etichetta} <span className="tabular-nums opacity-70">{n}</span>
     </button>
   );

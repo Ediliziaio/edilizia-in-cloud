@@ -267,7 +267,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
   const problemiNuovo = showNewForm ? problemiNuovoCliente(newForm) : [];
 
   return (
-    <div className="rounded-lg border bg-card p-3 space-y-2 border-l-[3px] border-l-primary/60 shadow-sm">
+    <div className="rounded-lg border bg-card p-3 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <Label className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-primary/80">
           {state.tipo === "reverse_charge_interno"
@@ -398,7 +398,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                           <Button
                             key={tipo}
                             type="button"
-                            variant={(snapshot!.tipo_cliente ?? "B2B") === tipo ? "default" : "outline"}
+                            variant={(snapshot!.tipo_cliente ?? "B2B") === tipo ? "scelta" : "outline"}
                             size="sm"
                             className="h-6 flex-1 text-[10px]"
                             onClick={() => dispatch({ type: "SET_CLIENTE", anagrafica_id: "", snapshot: cambiaTipoCliente(snapshot!, tipo) })}

@@ -79,7 +79,7 @@ export interface ImportaVociDialogProps {
 export interface FileLetto { file?: File; formato: string; via: "browser" | "server" }
 
 /** Una fonte che non è un file (14/11/2026: un computo o un preventivo del gestionale). */
-export interface FonteVoci { nome: string; tipo: string }
+export interface FonteVoci { nome: string; tipo: string; id?: string }
 
 const FORMATI = ["PriMus (XPWE)", "PDF", "Excel", "CSV", "Word", "Foto"];
 const RIGHE_VISIBILI = 300;
@@ -500,7 +500,7 @@ export function ImportaVociDialog({ archivioSeparato, open, onOpenChange, onAggi
           <input type="search" aria-label={tTesto("Cerca nelle voci")} placeholder={tTesto("Codice, descrizione o capitolo")} value={ricerca}
             onChange={e=>{cerca(e.target.value);setTutte(false);}} className="h-9 min-w-0 flex-1 basis-60 rounded-md border bg-background px-3 text-sm"/>
           {(ricerca || soloIncerte) && <span role="status" className="text-xs">{tTesto("Risultati")} · {visibili.length}</span>}
-          {!!incerte && <Button type="button" size="sm" variant={soloIncerte ? "default" : "outline"} aria-pressed={soloIncerte} onClick={() => setSoloIncerte(s => !s)}>
+          {!!incerte && <Button type="button" size="sm" variant={soloIncerte ? "scelta" : "outline"} aria-pressed={soloIncerte} onClick={() => setSoloIncerte(s => !s)}>
             <AlertTriangle className="mr-1 h-3.5 w-3.5" />{tTesto("Da controllare (")}{incerte})
           </Button>}
           <span className="ml-auto text-xs text-muted-foreground">

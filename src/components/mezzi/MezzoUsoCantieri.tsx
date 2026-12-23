@@ -82,13 +82,13 @@ export function MezzoUsoCantieri({ mezzoId, tipo }: { mezzoId: string; tipo: str
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border bg-white p-4">
-        <p className="text-sm text-slate-700">
+      <div className="rounded-xl border bg-white p-4 dark:bg-card">
+        <p className="text-sm text-slate-700 dark:text-muted-foreground">
           {tr("Negli ultimi {GIORNI} giorni:", { GIORNI })}{" "}
-          <span className="font-semibold text-slate-900">
+          <span className="font-semibold text-slate-900 dark:text-foreground">
             {cantieri.length === 1 ? tr("1 cantiere") : tr("{n} cantieri", { n: cantieri.length })} · {giorniTot === 1 ? tr("1 giorno lavorativo") : tr("{giorniTot} giorni lavorativi", { giorniTot: String(giorniTot ?? "") })}
           </span>
-          {viaggia && kmTot > 0 && <> {tr("· circa")} <span className="font-semibold text-slate-900">{formatKm(kmTot)}</span> {tr("fra andata e ritorno dalla sede")}</>}
+          {viaggia && kmTot > 0 && <> {tr("· circa")} <span className="font-semibold text-slate-900 dark:text-foreground">{formatKm(kmTot)}</span> {tr("fra andata e ritorno dalla sede")}</>}
           .
         </p>
         {viaggia && orderIds.length > 0 && kmTot === 0 && (
@@ -100,13 +100,13 @@ export function MezzoUsoCantieri({ mezzoId, tipo }: { mezzoId: string; tipo: str
         <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{tr("Negli ultimi {GIORNI} giorni non è stato su nessun cantiere.", { GIORNI: String(GIORNI ?? "") })}</p>
       ) : (
         <section className="space-y-2" aria-label={tr("Cantieri")}>
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900"><MapPin className="h-4 w-4 text-orange-600" aria-hidden="true" />{tr("Cantieri")}</h3>
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-foreground"><MapPin className="h-4 w-4 text-orange-600 dark:text-orange-300" aria-hidden="true" />{tr("Cantieri")}</h3>
           <TimelineUso righe={righeCantieri} da={da} a={oggi} />
-          <ul className="grid gap-1.5 pt-1 text-xs text-slate-600 sm:grid-cols-2">
+          <ul className="grid gap-1.5 pt-1 text-xs text-slate-600 sm:grid-cols-2 dark:text-muted-foreground">
             {cantieri.map((c) => (
               <li key={c.id} className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: c.colore }} aria-hidden="true" />
-                <Link to={`/azienda/ordini/${c.id}`} className="truncate hover:text-orange-700 hover:underline">{c.etichetta}</Link>
+                <Link to={`/azienda/ordini/${c.id}`} className="truncate hover:text-orange-700 hover:underline dark:hover:text-orange-300">{c.etichetta}</Link>
                 {viaggia && distanze?.[c.id] && <span className="shrink-0 text-muted-foreground">{tr("· {km} dalla sede", { km: formatKm(distanze[c.id].km) })}</span>}
               </li>
             ))}
@@ -116,7 +116,7 @@ export function MezzoUsoCantieri({ mezzoId, tipo }: { mezzoId: string; tipo: str
 
       {righePersone.length > 0 && (
         <section className="space-y-2" aria-label={tr("Chi l'ha avuto")}>
-          <h3 className="text-sm font-semibold text-slate-900">{tr("Chi l'ha avuto")}</h3>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-foreground">{tr("Chi l'ha avuto")}</h3>
           <TimelineUso righe={righePersone} da={da} a={oggi} />
         </section>
       )}

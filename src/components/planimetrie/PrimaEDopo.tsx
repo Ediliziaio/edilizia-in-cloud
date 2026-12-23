@@ -15,7 +15,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { esportaSvg, vistaDaPlanimetria } from "@/lib/planimetrie/esporta";
 import { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocumento.ts";
-import { avanzamento, chiaveLavoro, euro, lavoriDaPianta, nomeGenere, scriviQuantita, stessoRiquadro } from "@/lib/planimetrie/primaEDopo";
+import { avanzamento, chiaveLavoro, euro, lavoriDaPianta, nomeGenere, nomeNellaStanza, scriviQuantita, stessoRiquadro } from "@/lib/planimetrie/primaEDopo";
+import { studioVariante } from "@/lib/planimetrie/studioImmobiliare";
+import { useFontiPrezzi } from "@/lib/planimetrie/fontiPrezzi";
+import { tipiDaCercare } from "@/lib/planimetrie/prezziProposti";
 import { useSalvaVersionePlanimetria } from "@/lib/planimetrie/archivio";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IDEE_PRONTE } from "@/modules/render-stanza/lib/ideePronte";
@@ -94,7 +97,10 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
     }
   }, [documento, livello, proposta, mostraOpere]);
   const controllo = useMemo(() => controlloPrimaDellUso(documento, "computo"), [documento]);
-  const lavori = useMemo(() => (livello && proposta ? lavoriDaPianta(documento, livello.id, proposta.id) : null), [documento, livello, proposta]);
+  // Quantità e prezzi sono quelli dello studio della variante: lo stesso totale dell'editor e del computo.
+  const tipi = useMemo(() => proposta ? tipiDaCercare(studioVariante(documento, proposta.id).righe) : [], [documento, proposta]);
+  const { fonti } = useFontiPrezzi(effectiveCompany?.id, tipi, prezzi);
+  const lavori = useMemo(() => (livello && proposta ? lavoriDaPianta(documento, livello.id, proposta.id, undefined, fonti) : null), [documento, livello, proposta, fonti]);
   const stanzeProgetto = proposta?.locali ?? [];
   const stanzaScelta = stanzeProgetto.find(l => l.id === stanzaRender)?.id || stanzeProgetto.find((l) => livello?.fatto.locali.some((x) => x.id === l.id))?.id || stanzeProgetto[0]?.id || "";
 
@@ -297,9 +303,9 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
                         {s.lavori.map((l, i) => (
                           <tr key={i} className="border-t">
                             <td className="w-6 py-1"><Checkbox disabled={sola || salva.isPending} checked={fatti.has(chiaveLavoro(s.stanza, l))} onCheckedChange={(v) => spunta(chiaveLavoro(s.stanza, l), !!v)} aria-label={[tr("Fatto"), s.stanza, l.descrizione].join(" · ")} /></td>
-                            <td className={`py-1 pr-2 ${fatti.has(chiaveLavoro(s.stanza, l)) ? "text-muted-foreground line-through" : ""}`}>{l.descrizione}<span className="ml-1 text-muted-foreground">({nomeGenere(l.genere)})</span></td>
+                            <td className={`py-1 pr-2 ${fatti.has(chiaveLavoro(s.stanza, l)) ? "text-muted-foreground line-through" : ""}`}>{nomeNellaStanza(l.descrizione, s.stanza)}<span className="ml-1 text-muted-foreground">({nomeGenere(l.genere)})</span></td>
                             <td className="whitespace-nowrap py-1 pr-2 text-right tabular-nums">{scriviQuantita(l)}</td>
-                            <td className="whitespace-nowrap py-1 text-right tabular-nums">{!prezzi ? "" : l.prezzo == null ? tr("a parte") : eur(l.importo)}</td>
+                            <td className="whitespace-nowrap py-1 text-right tabular-nums">{!prezzi ? "" : l.daQuantificare ? tr("da misurare") : l.prezzo == null ? tr("a parte") : eur(l.importo)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -309,7 +315,8 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
               ))}
             </ul>
           )}
-          <p className="text-[11px] text-muted-foreground">{tr("Stima rapida di questo piano a prezzi indicativi di mercato. Il computo di tutto il progetto, con le stesse quantità e i prezzi del listino o del prezzario, è nello «Studio immobiliare».")}</p>
+          {prezzi && lavori.daCompletare > 0 && <p className="text-xs text-amber-800 dark:text-amber-200">{tr(lavori.daCompletare === 1 ? "1 lavoro non ha ancora un prezzo o una misura certa: il totale non lo comprende." : "{n} lavori non hanno ancora un prezzo o una misura certa: il totale non li comprende.", { n: lavori.daCompletare })}</p>}
+          {prezzi && <p className="text-[11px] text-muted-foreground">{tr("Quantità e prezzi sono gli stessi dell’editor e del computo. I prezzi indicativi vanno confermati prima dell’offerta.")}</p>}
         </CardContent>
       </Card>
 

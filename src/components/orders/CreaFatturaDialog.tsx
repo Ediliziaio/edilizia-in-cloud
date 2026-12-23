@@ -1,3 +1,5 @@
+import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
+import { conRigheVuote } from "@/lib/condizioni/campi";
 import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
 import { ripartisciLordoIva, type QuoteIvaMista } from "@/lib/orders/ivaMista";
 import "./crea-fattura-dialog.css";
@@ -169,8 +171,14 @@ interface CreaFatturaDialogProps {
   customerId: string | null;
   customerName: string;
   installments: Installment[];
+  /** Finché le rate non si sono lette la fattura non si crea: nascerebbe senza la sua rata. */
+  statoRate?: "pronto" | "in_caricamento" | "errore";
   /** Il cantiere: nelle fatture vere sta nella descrizione. */
   indirizzoLavori?: string | null;
+  /** La rata da cui si è cliccato «Crea fattura» (id, o `pos-N`): senza, la prima ancora da fatturare. */
+  rataIniziale?: string | null;
+  /** Il verbale da cui si è premuto «Crea fattura»: si apre su «Da SAL», già scelto. */
+  salIniziale?: string | null;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────
@@ -322,7 +330,10 @@ export function CreaFatturaDialog({
   customerId,
   customerName,
   installments,
+  statoRate = "pronto",
   indirizzoLavori,
+  rataIniziale,
+  salIniziale,
 }: CreaFatturaDialogProps) {
   const tr = useT();
   const navigate = useNavigate();
@@ -333,7 +344,7 @@ export function CreaFatturaDialog({
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const pianoRateVerifica = usePianoRateVerificato(companyId, orderId, open);
-  const pianoRateAffidabile = pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isFetching && !pianoRateVerifica.isPlaceholderData;
+  const pianoRateAffidabile = statoRate === "pronto" && pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isFetching && !pianoRateVerifica.isPlaceholderData;
   // 0 è un'aliquota vera (reverse charge, esente): non diventa 22.
   const defaultVat = Number.isFinite(vatRate) && vatRate >= 0 ? vatRate : 22;
   const { data: aziendaFiscale } = useAnagraficaAzienda();
@@ -347,6 +358,8 @@ export function CreaFatturaDialog({
   const [salScelto, setSalScelto] = useState<string | null>(null);
   const [scelteRighe, setScelteRighe] = useState<Record<string, SceltaRiga>>({});
   const [rataManualeId, setRataManualeId] = useState<string | null>(null);
+  // Rata chiesta dall'elenco: decide da dove si parte (il suo SAL, se ne ha uno, se no il suo importo).
+  const [rataRichiesta, setRataRichiesta] = useState<string | null>(null);
   const [salSenzaRata, setSalSenzaRata] = useState<string | null>(null);
   // Importo della riga «a corpo»: parte dalla rata e si cambia (il SAL vero non
   // è quasi mai quello previsto in contratto).
@@ -399,10 +412,11 @@ export function CreaFatturaDialog({
     if (contratto > 0) setQuotaArticoli(scriviPercentuale(((inst.amount || 0) / contratto) * 100));
   };
 
-  // Alla apertura: prima rata non pagata, fatturata per il suo importo.
+  // Alla apertura: la rata cliccata nell'elenco, o la prima non pagata, fatturata per il suo importo.
   useEffect(() => {
     if (open) {
-      const firstUnpaid = primaRataDaFatturare(installments);
+      const richiesta = rataIniziale ? installments.find((i) => (i.id || `pos-${i.position}`) === rataIniziale) : undefined;
+      const firstUnpaid = richiesta ?? primaRataDaFatturare(installments);
       if (firstUnpaid) {
         setRataManualeId(firstUnpaid.id || `pos-${firstUnpaid.position}`);
         applicaRata(firstUnpaid);
@@ -412,8 +426,9 @@ export function CreaFatturaDialog({
         setImporto({ descrizione: descrizioneImporto(undefined, orderCode, orderDescription, indirizzoLavori), lordo: "", aliquota: String(defaultVat) });
       }
       // reset composizione a ogni apertura
-      setModoScelto(null);
-      setSalScelto(null);
+      setModoScelto(salIniziale ? "sal" : null);
+      setRataRichiesta(richiesta?.id ?? null);
+      setSalScelto(salIniziale ?? null);
       setSalSenzaRata(null);
       setScelteRighe({});
       setExcludedItemIds(new Set());
@@ -481,7 +496,8 @@ export function CreaFatturaDialog({
       return (data || []) as VoceRow[];
     },
   });
-  const { data: salList = [], isLoading: salLoading } = useQuery({
+  // SAL non letti non è «nessun SAL»: la rata di un verbale si fatturerebbe a importo, senza le sue righe e le sue trattenute.
+  const { data: salList = [], isLoading: salLoading, isLoadingError: salNonLetti } = useQuery({
     queryKey: ["order-sal-for-invoice", orderId],
     enabled: open && !!orderId,
     queryFn: async () => {
@@ -656,10 +672,11 @@ export function CreaFatturaDialog({
   const salDaFatturare = salDisponibili.filter((s) => statoSal(s).stato === "da_fatturare");
   // Il più vecchio ancora da fatturare: prima il SAL 1, poi il 2.
   const salPredefinito = salDaFatturare[salDaFatturare.length - 1] ?? null;
-  const salAttivo = salDisponibili.find((s) => s.id === salScelto) ?? salPredefinito;
+  const salRichiesto = rataRichiesta ? salDisponibili.find((s) => s.installment_id === rataRichiesta) ?? null : null;
+  const salAttivo = salDisponibili.find((s) => s.id === salScelto) ?? salRichiesto ?? salPredefinito;
 
   const caricamento = itemsLoading || fasiLoading || salLoading || documentiLoading;
-  const suggerito = modoSuggerito({
+  const suggerito: ModoFattura = rataRichiesta ? (salRichiesto ? "sal" : "importo") : modoSuggerito({
     salDaFatturare: salDaFatturare.length > 0 && residuoContratto > 0,
     fasiConQuota: fasiVendute.some((f) => f.calcolato > 0),
     rataDaFatturare: !!primaRataDaFatturare(installments),
@@ -989,7 +1006,7 @@ export function CreaFatturaDialog({
     ...[...clausoleAttive].sort((a, b) => ordine(a) - ordine(b)).map((id) => testoClausola(id).trim()).filter(Boolean),
   ];
   // IVA 10% con beni significativi: il loro valore va scritto in fattura (art. 1 c. 19 L. 205/2017).
-  const causaleArr = iva10 && valoreBeniNum > 0 ? causaliConValoreBeni(causaleBase, valoreBeniNum) : causaleBase;
+  const causaleArr = (iva10 && valoreBeniNum > 0 ? causaliConValoreBeni(causaleBase, valoreBeniNum) : causaleBase).map((c) => conRigheVuote(c));
   // I beni significativi hanno il 10% solo fino al valore del resto della prestazione.
   const imponibileDieci = previewRighe.filter((r) => r.aliquota_iva === "10" && !r.natura_iva).reduce((t, r) => t + r.imponibile, 0);
   const beniOltreLimite = iva10 && valoreBeniNum > 0 && valoreBeniNum > imponibileDieci - valoreBeniNum;
@@ -1077,6 +1094,10 @@ export function CreaFatturaDialog({
   const handleCreaFattura = async () => {
     if (rataGiaFatturata(selectedInstallment)) {
       apriFatturaCollegata();
+      return;
+    }
+    if (salNonLetti) {
+      toast.error(tr("Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura."));
       return;
     }
     if (documentiErrore || documentiLoading || !companyId) {
@@ -1330,7 +1351,7 @@ export function CreaFatturaDialog({
                   title={tr(p.aiuto)}
                   className={`rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
                     profilo === p.id
-                      ? "bg-primary text-primary-foreground border-primary"
+                      ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                       : "bg-background hover:bg-muted/40 border-border text-foreground"
                   }`}
                 >
@@ -1357,7 +1378,7 @@ export function CreaFatturaDialog({
                   type="button"
                   aria-pressed={!selectedInstallment}
                   onClick={togliRata}
-                  className="rounded-full border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted/30 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                  className="rounded-full border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted/30 aria-pressed:border-orange-200 aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:bg-orange-500/15 dark:aria-pressed:text-orange-300"
                 >
                   {tr("Nessuna rata")}
                 </button>
@@ -1374,16 +1395,16 @@ export function CreaFatturaDialog({
                       title={fatturata ? (inst.fattura?.numero ? tr("Già fatturata con {numero}", { numero: inst.fattura.numero }) : tr("Già fatturata")) : inst.is_paid ? tr("Pagata") : undefined}
                       className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                         isSelected
-                          ? "bg-primary text-primary-foreground border-primary"
+                          ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                           : inst.is_paid
                           ? "bg-muted/40 text-muted-foreground border-muted"
                           : "bg-background hover:bg-muted/30 border-border"
                       }`}
                     >
                       <span>{inst.label || tr(LABEL_MAP[inst.type] || "Pagamento")}</span>{" "}
-                      <span className="tabular-nums">{fmt(inst.amount || 0)}</span>
+                      {inst.amount != null && <span className="tabular-nums">{fmt(inst.amount)}</span>}
                       {fatturata && (
-                        <span className={`inline-flex items-center gap-0.5 rounded px-1 text-[10px] font-medium ${isSelected ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground"}`}>
+                        <span className={`inline-flex items-center gap-0.5 rounded px-1 text-[10px] font-medium ${isSelected ? "bg-orange-100 dark:bg-orange-500/20" : "bg-muted text-muted-foreground"}`}>
                           <Receipt className="h-2.5 w-2.5" /> {inst.fattura?.numero ?? tr("Fatturata")}
                         </span>
                       )}
@@ -1459,7 +1480,8 @@ export function CreaFatturaDialog({
           ) : (
             <>
               {/* Fatture già fatte senza dettaglio: le quote di fasi e SAL non possono saperlo. */}
-              {!pianoRateAffidabile && !pianoRateVerifica.isPending && !pianoRateVerifica.isFetching && <p role="alert" className="text-xs text-amber-700">{tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli.")}</p>}
+              {!pianoRateAffidabile && statoRate !== "in_caricamento" && !pianoRateVerifica.isPending && !pianoRateVerifica.isFetching && <p role="alert" className="text-xs text-amber-700">{tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli.")}</p>}
+              {salNonLetti && <p role="alert" className="text-xs text-amber-700">{tr("Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.")}</p>}
               {documentiErrore && (
                 <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
                   <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
@@ -1546,9 +1568,9 @@ export function CreaFatturaDialog({
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                     <span>
-                      {tr("Contratto {importo}", { importo: fmt(contratto) })}
-                      {selectedInstallment && (
-                        <> · {tr("rata prevista {importo}", { importo: fmt(selectedInstallment.amount || 0) })}
+                      {contratto > 0 && tr("Contratto {importo}", { importo: fmt(contratto) })}
+                      {!!selectedInstallment?.amount && (
+                        <>{contratto > 0 && " · "}{tr("rata prevista {importo}", { importo: fmt(selectedInstallment.amount) })}
                           {contratto > 0 && ` (${scriviPercentuale(((selectedInstallment.amount || 0) / contratto) * 100)}%)`}</>
                       )}
                     </span>
@@ -1878,9 +1900,13 @@ export function CreaFatturaDialog({
                     <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
                       {tr("dalle tue condizioni")}
                     </span>
-                    <span className="block text-[11px] text-muted-foreground leading-snug line-clamp-2">{c.testo}</span>
+                    <span className="block text-[11px] text-muted-foreground leading-snug line-clamp-2">{testoClausola(c.id)}</span>
                   </label>
                 </div>
+                {!aziendaTolte.includes(c.id) && (
+                  <CompilaCampiNelTesto className="ml-6" testo={testoClausola(c.id)} onTesto={(v) => setTestiClausole((prev) => ({ ...prev, [c.id]: v }))}
+                    dati={{ quote: { client_name: customerName, total: totali.totale_documento } }} />
+                )}
               </div>
             ))}
             {clausoleMie.map((c) => rigaClausola(c.id, tr("Clausola aggiunta da te"), undefined, true))}
@@ -2027,7 +2053,7 @@ export function CreaFatturaDialog({
                       aria-pressed={scadenza === k}
                       onClick={() => setScadenza(k)}
                       className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
-                        scadenza === k ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-muted/40"
+                        scadenza === k ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : "bg-background hover:bg-muted/40"
                       }`}
                     >
                       {label}
@@ -2108,7 +2134,7 @@ export function CreaFatturaDialog({
                       key={l.position}
                       type="button"
                       size="sm"
-                      variant={attiva ? "default" : "outline"}
+                      variant={attiva ? "scelta" : "outline"}
                       className="h-8 text-xs"
                       onClick={() =>
                         setDetrazione({
@@ -2160,7 +2186,7 @@ export function CreaFatturaDialog({
               </Button>
             ) : <Button
               onClick={() => { void handleCreaFattura(); }}
-              disabled={(salvataggio || createMutation.isPending) || documentiErrore || documentiLoading || !companyId || !pianoRateAffidabile || previewRighe.length === 0 || (!!customerId && (anagraficaPending || anagraficaError))}
+              disabled={(salvataggio || createMutation.isPending) || salNonLetti || documentiErrore || documentiLoading || !companyId || !pianoRateAffidabile || previewRighe.length === 0 || (!!customerId && (anagraficaPending || anagraficaError))}
             >
               {(salvataggio || createMutation.isPending) ? (
                 <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />

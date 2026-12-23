@@ -16,7 +16,7 @@ import { useVociCantiereAzienda } from "@/hooks/useVociCantiereAzienda";
 import { documentiDb as db } from "@/lib/ddt/documentiPersistenti";
 import { formatCurrency as euro } from "@/lib/formatters";
 import { readAllOrderRows } from "@/lib/orders/listScope";
-import type { VoceConto } from "@/lib/orders/contoEconomicoCommessa";
+import { voceOrdineAcquisto, type VoceConto } from "@/lib/orders/contoEconomicoCommessa";
 import {
   registrazioniVoce,
   righeAcquisti,
@@ -52,7 +52,7 @@ export function CostiSostenuti({
   voce,
   totale,
   fonti,
-  ordini,
+  ordini: tuttiGliOrdini,
   squadre,
   sal,
   link,
@@ -63,10 +63,12 @@ export function CostiSostenuti({
   const documenti = useDocumentiCostoCommessa(orderId, true);
   const mappa = useVociCantiereAzienda();
   const materiali = voce === "materiali";
+  const ordini = tuttiGliOrdini.filter((o) => voceOrdineAcquisto(o.suppliers?.tipo) === voce);
+  const conOrdini = ordini.length > 0;
   const consumi = useCostiMaterialiFasi(orderId, materiali);
   const prodotti = useQuery({
     queryKey: ["commessa-impegni-acquisti", azienda, orderId, "prodotti", user?.id],
-    enabled: !!azienda && materiali && ordini.length > 0,
+    enabled: !!azienda && conOrdini,
     staleTime: 60000,
     queryFn: async () => {
       const elenco = await readAllOrderRows<Prodotto & { purchase_order_id: string }>((da, a) =>
@@ -92,23 +94,24 @@ export function CostiSostenuti({
       return indice;
     },
   });
-  const errore = [documenti, mappa, ...(materiali ? [consumi, prodotti] : [])].filter((q) => q.isError);
+  const errore = [documenti, mappa, ...(materiali ? [consumi] : []), ...(conOrdini ? [prodotti] : [])].filter((q) => q.isError);
   if (errore.length)
     return (
       <button type="button" className="text-primary" onClick={() => errore.forEach((q) => void q.refetch())}>
         Dettaglio costi non disponibile · Riprova
       </button>
     );
-  if (!documenti.data || mappa.isLoading || (materiali && (!consumi.data || prodotti.isLoading)))
+  if (!documenti.data || mappa.isLoading || (materiali && !consumi.data) || (conOrdini && prodotti.isLoading))
     return <span role="status">Lettura costi…</span>;
   const d = documenti.data;
   const righe = registrazioniVoce(voce, orderId, d, mappa.mappa);
-  if (materiali && consumi.data)
+  if (materiali ? consumi.data : conOrdini)
     righe.push(
       ...righeAcquisti(
         ordini.map((o) => ({ ...o, prodotti: prodotti.data?.get(o.id) })),
         fonti.materials,
-        consumi.data,
+        // Resi e scarichi di magazzino stanno solo in Materiali.
+        (materiali && consumi.data) || { acquisti: [], movimenti: [] },
         d.costi,
         d.fatture,
       ),

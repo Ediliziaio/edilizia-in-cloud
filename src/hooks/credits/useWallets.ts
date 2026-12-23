@@ -46,6 +46,8 @@ export interface Wallet {
   welcomeAI?: boolean;
   /** Quota omaggio del mese, per mostrare "3,20 di 5,00". */
   freeGranted?: number;
+  /** Le chiamate AI sono ferme: nemmeno i crediti inclusi le fanno partire. */
+  aiFerma?: boolean;
 }
 
 export interface WalletsResult {
@@ -66,11 +68,12 @@ export function useWallets(): WalletsResult {
     queryKey: ["wallets", "pool", companyId],
     queryFn: async () => {
       if (!companyId) return null;
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("company_credit_pool")
         .select("balance_eur, total_spent_eur, total_recharged_eur, low_balance_blocked")
         .eq("company_id", companyId)
         .maybeSingle();
+      if (error) throw error;
       return data as {
         balance_eur: number;
         total_spent_eur: number;
@@ -127,11 +130,12 @@ export function useWallets(): WalletsResult {
     queryKey: ["wallets", "render", companyId],
     queryFn: async () => {
       if (!companyId) return null;
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("render_credits")
         .select("balance, total_used, total_purchased")
         .eq("company_id", companyId)
         .maybeSingle();
+      if (error) throw error;
       return data as { balance: number; total_used: number; total_purchased: number } | null;
     },
     enabled: !!companyId,
@@ -153,6 +157,7 @@ export function useWallets(): WalletsResult {
       freeBalance: aiFree.data?.free_balance_eur ?? 0,
       welcomeAI: isNativeFree(effectiveCompany),
       freeGranted: aiFree.data?.free_granted_eur ?? 0,
+      aiFerma: ai.data?.calls_blocked ?? false,
     },
     {
       type: "render",
@@ -179,6 +184,7 @@ export function useWallets(): WalletsResult {
     refetch: () => {
       pool.refetch();
       ai.refetch();
+      aiFree.refetch();
       render.refetch();
     },
   };

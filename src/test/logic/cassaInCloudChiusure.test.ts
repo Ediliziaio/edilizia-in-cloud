@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import { ClientCassaInCloud } from "../../../supabase/functions/cassa-in-cloud/client";
 import { firmaValidaCassa, riceviWebhookCassa } from "../../../supabase/functions/cassa-in-cloud/webhook";
@@ -110,5 +111,35 @@ describe("Chiusure giornaliere Cassa in Cloud", () => {
     expect(rpc).toHaveBeenCalledWith("cassa_in_cloud_accoda_giorni", {
       p_company_id: "azienda-a", p_punto_vendita_id: "259", p_giorni: ["2025-02-03", "2025-02-02"],
     });
+  });
+
+  it("cerca gli scontrini della fattura con un filtro JSON leggibile dal database", async () => {
+    // Client vero: un finto `contains` non vede che un elenco di oggetti parte come «[object Object]».
+    const richieste: URL[] = [];
+    const giorni: unknown[] = [];
+    const admin = createClient("https://example.invalid", "chiave-finta", {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input));
+        richieste.push(url);
+        if (url.pathname.endsWith("/cassa_in_cloud_leggi_webhook")) return Response.json(
+          { company_id: "azienda-a", punto_vendita_id: "259", sync_attivo: true, segreto: "segreto-finto" });
+        if (url.pathname.endsWith("/cassa_in_cloud_accoda_giorni")) {
+          giorni.push(JSON.parse(String(init?.body)).p_giorni);
+          return new Response(null, { status: 204 });
+        }
+        return Response.json([{ data: "2025-02-03" }]);
+      } },
+    });
+    const u = new URL("https://example.invalid/cassa-in-cloud?webhook=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    const corpo = JSON.stringify({ id: 'f1,"a}', document: { idSalesPoint: 259 } });
+    const firma = createHmac("sha1", "segreto-finto").update(corpo).digest("hex");
+    const risposta = await riceviWebhookCassa(admin as never, new Request(u, {
+      method: "POST", body: corpo, headers: { "x-cn-operation": "INVOICE/UPDATE", "x-cn-signature": firma },
+    }), u);
+    expect(risposta.status).toBe(202);
+    const ricerca = richieste.find((r) => r.pathname.endsWith("/cassa_in_cloud_scontrini"));
+    expect(ricerca?.searchParams.get("fatture")).toBe(`cs.${JSON.stringify([{ id: 'f1,"a}' }])}`);
+    expect(giorni).toEqual([["2025-02-03"]]);
   });
 });

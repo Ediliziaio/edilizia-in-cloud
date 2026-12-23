@@ -1,4 +1,5 @@
-import { normalizzaModelloPdf } from "../_shared/modelliPdfOperativi.ts";
+import { fondoRigaAlternata, normalizzaModelloPdf } from "../_shared/modelliPdfOperativi.ts";
+import { testoDocumento } from "../_shared/testoDocumento.ts";
 import { dimensioniLogo, disponiLogoTestata } from "../_shared/dimensioniLogo.ts";
 import { valoreInTesto, valoriDaStampare, type ValoreCampo } from "../_shared/moduliCantiere.ts";
 import { PDFDocument, rgb, setCharacterSpacing, StandardFonts, type PDFFont, type PDFImage } from "https://esm.sh/pdf-lib@1.17.1";
@@ -12,7 +13,8 @@ import { compilatoDa, bloccoFasi, dayLabel, number, oraBreve, oreBrevi, record, 
 
 /** Keep paragraph breaks; replace unsupported glyphs explicitly instead of crashing. */
 export function printable(value: string): string {
-  return value.normalize("NFC").replace(/[–—]/g, "-").replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(/[^\x20-\x7E\xA0-\xFF\n‘’“”…€]/gu, "?");
+  // I pallini e i simboli incollati da WhatsApp uscivano «?»: ora si stampano, o diventano l'equivalente che c'è.
+  return testoDocumento(value.replace(/[–—]/g, "-").replace(/\r\n?/g, "\n").replace(/\t/g, " "));
 }
 export function wrap(value: string, font: PDFFont, size: number, width: number): string[] {
   const result: string[] = [];
@@ -172,7 +174,8 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
     y -= SZ.spazioDopo;
   };
   const paragraph = (value: string, size: number = PG.corpo, color: Rgb = ink, width = CW, x = M) => {
-    size = modello.dimensioneTesto || size;
+    // La dimensione scelta vale per i testi, non per le note in piccolo.
+    if (size === PG.corpo) size = modello.dimensioneTesto || size;
     const lead = size * PG.interlinea;
     for (const l of wrap(value, regular, size, width)) { ensure(lead + 1); T(l, x, y - size, size, regular, color); y -= lead; }
   };
@@ -225,7 +228,7 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
         const take = Math.min(count - offset, Math.max(1, Math.floor((y - bottom - 6) / lead)));
         const height = Math.max(TB.altezzaRigaMin, take * lead + 6);
         // Righe alternate solo se l'azienda le ha chieste nei Modelli PDF.
-        if (!grassetto && modello.righeAlternate && indice % 2 === 1) box(x0, y, totaleLarghezza, height, soft);
+        if (!grassetto && modello.righeAlternate && indice % 2 === 1) box(x0, y, totaleLarghezza, height, daHex(fondoRigaAlternata(modello)));
         // Il totale: grassetto, con un filetto scuro sopra.
         if (grassetto) filetto(y, x0, totaleLarghezza, TB.filettoTotale, ink);
         let x = x0;
@@ -441,7 +444,7 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
 
   // ═════════ Cosa è stato fatto ═════════
   sezione("Cosa è stato fatto", 100);
-  riquadro(null, text(r.descrizione_lavori) || "Descrizione non registrata.");
+  riquadro(null, text(r.descrizione_lavori) || "Descrizione non registrata.", muted, modello.dimensioneTesto || RQ.valoreCorpo);
 
   // ═════════ Lavorazioni: una scheda per fase ═════════
   const gapFoto = 8, interno = CW;

@@ -35,6 +35,7 @@ import { CATEGORIE_DI_BASE, chiaveRiga, etichettaCategoria, proposteDalPiano, ty
 import { proponiContiRighe, type PropostaConto, type RigaClassificata } from "@/lib/fatturazione/propostaContoRiga";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 
 const DELLA_FATTURA = "__fattura";
 const uguali = (a: Record<string, string>, b: Record<string, string>) =>
@@ -101,11 +102,10 @@ export function useContiRighe({ companyId, fatturaId, salvati, righe, onCambiato
       const { data: azienda, error: e1 } = await supabase.from("companies").select("contabilita_generale_attiva").eq("id", companyId).maybeSingle();
       if (e1) throw e1;
       if (!azienda?.contabilita_generale_attiva) return [];
-      const { data, error } = await supabase.from("contabilita_conti")
+      // A pagine: oltre i mille conti PostgREST taglia l'elenco senza dirlo.
+      return await tutteLePagine((da, a) => supabase.from("contabilita_conti")
         .select("id, codice, descrizione, movimentabile, mastro_id, voce_cee")
-        .eq("company_id", companyId).eq("natura", "costo").eq("attivo", true).order("codice");
-      if (error) throw error;
-      return data ?? [];
+        .eq("company_id", companyId).eq("natura", "costo").eq("attivo", true).order("codice").range(da, a));
     },
   });
   const contiDelPiano = useMemo(() => piano.filter((c) => c.movimentabile), [piano]);

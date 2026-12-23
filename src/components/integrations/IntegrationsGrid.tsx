@@ -45,7 +45,7 @@ import {
 import { PallinoStato, type Tono } from "./StatoCollegamento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export type IntegrationConnectionStatus = "connected" | "disconnected" | "error" | "pending" | "warning";
+export type IntegrationConnectionStatus = "connected" | "disconnected" | "error" | "pending" | "warning" | "checking" | "unknown";
 
 export type IntegrationStatusMap = Record<
   string,
@@ -104,6 +104,8 @@ export type IntegrationsGridProps = {
   onManageForms?: (item: IntegrationItem) => void;
   /** «Ricollega» su una scheda con `daRicollegare`: apre subito il collegamento. */
   onRicollega?: (item: IntegrationItem) => void;
+  /** «Riprova» su una scheda di cui non si è potuto leggere lo stato (`unknown`). */
+  onRiprova?: (item: IntegrationItem) => void;
   /** Popup comandato da fuori: con `onPopupChange` la grid non lo tiene per sé. */
   popup?: PopupAperto;
   onPopupChange?: (popup: PopupAperto) => void;
@@ -115,6 +117,10 @@ const STATO: Record<IntegrationConnectionStatus, { tono: Tono; label: string }> 
   pending: { tono: "attenzione", label: "In sospeso" },
   error: { tono: "errore", label: "Errore" },
   disconnected: { tono: "spento", label: "Non collegato" },
+  // Finché la risposta non arriva non si dice «Non collegato»: sarebbe falso.
+  checking: { tono: "spento", label: "Verifica in corso" },
+  // La lettura è fallita: non si sa se è collegata, quindi non si conta e non si offre «Disconnetti».
+  unknown: { tono: "attenzione", label: "Non verificabile" },
 };
 
 /** Collegata = funziona, anche se con qualcosa da sistemare. */
@@ -138,6 +144,7 @@ export default function IntegrationsGrid({
   onTroubleshoot,
   onManageForms,
   onRicollega,
+  onRiprova,
   avvisi = NESSUN_AVVISO,
   popup: popupDaFuori,
   onPopupChange,
@@ -160,9 +167,11 @@ export default function IntegrationsGrid({
   );
 
   // Prima quelle in uso (con davanti chi ha un problema), poi quelle da collegare.
+  // Finché qualcuna si sta ancora leggendo non si sa in che gruppo va: restano tutte insieme, senza titolo.
   const gruppi = useMemo(() => {
+    if (filteredItems.some((i) => statuses[i.id]?.status === "checking")) return [{ titolo: "", inUso: false, voci: filteredItems }];
     const spenta = (i: IntegrationItem) => (statuses[i.id]?.status ?? "disconnected") === "disconnected" && !statuses[i.id]?.daRicollegare;
-    const problema = (i: IntegrationItem) => (haProblemi(statuses[i.id]?.status ?? "disconnected") || !!statuses[i.id]?.daRicollegare || avvisi.some((a) => a.scheda === i.id) ? 0 : 1);
+    const problema = (i: IntegrationItem) => (haProblemi(statuses[i.id]?.status ?? "disconnected") || statuses[i.id]?.status === "unknown" || !!statuses[i.id]?.daRicollegare || avvisi.some((a) => a.scheda === i.id) ? 0 : 1);
     return [
       { titolo: "In uso", inUso: true, voci: filteredItems.filter((i) => !spenta(i)).sort((a, b) => problema(a) - problema(b)) },
       { titolo: "Da collegare", inUso: false, voci: filteredItems.filter(spenta) },
@@ -182,6 +191,10 @@ export default function IntegrationsGrid({
   const handleAction = (item: IntegrationItem) => {
     if (!canManage && !item.apribileInLettura) {
       toast.error(t("Solo un amministratore aziendale può gestire le integrazioni."));
+      return;
+    }
+    if (statuses[item.id]?.status === "unknown" && onRiprova) {
+      onRiprova(item);
       return;
     }
     // Se la scheda dice cosa non va, il pulsante porta dritto lì.
@@ -250,7 +263,7 @@ export default function IntegrationsGrid({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                 active
-                  ? "bg-primary text-primary-foreground border-primary"
+                  ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                   : "bg-background text-muted-foreground hover:bg-muted",
               )}
             >
@@ -258,7 +271,7 @@ export default function IntegrationsGrid({
               <span
                 className={cn(
                   "rounded-full px-1.5 text-[10px] tabular-nums",
-                  active ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground",
+                  active ? "bg-orange-100 dark:bg-orange-500/25" : "bg-muted text-muted-foreground",
                 )}
               >
                 {count}
@@ -277,10 +290,10 @@ export default function IntegrationsGrid({
       ) : (
         gruppi.map((gruppo) => (
         <section key={gruppo.titolo} className="space-y-2">
-          <h2 className="text-sm font-semibold">
+          {gruppo.titolo && <h2 className="text-sm font-semibold">
             {t(gruppo.titolo)} <span className="font-normal text-muted-foreground tabular-nums">{gruppo.voci.length}</span>
-          </h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          </h2>}
+        <div className="grid gap-2 sm:gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {gruppo.voci.map((item) => {
             const status = statuses[item.id]?.status ?? "disconnected";
             const detail = statuses[item.id]?.detail;
@@ -291,17 +304,21 @@ export default function IntegrationsGrid({
             const suoiAvvisi = avvisi.filter((a) => a.scheda === item.id);
             const ctaLabel = !canManage && item.apribileInLettura
               ? "Vedi"
+              : status === "unknown" && onRiprova
+              ? "Riprova"
               : suoiAvvisi[0]
               ? suoiAvvisi[0].azione
               : daRicollegare
               ? "Ricollega"
               : problemi
               ? "Risolvi"
-              : connected
+              : connected || status === "checking"
                 ? item.manageCtaLabel ?? "Gestisci"
                 : statuses[item.id]?.azione ?? item.connectCtaLabel ?? "Collega";
             const conDisconnetti = connected && !!onDisconnect && !item.senzaDisconnetti;
-            const conMenu = !!item.pageHref || (connected && !!item.leadFormsMenu && !!onManageForms)
+            // Con un collegamento guasto il pulsante apre la diagnosi: il pannello resta raggiungibile da qui.
+            const conDettagli = !!item.dettagliLabel && !!popupRegistry[item.id] && status !== "disconnected";
+            const conMenu = !!item.pageHref || conDettagli || (connected && !!item.leadFormsMenu && !!onManageForms)
               || (!!item.troubleshoot && !!onTroubleshoot) || conDisconnetti;
 
             return (
@@ -332,6 +349,12 @@ export default function IntegrationsGrid({
                           <DropdownMenuItem onClick={() => navigate(item.pageHref!)}>
                             <ExternalLink className="mr-2 h-4 w-4" />
                             {item.pageLabel ? t(item.pageLabel) : t("Vai alla pagina")}
+                          </DropdownMenuItem>
+                        )}
+                        {conDettagli && (
+                          <DropdownMenuItem onClick={() => apriPopup({ id: item.id })}>
+                            <ListChecks className="mr-2 h-4 w-4" />
+                            {t(item.dettagliLabel!)}
                           </DropdownMenuItem>
                         )}
                         {connected && item.leadFormsMenu && onManageForms && (
@@ -381,7 +404,7 @@ export default function IntegrationsGrid({
                     ))}
                   </div>
                 ) : gruppo.inUso ? null : (
-                  <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                  <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground max-sm:hidden">
                     {t(item.description)}
                   </p>
                 )}
@@ -406,7 +429,7 @@ export default function IntegrationsGrid({
                     onClick={() => handleAction(item)}
                     disabled={!canManage && !item.apribileInLettura}
                   >
-                    {suoiAvvisi[0] && canManage ? ctaLabel : t(ctaLabel)}
+                    {suoiAvvisi[0]?.azione === ctaLabel ? ctaLabel : t(ctaLabel)}
                   </Button>
                 </div>
               </Card>

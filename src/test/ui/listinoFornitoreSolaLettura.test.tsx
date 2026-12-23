@@ -4,8 +4,9 @@
  * permessi consulta le voci, senza pulsanti che salverebbero nel vuoto.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { confermaNavigazioneImpostazioni } from "@/hooks/useSettingsDraftGuard";
 import { ListinoFornitoreTab } from "@/components/suppliers/ListinoFornitoreTab";
 
 const finto = vi.hoisted(() => {
@@ -59,8 +60,23 @@ describe("Listino del fornitore: si modifica col permesso", () => {
     apri(permessi);
     const codice = await screen.findByDisplayValue("PRF-01");
     expect(codice).not.toHaveAttribute("readonly");
-    expect(screen.getByRole("button", { name: /Salva listino/ })).toBeInTheDocument();
+    // «Salva» compare solo quando c'è qualcosa da salvare.
+    expect(screen.queryByRole("button", { name: /Salva listino/ })).not.toBeInTheDocument();
+    fireEvent.change(codice, { target: { value: "PRF-02" } });
+    expect(await screen.findByRole("button", { name: /Salva listino/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: /Incolla da Excel/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Rimuovi voce" })).toBeInTheDocument();
+  });
+
+  it("con voci modificate, cambiare scheda chiede conferma prima di perderle", async () => {
+    apri({ canManageSuppliers: true });
+    const conferma = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const codice = await screen.findByDisplayValue("PRF-01");
+    expect(confermaNavigazioneImpostazioni()).toBe(true);
+    expect(conferma).not.toHaveBeenCalled();
+    fireEvent.change(codice, { target: { value: "PRF-02" } });
+    expect(confermaNavigazioneImpostazioni()).toBe(false);
+    expect(conferma).toHaveBeenCalledTimes(1);
+    conferma.mockRestore();
   });
 });

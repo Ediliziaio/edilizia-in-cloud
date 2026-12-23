@@ -12,7 +12,7 @@ import { conAvvisi, type VoceImportata } from "@/lib/computo/importaVoci";
 import { filtraDocumenti, vociDaPreventivo, type DocumentoGestionale, type RigaPreventivo } from "@/lib/orders/fasiDaComputo";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-export interface FonteGestionale { nome: string; tipo: "computo" | "preventivo" }
+export interface FonteGestionale { nome: string; tipo: "computo" | "preventivo"; id: string }
 
 const STATI: Record<string, string> = {
   draft: "Bozza", bozza: "Bozza", sent: "Inviato", inviato: "Inviato", viewed: "Visto", accepted: "Accettato",
@@ -93,7 +93,7 @@ export function DocumentiDelGestionale({ companyId, mostraImporti, onScelto, sol
   const scegli = (d: DocumentoGestionale) => scelta.mutate(d, {
     onSuccess: voci => {
       if (!voci.length) { toast.error(tr("Nessuna voce da importare"), { description: tr("«{titolo}» non ha righe con una descrizione.", { titolo: String(d.titolo ?? "") }) }); return; }
-      onScelto(voci, { nome: d.numero ? `Preventivo ${d.numero}` : d.titolo, tipo: d.tipo });
+      onScelto(voci, { nome: d.numero ? `Preventivo ${d.numero}` : d.titolo, tipo: d.tipo, id: d.id });
     },
     onError: e => toast.error(tr("Documento non aperto"), { description: userErrorMessage(e, e instanceof Error ? e.message : "Riprova.") }),
   });
@@ -116,7 +116,7 @@ export function DocumentiDelGestionale({ companyId, mostraImporti, onScelto, sol
         {!soloComputi && <div className="flex flex-wrap gap-1" role="group" aria-label={tr("Tipo di documento")}>
           {([["tutti", `Tutti`], ["computo", `Computi ${conta("computo")}`], ["preventivo", `Preventivi ${conta("preventivo")}`]] as const).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={tipo === k} onClick={() => {riparti();setTipo(k);}}
-              className={`h-9 rounded-md border px-2.5 text-xs font-medium transition-colors ${tipo === k ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted"}`}>
+              className={`h-9 rounded-md border px-2.5 text-xs font-medium transition-colors ${tipo === k ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background hover:bg-muted"}`}>
               {l}
             </button>
           ))}

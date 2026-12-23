@@ -4081,5 +4081,9 @@ const dizionario: Dizionario = {
   "Un «—» vuol dire che il dato manca: non vale zero, e il totale resta aperto finché non c'è.": "Un «—» significa que falta el dato: no vale cero, y el total queda abierto hasta que esté.",
   "Si apre senza lasciare la pagina.": "Se abre sin salir de la página.",
   "Voce di cantiere": "Partida de obra",
+  "Costo ufficiale a {provincia}, {anno}. Tocca un valore per usarlo.": "Costo oficial en {provincia}, {anno}. Toca un valor para usarlo.",
+  "{importo} all'ora in meno del costo ufficiale ({qualifica}).": "{importo} por hora menos que el costo oficial ({qualifica}).",
+  "Per confrontarti col costo ufficiale della manodopera manca la provincia dell'azienda.": "Para comparar con el costo oficial de la mano de obra falta la provincia de la empresa.",
+  "Inseriscila nel profilo": "Agrégala en el perfil",
 };
 export default dizionario;

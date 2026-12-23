@@ -46,6 +46,19 @@ function withPostHog(fn: (ph: PostHog) => void): void {
 }
 
 /**
+ * Il testo cercato (`?q=`) può essere un'email o un telefono: si toglie da ogni
+ * indirizzo prima dell'invio, anche da quelli che PostHog aggiunge da sé.
+ */
+export function senzaTestoCercato<T extends Record<string, unknown>>(proprieta: T): T {
+  const pulite: Record<string, unknown> = { ...proprieta };
+  for (const [chiave, valore] of Object.entries(pulite)) {
+    if (typeof valore !== "string" || !/[?&]q=/.test(valore)) continue;
+    pulite[chiave] = valore.replace(/([?&])q=[^&#]*&?/g, "$1").replace(/[?&](?=#|$)/, "");
+  }
+  return pulite as T;
+}
+
+/**
  * Inizializza PostHog. Idempotente — chiamabile più volte safely.
  * Se config.enabled = false o apiKey vuoto → no-op.
  */
@@ -73,6 +86,13 @@ export async function initAnalytics(config: PostHogConfig | null | undefined): P
       // Capture pageviews via SPA navigation (NON automatico — facciamo manuale)
       capture_pageview: false,
       capture_pageleave: true,
+      before_send: (evento) => {
+        if (!evento) return evento;
+        evento.properties = senzaTestoCercato(evento.properties ?? {});
+        if (evento.$set) evento.$set = senzaTestoCercato(evento.$set);
+        if (evento.$set_once) evento.$set_once = senzaTestoCercato(evento.$set_once);
+        return evento;
+      },
       // Bootstrap distinct_id: stabile per utente loggato (vedi identifyUser)
       bootstrap: {},
       // No debug in production

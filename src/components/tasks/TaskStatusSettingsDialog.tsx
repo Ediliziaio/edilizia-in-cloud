@@ -1,243 +1,132 @@
-import { useEffect, useMemo, useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useState } from "react";
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { TaskStatusBadge } from "./TaskStatusBadge";
-import {
-  TASK_STATUS_TONE_CLASSES,
-  type TaskStatusDefinition,
-  type TaskStatusStage,
-  type TaskStatusTone,
-  makeTaskStatusValue,
-  toneForStage,
-} from "@/lib/taskStatuses";
+import { FinestraLavoro } from "@/components/attivita/FinestraLavoro";
+import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
+import { cn } from "@/lib/utils";
+import {
+  makeTaskStatusValue, TASK_STATUS_TONE_CLASSES, toneForStage,
+  type TaskStatusDefinition, type TaskStatusStage, type TaskStatusTone,
+} from "@/lib/taskStatuses";
 
-const STAGE_OPTIONS: { value: TaskStatusStage; label: string }[] = [
-  // "In attesa" non e' una scelta: e' il meccanismo del flusso di lavoro
-  // (l'attivita aspetta che si chiuda il passo precedente). Compare qui solo
-  // perche' il suo stato esiste nella lista, ma il select resta bloccato.
-  { value: "blocked", label: "In attesa (flusso)" },
-  { value: "todo", label: "Da fare" },
-  { value: "active", label: "Operativa" },
-  { value: "review", label: "Revisione" },
-  { value: "done", label: "Chiusura" },
-];
+/** «In attesa» non si sceglie: ci pensa il flusso, finché non si chiude l'attività precedente. */
+const FASI: [TaskStatusStage, string][] = [["todo", "Da fare"], ["active", "Operativa"], ["review", "Revisione"], ["done", "Chiusura"]];
+const COLORI: [TaskStatusTone, string][] = [["slate", "Neutro"], ["blue", "Blu"], ["amber", "Ambra"], ["emerald", "Verde"], ["violet", "Viola"], ["rose", "Rosso"]];
+const COLONNE = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.25rem] items-center gap-2 px-4 sm:grid-cols-[minmax(0,1fr)_10rem_9rem_2.25rem]";
 
-const TONE_OPTIONS: { value: TaskStatusTone; label: string }[] = [
-  { value: "slate", label: "Neutro" },
-  { value: "blue", label: "Blu" },
-  { value: "amber", label: "Ambra" },
-  { value: "emerald", label: "Verde" },
-  { value: "violet", label: "Viola" },
-  { value: "rose", label: "Rosso" },
-];
+/** Gli stati seguono il lavoro: prima quelli da iniziare, in fondo quelli chiusi. Lo stesso ordine delle colonne in bacheca. */
+const inOrdine = (righe: TaskStatusDefinition[]) => {
+  const posto = (stage: TaskStatusStage) => FASI.findIndex(([fase]) => fase === stage);
+  return [...righe].sort((a, b) => posto(a.stage) - posto(b.stage));
+};
 
-interface TaskStatusSettingsDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+type Azioni = {
   statuses: TaskStatusDefinition[];
-  onSave: (statuses: TaskStatusDefinition[]) => void;
-  onReset: () => void;
+  onSave: (statuses: TaskStatusDefinition[]) => Promise<unknown>;
+  onReset: () => Promise<unknown>;
+};
+
+export function TaskStatusSettingsDialog({ open, onOpenChange, ...azioni }: Azioni & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return open ? <StatiAttivita {...azioni} chiudi={() => onOpenChange(false)} /> : null;
 }
 
-export function TaskStatusSettingsDialog({
-  open,
-  onOpenChange,
-  statuses,
-  onSave,
-  onReset,
-}: TaskStatusSettingsDialogProps) {
+function StatiAttivita({ statuses, onSave, onReset, chiudi }: Azioni & { chiudi: () => void }) {
   const t = useT();
-  const [rows, setRows] = useState<TaskStatusDefinition[]>(statuses);
-  const [newLabel, setNewLabel] = useState("");
+  const confirm = useConfirm();
+  const [righe, setRighe] = useState(() => inOrdine(statuses));
+  const [nuovo, setNuovo] = useState("");
+  const [toccati, setToccati] = useState(false);
+  const [invio, setInvio] = useState(false);
 
-  useEffect(() => {
-    if (open) setRows(statuses);
-  }, [open, statuses]);
-
-  const existingValues = useMemo(() => rows.map((row) => row.value), [rows]);
-
-  const updateRow = (value: string, updates: Partial<TaskStatusDefinition>) => {
-    setRows((current) => current.map((row) => {
-      if (row.value !== value) return row;
-      const nextStage = updates.stage || row.stage;
-      return {
-        ...row,
-        ...updates,
-        tone: updates.tone || (updates.stage && row.tone === toneForStage(row.stage) ? toneForStage(nextStage) : row.tone),
-      };
-    }));
+  const cambia = (value: string, campi: Partial<TaskStatusDefinition>) => {
+    setToccati(true);
+    setRighe(prima => {
+      const dopo = prima.map(riga => riga.value !== value ? riga : {
+        ...riga, ...campi,
+        // Il colore segue la fase finché nessuno ne ha scelto uno.
+        tone: campi.tone ?? (campi.stage && riga.tone === toneForStage(riga.stage) ? toneForStage(campi.stage) : riga.tone),
+      });
+      return campi.stage ? inOrdine(dopo) : dopo;
+    });
   };
-
-  const addStatus = () => {
-    const label = newLabel.trim();
-    if (!label) return;
-    const value = makeTaskStatusValue(label, existingValues);
-    setRows((current) => [
-      ...current,
-      {
-        value,
-        label,
-        shortLabel: label,
-        description: "Stato personalizzato",
-        stage: "active",
-        tone: "violet",
-        order: (current.length + 1) * 10,
-      },
-    ]);
-    setNewLabel("");
+  /** Un nome scritto e non ancora aggiunto conta lo stesso: chi preme «Salva» non deve riscriverlo. */
+  const conNuovo = () => {
+    const label = nuovo.trim();
+    return label ? inOrdine([...righe, { value: makeTaskStatusValue(label, righe.map(r => r.value)), label, stage: "active", tone: "violet", order: 0 }]) : righe;
   };
+  const daSalvare = toccati || !!nuovo.trim();
+  const errore = righe.some(r => !r.label.trim()) ? t("Scrivi il nome di ogni stato.")
+    : righe.some(r => r.stage === "done") ? "" : t("Serve almeno uno stato di chiusura");
 
-  const removeStatus = (value: string) => {
-    setRows((current) => current.filter((row) => row.value !== value));
-  };
-
-  const handleSave = () => {
-    const normalized = rows
-      .map((row, index) => ({
-        ...row,
-        label: row.label.trim(),
-        shortLabel: (row.shortLabel || row.label).trim(),
-        order: (index + 1) * 10,
-      }))
-      .filter((row) => row.value && row.label);
-
-    if (!normalized.some((row) => row.stage === "done")) {
-      toast.error(t("Serve almeno uno stato di chiusura"));
-      return;
+  const manda = async (azione: () => Promise<unknown>, fatto: string) => {
+    setInvio(true);
+    try {
+      await azione();
+      toast.success(fatto);
+      chiudi();
+    } catch (e) {
+      setInvio(false);
+      toast.error(t("Stati non salvati"), { description: messaggioErrore(e) });
     }
-
-    onSave(normalized);
-    toast.success(t("Stati attivita aggiornati"));
-    onOpenChange(false);
+  };
+  const salva = () => {
+    if (!daSalvare) return chiudi();
+    const stati = conNuovo().map((r, i) => ({ ...r, label: r.label.trim(), shortLabel: r.label.trim(), order: (i + 1) * 10 }));
+    return void manda(() => onSave(stati), t("Stati aggiornati"));
+  };
+  const ripristina = async () => {
+    if (await confirm({
+      title: t("Ripristinare gli stati iniziali?"),
+      description: t("Spariscono gli stati aggiunti dall’azienda e tornano i nomi di partenza. Le attività restano dove sono."),
+      confirmLabel: t("Ripristina"), variant: "destructive",
+    })) await manda(onReset, t("Stati ripristinati"));
+  };
+  const esci = async () => {
+    if (invio) return;
+    if (!daSalvare || await confirm({
+      title: t("Uscire senza salvare?"), description: t("Le modifiche agli stati andranno perse."),
+      confirmLabel: t("Esci senza salvare"), cancelLabel: t("Continua a modificare"), variant: "destructive",
+    })) chiudi();
   };
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{t("Stati attivita")}</DialogTitle>
-          <DialogDescription>
-            {t("Personalizza il flusso operativo. Gli stati in revisione sono pensati per il controllo del responsabile prima della chiusura.")}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-3">
-          <div className="rounded-lg border bg-muted/20 p-3">
-            <div className="mb-2 grid grid-cols-[1.1fr_0.8fr_0.7fr_0.9fr_40px] gap-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-              <span>{t("Nome")}</span>
-              <span>{t("Fase")}</span>
-              <span>{t("Colore")}</span>
-              <span>{t("Anteprima")}</span>
-              <span />
-            </div>
-            <div className="space-y-2">
-              {rows.map((row) => {
-                const tone = TASK_STATUS_TONE_CLASSES[row.tone] || TASK_STATUS_TONE_CLASSES.slate;
-                return (
-                  <div key={row.value} className="grid grid-cols-[1.1fr_0.8fr_0.7fr_0.9fr_40px] items-center gap-2">
-                    <Input
-                      value={row.label}
-                      onChange={(event) => updateRow(row.value, { label: event.target.value, shortLabel: event.target.value })}
-                      className="h-9"
-                      maxLength={40}
-                    />
-                    <Select
-                      value={row.stage}
-                      disabled={row.stage === "blocked"}
-                      onValueChange={(stage) => updateRow(row.value, { stage: stage as TaskStatusStage })}
-                    >
-                      <SelectTrigger className="h-9" title={row.stage === "blocked" ? t("Stato gestito dal flusso di lavoro commessa") : undefined}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {STAGE_OPTIONS.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>{t(option.label)}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Select value={row.tone} onValueChange={(toneValue) => updateRow(row.value, { tone: toneValue as TaskStatusTone })}>
-                      <SelectTrigger className="h-9">
-                        <span className="flex items-center gap-2">
-                          <span className={`h-2.5 w-2.5 rounded-full ${tone.dot}`} />
-                          <SelectValue />
-                        </span>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {TONE_OPTIONS.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>{t(option.label)}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <TaskStatusBadge status={row.value} statuses={rows} />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-9 w-9 text-muted-foreground hover:text-destructive"
-                      onClick={() => removeStatus(row.value)}
-                      disabled={row.locked}
-                      title={row.locked ? t("Gli stati base non si eliminano") : t("Elimina stato")}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-end">
-            <div className="flex-1 space-y-1.5">
-              <Label htmlFor="new-task-status">{t("Aggiungi stato")}</Label>
-              <Input
-                id="new-task-status"
-                value={newLabel}
-                onChange={(event) => setNewLabel(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addStatus();
-                  }
-                }}
-                placeholder={t("Es. Bloccata, Da validare, In attesa cliente")}
-                maxLength={40}
-              />
-            </div>
-            <Button type="button" variant="outline" className="gap-2" onClick={addStatus} disabled={!newLabel.trim()}>
-              <Plus className="h-4 w-4" />
-              {t("Aggiungi")}
-            </Button>
-          </div>
-        </div>
-
-        <DialogFooter className="gap-2 sm:justify-between">
-          <Button
-            type="button"
-            variant="ghost"
-            className="mr-auto gap-2"
-            onClick={() => {
-              onReset();
-              toast.success(t("Stati ripristinati"));
-              onOpenChange(false);
-            }}
-          >
-            <RotateCcw className="h-4 w-4" />
-            {t("Ripristina default")}
-          </Button>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {t("Annulla")}
-          </Button>
-          <Button type="button" onClick={handleSave}>
-            {t("Salva stati")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+  return <FinestraLavoro stretta titolo={t("Stati delle attività")} chiudi={() => { void esci(); }} piede={<>
+    <Button type="button" variant="ghost" size="sm" disabled={invio} onClick={() => { void ripristina(); }}><RotateCcw aria-hidden className="me-1.5 size-4" />{t("Ripristina")}</Button>
+    <p role="status" className="ms-auto text-xs text-destructive">{errore}</p>
+    <Button type="button" size="sm" disabled={invio || !!errore} onClick={salva}>{t("Salva")}</Button>
+  </>}>
+    <p className="px-4 py-3 text-sm text-muted-foreground">{t("Valgono per tutta l’azienda. La fase dice se l’attività è da iniziare, in lavorazione, in revisione o chiusa.")}</p>
+    <div aria-hidden className={cn(COLONNE, "border-y bg-muted/40 py-1.5 text-xs text-muted-foreground max-sm:hidden")}>
+      <span>{t("Nome")}</span><span>{t("Fase")}</span><span>{t("Colore")}</span><span />
+    </div>
+    <div className="divide-y">
+      {righe.map(riga => <div key={riga.value} role="group" aria-label={riga.label} className={cn(COLONNE, "py-1.5")}>
+        <Input aria-label={t("Nome")} value={riga.label} maxLength={40} aria-invalid={!riga.label.trim()} disabled={invio}
+          onChange={e => cambia(riga.value, { label: e.target.value })} className={cn("h-9", riga.locked ? "max-sm:col-span-3" : "max-sm:col-span-2")} />
+        {riga.stage === "blocked" ? <span className="px-3 text-sm text-muted-foreground max-sm:col-start-1 max-sm:row-start-2" title={t("Stato gestito dal flusso di lavoro commessa")}>{t("In attesa")}</span>
+          : <Select value={riga.stage} disabled={invio} onValueChange={stage => cambia(riga.value, { stage: stage as TaskStatusStage })}>
+            <SelectTrigger aria-label={t("Fase")} className="h-9 max-sm:col-start-1 max-sm:row-start-2"><SelectValue /></SelectTrigger>
+            <SelectContent>{FASI.map(([value, nome]) => <SelectItem key={value} value={value}>{t(nome)}</SelectItem>)}</SelectContent>
+          </Select>}
+        <Select value={riga.tone} disabled={invio} onValueChange={tone => cambia(riga.value, { tone: tone as TaskStatusTone })}>
+          <SelectTrigger aria-label={t("Colore")} className="h-9 max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2"><SelectValue /></SelectTrigger>
+          <SelectContent>{COLORI.map(([value, nome]) => <SelectItem key={value} value={value}>
+            <span className="flex items-center gap-2"><span aria-hidden className={cn("size-2.5 rounded-full", TASK_STATUS_TONE_CLASSES[value].dot)} />{t(nome)}</span>
+          </SelectItem>)}</SelectContent>
+        </Select>
+        {/* Gli stati base servono alle automazioni: si rinominano ma non si eliminano. */}
+        {!riga.locked && <Button type="button" variant="ghost" size="icon" disabled={invio} aria-label={t("Elimina {nome}", { nome: riga.label })}
+          className="size-9 text-muted-foreground hover:text-destructive max-sm:col-start-3 max-sm:row-start-1"
+          onClick={() => { setToccati(true); setRighe(prima => prima.filter(r => r.value !== riga.value)); }}><Trash2 aria-hidden className="size-4" /></Button>}
+      </div>)}
+      <form className="flex items-center gap-2 px-4 py-2" onSubmit={e => { e.preventDefault(); if (nuovo.trim()) { setRighe(conNuovo()); setNuovo(""); setToccati(true); } }}>
+        <Input aria-label={t("Nuovo stato")} placeholder={t("Es. Bloccata, Da validare, In attesa cliente")} value={nuovo} maxLength={40} disabled={invio} onChange={e => setNuovo(e.target.value)} className="h-9" />
+        <Button type="submit" variant="outline" size="sm" className="h-9 shrink-0 max-sm:w-9 max-sm:px-0" aria-label={t("Aggiungi stato")} disabled={invio || !nuovo.trim()}><Plus aria-hidden className="size-4 sm:me-1.5" /><span className="max-sm:hidden">{t("Aggiungi stato")}</span></Button>
+      </form>
+    </div>
+  </FinestraLavoro>;
 }

@@ -17,8 +17,9 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  articoliConDatiDelContratto, articoliContratto, datiPerTestiBase, unisciArticoliPersonalizzati, type DatiContrattoSubappalto,
+  CHIAVE_VALORI_CAMPI, valoriCampiDelContratto, articoliConDatiDelContratto, articoliContratto, datiPerTestiBase, unisciArticoliPersonalizzati, type DatiContrattoSubappalto,
 } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
+import { DatiDelContratto } from "@/components/condizioni/DatiDelContratto";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,7 +27,7 @@ const db = supabase as any;
 const testoDi = (paragrafi: string[]) => paragrafi.join("\n\n");
 
 export function CondizioniContrattoDialog({
-  companyId, contrattoId, dati, modello, personalizzati, bloccato, puoScrivere, onClose, onSalvato,
+  companyId, contrattoId, dati, modello, personalizzati, bloccato, puoScrivere, testoConCampi, onClose, onSalvato,
 }: {
   companyId: string;
   contrattoId: string;
@@ -39,6 +40,8 @@ export function CondizioniContrattoDialog({
   /** Firmato o in firma: il contratto non si cambia (lo standard dell'azienda sì). */
   bloccato: string | null;
   puoScrivere: boolean;
+  /** Articoli e clausole dell'archivio: da qui si leggono i campi {{contratto.…}} da compilare. */
+  testoConCampi?: string;
   onClose: () => void;
   onSalvato: () => void;
 }) {
@@ -52,6 +55,7 @@ export function CondizioniContrattoDialog({
   const conModello = useMemo(() => articoliContratto({ ...datiBase, articoliPersonalizzati: unisciArticoliPersonalizzati(modello, {}) }), [datiBase, modello]);
   const attuali = useMemo(() => articoliContratto({ ...datiBase, articoliPersonalizzati: unisciArticoliPersonalizzati(modello, personalizzati) }), [datiBase, modello, personalizzati]);
   const [testi, setTesti] = useState<Record<string, string>>(() => Object.fromEntries(attuali.map((a) => [a.titolo, testoDi(a.paragrafi)])));
+  const [valoriCampi, setValoriCampi] = useState<Record<string, string>>(() => valoriCampiDelContratto({ articoli_personalizzati: personalizzati }));
   const testoBase = (titolo: string) => testoDi(base.find((a) => a.titolo === titolo)?.paragrafi ?? []);
   const testoModello = (titolo: string) => testoDi(conModello.find((a) => a.titolo === titolo)?.paragrafi ?? []);
   const norm = (v: string) => v.replace(/\r/g, "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).join("\n\n");
@@ -65,11 +69,13 @@ export function CondizioniContrattoDialog({
         const v = norm(testi[a.titolo] ?? "");
         if (v && v !== norm(testoModello(a.titolo))) diff[a.titolo] = v;
       }
+      const quanti = Object.keys(diff).length;
+      if (Object.values(valoriCampi).some((v) => v.trim())) diff[CHIAVE_VALORI_CAMPI] = JSON.stringify(valoriCampi);
       const { data, error } = await db.from("contratti_subappalto").update({ articoli_personalizzati: diff })
         .eq("id", contrattoId).eq("company_id", companyId).is("firmato_il", null).select("id");
       if (error) throw new Error("Condizioni non salvate. Riprova.");
       if (!data?.length) throw new Error("Condizioni non salvate: il contratto è firmato o non hai il permesso.");
-      return Object.keys(diff).length;
+      return quanti;
     },
     onSuccess: (n) => {
       toast.success(n ? t(n === 1 ? "Condizioni del contratto salvate ({n} articolo personalizzato)" : "Condizioni del contratto salvate ({n} articoli personalizzati)", { n }) : t("Il contratto usa lo standard"));
@@ -117,6 +123,9 @@ export function CondizioniContrattoDialog({
           </DialogDescription>
         </DialogHeader>
         {bloccato && <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{bloccato}</p>}
+        <div className="overflow-hidden rounded-lg border empty:hidden [&>section]:border-t-0">
+          <DatiDelContratto testo={testoConCampi} valori={valoriCampi} onChange={setValoriCampi} disabled={occupato || !puoScrivere || !!bloccato} />
+        </div>
         <div className="space-y-4">
           {attuali.map((a, i) => {
             const v = testi[a.titolo] ?? "";

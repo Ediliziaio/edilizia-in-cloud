@@ -858,7 +858,7 @@ export function PrimaNotaMese({
                     </tr>
                   ))}
                 </tbody>
-                <tfoot className="bg-slate-800 text-white">
+                <tfoot className="border-t-2 bg-muted text-foreground">
                   <tr>
                     <th colSpan={2}>Totale registrato</th>
                     {(["avere", "dare"] as const).map((k) => (
@@ -917,7 +917,7 @@ export function PrimaNotaMese({
                 </p>
               </div>
             )}
-            <label className="inline-flex cursor-pointer items-center rounded-md bg-blue-600 px-4 h-10 text-white gap-2 focus-within:ring-2 focus-within:ring-offset-2 hover:bg-blue-700">
+            <label className="inline-flex cursor-pointer items-center rounded-md bg-primary px-4 h-10 text-primary-foreground gap-2 focus-within:ring-2 focus-within:ring-offset-2 hover:bg-primary/90">
               <FileUp size={16} />
               {file ? t("Cambia file") : t("Carica la prima nota del consulente")}
               <input

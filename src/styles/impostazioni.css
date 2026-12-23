@@ -20,24 +20,16 @@
   padding: .125rem;
   border-radius: .625rem;
 }
-.settings-workspace [data-ui="tabs-trigger"] {
+.settings-workspace [data-ui="tabs-trigger"]:where(:not(.eic-workspace-tab)) {
   /* 25/11/2026: da 36 a 28px, come le linguette del resto dell'app. */
   min-height: 1.75rem;
   border-radius: .375rem;
   border-bottom-color: transparent;
 }
-.settings-workspace [data-ui="tabs-trigger"][data-state="active"] {
+.settings-workspace [data-ui="tabs-trigger"][data-state="active"]:where(:not(.eic-workspace-tab)) {
   background: hsl(var(--background));
   color: hsl(var(--foreground));
   box-shadow: 0 1px 3px hsl(var(--foreground) / .08);
-}
-.settings-workspace [data-ui="button"][data-variant="brand"] {
-  background-image: none;
-  background-color: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-}
-.settings-workspace [data-ui="button"][data-variant="brand"]:hover {
-  background-color: hsl(var(--primary) / .9);
 }
 .settings-workspace .settings-save-bar {
   display: flex;
@@ -51,14 +43,21 @@
   background: hsl(var(--card));
 }
 @media (max-width: 767px) {
-  .settings-workspace [data-ui="tabs-list"] {
+  .settings-workspace [data-ui="tabs-list"]:where(:not(.eic-workspace-tabs)) {
     flex-wrap: wrap;
     width: 100%;
   }
-  .settings-workspace [data-ui="tabs-trigger"] {
-    min-height: 2.75rem;
+  .settings-workspace [data-ui="tabs-trigger"]:where(:not(.eic-workspace-tab)) {
+    min-height: 2.5rem;
     white-space: normal;
     text-align: center;
+    border: 1px solid hsl(var(--border));
+  }
+  .settings-workspace [data-ui="tabs-trigger"][data-state="active"]:where(:not(.eic-workspace-tab)) {
+    border-color: rgb(var(--brand-orange-200, 254 215 170));
+    background: rgb(var(--brand-orange-50, 255 247 237));
+    color: rgb(var(--brand-orange-700, 194 65 12));
+    box-shadow: none;
   }
 }
 
@@ -139,7 +138,8 @@
   }
   /* Ricerche: 288×32 come in tutte le pagine (RICERCA_BARRA). Si riconoscono dalla lente
      dentro il riquadro; erano larghe da 224 a 1088px e alte 36-40. */
-  .settings-workspace div.relative:has(> svg.lucide-search + input) {
+  /* .ricerca-piena: ricerca in riga coi filtri, che riempie lo spazio fino ad allinearsi ai bordi. */
+  .settings-workspace div.relative:has(> svg.lucide-search + input:not(.ricerca-piena)) {
     flex: none;
     width: 18rem;
     max-width: 100%;
@@ -190,17 +190,6 @@
 
 /* Giro pagina per pagina del 25/11/2026 (45 pagine misurate a 1600px). Da computer: */
 @media (min-width: 768px) {
-  /* «Nuovo…», «Aggiungi…», «Crea…» (bottoni con il «+») arancio come in tutto il resto
-     dell'app; erano blu pieni. «Salva» e i filtri attivi restano come sono. */
-  .settings-workspace [data-ui="button"][data-variant="default"]:has(> svg.lucide-plus) {
-    background-image: linear-gradient(to right, rgb(249 115 22), rgb(245 158 11));
-    background-color: rgb(249 115 22);
-    color: #fff;
-    border-color: transparent;
-  }
-  .settings-workspace [data-ui="button"][data-variant="default"]:has(> svg.lucide-plus):hover {
-    background-image: linear-gradient(to right, rgb(234 88 12), rgb(245 158 11));
-  }
   /* Bottoni scritti a mano (senza il componente Button) alti 36-40px. */
   .settings-content button.h-10:not([role="tab"]),
   .settings-content button.h-9:not([role="tab"]) {
@@ -245,12 +234,12 @@
   .settings-content input:is(.h-11, .h-12):not([type="checkbox"]):not([type="radio"]) { height: 2.25rem; font-size: .8125rem; }
   /* Ricerca: 288×32 ovunque, testo 12px. */
   /* Più forte della regola dei campi da 36px qui sopra (.settings-workspace input.h-9…). */
-  .settings-workspace .settings-content input:is([placeholder^="Cerca" i], [type="search"]):not([type="checkbox"]):not([type="radio"]) {
+  .settings-workspace .settings-content input:is([placeholder^="Cerca" i], [type="search"]):not(.ricerca-piena):not([type="checkbox"]):not([type="radio"]) {
     height: 2rem;
     font-size: .75rem;
     max-width: 18rem;
   }
-  .settings-content div.relative:has(> input:is([placeholder^="Cerca" i], [type="search"])) {
+  .settings-content div.relative:has(> input:is([placeholder^="Cerca" i], [type="search"]):not(.ricerca-piena)) {
     width: 18rem;
     max-width: 100%;
     flex: 0 1 18rem;
@@ -259,18 +248,18 @@
      un bottone d'azione). */
   .settings-content :is(button, a):is(.rounded-full, [aria-pressed="true"], [aria-current="true"], [aria-current="page"]):is([class~="bg-primary"], [class~="md:bg-primary"], [data-state="on"], [data-variant="secondary"]):not(:has(> svg.lucide-plus)) {
     background-image: none;
-    background-color: rgb(255 247 237);
-    border-color: rgb(254 215 170);
-    color: rgb(194 65 12);
+    background-color: rgb(var(--brand-orange-50, 255 247 237));
+    border-color: rgb(var(--brand-orange-200, 254 215 170));
+    color: rgb(var(--brand-orange-700, 194 65 12));
   }
 }
 @media (min-width: 768px) {
   /* Voce scelta di un elenco laterale (es. Cartelle documenti: «Tutti», le cartelle): tinta arancio
      come le altre scelte, non azzurra. */
   .settings-content :is(button, a):is([aria-current="true"], [aria-current="page"])[class~="bg-primary/10"] {
-    background-color: rgb(255 247 237);
-    border-color: rgb(254 215 170);
-    color: rgb(194 65 12);
+    background-color: rgb(var(--brand-orange-50, 255 247 237));
+    border-color: rgb(var(--brand-orange-200, 254 215 170));
+    color: rgb(var(--brand-orange-700, 194 65 12));
   }
   /* Tendine alte 40px scritte a mano: come i campi (36px, testo 13px). */
   .settings-workspace .settings-content button[role="combobox"]:is(.h-10, .h-11) {

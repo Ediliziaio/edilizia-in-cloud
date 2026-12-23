@@ -43,7 +43,8 @@ export function PianoPagamentiAzioni({ orderId, salPayment, totalAmount, vatRate
   const t = useT();
   const confirm = useConfirm();
   const { offerti } = useModelliPagamento();
-  const { rateConSal } = useSalLegatiARate(orderId);
+  // Finché i SAL legati non sono letti il piano non si cambia: rifarlo ne perderebbe il legame.
+  const { rateConSal, isLoading: salInLettura, isError: salNonLetti } = useSalLegatiARate(orderId);
   const sostituisci = useSostituisciRate(orderId);
   const [aperto, setAperto] = useState(false);
   const [scelto, setScelto] = useState("");
@@ -73,7 +74,7 @@ export function PianoPagamentiAzioni({ orderId, salPayment, totalAmount, vatRate
   };
 
   const senzaRate = installments.length === 0;
-  const puoScegliere = !salPayment && standard && offerti.length > 0 && cambio.ok;
+  const puoScegliere = !salPayment && standard && offerti.length > 0 && cambio.ok && !salInLettura && !salNonLetti;
 
   return (
     <div className="space-y-2">

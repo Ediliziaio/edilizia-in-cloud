@@ -29,7 +29,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { NotaRiga } from "@/components/shared/NotaRiga";
-import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
+import { useIntestazioneAzienda } from "@/hooks/useIntestazioneAzienda";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { costruisciRegistro, htmlRegistroPrimaNota, periodoInLettere, righeExcelPrimaNota } from "@/lib/contabilita/registroPrimaNota";
 import { useNavigate } from "react-router-dom";
@@ -43,6 +43,7 @@ import { NumeroVeloce } from "@/components/charts/grafici/NumeroVeloce";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useSelezioneRighe } from "@/hooks/useSelezioneRighe";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
 import { perchePrimaNotaNonEliminabile } from "@/hooks/usePrimaNota";
 import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/BarraSelezioneRighe";
 import { linkFattura, linkTesoreriaMovimento } from "@/lib/finance/collegamentiFinanza";
@@ -111,7 +112,7 @@ function PrimaNotaInner() {
     try { localStorage.setItem(CHIAVE_GRAFICO_MESI, v ? "0" : "1"); } catch { /* solo comodità */ }
     return !v;
   });
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, role } = useAuth();
   const contiPrimaNota = useContiPrimaNota(effectiveCompany?.id);
   /**
    * I filtri stanno nell'indirizzo e si ricordano (01/12/2026). Prima stavano tutti in
@@ -128,6 +129,14 @@ function PrimaNotaInner() {
   const contoFiltro = filtriUrl.valori.conto;
   const setContoFiltro = (v: string) => filtriUrl.imposta("conto", v);
   const permessi = usePermissions();
+  // Le stesse regole del database (prima_nota_manuale_access, prima_nota_allinea_fonti). Chi ha
+  // «Prima nota» registra i movimenti, lo studio solo con la delega operativa, la sola lettura mai:
+  // prima i pulsanti c'erano per tutti e il rifiuto arrivava al salvataggio.
+  const puoContabilita = useContabilitaPuoScrivere(effectiveCompany?.id);
+  const scrivePrimaNota = role !== "accountant" && !permessi.solaLettura;
+  const puoRegistrare = puoContabilita || scrivePrimaNota;
+  const puoAllineare = puoContabilita || (scrivePrimaNota
+    && (permessi.canViewBilling || permessi.canViewScadenzario || permessi.canViewTesoreria || permessi.canManagePayments));
   const confirm = useConfirm();
   const apriOrigine = (e: PrimaNotaEntry) => navigate(e.bank_transaction_id ? linkTesoreriaMovimento(e.bank_transaction_id) : e.documento_fiscale_id ? linkFattura(e.documento_fiscale_id, true) : e.cost_id ? `/azienda/costi?costo=${encodeURIComponent(e.cost_id)}` : e.scadenza_id ? "/azienda/scadenzario" : e.invoice_id ? linkFattura(e.invoice_id, false) : "/azienda/documenti");
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
@@ -316,18 +325,7 @@ function PrimaNotaInner() {
   // registro si legge dal primo giorno, col saldo che cammina.
   const [stampa, setStampa] = useState<string | null>(null);
   const [preparo, setPreparo] = useState(false);
-  const anagrafica = useAnagraficaAzienda();
-  const intestazione = {
-    ragione_sociale: anagrafica.data?.ragione_sociale ?? "",
-    partita_iva: anagrafica.data?.partita_iva ?? null,
-    codice_fiscale: anagrafica.data?.codice_fiscale ?? null,
-    indirizzo_via: anagrafica.data?.indirizzo_via ?? null,
-    indirizzo_numero_civico: anagrafica.data?.indirizzo_numero_civico ?? null,
-    indirizzo_cap: anagrafica.data?.indirizzo_cap ?? null,
-    indirizzo_comune: anagrafica.data?.indirizzo_comune ?? null,
-    indirizzo_provincia: anagrafica.data?.indirizzo_provincia ?? null,
-    logo_url: anagrafica.data?.logo_url ?? null,
-  };
+  const intestazione = useIntestazioneAzienda();
 
   const preparaRegistro = async () => {
     const tutte = await fetchAllForExport();
@@ -406,7 +404,7 @@ function PrimaNotaInner() {
               <BookOpen className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900">{t("Prima Nota")}</h1>
+              <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground">{t("Prima Nota")}</h1>
               <p className="mt-0.5 text-sm text-slate-500">{t("Movimenti di cassa e banca, incassi, pagamenti e saldo progressivo.")}</p>
             </div>
           </div>
@@ -420,22 +418,22 @@ function PrimaNotaInner() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
-              <DropdownMenuItem
+              {puoAllineare && <DropdownMenuItem
                 className="gap-2"
                 onSelect={() => setAllineaAperto(true)}
                 title={t("Importa automaticamente da movimenti bancari riconciliati e fatture pagate")}
               >
                 <RefreshCw className="h-4 w-4" />
                 {t("Allinea banca e fatture")}
-              </DropdownMenuItem>
+              </DropdownMenuItem>}
               <DropdownMenuItem className="gap-2" onSelect={() => navigate("/azienda/contabilita-generale?vista=scritture")}>
                 <BookOpen className="h-4 w-4" />
                 {t("Scritture Dare/Avere")}
               </DropdownMenuItem>
-              <DropdownMenuItem className="gap-2" onSelect={() => navigate("/azienda/tesoreria")}>
+              {permessi.canViewTesoreria && <DropdownMenuItem className="gap-2" onSelect={() => navigate("/azienda/tesoreria")}>
                 <Landmark className="h-4 w-4" />
                 {t("Banca e riconciliazione")}
-              </DropdownMenuItem>
+              </DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem className="gap-2" onSelect={() => { void apriStampa(); }} disabled={preparo}>
                 {preparo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
@@ -453,12 +451,13 @@ function PrimaNotaInner() {
           </DropdownMenu>
           {/* Solo da computer: la tabella con le colonne c'è da lg in su. */}
           <span className="hidden lg:inline-flex"><SceltaColonne colonne={colonnePrimaNota} /></span>
-          <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" className={cn(BOTTONE_NUOVO, "max-lg:h-11 max-sm:px-3 max-sm:text-sm")}><Plus className="h-3.5 w-3.5" />{t("Nuova registrazione")}</Button></DropdownMenuTrigger>
+          {/* Le scritture Dare/Avere sono di chi tiene la contabilità: a chi registra solo i movimenti il pulsante apre subito il modulo. */}
+          {puoRegistrare && (puoContabilita ? <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" className={cn(BOTTONE_NUOVO, "max-lg:h-11 max-sm:px-3 max-sm:text-sm")}><Plus className="h-3.5 w-3.5" />{t("Nuova registrazione")}</Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
               <DropdownMenuItem onSelect={() => setNewOpen(true)}>{t("Movimento di cassa o banca")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => navigate(`/azienda/contabilita-generale?vista=scritture&nuova=scrittura&anno=${fromDate.slice(0, 4)}`)}>{t("Scrittura Dare/Avere · stipendi e altri costi")}</DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu> : <Button size="sm" className={cn(BOTTONE_NUOVO, "max-lg:h-11 max-sm:px-3 max-sm:text-sm")} onClick={() => setNewOpen(true)}><Plus className="h-3.5 w-3.5" />{t("Nuova registrazione")}</Button>)}
         </div>
         </div>
       </div>
@@ -483,14 +482,14 @@ function PrimaNotaInner() {
       {/* I numeri del periodo filtrato, nella stessa veste delle fatture e dello Scadenzario
           (16/11/2026): riquadri chiari con l'entrata a cascata, al posto della testata blu. */}
       <div className="hidden grid-cols-4 gap-2 lg:grid">
-        <NumeroVeloce indice={0} etichetta={t("Entrate")} valore={saldo?.entrate || 0} testo={testoSaldo} tono="buono" nota={t("nel periodo filtrato")} />
+        <NumeroVeloce indice={0} etichetta={t("Entrate")} valore={saldo?.entrate || 0} testo={testoSaldo} tono={(saldo?.entrate || 0) > 0 ? "buono" : "neutro"} nota={t("nel periodo filtrato")} />
         <NumeroVeloce indice={1} etichetta={t("Uscite")} valore={saldo?.uscite || 0} testo={testoSaldo} tono={(saldo?.uscite || 0) > 0 ? "cattivo" : "neutro"} nota={t("nel periodo filtrato")} />
         <NumeroVeloce
           indice={2}
           etichetta={t("Saldo netto")}
           valore={saldo?.saldo || 0}
           testo={testoSaldo}
-          tono={(saldo?.saldo || 0) >= 0 ? "buono" : "cattivo"}
+          tono={(saldo?.saldo || 0) > 0 ? "buono" : (saldo?.saldo || 0) < 0 ? "cattivo" : "neutro"}
           nota={t("entrate meno uscite")}
         />
         <NumeroVeloce indice={3} etichetta={t("Movimenti")} testo={String(totalCount ?? 0)} nota={t("registrazioni nel periodo")} />
@@ -512,8 +511,8 @@ function PrimaNotaInner() {
       <KpiMobili
         className="lg:hidden"
         voci={[
-          { label: t("Entrate"), valore: testoSaldo ?? eurTondo(saldo?.entrate || 0), tono: "text-green-700" },
-          { label: t("Uscite"), valore: testoSaldo ?? eurTondo(saldo?.uscite || 0), tono: "text-destructive" },
+          { label: t("Entrate"), valore: testoSaldo ?? eurTondo(saldo?.entrate || 0), tono: (saldo?.entrate || 0) > 0 ? "text-green-700" : "text-foreground" },
+          { label: t("Uscite"), valore: testoSaldo ?? eurTondo(saldo?.uscite || 0), tono: (saldo?.uscite || 0) > 0 ? "text-destructive" : "text-foreground" },
         ]}
       />
       {saldoError && (
@@ -783,9 +782,10 @@ function PrimaNotaInner() {
                     <NotaRiga
                       nota={e.notes}
                       titolo={`${format(new Date(e.entry_date), "dd/MM/yyyy", { locale: dateFnsCampo() })} · ${e.description}`}
+                      solaLettura={!puoRegistrare}
                       onSalva={(nota) => updateNotes(e.id, nota)}
                     />
-                    {!perchePrimaNotaNonModificabile(e) && (
+                    {puoRegistrare && !perchePrimaNotaNonModificabile(e) && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -937,12 +937,12 @@ function PrimaNotaInner() {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 max-lg:[&>button]:min-h-11">
             {vistaCompatta && !tabella && <NotaRiga nota={dettaglio.notes} titolo={dettaglio.description}
-              onSalva={(nota) => updateNotes(dettaglio.id, nota)} />}
+              solaLettura={!puoRegistrare} onSalva={(nota) => updateNotes(dettaglio.id, nota)} />}
             {permessi.isAdmin && !perchePrimaNotaNonEliminabile(dettaglio) && <Button variant="destructive" disabled={remove.isPending || removeMany.isPending} onClick={() => void eliminaSingola(dettaglio)}>{t("Elimina registrazione")}</Button>}
             {permessi.isAdmin && <StornaPagamentiCosto righe={[dettaglio]} onFatto={() => setDettaglioId(null)} />}
             {perchePrimaNotaNonModificabile(dettaglio) && <Button variant="outline" onClick={() => apriOrigine(dettaglio)}>{t("Apri origine")}</Button>}
             {dettaglio.documenti_fiscali?.id && <Button variant="outline" onClick={() => navigate(linkFattura(dettaglio.documenti_fiscali!.id, true))}>{t("Apri documento")}</Button>}
-            {perchePrimaNotaNonModificabile(dettaglio) ? <ModificaCollegamentiMovimento key={dettaglio.id} movimento={dettaglio} /> : <Button onClick={() => { setModificaDalDettaglio(true); setDaModificare(dettaglio); setDettaglioId(null); }}>{t("Modifica movimento e collegamenti")}</Button>}
+            {puoRegistrare && (perchePrimaNotaNonModificabile(dettaglio) ? <ModificaCollegamentiMovimento key={dettaglio.id} movimento={dettaglio} /> : <Button onClick={() => { setModificaDalDettaglio(true); setDaModificare(dettaglio); setDettaglioId(null); }}>{t("Modifica movimento e collegamenti")}</Button>)}
           </div>
         </DialogContent>}
       </Dialog>

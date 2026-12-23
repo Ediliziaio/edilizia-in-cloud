@@ -3,7 +3,7 @@ import { useReportPeriod } from "@/components/reporting/ReportPeriod";
 import { useMemo, useState } from "react";
 import { useURLFilters } from "@/hooks/useURLFilters";
 import { usePipelines } from "@/hooks/useOpportunitiesData";
-import { useNavigate } from "react-router-dom";
+import { useAreaNavigate } from "@/hooks/useAreaNavigate";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -119,7 +119,7 @@ const VenditoriPerformanceReport = () => {
   const setCustomTo = (v: string) => setParam("customTo", v);
   const setAgentId = (v: string) => setParam("agentId", v);
   const setActiveTab = (v: string) => setParam("activeTab", v);
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   // Con più pipeline (privati e aziende, fotovoltaico e serramenti…) i numeri
   // messi insieme non dicono niente: si sceglie quale guardare.
   // Quella dell'URL vale subito (niente numeri di tutte le pipeline mostrati e

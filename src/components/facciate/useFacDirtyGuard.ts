@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef } from "react";
 import { UNSAFE_NavigationContext, useLocation } from "react-router-dom";
+import { impostaGuardiaIndietro } from "@/lib/guardiaIndietro";
 
 function identity(url: URL): string {
   const p = new URLSearchParams(url.search);
@@ -71,12 +72,12 @@ export function useFacDirtyGuard(dirty: boolean, onDiscard?: () => void) {
       }
     };
     const unload = (event: BeforeUnloadEvent) => { if (dirtyRef.current) { event.preventDefault(); event.returnValue = ""; } };
-    window.addEventListener("popstate", pop, true);
+    const togliGuardia = impostaGuardiaIndietro(pop);
     window.addEventListener("beforeunload", unload);
     document.addEventListener("click", clicks, true);
     return () => {
       navigator.push = push; navigator.replace = replace; navigator.go = go;
-      window.removeEventListener("popstate", pop, true); window.removeEventListener("beforeunload", unload); document.removeEventListener("click", clicks, true);
+      togliGuardia(); window.removeEventListener("beforeunload", unload); document.removeEventListener("click", clicks, true);
     };
   }, [context, location.key]);
 }

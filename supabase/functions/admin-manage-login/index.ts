@@ -18,11 +18,13 @@ import { requireAuth, requireRole } from "../_shared/auth.ts";
  * Sicurezza:
  *  - solo super_admin (requireRole, con allowlist email come difesa-in-profondità)
  *  - non è possibile operare su un altro super_admin (anti-escalation)
- *  - la risoluzione dell'utente avviene via profiles.email (= auth uid)
+ *  - l'utente si trova via profiles.email (= auth uid) oppure, più sicuro, dal suo
+ *    `user_id`: in quel caso l'email passata deve essere ancora quella attuale
  */
 
 const DENORM_TABLES = new Set(["referrers", "companies", "accountant_firms"]);
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const DEFAULT_SITE_URL = "https://app.ediliziaincloud.com";
 
 interface Denorm { table: string; id: string }
@@ -59,19 +61,33 @@ Deno.serve(async (req) => {
     if (!["get_status", "send_recovery", "change_email", "unblock"].includes(action)) {
       return errorResponse("Azione non valida", 400, corsH);
     }
-    if (!email || !EMAIL_RE.test(email)) {
+    const richiestoId = String(body?.user_id ?? "").trim();
+    if (richiestoId && !UUID_RE.test(richiestoId)) {
+      return errorResponse("Utente non valido", 400, corsH);
+    }
+    // Con l'id l'email attuale può essere scritta male: è proprio quella da correggere.
+    if (!richiestoId && (!email || !EMAIL_RE.test(email))) {
       return errorResponse("Email di riferimento non valida", 400, corsH);
     }
 
     // ── Risolve l'utente auth dall'email via profiles (profiles.id = auth uid) ──
-    const { data: prof } = await admin
-      .from("profiles").select("id, email").ilike("email", likeEscape(email)).limit(1).maybeSingle();
+    const cerca = admin.from("profiles").select("id, email");
+    const { data: prof, error: profErr } = await (richiestoId
+      ? cerca.eq("id", richiestoId)
+      : cerca.ilike("email", likeEscape(email))).limit(1).maybeSingle();
+    if (profErr) return errorResponse("Ricerca dell'utente non riuscita. Riprova.", 500, corsH);
+    if (richiestoId && !prof) return errorResponse("Utente non trovato", 404, corsH);
+    if (richiestoId && String(prof?.email ?? "").trim().toLowerCase() !== email) {
+      return errorResponse("L'email di questa persona è cambiata nel frattempo. Ricarica e riprova.", 409, corsH);
+    }
     const targetUserId: string | null = (prof?.id as string | undefined) ?? null;
 
     // Anti-escalation: non gestire un altro super_admin tramite questo strumento.
     if (targetUserId) {
-      const { data: tRoles } = await admin
+      const { data: tRoles, error: rolesErr } = await admin
         .from("user_roles").select("role").eq("user_id", targetUserId);
+      // Senza i ruoli non si sa se è un super admin: ci si ferma.
+      if (rolesErr) return errorResponse("Controllo dei ruoli non riuscito. Riprova.", 500, corsH);
       const roles = ((tRoles ?? []) as Array<{ role: string }>).map((r) => r.role);
       if (roles.includes("super_admin")) {
         return errorResponse("Operazione non consentita su un account super admin.", 403, corsH);
@@ -144,8 +160,9 @@ Deno.serve(async (req) => {
         return errorResponse("Nessun account collegato a questa email: usa 'Invia reset/invito'.", 404, corsH);
       }
       // Anti-takeover: la nuova email non deve appartenere ad un ALTRO utente.
-      const { data: clash } = await admin
+      const { data: clash, error: clashErr } = await admin
         .from("profiles").select("id").ilike("email", likeEscape(newEmail)).neq("id", targetUserId).limit(1).maybeSingle();
+      if (clashErr) return errorResponse("Controllo dell'email non riuscito. Riprova.", 500, corsH);
       if (clash?.id) {
         return errorResponse("Questa email è già usata da un altro account.", 409, corsH);
       }
@@ -153,7 +170,13 @@ Deno.serve(async (req) => {
         email: newEmail,
         email_confirm: true,
       });
-      if (uErr) return errorResponse(`Cambio email fallito: ${uErr.message}`, 500, corsH);
+      if (uErr) {
+        // Un accesso può esistere anche senza profilo: lo sa solo auth.
+        const presa = (uErr as { code?: string }).code === "email_exists" || /already.*registered/i.test(uErr.message);
+        return presa
+          ? errorResponse("Questa email è già usata da un altro account.", 409, corsH)
+          : errorResponse(`Cambio email fallito: ${uErr.message}`, 500, corsH);
+      }
 
       // profiles è la fonte di risoluzione: se la sincronizzazione fallisce DOPO
       // l'update auth, segnala l'incoerenza invece di un falso successo.

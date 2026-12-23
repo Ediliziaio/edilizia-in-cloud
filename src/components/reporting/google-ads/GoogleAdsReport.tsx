@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { endOfMonth, format, startOfMonth, subDays, subMonths } from "date-fns";
 import { it } from "date-fns/locale";
-import { useNavigate } from "react-router-dom";
+import { useAreaNavigate } from "@/hooks/useAreaNavigate";
 import { AlertTriangle, BarChart2, CalendarIcon, Info, Link2, RefreshCw } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -62,7 +62,7 @@ function Small({ label, value, delta, loading, aiuto }: { label: string; value: 
 
 export default function GoogleAdsReport() {
   const t = useT();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const report = useGoogleAdsReport();
   const { kpis: k, kpisPrev: p } = report;
   const giorni = Math.max(7, Math.round((report.dateRange.to.getTime() - report.dateRange.from.getTime()) / 86_400_000) + 1);
@@ -136,7 +136,7 @@ export default function GoogleAdsReport() {
               const r = pr.range();
               const attivo = format(r.from, "yyyy-MM-dd") === format(report.dateRange.from, "yyyy-MM-dd") && format(r.to, "yyyy-MM-dd") === format(report.dateRange.to, "yyyy-MM-dd");
               return (
-                <Button key={pr.label} size="sm" variant={attivo ? "default" : "ghost"} className="h-7 px-2 text-xs" onClick={() => report.setDateRange(r)}>
+                <Button key={pr.label} size="sm" variant={attivo ? "scelta" : "ghost"} className="h-7 px-2 text-xs" onClick={() => report.setDateRange(r)}>
                   {t(pr.label)}
                 </Button>
               );

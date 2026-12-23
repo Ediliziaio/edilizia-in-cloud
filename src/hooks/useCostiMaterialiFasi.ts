@@ -33,6 +33,8 @@ export function useCostiMaterialiFasi(orderId: string | null | undefined, abilit
     staleTime: 60_000,
     queryFn: async (): Promise<{
       acquisti: RigaAcquisto[];
+      /** Di quale ordine è ogni riga: serve a sapere a chi va un reso. */
+      righeOda: Array<{ order_item_id: string | null; purchase_order_id: string }>;
       registrazioniOda: ReturnType<typeof registrazioniPerFase>;
       movimenti: MovimentoMagazzino[];
       rapportini: RapportinoConMateriali[];
@@ -72,6 +74,7 @@ export function useCostiMaterialiFasi(orderId: string | null | undefined, abilit
       }
       return {
         acquisti: acquistiPerFase(acquisti.filter(r => r.order_item_id), valori),
+        righeOda: acquisti.map(({ order_item_id, purchase_order_id }) => ({ order_item_id, purchase_order_id })),
         registrazioniOda: registrazioniPerFase(extra, costi),
         movimenti: movimenti.map((m) => ({
           order_item_id: m.order_item_id,

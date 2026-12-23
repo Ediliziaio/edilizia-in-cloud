@@ -1,4 +1,3 @@
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { X, FilterX } from "lucide-react";
 
@@ -18,37 +17,34 @@ interface CompanyActiveFiltersProps {
 
 export function CompanyActiveFilters({ filters, totalCount, filteredCount, onClearAll }: CompanyActiveFiltersProps) {
   const activeFilters = filters.filter((f) => f.value !== "all" && f.value !== "");
-  if (activeFilters.length === 0) return null;
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <span className="text-xs text-muted-foreground">
+    <>
+      <span className="text-xs font-medium text-muted-foreground">
         {filteredCount === null ? "Risultati in aggiornamento" : totalCount === null ? `${filteredCount} aziende nei risultati` : `${filteredCount} di ${totalCount} aziende`}
       </span>
-      <span className="text-muted-foreground/30">|</span>
       {activeFilters.map((filter) => (
-        <Badge
+        <span
           key={filter.key}
-          variant="secondary"
-          className="gap-1 pr-1 text-xs font-normal"
+          className="inline-flex h-7 items-center gap-1 rounded-full border border-blue-200 bg-blue-50 pl-2.5 pr-1 text-xs text-blue-900"
         >
-          <span className="text-muted-foreground">{filter.label}:</span>
+          <span className="text-blue-700">{filter.label}:</span>
           <span className="font-medium">{filter.value}</span>
           <button
             type="button"
             aria-label={`Rimuovi filtro ${filter.label}: ${filter.value}`}
             onClick={filter.onClear}
-            className="ml-0.5 rounded-full p-0.5 hover:bg-muted-foreground/20 transition-colors"
+            className="ml-0.5 rounded-full p-0.5 hover:bg-blue-200 transition-colors"
           >
             <X className="h-3 w-3" />
           </button>
-        </Badge>
+        </span>
       ))}
       {activeFilters.length > 1 && (
-        <Button variant="ghost" size="sm" className="h-6 text-xs gap-1 text-muted-foreground" onClick={onClearAll}>
+        <Button variant="ghost" size="sm" className="h-7 text-xs gap-1 text-muted-foreground" onClick={onClearAll}>
           <FilterX className="h-3 w-3" /> Rimuovi tutti
         </Button>
       )}
-    </div>
+    </>
   );
 }

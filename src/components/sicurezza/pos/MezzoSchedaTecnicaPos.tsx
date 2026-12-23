@@ -60,7 +60,7 @@ export function MezzoSchedaTecnicaPos({
   const errori = erroriSceltaMezzo(v, dal, al, orderId);
   return (
     <section
-      className="space-y-3 rounded-md border bg-slate-50 p-3"
+      className="space-y-3 rounded-md border bg-slate-50 p-3 dark:bg-white/5"
       aria-label={t("Identità e impiego dell’attrezzatura")}
     >
       <Label htmlFor={`${id}-modo`}>
@@ -82,7 +82,7 @@ export function MezzoSchedaTecnicaPos({
         </option>
       </UniformSelect>
       {v.fonte && (
-        <div className="space-y-2 rounded border bg-white p-2 text-xs">
+        <div className="space-y-2 rounded border bg-white p-2 text-xs dark:bg-white/5">
           <p className="break-words font-medium">
             {etichettaFonteMezzo(v.fonte)}
           </p>

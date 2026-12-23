@@ -1,6 +1,7 @@
 import { usePermissions } from "@/hooks/usePermissions";
 import { lazy, Suspense, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { datiContrattoManutenzione } from "@/lib/contratti/contrattiDaModello";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { NuovoInterventoDialog } from "@/components/interventi/NuovoInterventoDialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -52,6 +53,7 @@ const ArticoliIntervento = lazy(() => import("@/components/tickets/ArticoliAssis
 const OfferteIntervento = lazy(() => import("@/components/tickets/RichiesteOffertaAssistenza").then((m) => ({ default: m.RichiesteOffertaAssistenza })));
 const OrdiniIntervento = lazy(() => import("@/components/tickets/TicketMerceCard").then((m) => ({ default: m.TicketMerceCard })));
 const DdtIntervento = lazy(() => import("@/components/tickets/BolleAssistenza").then((m) => ({ default: m.BolleAssistenza })));
+const ContrattoDaModelloDialog = lazy(() => import("@/components/condizioni/ContrattoDaModelloDialog"));
 const FattureCanone = lazy(() => import("@/components/tickets/FattureCanoneManutenzione").then((m) => ({ default: m.FattureCanoneManutenzione })));
 type InterventoImpianto = Pick<Tables<"tickets">, "id" | "subject" | "status" | "priority" | "tipo" | "data_intervento_prevista" | "created_at" | "assigned_to" | "order_id" | "merce_stato" | "merce_mancante"> & Partial<Tables<"tickets">>;
 
@@ -82,6 +84,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
   // impianto smantellato restavano lì com'erano, per sempre.
   const [modificaOpen, setModificaOpen] = useState(false);
   const [fatturaOpen, setFatturaOpen] = useState(false);
+  const [contrattoPdfOpen, setContrattoPdfOpen] = useState(false);
   const [contattoCanale, setContattoCanale] = useState<"whatsapp" | "email" | null>(null);
   const [archiviaOpen, setArchiviaOpen] = useState(false);
   const [formImpianto, setFormImpianto] = useState({
@@ -95,7 +98,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
     queryFn: async () => {
       const { data, error } = await supabase
         .from("impianti_cliente")
-        .select("*, customer:profiles!impianti_cliente_customer_id_fkey(id, first_name, last_name, email, phone)")
+        .select("*, customer:profiles!impianti_cliente_customer_id_fkey(id, first_name, last_name, email, phone, business_name, fiscal_code, vat_number, address, city, postal_code, province)")
         .eq("company_id", effectiveCompany!.id)
         .eq("id", id!)
         .single();
@@ -567,19 +570,19 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
         {permissions.canViewOrders && <Button size="sm" variant="outline" className="gap-2" onClick={() => navigate("/azienda/ordini?tab=programmazione")}><Calendar className="h-4 w-4" /> {t("Programmazione")}</Button>}
       </div>
 
-      {permissions.canViewCosts && <section aria-label={t("La manutenzione in numeri")} className="rounded-xl bg-[#17365f] p-4 text-white shadow-sm max-sm:p-3 sm:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{t("La manutenzione in numeri")}</h2><span className="text-xs text-blue-100 max-sm:hidden">{t("Valori degli interventi, parziali e da verificare")}</span></div>
+      {permissions.canViewCosts && <section aria-label={t("La manutenzione in numeri")} className="eic-riepilogo p-4 max-sm:p-3 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{t("La manutenzione in numeri")}</h2><span className="text-xs text-muted-foreground max-sm:hidden">{t("Valori degli interventi, parziali e da verificare")}</span></div>
         <div className="mt-3 grid gap-2 max-sm:mt-2 max-sm:gap-1 sm:grid-cols-3">
-          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-blue-100">{t("Canone contrattuale")}</span><strong className="mt-1 block max-sm:mt-0 max-sm:shrink-0">{comune && !contratto ? t("Compreso") : contratto?.importo_canone != null ? eur(Number(contratto.importo_canone)) : t("Da definire")}</strong><span className="text-xs text-blue-100 max-sm:hidden">{comune && !contratto ? t("Nel contratto della commessa") : contratto ? t("{valore} · non equivale all'incassato", { valore: t(FATTURAZIONE[contratto.tipo_fatturazione ?? "annuale"]?.nome ?? "ogni anno") }) : t("Nessun contratto collegato")}</span></button>
-          <button type="button" onClick={() => vaiAScheda("costi")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-blue-100">{t("Costi indicativi interventi")}</span><strong className="mt-1 block max-sm:mt-0 max-sm:shrink-0">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : costiIndicati ? eur(costoTotale) : t("Da definire")}</strong><span className="text-xs text-blue-100 max-sm:hidden">{t("Fatture e stime non ancora riconciliate")}</span></button>
-          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-blue-100">{t("Corrispettivi interventi")}</span><strong className="mt-1 block max-sm:mt-0 max-sm:shrink-0">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : ricaviDaDefinire ? t("Dati incompleti") : eur(incassato + daIncassare)}</strong><span className="text-xs text-blue-100 max-sm:hidden">{t("Importi indicati, escluso il canone")}</span></button>
+          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-muted-foreground">{t("Canone contrattuale")}</span><strong className="mt-1 block text-[color:var(--blu)] max-sm:mt-0 max-sm:shrink-0">{comune && !contratto ? t("Compreso") : contratto?.importo_canone != null ? eur(Number(contratto.importo_canone)) : t("Da definire")}</strong><span className="text-xs text-muted-foreground max-sm:hidden">{comune && !contratto ? t("Nel contratto della commessa") : contratto ? t("{valore} · non equivale all'incassato", { valore: t(FATTURAZIONE[contratto.tipo_fatturazione ?? "annuale"]?.nome ?? "ogni anno") }) : t("Nessun contratto collegato")}</span></button>
+          <button type="button" onClick={() => vaiAScheda("costi")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-muted-foreground">{t("Costi indicativi interventi")}</span><strong className="mt-1 block text-[color:var(--blu)] max-sm:mt-0 max-sm:shrink-0">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : costiIndicati ? eur(costoTotale) : t("Da definire")}</strong><span className="text-xs text-muted-foreground max-sm:hidden">{t("Fatture e stime non ancora riconciliate")}</span></button>
+          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-muted-foreground">{t("Corrispettivi interventi")}</span><strong className="mt-1 block text-[color:var(--blu)] max-sm:mt-0 max-sm:shrink-0">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : ricaviDaDefinire ? t("Dati incompleti") : eur(incassato + daIncassare)}</strong><span className="text-xs text-muted-foreground max-sm:hidden">{t("Importi indicati, escluso il canone")}</span></button>
         </div>
       </section>}
 
-      <section aria-label={t("Stato della manutenzione")} className="grid overflow-hidden rounded-xl border border-slate-200 border-t-orange-500 bg-white shadow-sm grid-cols-3">
-        <button type="button" onClick={() => vaiAVistaLavoro("interventi", true)} className="border-r p-3 text-left max-sm:p-2 hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Interventi aperti")}</span><strong className="mt-1 block max-sm:text-sm">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : String(interventiImpianto.filter((iv) => !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).length)}</strong></button>
-        <button type="button" onClick={() => vaiAScheda("lavoro")} className="border-r p-3 text-left max-sm:p-2 hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Prossima visita")}</span><strong className="mt-1 block max-sm:text-sm">{caricamentoPiani ? t("Caricamento…") : errorePiani ? t("Non disponibile") : pianoPrincipale?.prossima_scadenza ? format(new Date(pianoPrincipale.prossima_scadenza), "dd MMM yyyy", { locale: dateFnsCampo() }) : t("Da programmare")}</strong></button>
-        <button type="button" onClick={() => vaiAVistaLavoro("attivita", true)} className="p-3 text-left max-sm:p-2 hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Attività da fare")}</span><strong className="mt-1 block max-sm:text-sm">{caricaInterventi || (idsInterventi.length > 0 && caricaAttivita) ? t("Caricamento…") : erroreInterventi || (idsInterventi.length > 0 && erroreAttivita) ? t("Non disponibili") : String(attivitaInterventi.filter((task) => task.status !== "completata").length)}</strong></button>
+      <section aria-label={t("Stato della manutenzione")} className="grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/15 dark:bg-white/5">
+        <button type="button" onClick={() => vaiAVistaLavoro("interventi", true)} className="border-r p-3 text-left max-sm:p-2 hover:bg-orange-50/60 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Interventi aperti")}</span><strong className="mt-1 block max-sm:text-sm">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : String(interventiImpianto.filter((iv) => !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).length)}</strong></button>
+        <button type="button" onClick={() => vaiAScheda("lavoro")} className="border-r p-3 text-left max-sm:p-2 hover:bg-orange-50/60 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Prossima visita")}</span><strong className="mt-1 block max-sm:text-sm">{caricamentoPiani ? t("Caricamento…") : errorePiani ? t("Non disponibile") : pianoPrincipale?.prossima_scadenza ? format(new Date(pianoPrincipale.prossima_scadenza), "dd MMM yyyy", { locale: dateFnsCampo() }) : t("Da programmare")}</strong></button>
+        <button type="button" onClick={() => vaiAVistaLavoro("attivita", true)} className="p-3 text-left max-sm:p-2 hover:bg-orange-50/60 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Attività da fare")}</span><strong className="mt-1 block max-sm:text-sm">{caricaInterventi || (idsInterventi.length > 0 && caricaAttivita) ? t("Caricamento…") : erroreInterventi || (idsInterventi.length > 0 && erroreAttivita) ? t("Non disponibili") : String(attivitaInterventi.filter((task) => task.status !== "completata").length)}</strong></button>
       </section>
 
       {/* ── Quattro schede, come la commessa (26/11/2026) ──────────────────
@@ -771,6 +774,9 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
                     {rinnovo && <p className={cn("text-xs font-medium", rinnovo === "scaduto" ? "text-red-700" : "text-amber-700")}>{rinnovo === "scaduto" ? t("Scaduto il {data}", { data: dataIt(contratto.data_scadenza!) }) : t("Scade il {data}", { data: dataIt(contratto.data_scadenza!) })}</p>}
                     {contratto.note && <p className="rounded bg-muted/50 p-2 text-muted-foreground">{contratto.note}</p>}
                       <div className="flex flex-wrap gap-2">
+                        <Button variant="outline" size="sm" className="gap-2" onClick={() => setContrattoPdfOpen(true)}>
+                          <FileText className="h-4 w-4" /> {t("Contratto da firmare")}
+                        </Button>
                         {conCanoni && rinnovo && permissions.canViewCosts && <Button size="sm" disabled={permissions.solaLettura} onClick={() => setContrattoAperto("rinnova")}>{t("Rinnova")}</Button>}
                         <Button variant="outline" size="sm" className="gap-2" disabled={permissions.solaLettura} onClick={() => setContrattoAperto("modifica")}>
                           <Pencil className="h-4 w-4" /> {t("Modifica")}
@@ -1066,7 +1072,14 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
         />
       )}
       {contrattoAperto === "rinnova" && contratto?.data_scadenza && <RinnovaContrattoDialog contratto={contratto} onClose={() => setContrattoAperto(null)} />}
-
+      {/* Il contratto di manutenzione, dal modello di «Contratti e condizioni» (22/12/2026) */}
+      {contrattoPdfOpen && contratto && (
+        <Suspense fallback={null}>
+          <ContrattoDaModelloDialog ambito="manutenzione" onChiudi={() => setContrattoPdfOpen(false)} nomeFile={`Contratto ${contratto.nome_contratto}`}
+            {...datiContrattoManutenzione({ contratto, impianto, conImporto: !!permissions.canViewCosts })} />
+        </Suspense>
+      )}
+      
       {/* Archivia / ripristina impianto */}
       <AlertDialog open={archiviaOpen} onOpenChange={setArchiviaOpen}>
         <AlertDialogContent>

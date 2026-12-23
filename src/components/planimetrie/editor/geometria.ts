@@ -80,6 +80,15 @@ export interface Aggancio {
   ancora?: RiferimentoQuota;
 }
 
+/** Verso dove si sta tirando la linea, se è quasi dritta (entro 8°): in piano, in verticale o a 45°. */
+function direzioneDritta(da: Punto, p: Punto): "orizzontale" | "verticale" | "diagonale" | null {
+  const angolo = Math.abs((Math.atan2(p.y - da.y, p.x - da.x) * 180) / Math.PI);
+  const vicinoA = (gradi: number) => Math.abs(angolo - gradi) < 8;
+  if (vicinoA(0) || vicinoA(180)) return "orizzontale";
+  if (vicinoA(90)) return "verticale";
+  return vicinoA(45) || vicinoA(135) ? "diagonale" : null;
+}
+
 function puntoDiPrecisione(pianta: Pianta, p: Punto, tolleranza: number, da: Punto | undefined, precisione: boolean): Aggancio | undefined {
   let migliore: Aggancio | undefined;
   let distanza = tolleranza;
@@ -89,6 +98,10 @@ function puntoDiPrecisione(pianta: Pianta, p: Punto, tolleranza: number, da: Pun
     distanza = d;
     migliore = { punto, guida, ...(ancora && { ancora }) };
   };
+  // Il punto a metà di un muro non si vede: una linea tirata dritta non si storce per lui, a meno di andarci proprio sopra.
+  const verso = da && direzioneDritta(da, p);
+  const storce = (q: Punto) => !!da && dist(q, p) > tolleranza / 3
+    && (verso === "orizzontale" ? Math.abs(q.y - da.y) > 0.5 : verso === "verticale" && Math.abs(q.x - da.x) > 0.5);
   const vicini = pianta.muri.filter(m => proiettaSuMuro(p, m).distanza <= tolleranza);
   if (precisione) {
     for (const [i, muro] of vicini.entries()) {
@@ -105,7 +118,7 @@ function puntoDiPrecisione(pianta: Pianta, p: Punto, tolleranza: number, da: Pun
   }
   for (const m of vicini) {
     for (const estremo of ["p1", "p2"] as const) considera(m[estremo], "angolo", { tipo: "estremo", muroId: m.id, estremo });
-    if (precisione) considera(puntoMedio(m), "medio", { tipo: "medio", muroId: m.id });
+    if (precisione && !storce(puntoMedio(m))) considera(puntoMedio(m), "medio", { tipo: "medio", muroId: m.id });
   }
   for (const l of pianta.locali) for (const a of l.contorno) considera(a, "angolo");
   return migliore;
@@ -139,15 +152,14 @@ export function aggancia(
   if (da) {
     const dx = p.x - da.x;
     const dy = p.y - da.y;
-    const angolo = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI);
-    const vicinoA = (gradi: number) => Math.abs(angolo - gradi) < 8;
-    if (vicinoA(0) || vicinoA(180)) {
+    const verso = direzioneDritta(da, p);
+    if (verso === "orizzontale") {
       q = { x: da.x + Math.round(dx / GRIGLIA) * GRIGLIA, y: da.y };
       guida = "dritto";
-    } else if (vicinoA(90)) {
+    } else if (verso === "verticale") {
       q = { x: da.x, y: da.y + Math.round(dy / GRIGLIA) * GRIGLIA };
       guida = "dritto";
-    } else if (vicinoA(45) || vicinoA(135)) {
+    } else if (verso) {
       // 45°: le pareti a squadro di bovindi e angoli smussati (fase 4)
       const l = Math.round(((Math.abs(dx) + Math.abs(dy)) / 2) / GRIGLIA) * GRIGLIA;
       q = { x: da.x + Math.sign(dx) * l, y: da.y + Math.sign(dy) * l };
@@ -163,7 +175,16 @@ export function aggancia(
     }
   }
 
-  // 4. Allineamento con un angolo esistente (stessa x o stessa y)
+  // 4. Dritti contro una parete ci si ferma sul suo asse, anche se è storta: niente fessure né pezzi che escono dall'altra parte.
+  if (guida === "dritto" && da) {
+    const linea = { p1: da, p2: q }, u = direzione(linea);
+    const incontro = muroPiuVicino(pianta, p, tolleranza, m => { const v = direzione(m); return Math.abs(u.x * v.y - u.y * v.x) > 0.3; });
+    const incrocio = incontro && intersezioneAssi(linea, incontro.muro);
+    if (incrocio && sulTratto(incrocio.tB, incontro.muro) && dist(incrocio.punto, p) <= tolleranza * 1.5 && !uguali(incrocio.punto, da))
+      return { punto: incrocio.punto, guida: "parete" };
+  }
+
+  // 5. Allineamento con un angolo esistente (stessa x o stessa y)
   if (guida === "dritto") {
     for (const a of angoliEsistenti(pianta)) {
       // muovendosi in orizzontale si può fermare sulla x di un angolo, e viceversa
@@ -178,4 +199,11 @@ export function aggancia(
 
 function arrotondaSulMuro(m: Muro, t: number): Punto {
   return puntoSulMuro(m, Math.min(lunghezzaMuro(m), Math.round(t / GRIGLIA) * GRIGLIA));
+}
+
+/** Tiene l'apertura dentro la parete. */
+export function limitaPosizione(muro: Muro, larghezza: number, t: number): number {
+  const l = lunghezzaMuro(muro);
+  if (larghezza >= l) return l / 2;
+  return Math.max(larghezza / 2, Math.min(l - larghezza / 2, t));
 }

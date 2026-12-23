@@ -42,6 +42,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         not: () => query,
         is: () => query,
         limit: () => query,
+        range: () => query,
         insert: (data: Record<string, unknown>) => { insert = data; return query; },
         update: (data: Record<string, unknown>) => { update = data; return query; },
         single: async (): Promise<RisultatoScrittura> => {
@@ -74,6 +75,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 Element.prototype.scrollIntoView ??= () => {};
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
 function ContiDisponibili() {
   const conti = useContiPrimaNota("impresa");
@@ -139,4 +141,23 @@ it("apre ancora le connessioni all’indirizzo base e riserva la gestione dei co
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Conti manuali" }), { button: 0, ctrlKey: false });
   expect(await screen.findByText("Nessun conto manuale.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Aggiungi conto" })).toBeNull();
+});
+
+it("salva il saldo di apertura scritto all'italiana, spegne il conto e rifiuta un IBAN con le cifre sbagliate", async () => {
+  db.accounts = [{ id: "manuale", company_id: "impresa", is_manual: true, is_active: true, display_name: "Conto interno", iban: "IT60X0542811101000000123456", opening_balance: 0, current_balance: 95 }];
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/impostazioni/banca?tab=manuali"]}>
+    <SettingsBanca />
+  </MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByText("IT60 X054 2811 1010 0000 0123 456")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Modifica Conto interno" }));
+  fireEvent.change(screen.getByLabelText("IBAN (opzionale)"), { target: { value: "IT61X0542811101000000123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Salva conto" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Questo IBAN non è valido");
+  expect(db.updates).toEqual([]);
+  fireEvent.change(screen.getByLabelText("IBAN (opzionale)"), { target: { value: "IT60X0542811101000000123456" } });
+  fireEvent.change(screen.getByLabelText("Saldo di apertura €"), { target: { value: "10.000" } });
+  fireEvent.click(screen.getByRole("switch", { name: "Conto in uso" }));
+  fireEvent.click(screen.getByRole("button", { name: "Salva conto" }));
+  await waitFor(() => expect(db.updates).toEqual([{ display_name: "Conto interno", account_name: "Conto interno", opening_balance: 10000, is_active: false }]));
+  expect(await screen.findByText("Non in uso")).toBeVisible();
 });

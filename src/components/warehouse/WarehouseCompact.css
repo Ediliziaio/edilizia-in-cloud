@@ -1,10 +1,12 @@
+/* Riepilogo chiaro, come `eic-riepilogo` (docs/stile-area-azienda.md). */
 .warehouse-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.25rem), 1fr));
   padding: .25rem;
   gap: 1px;
-  background: rgb(var(--brand-navy-deep, 23 59 103));
-  border-radius: .625rem;
+  background: var(--vetro, hsl(var(--card)));
+  border: 1px solid var(--vetro-bordo, hsl(var(--border)));
+  border-radius: .75rem;
 }
 .warehouse-metric {
   position: relative;
@@ -16,7 +18,7 @@
   align-items: center;
   text-align: left;
   padding: .375rem .625rem;
-  color: white;
+  color: hsl(var(--foreground));
   border-radius: .375rem;
   overflow-wrap: anywhere;
 }
@@ -24,19 +26,20 @@
   content: "";
   position: absolute;
   inset: .55rem auto .55rem -1px;
-  border-left: 1px solid rgb(255 255 255 / .19);
+  border-left: 1px solid var(--vetro-bordo, hsl(var(--border)));
 }
 .warehouse-metric > span {
   display: flex;
   align-items: center;
   gap: .375rem;
-  color: #e0edff;
+  color: hsl(var(--muted-foreground));
   font-size: .75rem;
   font-weight: 500;
   line-height: 1.2;
 }
 .warehouse-metric svg { flex: none; }
 .warehouse-metric strong {
+  color: var(--blu, hsl(var(--primary)));
   font-size: 1.125rem;
   line-height: 1.25;
   font-weight: 650;
@@ -44,17 +47,17 @@
 }
 .warehouse-metric small {
   align-self: start;
-  color: #c9dcf4;
+  color: hsl(var(--muted-foreground));
   font-size: .6875rem;
   line-height: 1.3;
 }
-.warehouse-metric:is([data-accent=amber],[data-accent=red]) strong { color: #ffda70; }
-button.warehouse-metric:enabled:hover { background-color: rgb(255 255 255 / .09); }
+.warehouse-metric:is([data-accent=amber],[data-accent=red]) strong { color: var(--scelta-testo, rgb(var(--brand-orange-700, 194 65 12))); }
+button.warehouse-metric:enabled:hover { background-color: rgb(100 116 139 / .09); }
 button.warehouse-metric[aria-pressed=true] {
-  background-color: rgb(255 255 255 / .16);
-  box-shadow: inset 0 -3px #ffbd46;
+  background-color: var(--scelta-fondo, rgb(var(--brand-orange-50, 255 247 237)));
+  box-shadow: inset 0 -3px rgb(var(--brand-accent, 249 115 22));
 }
-button.warehouse-metric:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+button.warehouse-metric:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
 @media (max-width: 640px) {
   .warehouse-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .warehouse-metric { padding: .5rem; }

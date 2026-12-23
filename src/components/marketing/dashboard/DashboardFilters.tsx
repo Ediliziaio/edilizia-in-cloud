@@ -219,9 +219,9 @@ function FiltroMenu({ etichetta, attivo, onAzzera, className, children }: {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className={cn(btn, attivo && "border-slate-900 bg-slate-900 text-white hover:bg-slate-800 hover:text-white", className)}>
+        <Button variant="outline" size="sm" className={cn(btn, attivo && "border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 hover:text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300", className)}>
           <span className="max-w-[150px] truncate">{etichetta}</span>
-          <ChevronDown className={cn("h-3.5 w-3.5", attivo ? "text-white/70" : "text-muted-foreground/80")} />
+          <ChevronDown className={cn("h-3.5 w-3.5", attivo ? "text-orange-600" : "text-muted-foreground/80")} />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-60 p-0" align="start">

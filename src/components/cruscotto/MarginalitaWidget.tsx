@@ -1,3 +1,4 @@
+import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -156,7 +157,7 @@ export function MarginalitaWidget() {
             {t("Marginalità Cantieri")}
           </CardTitle>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
-            <span className={cn("text-sm font-semibold", tonoMedio.testo)}>{t("Margine sul totale: {avgPerc}%", { avgPerc: avgPerc === null ? "—" : avgPerc.toFixed(1) })}</span>
+            <span title={t(TITOLO_CONTRATTO_MENO_COSTI)} className={cn("text-sm font-semibold", tonoMedio.testo)}>{t("Contratto − costi: {avgPerc}%", { avgPerc: avgPerc === null ? "—" : avgPerc.toFixed(1) })}</span>
             {summary.nInPerdita > 0 && (
               <span className="flex items-center gap-1 text-xs text-red-600">
                 <AlertTriangle className="h-3 w-3" />
@@ -172,6 +173,9 @@ export function MarginalitaWidget() {
             )}
             {summary.nDaCompletare > 0 && (
               <span className="text-xs font-medium text-amber-700">{t("{nDaCompletare} da completare", { nDaCompletare: String(summary.nDaCompletare ?? "") })}</span>
+            )}
+            {summary.nSenzaContratto > 0 && (
+              <span className="text-xs font-medium text-amber-700">{t("{n} senza contratto", { n: String(summary.nSenzaContratto) })}</span>
             )}
           </div>
           {/* L'universo, scritto: non è il periodo del filtro in alto. */}
@@ -248,7 +252,7 @@ export function MarginalitaWidget() {
           <span className="font-medium">{formatCurrency(summary.preventivoValutabile)}</span>
         </div>
         <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">{t("Margine diretto")}</span>
+          <span className="text-muted-foreground">{t("Contratto − costi registrati")}</span>
           <span className={cn("font-semibold", tonoMedio.testo)}>
             {formatCurrency(summary.margineTotale)}
           </span>

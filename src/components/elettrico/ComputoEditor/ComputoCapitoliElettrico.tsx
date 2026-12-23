@@ -267,8 +267,8 @@ export default function ComputoCapitoliElettrico({ value, onChange, emptyCapitol
             {!!value.length && (
               <div role="group" aria-label={t("Filtra lavorazioni")} className="flex flex-wrap items-center gap-0.5">
                 {([["tutte", "Tutte", null], ["senza-prezzo", "Da prezzare", value.filter(daPrezzare).length], ["con-misure", "Con misure", value.filter((v) => (v.misure?.length ?? 0) > 0).length]] as const).map(([id, label, count]) => (
-                  <button key={id} type="button" aria-pressed={stato === id} onClick={() => setStato(id)} className={`inline-flex h-8 items-center gap-1.5 rounded px-2 text-xs ${stato === id ? "bg-slate-800 font-medium text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-                    {label}{count != null && <span className={stato === id ? "text-slate-200" : "text-slate-400"}>{count}</span>}
+                  <button key={id} type="button" aria-pressed={stato === id} onClick={() => setStato(id)} className={`inline-flex h-8 items-center gap-1.5 rounded px-2 text-xs ${stato === id ? "font-medium border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-slate-600 hover:bg-slate-100"}`}>
+                    {label}{count != null && <span className={stato === id ? "text-current" : "text-slate-400"}>{count}</span>}
                   </button>
                 ))}
               </div>

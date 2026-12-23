@@ -22,6 +22,8 @@ export interface RigaProposta {
   quantita: number;
   unita: "mq" | "ml" | "pz" | "mc" | "kg" | "l" | "a corpo";
   prezzo: number;
+  /** Da dove viene il prezzo; un prezzo proposto da noi va confermato prima di mandare l'offerta. */
+  fonte?: string;
   /** Arredi e cambi d'uso non hanno un prezzo: di serie restano fuori. */
   inclusa: boolean;
 }
@@ -36,6 +38,7 @@ export function righeDaLavori(l: RiepilogoLavori): RigaProposta[] {
     quantita: Math.round(x.quantita * 100) / 100,
     unita: x.unita === "n" ? "pz" : x.unita,
     prezzo: x.prezzo ?? 0,
+    ...(x.fonte ? { fonte: x.fonte } : {}),
     inclusa: x.prezzo != null && x.genere !== "uso",
   })));
 }

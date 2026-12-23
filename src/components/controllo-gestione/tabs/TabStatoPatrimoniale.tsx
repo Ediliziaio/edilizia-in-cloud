@@ -10,20 +10,18 @@ import {
 import { SPColumns } from "@/components/controllo-gestione/ui/SPColumns";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { Link } from "react-router-dom";
 import { indiziQuadratura, vociSenzaFonte } from "@/lib/controlloGestione/statoPatrimoniale";
 import { cn } from "@/lib/utils";
 import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
-import { Button } from "@/components/ui/button";
 import { Printer } from "lucide-react";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { htmlStatoPatrimoniale, vociAttivo, vociPassivo } from "@/lib/contabilita/stampaBilancio";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle, RIGA_TOTALE, TABELLA, ToggleGroup, ToggleGroupItem } from "@/components/controllo-gestione/ui/stile";
 
 interface TabStatoPatrimonialeProps {
   anno: number;
@@ -206,8 +204,8 @@ function SPSingleAnnoView({ anno }: { anno: number }) {
   if (sp.isLoading) {
     return (
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Skeleton className="h-[500px] rounded-2xl" />
-        <Skeleton className="h-[500px] rounded-2xl" />
+        <Skeleton className="h-[500px] rounded-xl" />
+        <Skeleton className="h-[500px] rounded-xl" />
       </div>
     );
   }
@@ -236,7 +234,7 @@ function SPSingleAnnoView({ anno }: { anno: number }) {
           className={cn(
             "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset",
             quadratura.quadrato
-              ? "bg-emerald-50 text-emerald-800 ring-emerald-200 dark:bg-emerald-950 dark:text-emerald-200 dark:ring-emerald-800"
+              ? "bg-card text-emerald-700 ring-border dark:text-emerald-400"
               : "bg-muted text-foreground ring-border",
           )}
         >
@@ -366,9 +364,9 @@ function SPConfrontoView({ anno }: { anno: number }) {
   const mancanti = q.data.filter(r => !r.data).map(r => r.anno);
 
   return (
-    <Card className="rounded-2xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">{t("Confronto Stato Patrimoniale · {da} → {a}", { da: anni[0], a: anni[2] })}</CardTitle>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("Confronto Stato Patrimoniale · {da} → {a}", { da: anni[0], a: anni[2] })}</CardTitle>
         {mancanti.length > 0 && (
           <div role="alert" className="flex items-center gap-3 text-sm text-amber-800">
             {t("Dati non disponibili per {anniIndisponibili}.", { anniIndisponibili: mancanti.join(", ") })}
@@ -377,7 +375,7 @@ function SPConfrontoView({ anno }: { anno: number }) {
         )}
       </CardHeader>
       <CardContent>
-        <div className="overflow-x-auto rounded-xl border">
+        <div className={TABELLA}>
           <table className="w-full border-collapse text-sm">
             <thead className="bg-muted/40">
               <tr>
@@ -426,10 +424,10 @@ function SPConfrontoView({ anno }: { anno: number }) {
 
 function SezioneHeader({ titolo, colSpan }: { titolo: string; colSpan: number }) {
   return (
-    <tr className="border-t bg-muted/70">
+    <tr className="border-t">
       <td
         colSpan={colSpan}
-        className="px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted-foreground"
+        className="px-3 pb-1 pt-3 text-xs font-medium text-muted-foreground"
       >
         {titolo}
       </td>
@@ -473,16 +471,16 @@ function RigaConfrontoRow({
     <tr
       className={cn(
         "border-t",
-        isSub && "bg-muted/50 font-semibold",
-        isTot && "bg-primary/5 font-bold",
+        isSub && "font-semibold",
+        isTot && RIGA_TOTALE,
       )}
     >
-      <td className="px-3 py-2">{t(riga.label)}</td>
+      <td className="px-3 py-1.5">{t(riga.label)}</td>
       {valori.map((v, i) => (
         <td
           key={i}
           className={cn(
-            "px-3 py-2 text-right tabular-nums",
+            "px-3 py-1.5 text-right tabular-nums",
             v !== null && v < 0 && "text-destructive",
           )}
         >
@@ -491,7 +489,7 @@ function RigaConfrontoRow({
       ))}
       <td
         className={cn(
-          "px-3 py-2 text-right tabular-nums text-xs font-medium",
+          "px-3 py-1.5 text-right tabular-nums text-xs font-medium",
           deltaColorClass,
         )}
       >

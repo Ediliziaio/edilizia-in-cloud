@@ -163,7 +163,7 @@ export function NuovaCommessaVeloce({ testo, giorno, onFatto, onIndietro, submit
       {errore && <p role="alert" className="rounded bg-rose-50 px-2 py-1 text-[10px] text-rose-700">{errore}</p>}
 
       <p className="text-[10px] text-slate-400">Codice e stato li mette il sistema. Fasi, importi e rate si mettono dalla commessa.</p>
-      <Button type="submit" size="sm" disabled={lavora} className={cn("h-8 w-full gap-1.5 bg-orange-500 text-xs hover:bg-orange-600")}>
+      <Button type="submit" size="sm" disabled={lavora} className={cn("h-8 w-full gap-1.5")}>
         {lavora && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
         {fase === "cliente" ? "Creo il cliente…" : fase === "commessa" ? "Creo la commessa…" : submitLabel}
       </Button>

@@ -126,7 +126,6 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
       const s = res.data?.settings || {};
       return {
         allowTwoWay: s.google_calendar_allow_two_way?.value === "true",
-        allowGuestContact: s.google_calendar_allow_guest_contact_create?.value === "true",
         allowGoogleImport: s.google_calendar_allow_google_to_crm_import?.value === "true",
       };
     },

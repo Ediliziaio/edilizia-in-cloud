@@ -189,6 +189,13 @@ describe("Versioni delle API di terzi", () => {
     expect(funzione).toContain('Deno.env.get("META_API_VERSION") || "v21.0"');
   });
 
+  it("una chiave che il Vault non restituisce è un guasto, non una chiave che manca", () => {
+    const funzione = readFileSync(join(ROOT, "supabase/functions/check-api-health/index.ts"), "utf8");
+    expect(funzione).toContain("await leggiImpostazioniPiattaformaEsito(settingsKeys)");
+    expect(funzione).toMatch(/nonLette\.includes\("stripe_secret_key"\);\s*results\.push\(\{ name: "stripe", status: nonLetta \? "down"/);
+    expect(funzione).toMatch(/nonLette\.includes\("google_maps_api_key"\)/);
+  });
+
   it("Google Ads: nessuna versione scritta a mano nell'indirizzo (la v17 è spenta da giugno 2025)", () => {
     for (const f of ["google-ads-oauth", "google-ads-sync-campaigns"]) {
       const testo = readFileSync(join(ROOT, `supabase/functions/${f}/index.ts`), "utf8");

@@ -31,16 +31,16 @@ it("aggiunge e rimuove un riferimento senza copiare etichette o perdere le ore",
   state.rpc.mockResolvedValue({data:[{id,label:"Porte",parent:null}]});
   mount(<Form/>);
   fireEvent.change(screen.getByLabelText("Tipo di collegamento"),{target:{value:"suppliers"}});
-  fireEvent.change((await screen.findByText("Porte")).parentElement!,{target:{value:id}});
+  fireEvent.click(await screen.findByRole("button",{name:"Porte"}));
   expect(await screen.findByRole("link")).toHaveAttribute("href","/azienda/impostazioni/fornitori?tab=operativo&fornitore="+id);
   expect(screen.getByRole("status")).toHaveTextContent(JSON.stringify({estimated_hours:4,linked_documents:[{kind:"suppliers",id}]}));
-  expect(screen.queryByRole("option",{name:"Porte"})).toBeNull();
-  fireEvent.click(screen.getByText("Rimuovi"));
+  expect(screen.queryByRole("button",{name:"Porte"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Rimuovi · Fornitore"}));
   expect(screen.getByRole("status")).toHaveTextContent('{"estimated_hours":4,"linked_documents":[]}');
 });
 it("ritrova le attività dalla scheda del fornitore",async()=>{
   mount(<RelatedTasks company="c" path="/azienda/impostazioni/fornitori" search={"?fornitore="+id}/>);
-  expect(await screen.findByText(/Verifica/)).toHaveAttribute("href","/azienda/attivita?tab=posta&scheda=t");
+  expect(await screen.findByRole("link",{name:/Verifica/,hidden:true})).toHaveAttribute("href","/azienda/attivita?tab=posta&scheda=t");
   expect(state.contains).toHaveBeenCalledWith("linked_documents",JSON.stringify([{kind:"suppliers",id}]));
 });
 it("non esegue ricerche senza permesso",()=>{

@@ -166,6 +166,7 @@ async function mandaEmail(
     const invio = await sendEmailUnified({
       companyId: p.company_id,
       stream: "transactional",
+      viaMarketingProvider: true, // avviso dell'azienda ai suoi: Elastic, non Resend (22/12/2026)
       to: [p.email],
       subject: email.oggetto,
       html: email.html,

@@ -7,12 +7,12 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Copy } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { formatEuro } from "@/lib/controlloGestione/indiciBanca";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 export interface RilievoDoppio { controllo: string; ids: string[]; importo: number | null; descrizione: string; cosa_fare: string }
 
@@ -46,9 +46,9 @@ export function ControlliDoppiCard() {
   if (q.isError && codice === "42501") return null;
   const rilievi = q.data ?? [];
   return (
-    <Card className="rounded-2xl" id="doppi-conteggi">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base"><Copy className="h-4 w-4" /> {t("Niente contato due volte")}</CardTitle>
+    <Card id="doppi-conteggi">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><Copy className="h-4 w-4" /> {t("Niente contato due volte")}</CardTitle>
         <p className="text-sm text-muted-foreground">{t("Budget, consuntivo e cassa: dove lo stesso denaro o lo stesso costo rischia di contare due volte.")}</p>
       </CardHeader>
       <CardContent>

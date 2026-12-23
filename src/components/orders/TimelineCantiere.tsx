@@ -431,12 +431,12 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
                 filtro === tipo
-                  ? 'border-blue-950 bg-blue-950 text-white'
+                  ? 'border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40'
                   : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50',
               )}
             >
               {tipo === 'tutti' ? tr("Tutti") : tr(typeConfig[tipo].label)}
-              <span className={cn('tabular-nums', filtro === tipo ? 'text-white/80' : 'text-slate-500')}>{n}</span>
+              <span className={cn('tabular-nums', filtro === tipo ? 'text-orange-600 dark:text-orange-300' : 'text-slate-500')}>{n}</span>
             </button>
           ))}
         </div>

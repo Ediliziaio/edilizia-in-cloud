@@ -196,6 +196,7 @@ export function EmailOAuthConnectionsCard() {
       // Salva state in sessionStorage per re-check lato callback
       sessionStorage.setItem("oauth_state", data.state);
       sessionStorage.setItem("oauth_provider", provider);
+      sessionStorage.removeItem("email_oauth_attesa"); // qui si collega una casella nuova
       sessionStorage.setItem("email_oauth_return_to", `${window.location.pathname}${window.location.search}`);
       // Redirect a Google/Microsoft
       window.location.href = data.auth_url;

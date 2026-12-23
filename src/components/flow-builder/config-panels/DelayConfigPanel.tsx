@@ -157,7 +157,7 @@ export function DelayConfigPanel({ config, onChange, onPatch }: DelayConfigPanel
                 className={cn(
                   "w-8 h-8 rounded-lg text-[10px] font-semibold transition-all",
                   attivo
-                    ? "bg-primary text-primary-foreground"
+                    ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                     : "bg-muted text-muted-foreground hover:bg-accent"
                 )}
               >

@@ -865,7 +865,7 @@ export function ForecastWorkspace({
                   className={cn(
                     "min-h-9 rounded-lg px-1 text-xs tabular-nums sm:px-2",
                     f.horizon === days &&
-                      "bg-primary text-primary-foreground font-semibold shadow-sm",
+                      "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40 font-semibold",
                   )}
                   aria-label={tr("{days} giorni", { days: String(days) })}
                 >
@@ -1178,7 +1178,7 @@ export function ForecastWorkspace({
       >
         <div className="-mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0 print:hidden">
           <div className="flex flex-wrap items-start gap-2">
-            <TabsList className="h-auto w-max justify-start rounded-xl p-1">
+            <TabsList className="h-auto w-max justify-start">
               {TABS.filter(
                 ([key]) => !["settimane", "incassato", "fonti"].includes(key),
               ).map(([value, label]) => (
@@ -1251,7 +1251,7 @@ export function ForecastWorkspace({
                     : data.opening.source === "prima-nota"
                       ? tr("Prima Nota · saldo fino a oggi")
                       : tr("Collega un conto o completa la Prima Nota"),
-                  "bg-primary text-primary-foreground",
+                  "eic-riepilogo [&_strong]:text-[color:var(--blu)]",
                   null,
                 ],
                 [
@@ -1301,7 +1301,7 @@ export function ForecastWorkspace({
               ] as const
             ).map(([label, value, Icon, note, color, target], i) => {
               const style = cn(
-                "flex min-w-0 flex-col justify-between gap-1 rounded-2xl border p-3 text-left shadow-sm sm:p-4",
+                "flex min-w-0 flex-col justify-between gap-1 rounded-xl border p-3 text-left sm:p-4",
                 color,
                 i === 0 && "max-md:col-span-2",
                 i === 4 && "md:col-span-2 xl:col-span-1",

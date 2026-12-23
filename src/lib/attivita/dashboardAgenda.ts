@@ -72,6 +72,6 @@ export function buildDashboardAgenda({ tasks, orders, deadlines, appointments, l
       add({ id: `holiday:${holiday.id}:${date}`, layer: "holiday", date, title: holiday.descrizione });
     }
   }
-  for (const day of items.values()) day.sort((a, b) => (a.time ?? "99:99").localeCompare(b.time ?? "99:99") || a.title.localeCompare(b.title, "it") || a.id.localeCompare(b.id));
+  for (const day of items.values()) day.sort((a, b) => (a.time ?? "99:99").localeCompare(b.time ?? "99:99") || a.title.localeCompare(b.title, "it", { numeric: true }) || a.id.localeCompare(b.id));
   return { items, poses };
 }

@@ -10,6 +10,7 @@
 import { type AIProviderError, makeAIError } from "./types.ts";
 import { expectedOutputSize } from "../imageDimensions.ts";
 import { segnalaErroreAI } from "../allarmeAI.ts";
+import { registraCostoRender } from "../registroCostoRender.ts";
 
 /**
  * Il costo VERO di una generazione di immagine su OpenRouter sta nel corpo della
@@ -193,6 +194,15 @@ export async function editImage(
         ok: true,
         tier,
         latencyMs: result.latencyMs,
+      });
+      // Pagata adesso, anche se poi il controllo qualità la scarta.
+      registraCostoRender({
+        ...args.metadata,
+        fornitore: step.provider,
+        modello: result.modelUsed,
+        qualita: args.openaiQuality ?? "medium",
+        costoUsd: result.costIsEstimated ? undefined : result.costUsd,
+        consumi: result.rawResponse.usage,
       });
       return {
         ...result,

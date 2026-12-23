@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { OdaScontoFinale } from "@/components/orders/OdaScontoFinale";
 import { ConversazioniDocumentoDialog } from "@/components/conversazioni/ConversazioniDocumentoDialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -448,7 +449,7 @@ function ContenutoPurchaseOrderDetail() {
 
       <QuotePageHeader
         compatta
-        azioniInRiga
+        azioniInRiga={isEditable}
         stato={
           <QuoteChip variant={STATUS_CHIP_VARIANT[order.status] || "default"}>
             {t(STATUS_LABELS[order.status] || order.status)}
@@ -497,6 +498,7 @@ function ContenutoPurchaseOrderDetail() {
                 {t("Arrivata merce")}
               </Button>
             )}
+            {!isEditable && <NuovaAttivitaCollegata kind="purchase_orders" id={order.id} />}
             {!isEditable && order.status === "bozza" && statiPrincipali.map((ns) => (
               <QuotePrimaryButton key={ns} size="sm" onClick={() => handleStatusChange(ns)} disabled={updateStatus.isPending}>
                 {STATUS_ICONS[ns]}

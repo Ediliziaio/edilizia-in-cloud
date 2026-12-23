@@ -596,7 +596,7 @@ export function DocumentiSicurezza({
         </Select>
       )}
       <Button
-        variant={soloScadenze ? "default" : "outline"}
+        variant={soloScadenze ? "scelta" : "outline"}
         size="sm"
         className={BOTTONE_SECONDARIO}
         aria-pressed={soloScadenze}

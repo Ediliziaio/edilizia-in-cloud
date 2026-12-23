@@ -334,7 +334,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
           aria-label={tr("Inventario")}
           title={tr("Inventario con lo scanner")}
         >
-          <ClipboardCheck className="h-4 w-4 text-orange-600" /><span className="max-sm:hidden">{tr("Inventario")}</span>
+          <ClipboardCheck className="h-4 w-4 text-orange-600 dark:text-orange-300" /><span className="max-sm:hidden">{tr("Inventario")}</span>
         </Button>
       )}
       {vedePedaggi && (
@@ -345,7 +345,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
       )}
       {puoModificare && diQuesti.length > 0 && (
         <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => setEtichette(true)}>
-          <QrCode className="h-4 w-4 text-orange-600" />{tr("Etichette QR")}
+          <QrCode className="h-4 w-4 text-orange-600 dark:text-orange-300" />{tr("Etichette QR")}
         </Button>
       )}
       {puoModificare && (
@@ -367,7 +367,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
       <ScansionaMezzoButton onLibero={(codice) => setNuovo({ codice })} />
       {vista === "attrezzatura" && (
         <Button size="icon" variant="outline" className="h-9 w-9 rounded-full" onClick={() => navigate("/azienda/mezzi/inventario")} aria-label={tr("Inventario")}>
-          <ClipboardCheck className="h-4 w-4 text-orange-600" />
+          <ClipboardCheck className="h-4 w-4 text-orange-600 dark:text-orange-300" />
         </Button>
       )}
       {vedePedaggi && (
@@ -422,14 +422,14 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
             : tr("Assicurazioni, revisioni e tagliandi di furgoni e mezzi d'opera, con l'avviso prima che scadano.")}
         </p>
       ) : (
-        <div className="flex flex-col gap-3 testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-3 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
+        <div className="flex flex-col gap-3 testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-3 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5 dark:border-border">
           <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)] sm:h-10 sm:w-10">
               <Truck className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-lg font-bold leading-tight tracking-tight text-slate-900 sm:text-2xl">{tr("Mezzi e attrezzature")}</h1>
-              <p className="mt-0.5 hidden text-sm text-slate-500 sm:block">
+              <h1 className="text-lg font-bold leading-tight tracking-tight text-slate-900 sm:text-2xl dark:text-foreground">{tr("Mezzi e attrezzature")}</h1>
+              <p className="mt-0.5 hidden text-sm text-slate-500 sm:block dark:text-muted-foreground">
                 {tr("Furgoni, mezzi e attrezzi: assicurazioni, revisioni e tagliandi, con l'avviso prima che scadano.")}
               </p>
             </div>
@@ -450,7 +450,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
             onClick={() => cambiaVista(c)}
             className={cn(
               "relative flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors max-sm:rounded-full max-sm:border max-sm:px-3.5",
-              vista === c ? "bg-background text-foreground shadow-sm max-sm:border-orange-200 max-sm:bg-orange-50 max-sm:text-orange-700 max-sm:shadow-none" : "text-muted-foreground hover:text-foreground max-sm:border-border max-sm:bg-background",
+              vista === c ? "bg-background text-foreground shadow-sm max-sm:border-orange-200 max-sm:bg-orange-50 max-sm:text-orange-700 max-sm:shadow-none dark:max-sm:border-orange-500/30 dark:max-sm:bg-orange-500/10 dark:max-sm:text-orange-300" : "text-muted-foreground hover:text-foreground max-sm:border-border max-sm:bg-background",
             )}
           >
             {c === "mezzo" ? <Truck className="h-4 w-4 max-sm:hidden" aria-hidden="true" /> : <Wrench className="h-4 w-4 max-sm:hidden" aria-hidden="true" />}
@@ -473,12 +473,12 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
           <p className="flex flex-wrap items-center gap-x-1 px-1 text-[13px] text-muted-foreground">
             {(vista === "mezzo"
               ? [
-                  { chiave: "documenti" as const, testo: `${numeri.documenti} ${numeri.documenti === 1 ? "documento" : "documenti"} da sistemare`, n: numeri.documenti, tono: "text-red-700" },
-                  { chiave: "fermi" as const, testo: `${numeri.fermi} ${numeri.fermi === 1 ? "fermo" : "fermi"}`, n: numeri.fermi, tono: "text-amber-700" },
+                  { chiave: "documenti" as const, testo: `${numeri.documenti} ${numeri.documenti === 1 ? "documento" : "documenti"} da sistemare`, n: numeri.documenti, tono: "text-red-700 dark:text-red-300" },
+                  { chiave: "fermi" as const, testo: `${numeri.fermi} ${numeri.fermi === 1 ? "fermo" : "fermi"}`, n: numeri.fermi, tono: "text-amber-700 dark:text-amber-300" },
                 ]
               : [
-                  { chiave: "fermi" as const, testo: `${numeri.fermi} ${numeri.fermi === 1 ? "ferma" : "ferme"}`, n: numeri.fermi, tono: "text-amber-700" },
-                  { chiave: "non_visti" as const, testo: `${numeri.nonVisti} non ${numeri.nonVisti === 1 ? "vista" : "viste"}`, n: numeri.nonVisti, tono: "text-amber-700" },
+                  { chiave: "fermi" as const, testo: `${numeri.fermi} ${numeri.fermi === 1 ? "ferma" : "ferme"}`, n: numeri.fermi, tono: "text-amber-700 dark:text-amber-300" },
+                  { chiave: "non_visti" as const, testo: `${numeri.nonVisti} non ${numeri.nonVisti === 1 ? "vista" : "viste"}`, n: numeri.nonVisti, tono: "text-amber-700 dark:text-amber-300" },
                 ]).map((v, i) => (
               <Fragment key={v.chiave}>
                 {i > 0 && <span aria-hidden="true">·</span>}
@@ -654,7 +654,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
       ) : error ? (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
           {tr("Non riesco a caricare i mezzi.")}{" "}
           <button type="button" className="font-semibold underline" onClick={() => refetch()}>{tr("Riprova")}</button>
         </div>
@@ -678,7 +678,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
         <p className="py-10 text-center text-sm text-muted-foreground">
           {riquadro ? tr("Nessuno in questo riquadro.") : tr("Niente corrisponde alla ricerca.")}
           {riquadro && (
-            <button type="button" className="ml-1 font-medium text-orange-700 underline underline-offset-2" onClick={() => setFiltroRiquadro(null)}>
+            <button type="button" className="ml-1 font-medium text-orange-700 underline underline-offset-2 dark:text-orange-300" onClick={() => setFiltroRiquadro(null)}>
               {tr("Mostra tutti")}
             </button>
           )}
@@ -710,7 +710,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
                 conteggio={conta(vista, mezziQui.length)}
                 avviso={daSistemareTesto(mezziQui.filter((m) => daSistemare(m) || fermo(m)).length)}
                 dettaglio={g.orderId ? (
-                  <Link to={`/azienda/ordini/${g.orderId}`} className="font-medium text-orange-700 hover:underline">{tr("Apri la commessa")}</Link>
+                  <Link to={`/azienda/ordini/${g.orderId}`} className="font-medium text-orange-700 hover:underline dark:text-orange-300">{tr("Apri la commessa")}</Link>
                 ) : undefined}
                 aperta={apriGruppo(i, filtrati.length)}
               >
@@ -744,7 +744,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
               key={g.chiave}
               className={larghezzaGruppo(g.righe.length)}
               titolo={g.titolo}
-              iconaNodo={<IconaMezzo tipo={vista === "mezzo" ? g.chiave : "attrezzatura"} className="h-4 w-4 shrink-0 text-slate-500" />}
+              iconaNodo={<IconaMezzo tipo={vista === "mezzo" ? g.chiave : "attrezzatura"} className="h-4 w-4 shrink-0 text-slate-500 dark:text-muted-foreground" />}
               conteggio={conta(vista, g.righe.length)}
               buono={suiCantieriTesto(g.righe.filter(sulCantiere).length)}
               avviso={daSistemareTesto(g.righe.filter((m) => daSistemare(m) || fermo(m)).length)}
@@ -891,36 +891,36 @@ function RigaMezzo({
     : peggiore ? t(STATO_SCADENZA_BADGE[peggiore].label) : "";
 
   return (
-    <li className="flex min-w-0 items-center bg-white">
+    <li className="flex min-w-0 items-center bg-white dark:bg-card">
       <Link
         to={`/azienda/mezzi/${m.id}`}
-        className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 transition-colors hover:bg-orange-50/40 max-sm:px-3 max-sm:py-2.5"
+        className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 transition-colors hover:bg-orange-50/40 max-sm:px-3 max-sm:py-2.5 dark:hover:bg-orange-500/10"
       >
         {copertina ? (
           <img src={copertina} alt="" loading="lazy" className="h-10 w-12 shrink-0 rounded-lg border object-cover" />
         ) : (
           // Sul telefono l'icona del tipo ripete il titolo del gruppo e toglieva spazio al nome.
-          <span className="flex h-10 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 max-sm:hidden">
+          <span className="flex h-10 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 max-sm:hidden dark:bg-muted dark:text-muted-foreground">
             <IconaMezzo tipo={m.tipo} className="h-5 w-5" />
           </span>
         )}
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate text-sm font-semibold">{m.nome}</span>
-            {m.targa && <span className="shrink-0 rounded border px-1 font-mono text-[11px] text-slate-600">{m.targa}</span>}
-            {attrezzo && m.codice && <span className="shrink-0 rounded border px-1 font-mono text-[11px] text-slate-500 max-sm:hidden">{m.codice}</span>}
+            {m.targa && <span className="shrink-0 rounded border px-1 font-mono text-[11px] text-slate-600 dark:text-muted-foreground">{m.targa}</span>}
+            {attrezzo && m.codice && <span className="shrink-0 rounded border px-1 font-mono text-[11px] text-slate-500 max-sm:hidden dark:text-muted-foreground">{m.codice}</span>}
             {m.stato !== "in_servizio" && (
               <Badge variant="outline" className={`shrink-0 px-1.5 py-0 text-[10px] ${stato.cls}`}>{t(stato.label)}</Badge>
             )}
           </span>
           {dettaglio && <span className="block truncate text-xs text-muted-foreground">{dettaglio}</span>}
           {percentuale != null && (
-            <span className="mt-1 block h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-emerald-100" aria-hidden="true">
+            <span className="mt-1 block h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-emerald-100 dark:bg-emerald-500/10" aria-hidden="true">
               <span className="block h-full rounded-full bg-orange-400" style={{ width: `${percentuale}%` }} />
             </span>
           )}
           {nGuasti > 0 && (
-            <span className="mt-0.5 block truncate text-xs font-medium text-red-700">
+            <span className="mt-0.5 block truncate text-xs font-medium text-red-700 dark:text-red-300">
               {nGuasti === 1 ? t("1 segnalazione dal campo da vedere") : t("{nGuasti} segnalazioni dal campo da vedere", { nGuasti: String(nGuasti ?? "") })}
             </span>
           )}
@@ -934,7 +934,7 @@ function RigaMezzo({
             <span className={`mt-0.5 block truncate text-xs font-medium text-amber-700 ${nGuasti > 0 || urgente ? "max-sm:hidden" : ""}`} title={testoMancanze(mancano)}>{testoMancanze(mancano)}</span>
           )}
           {giorniNonVisto > GIORNI_NON_VISTO && (
-            <span className="mt-0.5 block truncate text-xs font-medium text-amber-700">{t("Non visto da {giorniNonVisto} giorni", { giorniNonVisto: String(giorniNonVisto ?? "") })}</span>
+            <span className="mt-0.5 block truncate text-xs font-medium text-amber-700 dark:text-amber-300">{t("Non visto da {giorniNonVisto} giorni", { giorniNonVisto: String(giorniNonVisto ?? "") })}</span>
           )}
         </span>
         {pallino && (
@@ -947,7 +947,7 @@ function RigaMezzo({
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground max-sm:hidden" aria-hidden="true" />
       </Link>
       {/* Lo storico percorsi sul telefono si apre dalla scheda del mezzo (scheda Viaggi). */}
-      {mezzoHaRegistroViaggi(m) && <Link className="mr-2 grid size-9 shrink-0 max-sm:hidden place-items-center rounded-md text-slate-600 hover:bg-muted hover:text-primary"
+      {mezzoHaRegistroViaggi(m) && <Link className="mr-2 grid size-9 shrink-0 max-sm:hidden place-items-center rounded-md text-slate-600 hover:bg-muted hover:text-primary dark:text-muted-foreground"
         to={`/azienda/mezzi/${m.id}?tab=viaggi&vista=mappa`} aria-label={t("Storico percorsi di {nome}", { nome: String(m.nome ?? "") })} title={t("Storico percorsi")}>
         <Route className="size-4" />
       </Link>}
@@ -1035,12 +1035,12 @@ function ElencoMezzi({
                 <TableCell className="font-mono text-xs">{(attrezzi ? m.codice : m.targa) || "—"}</TableCell>
                   ),
                   tipo: (
-                <TableCell className="text-sm text-slate-600">
+                <TableCell className="text-sm text-slate-600 dark:text-muted-foreground">
                   {classe === "attrezzatura" ? (m.categoria_id ? nomeCategoria.get(m.categoria_id) : null) ?? "—" : t(tipoMezzoLabel(m.tipo))}
                 </TableCell>
                   ),
                   dove: (
-                <TableCell className="max-w-[220px] truncate text-sm text-slate-600">{dovePerElenco(m, disponibilita?.get(m.id), libero, t)}</TableCell>
+                <TableCell className="max-w-[220px] truncate text-sm text-slate-600 dark:text-muted-foreground">{dovePerElenco(m, disponibilita?.get(m.id), libero, t)}</TableCell>
                   ),
                   assegnato: (
                 <TableCell>{m.assegnato_persona || "—"}</TableCell>
@@ -1049,14 +1049,14 @@ function ElencoMezzi({
                 <TableCell className="whitespace-nowrap text-sm">
                   {m.stato !== "in_servizio"
                     ? <Badge variant="outline" className={`px-1.5 py-0 text-[11px] ${stato.cls}`}>{t(stato.label)}</Badge>
-                    : <span className="text-emerald-700">{t("In servizio")}</span>}
-                  {guasti > 0 && <span className="ml-1.5 text-xs font-medium text-red-700">{guasti === 1 ? t("1 guasto") : t("{guasti} guasti", { guasti: String(guasti ?? "") })}</span>}
+                    : <span className="text-emerald-700 dark:text-emerald-300">{t("In servizio")}</span>}
+                  {guasti > 0 && <span className="ml-1.5 text-xs font-medium text-red-700 dark:text-red-300">{guasti === 1 ? t("1 guasto") : t("{guasti} guasti", { guasti: String(guasti ?? "") })}</span>}
                 </TableCell>
                   ),
                   scadenza: (
                 <TableCell className="max-w-[340px] text-sm">
                   {scadenza ? (
-                    <span className={cn("flex min-w-0 items-center gap-1.5", scadenza.stato === "scaduto" ? "text-red-700" : scadenza.stato === "in_scadenza" ? "text-amber-700" : "text-slate-600")}>
+                    <span className={cn("flex min-w-0 items-center gap-1.5", scadenza.stato === "scaduto" ? "text-red-700 dark:text-red-300" : scadenza.stato === "in_scadenza" ? "text-amber-700 dark:text-amber-300" : "text-slate-600 dark:text-muted-foreground")}>
                       <span className={`h-2 w-2 shrink-0 rounded-full ${PALLINO[scadenza.stato]}`} aria-hidden="true" />
                       <span className="truncate">{descriviScadenza(scadenza)}</span>
                     </span>
@@ -1067,16 +1067,16 @@ function ElencoMezzi({
                 <TableCell className="max-w-[220px] text-sm">
                   {attrezzi ? (
                     lettura
-                      ? <span className={giorniLettura != null && giorniLettura > GIORNI_NON_VISTO ? "font-medium text-amber-700" : "text-slate-600"}>{formatData(giornoItaliano(lettura))}</span>
+                      ? <span className={giorniLettura != null && giorniLettura > GIORNI_NON_VISTO ? "font-medium text-amber-700 dark:text-amber-300" : "text-slate-600 dark:text-muted-foreground"}>{formatData(giornoItaliano(lettura))}</span>
                       : <span className="text-muted-foreground">—</span>
                   ) : mancano && mancano.length > 0
-                    ? <span className="block truncate font-medium text-amber-700" title={testoMancanze(mancano)}>{testoMancanze(mancano)}</span>
-                    : richiesti && mancano ? <span className="text-emerald-700" title={t("Ci sono tutti i documenti richiesti")}>{t("Completi")}</span>
+                    ? <span className="block truncate font-medium text-amber-700 dark:text-amber-300" title={testoMancanze(mancano)}>{testoMancanze(mancano)}</span>
+                    : richiesti && mancano ? <span className="text-emerald-700 dark:text-emerald-300" title={t("Ci sono tutti i documenti richiesti")}>{t("Completi")}</span>
                     : <span className="text-muted-foreground">—</span>}
                 </TableCell>
                   ),
                   contatore: (
-                <TableCell className="whitespace-nowrap text-right text-sm tabular-nums text-slate-600">
+                <TableCell className="whitespace-nowrap text-right text-sm tabular-nums text-slate-600 dark:text-muted-foreground">
                   {m.gestione === "quantita"
                     ? formatQuantita(m.quantita_totale, m.unita_misura)
                     : m.contatore != null ? formatContatore(m.contatore, m.contatore_unita) : "—"}

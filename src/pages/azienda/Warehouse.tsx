@@ -898,8 +898,7 @@ function WarehousePage() {
                 const quantity = Number(card.item.quantity ?? 0);
                 const unitCost = Number(card.item.unit_cost ?? 0);
                 return (
-                  <Card key={card.id} className="relative overflow-hidden border-slate-200/80 bg-gradient-to-br from-white to-slate-50/80 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md">
-                    <div className="absolute inset-y-0 left-0 w-1 bg-emerald-500" />
+                  <Card key={card.id}>
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -910,9 +909,9 @@ function WarehousePage() {
                             {card.label || card.item.name}
                           </p>
                         </div>
-                        <Package className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                        <Package className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                       </div>
-                      <p className="mt-2 text-2xl font-bold leading-tight text-emerald-600">
+                      <p className="mt-2 text-2xl font-bold leading-tight text-[color:var(--blu)]">
                         {quantity}
                       </p>
                       <p className="text-[11px] text-muted-foreground mt-1">

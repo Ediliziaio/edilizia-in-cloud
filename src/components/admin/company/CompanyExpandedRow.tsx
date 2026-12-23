@@ -1,340 +1,212 @@
-import React from "react";
-import type { ServerHealthScore } from "@/hooks/useHealthScores";
-import { companyHealthFactors } from "@/lib/companyHealthConsistency";
-import { useNavigate } from "react-router-dom";
-import { DollarSign, CheckCircle2, StickyNote, Phone, Mail, Activity, CreditCard, ShieldAlert, Package, Users, TrendingUp, Zap, Banknote, CircleDollarSign } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { format, differenceInDays, isValid } from "date-fns";
+import { memo, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight, CheckCircle2, Mail, Phone } from "lucide-react";
+import { differenceInDays, format, isValid } from "date-fns";
 import { it } from "date-fns/locale";
-import { formatCurrency } from "@/lib/formatters";
+import { Button } from "@/components/ui/button";
+import { CanoneCliente } from "@/components/admin/company/ClientCells";
+import { CompanyTagsCell } from "@/components/admin/company/CompanyTagsCell";
+import { NotaRapida } from "@/components/admin/company/NotaRapida";
+import { getNextActions } from "@/components/admin/company/CompanyNextActions";
+import { Riquadro, UltimoAccesso } from "@/components/admin/users/UserBadges";
+import { useAdminUsers } from "@/hooks/superadmin/useAdminUsers";
+import { useAnagraficaCliente } from "@/hooks/superadmin/useAnagraficaCliente";
+import type { ServerHealthScore } from "@/hooks/useHealthScores";
+import { clientDetailHref } from "@/lib/admin/clientNavigation";
+import { nomePersona, nomeRuolo } from "@/lib/admin/userDirectory";
+import type { AdminRevenueCompanyLike } from "@/lib/adminRevenue";
+import { companyHealthFactors } from "@/lib/companyHealthConsistency";
 import { getOnboardingPct } from "@/lib/companyUtils";
-import { getNextActions } from "./CompanyNextActions";
-import { CompanyTagsCell } from "./CompanyTagsCell";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatCurrency } from "@/lib/formatters";
+import { cn } from "@/lib/utils";
 
-interface CompanyExpandedRowProps {
-  company: {
-    id: string;
-    business_name?: string | null;
-    vat_number?: string | null;
-    phone?: string | null;
-    email?: string;
-    pec?: string | null;
-    sdi_code?: string | null;
-    website?: string | null;
-    fiscal_code?: string | null;
-    trial_ends_at?: string | null;
-    status?: string;
-    payment_method?: string;
-  };
+interface Props {
+  company: AdminRevenueCompanyLike & { id: string; name?: string | null; email?: string | null; status?: string | null; payment_method?: string | null; trial_ends_at?: string | null };
+  /** Filtri dell'elenco, per tornarci dalla scheda. */
+  lista?: string;
   orderStats?: { count: number; totalValue: number; lastOrderDate: string | null };
   ordersAvailable?: boolean;
   activityAvailable?: boolean;
   staffCount?: number | null;
-  healthData?: { score: number; health: string; lastOrderDate: string | null; order_count: number; user_count: number; has_customers: boolean; has_staff: boolean; serverHealth?: ServerHealthScore };
+  /** Clienti finali con un account nel portale. */
+  portalCount?: number | null;
+  healthData?: { score: number; order_count: number; user_count: number; has_customers: boolean; has_staff: boolean; serverHealth?: ServerHealthScore };
   planLimits?: { max_orders: number | null; max_users: number | null };
   planInfo?: { name: string; price_monthly: number; monthly_revenue?: number; counts_as_revenue?: boolean };
   latestNote?: { content: string; created_at: string; authorName: string };
   tags: Array<{ id: string; tag: string; color: string }>;
 }
 
-function getUsageColor(pct: number): string {
-  if (pct >= 90) return "bg-destructive";
-  if (pct >= 70) return "bg-amber-500";
-  return "bg-green-500";
+const PAGAMENTI: Record<string, string> = {
+  stripe: "Carta (Stripe)", bank_transfer: "Bonifico", bonifico: "Bonifico", sepa_debit: "Addebito SEPA", other: "Altro",
+  comped: "Regalato", complimentary: "Regalato", comp: "Regalato", gift: "Regalato", gifted: "Regalato", omaggio: "Regalato", gratis: "Regalato", manual_free: "Regalato",
+  none: "Non impostato", "": "Non impostato", free: "Non impostato", trial: "Non impostato",
+};
+const PRIORITA = {
+  high: "border-red-300 bg-red-50 text-red-900 hover:bg-red-100 dark:border-red-800 dark:bg-red-950 dark:text-red-100",
+  medium: "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100",
+  low: "border-sky-300 bg-sky-50 text-sky-950 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100",
+};
+const FATTORI: Record<string, string> = { Login: "Accessi", Ordini: "Commesse", Team: "Squadra", Engagement: "Uso costante" };
+const LINK = "text-xs font-medium text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-300";
+
+function Riquadri({ titolo, colore, lato, children }: { titolo: string; colore: string; lato?: ReactNode; children: ReactNode }) {
+  return (
+    <section aria-label={titolo} className={cn("min-w-0 rounded-md border border-t-[3px] bg-card px-3 py-2", colore)}>
+      <div className="mb-1.5 flex items-center justify-between gap-2"><h3 className="text-[13px] font-semibold">{titolo}</h3>{lato}</div>
+      {children}
+    </section>
+  );
 }
 
-function getUsageTextColor(pct: number): string {
-  if (pct >= 90) return "text-destructive";
-  if (pct >= 70) return "text-amber-600";
-  return "text-green-600";
+function Voce({ nome, children }: { nome: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="shrink-0 text-xs text-muted-foreground">{nome}</dt>
+      <dd className="min-w-0 truncate text-right text-[13px] font-medium tabular-nums">{children}</dd>
+    </div>
+  );
 }
 
-const statusBadgeConfig: Record<string, { label: string; className: string; iconBg: string; iconText: string }> = {
-  active: { label: "Attivo", className: "bg-green-500/10 text-green-700 border-green-500/30", iconBg: "bg-green-500/10", iconText: "text-green-700" },
-  trial: { label: "Trial", className: "bg-blue-500/10 text-blue-700 border-blue-500/30", iconBg: "bg-blue-500/10", iconText: "text-blue-700" },
-  expired: { label: "Scaduto", className: "bg-destructive/10 text-destructive border-destructive/30", iconBg: "bg-destructive/10", iconText: "text-destructive" },
-  suspended: { label: "Sospeso", className: "bg-muted text-muted-foreground border-border", iconBg: "bg-muted", iconText: "text-muted-foreground" },
-};
+/** Quanto resta del limite: un limite mancante non è «illimitato». */
+function Uso({ usati, limite }: { usati: number | null; limite: number | null | undefined }) {
+  const testo = limite === -1 ? "Illimitati" : limite === 0 ? "0 · bloccati" : limite == null ? "Limite non specificato" : limite.toLocaleString("it-IT");
+  const quota = usati !== null && limite != null && limite > 0 ? usati / limite : 0;
+  return (
+    <span className={quota >= 0.9 ? "text-red-700 dark:text-red-400" : quota >= 0.7 ? "text-amber-800 dark:text-amber-300" : undefined}>
+      {usati?.toLocaleString("it-IT") ?? "N/D"} <span className="text-xs font-normal opacity-80">/ {testo}</span>
+    </span>
+  );
+}
 
-const paymentMethodConfig: Record<string, { label: string; icon: typeof CreditCard }> = {
-  stripe: { label: "Stripe", icon: CreditCard },
-  bank_transfer: { label: "Bonifico", icon: Banknote },
-  other: { label: "Altro", icon: CircleDollarSign },
-  none: { label: "Nessuno", icon: ShieldAlert },
-  "": { label: "Nessuno", icon: ShieldAlert },
-};
+function Persone({ azienda, staff, clienti }: { azienda: string; staff?: number | null; clienti?: number | null }) {
+  const { data, isLoading, error, refetch } = useAdminUsers({ companyId: azienda, pageSize: 4 });
+  return (
+    <Riquadri titolo="Persone" colore="border-t-sky-500" lato={data && data.total > 0 && <Link className={LINK} to={`/admin/utenti?azienda=${azienda}`}>{data.total > 4 ? `Tutte (${data.total})` : "Apri in Utenti"}</Link>}>
+      {staff != null && clienti != null && staff + clienti > 0 && <p className="mb-1 text-xs text-muted-foreground"><span className="font-semibold text-foreground">{staff}</span> staff, <span className="font-semibold text-foreground">{clienti}</span> {clienti === 1 ? "cliente" : "clienti"} del portale</p>}
+      {isLoading ? <p className="text-xs text-muted-foreground">Carico le persone…</p>
+        : error ? <p className="text-xs text-muted-foreground">Persone non disponibili. <button type="button" className={LINK} onClick={() => void refetch()}>Riprova</button></p>
+        : !data?.rows.length ? <p className="text-xs text-muted-foreground">Nessun account: qui non può entrare nessuno.</p>
+        : (
+          <ul className="space-y-1">
+            {data.rows.map(u => (
+              <li key={u.id}>
+                <Link to={`/admin/utenti?azienda=${azienda}&utente=${u.id}`} title={u.email ?? undefined} className="-mx-1 flex items-center gap-2 rounded px-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Riquadro utente={u} />
+                  <span className="min-w-0 flex-1 truncate text-[13px]"><span className="font-medium">{nomePersona(u)}</span> <span className="text-xs text-muted-foreground">{u.ruoli?.[0] ? nomeRuolo(u.ruoli[0]) : "Nessun ruolo"}</span></span>
+                  <span className="shrink-0"><UltimoAccesso utente={u} /></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+    </Riquadri>
+  );
+}
 
-export const CompanyExpandedRow = React.memo(function CompanyExpandedRow({
-  company, orderStats, healthData: hd, planLimits, planInfo, latestNote, tags, ordersAvailable = true, activityAvailable = true, staffCount,
-}: CompanyExpandedRowProps) {
-  const navigate = useNavigate();
-  const lastDate = ordersAvailable && orderStats?.lastOrderDate && isValid(new Date(orderStats.lastOrderDate)) ? new Date(orderStats.lastOrderDate) : null;
-  const daysSince = lastDate ? differenceInDays(new Date(), lastDate) : null;
-  const onboardingPct = activityAvailable && hd ? getOnboardingPct(hd) : null;
-  const healthBreakdown = companyHealthFactors(hd?.serverHealth);
-
-  const status = company.status || "trial";
-  const paymentMethod = company.payment_method || "none";
-  const nextActions = ordersAvailable && onboardingPct !== null ? getNextActions({
-    status,
-    trialEndsAt: company.trial_ends_at || null,
-    onboardingPct,
-    daysSinceLastOrder: daysSince,
-    paymentMethod,
-  }) : [];
-
-  // Usage calculations
-  const orderCount = ordersAvailable ? orderStats?.count ?? 0 : null;
-  const maxOrders = planLimits?.max_orders;
-  const orderUsagePct = orderCount !== null && maxOrders != null && maxOrders > 0 ? Math.min(Math.round((orderCount / maxOrders) * 100), 100) : null;
-
-  const userCount = staffCount !== undefined ? staffCount : activityAvailable && hd ? hd.user_count : null;
-  const maxUsers = planLimits?.max_users;
-  const userUsagePct = userCount !== null && maxUsers != null && maxUsers > 0 ? Math.min(Math.round((userCount / maxUsers) * 100), 100) : null;
-
-  // Status badge
-  const statusBadge = statusBadgeConfig[status] || statusBadgeConfig.trial;
-
-  // Payment method
-  const pmConfig = paymentMethodConfig[paymentMethod] || paymentMethodConfig.none;
-  const PaymentIcon = pmConfig.icon;
-  const hasPayment = paymentMethod !== "none" && paymentMethod !== "";
-
-  // Business info fields
-  const businessFields = [
-    { label: "Ragione sociale", value: company.business_name },
-    { label: "P.IVA", value: company.vat_number },
-    { label: "Telefono", value: company.phone },
-    { label: "PEC", value: company.pec },
-    { label: "SDI", value: company.sdi_code },
-    { label: "Sito", value: company.website },
-    { label: "C. Fiscale", value: company.fiscal_code },
-    { label: "Scadenza Trial", value: company.trial_ends_at ? format(new Date(company.trial_ends_at), "dd/MM/yyyy", { locale: it }) : null },
-  ].filter((f) => f.value);
-
-  const priorityColors: Record<string, string> = {
-    high: "text-destructive bg-destructive/10",
-    medium: "text-amber-600 bg-amber-500/10",
-    low: "text-blue-600 bg-blue-500/10",
-  };
+/**
+ * Dettaglio che si apre sotto la riga di un cliente. Non ripete quello che la
+ * riga dice già (stato, salute, date): mostra cosa fare, chi c'è dentro e i contatti.
+ */
+export const CompanyExpandedRow = memo(function CompanyExpandedRow({
+  company, lista = "", orderStats, healthData, planLimits, planInfo, latestNote, tags, ordersAvailable = true, activityAvailable = true, staffCount, portalCount,
+}: Props) {
+  const anagrafica = useAnagraficaCliente(company.id);
+  const scheda = (tab?: string) => clientDetailHref(company.id, lista, tab);
+  const ultima = ordersAvailable && orderStats?.lastOrderDate ? new Date(orderStats.lastOrderDate) : null;
+  const ultimaCommessa = ultima && isValid(ultima) ? ultima : null;
+  const avvio = activityAvailable && healthData ? getOnboardingPct(healthData) : null;
+  const metodo = (company.payment_method ?? "").trim().toLowerCase();
+  const voci = companyHealthFactors(healthData?.serverHealth);
+  // Un punteggio con tutte le voci a zero vuol dire voci non salvate, non zero attività.
+  const fattori = healthData?.score && voci.every(v => !v.score) ? [] : voci;
+  const azioni = getNextActions({
+    status: company.status || "trial",
+    trialEndsAt: company.trial_ends_at ?? null,
+    onboardingPct: avvio,
+    daysSinceLastOrder: ultimaCommessa ? differenceInDays(new Date(), ultimaCommessa) : null,
+    paymentMethod: metodo,
+  });
+  const a = anagrafica.data;
+  const sede = a && [a.legal_address, [a.legal_postal_code, a.legal_city, a.legal_province && `(${a.legal_province})`].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const contatti = a ? [
+    { nome: "Ragione sociale", valore: a.business_name }, { nome: "Telefono", valore: a.phone }, { nome: "P. IVA", valore: a.vat_number },
+    { nome: "Cod. fiscale", valore: a.fiscal_code !== a.vat_number ? a.fiscal_code : null }, { nome: "PEC", valore: a.pec },
+    { nome: "Codice SDI", valore: a.sdi_code }, { nome: "Sede", valore: sede }, { nome: "Sito", valore: a.website },
+  ].filter(v => v.valore) : [];
+  // Senza questi non si può chiamare o fatturare. Per la fattura basta uno tra PEC e codice SDI.
+  const mancano = a ? [!a.phone && "telefono", !a.vat_number && "partita IVA", !a.pec && !a.sdi_code && "PEC o codice SDI", !a.legal_city && "sede"].filter(Boolean) : [];
 
   return (
-    <div className="space-y-3">
-      {/* Row 1 — 6 SaaS KPI Cards: MRR | Stato | Metodo Pagamento | Fatturato | Ordini | Utenti */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {/* MRR */}
-        <div className="flex items-center gap-3 rounded-lg border bg-card p-3">
-          <div className="rounded-md bg-primary/10 p-2"><TrendingUp className="h-4 w-4 text-primary" /></div>
-          <div>
-            <p className="text-xs text-muted-foreground">MRR pagante</p>
-            <p className="text-sm font-semibold">
-              {planInfo ? (
-                planInfo.counts_as_revenue
-                  ? formatCurrency(planInfo.monthly_revenue ?? planInfo.price_monthly) + "/mese"
-                  : <span className="text-muted-foreground font-normal">Escluso</span>
-              ) : <span className="text-muted-foreground font-normal">Nessun piano</span>}
-            </p>
-            {planInfo && <p className="text-xs text-muted-foreground">{planInfo.name}</p>}
-          </div>
-        </div>
-
-        {/* Stato Abbonamento */}
-        <div className="flex items-center gap-3 rounded-lg border bg-card p-3">
-          <div className={`rounded-md p-2 ${statusBadge.iconBg}`}>
-            <Zap className={`h-4 w-4 ${statusBadge.iconText}`} />
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Stato</p>
-            <Badge variant="outline" className={`text-xs mt-0.5 ${statusBadge.className}`}>{statusBadge.label}</Badge>
-          </div>
-        </div>
-
-        {/* Metodo Pagamento */}
-        <div className="flex items-center gap-3 rounded-lg border bg-card p-3">
-          <div className={`rounded-md p-2 ${hasPayment ? "bg-green-500/10" : "bg-destructive/10"}`}>
-            <PaymentIcon className={`h-4 w-4 ${hasPayment ? "text-green-600" : "text-destructive"}`} />
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Pagamento</p>
-            <p className="text-sm font-semibold">{pmConfig.label}</p>
-          </div>
-        </div>
-
-        {/* Valore ordini (LTV) */}
-        <div className="flex items-center gap-3 rounded-lg border bg-card p-3">
-          <div className="rounded-md bg-primary/10 p-2"><DollarSign className="h-4 w-4 text-primary" /></div>
-          <div>
-            <p className="text-xs text-muted-foreground">Valore ordini</p>
-            <p className="text-sm font-semibold">{ordersAvailable ? formatCurrency(orderStats?.totalValue ?? 0) : "N/D"}</p>
-          </div>
-        </div>
-
-        {/* Utilizzo Ordini */}
-        <div className="flex items-center gap-3 rounded-lg border bg-card p-3">
-          <div className={`rounded-md p-2 ${orderUsagePct !== null ? (orderUsagePct >= 90 ? "bg-destructive/10" : orderUsagePct >= 70 ? "bg-amber-500/10" : "bg-green-500/10") : "bg-muted"}`}>
-            <Package className={`h-4 w-4 ${orderUsagePct !== null ? getUsageTextColor(orderUsagePct) : "text-muted-foreground"}`} />
-          </div>
-          <div className="flex-1">
-            <p className="text-xs text-muted-foreground">Ordini</p>
-            {orderUsagePct !== null ? (
-              <div className="flex items-center gap-2 mt-0.5">
-                <div className="h-1.5 flex-1 rounded-full bg-secondary overflow-hidden">
-                  <div className={`h-full rounded-full ${getUsageColor(orderUsagePct)} transition-all`} style={{ width: `${orderUsagePct}%` }} />
-                </div>
-                <span className={`text-xs font-medium ${getUsageTextColor(orderUsagePct)}`}>{orderCount}/{maxOrders}</span>
-              </div>
-            ) : (
-              <p className="text-sm font-semibold">{orderCount ?? "N/D"} <span className="text-xs text-muted-foreground font-normal">/ {maxOrders === -1 ? "Illimitati" : maxOrders === 0 ? "0 · bloccati" : "Limite non specificato"}</span></p>
-            )}
-          </div>
-        </div>
-
-        {/* Utilizzo Utenti */}
-        <div className="flex items-center gap-3 rounded-lg border bg-card p-3">
-          <div className={`rounded-md p-2 ${userUsagePct !== null ? (userUsagePct >= 90 ? "bg-destructive/10" : userUsagePct >= 70 ? "bg-amber-500/10" : "bg-green-500/10") : "bg-muted"}`}>
-            <Users className={`h-4 w-4 ${userUsagePct !== null ? getUsageTextColor(userUsagePct) : "text-muted-foreground"}`} />
-          </div>
-          <div className="flex-1">
-            <p className="text-xs text-muted-foreground">Staff</p>
-            {userUsagePct !== null ? (
-              <div className="flex items-center gap-2 mt-0.5">
-                <div className="h-1.5 flex-1 rounded-full bg-secondary overflow-hidden">
-                  <div className={`h-full rounded-full ${getUsageColor(userUsagePct)} transition-all`} style={{ width: `${userUsagePct}%` }} />
-                </div>
-                <span className={`text-xs font-medium ${getUsageTextColor(userUsagePct)}`}>{userCount}/{maxUsers}</span>
-              </div>
-            ) : (
-              <p className="text-sm font-semibold">{userCount ?? "N/D"} <span className="text-xs text-muted-foreground font-normal">/ {maxUsers === -1 ? "Illimitati" : maxUsers === 0 ? "0 · bloccati" : "Limite non specificato"}</span></p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Row 2 — Quick Contact */}
-      <div className="flex items-center gap-2 rounded-lg border bg-card p-3">
-        <span className="text-xs font-medium text-muted-foreground mr-1">Contatto rapido:</span>
-        {company.phone && (
-          <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={(e) => { e.stopPropagation(); window.open(`tel:${company.phone}`); }}>
-            <Phone className="h-3 w-3" />Chiama
-          </Button>
-        )}
-        {company.email && (
-          <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={(e) => { e.stopPropagation(); window.open(`mailto:${company.email}`); }}>
-            <Mail className="h-3 w-3" />Email
-          </Button>
-        )}
-        <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/admin/aziende/${company.id}?tab=notes`); }}>
-          <StickyNote className="h-3 w-3" />Vai alle note →
-        </Button>
-      </div>
-
-      {/* Row 3 — Intelligence */}
-
-      {/* Next Best Actions */}
-      {nextActions.length > 0 && (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-          <div className="flex items-center gap-2 mb-2">
-            <Activity className="h-4 w-4 text-amber-600" />
-            <span className="text-xs font-semibold">Azioni suggerite</span>
-            <Badge variant="secondary" className="text-xs">{nextActions.length}</Badge>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {nextActions.map((action, i) => {
-              const Icon = action.icon;
-              const colors = priorityColors[action.priority];
-              return (
-                <div key={i} className="flex items-center gap-2 text-xs rounded-md border bg-card px-2.5 py-1.5">
-                  <div className={`p-1 rounded ${colors}`}><Icon className="h-3 w-3" /></div>
-                  <span>{action.message}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Health Score Breakdown + Onboarding */}
-      {hd && healthBreakdown.length > 0 ? (
-        <div className="rounded-lg border bg-card p-3">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium">Health Score</span>
-              <Badge variant="outline" className="text-xs">{hd.score}/100</Badge>
-            </div>
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-              <span className="text-xs text-muted-foreground">Onboarding</span>
-              <span className="text-xs font-semibold">{onboardingPct === null ? "N/D" : `${onboardingPct}%`}</span>
-            </div>
-          </div>
-          <TooltipProvider>
-            <div className="flex gap-1 h-2 rounded-full overflow-hidden bg-secondary">
-              {healthBreakdown.map((factor, i) => (
-                <Tooltip key={i}>
-                  <TooltipTrigger asChild>
-                    <div className={`${factor.color} transition-all cursor-help`} style={{ width: `${(factor.maxScore / 100) * 100}%`, opacity: factor.score > 0 ? 1 : 0.2 }} />
-                  </TooltipTrigger>
-                  <TooltipContent side="top" className="text-xs">
-                    <p className="font-medium">{factor.label}</p>
-                    <p>{factor.score}/{factor.maxScore} punti</p>
-                  </TooltipContent>
-                </Tooltip>
-              ))}
-            </div>
-          </TooltipProvider>
-          <div className="flex gap-3 mt-1.5">
-            {healthBreakdown.map((f, i) => (
-              <span key={i} className="text-xs text-muted-foreground">{f.label}: {f.score}/{f.maxScore}</span>
+    <div className="space-y-2 whitespace-normal" onClick={e => e.stopPropagation()}>
+      <div className="flex flex-wrap items-center gap-2">
+        {azioni.length > 0 ? (
+          <ul aria-label="Cosa fare" className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+            {azioni.map(({ icon: Icona, message, priority, tab }) => (
+              <li key={message}>
+                <Link to={scheda(tab)} className={cn("flex min-h-8 items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", PRIORITA[priority])}>
+                  <Icona aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />{message}
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
+        ) : <p className="flex flex-1 items-center gap-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-300"><CheckCircle2 aria-hidden="true" className="h-4 w-4" />Niente da fare adesso</p>}
+        <div className="flex shrink-0 gap-1.5">
+          {a?.phone && <Button asChild variant="outline" size="sm" className="h-8 gap-1.5"><a href={`tel:${a.phone.replace(/[^\d+]/g, "")}`}><Phone className="h-3.5 w-3.5" />Chiama</a></Button>}
+          {company.email && <Button asChild variant="outline" size="sm" className="h-8 gap-1.5"><a href={`mailto:${company.email}`} title={company.email}><Mail className="h-3.5 w-3.5" />Email</a></Button>}
+          <Button asChild size="sm" className="h-8 gap-1.5"><Link to={scheda()}>Apri scheda<ArrowRight className="h-3.5 w-3.5" /></Link></Button>
         </div>
-      ) : (
-        <div className="rounded-lg border bg-card p-3 text-center">
-          <span className="text-xs text-muted-foreground italic">Dati insufficienti per il Health Score</span>
-        </div>
-      )}
+      </div>
 
-      {/* Business Info (conditional) */}
-      {businessFields.length > 0 && (
-        <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-x-6 gap-y-2 rounded-lg border bg-card p-3">
-          {businessFields.map((f) => (
-            <div key={f.label}>
-              <p className="text-xs uppercase tracking-wider text-muted-foreground">{f.label}</p>
-              <p className="text-xs font-medium truncate">{f.value}</p>
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <Riquadri titolo="Abbonamento" colore="border-t-violet-500" lato={<Link className={LINK} to={scheda("abbonamento")}>Gestisci</Link>}>
+          <dl className="space-y-1">
+            <Voce nome="Entra al mese">{planInfo ? <CanoneCliente azienda={company} importo={planInfo.monthly_revenue ?? planInfo.price_monthly} conta={!!planInfo.counts_as_revenue} /> : "Nessun piano"}</Voce>
+            {planInfo && !planInfo.counts_as_revenue && planInfo.price_monthly > 0 && <Voce nome="Prezzo del piano">{formatCurrency(planInfo.price_monthly)}</Voce>}
+            <Voce nome="Pagamento">{PAGAMENTI[metodo] ?? company.payment_method}</Voce>
+            <Voce nome="Staff"><Uso usati={staffCount !== undefined ? staffCount : activityAvailable && healthData ? healthData.user_count : null} limite={planLimits?.max_users} /></Voce>
+            <Voce nome="Commesse"><Uso usati={ordersAvailable ? orderStats?.count ?? 0 : null} limite={planLimits?.max_orders} /></Voce>
+          </dl>
+        </Riquadri>
 
-      {/* CRM Notes + Tags */}
-      <div className="flex flex-col md:flex-row gap-3">
-        <div className="flex-1 rounded-lg border bg-card p-3">
-          <div className="flex items-center justify-between mb-1.5">
-            <div className="flex items-center gap-1.5">
-              <StickyNote className="h-3.5 w-3.5 text-primary" />
-              <span className="text-xs font-medium">Ultima Nota CRM</span>
-            </div>
-            <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={(e) => { e.stopPropagation(); navigate(`/admin/aziende/${company.id}?tab=notes`); }}>
-              Vedi tutte →
-            </Button>
-          </div>
-          {latestNote ? (
-            <div>
-              <p className="text-xs text-foreground line-clamp-2">{latestNote.content}</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                {latestNote.authorName} · {format(new Date(latestNote.created_at), "dd MMM yyyy, HH:mm", { locale: it })}
-              </p>
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground italic">Nessuna nota</p>
-          )}
-        </div>
-        <div className="md:w-64 rounded-lg border bg-card p-3">
-          <p className="text-xs font-medium mb-1.5">Tag / Segmenti</p>
-          <CompanyTagsCell companyId={company.id} tags={tags} />
-        </div>
+        <Riquadri titolo="Quanto la usa" colore="border-t-emerald-500" lato={avvio !== null && <Link className={LINK} to={scheda("onboarding")}>Avvio {avvio}%</Link>}>
+          {fattori.length > 0 ? (
+            <dl className="space-y-1">
+              {fattori.map(f => (
+                <div key={f.label} className="flex items-center gap-2 text-xs">
+                  <dt className="w-24 shrink-0 text-muted-foreground">{FATTORI[f.label] ?? f.label}</dt>
+                  <dd className="flex flex-1 items-center gap-2 tabular-nums">
+                    <span aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className={cn("block h-full rounded-full", f.color)} style={{ width: `${(f.score / f.maxScore) * 100}%` }} /></span>
+                    <span className="w-10 text-right font-medium">{f.score}/{f.maxScore}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : <p className="text-xs text-muted-foreground">{voci.length ? "Il dettaglio del punteggio non è disponibile." : "Punteggio non ancora calcolato per questa azienda."}</p>}
+          <dl className="mt-1.5 space-y-1 border-t pt-1.5">
+            <Voce nome="Valore commesse">{ordersAvailable ? formatCurrency(orderStats?.totalValue ?? 0) : "N/D"}</Voce>
+            <Voce nome="Ultima commessa">{!ordersAvailable ? "N/D" : ultimaCommessa ? format(ultimaCommessa, "d MMM yyyy", { locale: it }) : "Nessuna"}</Voce>
+          </dl>
+        </Riquadri>
+
+        <Persone azienda={company.id} staff={staffCount} clienti={portalCount} />
+
+        <Riquadri titolo="Contatti e fatturazione" colore="border-t-amber-500" lato={<Link className={LINK} to={scheda("dettagli")}>{mancano.length ? "Completa" : "Modifica"}</Link>}>
+          {anagrafica.isLoading ? <p className="text-xs text-muted-foreground">Carico i contatti…</p>
+            : anagrafica.error ? <p className="text-xs text-muted-foreground">Contatti non disponibili. <button type="button" className={LINK} onClick={() => void anagrafica.refetch()}>Riprova</button></p>
+            : (
+              <dl className="space-y-1">
+                {company.email && <Voce nome="Email"><span title={company.email}>{company.email}</span></Voce>}
+                {contatti.map(v => <Voce key={v.nome} nome={v.nome}><span title={v.valore!}>{v.valore}</span></Voce>)}
+              </dl>
+            )}
+          {mancano.length > 0 && <p className="mt-1.5 rounded bg-amber-50 px-2 py-1 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-100"><span className="font-semibold">Mancano:</span> {mancano.join(", ")}</p>}
+        </Riquadri>
+      </div>
+
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-1.5 rounded-md border bg-card px-3 py-1.5 text-xs">
+        <NotaRapida azienda={{ id: company.id, name: company.name ?? "questa azienda" }} note={scheda("note")} ultima={latestNote} />
+        <div className="flex items-center gap-2"><span className="text-muted-foreground">Etichette</span><CompanyTagsCell companyId={company.id} tags={tags} /></div>
       </div>
     </div>
   );

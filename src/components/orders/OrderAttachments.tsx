@@ -149,13 +149,11 @@ async function getSignedUrl(filePath: string): Promise<string | null> {
  */
 const ACCENTI = {
   commessa: {
-    linguetta: "border-primary text-primary",
     targhetta: "bg-primary/10 text-primary",
     pannello: "border-border bg-muted/20",
     bordo: "border-primary/25",
   },
   cantiere: {
-    linguetta: "border-amber-500 text-amber-700 dark:text-amber-400",
     targhetta: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300",
     pannello: "border-border bg-muted/20",
     bordo: "border-amber-300/70 dark:border-amber-900/70",
@@ -482,7 +480,7 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
       <CardContent className="space-y-4">
         {documentiCollegati}
         {/* Due aree distinte, stessa struttura: l'ufficio (cartelle dell'azienda) e il cantiere (tipi di documento). */}
-        <div role="group" aria-label={t("Sezioni documenti")} className="-mx-3 flex items-stretch gap-2 overflow-x-auto border-b px-3 sm:-mx-6 sm:gap-5 sm:px-6">
+        <div role="group" aria-label={t("Sezioni documenti")} className="flex items-stretch gap-1 overflow-x-auto rounded-xl border p-1">
           {([
             ["commessa", Paperclip, t("Allegati commessa"), documentiGenerali.length],
             ["cantiere", HardHat, t("Documenti di cantiere"), documentiCantiere.length],
@@ -495,7 +493,7 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
                 type="button"
                 aria-pressed={attiva}
                 onClick={() => { setSezione(id); azzeraFiltri(); }}
-                className={`-mb-px flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-1 pb-2.5 text-sm font-medium transition-colors ${attiva ? stile.linguetta : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                className={`flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors ${attiva ? "border-orange-100 bg-orange-50 font-semibold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-muted-foreground hover:text-foreground"}`}
               >
                 <Icona className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{etichetta}</span>

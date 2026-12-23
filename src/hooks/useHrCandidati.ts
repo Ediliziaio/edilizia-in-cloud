@@ -63,9 +63,9 @@ export interface HrColloquio {
 
 export const STATI_CANDIDATO: Record<CandidatoStato, { label: string; classe: string }> = {
   nuovo: { label: "Nuovo", classe: "bg-blue-100 text-blue-700" },
-  in_valutazione: { label: "In valutazione", classe: "bg-indigo-100 text-indigo-700" },
+  in_valutazione: { label: "In valutazione", classe: "bg-teal-100 text-teal-700" },
   colloquio: { label: "Colloquio", classe: "bg-amber-100 text-amber-700" },
-  offerta: { label: "Offerta fatta", classe: "bg-purple-100 text-purple-700" },
+  offerta: { label: "Offerta fatta", classe: "bg-orange-100 text-orange-700" },
   assunto: { label: "Assunto", classe: "bg-emerald-100 text-emerald-700" },
   scartato: { label: "Non idoneo", classe: "bg-slate-100 text-slate-500" },
   archiviato: { label: "In archivio", classe: "bg-slate-100 text-slate-600" },

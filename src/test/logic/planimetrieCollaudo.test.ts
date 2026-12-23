@@ -156,7 +156,7 @@ describe("costo di una proposta prima di salvarla", () => {
   it("confronta la variante proposta con com'era, e senza variante non dice niente", () => {
     const quota = <T extends ReturnType<typeof studioVariante>["righe"]>(r: T) => conPrezziProposti(r) as T;
     expect(costoDellaProposta(piantaCollaudo(), piantaCollaudoConVariante(), "progetto:A", quota))
-      .toEqual({ lavorazioni: 9, prima: 0, dopo: 2642.4, daQuotare: 0, daMisurare: 0, indicative: 9 });
+      .toEqual({ lavorazioni: 9, prima: 0, dopo: 2642.4, daQuotare: 0, daMisurare: 0, daCompletare: 0, indicative: 9 });
     expect(costoDellaProposta(piantaCollaudo(), piantaCollaudo(), "progetto:A", quota)).toBeNull();
     expect(costoDellaProposta(piantaCollaudo(), piantaCollaudoConVariante(), "fatto", quota)).toBeNull();
   });

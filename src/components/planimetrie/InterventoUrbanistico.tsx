@@ -35,7 +35,7 @@ export function SceltaInterventoUrbanistico({ intervento, onModifica }: {
         ["cambio_uso", "Cambio d’uso", Building2],
       ] as const).map(([tipo, titolo, Icona]) => <Button key={tipo} type="button" variant="outline"
         aria-pressed={attuale.tipo === tipo} onClick={() => aggiorna({ tipo })}
-        className="h-11 justify-start gap-2 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
+        className="h-11 justify-start gap-2 aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-primary/10 aria-pressed:text-primary">
         <Icona aria-hidden="true" className="h-4 w-4" />{t(titolo)}
       </Button>)}
     </div>

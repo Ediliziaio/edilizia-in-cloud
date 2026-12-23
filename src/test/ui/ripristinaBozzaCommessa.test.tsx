@@ -41,3 +41,24 @@ it("ripristina anche assegnazione, magazzino e lista vuota senza ricreare la boz
  await waitFor(()=>expect(localStorage.getItem("order-draft-company-order")).toBeNull());
  expect(screen.queryByRole("button",{name:"Ripristina originale"})).not.toBeInTheDocument();
 });
+
+// Il modulo si riempie solo quando è arrivato tutto: se i materiali arrivano per ultimi, la bozza e il database si
+// leggono nello stesso momento e devono restare quelli della bozza.
+it("i materiali della bozza vincono su quelli del database anche quando arrivano per ultimi",async()=>{
+ const qc=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
+ qc.setQueryData(["order","order"],{id:"order",customer_id:"cliente",description:"Originale salvato",total_amount:100,vat_rate:22,payment_type:"standard",updated_at:"2025-01-01T00:00:00Z"});
+ for(const key of [["order-installments","order"],["order-bonus-lines","order"],["order-statuses","company"]])qc.setQueryData(key,[]);
+ qc.setQueryData(["order-salesperson","order"],null);
+ qc.setQueryData(["order-customer","cliente"],{id:"cliente",first_name:"Cliente",last_name:"Demo"});
+ qc.setQueryData(["edit-order-variazioni-approvate","company","order"],0);
+ let arriva:(v:unknown)=>void=()=>{};
+ void qc.prefetchQuery({queryKey:["order-items","order"],queryFn:()=>new Promise(r=>{arriva=r;})});
+ const voce=(id:string)=>({id,name:`Voce ${id}`,quantity:1,status:"da_ordinare"});
+ localStorage.setItem("order-draft-company-order",JSON.stringify({version:2,savedAt:"2030-01-01T00:00:00Z",customerId:"cliente",description:"Modifica in bozza",orderItems:[voce("a"),voce("b"),voce("c")]}));
+ render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={["/azienda/ordini/order/modifica"]}><Routes><Route path="/azienda/ordini/:id/modifica" element={<EditOrder/>}/></Routes></MemoryRouter></QueryClientProvider>);
+ await screen.findByText("Caricamento commessa...");
+ expect(screen.queryByDisplayValue("Modifica in bozza")).toBeNull();
+ arriva([voce("a")]);
+ await screen.findByDisplayValue("Modifica in bozza");
+ expect(screen.getByLabelText("Articoli")).toHaveTextContent("3");
+});

@@ -79,7 +79,7 @@ export function DocumentiMezzoSchedaPos({
   return (
     <section
       aria-label={t("Documenti e controlli dell’attrezzatura")}
-      className="space-y-3 rounded-md border bg-slate-50 p-3"
+      className="space-y-3 rounded-md border bg-slate-50 p-3 dark:bg-white/5"
     >
       <Label htmlFor={`${id}-modo`}>
         {t("Documentazione della specifica attrezzatura")}
@@ -241,7 +241,7 @@ export function DocumentiMezzoSchedaPos({
       {v.documenti.map((d, i) => (
         <div
           key={d.id}
-          className="space-y-2 rounded border bg-white p-3 text-xs"
+          className="space-y-2 rounded border bg-white p-3 text-xs dark:bg-white/5"
         >
           <p className="font-medium">
             {d.titolo || d.file_name} · {d.categoria}
@@ -316,7 +316,7 @@ export function DocumentiMezzoSchedaPos({
         </div>
       ))}
       {v.controlli && (
-        <div className="space-y-2 rounded border bg-white p-3 text-xs">
+        <div className="space-y-2 rounded border bg-white p-3 text-xs dark:bg-white/5">
           <p className="font-medium">{t("Quadro registrato da riesaminare: {n} manutenzioni · {n2} segnalazioni", { n: v.controlli.manutenzioni.length, n2: v.controlli.segnalazioni.length })}</p>
           <details>
             <summary className="cursor-pointer">
@@ -378,7 +378,7 @@ export function DocumentiMezzoSchedaPos({
         </>
       )}
       {errore && (
-        <p role="alert" className="text-xs text-red-700">
+        <p role="alert" className="text-xs text-red-700 dark:text-red-300">
           {errore}
         </p>
       )}

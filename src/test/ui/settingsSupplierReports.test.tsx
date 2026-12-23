@@ -29,7 +29,10 @@ describe("Report fornitori", () => {
     state.isLoading = true;
     render(<SupplierReportsPanel />);
     expect(screen.getByText("Caricamento report fornitori...")).toBeInTheDocument();
-    expect(screen.queryByText("Acquisti OdA")).toBeNull();
+    // I riquadri ci sono già (la pagina non salta), ma senza numeri né righe.
+    expect(screen.getByText("Acquisti OdA").parentElement).toHaveTextContent("…");
+    expect(screen.queryByText(/€/)).toBeNull();
+    expect(screen.queryByText("Fornitore materiali edili con nome molto lungo")).toBeNull();
   });
   it("distingue un errore dai totali a zero e permette di riprovare", () => {
     state.isError = true;

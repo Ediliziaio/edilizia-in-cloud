@@ -256,7 +256,7 @@ export function OpportunityFiltersSheet({ open, onOpenChange, filters, onApply, 
                     onClick={() => toggleTag(tag)}
                     className={`px-3 py-1.5 sm:py-1 text-xs rounded-full border transition-colors ${
                       local.tags.includes(tag)
-                        ? "bg-primary text-primary-foreground border-primary"
+                        ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                         : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"
                     }`}
                   >

@@ -76,7 +76,7 @@ export function BannerCookie() {
   return (
     <div role="dialog" aria-modal="false" aria-labelledby="banner-cookie-titolo"
       className="fixed inset-x-0 bottom-0 z-[1000] p-3 sm:p-4">
-      <div className="relative mx-auto max-w-3xl rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl sm:p-5">
+      <div className="foglio-bianco relative mx-auto max-w-3xl rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl sm:p-5">
         <button type="button" onClick={() => scegli(false, false)} aria-label="Chiudi e rifiuta i cookie non necessari"
           className="absolute right-3 top-3 rounded p-1 text-gray-500 hover:bg-gray-100">
           <X className="h-4 w-4" />

@@ -1,3 +1,4 @@
+import { MoreHorizontal } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import type { AzioniRiga } from "./SortableTaskRow";
 import { TaskRowAssignee } from "./TaskRowAssignee";
@@ -52,7 +53,7 @@ export function TaskGestures({
           aria-expanded={open}
           onClick={() => set(!open)}
         >
-          •••
+          <MoreHorizontal aria-hidden className="mx-auto size-4 text-muted-foreground" />
         </button>
       </div>
       {open && (

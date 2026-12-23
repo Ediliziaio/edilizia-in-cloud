@@ -5,220 +5,110 @@
  * coefficienti (art. 2120 c.c.: 1,5% fisso + 75% dell'aumento dell'indice
  * FOI da dicembre a dicembre). Dicembre è il coefficiente dell'anno; finché
  * non esce, vale l'ultimo mese pubblicato, con la parte fissa per l'anno
- * intero (stima). L'ISTAT ne pubblica uno al mese, verso il 15 del mese dopo.
+ * intero (stima).
  *
- * Tabella condivisa da tutte le aziende (cg_tfr_coefficienti_istat): la
- * scrive solo il super-admin (regola sul database), la legge chiunque.
+ * Una riga per anno con i suoi mesi: si inserisce e si corregge dalla casella.
  */
-import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { Percent, Loader2, Save } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
+import { useState } from "react";
+import { CheckCircle2, Percent, Plus } from "lucide-react";
 import { AccessDenied } from "@/components/admin/AccessDenied";
-import { supabase } from "@/integrations/supabase/client";
-import { coefficienteAnno, parseCoefficiente } from "@/lib/controlloGestione/coefficientiTfr";
+import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
+import { MeseTfr } from "@/components/admin/tfr/MeseTfr";
+import { useCoefficientiTfr } from "@/components/admin/tfr/useCoefficientiTfr";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
+import { anniTfr, coefficienteAnno, formattaPct, MESI, meseMancante, spiegaStima } from "@/lib/controlloGestione/coefficientiTfr";
 
-interface Coefficiente {
-  anno: number;
-  mese: number;
-  coefficiente_pct: number;
-  fonte: string | null;
-  updated_at: string;
-}
-
-const MESI = [
-  "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
-  "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
-];
-
-// La tabella non è nei tipi generati: un solo punto con il cast.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const db = supabase as any;
-
-const fmt = (n: number) => new Intl.NumberFormat("it-IT", { minimumFractionDigits: 6, maximumFractionDigits: 6 }).format(n);
+const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
 export default function CoefficientiTfr() {
   const { permissions } = useSuperAdminPermissions();
-  const qc = useQueryClient();
-  const oggi = new Date();
-  // Di solito si inserisce il mese prima: quello che l'ISTAT ha appena pubblicato.
-  const meseScorso = new Date(oggi.getFullYear(), oggi.getMonth() - 1, 1);
-  const [form, setForm] = useState({
-    anno: String(meseScorso.getFullYear()),
-    mese: String(meseScorso.getMonth() + 1),
-    coefficiente: "",
-    fonte: "",
-  });
-
-  const q = useQuery({
-    queryKey: ["admin", "tfr-coefficienti"],
-    queryFn: async (): Promise<Coefficiente[]> => {
-      const { data, error } = await db
-        .from("cg_tfr_coefficienti_istat")
-        .select("anno, mese, coefficiente_pct, fonte, updated_at")
-        .order("anno", { ascending: false })
-        .order("mese", { ascending: false })
-        .limit(600);
-      if (error) throw error;
-      return (data ?? []) as Coefficiente[];
-    },
-  });
-
-  const salva = useMutation({
-    mutationFn: async (r: { anno: number; mese: number; coefficiente_pct: number; fonte: string | null }) => {
-      const { error } = await db
-        .from("cg_tfr_coefficienti_istat")
-        .upsert({ ...r, updated_at: new Date().toISOString() }, { onConflict: "anno,mese" });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin", "tfr-coefficienti"] });
-      // Conto economico e Stato patrimoniale delle aziende si ricalcolano alla prossima lettura.
-      qc.invalidateQueries({ queryKey: ["cg"] });
-    },
-  });
-
-  const perAnno = useMemo(() => {
-    const m = new Map<number, Coefficiente[]>();
-    for (const r of q.data ?? []) m.set(r.anno, [...(m.get(r.anno) ?? []), r]);
-    return [...m.entries()].sort((a, b) => b[0] - a[0]);
-  }, [q.data]);
+  const { elenco, salva } = useCoefficientiTfr();
+  const [oggi] = useState(() => new Date());
+  const [aperto, setAperto] = useState<string | null>(null);
+  const [dalPrimo, setDalPrimo] = useState<number>();
 
   if (!permissions.can_manage_companies) return <AccessDenied />;
 
-  const handleSalva = async () => {
-    const anno = Number(form.anno);
-    const mese = Number(form.mese);
-    const coeff = parseCoefficiente(form.coefficiente);
-    if (!Number.isInteger(anno) || anno < 2000 || anno > 2100 || !Number.isInteger(mese) || mese < 1 || mese > 12) {
-      toast.error("Anno o mese non validi");
-      return;
-    }
-    if (coeff === null || coeff < 0 || coeff > 30) {
-      toast.error("Coefficiente non valido", { description: "In percentuale, per esempio 4,285617." });
-      return;
-    }
-    const esistente = (q.data ?? []).find((r) => r.anno === anno && r.mese === mese);
-    try {
-      await salva.mutateAsync({ anno, mese, coefficiente_pct: coeff, fonte: form.fonte.trim() || `ISTAT, indice FOI ${MESI[mese - 1]} ${anno}` });
-      toast.success(esistente ? `Coefficiente di ${MESI[mese - 1]} ${anno} corretto` : `Coefficiente di ${MESI[mese - 1]} ${anno} salvato`);
-      setForm((f) => ({ ...f, coefficiente: "", fonte: "" }));
-    } catch (e) {
-      toast.error("Non salvato", { description: e instanceof Error ? e.message : "Riprova." });
-    }
-  };
+  const anni = elenco.data ? anniTfr(elenco.data, oggi, dalPrimo) : [];
+  // Un anno vecchio aperto con «Mostra il…» è facoltativo: non conta tra quelli da inserire.
+  const primoInserito = Math.min(oggi.getFullYear(), ...(elenco.data ?? []).map((r) => r.anno));
+  const mancanti = anni.filter((a) => a.anno >= primoInserito).flatMap(({ anno, righe }) => { const mese = meseMancante(anno, righe, oggi); return mese ? [{ anno, mese }] : []; });
+  const corrente = anni.find((a) => a.anno === oggi.getFullYear());
+  const primo = anni.at(-1)?.anno;
+  const prossimo = mancanti[0];
+  const nomeProssimo = prossimo && `${MESI[prossimo.mese - 1]}${prossimo.anno === oggi.getFullYear() ? "" : ` ${prossimo.anno}`}`;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-xl font-semibold">
-          <Percent className="h-5 w-5" /> Coefficienti di rivalutazione del TFR
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Il controllo di gestione rivaluta il fondo TFR di ogni azienda con questi coefficienti (art. 2120 c.c.: 1,5%
-          fisso più il 75% dell'aumento dell'indice ISTAT dei prezzi FOI rispetto a dicembre dell'anno prima). L'ISTAT
-          ne pubblica uno al mese, verso il 15 del mese dopo: inseriscilo qui appena esce. Dicembre è il coefficiente
-          dell'anno; finché manca, l'anno si stima dall'ultimo mese inserito.
-        </p>
-      </div>
+    <div className="space-y-3">
+      <AdminHeroHeader icon={Percent} title="Coefficienti TFR" compact
+        numeri={corrente ? [
+          { nome: `Coefficiente ${corrente.anno}`, valore: formattaPct(coefficienteAnno(corrente.righe).valore), spiega: "Quello che usano adesso i conti delle aziende" },
+          { nome: "Mesi da inserire", valore: String(mancanti.length) },
+        ] : []}
+        actions={prossimo ? (
+          <Button type="button" data-tfr-inserisci aria-label={`Inserisci ${nomeProssimo}`} className="h-9 bg-orange-700 text-white hover:bg-orange-800" onClick={() => setAperto(`${prossimo.anno}-${prossimo.mese}`)}>
+            <Plus aria-hidden="true" className="mr-1.5 h-4 w-4" /><span className="max-sm:first-letter:uppercase"><span className="max-sm:hidden">Inserisci </span>{nomeProssimo}</span>
+          </Button>
+        ) : elenco.data ? (
+          <Badge variant="outline" className="gap-1 border-emerald-300 bg-emerald-100 text-emerald-950"><CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />Aggiornati</Badge>
+        ) : undefined} />
 
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Inserisci o correggi un mese</CardTitle>
-          <CardDescription>
-            Il coefficiente in percentuale, come lo pubblica l'ISTAT (per esempio 4,285617 per settembre 2026). Se il
-            mese c'è già, il valore si sostituisce.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <div>
-              <Label className="text-xs" htmlFor="coef-anno">Anno</Label>
-              <Input id="coef-anno" inputMode="numeric" value={form.anno} onChange={(e) => setForm((f) => ({ ...f, anno: e.target.value }))} />
-            </div>
-            <div className="lg:col-span-1">
-              <Label className="text-xs">Mese</Label>
-              <Select value={form.mese} onValueChange={(v) => setForm((f) => ({ ...f, mese: v }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {MESI.map((m, i) => <SelectItem key={m} value={String(i + 1)}>{m}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label className="text-xs" htmlFor="coef-valore">Coefficiente (%)</Label>
-              <Input id="coef-valore" inputMode="decimal" placeholder="es. 4,285617" value={form.coefficiente}
-                onChange={(e) => setForm((f) => ({ ...f, coefficiente: e.target.value }))} />
-            </div>
-            <div className="sm:col-span-2 lg:col-span-2">
-              <Label className="text-xs" htmlFor="coef-fonte">Fonte (facoltativa)</Label>
-              <Input id="coef-fonte" placeholder="es. comunicato ISTAT del 16/10/2026" value={form.fonte}
-                onChange={(e) => setForm((f) => ({ ...f, fonte: e.target.value }))} />
-            </div>
-            <div className="flex items-end">
-              <Button size="sm" className="gap-1.5" onClick={handleSalva} disabled={salva.isPending}>
-                {salva.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Salva
+      <p className="text-xs text-muted-foreground">
+        Rivalutano il fondo TFR di tutte le aziende. L’ISTAT li pubblica verso il 15 del mese dopo: conta l’ultimo inserito, e con dicembre l’anno diventa definitivo.
+      </p>
+
+      {/* Se una rilettura fallisce i numeri già letti restano, ma si dice. */}
+      {elenco.error && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm text-destructive">
+          <p>{elenco.data ? "Coefficienti non aggiornati: potrebbero essere vecchi." : "Impossibile caricare i coefficienti."}</p>
+          <Button type="button" variant="outline" size="sm" onClick={() => void elenco.refetch()}>Riprova</Button>
+        </div>
+      )}
+      {elenco.isLoading && (
+        <div aria-busy="true" aria-label="Caricamento coefficienti" className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}</div>
+      )}
+      {elenco.data && (
+        <div className="overflow-hidden rounded-lg border bg-card">
+          <ul className="divide-y">
+            {anni.map(({ anno, righe }) => {
+              const usato = coefficienteAnno(righe);
+              const manca = meseMancante(anno, righe, oggi);
+              return (
+                <li key={anno} aria-label={`Anno ${anno}`} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-3 py-2 min-[1400px]:grid-cols-[90px_minmax(0,1fr)_150px]">
+                  <div className="flex items-center gap-2 min-[1400px]:flex-col min-[1400px]:items-start min-[1400px]:gap-0.5">
+                    <h2 className="text-base font-semibold leading-tight">{anno}</h2>
+                    <Badge variant="outline" className={usato.stimato ? "border-amber-300 bg-amber-100 px-2 text-[11px] leading-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100" : "border-emerald-300 bg-emerald-100 px-2 text-[11px] leading-4 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100"}>
+                      {usato.stimato ? "Stimato" : "Definitivo"}
+                    </Badge>
+                  </div>
+                  <div className="text-right leading-tight min-[1400px]:order-last">
+                    <p className="text-base font-semibold tabular-nums">{formattaPct(usato.valore)}</p>
+                    <p className="text-[11px] text-muted-foreground" title={`${euro.format(usato.valore * 100)} ogni 10.000 € di fondo, prima dell’imposta del 17%`}>
+                      {usato.mese === null ? "solo la parte fissa" : spiegaStima(righe) ?? `${euro.format(usato.valore * 100)} su 10.000 €`}
+                    </p>
+                  </div>
+                  <div className="col-span-2 flex flex-wrap gap-1 sm:grid sm:grid-cols-6 xl:grid-cols-12 min-[1400px]:col-span-1">
+                    {MESI.map((_, i) => {
+                      const mese = i + 1, chiave = `${anno}-${mese}`;
+                      return <MeseTfr key={mese} anno={anno} mese={mese} righe={righe} salva={salva} oggi={oggi} manca={manca === mese}
+                        aperto={aperto === chiave} onAperto={(si) => setAperto((ora) => si ? chiave : ora === chiave ? null : ora)} />;
+                    })}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {primo !== undefined && primo > 2000 && (
+            <div className="border-t px-1 py-0.5">
+              <Button type="button" variant="ghost" size="sm" className="h-8 text-xs text-blue-700 max-md:h-10 dark:text-blue-300" onClick={() => setDalPrimo(primo - 1)}>
+                <Plus aria-hidden="true" className="mr-1 h-3.5 w-3.5" />Mostra il {primo - 1}
               </Button>
             </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {q.isLoading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Caricamento…</div>
-      ) : q.error ? (
-        <p className="text-sm text-destructive">Coefficienti non caricati: {q.error instanceof Error ? q.error.message : "errore"}</p>
-      ) : perAnno.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nessun coefficiente inserito: la rivalutazione usa solo l'1,5% fisso.</p>
-      ) : (
-        perAnno.map(([anno, righe]) => {
-          const usato = coefficienteAnno(righe);
-          return (
-            <Card key={anno} className="rounded-2xl">
-              <CardHeader className="pb-2">
-                <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-                  {anno}
-                  <span className="text-sm font-normal text-muted-foreground">
-                    coefficiente dell'anno usato: {fmt(usato.valore)}%
-                  </span>
-                  {usato.stimato ? (
-                    <Badge variant="outline">stimato da {usato.mese ? MESI[usato.mese - 1] : "1,5% fisso"}</Badge>
-                  ) : (
-                    <Badge variant="secondary">definitivo</Badge>
-                  )}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Mese</TableHead>
-                      <TableHead className="text-right">Coefficiente</TableHead>
-                      <TableHead>Fonte</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {righe.map((r) => (
-                      <TableRow key={`${r.anno}-${r.mese}`}>
-                        <TableCell className="capitalize">{MESI[r.mese - 1]}</TableCell>
-                        <TableCell className="text-right tabular-nums">{fmt(r.coefficiente_pct)}%</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{r.fonte ?? "—"}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          );
-        })
+          )}
+        </div>
       )}
     </div>
   );

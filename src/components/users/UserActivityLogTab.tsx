@@ -311,7 +311,7 @@ export function UserActivityLogTab({ userId }: UserActivityLogTabProps) {
         {/* Periodo: scorciatoie e date a scelta */}
         <div className="flex flex-wrap items-center gap-2">
           {PRESET.map((p) => (
-            <Button key={p.chiave} size="sm" variant={preset === p.chiave ? "default" : "outline"} className="h-8" onClick={() => scegliPreset(p.chiave)}>
+            <Button key={p.chiave} size="sm" variant={preset === p.chiave ? "scelta" : "outline"} className="h-8" onClick={() => scegliPreset(p.chiave)}>
               {t(p.etichetta)}
             </Button>
           ))}
@@ -330,7 +330,7 @@ export function UserActivityLogTab({ userId }: UserActivityLogTabProps) {
             type="button"
             onClick={() => setCategoria("all")}
             className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors",
-              categoria === "all" ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground hover:bg-muted")}
+              categoria === "all" ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background text-muted-foreground hover:bg-muted")}
           >
             {t("Tutto")} <span className="tabular-nums opacity-70">{voci.length}</span>
           </button>
@@ -340,7 +340,7 @@ export function UserActivityLogTab({ userId }: UserActivityLogTabProps) {
               type="button"
               onClick={() => setCategoria(c.chiave)}
               className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors",
-                categoria === c.chiave ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground hover:bg-muted")}
+                categoria === c.chiave ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background text-muted-foreground hover:bg-muted")}
             >
               {t(c.etichetta)} <span className="tabular-nums opacity-70">{conteggi[c.chiave]}</span>
             </button>

@@ -8,9 +8,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { RiquadroCommessa, StatoPill, TabellaCommessa, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
+import { FiltriPillola, NumeriCosti } from "./VisteCosti";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, GitBranch, Loader2, Copy, ExternalLink, Send, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Copy, ExternalLink, FileInput, GitBranch, Loader2, MoreHorizontal, Plus, ScanText, Send, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { EntityCustomFieldsSection } from "@/components/shared/EntityCustomFieldsSection";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -23,7 +25,8 @@ import { useCompanyAnagraficaForTemplate } from "@/hooks/useCompanyAnagraficaFor
 import { PendingVariationPdf } from "./PendingVariationPdf";
 import { VariationLifecycleDialog } from "./VariationLifecycleDialog";
 import { VarianteDaDocumento } from "./VarianteDaDocumento";
-import type { WorkflowVariation } from "@/hooks/useVariationWorkflow";
+import { useVariationWorkflow, type WorkflowVariation } from "@/hooks/useVariationWorkflow";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface OdVSectionProps {
@@ -33,6 +36,8 @@ interface OdVSectionProps {
   companyId: string;
   context?: VariationContext;
   onOpenDocuments?:()=>void;
+  /** Le altre strade per arrivare a una variante, nel menu «Importa»: le finestre le apre la scheda commessa. */
+  importa?: { daPreventivo?: () => void; daContratto?: () => void };
   /** Un lavoro extra già scritto (dal preventivo accettato del committente): si apre subito, da salvare. */
   bozzaIniziale?: { id: string; bozza: VariationDraft };
   /** Chiamata alla chiusura del lavoro extra aperto con `bozzaIniziale`. */
@@ -42,12 +47,21 @@ interface OdVSectionProps {
 const STATUS_CONFIG: Record<string, { label: string; tono: TonoStato }> = {
   bozza: { label: "Bozza", tono: "grigio" },
   in_attesa: { label: "In attesa", tono: "ambra" },
-  approvato: { label: "Approvato", tono: "verde" },
-  rifiutato: { label: "Rifiutato", tono: "rosso" },
-  annullato: { label: "Annullato", tono: "grigio" },
+  approvato: { label: "Approvata", tono: "verde" },
+  rifiutato: { label: "Rifiutata", tono: "rosso" },
+  annullato: { label: "Annullata", tono: "grigio" },
 };
 
-export function OdVSection({ onArea, onFase, orderId, companyId, context: contestoCommessa = {}, onOpenDocuments, bozzaIniziale, onBozzaChiusa }: OdVSectionProps) {
+/** Niente da dire: in tabella un trattino, sul telefono la riga della scheda sparisce (cost-workspace.css). */
+const VUOTO = <span data-vuoto className="text-muted-foreground">—</span>;
+
+/** Il link di firma si può ancora usare: non revocato e non scaduto (30 giorni se la scadenza non è scritta). */
+function linkAttivo(odv: WorkflowVariation): boolean {
+  const scadenza = odv.link_expires_at ? Date.parse(odv.link_expires_at) : Date.parse(odv.created_at ?? "") + 30 * 86400000;
+  return odv.status === "in_attesa" && !!odv.firma_token && !odv.link_revoked_at && scadenza > Date.now();
+}
+
+export function OdVSection({ onArea, onFase, orderId, companyId, context: contestoCommessa = {}, onOpenDocuments, importa, bozzaIniziale, onBozzaChiusa }: OdVSectionProps) {
   const t = useT();
   // Senza i dati dell'impresa il riquadro nel PDF restava col solo nome.
   const anagrafica = useCompanyAnagraficaForTemplate();
@@ -58,10 +72,13 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
   const context: VariationContext = { ...contestoCommessa, societarie, companyId, companyDetails: contestoCommessa.companyDetails ?? dettagliImpresa(anagrafica) };
   const permissions = usePermissions();
   const queryClient = useQueryClient();
+  const chiediConferma = useConfirm();
+  const { request } = useVariationWorkflow(orderId, companyId);
   const [editing, setEditing] = useState<{id:string;existing:boolean}|null>(() => bozzaIniziale ? { id: bozzaIniziale.id, existing: false } : null);
   // La variante scritta dall'AI da un documento (15/11/2026): si apre come una nuova, da salvare.
   const [bozzaAi, setBozzaAi] = useState<{ id: string; bozza: VariationDraft } | null>(null);
   const sending = useRef(new Set<string>());
+  const [leggiDocumento, setLeggiDocumento] = useState(false);
   const [campiDi, setCampiDi] = useState<string | null>(null);
   const [invioEmailLoading, setInvioEmailLoading] = useState<string | null>(null);
 
@@ -102,8 +119,8 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
     },
   });
   const stati = [
-    ["tutti", "Tutti"], ["bozza", "Bozze"], ["in_attesa", "In attesa di firma"],
-    ["approvato", "Approvati"], ["completati", "Fasi completate"], ["archivio", "Rifiutati e annullati"],
+    ["tutti", "Tutte"], ["bozza", "Bozze"], ["in_attesa", "In attesa di firma"],
+    ["approvato", "Approvate"], ["completati", "Fasi completate"], ["archivio", "Rifiutate e annullate"],
   ];
   const corrisponde = (o: WorkflowVariation, stato: string) => stato === "tutti" || o.status === stato ||
     (stato === "completati" && o.status === "approvato" && fasiDaVarianti.data?.get(o.id)?.status === "completata") ||
@@ -125,116 +142,161 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
     },
     onError: (e: Error) => toast.error(e.message),
   });
+  const inviaEmail = async (odv: WorkflowVariation) => {
+    if (sending.current.has(odv.id) || !permissions.canEditOrders) return;
+    sending.current.add(odv.id);
+    setInvioEmailLoading(odv.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("invia-odv", { body: { odv_id: odv.id } });
+      if (error || data?.success !== true) throw error || new Error(t("Invio non confermato"));
+      toast.success(t("Email inviata al cliente"));
+      queryClient.invalidateQueries({ queryKey: ["ordini-variazione", orderId] });
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : t("Errore nell'invio email"));
+    } finally {
+      sending.current.delete(odv.id);
+      setInvioEmailLoading(null);
+    }
+  };
+  /** Una bozza nata per sbaglio si toglie dal registro senza aprirla (22/12/2026). Se ha già un PDF lo dice il server. */
+  const eliminaBozza = async (odv: WorkflowVariation) => {
+    const ok = await chiediConferma({
+      title: t("Eliminare questa bozza?"), description: t("Sparisce dal registro e non si può recuperare. Al cliente non è mai arrivata."),
+      confirmLabel: t("Elimina bozza"), cancelLabel: t("Lasciala com'è"), variant: "destructive",
+    });
+    if (!ok) return;
+    // Se la rete è lenta passano secondi: si vede subito che sta lavorando.
+    const avviso = toast.loading(t("Elimino…"));
+    try { await request(odv.id, "delete_draft"); toast.success(t("Bozza eliminata"), { id: avviso }); }
+    catch (e) { toast.error(e instanceof Error ? t(e.message) : t("Bozza non eliminata. Riprova."), { id: avviso }); }
+  };
   const colonne: ColonnaTabella<WorkflowVariation>[] = [
     { titolo: t("Variante"), principale: true, cella: odv => (
-      <div className="min-w-0 max-w-xl">
-        <p className="font-medium"><span className="mr-1.5 font-mono text-xs font-normal text-muted-foreground">OdV #{odv.numero_odv}</span>{odv.titolo}</p>
-        <p className="line-clamp-1 text-xs font-normal text-muted-foreground max-sm:hidden" title={odv.descrizione}>{odv.descrizione}</p>
-        {odv.richiesto_da && <p className="text-xs font-normal text-muted-foreground">{t("Richiesto da: {nome}", { nome: odv.richiesto_da })}</p>}
+      <div className="min-w-0">
+        <p className="font-medium sm:truncate" title={odv.titolo}><span className="mr-1.5 text-xs font-normal tabular-nums text-muted-foreground">#{odv.numero_odv}</span>{odv.titolo}</p>
+        <p className="truncate text-xs font-normal text-muted-foreground" title={odv.descrizione}>{odv.richiesto_da ? t("Richiesto da: {nome}", { nome: odv.richiesto_da }) : odv.descrizione}</p>
       </div>
     ) },
     { titolo: t("Importo"), destra: true, cella: odv => <span className="font-medium">{formatCurrency(odv.impatto_economico)}</span> },
-    { titolo: t("Giorni"), destra: true, cella: odv => (odv.impatto_giorni > 0 ? `+${odv.impatto_giorni}` : "—") },
+    { titolo: t("Giorni"), destra: true, cella: odv => (odv.impatto_giorni > 0 ? `+${odv.impatto_giorni}` : VUOTO) },
     { titolo: t("Stato"), cella: odv => {
       const cfg = STATUS_CONFIG[odv.status] || STATUS_CONFIG.in_attesa;
       const quando = variationEventDate(odv.offline_signed_on ?? odv.firmato_il);
-      const fase = fasiDaVarianti.data?.get(odv.id);
-      const lavori = odv.status === "approvato" && Number(odv.impatto_economico) >= 0;
-      return <><StatoPill tono={cfg.tono}>{t(cfg.label)}</StatoPill>{quando && <p className="mt-0.5 text-xs text-muted-foreground">{odv.status === "approvato" ? t("Approvato") : odv.status === "rifiutato" ? t("Rifiutato") : t("Elaborato")} {quando}</p>}
-        {lavori && fase && <p className="mt-0.5 text-xs text-emerald-700">{t("Nelle Lavorazioni: {fase}", { fase: fase.name })}</p>}
-        {lavori && fase && <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-          <span>{fase.status === "completata" ? t("Fase completata") : fase.status === "in_corso" ? t("Fase in corso") : t("Fase da iniziare")} · {fase.status === "completata" ? 100 : fase.percentuale}%</span>
-          {onFase && <Button variant="outline" size="sm" className="h-7 text-xs" onClick={()=>onFase(fase.id)}>{t("Apri fase")}</Button>}
-        </div>}
-        {lavori && fase && onArea && <SalExtra order={orderId} company={companyId} extra={odv.id} fatture={permissions.canViewBilling} apri={onArea}/>}
-        {lavori && !fase && fasiDaVarianti.isSuccess && permissions.canEditOrders && <Button variant="outline" size="sm" className="mt-1 h-7 text-xs" disabled={creaFase.isPending} onClick={() => creaFase.mutate(odv.id)}>
-          {creaFase.isPending && creaFase.variables === odv.id ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}{t("Crea la fase nelle Lavorazioni")}</Button>}
-        {odv.status === "in_attesa" && <p className="mt-0.5 text-xs text-muted-foreground">{t("Quando il cliente accetta diventa una fase delle Lavorazioni")}</p>}</>;
+      // La data sta nella pillola: scritta sotto ripeteva «Approvata» e alzava la riga.
+      const chiusa = quando && (odv.status === "approvato" || odv.status === "rifiutato");
+      return <div><StatoPill tono={cfg.tono}>{chiusa ? `${t(cfg.label)} ${quando}` : t(cfg.label)}</StatoPill>
+        {odv.status === "in_attesa" && odv.firma_token && !linkAttivo(odv) && <p className="mt-0.5 text-xs text-amber-700">{odv.link_revoked_at ? t("Link revocato") : t("Link scaduto o non valido")}</p>}
+        {quando && !chiusa && <p className="mt-0.5 text-xs text-muted-foreground">{t("Elaborato")} {quando}</p>}</div>;
     } },
+    // Che fine ha fatto in cantiere: prima stava ammucchiato sotto lo stato (22/12/2026).
+    { titolo: t("Lavorazioni"), cella: odv => {
+      if (odv.status === "in_attesa") return <span className="text-xs text-muted-foreground" title={t("Quando il cliente accetta diventa una fase delle Lavorazioni")}>{t("dopo la firma")}</span>;
+      if (odv.status !== "approvato" || Number(odv.impatto_economico) < 0) return VUOTO;
+      const fase = fasiDaVarianti.data?.get(odv.id);
+      if (!fase) return fasiDaVarianti.isSuccess && permissions.canEditOrders
+        ? <Button variant="outline" size="sm" className="commessa-azione" disabled={creaFase.isPending} onClick={() => creaFase.mutate(odv.id)} title={t("Crea la fase nelle Lavorazioni")}>
+          {creaFase.isPending && creaFase.variables === odv.id ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}{t("Crea la fase")}</Button>
+        : VUOTO;
+      return <div className="min-w-0">
+        {onFase
+          ? <button type="button" className="commessa-troncato font-medium text-primary hover:underline max-sm:ml-auto" title={t("Apri fase")} onClick={() => onFase(fase.id)}>{fase.name}</button>
+          : <span className="commessa-troncato max-sm:ml-auto" title={t("Nelle Lavorazioni: {fase}", { fase: fase.name })}>{fase.name}</span>}
+        <p className="text-xs text-muted-foreground">{fase.status === "completata" ? t("Fase completata") : fase.status === "in_corso" ? t("Fase in corso") : t("Fase da iniziare")} · {fase.status === "completata" ? 100 : fase.percentuale}%</p>
+        {onArea && <SalExtra order={orderId} company={companyId} extra={odv.id} fatture={permissions.canViewBilling} apri={onArea}/>}
+      </div>;
+    } },
+    // Un comando in vista, quello del momento; il resto nel menu (22/12/2026: prima erano fino a sei in fila).
     { titolo: t("Azioni"), intestazione: <span className="sr-only">{t("Azioni")}</span>, destra: true, senzaEtichetta: true, cella: odv => {
-      const scadenza = odv.link_expires_at ? Date.parse(odv.link_expires_at) : Date.parse(odv.created_at ?? "") + 30 * 86400000;
-      const linkAttivo = odv.status === "in_attesa" && odv.firma_token && !odv.link_revoked_at && scadenza > Date.now();
+      const conLink = permissions.canEditOrders && linkAttivo(odv);
       return (
-        <div className="flex flex-wrap items-center justify-end gap-1">
-          {permissions.canEditOrders && odv.status === "in_attesa" && !odv.current_document_id && <PendingVariationPdf variation={odv} orderId={orderId} companyId={companyId} context={context} onOpenDocuments={onOpenDocuments} />}
-          {permissions.canEditOrders && <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setEditing({id:odv.id,existing:true})}>{odv.status === "bozza" ? t("Riprendi bozza") : t("Documento e approvazione")}</Button>}
-          {odv.status==="in_attesa" && odv.firma_token && !linkAttivo &&
-            <span className="text-xs text-amber-700">{odv.link_revoked_at ? t("Link revocato") : t("Link scaduto o non valido")}</span>}
-          {permissions.canEditOrders && linkAttivo && <>
-            <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => copyFirmaLink(odv.firma_token as string)}><Copy className="mr-1 h-3 w-3" /> {t("Copia link")}</Button>
-            <Button variant="ghost" size="sm" className="h-8 text-xs text-blue-600 hover:text-blue-700" disabled={invioEmailLoading === odv.id}
-              onClick={async () => {
-                if (sending.current.has(odv.id) || !permissions.canEditOrders) return;
-                sending.current.add(odv.id);
-                setInvioEmailLoading(odv.id);
-                try {
-                  const { data, error } = await supabase.functions.invoke("invia-odv", { body: { odv_id: odv.id } });
-                  if (error || data?.success !== true) throw error || new Error(t("Invio non confermato"));
-                  toast.success(t("Email inviata al cliente"));
-                  queryClient.invalidateQueries({ queryKey: ["ordini-variazione", orderId] });
-                } catch (e: unknown) {
-                  toast.error(e instanceof Error ? e.message : t("Errore nell'invio email"));
-                } finally {
-                  sending.current.delete(odv.id);
-                  setInvioEmailLoading(null);
-                }
-              }}>
-              {invioEmailLoading === odv.id ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Send className="mr-1 h-3 w-3" />}
-              {t("Invia per email")}
-            </Button>
-            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => window.open(`/firma-odv/${odv.firma_token}`, "_blank")} aria-label={t("Apri link firma")}><ExternalLink className="h-3 w-3" /></Button>
-          </>}
-          <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label={t("Campi personalizzati di OdV {n}", { n: odv.numero_odv })} title={t("Campi personalizzati")} onClick={() => setCampiDi(odv.id)}><SlidersHorizontal className="h-3.5 w-3.5" /></Button>
+        <div className="flex flex-wrap items-center justify-end gap-1 sm:flex-nowrap">
+          {permissions.canEditOrders && odv.status === "in_attesa" && !odv.current_document_id && <PendingVariationPdf compatto variation={odv} orderId={orderId} companyId={companyId} context={context} onOpenDocuments={onOpenDocuments} />}
+          {permissions.canEditOrders && <Button variant="outline" size="sm" className="commessa-azione" aria-label={odv.status === "bozza" ? undefined : t("Documento e approvazione")} title={odv.status === "bozza" ? undefined : t("Documento e approvazione")}
+            onClick={() => setEditing({id:odv.id,existing:true})}>{odv.status === "bozza" ? t("Riprendi bozza") : t("Documento")}</Button>}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-7 w-7 p-0" aria-label={t("Altre azioni su {nome}", { nome: `#${odv.numero_odv} ${odv.titolo}` })}>
+                {invioEmailLoading === odv.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {conLink && <>
+                <DropdownMenuItem disabled={invioEmailLoading === odv.id} onSelect={() => void inviaEmail(odv)}><Send className="mr-2 h-3.5 w-3.5" />{t("Invia per email")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void copyFirmaLink(odv.firma_token as string)}><Copy className="mr-2 h-3.5 w-3.5" />{t("Copia link")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => { window.open(`/firma-odv/${odv.firma_token}`, "_blank"); }}><ExternalLink className="mr-2 h-3.5 w-3.5" />{t("Apri link firma")}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>}
+              <DropdownMenuItem onSelect={() => setCampiDi(odv.id)}><SlidersHorizontal className="mr-2 h-3.5 w-3.5" />{t("Campi personalizzati")}</DropdownMenuItem>
+              {permissions.canEditOrders && odv.status === "bozza" && <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void eliminaBozza(odv)}><Trash2 className="mr-2 h-3.5 w-3.5" />{t("Elimina bozza")}</DropdownMenuItem>
+              </>}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       );
     } },
   ];
+  const pronto = !isLoading && !isError;
+  const nuova = () => setEditing({ id: crypto.randomUUID(), existing: false });
 
   return (
-    <>
+    <div className="commessa-cost-workspace commessa-varianti">
       <RiquadroCommessa icona={<GitBranch className="h-4 w-4 shrink-0 text-primary" aria-hidden />} titolo={t("Registro varianti")} conteggio={odvList.length}
-        azioni={permissions.canEditOrders ? <div className="flex gap-2">
-          {!isLoading && !isError && <VarianteDaDocumento companyId={companyId} orderId={orderId} context={context}
-            onBozza={(bozza) => { const id = crypto.randomUUID(); setBozzaAi({ id, bozza }); setEditing({ id, existing: false }); }} />}
-          <Button size="sm" disabled={isLoading || isError} onClick={() => setEditing({id:crypto.randomUUID(),existing:false})} aria-label={t("Nuova variante")}>
-            <Plus className="h-4 w-4" /><span className="ml-1.5 hidden sm:inline">{t("Nuova variante")}</span>
-          </Button>
-        </div> : undefined}
-        numeri={!isLoading && !isError ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t("Riepilogo varianti")}>
-            <RiepilogoVoce titolo={t("Contratto iniziale")} valore={contrattoIniziale == null ? "—" : formatCurrency(contrattoIniziale)} />
-            <RiepilogoVoce titolo={t("Varianti approvate ({n})", { n: approvate.length })}
-              valore={`${totaleApprovato > 0 ? "+" : ""}${formatCurrency(totaleApprovato)}`} tono={totaleApprovato < 0 ? "rosso" : totaleApprovato > 0 ? "verde" : undefined}
-              nota={giorniApprovati > 0 ? t("+{n} giorni dichiarati", { n: giorniApprovati }) : undefined} />
-            <RiepilogoVoce titolo={t("In attesa di firma ({n})", { n: inAttesa.length })} valore={formatCurrency(totaleInAttesa)} tono={inAttesa.length > 0 ? "ambra" : undefined}
-              nota={inAttesa.length > 0 ? t("non ancora nel contratto") : t("bozze escluse")} />
-            <RiepilogoVoce titolo={t("Contratto aggiornato")} valore={contrattoAggiornato == null ? "—" : formatCurrency(contrattoAggiornato)} forte nota={t("iniziale + approvate, IVA esclusa")} />
-          </div>
+        azioni={permissions.canEditOrders ? <>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="outline" disabled={!pronto}><FileInput className="h-4 w-4" />{t("Importa")}<ChevronDown className="h-3.5 w-3.5" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setLeggiDocumento(true)}><Sparkles className="mr-2 h-4 w-4" />{t("Variante da PDF, foto o email")}</DropdownMenuItem>
+              {importa?.daPreventivo && <DropdownMenuItem onSelect={importa.daPreventivo}><FileInput className="mr-2 h-4 w-4" />{t("Variante da un preventivo accettato")}</DropdownMenuItem>}
+              {importa?.daContratto && <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={importa.daContratto}><ScanText className="mr-2 h-4 w-4" />{t("Importo, voci e rate dal contratto")}</DropdownMenuItem>
+              </>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button size="sm" disabled={!pronto} onClick={nuova}><Plus className="h-4 w-4" />{t("Nuova variante")}</Button>
+        </> : undefined}
+        numeri={pronto ? (
+          <NumeriCosti etichetta={t("Riepilogo varianti")} voci={[
+            { titolo: t("Contratto iniziale"), valore: contrattoIniziale == null ? "—" : contrattoIniziale },
+            { titolo: t("Varianti approvate ({n})", { n: approvate.length }), valore: `${totaleApprovato > 0 ? "+" : ""}${formatCurrency(totaleApprovato)}`,
+              tono: totaleApprovato < 0 ? "rosso" : totaleApprovato > 0 ? "verde" : undefined,
+              nota: giorniApprovati > 0 ? t("+{n} giorni dichiarati", { n: giorniApprovati }) : undefined },
+            { titolo: t("In attesa di firma ({n})", { n: inAttesa.length }), valore: totaleInAttesa, tono: inAttesa.length > 0 ? "ambra" : undefined,
+              nota: inAttesa.length > 0 ? t("non ancora nel contratto") : undefined },
+            { titolo: t("Contratto aggiornato"), valore: contrattoAggiornato == null ? "—" : contrattoAggiornato, nota: t("iniziale + approvate, IVA esclusa") },
+          ]} />
         ) : undefined}>
         {isError ? <div role="alert" className="text-sm text-destructive">{t("Varianti non disponibili.")} <Button variant="outline" size="sm" onClick={() => refetch()}>{t("Riprova")}</Button></div> : isLoading ? (
           <div className="space-y-2">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
           </div>
         ) : odvList.length === 0 ? (
-          <p className="py-2 text-sm text-muted-foreground max-sm:text-xs">
-            {t("Nessuna variante registrata.")}<span className="max-sm:hidden"> {t("Il PDF ha voci, totali, condizioni contrattuali e firme: si stampa da firmare oppure si manda col link di firma online.")}</span>
-          </p>
+          <div className="rounded-lg border border-dashed px-4 py-5 text-center">
+            <p className="text-sm font-medium">{t("Nessuna variante registrata.")}</p>
+            <p className="mx-auto mt-1 max-w-xl text-xs text-muted-foreground">{t("Un lavoro in più, uno in meno o un cambio di materiale: scrivi cosa cambia e quanto costa, il cliente firma e l'importo entra nel contratto.")}</p>
+          </div>
         ) : (
-          <div className="min-w-0 space-y-3">
-            <div className="flex flex-wrap items-center gap-1">
-              <input type="search" className="mr-2 h-9 min-w-48 flex-1 rounded-md border bg-background px-3 text-sm" aria-label={t("Cerca lavori extra")} placeholder={t("Numero, titolo, fase o richiedente")} value={cerca} onChange={e=>setCerca(e.target.value)}/>
-              {stati.map(([id,nome])=><Button type="button" size="sm" key={id} variant={filtro===id?"default":"ghost"} aria-pressed={filtro===id} onClick={()=>setFiltro(id)}>
-                {t(nome)} · {(odvList as WorkflowVariation[]).filter(o=>corrisponde(o,id)).length}
-              </Button>)}
-            </div>
-            {fasiDaVarianti.isError && <p role="alert" className="text-sm">{t("Avanzamento delle fasi non disponibile.")} <Button size="sm" variant="outline" onClick={()=>void fasiDaVarianti.refetch()}>{t("Riprova")}</Button></p>}
-            {visibili.length ? <TabellaCommessa etichetta={t("Varianti della commessa")} colonne={colonne} righe={visibili} chiave={odv => odv.id} /> :
-              <p className="py-4 text-sm">{t("Nessuna corrispondenza.")} <Button variant="link" onClick={()=>{setCerca("");setFiltro("tutti");}}>{t("Azzera filtri")}</Button></p>}
+          <div className="min-w-0">
+            {fasiDaVarianti.isError && <p role="alert" className="mb-2 text-sm">{t("Avanzamento delle fasi non disponibile.")} <Button size="sm" variant="outline" onClick={()=>void fasiDaVarianti.refetch()}>{t("Riprova")}</Button></p>}
+            <TabellaCommessa etichetta={t("Varianti della commessa")} colonne={colonne} righe={visibili} chiave={odv => odv.id}
+              barra={<>
+                <FiltriPillola etichetta={t("Filtra le varianti per stato")} attivo={filtro} onScegli={(k) => setFiltro(k ?? "tutti")}
+                  voci={stati.map(([id, nome]) => ({ chiave: id, etichetta: t(nome), sempre: id === "tutti", avviso: id === "in_attesa",
+                    valore: (odvList as WorkflowVariation[]).filter(o => corrisponde(o, id)).length }))} />
+                <input type="search" className="commessa-cerca sm:ml-auto" aria-label={t("Cerca varianti")} placeholder={t("Numero, titolo, fase o richiedente")} value={cerca} onChange={e=>setCerca(e.target.value)}/>
+              </>}
+              vuoto={<p className="py-4 text-sm">{t("Nessuna corrispondenza.")} <Button variant="link" onClick={()=>{setCerca("");setFiltro("tutti");}}>{t("Azzera filtri")}</Button></p>} />
           </div>
         )}
       </RiquadroCommessa>
 
+      {leggiDocumento && <VarianteDaDocumento companyId={companyId} orderId={orderId} context={context} aperto onAperto={setLeggiDocumento}
+        onBozza={(bozza) => { const id = crypto.randomUUID(); setBozzaAi({ id, bozza }); setEditing({ id, existing: false }); }} />}
       <Dialog open={!!campiDi} onOpenChange={aperto => { if (!aperto) setCampiDi(null); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{t("Campi personalizzati")}</DialogTitle><DialogDescription>{t("I campi che l'azienda ha aggiunto alle varianti.")}</DialogDescription></DialogHeader>
@@ -244,17 +306,6 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
       {editing && <VariationLifecycleDialog key={`${companyId}:${orderId}:${editing.id}`} id={editing.id} existing={editing.existing} order={orderId} company={companyId} context={context} canEdit={permissions.canEditOrders}
         bozzaIniziale={editing.id === bozzaIniziale?.id ? bozzaIniziale.bozza : editing.id === bozzaAi?.id ? bozzaAi.bozza : undefined}
         onClose={() => { const daBozza = editing.id === bozzaIniziale?.id; setEditing(null); setBozzaAi(null); if (daBozza) onBozzaChiusa?.(); }} />}
-    </>
-  );
-}
-
-function RiepilogoVoce({ titolo, valore, nota, tono, forte }: { titolo: string; valore: string; nota?: string; tono?: "verde" | "ambra" | "rosso"; forte?: boolean }) {
-  const colore = tono === "verde" ? "text-green-700" : tono === "ambra" ? "text-amber-700" : tono === "rosso" ? "text-red-700" : "text-foreground";
-  return (
-    <div className={`rounded-lg border p-2.5 ${forte ? "border-primary/40 bg-primary/5" : "bg-muted/20"}`}>
-      <p className="truncate text-[11px] text-muted-foreground">{titolo}</p>
-      <p className={`text-sm font-semibold tabular-nums ${colore}`}>{valore}</p>
-      {nota && <p className="text-[10px] text-muted-foreground">{nota}</p>}
     </div>
   );
 }

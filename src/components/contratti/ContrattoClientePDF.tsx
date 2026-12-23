@@ -18,6 +18,7 @@ function Articoli({ articoli, accento }: { articoli: ArticoloCliente[]; accento:
     <>
       {articoli.map((a, i) => {
         if (a.fascia) return <TitoloSezione key={i} accento={accento}>{a.titolo}</TitoloSezione>;
+        if (!a.titolo) return <View key={i}>{a.paragrafi.map((p, j) => <Text key={j} style={s.para}>{p}</Text>)}</View>;
         numero += 1;
         return (
           <View key={i} wrap>
@@ -97,7 +98,7 @@ export function ContrattoClientePDF({ d }: { d: DatiContrattoCliente }) {
             {!!a.pec && <Text style={s.riga}>PEC {a.pec}</Text>}
           </View>
           <View style={s.parte}>
-            <Text style={s.etichetta}>Committente</Text>
+            <Text style={s.etichetta}>{d.etichettaControparte ?? "Committente"}</Text>
             <Text style={s.nome}>{b.nome || "—"}</Text>
             <Text style={s.riga}>{b.partitaIva ? `P.IVA ${b.partitaIva}` : b.codiceFiscale ? `C.F. ${b.codiceFiscale}` : "C.F. / P.IVA ________________"}{b.partitaIva && b.codiceFiscale && b.codiceFiscale !== b.partitaIva ? ` · C.F. ${b.codiceFiscale}` : ""}</Text>
             <Text style={s.riga}>Indirizzo: {b.indirizzo || "________________________________"}</Text>
@@ -110,13 +111,13 @@ export function ContrattoClientePDF({ d }: { d: DatiContrattoCliente }) {
             {d.cantiere.map(([etichetta, valore]) => <Text key={etichetta} style={s.cella}><Text style={s.bold}>{etichetta} </Text>{valore}</Text>)}
           </View>
         )}
-        <View style={s.economico} wrap={false}>
+        {righeEco.length > 0 && <View style={s.economico} wrap={false}>
           <TitoloSezione accento={accento}>{[d.economico.titolo, d.economico.destra].filter(Boolean).join(" · ")}</TitoloSezione>
           {righeEco.map((r, i) => i === ultimaForte && i === righeEco.length - 1
             ? <RigaEcoTotale key={r.label} label={r.label} valore={r.valore} accento={evidenza} />
             : <RigaEco key={r.label} label={r.label} valore={r.valore} forte={r.forte} />)}
           {!!d.economico.nota && <Text style={s.ecoNota}>{d.economico.nota}</Text>}
-        </View>
+        </View>}
         <Articoli articoli={d.articoli} accento={accento} />
         <View wrap={false}>
           <Text style={s.luogo}>Luogo e data ______________________________</Text>

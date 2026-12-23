@@ -72,12 +72,12 @@ const KIND_META: Record<EventKind, { Icon: typeof Mail; color: string; bg: strin
   note:       { Icon: StickyNote,     color: "text-amber-600",   bg: "bg-amber-50" },
   call_human: { Icon: Phone,          color: "text-blue-600",    bg: "bg-blue-50" },
   call_ai:    { Icon: Bot,            color: "text-primary",     bg: "bg-primary/10" },
-  sms:        { Icon: Smartphone,     color: "text-sky-600",     bg: "bg-sky-50" },
+  sms:        { Icon: Smartphone,     color: "text-cyan-600",     bg: "bg-cyan-50" },
   whatsapp:   { Icon: MessageSquare,  color: "text-emerald-600", bg: "bg-emerald-50" },
-  email_out:  { Icon: Mail,           color: "text-violet-600",  bg: "bg-violet-50" },
-  email_in:   { Icon: MailOpen,       color: "text-violet-600",  bg: "bg-violet-50" },
+  email_out:  { Icon: Mail,           color: "text-tinta-violet-600",  bg: "bg-tinta-violet-50" },
+  email_in:   { Icon: MailOpen,       color: "text-tinta-violet-600",  bg: "bg-tinta-violet-50" },
   quote: {Icon: FileText, color:"text-blue-700",bg:"bg-blue-50"},
-  appointment:{ Icon: CalendarDays,   color: "text-indigo-600",  bg: "bg-indigo-50" },
+  appointment:{ Icon: CalendarDays,   color: "text-teal-600",  bg: "bg-teal-50" },
   activity:   { Icon: Activity,       color: "text-slate-600",   bg: "bg-slate-100" },
   meta:       { Icon: Megaphone,      color: "text-blue-700",    bg: "bg-blue-100" },
 };
@@ -594,7 +594,7 @@ export function ContactActivityRegister({
               onClick={() => setFilter(f.key)}
               className={cn(
                 "tap-compact inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors max-sm:h-7",
-                filter === f.key ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground hover:bg-muted max-sm:border-border",
+                filter === f.key ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background text-muted-foreground hover:bg-muted max-sm:border-border",
               )}
             >
               {t(f.label)}

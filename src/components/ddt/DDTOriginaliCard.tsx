@@ -170,7 +170,7 @@ export function DDTOriginaliCard({
                       key={f.path}
                       type="button"
                       aria-pressed={i === pagina}
-                      className={`min-h-10 rounded-md border px-3 text-xs ${i === pagina ? "bg-primary text-primary-foreground" : "bg-background"}`}
+                      className={`min-h-10 rounded-md border px-3 text-xs ${i === pagina ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background"}`}
                       onClick={() => setPagina(i)}
                     >{t("Pagina {i}", { i: i + 1 })}</button>
                   ))}

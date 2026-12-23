@@ -1,9 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, FileImage, ScanLine, ShieldCheck } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Fasi reali del browser; il server risponde al termine, senza percentuali simulate. */
-export function AttesaLetturaPianta({ fase, anteprima }: { fase: "preparazione" | "lettura"; anteprima?: string | null }) {
+export function AttesaLetturaPianta({ fase, anteprima, inVista }: {
+  fase: "preparazione" | "lettura"; anteprima?: string | null;
+  /** Porta il riquadro sullo schermo quando compare: sul telefono nasceva sotto la foto. */
+  inVista?: boolean;
+}) {
+  const riquadro = useRef<HTMLElement>(null);
+  useEffect(() => { if (inVista) riquadro.current?.scrollIntoView?.({ block: "center", behavior: "smooth" }); }, [inVista]);
   const tr = useT();
   const [inizio] = useState(Date.now);
   const [secondi, setSecondi] = useState(0);
@@ -11,7 +17,7 @@ export function AttesaLetturaPianta({ fase, anteprima }: { fase: "preparazione" 
     const t = setInterval(() => setSecondi(Math.floor((Date.now() - inizio) / 1000)), 1000);
     return () => clearInterval(t);
   }, [inizio]);
-  return <section aria-label={tr("Lettura della planimetria in corso")} className="overflow-hidden rounded-xl border border-primary/20 bg-primary/[0.025]">
+  return <section ref={riquadro} aria-label={tr("Lettura della planimetria in corso")} className="overflow-hidden rounded-xl border border-primary/20 bg-primary/[0.025]">
     <div className="flex items-center gap-4 p-4">
       <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border bg-white">
         {anteprima ? <img src={anteprima} alt={tr("Documento in lettura")} className="h-full w-full object-contain opacity-70" /> : <FileImage className="m-6 h-12 w-12 text-primary/30" />}
@@ -20,7 +26,7 @@ export function AttesaLetturaPianta({ fase, anteprima }: { fase: "preparazione" 
       <div className="min-w-0 flex-1">
         <p role="status" className="font-semibold">{fase === "preparazione" ? tr("Preparo il documento") : tr("L’AI sta leggendo la pianta")}</p>
         <p className="mt-1 text-sm text-muted-foreground">{fase === "preparazione" ? tr("Ottimizzo il foglio e le quote per la lettura.") : tr("Misure, contorno, aperture e arredi. Poi potrai confrontare la bozza con l’originale.")}</p>
-        <p className="mt-2 text-xs tabular-nums text-muted-foreground">{tr("{secondi} s trascorsi", { secondi })}{secondi >= 90 ? ` · ${tr("Il foglio richiede più tempo: la lettura è ancora in corso.")}` : ""}</p>
+        <p className="mt-2 text-xs tabular-nums text-muted-foreground">{tr("{secondi} s trascorsi", { secondi })}{secondi >= 90 ? ` · ${tr("Il foglio richiede più tempo: la lettura è ancora in corso.")}` : ` · ${tr("Di solito serve circa un minuto.")}`}</p>
       </div>
     </div>
     <ol className="grid grid-cols-3 gap-2 border-t bg-background/60 px-4 py-3 text-xs">

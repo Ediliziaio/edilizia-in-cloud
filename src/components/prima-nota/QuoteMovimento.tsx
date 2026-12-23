@@ -411,7 +411,7 @@ function PannelloF24({ companyId, quote, onAggiungi }: { companyId: string | und
     queryFn: async () => {
       const { data, error } = await supabase.from("f24_entries" as never)
         .select("id, tributo_code, tributo_descrizione, anno, mese, importo")
-        .eq("company_id" as never, companyId as never).neq("stato" as never, "pagato" as never)
+        .eq("company_id" as never, companyId as never).eq("stato" as never, "da_pagare" as never)
         .order("anno" as never).order("mese" as never);
       if (error) throw error;
       return ((data ?? []) as unknown as RigaF24[]).map(r => ({ ...r, importo: Number(r.importo) }));

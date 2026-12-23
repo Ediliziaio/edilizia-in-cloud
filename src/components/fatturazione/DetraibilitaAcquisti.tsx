@@ -13,6 +13,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { fiscalDate } from "@/lib/fatturazione/fiscalInsights";
 import type { FiscalDocument } from "@/lib/fatturazione/fiscalWorkspace";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { aggiornaIva } from "@/lib/contabilita/aggiornaIva";
 
 const SCELTE = [
   { v: 100, t: "100% tutta" },
@@ -68,7 +69,7 @@ export function DetraibilitaAcquisti({ company, acquisti }: { company: string; a
       setAperto(false);
       setScelte(new Set());
       await qc.invalidateQueries({ queryKey: ["fiscal-purchases"] });
-      await qc.invalidateQueries({ queryKey: ["liquidazione-righi"] });
+      await aggiornaIva(qc, company);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       toast.error(/chiuso/i.test(msg) ? tr("Il periodo fiscale è chiuso: va riaperto prima.") : tr("Non salvato. Riprova."));
@@ -117,7 +118,7 @@ export function DetraibilitaAcquisti({ company, acquisti }: { company: string; a
             <Label htmlFor="det-perc" className="text-xs">{tr("Percentuale detraibile")}</Label>
             <div className="flex flex-wrap items-center gap-1.5">
               {SCELTE.map((s) => (
-                <Button key={s.v} type="button" size="sm" variant={percentuale === String(s.v) ? "default" : "outline"} className="h-7 text-xs" onClick={() => setPercentuale(String(s.v))}>{tr(s.t)}</Button>
+                <Button key={s.v} type="button" size="sm" variant={percentuale === String(s.v) ? "scelta" : "outline"} className="h-7 text-xs" onClick={() => setPercentuale(String(s.v))}>{tr(s.t)}</Button>
               ))}
               <Input id="det-perc" inputMode="decimal" value={percentuale} onChange={(e) => setPercentuale(e.target.value)} className="h-7 w-16 text-right text-xs" aria-invalid={!valido} />
             </div>

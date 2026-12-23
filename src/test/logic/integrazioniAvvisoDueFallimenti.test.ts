@@ -21,9 +21,9 @@ import { readFileSync, readdirSync } from "node:fs";
 let db: PGlite;
 
 /** La migrazione viva, cercata per nome: se la rinominano, il test lo dice. */
-function migrazione(): string {
+function migrazione(nome = "integrazioni_avviso_due_fallimenti"): string {
   const file = readdirSync("supabase/migrations")
-    .filter((f) => f.endsWith("_integrazioni_avviso_due_fallimenti.sql"));
+    .filter((f) => f.endsWith(`_${nome}.sql`));
   if (file.length !== 1) throw new Error(`attesa una migrazione, trovate ${file.length}`);
   return readFileSync(`supabase/migrations/${file[0]}`, "utf8");
 }
@@ -32,6 +32,7 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(`
     create role anon;
+    create role authenticated;
     create schema cron;
     -- Il cron esiste davvero in produzione; qui basta che la rete di sicurezza
     -- della migrazione lo trovi acceso.
@@ -67,6 +68,7 @@ beforeAll(async () => {
     insert into user_roles values ('00000000-0000-0000-0000-0000000000a1','super_admin');
   `);
   await db.exec(migrazione());
+  await db.exec(migrazione("integrazioni_avviso_distanza_minima"));
 }, 60000);
 
 afterAll(async () => db?.close());
@@ -116,6 +118,17 @@ describe("il caso vero: Cloudflare, 13/11/2026", () => {
     );
     expect(Number(r.rows[0].ore)).toBe(13);
     expect((await avvisa()).avvisi).toBe(0);
+  });
+});
+
+describe("«Ricontrolla ora» premuto durante un intoppo", () => {
+  it("due fallimenti a pochi minuti non sono una conferma; a più di un'ora sì", async () => {
+    await controllo("stripe", "healthy", 12);
+    await controllo("stripe", "down", 0.3, "timeout");
+    await controllo("stripe", "down", 0, "timeout");
+    expect((await avvisa()).avvisi).toBe(0);
+    await controllo("stripe", "down", 1.5, "timeout");
+    expect((await avvisa()).integrazioni).toEqual(["stripe"]);
   });
 });
 

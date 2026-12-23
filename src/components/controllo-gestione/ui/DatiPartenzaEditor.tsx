@@ -5,8 +5,6 @@
  */
 
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,6 +20,7 @@ import { formatEuro, parseImportoIt } from "@/lib/controlloGestione/indiciBanca"
 import { formatDateIt } from "@/lib/formatters";
 import { Landmark, Truck, Trash2, Plus } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 type CampoPn = Exclude<keyof PatrimonioNettoRow, "id" | "esercizio" | "note">;
 
@@ -47,9 +46,9 @@ export function PatrimonioNettoEditor({ anno }: { anno: number }) {
   const precedente = usePatrimonioAnnoPrecedente(anno);
   const riportato = !q.isLoading && !q.data && precedente.data != null ? precedente.data : null;
   return (
-    <Card id="patrimonio" className="scroll-mt-24 rounded-2xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+    <Card id="patrimonio" className="scroll-mt-24">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
           <Landmark className="h-4 w-4" /> {t("Patrimonio netto e fondi all'1/1/")}{anno}
         </CardTitle>
         <div className="space-y-1 text-xs text-muted-foreground">
@@ -193,7 +192,8 @@ export function CespitiEditor() {
         categoria: nuovo.categoria,
         data_acquisto: nuovo.data_acquisto,
         costo_storico: costo,
-        aliquota_amm: aliquota,
+        // Una partecipazione non si ammortizza.
+        aliquota_amm: nuovo.categoria === "finanziaria" ? 0 : aliquota,
         fondo_amm: fondo,
         // Il calcolo degli ammortamenti parte dal fondo noto a quella data (stesso dato del registro cespiti).
         fondo_iniziale: fondo > 0 ? fondo : null,
@@ -216,9 +216,9 @@ export function CespitiEditor() {
   };
 
   return (
-    <Card id="cespiti" className="scroll-mt-24 rounded-2xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+    <Card id="cespiti" className="scroll-mt-24">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
           <Truck className="h-4 w-4" /> {t("Beni dell'azienda (cespiti)")}
         </CardTitle>
         <p className="text-xs text-muted-foreground">
@@ -279,7 +279,7 @@ export function CespitiEditor() {
           </div>
           <div>
             <Label className="text-xs" htmlFor="ces-aliq">{t("Ammortamento % l'anno")}</Label>
-            <Input id="ces-aliq" inputMode="decimal" value={nuovo.aliquota}
+            <Input id="ces-aliq" inputMode="decimal" value={nuovo.categoria === "finanziaria" ? "0" : nuovo.aliquota} disabled={nuovo.categoria === "finanziaria"}
               onChange={(e) => setNuovo((n) => ({ ...n, aliquota: e.target.value }))} />
           </div>
           <div>

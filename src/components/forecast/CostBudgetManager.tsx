@@ -185,32 +185,32 @@ export function CostBudgetManager({ dynamicCategories, allCostsSorted, soloLettu
   return (
     <div className="space-y-6">
       {budgetAnno && budgetAnno.budget > 0 && (
-        <div className="grid gap-4 rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 p-4 text-slate-50 shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 dark:border-slate-700 md:grid-cols-[280px_minmax(0,1fr)]">
+        <div className="grid gap-4 rounded-xl border bg-card p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 md:grid-cols-[280px_minmax(0,1fr)]">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t("Budget {annoBudget}", { annoBudget: String(annoBudget ?? "") })}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Budget {annoBudget}", { annoBudget: String(annoBudget ?? "") })}</p>
             <div className="mt-1.5 flex items-baseline gap-2">
               <span className="text-3xl font-bold tabular-nums tracking-tight">{Math.round(pctBudget)}%</span>
-              <span className="text-xs text-slate-400">{t(budgetAnno.mesi === 1 ? "speso, su {n} mese con budget" : "speso, su {n} mesi con budget", { n: budgetAnno.mesi })}</span>
+              <span className="text-xs text-muted-foreground">{t(budgetAnno.mesi === 1 ? "speso, su {n} mese con budget" : "speso, su {n} mesi con budget", { n: budgetAnno.mesi })}</span>
             </div>
-            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(pctBudget, 100))} aria-label={t("Budget {annoBudget}", { annoBudget: String(annoBudget ?? "") })}>
-              <div className={`cg-barra-cresce h-full rounded-full bg-gradient-to-r ${pctBudget > 100 ? "from-rose-500 to-orange-400" : pctBudget > 85 ? "from-amber-400 to-yellow-300" : "from-emerald-400 to-teal-300"}`} style={{ width: `${Math.max(2, Math.min(pctBudget, 100))}%` }} />
+            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(pctBudget, 100))} aria-label={t("Budget {annoBudget}", { annoBudget: String(annoBudget ?? "") })}>
+              <div className={`cg-barra-cresce h-full rounded-full ${pctBudget > 100 ? "bg-red-500" : pctBudget > 85 ? "bg-amber-400" : "bg-emerald-500"}`} style={{ width: `${Math.max(2, Math.min(pctBudget, 100))}%` }} />
             </div>
             <dl className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
-              <div><dt className="text-slate-400">{t("Budget")}</dt><dd className="font-semibold tabular-nums">{formatCurrencyCompact(budgetAnno.budget)}</dd></div>
-              <div><dt className="text-slate-400">{t("Speso")}</dt><dd className="font-semibold tabular-nums">{formatCurrencyCompact(budgetAnno.speso)}</dd></div>
-              <div><dt className="text-slate-400">{budgetAnno.speso > budgetAnno.budget ? t("Oltre") : t("Resta")}</dt><dd className={`font-semibold tabular-nums ${budgetAnno.speso > budgetAnno.budget ? "text-rose-300" : "text-emerald-300"}`}>{formatCurrencyCompact(Math.abs(budgetAnno.budget - budgetAnno.speso))}</dd></div>
+              <div><dt className="text-muted-foreground">{t("Budget")}</dt><dd className="font-semibold tabular-nums">{formatCurrencyCompact(budgetAnno.budget)}</dd></div>
+              <div><dt className="text-muted-foreground">{t("Speso")}</dt><dd className="font-semibold tabular-nums">{formatCurrencyCompact(budgetAnno.speso)}</dd></div>
+              <div><dt className="text-muted-foreground">{budgetAnno.speso > budgetAnno.budget ? t("Oltre") : t("Resta")}</dt><dd className={`font-semibold tabular-nums ${budgetAnno.speso > budgetAnno.budget ? "text-rose-700 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-400"}`}>{formatCurrencyCompact(Math.abs(budgetAnno.budget - budgetAnno.speso))}</dd></div>
             </dl>
           </div>
           <div>
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t("Categorie fuori budget")}</p>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Categorie fuori budget")}</p>
             {budgetAnno.fuori.length === 0 ? (
-              <p className="text-xs text-emerald-300">{t("Nessuna: ogni categoria con un budget ci sta dentro.")}</p>
+              <p className="text-xs text-emerald-700 dark:text-emerald-400">{t("Nessuna: ogni categoria con un budget ci sta dentro.")}</p>
             ) : (
               <ul className="grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-2">
                 {budgetAnno.fuori.slice(0, 8).map((f) => (
                   <li key={f.cat} className="flex items-baseline justify-between gap-2">
-                    <span className="min-w-0 truncate text-slate-200">{f.cat}</span>
-                    <span className="shrink-0 font-semibold tabular-nums text-rose-300">+{formatCurrency(f.oltre)}</span>
+                    <span className="min-w-0 truncate text-foreground">{f.cat}</span>
+                    <span className="shrink-0 font-semibold tabular-nums text-rose-700 dark:text-rose-300">+{formatCurrency(f.oltre)}</span>
                   </li>
                 ))}
               </ul>

@@ -84,7 +84,7 @@ export function EditorPreviewDialog({ state, open, onOpenChange }: Props) {
                     type="button"
                     onClick={() => setVista(v)}
                     aria-pressed={vista === v}
-                    className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${vista === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+                    className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${vista === v ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:bg-muted"}`}
                   >
                     {t(etichetta)}
                   </button>

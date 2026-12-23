@@ -93,8 +93,8 @@ export function ManualTransactionsSheet({ account, open, onOpenChange }: {
               <div>
                 <Label className="text-xs">{t("Tipo")}</Label>
                 <div className="flex gap-1">
-                  <Button type="button" size="sm" variant={form.verso === "entrata" ? "default" : "outline"} className="flex-1" onClick={() => setForm({ ...form, verso: "entrata" })}>{t("Entrata")}</Button>
-                  <Button type="button" size="sm" variant={form.verso === "uscita" ? "default" : "outline"} className="flex-1" onClick={() => setForm({ ...form, verso: "uscita" })}>{t("Uscita")}</Button>
+                  <Button type="button" size="sm" variant={form.verso === "entrata" ? "scelta" : "outline"} className="flex-1" onClick={() => setForm({ ...form, verso: "entrata" })}>{t("Entrata")}</Button>
+                  <Button type="button" size="sm" variant={form.verso === "uscita" ? "scelta" : "outline"} className="flex-1" onClick={() => setForm({ ...form, verso: "uscita" })}>{t("Uscita")}</Button>
                 </div>
               </div>
             </div>

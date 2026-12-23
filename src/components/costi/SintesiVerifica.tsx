@@ -114,8 +114,8 @@ export function SintesiVerifica({
   ] as const;
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-[#183c62] px-5 py-5 text-white">
-        <div className="grid gap-5 sm:grid-flow-col sm:auto-cols-fr sm:divide-x sm:divide-white/20">
+      <div className="eic-riepilogo px-5 py-5">
+        <div className="grid gap-5 sm:grid-flow-col sm:auto-cols-fr sm:divide-x sm:divide-border">
           {[
             {
               nome: "Spese del mese",
@@ -138,11 +138,11 @@ export function SintesiVerifica({
               : []),
           ].map((k, i) => (
             <div key={k.nome} className={i ? "sm:pl-5" : ""}>
-              <div className="text-sm text-blue-100">{k.nome}</div>
-              <div className="my-1 text-2xl font-semibold tabular-nums tracking-tight">
+              <div className="text-sm text-muted-foreground">{k.nome}</div>
+              <div className="my-1 text-2xl font-semibold tabular-nums tracking-tight text-[color:var(--blu)]">
                 {k.valore}
               </div>
-              <div className="text-xs text-blue-100">{k.nota}</div>
+              <div className="text-xs text-muted-foreground">{k.nota}</div>
             </div>
           ))}
         </div>
@@ -180,7 +180,7 @@ export function SintesiVerifica({
             onClick={() => apri(id as Sezione)}
             className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-muted/50 focus-visible:bg-muted"
           >
-            <Icon size={20} className="shrink-0 text-[#244b70]" />
+            <Icon size={20} className="shrink-0 text-[color:var(--blu)]" />
             <span className="grow">
               <span className="block text-sm font-semibold">{titolo}</span>
               <span className="block text-xs text-muted-foreground">

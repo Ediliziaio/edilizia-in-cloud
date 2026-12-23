@@ -312,7 +312,7 @@ export function OfferBuilderPanel({ companyId, segmentHint, onChooseOffer, curre
           size="lg"
           onClick={handleGenerate}
           disabled={generating || offer.trim().length < 15 || !companyId}
-          className="mt-4 w-full bg-gradient-to-r from-blue-600 to-violet-600 text-white shadow-lg hover:from-blue-700 hover:to-violet-700"
+          className="mt-4 w-full"
         >
           {generating ? (
             <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("AI Copywriter Pro sta scrivendo…")}</>

@@ -6,6 +6,7 @@ import {
   fiscalDate,
   fiscalDue,
   fiscalMatch,
+  fiscalToday,
 } from "@/lib/fatturazione/fiscalInsights";
 import {
   FiscalMetric,
@@ -43,9 +44,14 @@ import { Plus, X, Save, Printer, Download, FileSpreadsheet } from "lucide-react"
 import { AllegatiFattura } from "@/components/fatturazione/AllegatiFattura";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { leggiIntestazioneAzienda } from "@/lib/contabilita/documentoContabile";
-import { COLONNE_EXCEL_REGISTRO_F24, csvRegistroF24, htmlRegistroF24, righeExcelRegistroF24 } from "@/lib/contabilita/registroF24";
+import {
+  COLONNE_EXCEL_REGISTRO_F24, csvRegistroF24, daLiquidazioneIva, htmlRegistroF24, meseDelTributo, notaF24, pagatoInPrimaNota, righeExcelRegistroF24,
+} from "@/lib/contabilita/registroF24";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+type AzioneF24 = "correggi" | "annulla" | "riporta";
+interface CorrezioneF24 { f24: F24Entry; azione: AzioneF24; motivo: string; importo?: number; data_scadenza?: string | null }
 
 interface Props {
   readOnly?: boolean;
@@ -60,6 +66,8 @@ interface Props {
   onAnteprima?: (mese: number) => Promise<string>;
   /** Segna pagato con la quietanza: senza, il dettaglio resta in sola consultazione. */
   onSegnaPagato?: (input: { id: string; data: string; quietanza: string; notePrima: string | null }) => Promise<void>;
+  /** Correggere, annullare, o togliere un pagamento segnato per sbaglio. */
+  onCorreggi?: (input: CorrezioneF24) => Promise<void>;
   isSalvando: boolean;
   totaleAPagare: number | null;
   scadentiProssimi30gg: F24Entry[];
@@ -132,6 +140,7 @@ export function F24Generator({
   periodMonths,
   onAnteprima,
   onSegnaPagato,
+  onCorreggi,
   periodoEtichetta,
 }: Props) {
   const tr = useT();
@@ -156,7 +165,7 @@ export function F24Generator({
         search,
         entry.tributo_code,
         entry.tributo_descrizione,
-        entry.note,
+        notaF24(entry.note),
       ) &&
       (filter === "tutti" ||
         filter === entry.stato ||
@@ -206,6 +215,12 @@ export function F24Generator({
   } | null>(null);
   const [preparing, setPreparing] = useState(false);
   const confirmedPreview = prepared?.fingerprint === JSON.stringify(form);
+  // I codici IVA valgono per un mese preciso: nel periodo aperto si propongono solo i suoi.
+  const mesi = periodMonth ? [periodMonth] : periodMonths;
+  const tributi = TRIBUTI_PREDEFINITI.filter((t) => {
+    const mese = meseDelTributo(t.code);
+    return mese === null || !mesi || mesi.includes(mese);
+  });
 
   const handleSalva = async () => {
     if (readOnly || !form.tributo_code || !form.importo) return;
@@ -363,14 +378,14 @@ export function F24Generator({
               <Select
                 value={form.tributo_code}
                 onValueChange={(v) =>
-                  setForm((f) => ({ ...f, tributo_code: v }))
+                  setForm((f) => ({ ...f, tributo_code: v, mese: String(meseDelTributo(v) ?? f.mese) }))
                 }
               >
                 <SelectTrigger id={`${formId}-tributo`}>
                   <SelectValue placeholder={tr("Seleziona tributo...")} />
                 </SelectTrigger>
                 <SelectContent>
-                  {TRIBUTI_PREDEFINITI.map((t) => (
+                  {tributi.map((t) => (
                     <SelectItem key={t.code} value={t.code}>
                       {t.code} — {t.descrizione}
                     </SelectItem>
@@ -410,7 +425,7 @@ export function F24Generator({
               <Label htmlFor={`${formId}-mese`}>{tr("Mese di riferimento")}</Label>
               <Select
                 value={form.mese}
-                disabled={!!periodMonth}
+                disabled={!!periodMonth || meseDelTributo(form.tributo_code) !== null}
                 onValueChange={(v) => setForm((f) => ({ ...f, mese: v }))}
               >
                 <SelectTrigger id={`${formId}-mese`}>
@@ -567,7 +582,7 @@ export function F24Generator({
                       size="sm"
                       onClick={() => {
                         setDetail(entry);
-                        setPagamento({ data: new Date().toISOString().slice(0, 10), quietanza: "" });
+                        setPagamento({ data: fiscalToday(), quietanza: "" });
                       }}
                     >
                       {tr("Dati e documenti")}
@@ -606,7 +621,7 @@ export function F24Generator({
                   tr("Pagamento dichiarato"),
                   fiscalDate(detail.data_pagamento, tr("Non indicato")),
                 ],
-                [tr("Riferimento registrato"), detail.note || tr("Non presente")],
+                [tr("Riferimento registrato"), notaF24(detail.note) || tr("Non presente")],
                 [
                   tr("Documento associato"),
                   detail.pdf_url || tr("Nessun riferimento ad allegato"),
@@ -641,7 +656,7 @@ export function F24Generator({
             >
               <p className="text-sm font-medium">{tr("Segna pagato")}</p>
               <p className="text-xs text-muted-foreground">
-                {tr("Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Dopo non si modifica più, ed esce dal previsionale.")}
+                {tr("Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Esce dal previsionale; se è un errore, lo riporti a «da pagare».")}
               </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="space-y-1">
@@ -649,6 +664,7 @@ export function F24Generator({
                   <Input
                     id="f24-data-pagamento"
                     type="date"
+                    max={fiscalToday()}
                     value={pagamento.data}
                     onChange={(e) => setPagamento((v) => ({ ...v, data: e.target.value }))}
                   />
@@ -668,8 +684,82 @@ export function F24Generator({
               </Button>
             </form>
           )}
+          {detail && !readOnly && onCorreggi && <CorreggiF24 key={detail.id} f24={detail} onCorreggi={onCorreggi} onFatto={() => setDetail(null)} />}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** Una registrazione sbagliata: si corregge o si annulla finché è da pagare; segnata pagata per errore, torna da pagare. */
+function CorreggiF24({ f24, onCorreggi, onFatto }: { f24: F24Entry; onCorreggi: (i: CorrezioneF24) => Promise<void>; onFatto: () => void }) {
+  const tr = useT();
+  const id = useId();
+  const [azione, setAzione] = useState<AzioneF24 | null>(null);
+  const [importo, setImporto] = useState(String(f24.importo ?? ""));
+  const [scadenza, setScadenza] = useState(f24.data_scadenza ?? "");
+  const [motivo, setMotivo] = useState("");
+  const [salvo, setSalvo] = useState(false);
+  if (f24.stato === "annullato") return null;
+  if (pagatoInPrimaNota(f24)) {
+    return <p className="rounded-lg border p-3 text-sm text-muted-foreground">{tr("È pagato con un movimento di Prima nota: per correggerlo elimina o storna quel movimento, e l'F24 torna da pagare.")}</p>;
+  }
+  const dallaLiquidazione = daLiquidazioneIva(f24);
+  const testi: Record<AzioneF24, [string, string]> = {
+    correggi: [tr("Correggi"), tr("Cambia l'importo o la scadenza. La correzione resta scritta nel riferimento.")],
+    annulla: [tr("Annulla la registrazione"), tr("Esce dai totali e dal previsionale. Lo stesso tributo si può registrare di nuovo.")],
+    riporta: [tr("Riporta a da pagare"), tr("Per un pagamento segnato per errore. La scrittura in contabilità si aggiorna al prossimo giro.")],
+  };
+  return (
+    <div className="space-y-3 rounded-lg border p-3">
+      <div className="flex flex-wrap gap-2">
+        {(f24.stato === "pagato" ? ["riporta"] as const : dallaLiquidazione ? ["annulla"] as const : ["correggi", "annulla"] as const).map((a) => (
+          <Button key={a} type="button" size="sm" variant={azione === a ? "secondary" : "outline"} aria-expanded={azione === a} onClick={() => setAzione(azione === a ? null : a)}>
+            {testi[a][0]}
+          </Button>
+        ))}
+      </div>
+      {dallaLiquidazione && f24.stato === "da_pagare" && (
+        <p className="text-xs text-muted-foreground">{tr("L'importo viene dalla liquidazione IVA: per cambiarlo riapri la liquidazione, correggila e confermala di nuovo.")}</p>
+      )}
+      {azione && (
+        <form
+          className="space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setSalvo(true);
+            try {
+              await onCorreggi({ f24, azione, motivo, ...(azione === "correggi" ? { importo: Number(importo), data_scadenza: scadenza || null } : {}) });
+              onFatto();
+            } catch {
+              // il messaggio lo mostra chi salva
+            } finally {
+              setSalvo(false);
+            }
+          }}
+        >
+          <p className="text-xs text-muted-foreground">{testi[azione][1]}</p>
+          {azione === "correggi" && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor={`${id}-importo`}>{tr("Importo (€)")}</Label>
+                <Input id={`${id}-importo`} type="number" step="0.01" min="0.01" value={importo} onChange={(e) => setImporto(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor={`${id}-scadenza`}>{tr("Data scadenza")}</Label>
+                <Input id={`${id}-scadenza`} type="date" value={scadenza} onChange={(e) => setScadenza(e.target.value)} />
+              </div>
+            </div>
+          )}
+          <div className="space-y-1">
+            <Label htmlFor={`${id}-motivo`}>{tr("Motivo")}</Label>
+            <Input id={`${id}-motivo`} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+          </div>
+          <Button type="submit" size="sm" variant={azione === "annulla" ? "destructive" : "default"} disabled={salvo || motivo.trim().length < 5 || (azione === "correggi" && !(Number(importo) > 0))}>
+            {testi[azione][0]}
+          </Button>
+        </form>
+      )}
     </div>
   );
 }

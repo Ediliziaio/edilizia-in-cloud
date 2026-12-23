@@ -777,7 +777,7 @@ export function UnifiedContactTimeline({
         {FILTER_OPTIONS.filter((opt) => opt.key === "all" || opt.key === filter || allEvents.some(opt.match)).map((opt) => (
           <Button
             key={opt.key}
-            variant={filter === opt.key ? "default" : "ghost"}
+            variant={filter === opt.key ? "scelta" : "ghost"}
             size="sm"
             // tap-compact: su telefono la regola dei 44px li gonfiava in blocchi.
             // Telefono: 11px (a 10px, con i numeri a 9, non si leggevano).

@@ -33,7 +33,7 @@ export function MonthPicker({
   const step = STEP[mode];
 
   return (
-    <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+    <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-1">
       {/* tap-compact: su telefono i bottoni restano da 32px (non 44). */}
       <Button
         variant="ghost"
@@ -44,7 +44,7 @@ export function MonthPicker({
       >
         <ChevronLeft className="h-4 w-4" />
       </Button>
-      <span className="min-w-[130px] text-center text-sm font-semibold capitalize text-slate-900">
+      <span className="min-w-[130px] text-center text-sm font-semibold capitalize text-foreground">
         {label}
       </span>
       <Button

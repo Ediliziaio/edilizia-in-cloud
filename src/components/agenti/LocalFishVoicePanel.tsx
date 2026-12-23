@@ -252,13 +252,13 @@ export function LocalFishVoicePanel({
   }
   return (
     <div
-      className="space-y-3 border-b bg-blue-50/50 p-4 dark:bg-blue-950/20"
+      className="space-y-3 border-b bg-slate-100/50 p-4 dark:bg-slate-900/20"
       aria-label={tr("Voce Fish del collaudo")}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 text-sm font-semibold">
-            <AudioLines className="h-4 w-4 text-blue-700 dark:text-blue-300" />{" "}
+            <AudioLines className="h-4 w-4 text-[color:var(--blu)] dark:text-slate-200" />{" "}
             {tr("Fish Audio · Drama 3 ·")} {status.voice}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">

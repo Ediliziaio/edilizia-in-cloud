@@ -102,6 +102,8 @@ export function useSottofasi(orderId: string | null | undefined) {
 
   // Quantità, unità e prezzi stanno sulla voce: una sottofase scritta a mano non ne ha una, e nasce qui.
   const salvaScheda = useMutation({
+    // L'errore lo mostra la scheda: oltre il contratto si apre la conferma, e l'avviso generale la contraddirebbe.
+    meta: { silent: true },
     mutationFn: async ({r,dati}:{r:import("@/lib/orders/distintaLavorazioni").RigaDistinta;dati:Record<string,unknown>})=>{
       const {error}=await db.rpc("salva_scheda_sottofase",{p_id:r.sottofaseId,p_fase:r.faseId,p_prima:{
         percentuale:r.percentuale,quantita_fatta:r.quantitaFatta,data_inizio:r.inizio,data_fine:r.fine,giorni:r.giorni,risorse:r.risorse,in_parallelo:r.inParallelo,fatta:r.fatta

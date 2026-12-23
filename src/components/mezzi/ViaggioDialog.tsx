@@ -105,7 +105,7 @@ function TappaInput({
             <button
               key={c.id}
               type="button"
-              className="block min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="block min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:bg-blue-500/10"
               onClick={() => {
                 onChange(c.label);
                 setOpen(false);
@@ -437,7 +437,7 @@ function ViaggioForm({
           {context.isError && (
             <div
               role="alert"
-              className="rounded-xl border border-amber-200 p-3 text-sm"
+              className="rounded-xl border border-amber-200 p-3 text-sm dark:border-amber-500/30"
             >
               {context.error.message}{" "}
               <Button variant="outline" onClick={() => void context.refetch()}>
@@ -446,7 +446,7 @@ function ViaggioForm({
             </div>
           )}
           {storageError && (
-            <p role="alert" className="text-sm text-amber-800">
+            <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">
               {tr("Questo browser non conserva la bozza. Non chiudere prima del salvataggio sul server.")}
             </p>
           )}
@@ -471,7 +471,7 @@ function ViaggioForm({
                     })),
                   ]}
                 />
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-600 dark:text-muted-foreground">
                   {tr("Per trovare altri conducenti, cerca per nome nel campo di ricerca qui sotto.")}
                 </p>
               </div>
@@ -522,11 +522,11 @@ function ViaggioForm({
                 />
               </div>
             </div>
-            <details className="rounded-xl border bg-slate-50 p-3">
+            <details className="rounded-xl border bg-slate-50 p-3 dark:bg-muted">
               <summary className="cursor-pointer text-sm font-semibold">
                 {tr("Contachilometri iniziale e finale (facoltativi)")}
               </summary>
-              <p className="mb-3 mt-2 text-xs text-slate-600">{tr("Facoltativo: inserisci entrambi, senza punti delle migliaia. Ultimo valore in anagrafica: {valore} km; potrebbe non essere aggiornato.", { valore: String(number(context.data?.mezzo.contatore ?? null) ?? "") })}</p>
+              <p className="mb-3 mt-2 text-xs text-slate-600 dark:text-muted-foreground">{tr("Facoltativo: inserisci entrambi, senza punti delle migliaia. Ultimo valore in anagrafica: {valore} km; potrebbe non essere aggiornato.", { valore: String(number(context.data?.mezzo.contatore ?? null) ?? "") })}</p>
               <div className="grid grid-cols-2 gap-3">
                 <label className="space-y-1 text-sm">
                   {tr("Iniziale")}
@@ -565,7 +565,7 @@ function ViaggioForm({
                   placeholder={tr("Codice o indirizzo, anche per ritiri e consegne…")}
                 />
                 {context.data?.altri_cantieri && (
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-slate-600 dark:text-muted-foreground">
                     {tr("Mostrati 50 cantieri: cerca per trovare gli altri.")}
                   </p>
                 )}
@@ -575,7 +575,7 @@ function ViaggioForm({
               {draft.tratte.map((t, i) => (
                 <li
                   key={t.id}
-                  className="space-y-3 rounded-2xl border bg-white p-3 sm:p-4"
+                  className="space-y-3 rounded-2xl border bg-white p-3 sm:p-4 dark:bg-card"
                 >
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold">{tr("Tratta {i}", { i: i + 1 })}</h3>
@@ -671,7 +671,7 @@ function ViaggioForm({
                       {routing === t.id ? tr("Calcolo…") : tr("Stima percorso")}
                     </Button>
                   </div>
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-slate-600 dark:text-muted-foreground">
                     {t.fonte === "stimati"
                       ? tr("Km stimati, da verificare")
                       : tr("Km dichiarati da chi guida")}
@@ -726,7 +726,7 @@ function ViaggioForm({
                   order_id, destinazione: order_id ? "commessa" : "generale" }] });
               }}><Undo2 className="mr-1 h-4 w-4" /> {tr("Aggiungi rientro")}</Button>}
             </div>
-            <p className="text-xs text-slate-600">{tr("Stima o inserisci i km di ogni tratta, compreso il rientro. Puoi aggiornare i km effettivi prima della verifica.")}</p>
+            <p className="text-xs text-slate-600 dark:text-muted-foreground">{tr("Stima o inserisci i km di ogni tratta, compreso il rientro. Puoi aggiornare i km effettivi prima della verifica.")}</p>
             <details className="rounded-xl border p-3">
               <summary className="cursor-pointer text-sm font-medium">
                 {tr("Note viaggio (facoltative)")}
@@ -751,7 +751,7 @@ function ViaggioForm({
                   value={draft.tariffa}
                   onChange={(e) => update({ tariffa: e.target.value })}
                 />
-                <span className="block text-xs text-slate-600">
+                <span className="block text-xs text-slate-600 dark:text-muted-foreground">
                   {tr("Tariffa onnicomprensiva, senza sommare di nuovo carburante e quote già incluse. È una simulazione gestionale, non un costo contabile.")}
                 </span>
               </label>
@@ -771,7 +771,7 @@ function ViaggioForm({
           </fieldset>
           <div
             role="status"
-            className="space-y-1 rounded-xl bg-blue-50 p-3 text-sm text-blue-950"
+            className="space-y-1 rounded-xl bg-blue-50 p-3 text-sm text-blue-950 dark:bg-blue-500/10 dark:text-blue-200"
           >
             <p>
               <strong>{tr("{km} km", { km: String(number(summary.km) ?? "") })}</strong> {tr("nelle tratte · {mancanti} da misurare · {daAttribuire} da attribuire", { mancanti: summary.mancanti, daAttribuire: summary.daAttribuire })}
@@ -801,7 +801,7 @@ function ViaggioForm({
             )}
           </div>
           {errors.length > 0 && (
-            <ul className="list-inside list-disc text-xs text-slate-600">
+            <ul className="list-inside list-disc text-xs text-slate-600 dark:text-muted-foreground">
               {errors.map((e) => (
                 <li key={e}>{e}</li>
               ))}
@@ -810,11 +810,11 @@ function ViaggioForm({
           {save.isError && (
             <p
               role="alert"
-              className="rounded-xl border border-red-200 p-3 text-sm text-red-800"
+              className="rounded-xl border border-red-200 p-3 text-sm text-red-800 dark:border-red-500/30 dark:text-red-200"
             >{tr("{message} La compilazione è rimasta aperta: non creare un nuovo viaggio se stai riprovando lo stesso invio.", { message: String(save.error.message ?? "") })}</p>
           )}
         </div>
-        <DialogFooter className="shrink-0 flex-wrap gap-2 border-t bg-white px-4 py-3 sm:px-6">
+        <DialogFooter className="shrink-0 flex-wrap gap-2 border-t bg-white px-4 py-3 sm:px-6 dark:bg-card">
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             {tr("Chiudi")}
           </Button>

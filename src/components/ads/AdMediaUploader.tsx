@@ -214,7 +214,7 @@ export function AdMediaUploader({ companyId, onUploaded, hint }: Props) {
             if (file) void handleFile(file);
           }}
           className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition max-sm:flex-row max-sm:justify-start max-sm:gap-2.5 max-sm:rounded-lg max-sm:p-2.5 max-sm:text-left ${
-            dragOver ? "border-orange-400 bg-orange-50" : "border-slate-300 bg-slate-50"
+            dragOver ? "border-orange-400 bg-orange-50" : "border-slate-300 bg-slate-50 dark:border-white/20 dark:bg-white/5"
           }`}
         >
           {preview ? (
@@ -227,7 +227,7 @@ export function AdMediaUploader({ companyId, onUploaded, hint }: Props) {
               <button
                 type="button"
                 onClick={() => setPreview(null)}
-                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow"
+                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow dark:bg-white/5"
                 aria-label={t("Rimuovi")}
               >
                 <X className="h-3 w-3" />
@@ -235,15 +235,15 @@ export function AdMediaUploader({ companyId, onUploaded, hint }: Props) {
             </div>
           ) : (
             <>
-              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-200 text-slate-500 max-sm:mb-0 max-sm:h-9 max-sm:w-9 max-sm:shrink-0 max-sm:rounded-lg">
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-200 text-slate-500 max-sm:mb-0 max-sm:h-9 max-sm:w-9 max-sm:shrink-0 max-sm:rounded-lg dark:text-slate-400">
                 <ImageIcon className="h-6 w-6 max-sm:h-4 max-sm:w-4" />
               </div>
               <div className="max-sm:min-w-0 max-sm:flex-1">
-                <p className="text-sm font-semibold text-slate-700 max-sm:text-[13px]">
+                <p className="text-sm font-semibold text-slate-700 max-sm:text-[13px] dark:text-slate-200">
                   <span className="max-sm:hidden">{t("Trascina un'immagine qui o clicca per scegliere")}</span>
                   <span className="sm:hidden">{t("Aggiungi una foto")}</span>
                 </p>
-                <p className="mt-1 text-xs text-slate-500 max-sm:mt-0 max-sm:truncate max-sm:text-[11px]">
+                <p className="mt-1 text-xs text-slate-500 max-sm:mt-0 max-sm:truncate max-sm:text-[11px] dark:text-slate-400">
                   {hint ?? t("PNG, JPG, WebP · max 10 MB · consigliato min 600px lato corto")}
                 </p>
               </div>

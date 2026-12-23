@@ -1813,9 +1813,9 @@ export function CustomFieldsConfig() {
     <div className="min-w-0 space-y-0 max-md:[&_table]:block max-md:[&_thead]:hidden max-md:[&_tbody]:block max-md:[&_tr]:grid max-md:[&_tr]:grid-cols-2 max-md:[&_tr]:gap-x-2 max-md:[&_tr]:p-2 max-md:[&_td]:block max-md:[&_td]:min-w-0 max-md:[&_td]:break-words max-md:[&_td]:p-1">
       {/* Campi aziendali, variabili di sistema, eliminati e modelli restano separati.
           flex-wrap: a 375 px il pulsante «Aggiungi campo» andava in overflow. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 mb-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-0">
         <Tabs value={activeTab} onValueChange={(tab) => { if (!busy) { setActiveTab(tab); setGroupBy("all"); setCurrentPage(1); } }} className="min-w-0 max-w-full">
-          <TabsList className="h-auto max-w-full justify-start overflow-x-auto bg-transparent p-0 max-md:!flex-nowrap max-md:[scrollbar-width:none] max-md:[&>button]:!min-h-9 max-md:[&>button]:shrink-0 max-md:[&>button]:!whitespace-nowrap max-md:[&>button]:!rounded-full max-md:[&>button]:![border-bottom-color:hsl(var(--border))] max-md:[&>button[data-state=active]]:![border-bottom-color:#fdba74]">
+          <TabsList className="h-auto max-w-full justify-start overflow-x-auto max-md:!flex-nowrap max-md:[scrollbar-width:none] max-md:[&>button]:!min-h-9 max-md:[&>button]:shrink-0 max-md:[&>button]:!whitespace-nowrap max-md:[&>button]:!rounded-full max-md:[&>button]:![border-bottom-color:hsl(var(--border))] max-md:[&>button[data-state=active]]:![border-bottom-color:#fdba74] max-md:bg-transparent max-md:p-0">
             <TabsTrigger value="custom">
               {tr("Campi dell’azienda")}
             </TabsTrigger>

@@ -119,7 +119,7 @@ export function SmsCompose() {
           <Button
             type="submit"
             disabled={isPending}
-            className="w-full bg-eic-navy hover:bg-[#162d4a] text-white"
+            className="w-full"
           >
             <Send className="h-4 w-4 mr-2" />
             {isPending ? t("Invio in corso…") : t("Invia SMS")}

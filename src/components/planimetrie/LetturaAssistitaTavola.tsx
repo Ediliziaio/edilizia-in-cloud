@@ -261,10 +261,10 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
       </div>
       {lettura && <aside aria-label={t("Elementi da verificare")} className="min-w-0 space-y-3 border-t p-3 lg:border-l lg:border-t-0">
         <div className="flex flex-wrap gap-1.5" aria-label={t("Filtra gli elementi")}>
-          <Button type="button" size="sm" className="h-7 px-2 text-xs" variant={filtro === "tutti" ? "default" : "outline"} aria-pressed={filtro === "tutti"} onClick={() => setFiltro("tutti")}>{t("Tutti")}</Button>
+          <Button type="button" size="sm" className="h-7 px-2 text-xs" variant={filtro === "tutti" ? "scelta" : "outline"} aria-pressed={filtro === "tutti"} onClick={() => setFiltro("tutti")}>{t("Tutti")}</Button>
           {TIPI_TAVOLA.map((tipo) => {
             const quanti = elementi.filter((e) => e.tipo === tipo && e.stato !== "scartato").length;
-            return <Button key={tipo} type="button" size="sm" className="h-7 px-2 text-xs" variant={filtro === tipo ? "default" : "outline"} aria-pressed={filtro === tipo} disabled={!quanti}
+            return <Button key={tipo} type="button" size="sm" className="h-7 px-2 text-xs" variant={filtro === tipo ? "scelta" : "outline"} aria-pressed={filtro === tipo} disabled={!quanti}
               onClick={() => setFiltro(tipo)}>{t(FILTRI[tipo])} {quanti}</Button>;
           })}
         </div>

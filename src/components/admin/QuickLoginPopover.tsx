@@ -1,6 +1,4 @@
 import { useState, useEffect } from "react";
-import { navigateToSubdomain, type TargetSubdomain } from "@/utils/subdomainNav";
-import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
@@ -12,12 +10,8 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { toast } from "sonner";
-import { logger } from "@/utils/logger";
 import type { AppRole } from "@/types/auth";
-import { ADMIN_PLATFORM_ROLES } from "@/types/auth";
-import { useAuth } from "@/contexts/AuthContext";
-import { saveQuickLoginSession } from "@/components/admin/QuickLoginReturnBanner";
+import { useAccediComeUtente } from "@/hooks/superadmin/useAccediComeUtente";
 
 const ROLE_LABELS: Record<AppRole, string> = {
   super_admin: "Super Admin",
@@ -110,44 +104,6 @@ function getAvatarColor(name: string) {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
-// Mappa ruolo → path di atterraggio.
-// IMPORTANTE: deve essere coerente con RoleBasedRedirect.tsx.
-// Employee/subcontractor atterrano su /campo (area lavori, non /dipendente legacy).
-const REDIRECT_MAP: Record<AppRole, string> = {
-  super_admin: "/admin",
-  company_admin: "/azienda",
-  company_staff: "/azienda",
-  call_center: "/azienda",
-  customer: "/cliente",
-  employee: "/campo",
-  subcontractor: "/campo",
-  salesperson: "/azienda",
-  referrer: "/partner",
-  accountant: "/commercialista",
-  platform_manager: "/admin",
-  platform_sales: "/admin",
-  platform_support: "/admin",
-  platform_marketing: "/admin",
-  platform_implementation: "/admin",
-  platform_callcenter: "/admin/marketing/opportunita",
-  multi_company_user: "/azienda",
-  produttore_admin: "/produttore",
-};
-
-// Mappa ruolo → subdomain di produzione.
-// - admin.ediliziaincloud.com       → super_admin + platform_*
-// - clienti.ediliziaincloud.com     → customer
-// - lavori.ediliziaincloud.com      → employee + subcontractor
-// - app.ediliziaincloud.com         → company_admin, company_staff, call_center,
-//                                     salesperson, referrer, multi_company_user
-function subdomainForRole(role: AppRole): TargetSubdomain {
-  if ((ADMIN_PLATFORM_ROLES as AppRole[]).includes(role)) return "admin";
-  if (role === "customer") return "clienti";
-  if (role === "employee" || role === "subcontractor") return "lavori";
-  if (role === "accountant") return "commercialista";
-  return "app";
-}
-
 interface UserWithRole {
   id: string;
   first_name: string;
@@ -167,14 +123,12 @@ function useDebounce(value: string, delay: number) {
 }
 
 export function QuickLoginPopover() {
-  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { accedi, inCorso: loading } = useAccediComeUtente();
   // Filtro "area": salta subito al ruolo voluto (Venditore, Produttore,
   // Commercialista, Campo…) invece di scorrere una lista dominata dai Clienti.
   const [roleFilter, setRoleFilter] = useState<AppRole | "all">("all");
-  const { profile: currentProfile, refreshAuth } = useAuth();
   const debouncedSearch = useDebounce(search, 300);
 
   const { data: users = [] } = useQuery({
@@ -286,40 +240,10 @@ export function QuickLoginPopover() {
   })).filter((g) => g.users.length > 0);
 
   const handleSignInAs = async (user: UserWithRole) => {
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("sign-in-as-user", {
-        body: { email: user.email },
-      });
-
-      if (error) throw error;
-
-      if (currentProfile?.email) {
-        const adminName = `${currentProfile.first_name || ""} ${currentProfile.last_name || ""}`.trim();
-        saveQuickLoginSession(currentProfile.email, adminName || currentProfile.email);
-      }
-
-      const { error: otpError } = await supabase.auth.verifyOtp({
-        type: "magiclink",
-        token_hash: data.hashed_token,
-      });
-
-      if (otpError) throw otpError;
-
-      await refreshAuth();
-
+    const nome = `${user.first_name ?? ""} ${user.last_name ?? ""}`.trim() || user.email;
+    if (await accedi({ email: user.email, nome, ruolo: user.role })) {
       setOpen(false);
       setSearch("");
-      toast.success(`Accesso effettuato come ${`${user.first_name ?? ""} ${user.last_name ?? ""}`.trim() || user.email}`);
-
-      const target = REDIRECT_MAP[user.role] || "/";
-      const subdomain = subdomainForRole(user.role);
-      navigateToSubdomain(target, subdomain, (path) => navigate(path, { replace: true }));
-    } catch (err: any) {
-      logger.error("Sign in as user error:", err);
-      toast.error(`Errore: ${err.message || "Impossibile accedere come utente"}`);
-    } finally {
-      setLoading(false);
     }
   };
 

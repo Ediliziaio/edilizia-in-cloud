@@ -181,7 +181,7 @@ export function TabGpsPercorsi() {
             {tecnici.map((t) => (
               <Button
                 key={t.userId}
-                variant={selectedUserId === t.userId ? "default" : "outline"}
+                variant={selectedUserId === t.userId ? "scelta" : "outline"}
                 size="sm"
                 className="h-8 text-xs"
                 onClick={() => setSelectedUserId(t.userId)}

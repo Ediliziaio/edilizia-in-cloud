@@ -53,8 +53,8 @@ export default function RientroMagazzinoDialog({ orderId, orderLabel, riga, onCl
         <DialogTitle>{review ? t("Conferma reso") : t("Prepara reso")} · <span dir="auto">{riga.nome}</span></DialogTitle>
         <DialogDescription>{orderLabel ? t("Commessa {commessa}.", { commessa: orderLabel }) + " " : ""}{t("Restituisci il materiale non utilizzato; il servizio verifica nuovamente il residuo alla conferma.")}</DialogDescription>
       </DialogHeader>
-      <dl className="grid grid-cols-2 gap-3 rounded-xl bg-eic-navy-deep p-4 text-white sm:grid-cols-4">
-        {[[riga.usciti == null ? t("Comprati") : t("Prelevati"), riga.usciti ?? riga.quantita], [t("Posati"), riga.posati], [t("Già resi"), riga.rientrati], [t("Residuo"), riga.avanzano]].map(([label, value]) => <div key={label}><dt className="text-xs text-blue-100">{label}</dt><dd className="mt-1 text-xl font-semibold">{formattaQuantitaMovimento(Number(value))} <span className="text-xs font-normal">{riga.unita}</span></dd></div>)}
+      <dl className="grid grid-cols-2 gap-3 eic-riepilogo dark:bg-card p-4 sm:grid-cols-4">
+        {[[riga.usciti == null ? t("Comprati") : t("Prelevati"), riga.usciti ?? riga.quantita], [t("Posati"), riga.posati], [t("Già resi"), riga.rientrati], [t("Residuo"), riga.avanzano]].map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-xl font-semibold text-[color:var(--blu)]">{formattaQuantitaMovimento(Number(value))} <span className="text-xs font-normal">{riga.unita}</span></dd></div>)}
       </dl>
       {!v2 && riga.usciti != null && riga.usciti > riga.quantita && <p className="text-xs text-amber-700">{t("La riga della commessa prevede {quantita} {unita}: il residuo proposto usa il minore tra quantità della riga e prelevato.", { quantita: riga.quantita, unita: riga.unita })}</p>}
       {!review ? <>

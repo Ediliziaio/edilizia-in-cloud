@@ -12,6 +12,7 @@
 import type { ToolCtx, ToolResult, ToolDef } from "../shared/types.ts";
 import { errResult, okResult } from "../shared/types.ts";
 import { fmtEur } from "../shared/formato.ts";
+import { BASE_MARGINE, margineValutabile } from "../../../_shared/baseMargine.ts";
 
 /** Soglia di marginalità "sana" (%) — allineata a src/lib/commesse/scostamenti.ts. */
 const SOGLIA_VERDE_PERC = 15;
@@ -158,7 +159,7 @@ export async function scostamentiCommesse(
   if (cestinoErr) return errResult("db_error", "Non riesco a leggere la marginalità delle commesse.");
   const nelCestino = new Set(((cestino ?? []) as Array<{ id: string }>).map((r) => r.id));
 
-  const all: Commessa[] = ((data ?? []) as VistaRow[])
+  const tutte: Commessa[] = ((data ?? []) as VistaRow[])
     .filter((r) => !nelCestino.has(r.id))
     .map((r) => {
       const preventivo = num(r.preventivo_totale) || num(r.preventivo_contratto);
@@ -179,12 +180,13 @@ export async function scostamentiCommesse(
         isInPerdita: margine < 0,
         cause: analizzaCause({ preventivo, consuntivo, costoErrori, margine, incidenzaCosti }),
       };
-    })
-    .filter((c) => c.preventivo > 0);
+    });
+  const all = tutte.filter((c) => c.preventivo > 0);
+  const nSenzaContratto = tutte.length - all.length;
 
   if (all.length === 0) {
     return okResult(
-      { nCommesse: 0 },
+      { nCommesse: 0, nSenzaContratto },
       "Non ho trovato commesse con un preventivo associato da analizzare.",
     );
   }
@@ -196,11 +198,24 @@ export async function scostamentiCommesse(
     return b.consuntivo - a.consuntivo;
   });
 
-  const conCosti = all.filter((c) => c.consuntivo > 0);
+  // Le medie solo sulle valutabili: senza costi il margine sarebbe un finto 100%.
+  // I totali in euro comprendono tutte le commesse con un contratto.
+  const conCosti = all.filter((c) => margineValutabile({ preventivo_totale: c.preventivo, consuntivo: c.consuntivo }));
+  const nDaCompletare = all.length - conCosti.length;
+  const preventivoValutabile = conCosti.reduce((s, c) => s + c.preventivo, 0);
+  const margineValutabili = conCosti.reduce((s, c) => s + c.margine, 0);
   const preventivoTotale = all.reduce((s, c) => s + c.preventivo, 0);
   const consuntivoTotale = all.reduce((s, c) => s + c.consuntivo, 0);
   const margineTotale = all.reduce((s, c) => s + c.margine, 0);
-  const margineMedioPerc = preventivoTotale > 0 ? (margineTotale / preventivoTotale) * 100 : 0;
+  const margineMedioPerc = preventivoValutabile > 0 ? (margineValutabili / preventivoValutabile) * 100 : null;
+  const escluse = [
+    ...(nDaCompletare > 0 ? [`${nDaCompletare} senza costi`] : []),
+    ...(nSenzaContratto > 0 ? [`${nSenzaContratto} senza contratto`] : []),
+  ].join(", ");
+  const media = (margineMedioPerc === null
+    ? "Media non calcolabile: nessuna commessa ha contratto e costi"
+    : `Media ${margineMedioPerc.toFixed(1)}% su ${conCosti.length} ${conCosti.length === 1 ? "commessa" : "commesse"} con contratto e costi`)
+    + (escluse ? ` (escluse: ${escluse})` : "");
   const nInPerdita = all.filter((c) => c.isInPerdita).length;
   const nSottoSoglia = conCosti.filter(
     (c) => !c.isInPerdita && c.marginePerc < SOGLIA_VERDE_PERC,
@@ -213,17 +228,19 @@ export async function scostamentiCommesse(
 
   if (soloInPerdita && elenco.length === 0) {
     return okResult(
-      { nCommesse: all.length, nInPerdita: 0 },
-      `✅ Nessuna commessa in perdita su ${all.length} analizzate. Margine medio ${margineMedioPerc.toFixed(1)}%.`,
+      { nCommesse: all.length, nInPerdita: 0, nConCosti: conCosti.length, nDaCompletare, nSenzaContratto, margineMedioPerc, base: BASE_MARGINE },
+      `✅ Nessuna commessa in perdita su ${all.length} analizzate. ${media}. Base: contratto meno costi registrati finora.`,
     );
   }
 
   const head = [
     "📊 *Marginalità commesse*",
     "",
-    `Preventivo: ${fmtEur(preventivoTotale)}`,
-    `Consuntivo: ${fmtEur(consuntivoTotale)}`,
-    `Margine: ${fmtEur(margineTotale)} (${margineMedioPerc.toFixed(1)}%)`,
+    `Contratti: ${fmtEur(preventivoTotale)}`,
+    `Costi registrati: ${fmtEur(consuntivoTotale)}`,
+    `Contratto meno costi registrati: ${fmtEur(margineTotale)}`,
+    media,
+    "A lavori in corso non è il guadagno: mancano i costi ancora da sostenere.",
   ];
   if (nInPerdita > 0) {
     head.push(`🔴 ${nInPerdita} in perdita · 🟡 ${nSottoSoglia} sotto soglia`);
@@ -240,7 +257,9 @@ export async function scostamentiCommesse(
   const lines = elenco.map((c) => {
     const nome = c.orderCode ? `#${c.orderCode}` : c.description.slice(0, 28);
     const emoji = semaforoEmoji(c.marginePerc, c.consuntivo > 0);
-    const base = `${emoji} ${nome} — ${fmtEur(c.margine)} (${c.marginePerc.toFixed(1)}%)`;
+    const base = c.consuntivo > 0
+      ? `${emoji} ${nome} — ${fmtEur(c.margine)} (${c.marginePerc.toFixed(1)}%)`
+      : `${emoji} ${nome} — costi da completare`;
     // Causa principale (più grave) sotto la riga, se presente.
     return c.cause[0] ? `${base}\n   ↳ ${c.cause[0].label}` : base;
   });
@@ -252,6 +271,9 @@ export async function scostamentiCommesse(
     {
       nCommesse: all.length,
       nConCosti: conCosti.length,
+      nDaCompletare,
+      nSenzaContratto,
+      base: BASE_MARGINE,
       nInPerdita,
       nSottoSoglia,
       nConErrori,

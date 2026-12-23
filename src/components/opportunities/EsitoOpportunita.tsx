@@ -207,7 +207,7 @@ export function EsitoOpportunita(p: Props) {
                   key={key}
                   aria-pressed={esito === key}
                   size="sm"
-                  variant={esito === key ? "default" : "outline"}
+                  variant={esito === key ? "scelta" : "outline"}
                   onClick={() => setEsito(key)}
                 >
                   {t(label)}

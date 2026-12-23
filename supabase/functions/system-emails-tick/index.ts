@@ -20,6 +20,8 @@ import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
 import { cronSecretValido } from "../_shared/cronAuth.ts";
 import { getCompanyAdminContact } from "../_shared/systemEmail.ts";
+import { brandEmailBody } from "../_shared/brandEmailBody.ts";
+import { type AttivitaAssegnata, dataItaliana, emailPiuAttivita, raggruppaPerPersona } from "./attivitaAssegnate.ts";
 
 Deno.serve(async (req) => {
   const cors = getCorsHeaders(req);
@@ -238,51 +240,93 @@ Deno.serve(async (req) => {
     result.errors.push(`renewal_upcoming job: ${e instanceof Error ? e.message : String(e)}`);
   }
 
-  // ── Job F — Attività assegnata (sweep ultime 25h, dedup per task+assegnatario) ──
+  // ── Job F — Attività assegnate (sweep ultime 25h, dedup per task+assegnatario) ──
   // Le task nascono da insert frontend (nessuna edge fn sul percorso di scrittura):
   // sweep orario su updated_at. Il guard (task_assigned, taskId:assignee) garantisce
-  // UNA email per coppia anche se la task viene modificata più volte.
+  // che ogni attività si annunci una volta sola, anche se viene modificata più volte.
+  // Una email per persona e per giro, da Elastic Email col mittente dell'azienda:
+  // sono avvisi dell'azienda ai suoi, non della piattaforma (22/12/2026).
   try {
     const from = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
     const { data: tasks, error } = await admin
       .from("tasks")
-      .select("id, title, due_date, company_id, created_by, assigned_to, status")
+      .select("id, title, due_date, company_id, created_by, assigned_to, created_at")
       .not("assigned_to", "is", null)
       .in("status", ["da_fare", "in_corso"])
       .gte("updated_at", from);
     if (error) throw error;
-    for (const t of (tasks ?? []) as Array<{ id: string; title: string; due_date: string | null; company_id: string; created_by: string; assigned_to: string }>) {
-      if (!t.assigned_to || t.assigned_to === t.created_by) continue; // niente auto-notifica
-      const { data: prof } = await admin.from("profiles").select("id, first_name").eq("id", t.assigned_to).maybeSingle();
+    for (const gruppo of raggruppaPerPersona((tasks ?? []) as AttivitaAssegnata[])) {
+      const { data: prof } = await admin.from("profiles").select("id, first_name").eq("id", gruppo.assegnatario).maybeSingle();
       if (!prof) continue;
-      const { data: ud } = await admin.auth.admin.getUserById(t.assigned_to);
+      const { data: ud } = await admin.auth.admin.getUserById(gruppo.assegnatario);
       const toEmail = ud?.user?.email;
       if (!toEmail) continue;
-      const { data: sender } = await admin.from("profiles").select("first_name, last_name").eq("id", t.created_by).maybeSingle();
-      const senderName = [sender?.first_name, sender?.last_name].filter(Boolean).join(" ").trim() || "Un collega";
-      const dueDate = t.due_date
-        ? new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(t.due_date))
-        : "—";
-      const ok = await guardedSend("task_assigned", `${t.id}:${t.assigned_to}`, t.company_id, toEmail, () =>
-        renderEmailTemplate({
-          templateName: "task_assigned",
-          companyId: t.company_id,
-          adminClient: admin,
-          props: {
-            recipientName: prof.first_name || toEmail.split("@")[0],
-            senderName,
-            taskName: t.title,
-            dueDate,
-            ctaUrl: siteUrl ? `${siteUrl}/azienda/attivita` : "",
-          },
-        }),
-      );
-      if (ok) result.task_assigned++;
+
+      // Guard prima dell'invio, tutto insieme: tornano solo le attività mai annunciate.
+      const refDi = (t: AttivitaAssegnata) => `${t.id}:${gruppo.assegnatario}`;
+      const { data: prese, error: errGuard } = await admin
+        .from("system_email_sends")
+        .upsert(
+          gruppo.attivita.map((t) => ({ email_key: "task_assigned", ref_id: refDi(t), company_id: gruppo.companyId, recipient: toEmail })),
+          { onConflict: "email_key,ref_id", ignoreDuplicates: true },
+        )
+        .select("ref_id");
+      if (errGuard) {
+        result.errors.push(`task_assigned guard: ${errGuard.message}`);
+        continue;
+      }
+      const mie = new Set((prese ?? []).map((r: { ref_id: string }) => r.ref_id));
+      const nuove = gruppo.attivita.filter((t) => mie.has(refDi(t)));
+      if (nuove.length === 0) continue;
+
+      try {
+        const autori = [...new Set(nuove.map((t) => t.created_by))];
+        let mittente: string | null = null;
+        if (autori.length === 1 && autori[0]) {
+          const { data: autore } = await admin.from("profiles").select("first_name, last_name").eq("id", autori[0]).maybeSingle();
+          mittente = [autore?.first_name, autore?.last_name].filter(Boolean).join(" ").trim() || null;
+        }
+        const nome = prof.first_name || toEmail.split("@")[0];
+        const url = siteUrl ? `${siteUrl}/azienda/attivita` : "";
+        let email: { subject: string; html: string; text: string };
+        if (nuove.length === 1) {
+          email = await renderEmailTemplate({
+            templateName: "task_assigned",
+            companyId: gruppo.companyId,
+            adminClient: admin,
+            props: {
+              recipientName: nome,
+              senderName: mittente ?? "Un collega",
+              taskName: nuove[0].title,
+              dueDate: dataItaliana(nuove[0].due_date),
+              ctaUrl: url,
+            },
+          });
+        } else {
+          const elenco = emailPiuAttivita({ nome, mittente, attivita: nuove, url });
+          email = { subject: elenco.subject, ...(await brandEmailBody(admin, gruppo.companyId, elenco.html, elenco.subject)) };
+        }
+        const res = await sendEmailUnified({
+          companyId: gruppo.companyId, stream: "transactional", viaMarketingProvider: true, to: toEmail,
+          subject: email.subject, html: email.html, text: email.text,
+          templateName: "task_assigned", skipCredits: true, adminClient: admin,
+          metadata: { attivita: nuove.length },
+        });
+        if (!res?.ok) throw new Error(`send status ${res?.status ?? "?"}`);
+        result.task_assigned++;
+      } catch (e) {
+        // Il guard si toglie, così il giro dopo ritenta. A blocchi: i ref_id vanno nell'URL.
+        const refs = nuove.map(refDi);
+        for (let i = 0; i < refs.length; i += 50) {
+          await admin.from("system_email_sends").delete()
+            .eq("email_key", "task_assigned").in("ref_id", refs.slice(i, i + 50));
+        }
+        result.errors.push(`task_assigned (${nuove.length} attività): ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
   } catch (e) {
     result.errors.push(`task_assigned job: ${e instanceof Error ? e.message : String(e)}`);
   }
-
 
   // ── Job — Casella email scollegata ─────────────────────────────────────────
   // Il token Gmail/Outlook scade e la sincronizzazione si ferma: il poller lo

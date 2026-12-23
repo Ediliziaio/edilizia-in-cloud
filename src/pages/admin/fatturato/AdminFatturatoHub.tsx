@@ -47,6 +47,7 @@ import { Button } from "@/components/ui/button";
 import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
 import { AdminSummaryPanel } from "@/components/admin/AdminSummaryPanel";
 import { AdminHubTabs, type AdminHubTab } from "@/components/admin/AdminHubTabs";
+import { incassatoNelMese, type Pagamento } from "@/components/admin/settings/contiServizi";
 import { RigaRiepilogo } from "@/components/admin/fatturato/AreaUI";
 import {
   getAdminRevenueBreakdown,
@@ -105,9 +106,10 @@ function useFatturatoSnapshot() {
         // Canale «Servizi»: incassato del mese dai clienti-servizio.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (supabase as any)
-          .from("aedix_service_billings")
-          .select("importo_incassato,periodo")
-          .gte("periodo", `${meseCorrente}-01`)
+          .from("aedix_service_payments")
+          .select("importo,data")
+          // Conta quando i soldi sono entrati, anche se il mese di competenza è un altro.
+          .gte("data", `${meseCorrente}-01`)
           .limit(5000),
         // Canali «Add-on» (SMS, WhatsApp, email) e «Render e AI»: ricavo del mese.
         supabase.rpc("get_extra_services_economics" as never, {
@@ -135,9 +137,7 @@ function useFatturatoSnapshot() {
       // card dice «non disponibile» invece di mostrare 0 € come fosse vero.
       const serviziMese = serviziRes.error
         ? null
-        : ((serviziRes.data ?? []) as { importo_incassato: number | null; periodo: string | null }[])
-            .filter((b) => (b.periodo ?? "").slice(0, 7) === meseCorrente)
-            .reduce((t, b) => t + (Number(b.importo_incassato) || 0), 0);
+        : incassatoNelMese((serviziRes.data ?? []) as Pagamento[], meseCorrente);
       const extra = extraRes.error
         ? null
         : ((extraRes.data as unknown as { servizi?: { key: string; revenue: number | null }[] } | null)?.servizi ?? []);

@@ -156,7 +156,7 @@ function Scheda({ s }: { s: SchedaOperaio }) {
         <div className="flex min-w-0 items-center gap-3">
           <AvatarOperaio nome={p.nome} cognome={p.cognome} colore={p.colore_avatar} grande />
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">{p.nome} {p.cognome}</h1>
+            <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">{p.nome} {p.cognome}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
               {p.mansione && <span>{p.mansione}</span>}
               {!p.attivo && <Badge variant="outline" className="border-slate-300 text-slate-600">{t("Non più attivo")}</Badge>}

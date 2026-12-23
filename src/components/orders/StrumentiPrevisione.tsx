@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Download, SlidersHorizontal } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { formatCurrency } from "@/lib/formatters";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { scenarioFinale } from "@/lib/orders/analisiPrevisione";
 import type { PrevisioneAFinire } from "@/lib/orders/previsioneAFinire";
 import type { TotaliQuadro } from "@/lib/orders/quadroPagamenti";
@@ -140,6 +141,8 @@ async function esporta(p: PrevisioneAFinire, note: string[]) {
 
 const campo = "mt-1 block w-full min-w-0 rounded-md border bg-background p-2 text-right";
 function Prova({ p, mensile }: { p: PrevisioneAFinire; mensile: number | null }) {
+  const t = useT();
+  const perditaCerta = -(p.margineDopoStrutturaMassimo ?? p.margineDirettoMassimo);
   const [key, scegli] = useState("");
   const [quantita, q] = useState("");
   const [prezzo, pr] = useState("");
@@ -245,6 +248,11 @@ function Prova({ p, mensile }: { p: PrevisioneAFinire; mensile: number | null })
           </tbody>
         </table>
       </div>
+      {p.margineDiretto.finale == null && perditaCerta > 0 && (
+        <p role="status" className="text-sm font-semibold text-red-700">
+          {t("Perdita già certa: almeno {importo}.", { importo: euro(perditaCerta) })}
+        </p>
+      )}
       {!test(-1) || !test(1) ? (
         <p role="alert">Verifica le stime mancanti, le quantità e le percentuali da 0 a 100.</p>
       ) : (

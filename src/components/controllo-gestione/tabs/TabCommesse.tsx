@@ -1,3 +1,4 @@
+import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { SimulaLavorazione } from "../SimulaLavorazione";
 /**
  * Tab Commesse — marginalità per cantiere/commessa.
@@ -13,10 +14,8 @@ import { scenarioCantiere } from "@/lib/controlloGestione/scenarioCantiere";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from "@/components/ui/tooltip";
@@ -32,7 +31,7 @@ import { formatCurrency, formatCurrencyCompact, formatDate } from "@/lib/formatt
 import { percIt } from "@/lib/controlloGestione/formatoCG";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
-import { Hammer, AlertTriangle, Timer } from "lucide-react";
+import { AlertTriangle, Timer } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
@@ -40,6 +39,7 @@ import {
   mesiApertura, margineAlMese, mesiSostenibili, mesiRitardo, costoRitardo, fmtMesi,
 } from "@/lib/controlloGestione/tempoCommessa";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { Card, CardContent, CardHeader, CardTitle, StrisciaNumeri, TABELLA, ToggleGroup, ToggleGroupItem } from "@/components/controllo-gestione/ui/stile";
 import { useSpesaInterne } from "@/hooks/useCommessaInterna";
 import { usePermissions } from "@/hooks/usePermissions";
 
@@ -54,11 +54,15 @@ const SEMAFORO_COLORS: Record<Semaforo, string> = {
   grigio: "bg-muted-foreground/40",
 };
 
+/** Giorno/mese/anno in cifre: nella tabella il periodo sta su una riga. */
+const dataCorta = (d: string) =>
+  new Date(d).toLocaleDateString(intlCampo(), { day: "2-digit", month: "2-digit", year: "2-digit" });
+
 const SEMAFORO_BG: Record<Semaforo, string> = {
-  verde:  "bg-emerald-50 text-emerald-700",
-  giallo: "bg-amber-50 text-amber-700",
-  rosso:  "bg-rose-50 text-rose-700",
-  grigio: "bg-muted/40 text-muted-foreground",
+  verde:  "border-0 px-0 text-foreground",
+  giallo: "border-0 px-0 text-foreground",
+  rosso:  "border-0 px-0 text-foreground",
+  grigio: "border-0 px-0 text-muted-foreground",
 };
 
 const SEMAFORO_LABEL: Record<Semaforo, string> = {
@@ -171,7 +175,7 @@ export function TabCommesse({ anno }: Props) {
   }, [q.data, sortBy]);
 
   if (q.isLoading) {
-    return <Skeleton className="h-96 w-full rounded-2xl" />;
+    return <Skeleton className="h-96 w-full rounded-xl" />;
   }
   if (q.isError) return <ErrorBlock onRetry={() => q.refetch()} />;
   if (!q.data) return null;
@@ -187,7 +191,7 @@ export function TabCommesse({ anno }: Props) {
         {t("{n} commesse aperte nel {anno}", { n: kpi.n_anno ?? kpi.n_commesse, anno })}
         {(kpi.n_pregresso ?? 0) > 0 && <>{" "}{t("+ {n} degli anni prima ancora da chiudere", { n: kpi.n_pregresso ?? 0 })}</>}.{" "}{t("Clicca una riga per aprirla.")}
       </p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+      <StrisciaNumeri className="grid-cols-2 sm:grid-cols-3 xl:grid-cols-4">
         <KPIMini
           label={t("Commesse")}
           value={String(kpi.n_commesse)}
@@ -197,13 +201,11 @@ export function TabCommesse({ anno }: Props) {
           label={t("Preventivato")}
           value={formatCurrency(kpi.preventivo_totale)}
           sub={t("Contratti più varianti approvate, senza IVA")}
-          tone="blue"
         />
         <KPIMini
           label={t("Costi sostenuti")}
           value={formatCurrency(kpi.consuntivo_totale)}
           sub={t("Costi diretti delle commesse valutabili")}
-          tone="amber"
         />
         <KPIMini
           label={t("Manodopera")}
@@ -213,7 +215,6 @@ export function TabCommesse({ anno }: Props) {
               ? `${t("{n} ore", { n: labor.ore.toLocaleString(intlCampo()) })}${labor.incidenza !== null ? ` · ${t("{valore} dei costi", { valore: percIt(labor.incidenza, 0) })}` : ""}`
               : "—"
           }
-          tone="amber"
         />
         <KPIMini
           label={t("Margine atteso a fine lavori")}
@@ -223,13 +224,11 @@ export function TabCommesse({ anno }: Props) {
               ? t("{valore} sulle commesse valutabili", { valore: percIt((kpi.margine_atteso_totale / (kpi.preventivo_con_margine_atteso ?? kpi.preventivo_valutabile)) * 100) })
               : t("Costi da completare")
           }
-          tone="neutral"
         />
         <KPIMini
           label={t("Stimate in perdita")}
           value={String(kpi.n_in_perdita)}
           sub={kpi.n_in_perdita > 0 ? t("A fine lavori i costi supereranno il preventivo") : t("Nessuna commessa in perdita")}
-          tone="neutral"
           onClick={kpi.n_in_perdita > 0 ? () => setSortBy("perdita") : undefined}
         />
         <KPIMini
@@ -238,20 +237,18 @@ export function TabCommesse({ anno }: Props) {
           sub={counts && counts.grigio > 0
             ? t("{senzaDati} senza costi o preventivo · {troppoPresto} sotto il 20% di avanzamento", { senzaDati: counts.senzaDati, troppoPresto: counts.troppoPresto })
             : t("Tutte valutabili")}
-          tone="neutral"
         />
         {isMobile ? null : quotaStruttura !== null ? (
           <KPIMini
             label={t("Quota struttura")}
             value={t("{importo}/mese", { importo: formatCurrency(quotaStruttura) })}
             sub={t("{importo} struttura ÷ {n} cantieri attivi", { importo: formatCurrency(strutturaNonManodopera ?? 0), n: cantieriAttiviStruttura })}
-            tone="blue"
           />
         ) : (
-          <Card className="min-w-0 rounded-2xl border-dashed bg-muted/30">
-            <CardContent className="p-3">
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("Quota struttura")}</p>
-              <p className="mt-0.5 text-lg font-bold text-muted-foreground">—</p>
+          <Card className="min-w-0">
+            <CardContent className="px-4 py-3">
+              <p className="text-xs text-muted-foreground">{t("Quota struttura")}</p>
+              <p className="mt-0.5 text-lg font-semibold text-muted-foreground">—</p>
               <p className="text-[11px] text-muted-foreground">
                 {structure.isError ? (
                   t("Dati struttura non disponibili")
@@ -266,7 +263,7 @@ export function TabCommesse({ anno }: Props) {
             </CardContent>
           </Card>
         )}
-      </div>
+      </StrisciaNumeri>
 
       {!!interne.data?.quante && (
         <p className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl border bg-card px-4 py-2 text-sm">
@@ -303,7 +300,7 @@ export function TabCommesse({ anno }: Props) {
         </div>
 
         {counts && (
-          <div className="flex flex-wrap gap-2 text-xs max-sm:hidden">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs max-sm:hidden">
             {(Object.keys(SEMAFORO_LABEL) as Semaforo[]).map((s) => (
               counts[s] > 0 && (
                 <Badge key={s} variant="outline" className={cn("text-[11px]", SEMAFORO_BG[s])}>
@@ -323,7 +320,7 @@ export function TabCommesse({ anno }: Props) {
           {righe.map((r) => (
             <li key={r.id}>
               <Link to={`/azienda/ordini/${r.id}`} className="flex items-center gap-2.5 py-2 pl-0 pr-3 active:bg-muted/40">
-              <span className={cn("block h-9 w-1 shrink-0 rounded-r", SEMAFORO_COLORS[r.semaforo])} />
+              <span className={cn("ml-3 block h-2 w-2 shrink-0 rounded-full", SEMAFORO_COLORS[r.semaforo])} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-medium leading-tight">{r.description || r.order_code}</p>
                 <p className="truncate text-[11px] text-muted-foreground">
@@ -348,10 +345,10 @@ export function TabCommesse({ anno }: Props) {
       )}
 
       {/* Tabella commesse */}
-      <Card className={cn("rounded-2xl", isMobile && righe.length > 0 && "hidden")}>
-        <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
+      <Card className={cn("rounded-xl", isMobile && righe.length > 0 && "hidden")}>
+        <CardHeader className="flex flex-row items-start justify-between space-y-0">
           <div>
-            <CardTitle className="text-base">{t("Marginalità per cantiere")}</CardTitle>
+            <CardTitle>{t("Marginalità per cantiere")}</CardTitle>
             <p className="text-xs text-muted-foreground">
               {t("Margine a fine lavori = preventivo − costi ÷ avanzamento, dal 20% di avanzamento in su. Tempo: margine al mese contro la quota di struttura.")}
             </p>
@@ -374,7 +371,7 @@ export function TabCommesse({ anno }: Props) {
                     { header: "Manodopera €", key: "costo_manodopera", width: 14, type: "number" },
                     { header: "Ore manodopera", key: "ore_manodopera", width: 14, type: "number" },
                     { header: "Incid. manodopera %", key: "incid_mo", width: 16 },
-                    { header: "Margine diretto ora", key: "margine_export", width: 16, type: "number" },
+                    { header: "Contratto − costi ora", key: "margine_export", width: 16, type: "number" },
                     { header: "Costo atteso", key: "costo_atteso", width: 14, type: "number" },
                     { header: "Margine fine", key: "margine_atteso", width: 14, type: "number" },
                     { header: "Margine fine %", key: "margine_atteso_perc", width: 12 },
@@ -418,19 +415,19 @@ export function TabCommesse({ anno }: Props) {
               }
             />
           ) : (
-            <div className="overflow-x-auto rounded-xl border">
-              <table className="w-full text-sm">
+            <div className={TABELLA}>
+              <table className="w-full text-[13px]">
                 <thead className="bg-muted/40">
                   <tr>
                     <th className="w-2 px-1 py-2"></th>
-                    <th className="min-w-[200px] px-3 py-2 text-left text-xs font-medium text-muted-foreground">{t("Commessa")}</th>
-                    <th className="min-w-[120px] px-3 py-2 text-right text-xs font-medium text-muted-foreground">{t("Preventivo")}</th>
-                    <th className="min-w-[120px] px-3 py-2 text-right text-xs font-medium text-muted-foreground">{t("Consuntivo")}</th>
-                    <th className="min-w-[130px] px-3 py-2 text-right text-xs font-medium text-muted-foreground">{t("Manodopera")}</th>
-                    <th className="min-w-[120px] px-3 py-2 text-left text-xs font-medium text-muted-foreground">{t("Avanz.")}</th>
-                    <th className="min-w-[130px] px-3 py-2 text-right text-xs font-medium text-muted-foreground">{t("Tempo")}</th>
-                    <th className="min-w-[140px] px-3 py-2 text-right text-xs font-medium text-muted-foreground">{t("Margine diretto ora")}</th>
-                    <th className="min-w-[140px] px-3 py-2 text-right text-xs font-medium text-muted-foreground">{t("Margine fine prev.")}</th>
+                    <th className="min-w-[190px] px-2 py-2 text-left text-xs font-medium text-muted-foreground">{t("Commessa")}</th>
+                    <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Preventivo")}</th>
+                    <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Consuntivo")}</th>
+                    <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Manodopera")}</th>
+                    <th className="px-2 py-2 text-left text-xs font-medium text-muted-foreground">{t("Avanz.")}</th>
+                    <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Tempo")}</th>
+                    <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground" title={t(TITOLO_CONTRATTO_MENO_COSTI)}>{t("Contratto − costi ora")}</th>
+                    <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Margine fine prev.")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -445,15 +442,14 @@ export function TabCommesse({ anno }: Props) {
                       }}
                     >
                       <td className="px-1">
-                        <span className={cn("block h-8 w-1.5 rounded-r", SEMAFORO_COLORS[r.semaforo])} />
+                        <span className={cn("mx-1 block h-2 w-2 rounded-full", SEMAFORO_COLORS[r.semaforo])} />
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="max-w-[260px] px-2 py-2">
                         <div className="flex items-start gap-2">
-                          <Hammer className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                           <div className="min-w-0">
-                            <Link to={`/azienda/ordini/${r.id}`} className="block truncate font-medium hover:text-primary hover:underline">
+                            <Link to={`/azienda/ordini/${r.id}`} className="block font-medium hover:text-primary hover:underline">
                               {r.order_code && (
-                                <span className="mr-1 font-mono text-xs text-muted-foreground">
+                                <span className="mr-1 whitespace-nowrap font-mono text-xs text-muted-foreground">
                                   {r.order_code}
                                 </span>
                               )}
@@ -464,21 +460,21 @@ export function TabCommesse({ anno }: Props) {
                                 {t("Del {anno}", { anno: r.creation_year })} · {r.work_state === "completed" ? t("rate da incassare") : t("ancora aperta")}
                               </Badge>
                             )}
-                            <p className="truncate text-xs text-muted-foreground">
+                            <p className="text-xs text-muted-foreground">
                               {r.cliente ?? "—"}
-                              {r.work_start && ` · ${t("dal {data}", { data: formatDate(r.work_start) })}`}
-                              {r.work_end && ` ${t("al {data}", { data: formatDate(r.work_end) })}`}
+                              {r.work_start && ` · ${t("dal {data}", { data: dataCorta(r.work_start) })}`}
+                              {r.work_end && ` ${t("al {data}", { data: dataCorta(r.work_end) })}`}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      <td className="px-2 py-2 whitespace-nowrap text-right tabular-nums">
                         {formatCurrency(r.preventivo)}
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      <td className="px-2 py-2 whitespace-nowrap text-right tabular-nums">
                         {formatCurrency(r.consuntivo)}
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      <td className="px-2 py-2 whitespace-nowrap text-right tabular-nums">
                         {r.costo_manodopera > 0 ? (
                           <>
                             {formatCurrency(r.costo_manodopera)}
@@ -498,9 +494,9 @@ export function TabCommesse({ anno }: Props) {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-2 py-2">
                         <div className="flex items-center gap-2">
-                          <Progress value={Math.min(r.pct_avanzamento * 100, 100)} className="h-2 w-16" />
+                          <Progress value={Math.min(r.pct_avanzamento * 100, 100)} className="h-1.5 w-10 bg-muted" />
                           <span className="text-xs tabular-nums text-muted-foreground">
                             {percIt(r.pct_avanzamento * 100, 0)}
                           </span>
@@ -514,7 +510,7 @@ export function TabCommesse({ anno }: Props) {
                       />
                       <td
                         className={cn(
-                          "px-3 py-2 text-right tabular-nums",
+                          "px-2 py-2 whitespace-nowrap text-right tabular-nums",
                           r.margine < 0 && "text-amber-700",
                           r.margine > 0 && "text-emerald-700",
                         )}
@@ -522,17 +518,17 @@ export function TabCommesse({ anno }: Props) {
                         {r.dati_economici_completi ? (
                           <>
                             {formatCurrency(r.margine)}
-                            <span className="ml-1 text-[10px] text-muted-foreground">
+                            <span className="block text-[10px] text-muted-foreground">
                               ({percIt(r.margine_perc)})
                             </span>
                           </>
                         ) : (
-                          <span className="text-xs font-medium text-amber-700">{t("Costi da completare")}</span>
+                          <span className="whitespace-normal text-xs font-medium text-amber-700">{t("Costi da completare")}</span>
                         )}
                       </td>
                       <td
                         className={cn(
-                          "px-3 py-2 text-right tabular-nums",
+                          "px-2 py-2 whitespace-nowrap text-right tabular-nums",
                           r.margine_atteso !== null && r.margine_atteso < 0 && "text-amber-700 font-semibold",
                           r.margine_atteso !== null && r.margine_atteso > 0 && "text-emerald-700",
                         )}
@@ -544,13 +540,13 @@ export function TabCommesse({ anno }: Props) {
                             )}
                             {formatCurrency(r.margine_atteso)}
                             {r.margine_atteso_perc !== null && (
-                              <span className="ml-1 text-[10px] text-muted-foreground">
+                              <span className="block text-[10px] text-muted-foreground">
                                 ({percIt(r.margine_atteso_perc)})
                               </span>
                             )}
                           </>
                         ) : (
-                          <span className="text-xs text-muted-foreground">
+                          <span className="whitespace-normal text-xs text-muted-foreground">
                             {r.dati_economici_completi ? t("Sotto il 20%: troppo presto") : "—"}
                           </span>
                         )}
@@ -592,7 +588,7 @@ function CellaTempo({
 
   if (mesi === null) {
     return (
-      <td className="px-3 py-2 text-right">
+      <td className="px-2 py-2 text-right">
         <span
           className="text-xs text-muted-foreground"
           title={t("Compila la data di inizio lavori sulla commessa")}
@@ -604,11 +600,11 @@ function CellaTempo({
   }
 
   return (
-    <td className="px-3 py-2 text-right">
+    <td className="px-2 py-2 text-right">
       <Tooltip>
         <TooltipTrigger asChild>
           <div className="inline-flex cursor-default flex-col items-end gap-0.5">
-            <span className="inline-flex items-center gap-1 text-sm tabular-nums">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
               <Timer className="h-3 w-3 text-muted-foreground" />
               {t("{n} mesi", { n: fmtMesi(mesi) })}
             </span>
@@ -663,32 +659,24 @@ function CellaTempo({
 }
 
 function KPIMini({
-  label, value, sub, tone = "neutral", onClick,
+  label, value, sub, onClick,
 }: {
   label: string;
   value: string;
   sub?: string;
-  tone?: "neutral" | "blue" | "green" | "amber" | "red";
   onClick?: () => void;
 }) {
-  const palette: Record<typeof tone, string> = {
-    neutral: "bg-muted/40",
-    blue: "bg-blue-50",
-    green: "bg-emerald-50",
-    amber: "bg-amber-50",
-    red: "bg-rose-50",
-  };
   return (
     <Card
-      className={cn("min-w-0 rounded-2xl border-0", palette[tone], onClick && "cursor-pointer hover:ring-1 hover:ring-primary/30")}
+      className={cn("min-w-0", onClick && "cursor-pointer transition-colors hover:bg-muted/40")}
       onClick={onClick}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
     >
-      <CardContent className="p-3 max-sm:py-2.5">
-        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className="mt-0.5 break-words text-lg font-bold leading-tight tabular-nums max-sm:text-base">{value}</p>
+      <CardContent className="px-4 py-3 pt-3 max-sm:py-2.5">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="mt-0.5 break-words text-lg font-semibold leading-tight tabular-nums max-sm:text-base">{value}</p>
         {sub && <p className="text-[11px] text-muted-foreground max-sm:hidden">{sub}</p>}
       </CardContent>
     </Card>
@@ -702,7 +690,7 @@ function SimulaCosti({ righe }: { righe: CommessaRiga[] }) {
   const base = righe.find(r => r.id === id);
   const stima = base && scenarioCantiere(base, impegni, altri);
   return (
-    <details className="space-y-3 rounded-2xl border p-4 text-sm">
+    <details className="space-y-3 rounded-xl border p-4 text-sm">
       <summary className="cursor-pointer font-medium">Simula il costo a finire</summary>
       <p>La simulazione resta su questo dispositivo e si azzera cambiando cantiere. Usa la stessa base IVA del consuntivo.</p>
       <label className="block">Cantiere

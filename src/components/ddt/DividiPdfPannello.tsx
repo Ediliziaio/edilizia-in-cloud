@@ -67,7 +67,7 @@ export function DividiPdfPannello({ pdf, onDiviso, onTogli }: {
                   aria-pressed={taglio}
                   aria-label={taglio ? tr("Togli il taglio prima di pagina {n}", { n: i + 1 }) : tr("Taglia prima di pagina {n}", { n: i + 1 })}
                   title={taglio ? tr("Togli il taglio") : tr("Taglia qui")}
-                  className={`mx-1 flex h-10 w-7 items-center justify-center rounded border ${taglio ? "border-primary bg-primary text-primary-foreground" : "border-dashed text-muted-foreground hover:bg-muted"}`}
+                  className={`mx-1 flex h-10 w-7 items-center justify-center rounded border ${taglio ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "border-dashed text-muted-foreground hover:bg-muted"}`}
                   onClick={() => cambia(i)}
                 >
                   <Scissors aria-hidden="true" className="h-3.5 w-3.5" />

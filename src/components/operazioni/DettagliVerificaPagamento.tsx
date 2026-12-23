@@ -27,7 +27,7 @@ export function DettagliVerificaPagamento({ esito }: { esito: ControlloPagamento
   const riga = (p: (typeof problemi)[number]) => <>
     {p.riga != null && <span className="text-muted-foreground">{t("Riga {n}", { n: p.riga })}{p.descrizione ? " · " + p.descrizione : ""} · </span>}
     {p.tipo === "quantita" && p.fatturata != null && p.ricevuta != null && p.mancante != null
-      ? <>{t("{fatturata} in fattura, {ricevuta} ricevuti, {mancante} da verificare {unita}", { fatturata: String(numeroOperativo(p.fatturata) ?? ""), ricevuta: String(numeroOperativo(p.ricevuta) ?? ""), mancante: String(numeroOperativo(p.mancante) ?? ""), unita: String(p.unita ?? "") })}</>
+      ? <>{t("{fatturata} in fattura, {ricevuta} ricevuti, {mancante} da verificare {unita}", { fatturata: String(numeroOperativo(p.fatturata) ?? ""), ricevuta: String(numeroOperativo(p.ricevuta) ?? ""), mancante: [numeroOperativo(p.mancante), p.unita].filter(Boolean).join(" "), unita: "" }).trim()}</>
       : p.tipo === "prezzo" && p.prezzo_fattura != null && p.prezzo_ordine != null
         ? <>{t("{prezzo_fattura} in fattura · {prezzo_ordine} da ordine", { prezzo_fattura: formatCurrency(p.prezzo_fattura), prezzo_ordine: formatCurrency(p.prezzo_ordine) })}</>
         : <>{MOTIVI[p.tipo] ? t(MOTIVI[p.tipo]) : t("Controlla i riferimenti del documento")}{p.motivo && " · " + p.motivo}</>}
@@ -76,7 +76,7 @@ export function DettagliVerificaPagamento({ esito }: { esito: ControlloPagamento
         <details>
           <summary className="cursor-pointer">
             <span className="text-muted-foreground">{v.gruppo[0].descrizione} ×{v.gruppo.length} · </span>
-            {t("{fatturata} in fattura, {ricevuta} ricevuti, {mancante} da verificare {unita}", { fatturata: String(numeroOperativo(v.somma.fatturata) ?? ""), ricevuta: String(numeroOperativo(v.somma.ricevuta) ?? ""), mancante: String(numeroOperativo(v.somma.mancante) ?? ""), unita: String(v.gruppo[0].unita ?? "") })}
+            {t("{fatturata} in fattura, {ricevuta} ricevuti, {mancante} da verificare {unita}", { fatturata: String(numeroOperativo(v.somma.fatturata) ?? ""), ricevuta: String(numeroOperativo(v.somma.ricevuta) ?? ""), mancante: [numeroOperativo(v.somma.mancante), v.gruppo[0].unita].filter(Boolean).join(" "), unita: "" }).trim()}
           </summary>
           <ul className="mt-1 list-disc space-y-1 pl-4">{v.gruppo.map((p, j) => <li key={j}>{riga(p)}</li>)}</ul>
         </details>

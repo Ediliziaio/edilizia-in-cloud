@@ -317,7 +317,7 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
         </div>
 
         {!attrezzo && (
-          <div className="rounded-xl border border-dashed border-orange-200 bg-orange-50/50 p-3 max-sm:p-2.5">
+          <div className="rounded-xl border border-dashed border-orange-200 bg-orange-50/50 p-3 max-sm:p-2.5 dark:border-orange-500/30 dark:bg-orange-500/10">
             <input
               ref={inputLibretto}
               type="file"
@@ -327,12 +327,12 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
               aria-label={tr("Carica il libretto di circolazione")}
             />
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm text-slate-700 max-sm:text-xs">
+              <p className="text-sm text-slate-700 max-sm:text-xs dark:text-muted-foreground">
                 {libretto
                   ? tr("Libretto caricato: lo allego al mezzo quando salvi.")
                   : <><span className="max-sm:hidden">{tr("Hai il libretto? Carica una foto o il PDF e compilo io targa, marca, modello e telaio.")}</span><span className="sm:hidden">{tr("Fotografa il libretto: compilo io i dati.")}</span></>}
               </p>
-              <Button type="button" size="sm" variant="outline" className="shrink-0 bg-white max-sm:h-8 max-sm:text-xs" onClick={() => inputLibretto.current?.click()} disabled={leggendo}>
+              <Button type="button" size="sm" variant="outline" className="shrink-0 bg-white max-sm:h-8 max-sm:text-xs dark:bg-card" onClick={() => inputLibretto.current?.click()} disabled={leggendo}>
                 {leggendo ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ScanLine className="mr-1 h-4 w-4 text-orange-500" />}
                 {leggendo ? tr("Leggo…") : libretto ? tr("Cambia") : tr("Leggi il libretto")}
               </Button>
@@ -406,7 +406,7 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
                       key={e.nome}
                       type="button"
                       onClick={() => usaEsempio(e.nome, e.unita)}
-                      className="rounded-full border bg-background px-2 py-0.5 text-xs hover:border-orange-300 hover:bg-orange-50"
+                      className="rounded-full border bg-background px-2 py-0.5 text-xs hover:border-orange-300 hover:bg-orange-50 dark:hover:border-orange-500/30 dark:hover:bg-orange-500/10"
                     >
                       {e.nome} ({unitaBreve(e.unita)})
                     </button>

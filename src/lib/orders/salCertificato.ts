@@ -27,6 +27,9 @@ const numero = (n: unknown): number => {
   return Number.isFinite(v) ? v : 0;
 };
 
+/** Oltre questa ritenuta il database rifiuta il certificato (sal_certificati_ritenuta_pct_range). */
+export const RITENUTA_MASSIMA = 20;
+
 /** PostgREST rende un legame uno a uno come oggetto, ma un elenco vuoto non è un certificato. */
 export function certificatoDelSal(valore: unknown): SalCertificato | null {
   const riga = Array.isArray(valore) ? valore[0] : valore;
@@ -143,21 +146,36 @@ export function leggiImportoItaliano(testo: string): number {
   return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
 }
 
+/** Un motivo con la frase da tradurre e i suoi valori: chi mostra la pagina la passa al traduttore. */
+export interface MotivoSal { chiave: string; valori: Record<string, string | number> }
+
 /**
  * Perché un certificato non si cambia più (06/11/2026): la sua rata è già fatturata o incassata, oppure un
  * certificato dopo parte dai suoi numeri. Cambiarlo vorrebbe dire una fattura che non torna più col certificato.
+ * Dal 22/12/2026 anche lo stato, come nel database (`sal_certificati_controlla`): un SAL firmato non si tocca,
+ * uno approvato tiene il certificato che ha (il primo si può ancora aggiungere). Prima il pulsante c'era e il
+ * salvataggio veniva rifiutato.
  */
-export function certificatoBloccato(
-  sal: { numero_sal: number; installment_id?: string | null },
+export function motivoCertificatoBloccato(
+  sal: { numero_sal: number; installment_id?: string | null; stato?: string; sal_certificati?: unknown },
   tutti: ReadonlyArray<{ numero_sal: number; stato: string; sal_certificati?: unknown }>,
   rate: ReadonlyArray<{ id?: string | null; documento_fiscale_id?: string | null; is_paid?: boolean | null }> = [],
-): string | null {
+): MotivoSal | null {
+  if (sal.stato === "bozza") return null;
+  if (sal.stato === "firmato") return { chiave: "Il SAL è firmato: il certificato resta com'è.", valori: {} };
+  if (sal.stato === "approvato" && certificatoDelSal(sal.sal_certificati)) return { chiave: "Il SAL è approvato: il certificato resta com'è.", valori: {} };
   const rata = sal.installment_id ? rate.find((r) => r.id === sal.installment_id) : undefined;
-  if (rata?.documento_fiscale_id) return "La rata di questo SAL è già fatturata: il certificato resta com'è.";
-  if (rata?.is_paid) return "La rata di questo SAL è già incassata: il certificato resta com'è.";
+  if (rata?.documento_fiscale_id) return { chiave: "La rata di questo SAL è già fatturata: il certificato resta com'è.", valori: {} };
+  if (rata?.is_paid) return { chiave: "La rata di questo SAL è già incassata: il certificato resta com'è.", valori: {} };
   const dopo = tutti.find((s) => s.numero_sal > sal.numero_sal && s.stato !== "bozza" && certificatoDelSal(s.sal_certificati));
-  if (dopo) return `Il certificato del SAL n. ${dopo.numero_sal} parte da questo: per cambiarlo, cambia prima quello.`;
+  if (dopo) return { chiave: "Il certificato del SAL n. {n} parte da questo: per cambiarlo, cambia prima quello.", valori: { n: dopo.numero_sal } };
   return null;
+}
+
+/** Lo stesso motivo, già scritto in italiano. */
+export function certificatoBloccato(...p: Parameters<typeof motivoCertificatoBloccato>): string | null {
+  const m = motivoCertificatoBloccato(...p);
+  return m && Object.entries(m.valori).reduce((t, [k, v]) => t.replace(`{${k}}`, String(v)), m.chiave);
 }
 
 /** Il certificato da cui parte quello nuovo: l'ultimo di un SAL emesso prima di questo. */
@@ -191,5 +209,5 @@ export function conRitenutaRifatta<B extends BozzaCertificato>(bozza: B, campo: 
   const pct = leggiImportoItaliano(nuova.ritenuta_pct);
   const lordo = leggiImportoItaliano(nuova.lavori_contrattuali) + leggiImportoItaliano(nuova.varianti);
   if (!Number.isFinite(pct) || pct < 0 || pct > 100 || !Number.isFinite(lordo) || lordo < 0) return nuova;
-  return { ...nuova, ritenuta: String(Math.round(lordo * pct) / 100) } as B;
+  return { ...nuova, ritenuta: String(Math.round(lordo * pct) / 100).replace(".", ",") } as B;
 }

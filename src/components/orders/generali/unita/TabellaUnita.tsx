@@ -404,7 +404,7 @@ export function TabellaUnita({ chiaveScenari, criteri, salvaRiparto, piano, valo
         {margini && conPiano && <div role="group" aria-label="Base di calcolo" className="flex items-center rounded-md border bg-background p-0.5">
           <span className="px-2 text-xs text-muted-foreground">Calcola margine</span>
           {[true,false].map(v => <button key={String(v)} type="button" aria-pressed={stima === v} onClick={() => cambiaStima(v)}
-            className={cn("rounded px-3 py-1 text-xs font-medium", stima === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
+            className={cn("rounded px-3 py-1 text-xs font-medium", stima === v ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}>
             {v ? "Stima finale" : "Oggi"}
           </button>)}
         </div>}

@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { conPercentuale, conQuantita, percentualeFaseDaSottofasi, preparaSottofasi, sottofasiPerSal } from "@/lib/orders/salSottofasi";
+import { conPercentuale, conQuantita, percentualeFaseDaSottofasi, preparaSottofasi, quantitaIllegibile, quantitaOltreContratto, sottofasiPerSal } from "@/lib/orders/salSottofasi";
 import { percentualiPrecedenti, vociSalDaFasi, vociSottoIlPrecedente } from "@/lib/orders/salDaFasi";
 import { saveSalDraft } from "@/lib/orders/saveSalDraft";
 import { buildSalHtml, type SalRecord } from "../../../supabase/functions/generate-sal-pdf/render";
@@ -61,6 +61,42 @@ describe("Sottofasi nel verbale SAL: importi, quantità, avanzamento", () => {
     expect(conQuantita(d, "50").percentuale_avanzamento).toBe("25");
     expect(conQuantita(d, "250").percentuale_avanzamento).toBe("100");
     expect(conPercentuale(d, "40").quantita_a_oggi).toBe("80");
+  });
+
+  it("«1.020» sono milleventi, non uno virgola zero due (22/12/2026)", () => {
+    const [d] = sottofasiPerSal([{ id: "a", name: "Posa", percentuale: 0, voci: [{ quantita: 2040, unita: "m²", importo: 1000 }] }], null);
+    expect(conQuantita(d, "1.020").percentuale_avanzamento).toBe("50");
+    expect(conQuantita(d, "1 020").percentuale_avanzamento).toBe("50");
+    expect(conQuantita(d, "10.5").percentuale_avanzamento).toBe(conQuantita(d, "10,5").percentuale_avanzamento);
+    expect(preparaSottofasi([conQuantita(d, "1.020")], "Voce 1")[0].quantita_a_oggi).toBe(1020);
+  });
+
+  it("la quantità che scrive il programma ha la virgola e si rilegge uguale", () => {
+    const [d] = sottofasiPerSal([{ id: "a", name: "Getto", percentuale: 0, voci: [{ quantita: 2.25, unita: "m³", importo: 900 }] }], null);
+    const meta = conPercentuale(d, "50");
+    expect(meta.quantita_a_oggi).toBe("1,125");
+    expect(preparaSottofasi([meta], "Voce 1")[0].quantita_a_oggi).toBe(1.125);
+  });
+
+  it("oltre il contratto: la % si ferma a 100 e i metri in più si vedono (1.020 m² su 1.000 a 18 €/m²)", () => {
+    const [d] = sottofasiPerSal([{ id: "a", name: "Posa gres", percentuale: 0, voci: [{ quantita: 1000, unita: "m²", importo: 18000 }] }], null);
+    const oltre = conQuantita(d, "1.020");
+    expect(oltre.percentuale_avanzamento).toBe("100");
+    expect(quantitaOltreContratto(oltre)).toEqual({ quantita: 20, unita: "m²", importo: 360 });
+    expect(quantitaOltreContratto({ ...oltre, quantita_a_oggi: 1020 })).toEqual({ quantita: 20, unita: "m²", importo: 360 });
+    expect(quantitaOltreContratto(conQuantita(d, "1000"))).toBeNull();
+    expect(quantitaOltreContratto({ ...oltre, quantita_a_oggi: null })).toBeNull();
+    expect(quantitaOltreContratto({ ...oltre, quantita_contratto: null })).toBeNull();
+    expect(quantitaOltreContratto({ ...oltre, importo_contrattuale: null })).toEqual({ quantita: 20, unita: "m²", importo: null });
+  });
+
+  it("una quantità che non si legge si rifiuta, invece di salvare la % di prima", () => {
+    const [d] = sottofasiPerSal([{ id: "a", name: "Posa", percentuale: 40, voci: [{ quantita: 100, unita: "m²", importo: 1000 }] }], null);
+    const storta = conQuantita(d, "12a");
+    expect(storta.percentuale_avanzamento).toBe("40");
+    expect(quantitaIllegibile(storta)).toBe(true);
+    expect(quantitaIllegibile(d)).toBe(false);
+    expect(() => preparaSottofasi([storta], "Voce 1")).toThrow("la quantità non si legge");
   });
 
   it("rifiuta un avanzamento fuori scala prima di scrivere", () => {

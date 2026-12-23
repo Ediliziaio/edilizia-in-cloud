@@ -831,7 +831,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             <p className="text-xs font-medium text-muted-foreground">
               {t("Come registri l'arrivo?")}
             </p>
-            <div className="grid grid-cols-3 gap-2 [&>button]:font-medium [&>button[aria-pressed=true]]:border-eic-navy-deep [&>button[aria-pressed=true]]:bg-eic-navy-deep [&>button[aria-pressed=true]]:text-white">
+            <div className="grid grid-cols-3 gap-2 [&>button]:font-medium [&>button[aria-pressed=true]]:border-orange-200 [&>button[aria-pressed=true]]:bg-orange-50 [&>button[aria-pressed=true]]:text-orange-700 dark:[&>button[aria-pressed=true]]:border-orange-500/40 dark:[&>button[aria-pressed=true]]:bg-orange-500/15 dark:[&>button[aria-pressed=true]]:text-orange-300">
               <Button type="button" variant="outline" aria-pressed={receiveMode === "manual"} className="h-auto min-h-[3.25rem] flex-col gap-1 py-2.5 sm:h-9 sm:min-h-0 sm:flex-row sm:gap-2 sm:py-0" onClick={() => { setReceiveMode("manual"); setManualSectionOpen(true); }}><PackagePlus className="h-5 w-5 sm:h-4 sm:w-4" /><span className="text-sm">{t("Da elenco")}</span></Button>
               <Button
                 type="button"

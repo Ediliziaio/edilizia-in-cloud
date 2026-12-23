@@ -116,6 +116,22 @@ describe("navigazione commessa reale (Radix + React Router)", () => {
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
   });
 
+  it("se la pagina si allunga dopo l'arrivo riporta alla sezione, finché chi guarda non tocca niente", async () => {
+    let cambia = () => {};
+    vi.stubGlobal("ResizeObserver", class { constructor(f: () => void) { cambia = f; } observe() {} unobserve() {} disconnect() {} });
+    try {
+      mount("?from=agenda");
+      fireEvent.click(screen.getByRole("button", { name: "Registra incasso" }));
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+      const area = document.getElementById("order-detail-sections")!.parentElement!;
+      const altezza = vi.spyOn(area, "getBoundingClientRect");
+      altezza.mockReturnValue({ height: 900 } as DOMRect); cambia();
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
+      cambia(); // stessa altezza: non si muove niente
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it("non forza lo scroll all'apertura senza destinazione esplicita", async () => {
     mount();
     await act(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));

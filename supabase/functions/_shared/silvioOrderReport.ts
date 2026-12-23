@@ -1,5 +1,6 @@
 import { assessOrderEconomicsQuality, ORDER_ECONOMICS_COLUMNS } from "./orderEconomics.ts";
 import { silvioVerifiedEconomics, silvioFiniteNumber, silvioCostScenario, SILVIO_COST_EXCLUSIONS, type SilvioCostExclusion } from "./silvioVerifiedEconomics.ts";
+import { BASE_MARGINE } from "./baseMargine.ts";
 import type { ToolContext } from "./silvioTools.ts";
 
 
@@ -87,7 +88,7 @@ export async function silvioOrderReport(args: Record<string, unknown>, ctx: Tool
         costi_diretti: actual.directCosts, totale: actual.costs,
       },
       margine: quality.canShowMargin ? { importo: actual.margin, percentuale: actual.marginPct,
-        tipo: "Margine diretto sui costi registrati", parziale: quality.status !== "ready" } : null,
+        tipo: "Margine diretto sui costi registrati", base: BASE_MARGINE, parziale: quality.status !== "ready" } : null,
       ...(exclusion !== undefined ? { simulazione: quality.canShowMargin
         ? silvioCostScenario(actual, exclusion as SilvioCostExclusion, quality.status !== "ready")
         : { disponibile: false, motivo: "Ricavi o costi insufficienti: nessuna simulazione attendibile." } } : {}),
@@ -98,7 +99,7 @@ export async function silvioOrderReport(args: Record<string, unknown>, ctx: Tool
         "Dati attendibili indica assenza delle lacune rilevate, non certifica che ogni costo reale sia stato registrato."],
       prossima_azione: quality.issues.length ? "Apri Economia e pagamenti e completa i dati segnalati." : "Apri la commessa per verificare costi residui e struttura.",
       link,
-      come_leggere: "Rispondi brevemente: margine diretto (solo se non nullo), attendibilità e prossima azione con link. " +
+      come_leggere: "Rispondi brevemente: margine diretto (solo se non nullo, detto come «contratto meno costi registrati finora»), attendibilità e prossima azione con link. " +
         "Mostra gli avvisi prima di interpretare i numeri. Non aggiungere ODA, fatture, SAL o rapportini al totale: rischi duplicazioni. " +
         "Non confondere assenza di operai interni con costo mancante in una commessa in subappalto. " +
         "Se è presente simulazione, usa quei calcoli senza confonderli con il margine reale: ricavi invariati, categoria esclusa esplicita e limiti visibili. Dettagli su richiesta.",

@@ -3,8 +3,6 @@
  */
 
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -13,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Receipt } from "lucide-react";
 import { leggiImporto, messaggioErrore } from "@/lib/controlloGestione/formatCG";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 const virgola = (n: number | null | undefined, standard: string) =>
   n == null ? standard : String(n).replace(".", ",");
@@ -55,9 +54,9 @@ function AliquoteForm({ iniziali }: { iniziali: ImposteAliquote | null }) {
   };
 
   return (
-    <Card className="rounded-2xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
           <Receipt className="h-4 w-4" /> {t("Aliquote per la stima delle imposte")}
         </CardTitle>
         <p className="text-xs text-muted-foreground">

@@ -157,7 +157,7 @@ function actionOutcome(action: FishVoiceAction): {
 }
 
 const outcomeStyles = {
-  pending: "bg-sky-50 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
+  pending: "bg-slate-100 text-[color:var(--blu)] dark:bg-slate-900 dark:text-slate-200",
   success:
     "bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
   review:

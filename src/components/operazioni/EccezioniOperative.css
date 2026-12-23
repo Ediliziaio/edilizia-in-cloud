@@ -4,16 +4,19 @@
   grid-template-columns: minmax(0,1fr) auto;
   gap: .5rem .875rem;
   overflow-wrap: anywhere;
-  align-items: center;
+  align-items: start;
 }
 .eccezioni-riga > * { min-width: 0; }
 .eccezioni-testa { display: none; }
 .eccezioni-documento, .eccezioni-motivo, .eccezioni-azioni { grid-column: 1 / -1; }
 @container (min-width: 58rem) {
   .eccezioni-riga {
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(7rem, .63fr) 9rem 8.5rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) 9rem 7.5rem 8.5rem;
   }
   .eccezioni-testa { display: grid; }
   .eccezioni-riga > * { grid-column: auto; }
   .eccezioni-azioni { justify-content: flex-end; }
+}
+@container (min-width: 72rem) {
+  .eccezioni-riga { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) 9rem 7.5rem 15rem; }
 }

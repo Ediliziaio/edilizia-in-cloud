@@ -268,7 +268,7 @@ export function analizzaProgetto(documento: Planimetria, ambito: string, dati: D
       if (tracciatiDaRicollegare.length) esiti.push({
         area: "Impianti", priorita: "dato", titolo: "Tratti da ricollegare", piano,
         descrizione: `${tracciatiDaRicollegare.length} ${tracciatiDaRicollegare.length === 1 ? "tratto salvato" : "tratti salvati"} da riesaminare dopo la modifica dei collegamenti.`,
-        verifica: "Apri Tracciati impianti nell’editor e ridisegna il collegamento attuale.",
+        verifica: "Apri Percorsi impianti nell’editor e ridisegna il collegamento attuale.",
       });
     }
     if (proposta && elementiAttivi.some(e => e.stato === "nuovo" && (eElementoElettrico(e.tipo) || eElementoScarico(e.tipo)))) {
@@ -381,7 +381,7 @@ export function analizzaProgetto(documento: Planimetria, ambito: string, dati: D
   const aperte = verificheDelDocumento(documento).filter(v => !verificaConfermata(documento, v));
   if (aperte.length) esiti.push({
     area: "Documenti", priorita: "dato", titolo: "Verifica della tavola", descrizione: `${aperte.length} riscontri sul documento o sul rilievo sono aperti.`,
-    verifica: "Apri «Confronta foto e pianta» per leggere le voci e registrare quelle supportate dalla fonte.",
+    verifica: "Apri «Foto e verifiche» per leggere le voci e registrare quelle supportate dalla fonte.",
   });
   if (!documento.urbanistica?.comune || documento.urbanistica.intervento || documento.urbanistica.attiDiscordanti) esiti.push({
     area: "Documenti", priorita: "dato", titolo: "Atti edilizi e regole locali", fonte: FONTI.urbanistica,

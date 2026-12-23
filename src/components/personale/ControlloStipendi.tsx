@@ -355,7 +355,7 @@ export function ControlloStipendi({
                     key={g}
                     aria-pressed={g === filtro}
                     onClick={() => seleziona(g)}
-                    className="rounded-lg border px-3 py-2 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                    className="rounded-lg border px-3 py-2 aria-pressed:bg-orange-50 dark:aria-pressed:bg-orange-500/15 aria-pressed:text-orange-700 dark:aria-pressed:text-orange-300"
                   >
                     {g} ·{" "}
                     {sc.isLoading || sc.isError

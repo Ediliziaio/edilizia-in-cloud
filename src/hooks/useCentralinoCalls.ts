@@ -12,13 +12,18 @@ export type CentralinoCallFilters = {
   outcome?: string;
   today?:boolean;
   kind?: "ai" | "human";
+  /** Solo gli ultimi N giorni: si smette di leggere appena si arriva più indietro. */
+  days?: number;
 };
+
+/** «333 123 4567» deve trovare +393331234567: se è scritto solo un numero, spazi e trattini si tolgono. */
+const cercaNumero = (testo?: string) => testo && /^[\d\s+()./-]+$/.test(testo) ? testo.replace(/[^\d+]/g, "").replace(/^00/, "+") : testo;
 
 export function useCentralinoCalls(filters: CentralinoCallFilters = {}, limit = 100, interval=20_000) {
   const companyId = useEffectiveCompanyId();
-  const { contactId, customerId, phone, agentId, kind, search, outcome,today } = filters;
+  const { contactId, customerId, phone, agentId, kind, search, outcome,today,days } = filters;
   return useQuery({
-    queryKey: ["centralino-calls", companyId, contactId, customerId, phone, limit, agentId, kind, search, outcome,today],
+    queryKey: ["centralino-calls", companyId, contactId, customerId, phone, limit, agentId, kind, search, outcome,today,days],
     enabled: !!companyId,
     refetchInterval: interval,
     queryFn: async () => {
@@ -26,7 +31,7 @@ export function useCentralinoCalls(filters: CentralinoCallFilters = {}, limit = 
         const pages = [];
         for (let offset=0;offset<limit;offset+=100) {
           const {data,error}=await supabase.rpc("centralino_history" as never,{
-            p_company:companyId,p_kind:kind,p_agent:agentId,p_search:search,p_today:today,p_outcome:outcome,p_offset:offset,
+            p_company:companyId,p_kind:kind,p_agent:agentId,p_search:cercaNumero(search),p_today:today,p_outcome:outcome,p_offset:offset,
           } as never);
           if(error) throw new Error("Storico chiamate non disponibile. Riprova.");
           const page=(data || []) as unknown as {kind:string;name:string;row:Record<string,unknown>}[];
@@ -35,6 +40,7 @@ export function useCentralinoCalls(filters: CentralinoCallFilters = {}, limit = 
             return {...call,name:name || call.name};
           }));
           if(page.length<100) break;
+          if(days && Date.parse(pages[pages.length-1].date)<Date.now()-days*86_400_000) break;
         }
         return [...new Map(pages.map(c=>[c.kind+c.id,c])).values()];
       }

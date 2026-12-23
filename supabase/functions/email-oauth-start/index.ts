@@ -28,6 +28,8 @@ interface StartBody {
   provider: "gmail" | "outlook";
   redirect_uri: string;
   company_id?: string;
+  /** La casella da ricollegare: la pagina di accesso la propone. */
+  login_hint?: string;
 }
 
 const OUTLOOK_AUTH_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
@@ -211,6 +213,10 @@ Deno.serve(async (req) => {
       state,
     });
     authUrl = `${OUTLOOK_AUTH_URL}?${params.toString()}`;
+  }
+  const proposta = body.login_hint;
+  if (typeof proposta === "string" && proposta.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(proposta)) {
+    authUrl += `&login_hint=${encodeURIComponent(proposta)}`;
   }
 
   return new Response(JSON.stringify({ auth_url: authUrl, state }), {

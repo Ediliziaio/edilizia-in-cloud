@@ -535,7 +535,7 @@ export function QuoteHubTabs({
   // Pillole da 32px come le sezioni di Commesse (25/11/2026): prima linguette sottolineate
   // alte 65px. Il conteggio resta dentro la pillola.
   return (
-    <div className={cn("rounded-xl border border-slate-200 bg-white p-1 shadow-sm", className)}>
+    <div className={cn("rounded-xl border bg-card p-1", className)}>
       <nav
         className="flex min-h-0 flex-wrap items-center gap-1 px-0.5"
         role="tablist"
@@ -553,8 +553,8 @@ export function QuoteHubTabs({
               className={cn(
                 "tap-compact relative flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-all",
                 isActive
-                  ? "bg-orange-50 text-slate-950 font-semibold shadow-sm ring-1 ring-orange-100"
-                  : "text-slate-500 hover:bg-slate-50 hover:text-slate-900",
+                  ? "bg-orange-50 text-[color:var(--blu)] font-semibold ring-1 ring-orange-100 dark:bg-orange-500/15 dark:text-white dark:ring-orange-500/40"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               {t.icon && (

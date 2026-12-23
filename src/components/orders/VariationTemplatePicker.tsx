@@ -46,9 +46,9 @@ export function VariationTemplatePicker({ companyId, draft, context, onApply, di
         } catch (e) { setError(e instanceof Error ? e.message : t("Modello non applicabile.")); }
         })();
         };
-  return <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border bg-muted/20 px-3 py-2">
+  return <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-muted/40 px-3 py-2">
       <label className="text-sm font-medium" htmlFor="variation-template">{t("Parti da un modello")}</label>
-      <span className="text-xs text-muted-foreground">{t("facoltativo")}</span>
+      <span className="min-w-0 text-xs text-muted-foreground">{t("facoltativo: porta testi e condizioni già scritti")}</span>
       <OfficeSelect id="variation-template" label={t("Modello")} disabled={disabled} value={selected} className="h-8 w-full text-xs sm:ml-auto sm:w-64"
         // Scegliere non tocca la bozza: si applica col pulsante accanto. È una garanzia
         // del modulo (variationTemplatesPanel), non un dettaglio.
@@ -59,7 +59,6 @@ export function VariationTemplatePicker({ companyId, draft, context, onApply, di
           ...choices.filter(c => c.key.startsWith("example-")).map(c => ({ value: c.key, label: c.value.name, group: t("Esempi da adattare") })),
         ]} />
       {models.isError && <p className="text-xs text-muted-foreground">{t("Modelli aziendali non disponibili. Gli esempi restano utilizzabili.")} <button type="button" className="underline" onClick={() => void models.refetch()}>{t("Riprova")}</button></p>}
-      {!selected && <p className="basis-full text-xs text-muted-foreground">{t("Porta tipo, testi e condizioni già scritti. Lavori e importo restano da compilare.")}</p>}
       {isVariationUuid(selected) && files.isLoading && <p role="status" className="text-sm">{t("Caricamento allegati…")}</p>}
       {isVariationUuid(selected) && files.isError && <p role="alert" className="text-sm text-destructive">{t("Allegati del modello non disponibili.")} <button type="button" className="underline" onClick={() => void files.refetch()}>{t("Riprova")}</button></p>}
       {isVariationUuid(selected) && !!files.data?.length && <fieldset className="basis-full space-y-2 rounded border p-2" disabled={disabled}><legend className="px-1 text-sm">{t("Allegati da includere")}</legend>{files.data.map(file => <label key={file.id} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={!excluded.includes(file.id)} onChange={e => setExcluded(current => e.target.checked ? current.filter(id => id !== file.id) : [...current, file.id])} /><span className="break-words">{file.file_name}</span></label>)}</fieldset>}

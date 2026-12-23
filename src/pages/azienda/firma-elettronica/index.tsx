@@ -655,18 +655,18 @@ function ArchivioAzienda() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         {/* Mobile: archivio e moduli; i template si gestiscono al computer. */}
-        <TabsList className="h-auto gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:rounded-xl max-sm:p-1">
-          <TabsTrigger value="richieste" className="gap-1.5 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700">
+        <TabsList className="h-auto gap-1 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
+          <TabsTrigger value="richieste" className="gap-1.5">
             <Send className="h-3.5 w-3.5" /> {t("Archivio firme")}
             {kpi.totale > 0 && <Badge variant="secondary" className="ml-1 h-4 px-1.5 text-[10px]">{kpi.totale}</Badge>}
           </TabsTrigger>
-          <TabsTrigger value="documenti" className="gap-1.5 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700">
+          <TabsTrigger value="documenti" className="gap-1.5">
             <FileText className="h-3.5 w-3.5" /> {t("Moduli custom")}
           </TabsTrigger>
-          <TabsTrigger value="template" className="gap-1.5 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 max-sm:hidden">
+          <TabsTrigger value="template" className="gap-1.5 max-sm:hidden">
             <FileStack className="h-3.5 w-3.5" /> {t("Template moduli")}
           </TabsTrigger>
-          <TabsTrigger value="firmatari" className="gap-1.5 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700">
+          <TabsTrigger value="firmatari" className="gap-1.5">
             <IdCard className="h-3.5 w-3.5" /> {t("Firmatari")}
           </TabsTrigger>
         </TabsList>

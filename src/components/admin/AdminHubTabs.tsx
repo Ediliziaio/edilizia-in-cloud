@@ -63,7 +63,7 @@ export function AdminHubTabs<TId extends string>({
 }: AdminHubTabsProps<TId>) {
   const entryTab = tabs.find(tab => tab.id === activeTab && !tab.disabled)?.id ?? tabs.find(tab => !tab.disabled)?.id;
   return (
-    <div className={cn("rounded-xl border border-slate-200 bg-white p-1 shadow-sm", className)}>
+    <div className={cn("rounded-xl border border-slate-200 bg-white p-1 dark:border-white/15 dark:bg-card", className)}>
       <nav
         className="flex min-h-0 items-center gap-1 overflow-x-auto scroll-smooth px-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="tablist"
@@ -104,7 +104,7 @@ export function AdminHubTabs<TId extends string>({
                   ? "bg-orange-50 text-slate-950 font-semibold shadow-sm ring-1 ring-orange-100"
                   : tab.disabled
                     ? "text-slate-300 cursor-not-allowed"
-                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-900",
+                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white",
               )}
             >
               {Icon ? (

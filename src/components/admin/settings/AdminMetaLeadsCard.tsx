@@ -11,18 +11,24 @@
  * pipeline) lavora per il CRM della piattaforma: i lead diventano contatti e
  * opportunità in /admin/marketing, nella pipeline del brand scelta per ogni
  * modulo.
+ *
+ * Dal 22/12/2026 sta tutto qui: la voce di menu «Moduli lead Meta» (la pagina delle aziende rimontata nel superadmin)
+ * è stata tolta, e i contatti per modulo, l'importazione dei passati e la regola dei rientri sono qui. È il contenuto
+ * del popup «Facebook e Instagram» di Integrazioni; i due dialoghi (collegamento e «Risolvi problemi») li apre anche
+ * la pagina, dal menu della scheda e da «Da sistemare».
  */
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Loader2 } from "lucide-react";
-import { MetaAssetLogo } from "@/components/integrations/brand-logos";
+import { PallinoStato } from "@/components/integrations/StatoCollegamento";
 import { MetaIntegrationWizard } from "@/components/integrations/MetaIntegrationWizard";
 import { MetaTroubleshootDialog } from "@/components/integrations/MetaTroubleshootDialog";
 import { MetaCompanyProvider } from "@/components/integrations/metaCompanyContext";
+import { RientroLeadCard } from "@/components/integrations/RientroLeadCard";
+import { queryKeys } from "@/lib/queryKeys";
+import ModuliMetaPiattaforma from "./ModuliMetaPiattaforma";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import type { Integration, MetaWizardStep } from "@/types/integrations";
 
@@ -36,15 +42,10 @@ function statoCollegamento(i: Integration | null): { testo: string; tono: "ok" |
   return { testo: "Non collegato", tono: "spento" };
 }
 
-export default function AdminMetaLeadsCard() {
-  // null = wizard chiuso; altrimenti il passo da cui aprirlo.
-  const [passo, setPasso] = useState<MetaWizardStep | null>(null);
-  // «Risolvi problemi»: permessi, pagine mancanti e recupero dei lead degli
-  // ultimi giorni — quelli rimasti fermi mentre la pagina era altrove.
-  const [problemiAperto, setProblemiAperto] = useState(false);
-
-  const integrazioneQ = useQuery({
-    queryKey: ["integrations", PIATTAFORMA, "meta"],
+/** Il collegamento Meta della piattaforma: mai quello dell'azienda in cui si sta lavorando. */
+export function useIntegrazioneMetaPiattaforma() {
+  return useQuery({
+    queryKey: queryKeys.metaForms.integration(PIATTAFORMA),
     queryFn: async () => {
       const { data, error } = await supabase
         .from("integrations")
@@ -56,115 +57,108 @@ export default function AdminMetaLeadsCard() {
       return (data ?? null) as Integration | null;
     },
   });
+}
+
+/** Collegamento guidato e «Risolvi problemi», al lavoro per la piattaforma. */
+export function DialoghiMetaPiattaforma({
+  passo, setPasso, problemiAperto, setProblemiAperto, integrazione, disconnetti = false,
+}: {
+  /** null = collegamento guidato chiuso; altrimenti il passo da cui aprirlo. */
+  passo: MetaWizardStep | null;
+  setPasso: (passo: MetaWizardStep | null) => void;
+  problemiAperto: boolean;
+  setProblemiAperto: (aperto: boolean) => void;
+  integrazione: Integration | null;
+  /** Si apre già sulla conferma di disconnessione. */
+  disconnetti?: boolean;
+}) {
+  const queryClient = useQueryClient();
+  return (
+    <MetaCompanyProvider companyId={PIATTAFORMA}>
+      <MetaIntegrationWizard
+        open={passo !== null}
+        onOpenChange={(aperto) => { if (!aperto) setPasso(null); }}
+        integration={integrazione}
+        initialStep={passo ?? undefined}
+        openDisconnect={disconnetti}
+        onComplete={() => { void queryClient.invalidateQueries({ queryKey: queryKeys.metaForms.all }); }}
+      />
+      <MetaTroubleshootDialog
+        open={problemiAperto}
+        onOpenChange={setProblemiAperto}
+        integration={integrazione}
+        onReconnect={() => { setProblemiAperto(false); setPasso("oauth"); }}
+      />
+    </MetaCompanyProvider>
+  );
+}
+
+export default function AdminMetaLeadsCard() {
+  const [passo, setPasso] = useState<MetaWizardStep | null>(null);
+  // «Risolvi problemi»: permessi, pagine mancanti e recupero dei lead degli
+  // ultimi giorni — quelli rimasti fermi mentre la pagina era altrove.
+  const [problemiAperto, setProblemiAperto] = useState(false);
+  const integrazioneQ = useIntegrazioneMetaPiattaforma();
   const integrazione = integrazioneQ.data ?? null;
-
-  const collegamentoQ = useQuery({
-    queryKey: ["meta-piattaforma-pagine-moduli", integrazione?.id],
-    enabled: !!integrazione?.id,
-    queryFn: async () => {
-      const [pagine, moduli] = await Promise.all([
-        supabase.from("meta_assets").select("asset_name")
-          .eq("company_id", PIATTAFORMA).eq("asset_type", "page").eq("selected", true),
-        supabase.from("meta_lead_forms").select("form_name")
-          .eq("company_id", PIATTAFORMA).eq("status", "active"),
-      ]);
-      if (pagine.error) throw pagine.error;
-      if (moduli.error) throw moduli.error;
-      return {
-        pagine: (pagine.data ?? []).map((p) => p.asset_name as string | null).filter(Boolean) as string[],
-        moduliAttivi: (moduli.data ?? []).length,
-      };
-    },
-  });
-
   const stato = statoCollegamento(integrazione);
   const collegato = integrazione?.status === "connected";
-  const aggiorna = () => {
-    void integrazioneQ.refetch();
-    void collegamentoQ.refetch();
-  };
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-3">
-            <MetaAssetLogo className="h-9 w-9 shrink-0" />
-            <div>
-              <CardTitle className="text-base">Facebook e Instagram — lead dei tuoi brand</CardTitle>
-              <CardDescription>
-                I lead delle sponsorizzate delle tue pagine arrivano qui, nel CRM della piattaforma, non in un'azienda cliente.
-              </CardDescription>
-            </div>
-          </div>
-          <Badge
-            variant={stato.tono === "ok" ? "default" : stato.tono === "attenzione" ? "destructive" : "secondary"}
-            className="shrink-0"
-          >
-            {stato.testo}
-          </Badge>
+    <div className="space-y-3">
+      {integrazioneQ.isLoading ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Controllo il collegamento…
         </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {integrazioneQ.isLoading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Controllo il collegamento…
-          </div>
-        ) : integrazioneQ.isError ? (
-          <p className="text-sm text-destructive">
-            Non riesco a leggere il collegamento: {(integrazioneQ.error as Error)?.message}
-          </p>
-        ) : integrazione ? (
-          <dl className="grid gap-1 text-sm sm:grid-cols-[9rem_1fr]">
-            <dt className="text-muted-foreground">Pagine</dt>
-            <dd>
-              {collegamentoQ.data?.pagine.length
-                ? collegamentoQ.data.pagine.join(", ")
-                : "nessuna pagina scelta"}
-            </dd>
-            <dt className="text-muted-foreground">Moduli attivi</dt>
-            <dd>{collegamentoQ.data ? collegamentoQ.data.moduliAttivi : "—"}</dd>
-          </dl>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Accedi con Facebook, scegli le pagine dei tuoi brand e i moduli: per ogni modulo decidi in quale pipeline
-            entrano i lead (Marketing Edile, Edilizia.io, Florin Andriciuc…).
-          </p>
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          {!collegato ? (
-            <Button size="sm" onClick={() => setPasso("oauth")} disabled={integrazioneQ.isLoading}>
-              {integrazione ? "Ricollega Facebook" : "Collega con Facebook"}
-            </Button>
+      ) : integrazioneQ.isError ? (
+        <p className="text-sm text-destructive">
+          Non riesco a leggere il collegamento: {(integrazioneQ.error as Error)?.message}
+        </p>
+      ) : (
+        <>
+          <PallinoStato tono={stato.tono}>{stato.testo}</PallinoStato>
+          {integrazione ? (
+            <ModuliMetaPiattaforma integrationId={integrazione.id} collegato={collegato} />
           ) : (
-            <>
-              <Button size="sm" onClick={() => setPasso("pages")}>Pagine</Button>
-              <Button size="sm" variant="outline" onClick={() => setPasso("forms")}>Moduli e pipeline</Button>
-              <Button size="sm" variant="outline" onClick={() => setProblemiAperto(true)}>
-                Recupera lead e risolvi problemi
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setPasso("oauth")}>Ricollega</Button>
-            </>
+            <p className="text-sm text-muted-foreground">
+              Accedi con Facebook, scegli le pagine dei tuoi brand e i moduli: per ogni modulo decidi in quale pipeline
+              entrano i lead (Marketing Edile, Edilizia.io, Florin Andriciuc…).
+            </p>
           )}
-        </div>
-      </CardContent>
+        </>
+      )}
 
-      <MetaCompanyProvider companyId={PIATTAFORMA}>
-        <MetaIntegrationWizard
-          open={passo !== null}
-          onOpenChange={(aperto) => { if (!aperto) setPasso(null); }}
+      <div className="flex flex-wrap gap-2">
+        {!collegato ? (
+          <Button size="sm" onClick={() => setPasso("oauth")} disabled={integrazioneQ.isLoading}>
+            {integrazione ? "Ricollega Facebook" : "Collega con Facebook"}
+          </Button>
+        ) : (
+          <>
+            <Button size="sm" onClick={() => setPasso("pages")}>Pagine</Button>
+            <Button size="sm" variant="outline" onClick={() => setPasso("forms")}>Moduli e pipeline</Button>
+            <Button size="sm" variant="outline" onClick={() => setProblemiAperto(true)}>
+              Recupera lead e risolvi problemi
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setPasso("oauth")}>Ricollega</Button>
+          </>
+        )}
+      </div>
+
+      {integrazione && (
+        <RientroLeadCard
+          key={`${integrazione.rientro_lead_modo ?? "off"}:${integrazione.rientro_lead_giorni ?? 90}`}
           integration={integrazione}
-          initialStep={passo ?? undefined}
-          onComplete={aggiorna}
+          canManage
         />
-        <MetaTroubleshootDialog
-          open={problemiAperto}
-          onOpenChange={setProblemiAperto}
-          integration={integrazione}
-          onReconnect={() => { setProblemiAperto(false); setPasso("oauth"); }}
-        />
-      </MetaCompanyProvider>
-    </Card>
+      )}
+
+      <DialoghiMetaPiattaforma
+        passo={passo}
+        setPasso={setPasso}
+        problemiAperto={problemiAperto}
+        setProblemiAperto={setProblemiAperto}
+        integrazione={integrazione}
+      />
+    </div>
   );
 }

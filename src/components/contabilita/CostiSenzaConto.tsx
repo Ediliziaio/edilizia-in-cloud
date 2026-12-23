@@ -17,7 +17,7 @@ const PRIMI = 10;
  * I costi finiti su «Acquisto materiali» solo perché nessuno ha scelto il conto, per fornitore e dal più
  * pesante. Niente si sposta da solo: si sceglie il conto e la conferma è quella della fattura.
  */
-export function CostiSenzaConto({ companyId, anno, conti }: { companyId: string; anno: number; conti: ContoContabile[] }) {
+export function CostiSenzaConto({ companyId, anno, conti, puoScrivere = true }: { companyId: string; anno: number; conti: ContoContabile[]; puoScrivere?: boolean }) {
   const t = useT();
   const [tutti, setTutti] = useState(false);
   const [scelta, setScelta] = useState<{ fattura: string; conto: ContoContabile } | null>(null);
@@ -32,14 +32,15 @@ export function CostiSenzaConto({ companyId, anno, conti }: { companyId: string;
   if (lettura.isError) return <p role="alert" className="text-sm">{t("Costi senza conto non caricati.")} <Button variant="link" size="sm" onClick={() => void lettura.refetch()}>{t("Riprova")}</Button></p>;
   const dati = lettura.data;
   if (!dati || dati.fornitori.length === 0) return null;
-  const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR" }).format(n);
+  // «always»: in italiano 4000 resterebbe senza il punto delle migliaia.
+  const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
   const costi = conti.filter(c => c.natura === "costo" && c.movimentabile && c.attivo);
   const righe = tutti ? dati.fornitori : dati.fornitori.slice(0, PRIMI);
   return <details className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm dark:border-amber-500/30 dark:bg-amber-500/10">
     <summary className="cursor-pointer font-medium">
       {t("Conto da scegliere: {n} fatture, {importo} registrati come «Acquisto materiali»", { n: dati.fatture, importo: euro(dati.importo) })}
     </summary>
-    <p className="mt-2 text-xs text-muted-foreground">{t("Nessuno ha scelto il conto di queste fatture. Sceglilo per fornitore: prima di salvare vedi quali fatture cambiano.")}</p>
+    {puoScrivere && <p className="mt-2 text-xs text-muted-foreground">{t("Nessuno ha scelto il conto di queste fatture. Sceglilo per fornitore: prima di salvare vedi quali fatture cambiano.")}</p>}
     <ul className="mt-2 divide-y">
       {righe.map(f => <li key={f.fattura_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
         <span className="min-w-0">
@@ -48,7 +49,7 @@ export function CostiSenzaConto({ companyId, anno, conti }: { companyId: string;
             {t("{n} fatture", { n: f.fatture })} · {euro(f.importo)}{f.categorie.length > 0 ? ` · ${f.categorie.map(etichettaCategoria).join(", ")}` : ""}
           </span>
         </span>
-        <SelettoreContoPiano conti={costi} etichetta={t("Scegli il conto")} scegli={c => setScelta({ fattura: f.fattura_id, conto: costi.find(x => x.id === c.id)! })} />
+        {puoScrivere && <SelettoreContoPiano conti={costi} etichetta={t("Scegli il conto")} scegli={c => setScelta({ fattura: f.fattura_id, conto: costi.find(x => x.id === c.id)! })} />}
       </li>)}
     </ul>
     {dati.fornitori.length > PRIMI && <Button variant="link" size="sm" className="px-0" onClick={() => setTutti(v => !v)}>

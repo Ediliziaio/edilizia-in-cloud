@@ -382,7 +382,7 @@ export default function ImpostazioniFatturazione() {
       )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="flex flex-wrap h-auto gap-1 p-1 w-full justify-start bg-muted/50">
+        <TabsList className="flex flex-wrap h-auto w-full justify-start">
           <TabsTrigger value="azienda" className="gap-1.5 text-xs"><Building2 className="h-3.5 w-3.5" />{t("Azienda")}</TabsTrigger>
           <TabsTrigger value="fiscale" className="gap-1.5 text-xs"><Receipt className="h-3.5 w-3.5" />{t("Dati fiscali")}</TabsTrigger>
           <TabsTrigger value="elettronica" className="gap-1.5 text-xs"><Globe className="h-3.5 w-3.5" />{t("Fattura elettronica")}</TabsTrigger>

@@ -1,163 +1,49 @@
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { queryKeys } from "@/lib/queryKeys";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
-import { MyDayHeader } from "./MyDayHeader";
-import { MyDayTimeline } from "./MyDayTimeline";
-import { MyDayEmptyState } from "./MyDayEmptyState";
-import { TaskById } from "./TaskById";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Button } from "@/components/ui/button";
-import { startOfDay, endOfDay, addDays } from "date-fns";
-import { AlertCircle } from "lucide-react";
+import { useDashboardTasks } from "@/hooks/useDashboardTasks";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
-import { isTaskDoneStatus } from "@/lib/taskStatuses";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { filterDashboardTasks } from "@/lib/attivita/dashboardTasks";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
+import { isTaskBlockedStatus } from "@/lib/taskStatuses";
+import type { RigaLavoro } from "./RigaAttivita";
+import { ElencoInArrivo, ErroreElenco } from "./StatiElenco";
+import { TaskAgendaView } from "./TaskAgendaView";
+import { TaskById } from "./TaskById";
+import { useCambioRapido } from "./useCambioRapido";
 
-interface MyDayViewProps {
-  onNewTask: () => void;
-  /** Dentro «Attività» il saluto è già nella testata della pagina. */
-  senzaSaluto?: boolean;
-}
-
-export function MyDayView({ onNewTask, senzaSaluto = false }: MyDayViewProps) {
-  const tr = useT();
+/** Le mie attività da fare, giorno per giorno: lo stesso elenco delle altre viste, con le stesse modifiche dalla riga. */
+export function MyDayView({ aggiungi }: { aggiungi?: (giorno: string) => void }) {
+  const t = useT();
+  const client = useQueryClient();
   const { user, effectiveCompany } = useAuth();
+  const { isAdmin, solaLettura, isLoading: permessi } = usePermissions();
   const companyId = effectiveCompany?.id;
-  const userId = user?.id;
+  const { data = [], isPending, isError, refetch } = useDashboardTasks("personal");
+  const { statuses } = useTaskStatuses(companyId, [...new Set(data.map(row => row.status))]);
+  const [aperta, setAperta] = useState<{ id: string; messaggi?: boolean } | null>(null);
 
-  const isMobile = useIsMobile();
-
-  const [editingTask, setEditingTask] = useState<any>(null);
-
-
-  const { data: allTasks = [], isLoading, isError, error, refetch } = useQuery({
-    queryKey: [...queryKeys.tasks.all, "my-day", userId, companyId],
-    queryFn: async () => {
-      if (!companyId || !userId) return [];
-      const { data, error } = await supabase
-        .from("tasks_personali_e_aree" as "tasks")
-        .select(`
-          *,
-          assigned_profile:profiles!tasks_assigned_to_fkey(first_name, last_name),
-          order:orders!tasks_order_id_fkey(description, order_code),
-          stock_item:warehouse_stock!tasks_stock_item_id_fkey(name),
-          cost:company_costs!tasks_cost_id_fkey(name),
-          contact:marketing_contacts!tasks_contact_id_fkey(first_name, last_name),
-          opportunity:marketing_opportunities!tasks_opportunity_id_fkey(name)
-        `)
-        .eq("company_id", companyId)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!companyId && !!userId,
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: true,
+  const puo = (row: { status: string; assigned_to?: string | null }) => !!user?.id && !permessi && !solaLettura
+    && (isAdmin || row.assigned_to === user.id) && !isTaskBlockedStatus(row.status, statuses);
+  const { cambia } = useCambioRapido({
+    companyId, userId: user?.id, admin: isAdmin, statuses, puo, aggiorna: () => invalidateOfficeWorkspace(client),
   });
-  const observedStatuses = useMemo(() => Array.from(new Set(allTasks.map((task: any) => task.status).filter(Boolean))), [allTasks]);
-  const { statuses: statusOptions } = useTaskStatuses(companyId, observedStatuses);
-  const tasks = useMemo(
-    () => allTasks.filter((task: any) => !isTaskDoneStatus(task.status, statusOptions)),
-    [allTasks, statusOptions],
-  );
-
-  const { overdue, today, tomorrow, thisWeek, noDate, estimatedHoursToday } = useMemo(() => {
-    const now = new Date();
-    const todayStart = startOfDay(now);
-    const todayEnd = endOfDay(now);
-    const tomorrowEnd = endOfDay(addDays(now, 1));
-    const weekEnd = endOfDay(addDays(now, 7));
-
-    const overdue: any[] = [];
-    const today: any[] = [];
-    const tomorrow: any[] = [];
-    const thisWeek: any[] = [];
-    const noDate: any[] = [];
-
-    for (const t of tasks) {
-      if (!t.due_date) {
-        noDate.push(t);
-      } else {
-        const d = new Date(t.due_date);
-        if (d < todayStart) overdue.push(t);
-        else if (d <= todayEnd) today.push(t);
-        else if (d <= tomorrowEnd) tomorrow.push(t);
-        else if (d <= weekEnd) thisWeek.push(t);
-      }
-    }
-    const estimatedHoursToday = today.reduce((sum: number, t: any) => sum + (t.estimated_hours ?? 0), 0);
-    return { overdue, today, tomorrow, thisWeek, noDate, estimatedHoursToday };
-  }, [tasks]);
-
-  const handleTaskSelect = (task: any) => {
-    setEditingTask(task);
-
+  const riga: RigaLavoro = {
+    statuses, gestibile: puo,
+    persona: row => [row.assignee?.first_name, row.assignee?.last_name].filter(Boolean).join(" "),
+    dataModificabile: row => isAdmin || !row.ufficio_id || row.created_by === user?.id,
+    cambia: (row, field, value) => { void cambia(row, field, value); },
+    apri: (row, messaggi) => setAperta({ id: row.id, messaggi }),
   };
+  const righe = filterDashboardTasks(data, "tutte", new Date(), "", null, statuses);
 
-  if (isLoading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-full" />
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <div className="rounded-lg border border-red-200 bg-red-50/70 p-4 text-sm text-red-900">
-        <div className="flex items-start gap-3">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">{tr("Errore nel caricamento della giornata")}</p>
-            <p className="mt-1 text-xs text-red-800">
-              {error instanceof Error ? error.message : tr("Non riesco a leggere le attività in questo momento.")}
-            </p>
-          </div>
-          <Button variant="outline" size="sm" className="h-7 border-red-200 bg-white text-red-700 hover:bg-red-100" onClick={() => refetch()}>
-            {tr("Riprova")}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  const hasAnyTasks = overdue.length > 0 || today.length > 0 || tomorrow.length > 0 || thisWeek.length > 0 || noDate.length > 0;
-
-  return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Su telefono il saluto c'e' gia' in cima alla pagina e i tre contatori
-          ripetono i titoli delle sezioni qui sotto («Scadute 3», «Oggi 2»). */}
-      {!isMobile && <MyDayHeader estimatedHoursToday={estimatedHoursToday} senzaSaluto={senzaSaluto} />}
-
-      {!hasAnyTasks ? (
-        <MyDayEmptyState onNewTask={onNewTask} />
-      ) : (
-        <div className="space-y-4 sm:space-y-6">
-          {overdue.length > 0 && (
-            <MyDayTimeline title={tr("Scadute")} tasks={overdue} variant="overdue" onTaskSelect={handleTaskSelect} />
-          )}
-          {today.length > 0 && (
-            <MyDayTimeline title={tr("Oggi")} tasks={today} variant="today" onTaskSelect={handleTaskSelect} />
-          )}
-          {tomorrow.length > 0 && (
-            <MyDayTimeline title={tr("Domani")} tasks={tomorrow} variant="nodate" onTaskSelect={handleTaskSelect} collapsible />
-          )}
-          {thisWeek.length > 0 && (
-            <MyDayTimeline title={tr("Questa settimana")} tasks={thisWeek} variant="nodate" onTaskSelect={handleTaskSelect} collapsible />
-          )}
-          {noDate.length > 0 && (
-            <MyDayTimeline title={tr("Senza scadenza")} tasks={noDate} variant="nodate" onTaskSelect={handleTaskSelect} collapsible />
-          )}
-        </div>
-      )}
-
-      {editingTask && companyId && <TaskById key={editingTask.id} company={companyId} id={editingTask.id} close={()=>setEditingTask(null)}/>}
-    </div>
-  );
+  return <>
+    {isPending ? <ElencoInArrivo />
+      : isError && !data.length ? <ErroreElenco riprova={() => { void refetch(); }} />
+        : righe.length ? <TaskAgendaView righe={righe} riga={riga} commessa={row => row.order?.order_code ?? ""} aggiungi={aggiungi} />
+          : <p className="rounded-xl border bg-card px-4 py-8 text-center text-sm text-muted-foreground">{t("Non hai attività da fare.")}</p>}
+    {aperta && companyId && <TaskById key={aperta.id} company={companyId} id={aperta.id} messaggi={aperta.messaggi} close={() => setAperta(null)} />}
+  </>;
 }

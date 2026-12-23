@@ -133,14 +133,14 @@ export function FlowBuilderHeader({
               onClick={() => onTabChange(t.key)}
               className={`relative px-3 py-1 text-xs font-medium rounded-md transition-colors ${
                 activeTab === t.key
-                  ? "bg-primary text-primary-foreground shadow-sm"
+                  ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {tr(t.label)}
               {badge != null && badge > 0 && (
                 <span className={`absolute -top-1 -right-1 min-w-[16px] h-4 px-0.5 rounded-full text-[9px] font-bold flex items-center justify-center ${
-                  activeTab === t.key ? "bg-white text-primary" : "bg-primary text-primary-foreground"
+                  activeTab === t.key ? "bg-orange-600 text-white" : "bg-primary text-primary-foreground"
                 }`}>
                   {badge > 99 ? "99+" : badge}
                 </span>

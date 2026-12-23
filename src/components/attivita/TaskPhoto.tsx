@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 type Point = { x: number; y: number };
 export function TaskPhoto({
   path,
@@ -19,6 +20,7 @@ export function TaskPhoto({
 }) {
   const tr = useTaskLanguage();
   const [open, setOpen] = useState(false);
+  const ritorno = useDialogFocusReturn();
   const [busy, setBusy] = useState(false);
   const [image, setImage] = useState<ImageBitmap>();
   const [points, setPoints] = useState<Point[]>([]);
@@ -127,7 +129,7 @@ export function TaskPhoto({
       >
         {tr("Annota")}
       </button>
-      <DialogContent ampiezza="modulo">
+      <DialogContent {...ritorno} ampiezza="modulo">
         <DialogHeader>
           <DialogTitle>{tr("Annota una copia")}</DialogTitle>
         </DialogHeader>

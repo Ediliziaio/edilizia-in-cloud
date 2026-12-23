@@ -183,7 +183,7 @@ export const APPOINTMENT_COLORS: Record<string, string> = {
   sopralluogo_preventivo: "bg-blue-100 text-blue-800 border-blue-200",
   rilievo_tecnico:        "bg-blue-100 text-blue-800 border-blue-200",
   misurazione:            "bg-blue-100 text-blue-800 border-blue-200",
-  conferma_ordine:        "bg-indigo-100 text-indigo-800 border-indigo-200",
+  conferma_ordine:        "bg-tinta-indigo-100 text-tinta-indigo-800 border-tinta-indigo-200",
   // Esecuzione — arancione
   verifica_cantiere:      "bg-orange-100 text-orange-800 border-orange-200",
   inizio_lavori:          "bg-orange-100 text-orange-800 border-orange-200",
@@ -192,7 +192,7 @@ export const APPOINTMENT_COLORS: Record<string, string> = {
   consegna:               "bg-amber-100 text-amber-800 border-amber-200",
   collaudo:               "bg-green-100 text-green-800 border-green-200",
   // Post-vendita — viola/grigio
-  assistenza:             "bg-purple-100 text-purple-800 border-purple-200",
+  assistenza:             "bg-tinta-purple-100 text-tinta-purple-800 border-tinta-purple-200",
   manutenzione:           "bg-orange-100 text-orange-800 border-orange-200",
   ispezione:              "bg-slate-100 text-slate-800 border-slate-200",
   // Generici
@@ -200,7 +200,7 @@ export const APPOINTMENT_COLORS: Record<string, string> = {
   riunione:               "bg-gray-100 text-gray-800 border-gray-200",
   cliente:                "bg-pink-100 text-pink-800 border-pink-200",
   generico:               "bg-gray-100 text-gray-700 border-gray-200",
-  videocall:              "bg-sky-100 text-sky-800 border-sky-200",
+  videocall:              "bg-tinta-sky-100 text-tinta-sky-800 border-tinta-sky-200",
 };
 
 export function mapAppointmentToEditData(apt: CalendarAppointment): AppointmentData {

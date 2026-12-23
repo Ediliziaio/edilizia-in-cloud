@@ -8,6 +8,8 @@
  */
 import { htmlDocumentoContabile, type AziendaIntestazione } from "./documentoContabile";
 import { periodoInLettere } from "./registroPrimaNota";
+import { neutralizeCsvFormula } from "@/lib/csvExport";
+import { italiano, type Traduttore } from "@/lib/campo/lingua/traduttore";
 
 export interface ContoContabile {
   id: string;
@@ -31,6 +33,9 @@ export interface RigaScrittura {
   dare: number;
   avere: number;
   descrizione: string | null;
+  /** Il soggetto della riga e il suo nome in anagrafica: li aggiungono i partitari (`conSoggetti`). */
+  partita?: string | null;
+  partita_nome?: string | null;
 }
 
 export interface Scrittura {
@@ -83,8 +88,8 @@ export interface EsitoBozza {
   problemi: string[];
 }
 
-/** Quadra? Lo stesso controllo del database, detto prima di provarci. */
-export function controllaBozza(righe: readonly RigaBozza[], conti: readonly ContoContabile[]): EsitoBozza {
+/** Quadra? Lo stesso controllo del database, detto prima di provarci (nella lingua di chi scrive, se gliela si passa). */
+export function controllaBozza(righe: readonly RigaBozza[], conti: readonly ContoContabile[], t: Traduttore = italiano): EsitoBozza {
   const problemi: string[] = [];
   let dare = 0;
   let avere = 0;
@@ -93,21 +98,21 @@ export function controllaBozza(righe: readonly RigaBozza[], conti: readonly Cont
     const d = importo(r.dare);
     const a = importo(r.avere);
     const n = i + 1;
-    if (!r.conto_id) problemi.push(`Riga ${n}: manca il conto`);
+    if (!r.conto_id) problemi.push(t("Riga {n}: manca il conto", { n }));
     else {
       const c = conti.find((x) => x.id === r.conto_id);
-      if (!c || !c.movimentabile) problemi.push(`Riga ${n}: scegli un conto, non un mastro`);
+      if (!c || !c.movimentabile) problemi.push(t("Riga {n}: scegli un conto, non un mastro", { n }));
     }
-    if (Number.isNaN(d) || Number.isNaN(a) || d < 0 || a < 0) problemi.push(`Riga ${n}: importo non valido`);
-    else if ((d > 0) === (a > 0)) problemi.push(`Riga ${n}: un importo in dare oppure in avere`);
+    if (Number.isNaN(d) || Number.isNaN(a) || d < 0 || a < 0) problemi.push(t("Riga {n}: importo non valido", { n }));
+    else if ((d > 0) === (a > 0)) problemi.push(t("Riga {n}: un importo in dare oppure in avere", { n }));
     else {
       dare += d;
       avere += a;
     }
   });
-  if (usate.length < 2) problemi.push("Servono almeno due righe");
+  if (usate.length < 2) problemi.push(t("Servono almeno due righe"));
   const differenza = (cent(dare) - cent(avere)) / 100;
-  if (differenza !== 0) problemi.push(`Non quadra: differenza di ${euro(Math.abs(differenza))}`);
+  if (differenza !== 0) problemi.push(t("Non quadra: differenza di {importo}", { importo: euro(Math.abs(differenza)) }));
   return { dare: cent(dare) / 100, avere: cent(avere) / 100, differenza, problemi };
 }
 
@@ -272,10 +277,13 @@ export function htmlLibroGiornale(d: {
   });
 }
 
-/** Una cella CSV: separatore «;», decimali con la virgola, testo fra virgolette se serve. */
+/**
+ * Una cella CSV: separatore «;», decimali con la virgola, testo fra virgolette se serve. Un testo che
+ * comincia con = + - @ (la descrizione arriva dalla fattura di un altro) Excel lo eseguirebbe come formula.
+ */
 const cella = (v: string | number | null | undefined): string => {
   if (v === null || v === undefined) return "";
-  const t = typeof v === "number" ? v.toFixed(2).replace(".", ",") : String(v);
+  const t = typeof v === "number" ? v.toFixed(2).replace(".", ",") : neutralizeCsvFormula(String(v));
   return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 };
 

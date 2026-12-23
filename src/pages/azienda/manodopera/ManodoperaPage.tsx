@@ -75,7 +75,7 @@ export default function ManodoperaPage() {
   return (
     <div className="space-y-3">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-950 max-sm:text-lg max-sm:leading-6">{t("Manodopera e Mezzi")}</h1>
+        <h1 className="text-xl font-bold tracking-tight text-foreground max-sm:text-lg max-sm:leading-6">{t("Manodopera e Mezzi")}</h1>
 
       </div>
 
@@ -83,7 +83,7 @@ export default function ManodoperaPage() {
         {schede.length > 1 && (
           <TabsList
             className={cn(
-              "flex h-auto w-full sm:w-fit justify-start gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 scrollbar-none",
+              "flex h-auto w-full sm:w-fit justify-start gap-1 overflow-x-auto scrollbar-none",
               // Telefono: pillole tonde come nelle altre pagine, non un riquadro con tre caselle.
               "max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none",
             )}
@@ -94,7 +94,7 @@ export default function ManodoperaPage() {
                 <TabsTrigger
                   key={s.chiave}
                   value={s.chiave}
-                  className={cn("tap-compact shrink-0 gap-1.5 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700", telefono && PILLOLA_TAB)}
+                  className={cn("tap-compact shrink-0 gap-1.5", telefono && PILLOLA_TAB)}
                 >
                   <Icona className="h-4 w-4 max-sm:hidden" aria-hidden="true" />
                   {s.chiave === "mezzi"

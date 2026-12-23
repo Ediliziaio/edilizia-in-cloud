@@ -3,7 +3,7 @@
  * selezionato. Le misure si scrivono qui come sulla pianta.
  */
 import { useState } from "react";
-import { ZoomIn, AlertTriangle, Armchair, Check, Copy, Layers, RotateCcw, RotateCw, Trash2, Undo2 } from "lucide-react";
+import { ZoomIn, AlertTriangle, Armchair, Check, ChevronDown, Copy, Layers, Paintbrush, RotateCcw, RotateCw, Trash2, Undo2 } from "lucide-react";
 import { FinitureStanza } from "./FinitureStanza";
 import type { ConfigPavimentoStanza } from "../../../../shared/render-room/floorSelection.ts";
 import type { Finiture } from "../../../../shared/planimetrie/modello.ts";
@@ -20,7 +20,7 @@ import { btuConsigliati, DESTINAZIONI_CLIMA } from "../../../../shared/planimetr
 import { dist } from "./geometria";
 import { altezzaCassonettoConsigliata, anteDi, cassonettoDi, eAvvolgibile, manovraDi, misureOscurante, misureSerramento, misureZanzariera, NOMI_CASSONETTO, NOMI_OSCURANTE, NOMI_SISTEMA, NOMI_ZANZARIERA, oscuranteAmmessi, oscuranteDi, sistemaDi, sistemiAmmessi, zanzarieraDi } from "../../../../shared/planimetrie/serramenti.ts";
 import { TIPI_SU_TUTTI_I_PIANI } from "@/lib/planimetrie/copiaSuiPiani";
-import { contaStimate, modificabile, prossimaStimata, bersaglioArredo, orientamentoParete, puntiSagomaParete, type FormaParete, type Vista } from "./comandi";
+import { contaStimate, modificabile, prossimaStimata, bersaglioArredo, orientamentoParete, puntiSagomaParete, type FormaParete, type LatiModificabili, type Vista } from "./comandi";
 import { lunghezzaMuro } from "./geometria";
 import { correzioniDallaTavola, leggiMisura, scriviCentimetri, scriviMetri, scriviMq, tornaConLaTavola } from "./misure";
 import type { Selezione } from "./TelaPlanimetria";
@@ -81,19 +81,28 @@ interface Props {
   pianta: Pianta;
   /** Stanze, mq e problemi della vista, letti dal documento. */
   dati: DatiVista;
-  latiModificabili: ReadonlySet<string>;
+  latiModificabili: LatiModificabili;
   vista: Vista;
   selezione: Selezione | null;
   azioni: AzioniPannello;
   /** Sul telefono: niente elenco e niente spessori, solo nome e misure. */
   essenziale?: boolean;
+  /** Si può togliere ciò che è scelto: sul telefono con «Modifica», dove il tasto Canc non c'è. */
+  puoEliminare?: boolean;
+  /** Chi non può modificare vede i dettagli, senza poterli cambiare. */
+  solaLettura?: boolean;
   /** Mette il cursore nel nome appena nasce una stanza. */
   focusNome?: boolean;
   /** Mansarda: altezze sotto le falde, per stanza. */
   sottotetto?: ReadonlyMap<string, AltezzeSottotetto>;
 }
 
-export function PannelloDettagli({ pianta, dati, sottotetto, latiModificabili, vista, selezione, azioni, essenziale, focusNome, pavimentoComune }: Props) {
+export function PannelloDettagli({ solaLettura, ...props }: Props) {
+  const dettagli = <Dettagli {...props} solaLettura={solaLettura} />;
+  return solaLettura ? <fieldset disabled className="m-0 min-w-0 border-0 p-0">{dettagli}</fieldset> : dettagli;
+}
+
+function Dettagli({ pianta, dati, sottotetto, latiModificabili, vista, selezione, azioni, essenziale, puoEliminare = !essenziale, solaLettura, focusNome, pavimentoComune }: Props) {
   if (selezione?.tipo === "locale") {
     const l = dati.locali.find((x) => x.id === selezione.id);
     if (l) {
@@ -104,9 +113,10 @@ export function PannelloDettagli({ pianta, dati, sottotetto, latiModificabili, v
           vista={vista}
           locale={l}
           propostaAttiva={dati.ambito.startsWith("progetto:")}
-          misurabile={latiModificabili.has(l.id)}
+          latiScrivibili={latiModificabili.get(l.id)}
           azioni={azioni}
           essenziale={essenziale}
+          puoEliminare={puoEliminare}
           focusNome={focusNome}
           pavimentoComune={pavimentoComune}
           sottotetto={sottotetto?.get(l.id)}
@@ -116,15 +126,15 @@ export function PannelloDettagli({ pianta, dati, sottotetto, latiModificabili, v
   }
   if (selezione?.tipo === "muro") {
     const m = pianta.muri.find((x) => x.id === selezione.id);
-    if (m) return <DettaglioParete vista={vista} muro={m} azioni={azioni} essenziale={essenziale} />;
+    if (m) return <DettaglioParete vista={vista} muro={m} azioni={azioni} essenziale={essenziale} puoEliminare={puoEliminare} solaLettura={solaLettura} />;
   }
   if (selezione?.tipo === "apertura") {
     const a = pianta.aperture.find((x) => x.id === selezione.id);
-    if (a) return <DettaglioApertura vista={vista} apertura={aperturaNellaVista(pianta, a, vista)} azioni={azioni} essenziale={essenziale} />;
+    if (a) return <DettaglioApertura vista={vista} apertura={aperturaNellaVista(pianta, a, vista)} azioni={azioni} essenziale={essenziale} puoEliminare={puoEliminare} />;
   }
   if (selezione?.tipo === "elemento") {
     const e = (pianta.elementi ?? []).find((x) => x.id === selezione.id);
-    if (e) return <DettaglioElemento key={e.id} vista={vista} elemento={e} bersaglio={bersaglioArredo(pianta, e, vista)} parallelo={orientamentoParete(pianta, e, vista)} azioni={azioni} essenziale={essenziale} />;
+    if (e) return <DettaglioElemento key={e.id} vista={vista} elemento={e} bersaglio={bersaglioArredo(pianta, e, vista)} parallelo={orientamentoParete(pianta, e, vista)} azioni={azioni} essenziale={essenziale} puoEliminare={puoEliminare} />;
   }
   if (selezione?.tipo === "quota") {
     const q = quoteNellaVista(pianta, vista).find(({ quota }) => quota.id === selezione.id);
@@ -138,7 +148,7 @@ export function PannelloDettagli({ pianta, dati, sottotetto, latiModificabili, v
     const a = (pianta.aree ?? []).find((x) => x.id === selezione.id);
     if (a) return <DettaglioArea key={a.id} vista={vista} area={a} azioni={azioni} />;
   }
-  return <ElencoStanze pianta={pianta} dati={dati} azioni={azioni} />;
+  return <ElencoStanze pianta={pianta} dati={dati} vista={vista} azioni={azioni} />;
 }
 
 function DettaglioArea({ vista, area: a, azioni }: { vista: Vista; area: AreaLavoro; azioni: AzioniPannello }) {
@@ -183,7 +193,7 @@ function DettaglioArea({ vista, area: a, azioni }: { vista: Vista; area: AreaLav
   );
 }
 
-function DettaglioElemento({ vista, elemento: e, azioni, essenziale, parallelo, bersaglio }: { vista: Vista; elemento: ElementoLavoro; bersaglio?: ReturnType<typeof bersaglioArredo>; parallelo?: number; azioni: AzioniPannello; essenziale?: boolean }) {
+function DettaglioElemento({ vista, elemento: e, azioni, essenziale, puoEliminare, parallelo, bersaglio }: { vista: Vista; elemento: ElementoLavoro; bersaglio?: ReturnType<typeof bersaglioArredo>; parallelo?: number; azioni: AzioniPannello; essenziale?: boolean; puoEliminare?: boolean }) {
   const tr = useT();
   const ok = modificabile(e.stato, vista);
   const larghezzaStimata = origineMisura(e, "larghezza") === "stimata";
@@ -292,7 +302,7 @@ function DettaglioElemento({ vista, elemento: e, azioni, essenziale, parallelo, 
         {TIPI_SU_TUTTI_I_PIANI.includes(e.tipo) && ok && (
           <Button size="sm" variant="outline" onClick={() => azioni.copiaSuiPiani(e.id)}><Layers /> {tr("Su tutti i piani")}</Button>
         )}
-        {!essenziale && (
+        {puoEliminare && (
           vista === "progetto" && e.stato === "da_demolire"
             ? <Button size="sm" variant="outline" onClick={() => azioni.elimina({ tipo: "elemento", id: e.id })}><Undo2 /> {tr("Rimetti")}</Button>
             : <Button size="sm" variant="ghost" className="text-destructive" onClick={() => azioni.elimina({ tipo: "elemento", id: e.id })}>
@@ -300,7 +310,7 @@ function DettaglioElemento({ vista, elemento: e, azioni, essenziale, parallelo, 
               </Button>
         )}
       </div>
-      <p className="text-[11px] text-muted-foreground">{tr("Trascinalo per spostarlo · R ruota di 90° · Ctrl+D duplica · Canc elimina")}</p>
+      {!essenziale && <p className="text-[11px] text-muted-foreground">{tr("Trascinalo per spostarlo · R ruota di 90° · Ctrl+D duplica · Canc elimina")}</p>}
     </div>
   );
 }
@@ -312,8 +322,8 @@ function DettaglioQuota({ quota: q, daRivedere, azioni }: { quota: QuotaLavoro; 
       <div>
         <p className="text-xs text-muted-foreground">{t("Quota")}</p>
         <p className="text-lg font-semibold tabular-nums">{scriviMetri(dist(q.p1, q.p2))} m</p>
-        <p className="text-xs text-muted-foreground">{q.testoOriginale ? t("Tavola originale · {testoOriginale}", { testoOriginale: String(q.testoOriginale ?? "") }) : q.riferimenti ? t("Quota associativa") : t("Distanza fra i due punti")}</p>
-        {daRivedere && <p className="text-xs text-amber-800">{t("Aggancio da rivedere. Una delle posizioni misurate è cambiata o è stata rimossa.")}</p>}
+        <p className="text-xs text-muted-foreground">{q.testoOriginale ? t("Tavola originale · {testoOriginale}", { testoOriginale: String(q.testoOriginale ?? "") }) : q.riferimenti ? t("Misura collegata al disegno") : t("Distanza fra i due punti")}</p>
+        {daRivedere && <p className="text-xs text-amber-800">{t("Misura da ricontrollare. Una delle posizioni misurate è cambiata o è stata rimossa.")}</p>}
       </div>
       <CampoMisura etichetta={t("Distanza dalla linea (cm)")} valore={Math.abs(q.scostamento)} centimetri
         onConferma={(cm) => azioni.modificaQuota(q.id, { scostamento: q.scostamento < 0 ? -cm : cm })} />
@@ -347,7 +357,7 @@ function DettaglioTesto({ testo: t, azioni }: { testo: TestoLavoro; azioni: Azio
   );
 }
 
-function ElencoStanze({ pianta, dati, azioni }: { pianta: Pianta; dati: DatiVista; azioni: AzioniPannello }) {
+function ElencoStanze({ pianta, dati, vista, azioni }: { pianta: Pianta; dati: DatiVista; vista: Vista; azioni: AzioniPannello }) {
   const t = useT();
   const locali = dati.locali;
   const [ricerca,cerca]=useState("");
@@ -357,7 +367,7 @@ function ElencoStanze({ pianta, dati, azioni }: { pianta: Pianta; dati: DatiVist
     somma[eAmbienteInterno(locale) ? "interni" : "esterni"] += locale.mq;
     return somma;
   }, { interni: 0, esterni: 0 });
-  const stimate = contaStimate(pianta);
+  const stimate = contaStimate(pianta, vista);
   const { porta: porte, finestra: finestre, portafinestra: portefinestre, varco: passaggi } = dati.aperturePerTipo;
   return (
     <div className="space-y-4">
@@ -410,7 +420,7 @@ function ElencoStanze({ pianta, dati, azioni }: { pianta: Pianta; dati: DatiVist
             <strong>{stimate}</strong> {stimate === 1 ? t("misura è stimata: si vedono a righe viola e con «≈». Controllale sul posto, poi confermale.") : t("misure sono stimate: si vedono a righe viola e con «≈». Controllale sul posto, poi confermale.")}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => azioni.seleziona(prossimaStimata(pianta))}>
+            <Button size="sm" onClick={() => azioni.seleziona(prossimaStimata(pianta, vista))}>
               {t("Controllale una alla volta")}
             </Button>
             {!pianta.letturaDocumento && <Button size="sm" variant="outline" onClick={azioni.confermaTutte}>
@@ -471,13 +481,17 @@ function DaSistemare({ pianta, dati, azioni }: { pianta: Pianta; dati: DatiVista
   );
 }
 
+/** Un bottone largo quanto il pannello: il nome lungo va a capo, non esce dal bordo. */
+const BOTTONE_LUNGO = "h-auto min-h-9 w-full justify-start whitespace-normal py-1.5 text-left";
+
 function DettaglioStanza({
   pianta,
   vista,
   locale,
-  misurabile,
+  latiScrivibili,
   azioni,
   essenziale,
+  puoEliminare,
   focusNome,
   sottotetto,
   pavimentoComune,
@@ -489,16 +503,21 @@ function DettaglioStanza({
   vista: Vista;
   locale: LocaleVista;
   propostaAttiva?: boolean;
-  misurabile: boolean;
+  latiScrivibili?: "tutti" | ReadonlySet<number>;
   azioni: AzioniPannello;
   essenziale?: boolean;
+  puoEliminare?: boolean;
   focusNome?: boolean;
 }) {
   const t = useT();
   const q = locale;
   const [stile, setStile] = useState<StileArredo>("contemporaneo");
+  const misurabile = latiScrivibili === "tutti";
   // la stanza disegnata nell'editor, se c'è (nel progetto una stanza può nascere dalle pareti)
   const diLavoro = pianta.locali.find((l) => l.id === locale.id);
+  // Arredi e impianti si mettono nella stanza che si vede, anche se nasce da un tramezzo nuovo.
+  const attrezzabile = !!diLavoro || vista === "progetto";
+  const altezza = locale.altezza ?? diLavoro?.altezza ?? 270;
   const [modificaNome, setModificaNome] = useState<{ id: string; originale: string; testo: string } | null>(null);
   const nome = modificaNome?.id === locale.id && modificaNome.originale === locale.nome ? modificaNome.testo : locale.nome;
   return (
@@ -533,20 +552,6 @@ function DettaglioStanza({
           </SelectContent>
         </Select>
       </div>
-      <FinitureStanza locale={locale} value={locale.finiture ?? {}} onChange={(f) => azioni.finitureStanza(locale.id, f)} pavimentoComune={pavimentoComune} />
-      {vista === "progetto" && propostaAttiva && azioni.correggiContornoPavimento && (
-        <CorreggiContornoPavimento key={locale.id + JSON.stringify(locale.contornoPavimento ?? locale.contorno)}
-          contorno={locale.contornoPavimento ?? locale.contorno} onApplica={contorno => azioni.correggiContornoPavimento?.(locale.id, contorno)} />
-      )}
-      {!essenziale && (diLavoro || vista === "progetto") && (
-        <div className="space-y-1">
-          <Label htmlFor="pl-unita">{t("Appartamento (condominio, bifamiliare)")}</Label>
-          <Input id="pl-unita" key={`${locale.id}-unita-${locale.unita ?? ""}`} defaultValue={locale.unita ?? ""} placeholder={t("Es. A, Int. 3, Parti comuni")} maxLength={40}
-            onBlur={(e) => e.target.value.trim() !== (locale.unita ?? "") && azioni.unitaStanza(locale.id, e.target.value.trim())}
-            onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-          <p className="text-[11px] text-muted-foreground">{t("Le stanze con la stessa sigla fanno un appartamento: nel computo trovi superfici e pareti per appartamento.")}</p>
-        </div>
-      )}
       {sottotetto && (
         <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
           <p className="font-medium">{t("Sotto le falde")}</p>
@@ -610,14 +615,41 @@ function DettaglioStanza({
               key={`${locale.id}-${i}`}
               etichetta={t("Lato {i}", { i: i + 1 })}
               valore={l}
-              disabled={!misurabile}
+              disabled={!misurabile && !(latiScrivibili instanceof Set && latiScrivibili.has(i))}
               stimata={q.stimata}
               onConferma={(cm) => azioni.latoStanza(locale.id, i, cm)}
             />
           ))}
         </div>
+        {q.stimata && <Button size="sm" variant="outline" className="!mt-2 w-full" onClick={() => azioni.conferma({ tipo: "locale", id: locale.id })}>
+          <Check /> {t("Misure controllate")}
+        </Button>}
+        {vista === "progetto" && !misurabile && !q.aperto && <p className="text-[11px] text-muted-foreground">
+          {latiScrivibili ? t("Si cambiano i lati che finiscono contro una parete nuova: si sposta la parete.")
+            : t("Nel progetto le stanze di oggi non si allargano: demolisci la parete e disegnane una nuova.")}
+        </p>}
       </div>
-      {!essenziale && diLavoro && destinazioneArredabile(locale.destinazione) && (
+      <details className="group rounded-lg border">
+        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          <Paintbrush className="size-4" aria-hidden="true" /> {t("Finiture della stanza")}
+          <ChevronDown className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <FinitureStanza senzaTitolo locale={locale} value={locale.finiture ?? {}} onChange={(f) => azioni.finitureStanza(locale.id, f)} pavimentoComune={pavimentoComune} />
+      </details>
+      {vista === "progetto" && propostaAttiva && azioni.correggiContornoPavimento && (
+        <CorreggiContornoPavimento key={locale.id + JSON.stringify(locale.contornoPavimento ?? locale.contorno)}
+          contorno={locale.contornoPavimento ?? locale.contorno} onApplica={contorno => azioni.correggiContornoPavimento?.(locale.id, contorno)} />
+      )}
+      {!essenziale && (diLavoro || vista === "progetto") && (
+        <div className="space-y-1">
+          <Label htmlFor="pl-unita">{t("Appartamento (condominio, bifamiliare)")}</Label>
+          <Input id="pl-unita" key={`${locale.id}-unita-${locale.unita ?? ""}`} defaultValue={locale.unita ?? ""} placeholder={t("Es. A, Int. 3, Parti comuni")} maxLength={40}
+            onBlur={(e) => e.target.value.trim() !== (locale.unita ?? "") && azioni.unitaStanza(locale.id, e.target.value.trim())}
+            onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+          <p className="text-[11px] text-muted-foreground">{t("Le stanze con la stessa sigla fanno un appartamento: nel computo trovi superfici e pareti per appartamento.")}</p>
+        </div>
+      )}
+      {!essenziale && attrezzabile && destinazioneArredabile(locale.destinazione) && (
         <div className="space-y-1 rounded-md border border-dashed p-2">
           <div>
             <Label htmlFor="pl-stile">{t("Arredi da proporre")}</Label>
@@ -634,30 +666,30 @@ function DettaglioStanza({
           <p className="text-[11px] text-muted-foreground">{t("Mette gli arredi tipici di {stanza} lungo le pareti, lontano da porte e finestre. Poi li sposti come vuoi; il 3D e il render AI li usano dove stanno.", { stanza: DESTINAZIONI.find((d) => d.valore === locale.destinazione)?.etichetta.toLowerCase() ?? t("questa stanza") })}</p>
         </div>
       )}
-      {!essenziale && diLavoro && (() => {
+      {!essenziale && attrezzabile && (() => {
         const cei = dotazioneCei(locale.destinazione, q.mq);
-        const clima = btuConsigliati(diLavoro);
+        const clima = btuConsigliati({ contorno: locale.contorno, altezza });
         return (
           <div className="space-y-2 rounded-md border border-dashed p-2">
             <p className="text-xs font-medium">{t("Impianti")}</p>
-            <Button size="sm" variant="outline" className="w-full justify-start" onClick={() => azioni.impiantoElettrico(locale.id, locale.destinazione)}>
+            <Button size="sm" variant="outline" className={BOTTONE_LUNGO} onClick={() => azioni.impiantoElettrico(locale.id, locale.destinazione)}>
               {t("Impianto elettrico minimo")}
             </Button>
             <p className="text-[11px] text-muted-foreground">{t("Dotazione indicativa: {prese}, {luci} con interruttore accanto alla porta. Mette solo quello che manca.", { prese: t(cei.prese === 1 ? "{n} presa" : "{n} prese", { n: cei.prese }), luci: t(cei.luci === 1 ? "{n} punto luce" : "{n} punti luce", { n: cei.luci }) })}</p>
-            {consentiImpiantoIdrico(locale) && <Button size="sm" variant="outline" className="w-full justify-start" onClick={() => azioni.impiantoIdrico(locale.id)}>
-              Impianto idrico minimo
+            {consentiImpiantoIdrico(locale) && <Button size="sm" variant="outline" className={BOTTONE_LUNGO} onClick={() => azioni.impiantoIdrico(locale.id)}>
+              {t("Impianto idrico minimo")}
             </Button>}
             {!["balcone", "terrazzo", "garage", "cantina", "ripostiglio", "giardino"].includes(locale.destinazione) && (
               <>
-                <Button size="sm" variant="outline" className="w-full justify-start" onClick={() => azioni.riscaldamento(locale.id)}>
+                <Button size="sm" variant="outline" className={BOTTONE_LUNGO} onClick={() => azioni.riscaldamento(locale.id)}>
                   {t("Riscaldamento: termosifoni sotto le finestre")}
                 </Button>
-                <p className="text-[11px] text-muted-foreground">{t("Circa {valore} W per questa stanza (40 W al m³, di massima). Metti la caldaia o la pompa di calore (Arredi → Energia) per avere i tubi nel computo.", { valore: Math.round((q.mq * ((diLavoro.altezza ?? 270) / 100) * 40) / 50) * 50 })}</p>
+                <p className="text-[11px] text-muted-foreground">{t("Circa {valore} W per questa stanza (40 W al m³, di massima). Metti la caldaia o la pompa di calore (Arredi → Energia) per avere i tubi nel computo.", { valore: Math.round((q.mq * (altezza / 100) * 40) / 50) * 50 })}</p>
               </>
             )}
             {DESTINAZIONI_CLIMA.has(locale.destinazione) && (
               <>
-                <Button size="sm" variant="outline" className="w-full justify-start" onClick={() => azioni.clima(locale.id, locale.destinazione)}>
+                <Button size="sm" variant="outline" className={BOTTONE_LUNGO} onClick={() => azioni.clima(locale.id, locale.destinazione)}>
                   {clima.split > 1 ? t("Clima: {split} split da {taglia} BTU", { split: clima.split, taglia: clima.taglia.toLocaleString(intlCampo()) }) : t("Clima: split da {taglia} BTU", { taglia: clima.taglia.toLocaleString(intlCampo()) })}
                 </Button>
                 <p className="text-[11px] text-muted-foreground">{t("Circa {btu} BTU/h per {mq} mq: indicazione di massima, esposizione e vetrate contano. Aggiungi l’unità esterna per stimare il rame e indica lo scarico per la condensa.", { btu: clima.btu.toLocaleString(intlCampo()), mq: q.mq.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) })}</p>
@@ -666,19 +698,13 @@ function DettaglioStanza({
           </div>
         );
       })()}
-      {!essenziale && diLavoro && q.mq >= 60 && <MagliaPilastri onMetti={(passo) => azioni.magliaPilastri(locale.id, passo)} />}
-      <div className="flex flex-wrap gap-2 pt-1">
-        {q.stimata && (
-          <Button size="sm" variant="outline" onClick={() => azioni.conferma({ tipo: "locale", id: locale.id })}>
-            <Check /> {t("Misure controllate")}
-          </Button>
-        )}
-        {!essenziale && diLavoro && (
-          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => azioni.elimina({ tipo: "locale", id: locale.id })}>
-            <Trash2 /> {vista === "progetto" && diLavoro.stato !== "nuovo" ? t("Demolisci la stanza") : t("Elimina la stanza")}
-          </Button>
-        )}
-      </div>
+      {!essenziale && attrezzabile && q.mq >= 60 && <MagliaPilastri onMetti={(passo) => azioni.magliaPilastri(locale.id, passo)} />}
+      {puoEliminare && diLavoro && (
+        <Button size="sm" variant="ghost" className="text-destructive" onClick={() => azioni.elimina({ tipo: "locale", id: locale.id })}>
+          <Trash2 /> {vista === "progetto" && diLavoro.stato !== "nuovo" ? t("Demolisci la stanza") : t("Elimina la stanza")}
+        </Button>
+      )}
+      {puoEliminare && !diLavoro && <p className="text-[11px] text-muted-foreground">{t("Questa stanza nasce da una parete nuova: togli la parete e torna com'era.")}</p>}
     </div>
   );
 }
@@ -699,7 +725,7 @@ function MagliaPilastri({ onMetti }: { onMetti: (passoCm: number) => void }) {
   );
 }
 
-function DettaglioParete({ vista, muro, azioni, essenziale }: { vista: Vista; muro: Muro; azioni: AzioniPannello; essenziale?: boolean }) {
+function DettaglioParete({ vista, muro, azioni, essenziale, puoEliminare, solaLettura }: { vista: Vista; muro: Muro; azioni: AzioniPannello; essenziale?: boolean; puoEliminare?: boolean; solaLettura?: boolean }) {
   const t = useT();
   const misurabile = modificabile(muro.stato, vista);
   const stimata = muro.origine === "stimata";
@@ -713,6 +739,14 @@ function DettaglioParete({ vista, muro, azioni, essenziale }: { vista: Vista; mu
         {vista === "progetto" && muro.stato === "da_demolire" && <span className="ml-1 rounded bg-yellow-300 px-1.5 text-xs">{t("da demolire")}</span>}
         {muro.stato === "nuovo" && <span className="ml-1 rounded bg-red-600 px-1.5 text-xs text-white">{t("nuova")}</span>}
       </h3>
+      {funzioneIncerta && !solaLettura && <section aria-label={t("Che parete è?")} className="space-y-1.5 rounded-md border border-amber-300 bg-amber-50 p-2 dark:bg-amber-950/30">
+        <p className="text-sm font-medium">{t("Che parete è?")}</p>
+        <div className="grid grid-cols-3 gap-1">
+          {(["tramezzo", "portante", "esterno"] as const).map(tipo =>
+            <Button key={tipo} type="button" size="sm" variant="outline" className="h-9 px-1 text-xs" onClick={() => azioni.funzioneParete(muro.id, tipo)}>{t(etichette[tipo])}</Button>)}
+        </div>
+        <p className="text-xs text-muted-foreground">{t("Serve saperlo prima di demolirla. Se hai un dubbio, chiedi a un tecnico.")}</p>
+      </section>}
       <CampoMisura
         etichetta={t("Lunghezza")}
         valore={lunghezzaMuro(muro)}
@@ -754,9 +788,9 @@ function DettaglioParete({ vista, muro, azioni, essenziale }: { vista: Vista; mu
         <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={!!muro.bloccato} onChange={(e) => azioni.bloccaParete(muro.id, e.target.checked)} />
         <span><span className="block font-medium">{t("Parete bloccata")}</span><span className="block text-muted-foreground">{t("Strutturale, cavedio o colonne degli impianti: nessuna modifica la sposta o la demolisce, nemmeno chiesta a Silvio.")}</span></span>
       </label>}
-      {(!essenziale || funzioneIncerta) && <div className="space-y-1">
+      {(funzioneIncerta ? solaLettura : !essenziale) && <div className="space-y-1">
         <Label>{t("Funzione della parete")}</Label>
-        <Select value={funzioneIncerta ? "da_verificare" : muro.tipo} disabled={!misurabile}
+        <Select value={funzioneIncerta ? "da_verificare" : muro.tipo}
           onValueChange={(tipo: TipoMuro | "da_verificare") => azioni.funzioneParete(muro.id, tipo)}>
           <SelectTrigger aria-label={t("Funzione della parete")}><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -764,9 +798,6 @@ function DettaglioParete({ vista, muro, azioni, essenziale }: { vista: Vista; mu
             {TIPI_MURO.map(tipo => <SelectItem key={tipo} value={tipo}>{t(etichette[tipo])}</SelectItem>)}
           </SelectContent>
         </Select>
-        {funzioneIncerta && <p className="text-xs leading-relaxed text-muted-foreground">
-          {t("Riscontra gli elaborati strutturali, poi classifica la parete in «Com’è oggi».")}
-        </p>}
       </div>}
       <div className="flex flex-wrap gap-2 pt-1">
         {stimata && (
@@ -774,7 +805,7 @@ function DettaglioParete({ vista, muro, azioni, essenziale }: { vista: Vista; mu
             <Check /> {t("Misura controllata")}
           </Button>
         )}
-        {!essenziale && !(vista === "progetto" && muro.stato === "esistente" && funzioneIncerta)
+        {puoEliminare && !(vista === "progetto" && muro.stato === "esistente" && funzioneIncerta)
           && <BottoneElimina vista={vista} stato={muro.stato} cosa={t("la parete")} onClick={() => azioni.elimina({ tipo: "muro", id: muro.id })} />}
       </div>
       {!essenziale && misurabile && <SagomaParete key={muro.id} lunghezza={lunghezzaMuro(muro)} onApplica={(p, forma, fronte) => azioni.curvaParete(muro.id, p, forma, fronte)} />}
@@ -820,7 +851,7 @@ function SagomaParete({ lunghezza, onApplica }: { lunghezza: number; onApplica: 
 
 const NOMI_APERTURA: Record<TipoApertura, string> = { porta: "Porta", finestra: "Finestra", portafinestra: "Portafinestra", varco: "Passaggio senza porta" };
 
-function DettaglioApertura({ vista, apertura: a, azioni, essenziale }: { vista: Vista; apertura: Apertura; azioni: AzioniPannello; essenziale?: boolean }) {
+function DettaglioApertura({ vista, apertura: a, azioni, essenziale, puoEliminare }: { vista: Vista; apertura: Apertura; azioni: AzioniPannello; essenziale?: boolean; puoEliminare?: boolean }) {
   const tr = useT();
   const misurabile = modificabile(a.stato, vista);
   return (
@@ -841,7 +872,7 @@ function DettaglioApertura({ vista, apertura: a, azioni, essenziale }: { vista: 
         </Select>
       </div>
       {a.tipo !== "varco" && (
-        <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+        <div className="grid grid-cols-[1fr_auto] items-start gap-2">
           <div className="space-y-1">
             <Label>{tr("Come si apre")}</Label>
             <Select
@@ -863,7 +894,7 @@ function DettaglioApertura({ vista, apertura: a, azioni, essenziale }: { vista: 
               <Label>{tr("Ante")}</Label>
               <div className="flex gap-1">
                 {[1, 2, 3, 4].map((n) => (
-                  <Button key={n} type="button" size="sm" variant={anteDi(a) === n ? "default" : "outline"} className="h-9 w-8 px-0" disabled={!misurabile} onClick={() => azioni.modificaApertura(a.id, { ante: n })}>{n}</Button>
+                  <Button key={n} type="button" size="sm" variant={anteDi(a) === n ? "scelta" : "outline"} className="h-10 w-8 px-0" disabled={!misurabile} onClick={() => azioni.modificaApertura(a.id, { ante: n })}>{n}</Button>
                 ))}
               </div>
             </div>
@@ -976,7 +1007,7 @@ function DettaglioApertura({ vista, apertura: a, azioni, essenziale }: { vista: 
             <Check /> {tr("Misura controllata")}
           </Button>
         )}
-        {!essenziale && (
+        {puoEliminare && (
           <BottoneElimina vista={vista} stato={a.stato} cosa={a.tipo === "finestra" ? tr("la finestra") : tr("la porta")} onClick={() => azioni.elimina({ tipo: "apertura", id: a.id })} />
         )}
       </div>

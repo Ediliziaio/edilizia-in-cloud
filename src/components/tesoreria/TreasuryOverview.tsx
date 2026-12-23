@@ -29,8 +29,8 @@ const formatEur = (val: unknown) => formatTreasuryCurrency(val, "€0,00");
 
 // Colori categoria (coerenti con le pill in Transazioni), per il donut delle uscite.
 const CATEGORY_COLORS: Record<string, string> = {
-  Stipendi: "#6366f1", Affitti: "#f59e0b", Fornitori: "#f97316", "Tasse & Tributi": "#ef4444",
-  Utenze: "#eab308", Assicurazioni: "#3b82f6", Ristorazione: "#ec4899", Trasferte: "#06b6d4",
+  Stipendi: "hsl(var(--chart-1))", Affitti: "#f59e0b", Fornitori: "#f97316", "Tasse & Tributi": "#ef4444",
+  Utenze: "#eab308", Assicurazioni: "#14b8a6", Ristorazione: "#ec4899", Trasferte: "#06b6d4",
   Bancario: "#64748b", Clienti: "#22c55e", Entrata: "#10b981", "Non categorizzata": "#cbd5e1",
 };
 const categoryColor = (c: string) => CATEGORY_COLORS[c] ?? "#94a3b8";
@@ -286,21 +286,19 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
       title: t("Liquidità Totale"),
       value: toFiniteAmount(summary?.total_balance),
       icon: Wallet,
-      tile: "from-orange-500 to-eic-amber shadow-[0_4px_12px_rgba(249,115,22,0.3)]",
-      tint: "to-orange-50/60 dark:to-orange-950/20",
-      valueColor: "text-foreground",
+      tile: "text-[color:var(--blu)]",
+      valueColor: "text-[color:var(--blu)]",
       sub: t("Saldo di tutti i conti"),
       chip: null as ReactNode,
       spark: saldoTrend.map((p) => ({ v: p.saldo })),
-      sparkColor: "#f97316",
+      sparkColor: "hsl(var(--chart-1))",
     },
     {
       title: t("Entrate Mese"),
       value: toFiniteAmount(summary?.monthly_income),
       icon: TrendingUp,
-      tile: "from-emerald-500 to-teal-400 shadow-[0_4px_12px_rgba(16,185,129,0.3)]",
-      tint: "to-emerald-50/60 dark:to-emerald-950/20",
-      valueColor: "text-emerald-600 dark:text-emerald-400",
+      tile: "text-emerald-600 dark:text-emerald-400",
+      valueColor: toFiniteAmount(summary?.monthly_income) > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-[color:var(--blu)]",
       sub: t("Questo mese"),
       chip: <DeltaChip delta={deltaIncome} />,
       spark: cashFlow.map((m) => ({ v: toFiniteAmount(m.income) })),
@@ -310,9 +308,8 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
       title: t("Uscite Mese"),
       value: toFiniteAmount(summary?.monthly_expenses),
       icon: TrendingDown,
-      tile: "from-rose-500 to-red-400 shadow-[0_4px_12px_rgba(244,63,94,0.3)]",
-      tint: "to-rose-50/60 dark:to-rose-950/20",
-      valueColor: "text-rose-600 dark:text-rose-400",
+      tile: "text-rose-600 dark:text-rose-400",
+      valueColor: toFiniteAmount(summary?.monthly_expenses) > 0 ? "text-rose-600 dark:text-rose-400" : "text-[color:var(--blu)]",
       sub: t("Questo mese"),
       chip: <DeltaChip delta={deltaExpenses} positiveIsGood={false} />,
       spark: cashFlow.map((m) => ({ v: toFiniteAmount(m.expenses) })),
@@ -322,15 +319,12 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
       title: t("Cash Flow Netto"),
       value: netMese,
       icon: ArrowUpDown,
-      tile: netMese >= 0
-        ? "from-sky-500 to-blue-400 shadow-[0_4px_12px_rgba(14,165,233,0.3)]"
-        : "from-rose-500 to-red-400 shadow-[0_4px_12px_rgba(244,63,94,0.3)]",
-      tint: netMese >= 0 ? "to-sky-50/60 dark:to-sky-950/20" : "to-rose-50/60 dark:to-rose-950/20",
-      valueColor: netMese >= 0 ? "text-sky-600 dark:text-sky-400" : "text-rose-600 dark:text-rose-400",
+      tile: netMese < 0 ? "text-rose-600 dark:text-rose-400" : "text-[color:var(--blu)]",
+      valueColor: netMese > 0 ? "text-emerald-600 dark:text-emerald-400" : netMese < 0 ? "text-rose-600 dark:text-rose-400" : "text-[color:var(--blu)]",
       sub: t("Entrate − uscite mese corrente"),
       chip: null,
       spark: cashFlow.map((m) => ({ v: toFiniteAmount(m.net) })),
-      sparkColor: netMese >= 0 ? "#0ea5e9" : "#f43f5e",
+      sparkColor: netMese >= 0 ? "hsl(var(--chart-1))" : "#f43f5e",
     },
   ];
 
@@ -372,9 +366,9 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
           rounded-2xl con velo tinto, delta vs mese precedente e sparkline. */}
       <div className="grid gap-2 grid-cols-2 lg:grid-cols-4 max-sm:hidden xl:col-span-2">
         {kpis.map((kpi, kpiIdx) => (
-          <div key={kpi.title} className={`relative overflow-hidden rounded-xl border border-border bg-gradient-to-br from-card via-card ${kpi.tint} px-3 py-2.5 shadow-sm`}>
+          <div key={kpi.title} className={`relative overflow-hidden rounded-xl border border-border bg-card px-3 py-2.5`}>
             <div className="flex items-center gap-2.5">
-              <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${kpi.tile} text-white`}>
+              <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted ${kpi.tile}`}>
                 <kpi.icon className="h-3.5 w-3.5" />
               </div>
               <span className="text-xs font-medium text-muted-foreground leading-tight">{kpi.title}</span>
@@ -464,8 +458,8 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
               <AreaChart data={saldoTrend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                 <defs>
                   <linearGradient id="saldo-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#f97316" stopOpacity={0.28} />
-                    <stop offset="100%" stopColor="#f97316" stopOpacity={0.02} />
+                    <stop offset="0%" stopColor="hsl(var(--chart-1))" stopOpacity={0.28} />
+                    <stop offset="100%" stopColor="hsl(var(--chart-1))" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
@@ -473,7 +467,7 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
                 <YAxis tickFormatter={formatCurrencyCompact} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={56} />
                 <Tooltip formatter={(v: number) => [formatEur(v), t("Saldo")]} labelFormatter={(l) => t("Giorno {giorno}", { giorno: String(l) })} />
                 <ReferenceLine y={0} stroke="#f43f5e" strokeDasharray="4 4" />
-                <Area type="monotone" dataKey="saldo" stroke="#f97316" strokeWidth={2} fill="url(#saldo-fill)" />
+                <Area type="monotone" dataKey="saldo" stroke="hsl(var(--chart-1))" strokeWidth={2} fill="url(#saldo-fill)" />
               </AreaChart>
             </ResponsiveContainer>
           </CardContent>
@@ -507,7 +501,7 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
                 <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="income" name={t("Entrate")} fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={36} />
                 <Bar dataKey="expenses" name={t("Uscite")} fill="#f43f5e" radius={[6, 6, 0, 0]} maxBarSize={36} />
-                <Line type="monotone" dataKey="net" name={t("Netto")} stroke="#0ea5e9" strokeWidth={2.5} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="net" name={t("Netto")} stroke="hsl(var(--chart-1))" strokeWidth={2.5} dot={{ r: 3 }} />
               </ComposedChart>
             </ResponsiveContainer>
           )}

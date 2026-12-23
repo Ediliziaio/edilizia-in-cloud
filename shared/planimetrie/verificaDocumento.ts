@@ -115,6 +115,7 @@ interface CorrezioneDisegno {
   livelloId?: string;
   ambito?: string;
   muroId?: string;
+  scala?: true;
 }
 
 export function controlloPrimaDellUso(doc: Planimetria, uso: UsoPlanimetria) {
@@ -127,7 +128,7 @@ export function controlloPrimaDellUso(doc: Planimetria, uso: UsoPlanimetria) {
   });
   for (const livello of doc.livelli) {
     if ((livello.fatto.muri.length || livello.fatto.locali.length || livello.proposte.length) && scalaModelloDaVerificare(livello)) {
-      correzioni.push({descrizione:`${livello.nome} · riscontra la scala del modello nell’editor.`, livelloId:livello.id});
+      correzioni.push({descrizione:`${livello.nome} · riscontra la scala del modello nell’editor.`, livelloId:livello.id, scala:true});
     }
   }
   const daVerificare = verificheDelDocumento(doc).filter((v) => !verificaConfermata(doc, v));

@@ -12,13 +12,17 @@
  * - scarichi: da ogni sanitario, lavatrice e punto di scarico alla colonna più vicina;
  * - clima: da ogni split all'unità esterna più vicina, con linea frigorifera
  *   (due tubi di rame), e dallo split al recapito ipotizzato per lo scarico condensa.
+ * Il percorso stimato resta dentro casa e segue le pareti (`instradamento.ts`): è lo stesso in
+ * editor, tavole e 3D.
  * A ogni percorso si aggiunge lo sfrido (10%). Sono quantità STIMATE, da controllare.
  *
  * Coordinate e misure del modello: cm, y in su.
  */
-import { ID_COLLETTORE_RADIANTE, type CollettoreRadiante } from "./modello.ts";
+import { eAmbienteInterno, ID_COLLETTORE_RADIANTE, type CollettoreRadiante } from "./modello.ts";
 import type { CircuitoDedicato, Elemento, LineaImpianto, Locale, Punto, StatoPianta, TracciatoImpianto } from "./modello.ts";
+import { COLORI_RETI_ENERGIA } from "./energiaVilla.ts";
 import { areaPoligono, distanza } from "./geometria.ts";
+import { instradatore, PESO_ALTRA_UNITA, PESO_PERTINENZA, vaniDaAttraversare, type Instrada, type MuroDaAttraversare } from "./instradamento.ts";
 export type { LineaImpianto } from "./modello.ts";
 
 export interface Percorso {
@@ -32,11 +36,22 @@ export interface Percorso {
   a: Punto;
   /** Presente quando il tratto orizzontale segue il disegno dell’utente. */
   vertici?: Punto[];
+  /** Le svolte del percorso stimato, quando si conoscono le pareti. */
+  svolte?: Punto[];
   /** Orizzontale + verticale, senza sfrido, in cm. */
   lunghezzaCm: number;
 }
 
 export const SFRIDO = 0.1;
+
+/**
+ * Un colore per rete, lo stesso in editor, tavole e 3D. Rosso e giallo non ci sono: nel progetto sono
+ * i muri da costruire e da demolire, e una linea rossa si confondeva con un tramezzo nuovo.
+ */
+export const COLORI_LINEE: Record<LineaImpianto, string> = {
+  ...COLORI_RETI_ENERGIA,
+  elettrica: "#a21caf", acqua: "#2563eb", scarico: "#92400e", frigorifera: "#0891b2", condensa: "#4d7c0f", riscaldamento: "#ea580c",
+};
 
 /** Altezza da terra del punto di arrivo (cm), quando il simbolo non la dice. */
 const QUOTA: Record<string, number> = {
@@ -108,7 +123,13 @@ function piuVicino(da: ElementoImpianto, fra: ElementoImpianto[]): ElementoImpia
  * unità esterna) quella linea non si stima: lo dice `mancano`.
  */
 export function percorsiImpianti(stato: StatoPianta) {
-  return percorsiDaElementi(stato.elementi, stato.locali, stato.tracciatiImpianti, stato.collettoreRadiante);
+  return percorsiDaElementi(stato.elementi, stato.locali, stato.tracciatiImpianti, stato.collettoreRadiante, pareti(stato));
+}
+
+/** Le pareti che le linee incontrano, coi vani da cui possono passare. */
+export function pareti({ muri, aperture }: Pick<StatoPianta, "muri" | "aperture">): MuroDaAttraversare[] {
+  return muri.filter(m => m.stato !== "da_demolire")
+    .map(m => ({ p1: m.p1, p2: m.p2, spessore: m.spessore, vani: vaniDaAttraversare(aperture, m.id) }));
 }
 
 export function chiaveTratto({ linea, daId, aId, circuito }: Omit<TracciatoImpianto, "vertici">) {
@@ -116,11 +137,12 @@ export function chiaveTratto({ linea, daId, aId, circuito }: Omit<TracciatoImpia
 }
 
 export function puntiPercorso(p: Percorso): Punto[] {
-  return [p.da, ...(p.vertici ?? [{ x: p.a.x, y: p.da.y }]), p.a];
+  return [p.da, ...(p.vertici ?? p.svolte ?? [{ x: p.a.x, y: p.da.y }]), p.a];
 }
 
+const sviluppo = (punti: Punto[]) => punti.slice(1).reduce((cm, punto, i) => cm + distanza(punti[i], punto), 0);
+
 export function percorsoConVertici(p: Percorso, vertici: Punto[]): Percorso {
-  const sviluppo = (punti: Punto[]) => punti.slice(1).reduce((cm, punto, i) => cm + distanza(punti[i], punto), 0);
   return {
     ...p, vertici,
     lunghezzaCm: sviluppo([p.da, ...vertici, p.a]) + Math.max(0, p.lunghezzaCm - sviluppo(puntiPercorso(p))),
@@ -172,14 +194,35 @@ function dentroPoligono(p: Punto, poly: readonly Punto[]): boolean {
 
 export type PartenzaMancante = "quadro_elettrico" | "collettore" | "colonna_scarico" | "unita_esterna" | "generatore" | "recapito_condensa" | "inverter" | "unita_canalizzata" | "terminale_fumi" | "vmc" | "presa_aria_esterna" | "espulsione_aria";
 
+export const FRASE_MANCA: Record<PartenzaMancante, string> = {
+  vmc:"l’unità VMC",presa_aria_esterna:"il terminale di presa aria esterna",espulsione_aria:"il terminale di espulsione aria",
+  inverter:"l’inverter", unita_canalizzata:"l’unità interna canalizzata", terminale_fumi:"il terminale fumario da verificare",
+  quadro_elettrico: "il quadro elettrico",
+  collettore: "il collettore (o la caldaia)",
+  colonna_scarico: "la colonna di scarico",
+  unita_esterna: "l'unità esterna del clima",
+  recapito_condensa: "un recapito per la condensa da verificare",
+  generatore: "la caldaia o la pompa di calore",
+};
+
+/** Il simbolo da posare per avere quella partenza: ne basta uno. */
+export const PEZZI_PARTENZA: Record<PartenzaMancante, readonly string[]> = {
+  quadro_elettrico: ["quadro_elettrico"], collettore: ["collettore"], colonna_scarico: ["colonna_scarico"], recapito_condensa: ["scarico"],
+  unita_esterna: ["unita_esterna"], generatore: ["caldaia", "pompa_calore"], inverter: ["inverter"], unita_canalizzata: ["unita_canalizzata"],
+  terminale_fumi: ["terminale_fumi"], vmc: ["vmc"], presa_aria_esterna: ["presa_aria_esterna"], espulsione_aria: ["espulsione_aria"],
+};
+
 /**
  * `stanze`: i contorni dei locali. Con le stanze l'elettrico si stima come si posa: dal quadro
  * una dorsale al punto più vicino di ogni stanza, poi di punto in punto dentro la stanza.
  * Senza, ogni punto ha la sua linea dal quadro (stima per eccesso).
  */
-type StanzaImpianti = readonly Punto[] | Pick<Locale, "contorno" | "unita">;
+type StanzaImpianti = readonly Punto[] | (Pick<Locale, "contorno" | "unita" | "aperto"> & { destinazione?: string });
+const eComune = (unita: string) => /comun|condominial|androne/i.test(unita);
 
-export function percorsiDaElementi(elementi: readonly ElementoImpianto[], stanze: readonly StanzaImpianti[] = [], tracciati: readonly TracciatoImpianto[] = [], collettore?: CollettoreRadiante) {
+/** `muri`: con le pareti ogni linea stimata trova la sua strada dentro casa; senza, fa un angolo solo. */
+export function percorsiDaElementi(elementi: readonly ElementoImpianto[], stanze: readonly StanzaImpianti[] = [], tracciati: readonly TracciatoImpianto[] = [], collettore?: CollettoreRadiante,
+  muri: readonly MuroDaAttraversare[] = []) {
   // quelli da togliere non contano
   const el = elementi.filter((e) => e.stato !== "da_demolire");
   const percorsi: Percorso[] = [];
@@ -187,7 +230,9 @@ export function percorsiDaElementi(elementi: readonly ElementoImpianto[], stanze
   const mancanoPerUnita = new Map<string, { partenza: PartenzaMancante; unita: string }>();
   const puntiSenzaUnita = new Set<string>();
   const tipo = (t: string) => el.filter((e) => e.tipo === t);
-  const contorni = stanze.map(s => "contorno" in s ? { punti: s.contorno, unita: s.unita?.trim() ?? "" } : { punti: s, unita: "" });
+  const contorni = stanze.map(s => "contorno" in s
+    ? { punti: s.contorno, unita: s.unita?.trim() ?? "", esterna: !eAmbienteInterno({ destinazione: s.destinazione ?? "", aperto: s.aperto }) }
+    : { punti: s as Punto[], unita: "", esterna: false });
   const haUnita = contorni.some(c => c.unita);
   const locali = new Map(el.map(e => [e.id, contorni.findIndex(c => c.punti.length >= 3 && dentroPoligono(e.posizione, c.punti))]));
   const collettorePiano: ElementoImpianto | undefined = collettore && { id: ID_COLLETTORE_RADIANTE, tipo: "collettore_radiante", posizione: collettore.posizione };
@@ -197,7 +242,22 @@ export function percorsiDaElementi(elementi: readonly ElementoImpianto[], stanze
     if (!haUnita) return sorgenti;
     const sigla = unita(u).toLowerCase();
     if (!sigla) return [];
-    return sorgenti.filter(s => unita(s).toLowerCase() === sigla || (ammetteColonnaComune && /comun|condominial|androne/i.test(unita(s))));
+    return sorgenti.filter(s => unita(s).toLowerCase() === sigla || (ammetteColonnaComune && eComune(unita(s))));
+  };
+  // Una linea non passa dalla casa di un altro: ogni unità ha la sua strada.
+  const strade = new Map<string, Instrada>();
+  const conSvolte = (p: Percorso): Percorso => {
+    if (!muri.length) return p;
+    const proprie = [p.daId, p.aId].map(id => contorni[locali.get(id) ?? -1]?.unita.toLowerCase() ?? "");
+    const chiave = [...new Set(proprie)].sort().join("/");
+    let instrada = strade.get(chiave);
+    if (!instrada) {
+      instrada = instradatore({ muri, stanze: contorni.map(c => ({ contorno: c.punti,
+        peso: c.esterna ? PESO_PERTINENZA : c.unita && !proprie.includes(c.unita.toLowerCase()) && !eComune(c.unita) ? PESO_ALTRA_UNITA : 0 })) });
+      strade.set(chiave, instrada);
+    }
+    const svolte = instrada(p.da, p.a);
+    return { ...p, svolte, lunghezzaCm: p.lunghezzaCm - squadra(p.da, p.a) + sviluppo([p.da, ...svolte, p.a]) };
   };
   const manca = (partenza: PartenzaMancante, utenza: ElementoImpianto) => {
     mancano.push(partenza);
@@ -339,7 +399,7 @@ export function percorsiDaElementi(elementi: readonly ElementoImpianto[], stanze
     }) : undefined;
     const legacyAC = precedenteAC ? daApplicare.get(precedenteAC) : undefined;
     const tracciato = daApplicare.get(chiave) ?? tracciatoLegacy ?? legacyAC;
-    if (!tracciato) return p;
+    if (!tracciato) return conSvolte(p);
     daApplicare.delete(chiave);
     if (p.chiaveLegacy) daApplicare.delete(p.chiaveLegacy);
     if (precedenteAC) daApplicare.delete(precedenteAC);

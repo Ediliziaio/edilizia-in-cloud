@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import type { ContestoLetturaPsc } from "@/components/sicurezza/pos/LetturaOcrPsc";
 import { PerimetroAiPos, RevisioneProposteAiPos, type PerimetroPropostePos, type RisultatoPropostePos } from "@/components/sicurezza/pos/ProposteAiPos";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -550,6 +551,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
               aria-label={tr("PDF dalla versione salvata")} onClick={() => void anteprima.apri(pos.company_id, pos.id)}>
               <FileDown className="mr-1 size-4" aria-hidden />{anteprima.inCorso ? etichettaFasePdf(anteprima.fase) : tr("PDF approvato")}
             </Button>}
+            <NuovaAttivitaCollegata kind="pos_documents" id={pos.id} className="h-10 max-sm:w-10" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button ref={pulsanteAltreAzioni} type="button" variant="ghost" size="icon" aria-label={tr("Altre azioni")}><MoreHorizontal className="size-5" aria-hidden /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">

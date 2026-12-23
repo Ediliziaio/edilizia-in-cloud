@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { confermaNavigazioneImpostazioni, useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { BrowserRouter, useLocation, useNavigate } from "react-router-dom";
+import { confermaNavigazioneImpostazioni, useConfermaIndietro, useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 
 function Draft({ dirty }: { dirty: boolean }) {
   const canLeave = useSettingsDraftGuard(dirty);
@@ -63,5 +65,59 @@ describe("Protezione delle modifiche alle impostazioni", () => {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
+  });
+});
+
+function Pagina() {
+  useConfermaIndietro();
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  return search === "?fornitore=1"
+    ? <><p>Scheda aperta</p><Draft dirty /></>
+    : <button onClick={() => navigate("/fornitori?fornitore=1")}>Apri</button>;
+}
+
+describe("Tasto indietro con modifiche non salvate", () => {
+  const apri = async () => {
+    window.history.replaceState(null, "", "/fornitori");
+    render(<BrowserRouter><Pagina /></BrowserRouter>);
+    fireEvent.click(screen.getByText("Apri"));
+    await screen.findByText("Scheda aperta");
+  };
+  it("annullando si resta dov'è la bozza, con una domanda sola, anche riprovando", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await apri();
+    for (const volte of [1, 2]) {
+      act(() => window.history.back());
+      await waitFor(() => expect(confirm).toHaveBeenCalledTimes(volte));
+      await waitFor(() => expect(window.location.search).toBe("?fornitore=1"));
+      await act(() => new Promise((r) => setTimeout(r, 50)));
+      expect(screen.getByText("Scheda aperta")).toBeInTheDocument();
+      expect(confirm).toHaveBeenCalledTimes(volte);
+    }
+  });
+  it("accettando si torna indietro", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    await apri();
+    act(() => window.history.back());
+    expect(await screen.findByText("Apri")).toBeInTheDocument();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe("");
+  });
+  it("due «indietro» insieme, annullando: indirizzo e bozza restano d'accordo", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    window.history.pushState({ idx: 0 }, "", "/altra");
+    window.history.pushState({ idx: 1 }, "", "/fornitori");
+    render(<BrowserRouter><Pagina /></BrowserRouter>);
+    fireEvent.click(screen.getByText("Apri"));
+    await screen.findByText("Scheda aperta");
+    act(() => { window.history.back(); window.history.back(); });
+    await act(() => new Promise((r) => setTimeout(r, 700)));
+    expect(screen.getByText("Scheda aperta")).toBeInTheDocument();
+    expect(window.location.search).toBe("?fornitore=1");
+  });
+  it("la guardia si aggancia al caricamento dell'app, prima del router (Chrome segue l'ordine di registrazione)", () => {
+    const app = readFileSync("src/App.tsx", "utf8");
+    expect(app).toMatch(/^import "@\/lib\/guardiaIndietro";$/m);
   });
 });

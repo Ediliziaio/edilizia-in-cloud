@@ -37,7 +37,7 @@ export function FabbisognoMateriali({ documento, ambito, titolo: titoloDato, fon
   const lavori = lavoriPossibili.filter((f) => !lavoriTolti.includes(f));
   const righe = !scelte.length && stanze.length ? [] : fabbisognoMateriali(documento, ambito, { maniPittura: mani, sfridoPavimento: sfrido / 100 }, { fasi: lavori, stanze: scelte, misurePavimenti });
   if (!tutte.length) return null;
-  const pulsante = (attivo: boolean) => `rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${attivo ? "border-primary bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted"}`;
+  const pulsante = (attivo: boolean) => `rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${attivo ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background text-muted-foreground hover:bg-muted"}`;
 
   const scarica = async () => {
     setEsporta(true);

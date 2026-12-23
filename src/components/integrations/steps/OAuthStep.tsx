@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
+import { MetaAssetLogo } from "@/components/integrations/brand-logos";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const SUPABASE_ORIGIN = new URL(import.meta.env.VITE_SUPABASE_URL as string).origin;
@@ -137,13 +138,8 @@ export function OAuthStep({ onSuccess, hook }: OAuthStepProps) {
   };
 
   return (
-    <div className="text-center space-y-4 py-8">
-      <div className="mx-auto w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-        <svg viewBox="0 0 36 36" className="h-8 w-8" fill="none">
-          <rect width="36" height="36" rx="8" fill="hsl(var(--primary))" />
-          <text x="18" y="24" textAnchor="middle" fill="white" fontSize="18" fontWeight="700" fontFamily="system-ui">M</text>
-        </svg>
-      </div>
+    <div className="text-center space-y-4 py-4">
+      <MetaAssetLogo className="mx-auto my-3 scale-150" />
       <div className="space-y-2">
         <p className="text-sm text-muted-foreground max-w-sm mx-auto">
           {t("Collega il tuo account Facebook per importare automaticamente i lead dai moduli Lead Ads delle tue pagine.")}

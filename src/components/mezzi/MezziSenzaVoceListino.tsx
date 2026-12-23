@@ -83,7 +83,7 @@ export function MezziSenzaVoceListino({ companyId, puoModificare }: { companyId:
               <li key={m.mezzo_id} className="flex flex-wrap items-center gap-2 px-2 py-1.5">
                 <span className="min-w-[10rem] flex-1 truncate text-sm">
                   {m.nome}
-                  {m.targa && <span className="ml-1.5 rounded border px-1 font-mono text-[11px] text-slate-600">{m.targa}</span>}
+                  {m.targa && <span className="ml-1.5 rounded border px-1 font-mono text-[11px] text-slate-600 dark:text-muted-foreground">{m.targa}</span>}
                 </span>
                 <OfficeSelect value="" label={tr("Voce di listino per {nome}", { nome: m.nome })}
                   className="h-8 min-w-[16rem] flex-1 text-xs"

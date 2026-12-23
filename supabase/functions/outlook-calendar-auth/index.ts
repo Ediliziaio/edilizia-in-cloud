@@ -14,6 +14,7 @@
  *   - outlook_client_secret / OUTLOOK_CLIENT_SECRET (Secret Value, NON Secret ID)
  */
 
+import { scelteDopoCollegamento } from "./scelteCalendari.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getEncryptionKey, encrypt } from "../_shared/encryption.ts";
 import { getCorsHeaders, origineAmmessa } from "../_shared/headers.ts";
@@ -67,7 +68,12 @@ function buildCallbackHtml(status: "ok" | "error", message?: string, appOrigin?:
   });
 }
 
-async function handleStart(req: Request, userId: string, companyId: string): Promise<Response> {
+/** L'indirizzo già collegato: la pagina di accesso lo propone, così non si ricollega per sbaglio un altro account. */
+function indirizzoProposto(v: unknown): string | null {
+  return typeof v === "string" && v.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(v) ? v : null;
+}
+
+async function handleStart(req: Request, userId: string, companyId: string, loginHint: string | null): Promise<Response> {
   const { clientId } = await getCredentials();
   if (!clientId) {
     return new Response(JSON.stringify({ error: "Outlook OAuth non configurato" }), {
@@ -87,6 +93,7 @@ async function handleStart(req: Request, userId: string, companyId: string): Pro
     state,
     prompt: "select_account",
   });
+  if (loginHint) params.set("login_hint", loginHint);
 
   return new Response(JSON.stringify({ url: `${AUTH_URL}?${params}` }), {
     headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
@@ -212,15 +219,11 @@ async function fetchAndCacheCalendars(connectionId: string, accessToken: string)
       raw: c,
     })));
 
-    // Auto-select default calendar (primary)
-    const primary = calendars.find((c) => c.isDefaultCalendar) ?? calendars[0];
-    if (primary) {
-      await db.from("outlook_calendar_connections").update({
-        primary_calendar_id: primary.id,
-        primary_calendar_name: primary.name ?? null,
-        synced_calendar_ids: [primary.id],
-      }).eq("id", connectionId);
-    }
+    const { data: prima, error: primaErr } = await db.from("outlook_calendar_connections")
+      .select("primary_calendar_id, synced_calendar_ids").eq("id", connectionId).single();
+    if (primaErr) throw primaErr;
+    const scelte = scelteDopoCollegamento(calendars, prima);
+    if (scelte) await db.from("outlook_calendar_connections").update(scelte).eq("id", connectionId);
   }
 }
 
@@ -272,7 +275,7 @@ Deno.serve(async (req) => {
   // L'azienda attiva della pagina (multi-azienda), come per Google e Apple;
   // senza, quella del profilo. Prima valeva sempre quella del profilo: da
   // un'azienda secondaria il collegamento finiva nell'altra.
-  const corpo = (await req.clone().json().catch(() => ({}))) as { companyId?: string };
+  const corpo = (await req.clone().json().catch(() => ({}))) as { companyId?: string; loginHint?: string };
   let companyId = typeof corpo.companyId === "string" && corpo.companyId ? corpo.companyId : null;
   if (!companyId) {
     const { data: profile } = await db.from("profiles").select("company_id").eq("id", user.id).maybeSingle();
@@ -292,7 +295,7 @@ Deno.serve(async (req) => {
 
   try {
     switch (action) {
-      case "start": return await handleStart(req, user.id, companyId);
+      case "start": return await handleStart(req, user.id, companyId, indirizzoProposto(corpo.loginHint));
       case "disconnect": return await handleDisconnect(req, user.id, companyId);
       default:
         return new Response(JSON.stringify({ error: "Unknown action" }), {

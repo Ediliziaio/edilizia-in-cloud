@@ -129,6 +129,10 @@ export interface CompanyStructureSnapshot {
   daAttribuire: { righe: number; totale: number };
   /** Costi lasciati fuori perché già contati altrove (contributi, stipendi, ordini d'acquisto). */
   giaContati: { righe: number; totale: number };
+  /** Spese generali variabili o una tantum: sono dell'azienda ma non entrano nella quota mensile. */
+  fuoriRiparto: { righe: number; totale: number };
+  /** Importi negativi: il calcolo non li sottrae, vanno corretti con una nota di credito. */
+  storni: { righe: number; totale: number };
 }
 
 export interface OrderStructureImpact {
@@ -225,13 +229,22 @@ export function calculateCompanyStructureSnapshot(input: {
   today: string;
   /** Costo del personale per tipo di dipendente (vuoto = valori edili). */
   parametri?: ParametriCostoAzienda | null;
+  /** Totale del personale d'ufficio di oggi già calcolato dal database: vince sulla somma delle schede. */
+  personaleUfficioMensile?: number;
 }): CompanyStructureSnapshot {
   const operationalIds = new Set(input.operationalEmployeeIds);
   const daAttribuire = { righe: 0, totale: 0 };
   const giaContati = { righe: 0, totale: 0 };
+  const fuoriRiparto = { righe: 0, totale: 0 };
+  const storni = { righe: 0, totale: 0 };
   let fixedCostsMonthly = 0;
   for (const cost of input.fixedCosts) {
     const destinazione = destinazioneCosto(cost);
+    if (destinazione !== "gia_contato" && finite(cost.amount) < 0) {
+      storni.righe += 1;
+      storni.totale += finite(cost.amount);
+      continue;
+    }
     if (destinazione === "cantiere") {
       const residuo = quotaNonRipartita(finite(cost.amount), cost.allocations, cost.quota_magazzino);
       if (residuo !== 0) {
@@ -245,10 +258,14 @@ export function calculateCompanyStructureSnapshot(input: {
       giaContati.totale += finite(cost.amount);
       continue;
     }
-    // Solo i costi fissi entrano nella quota mensile: un costo variabile una tantum
-    // non è una spesa ricorrente di struttura.
-    if (cost.cost_type != null && cost.cost_type !== "fixed") continue;
-    fixedCostsMonthly += spesaFissaMensile(cost);
+    // Solo i costi fissi ricorrenti entrano nella quota mensile. Gli altri restano fuori, ma si contano.
+    const mensile = spesaFissaMensile(cost);
+    const residuo = mensile > 0 ? 0 : quotaNonRipartita(finite(cost.amount), cost.allocations, cost.quota_magazzino);
+    if (residuo > 0) {
+      fuoriRiparto.righe += 1;
+      fuoriRiparto.totale += residuo;
+    }
+    fixedCostsMonthly += mensile;
   }
 
   let officeSalariesMonthly = 0;
@@ -260,6 +277,7 @@ export function calculateCompanyStructureSnapshot(input: {
     if (isOperationalEmployee(employee, operationalIds.has(employee.id))) directLaborSalariesMonthly += salaryWithContributions;
     else officeSalariesMonthly += salaryWithContributions;
   }
+  if (input.personaleUfficioMensile != null) officeSalariesMonthly = input.personaleUfficioMensile;
 
   const monthlyStructure = fixedCostsMonthly + officeSalariesMonthly;
   const activeOrders = input.orders.filter((order) => isOrderActiveForStructure(order, input.today, input.statiChiusi)).length;
@@ -275,6 +293,8 @@ export function calculateCompanyStructureSnapshot(input: {
       : null,
     daAttribuire,
     giaContati,
+    fuoriRiparto,
+    storni,
   };
 }
 

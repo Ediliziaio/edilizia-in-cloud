@@ -146,7 +146,7 @@ function RigaDipendente({ d }: { d: DipendenteMese }) {
   const haOre = d.oreLavorate + d.oreStraordinario > 0;
 
   return (
-    <div className="rounded-xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md">
+    <div className="rounded-xl border border-border bg-card">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -519,20 +519,20 @@ function DoveVannoLeOre({ dipendenti, totali }: { dipendenti: DipendenteMese[]; 
           </div>
         </CardContent>
       </Card>
-      <div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 p-4 text-slate-50 shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:fill-mode-both dark:border-slate-700" style={{ animationDelay: "80ms" }}>
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t("Ore ordinarie e straordinari")}</p>
+      <div className="rounded-xl border bg-card p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 motion-safe:fill-mode-both" style={{ animationDelay: "80ms" }}>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Ore ordinarie e straordinari")}</p>
         <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">{pctStraord}%</p>
-        <p className="text-xs text-slate-400">{t("delle ore sono straordinari")}</p>
-        <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
-          <div className="cg-barra-cresce bg-gradient-to-r from-sky-400 to-blue-500" style={{ width: `${100 - pctStraord}%` }} />
-          <div className="cg-barra-cresce bg-gradient-to-r from-amber-400 to-orange-500" style={{ width: `${pctStraord}%`, animationDelay: "350ms" }} />
+        <p className="text-xs text-muted-foreground">{t("delle ore sono straordinari")}</p>
+        <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <div className="cg-barra-cresce bg-blue-500" style={{ width: `${100 - pctStraord}%` }} />
+          <div className="cg-barra-cresce bg-orange-500" style={{ width: `${pctStraord}%`, animationDelay: "350ms" }} />
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
-          <div><dt className="text-slate-400">{t("Ordinarie")}</dt><dd className="font-semibold tabular-nums">{fmtOre(totali.oreLavorate)}</dd></div>
-          <div><dt className="text-slate-400">{t("Straordinari")}</dt><dd className="font-semibold tabular-nums text-amber-300">{fmtOre(totali.oreStraordinario)}</dd></div>
+          <div><dt className="text-muted-foreground">{t("Ordinarie")}</dt><dd className="font-semibold tabular-nums">{fmtOre(totali.oreLavorate)}</dd></div>
+          <div><dt className="text-muted-foreground">{t("Straordinari")}</dt><dd className="font-semibold tabular-nums text-amber-700 dark:text-amber-300">{fmtOre(totali.oreStraordinario)}</dd></div>
         </dl>
         {satMedia != null && (
-          <p className="mt-3 border-t border-white/10 pt-2 text-[11px] text-slate-300">
+          <p className="mt-3 border-t border-border pt-2 text-[11px] text-muted-foreground">
             {t("Saturazione media di chi ha rapportini: {pct}% delle ore contrattuali.", { pct: satMedia })}
           </p>
         )}
@@ -591,11 +591,12 @@ export function PersonnelCostsTab({
         </Alert>
       )}
 
-      {/* Testata navy di famiglia (stessa delle Spese fisse/variabili). */}
-      <div className="overflow-hidden rounded-2xl border border-border shadow-sm">
-        <div className="bg-eic-navy-deep px-3 py-2 text-white">
+      {/* Riepilogo (stesso delle Spese fisse/variabili). */}
+      <div>
+        <div className="eic-riepilogo px-3 py-2">
           <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
             <NavyStatCard
+              chiaro
               label={t("Costo personale stimato")}
               value={formatCurrency(totali.costoTotale)}
               sub={t("{lordi} lordi + {oneri} oneri", { lordi: formatCurrency(totali.lordoTotale), oneri: formatCurrency(totali.oneriTotali) }) + (totali.costoStraordinari > 0 ? " + " + formatCurrency(totali.costoStraordinari) + " " + t("straordinari") : "")}
@@ -603,12 +604,14 @@ export function PersonnelCostsTab({
               tone="text-orange-100"
             />
             <NavyStatCard
+              chiaro
               label={t("Ore dichiarate")}
               value={fmtOre(totali.oreLavorate)}
               sub={t("{conOre} su {attivi} dipendenti con rapportini", { conOre: totali.dipendentiConOre, attivi: totali.dipendentiAttivi })}
               icon={Clock}
             />
             <NavyStatCard
+              chiaro
               label={t("Straordinari")}
               value={fmtOre(totali.oreStraordinario)}
               sub={
@@ -622,6 +625,7 @@ export function PersonnelCostsTab({
               tone={totali.oreStraordinario > 0 ? "text-amber-200" : "text-blue-100"}
             />
             <NavyStatCard
+              chiaro
               label={t("Dipendenti attivi")}
               value={String(totali.dipendentiAttivi)}
               sub={t("in forza nel mese")}

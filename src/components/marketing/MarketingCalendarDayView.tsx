@@ -210,7 +210,7 @@ export default function MarketingCalendarDayView({
               className={cn(
                 "text-base font-semibold mt-0.5 w-9 h-9 flex items-center justify-center mx-auto rounded-full transition-colors",
                 todayFlag
-                  ? "bg-primary text-primary-foreground shadow-sm"
+                  ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                   : "text-foreground"
               )}
             >

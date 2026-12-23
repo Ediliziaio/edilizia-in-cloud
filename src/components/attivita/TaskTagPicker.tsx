@@ -63,7 +63,7 @@ export function TaskTagPicker({ taskId, assignedTags, onChanged }: TaskTagPicker
     enabled: !!companyId && open,
   });
 
-  const toggleMutation = useMutation({
+  const toggleMutation = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async ({ tagId, assigned }: { tagId: string; assigned: boolean }) => {
       if (assigned) {
         const { error } = await supabase
@@ -86,7 +86,7 @@ export function TaskTagPicker({ taskId, assignedTags, onChanged }: TaskTagPicker
     onError: () => toast.error(tr("Errore aggiornamento tag")),
   });
 
-  const createMutation = useMutation({
+  const createMutation = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async () => {
       if (!newName.trim() || !companyId) return;
       const { data, error } = await supabase
@@ -116,7 +116,7 @@ export function TaskTagPicker({ taskId, assignedTags, onChanged }: TaskTagPicker
   return (
     <Popover open={open} onOpenChange={(v) => { setOpen(v); if (v) setSearch(""); }}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground hover:text-foreground">
+        <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground hover:text-foreground">
           <Tag className="h-3.5 w-3.5 mr-1" />
           {tr("Aggiungi etichetta")}
         </Button>

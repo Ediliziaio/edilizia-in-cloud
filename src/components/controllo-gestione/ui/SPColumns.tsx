@@ -24,10 +24,10 @@ function ColumnSP({
   const t = useT();
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
-      <div className="border-b bg-muted/40 px-4 py-2.5">
+      <div className="border-b px-4 py-3">
         <h3 className="text-sm font-semibold">{titolo}</h3>
       </div>
-      <div className="divide-y">
+      <div className="divide-y divide-border/60">
         {righe.map((r) => {
           const negativo = r.valore < 0;
           const daInserire = r.livello === "voce" && r.valore === 0 && vociManuali?.has(r.chiave);
@@ -35,17 +35,17 @@ function ColumnSP({
             <div
               key={r.chiave}
               className={cn(
-                "flex items-center justify-between gap-3 px-4 py-2 text-sm",
+                "flex items-center justify-between gap-3 px-4 py-1.5 text-sm",
                 r.livello === "voce" && "pl-7",
-                r.livello === "subtot" && "border-t-2 border-muted bg-muted/50 font-semibold",
-                r.livello === "totale" && "bg-primary/10 py-3 text-base font-bold",
+                r.livello === "subtot" && "font-semibold",
+                r.livello === "totale" && "border-b-[3px] border-double border-b-foreground/40 bg-muted/60 py-2 font-semibold",
               )}
             >
               <span className={cn("min-w-0", r.spiegazione && "cursor-help")} title={r.spiegazione}>
                 {r.label}
               </span>
               {daInserire ? (
-                <span className="shrink-0 text-xs italic text-muted-foreground" title={t("Il gestionale non ha ancora una fonte per questa voce: chiedi il dato al commercialista.")}>
+                <span className="shrink-0 text-xs text-muted-foreground" title={t("Il gestionale non ha ancora una fonte per questa voce: chiedi il dato al commercialista.")}>
                   {t("da inserire a mano")}
                 </span>
               ) : (
