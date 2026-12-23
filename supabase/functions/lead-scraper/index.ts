@@ -37,6 +37,7 @@ import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { extractJsonFromLLM } from "../_shared/extractJson.ts";
 import { getSuppressedEmailMap, normalizeEmailAddress } from "../_shared/emailSuppression.ts";
 
+import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { serveConMetriche } from "../_shared/withMetrics.ts";
 import { interpretaRicercaRegistro } from "../_shared/leadScraperRegistro.ts";
 import { emailAffidabile } from "../_shared/leadScraperEmail.ts";
@@ -2852,7 +2853,7 @@ serveConMetriche("lead-scraper", async (req) => {
     }
 
     // ════════════════════ SEND OUTREACH (invio email reale + tracking) ════════════════════
-    // Invia un'email a freddo ai lead selezionati via Resend (gated resend_api_key),
+    // Invia un'email a freddo ai lead selezionati dal provider del marketing,
     // con pixel di tracciamento aperture e link cliccabili tracciati. Crea una riga
     // in lead_scraper_outreach per ciascun invio (aperture/click aggiornati dal
     // tracker pubblico lead-scraper-track).
@@ -2861,7 +2862,7 @@ serveConMetriche("lead-scraper", async (req) => {
       if (ids.length === 0) return errorResponse("resultIds vuoto.", 400, corsH);
       if (ids.length > 500) return errorResponse("Troppi lead in una sola chiamata (max 500). Usa lotti più piccoli.", 400, corsH);
       // channel: "mailbox" = ruota sulle caselle Google/Outlook collegate (cold outreach,
-      // protegge la reputazione del dominio transazionale); "esp" = Resend (per opt-in).
+      // protegge la reputazione del dominio transazionale); "esp" = Elastic (per opt-in).
       const channel = body.channel === "mailbox" ? "mailbox" : "esp";
       // Il sito è sul .com: il .it è un dominio parcheggiato con un certificato
       // non suo, e chi cliccava da un'email vedeva l'avviso «connessione non sicura».
@@ -2964,11 +2965,9 @@ serveConMetriche("lead-scraper", async (req) => {
         }, 200, corsH);
       }
 
-      // ── CANALE ESP (Resend): per liste opt-in / dominio dedicato ──
-      const resendKey = await getPlatformSetting("resend_api_key", "RESEND_API_KEY");
-      if (!resendKey) return errorResponse("Configura resend_api_key, oppure usa channel=mailbox per inviare dalle caselle Google/Outlook collegate.", 400, corsH);
-      const fromAddr = (await getPlatformSetting("outreach_from", "OUTREACH_FROM")) ||
-        "Edilizia in Cloud <noreply@ediliziaincloud.it>";
+      // ── CANALE ESP (provider del marketing, Elastic): per liste opt-in ──
+      // `outreach_from`, se impostato, deve stare su un dominio verificato lì.
+      const fromAddr = await getPlatformSetting("outreach_from", "OUTREACH_FROM");
       let sent = 0, failed = 0;
       await poolMap(targets, 4, async ({ l, to }: any) => {
         const subject = subjectFor(l);
@@ -2978,17 +2977,16 @@ serveConMetriche("lead-scraper", async (req) => {
         if (oErr || !oRow) { failed++; return; }
         const html = htmlFor(oRow.id, textFor(l));
         try {
-          const res = await fetchWithTimeout("https://api.resend.com/emails", {
-            method: "POST", timeoutMs: 12000,
-            headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ from: fromAddr, to: [to], subject, html }),
+          const res = await sendEmailUnified({
+            companyId: null, stream: "marketing", to: [to], subject, html,
+            templateName: "lead_scraper_outreach", adminClient: supabaseAdmin,
+            ...(fromAddr ? { senderOverride: { from: fromAddr, source: "outreach_from" } } : {}),
           });
           if (res.ok) {
-            const j = await res.json().catch(() => ({}));
-            await supabaseAdmin.from("lead_scraper_outreach").update({ message_id: j?.id || null }).eq("id", oRow.id);
+            await supabaseAdmin.from("lead_scraper_outreach").update({ message_id: res.providerMessageId || null }).eq("id", oRow.id);
             sent++;
           } else {
-            const txt = await res.text().catch(() => "");
+            const txt = JSON.stringify(res.body ?? {});
             await supabaseAdmin.from("lead_scraper_outreach").update({ status: "failed", meta: { error: txt.slice(0, 300) } }).eq("id", oRow.id);
             failed++;
           }

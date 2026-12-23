@@ -2829,26 +2829,21 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
     </table>
   </td></tr></table>
 </body></html>`;
-        // Flusso MARKETING (decisione 16/07): a scala le notifiche non possono
-        // pesare sul canale transazionale di piattaforma (costo Resend e
-        // reputazione del dominio EiC a carico nostro). Escono dal provider
-        // marketing (Elastic Email) con mittente risolto PER AZIENDA
-        // (dominio custom se verificato, altrimenti fallback mkt.*) e
-        // scalano i crediti email dell'azienda come ogni invio marketing.
+        // Sempre da Elastic Email (decisione 16/07 per le aziende, 23/12/2026
+        // anche per i nostri avvisi: da Resend escono solo le email di accesso,
+        // vedi _shared/canaleEmail.ts). Mittente risolto PER AZIENDA (dominio
+        // custom se verificato, altrimenti fallback mkt.*); scalano i crediti
+        // email dell'azienda come ogni invio marketing.
         // Niente pixel/unsubscribe: i destinatari sono il team, non i lead.
-        // Eccezione per le automazioni NOSTRE (22/09/2026): gli avvisi della
-        // piattaforma escono dal canale transazionale. Il motivo di cui sopra
-        // — non pesare sul canale e sulla reputazione di EiC — vale per le
-        // aziende clienti; per noi il costo e il dominio sono comunque i
-        // nostri, e mkt.ediliziaincloud.com (no-reply, nessun MX, pochi invii
-        // al giorno da Elastic) finiva in spam su Gmail, mentre gli altri
-        // avvisi della piattaforma, da notifiche.ediliziaincloud.it, arrivano.
+        // Le automazioni NOSTRE non usano il dominio custom della piattaforma:
+        // da mkt.ediliziaincloud.com (no-reply, nessun MX) gli avvisi finivano in
+        // spam su Gmail (22/09/2026). Escono dal mittente condiviso, lo stesso
+        // dell'email del mattino.
         const avvisoDiPiattaforma = companyId === OPENWA_PLATFORM_COMPANY_ID;
-        const canaleAvviso: "marketing" | "transactional" = avvisoDiPiattaforma ? "transactional" : "marketing";
         try {
-          const provider = await loadProviderSettings(canaleAvviso);
+          const provider = await loadProviderSettings("marketing");
           if (!provider.apiKey) {
-            return { success: false, error: `Provider email ${canaleAvviso === "transactional" ? "transazionale" : "marketing"} non configurato` };
+            return { success: false, error: "Provider email marketing non configurato" };
           }
           const notifSender = avvisoDiPiattaforma
             ? null
@@ -2857,9 +2852,8 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
           // Elastic (mkt.eic-mail.com). provider.fromDefault è noreply@ediliziaincloud.it,
           // che Elastic rifiuta: il secondo tentativo falliva sempre e gli avvisi delle
           // aziende finivano su Resend (135 in trenta giorni, visto il 22/12/2026).
-          const mittenteCondiviso = avvisoDiPiattaforma
-            ? provider.fromDefault
-            : (await resolveSender(null, "marketing", supabase, { senzaSuffisso: true }).catch(() => null))?.from
+          const mittenteCondiviso =
+            (await resolveSender(null, "marketing", supabase, { senzaSuffisso: true }).catch(() => null))?.from
               ?? provider.fromDefault;
 
           let deductedNotifCost = 0;
@@ -2898,7 +2892,11 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
           //
           //   1. mittente dell'azienda (dominio custom)   → il caso normale
           //   2. mittente marketing condiviso              → stesso provider e stessi crediti
-          //   3. provider transazionale                    → ultima spiaggia, altro provider
+          //
+          // Un terzo gradino su Resend non c'è più (23/12/2026, deciso dal
+          // titolare): se Elastic non consegna l'email resta «failed» nel
+          // registro, con la risposta del provider, e la vede il controllo salute.
+          //
           // Chi riceve deve leggere PRIMA il nome dell'azienda, sempre — anche
           // quando ripieghiamo su un indirizzo condiviso di piattaforma. Cambia
           // solo il nome visualizzato: l'indirizzo resta uno da cui siamo
@@ -2912,18 +2910,18 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
             return `"${nome} via Edilizia in Cloud" <${indirizzo}>`;
           };
 
-          let r = await sendViaProviderWithFailover(canaleAvviso, provider, {
+          let r = await sendViaProviderWithFailover("marketing", provider, {
             // «Azienda via Edilizia in Cloud» serve a chi riceve il lead di un
             // cliente; per i nostri avvisi diventerebbe «Edilizia in Cloud via
             // Edilizia in Cloud», quindi si usa il mittente di piattaforma.
-            from: notifSender?.from ?? (avvisoDiPiattaforma ? provider.fromDefault : conNomeAzienda(mittenteCondiviso)),
+            from: notifSender?.from ?? (avvisoDiPiattaforma ? mittenteCondiviso : conNomeAzienda(mittenteCondiviso)),
             replyTo: notifSender?.replyTo,
             to: recipients,
             subject: oggetto,
             html,
           }, {
             domain: notifSender?.domain ?? provider.domain ?? undefined,
-            stream: canaleAvviso,
+            stream: "marketing",
             beforeAttempt:()=>assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence),
             disableNativeTracking: true,
             // Notifica operativa interna: classe transactional su Elastic Email
@@ -2931,16 +2929,12 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
             // pur restando sul provider/crediti marketing dell'azienda.
             elasticTransactionalClass: true,
           });
-          let streamUsato: "marketing" | "transactional" = canaleAvviso;
           let ripiego: string | null = null;
-          // Perché il provider marketing ha rifiutato, con le sue parole. Finisce
-          // nel registro degli invii: è da lì che il controllo salute capisce che
-          // il canale non consegna, e perché («Your plan expired…»). Prima la
-          // notifica usciva dal canale di riserva e del rifiuto non restava
-          // traccia, se non in un log che dopo un giorno non c'è più.
+          // Perché il mittente dell'azienda è stato rifiutato, con le parole del
+          // provider: resta accanto all'email uscita dal mittente condiviso.
           const rifiuto = (esito: unknown): string =>
             JSON.stringify((esito as any)?.body ?? (esito as any)?.error ?? "").slice(0, 300);
-          let motivoRipiego: string | null = r.ok ? null : rifiuto(r);
+          const motivoRipiego: string | null = r.ok ? null : rifiuto(r);
 
           // 2. Il mittente dell'azienda e' stato rifiutato: riprova col condiviso.
           if (!r.ok && notifSender?.from && notifSender.from !== mittenteCondiviso) {
@@ -2961,29 +2955,6 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
               elasticTransactionalClass: true,
             });
             if (r.ok) ripiego = "mittente_condiviso";
-            // Rifiutato anche il mittente condiviso: è questo il motivo che conta.
-            else motivoRipiego = rifiuto(r);
-          }
-
-          // 3. Anche il provider marketing e' giu' (piano scaduto, account
-          //    sospeso): la notifica esce dal transazionale. Costa a noi, ma e'
-          //    l'unico modo perche' il lead non resti muto.
-          if (!r.ok && canaleAvviso !== "transactional") {
-            try {
-              const providerTx = await loadProviderSettings("transactional");
-              if (providerTx.apiKey) {
-                console.warn("[internal_notification] provider marketing non consegna, ripiego sul transazionale");
-                r = await sendViaProviderWithFailover("transactional", providerTx, {
-                  from: conNomeAzienda(providerTx.fromDefault),
-                  to: recipients,
-                  subject: oggetto,
-                  html,
-                }, { stream: "transactional", beforeAttempt:()=>assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence), disableNativeTracking: true });
-                if (r.ok) { ripiego = "stream_transazionale"; streamUsato = "transactional"; }
-              }
-            } catch (txErr) {
-              console.error("[internal_notification] ripiego transazionale fallito:", txErr);
-            }
           }
 
           await logEmailDelivery(supabase, {
@@ -2993,7 +2964,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
             template_name: "automation_internal_notification",
             status: r.ok ? "sent" : "failed",
             provider: r.providerUsed ?? provider.provider,
-            stream: streamUsato,
+            stream: avvisoDiPiattaforma ? "transactional" : "marketing",
             from_email: soloIndirizzo(ripiego === "mittente_condiviso" ? mittenteCondiviso : notifSender?.from ?? mittenteCondiviso),
             provider_id: r.providerMessageId ?? null,
             error_message: r.ok ? undefined : JSON.stringify(r.body),
@@ -3927,6 +3898,7 @@ Istruzione: ${aiPrompt}`;
           companyId: newCompanyId, stream: "transactional", to: email,
           platformSender: true, skipCredits: true,
           subject: "Il tuo account EdiliziaInCloud è pronto",
+          templateName: "welcome", // porta il link per scegliere la password: è un'email di accesso, esce da Resend
           html: `<p>Benvenuto, ${escapeEmailValue(name)}.</p><p>Il tuo account è pronto. <a href="${escapeEmailValue(link.properties.action_link)}">Imposta la password e accedi</a>.</p><p>Il link è personale: non condividerlo.</p>`,
           adminClient: supabase, metadata: { source: "platform_automation", action: "crea_account_azienda" },
         });
@@ -4566,8 +4538,8 @@ async function dominiCollegati(supabase: any, companyId: string): Promise<any[]>
   return data ?? [];
 }
 
-function pianoMarketingScaduto(provider: string, stream: string, status: number, body: unknown): boolean {
-  return provider === "elastic_email" && stream === "marketing" && status === 400 &&
+function pianoMarketingScaduto(provider: string, status: number, body: unknown): boolean {
+  return provider === "elastic_email" && status === 400 &&
     typeof body === "object" && body !== null && "MessageID" in body &&
     body.MessageID === "plan_expired_for_campaign";
 }
@@ -4618,10 +4590,18 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
     // sua posta inviata) invece che dal dominio di piattaforma.
     if (cfg.casella_id && !UUID_RE.test(String(cfg.casella_id))) return { success: false, error: "ID della casella email non valido: scegli nuovamente il mittente" };
     const casellaId = cfg.casella_id || null;
-    const settings = await loadProviderSettings(stream);
+    // `stream` dice che email è (consenso, crediti, disiscrizione). A spedire è
+    // sempre Elastic, anche per quelle di servizio: da Resend escono solo le
+    // email di accesso (_shared/canaleEmail.ts, 23/12/2026).
+    const settings = await loadProviderSettings("marketing");
+    const opzioniProvider = {
+      stream: "marketing" as const,
+      disableNativeTracking: true,
+      elasticTransactionalClass: stream === "transactional" ? true : undefined,
+    };
 
     if (!casellaId && !settings.apiKey) {
-      return { success: false, error: `No API key configured for ${stream} email provider` };
+      return { success: false, error: "No API key configured for marketing email provider" };
     }
 
     // Destinatario override (campo "destinatario" del builder, con supporto
@@ -4764,7 +4744,7 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
     // Dalla casella collegata l'indirizzo è quello della casella, non questo.
     const mittente = casellaId || !mittenteScelto.email
       ? mittenteScelto
-      : soloDominiDellAzienda(mittenteScelto, dominiAmmessi(await dominiCollegati(supabase, companyId), stream));
+      : soloDominiDellAzienda(mittenteScelto, dominiAmmessi(await dominiCollegati(supabase, companyId), "marketing"));
     if (mittenteScelto.email && !mittente.email && !casellaId) {
       console.warn(`[process-automation] mittente ${mittenteScelto.email} scartato: il dominio non è fra quelli verificati dell'azienda ${companyId}`);
     }
@@ -4828,7 +4808,7 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
     // nome veniva scartato e restava quello dell'azienda).
     const resolvedSender = mittente.email
       ? null
-      : await resolveSender(companyId, stream, supabase, { nome: safeFromName }).catch(() => null);
+      : await resolveSender(companyId, "marketing", supabase, { nome: safeFromName, senzaSuffisso: stream === "transactional" }).catch(() => null);
     // Reply GHL-style: Reply-To = indirizzo unico del contatto (attivo solo se
     // email_reply_domain è configurato) → la risposta rientra nel CRM in
     // tempo reale via edge email-inbound-reply, senza caselle collegate.
@@ -4865,7 +4845,7 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
         price:async()=>{const {data,error}=await supabase.from("platform_settings").select("value").eq("key","credits_email_price_per_email").maybeSingle();if(error)throw error;return data?.value==null?0.003:Number(data.value);},
         charge:async(cost,metadata)=>{const result=await supabase.rpc("commercial_automation_email_charge",{p_company_id:companyId,p_queue_id:queueItem.id,p_outbox_id:metadata.outbox_id,p_attempt_id:metadata.attempt_id,p_cost:cost});if(result.error||result.data?.charged!==true||result.data?.refunded!==false)throw new Error("Addebito email non confermato");return result.data;},
         refund:async(_cost,metadata)=>{const result=await supabase.rpc("commercial_automation_email_refund",{p_company_id:companyId,p_queue_id:queueItem.id,p_outbox_id:metadata.outbox_id,p_attempt_id:metadata.attempt_id});if(result.error||result.data?.refunded!==true)throw new Error("Rimborso email non confermato");return result.data;},
-        send:(message,options)=>sendViaProviderWithFailover(options.stream,settings,message,{...options,disableNativeTracking:options.stream==="marketing"}),
+        send:(message,options)=>sendViaProviderWithFailover("marketing",settings,message,{...options,...opzioniProvider}),
       });
     }
     // Deduct 1 credit for marketing emails (1 credit = cost per email from platform_settings)
@@ -4893,12 +4873,11 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
 
     const operationKey = `automation-${companyId}-${queueItem.id}`;
     providerMayHaveAccepted = true;
-    let result = await sendViaProviderWithFailover(stream, settings, messaggio, {
+    let result = await sendViaProviderWithFailover("marketing", settings, messaggio, {
+      ...opzioniProvider,
       idempotencyKey: operationKey,
       domain: providerDomain ?? undefined,
-      stream,
       beforeAttempt:()=>assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence),
-      disableNativeTracking: stream === "marketing",
     });
 
     // Mittente rifiutato dal provider (Elastic: «From email address: "…" not
@@ -4907,17 +4886,21 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
     // piattaforma, tenendo il nome di chi scrive e l'indirizzo per le
     // risposte, come fa da sempre l'avviso interno. Vedi
     // mittenteRifiutatoDalProvider in _shared/sequenzaContatto.ts.
+    // Il mittente di piattaforma è quello di riserva del marketing, verificato
+    // su Elastic: settings.fromDefault (noreply@ediliziaincloud.it) non lo è, e
+    // il secondo tentativo veniva rifiutato come il primo.
     let mittenteDiRipiego: string | null = null;
-    if (!result.ok && mittenteRifiutatoDalProvider(result.status, result.body)
-        && soloIndirizzo(fromAddress) !== soloIndirizzo(settings.fromDefault)) {
-      const diRiserva = mittenteDiRiserva(safeFromName || resolvedSender?.fromName, settings.fromDefault);
+    const condiviso = !result.ok && mittenteRifiutatoDalProvider(result.status, result.body)
+      ? (await resolveSender(null, "marketing", supabase, { senzaSuffisso: true }).catch(() => null))?.from ?? settings.fromDefault
+      : null;
+    if (condiviso && soloIndirizzo(fromAddress) !== soloIndirizzo(condiviso)) {
+      const diRiserva = mittenteDiRiserva(safeFromName || resolvedSender?.fromName, condiviso);
       console.warn(`[process-automation] mittente ${soloIndirizzo(fromAddress)} rifiutato dal provider (${result.status}): riprovo da ${soloIndirizzo(diRiserva)}`);
-      const secondoTentativo = await sendViaProviderWithFailover(stream, settings, { ...messaggio, from: diRiserva }, {
+      const secondoTentativo = await sendViaProviderWithFailover("marketing", settings, { ...messaggio, from: diRiserva }, {
+        ...opzioniProvider,
         idempotencyKey: operationKey + "-sender",
         domain: settings.domain ?? undefined,
-        stream,
         beforeAttempt:()=>assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence),
-      disableNativeTracking: stream === "marketing",
       });
       mittenteDiRipiego = diRiserva;
       result = secondoTentativo;
@@ -4969,7 +4952,7 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
 
     // Riprovare subito non rinnova il piano. Conserva il rifiuto dopo log e rimborso.
     const provider = result.providerUsed ?? settings.provider;
-    if (!result.ok && pianoMarketingScaduto(provider, stream, result.status, result.body)) {
+    if (!result.ok && pianoMarketingScaduto(provider, result.status, result.body)) {
       return {
         success: false,
         permanentFailure: true,

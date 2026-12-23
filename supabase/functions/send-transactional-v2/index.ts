@@ -8,13 +8,13 @@
 // Componenti:
 //   1. Auth JWT + verifyCompanyAccess (o super_admin per companyId null)
 //   2. Rate limit 120/min per utente
-//   3. resolveSender(companyId, "transactional") → from/replyTo/provider
-//      (stream-aware: Resend verificato OPPURE SendGrid CNAMEs OK)
+//   3. il mittente lo sceglie sendEmailUnified, secondo il provider da cui esce
+//      l'email: Resend per gli accessi, Elastic per il resto (_shared/canaleEmail.ts)
 //   4. renderEmailTemplate(templateName, companyId, props) → subject+html+text
 //      con branding da company_email_preferences
 //   5. is_suppressed(email, companyId) per recipient → skip se hard_bounce
 //      o spam_complaint globale (marketing unsubscribe non blocca transactional)
-//   6. sendEmailUnified con senderOverride pre-risolto → invio + log per recipient
+//   6. sendEmailUnified → invio + log per recipient
 //
 // Compatibilità: le 28 Edge Function esistenti continuano a chiamare
 // sendEmailUnified direttamente. Questa v2 è per callers nuovi/refactor che
@@ -25,7 +25,6 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import { getCorsHeaders, secureHeaders } from "../_shared/headers.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimit.ts";
-import { resolveSender } from "../_shared/resolveSender.ts";
 import { renderEmailTemplate, type TemplateName, AVAILABLE_TEMPLATES } from "../_shared/renderTemplate.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 
@@ -162,25 +161,21 @@ Deno.serve(async (req) => {
       return rateLimitResponse(rl.retryAfterSeconds ?? RATE_LIMIT_WINDOW, cors);
     }
 
-    // ── 5. Resolve sender + render template in parallel ───────────────────
-    let sender: Awaited<ReturnType<typeof resolveSender>>;
+    // ── 5. Render template ────────────────────────────────────────────────
     let rendered: Awaited<ReturnType<typeof renderEmailTemplate>>;
     try {
-      [sender, rendered] = await Promise.all([
-        resolveSender(companyId, "transactional", admin),
-        renderEmailTemplate({
-          templateName: body.templateName as TemplateName,
-          companyId,
-          props: body.props as any,
-          adminClient: admin,
-          roleVariant: typeof body.roleVariant === "string" ? body.roleVariant : null,
-          brandingOverride: body.brandingOverride,
-          unsubscribeUrl: body.unsubscribeUrl ?? null,
-        }),
-      ]);
+      rendered = await renderEmailTemplate({
+        templateName: body.templateName as TemplateName,
+        companyId,
+        props: body.props as any,
+        adminClient: admin,
+        roleVariant: typeof body.roleVariant === "string" ? body.roleVariant : null,
+        brandingOverride: body.brandingOverride,
+        unsubscribeUrl: body.unsubscribeUrl ?? null,
+      });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      return json({ error: `Render/sender error: ${msg}` }, 500, cors);
+      return json({ error: `Render error: ${msg}` }, 500, cors);
     }
 
     // ── 6. Suppression check per recipient ────────────────────────────────
@@ -221,7 +216,7 @@ Deno.serve(async (req) => {
       }, 200, cors);
     }
 
-    // ── 7. Dispatch to sendEmailUnified with resolved sender ──────────────
+    // ── 7. Dispatch to sendEmailUnified ───────────────────────────────────
     const sendResult = await sendEmailUnified({
       companyId,
       stream: "transactional",
@@ -237,15 +232,6 @@ Deno.serve(async (req) => {
       metadata: {
         ...(body.metadata ?? {}),
         template_name: body.templateName,
-        provider_used: sender.provider,
-      },
-      senderOverride: {
-        from: sender.from,
-        replyTo: body.replyTo ?? sender.replyTo,
-        customDomainId: sender.customDomainId ?? null,
-        customDomain: sender.usingCustomDomain ? sender.domain : null,
-        usingCustomDomain: sender.usingCustomDomain,
-        source: sender.source,
       },
     });
 
@@ -299,9 +285,7 @@ Deno.serve(async (req) => {
       isFree: sendResult.isFree ?? false,
       effectiveLimit: sendResult.effectiveLimit ?? 0,
       remaining,
-      provider: sender.provider,
-      senderSource: sender.source,
-      usingCustomDomain: sender.usingCustomDomain,
+      provider: sendResult.providerUsed ?? null,
     }, 200, cors);
   } catch (e) {
     console.error("[send-transactional-v2] unexpected error:", e);

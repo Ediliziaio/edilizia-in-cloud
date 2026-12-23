@@ -332,7 +332,7 @@ export function EmailDashboard() {
                 <div className="flex items-center gap-2">
                   <Zap className="h-4 w-4 text-amber-600" />
                   <CardTitle className="text-sm">
-                    Transazionali — {PROVIDER_LABELS[streamProviders?.transactional ?? "resend"] ?? (streamProviders?.transactional ?? "Resend")}
+                    Servizio e accessi
                   </CardTitle>
                 </div>
               </CardHeader>

@@ -87,7 +87,7 @@ describe("il motore usa davvero il mittente scelto", () => {
   });
 
   it("solo il nome: va sull'indirizzo dell'azienda, con le regole di sempre (anche il «via»)", () => {
-    expect(motore).toContain("await resolveSender(companyId, stream, supabase, { nome: safeFromName })");
+    expect(motore).toContain("await resolveSender(companyId, \"marketing\", supabase, { nome: safeFromName, senzaSuffisso: stream === \"transactional\" })");
     expect(mittenti).toContain("const senderName = nomeScelto ?? (prefs?.sender_name as string | undefined) ?? fallbackFromName;");
     expect(mittenti).toContain("const customName = nomeScelto ?? ((domainRow.from_name as string | undefined) || senderName);");
   });
@@ -145,7 +145,7 @@ describe("da quali domini può spedire un'azienda", () => {
 
   it("il motore applica la regola, tranne che dalla casella collegata", () => {
     const motore = readFileSync(join(__dirname, "../../../supabase/functions/process-automation/index.ts"), "utf8");
-    expect(motore).toContain("soloDominiDellAzienda(mittenteScelto, dominiAmmessi(await dominiCollegati(supabase, companyId), stream))");
+    expect(motore).toContain("soloDominiDellAzienda(mittenteScelto, dominiAmmessi(await dominiCollegati(supabase, companyId), \"marketing\"))");
     expect(motore).toContain("const mittente = casellaId || !mittenteScelto.email");
   });
 });

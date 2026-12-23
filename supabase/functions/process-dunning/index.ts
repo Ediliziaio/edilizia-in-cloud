@@ -21,7 +21,6 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
-import { resolveSender } from "../_shared/resolveSender.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 
 const APP_URL = Deno.env.get("APP_URL") || Deno.env.get("SITE_URL") || "https://app.ediliziaincloud.com";
@@ -391,19 +390,10 @@ Deno.serve(async (req) => {
     .eq("key", "dunning_auto_suspend_enabled").maybeSingle();
   const autoSuspendEnabled = String(suspendFlag?.value ?? "false").toLowerCase() === "true";
 
-  // Mittente: la PIATTAFORMA, non l'azienda. resolveSender, se gli passi il
-// companyId, sceglie l'identita' del cliente: il sollecito di pagamento
-// arrivava cosi' dall'azienda cliente all'azienda cliente stessa, con il
-// Reply-To sul suo stesso indirizzo.
-// companyId resta valorizzato per il log e l'associazione, ma il From lo
-// forziamo su quello di piattaforma.
-  const mittente = await resolveSender(null, "transactional", supabase);
-  const senderOverride = {
-    from: mittente.from,
-    replyTo: mittente.replyTo,
-    usingCustomDomain: false,
-    source: "platform_default",
-  };
+  // Mittente: la PIATTAFORMA (platformSender), non l'azienda. Col solo companyId
+  // il sollecito di pagamento arrivava dall'azienda cliente all'azienda cliente
+  // stessa, con il Reply-To sul suo stesso indirizzo. companyId resta
+  // valorizzato per il log e l'associazione.
 
   try {
     // ── Process pending retries first ──────────────────────────────────────
@@ -468,7 +458,7 @@ Deno.serve(async (req) => {
           const retryResult = await sendEmailUnified({
             companyId:    company.id,
             stream:       "transactional",
-            senderOverride,
+            platformSender: true,
             to:           [company.email],
             subject,
             html,
@@ -564,7 +554,7 @@ Deno.serve(async (req) => {
             const sendResult = await sendEmailUnified({
               companyId:    company.id,
               stream:       "transactional",
-              senderOverride,
+              platformSender: true,
               to:           [company.email],
               subject:      subjects[emailType],
               html,
@@ -666,7 +656,7 @@ Deno.serve(async (req) => {
             const sendResult = await sendEmailUnified({
               companyId:    company.id,
               stream:       "transactional",
-              senderOverride,
+              platformSender: true,
               to:           [company.email],
               subject:      daysLeft <= 0 ? "Il tuo periodo di prova è terminato" : `La tua prova gratuita scade fra ${daysLeft} giorni`,
               html,
