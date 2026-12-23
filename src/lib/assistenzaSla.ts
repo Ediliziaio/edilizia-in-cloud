@@ -75,6 +75,6 @@ export function calcolaFermo(t: TicketMinimo, adesso: number = Date.now()): Stat
 
 export const CLASSI_FERMO: Record<LivelloFermo, string> = {
   ok: "text-muted-foreground",
-  attenzione: "text-amber-600 font-semibold",
+  attenzione: "text-allerta-800 dark:text-allerta-300 font-semibold",
   critico: "text-red-600 font-semibold",
 };

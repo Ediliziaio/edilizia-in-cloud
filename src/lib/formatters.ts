@@ -108,7 +108,8 @@ export function formatRelativeTime(date: string | Date): string {
 const TONI: Record<string, { bg: string; text: string; border: string }> = {
   // Blu fisso (lo stesso di fabbrica), non --primary: con i bottoni verdi «Aperto» sembrava «Risolto».
   blue:   { bg: "hsl(214 80% 50% / 0.1)", text: "hsl(214 80% 50%)", border: "hsl(214 80% 50% / 0.3)" },
-  amber:  { bg: "hsl(45 93% 47% / 0.1)",  text: "hsl(45 93% 40%)",  border: "hsl(45 93% 47% / 0.3)" },
+  // Le attese: arancione solo di contorno, così restano distinte da «In lavorazione» (fondo pieno).
+  amber:  { bg: "transparent",             text: "hsl(25 95% 45%)",  border: "hsl(25 95% 53% / 0.6)" },
   orange: { bg: "hsl(25 95% 53% / 0.1)",  text: "hsl(25 95% 45%)",  border: "hsl(25 95% 53% / 0.3)" },
   purple: { bg: "hsl(271 81% 56% / 0.1)", text: "hsl(271 81% 48%)", border: "hsl(271 81% 56% / 0.3)" },
   indigo: { bg: "hsl(239 84% 67% / 0.1)", text: "hsl(239 84% 58%)", border: "hsl(239 84% 67% / 0.3)" },

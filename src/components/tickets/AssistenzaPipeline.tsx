@@ -32,7 +32,7 @@ const STATO_INGRESSO: Record<TicketFase, string> = {
 };
 
 const TONO_BADGE: Record<string, string> = {
-  blue: "bg-blue-100 text-blue-700", amber: "bg-amber-100 text-amber-700",
+  blue: "bg-blue-100 text-blue-700", amber: "bg-transparent text-allerta-800 border-allerta-300 dark:text-allerta-300 dark:border-allerta-500/40",
   purple: "bg-tinta-purple-100 text-tinta-purple-700", indigo: "bg-teal-100 text-teal-700",
   orange: "bg-orange-100 text-orange-700", green: "bg-green-100 text-green-700",
   slate: "bg-slate-100 text-slate-700",
@@ -83,7 +83,7 @@ function Contenuto({ t }: { t: TicketPipeline }) {
           </span>
         )}
         {t.a_pagamento && !t.pagato && importo > 0 && (
-          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-700">
+          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-allerta-800 dark:text-allerta-300">
             <Euro className="h-3 w-3" />
             {importo.toLocaleString(intlCampo(), { maximumFractionDigits: 0 })}
           </span>
