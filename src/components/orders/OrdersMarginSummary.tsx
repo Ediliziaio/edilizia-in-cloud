@@ -11,8 +11,8 @@ function MarginNote({ label, value, note }: { label: string; value: string; note
   const t = useT();
   const [open, setOpen] = useState(false);
   return <Tooltip open={open} onOpenChange={setOpen}>
-    <TooltipTrigger asChild><button type="button" onClick={() => setOpen(current => !current)} aria-label={t("{etichetta}: {valore}. Dettagli del calcolo", { etichetta: label, valore: value })} className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md bg-white/[0.07] px-2 py-1 text-left text-[11px] text-blue-100 transition-colors hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
-      <span>{label}</span><strong className="font-semibold tabular-nums text-white">{value}</strong><Info aria-hidden="true" className="h-3 w-3 shrink-0 text-blue-200/75" />
+    <TooltipTrigger asChild><button type="button" onClick={() => setOpen(current => !current)} aria-label={t("{etichetta}: {valore}. Dettagli del calcolo", { etichetta: label, valore: value })} className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md bg-slate-50 dark:bg-white/10 px-2 py-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-orange-50 dark:hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
+      <span>{label}</span><strong className="font-semibold tabular-nums text-foreground">{value}</strong><Info aria-hidden="true" className="h-3 w-3 shrink-0 text-muted-foreground" />
     </button></TooltipTrigger>
     <TooltipContent side="top" className="max-w-80 text-xs leading-5">{note}</TooltipContent>
   </Tooltip>;

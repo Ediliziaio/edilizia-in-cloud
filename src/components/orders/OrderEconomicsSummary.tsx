@@ -24,7 +24,7 @@ import { useMerceDaFatturare } from "@/hooks/useMerceDaFatturare";
 import { maturatoDaTotaleConImpegni, type PrevisioneAFinire } from "@/lib/orders/previsioneAFinire";
 import { contoEconomicoCommessa, dividiAcquisti, type VoceConto } from "@/lib/orders/contoEconomicoCommessa";
 import { ContoEconomicoMacroVoci } from "@/components/orders/ContoEconomicoMacroVoci";
-import { BarraControlliCommessa } from "./BarraControlliCommessa";
+import { BarraControlliCommessa, type AvvisoCommessa } from "./BarraControlliCommessa";
 import { PrevisioneFineLavori } from "@/components/orders/PrevisioneFineLavori";
 import { useQuadroPagamenti } from "@/components/orders/QuadroPagamentiCommessa";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
@@ -35,7 +35,7 @@ import { toast } from "sonner";
 import type { OrderControlCheck } from "@/lib/orders/controlWorkflow";
 import { CostiSostenuti } from "./CostiSostenuti";
 import { OrdiniTardivi } from "./OrdiniTardivi";
-import { verificheMargine } from "@/lib/orders/verificheMargine";
+import { oltreFine, verificheMargine } from "@/lib/orders/verificheMargine";
 import { formatCurrency, percentualeSincera } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -490,7 +490,19 @@ export function OrderEconomicsSummary({
             fasi: previsto.fonti?.phases ?? [], fine: workEndDate,
             dateOrdini: impegniOda.data?.dateOrdini ?? [],
           });
+          const incassi = `/azienda/ordini/${orderId}?tab=finanza&vista_economia=pagamenti`;
+          const scaduto = permessi.canViewOrderAmounts && !cassaIncerta && quadro ? totaliQuadro(quadro).incassoScaduto : 0;
+          const salSenzaFattura = !!quadro && permessi.canViewOrderAmounts
+            && quadro.sal_cliente.some(s => (s.stato === "approvato" || s.stato === "firmato") && s.incassato === false)
+            && !(Number(quadro.crediti_misura?.fatturato) > 0) && quadro.rate.every(r => !r.fattura);
           const verificheAperte = [
+            salSenzaFattura && { testo: t("SAL approvato senza una fattura collegata al piano pagamenti"), azione: t("Apri incassi"), a: incassi },
+            ...(permessi.canViewCosts ? impegniOda.data?.annullate ?? [] : []).map(o => ({
+              testo: t("Ordine {numero}: una fattura di {importo} è stata annullata e non risulta rifatta. È un reso o va rifatta?",
+                { numero: o.numero ?? "—", importo: formatCurrency(o.importo) }),
+              nota: t("Se è un reso non serve altro. Se va rifatta, il costo previsto è più basso del vero finché non arriva la nuova fattura."),
+              azione: t("Apri ordine"), a: `/azienda/ordini-acquisto/${o.id}`,
+            })),
             permessi.canViewOrderAmounts && esito.eccessoFasi > 0 &&
               t("Venduto delle fasi superiore al contratto di {importo}", { importo: formatCurrency(esito.eccessoFasi) }),
             merceNonLetta && t("Controllo merce non fatturata non disponibile"),
@@ -516,15 +528,19 @@ export function OrderEconomicsSummary({
             permessi.canViewOrderPayables && (cassaIncerta || quadroPagamenti.isError) && "Cassa da riconciliare",
             permessi.canViewMargins && !!workStartDate && (esclusi > 0 ? `Riparto parziale · ${esclusi} commesse escluse`
               : structure.isError || strutturaPrevisione.maturata == null ? "Quota struttura non disponibile" : null),
-          ].filter((v): v is string => typeof v === "string" && v.length > 0);
+          ].filter((v): v is AvvisoCommessa => !!v);
+          const oda = impegniOda.data?.dettaglio ?? [];
+          const importoTardivi = oda.filter(o => oltreFine(o.issue_date, workEndDate)).reduce((s, o) => s + o.registrato + o.impegno, 0);
           const tardivi = permessi.canViewCosts ? esito.dopoFine : 0;
           return (
             <BarraControlliCommessa key={orderId} orderId={orderId}
               superati={completedControlChecks} totale={totale}
               attesa={controlWorkflow.isLoading} errore={controlWorkflow.isError}
               avvisi={verificheAperte} numeroOrdini={tardivi}
+              importoOrdini={importoTardivi} scaduto={scaduto > 0.005 ? { importo: scaduto, a: incassi } : undefined}
               ordini={tardivi > 0 && workEndDate && impegniOda.data && (
-                <OrdiniTardivi fine={workEndDate} ordini={impegniOda.data.dettaglio} link={!!permessi.canViewOrders} />
+                <OrdiniTardivi fine={workEndDate} ordini={impegniOda.data.dettaglio} link={!!permessi.canViewOrders}
+                  orderId={orderId} margine={permessi.canViewMargins && permessi.canViewOrderAmounts && permessi.canViewWarehouse && quality.canShowMargin ? actual.revenue - actual.costs : null} />
               )}
               operativi={<>
                   {controlWorkflow.controlsToCreate.length > 0 && !controlWorkflow.isError && (

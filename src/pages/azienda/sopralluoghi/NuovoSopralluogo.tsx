@@ -1325,7 +1325,7 @@ export function SurveyCreateForm({
                               type="button"
                               size="sm"
                               variant={
-                                scheduledTime === s ? "default" : "outline"
+                                scheduledTime === s ? "scelta" : "outline"
                               }
                               className="rounded-lg"
                               onClick={() => setScheduledTime(s)}

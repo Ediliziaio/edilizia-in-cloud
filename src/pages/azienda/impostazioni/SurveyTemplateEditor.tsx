@@ -202,7 +202,7 @@ export function SurveyTemplateEditor({
         </DialogHeader>
 
         <Tabs defaultValue="general" className="flex min-h-0 flex-1 flex-col">
-          <TabsList className="w-full shrink-0 justify-start overflow-x-auto rounded-none border-b bg-transparent px-3">
+          <TabsList className="mx-3 my-2 w-fit max-w-[calc(100%-1.5rem)] shrink-0 justify-start overflow-x-auto">
             <TabsTrigger value="general">{t("Generale")}</TabsTrigger>
             <TabsTrigger value="header">{t("Dati iniziali ({n})", { n: headerSchema.length })}</TabsTrigger>
             <TabsTrigger value="area">{t("Aree")}</TabsTrigger>

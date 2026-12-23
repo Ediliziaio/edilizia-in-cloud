@@ -232,6 +232,23 @@ ${totali}
 </div></body></html>`;
 }
 
+/** Nome, partita IVA e sede dalla scheda dell'azienda: la testata di chi non ha, o non può leggere, l'anagrafica fiscale. */
+export async function leggiSchedaAzienda(companyId: string): Promise<AziendaIntestazione> {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data: c, error } = await supabase
+    .from("companies")
+    .select("name, business_name, vat_number, fiscal_code, legal_address, legal_postal_code, legal_city, legal_province, logo_url")
+    .eq("id", companyId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!c) return {};
+  return {
+    ragione_sociale: c.business_name || c.name, partita_iva: c.vat_number, codice_fiscale: c.fiscal_code,
+    indirizzo_via: c.legal_address, indirizzo_cap: c.legal_postal_code, indirizzo_comune: c.legal_city,
+    indirizzo_provincia: c.legal_province, logo_url: c.logo_url,
+  };
+}
+
 /**
  * La testata dell'azienda letta al momento della stampa (30/11/2026).
  *
@@ -250,7 +267,7 @@ export async function leggiIntestazioneAzienda(companyId: string | null | undefi
       .select("ragione_sociale, partita_iva, codice_fiscale, indirizzo_via, indirizzo_numero_civico, indirizzo_cap, indirizzo_comune, indirizzo_provincia, logo_url")
       .eq("company_id", companyId)
       .maybeSingle();
-    return (data ?? {}) as AziendaIntestazione;
+    return data ? (data as AziendaIntestazione) : await leggiSchedaAzienda(companyId);
   } catch {
     return {};
   }

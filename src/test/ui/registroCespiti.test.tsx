@@ -8,7 +8,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (t: string) => {
     const q: Record<string, unknown> = {};
-    for (const k of ["select", "eq", "order", "not", "gte", "lte", "single"]) q[k] = () => q;
+    for (const k of ["select", "eq", "order", "range", "not", "gte", "lte", "single"]) q[k] = () => q;
     q.then = (r: (x: unknown) => unknown) => Promise.resolve({ data: t === "cespiti" ? m.ceduti : [
       { id: "c-ric", codice: "20.04", descrizione: "Altri ricavi", natura: "ricavo", codice_standard: "20.04" },
       { id: "c-att", codice: "02.03", descrizione: "Attrezzature", natura: "attivo", codice_standard: "02.03" },

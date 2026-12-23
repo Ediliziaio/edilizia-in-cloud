@@ -46,7 +46,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, dateFnsCampo, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import type { Installment } from "@/lib/orderUtils";
 import {
   GRUPPI_EVENTO, eventiDelGruppo, dataAttesaRata, giorniAllEvento, statoIncassoRata,
@@ -978,7 +978,10 @@ export interface ContestoIncassiUnificati {
   /** L'importo della rata come la scheda lo mostra (saldo finale, finanziamento trattenuto…). */
   importoRata?: (rata: Installment) => number;
   comandiBanca: ReactNode;
+  /** Ciò che cambia la lettura del piano: SAL, costo della finanziaria, IVA mista, ritenuta della banca. */
   notePiano: ReactNode;
+  /** «107.583,97 € + IVA 10% 10.758,40 €»: come si compone il totale del contratto. */
+  composizioneContratto?: string;
   incassatoEffettivo?: number;
   daIncassareEffettivo?: number;
   incassatoPiano: number;
@@ -1261,49 +1264,37 @@ export function FinancialSummaryReadOnly({
             />
           )}
   </>;
-  const notePiano = <div className="space-y-3">
+  const conCostoFinanziaria = paymentType === 'financing' && financingCostValue > 0;
+  const etichettaIva = vatSplit ? t("IVA mista 10% e 22%") : t("IVA {aliquota}%", { aliquota: vatRate });
+  const composizioneContratto = `${formatCurrency(totalAmount)} + ${etichettaIva} ${formatCurrency(vatAmount)}`;
+  /* Il contratto, in fondo e in piccolo: è il riferimento, non la prima cosa da leggere. */
+  const rigaContratto = <p className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+          <span>{t("Contratto: imponibile")} <span className="tabular-nums text-foreground">{formatCurrency(totalAmount)}</span> + {etichettaIva} <span className="tabular-nums">{formatCurrency(vatAmount)}</span></span>
+          <span>{t("Totale")} <strong className="tabular-nums text-foreground">{formatCurrency(totalWithVat)}</strong> {t("IVA inclusa")}</span>
+        </p>;
+  const notePiano = (salPayment || conCostoFinanziaria || vatSplit || hasBuildingBonus) ? <div className="space-y-3">
         {salPayment && <p role="status" className="rounded-lg border border-blue-200 bg-blue-50/40 p-3 text-sm">{t("{piano}: i pagamenti maturano dai lavori certificati. Il residuo del contratto non è una scadenza da incassare oggi.", { piano: salPayment.mode==="advance_sal"?t("Acconto + SAL"):t("Solo SAL") })}</p>}
-        {paymentType === 'financing' && financingCostValue > 0 && (
+        {conCostoFinanziaria && (
           <p className="flex justify-between text-sm">
             <span className="text-muted-foreground">{t(financingCostMode === "trattenuto" ? "Costo della finanziaria (trattenuto)" : financingCostMode === "separato" ? "Costo della finanziaria (uscita separata)" : "Costo della finanziaria (modalità da verificare)")}</span>
             <span className="font-medium text-destructive">- {formatCurrency(financingCostValue)}</span>
           </p>
         )}
 
-        {/* Il contratto, in fondo e in piccolo: è il riferimento, non la prima cosa da leggere. */}
-        <p className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
-          <span>{t("Contratto: imponibile")} <span className="tabular-nums text-foreground">{formatCurrency(totalAmount)}</span> + {vatSplit ? t("IVA mista 10% e 22%") : t("IVA {aliquota}%", { aliquota: vatRate })} <span className="tabular-nums">{formatCurrency(vatAmount)}</span></span>
-          <span>{t("Totale")} <strong className="tabular-nums text-foreground">{formatCurrency(totalWithVat)}</strong> {t("IVA inclusa")}</span>
-        </p>
-
         {vatSplit && <QuoteIvaMista value={vatSplit} readOnly onChange={() => {}} />}
-        {hasBuildingBonus && (() => {
+        {hasBuildingBonus && (
           // Base della banca: lordo scorporato al 22% convenzionale, non con
           // l'aliquota del documento (circolare AdE 40/E/2010).
-          const bankTaxableBase = totalWithVat / (1 + IVA_SCORPORO_BANCA);
-          const bankWithholding = ritenutaSuLordo(totalWithVat);
-          return (
-            <div className="space-y-1 rounded border border-amber-200 bg-amber-50 p-2 dark:border-amber-800 dark:bg-amber-950/30">
-              <p className="flex items-center gap-1 text-xs font-medium text-amber-800 dark:text-amber-200">
-                <Building2 className="h-3 w-3" />
-                {t("Ritenuta Bonus Edilizio")}
-              </p>
-              <div className="flex justify-between text-xs">
-                <span className="text-amber-700 dark:text-amber-300">{t("Imponibile bancario (÷ {divisore})", { divisore: (1 + vatRate / 100).toFixed(2) })}</span>
-                <span className="text-amber-800 dark:text-amber-200">{formatCurrency(bankTaxableBase)}</span>
-              </div>
-              <div className="flex justify-between text-xs font-semibold">
-                <span className="text-amber-700 dark:text-amber-300">{t("Ritenuta 11%")}</span>
-                <span className="text-amber-800 dark:text-amber-200">{formatCurrency(bankWithholding)}</span>
-              </div>
-              <p className="text-[10px] text-amber-600 dark:text-amber-400">
-                {t("Importo trattenuto dalla banca — recuperabile in dichiarazione")}
-              </p>
-            </div>
-          );
-        })()}
-  </div>;
-  if (elencoUnificato) return <>{elencoUnificato({rate: ordinate, renderRata: (rata, dettaglio) => renderPaymentRow(rata, importoRata(rata), dettaglio), importoRata, comandiBanca, notePiano, incassatoEffettivo: totaliIncassi?.incassato, daIncassareEffettivo: totaliIncassi?.daIncassare, incassatoPiano: collectedAmount, daIncassarePiano: dueAmount, totalePiano: incassabile})}</>;
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+            <Building2 className="h-3.5 w-3.5 shrink-0 self-center" aria-hidden />
+            <strong className="font-semibold">{t("Ritenuta Bonus Edilizio")}</strong>
+            <span>{t("Ritenuta 11%")} <strong className="tabular-nums">{formatCurrency(ritenutaSuLordo(totalWithVat))}</strong></span>
+            <span>{t("Imponibile bancario (÷ {divisore})", { divisore: (1 + IVA_SCORPORO_BANCA).toLocaleString(intlCampo(), { minimumFractionDigits: 2 }) })} <span className="tabular-nums">{formatCurrency(totalWithVat / (1 + IVA_SCORPORO_BANCA))}</span></span>
+            <span className="basis-full">{t("Importo trattenuto dalla banca — recuperabile in dichiarazione")}</span>
+          </p>
+        )}
+  </div> : null;
+  if (elencoUnificato) return <>{elencoUnificato({rate: ordinate, renderRata: (rata, dettaglio) => renderPaymentRow(rata, importoRata(rata), dettaglio), importoRata, comandiBanca, notePiano, composizioneContratto, incassatoEffettivo: totaliIncassi?.incassato, daIncassareEffettivo: totaliIncassi?.daIncassare, incassatoPiano: collectedAmount, daIncassarePiano: dueAmount, totalePiano: incassabile})}</>;
 
   return (
     <Card className="income-rates-card">
@@ -1350,6 +1341,7 @@ export function FinancialSummaryReadOnly({
         )}
 
         {notePiano}
+        {rigaContratto}
       </CardContent>
     </Card>
   );

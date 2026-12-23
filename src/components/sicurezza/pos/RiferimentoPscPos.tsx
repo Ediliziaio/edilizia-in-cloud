@@ -121,13 +121,13 @@ export function RiferimentoPscPos(
         <p role="status" className="text-sm">{tr("Lettura dei PSC della commessa…")}</p>
       )}
       {docs.isError && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {tr("Elenco non disponibile. Non è possibile stabilire se il PSC sia aggiornato: riprova.")}
         </p>
       )}
       {valore
         ? (
-          <div className="space-y-2 rounded-md border bg-white p-3">
+          <div className="space-y-2 rounded-md border bg-white p-3 dark:bg-white/5">
             <p className="text-sm font-medium">{valore.titolo}</p>
             <p className="text-xs text-muted-foreground">
               {tr("Revisione {revisione}", { revisione: String(valore.revisione ?? "") })} ·{" "}
@@ -187,17 +187,17 @@ export function RiferimentoPscPos(
           </div>
         )
         : (
-          <p className="text-sm text-amber-800">
+          <p className="text-sm text-amber-800 dark:text-amber-200">
             {ambitoCommessa ? tr("Nessun originale PSC scelto per la commessa.") : tr("Nessun originale PSC collegato a questa bozza.")}
           </p>
         )}
       {modificato && (
-        <p role="alert" className="text-sm text-amber-800">
+        <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">
           {tr("Il riferimento scelto è cambiato o non è più disponibile negli archivi accessibili. Riesamina il riferimento prima di usarlo.")}
         </p>
       )}
       {!!valore && altre.length > 0 && (
-        <p className="text-xs text-amber-800">{tr("Sono presenti altri {n} PSC nella commessa. Confrontali: il caricamento più recente non identifica automaticamente la revisione vigente.", { n: altre.length })}</p>
+        <p className="text-xs text-amber-800 dark:text-amber-200">{tr("Sono presenti altri {n} PSC nella commessa. Confrontali: il caricamento più recente non identifica automaticamente la revisione vigente.", { n: altre.length })}</p>
       )}
       {!solaLettura && !docs.isError && (
         <div className="space-y-2">
@@ -281,9 +281,9 @@ export function RiferimentoPscPos(
           )}
         </div>
       )}
-      {errore && <p role="alert" className="text-sm text-red-700">{errore}</p>}
+      {errore && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{errore}</p>}
       {riscontro && (
-        <p role="status" className="text-sm text-amber-800">{riscontro}</p>
+        <p role="status" className="text-sm text-amber-800 dark:text-amber-200">{riscontro}</p>
       )}
       {!solaLettura && (
         <CaricaDocumentoSicurezzaDialog

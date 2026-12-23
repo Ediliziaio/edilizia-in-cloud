@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
   updateSupplier: vi.fn(),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c", name: "Impresa" } }) }));
+vi.mock("@/components/attivita/NuovaAttivitaCollegata", () => ({ NuovaAttivitaCollegata: (): null => null }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: [] as unknown[], isFetching: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useOperationalSuppliers", () => ({ useOperationalSuppliers: () => ({ suppliers: [] as unknown[] }) }));
 vi.mock("@/lib/acquisti/letturaSenzaPrezzi", () => ({ letturaSenzaPrezzi: () => false }));

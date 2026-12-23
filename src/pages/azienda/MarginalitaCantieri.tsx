@@ -1002,16 +1002,16 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       )}
 
       {/* Riepilogo basso (25/11/2026): da 1600px titolo e target a sinistra, quattro riquadri compatti a destra (era 121px, ora ~62). */}
-      <section aria-label={t("Riepilogo marginalità")} className="rounded-2xl border border-slate-200 bg-eic-navy-deep px-3 py-2 text-white shadow-sm xl:flex xl:items-center xl:gap-3">
+      <section aria-label={t("Riepilogo marginalità")} className="eic-riepilogo dark:bg-card px-3 py-2 xl:flex xl:items-center xl:gap-3">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 xl:mb-0 xl:shrink-0 xl:flex-col xl:items-start xl:gap-1">
           <div className="flex min-w-0 items-baseline gap-2">
             <h2 className="shrink-0 text-base font-semibold" title={t("Importi imponibili · percentuali ponderate sui ricavi")}>{t("Marginalità della vista")}</h2>
-            <p className="min-w-0 truncate text-xs text-blue-100/70 max-xl:hidden xl:sr-only">· {t("Importi imponibili · percentuali ponderate sui ricavi")}</p>
+            <p className="min-w-0 truncate text-xs text-muted-foreground max-xl:hidden xl:sr-only">· {t("Importi imponibili · percentuali ponderate sui ricavi")}</p>
           </div>
-          <Badge className="border border-white/20 bg-white/10 text-white hover:bg-white/10">{t("Target dopo struttura {percento}%", { percento: targetMarginPct.toLocaleString(intlCampo(), {maximumFractionDigits:1}) })}</Badge>
+          <Badge className="border border-slate-200 dark:border-white/15 bg-slate-100 dark:bg-white/10 text-foreground hover:bg-orange-50 dark:hover:bg-white/10">{t("Target dopo struttura {percento}%", { percento: targetMarginPct.toLocaleString(intlCampo(), {maximumFractionDigits:1}) })}</Badge>
         </div>
-        {error && <p role="alert" className="mb-3 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-100">{t("Dati non caricati: premi Aggiorna dati per riprovare.")}</p>}
-        {anomaliesError && <p role="alert" className="mb-2 text-xs text-amber-100">{t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}</p>}
+        {error && <p role="alert" className="mb-3 rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{t("Dati non caricati: premi Aggiorna dati per riprovare.")}</p>}
+        {anomaliesError && <p role="alert" className="mb-2 text-xs text-amber-700 dark:text-amber-300">{t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}</p>}
         <div className="grid gap-1.5 min-[420px]:grid-cols-2 xl:min-w-0 xl:flex-1 xl:grid-cols-4 [&_[data-riquadro]]:flex [&_[data-riquadro]]:flex-wrap [&_[data-riquadro]]:items-center [&_[data-riquadro]]:gap-x-2 [&_[data-riquadro]]:border-0 [&_[data-riquadro]]:bg-transparent [&_[data-riquadro]]:px-1 [&_[data-riquadro]_h3]:text-[13px] [&_[data-riquadro]_h3]:font-normal [&_[data-riquadro]_h3]:normal-case [&_[data-riquadro]_h3]:tracking-normal [&_[data-riquadro]_button]:text-base">
           <OrdersSummaryCard compatto id="margine-diretto" title={t("Contratto − costi")} icon={BarChart3}
             value={error || kpi.reliableCount === 0 ? "—" : formatCurrency(kpi.totMargine)} loading={isLoading}

@@ -1267,7 +1267,7 @@ export function AppointmentDialog({
                     title={tr("Libero {start}-{end}", { start: String(slot.start ?? ""), end: String(slot.end ?? "") })}
                     aria-pressed={appointmentTime === slot.start}
                     onClick={() => { setAppointmentTime(slot.start); setAppointmentEndTime(slot.end); }}
-                    className={cn("rounded border px-1.5 py-0.5 text-xs tabular-nums transition-colors", appointmentTime === slot.start ? "border-primary bg-primary text-primary-foreground" : "bg-white hover:border-slate-400")}
+                    className={cn("rounded border px-1.5 py-0.5 text-xs tabular-nums transition-colors", appointmentTime === slot.start ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-white hover:border-slate-400")}
                   >
                     {slot.start}
                   </button>

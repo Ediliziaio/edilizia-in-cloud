@@ -738,19 +738,19 @@ export default function SettingsBundle() {
               </div>
               <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("Mostra")}>
                 <Button
-                  variant={filterAttivi === "all" ? "default" : "outline"}
+                  variant={filterAttivi === "all" ? "scelta" : "outline"}
                   size="sm"
                   aria-pressed={filterAttivi === "all"}
                   onClick={() => setFilterAttivi("all")}
                 >{tr("Tutti ({totali})", { totali: String(stats.totali ?? "") })}</Button>
                 <Button
-                  variant={filterAttivi === "active" ? "default" : "outline"}
+                  variant={filterAttivi === "active" ? "scelta" : "outline"}
                   size="sm"
                   aria-pressed={filterAttivi === "active"}
                   onClick={() => setFilterAttivi("active")}
                 >{tr("Attivi ({attivi})", { attivi: String(stats.attivi ?? "") })}</Button>
                 <Button
-                  variant={filterAttivi === "inactive" ? "default" : "outline"}
+                  variant={filterAttivi === "inactive" ? "scelta" : "outline"}
                   size="sm"
                   aria-pressed={filterAttivi === "inactive"}
                   onClick={() => setFilterAttivi("inactive")}

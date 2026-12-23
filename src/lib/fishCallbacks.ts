@@ -12,10 +12,23 @@ export type FishCallback = {
   notes: string | null;
   status: string;
   assigned_to?: string | null;
+  created_by?: string | null;
+  order_id?: string | null;
+  ufficio_id?: string | null;
   due_date: string | null;
 };
 
 export type FishCallbackTask = FishCallback & { updated_at: string };
+
+/**
+ * Le stesse regole del database: chi non è amministratore cambia un'attività senza commessa solo se
+ * è assegnata a lui o l'ha creata lui. Un pulsante in più darebbe solo un errore.
+ */
+export function puoModificareAttivita(
+  a: Pick<FishCallback, "assigned_to" | "created_by" | "order_id" | "ufficio_id">, io: { isAdmin: boolean; id?: string },
+) {
+  return io.isAdmin || !!a.order_id || !!a.ufficio_id || (!!io.id && (a.assigned_to === io.id || a.created_by === io.id));
+}
 
 export const fishCallbackOutcomes = [
   "Contattato",
@@ -67,7 +80,7 @@ export function useFishCallbacks(
     refetchInterval: 20_000,
     queryFn: async (): Promise<FishCallbackTask[]> => {
       let query = supabase.from("tasks")
-        .select("id,fish_call_id,contact_id,title,notes,status,due_date,assigned_to,updated_at")
+        .select("id,fish_call_id,contact_id,title,notes,status,due_date,assigned_to,created_by,order_id,ufficio_id,updated_at")
         .eq("company_id", companyId!)
         .not("fish_call_id", "is", null);
       if (filters.callId) query = query.eq("fish_call_id", filters.callId);

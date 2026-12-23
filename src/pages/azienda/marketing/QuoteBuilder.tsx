@@ -2900,7 +2900,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                         onClick={() => setPianoInstallazione(v)}
                         className={`px-3 py-1 rounded-full text-sm border transition-colors ${
                           pianoInstallazione === v
-                            ? "bg-primary text-primary-foreground border-primary"
+                            ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                             : "border-border hover:bg-muted"
                         }`}
                       >

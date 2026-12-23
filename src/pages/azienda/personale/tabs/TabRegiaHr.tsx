@@ -10,7 +10,7 @@ import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { NavyStatCard } from "@/components/costi/KpiCard";
+import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { RapportiniPerSettimana } from "@/components/orders/ApprovaPerSettimana";
 import { useAttesiOggi, useGiornateDiOggi } from "@/hooks/useAttesiOggi";
@@ -167,11 +167,11 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-2 rounded-2xl bg-eic-navy-deep p-3 sm:gap-3">
-        <NavyStatCard label={t("Persone attive")} value={num(attivi.length, [profiliQ])} icon={Users} onClick={() => onNavigate?.("profili")} />
-        <NavyStatCard label={t("Presenti oggi")} value={num(presenti, [profiliQ, liveQ, giornateQ])} icon={UserRoundCheck} tone="text-emerald-300"
+      <div className="eic-riepilogo grid grid-cols-3 gap-2 p-3 sm:gap-3">
+        <RiquadroNumero label={t("Persone attive")} value={num(attivi.length, [profiliQ])} icon={Users} onClick={() => onNavigate?.("profili")} />
+        <RiquadroNumero label={t("Presenti oggi")} value={num(presenti, [profiliQ, liveQ, giornateQ])} icon={UserRoundCheck}
           onClick={() => onNavigate?.("presenze", { vista_presenze: "hr", periodo_presenze: "giorno", presenze_giorno: oggi, mese: oggi.slice(0, 7) })} />
-        <NavyStatCard label={t("Assenti oggi")} value={num(assenti, [profiliQ, liveQ, giornateQ])} icon={UserRoundX}
+        <RiquadroNumero label={t("Assenti oggi")} value={num(assenti, [profiliQ, liveQ, giornateQ])} icon={UserRoundX}
           onClick={() => onNavigate?.("presenze", { vista_presenze: "hr", periodo_presenze: "giorno", presenze_giorno: oggi, mese: oggi.slice(0, 7) })} />
       </div>
 

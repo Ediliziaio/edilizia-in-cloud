@@ -2,13 +2,15 @@ import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
 import { costoExtra as costoDelleVoci } from "@/lib/orders/extraOperativo";
 import { PrevisioneExtra } from "./PrevisioneExtra";
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency } from "@/lib/formatters";
-import { CONDIZIONI_STANDARD_VARIANTE, prepareVariation, variationDocumentParts, variationImpact, variationDecimal, VARIATION_KINDS, type VariationDraft, type VariationKind } from "@/lib/orders/variationDraft";
+import { CONDIZIONI_STANDARD_VARIANTE, prepareVariation, variationDocumentParts, variationImpact, VARIATION_KINDS, type VariationDraft, type VariationKind } from "@/lib/orders/variationDraft";
+import { bozzaPulita, calaIlContratto, importoDigitato, leggiImporto, numeroItaliano, totaleVoci as sommaVoci } from "@/lib/orders/variationCampi";
+import { cn } from "@/lib/utils";
 
 import type {VariationContext} from "@/lib/orders/variationDocumentContext";
 import { OfficeSelect } from "./OfficeSelect";
@@ -16,60 +18,64 @@ import { opzioniUnita, unitaNormalizzata } from "@/lib/orders/rigaAcquisto";
 import { CercaNelListino } from "./CercaNelListino";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export type {VariationContext} from "@/lib/orders/variationDocumentContext";
-export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy, review, onBack, error,showPdfPreview=true,persistentDraft=false,orderId }: {
+export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy, review, onBack, error,showPdfPreview=true,persistentDraft=false,orderId,campoErrato,mostraCosto=true }: {
   draft: VariationDraft; setDraft: (draft: VariationDraft) => void; phases: {id: string; name: string; end_date?: string | null}[];
   /** Persone e ditte/squadre per «chi lo farà»; senza, il riquadro non chiede chi. */
   chiPuo?: { persone: { id: string; nome: string }[]; ditte: { id: string; nome: string; squadra?: boolean }[] };
   context: VariationContext; busy: boolean; review: boolean; onBack: () => void; error?: string;showPdfPreview?:boolean;persistentDraft?:boolean;
   /** La commessa, per cercare nel listino col prezzo giusto (cantiere → committente → generale). */
   orderId?: string;
+  /** L'id del campo che ha fermato la variante: bordo rosso finché non lo si tocca. La frase la mostra la finestra. */
+  campoErrato?: string | null;
+  /** Il costo previsto è solo per l'impresa: chi non può vedere i costi non lo legge. */
+  mostraCosto?: boolean;
 }) {
   const t = useT();
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState("");
   const [pdfReady, setPdfReady] = useState<{url:string;snapshot:string} | null>(null);
   let prepared: ReturnType<typeof prepareVariation> | null = null;
-  try { prepared = prepareVariation(draft); } catch { /* Validation appears on review, not on each keystroke. */ }
+  try { prepared = prepareVariation(bozzaPulita(draft)); } catch { /* Validation appears on review, not on each keystroke. */ }
   const impact = prepared ? variationImpact(context.currentNet, prepared.impatto_economico, context.vatRate) : null;
   // Quanto fa la tabella mentre la si scrive: l'impatto economico sotto appare
   // solo quando la bozza è completa, e intanto non si sa a che punto si è.
-  const totaleVoci = draft.lines.reduce((s, l) => {
-    const q = variationDecimal(l.quantity), p = variationDecimal(l.price);
-    return q !== null && p !== null ? s + Math.round(q * p * 100) / 100 : s;
-  }, 0);
+  const totaleVoci = sommaVoci(draft.lines);
   // Costo delle voci che vengono dal listino (26/11/2026): il listino sa quanto costa una
   // lavorazione, non solo quanto si vende. Le voci scritte a mano non hanno costo e restano
   // fuori dal conto; se nessuna ce l'ha, la riga del margine non compare.
   const costoVoci = costoDelleVoci(draft.lines);
-  // 26/11/2026: il contratto che cambia si vede mentre si scrive, non solo al passo «Rivedi».
-  // `prepared` è nullo finché titolo e descrizione non ci sono: qui basta il numero.
-  const segnoVariazione = draft.kind === "riduzione" ? -1 : 1;
-  const deltaScritto = draft.pricing === "voci"
-    ? (draft.lines.length ? segnoVariazione * totaleVoci : null)
-    : (variationDecimal(draft.amount) === null ? null : segnoVariazione * (variationDecimal(draft.amount) as number));
-  const contrattoDopo = deltaScritto !== null && deltaScritto !== 0
-    && context.currentNet !== undefined && Number.isFinite(context.currentNet)
-    ? (context.currentNet as number) + deltaScritto : null;
-  const rigaContratto = contrattoDopo === null ? null : (
-    <p className="text-xs text-muted-foreground" aria-label={t("Il contratto se il cliente accetta")}>
-      {t("Contratto: {prima} → {dopo}", { prima: formatCurrency(context.currentNet as number), dopo: formatCurrency(contrattoDopo) })}
-      <span className="ml-1">{t("IVA esclusa, se il cliente accetta")}</span>
-    </p>
-  );
-  const cost = draft.estimatedCost?.trim() ? variationDecimal(draft.estimatedCost) : null;
-  const phaseEnd = (draft.phaseId ? phases.find(p => p.id === draft.phaseId) : phases.filter(p => p.name === draft.phase).length === 1 ? phases.find(p => p.name === draft.phase) : undefined)?.end_date;
-  const ultima = phases.map(p=>p.end_date??"").sort().at(-1)??"";
-  const baseFine = draft.destinazione==="fase" ? phaseEnd : ultima;
-  const pdfSnapshot = prepared ? JSON.stringify([prepared.titolo,prepared.descrizione,prepared.motivazione,prepared.richiesto_da,prepared.impatto_economico,context]) : "";
+  // Un importo in meno non crea nessuna fase, anche quando il tipo è «Modifica» (22/12/2026): prima il
+  // riquadro prometteva la fase e diceva «il contratto sale».
+  const cala = calaIlContratto(draft);
+  /** Il bordo rosso e l'avviso per chi usa il lettore, sul campo che ha fermato la variante. */
+  const errato = (id: string) => campoErrato === id ? { "aria-invalid": true as const, "aria-describedby": "variation-error" } : {};
+  const rosso = (id: string, altre = "") => cn(altre, campoErrato === id && "border-destructive ring-1 ring-destructive");
   const set = <K extends keyof VariationDraft>(key: K, value: VariationDraft[K]) => {
     const prossimo={...draft,[key]:value};
-    if ((key==="lines" || key==="pricing") && (!draft.estimatedCost.trim() ||
-        (costoVoci!==null && variationDecimal(draft.estimatedCost)===costoVoci))) {
+    if ((key==="lines" || key==="pricing") && (!draft.estimatedCost?.trim() ||
+        (costoVoci!==null && leggiImporto(draft.estimatedCost)===costoVoci))) {
       const totale=prossimo.pricing==="voci"?costoDelleVoci(prossimo.lines):null;
       prossimo.estimatedCost=totale===null?"":numeroItaliano(totale);
     }
     setDraft(prossimo);
   };
+  /** «1.250,00» diventa «1250,00» quando si esce dal campo: è la forma che si salva. */
+  const pulisci = (chiave: "amount" | "estimatedCost") => () => { const v = importoDigitato(draft[chiave]); if (v !== draft[chiave]) set(chiave, v); };
+  const cost = draft.estimatedCost?.trim() ? leggiImporto(draft.estimatedCost) : null;
+  /** Il costo stava in fondo, sotto «Tempi e dettagli facoltativi»: senza, il margine non si vede. Ora è accanto al prezzo. */
+  const campoCosto = mostraCosto && <div className="space-y-1.5"><Label htmlFor="variation-estimated-cost">{t("Costo previsto (€) · solo per l'impresa")}</Label>
+        <Input id="variation-estimated-cost" {...errato("variation-estimated-cost")} className={rosso("variation-estimated-cost", draft.pricing === "voci" ? "sm:max-w-xs" : "")} inputMode="decimal" value={draft.estimatedCost} onChange={e=>set("estimatedCost",e.target.value)} onBlur={pulisci("estimatedCost")} placeholder={t("Facoltativo, es. 350,00")}/>
+        <p className="text-xs text-muted-foreground">{draft.pricing === "voci" && draft.lines.length > 0 && costoVoci === null && cost === null
+          ? t("Scrivi il costo totale per vedere il margine: qualche voce non ce l'ha.")
+          : t("Serve a vedere il margine. Il cliente non lo vede e non diventa un costo della commessa.")}</p>
+      </div>;
+  const phaseEnd = (draft.phaseId ? phases.find(p => p.id === draft.phaseId) : phases.filter(p => p.name === draft.phase).length === 1 ? phases.find(p => p.name === draft.phase) : undefined)?.end_date;
+  const ultima = phases.map(p=>p.end_date??"").sort().at(-1)??"";
+  const baseFine = draft.destinazione==="fase" ? phaseEnd : ultima;
+  const pdfSnapshot = prepared ? JSON.stringify([prepared.titolo,prepared.descrizione,prepared.motivazione,prepared.richiesto_da,prepared.impatto_economico,context]) : "";
+  // L'unità che si vede è quella che va nel documento (22/12/2026): prima il menu mostrava «mq» ma la
+  // voce ne restava senza, e nel PDF non compariva. Una riga nuova riprende l'unità dell'ultima.
+  const nuovaVoce = () => ({ id: crypto.randomUUID(), description: "", quantity: "1", price: "", unit: draft.lines.at(-1)?.unit || "mq" });
   const input = (key: "title" | "description" | "amount" | "days" | "reason" | "requester" | "internalNotes") =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set(key, e.target.value);
   return <div className="space-y-4">
@@ -101,29 +107,28 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
         <OfficeSelect id="variation-kind" label={t("Cosa cambia")} value={draft.kind} onValueChange={v => set("kind", v as VariationKind)}
           options={Object.entries(VARIATION_KINDS).map(([key,label]) => ({ value: key, label: t(label) }))} />
       </div>
-      <div className="space-y-1.5"><Label htmlFor="variation-title">{t("Titolo *")}</Label><Input id="variation-title" value={draft.title} onChange={input("title")} placeholder={t("Es. Sostituzione pavimento cucina")} /></div>
+      <div className="space-y-1.5"><Label htmlFor="variation-title">{t("Titolo *")}</Label><Input id="variation-title" {...errato("variation-title")} className={rosso("variation-title")} value={draft.title} onChange={input("title")} placeholder={t("Es. Sostituzione pavimento cucina")} /></div>
       </div>
-      <div className="space-y-1.5"><Label htmlFor="variation-description">{t("Descrizione dei lavori *")}</Label><Textarea id="variation-description" rows={3} value={draft.description} onChange={input("description")} placeholder={t("Cosa viene aggiunto, sostituito o eliminato?")} /></div>
+      <div className="space-y-1.5"><Label htmlFor="variation-description">{t("Descrizione dei lavori *")}</Label><Textarea id="variation-description" {...errato("variation-description")} className={rosso("variation-description")} rows={3} value={draft.description} onChange={input("description")} placeholder={t("Cosa viene aggiunto, sostituito o eliminato?")} /></div>
       {/* 26/11/2026: due scelte in vista, non una tendina. Il modo «a voci» — quello che fa
           la variante come un piccolo computo, con quantità e prezzi — restava nascosto dentro
           il menu e quasi nessuno lo apriva. Scegliendolo nasce già la prima riga. */}
       <div className="space-y-1.5">
         <span className="block text-sm font-medium">{t("Come definisci il prezzo")}</span>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("Come definisci il prezzo")}>
-          <Button type="button" size="sm" variant={draft.pricing === "corpo" ? "default" : "outline"} role="radio" aria-checked={draft.pricing === "corpo"}
+        <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>*]:!h-auto max-sm:[&>*]:!min-h-11 max-sm:[&>*]:whitespace-normal max-sm:[&>*]:leading-tight" role="radiogroup" aria-label={t("Come definisci il prezzo")}>
+          <Button type="button" size="sm" variant={draft.pricing === "corpo" ? "scelta" : "outline"} role="radio" aria-checked={draft.pricing === "corpo"}
             onClick={() => set("pricing", "corpo")}>{t("Un prezzo a corpo")}</Button>
-          <Button type="button" size="sm" variant={draft.pricing === "voci" ? "default" : "outline"} role="radio" aria-checked={draft.pricing === "voci"}
-            onClick={() => setDraft({ ...draft, pricing: "voci", lines: draft.lines.length ? draft.lines : [{ id: crypto.randomUUID(), description: "", quantity: "1", price: "" }] })}>{t("Voce per voce, come un computo")}</Button>
+          <Button type="button" size="sm" variant={draft.pricing === "voci" ? "scelta" : "outline"} role="radio" aria-checked={draft.pricing === "voci"}
+            onClick={() => setDraft({ ...draft, pricing: "voci", lines: draft.lines.length ? draft.lines : [nuovaVoce()] })}>{t("Voce per voce, come un computo")}</Button>
         </div>
         <p className="text-xs text-muted-foreground">{draft.pricing === "voci"
           ? t("Quantità, unità e prezzo riga per riga, IVA esclusa: la tabella finisce nel PDF e ogni voce diventa una sottofase.")
-          : t("Un importo unico per tutto il lavoro extra.")}</p>
+          : t("Un importo unico per tutta la variante.")}</p>
       </div>
-      {draft.pricing === "corpo" ? <div className="space-y-1.5"><Label htmlFor="variation-amount">{draft.kind === "riduzione" ? t("Importo da sottrarre, IVA esclusa (€) *") : t("Variazione del prezzo, IVA esclusa (€) *")}</Label>
-        <Input id="variation-amount" inputMode="decimal" value={draft.amount} onChange={input("amount")} placeholder={t("Es. 1250,00")} />
+      {draft.pricing === "corpo" ? <div className="grid items-start gap-x-3 gap-y-4 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="variation-amount">{draft.kind === "riduzione" ? t("Importo da sottrarre, IVA esclusa (€) *") : t("Variazione del prezzo, IVA esclusa (€) *")}</Label>
+        <Input id="variation-amount" {...errato("variation-amount")} className={rosso("variation-amount")} inputMode="decimal" value={draft.amount} onChange={input("amount")} onBlur={pulisci("amount")} placeholder={t("Es. 1.250,00")} />
         <p className="text-xs text-muted-foreground">{draft.kind === "riduzione" ? t("Scrivi un valore positivo: sarà sottratto dal contratto.") : draft.kind === "modifica" ? t("Indica solo la differenza rispetto al contratto. Il segno meno riduce il prezzo.") : t("Si aggiunge al contratto solo dopo l'approvazione.")}</p>
-        {rigaContratto}
-      </div> : <div className="space-y-2">
+      </div>{campoCosto}</div> : <div className="space-y-2">
         {/* 26/11/2026: le voci si possono prendere dal listino invece di scriverle, come nei
             rapportini. Il prezzo è quello che vale per questa commessa (eccezione di cantiere →
             listino del committente → listino generale); quantità e unità restano modificabili. */}
@@ -159,57 +164,59 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
           <span>{t("Voce")}</span><span>{t("Quantità")}</span><span>{t("U.M.")}</span><span>{t("Prezzo unitario €")}</span><span className="text-right">{t("Importo")}</span><span />
         </div>}
         {draft.lines.map((line,i) => {
-          const quantita = variationDecimal(line.quantity), prezzo = variationDecimal(line.price);
+          const quantita = leggiImporto(line.quantity), prezzo = leggiImporto(line.price);
           const setLine = (patch: Partial<typeof line>) => set("lines",draft.lines.map(l => l.id === line.id ? {...l,...patch} : l));
+          const pulisciVoce = (chiave: "quantity" | "price") => () => { const v = importoDigitato(line[chiave]); if (v !== line[chiave]) setLine({ [chiave]: v }); };
           // Sul telefono ogni campo tiene la sua etichetta; sullo schermo grande
           // la dice la colonna, e l'etichetta resta per chi usa il lettore.
           const etichetta = "text-xs sm:sr-only";
-          return <div key={line.id} className="grid grid-cols-2 items-center gap-2 rounded-lg border p-2.5 sm:grid-cols-[minmax(0,1fr)_4.5rem_6rem_7.5rem_6.5rem_2.25rem]">
-            <div className="col-span-2 space-y-1 sm:col-span-1 sm:space-y-0"><Label htmlFor={`variation-line-${i}`} className={etichetta}>{t("Voce {n}", { n: i+1 })}</Label><Input id={`variation-line-${i}`} value={line.description} placeholder={t("Materiale, manodopera o lavorazione")} onChange={e => setLine({description:e.target.value})} /></div>
-            <div className="space-y-1 sm:space-y-0"><Label htmlFor={`variation-quantity-${i}`} className={etichetta}>{t("Quantità")}</Label><Input id={`variation-quantity-${i}`} inputMode="decimal" className="text-right tabular-nums" value={line.quantity} onChange={e => setLine({quantity:e.target.value})} /></div>
+          return <div key={line.id} className="grid grid-cols-[minmax(0,4.5rem)_minmax(0,6rem)_minmax(0,1fr)] items-center gap-2 rounded-lg border p-2.5 sm:grid-cols-[minmax(0,1fr)_4.5rem_6rem_7.5rem_6.5rem_2.25rem]">
+            <div className="col-span-3 space-y-1 sm:col-span-1 sm:space-y-0"><Label htmlFor={`variation-line-${i}`} className={etichetta}>{t("Voce {n}", { n: i+1 })}</Label><Input id={`variation-line-${i}`} {...errato(`variation-line-${i}`)} className={rosso(`variation-line-${i}`)} value={line.description} placeholder={t("Materiale, manodopera o lavorazione")} onChange={e => setLine({description:e.target.value})} /></div>
+            <div className="space-y-1 sm:space-y-0"><Label htmlFor={`variation-quantity-${i}`} className={etichetta}>{t("Quantità")}</Label><Input id={`variation-quantity-${i}`} {...errato(`variation-quantity-${i}`)} inputMode="decimal" className={rosso(`variation-quantity-${i}`, "text-right tabular-nums")} value={line.quantity} onChange={e => setLine({quantity:e.target.value})} onBlur={pulisciVoce("quantity")} /></div>
             <div className="space-y-1 sm:space-y-0"><Label htmlFor={`variation-unit-${i}`} className={etichetta}>{t("U.M.")}</Label>
-              <OfficeSelect id={`variation-unit-${i}`} label={t("Unità di misura voce {n}", { n: i+1 })} value={unitaNormalizzata(line.unit) || "mq"}
+              <OfficeSelect id={`variation-unit-${i}`} label={t("Unità di misura voce {n}", { n: i+1 })} value={unitaNormalizzata(line.unit)}
                 className="h-10 px-2 [&_.spiega]:hidden"
-                options={opzioniUnita(line.unit || "mq").map(o => ({ value: o.value, label: <>{o.breve}{o.nota && <span className="spiega"> — {o.nota}</span>}</> }))}
+                options={[...(line.unit ? [] : [{ value: "", label: "—" }]), ...opzioniUnita(line.unit).map(o => ({ value: o.value, label: <>{o.breve}{o.nota && <span className="spiega"> — {o.nota}</span>}</> }))]}
                 onValueChange={v => setLine({unit:v})} />
             </div>
-            <div className="space-y-1 sm:space-y-0"><Label htmlFor={`variation-price-${i}`} className={etichetta}>{t("Prezzo unitario €")}</Label><Input id={`variation-price-${i}`} inputMode="decimal" className="text-right tabular-nums" value={line.price} onChange={e => setLine({price:e.target.value})} /></div>
-            <p className="col-span-2 text-right text-sm font-medium tabular-nums sm:col-span-1" aria-label={t("Importo voce {n}", { n: i+1 })}>{quantita !== null && prezzo !== null ? formatCurrency(Math.round(quantita*prezzo*100)/100) : "—"}</p>
-            <Button size="icon" variant="ghost" aria-label={t("Rimuovi voce {n}", { n: i+1 })} title={t("Rimuovi voce {n}", { n: i+1 })} className="col-span-2 h-9 w-full text-muted-foreground hover:text-destructive sm:col-span-1 sm:w-9" onClick={() => set("lines",draft.lines.filter(l => l.id !== line.id))}>
-              <Trash2 className="h-4 w-4" aria-hidden="true" /><span className="ml-2 sm:hidden">{t("Rimuovi voce {n}", { n: i+1 })}</span>
+            <div className="space-y-1 sm:space-y-0"><Label htmlFor={`variation-price-${i}`} className={etichetta}>{t("Prezzo unitario €")}</Label><Input id={`variation-price-${i}`} {...errato(`variation-price-${i}`)} inputMode="decimal" className={rosso(`variation-price-${i}`, "text-right tabular-nums")} value={line.price} onChange={e => setLine({price:e.target.value})} onBlur={pulisciVoce("price")} /></div>
+            <Button size="icon" type="button" variant="ghost" aria-label={t("Rimuovi voce {n}", { n: i+1 })} title={t("Rimuovi voce {n}", { n: i+1 })} className="h-9 w-9 text-muted-foreground hover:text-destructive sm:order-last" onClick={() => set("lines",draft.lines.filter(l => l.id !== line.id))}>
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
             </Button>
+            <p className="col-span-2 text-right text-sm font-medium tabular-nums sm:col-span-1" aria-label={t("Importo voce {n}", { n: i+1 })}>{quantita !== null && prezzo !== null ? formatCurrency(Math.round(quantita*prezzo*100)/100) : "—"}</p>
           </div>;
         })}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button size="sm" variant="outline" onClick={() => set("lines",[...draft.lines,{id:crypto.randomUUID(),description:"",quantity:"1",price:""}])}>{t("Aggiungi voce")}</Button>
+          <Button id="variation-add-line" type="button" size="sm" variant="outline" onClick={() => set("lines",[...draft.lines,nuovaVoce()])}>{t("Aggiungi voce")}</Button>
           {draft.lines.length > 0 && <p className="text-sm tabular-nums" aria-label={t("Totale delle voci")}>{t("Totale voci:")} <strong>{formatCurrency(totaleVoci)}</strong></p>}
         </div>
-        {rigaContratto}
-        {draft.lines.length>0 && costoVoci===null && cost===null && <p className="text-xs text-amber-700">{t("Costi incompleti. Inserisci il costo totale previsto per stimare il margine.")}</p>}
       </div>}
-      {draft.kind !== "riduzione" && <fieldset className="space-y-2 rounded-lg border border-orange-200 bg-orange-50/40 p-3" aria-label={t("Nelle Lavorazioni")}>
+      {draft.pricing === "voci" && campoCosto}
+      {!cala && <fieldset className="grid gap-x-4 gap-y-2 rounded-lg border p-3 sm:grid-cols-2" aria-label={t("Nelle Lavorazioni")}>
         <legend className="px-1 text-sm font-medium">{t("Nelle Lavorazioni, quando il cliente accetta")}</legend>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("Dove va il lavoro extra")}>
-          <Button type="button" size="sm" variant={(draft.destinazione ?? "nuova") === "nuova" ? "default" : "outline"} aria-pressed={(draft.destinazione ?? "nuova") === "nuova"} onClick={() => setDraft({ ...draft, destinazione: "nuova" })}>
-            {t("In una fase nuova")}
-          </Button>
-          <Button type="button" size="sm" variant={draft.destinazione === "fase" ? "default" : "outline"} aria-pressed={draft.destinazione === "fase"} onClick={() => setDraft({ ...draft, destinazione: "fase", phaseId: draft.phaseId ?? phases[0]?.id, phase: draft.phase || phases[0]?.name || "" })}>
-            {t("Dentro una fase che c'è già")}
-          </Button>
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("Dove va la variante")}>
+            <Button type="button" size="sm" variant={(draft.destinazione ?? "nuova") === "nuova" ? "scelta" : "outline"} aria-pressed={(draft.destinazione ?? "nuova") === "nuova"} onClick={() => setDraft({ ...draft, destinazione: "nuova" })}>
+              {t("In una fase nuova")}
+            </Button>
+            <Button type="button" size="sm" variant={draft.destinazione === "fase" ? "scelta" : "outline"} aria-pressed={draft.destinazione === "fase"} onClick={() => setDraft({ ...draft, destinazione: "fase", phaseId: draft.phaseId ?? phases[0]?.id, phase: draft.phase || phases[0]?.name || "" })}>
+              {t("Dentro una fase che c'è già")}
+            </Button>
+          </div>
+          {draft.destinazione === "fase" && <div className="space-y-1">
+            <Label htmlFor="variation-phase">{t("In quale fase")}</Label>
+            <OfficeSelect id="variation-phase" label={t("Fase")} className="h-9" value={draft.phaseId ?? ""}
+              onValueChange={v => { const phase = phases.find(p => p.id === v); setDraft({ ...draft, phaseId: phase?.id, phase: phase?.name ?? "" }); }}
+              options={[{ value: "", label: t("Scegli la fase") }, ...phases.map(p => ({ value: p.id, label: p.name }))]} />
+          </div>}
+          <p className="text-xs text-muted-foreground">{draft.destinazione !== "fase" && <>{t("Si chiamerà «Lavoro extra · {titolo}», in fondo alle Lavorazioni.", { titolo: draft.title.trim() || t("titolo") })} </>}{draft.pricing === "voci" ? t("Ogni voce diventa una sottofase, con quantità e prezzo.") : t("Diventa una sottofase col titolo, a corpo.")} {t("Nessuna data viene spostata.")}</p>
         </div>
-        {draft.destinazione === "fase" ? <div className="space-y-1">
-          <Label htmlFor="variation-phase">{t("In quale fase")}</Label>
-          <OfficeSelect id="variation-phase" label={t("Fase")} className="h-9" value={draft.phaseId ?? ""}
-            onValueChange={v => { const phase = phases.find(p => p.id === v); setDraft({ ...draft, phaseId: phase?.id, phase: phase?.name ?? "" }); }}
-            options={[{ value: "", label: t("Scegli la fase") }, ...phases.map(p => ({ value: p.id, label: p.name }))]} />
-        </div> : <p className="text-xs text-muted-foreground">{t("Si chiamerà «Lavoro extra · {titolo}», in fondo alle Lavorazioni.", { titolo: draft.title.trim() || t("titolo") })}</p>}
-        <p className="text-xs text-muted-foreground">{draft.pricing === "voci" ? t("Ogni voce diventa una sottofase, con quantità e prezzo.") : t("Diventa una sottofase col titolo, a corpo.")} {t("Il contratto della commessa sale dell'importo; nessuna data viene spostata.")}</p>
-        {chiPuo && <div className="space-y-1.5">
+        {chiPuo && <div className="min-w-0 space-y-1.5">
           <Label htmlFor="variation-chi">{t("Chi lo farà")}</Label>
-          <div className="flex flex-wrap gap-1">
+          {(draft.chi ?? []).length > 0 && <div className="flex flex-wrap gap-1">
             {(draft.chi ?? []).map((c) => <span key={c.id} className="flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-900">{c.nome}
               <button type="button" aria-label={t("Togli {nome}", { nome: c.nome })} className="hover:text-rose-700" onClick={() => set("chi", (draft.chi ?? []).filter((x) => x.id !== c.id))}>×</button></span>)}
-          </div>
+          </div>}
           <OfficeSelect id="variation-chi" label={t("Chi lo farà")} className="h-9" value=""
             placeholder={t("+ Persona, squadra o ditta…")}
             onValueChange={(v) => { const [tipo, id] = v.split(":"); const nome = tipo === "p" ? chiPuo.persone.find((x) => x.id === id)?.nome : chiPuo.ditte.find((x) => x.id === id)?.nome;
@@ -222,54 +229,65 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
           <p className="text-xs text-muted-foreground">{t("Non compare nel documento del cliente. Costi e accessi si danno poi dalla fase, come per le altre.")}</p>
         </div>}
       </fieldset>}
-      {draft.kind === "riduzione" && <div className="space-y-1.5"><Label htmlFor="variation-phase-rid">{t("Lavorazione di riferimento")}</Label>
-        <OfficeSelect id="variation-phase-rid" label={t("Lavorazione di riferimento")} value={draft.phaseId ?? ""}
+      {cala && <div className="space-y-1.5"><Label htmlFor="variation-phase-rid">{t("Lavorazione di riferimento")}</Label>
+        <OfficeSelect id="variation-phase-rid" label={t("Lavorazione di riferimento")} className="sm:max-w-xs" value={draft.phaseId ?? ""}
           onValueChange={v => { const phase = phases.find(p => p.id === v); setDraft({ ...draft, phaseId: phase?.id, phase: phase?.name ?? "" }); }}
-          options={[{ value: "", label: t("Tutta la commessa") }, ...phases.map(p => ({ value: p.id, label: p.name }))]} /><p className="text-xs text-muted-foreground">{t("Compare nel documento. Una riduzione non crea lavorazioni.")}</p>
+          options={[{ value: "", label: t("Tutta la commessa") }, ...phases.map(p => ({ value: p.id, label: p.name }))]} />
+        <p className="text-xs text-muted-foreground">{t("Il contratto scende dell'importo e nelle Lavorazioni non nasce nessuna fase.")}</p>
       </div>}
-      <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{t("Dati del documento e pagamento")}</summary><div className="mt-3 space-y-3">
-        <p className="text-xs text-muted-foreground">{t("Cliente e impresa sono precompilati quando disponibili. Verifica i dati prima di inviare il PDF; non vengono modificate le anagrafiche.")}</p>
-        <Label htmlFor="variation-company">{t("Impresa / ragione sociale")}</Label><Input id="variation-company" value={draft.documentCompanyName ?? context.companyName ?? ""} onChange={e=>set("documentCompanyName",e.target.value)} />
-        <Label htmlFor="variation-company-details">{t("Indirizzo e dati fiscali impresa")}</Label><Textarea id="variation-company-details" rows={2} value={draft.documentCompanyDetails ?? context.companyDetails ?? ""} onChange={e=>set("documentCompanyDetails",e.target.value)} placeholder={t("Indirizzo, P.IVA e contatti da riportare sul PDF")}/>
-        <Label htmlFor="variation-customer">{t("Cliente / committente")}</Label><Input id="variation-customer" value={draft.documentCustomerName ?? context.customerName ?? ""} onChange={e=>set("documentCustomerName",e.target.value)} />
-        <Label htmlFor="variation-customer-details">{t("Indirizzo e dati fiscali cliente")}</Label><Textarea id="variation-customer-details" rows={2} value={draft.documentCustomerDetails ?? context.customerAddress ?? ""} onChange={e=>set("documentCustomerDetails",e.target.value)} />
-        <Label htmlFor="variation-reference">{t("Preventivo / contratto di riferimento")}</Label><Input id="variation-reference" value={draft.contractReference ?? ""} onChange={e=>set("contractReference",e.target.value)} placeholder={t("Es. Preventivo PRE-2026-015 del 10/10/2026")}/>
-        <Label htmlFor="variation-payment">{t("Pagamento dei lavori extra")}</Label><Textarea id="variation-payment" rows={2} value={draft.paymentTerms ?? ""} onChange={e=>set("paymentTerms",e.target.value)} placeholder={t("Condizioni concordate con il cliente; non si generano rate o incassi")}/>
-      </div></details>
-      <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{t("Condizioni contrattuali")}</summary><div className="mt-3 space-y-3">
-        <div className="rounded-md bg-muted/30 p-3"><p className="text-xs font-medium">{t("Valgono per ogni variante e stanno già nel PDF")}</p>
-          <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-xs text-muted-foreground">{CONDIZIONI_STANDARD_VARIANTE.map(c => <li key={c}>{c}</li>)}</ol></div>
-        <Label htmlFor="variation-terms">{t("Condizioni specifiche di questa variante")}</Label><Textarea id="variation-terms" rows={3} value={draft.additionalTerms ?? ""} onChange={e => set("additionalTerms", e.target.value)} placeholder={t("Si aggiungono a quelle sopra")} />
-        <CompilaCampiNelTesto testo={draft.additionalTerms} onTesto={(testo) => set("additionalTerms", testo)}
-          dati={{ company: { name: context.companyName }, quote: { client_name: context.customerName }, cantiere: { indirizzo: context.siteAddress } }} />
-        <Label htmlFor="variation-heading">{t("Titolo del documento PDF")}</Label><Input id="variation-heading" maxLength={120} value={draft.documentHeading ?? ""} onChange={e => set("documentHeading", e.target.value)} placeholder="Variante al contratto" />
-        <Label htmlFor="variation-intro">{t("Introduzione del documento")}</Label><Textarea id="variation-intro" rows={2} value={draft.documentIntro ?? ""} onChange={e => set("documentIntro", e.target.value)} />
-      </div></details>
-      <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{t("Tempi e dettagli facoltativi")}</summary><div className="mt-3 space-y-3">
-        <div className="grid grid-cols-2 gap-2"><div><Label htmlFor="variation-days">{t("Giorni aggiuntivi")}</Label><Input id="variation-days" inputMode="numeric" value={draft.days} onChange={input("days")} /></div><div><Label htmlFor="variation-day-unit">{t("Tipo di giorni")}</Label><OfficeSelect id="variation-day-unit" label={t("Tipo di giorni")} value={draft.dayUnit} onValueChange={v => set("dayUnit", v as "calendario" | "lavorativi")}
-          options={[{ value: "calendario", label: t("Calendario") }, { value: "lavorativi", label: t("Lavorativi") }]} /></div></div>
-        <p className="text-xs text-muted-foreground">{t("Una richiesta di tempo in più non sposta automaticamente le date del cantiere.")}</p>
-        <Label htmlFor="variation-reason">{t("Motivazione")}</Label><Textarea id="variation-reason" rows={2} value={draft.reason} onChange={input("reason")} />
-        <Label htmlFor="variation-requester">{t("Richiesto da")}</Label><Input id="variation-requester" list="variation-requesters" value={draft.requester} onChange={input("requester")} /><datalist id="variation-requesters">{context.customerName && <option value={context.customerName}/>}<option value="Direzione lavori"/><option value="Impresa"/></datalist>
-        <Label htmlFor="variation-notes">{persistentDraft ? t("Note interne · non visibili al cliente") : t("Appunti privati della bozza · non salvati")}</Label><Textarea id="variation-notes" rows={2} value={draft.internalNotes} onChange={input("internalNotes")} />
-        <Label htmlFor="variation-estimated-cost">{t("Variazione costo previsto (€) · solo interna")}</Label><Input id="variation-estimated-cost" inputMode="decimal" value={draft.estimatedCost} onChange={e=>set("estimatedCost",e.target.value)} placeholder={t("Facoltativa, es. 350,00")}/>
-        <p className="text-xs text-muted-foreground">{t("Positivo = costo in più; negativo = risparmio.")} {persistentDraft ? t("Si conserva nella bozza, ma non registra un costo consuntivo.") : t("Solo per questa anteprima: non si salva e non registra un costo consuntivo.")}</p>
-      </div></details>
+      {/* Un solo riquadro da aprire (22/12/2026): prima erano tre, e per trovare i giorni o le note si aprivano tutti. */}
+      <details className="group rounded-lg border">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-0.5 p-3 [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+          <span className="text-sm font-medium">{t("Altri dettagli")}</span>
+          <span className="text-xs text-muted-foreground max-sm:basis-full max-sm:pl-6">{Number(draft.days) > 0 && <strong className="font-medium text-foreground">{t("+{n} giorni", { n: Number(draft.days) })} · </strong>}{t("tempi, pagamento, condizioni e dati del documento")}</span>
+        </summary>
+        <div className="grid gap-x-6 gap-y-4 border-t p-3 sm:grid-cols-2">
+          <section className="min-w-0 space-y-2" aria-label={t("Tempi e note")}>
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Tempi e note")}</h4>
+            <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label htmlFor="variation-days">{t("Giorni aggiuntivi")}</Label><Input id="variation-days" {...errato("variation-days")} className={rosso("variation-days")} inputMode="numeric" value={draft.days} onChange={input("days")} /></div><div className="space-y-1"><Label htmlFor="variation-day-unit">{t("Tipo di giorni")}</Label><OfficeSelect id="variation-day-unit" label={t("Tipo di giorni")} value={draft.dayUnit} onValueChange={v => set("dayUnit", v as "calendario" | "lavorativi")}
+              options={[{ value: "calendario", label: t("Calendario") }, { value: "lavorativi", label: t("Lavorativi") }]} /></div></div>
+            <p className="text-xs text-muted-foreground">{t("Una richiesta di tempo in più non sposta automaticamente le date del cantiere.")}</p>
+            <div className="space-y-1"><Label htmlFor="variation-reason">{t("Motivazione")}</Label><Textarea id="variation-reason" rows={2} value={draft.reason} onChange={input("reason")} /></div>
+            <div className="space-y-1"><Label htmlFor="variation-requester">{t("Richiesto da")}</Label><Input id="variation-requester" list="variation-requesters" value={draft.requester} onChange={input("requester")} /><datalist id="variation-requesters">{context.customerName && <option value={context.customerName}/>}<option value="Direzione lavori"/><option value="Impresa"/></datalist></div>
+            <div className="space-y-1"><Label htmlFor="variation-notes">{persistentDraft ? t("Note interne · non visibili al cliente") : t("Appunti privati della bozza · non salvati")}</Label><Textarea id="variation-notes" rows={2} value={draft.internalNotes} onChange={input("internalNotes")} /></div>
+          </section>
+          <section className="min-w-0 space-y-2" aria-label={t("Pagamento e condizioni")}>
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Pagamento e condizioni")}</h4>
+            <div className="space-y-1"><Label htmlFor="variation-payment">{t("Pagamento della variante")}</Label><Textarea id="variation-payment" rows={2} value={draft.paymentTerms ?? ""} onChange={e=>set("paymentTerms",e.target.value)} placeholder={t("Condizioni concordate con il cliente; non si generano rate o incassi")}/></div>
+            <div className="space-y-1"><Label htmlFor="variation-reference">{t("Preventivo / contratto di riferimento")}</Label><Input id="variation-reference" value={draft.contractReference ?? ""} onChange={e=>set("contractReference",e.target.value)} placeholder={t("Es. Preventivo PRE-2026-015 del 10/10/2026")}/></div>
+            <details className="text-xs text-muted-foreground"><summary className="cursor-pointer font-medium">{t("Le condizioni che ci sono sempre nel PDF")}</summary>
+              <ol className="mt-1 list-decimal space-y-0.5 pl-4">{CONDIZIONI_STANDARD_VARIANTE.map(c => <li key={c}>{c}</li>)}</ol></details>
+            <div className="space-y-1"><Label htmlFor="variation-terms">{t("Condizioni specifiche di questa variante")}</Label><Textarea id="variation-terms" rows={3} value={draft.additionalTerms ?? ""} onChange={e => set("additionalTerms", e.target.value)} placeholder={t("Si aggiungono a quelle sopra")} /></div>
+            <CompilaCampiNelTesto testo={draft.additionalTerms} onTesto={(testo) => set("additionalTerms", testo)}
+              dati={{ company: { name: context.companyName }, quote: { client_name: context.customerName }, cantiere: { indirizzo: context.siteAddress } }} />
+            <p className="text-xs text-muted-foreground">{t("L'IVA è quella della commessa: se i lavori di questa variante hanno un'altra aliquota, scrivilo nelle condizioni.")}</p>
+          </section>
+          <section className="min-w-0 space-y-2 sm:col-span-2" aria-label={t("Dati del documento")}>
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Dati del documento")}</h4>
+            <p className="text-xs text-muted-foreground">{t("Cliente e impresa sono precompilati quando disponibili. Verifica i dati prima di inviare il PDF; non vengono modificate le anagrafiche.")}</p>
+            <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+              <div className="space-y-1"><Label htmlFor="variation-company">{t("Impresa / ragione sociale")}</Label><Input id="variation-company" value={draft.documentCompanyName ?? context.companyName ?? ""} onChange={e=>set("documentCompanyName",e.target.value)} /></div>
+              <div className="space-y-1"><Label htmlFor="variation-customer">{t("Cliente / committente")}</Label><Input id="variation-customer" value={draft.documentCustomerName ?? context.customerName ?? ""} onChange={e=>set("documentCustomerName",e.target.value)} /></div>
+              <div className="space-y-1"><Label htmlFor="variation-company-details">{t("Indirizzo e dati fiscali impresa")}</Label><Textarea id="variation-company-details" rows={2} value={draft.documentCompanyDetails ?? context.companyDetails ?? ""} onChange={e=>set("documentCompanyDetails",e.target.value)} placeholder={t("Indirizzo, P.IVA e contatti da riportare sul PDF")}/></div>
+              <div className="space-y-1"><Label htmlFor="variation-customer-details">{t("Indirizzo e dati fiscali cliente")}</Label><Textarea id="variation-customer-details" rows={2} value={draft.documentCustomerDetails ?? context.customerAddress ?? ""} onChange={e=>set("documentCustomerDetails",e.target.value)} /></div>
+              <div className="space-y-1"><Label htmlFor="variation-heading">{t("Titolo del documento PDF")}</Label><Input id="variation-heading" maxLength={120} value={draft.documentHeading ?? ""} onChange={e => set("documentHeading", e.target.value)} placeholder="Variante al contratto" /></div>
+              <div className="space-y-1"><Label htmlFor="variation-intro">{t("Introduzione del documento")}</Label><Textarea id="variation-intro" rows={2} value={draft.documentIntro ?? ""} onChange={e => set("documentIntro", e.target.value)} /></div>
+            </div>
+          </section>
+        </div>
+      </details>
     </fieldset>}
-    {impact && <div className="rounded-lg border p-3 text-sm space-y-1" aria-label={t("Impatto economico")}>
+    {/* Nella finestra i conti stanno nella striscia fissa in fondo: qui restano solo per il riepilogo a sé. */}
+    {!persistentDraft && impact && <div className="rounded-lg border p-3 text-sm space-y-1" aria-label={t("Impatto economico")}>
       <p className="flex justify-between gap-2">{t("Variazione netta")} <strong>{formatCurrency(impact.delta)}</strong></p>
       {impact.vat !== null && <><p className="flex justify-between gap-2">{t("IVA stimata ({pct}%)", { pct: impact.rate })} <span>{formatCurrency(impact.vat)}</span></p><p className="flex justify-between gap-2">{t("Differenza IVA inclusa")} <strong>{formatCurrency(impact.grossDelta)}</strong></p></>}
       {impact.revisedNet !== null && <p className="flex justify-between gap-2 border-t pt-2">{t("Nuovo contratto netto, se approvata")} <strong>{formatCurrency(impact.revisedNet)}</strong></p>}
-      <p className="text-xs text-muted-foreground">{t("Stima con l'IVA della commessa. Verifica l'aliquota dei lavori extra prima dell'invio; eventuali aliquote diverse vanno specificate nelle condizioni.")}</p>
+      <p className="text-xs text-muted-foreground">{t("Stima con l'IVA della commessa. Verifica l'aliquota della variante prima dell'invio; eventuali aliquote diverse vanno specificate nelle condizioni.")}</p>
     </div>}
-    {impact && cost !== null && <p className="rounded-lg border p-3 text-sm">{t("Solo per l'impresa · variazione margine prevista:")} <strong>{formatCurrency(impact.delta-cost)}{impact.delta>0 && cost>=0 ? " · "+((impact.delta-cost)*100/impact.delta).toLocaleString("it-IT",{maximumFractionDigits:1})+"%" : ""}</strong>. {persistentDraft ? t("Conservata nella bozza; esclusa dal PDF per il cliente.") : t("Non salvata e non inclusa nel PDF per il cliente.")}</p>}
+    {!persistentDraft && impact && cost !== null && <p className="rounded-lg border p-3 text-sm">{t("Solo per l'impresa · variazione margine prevista:")} <strong>{formatCurrency(impact.delta-cost)}{impact.delta>0 && cost>=0 ? " · "+((impact.delta-cost)*100/impact.delta).toLocaleString("it-IT",{maximumFractionDigits:1})+"%" : ""}</strong>. {t("Non salvata e non inclusa nel PDF per il cliente.")}</p>}
     {!review && orderId && context.companyId && baseFine && Number(draft.days)>0 &&
       <PrevisioneExtra ordine={orderId} azienda={context.companyId} fine={baseFine} ultima={ultima} giorni={Number(draft.days)} feriali={draft.dayUnit==="lavorativi"}/>}
     {!review && Number(draft.days)>0 && !baseFine && <p className="text-xs">{t("Imposta la fine prevista nel cronoprogramma per simulare i giorni aggiuntivi.")}</p>}
   </div>;
-}
-
-/** 1400 → «1400», 1400.5 → «1400,5»: la stessa forma che accetta `variationDecimal`. */
-function numeroItaliano(n: number): string {
-  return String(Math.round(n * 100) / 100).replace(".", ",");
 }

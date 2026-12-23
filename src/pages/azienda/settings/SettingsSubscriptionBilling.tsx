@@ -2,7 +2,7 @@
  * Piano abbonamento — il piano di EdiliziaInCloud, i pagamenti, le sue fatture e i crediti.
  *
  * Tre schede (gli indirizzi `?tab=` non cambiano, solo i nomi che si leggono):
- *   1. Piano (`abbonamenti`) — piano corrente, cambio e annullamento
+ *   1. Piano (`abbonamenti`) — piano corrente, attivazione, passaggio all'annuale, cambio e annullamento
  *   2. Pagamenti (`pagamenti`) — metodo di pagamento, dati fiscali, fatture dell'abbonamento
  *   3. Crediti (`portafoglio`) — saldo, ricarica anche automatica, consumi
  *
@@ -30,10 +30,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Pencil } from "lucide-react";
-import { useBillingInfo, useInvoices, useOpenBillingPortal, useTopPlanPrice, useStripePaymentMethod, useAutoTopupFailure, useStartCardSetup, useStartPlanCheckout, abbonamentoDaAttivare } from "@/hooks/useBilling";
+import { useBillingInfo, useInvoices, useOpenBillingPortal, useSelectablePlans, useStripePaymentMethod, useAutoTopupFailure, useStartCardSetup, useStartPlanCheckout, abbonamentoDaAttivare, abbonamentoSuStripe, pagamentoFuoriDaStripe, risparmioAnnuale, ivaDaAggiungere, type BillingInfo } from "@/hooks/useBilling";
 import { useBillingDetails } from "@/hooks/useBillingDetails";
+import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
+import { erroriDatiFatturazione } from "@/lib/impostazioni/datiFatturazione";
 import { formatCurrency } from "@/lib/formatters";
 import { format } from "date-fns";
 import { BillingDetailsCard } from "@/components/billing/BillingDetailsCard";
@@ -74,6 +76,12 @@ function formatPeriod(start: string | null, end: string | null): string {
   // "15 lug 2026 → 15 lug 2026" è rumore, mostriamo la sola data.
   if (s.toDateString() === e.toDateString()) return format(s, "d MMM yyyy", { locale: dateFnsCampo() });
   return `${format(s, "d MMM yyyy", { locale: dateFnsCampo() })} → ${format(e, "d MMM yyyy", { locale: dateFnsCampo() })}`;
+}
+
+/** Il giorno del pagamento; per una fattura non pagata, quello di emissione. */
+function dataFattura(inv: { paidAt: string | null; createdAt: string; periodStart: string | null }): string {
+  const giorno = inv.paidAt ?? inv.createdAt ?? inv.periodStart;
+  return giorno ? format(new Date(giorno), "d MMM yyyy", { locale: dateFnsCampo() }) : "—";
 }
 
 /** Restituisce label + colore brand pulito (visa, mastercard, amex…). */
@@ -121,25 +129,76 @@ function companyStatusBadge(status: string, t: (testo: string) => string) {
   );
 }
 
+/** Attivazione del piano assegnato: mensile o annuale, con quello che si paga davvero e quando. */
+function AttivaPiano({ billing, inColonna = false }: { billing: BillingInfo; inColonna?: boolean }) {
+  const t = useT();
+  const { mutate: attiva, isPending } = useStartPlanCheckout();
+  const risparmio = risparmioAnnuale(billing.planPriceMonthly, billing.planPriceYearly);
+  const [ciclo, setCiclo] = useState<"monthly" | "yearly">("monthly");
+  const [adesso] = useState(() => Date.now());
+  // Stripe sposta il primo addebito a fine prova solo se mancano più di 48 ore (create-checkout-session).
+  const fineProva = billing.trialEndsAt && new Date(billing.trialEndsAt).getTime() > adesso + 48 * 3600_000
+    ? format(new Date(billing.trialEndsAt), "d MMMM yyyy", { locale: dateFnsCampo() })
+    : null;
+  const scelte = [
+    { valore: "monthly" as const, titolo: t("Mensile"), prezzo: t("{prezzo} + IVA al mese", { prezzo: formatCurrency(billing.planPriceMonthly) }), nota: "" },
+    ...(risparmio > 0 ? [{ valore: "yearly" as const, titolo: t("Annuale"), prezzo: t("{prezzo} + IVA all'anno", { prezzo: formatCurrency(billing.planPriceYearly) }), nota: t("Risparmi {importo}", { importo: formatCurrency(risparmio) }) }] : []),
+  ];
+  return (
+    <div className={inColonna ? "space-y-3" : "mt-5 space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4"}>
+      <div>
+        <p className="text-sm font-semibold">{t("Abbonamento da attivare")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t("Paghi con carta o addebito SEPA sulla pagina sicura di Stripe.")}{" "}
+          {fineProva ? t("Il primo addebito parte alla fine della prova, il {data}.", { data: fineProva }) : t("Il primo addebito è immediato.")}
+        </p>
+      </div>
+      {scelte.length > 1 ? (
+        <div role="radiogroup" aria-label={t("Ciclo di pagamento")} className="grid grid-cols-2 gap-2">
+          {scelte.map((s) => (
+            <button
+              key={s.valore} type="button" role="radio" aria-checked={ciclo === s.valore}
+              onClick={() => setCiclo(s.valore)}
+              className={`rounded-lg border bg-background p-3 text-left transition-colors ${ciclo === s.valore ? "border-primary ring-1 ring-primary" : "hover:border-muted-foreground/40"}`}
+            >
+              <span className="block text-xs text-muted-foreground">{s.titolo}</span>
+              <span className="block text-sm font-semibold tabular-nums">{s.prezzo}</span>
+              {s.nota && <span className="block text-xs font-medium text-emerald-700 dark:text-emerald-400">{s.nota}</span>}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm font-semibold tabular-nums">{scelte[0].prezzo}</p>
+      )}
+      <Button onClick={() => billing.planId && attiva({ planId: billing.planId, billingPeriod: ciclo })} disabled={isPending} className="w-full sm:w-auto">
+        {isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+        {t("Attiva abbonamento")}
+      </Button>
+    </div>
+  );
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    TAB 1 — ABBONAMENTI
 ═══════════════════════════════════════════════════════════════════════════ */
 function TabAbbonamenti() {
   const t = useT();
-  const { data: billing, isLoading } = useBillingInfo();
+  const { data: billing, isLoading, refetch, isFetching } = useBillingInfo();
   const { mutate: openPortal, isPending } = useOpenBillingPortal();
-  const { mutate: attivaAbbonamento, isPending: attivazioneInCorso } = useStartPlanCheckout();
   // Di ritorno da Stripe il webhook arriva un attimo dopo: niente secondo pagamento nel frattempo.
   const [searchParams] = useSearchParams();
   const appenaPagato = searchParams.get("payment") === "success";
-  const { data: topPlanPrice = 0 } = useTopPlanPrice();
+  const { data: piani = [] } = useSelectablePlans();
   const navigate = useNavigate();
+  const { data: fatture } = useInvoices();
+  const daPagare = fatture?.find((f) => f.status === "open");
   // Dialog "Modifica abbonamento" (stile GHL): upgrade / downgrade / annulla.
   // Ogni voce apre un SECONDO popup dedicato (selezione piano o retention),
   // poi si atterra sulla pagina Stripe di conferma — mai direttamente fuori.
   const [modifyOpen, setModifyOpen] = useState(false);
   const [planDialog, setPlanDialog] = useState<"upgrade" | "downgrade" | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [adesso] = useState(() => Date.now());
 
   if (isLoading) {
     return (
@@ -150,9 +209,7 @@ function TabAbbonamenti() {
     );
   }
 
-  // Mai blank: se per qualsiasi motivo le info piano non arrivano, mostriamo
-  // comunque un accesso al portale Stripe (metodo di pagamento + cancellazione)
-  // invece di una scheda vuota.
+  // Mai una scheda vuota: si dice che la lettura non è riuscita e si riprova.
   if (!billing) {
     return (
       <Card>
@@ -160,23 +217,30 @@ function TabAbbonamenti() {
           <div>
             <h2 className="text-xl font-bold tracking-tight">{t("Il tuo abbonamento")}</h2>
             <p className="text-sm text-muted-foreground mt-1">
-              {t("Non riusciamo a caricare i dettagli del piano in questo momento. Puoi comunque gestire pagamento e cancellazione dal portale sicuro.")}
+              {t("Non riusciamo a caricare i dettagli del piano in questo momento. Riprova tra poco: il tuo abbonamento non cambia.")}
             </p>
           </div>
-          <Button onClick={() => openPortal()} disabled={isPending} className="gap-1.5">
-            {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
-            {t("Gestisci abbonamento")}
-            <ArrowRight className="h-4 w-4" />
+          <Button onClick={() => void refetch()} disabled={isFetching} className="gap-1.5">
+            {isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {t("Riprova")}
           </Button>
         </CardContent>
       </Card>
     );
   }
 
-  const priceLabel = billing.planPriceMonthly === 0
-    ? t("Gratuito")
-    : formatCurrency(billing.planPriceMonthly);
-  const isYearly = billing.billingCycle === "yearly";
+  const suStripe = abbonamentoSuStripe(billing);
+  const fuoriStripe = pagamentoFuoriDaStripe(billing);
+  const offerto = fuoriStripe && billing.paymentMethod === "comped";
+  const isYearly = suStripe && billing.billingCycle === "yearly";
+  const prezzo = isYearly ? billing.planPriceYearly : billing.planPriceMonthly;
+  const priceLabel = offerto ? t("Offerto") : prezzo > 0 ? formatCurrency(prezzo) : t("Gratuito");
+  const piuIva = ivaDaAggiungere(billing, fatture);
+  const risparmio = risparmioAnnuale(billing.planPriceMonthly, billing.planPriceYearly);
+  const passaAnnuale = suStripe && billing.billingCycle === "monthly" && !billing.cancelAtPeriodEnd && !billing.isInDunning
+    && risparmio > 0 && piani.some((p) => p.id === billing.planId && p.hasYearlyPrice);
+  // «Vedi tutti i piani» solo a chi può davvero salire: sui piani in vendita, non su quelli ad hoc o spenti.
+  const pianiSuperiori = !fuoriStripe && piani.some((p) => p.priceMonthly > billing.planPriceMonthly);
   const daAttivare = abbonamentoDaAttivare(billing) && !appenaPagato;
 
   return (
@@ -195,32 +259,24 @@ function TabAbbonamenti() {
             <div className="text-right">
               <div className="flex items-baseline gap-1 justify-end">
                 <span className="text-4xl font-bold tabular-nums">{priceLabel}</span>
-                <span className="text-sm text-muted-foreground">/ {isYearly ? t("anno") : t("mese")}</span>
+                {!offerto && prezzo > 0 && <span className="text-sm text-muted-foreground">{piuIva ? `+ ${t("IVA")} ` : ""}/ {isYearly ? t("anno") : t("mese")}</span>}
               </div>
             </div>
           </div>
 
-          {/* Piano a pagamento senza abbonamento: il portale Stripe non si apre finché
-              non c'è un primo pagamento, quindi qui si paga il piano assegnato. */}
-          {daAttivare && (
-            <div className="mt-5 rounded-xl border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex items-start gap-3 flex-1 min-w-0">
-                <CreditCard className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <p className="font-semibold text-sm">{t("Abbonamento da attivare")}</p>
-                  <p className="text-xs text-muted-foreground">{t("{priceLabel} al mese, con carta o addebito SEPA sulla pagina sicura di Stripe.", { priceLabel: String(priceLabel ?? "") })}</p>
-                </div>
-              </div>
-              <Button
-                onClick={() => billing.planId && attivaAbbonamento({ planId: billing.planId })}
-                disabled={attivazioneInCorso}
-                className="w-full sm:w-auto shrink-0"
-              >
-                {attivazioneInCorso ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : null}
-                {t("Attiva abbonamento")}
-              </Button>
+          {fuoriStripe && (
+            <div className="mt-5 flex items-start gap-3 rounded-lg border bg-muted/30 p-3 text-sm">
+              {offerto ? <Gift className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <Receipt className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
+              <p className="min-w-0">
+                {t(PAGAMENTO_A_PARTE[billing.paymentMethod ?? ""] ?? PAGAMENTO_A_PARTE.other)}{" "}
+                <span className="text-muted-foreground">{t("Per cambiare o chiudere il piano scrivici: lo facciamo noi.")}</span>
+              </p>
             </div>
           )}
+
+          {/* Piano a pagamento senza abbonamento: il portale Stripe non si apre finché
+              non c'è un primo pagamento, quindi qui si paga il piano assegnato. */}
+          {daAttivare && <AttivaPiano billing={billing} />}
           {appenaPagato && abbonamentoDaAttivare(billing) && (
             <Alert className="mt-5">
               <Clock className="h-4 w-4" />
@@ -230,58 +286,44 @@ function TabAbbonamenti() {
             </Alert>
           )}
 
-          {/* CTA piano annuale — risparmio reale calcolato sui prezzi del piano
-              (no hardcoded). Mostra solo se l'utente è mensile e il piano ha
-              anche un price_yearly < 12×price_monthly (cioè uno sconto reale).
-              Senza abbonamento non c'è niente da passare all'annuale. */}
-          {!isYearly && !daAttivare && billing.planPriceMonthly > 0 && billing.planPriceYearly > 0 && (() => {
-            const monthlyTotalYear = billing.planPriceMonthly * 12;
-            const yearlySaving = monthlyTotalYear - billing.planPriceYearly;
-            const savingMonths = yearlySaving / billing.planPriceMonthly;
-            // Solo se risparmi >= 1 mese intero, mostriamo la card
-            if (savingMonths < 1) return null;
-            const savingLabel = savingMonths >= 1.9
-              ? `${Math.round(savingMonths)} mesi`
-              : `${Math.round(yearlySaving)}€/anno`;
-            return (
-              <div className="mt-5 rounded-xl border bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-                <div className="flex items-start gap-3 flex-1 min-w-0">
-                  <div className="h-9 w-9 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center shrink-0">
-                    <Gift className="h-5 w-5 text-emerald-600" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-sm">{t("Risparmia {savingLabel} con l'annuale", { savingLabel: String(savingLabel ?? "") })}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {t("Passa al ciclo annuale dal portale Stripe — confermi tu il cambio prima del pagamento.")}
-                    </p>
-                  </div>
+          {/* Passaggio all'annuale: solo con un abbonamento Stripe mensile in corso e un annuale che conviene.
+              Apre la conferma di Stripe per lo stesso piano, non il portale generico. */}
+          {passaAnnuale && (
+            <div className="mt-5 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900 dark:bg-emerald-950/20 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <Gift className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">{t("Con l'annuale risparmi {importo} l'anno", { importo: formatCurrency(risparmio) })}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("{annuale} + IVA una volta l'anno invece di {dodici} + IVA in dodici mesi. Vedi l'importo esatto e confermi su Stripe.", { annuale: formatCurrency(billing.planPriceYearly), dodici: formatCurrency(billing.planPriceMonthly * 12) })}
+                  </p>
                 </div>
-                <Button onClick={() => openPortal()} disabled={isPending} className="w-full sm:w-auto shrink-0">
-                  {isPending ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : null}
-                  {t("Passa all'annuale")}
-                </Button>
               </div>
-            );
-          })()}
+              <Button onClick={() => openPortal({ flow: "change_plan", planId: billing.planId ?? undefined, billingPeriod: "yearly" })} disabled={isPending} className="w-full shrink-0 sm:w-auto">
+                {isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+                {t("Passa all'annuale")}
+              </Button>
+            </div>
+          )}
 
           {/* Trial banner — distingue trial attivo vs trial già scaduto (status=trial
               ma data passata: il backend non ha ancora flippato lo stato). */}
-          {billing.status === "trial" && billing.trialEndsAt && (() => {
+          {billing.status === "trial" && billing.trialEndsAt && !fuoriStripe && !suStripe && (() => {
             const trialEnd = new Date(billing.trialEndsAt);
-            const isExpired = trialEnd.getTime() < Date.now();
+            const isExpired = trialEnd.getTime() < adesso;
             const dateLabel = format(trialEnd, "d MMMM yyyy", { locale: dateFnsCampo() });
             return isExpired ? (
               <Alert variant="destructive" className="mt-5">
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
-                  {t("Il periodo di prova è terminato il")} <strong>{dateLabel}</strong>{t(". Aggiungi un metodo di pagamento per riattivare i servizi.")}
+                  {t("Il periodo di prova è terminato il")} <strong>{dateLabel}</strong>{t(". Attiva l'abbonamento per tornare a usare tutto.")}
                 </AlertDescription>
               </Alert>
             ) : (
               <Alert className="mt-5">
                 <Clock className="h-4 w-4" />
                 <AlertDescription>
-                  {t("Il periodo di prova termina il")} <strong>{dateLabel}</strong>{t(". Aggiungi un metodo di pagamento per continuare senza interruzioni.")}
+                  {t("Il periodo di prova termina il")} <strong>{dateLabel}</strong>{t(". Attiva l'abbonamento per continuare senza interruzioni.")}
                 </AlertDescription>
               </Alert>
             );
@@ -293,21 +335,35 @@ function TabAbbonamenti() {
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription>
                 <p>
-                  {t("Il tuo ultimo pagamento non è andato a buon fine. Hai ancora")} <strong>{t("{n} giorni", { n: String(billing.dunningDaysLeft ?? "") })}</strong> {t("per aggiornare il metodo di pagamento ed evitare la sospensione dell'account.")}
+                  {t("Il tuo ultimo pagamento non è andato a buon fine.")}{" "}
+                  {billing.dunningDaysLeft > 1
+                    ? t("Hai ancora {n} giorni per pagare ed evitare la sospensione dell'account.", { n: billing.dunningDaysLeft })
+                    : billing.dunningDaysLeft === 1
+                      ? t("Hai ancora un giorno per pagare ed evitare la sospensione dell'account.")
+                      : t("I giorni di tolleranza sono finiti: l'account può essere sospeso finché la fattura resta aperta.")}
                 </p>
-                <Button
-                  size="sm" variant="destructive" className="mt-2 gap-1.5"
-                  onClick={() => openPortal()} disabled={isPending}
-                >
-                  {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}
-                  {t("Riprova il pagamento")}
-                </Button>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {daPagare?.invoiceUrl && (
+                    <Button asChild size="sm" variant="destructive" className="gap-1.5">
+                      <a href={daPagare.invoiceUrl} target="_blank" rel="noopener noreferrer">
+                        <CreditCard className="h-3.5 w-3.5" />
+                        {t("Paga {importo}", { importo: formatEurCents(daPagare.amountDue, daPagare.currency) })}
+                      </a>
+                    </Button>
+                  )}
+                  {billing.stripeCustomerId && (
+                    <Button size="sm" variant="outline" className="gap-1.5 text-foreground" onClick={() => openPortal()} disabled={isPending}>
+                      {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                      {t("Cambia il metodo di pagamento")}
+                    </Button>
+                  )}
+                </div>
               </AlertDescription>
             </Alert>
           )}
 
           {/* Cancellazione programmata — l'abbonamento resta attivo fino a fine periodo. */}
-          {billing.cancelAtPeriodEnd && (
+          {suStripe && billing.cancelAtPeriodEnd && (
             <Alert className="mt-5 border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900">
               <Clock className="h-4 w-4" />
               <AlertDescription>
@@ -318,7 +374,7 @@ function TabAbbonamenti() {
           )}
 
           {/* Date ciclo */}
-          {(billing.currentPeriodStart || billing.currentPeriodEnd) && (
+          {suStripe && (billing.currentPeriodStart || billing.currentPeriodEnd) && (
             <div className="mt-5 grid gap-3 sm:grid-cols-3 rounded-lg border bg-muted/30 p-3">
               {billing.currentPeriodStart && (
                 <div>
@@ -345,7 +401,7 @@ function TabAbbonamenti() {
               Prima il bottone "Vuoi modificare/annullare il tuo abbonamento?"
               tracimava dalla card su 375px (label 280px+ vs viewport 343px utili). */}
           <div className="mt-5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 pt-4 border-t">
-            <Button
+            {suStripe && <Button
               variant="outline"
               onClick={() => setModifyOpen(true)}
               className="gap-1.5 w-full sm:w-auto justify-center sm:justify-start"
@@ -354,7 +410,7 @@ function TabAbbonamenti() {
               <span className="hidden sm:inline">{t("Cambia o annulla il piano")}</span>
               <span className="sm:hidden">{t("Gestisci abbonamento")}</span>
               <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
+            </Button>}
             <p className="text-xs text-muted-foreground text-center sm:text-left">
               {t("Hai una domanda?")} <a href={`mailto:${EMAIL_ASSISTENZA}`} className="text-primary hover:underline">{t("Scrivici")}</a>
             </p>
@@ -365,8 +421,8 @@ function TabAbbonamenti() {
       <SpazioArchiviazioneCard />
 
       {/* ── Cross-sell: mostrato se l'utente non è sul piano top.
-            topPlanPrice viene dalla tabella subscription_plans (no hardcoded). ── */}
-      {topPlanPrice > 0 && billing.planPriceMonthly < topPlanPrice && (
+            Il confronto è con i piani in vendita (no hardcoded). ── */}
+      {pianiSuperiori && (
         <Card className="border-orange-200 bg-orange-50/40 dark:bg-orange-950/20">
           <CardContent className="pt-6 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -401,7 +457,7 @@ function TabAbbonamenti() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-sm">{t("Passa a un piano superiore")}</p>
-                <p className="text-xs text-muted-foreground">{isYearly ? t("Più funzioni da subito. Ora paghi {prezzo} / anno.", { prezzo: priceLabel }) : t("Più funzioni da subito. Ora paghi {prezzo} / mese.", { prezzo: priceLabel })}</p>
+                <p className="text-xs text-muted-foreground">{isYearly ? t("Più funzioni da subito. Ora paghi {prezzo} / anno.", { prezzo: piuIva ? `${priceLabel} + ${t("IVA")}` : priceLabel }) : t("Più funzioni da subito. Ora paghi {prezzo} / mese.", { prezzo: piuIva ? `${priceLabel} + ${t("IVA")}` : priceLabel })}</p>
               </div>
               <Button size="sm" className="shrink-0" onClick={() => { setModifyOpen(false); setPlanDialog("upgrade"); }}>
                 {t("Scegli il piano")}
@@ -459,26 +515,48 @@ function TabPagamenti() {
   const t = useT();
   const isMobile = useIsMobile();
   const { data: billing } = useBillingInfo();
-  const { data: invoices, isLoading: invoicesLoading } = useInvoices();
-  const { data: billingDetails } = useBillingDetails();
-  const { data: pm, isLoading: pmLoading } = useStripePaymentMethod();
+  const { data: invoices, isLoading: invoicesLoading, isError: fattureInErrore, refetch: rileggiFatture } = useInvoices();
+  const { data: billingDetails, isLoading: datiInLettura, isError: datiInErrore, refetch: rileggiDati } = useBillingDetails();
+  const { data: pm, isLoading: pmLoading, isError: cartaInErrore, refetch: rileggiCarta } = useStripePaymentMethod();
   const { mutate: openPortal, isPending } = useOpenBillingPortal();
   const { mutate: aggiungiCarta, isPending: aggiuntaCartaInCorso } = useStartCardSetup();
-  const { mutate: attivaAbbonamento, isPending: attivazioneInCorso } = useStartPlanCheckout();
   const [searchParams, setSearchParams] = useSearchParams();
-  // Dialog gestito da DialogTrigger asChild (focus restore automatico).
+  const [datiAperti, setDatiAperti] = useState(false);
+  const [datiModificati, setDatiModificati] = useState(false);
+  const confermaUscita = useSettingsDraftGuard(datiAperti && datiModificati);
+  const [adesso] = useState(() => Date.now());
 
-  // I metodi di pagamento veri (carta last4, brand, scadenza) richiedono Stripe API
-  // server-side. Per ora mostriamo placeholder + CTA Stripe Portal.
   const hasStripeCustomer = !!billing?.stripeCustomerId;
   // Di ritorno da Stripe il webhook arriva un attimo dopo: niente secondo pagamento nel frattempo.
   const daAttivare = abbonamentoDaAttivare(billing) && searchParams.get("payment") !== "success";
-  const pagamentoAParte = billing?.paymentMethod ? PAGAMENTO_A_PARTE[billing.paymentMethod] : undefined;
+  const pagamentoAParte = pagamentoFuoriDaStripe(billing) ? PAGAMENTO_A_PARTE[billing?.paymentMethod ?? ""] : undefined;
+  const daPagare = invoices?.filter((f) => f.status === "open" && f.amountDue > 0) ?? [];
+  const prezzo = billing ? (billing.billingCycle === "yearly" ? billing.planPriceYearly : billing.planPriceMonthly) : 0;
+  const piuIva = ivaDaAggiungere(billing, invoices);
+  // L'ultimo giorno buono di una carta è l'ultimo del mese stampato: avviso due mesi prima.
+  const fineCarta = pm?.hasMethod && pm.expMonth && pm.expYear ? new Date(pm.expYear, pm.expMonth, 1).getTime() : null;
+  const carta = fineCarta === null ? null : fineCarta <= adesso ? "scaduta" : fineCarta - adesso < 60 * 86400_000 ? "in-scadenza" : null;
+  const campiMancanti = billingDetails ? Object.keys(erroriDatiFatturazione(billingDetails)).length : 0;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      {/* Una fattura aperta viene prima di tutto: prima «Paga ora» era solo in fondo alla tabella. */}
+      {daPagare.map((f) => (
+        <div key={f.id} role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+          <span className="min-w-0 flex-1">
+            {t("Fattura da pagare: {importo}", { importo: formatEurCents(f.amountDue, f.currency) })}{" "}
+            {f.periodStart && f.periodEnd && <span className="text-muted-foreground">{formatPeriod(f.periodStart, f.periodEnd)}</span>}
+          </span>
+          {f.invoiceUrl && (
+            <Button asChild size="sm" variant="destructive">
+              <a href={f.invoiceUrl} target="_blank" rel="noopener noreferrer">{t("Paga {importo}", { importo: formatEurCents(f.amountDue, f.currency) })}</a>
+            </Button>
+          )}
+        </div>
+      ))}
       {/* Prossimo addebito — a colpo d'occhio, stile GHL */}
-      {billing?.currentPeriodEnd && billing.planPriceMonthly > 0 && (
+      {billing?.currentPeriodEnd && abbonamentoSuStripe(billing) && billing.planPriceMonthly > 0 && (
         <div className="rounded-xl border bg-muted/30 px-4 py-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
           {billing.cancelAtPeriodEnd ? (
@@ -487,9 +565,10 @@ function TabPagamenti() {
             </span>
           ) : (
             <span>
-              {t("Prossimo addebito:")} <strong>{formatCurrency(billing.billingCycle === "yearly" ? billing.planPriceYearly : billing.planPriceMonthly)}</strong> {t("il")}{" "}
+              {t("Prossimo addebito:")} <strong>{formatCurrency(prezzo)}{piuIva ? ` + ${t("IVA")}` : ""}</strong> {t("il")}{" "}
               <strong>{format(new Date(billing.currentPeriodEnd), "d MMMM yyyy", { locale: dateFnsCampo() })}</strong>
-              {pm?.hasMethod && pm.last4 ? <>{" "}{t("su {label} •••• {last4}", { label: String(brandLabel(pm.brand).label ?? ""), last4: String(pm.last4 ?? "") })}</> : null}
+              {pm?.hasMethod && pm.last4 ? <>{" "}{pm.type === "sepa_debit" ? t("sul conto •••• {last4}", { last4: pm.last4 }) : t("su {label} •••• {last4}", { label: String(brandLabel(pm.brand).label ?? ""), last4: String(pm.last4 ?? "") })}</> : null}
+              {piuIva && <span className="text-muted-foreground"> · {t("{totale} IVA compresa", { totale: formatCurrency(Math.round(prezzo * 122) / 100) })}</span>}
             </span>
           )}
         </div>
@@ -524,26 +603,44 @@ function TabPagamenti() {
                   <Skeleton className="h-3 w-48" />
                 </div>
               </div>
+            ) : cartaInErrore ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted-foreground">{t("Non riusciamo a leggere il metodo di pagamento.")}</p>
+                <Button size="sm" variant="outline" onClick={() => void rileggiCarta()}>{t("Riprova")}</Button>
+              </div>
+            ) : pm?.hasMethod && pm.type === "sepa_debit" ? (
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-14 items-center justify-center rounded bg-slate-700 text-[10px] font-bold tracking-wider text-white">SEPA</div>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{t("Addebito SEPA")} •••• {pm.last4}</p>
+                  <p className="text-xs text-muted-foreground">{t("L'abbonamento si paga dal conto corrente.")}</p>
+                </div>
+              </div>
             ) : pm?.hasMethod ? (
               <div className="flex items-center gap-3">
                 <div className={`h-10 w-14 rounded flex items-center justify-center text-[10px] font-bold tracking-wider ${brandLabel(pm.brand).className}`}>
                   {brandLabel(pm.brand).label}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium flex items-center gap-2">
+                  <div className="text-sm font-medium flex items-center gap-2">
                     {brandLabel(pm.brand).label} •••• {pm.last4}
                     <Badge variant="secondary" className="text-[10px] font-normal">{t("Predefinita")}</Badge>
-                  </p>
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {pm.expMonth && pm.expYear ? (
                       <>{t("Scade {valore}/{valore2}", { valore: String(pm.expMonth).padStart(2, "0"), valore2: String(pm.expYear).slice(-2) })}</>
                     ) : (
                       t("Carta registrata")
                     )}
+                    {carta && <span className={carta === "scaduta" ? "font-medium text-destructive" : "font-medium text-amber-700 dark:text-amber-400"}> · {carta === "scaduta" ? t("scaduta: cambiala con «Gestisci»") : t("sta per scadere: cambiala con «Gestisci»")}</span>}
                     {pm.funding ? ` · ${pm.funding === "credit" ? t("Credito") : pm.funding === "debit" ? t("Debito") : pm.funding}` : null}
                   </p>
                 </div>
               </div>
+            ) : daAttivare && billing ? (
+              <AttivaPiano billing={billing} inColonna />
+            ) : pagamentoAParte ? (
+              <p className="text-sm text-muted-foreground text-center py-4">{t(pagamentoAParte)}</p>
             ) : hasStripeCustomer ? (
               <div className="flex items-center gap-3">
                 <div className="h-10 w-14 rounded border bg-white flex items-center justify-center text-[10px] font-bold text-slate-600">
@@ -554,20 +651,6 @@ function TabPagamenti() {
                   <p className="text-xs text-muted-foreground">{t("Aggiungi un metodo di pagamento dal portale Stripe.")}</p>
                 </div>
               </div>
-            ) : daAttivare ? (
-              <div className="text-center py-4">
-                <p className="text-sm text-muted-foreground mb-3">{t("Abbonamento da attivare: {valore} al mese", { valore: formatCurrency(billing?.planPriceMonthly ?? 0) })}</p>
-                <Button
-                  size="sm"
-                  onClick={() => billing?.planId && attivaAbbonamento({ planId: billing.planId })}
-                  disabled={attivazioneInCorso}
-                >
-                  {attivazioneInCorso ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : null}
-                  {t("Attiva abbonamento")}
-                </Button>
-              </div>
-            ) : pagamentoAParte ? (
-              <p className="text-sm text-muted-foreground text-center py-4">{t(pagamentoAParte)}</p>
             ) : (
               <div className="text-center py-4">
                 <p className="text-sm text-muted-foreground mb-3">{t("Nessun metodo di pagamento")}</p>
@@ -581,73 +664,70 @@ function TabPagamenti() {
           </CardContent>
         </Card>
 
-        {/* Card Informazioni fiscali — vero <button> via DialogTrigger asChild
-            per focus restore automatico + supporto screen reader. */}
-        <Dialog>
-          <DialogTrigger asChild>
-            <button
-              type="button"
-              className="text-left w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-lg"
-              aria-label={t("Apri modifica informazioni fiscali")}
-            >
-              <Card className="transition-colors hover:bg-muted/40 h-full">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-                    {t("Informazioni fiscali")}
-                  </CardTitle>
-                  <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                </CardHeader>
-                <CardContent>
-                  {/* Nessun «Verificato» accanto alla P.IVA: nessun controllo la verifica (si chiede solo che non sia troppo corta). */}
-                  {billingDetails?.legal_name || billingDetails?.vat_number ? (
-                    <div className="space-y-2">
-                      {billingDetails.legal_name && (
-                        <div>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("Ragione sociale")}</p>
-                          <p className="text-sm font-medium truncate">{billingDetails.legal_name}</p>
-                        </div>
-                      )}
-                      {billingDetails.vat_number && (
-                        <div>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wide">P.IVA</p>
-                          <p className="text-sm font-medium font-mono">{billingDetails.vat_number}</p>
-                        </div>
-                      )}
-                      {(billingDetails.address_line1 || billingDetails.city) && (
-                        <div>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("Sede legale")}</p>
-                          <p className="text-sm font-medium truncate">
-                            {[billingDetails.address_line1, [billingDetails.postal_code, billingDetails.city].filter(Boolean).join(" ")]
-                              .filter(Boolean).join(", ")}
-                          </p>
-                        </div>
-                      )}
-                      {billingDetails.invoice_email && (
-                        <div>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("Email fatturazione")}</p>
-                          <p className="text-sm font-medium truncate">{billingDetails.invoice_email}</p>
-                        </div>
-                      )}
+        {/* Card Informazioni fiscali */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+              {t("Informazioni fiscali")}
+            </CardTitle>
+            {billingDetails && !datiInErrore && (
+              <Button variant="outline" size="sm" className="h-7 px-2 gap-1 text-xs" aria-label={t("Apri modifica informazioni fiscali")} onClick={() => setDatiAperti(true)}>
+                <Pencil className="h-3 w-3" /> {t("Modifica")}
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent>
+            {/* Nessun «Verificato» accanto alla P.IVA: si controllano le cifre, non che esista davvero. */}
+            {datiInLettura ? (
+              <div className="space-y-2"><Skeleton className="h-4 w-48" /><Skeleton className="h-4 w-32" /></div>
+            ) : datiInErrore ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted-foreground">{t("Non riusciamo a leggere i dati di fatturazione.")}</p>
+                <Button size="sm" variant="outline" onClick={() => void rileggiDati()}>{t("Riprova")}</Button>
+              </div>
+            ) : billingDetails ? (
+              <div className="space-y-3">
+                <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+                  {([
+                    [t("Ragione sociale"), billingDetails.legal_name],
+                    [t("Partita IVA"), billingDetails.vat_number || null],
+                    [t("Codice Fiscale"), billingDetails.vat_number ? null : billingDetails.tax_code],
+                    [t("Sede legale"), [billingDetails.address_line1, [billingDetails.postal_code, billingDetails.city, billingDetails.province && `(${billingDetails.province})`].filter(Boolean).join(" ")].filter(Boolean).join(", ")],
+                    [t("Dove ricevi la fattura"), billingDetails.sdi_code && billingDetails.sdi_code !== "0000000" ? `SDI ${billingDetails.sdi_code}` : billingDetails.pec],
+                    [t("Email fatturazione"), billingDetails.invoice_email],
+                  ] as [string, string | null | undefined][]).filter(([, valore]) => valore).map(([nome, valore]) => (
+                    <div key={nome} className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">{nome}</dt>
+                      <dd className="break-words text-sm font-medium">{valore}</dd>
                     </div>
-                  ) : (
-                    <div className="text-center py-4">
-                      <p className="text-sm text-muted-foreground mb-2">{t("Nessuna informazione fiscale")}</p>
-                      <p className="text-xs text-muted-foreground">{t("Clicca qui per compilare i dati di fatturazione.")}</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </button>
-          </DialogTrigger>
+                  ))}
+                </dl>
+                {campiMancanti > 0 && (
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-amber-700 dark:text-amber-400">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    {campiMancanti === 1 ? t("Un campo manca o è da correggere.") : t("{n} campi mancano o sono da correggere.", { n: campiMancanti })}
+                    <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setDatiAperti(true)}>{t("Completa")}</Button>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t("Mancano i dati con cui intestare le tue fatture.")}</p>
+                <Button size="sm" onClick={() => setDatiAperti(true)}>{t("Compila i dati")}</Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        <Dialog open={datiAperti} onOpenChange={(apri) => { if (apri || confermaUscita()) { setDatiAperti(apri); setDatiModificati(false); } }}>
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{t("Dati di fatturazione")}</DialogTitle>
               <DialogDescription>
-                {t("Anagrafica fiscale completa usata per le fatture EdiliziaInCloud.")}
+                {t("A chi intestiamo le fatture di EdiliziaInCloud. Possono essere diversi dai dati della tua azienda.")}
               </DialogDescription>
             </DialogHeader>
-            <BillingDetailsCard />
+            <BillingDetailsCard onModificato={setDatiModificati} onSalvato={() => { setDatiModificati(false); setDatiAperti(false); }} />
           </DialogContent>
         </Dialog>
       </div>
@@ -678,12 +758,16 @@ function TabPagamenti() {
             <div className="space-y-2">
               {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
             </div>
+          ) : fattureInErrore ? (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 py-4">
+              <p className="text-sm">{t("Non riusciamo a leggere le fatture dell'abbonamento.")}</p>
+              <Button size="sm" variant="outline" onClick={() => void rileggiFatture()}>{t("Riprova")}</Button>
+            </div>
           ) : !invoices || invoices.length === 0 ? (
-            <div className="text-center py-12">
-              <Receipt className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
-              <p className="font-medium">{t("Nessun pagamento ancora registrato")}</p>
+            <div className="rounded-lg border border-dashed px-4 py-5 text-center">
+              <p className="text-sm font-medium">{t("Nessun pagamento ancora registrato")}</p>
               <p className="text-sm text-muted-foreground mt-1">
-                {t("I pagamenti appariranno qui dopo il primo addebito.")}
+                {pagamentoAParte ? t("Qui compaiono solo gli addebiti fatti con Stripe.") : t("I pagamenti appariranno qui dopo il primo addebito.")}
               </p>
             </div>
           ) : (
@@ -695,7 +779,7 @@ function TabPagamenti() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
                         <span className="text-sm font-semibold">
-                          {inv.periodStart ? format(new Date(inv.periodStart), "d MMM yyyy", { locale: dateFnsCampo() }) : "—"}
+                          {dataFattura(inv)}
                         </span>
                         <StatoFattura stato={inv.status} />
                       </div>
@@ -716,7 +800,12 @@ function TabPagamenti() {
                           <Download className="h-4 w-4" />
                         </Button>
                       )}
-                      {inv.invoiceUrl && (
+                      {inv.invoiceUrl && inv.status === "open" && (
+                        <Button asChild size="sm" className="h-8 px-2 text-xs">
+                          <a href={inv.invoiceUrl} target="_blank" rel="noopener noreferrer">{t("Paga ora")}</a>
+                        </Button>
+                      )}
+                      {inv.invoiceUrl && inv.status !== "open" && (
                         <Button
                           variant="ghost" size="icon" aria-label={t("Apri fattura online")} className="h-8 w-8"
                           onClick={() => window.open(inv.invoiceUrl!, "_blank")}
@@ -747,12 +836,10 @@ function TabPagamenti() {
                     {invoices.map((inv) => (
                       <TableRow key={inv.id}>
                         <TableCell className="text-sm whitespace-nowrap">
-                          {inv.paidAt
-                            ? format(new Date(inv.paidAt), "d MMM yyyy", { locale: dateFnsCampo() })
-                            : inv.periodStart ? format(new Date(inv.periodStart), "d MMM yyyy", { locale: dateFnsCampo() }) : "—"}
+                          {dataFattura(inv)}
                         </TableCell>
                         <TableCell>
-                          <p className="text-sm font-medium">{t("Abbonamento")} {billing?.planName ?? ""}</p>
+                          <p className="text-sm font-medium">{t("Abbonamento")}</p>
                           <p className="text-xs text-muted-foreground">{formatPeriod(inv.periodStart, inv.periodEnd)}</p>
                         </TableCell>
                         <TableCell className="font-semibold text-right tabular-nums">
@@ -782,7 +869,12 @@ function TabPagamenti() {
                                 <TooltipContent>{t("Scarica PDF")}</TooltipContent>
                               </Tooltip>
                             )}
-                            {inv.invoiceUrl && (
+                            {inv.invoiceUrl && inv.status === "open" && (
+                              <Button asChild size="sm" className="h-7 px-2 text-xs">
+                                <a href={inv.invoiceUrl} target="_blank" rel="noopener noreferrer">{t("Paga ora")}</a>
+                              </Button>
+                            )}
+                            {inv.invoiceUrl && inv.status !== "open" && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <Button
@@ -936,6 +1028,11 @@ export default function SettingsSubscriptionBilling() {
     setParams(next, { replace: true });
   };
 
+  const esito = activeTab === "portafoglio" ? null
+    : params.get("payment") === "cancelled" ? "Pagamento annullato: non ti è stato addebitato niente."
+      : params.get("card") === "success" ? "Carta salvata. Se non la vedi ancora, ricarica la pagina tra qualche secondo."
+        : params.get("card") === "cancelled" ? "Aggiunta della carta annullata: non è cambiato niente." : null;
+
   // Mantieni vecchia logica "Scopri" (paywall onboarding)
   const navigate = useNavigate();
   if (limitsLoading || permissions.isLoading) {
@@ -970,7 +1067,7 @@ export default function SettingsSubscriptionBilling() {
           <CardContent className="pt-6">
             <h3 className="font-semibold mb-1">{t("Pronto a fare sul serio?")}</h3>
             <p className="text-sm text-muted-foreground mb-4">
-              {t("Starter a €127/mese: commesse illimitate, fatturazione SDI, banca PSD2, HR, magazzino. Trial 31 giorni.")}
+              {t("Commesse illimitate, fatturazione SDI, personale e magazzino. Confronta i piani e i prezzi aggiornati.")}
             </p>
             <Button className="bg-orange-600 hover:bg-orange-700" onClick={() => navigate("/prezzi")}>
               <Sparkles className="h-4 w-4 mr-1.5" />
@@ -987,6 +1084,13 @@ export default function SettingsSubscriptionBilling() {
       {/* Niente h1 — SettingsLayout monta già "Piano abbonamento" nell'header */}
       {/* Carta rifiutata sulla ricarica automatica: sopra ai tab, sempre visibile */}
       {canManagePlan && !isMobile && <AutoTopupFailureBanner />}
+      {/* Di ritorno da Stripe: l'esito va detto, prima si tornava su una pagina muta. */}
+      {canManagePlan && !isMobile && esito && (
+        <Alert>
+          <Clock className="h-4 w-4" />
+          <AlertDescription>{t(esito)}</AlertDescription>
+        </Alert>
+      )}
       <Tabs value={activeTab} onValueChange={setTab} className="w-full">
         <TabsList className={`grid w-full max-w-md ${canManagePlan ? "grid-cols-3" : "grid-cols-1"}`}>
           {canManagePlan && <>

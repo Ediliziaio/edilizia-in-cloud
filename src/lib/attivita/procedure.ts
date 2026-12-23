@@ -26,6 +26,12 @@ export const procedures = {
     "Registrare ore e materiali utilizzati",
     "Inviare rapporto di intervento",
   ],
+  Reparti: [
+    "Commerciale · Confermare condizioni",
+    "Ufficio tecnico · Verificare misure",
+    "Acquisti · Richiedere materiali",
+    "Amministrazione · Verificare acconto",
+  ],
 };
 export function procedureRules(
   name: keyof typeof procedures,

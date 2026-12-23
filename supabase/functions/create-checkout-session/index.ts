@@ -1,3 +1,4 @@
+import { aliquotaIvaPiani } from "../_shared/ivaAbbonamento.ts";
 import { FREE_PLAN_ID, freeUpgradeSlugs, isNativeFree } from "../../../shared/freemium.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -990,6 +991,16 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
       ? body.return_to
       : "/azienda/impostazioni/abbonamento";
 
+    let aliquotaIva: string;
+    try {
+      aliquotaIva = await aliquotaIvaPiani(stripeSecretKey);
+    } catch (err) {
+      console.error("[checkout]", (err as Error).message);
+      return new Response(JSON.stringify({ error: "Non riusciamo a calcolare l'IVA in questo momento. Riprova tra poco." }), {
+        status: 502, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
+      });
+    }
+
     // Build checkout params
     const checkoutParams: Record<string, string> = {
       customer: stripeCustomerId,
@@ -1005,6 +1016,8 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
       cancel_url: `${appUrl}${paginaDiRitorno}?payment=cancelled`,
       "metadata[company_id]": company_id,
       "metadata[plan_id]": plan_id,
+      // I prezzi dei piani sono IVA esclusa.
+      "subscription_data[default_tax_rates][0]": aliquotaIva,
     };
     if (stripePriceId) {
       checkoutParams["line_items[0][price]"] = stripePriceId;

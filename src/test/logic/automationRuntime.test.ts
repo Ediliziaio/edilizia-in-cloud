@@ -1572,10 +1572,10 @@ describe("condizioni sui numeri del segnale", () => {
 it("riconosce solo il rifiuto definitivo per piano marketing Elastic scaduto", () => {
   const scaduto = load("pianoMarketingScaduto");
   const errore = { MessageID: "plan_expired_for_campaign" };
-  expect(scaduto("elastic_email", "marketing", 400, errore)).toBe(true);
-  expect(scaduto("elastic_email", "marketing", 429, errore)).toBe(false);
-  expect(scaduto("elastic_email", "transactional", 400, errore)).toBe(false);
-  expect(scaduto("resend", "marketing", 400, errore)).toBe(false);
-  expect(scaduto("elastic_email", "marketing", 400, null)).toBe(false);
-  expect(scaduto("elastic_email", "marketing", 400, { MessageID: "other" })).toBe(false);
+  // Vale per ogni email del motore: anche quelle di servizio escono da Elastic.
+  expect(scaduto("elastic_email", 400, errore)).toBe(true);
+  expect(scaduto("elastic_email", 429, errore)).toBe(false);
+  expect(scaduto("resend", 400, errore)).toBe(false);
+  expect(scaduto("elastic_email", 400, null)).toBe(false);
+  expect(scaduto("elastic_email", 400, { MessageID: "other" })).toBe(false);
 });

@@ -175,7 +175,7 @@ export function EsterePilota({company,ids:iniziali,chiudi,importa,pdf}:{
      {["","Da verificare","Pronte","Presenti","Errori"].map(t=><option key={t} value={t}>{t||"Tutte"} · {righe.filter(x=>!t||x.stato===t).length}</option>)}
     </select>
     <nav aria-label="Filtra ricevute">
-    {["","Da verificare","Pronte","Presenti","Errori"].map(t=><Button key={t} disabled={busy} aria-pressed={t===filtro} size="sm" variant={t===filtro?"default":"outline"} onClick={()=>setFiltro(t)}>{t||"Tutte"} · {righe.filter(x=>!t||x.stato===t).length}</Button>)}
+    {["","Da verificare","Pronte","Presenti","Errori"].map(t=><Button key={t} disabled={busy} aria-pressed={t===filtro} size="sm" variant={t===filtro?"scelta":"outline"} onClick={()=>setFiltro(t)}>{t||"Tutte"} · {righe.filter(x=>!t||x.stato===t).length}</Button>)}
     </nav>
    </div>
    <div key={pagina} className="estere-elenco">

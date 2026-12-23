@@ -1,3 +1,4 @@
+import { Link2, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -6,26 +7,36 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
+import { useDebounce } from "@/hooks/useDebounce";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { Extra } from "./TaskDocuments";
+import type { DirectLink } from "./TaskCorrelationPicker";
 
 const catalog = [
-  ["suppliers","Fornitore","impostazioni/fornitori","canViewSettingsSuppliers","fornitore"],
-  ["fatture_ricevute","Fattura ricevuta","documenti/fatture-ricevute","canViewBilling","fattura"],
-  ["invoice_payments","Pagamento fattura","fatturazione","canManagePayments","pagamento"],
-  ["scadenze","Scadenza","scadenzario","canViewScadenzario","scadenza"],
-  ["appointments","Appuntamento","marketing/calendario","canViewMarketingAppointments","appuntamento"],
-  ["surveys","Sopralluogo","sopralluoghi","canViewSopralluoghi",""],
-  ["signature_requests","Verbale di consegna","ordini","canViewOrders","verbale"],
-  ["ai_fish_calls","Chiamata centralino AI","centralino","canViewMarketingAiAgent","chiamata"],
-  ["whatsapp_messages","Messaggio WhatsApp","whatsapp","canViewCompanyWhatsappInbox","messaggio"],
-  ["quotes","Preventivo","marketing/preventivi","canViewPreventivi",""],
-  ["tickets","Ticket","assistenza","canViewTickets",""],
-  ["purchase_orders","Ordine di acquisto","ordini-acquisto","canViewOrders",""],
-  ["ddt_ricezione","DDT","ddt","canViewOrders",""],
-  ["invoices","Fattura","fatturazione","canManagePayments",""],
-  ["campo_rapportini","Rapportino","ordini","canViewOrders","rapportino"],
+  ["suppliers","Fornitore","impostazioni/fornitori","canViewSettingsSuppliers","fornitore","Acquisti e magazzino"],
+  ["fatture_ricevute","Fattura ricevuta","documenti/fatture-ricevute","canViewBilling","fattura","Soldi"],
+  ["invoice_payments","Pagamento fattura","fatturazione","canManagePayments","pagamento","Soldi"],
+  ["scadenze","Scadenza","scadenzario","canViewScadenzario","scadenza","Soldi"],
+  ["appointments","Appuntamento","marketing/calendario","canViewMarketingAppointments","appuntamento","Clienti e vendite"],
+  ["surveys","Sopralluogo","sopralluoghi","canViewSopralluoghi","","Cantiere"],
+  ["signature_requests","Verbale di consegna","ordini","canViewOrders","verbale","Cantiere"],
+  ["ai_fish_calls","Chiamata centralino AI","centralino","canViewMarketingAiAgent","chiamata","Clienti e vendite"],
+  ["whatsapp_messages","Messaggio WhatsApp","whatsapp","canViewCompanyWhatsappInbox","messaggio","Clienti e vendite"],
+  ["quotes","Preventivo","marketing/preventivi","canViewPreventivi","","Clienti e vendite"],
+  ["tickets","Ticket","assistenza","canViewTickets","","Clienti e vendite"],
+  ["purchase_orders","Ordine di acquisto","ordini-acquisto","canViewOrders","","Acquisti e magazzino"],
+  ["ddt_ricezione","DDT","ddt","canViewOrders","","Acquisti e magazzino"],
+  ["documenti_fiscali","Fattura o documento emesso","documenti","canViewBilling","","Soldi"],
+  ["invoices","Fattura importata","documenti/importata","canManagePayments","","Soldi"],
+  ["campo_rapportini","Rapportino","ordini","canViewOrders","rapportino","Cantiere"],
+  ["mezzi","Mezzo","mezzi","canViewMezzi","","Cantiere"],
+  ["subappaltatori_sicurezza","Subappaltatore","subappaltatori","canViewSubappaltatori","","Cantiere"],
+  ["pos_documents","Piano di sicurezza (POS)","sicurezza-cantiere/pos","canViewSicurezzaCantiere","","Cantiere"],
+  ["supplier_rfqs","Richiesta d’offerta","richieste-offerta","canViewOrders","","Acquisti e magazzino"],
 ] as const;
+const groups=["Cantiere","Clienti e vendite","Acquisti e magazzino","Soldi"];
 type Entry = typeof catalog[number];
+export type TaskKind = Entry[0];
 const ref = z.object({kind:z.string(),id:z.string().uuid()});
 export type TaskRef = z.infer<typeof ref>;
 const records=z.array(z.object({id:z.string().uuid(),label:z.string(),parent:z.string().uuid().nullable()}));
@@ -35,6 +46,20 @@ function useCatalog() {
   const { effectiveCompany }=useAuth();
   return catalog.filter(([kind,,,permission])=> effectiveCompany?.id!==PLATFORM_ADMIN_COMPANY_ID &&
     !p.isLoading && (p.isAdmin || (p[permission] && (kind!=="whatsapp_messages" || p.canViewMarketingWhatsapp))));
+}
+/** I tipi di scheda che la persona può aprire. */
+export function useSchedeVisibili() {
+  return new Set<string>(useCatalog().map(r=>r[0]));
+}
+/** Chi non vede quel tipo di scheda non può nemmeno collegarla. */
+export function usePuoCollegare(kind:TaskKind) {
+  return useSchedeVisibili().has(kind);
+}
+/** Indirizzo della scheda, lo stesso che la barra in alto riconosce per mostrare «Attività (n)». */
+export function taskRecordPath(kind:TaskKind,id:string) {
+  const [, ,route,,param]=catalog.find(r=>r[0]===kind)!;
+  const base="/azienda/"+route;
+  return param ? {path:base,search:"?"+param+"="+id} : {path:base+"/"+id+(kind==="documenti_fiscali"?"/dettaglio":""),search:""};
 }
 function useLookup(company:string,kind:string,id?:string,search="") {
   const {user,effectiveCompany,role}=useAuth();
@@ -50,21 +75,27 @@ function useLookup(company:string,kind:string,id?:string,search="") {
   });
 }
 function RecordLink({entry,company,id}:{entry:Entry;company:string;id:string}) {
-  const [kind,label,path,,param]=entry;
+  const t=useT();
+  const [kind,,path,,param]=entry;
   const lookup=useLookup(company,kind,id);
   const doc=lookup.data?.[0];
-  if (!doc) return <span>{lookup.isLoading?"Caricamento…":"Collegamento non disponibile"}</span>;
-  const target=param ? (doc.parent?"/"+doc.parent:"")+"?"+(kind==="suppliers"?"tab=operativo&":"")+param+"="+id : "/"+id;
+  if (!doc) return <span>{lookup.isLoading?t("Caricamento…"):t("Collegamento non disponibile")}</span>;
+  const target=param ? (doc.parent?"/"+doc.parent:"")+"?"+(kind==="suppliers"?"tab=operativo&":"")+param+"="+id : "/"+id+(kind==="documenti_fiscali"?"/dettaglio":"");
   const day=kind==="appointments" && /^\d{4}-\d{2}-\d{2}/.test(doc.label)?"&giorno="+doc.label.slice(0,10):"";
-  return <Link className="min-w-0 break-words text-primary hover:underline" to={"/azienda/"+path+target+day}>{label} · {doc.label}</Link>;
+  return <Link className="min-w-0 break-words text-primary hover:underline" target="_blank" rel="noopener noreferrer" to={"/azienda/"+path+target+day}>{doc.label}</Link>;
 }
-export function TaskLinks({company,taskId,patch,change}:{company:string;taskId?:string;patch:Extra;change:(x:Extra)=>void}) {
+export function TaskLinks({company,taskId,patch,change,direct=[],openDirect,readOnly}:{
+  company:string;taskId?:string;patch:Extra;change:(x:Extra)=>void;
+  direct?:DirectLink[];openDirect?:(key:string)=>void;readOnly?:boolean;
+}) {
+  const t=useT();
   const {user,effectiveCompany}=useAuth();
   const allowed=useCatalog();
   const [kind,choose]=useState("");
   const [search,find]=useState("");
+  const term=useDebounce(search.trim(),300);
   const active=allowed.some(r=>r[0]===kind)?kind:"";
-  const lookup=useLookup(company,active,undefined,search);
+  const lookup=useLookup(company,active,undefined,term);
   const current=useQuery({
     queryKey:["tasks","secondary",company,user?.id,taskId],
     enabled:!!taskId && !!allowed.length && !!user && effectiveCompany?.id===company,
@@ -76,47 +107,67 @@ export function TaskLinks({company,taskId,patch,change}:{company:string;taskId?:
       return z.object({linked_documents:z.array(ref),source_kind:z.string().nullable(),source_id:z.string().nullable()}).parse(data);
     }
   });
-  if(!allowed.length) return null;
-  if(taskId && !current.data) return <small>{current.isError?"Collegamenti aggiuntivi non disponibili":"Caricamento…"}</small>;
+  if(!allowed.length && !direct.length) return null;
+  if(taskId && !!allowed.length && !current.data) return <small>{current.isError?t("Collegamenti aggiuntivi non disponibili"):t("Caricamento…")}</small>;
   const links=patch.linked_documents??current.data?.linked_documents??[];
   const primary={...current.data,...patch};
   const options=lookup.data?.filter(d=>!(primary.source_kind===active && primary.source_id===d.id)
     && !links.some(l=>l.kind===active && l.id===d.id));
-  const css="min-w-0 rounded-lg border bg-background p-2 text-sm";
-  return <div className="space-y-2 sm:col-span-2">
-    <h4 className="text-sm font-medium">Altri collegamenti · {links.length}/20</h4>
+  // Il ticket ha già il suo collegamento diretto: finché è libero si offre solo quello.
+  const kinds=links.length<20 ? allowed.filter(([key])=>key!=="tickets" || !direct.some(d=>d.key==="ticket_id")) : [];
+  const chosen=allowed.find(r=>r[0]===active);
+  const close=()=>{choose("");find("");};
+  return <>
     {links.map((link,i)=>{
       const entry=allowed.find(r=>r[0]===link.kind);
-      return <div key={link.kind+link.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2 text-sm">
-        {entry?<RecordLink entry={entry} company={company} id={link.id}/>:<span>Collegamento riservato</span>}
-        <button type="button" className="text-xs text-muted-foreground hover:text-destructive" onClick={()=>change({...patch,linked_documents:links.filter((_,j)=>j!==i)})}>Rimuovi</button>
+      return <div key={link.kind+link.id} className="task-line">
+        <span><Link2 size={15} aria-hidden className="task-line-icon"/>{t(entry?entry[1]:"Collegamento")}</span>
+        <div className="flex min-h-10 min-w-0 items-center gap-2 ps-2.5 text-sm">
+          <div className="min-w-0 flex-1">{entry?<RecordLink entry={entry} company={company} id={link.id}/>:<span>{t("Riservato")}</span>}</div>
+          {!readOnly && <button type="button" title={t("Rimuovi")} aria-label={t("Rimuovi")+" · "+t(entry?entry[1]:"Collegamento")}
+            className="grid size-9 shrink-0 place-items-center text-muted-foreground hover:text-destructive"
+            onClick={()=>change({...patch,linked_documents:links.filter((_,j)=>j!==i)})}><X size={14} aria-hidden/></button>}
+        </div>
       </div>;
     })}
-    {links.length<20 && <div className="grid gap-2 sm:grid-cols-2">
-      <select aria-label="Tipo di collegamento" className={css} value={active} onChange={e=>{choose(e.target.value);find("");}}>
-        <option value="">+ Collega un altro elemento</option>
-        {allowed.map(([key,label])=><option key={key} value={key}>{label}</option>)}
-      </select>
-      {active && <><input aria-label="Cerca elemento" className={css} value={search} placeholder="Cerca per nome, numero o data" onChange={e=>find(e.target.value)}/>
-      <select className={css+" sm:col-span-2"} aria-label="Aggiungi collegamento" value="" onChange={e=>{
-        const item=options?.find(d=>d.id===e.target.value);
-        if(item){change({...patch,linked_documents:[...links,{kind:active,id:item.id}]});find("");}
-      }}>
-        <option value="">{lookup.isError?"Ricerca non disponibile":lookup.isLoading?"Caricamento…":options?.length?"Scegli un elemento":"Nessun altro risultato"}</option>
-        {options?.map(d=><option key={d.id} value={d.id}>{d.label}</option>)}
-      </select></>}
+    {!readOnly && chosen && <div className="task-line">
+      <span><Link2 size={15} aria-hidden className="task-line-icon"/>{t(chosen[1])}</span>
+      <div className="min-w-0 text-sm">
+        <div className="flex items-center"><input key={active} type="search" autoFocus aria-label={t("Cerca elemento")} value={search} placeholder={t("Cerca per nome, numero o data")}
+          onChange={e=>find(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")e.preventDefault();}}/>
+          <button type="button" aria-label={t("Annulla")+" · "+t(chosen[1])} onClick={close} className="grid size-9 shrink-0 place-items-center text-muted-foreground"><X size={14} aria-hidden/></button></div>
+        <div className="max-h-44 overflow-auto px-2 pb-2 text-muted-foreground" aria-live="polite">
+          {lookup.isError?t("Ricerca non disponibile"):lookup.isLoading?t("Caricamento…"):!options?.length?t("Nessun risultato"):options.map(d=><button key={d.id} type="button"
+            className="block min-h-9 w-full truncate rounded p-2 text-start text-foreground hover:bg-muted"
+            onClick={()=>{change({...patch,linked_documents:[...links,{kind:active,id:d.id}]});close();}}>{d.label}</button>)}
+        </div>
+      </div>
     </div>}
-  </div>;
+    {!readOnly && (kinds.length>0 || direct.length>0) && <div className="flex min-w-0 items-center">
+      <Plus size={15} aria-hidden className="ms-3 shrink-0 text-eic-orange-deep dark:text-orange-300"/>
+      <select aria-label={t("Tipo di collegamento")} value="" className="text-muted-foreground" onChange={e=>{
+        const key=e.target.value;
+        if(direct.some(d=>d.key===key)) {close();openDirect?.(key);} else {choose(key);find("");}
+      }}>
+        <option value="">{t("Collega a…")}</option>
+        {groups.map(group=>{
+          const items=[...direct.filter(d=>d.group===group).map(d=>[d.key,d.label]),...kinds.filter(k=>k[5]===group).map(k=>[k[0],k[1]])];
+          return items.length>0 && <optgroup key={group} label={t(group)}>{items.map(([key,label])=><option key={key} value={key}>{t(label)}</option>)}</optgroup>;
+        })}
+      </select>
+    </div>}
+  </>;
 }
 
 export function useSecondaryTasks(company:string,path:string,params:URLSearchParams) {
   const {user,effectiveCompany}=useAuth();
-  const match=useCatalog().find(([, ,route,,param])=>{
+  const match=useCatalog().find(([kind, ,route,,param])=>{
     const base="/azienda/"+route;
+    if(kind==="documenti_fiscali") return /^\/azienda\/documenti\/[0-9a-f-]{36}(\/dettaglio)?$/i.test(path);
     return param ? (path===base || path.startsWith(base+"/")) && params.has(param)
       : path.startsWith(base+"/") && !path.slice(base.length+1).includes("/");
   });
-  const id=match?.[4]?params.get(match[4]):path.split("/").pop();
+  const id=match?.[4]?params.get(match[4]):path.replace(/\/dettaglio$/,"").split("/").pop();
   const kind=match?.[0];
   const valid=!!kind && z.string().uuid().safeParse(id).success && !!user && effectiveCompany?.id===company;
   const query=useQuery({
@@ -124,8 +175,8 @@ export function useSecondaryTasks(company:string,path:string,params:URLSearchPar
     enabled:valid,retry:false,gcTime:0,
     queryFn:async()=>{
       const {data,error}=await supabase.from("tasks").select("id,title,status").eq("company_id",company)
-        // Come testo JSON: un elenco di oggetti il client lo scrive «[object Object]» e la ricerca fallisce.
-        .contains("linked_documents",JSON.stringify([{kind,id}])).order("updated_at",{ascending:false}).limit(50);
+        .contains("linked_documents",JSON.stringify([{kind,id}])) // testo JSON: un elenco di oggetti diventerebbe «[object Object]»
+        .order("updated_at",{ascending:false}).limit(50);
       if(error) throw error;
       return data;
     }

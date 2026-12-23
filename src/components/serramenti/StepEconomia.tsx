@@ -1455,7 +1455,7 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
                 className={cn(
                   "rounded-full border px-3 py-1 text-[11px] font-medium transition-colors max-md:min-h-9",
                   famigliaPagamento === "personalizzato"
-                    ? "border-slate-800 bg-slate-800 text-white"
+                    ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                     : "border-dashed border-slate-300 bg-transparent text-slate-500 hover:text-slate-700",
                 )}
               >

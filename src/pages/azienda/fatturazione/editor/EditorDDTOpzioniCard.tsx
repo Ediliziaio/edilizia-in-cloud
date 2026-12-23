@@ -189,7 +189,7 @@ export function EditorDDTOpzioniCard({ state, dispatch, disabled }: Props) {
   }, [state.ddt_vettore, tr]);
 
   return (
-    <div className="rounded-lg border bg-card p-4 space-y-3 border-l-[3px] border-l-sky-400/60 shadow-sm">
+    <div className="rounded-lg border bg-card p-4 space-y-3">
       <Label className="text-[11px] font-bold uppercase tracking-wider text-sky-600/80 dark:text-sky-400/80">
         {tr("Opzioni avanzate")}
       </Label>

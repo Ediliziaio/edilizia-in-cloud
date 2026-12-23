@@ -177,10 +177,9 @@ function CardIndicatore({ def, indicatore }: { def: DefIndicatore; indicatore: I
       className={cn(
         // Mobile: due per riga, solo titolo, numero e stato. Soglia, spiegazione
         // e «come si calcola» (un tooltip, che col dito non si apre) no.
-        "rounded-xl border border-l-4 bg-card p-3 flex flex-col gap-1.5 transition-all",
-        ui.bordo,
+        "rounded-xl border bg-card p-3 flex flex-col gap-1.5 transition-colors",
         cliccabile &&
-          "cursor-pointer hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "cursor-pointer hover:border-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       )}
     >
       <div className="flex items-center justify-between gap-2">

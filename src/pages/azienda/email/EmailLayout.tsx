@@ -664,7 +664,7 @@ function EmailMailboxToolbar({
           className={cn(
             "tap-compact inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors max-sm:h-8",
             filter.unreadOnly
-              ? "border-blue-600 bg-blue-600 font-semibold text-white shadow-sm shadow-blue-200"
+              ? "font-semibold border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
               : "border-blue-200 bg-white/80 text-blue-700 hover:bg-blue-50",
           )}
           onClick={() => onFilterChange((current) => ({
@@ -722,7 +722,7 @@ function EmailMailboxToolbar({
               className={cn(
                 "tap-compact inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors",
                 active
-                  ? "bg-blue-600 font-semibold text-white shadow-sm shadow-blue-200"
+                  ? "font-semibold border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                   : "bg-white/70 text-slate-600 hover:bg-white hover:text-slate-900",
               )}
               onClick={() => onFilterChange((current) => ({

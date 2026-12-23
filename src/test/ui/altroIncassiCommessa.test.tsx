@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -19,17 +19,31 @@ vi.mock("@/hooks/useRitenuteGaranzia", () => ({ useRitenuteGaranzia: () => ({
 }) }));
 vi.mock("@/components/ritenute/RitenutaFormModal", () => ({ RitenutaFormModal: (): null => null }));
 import { AltroIncassiCommessa } from "@/components/orders/AltroIncassiCommessa";
+import { IvaRitenuteCommessa } from "@/components/orders/IncassiMarginiCommessa";
 
 afterEach(cleanup);
 const mostra = (url: string) => render(
   <MemoryRouter initialEntries={[url]}>
     <QueryClientProvider client={new QueryClient()}>
-      <AltroIncassiCommessa orderId="o1" vatRate={22} hasBuildingBonus={false} saldoPagato={false} conIva conImporti />
+      <IvaRitenuteCommessa orderId="o1" conIva />
     </QueryClientProvider>
   </MemoryRouter>,
 );
 
-describe("Altro su questa commessa", () => {
+describe("Fatture e Incassi non ripete IVA e ritenute", () => {
+  it("resta solo una riga che porta a Margini e costi", () => {
+    const porta = vi.fn();
+    render(<QueryClientProvider client={new QueryClient()}>
+      <AltroIncassiCommessa orderId="o1" vatRate={22} hasBuildingBonus={false} saldoPagato={false} conImporti onIvaRitenute={porta} />
+    </QueryClientProvider>);
+    expect(screen.queryByText("IVA della commessa")).toBeNull();
+    expect(screen.queryByText("Ritenute di garanzia")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "IVA e ritenute di garanzia sono in Margini e costi" }));
+    expect(porta).toHaveBeenCalledOnce();
+  });
+});
+
+describe("IVA e ritenute senza il riquadro completo", () => {
   it("IVA e ritenute partono chiuse con gli importi leggibili nell’intestazione", async () => {
     const { container } = mostra("/azienda/ordini/o1?tab=finanza");
     expect(screen.getByText("IVA della commessa")).toBeInTheDocument();

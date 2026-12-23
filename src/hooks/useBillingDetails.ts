@@ -3,6 +3,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { italiana, partitaIvaPulita } from "@/lib/impostazioni/datiFatturazione";
+import { motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
 
 export interface BillingDetails {
   company_id: string;
@@ -50,19 +53,17 @@ export function useBillingDetails() {
 }
 
 export function useSaveBillingDetails() {
+  const t = useT();
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: BillingDetailsInput) => {
       if (!companyId) throw new Error("Azienda non disponibile");
-      // Validazioni base client-side
-      const vat = (input.vat_number ?? "").trim();
-      if (vat && vat.length < 6) throw new Error("P.IVA troppo corta (minimo 6 caratteri)");
+      // I controlli campo per campo li mostra il modulo (erroriDatiFatturazione): qui si pulisce e si scrive.
+      const vat = partitaIvaPulita(input.vat_number, italiana(input));
       const sdi = (input.sdi_code ?? "").trim().toUpperCase();
-      if (sdi && sdi.length !== 7) throw new Error("Codice destinatario SDI deve essere di 7 caratteri");
       const pec = (input.pec ?? "").trim();
-      if (pec && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pec)) throw new Error("PEC non valida");
 
       const payload = {
         company_id: companyId,
@@ -89,12 +90,10 @@ export function useSaveBillingDetails() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Dati fatturazione salvati");
+      toast.success(t("Dati di fatturazione salvati"));
       qc.invalidateQueries({ queryKey: KEY(companyId) });
     },
     onError: (err) =>
-      toast.error("Errore salvataggio dati fatturazione", {
-        description: err instanceof Error ? err.message : "Errore sconosciuto",
-      }),
+      toast.error(t("Dati di fatturazione non salvati"), { description: motivoDelRifiuto(err, t("Riprova tra poco.")) }),
   });
 }

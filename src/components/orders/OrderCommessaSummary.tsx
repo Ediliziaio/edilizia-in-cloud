@@ -57,7 +57,7 @@ export function OrderCommessaSummary({
   const assignee = [nextTask?.assigned?.first_name, nextTask?.assigned?.last_name].filter(Boolean).join(" ");
 
   return (
-    <section aria-label={t("Riepilogo commessa")} className="overflow-hidden rounded-xl border border-slate-200 border-t-2 border-t-orange-400 bg-white shadow-sm">
+    <section aria-label={t("Riepilogo commessa")} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/15 dark:bg-card">
       <div className="grid grid-cols-2 divide-x divide-slate-100 lg:grid-cols-4">
         <div id="section-stato" className={`${cellClass} scroll-mt-24`}>
           <p className={labelClass}>{t("Stato commessa")}</p>

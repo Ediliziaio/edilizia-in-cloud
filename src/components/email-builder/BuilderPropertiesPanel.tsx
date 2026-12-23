@@ -104,7 +104,7 @@ function AlignButtons({ value, onChange }: { value: string; onChange: (v: "left"
         { v: "center", icon: AlignCenter },
         { v: "right", icon: AlignRight },
       ] as const).map(({ v, icon: Icon }) => (
-        <Button key={v} variant={value === v ? "default" : "outline"} size="icon" className="h-8 w-8" onClick={() => onChange(v)}>
+        <Button key={v} variant={value === v ? "scelta" : "outline"} size="icon" className="h-8 w-8" onClick={() => onChange(v)}>
           <Icon className="h-3.5 w-3.5" />
         </Button>
       ))}
@@ -388,13 +388,13 @@ function TextProperties({
         <div className="space-y-1.5">
           <Label className="text-xs">{t("Stile")}</Label>
           <div className="flex gap-1">
-            <Button variant={isBold(props.fontWeight) ? "default" : "outline"} size="icon" className="h-8 w-8" title={t("Grassetto")} onClick={() => update({ fontWeight: isBold(props.fontWeight) ? "400" : "700" })}>
+            <Button variant={isBold(props.fontWeight) ? "scelta" : "outline"} size="icon" className="h-8 w-8" title={t("Grassetto")} onClick={() => update({ fontWeight: isBold(props.fontWeight) ? "400" : "700" })}>
               <Bold className="h-3.5 w-3.5" />
             </Button>
-            <Button variant={props.italic ? "default" : "outline"} size="icon" className="h-8 w-8" title={t("Corsivo")} onClick={() => update({ italic: !props.italic })}>
+            <Button variant={props.italic ? "scelta" : "outline"} size="icon" className="h-8 w-8" title={t("Corsivo")} onClick={() => update({ italic: !props.italic })}>
               <Italic className="h-3.5 w-3.5" />
             </Button>
-            <Button variant={props.underline ? "default" : "outline"} size="icon" className="h-8 w-8" title={t("Sottolineato")} onClick={() => update({ underline: !props.underline })}>
+            <Button variant={props.underline ? "scelta" : "outline"} size="icon" className="h-8 w-8" title={t("Sottolineato")} onClick={() => update({ underline: !props.underline })}>
               <Underline className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -512,7 +512,7 @@ function ButtonProperties({
       </div>
       <div className="flex items-center justify-between rounded-md border px-3 py-2">
         <Label className="text-xs">{t("Larghezza piena")}</Label>
-        <Button variant={props.fullWidth ? "default" : "outline"} size="sm" className="h-7 text-xs" onClick={() => update({ fullWidth: !props.fullWidth })}>
+        <Button variant={props.fullWidth ? "scelta" : "outline"} size="sm" className="h-7 text-xs" onClick={() => update({ fullWidth: !props.fullWidth })}>
           {props.fullWidth ? t("Sì") : t("No")}
         </Button>
       </div>

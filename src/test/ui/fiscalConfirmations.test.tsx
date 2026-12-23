@@ -224,4 +224,69 @@ describe("explicit F24 confirmation", () => {
     expect(props.onAnteprima).toHaveBeenCalledWith(9);
     expect(props.onSalva).not.toHaveBeenCalled();
   });
+  it("picks the month from the VAT code and offers only the codes of the open period", async () => {
+    const props = base();
+    const { unmount } = render(<F24Generator {...props} periodMonth={undefined} periodMonths={[10, 11, 12]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Nuovo F24" }));
+    expect(screen.queryByRole("option", { name: /^6009/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /^6033/ })).toBeNull();
+    const tributo = screen.getByRole("option", { name: /^6013.*chi liquida ogni mese/ }).closest("select")!;
+    fireEvent.change(tributo, { target: { value: "6013" } });
+    fireEvent.change(screen.getByPlaceholderText("0,00"), { target: { value: "880" } });
+    fireEvent.change(screen.getByPlaceholderText("Note aggiuntive..."), { target: { value: "Acconto calcolato dallo studio" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verifica anteprima" }));
+    await screen.findByRole("button", { name: "Conferma registrazione" });
+    expect(props.onAnteprima).toHaveBeenCalledWith(12);
+    unmount();
+    render(<F24Generator {...base()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Nuovo F24" }));
+    expect(screen.getByRole("option", { name: /^6009/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /^6013/ })).toBeNull();
+  });
+
+  describe("a wrong registration can be fixed", () => {
+    const f24 = (campi: Partial<F24Entry> = {}): F24Entry => ({
+      id: "f1", company_id: "demo", anno: 2026, mese: 9, tributo_code: "1040", tributo_descrizione: "Ritenute", importo: 100, stato: "da_pagare",
+      data_scadenza: "2026-10-16", data_pagamento: null, note: "Prospetto dello studio", pdf_url: null, created_at: "2026-10-01", ...campi,
+    });
+    const apri = (riga: F24Entry) => {
+      const onCorreggi = vi.fn(async (_: unknown) => {});
+      render(<F24Generator {...base()} entries={[riga]} onCorreggi={onCorreggi} />);
+      fireEvent.click(screen.getByRole("button", { name: "Dati e documenti" }));
+      return onCorreggi;
+    };
+    const motivo = (testo: string) => fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: testo } });
+
+    it("corrects amount and due date with a reason", async () => {
+      const onCorreggi = apri(f24());
+      fireEvent.click(screen.getByRole("button", { name: "Correggi" }));
+      const conferma = screen.getAllByRole("button", { name: "Correggi" })[1];
+      expect(conferma).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("Importo (€)"), { target: { value: "90" } });
+      motivo("Importo sbagliato");
+      fireEvent.click(conferma);
+      await waitFor(() => expect(onCorreggi).toHaveBeenCalledWith(expect.objectContaining({ azione: "correggi", importo: 90, data_scadenza: "2026-10-16", motivo: "Importo sbagliato" })));
+    });
+    it("cancels it, and an F24 born from the VAT settlement keeps its amount", async () => {
+      const onCorreggi = apri(f24({ note: "Dalla liquidazione IVA [LIQ:11111111-1111-4111-8111-111111111111]" }));
+      expect(screen.getByRole("dialog")).toHaveTextContent("Dalla liquidazione IVA");
+      expect(screen.getByRole("dialog")).not.toHaveTextContent("LIQ:");
+      expect(screen.queryByRole("button", { name: "Correggi" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Annulla la registrazione" }));
+      motivo("Registrato due volte");
+      fireEvent.click(screen.getAllByRole("button", { name: "Annulla la registrazione" })[1]);
+      await waitFor(() => expect(onCorreggi).toHaveBeenCalledWith(expect.objectContaining({ azione: "annulla" })));
+    });
+    it("takes back a payment marked by mistake, unless Prima nota paid it", async () => {
+      const onCorreggi = apri(f24({ stato: "pagato", data_pagamento: "2026-10-16", note: "Prospetto · Quietanza ABC" }));
+      fireEvent.click(screen.getByRole("button", { name: "Riporta a da pagare" }));
+      motivo("Era un altro F24");
+      fireEvent.click(screen.getAllByRole("button", { name: "Riporta a da pagare" })[1]);
+      await waitFor(() => expect(onCorreggi).toHaveBeenCalledWith(expect.objectContaining({ azione: "riporta" })));
+      cleanup();
+      apri(f24({ stato: "pagato", data_pagamento: "2026-10-16", note: "Prospetto · Pagato in Prima nota il 16/10/2026" }));
+      expect(screen.queryByRole("button", { name: "Riporta a da pagare" })).toBeNull();
+      expect(screen.getByRole("dialog")).toHaveTextContent("È pagato con un movimento di Prima nota");
+    });
+  });
 });

@@ -59,7 +59,7 @@ const ReportHeader = ({ report }: Props) => {
             {DATE_PRESETS.map((preset) => (
               <Button
                 key={preset.label}
-                variant={activePreset === preset.label ? "default" : "ghost"}
+                variant={activePreset === preset.label ? "scelta" : "ghost"}
                 size="sm"
                 className="text-xs h-7 px-2"
                 onClick={() => report.setDateRange(preset.getRange())}

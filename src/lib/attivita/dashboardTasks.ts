@@ -98,8 +98,33 @@ export function filterDashboardTasks<T extends TaskForFilters>(tasks: T[], filte
     const bDate = dashboardDateKey(b.due_date);
     const overdue = Number(!!bDate && bDate < key) - Number(!!aDate && aDate < key);
     return overdue || (priority[a.priority as keyof typeof priority] ?? 2) - (priority[b.priority as keyof typeof priority] ?? 2)
-      || (aDate ?? "9999").localeCompare(bDate ?? "9999") || a.title.localeCompare(b.title, "it") || a.id.localeCompare(b.id);
+      || (aDate ?? "9999").localeCompare(bDate ?? "9999") || a.title.localeCompare(b.title, "it", { numeric: true }) || a.id.localeCompare(b.id);
   });
+}
+
+export type ColonnaOrdine = "title" | "order" | "status" | "due";
+const ordineNaturale = new Intl.Collator("it", { numeric: true, sensitivity: "base" });
+
+/** Ordina per una colonna dell'elenco («-due» = al contrario). A parità resta l'ordine di partenza; chi non ha il dato va in fondo. */
+export function ordinaAttivita<T extends TaskForFilters & { order?: { order_code: string | null } | null }>(rows: T[], ordine: string, statuses: TaskStatusDefinition[] = []): T[] {
+  const colonna = ordine.replace(/^-/, "") as ColonnaOrdine;
+  if (!["title", "order", "status", "due"].includes(colonna)) return rows;
+  const verso = ordine.startsWith("-") ? -1 : 1;
+  const valore = (t: T) => colonna === "title" ? t.title
+    : colonna === "order" ? t.order?.order_code || null
+      : colonna === "due" ? dashboardDateKey(t.due_date)
+        : String(statuses.findIndex(s => s.value === t.status) + 1 || 999);
+  return rows.map(t => ({ t, v: valore(t) }))
+    .sort((a, b) => Number(!a.v) - Number(!b.v) || (a.v && b.v ? verso * ordineNaturale.compare(a.v, b.v) : 0))
+    .map(({ t }) => t);
+}
+
+/** L'ordine di Progetti e Bacheca: prima quello che si può fare (posizione scelta a mano, poi scadenza), poi le ferme, in fondo le fatte dalla più recente. */
+export function ordinaPerLavoro<T extends Pick<DashboardTask, "id" | "status" | "due_date" | "sort_order" | "completed_at">>(rows: T[], statuses: TaskStatusDefinition[] = []): T[] {
+  const peso = (t: T) => isTaskDoneStatus(t.status, statuses) ? 2 : isTaskBlockedStatus(t.status, statuses) ? 1 : 0;
+  return rows.map(t => ({ t, peso: peso(t) })).sort(({ t: a, peso: pa }, { t: b, peso: pb }) => pa - pb
+    || (pa === 2 ? (b.completed_at ?? "").localeCompare(a.completed_at ?? "") : (a.sort_order ?? Infinity) - (b.sort_order ?? Infinity))
+    || (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.id.localeCompare(b.id)).map(({ t }) => t);
 }
 
 export function dashboardTaskDateGroup(task: TaskForFilters, today: Date, statuses?: TaskStatusDefinition[]) {
@@ -111,6 +136,39 @@ export function dashboardTaskDateGroup(task: TaskForFilters, today: Date, status
   if (due < key) return "Scadute";
   if (due === key) return "Oggi";
   return due <= format(addDays(today, 6), "yyyy-MM-dd") ? "Prossimi 7 giorni" : "Più avanti";
+}
+
+export const GRUPPI_DATA = ["Scadute", "Oggi", "Prossimi 7 giorni", "Più avanti", "Senza data", "In attesa", "Completate"];
+
+export type GruppoInPagina<T> = { nome: string; totale: number; righe: T[] };
+/**
+ * Divide in pagine un elenco a gruppi: le righe dello stesso gruppo stanno vicine anche fra una pagina e l'altra,
+ * `totale` conta tutto il gruppo e un gruppo chiuso occupa una riga sola. I gruppi seguono `ordine`; quelli che non
+ * ci sono vanno dopo, in ordine alfabetico, e `ultimo` («Senza commessa») chiude l'elenco.
+ */
+export function pagineAGruppi<T>(rows: T[], gruppoDi: (row: T) => string, { chiusi, perPagina = 20, ordine = [], ultimo }: {
+  chiusi?: ReadonlySet<string>; perPagina?: number; ordine?: string[]; ultimo?: string;
+} = {}): GruppoInPagina<T>[][] {
+  const gruppi = new Map<string, T[]>();
+  for (const row of rows) {
+    const nome = gruppoDi(row);
+    const righe = gruppi.get(nome);
+    if (righe) righe.push(row); else gruppi.set(nome, [row]);
+  }
+  const posto = (nome: string) => nome === ultimo ? Infinity : ordine.includes(nome) ? ordine.indexOf(nome) : ordine.length;
+  const pagine: GruppoInPagina<T>[][] = [];
+  let posti = 0;
+  for (const [nome, tutte] of [...gruppi].sort(([a], [b]) => posto(a) === posto(b) ? ordineNaturale.compare(a, b) : posto(a) - posto(b))) {
+    let da = 0;
+    do {
+      if (!pagine.length || posti >= perPagina) { pagine.push([]); posti = 0; }
+      const righe = chiusi?.has(nome) ? [] : tutte.slice(da, da + perPagina - posti);
+      pagine[pagine.length - 1].push({ nome, totale: tutte.length, righe });
+      da += righe.length;
+      posti += righe.length || 1;
+    } while (da < tutte.length && !chiusi?.has(nome));
+  }
+  return pagine;
 }
 
 /** Legge anche oltre il limite REST, con ordine stabile e senza risultati parziali. */

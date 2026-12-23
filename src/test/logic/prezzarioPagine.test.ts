@@ -136,8 +136,9 @@ describe("Prezziari: consultazione completa", () => {
     await esegui(
       usePrezzarioVociPagina({ fonteId: "fonte", search: 'tubo 20,5 ("x")%' }),
     );
-    expect(stato.calls.find((c) => c[1] === "or")?.[2]).toBe(
-      "codice.ilike.%tubo 20 5 x%,descrizione.ilike.%tubo 20 5 x%",
+    // Una condizione per parola (tutte obbligatorie), senza virgole, virgolette o parentesi dell'utente.
+    expect(stato.calls.filter((c) => c[1] === "or").map((c) => c[2])).toEqual(
+      ["tubo", "20", "5", "x"].map((p) => `codice.ilike.%${p}%,descrizione.ilike.%${p}%`),
     );
   });
   it("carica tutti i capitoli anche oltre il limite REST", async () => {

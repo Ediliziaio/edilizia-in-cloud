@@ -894,7 +894,7 @@ function DettaglioApertura({ vista, apertura: a, azioni, essenziale, puoEliminar
               <Label>{tr("Ante")}</Label>
               <div className="flex gap-1">
                 {[1, 2, 3, 4].map((n) => (
-                  <Button key={n} type="button" size="sm" variant={anteDi(a) === n ? "default" : "outline"} className="h-10 w-8 px-0" disabled={!misurabile} onClick={() => azioni.modificaApertura(a.id, { ante: n })}>{n}</Button>
+                  <Button key={n} type="button" size="sm" variant={anteDi(a) === n ? "scelta" : "outline"} className="h-10 w-8 px-0" disabled={!misurabile} onClick={() => azioni.modificaApertura(a.id, { ante: n })}>{n}</Button>
                 ))}
               </div>
             </div>

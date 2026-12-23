@@ -171,7 +171,7 @@ export function SurveyTemplatePreview({ template, onClose }: SurveyTemplatePrevi
         </DialogHeader>
 
         <Tabs defaultValue="form" className="flex min-h-0 flex-1 flex-col">
-          <TabsList className="w-full justify-start rounded-none border-b bg-transparent px-3 shrink-0">
+          <TabsList className="mx-3 my-2 w-fit justify-start shrink-0">
             <TabsTrigger value="form">{tr("Come lo vede il tecnico")}</TabsTrigger>
             <TabsTrigger value="campi">{tr("Tutti i campi")}</TabsTrigger>
           </TabsList>

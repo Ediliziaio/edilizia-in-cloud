@@ -28,8 +28,16 @@ const TRUSTED_ORIGINS = [
 ];
 
 function postResultToOpener(status: "success" | "error", error: string | null) {
-  if (!window.opener) return;
   const msg = { type: "GOOGLE_OAUTH_RESULT", status, error };
+  // Passando da Google il legame con la pagina di partenza può spezzarsi (COOP): il canale arriva lo stesso.
+  try {
+    const canale = new BroadcastChannel("google-calendar-oauth");
+    canale.postMessage(msg);
+    canale.close();
+  } catch {
+    // BroadcastChannel non supportato: resta il messaggio qui sotto
+  }
+  if (!window.opener) return;
   const origins = [...TRUSTED_ORIGINS, window.location.origin];
   for (const origin of origins) {
     try {

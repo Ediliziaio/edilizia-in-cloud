@@ -101,25 +101,25 @@ export function BinarioGiorni({ visibile=true, giorno, onGiorno, companyId, nelD
               <button type="button" onClick={() => onGiorno(g)} aria-current={scelto ? "date" : undefined}
                 aria-label={daPreparare ? `${titoloGiorno(g)}: da preparare, ${daPreparare} ${daPreparare === 1 ? "cantiere proposto" : "cantieri proposti"}` : `${titoloGiorno(g)}: ${cantieri} ${cantieri === 1 ? "cantiere" : "cantieri"}, ${persone} ${persone === 1 ? "persona" : "persone"}`}
                 className={cn("group flex w-16 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-left transition-colors lg:w-full lg:flex-row lg:items-center lg:gap-1.5",
-                  scelto ? "bg-orange-500 text-white shadow-sm" : "hover:bg-slate-50", !scelto && p.festivo && "opacity-60")}>
-                <span className={cn("text-[10px] font-semibold uppercase tracking-wide lg:w-7", scelto ? "text-white/80" : g === oggi ? "text-orange-600" : "text-slate-400")}>{p.sett}</span>
-                <span className={cn("text-lg font-semibold leading-none tabular-nums lg:w-6 lg:text-base", scelto ? "text-white" : "text-slate-900")}>{p.num}</span>
+                  scelto ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "hover:bg-slate-50", !scelto && p.festivo && "opacity-60")}>
+                <span className={cn("text-[10px] font-semibold uppercase tracking-wide lg:w-7", scelto ? "text-orange-700 dark:text-orange-300" : g === oggi ? "text-orange-600" : "text-slate-400")}>{p.sett}</span>
+                <span className={cn("text-lg font-semibold leading-none tabular-nums lg:w-6 lg:text-base", scelto ? "text-orange-800 dark:text-orange-200" : "text-slate-900")}>{p.num}</span>
                 <span className="hidden min-w-0 flex-1 lg:block">
                   {cantieri > 0 && !daPreparare ? (
-                    <span className={cn("block whitespace-normal text-[11px] leading-tight", scelto ? "text-white" : "text-slate-600")}>
+                    <span className={cn("block whitespace-normal text-[11px] leading-tight", scelto ? "text-orange-800 dark:text-orange-200" : "text-slate-600")}>
                       {cantieri} {cantieri === 1 ? "cantiere" : "cantieri"}
-                      <span className={cn("block", scelto ? "text-white/80" : scoperti ? "text-amber-600" : "text-slate-400")}>{scoperti ? `${scoperti} ${scoperti === 1 ? "scoperto" : "scoperti"}` : `${persone} ${persone === 1 ? "persona" : "persone"}`}</span>
+                      <span className={cn("block", scelto ? "text-orange-700 dark:text-orange-300" : scoperti ? "text-amber-600" : "text-slate-400")}>{scoperti ? `${scoperti} ${scoperti === 1 ? "scoperto" : "scoperti"}` : `${persone} ${persone === 1 ? "persona" : "persone"}`}</span>
                     </span>
                   ) : daPreparare > 0 ? (
-                    <span title="Giorno non ancora preparato: aprendolo trovi la proposta dalle squadre e dal calendario" className={cn("block truncate text-[11px] italic leading-tight", scelto ? "text-white" : "text-slate-500")}>
+                    <span title="Giorno non ancora preparato: aprendolo trovi la proposta dalle squadre e dal calendario" className={cn("block truncate text-[11px] italic leading-tight", scelto ? "text-orange-800 dark:text-orange-200" : "text-slate-500")}>
                       proposta
-                      <span className={cn("block not-italic", scelto ? "text-white/80" : "text-slate-400")}>{daPreparare} {daPreparare === 1 ? "cantiere" : "cantieri"}</span>
+                      <span className={cn("block not-italic", scelto ? "text-orange-700 dark:text-orange-300" : "text-slate-400")}>{daPreparare} {daPreparare === 1 ? "cantiere" : "cantieri"}</span>
                     </span>
                   ) : (
-                    <span className={cn("block text-[11px]", scelto ? "text-white/80" : "text-slate-300")}>{g === oggi ? "oggi" : p.num === 1 ? p.mese : "—"}</span>
+                    <span className={cn("block text-[11px]", scelto ? "text-orange-700 dark:text-orange-300" : "text-slate-300")}>{g === oggi ? "oggi" : p.num === 1 ? p.mese : "—"}</span>
                   )}
                 </span>
-                <span aria-hidden="true" className={cn("h-1 w-1 rounded-full lg:hidden", cantieri ? (scelto ? "bg-white" : scoperti ? "bg-amber-500" : "bg-emerald-500") : daPreparare ? (scelto ? "bg-white/70" : "ring-1 ring-slate-400") : "bg-transparent")} />
+                <span aria-hidden="true" className={cn("h-1 w-1 rounded-full lg:hidden", cantieri ? (scelto ? "bg-orange-600" : scoperti ? "bg-amber-500" : "bg-emerald-500") : daPreparare ? (scelto ? "bg-orange-400" : "ring-1 ring-slate-400") : "bg-transparent")} />
               </button>
               </ZonaGiorno>
             </li>
@@ -484,10 +484,10 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
               const sua = i.faseId === f.id;
               return (
                 <button key={f.id} type="button" disabled={!modificabile} aria-pressed={sua} onClick={() => onCambia({ faseId: sua ? null : f.id })}
-                  className={cn("inline-flex max-w-full items-center gap-1.5 rounded-lg px-2 py-1 text-xs", sua ? "bg-slate-900 font-medium text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-slate-300")}>
+                  className={cn("inline-flex max-w-full items-center gap-1.5 rounded-lg px-2 py-1 text-xs", sua ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 ring-orange-200 dark:ring-orange-500/40 font-medium ring-1" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-slate-300")}>
                   <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", sua ? "bg-orange-400" : f.attivaOggi ? "bg-orange-500" : "bg-slate-300")} aria-hidden="true" />
                   <span className="min-w-0 truncate">{f.nome}</span>
-                  <span className={cn("shrink-0 tabular-nums", sua ? "text-white/70" : "text-slate-400")}>{Math.round(f.percentuale)}%</span>
+                  <span className={cn("shrink-0 tabular-nums", sua ? "text-orange-600 dark:text-orange-300" : "text-slate-400")}>{Math.round(f.percentuale)}%</span>
                 </button>
               );
             })}
@@ -567,7 +567,7 @@ export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile
         <div className="flex flex-wrap items-center gap-2">
           {(scoperti.length > 0 || soloScoperti) && interventi.length > 0 && (
             <button type="button" aria-pressed={soloScoperti} onClick={() => setSoloScoperti((v) => !v)}
-              className={cn("min-h-9 rounded-lg px-3 text-sm font-medium ring-1", soloScoperti ? "bg-amber-500 text-white ring-amber-500" : "bg-amber-50 text-amber-800 ring-amber-200 hover:bg-amber-100")}>
+              className={cn("min-h-9 rounded-lg px-3 text-sm font-medium ring-1", soloScoperti ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 ring-orange-200 dark:ring-orange-500/40" : "bg-amber-50 text-amber-800 ring-amber-200 hover:bg-amber-100")}>
               {soloScoperti ? "Mostra tutti" : `Da assegnare · ${scoperti.length}`}
             </button>
           )}

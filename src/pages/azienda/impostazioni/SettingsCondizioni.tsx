@@ -196,7 +196,7 @@ export default function SettingsCondizioni() {
           ] as ReadonlyArray<readonly [SchedaCondizioni, string]>).map(([id, nome]) => (
             <button key={id} type="button" role="tab" aria-selected={scheda === id} onClick={() => setScheda(id)}
               className={cn("rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                scheda === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+                scheda === id ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:text-foreground")}>
               {nome}
             </button>
           ))}

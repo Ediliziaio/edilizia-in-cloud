@@ -299,14 +299,14 @@ export function VerbaleSalSubDialog({
               >
                 <Button
                   size="sm"
-                  variant={pannello === "dati" ? "default" : "outline"}
+                  variant={pannello === "dati" ? "scelta" : "outline"}
                   onClick={() => setPannello("dati")}
                 >
                   {t("Dati e documenti")}
                 </Button>
                 <Button
                   size="sm"
-                  variant={pannello === "pdf" ? "default" : "outline"}
+                  variant={pannello === "pdf" ? "scelta" : "outline"}
                   onClick={() => setPannello("pdf")}
                 >
                   {t("Anteprima PDF")}

@@ -176,7 +176,7 @@ export function OreEPersone({ orderId, inizioLavori }: { orderId: string; inizio
         <div role="radiogroup" aria-label={tr("Periodo")} className="inline-flex rounded-lg border p-0.5">
           {([["commessa", tr("Tutta la commessa")], ["mese", tr("Un mese")]] as const).map(([v, t]) => (
             <button key={v} type="button" role="radio" aria-checked={periodo === v} onClick={() => setPeriodo(v)}
-              className={`min-h-9 rounded-md px-3 ${periodo === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{t}</button>
+              className={`min-h-9 rounded-md px-3 ${periodo === v ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground"}`}>{t}</button>
           ))}
         </div>
         {periodo === "mese" && <Input aria-label={tr("Mese")} type="month" className="h-9 w-40" value={mese} max={oggi.slice(0, 7)} onChange={(e) => /^\d{4}-\d{2}$/.test(e.target.value) && setMese(e.target.value)} />}

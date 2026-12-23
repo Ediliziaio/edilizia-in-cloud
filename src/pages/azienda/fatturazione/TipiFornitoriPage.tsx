@@ -281,7 +281,7 @@ export default function TipiFornitoriPage() {
         <div className="inline-flex rounded-md border p-0.5 text-sm">
           {([["tutti", tr("Tutti ({n})", { n: righe.length })], ["fatti", tr("Classificati ({n})", { n: righe.length - daFare })], ...(daFare > 0 ? [["da_fare", tr("Da classificare ({n})", { n: daFare })] as const] : [])] as const).map(([v, l]) => (
             <button key={v} type="button" onClick={() => setVista(v)}
-              className={`rounded px-2.5 py-1 ${vista === v ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{l}</button>
+              className={`rounded px-2.5 py-1 ${vista === v ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "hover:bg-muted"}`}>{l}</button>
           ))}
         </div>
         <div className="relative min-w-48 flex-1 sm:max-w-xs">

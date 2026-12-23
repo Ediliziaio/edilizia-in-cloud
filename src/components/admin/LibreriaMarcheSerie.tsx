@@ -12,11 +12,10 @@ import { UniformSelect } from "@/components/ui/uniform-select";
  * numero sbagliato qui finisce su ogni preventivo di ogni azienda.
  */
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChevronDown, ChevronRight, Layers, Loader2, Pencil, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2, Pencil, Plus, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,35 +25,9 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useLibreriaMarche, type Marca, type Serie } from "@/hooks/useLibreriaMarche";
 import { formatDateShort } from "@/lib/formatters";
 import { ETICHETTA_FASCIA, ETICHETTA_MATERIALE, type FasciaSerie } from "@/hooks/useSerieSerramenti";
-
-interface Marca {
-  id: string;
-  nome: string;
-  slug: string;
-  paese: string | null;
-  materiali: string[];
-  is_active: boolean;
-  sort_order: number;
-}
-
-interface Serie {
-  id: string;
-  marca_id: string;
-  nome: string;
-  slug: string;
-  materiale: string;
-  profondita_mm: number | null;
-  camere: number | null;
-  guarnizioni: number | null;
-  uw_min: number | null;
-  fascia: FasciaSerie | null;
-  differenza_pct: number;
-  is_active: boolean;
-  sort_order: number;
-  updated_at: string;
-}
 
 /** Il nome diventa uno slug stabile: è la chiave della linea nel listino. */
 function slugifica(s: string) {
@@ -80,20 +53,7 @@ export function LibreriaMarcheSerie() {
   const [marcaInModifica, setMarcaInModifica] = useState<Partial<Marca> | null>(null);
   const [serieInModifica, setSerieInModifica] = useState<Partial<Serie> | null>(null);
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["admin-serramenti-libreria"],
-    queryFn: async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const db = supabase as any;
-      const [m, s] = await Promise.all([
-        db.from("serramenti_marche").select("*").order("sort_order").order("nome"),
-        db.from("serramenti_serie").select("*").order("sort_order").order("nome"),
-      ]);
-      if (m.error) throw m.error;
-      if (s.error) throw s.error;
-      return { marche: (m.data ?? []) as Marca[], serie: (s.data ?? []) as Serie[] };
-    },
-  });
+  const { data, isLoading, isError, refetch } = useLibreriaMarche();
 
   const seriePerMarca = useMemo(() => {
     const mappa = new Map<string, Serie[]>();
@@ -152,54 +112,44 @@ export function LibreriaMarcheSerie() {
     });
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0 pb-3">
-        <div>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Layers className="h-4 w-4 text-blue-600" aria-hidden="true" />
-            Marche e serie di profilo
-          </CardTitle>
-          <CardDescription>
-            Le aziende aggiungono le serie di profilo come linee del proprio listino serramenti.
-          </CardDescription>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-60">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input className="h-9 pl-8" aria-label="Cerca marca o serie" placeholder="Cerca marca o serie…" value={cerca} onChange={(e) => setCerca(e.target.value)} />
         </div>
+        <Select value={materiale} onValueChange={setMateriale}>
+          <SelectTrigger className="h-9 min-w-0 flex-1 sm:w-44 sm:flex-none" aria-label="Materiale delle serie"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="tutti">Tutti i materiali</SelectItem>
+            {MATERIALI.map((voce) => <SelectItem key={voce} value={voce}>{ETICHETTA_MATERIALE[voce] ?? voce}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={visibilita} onValueChange={setVisibilita}>
+          <SelectTrigger className="h-9 min-w-0 flex-1 sm:w-36 sm:flex-none" aria-label="Visibilità delle serie"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="tutte">Tutti gli stati</SelectItem>
+            <SelectItem value="visibili">Visibili</SelectItem>
+            <SelectItem value="nascoste">Nascosti</SelectItem>
+          </SelectContent>
+        </Select>
+        {filtriAttivi && (
+          <Button variant="ghost" size="sm" onClick={() => { setCerca(""); setMateriale("tutti"); setVisibilita("tutte"); }}>Togli i filtri</Button>
+        )}
         <Button
-          variant="outline"
           size="sm"
+          className="h-9 max-sm:w-full sm:ml-auto"
           onClick={() => setMarcaInModifica({ nome: "", materiali: ["pvc"], is_active: true, sort_order: 50 })}
         >
-          <Plus className="h-4 w-4 mr-1.5" aria-hidden="true" /> Nuova marca
+          <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Nuova marca
         </Button>
-      </CardHeader>
+      </div>
 
-      <CardContent className="p-0">
-        {data && (
-          <div className="space-y-2 border-y px-4 py-3">
-            <div className="flex flex-wrap gap-2">
-              <Input className="w-full sm:max-w-xs" aria-label="Cerca marca o serie" placeholder="Cerca marca o serie…" value={cerca} onChange={(e) => setCerca(e.target.value)} />
-              <Select value={materiale} onValueChange={setMateriale}>
-                <SelectTrigger className="w-full sm:w-44" aria-label="Materiale delle serie"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tutti">Tutti i materiali</SelectItem>
-                  {MATERIALI.map((voce) => <SelectItem key={voce} value={voce}>{ETICHETTA_MATERIALE[voce] ?? voce}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={visibilita} onValueChange={setVisibilita}>
-                <SelectTrigger className="w-full sm:w-40" aria-label="Visibilità delle serie"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tutte">Tutti gli stati</SelectItem>
-                  <SelectItem value="visibili">Visibili</SelectItem>
-                  <SelectItem value="nascoste">Nascosti</SelectItem>
-                </SelectContent>
-              </Select>
-              {filtriAttivi && (
-                <Button variant="ghost" onClick={() => { setCerca(""); setMateriale("tutti"); setVisibilita("tutte"); }}>Togli i filtri</Button>
-              )}
-            </div>
-            <p role="status" className="text-xs text-muted-foreground">
-              {risultati.length === 1 ? "1 marca" : `${risultati.length} marche`} · {risultati.reduce((totale, { serie }) => totale + serie.length, 0)} serie
-            </p>
-          </div>
+      <div className="overflow-hidden rounded-xl border bg-card">
+        {data && filtriAttivi && (
+          <p role="status" className="border-b bg-muted px-4 py-2 text-xs font-medium text-muted-foreground">
+            {risultati.length === 1 ? "1 marca" : `${risultati.length} marche`} · {risultati.reduce((totale, { serie }) => totale + serie.length, 0)} serie
+          </p>
         )}
         {isError && (
           <div role="alert" className="flex items-center gap-3 px-4 py-3 text-sm text-destructive">
@@ -222,7 +172,7 @@ export function LibreriaMarcheSerie() {
             const aperta = filtriAttivi ? !chiuseFiltrate.has(m.id) && serie.length > 0 : aperte.has(m.id);
             return (
               <li key={m.id}>
-                <div className="flex items-center gap-2 px-4 py-2.5">
+                <div className="flex items-center gap-2 px-3 py-1.5 md:px-4">
                   <button
                     type="button"
                     onClick={() => apriChiudi(m.id)}
@@ -239,9 +189,7 @@ export function LibreriaMarcheSerie() {
                     <span className="text-xs text-muted-foreground">
                       {m.materiali.map((x) => ETICHETTA_MATERIALE[x] ?? x).join(" · ")}
                     </span>
-                    <Badge variant="secondary" className="text-[10px]">
-                      {serie.length} serie
-                    </Badge>
+                    <span className="text-xs text-muted-foreground">{serie.length} serie</span>
                     {!m.is_active && (
                       <Badge variant="outline" className="text-[10px]">
                         nascosta
@@ -254,6 +202,7 @@ export function LibreriaMarcheSerie() {
                   <Button
                     variant="ghost"
                     size="sm"
+                    aria-label={`Aggiungi una serie a ${m.nome}`}
                     onClick={() =>
                       setSerieInModifica({
                         marca_id: m.id,
@@ -266,7 +215,7 @@ export function LibreriaMarcheSerie() {
                       })
                     }
                   >
-                    <Plus className="h-4 w-4 mr-1" aria-hidden="true" /> Serie
+                    <Plus className="h-4 w-4 sm:mr-1" aria-hidden="true" /> <span className="max-sm:hidden">Serie</span>
                   </Button>
                 </div>
 
@@ -316,7 +265,7 @@ export function LibreriaMarcheSerie() {
             );
           })}
         </ul>
-      </CardContent>
+      </div>
 
       {/* Marca */}
       <Dialog open={marcaInModifica !== null} onOpenChange={(o) => !o && setMarcaInModifica(null)}>
@@ -551,6 +500,6 @@ export function LibreriaMarcheSerie() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </div>
   );
 }

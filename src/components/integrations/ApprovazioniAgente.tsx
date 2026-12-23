@@ -88,7 +88,7 @@ function RiepilogoAzione({ args }: { args: Record<string, unknown> }) {
   );
 }
 
-function useAzioniInAttesa(companyId: string | null, ambito: "azienda" | "piattaforma") {
+export function useAzioniInAttesa(companyId: string | null, ambito: "azienda" | "piattaforma") {
   return useQuery({
     queryKey: ["agente-azioni", ambito, companyId],
     queryFn: async (): Promise<AzioneInAttesa[]> => {

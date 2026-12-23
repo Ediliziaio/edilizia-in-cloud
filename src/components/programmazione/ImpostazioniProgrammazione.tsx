@@ -113,7 +113,7 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
 
   return <div className="flex min-h-0 flex-1 flex-col">
     <nav ref={pillole} aria-label="Sezioni" className="flex gap-1 overflow-x-auto border-b px-3 py-2 md:hidden">
-      {SEZIONI.map(s => <button key={s.id} type="button" data-sezione={s.id} onClick={() => vai(s.id)} aria-current={attiva === s.id ? "true" : undefined} className={cn("shrink-0 rounded-full px-3 py-1 text-xs", attiva === s.id ? "bg-primary text-primary-foreground" : "bg-muted")}>{s.nome}</button>)}
+      {SEZIONI.map(s => <button key={s.id} type="button" data-sezione={s.id} onClick={() => vai(s.id)} aria-current={attiva === s.id ? "true" : undefined} className={cn("shrink-0 rounded-full px-3 py-1 text-xs", attiva === s.id ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "bg-muted")}>{s.nome}</button>)}
     </nav>
     <div className="grid min-h-0 flex-1 md:grid-cols-[190px_minmax(0,1fr)]">
       <nav aria-label="Sezioni" className="hidden space-y-1 border-r bg-muted/30 p-3 md:block">
@@ -137,7 +137,7 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
               <div className="flex flex-wrap items-center gap-2">
                 <input type="time" aria-label="Orario promemoria" className="h-9 rounded-md border bg-background px-2 text-sm" disabled={ro} value={prom.ora} onChange={e => setProm({ ...prom, ora: e.target.value })} />
                 <div className="flex gap-1">{GIORNI.map((g, i) => <button key={g} type="button" aria-pressed={prom.giorni.includes(i + 1)} aria-label={g} disabled={ro} onClick={() => toggleGiorno(i + 1)}
-                  className={cn("h-9 w-10 rounded-md border text-xs font-medium", prom.giorni.includes(i + 1) ? "border-primary bg-primary text-primary-foreground" : "bg-background text-muted-foreground")}>{g}</button>)}</div>
+                  className={cn("h-9 w-10 rounded-md border text-xs font-medium", prom.giorni.includes(i + 1) ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : "bg-background text-muted-foreground")}>{g}</button>)}</div>
                 {!ro && <div className="flex gap-1 text-xs"><button type="button" className="rounded px-2 py-1 text-primary hover:bg-primary/5" onClick={() => setProm({ ...prom, giorni: [1, 2, 3, 4, 5] })}>Lun–Ven</button><button type="button" className="rounded px-2 py-1 text-primary hover:bg-primary/5" onClick={() => setProm({ ...prom, giorni: [1, 2, 3, 4, 5, 6] })}>Lun–Sab</button></div>}
               </div></div>
             <div className="space-y-1.5"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Su quali canali</p>

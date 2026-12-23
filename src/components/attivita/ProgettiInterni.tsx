@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { Link } from "react-router-dom";
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
   Dialog,
@@ -12,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { FolderPlus } from "lucide-react";
+import { ExternalLink, FolderPlus, FolderKanban } from "lucide-react";
 const schema = z.array(
   z.object({
     id: z.string().uuid(),
@@ -65,12 +67,15 @@ export function ProjectPicker({
   const t = useT(),
     q = useInternalProjects(companyId, userId);
   if (!q.data?.list.length) return null;
+  const scelto = value ?? q.data.byTask.get(taskId ?? "") ?? "";
   return (
-    <label className="sm:col-span-2 grid gap-1 text-sm font-medium">
-      {t("Progetto")}
+    <div className="task-line">
+      <span><FolderKanban size={15} aria-hidden className="task-line-icon" />{t("Progetto")}</span>
+      <div className="flex min-w-0 items-center">
       <select
-        className="h-10 rounded-lg border bg-background px-3"
-        value={value ?? q.data.byTask.get(taskId ?? "") ?? ""}
+        aria-label={t("Progetto")}
+        className="min-w-0 flex-1"
+        value={scelto}
         onChange={(e) => onChange(e.target.value)}
       >
         <option value="">—</option>
@@ -80,7 +85,11 @@ export function ProjectPicker({
           </option>
         ))}
       </select>
-    </label>
+      {scelto && <Link target="_blank" rel="noopener noreferrer" title={t("Apri progetto")} aria-label={t("Apri progetto")}
+        to={(companyId === PLATFORM_ADMIN_COMPANY_ID ? "/admin/attivita?vista=progetti" : "/azienda/attivita?tab=regia&vista=progetti") + "&progetto=internal:" + scelto}
+        className="grid size-9 shrink-0 place-items-center text-muted-foreground hover:text-primary"><ExternalLink size={14} aria-hidden /></Link>}
+      </div>
+    </div>
   );
 }
 export function NewProject({
@@ -123,9 +132,9 @@ export function NewProject({
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline">
-          <FolderPlus className="mr-2 size-4" />
-          {t("Nuovo progetto")}
+        <Button size="sm" variant="outline" className="h-9 gap-1.5 max-sm:w-9 max-sm:p-0 sm:h-8" aria-label={t("Nuovo progetto")} title={t("Nuovo progetto")}>
+          <FolderPlus aria-hidden className="size-4" />
+          <span className="max-sm:hidden">{t("Nuovo progetto")}</span>
         </Button>
       </DialogTrigger>
       <DialogContent>

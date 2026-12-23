@@ -86,6 +86,8 @@ import { dipendentePerCostoLavorazione } from "@/lib/tariffe/costoDipendente";
 import { leggiParametriCosto } from "@/hooks/useParametriCostoPersonale";
 import { useRegolePrezzo } from "@/hooks/useRegolePrezzo";
 import { arrotondaPercento, costoPieno, formatRicarico, margineDaRicarico, prezzoDaRiallineare, prezzoDaRicarico, RICARICO_MASSIMO, ricaricoDaMargine, ricaricoDaPrezzo } from "@/lib/tariffe/prezzoDalCosto";
+import { useCostoUfficiale } from "@/lib/prezzario/manodopera";
+import type { CostoUfficiale } from "@/lib/prezzario/manodoperaPerProvincia";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 
@@ -213,11 +215,11 @@ function tipoBadgeClass(tipo: string) {
     posa: "bg-green-100 text-green-700",
     manodopera: "bg-emerald-100 text-emerald-700",
     trasporto: "bg-blue-100 text-blue-700",
-    tiro_piano: "bg-purple-100 text-purple-700",
+    tiro_piano: "bg-tinta-purple-100 text-tinta-purple-700",
     smaltimento: "bg-orange-100 text-orange-700",
     nolo: "bg-yellow-100 text-yellow-700",
     sopralluogo: "bg-cyan-100 text-cyan-700",
-    progettazione: "bg-indigo-100 text-indigo-700",
+    progettazione: "bg-tinta-indigo-100 text-tinta-indigo-700",
     ponteggio: "bg-amber-100 text-amber-700",
     lattoneria: "bg-slate-100 text-slate-700",
     sigillatura: "bg-rose-100 text-rose-700",
@@ -408,7 +410,7 @@ const CAMPO_DA_DITO = "max-md:h-11";
  * Tipo e unità partono come sempre da «Posa» e «pz».
  */
 export function TariffaDialog({
-  open, onClose, editing, companyId, isAdmin, currentVertical, onSaved, squadre = [], dipendenti = [], erroreDipendenti = false, gruppoIniziale = "posa", sogliaMinima = 15,
+  open, onClose, editing, companyId, isAdmin, currentVertical, onSaved, squadre = [], dipendenti = [], erroreDipendenti = false, costoUfficiale, mancaProvincia = false, gruppoIniziale = "posa", sogliaMinima = 15,
   speseGenerali = 0, ricaricoObiettivo = 33.33, regolePronte = true,
 }: {
   open: boolean; onClose: () => void; editing: Tariffa | null;
@@ -419,6 +421,8 @@ export function TariffaDialog({
   squadre?: Array<{ id: string; name: string | null }>;
   dipendenti?: DipendenteCostoLavorazione[];
   erroreDipendenti?: boolean;
+  costoUfficiale?: CostoUfficiale | null;
+  mancaProvincia?: boolean;
   gruppoIniziale?: GruppoLavorazione;
   sogliaMinima?: number;
   /** spese generali % di «Prezzo e margini»: costo pieno = costo × (1 + sg) */
@@ -898,7 +902,7 @@ export function TariffaDialog({
             </div>
             <div className="min-w-0 space-y-4">
           {/* Prima il costo: il prezzo, di solito, nasce da lì */}
-          {isAdmin && <CostoLavorazioneEditor value={configCosto} onChange={setConfigCosto} costoManuale={costoInterno} onCostoManuale={setCostoInterno} unita={umLabel} dipendenti={dipendenti} erroreDipendenti={erroreDipendenti} costoModificato={costoModificato} />}
+          {isAdmin && <CostoLavorazioneEditor value={configCosto} onChange={setConfigCosto} costoManuale={costoInterno} onCostoManuale={setCostoInterno} unita={umLabel} dipendenti={dipendenti} erroreDipendenti={erroreDipendenti} costoModificato={costoModificato} costoUfficiale={tipo === "posa" || tipo === "manodopera" ? costoUfficiale : null} mancaProvincia={mancaProvincia && (tipo === "posa" || tipo === "manodopera")} />}
 
           {/* Poi il prezzo: dal costo (ricarico o margine) oppure libero */}
           <div className="space-y-3 rounded-lg border p-4">
@@ -2088,6 +2092,7 @@ export default function SettingsTariffe() {
   const isAdmin = role === "company_admin" || role === "super_admin" || permissions.canEditSettingsPricing;
   const canView = isAdmin || permissions.canViewSettingsPricing;
   const companyId = effectiveCompany?.id as string | undefined;
+  const { data: confrontoCosto } = useCostoUfficiale(companyId, isAdmin);
   const queryClient = useQueryClient();
 
   // «Margine minimo delle commesse» di Approvazioni (#40): editor, riepilogo,
@@ -3018,6 +3023,8 @@ export default function SettingsTariffe() {
           regolePronte={!!regole}
           dipendenti={permissions.canViewEmployees && permissions.canViewCosts ? dipendenti : []}
           erroreDipendenti={erroreDipendenti}
+          costoUfficiale={confrontoCosto?.ufficiale}
+          mancaProvincia={confrontoCosto?.mancaProvincia}
           onSaved={() => invalidateAllTariffe(queryClient)}
         />
       )}

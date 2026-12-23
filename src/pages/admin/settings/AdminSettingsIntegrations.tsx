@@ -1,13 +1,16 @@
 import AdminSettingsIntegrations from "@/components/admin/settings/AdminSettingsIntegrations";
+import { PlatformCompanyProvider } from "@/components/admin/PlatformCompanyProvider";
 
 export default function AdminSettingsIntegrationsPage() {
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold">Integrazioni</h1>
-        <p className="text-sm text-muted-foreground max-sm:hidden">Quello che colleghi da qui: assistenti AI e pagine social dei brand</p>
+        <p className="text-sm text-muted-foreground max-sm:hidden">I servizi collegati alla piattaforma: stato, problemi e gestione</p>
       </div>
-      <AdminSettingsIntegrations />
+      <PlatformCompanyProvider>
+        <AdminSettingsIntegrations />
+      </PlatformCompanyProvider>
     </div>
   );
 }

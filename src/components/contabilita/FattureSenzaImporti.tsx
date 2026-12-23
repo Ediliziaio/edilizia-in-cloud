@@ -18,6 +18,7 @@ import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { elencoSenzaImporti, mesiInLettere, totaleSenzaImporti, type DocumentoSenzaImporti } from "@/lib/contabilita/controlloIva";
 import { htmlDocumentoContabile, type AziendaIntestazione } from "@/lib/contabilita/documentoContabile";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
+import { neutralizeCsvFormula } from "@/lib/csvExport";
 import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -90,7 +91,7 @@ export function FattureSenzaImporti({ anno, documenti, azienda }: {
   const esportaCsv = () => {
     const cella = (v: string | number | null | undefined) => {
       if (v === null || v === undefined) return "";
-      const testo = typeof v === "number" ? v.toFixed(2).replace(".", ",") : String(v);
+      const testo = typeof v === "number" ? v.toFixed(2).replace(".", ",") : neutralizeCsvFormula(String(v));
       return /[";\n\r]/.test(testo) ? `"${testo.replace(/"/g, '""')}"` : testo;
     };
     const csv = [

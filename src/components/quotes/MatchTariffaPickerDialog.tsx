@@ -170,7 +170,7 @@ function MatchTariffaPickerContent({
             <Button
               type="button"
               size="sm"
-              variant={tipoFilter === "all" ? "default" : "outline"}
+              variant={tipoFilter === "all" ? "scelta" : "outline"}
               className="h-7 rounded-md px-2 text-[11px]"
               onClick={() => setTipoFilter("all")}
             >
@@ -181,7 +181,7 @@ function MatchTariffaPickerContent({
                 key={tipo}
                 type="button"
                 size="sm"
-                variant={tipoFilter === tipo ? "default" : "outline"}
+                variant={tipoFilter === tipo ? "scelta" : "outline"}
                 className="h-7 rounded-md px-2 text-[11px]"
                 onClick={() => setTipoFilter(tipo)}
               >

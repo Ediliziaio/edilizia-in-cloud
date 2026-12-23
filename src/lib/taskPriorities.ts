@@ -6,3 +6,5 @@ export const PRIORITY_CONFIG: Record<string, { label: string; className: string 
   urgente: { label: "Urgente", className: "bg-destructive/10 text-destructive" },
 };
 export const PRIORITY_ORDER = ["bassa", "normale", "alta", "urgente"];
+/** Le automazioni chiamano «media» la priorità normale e così l'hanno scritta: senza questo la casella resta vuota. */
+export const prioritaNota = (valore?: string | null) => (valore && Object.hasOwn(PRIORITY_CONFIG, valore) ? valore : "normale");

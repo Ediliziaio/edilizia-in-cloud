@@ -25,6 +25,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { PRIORITY_CONFIG, prioritaNota } from "@/lib/taskPriorities";
 
 interface LinkedTasksProps {
   orderId?: string;
@@ -89,7 +90,6 @@ const PRIORITY_COLORS: Record<string, string> = {
   urgente: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
 };
 
-const PRIORITY_LABELS: Record<string, string> = { bassa: "Bassa", normale: "Normale", alta: "Alta", urgente: "Urgente" };
 
 export function LinkedTasks({
   orderId,
@@ -481,9 +481,9 @@ export function LinkedTasks({
                 )}
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   {/* «Normale» non dice niente: si segnala solo quello che è diverso. */}
-                  {task.priority && task.priority !== "normale" && (
-                    <Badge className={`shrink-0 px-1.5 py-0 text-[11px] ${PRIORITY_COLORS[task.priority] || ""}`}>
-                      {tr(PRIORITY_LABELS[task.priority] ?? task.priority)}
+                  {prioritaNota(task.priority) !== "normale" && (
+                    <Badge className={`shrink-0 px-1.5 py-0 text-[11px] ${PRIORITY_COLORS[prioritaNota(task.priority)]}`}>
+                      {tr(PRIORITY_CONFIG[prioritaNota(task.priority)].label)}
                     </Badge>
                   )}
                   {/* L'ufficio viene prima della persona: e' lui a rispondere

@@ -176,7 +176,7 @@ describe("Chi riceve l'avviso", () => {
   });
 
   it("un guasto qui non ferma gli avvisi del personale e dei mezzi", () => {
-    expect(fn).toMatch(/controllaSicurezza\(admin, provider\)\.catch/);
+    expect(fn).toMatch(/controllaSicurezza\(admin\)\.catch/);
   });
 });
 

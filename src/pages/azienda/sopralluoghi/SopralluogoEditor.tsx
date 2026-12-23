@@ -10,6 +10,7 @@
  *
  * Auto-save con debounce 600ms su qualsiasi modifica.
  */
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { sameSurveyJson, mergeSurveyAreaEdit } from "@/lib/surveys/autosave";
 import { copySurveyValues } from "@/lib/surveys/copyElement";
@@ -487,6 +488,7 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
             {!access.field && <DocumentoDalRilievo detail={detail} disabled={unsaved} />}
             {!access.field && <TecnicoDalCommerciale survey={survey} disabled={unsaved} />}
             {!access.field && <Button variant="ghost" className="min-h-10 rounded-xl gap-2 text-blue-700" disabled={aiSummaryMut.isPending||unsaved} onClick={()=>aiSummaryMut.mutate()}>{aiSummaryMut.isPending?<Loader2 className="h-4 w-4 animate-spin"/>:<Sparkles className="h-4 w-4"/>}Riassunto AI</Button>}
+            {!access.field && <NuovaAttivitaCollegata kind="surveys" id={id} className="min-h-10 rounded-xl max-sm:w-10" />}
             {unsaved&&<span className="text-xs text-orange-800">{tr("Attendi il salvataggio prima di esportare o uscire.")}</span>}
           </div>
           <div className="flex items-center gap-2">

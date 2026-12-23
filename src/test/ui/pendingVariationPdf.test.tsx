@@ -19,43 +19,43 @@ const variation: Database["public"]["Tables"]["ordini_variazione"]["Row"] = {
 const props = { variation, orderId: "order", companyId: "company", context: { companyName: "Impresa", customerName: "Cliente", currentNet: 1000 } };
 beforeEach(() => { vi.clearAllMocks(); mock.generate.mockResolvedValue({ output: () => "data:application/pdf;base64,TEST" }); });
 afterEach(cleanup);
-const open = () => { fireEvent.click(screen.getByRole("button", { name: "Proposta PDF" })); };
+const open = () => { fireEvent.click(screen.getByRole("button", { name: "PDF della variante" })); };
 describe("Download proposta registrata", () => {
   it("duplice clic genera un solo documento, senza esportare token e appunti", async () => {
     let finish!: (value: unknown) => void;
     mock.generate.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     render(<PendingVariationPdf {...props} />); open();
-    const button = screen.getByRole("button", { name: "Prepara proposta PDF" });
+    const button = screen.getByRole("button", { name: "Prepara il PDF" });
     fireEvent.click(button); fireEvent.click(button);
     await waitFor(() => expect(mock.generate).toHaveBeenCalledOnce());
     expect(JSON.stringify(mock.generate.mock.calls)).not.toMatch(/PRIVATE_TOKEN|PRIVATE_NOTES/);
     finish({ output: () => "data:application/pdf;base64,TEST" });
-    expect(await screen.findByRole("link", { name: "Scarica proposta PDF" })).toHaveAttribute("download", "proposta.pdf");
+    expect(await screen.findByRole("link", { name: "Scarica il PDF" })).toHaveAttribute("download", "proposta.pdf");
   });
   it("blocca una generazione che termina dopo il cambio dei dati e permette di rigenerare", async () => {
     let finish!: (value: unknown) => void;
     mock.generate.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
     const view = render(<PendingVariationPdf {...props} />); open();
-    fireEvent.click(screen.getByRole("button", { name: "Prepara proposta PDF" }));
+    fireEvent.click(screen.getByRole("button", { name: "Prepara il PDF" }));
     await waitFor(() => expect(mock.generate).toHaveBeenCalledOnce());
     view.rerender(<PendingVariationPdf {...props} context={{ ...props.context, currentNet: 2000 }} />);
     finish({ output: () => "data:application/pdf;base64,OLD" });
     expect(await screen.findByRole("alert")).toHaveTextContent("sono cambiate");
-    expect(screen.queryByRole("link", { name: "Scarica proposta PDF" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Prepara proposta PDF" }));
-    expect(await screen.findByRole("link", { name: "Scarica proposta PDF" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Scarica il PDF" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Prepara il PDF" }));
+    expect(await screen.findByRole("link", { name: "Scarica il PDF" })).toBeInTheDocument();
     expect(mock.generate.mock.calls[1][1]).toMatchObject({ currentNet: 2000 });
   });
   it("un PDF pronto non resta scaricabile dopo una modifica della descrizione", async () => {
     const view = render(<PendingVariationPdf {...props} />); open();
-    fireEvent.click(screen.getByRole("button", { name: "Prepara proposta PDF" }));
-    await screen.findByRole("link", { name: "Scarica proposta PDF" });
+    fireEvent.click(screen.getByRole("button", { name: "Prepara il PDF" }));
+    await screen.findByRole("link", { name: "Scarica il PDF" });
     view.rerender(<PendingVariationPdf {...props} variation={{ ...variation, descrizione: "Nuove condizioni" }} />);
-    expect(screen.queryByRole("link", { name: "Scarica proposta PDF" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Scarica il PDF" })).not.toBeInTheDocument();
   });
   it("ambito errato o variante già approvata non avviano il generatore", async () => {
     render(<PendingVariationPdf {...props} variation={{ ...variation, status: "approvato" }} />); open();
-    fireEvent.click(screen.getByRole("button", { name: "Prepara proposta PDF" }));
+    fireEvent.click(screen.getByRole("button", { name: "Prepara il PDF" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("non è più in attesa");
     expect(mock.generate).not.toHaveBeenCalled();
   });

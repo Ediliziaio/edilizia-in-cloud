@@ -1066,7 +1066,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
           <div className="flex flex-wrap items-center gap-2 text-xs max-md:hidden">
             <div className={cn("inline-flex rounded-md border bg-card p-0.5", vista !== "fasi" && "hidden")} role="group" aria-label={t("Provenienza")}>
               {([["tutti", t("Tutti")], ["giacenza", t("Da giacenza")], ["fornitore", t("Da fornitore")]] as [FiltroFonte, string][]).map(([v, l]) => (
-                <button key={v} type="button" aria-pressed={filtro === v} className={cn("tap-compact rounded px-2.5 py-1", filtro === v && "bg-foreground text-background")} onClick={() => { setFiltro(v); setSelezione(new Set()); }}>{l}</button>
+                <button key={v} type="button" aria-pressed={filtro === v} className={cn("tap-compact rounded px-2.5 py-1", filtro === v && "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300")} onClick={() => { setFiltro(v); setSelezione(new Set()); }}>{l}</button>
               ))}
             </div>
             <label className="inline-flex items-center gap-1.5 text-muted-foreground">

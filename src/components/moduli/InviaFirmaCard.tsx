@@ -296,7 +296,7 @@ export function InviaFirmaCard(props: PropsInvio) {
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("Chi firma")}>
               {(["privato", "azienda"] as const).map((v) => (
                 <Button key={v} type="button" role="radio" aria-checked={chiFirma === v} size="sm" className="min-h-11"
-                  variant={chiFirma === v ? "default" : "outline"} onClick={() => setChiFirma(v)}>
+                  variant={chiFirma === v ? "scelta" : "outline"} onClick={() => setChiFirma(v)}>
                   {v === "privato" ? t("Privato") : t("Azienda (con P.IVA)")}
                 </Button>
               ))}

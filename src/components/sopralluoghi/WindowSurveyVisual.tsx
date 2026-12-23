@@ -166,7 +166,7 @@ export function WindowSurveyVisual({
                   type="button"
                   size="sm"
                   disabled={!!pending}
-                  variant={v === boxProjection ? "default" : "ghost"}
+                  variant={v === boxProjection ? "scelta" : "ghost"}
                   className="rounded-full"
                   aria-pressed={v === boxProjection}
                   onClick={() => {
@@ -183,7 +183,7 @@ export function WindowSurveyVisual({
                   disabled={!!pending}
                   type="button"
                   size="sm"
-                  variant={v === view ? "default" : "ghost"}
+                  variant={v === view ? "scelta" : "ghost"}
                   className="rounded-full"
                   aria-pressed={v === view}
                   onClick={() => changeView(v)}

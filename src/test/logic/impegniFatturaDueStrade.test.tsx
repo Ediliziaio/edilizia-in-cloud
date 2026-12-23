@@ -61,6 +61,41 @@ describe("stessa fattura su due strade", () => {
   });
 });
 
+describe("fattura annullata e rifatta (V01)", () => {
+  const ordine = [{ id: "a", subtotal: 1000 }];
+  const c = (id: string, amount: number, data: string, imponibile: number) =>
+    ({ id, purchase_order_id: "a", amount, fatture: [{ data, imponibile }] });
+  const nota = (id: string, imponibile_totale: number, data_fattura: string) => ({ company_cost_id: id, imponibile_totale, data_fattura });
+  it("rifatta: l'ordine resta aperto per il resto", () => {
+    expect(impegniAcquisti(ordine, [c("x", 0, "2026-01-10", 400), c("y", 400, "2026-01-20", 400)], [], [nota("x", 400, "2026-01-20")]))
+      .toEqual({ registrato: 400, impegno: 600 });
+  });
+  it("rifatta due volte: conta solo l'ultima", () => {
+    expect(impegniAcquisti(ordine, [c("x", 0, "2026-01-10", 400), c("y", 0, "2026-01-20", 400), c("z", 400, "2026-02-01", 400)], [],
+      [nota("x", 400, "2026-01-20"), nota("y", 400, "2026-02-01")])).toEqual({ registrato: 400, impegno: 600 });
+  });
+  it("rifatta per meno: la differenza resta un credito", () => {
+    expect(impegniAcquisti(ordine, [c("x", 0, "2026-01-10", 400), c("y", 300, "2026-01-20", 300)], [], [nota("x", 400, "2026-01-20")]))
+      .toEqual({ registrato: 300, impegno: 600 });
+  });
+  it("rifatta come fattura divisa fra ordini: vale la quota", () => {
+    expect(impegniAcquisti(ordine, [c("x", 0, "2026-01-10", 400)],
+      [{ purchase_order_id: "a", importo: 400, fattura: { stato: "contabilizzata", company_cost_id: "q", data_fattura: "2026-01-21" } }],
+      [nota("x", 400, "2026-01-20")])).toEqual({ registrato: 400, impegno: 600 });
+  });
+  it("resa vera: l'altra fattura è di prima e l'ordine non si riapre", () => {
+    expect(impegniAcquisti(ordine, [c("x", 0, "2026-01-10", 500), c("y", 500, "2026-01-15", 500)], [], [nota("x", 500, "2026-01-20")]))
+      .toEqual({ registrato: 500, impegno: 0 });
+  });
+  it("reso parziale seguito da un'altra fattura: resta un reso", () => {
+    expect(impegniAcquisti(ordine, [c("x", 400, "2026-01-10", 500), c("y", 500, "2026-02-01", 500)], [], [nota("x", 100, "2026-01-20")]))
+      .toEqual({ registrato: 900, impegno: 0 });
+  });
+  it("annullata e non ancora rifatta: come prima", () => {
+    expect(impegniAcquisti(ordine, [c("x", 0, "2026-01-10", 400)], [], [nota("x", 400, "2026-01-20")])).toEqual({ registrato: 0, impegno: 600 });
+  });
+});
+
 describe("useImpegniAcquisti", () => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>

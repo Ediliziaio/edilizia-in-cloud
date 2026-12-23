@@ -1,4 +1,5 @@
 import type { Navigator } from "react-router-dom";
+import { impostaGuardiaIndietro } from "@/lib/guardiaIndietro";
 
 export interface UscitaRichiestaPos { esegui: () => void; pronta: boolean }
 const indiceCorrente = () => {
@@ -21,6 +22,16 @@ export function proteggiUscitaPos(
   const go = navigator.go;
   let ripristino: { indice: number } | null = null;
   let autorizzato: number | null = null;
+  // Il browser può scartare il ritorno (due «indietro» insieme, il secondo verso un altro sito):
+  // si riprova finché si è davvero sulla pagina del POS, altrimenti la conferma resterebbe bloccata.
+  let ritorno: number | undefined;
+  const riporta = (tentativi = 5) => {
+    window.clearTimeout(ritorno);
+    const adesso = indiceCorrente();
+    if (!ripristino || adesso === null || adesso === ripristino.indice) return;
+    window.history.go(ripristino.indice - adesso);
+    if (tentativi > 1) ritorno = window.setTimeout(() => riporta(tentativi - 1), 300);
+  };
   const chiedi = (esegui: () => void, pronta = true) => {
     if (richiestaAttuale()) return;
     const nuova = { esegui, pronta };
@@ -58,6 +69,7 @@ export function proteggiUscitaPos(
       event.stopImmediatePropagation();
       indice = destinazione;
       ripristino = null;
+      window.clearTimeout(ritorno);
       const precedente = richiestaAttuale();
       if (precedente) {
         const pronta = { ...precedente, pronta: true };
@@ -79,11 +91,12 @@ export function proteggiUscitaPos(
       autorizzato = origine + delta;
       window.history.go(delta);
     }, false);
-    window.history.go(-delta);
+    riporta();
   };
-  window.addEventListener("popstate", pop, true);
+  const togliGuardia = impostaGuardiaIndietro(pop);
   return () => {
-    window.removeEventListener("popstate", pop, true);
+    togliGuardia();
+    window.clearTimeout(ritorno);
     if (navigator.push === pushProtetto) navigator.push = push;
     if (navigator.replace === replaceProtetto) navigator.replace = replace;
     if (navigator.go === goProtetto) navigator.go = go;

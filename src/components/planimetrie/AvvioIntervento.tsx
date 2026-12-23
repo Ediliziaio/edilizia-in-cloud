@@ -41,7 +41,7 @@ export function AvvioIntervento({scelta,cambia,apri}:{
     <div className="flex flex-wrap gap-2">
       {interventi.map(([chiave,nome,Icona])=><button type="button" key={chiave} aria-pressed={chiave===id}
         onClick={()=>cambia(chiave)}
-        className="flex h-9 items-center gap-2 rounded-lg border bg-card px-3 text-sm font-medium hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:bg-primary/5">
+        className="flex h-9 items-center gap-2 rounded-lg border bg-card px-3 text-sm font-medium hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-primary/5">
         <Icona aria-hidden="true" className="size-4 text-primary"/>{t(nome)}
       </button>)}
     </div>

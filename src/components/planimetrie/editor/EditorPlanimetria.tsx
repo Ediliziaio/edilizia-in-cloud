@@ -2771,7 +2771,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
             {piantaNascosta && <fieldset className="min-w-0" disabled={bloccoChat} aria-label={tr("Cronologia")}>{annullaRipeti}</fieldset>}
             {bottoneGuida}
             {(compatto || compattoDesktop) && !chatAperta && (
-              <Button size="sm" variant={pannelloAperto ? "default" : "outline"} className={compatto ? "px-2" : undefined}
+              <Button size="sm" variant={pannelloAperto ? "scelta" : "outline"} className={compatto ? "px-2" : undefined}
                 onClick={() => setPannelloAperto((v) => !v)} aria-pressed={pannelloAperto}>
                 {!compatto && (pannelloAperto ? <PanelRightClose /> : <PanelRightOpen />)} {tr("Stanze")}
               </Button>
@@ -2799,7 +2799,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
           </p>
           <Button type="button" size="sm" variant="outline" onClick={() => setMisureAperte(true)}><Plus />{tr("Stanza")}</Button>
           {(["porta","finestra"] as const).map(s => <Button type="button" size="sm" key={s} aria-pressed={strumento === s}
-            variant={strumento === s ? "default" : "outline"} onClick={() => {
+            variant={strumento === s ? "scelta" : "outline"} onClick={() => {
               if (compatto) { setPannelloAperto(false); setSelezione(null); }
               setStrumento(strumento === s ? "seleziona" : s);
             }}>
@@ -3612,7 +3612,7 @@ function SfondoDaRicalcare({ ricalco, bloccata, riferimentoDwg, onCambia, onCari
   return (
     <Popover open={aperto} onOpenChange={setAperto}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant={ricalco ? "default" : "outline"} title={t("Un'immagine sotto il disegno da ricalcare: mappa catastale, foto aerea, rilievo del lotto")}>
+        <Button size="sm" variant={ricalco ? "scelta" : "outline"} title={t("Un'immagine sotto il disegno da ricalcare: mappa catastale, foto aerea, rilievo del lotto")}>
           <ImageIcon /> <span className="hidden lg:inline">{t("Ricalca")}</span>
         </Button>
       </PopoverTrigger>
@@ -3661,7 +3661,7 @@ function StrumentoEsterni({ attivo, tipo, onScegli, onRilievo, conRilievo }: { a
   return (
     <Popover open={aperto} onOpenChange={setAperto}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant={attivo ? "default" : "outline"} aria-pressed={attivo} title={tr("Lotto, prato, vialetti, ghiaia, parcheggio")}>
+        <Button size="sm" variant={attivo ? "scelta" : "outline"} aria-pressed={attivo} title={tr("Lotto, prato, vialetti, ghiaia, parcheggio")}>
           <Trees />
           <span>{tr("Esterni")}</span>
         </Button>
@@ -3699,7 +3699,7 @@ function CatalogoArredi({ attivo, onScegli, onTelaio, onArredaPiano }: { onArred
   return (
     <Popover open={aperto} onOpenChange={setAperto}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant={attivo ? "default" : "outline"} aria-pressed={attivo}>
+        <Button size="sm" variant={attivo ? "scelta" : "outline"} aria-pressed={attivo}>
           <Armchair />
           {t("Arredi")}
         </Button>
@@ -3786,7 +3786,7 @@ function BottoneStrumento({
   return (
     <Button
       size="sm"
-      variant={attivo ? "default" : "outline"}
+      variant={attivo ? "scelta" : "outline"}
       onClick={onClick}
       onPointerDown={onPointerDown}
       aria-pressed={attivo}

@@ -31,7 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { KpiCard } from "@/components/costi/KpiCard";
+import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
 import { formatCurrency, formatCurrencyCompact, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import {
@@ -365,46 +365,46 @@ function DoveVaLaSpesa({ dati }: { dati: AnalisiAcquistiDati }) {
   );
 }
 
-/** Riquadro scuro: quanto c'è da pagare, scaduto e nei prossimi 30 giorni. */
+/** Quanto c'è da pagare, scaduto e nei prossimi 30 giorni. */
 function DaPagare({ scaduto, scadutoN, prossimi, prossimiN, onApri, fornitori }: { scaduto: number; scadutoN: number; prossimi: number; prossimiN: number; onApri: () => void; fornitori: FornitoreAnalisi[] }) {
   const t = useT();
   const tot = scaduto + prossimi;
   // Chi aspetta di più: i fornitori con lo scaduto più alto.
   const chiAspetta = fornitori.filter((f) => f.scaduto > 0).sort((a, b) => b.scaduto - a.scaduto).slice(0, 4);
   return (
-    <div className="flex flex-col rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 p-4 text-slate-50 shadow-sm dark:border-slate-700">
+    <div className="flex flex-col eic-riepilogo p-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t("Da pagare entro 30 giorni")}</p>
-        <button type="button" onClick={onApri} className="text-[11px] font-medium text-sky-300 underline-offset-2 hover:underline">{t("Scadenze →")}</button>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Da pagare entro 30 giorni")}</p>
+        <button type="button" onClick={onApri} className="text-[11px] font-medium text-primary underline-offset-2 hover:underline">{t("Scadenze →")}</button>
       </div>
       <p className="mt-1 text-xl font-bold tabular-nums tracking-tight">{formatCurrencyCompact(tot)}</p>
-      <p className="text-xs text-slate-400">{t("IVA compresa, dallo scadenzario")}</p>
+      <p className="text-xs text-muted-foreground">{t("IVA compresa, dallo scadenzario")}</p>
       {tot > 0 && (
-        <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
+        <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
           <div className="cg-barra-cresce bg-gradient-to-r from-red-500 to-rose-400" style={{ width: `${(scaduto / tot) * 100}%` }} />
           <div className="cg-barra-cresce bg-gradient-to-r from-amber-400 to-yellow-300" style={{ width: `${(prossimi / tot) * 100}%`, animationDelay: "350ms" }} />
         </div>
       )}
       <dl className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
         <div>
-          <dt className="flex items-center gap-1.5 text-slate-400"><span className="h-2 w-2 rounded-full bg-red-500" />{t("Scaduto")}</dt>
+          <dt className="flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-red-500" />{t("Scaduto")}</dt>
           <dd className="font-semibold tabular-nums">{formatCurrency(scaduto)}</dd>
-          <dd className="text-slate-400">{t("{scadutoN} rate", { scadutoN: String(scadutoN ?? "") })}</dd>
+          <dd className="text-muted-foreground">{t("{scadutoN} rate", { scadutoN: String(scadutoN ?? "") })}</dd>
         </div>
         <div>
-          <dt className="flex items-center gap-1.5 text-slate-400"><span className="h-2 w-2 rounded-full bg-amber-400" />{t("Prossimi 30 giorni")}</dt>
+          <dt className="flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-amber-400" />{t("Prossimi 30 giorni")}</dt>
           <dd className="font-semibold tabular-nums">{formatCurrency(prossimi)}</dd>
-          <dd className="text-slate-400">{t("{prossimiN} rate", { prossimiN: String(prossimiN ?? "") })}</dd>
+          <dd className="text-muted-foreground">{t("{prossimiN} rate", { prossimiN: String(prossimiN ?? "") })}</dd>
         </div>
       </dl>
       {chiAspetta.length > 0 && (
-        <div className="mt-3 border-t border-white/10 pt-3">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t("Chi aspetta di più")}</p>
+        <div className="mt-3 border-t border-border pt-3">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Chi aspetta di più")}</p>
           <ul className="space-y-1.5 text-xs">
             {chiAspetta.map((f) => (
               <li key={f.chiave} className="flex items-baseline justify-between gap-2">
-                <span className="min-w-0 truncate text-slate-200">{f.nome}</span>
-                <span className="shrink-0 font-semibold tabular-nums text-rose-300">{formatCurrencyCompact(f.scaduto)}</span>
+                <span className="min-w-0 truncate text-foreground">{f.nome}</span>
+                <span className="shrink-0 font-semibold tabular-nums text-red-600 dark:text-red-300">{formatCurrencyCompact(f.scaduto)}</span>
               </li>
             ))}
           </ul>
@@ -757,40 +757,32 @@ export default function AnalisiAcquisti() {
                 Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[62px] rounded-xl" />)
               ) : (
                 <>
-                  <KpiCard
-                    compatta
+                  <RiquadroNumero
                     label={tr("Ordinato")}
-                    value={eur0(t.ordinato)}
-                    sub={formatVariazione(variazione(t.ordinato, t.annoPrima.ordinato)) ?? tr("{n} ordini", { n: t.numeroOrdini })}
+                    value={<>{eur0(t.ordinato)} <PillolaVariazione pct={pctVar(t.ordinato, t.annoPrima.ordinato)} neutra titolo={tr("Rispetto allo stesso periodo dell'anno prima")} /></>}
+                    hint={formatVariazione(variazione(t.ordinato, t.annoPrima.ordinato)) ?? tr("{n} ordini", { n: t.numeroOrdini })}
                     icon={ShoppingCart}
-                    accent="bg-orange-500"
-                    variazione={{ pct: pctVar(t.ordinato, t.annoPrima.ordinato), neutra: true, nota: tr("Rispetto allo stesso periodo dell'anno prima") }}
                   />
-                  <KpiCard
-                    compatta
+                  <RiquadroNumero
                     label={tr("Fatturato")}
-                    value={eur0(t.fatturato)}
-                    sub={formatVariazione(variazione(t.fatturato, t.annoPrima.fatturato)) ?? tr("{n} fatture", { n: t.numeroFatture })}
+                    value={<>{eur0(t.fatturato)} <PillolaVariazione pct={pctVar(t.fatturato, t.annoPrima.fatturato)} neutra titolo={tr("Rispetto allo stesso periodo dell'anno prima")} /></>}
+                    hint={formatVariazione(variazione(t.fatturato, t.annoPrima.fatturato)) ?? tr("{n} fatture", { n: t.numeroFatture })}
                     icon={Receipt}
-                    accent="bg-blue-500"
-                    variazione={{ pct: pctVar(t.fatturato, t.annoPrima.fatturato), neutra: true, nota: tr("Rispetto allo stesso periodo dell'anno prima") }}
                   />
-                  <KpiCard
-                    compatta
+                  <RiquadroNumero
                     label={tr("Scaduto")}
                     value={eur0(t.scaduto)}
-                    sub={t.scadutoConteggio > 0 ? tr("{n} rate · IVA compresa", { n: t.scadutoConteggio }) : tr("Nessuna voce scaduta nello scadenzario")}
+                    hint={t.scadutoConteggio > 0 ? tr("{n} rate · IVA compresa", { n: t.scadutoConteggio }) : tr("Nessuna voce scaduta nello scadenzario")}
                     icon={AlertTriangle}
-                    accent={t.scaduto > 0 ? "bg-red-500" : "bg-emerald-500"}
+                    attenzione={t.scaduto > 0}
                     onClick={() => imposta({ scheda: "scadenze" })}
                   />
-                  <KpiCard
-                    compatta
+                  <RiquadroNumero
                     label={tr("In scadenza 30 gg")}
                     value={eur0(t.inScadenza30)}
-                    sub={t.inScadenza30Conteggio > 0 ? tr("{n} rate · IVA compresa", { n: t.inScadenza30Conteggio }) : tr("Nessuna voce nello scadenzario")}
+                    hint={t.inScadenza30Conteggio > 0 ? tr("{n} rate · IVA compresa", { n: t.inScadenza30Conteggio }) : tr("Nessuna voce nello scadenzario")}
                     icon={CalendarClock}
-                    accent="bg-amber-500"
+                    attenzione={t.inScadenza30 > 0}
                     onClick={() => imposta({ scheda: "scadenze" })}
                   />
                 </>

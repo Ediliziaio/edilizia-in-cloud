@@ -1,20 +1,21 @@
+import { useSearchParams } from "react-router-dom";
 import { PlatformCompanyProvider } from "@/components/admin/PlatformCompanyProvider";
 import AdminGoogleCalendarPolicies from "@/components/admin/settings/AdminGoogleCalendarPolicies";
 import SettingsMarketingCalendars from "@/pages/azienda/settings/SettingsMarketingCalendars";
 
 export default function AdminSettingsMarketingCalendars() {
+  const [parametri] = useSearchParams();
+  // Le regole valide per tutte le aziende non c'entrano con gli orari e gli spostamenti dei nostri calendari.
+  const conRegole = !["availability", "preferences"].includes(parametri.get("tab") ?? "");
   return (
     <PlatformCompanyProvider>
-      <div className="space-y-6">
+      <div className="space-y-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Calendari marketing</h1>
-          <p className="text-muted-foreground">
-            Configura calendari CRM, disponibilità e sincronizzazione Google/Apple per il calendario appuntamenti interno.
-          </p>
+          <p className="text-sm text-muted-foreground">I calendari su cui i clienti prenotano una demo o una chiamata con noi.</p>
         </div>
         <SettingsMarketingCalendars />
-        {/* Regole Google valide per tutte le aziende: fino al 25/11/2026 stavano in Integrazioni. */}
-        <AdminGoogleCalendarPolicies />
+        {conRegole && <AdminGoogleCalendarPolicies />}
       </div>
     </PlatformCompanyProvider>
   );

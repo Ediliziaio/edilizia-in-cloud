@@ -208,7 +208,7 @@ export function SchedaDocumenti({ riepilogo: r, puoModificare }: PropsScheda) {
           const selezionato = s.id === attivo;
           // I filtri a zero non si mostrano (07/12/2026): «Scaduti 0», «In scadenza 0»… non aiutano.
           if (valore === 0 && !selezionato && s.id !== "tutti") return null;
-          return <Button key={s.id} type="button" variant={selezionato ? "default" : "outline"} size="sm"
+          return <Button key={s.id} type="button" variant={selezionato ? "scelta" : "outline"} size="sm"
             aria-pressed={selezionato} className="h-7 gap-1.5 px-2 text-xs"
             onClick={() => cambia(CAMPO_STATO, s.id === "tutti" ? "" : s.id)}>
             {t(s.nome)} <span className={cn("font-semibold tabular-nums", !selezionato && ("colore" in s ? s.colore : "text-muted-foreground"))}>{valore}</span>

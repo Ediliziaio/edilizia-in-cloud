@@ -59,7 +59,7 @@
  *
  * Il calcolo vive anche in SQL, in `iva_rettifica_detrazione_anno`, perché la dichiarazione
  * annuale avrà bisogno del totale dal database. Le due formule devono cambiare insieme:
- * questa è quella provata dai test.
+ * `rettificaDetrazioneDatabase.test.ts` le confronta sugli stessi beni.
  */
 
 /** «variazione della percentuale di detrazione superiore a dieci punti» (art. 59 c. 3). */
@@ -110,7 +110,17 @@ export interface BeneSorvegliato {
   opzioneSottoSoglia: boolean;
   stato: StatoBene;
   dataUscita: string | null;
+  /** Solo per i beni ceduti: la vendita è soggetta a IVA? `null` finché non è stato indicato. */
+  cessioneImponibile?: boolean | null;
+  /** Solo per i beni ceduti: l'IVA sulla vendita, che fa da tetto all'aumento della detrazione. */
+  impostaCessione?: number | null;
 }
+
+/**
+ * La percentuale di detrazione DEFINITIVA di un anno (quella della dichiarazione annuale), o `null` se non
+ * c'è. Serve per i beni entrati in funzione in un anno diverso da quello dell'acquisto.
+ */
+export type PercentualeDefinitiva = (anno: number) => number | null;
 
 export type TipoRettifica =
   | "variazione_pro_rata"
@@ -235,14 +245,36 @@ export function beneRilevante(
 }
 
 /**
+ * La percentuale della «detrazione operata» con cui si confronta l'anno `annoRif`, o `null` se non si sa.
+ *
+ * Di norma è quella dell'acquisto. Quando acquisto ed entrata in funzione cadono in anni diversi, la prima
+ * rettifica riporta TUTTA l'imposta alla percentuale definitiva dell'anno di entrata in funzione (art. 59
+ * c. 3): da lì in poi la detrazione operata è quella. Continuare a confrontare con l'acquisto toglieva di
+ * nuovo, un quinto all'anno, quello che la prima rettifica aveva già restituito per intero.
+ */
+export function percentualeDiConfronto(
+  bene: BeneSorvegliato,
+  annoRif: number,
+  definitivaDi: PercentualeDefinitiva,
+): number | null {
+  const entrata = anno(bene.dataEntrataFunzione);
+  const quinquennale = bene.natura === "ammortizzabile" || bene.natura === "immateriale";
+  if (!quinquennale || !bene.proRataApplicabile || entrata === null || entrata === anno(bene.dataAcquisto) || annoRif <= entrata)
+    return bene.percentualeDetrazioneOrigine;
+  return definitivaDi(entrata);
+}
+
+/**
  * La rettifica dell'anno per un bene, o `null` se il bene non è sotto sorveglianza in
  * quell'anno. `percentualeAnno` è la percentuale di detrazione definitiva dell'anno: con
  * `null` (non ancora impostata) il prospetto elenca il bene ma non calcola nulla.
+ * `definitivaDi` dà le percentuali definitive degli anni prima.
  */
 export function calcolaRettificaAnnuale(
   bene: BeneSorvegliato,
   annoRif: number,
   percentualeAnno: number | null,
+  definitivaDi: PercentualeDefinitiva = () => null,
 ): RettificaAnnuale | null {
   if (!sottoSorveglianza(bene, annoRif)) return null;
   const annoInizio = inizioSorveglianza(bene) as number;
@@ -284,7 +316,19 @@ export function calcolaRettificaAnnuale(
     };
   }
 
-  const scostamentoPunti = bene.percentualeDetrazioneOrigine - percentualeAnno;
+  const operata = percentualeDiConfronto(bene, annoRif, definitivaDi);
+  if (operata === null) {
+    return {
+      ...base,
+      percentualeAnno,
+      scostamentoPunti: null,
+      variazioneDetrazione: null,
+      dovuta: false,
+      tipo: "variazione_pro_rata",
+      motivo: `Manca il pro-rata definitivo del ${anno(bene.dataEntrataFunzione)}, l'anno di entrata in funzione: è con quello che si confronta`,
+    };
+  }
+  const scostamentoPunti = operata - percentualeAnno;
   const differenza = (bene.impostaAcquisto * scostamentoPunti) / 100;
 
   // Art. 59 c. 3: se l'acquisto e l'entrata in funzione cadono in anni diversi, la prima
@@ -299,6 +343,7 @@ export function calcolaRettificaAnnuale(
   if (primaRettifica) {
     return {
       ...base,
+      percentualeOrigine: operata,
       percentualeAnno,
       scostamentoPunti,
       variazioneDetrazione: arrotonda2(-differenza),
@@ -313,6 +358,7 @@ export function calcolaRettificaAnnuale(
   const dovuta = oltreSoglia || bene.opzioneSottoSoglia;
   return {
     ...base,
+    percentualeOrigine: operata,
     percentualeAnno,
     scostamentoPunti,
     variazioneDetrazione: dovuta ? arrotonda2(-differenza / quote) : 0,
@@ -339,6 +385,7 @@ export function calcolaRettificaCessione(
   annoCessione: number,
   cessioneImponibile: boolean,
   impostaCessione: number | null,
+  definitivaDi: PercentualeDefinitiva = () => null,
 ): RettificaAnnuale | null {
   if (!sottoSorveglianza(bene, annoCessione)) return null;
   const annoInizio = inizioSorveglianza(bene) as number;
@@ -346,7 +393,17 @@ export function calcolaRettificaCessione(
   const quote = anniSorveglianza(bene.natura);
   const residui = anniResidui(bene, annoCessione);
   const percentualeCessione = cessioneImponibile ? 100 : 0;
-  const scostamentoPunti = bene.percentualeDetrazioneOrigine - percentualeCessione;
+  const operata = percentualeDiConfronto(bene, annoCessione, definitivaDi);
+  if (operata === null) {
+    return {
+      beneId: bene.id, descrizione: bene.descrizione, anno: annoCessione, annoInizio, annoFine,
+      anniSorveglianza: quote, anniResidui: residui, percentualeOrigine: bene.percentualeDetrazioneOrigine,
+      percentualeAnno: percentualeCessione, scostamentoPunti: null, variazioneDetrazione: null, dovuta: false,
+      tipo: "cessione",
+      motivo: `Manca il pro-rata definitivo del ${anno(bene.dataEntrataFunzione)}, l'anno di entrata in funzione: è con quello che si confronta`,
+    };
+  }
+  const scostamentoPunti = operata - percentualeCessione;
   let variazione = arrotonda2((-(bene.impostaAcquisto * scostamentoPunti) / 100 / quote) * residui);
   let motivo = cessioneImponibile
     ? `Cessione imponibile: rettifica in unica soluzione per ${residui} ${residui === 1 ? "anno" : "anni"} residui, percentuale al 100%`
@@ -367,7 +424,7 @@ export function calcolaRettificaCessione(
     annoFine,
     anniSorveglianza: quote,
     anniResidui: residui,
-    percentualeOrigine: bene.percentualeDetrazioneOrigine,
+    percentualeOrigine: operata,
     percentualeAnno: percentualeCessione,
     scostamentoPunti,
     variazioneDetrazione: variazione,
@@ -391,15 +448,41 @@ export interface ProspettoRettificheAnno {
   nonCalcolabili: number;
 }
 
+/**
+ * La riga dell'anno per un bene: di norma la variazione del pro-rata; nell'anno in cui il bene è stato
+ * venduto, la rettifica in unica soluzione per gli anni che mancano (c. 5), che prende il posto della prima.
+ */
+function rigaDelProspetto(
+  bene: BeneSorvegliato,
+  annoRif: number,
+  percentualeAnno: number | null,
+  definitivaDi: PercentualeDefinitiva,
+): RettificaAnnuale | null {
+  if (bene.stato !== "ceduto" || anno(bene.dataUscita) !== annoRif)
+    return calcolaRettificaAnnuale(bene, annoRif, percentualeAnno, definitivaDi);
+  if (bene.cessioneImponibile !== null && bene.cessioneImponibile !== undefined)
+    return calcolaRettificaCessione(bene, annoRif, bene.cessioneImponibile, bene.impostaCessione ?? null, definitivaDi);
+  const riga = calcolaRettificaCessione(bene, annoRif, true, null, definitivaDi);
+  return riga && {
+    ...riga,
+    percentualeAnno: null,
+    scostamentoPunti: null,
+    variazioneDetrazione: null,
+    dovuta: false,
+    motivo: "Bene venduto: indica se la vendita è soggetta a IVA (riapri e registra di nuovo l'uscita), la rettifica dipende da quello",
+  };
+}
+
 /** Il prospetto dell'anno: le righe e il totale. */
 export function prospettoRettificheAnno(
   beni: BeneSorvegliato[],
   annoRif: number,
   percentualeAnno: number | null,
+  definitivaDi: PercentualeDefinitiva = () => null,
 ): ProspettoRettificheAnno {
   const righe: RettificaAnnuale[] = [];
   for (const bene of beni) {
-    const riga = calcolaRettificaAnnuale(bene, annoRif, percentualeAnno);
+    const riga = rigaDelProspetto(bene, annoRif, percentualeAnno, definitivaDi);
     if (riga) righe.push(riga);
   }
   const totale = arrotonda2(
@@ -423,6 +506,7 @@ export function totaleRettificaAnno(
   beni: BeneSorvegliato[],
   annoRif: number,
   percentualeAnno: number | null,
+  definitivaDi: PercentualeDefinitiva = () => null,
 ): number {
-  return prospettoRettificheAnno(beni, annoRif, percentualeAnno).totale;
+  return prospettoRettificheAnno(beni, annoRif, percentualeAnno, definitivaDi).totale;
 }

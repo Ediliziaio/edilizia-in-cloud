@@ -415,7 +415,7 @@ function Toolbar({
       {/* Link */}
       <Popover>
         <PopoverTrigger asChild>
-          <Button variant={editor.isActive("link") ? "default" : "ghost"} size="icon" className="h-7 w-7">
+          <Button variant={editor.isActive("link") ? "scelta" : "ghost"} size="icon" className="h-7 w-7">
             <LinkIcon className="h-3.5 w-3.5" />
           </Button>
         </PopoverTrigger>
@@ -500,7 +500,7 @@ function ToolButton({
       <TooltipTrigger asChild>
         <Button
           type="button"
-          variant={active ? "default" : "ghost"}
+          variant={active ? "scelta" : "ghost"}
           size="icon"
           className={cn("h-7 w-7", active && "bg-orange-500 hover:bg-orange-600 text-white")}
           onClick={onClick}

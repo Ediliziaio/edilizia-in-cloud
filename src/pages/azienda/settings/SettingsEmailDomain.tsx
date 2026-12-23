@@ -797,7 +797,7 @@ export default function SettingsEmailDomain({
             <Button
               key={d.domain.id}
               size="sm"
-              variant={d.domain.domain === domain.domain ? "secondary" : "outline"}
+              variant={d.domain.domain === domain.domain ? "scelta" : "outline"}
               aria-pressed={d.domain.domain === domain.domain}
               className="h-auto min-h-9 max-w-full whitespace-normal break-all py-1.5 text-left max-sm:min-h-11"
               onClick={() => {

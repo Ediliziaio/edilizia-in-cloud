@@ -185,7 +185,7 @@ export function ArrivoMerceEntryDialog({
       <DialogContent struttura="scorrevole" ampiezza="modulo" className="sm:!max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ArrowDownToLine className="h-7 w-7 rounded-md bg-eic-navy-deep p-1.5 text-white" aria-hidden /> {t("Registra arrivo merce")}
+            <ArrowDownToLine className="h-7 w-7 rounded-md bg-orange-50 p-1.5 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" aria-hidden /> {t("Registra arrivo merce")}
           </DialogTitle>
           <DialogDescription>
             {t("Seleziona un ordine per ricevere le quantità mancanti oppure registra un carico libero.")}
@@ -206,7 +206,7 @@ export function ArrivoMerceEntryDialog({
             </div>
           )}
           {ordini.some((order) => order.status === "bozza") && <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs aria-pressed:border-orange-200 aria-pressed:bg-orange-50 aria-pressed:text-orange-700" aria-pressed={includeDrafts} onClick={() => setIncludeDrafts((current) => !current)}>{includeDrafts ? t("Nascondi bozze") : t("Mostra anche le bozze ({n})", { n: ordini.filter((order) => order.status === "bozza").length })}</Button>}
-          <Button variant="outline" size="sm" className="h-10 border-eic-navy-deep px-3 text-sm font-medium text-eic-navy-deep sm:h-9" onClick={libero}>
+          <Button variant="outline" size="sm" className="h-10 px-3 text-sm font-medium sm:h-9" onClick={libero}>
             {t("Non c'è un ordine — carico libero")}
           </Button>
         </div>

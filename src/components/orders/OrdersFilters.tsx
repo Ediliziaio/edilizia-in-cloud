@@ -226,7 +226,7 @@ export function OrdersFilters({
           </SelectContent>
         </Select></FilterField>
         <Button
-          variant={hideCompleted ? "default" : "outline"}
+          variant={hideCompleted ? "scelta" : "outline"}
           size="sm"
           onClick={() => onHideCompletedChange(!hideCompleted)}
           className={panel ? "h-9 text-xs" : "tap-compact col-span-2 h-9 shrink-0 gap-1.5 max-md:hidden sm:h-8 sm:px-2 sm:text-xs"}

@@ -17,7 +17,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
-import { OperationalKpiCard } from "@/components/orders/OperationalKpiCard";
+import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
 import { KpiMobili, RigaMobile } from "@/components/mobile/FiltriMobile";
 import { AvatarOperaio } from "@/components/manodopera/AvatarOperaio";
 import { DaiAppDialog } from "@/components/manodopera/DaiAppDialog";
@@ -70,7 +70,7 @@ export default function OperaiTab() {
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <div role="group" aria-label={t("Vista")} className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
+        <div role="group" aria-label={t("Vista")} className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none dark:border-border dark:bg-card">
           {VISTE.map(({ v, etichetta }) => (
             <button
               key={v}
@@ -79,10 +79,10 @@ export default function OperaiTab() {
               onClick={() => cambiaVista(v)}
               className={cn(
                 "tap-compact rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                vista === v ? "bg-orange-50 text-orange-700" : "text-slate-600 hover:text-slate-900",
+                vista === v ? "bg-orange-50 text-orange-700 dark:bg-orange-500/10 dark:text-orange-300" : "text-slate-600 hover:text-slate-900 dark:text-muted-foreground dark:hover:text-foreground",
                 // Telefono: pillole tonde come le altre pagine (decisione del founder, 23/11/2026).
                 "max-sm:h-9 max-sm:rounded-full max-sm:border max-sm:py-0",
-                vista === v ? "max-sm:border-orange-200" : "max-sm:border-border max-sm:bg-background",
+                vista === v ? "max-sm:border-orange-200 dark:max-sm:border-orange-500/30" : "max-sm:border-border max-sm:bg-background",
               )}
             >
               {t(etichetta)}
@@ -185,9 +185,9 @@ function SquadreOperai({ puoModificare, onNuova }: { puoModificare: boolean; onN
       </div>
       {richiesta && <p className="rounded-lg border bg-muted/20 px-3 py-2 text-sm">{selezionata ? t("Squadra selezionata: {nome}.", { nome: String(selezionata.nome ?? "") }) : t("La squadra richiesta non è attiva o non è disponibile.")} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setParams(prev => { const next = new URLSearchParams(prev); next.delete("squadra"); return next; }, { replace: true })}>{t("Mostra tutte le squadre")}</Button></p>}
       {squadre.length === 0 ? (
-        <div className="rounded-2xl border border-dashed bg-white px-6 py-10 text-center">
+        <div className="rounded-2xl border border-dashed bg-white px-6 py-10 text-center dark:bg-card">
           <UsersRound className="mx-auto h-8 w-8 text-orange-500" aria-hidden="true" />
-          <p className="mt-3 font-semibold text-slate-900">{t("Non ci sono ancora squadre")}</p>
+          <p className="mt-3 font-semibold text-slate-900 dark:text-foreground">{t("Non ci sono ancora squadre")}</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             {t("Dai un nome alla squadra, scegli chi ci lavora e chi la guida. Poi la metti sulle commesse: i suoi operai si trovano il cantiere nell'app.")}
           </p>
@@ -200,15 +200,15 @@ function SquadreOperai({ puoModificare, onNuova }: { puoModificare: boolean; onN
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {visibili.map((s) => (
-            <article key={s.id} className="flex flex-col overflow-hidden rounded-2xl border bg-white shadow-sm" aria-label={s.nome}>
+            <article key={s.id} className="flex flex-col overflow-hidden rounded-2xl border bg-white shadow-sm dark:bg-card" aria-label={s.nome}>
               <div className="h-1.5" style={{ backgroundColor: s.colore ?? "#94A3B8" }} aria-hidden="true" />
               <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-3">
                 <div className="min-w-0">
-                  <h3 className="truncate text-base font-semibold text-slate-950">{s.nome}</h3>
+                  <h3 className="truncate text-base font-semibold text-slate-950 dark:text-foreground">{s.nome}</h3>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {s.componenti.length === 1 ? t("1 operaio") : t("{n} operai", { n: s.componenti.length })}
                     {s.responsabile ? (
-                      <> · <Crown className="inline h-3 w-3 text-orange-600" aria-hidden="true" /> {s.responsabile.nome} {s.responsabile.cognome}
+                      <> · <Crown className="inline h-3 w-3 text-orange-600 dark:text-orange-300" aria-hidden="true" /> {s.responsabile.nome} {s.responsabile.cognome}
                         {!s.responsabile.e_componente && <span> ({s.responsabile.mansione ?? t("fuori squadra")})</span>}
                       </>
                     ) : ` ${t("· nessun responsabile")}`}
@@ -227,7 +227,7 @@ function SquadreOperai({ puoModificare, onNuova }: { puoModificare: boolean; onN
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         {linkCommesse && <DropdownMenuItem onSelect={() => setSuCommessa(s)}>{t("Mettila su una commessa")}</DropdownMenuItem>}
-                        <DropdownMenuItem className="text-red-600 focus:text-red-700" onSelect={() => setDaSciogliere(s)}>{t("Sciogli la squadra")}</DropdownMenuItem>
+                        <DropdownMenuItem className="text-red-600 focus:text-red-700 dark:text-red-300 dark:focus:text-red-300" onSelect={() => setDaSciogliere(s)}>{t("Sciogli la squadra")}</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -244,9 +244,9 @@ function SquadreOperai({ puoModificare, onNuova }: { puoModificare: boolean; onN
                     return (
                       <li key={p.id} className="flex items-center gap-2.5 px-4 py-2">
                         <AvatarOperaio nome={p.nome} cognome={p.cognome} colore={p.colore_avatar} pallino={st ? PALLINO_STATO[st] : undefined} />
-                        <Link to={`/azienda/manodopera/operai/${p.id}`} className="tap-compact min-w-0 flex-1 truncate text-sm text-slate-800 hover:text-orange-700">
+                        <Link to={`/azienda/manodopera/operai/${p.id}`} className="tap-compact min-w-0 flex-1 truncate text-sm text-slate-800 hover:text-orange-700 dark:text-foreground dark:hover:text-orange-300">
                           {p.nome} {p.cognome}
-                          {s.responsabile?.id === p.id && <Crown className="ml-1 inline h-3 w-3 text-orange-600" aria-label={t("responsabile")} />}
+                          {s.responsabile?.id === p.id && <Crown className="ml-1 inline h-3 w-3 text-orange-600 dark:text-orange-300" aria-label={t("responsabile")} />}
                           {p.mansione && <span className="text-muted-foreground"> · {p.mansione}</span>}
                         </Link>
                         {st && <span className="shrink-0 text-[11px] text-muted-foreground">{etichettaGiornata(st)}</span>}
@@ -258,12 +258,12 @@ function SquadreOperai({ puoModificare, onNuova }: { puoModificare: boolean; onN
               )}
 
               <div className="mt-auto space-y-1.5 px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t("Commesse")}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-muted-foreground">{t("Commesse")}</p>
                 {s.commesse.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     {t("Non è su nessuna commessa.")}
                     {puoModificare && linkCommesse && (
-                      <> <button type="button" className="font-medium text-orange-700 hover:underline" onClick={() => setSuCommessa(s)}>{t("Mettila al lavoro")}</button></>
+                      <> <button type="button" className="font-medium text-orange-700 hover:underline dark:text-orange-300" onClick={() => setSuCommessa(s)}>{t("Mettila al lavoro")}</button></>
                     )}
                   </p>
                 ) : (
@@ -273,12 +273,12 @@ function SquadreOperai({ puoModificare, onNuova }: { puoModificare: boolean; onN
                       const quando = c.dal && !c.oggi ? ` · ${t("dal {data}", { data: formatDateIt(c.dal) })}` : c.al ? ` · ${t("fino al {data}", { data: formatDateIt(c.al) })}` : "";
                       const cls = cn(
                         "inline-flex max-w-full items-center gap-1 truncate rounded-full border px-2.5 py-1 text-xs",
-                        c.oggi ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-600",
+                        c.oggi ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200" : "border-slate-200 bg-white text-slate-600 dark:border-border dark:bg-card dark:text-muted-foreground",
                       );
                       return (
                         <li key={c.order_id} className="max-w-full">
                           {linkCommesse
-                            ? <Link to={`/azienda/ordini/${c.order_id}`} className={cn(cls, "tap-compact hover:border-orange-300")}>{testo}{quando}</Link>
+                            ? <Link to={`/azienda/ordini/${c.order_id}`} className={cn(cls, "tap-compact hover:border-orange-300 dark:hover:border-orange-500/30")}>{testo}{quando}</Link>
                             : <span className={cls}>{testo}{quando}</span>}
                         </li>
                       );
@@ -292,13 +292,13 @@ function SquadreOperai({ puoModificare, onNuova }: { puoModificare: boolean; onN
       )}
 
       {senzaSquadra.length > 0 && squadre.length > 0 && (
-        <section className="rounded-2xl border border-dashed bg-white px-4 py-3" aria-label={t("Operai senza squadra")}>
+        <section className="rounded-2xl border border-dashed bg-white px-4 py-3 dark:bg-card" aria-label={t("Operai senza squadra")}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-slate-900">
+            <p className="text-sm font-semibold text-slate-900 dark:text-foreground">
               {t("Senza squadra")} <span className="font-normal text-muted-foreground">· {senzaSquadra.length}</span>
             </p>
             {puoModificare && (
-              <Button size="sm" variant="ghost" className="h-8 gap-1.5 text-orange-700" onClick={() => setPerNuova(senzaSquadra.map((o) => o.id))}>
+              <Button size="sm" variant="ghost" className="h-8 gap-1.5 text-orange-700 dark:text-orange-300" onClick={() => setPerNuova(senzaSquadra.map((o) => o.id))}>
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />{t("Fanne una squadra")}
               </Button>
             )}
@@ -306,7 +306,7 @@ function SquadreOperai({ puoModificare, onNuova }: { puoModificare: boolean; onN
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
             {senzaSquadra.map((o) => (
               <li key={o.id}>
-                <Link to={`/azienda/manodopera/operai/${o.id}`} className="tap-compact flex items-center gap-1.5 text-sm text-slate-700 hover:text-orange-700">
+                <Link to={`/azienda/manodopera/operai/${o.id}`} className="tap-compact flex items-center gap-1.5 text-sm text-slate-700 hover:text-orange-700 dark:text-muted-foreground dark:hover:text-orange-300">
                   <AvatarOperaio nome={o.nome} cognome={o.cognome} colore={o.colore_avatar} />
                   {o.nome} {o.cognome}
                 </Link>
@@ -396,14 +396,14 @@ function ElencoOperai({ onNuovo }: { onNuovo?: () => void }) {
         className="sm:hidden"
         voci={[
           { label: t("Operai"), valore: String(numeri.attivi) },
-          { label: t("Documenti da rifare"), valore: String(numeri.documenti), tono: numeri.documenti > 0 ? "text-red-600" : undefined, onClick: () => alterna("documenti"), attivo: filtro === "documenti" },
+          { label: t("Documenti da rifare"), valore: String(numeri.documenti), tono: numeri.documenti > 0 ? "text-red-600 dark:text-red-300" : undefined, onClick: () => alterna("documenti"), attivo: filtro === "documenti" },
         ]}
       />
       <div className="hidden grid-cols-4 gap-2 sm:grid">
-        <OperationalKpiCard compact icon={Users} label={t("Operai")} value={numeri.attivi} hint={t("che lavorano in cantiere")} tone="blue" isLoading={isLoading} active={filtro === "tutti" && soloAttivi} onClick={() => { setFiltro("tutti"); setSoloAttivi(true); }} />
-        <OperationalKpiCard compact icon={Smartphone} label={t("Con l'app di cantiere")} value={numeri.conApp} hint={t("timbrano dal telefono")} tone="green" isLoading={isLoading} active={filtro === "app"} onClick={() => alterna("app")} />
-        <OperationalKpiCard compact icon={FileWarning} label={t("Documenti da rifare")} value={numeri.documenti} hint={t("scaduti o in scadenza")} tone={numeri.documenti > 0 ? "red" : "green"} isLoading={isLoading} active={filtro === "documenti"} onClick={() => alterna("documenti")} />
-        <OperationalKpiCard compact icon={UsersRound} label={t("Senza squadra")} value={numeri.senzaSquadra} hint={t("da mettere in una squadra")} tone={numeri.senzaSquadra > 0 ? "amber" : "green"} isLoading={isLoading} active={filtro === "senza_squadra"} onClick={() => alterna("senza_squadra")} />
+        <RiquadroNumero icon={Users} label={t("Operai")} value={numeri.attivi} hint={t("che lavorano in cantiere")} isLoading={isLoading} active={filtro === "tutti" && soloAttivi} onClick={() => { setFiltro("tutti"); setSoloAttivi(true); }} />
+        <RiquadroNumero icon={Smartphone} label={t("Con l'app di cantiere")} value={numeri.conApp} hint={t("timbrano dal telefono")} isLoading={isLoading} active={filtro === "app"} onClick={() => alterna("app")} />
+        <RiquadroNumero icon={FileWarning} label={t("Documenti da rifare")} value={numeri.documenti} hint={t("scaduti o in scadenza")} attenzione={numeri.documenti > 0} isLoading={isLoading} active={filtro === "documenti"} onClick={() => alterna("documenti")} />
+        <RiquadroNumero icon={UsersRound} label={t("Senza squadra")} value={numeri.senzaSquadra} hint={t("da mettere in una squadra")} attenzione={numeri.senzaSquadra > 0} isLoading={isLoading} active={filtro === "senza_squadra"} onClick={() => alterna("senza_squadra")} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -425,13 +425,13 @@ function ElencoOperai({ onNuovo }: { onNuovo?: () => void }) {
       ) : data.length === 0 ? (
         <NessunOperaio onNuovo={onNuovo} />
       ) : righe.length === 0 ? (
-        <p className="rounded-xl border border-dashed bg-white px-4 py-8 text-center text-sm text-muted-foreground">
+        <p className="rounded-xl border border-dashed bg-white px-4 py-8 text-center text-sm text-muted-foreground dark:bg-card">
           {t("Nessun operaio con questi filtri.")}{" "}
-          <button type="button" className="font-medium text-orange-700 hover:underline" onClick={() => { setCerca(""); setFiltro("tutti"); setSoloAttivi(true); }}>{t("Togli i filtri")}</button>
+          <button type="button" className="font-medium text-orange-700 hover:underline dark:text-orange-300" onClick={() => { setCerca(""); setFiltro("tutti"); setSoloAttivi(true); }}>{t("Togli i filtri")}</button>
         </p>
       ) : (
         <>
-          <div className="divide-y overflow-hidden rounded-xl border bg-white sm:hidden">
+          <div className="divide-y overflow-hidden rounded-xl border bg-white sm:hidden dark:bg-card">
             {righe.map((o) => (
               <RigaMobile
                 key={o.id}
@@ -444,11 +444,11 @@ function ElencoOperai({ onNuovo }: { onNuovo?: () => void }) {
             ))}
           </div>
 
-          <div className="hidden overflow-hidden rounded-xl border bg-white sm:block">
+          <div className="hidden overflow-hidden rounded-xl border bg-white sm:block dark:bg-card">
             <BarraScorrimentoOrizzontale contenitore={tabella} className="mx-3" />
             <div ref={setTabella} className="overflow-x-auto">
             <table className="w-full whitespace-nowrap text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
+              <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500 dark:bg-muted dark:text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-3 py-1.5">{t("Operaio")}</th>
                   <th scope="col" className="px-3 py-1.5">{t("Mansione")}</th>
@@ -475,7 +475,7 @@ function ElencoOperai({ onNuovo }: { onNuovo?: () => void }) {
 function RigaElenco({ o, accesso }: { o: OperaioElenco; accesso?: AccessoOperaio }) {
   const navigate = useNavigate();
   return (
-    <tr className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/azienda/manodopera/operai/${o.id}`)}>
+    <tr className="cursor-pointer hover:bg-slate-50 dark:hover:bg-muted" onClick={() => navigate(`/azienda/manodopera/operai/${o.id}`)}>
       <td className="px-3 py-1.5">
         <Link
           to={`/azienda/manodopera/operai/${o.id}`}
@@ -484,7 +484,7 @@ function RigaElenco({ o, accesso }: { o: OperaioElenco; accesso?: AccessoOperaio
         >
           <AvatarOperaio nome={o.nome} cognome={o.cognome} colore={o.colore_avatar} />
           <span className="min-w-0">
-            <span className="block truncate font-medium text-slate-900">{o.nome} {o.cognome}</span>
+            <span className="block truncate font-medium text-slate-900 dark:text-foreground">{o.nome} {o.cognome}</span>
 
           </span>
         </Link>
@@ -494,16 +494,16 @@ function RigaElenco({ o, accesso }: { o: OperaioElenco; accesso?: AccessoOperaio
       </td>
       <td className="px-3 py-1.5">
         {o.squadra ? (
-          <span className="inline-flex items-center gap-1.5 text-slate-700">
+          <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-muted-foreground">
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: o.squadra_colore ?? "#94A3B8" }} aria-hidden="true" />{o.squadra}
           </span>
         ) : <span className="text-muted-foreground">—</span>}
       </td>
-      <td className="px-3 py-1.5 tabular-nums text-slate-700">
-        {o.telefono ? <a href={`tel:${o.telefono}`} onClick={(e) => e.stopPropagation()} className="hover:text-orange-700 hover:underline">{o.telefono}</a> : "—"}
+      <td className="px-3 py-1.5 tabular-nums text-slate-700 dark:text-muted-foreground">
+        {o.telefono ? <a href={`tel:${o.telefono}`} onClick={(e) => e.stopPropagation()} className="hover:text-orange-700 hover:underline dark:hover:text-orange-300">{o.telefono}</a> : "—"}
       </td>
       <td className="px-3 py-1.5"><DocumentiTesto o={o} /></td>
-      <td className="max-w-[12rem] truncate px-3 py-1.5 text-slate-700">{o.mezzi ?? "—"}</td>
+      <td className="max-w-[12rem] truncate px-3 py-1.5 text-slate-700 dark:text-muted-foreground">{o.mezzi ?? "—"}</td>
       <td className="px-3 py-1.5 text-center tabular-nums">{o.cantieri_attivi || "—"}</td>
       <td className="px-3 py-1.5">
         <StatoAppOperaio accesso={accesso} />
@@ -515,12 +515,12 @@ function RigaElenco({ o, accesso }: { o: OperaioElenco; accesso?: AccessoOperaio
 function DocumentiTesto({ o }: { o: OperaioElenco }) {
   const t = useT();
   if (o.documenti_scaduti > 0) {
-    return <span className="font-medium text-red-600">{o.documenti_scaduti === 1 ? t("1 scaduto") : t("{importo} scaduti", { importo: String(o.documenti_scaduti ?? "") })}</span>;
+    return <span className="font-medium text-red-600 dark:text-red-300">{o.documenti_scaduti === 1 ? t("1 scaduto") : t("{importo} scaduti", { importo: String(o.documenti_scaduti ?? "") })}</span>;
   }
   if (o.documenti_in_scadenza > 0 && o.prossima_scadenza) {
-    return <span className="text-amber-700">{t("Scade il {data}", { data: formatDateIt(o.prossima_scadenza) })}</span>;
+    return <span className="text-amber-700 dark:text-amber-300">{t("Scade il {data}", { data: formatDateIt(o.prossima_scadenza) })}</span>;
   }
-  if (o.prossima_scadenza) return <span className="text-emerald-700">{t("In regola")}</span>;
+  if (o.prossima_scadenza) return <span className="text-emerald-700 dark:text-emerald-300">{t("In regola")}</span>;
   return <span className="text-muted-foreground">{t("Nessuno")}</span>;
 }
 
@@ -529,9 +529,9 @@ function DocumentiTesto({ o }: { o: OperaioElenco }) {
 function NessunOperaio({ onNuovo }: { onNuovo?: () => void }) {
   const t = useT();
   return (
-    <div className="rounded-2xl border border-dashed bg-white px-6 py-10 text-center">
+    <div className="rounded-2xl border border-dashed bg-white px-6 py-10 text-center dark:bg-card">
       <HardHat className="mx-auto h-8 w-8 text-orange-500" aria-hidden="true" />
-      <p className="mt-3 font-semibold text-slate-900">{t("Non ci sono ancora operai")}</p>
+      <p className="mt-3 font-semibold text-slate-900 dark:text-foreground">{t("Non ci sono ancora operai")}</p>
       <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
         {t("Aggiungi chi lavora nei tuoi cantieri. Se è già nel Personale, apri la sua scheda e accendi «Lavora in cantiere».")}
       </p>
@@ -547,9 +547,9 @@ function NessunOperaio({ onNuovo }: { onNuovo?: () => void }) {
 function ErroreCaricamento({ testo, onRiprova, inCorso }: { testo: string; onRiprova: () => void; inCorso: boolean }) {
   const t = useT();
   return (
-    <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 px-6 py-8 text-center">
-      <Clock className="h-6 w-6 text-amber-600" aria-hidden="true" />
-      <p className="text-sm font-medium text-slate-900">{testo}</p>
+    <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 px-6 py-8 text-center dark:border-amber-500/30 dark:bg-amber-500/10">
+      <Clock className="h-6 w-6 text-amber-600 dark:text-amber-300" aria-hidden="true" />
+      <p className="text-sm font-medium text-slate-900 dark:text-foreground">{testo}</p>
       <Button variant="outline" size="sm" onClick={onRiprova} disabled={inCorso} className="gap-1.5">
         <RefreshCw className={cn("h-4 w-4", inCorso && "animate-spin")} aria-hidden="true" />{t("Riprova")}
       </Button>

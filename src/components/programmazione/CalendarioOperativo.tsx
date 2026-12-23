@@ -496,7 +496,7 @@ export function CalendarioOperativo(p: {
                     className={cn(
                       "min-h-12 rounded-lg text-xs font-semibold",
                       g.giorno === p.oggi
-                        ? "bg-blue-700 text-white"
+                        ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
                         : "bg-slate-100",
                       selezionata && !persona && "ring-1 ring-blue-400",
                     )}

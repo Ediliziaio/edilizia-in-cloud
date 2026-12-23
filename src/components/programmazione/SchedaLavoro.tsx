@@ -184,12 +184,12 @@ export function SchedaLavoro({ aperto, onChiudi, onModifica, i, giorno, companyI
           </DialogHeader>
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-            {modificabile && <Button size="sm" onClick={onModifica} className="gap-1.5 bg-orange-500 hover:bg-orange-600"><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Modifica intervento</Button>}
+            {modificabile && <Button size="sm" onClick={onModifica} className="gap-1.5"><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Modifica intervento</Button>}
             {i.orderId && <Button size="sm" variant="outline" asChild><Link to={`/azienda/ordini/${i.orderId}`}><HardHat className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Apri la commessa</Link></Button>}
           </div>
 
           <Tabs defaultValue="panoramica">
-            <TabsList className="grid h-auto w-full grid-cols-4 rounded-xl bg-slate-100 p-1 sm:flex sm:w-auto sm:justify-start">
+            <TabsList className="grid h-auto w-full grid-cols-4 sm:flex sm:w-auto sm:justify-start">
               <TabsTrigger value="panoramica" className="min-w-0 px-1 text-xs sm:px-3 sm:text-sm"><span className="sm:hidden">Info</span><span className="hidden sm:inline">Panoramica</span></TabsTrigger>
               {conCommessa && <TabsTrigger value="rapportini" className="min-w-0 px-1 text-xs sm:px-3 sm:text-sm">Rapportini<span className="hidden sm:inline">&nbsp;e foto</span></TabsTrigger>}
               {conCommessa && <TabsTrigger value="pagamenti" className="min-w-0 px-1 text-xs sm:px-3 sm:text-sm"><span className="sm:hidden">Incassi</span><span className="hidden sm:inline">Pagamenti</span></TabsTrigger>}

@@ -1,3 +1,5 @@
+import { CalendarDays, CalendarOff, Clock, FileText, Repeat, Timer } from "lucide-react";
+import { useTaskRecord } from "./taskRecord";
 import { useSecondaryTasks, type TaskRef } from "./TaskLinks";
 import {useT} from "@/lib/campo/lingua/LinguaCampo";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
@@ -8,8 +10,8 @@ import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
-import { caricaProfiliPerId } from "@/lib/profilesLookup";
-import { useInternalProjects } from "./ProgettiInterni";
+import { useTaskStatuses } from "@/hooks/useTaskStatuses";
+import { getTaskStatusLabel } from "@/lib/taskStatuses";
 
 const routes = [
   ["quotes", "Preventivo", "marketing/preventivi", "canViewPreventivi"],
@@ -70,35 +72,21 @@ export function TaskContext({
   patch = {},
   change,
   due,
+  hideStart,
 }: {
+  /** La scheda mostra già l'inizio accanto alla scadenza. */
+  hideStart?: boolean;
   company: string;
   taskId?: string;
   patch?: Extra;
   change?: (x: Extra) => void;
   due?: string;
 }) {
-  const { user } = useAuth();
+  const t = useT();
   const allowed = useRoutes();
   const [search, setSearch] = useState("");
   const [choice, choose] = useState<string>();
-  const current = useQuery({
-    queryKey: ["tasks", "extra", company, user?.id, taskId],
-    enabled: !!taskId,
-    staleTime: 0,
-    retry: false,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("tasks")
-        .select(
-          "id,source_kind,source_id,planned_start,estimated_hours,actual_hours,is_recurring,recurrence_rule,recurrence_end_date",
-        )
-        .eq("company_id", company)
-        .eq("id", taskId!)
-        .single();
-      if (error) throw error;
-      return data as unknown as Extra;
-    },
-  });
+  const current = useTaskRecord(company, taskId);
   const values = { ...current.data, ...patch };
   const route = allowed.find((r) => r[0] === values.source_kind);
   const kind = choice ?? route?.[0] ?? "";
@@ -109,44 +97,40 @@ export function TaskContext({
   );
   const options = useDocs(company, change ? kind : "", undefined, search);
   const doc = existing.data?.[0];
-  if (taskId && current.isLoading) return <small>Caricamento…</small>;
+  if (taskId && current.isLoading) return <small>{t("Caricamento…")}</small>;
   if (current.isError)
-    return <small>Dati di pianificazione non disponibili</small>;
-  const css =
-    "block w-full min-w-0 rounded-md border bg-background p-2 text-sm";
+    return <small>{t("Dati di pianificazione non disponibili")}</small>;
   return (
-    <div className="space-y-2 py-2 text-xs">
-      {change && <div className="grid gap-2 sm:grid-cols-2">
-        <label>Ripetizione
-          <select className={css} value={values.is_recurring ? values.recurrence_rule ?? "none" : "none"}
+    <div className={change ? "task-lines" : "space-y-3 text-sm"}>
+      {change && <>
+        <label className="task-line"><span><Repeat size={15} aria-hidden className="task-line-icon" />{t("Ripetizione")}</span>
+          <select value={values.is_recurring ? values.recurrence_rule ?? "none" : "none"}
             onChange={e => change({...patch,is_recurring:e.target.value!=="none",recurrence_rule:e.target.value==="none"?null:e.target.value,
               recurrence_end_date:e.target.value==="none"?null:values.recurrence_end_date??null})}>
-            <option value="none">Nessuna ripetizione</option>
-            <option value="daily">Ogni giorno</option><option value="weekly">Ogni settimana</option>
-            <option value="biweekly">Ogni 2 settimane</option><option value="monthly">Ogni mese</option>
+            <option value="none">{t("Nessuna ripetizione")}</option>
+            <option value="daily">{t("Ogni giorno")}</option><option value="weekly">{t("Ogni settimana")}</option>
+            <option value="biweekly">{t("Ogni 2 settimane")}</option><option value="monthly">{t("Ogni mese")}</option>
           </select>
         </label>
-        {values.is_recurring && <label>Fine ripetizione<input className={css} type="date" min={due || undefined}
+        {values.is_recurring && <label className="task-line"><span><CalendarOff size={15} aria-hidden className="task-line-icon" />{t("Fine ripetizione")}</span><input type="date" min={due || undefined}
           value={values.recurrence_end_date??""} onChange={e=>change({...patch,recurrence_end_date:e.target.value||null})}/></label>}
-      </div>}
-      {values.source_id &&
+      </>}
+      {!change && values.source_id &&
         (doc && route ? (
           <DocumentLink
             kind={route[0]}
             id={doc.id}
             parent={doc.parent}
-            label={route[1] + " · " + doc.label}
+            label={t(route[1]) + " · " + doc.label}
           />
         ) : (
-          <span>Documento non disponibile</span>
+          <span>{t("Documento non disponibile")}</span>
         ))}
       {change && (
         <>
-          <div className="grid gap-2 sm:grid-cols-3">
-            <label>
-              Inizio previsto
+            {!hideStart && <label className="task-line">
+              <span><CalendarDays size={15} aria-hidden className="task-line-icon" />{t("Inizio previsto")}</span>
               <input
-                className={css}
                 type="date"
                 max={due || undefined}
                 value={values.planned_start?.slice(0, 10) ?? ""}
@@ -154,13 +138,13 @@ export function TaskContext({
                   change({ ...patch, planned_start: e.target.value || null })
                 }
               />
-            </label>
+            </label>}
             {(["estimated_hours", "actual_hours"] as const).map((key) => (
-              <label key={key}>
-                {key === "estimated_hours" ? "Ore previste" : "Ore effettive"}
+              <label key={key} className="task-line">
+                <span>{key === "estimated_hours" ? <><Clock size={15} aria-hidden className="task-line-icon" />{t("Ore previste")}</> : <><Timer size={15} aria-hidden className="task-line-icon" />{t("Ore effettive")}</>}</span>
                 <input
-                  className={css}
                   type="number"
+                  placeholder="—"
                   step=".01"
                   min="0"
                   value={values[key] ?? ""}
@@ -174,12 +158,10 @@ export function TaskContext({
                 />
               </label>
             ))}
-          </div>
           {allowed.length > 0 && (
-            <label className="block">
-              Documento di origine
+            <label className="task-line">
+              <span><FileText size={15} aria-hidden className="task-line-icon" />{t("Documento di origine")}</span>
               <select
-                className={css}
                 value={kind}
                 onChange={(e) => {
                   choose(e.target.value);
@@ -187,27 +169,27 @@ export function TaskContext({
                   change({ ...patch, source_kind: null, source_id: null });
                 }}
               >
-                <option value="">Nessun documento</option>
+                <option value="">{t("Nessun documento")}</option>
                 {allowed.map(([k, l]) => (
                   <option key={k} value={k}>
-                    {l}
+                    {t(l)}
                   </option>
                 ))}
               </select>
             </label>
           )}
           {kind && (
-            <>
+            <div className="task-line">
+              <span>{t((route && doc ? route[1] : allowed.find((r) => r[0] === kind)?.[1]) ?? "Documento")}</span>
+              <div className="min-w-0">
               <input
-                aria-label="Cerca documento"
-                className={css}
-                placeholder="Cerca per numero o descrizione"
+                aria-label={t("Cerca documento")}
+                placeholder={t("Cerca per numero o descrizione")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
               <select
-                aria-label="Scegli documento"
-                className={css}
+                aria-label={t("Scegli documento")}
                 value={values.source_id || ""}
                 onChange={(e) =>
                   change({
@@ -218,13 +200,13 @@ export function TaskContext({
                 }
               >
                 <option value="">
-                  {options.isError
+                  {t(options.isError
                     ? "Errore nel caricamento"
                     : options.isLoading
                       ? "Caricamento…"
                       : options.data?.length
                         ? "Seleziona documento"
-                        : "Nessun risultato"}
+                        : "Nessun risultato")}
                 </option>
                 {doc && !options.data?.some((d) => d.id === doc.id) && (
                   <option value={doc.id}>{doc.label}</option>
@@ -235,7 +217,11 @@ export function TaskContext({
                   </option>
                 ))}
               </select>
-            </>
+              {values.source_id && <p className="px-2.5 pb-2 text-xs">{doc && route
+                ? <DocumentLink kind={route[0]} id={doc.id} parent={doc.parent} label={t(route[1]) + " · " + doc.label} />
+                : t("Documento non disponibile")}</p>}
+              </div>
+            </div>
           )}
         </>
       )}
@@ -266,34 +252,34 @@ function DocumentLink({
     <>{label}</>
   );
 }
-export function RegistryDocument({
-  company,
-  kind,
-  id,
-  label,
-}: {
-  company: string;
-  kind: string;
-  id: string;
-  label: string;
-}) {
-  const allowed = useRoutes().some((r) => r[0] === kind);
-  const doc = useDocs(company, allowed ? kind : "", id).data?.[0];
-  return allowed && doc ? (
-    <DocumentLink kind={kind} id={id} parent={doc.parent} label={label} />
-  ) : (
-    <>{label}</>
-  );
+/** Gli stati dell'azienda si leggono solo quando c'è davvero qualcosa da elencare. */
+function VociCollegate({ company, righe }: { company: string; righe: { id: string; title: string; status: string }[] }) {
+  const t = useT();
+  const { statuses } = useTaskStatuses(company, righe.map((r) => r.status));
+  return <>{righe.map((r) => (
+    <Link
+      className="block rounded p-2 hover:bg-muted"
+      key={r.id}
+      to={(company === PLATFORM_ADMIN_COMPANY_ID ? "/admin/attivita" : "/azienda/attivita") + "?tab=posta&scheda=" + encodeURIComponent(r.id)}
+    >
+      <span className="block [overflow-wrap:anywhere]">{r.title}</span>
+      <span className="block text-xs text-muted-foreground">{t(getTaskStatusLabel(r.status, statuses))}</span>
+    </Link>
+  ))}</>;
 }
 export function RelatedTasks({
   company,
   path,
   search = "",
+  inScheda = false,
 }: {
   company: string;
   path: string;
   search?: string;
+  /** Accanto al bottone della scheda, invece che nella barra in alto. */
+  inScheda?: boolean;
 }) {
+  const t = useT();
   const { user } = useAuth();
   const route = useRoutes().find(
     (r) =>
@@ -344,112 +330,18 @@ export function RelatedTasks({
       return res.data;
     },
   });
-  const data = [...new Map([...(base??[]), ...secondary].map(t=>[t.id,t])).values()].slice(0,50);
+  const data = [...new Map([...(base??[]), ...secondary].map(row=>[row.id,row])).values()].slice(0,50);
   if (!data.length) return null;
   return (
-    <details className="relative text-sm">
-      <summary className="cursor-pointer">
-        Attività ({data.length}
+    <details className={"relative text-sm" + (inScheda ? "" : " max-sm:static")}>
+      <summary className="flex min-h-8 cursor-pointer list-none items-center whitespace-nowrap rounded-md px-2 text-muted-foreground hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+        {t("Attività")} ({data.length}
         {data.length === 50 ? "+" : ""})
       </summary>
-      <div className="absolute right-0 z-50 max-h-80 w-64 overflow-auto rounded-xl border bg-background p-2 shadow-lg">
-        {data.map((t) => (
-          <Link
-            className="block rounded p-2 hover:bg-muted"
-            key={t.id}
-            to={(company === PLATFORM_ADMIN_COMPANY_ID ? "/admin/attivita" : "/azienda/attivita") + "?tab=posta&scheda=" + encodeURIComponent(t.id)}
-          >
-            {t.title} · {t.status.replaceAll("_", " ")}
-          </Link>
-        ))}
+      <div className={"absolute right-0 z-50 max-h-80 w-64 overflow-auto rounded-xl border bg-background p-2 shadow-lg "
+        + (inScheda ? "max-sm:w-52" : "max-sm:inset-x-3 max-sm:w-auto")}>
+        <VociCollegate company={company} righe={data} />
       </div>
     </details>
-  );
-}
-type Event = {
-  id: number;
-  actor: string;
-  assigned_to: string | null;
-  previous_status: string;
-  next_status: string;
-  previous_project: string | null;
-  next_project: string | null;
-  created_at: string;
-};
-export function TaskHistory({ company, id, showEmpty=false }: { company: string; id: string; showEmpty?:boolean }) {
-  const t=useT();
-  const { user } = useAuth();
-  const catalog = useInternalProjects(company, user!.id);
-  const project = (key: string | null) =>
-    catalog.data?.list.find((x) => x.id === key)?.name ??
-    (key ? "Progetto " + key.slice(0, 8) : "—");
-  const current = catalog.data?.byTask.get(id);
-  const { data, isError } = useQuery({
-    queryKey: ["tasks", "history", company, id, user?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("task_transitions" as never)
-        .select("*")
-        .eq("company_id", company)
-        .eq("task_id", id)
-        .order("id", { ascending: false })
-        .limit(25);
-      if (error) throw error;
-      const rows = data as unknown as Event[];
-      const people = await caricaProfiliPerId(
-        rows.flatMap((r) =>
-          r.assigned_to ? [r.actor, r.assigned_to] : [r.actor],
-        ),
-      );
-      const name = (key: string | null) =>
-        key
-          ? [people.get(key)?.first_name, people.get(key)?.last_name]
-              .filter(Boolean)
-              .join(" ") || "Utente"
-          : "—";
-      return rows.map((r) => ({
-        ...r,
-        who: name(r.actor),
-        owner: name(r.assigned_to),
-      }));
-    },
-  });
-  return (
-    <div className="space-y-2 text-xs">
-      {current && (
-        <Link
-          className="font-medium text-primary underline"
-          to={(company === PLATFORM_ADMIN_COMPANY_ID ? "/admin/attivita" : "/azienda/attivita") + "?vista=progetti&progetto=internal:" + current}
-        >
-          {project(current)}
-        </Link>
-      )}
-      {isError ? (
-        <span>{t("Storico non disponibile")}</span>
-      ) : (
-        showEmpty && data?.length===0 ? <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">{t("Nessun aggiornamento registrato.")}</p> : !!data?.length && (
-          <details>
-            <summary className="cursor-pointer rounded-lg bg-muted px-3 py-2 font-medium">
-              {t("Modifiche")} ({data.length})
-            </summary>
-            {data.map((r) => (
-              <div key={r.id} className="border-b py-2">
-                {new Date(r.created_at).toLocaleString(document.documentElement.lang || "it-IT", {
-                  timeZone: "Europe/Rome",
-                })}{" "}
-                · {r.who} · {t("Assegnato a")} {r.owner}
-                <br />
-                {r.previous_status !== r.next_status &&
-                  [r.previous_status, r.next_status]
-                    .join(" → ")
-                    .replaceAll("_", " ")}{" "}
-                {r.previous_project !== r.next_project &&
-                  project(r.previous_project) + " → " + project(r.next_project)}
-              </div>
-            ))}
-          </details>
-        )
-      )}
-    </div>
   );
 }

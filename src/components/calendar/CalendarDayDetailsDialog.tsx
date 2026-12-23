@@ -399,7 +399,7 @@ function DayDetails({
                         className={cn(
                           "rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-sm:min-h-10",
                           filter === group.id
-                            ? "border-primary bg-primary text-primary-foreground"
+                            ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                             : "bg-background text-muted-foreground hover:bg-muted",
                         )}
                         onClick={() => {

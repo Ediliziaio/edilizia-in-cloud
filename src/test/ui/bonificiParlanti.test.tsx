@@ -8,6 +8,7 @@ import { nuovoBonificoForm } from "@/lib/fatturazione/bonificiParlanti";
 import type { RitenutaBonifico } from "@/lib/fatturazione/bonificiParlanti";
 const state = vi.hoisted(() => ({
   fail: false,
+  code: undefined as string | undefined,
   canEdit: true,
   mutate: vi.fn(),
   rows: [] as RitenutaBonifico[],
@@ -19,6 +20,7 @@ vi.mock("@/hooks/useRitenuteBonifici", () => ({
     data: state.rows,
     isLoading: false,
     isError: state.fail,
+    error: state.fail ? { code: state.code } : null,
     canEdit: state.canEdit,
     refetch: vi.fn(),
     mutation: { mutate: state.mutate, isPending: false },
@@ -27,6 +29,7 @@ vi.mock("@/hooks/useRitenuteBonifici", () => ({
 import RitenuteBonificiPanel from "@/components/fatturazione/RitenuteBonificiPanel";
 beforeEach(() => {
   state.fail = false;
+  state.code = undefined;
   state.canEdit = true;
   state.mutate.mockReset();
   state.rows = [
@@ -95,6 +98,14 @@ it("does not turn an unavailable backend into zero taxes or an empty register", 
   expect(
     screen.queryByRole("group", { name: "Ritenute verificate nel periodo" }),
   ).not.toBeInTheDocument();
+});
+it("chi non le può leggere lo legge scritto, invece di uno zero o di un guasto", () => {
+  state.fail = true;
+  state.code = "42501";
+  panel();
+  expect(screen.getByRole("alert")).toHaveTextContent("Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.");
+  expect(screen.queryByRole("button", { name: "Riprova" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "Ritenute verificate nel periodo" })).not.toBeInTheDocument();
 });
 it("requires reference and confirmation before certification or reversal", () => {
   panel();

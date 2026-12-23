@@ -12,7 +12,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ importi: false, rpc: vi.fn(), erroreGenerico: vi.fn() }));
+const m = vi.hoisted(() => ({ importi: false, rpc: vi.fn(), erroreGenerico: vi.fn(), letture: {} as Record<string, { data: unknown; error: unknown }> }));
 const empty: never[] = [];
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company" }, user: { id: "user" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ onlyAssigned: false, canViewOrderAmounts: m.importi, canViewCosts: false }) }));
@@ -28,27 +28,31 @@ vi.mock("@/components/orders/AssignedToSelect", () => ({ AssignedToSelect: (): n
 vi.mock("@/components/warehouse/WarehouseSelect", () => ({ WarehouseSelect: (): null => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => {
-  const catena: Record<string, unknown> = {};
-  catena.select = () => catena; catena.eq = () => catena;
-  catena.maybeSingle = async () => ({ data: { version: 2 }, error: null as unknown });
-  return { supabase: { from: () => catena, rpc: m.rpc } };
+  const da = (tabella: string) => {
+    const catena: Record<string, unknown> = {};
+    catena.select = () => catena; catena.eq = () => catena;
+    catena.order = async () => m.letture[tabella] ?? { data: [] as never[], error: null as unknown };
+    catena.maybeSingle = async () => m.letture[tabella] ?? { data: { version: 2 }, error: null as unknown };
+    return catena;
+  };
+  return { supabase: { from: da, rpc: m.rpc } };
 });
 
 import EditOrder from "@/pages/azienda/EditOrder";
 import { toast } from "sonner";
 
-function apri(altro: Record<string, unknown> = {}) {
+function apri(altro: Record<string, unknown> = {}, daLeggere: string[] = []) {
   const qc = new QueryClient({ mutationCache: new MutationCache({ onError: () => m.erroreGenerico() }), defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   // Dalla vista: chi non ha il diritto riceve importi e IVA a null.
   qc.setQueryData(["order", "order"], { id: "order", customer_id: "cliente", description: "Ristrutturazione", total_amount: null, vat_rate: null, payment_type: null, updated_at: "2025-01-01T00:00:00Z", version: 1, ...altro });
-  for (const key of [["order-items", "order"], ["order-installments", "order"], ["order-bonus-lines", "order"], ["order-statuses", "company"]]) qc.setQueryData(key, []);
-  qc.setQueryData(["order-salesperson", "order"], null);
+  for (const key of [["order-items", "order"], ["order-installments", "order"], ["order-bonus-lines", "order"], ["order-statuses", "company"]]) if (!daLeggere.includes(key[0])) qc.setQueryData(key, []);
+  if (!daLeggere.includes("order-salesperson")) qc.setQueryData(["order-salesperson", "order"], null);
   qc.setQueryData(["order-customer", "cliente"], { id: "cliente", first_name: "Cliente", last_name: "Demo" });
   qc.setQueryData(["edit-order-variazioni-approvate", "company", "order"], 0);
   render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={["/azienda/ordini/order/modifica"]}><Routes><Route path="/azienda/ordini/:id/modifica" element={<EditOrder />} /></Routes></MemoryRouter></QueryClientProvider>);
 }
 
-beforeEach(() => { m.importi = false; m.rpc.mockReset(); m.rpc.mockResolvedValue({ data: {}, error: null }); localStorage.clear(); vi.clearAllMocks(); });
+beforeEach(() => { m.importi = false; m.letture = {}; m.rpc.mockReset(); m.rpc.mockResolvedValue({ data: {}, error: null }); localStorage.clear(); vi.clearAllMocks(); });
 afterEach(() => { cleanup(); localStorage.clear(); });
 
 describe("Modifica commessa senza «Venduto e importi»", () => {
@@ -95,5 +99,58 @@ describe("Modifica commessa senza «Venduto e importi»", () => {
     fireEvent.change(screen.getByLabelText("Motivo del superamento"), { target: { value: "Sconto concordato" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma e salva" }));
     await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("commessa_salva_sotto_fasi", expect.objectContaining({ p_motivo: "Sconto concordato", p_commessa: "order" })));
+  });
+});
+
+// 22/12/2026: il salvataggio riscrive per intero rate, righe bonus, materiali e venditore. Con una lettura
+// fallita la pagina partiva da un elenco vuoto, e «Salva Modifiche» cancellava quello vero.
+describe("Modifica commessa con dati non letti", () => {
+  const guasto = { data: null as unknown, error: { message: "guasto di prova" } };
+  const vere = ["Acconto", "Al secondo SAL", "Saldo"].map((label, i) => ({
+    id: `r${i}`, position: i, label, type: i === 2 ? "balance" : "deposit", amount: 100, is_paid: i === 0, trigger_evento: "data_fissa",
+  }));
+  const commessa = { total_amount: 300, vat_rate: 0, payment_type: "standard", deposit_amount: 50, balance_amount: 250 };
+
+  it.each([["order_installments", "order-installments"], ["order_bonus_lines", "order-bonus-lines"], ["order_items", "order-items"], ["order_salespeople", "order-salesperson"]])(
+    "%s: il modulo resta chiuso e lo dice, senza lasciare bozze; con «Riprova» si apre", async (tabella, chiave) => {
+      m.importi = true;
+      m.letture[tabella] = guasto;
+      apri(commessa, [chiave]);
+      expect(await screen.findByRole("alert")).toHaveTextContent("Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.");
+      expect(screen.queryByRole("button", { name: "Salva Modifiche" })).toBeNull();
+      expect(screen.queryByDisplayValue("Ristrutturazione")).toBeNull();
+      m.letture[tabella] = { data: tabella === "order_salespeople" ? null : [], error: null };
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Riprova" }));
+      fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+      expect(await screen.findByDisplayValue("Ristrutturazione")).toBeInTheDocument();
+      expect(screen.queryByText(/salvare adesso li cancellerebbe/)).toBeNull();
+      expect(localStorage.getItem("order-draft-company-order")).toBeNull();
+    });
+
+  it("lette al secondo tentativo, si salvano le rate vere coi loro id e non quelle ricavate dalla commessa", async () => {
+    m.importi = true;
+    m.letture.order_installments = guasto;
+    apri(commessa, ["order-installments"]);
+    await screen.findByRole("alert");
+    m.letture.order_installments = { data: vere, error: null };
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    await screen.findByDisplayValue("Ristrutturazione");
+    fireEvent.click(screen.getByRole("button", { name: "Salva Modifiche" }));
+    await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("commessa_salva", expect.anything()));
+    const rate = m.rpc.mock.calls.find(([nome]) => nome === "commessa_salva")![1].p_rate as Array<{ id: string; is_paid: boolean }>;
+    expect(rate.map((r) => r.id)).toEqual(["r0", "r1", "r2"]);
+    expect(rate[0].is_paid).toBe(true);
+  });
+
+  it("chi non vede gli importi non riscrive le rate, ma i materiali sì: solo quelli lo fermano", async () => {
+    m.letture.order_installments = guasto;
+    apri({}, ["order-installments"]);
+    expect(await screen.findByDisplayValue("Ristrutturazione")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salva Modifiche" })).toBeEnabled();
+    cleanup();
+    m.letture.order_items = guasto;
+    apri({}, ["order-installments", "order-items"]);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/salvare adesso li cancellerebbe/);
+    expect(screen.queryByRole("button", { name: "Salva Modifiche" })).toBeNull();
   });
 });

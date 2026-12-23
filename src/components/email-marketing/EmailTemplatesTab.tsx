@@ -229,7 +229,7 @@ export function EmailTemplatesTab() {
                 <p className="max-w-md text-sm text-muted-foreground">
                   {tr("Un modello è un'email pronta da riusare: la scrivi una volta e la usi per tutte le campagne.")}
                 </p>
-                <Button size="sm" onClick={nuovoModello}>
+                <Button size="sm" variant="outline" onClick={nuovoModello}>
                   <Plus className="mr-1 h-4 w-4" /> {tr("Crea il primo modello")}
                 </Button>
               </>

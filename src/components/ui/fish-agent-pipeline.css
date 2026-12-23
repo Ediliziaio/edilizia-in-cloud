@@ -354,15 +354,40 @@ button .eic-voice-bars { color: inherit; }
   }
 }
 
-/* Superfici e stati condivisi dalle pagine Agenti AI e Centralino. */
-.eic-workspace-header {
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.875rem;
-  background:
-    radial-gradient(ellipse at 0% 0%, rgb(43 122 222 / 0.12), transparent 54%),
-    radial-gradient(ellipse at 100% 100%, rgb(234 123 36 / 0.08), transparent 48%),
-    hsl(var(--card));
+/* Superfici e stati condivisi da Agenti AI (elenco, dettaglio, popup) e Centralino.
+   Colori delle altre pagine: arancione per selezioni e pulsanti, blu scuro del logo per icone,
+   numeri e collegamenti. Niente celeste, blu acceso o sfumature dietro ai pannelli.
+   I popup stanno fuori dalla pagina: per averli uguali si aggiunge la classe eic-tinta.
+   Le variabili --brand-* sono i colori scelti dall'azienda (lib/brandTheme.ts); il valore dopo la
+   virgola è quello di EdiliziaInCloud. Qui niente colori fissi per blu e arancione. */
+:root { --testo-bottoni: hsl(var(--primary-foreground)); }
+.eic-workspace, .eic-tinta {
+  --primary: var(--brand-navy-tinta, 213 60%) 26%; --primary-foreground: 0 0% 100%;
+  --blu: rgb(var(--brand-navy, 27 63 107));
+  --scelta-fondo: rgb(var(--brand-orange-50, 255 247 237)); --scelta-bordo: rgb(var(--brand-orange-200, 254 215 170)); --scelta-testo: rgb(var(--brand-orange-700, 194 65 12));
+  --vetro: #fff; --vetro-bordo: #e2e8f0;
+  --vetro-ombra: none;
 }
+.dark .eic-workspace, .dark .eic-tinta {
+  --primary: var(--brand-navy-tinta, 214 48%) 84%; --primary-foreground: var(--brand-navy-tinta, 213 60%) 16%;
+  --blu: hsl(var(--primary));
+  --scelta-fondo: color-mix(in srgb, rgb(var(--brand-accent, 249 115 22)) 16%, #19191b); --scelta-bordo: color-mix(in srgb, rgb(var(--brand-accent, 249 115 22)) 42%, #19191b); --scelta-testo: rgb(var(--brand-orange-300, 253 186 116));
+  --vetro: rgb(255 255 255 / 0.06); --vetro-bordo: rgb(255 255 255 / 0.12);
+  --vetro-ombra: none;
+}
+:is(.eic-workspace, .eic-tinta) [data-ui="button"][data-variant="default"]:not([class*="bg-destructive"], [class*="bg-red-"], [class*="bg-emerald-"], [class*="bg-green-"]) {
+  background: linear-gradient(135deg, rgb(var(--brand-accent-dark, 221 90 12)), rgb(var(--brand-accent, 238 125 20))); color: var(--testo-bottoni);
+}
+:is(.eic-workspace, .eic-tinta) [data-ui="button"][data-variant="default"]:not([class*="bg-destructive"], [class*="bg-red-"], [class*="bg-emerald-"], [class*="bg-green-"]):hover {
+  background: linear-gradient(135deg, rgb(var(--brand-accent-deep, 201 79 8)), rgb(var(--brand-accent-dark, 221 111 13)));
+}
+
+.eic-workspace-header {
+  border: 1px solid var(--vetro-bordo, hsl(var(--border)));
+  background: var(--vetro, hsl(var(--card)));
+  box-shadow: var(--vetro-ombra);
+}
+.eic-workspace-header { border-radius: 0.875rem; }
 
 .eic-workspace-icon {
   display: grid;
@@ -370,66 +395,117 @@ button .eic-voice-bars { color: inherit; }
   place-items: center;
   width: 2.65rem;
   height: 2.65rem;
-  border: 1px solid #bcd8f5;
+  border: 1px solid #d5dde8;
   border-radius: 0.75rem;
-  background: linear-gradient(145deg, #f3f9ff, #dcecff);
-  color: #144e91;
+  background: #f1f4f8;
+  color: rgb(var(--brand-navy, 27 63 107));
 }
-
-.dark .eic-workspace-icon {
-  border-color: #294f78;
-  background: linear-gradient(145deg, #17385c, #122845);
-  color: #b6daff;
+.dark .eic-workspace-icon { border-color: #44546a; background: #1d2632; color: hsl(var(--brand-navy-tinta, 214 48%) 84%); }
+/* Icona accanto al nome della pagina: piccola, arancio pieno ma leggero, tratto sottile. */
+.eic-workspace-header .eic-workspace-icon, .eic-icona-pagina.eic-workspace-icon, .dark .eic-icona-pagina.eic-workspace-icon {
+  width: 2.125rem; height: 2.125rem; border: 0; border-radius: 0.6rem;
+  background: linear-gradient(160deg, rgb(var(--brand-accent-soft, 251 152 78)), rgb(var(--brand-accent, 240 120 40))); color: var(--testo-bottoni);
 }
+.eic-icona-pagina > svg { width: 1.0625rem; height: 1.0625rem; stroke-width: 1.75; }
 
-.eic-workspace-tabs {
-  gap: 0.125rem;
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.75rem;
-  background: hsl(var(--muted) / 0.6);
+/* Barra delle schede: come in Commesse (a tutta larghezza, icona arancione e testo blu del marchio sulla
+   scheda attiva), arancio piatto e leggero, senza sfumature né ombre (scelta dell'utente). Sul telefono restano le pillole di tutta l'app. */
+@media (min-width: 640px) {
+  .eic-workspace-tabs {
+    gap: 0.25rem; padding: 0.3rem; border: 1px solid #e2e8f0; border-radius: 0.85rem;
+    background: linear-gradient(180deg, #fff, #fafbfd);
+  }
+  .dark .eic-workspace-tabs { border-color: var(--vetro-bordo); background: var(--vetro); box-shadow: var(--vetro-ombra); }
+  .eic-workspace-tabs .eic-workspace-tab { border-radius: 0.6rem; }
+  .eic-workspace-tab:hover:not([data-state="active"]) { background: rgb(100 116 139 / 0.09); color: hsl(var(--foreground)); }
+  .eic-workspace-tab[data-state="active"] { background: transparent; color: var(--blu); box-shadow: none; }
+  .dark .eic-workspace-tab[data-state="active"] { color: #fff; }
 }
-
-.eic-workspace-tab[data-state="active"] {
-  background: transparent;
-  color: #163e72;
-  box-shadow: none;
-}
-
-.dark .eic-workspace-tab[data-state="active"] { color: #bfddff; }
-
+.eic-workspace-tab:not([data-state="active"]) { color: #64748b; }
+.dark .eic-workspace-tab:not([data-state="active"]) { color: #b4c0d0; }
+.eic-workspace-tab:not([data-state="active"]) > svg { color: #8493a8; }
+.eic-workspace-tabs .eic-workspace-tab { font-weight: 600; }
+.eic-workspace-tabs .eic-workspace-tab[data-state="active"] { font-weight: 800; }
+/* La voce occupa sempre lo spazio del suo grassetto: scegliendola, le altre non si spostano. */
+.eic-scheda-testo { display: inline-grid; text-align: center; }
+.eic-scheda-testo::after { content: attr(data-testo); height: 0; overflow: hidden; visibility: hidden; font-weight: 800; }
+.eic-workspace-tab[data-state="active"] > svg { color: rgb(var(--brand-accent, 249 115 22)); }
+.dark .eic-workspace-tab[data-state="active"] > svg { color: rgb(var(--brand-orange-400, 249 115 22)); }
 .eic-workspace-tab-marker {
   position: absolute;
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  border: 1px solid #c4daf4;
-  border-radius: 0.55rem;
-  background: linear-gradient(135deg, #fff, #eaf3ff);
-  box-shadow: 0 1px 3px rgb(20 58 102 / 0.10);
+  border: 1px solid rgb(var(--brand-orange-100, 255 237 213));
+  border-radius: 0.6rem;
+  background: var(--scelta-fondo);
+  box-shadow: none;
+}
+.dark .eic-workspace-tab-marker { border-color: color-mix(in srgb, rgb(var(--brand-accent, 249 115 22)) 30%, #19191b); }
+@media (max-width: 639.98px) { .eic-workspace-tab-marker { display: none; } }
+
+/* Barra delle schede: resta in alto mentre si scorre, trasparente come un vetro. */
+.eic-barra-fissa { position: sticky; top: 0.5rem; z-index: 20; min-width: 0; }
+/* Con un avviso di accesso in cima alla pagina la barra si ferma sotto. */
+body:has([data-impersonation-banner]) .eic-barra-fissa { top: 3.25rem; }
+@media (min-width: 640px) {
+  .eic-barra-fissa > .eic-workspace-tabs { background: rgb(255 255 255 / 0.72); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); }
+  .dark .eic-barra-fissa > .eic-workspace-tabs { background: rgb(30 31 34 / 0.72); }
+}
+@media (max-width: 639.98px) {
+  .eic-barra-fissa, body:has([data-impersonation-banner]) .eic-barra-fissa {
+    top: -0.75rem; margin-inline: -0.75rem; padding: 0.5rem 0.75rem; overflow-x: auto; scrollbar-width: none;
+    background: hsl(var(--muted) / 0.4); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
+  }
+  .eic-barra-fissa::-webkit-scrollbar { display: none; }
 }
 
-.dark .eic-workspace-tab-marker {
-  border-color: #315a84;
-  background: linear-gradient(134deg, #1a3a60, #152f4e);
+/* Barra con molte voci: sul tablet perde le icone e resta su una riga sola. */
+@media (min-width: 640px) and (max-width: 939.98px) {
+  .eic-barra-fitta > .eic-workspace-tabs { flex-wrap: nowrap; gap: 0; }
+  .eic-barra-fitta .eic-workspace-tab { flex: 1 1 auto; padding-inline: 0.4rem; font-size: 0.75rem; }
+  .eic-barra-fitta .eic-workspace-tab > svg { display: none; }
+}
+
+/* Riquadri con un numero (components/ui/riquadro-numero.tsx). */
+.eic-numero {
+  --tinta: var(--blu); --tinta-fondo: hsl(var(--primary) / 0.08);
+  display: flex; min-width: 0; align-items: center; gap: 0.7rem; text-align: left;
+  border: 1px solid var(--vetro-bordo); border-radius: 0.75rem; background: var(--vetro); padding: 0.5rem 0.75rem;
+}
+.eic-numero[data-colore="arancio"] { --tinta: var(--scelta-testo); --tinta-fondo: var(--scelta-fondo); }
+.eic-numero-icona { box-sizing: content-box; flex: none; width: 1rem; height: 1rem; border-radius: 0.55rem; background: var(--tinta-fondo); color: var(--tinta); padding: 0.5rem; }
+.eic-numero-testo { display: grid; min-width: 0; line-height: 1.25; }
+.eic-numero-testo > strong { color: var(--tinta); font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.eic-numero-testo > span { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
+.eic-numero-nota::before { content: "\00a0· "; }
+button.eic-numero { transition: border-color 150ms ease-out; }
+button.eic-numero:hover { border-color: var(--tinta); }
+button.eic-numero[aria-pressed="true"] { border-color: var(--scelta-bordo); background: var(--scelta-fondo); }
+@media (max-width: 700px) {
+  .eic-numero { padding: 0.45rem 0.6rem; }
+  .eic-numero-icona { display: none; }
+  .eic-numero-nota { display: block; }
+  .eic-numero-nota::before { content: none; }
 }
 
 .eic-workspace-card {
   border-color: hsl(var(--border));
-  box-shadow: 0 2px 8px rgb(26 59 100 / 0.05);
+  box-shadow: none;
 }
 
-.eic-workspace-card:focus-within { border-color: hsl(var(--primary) / 0.43); }
+.eic-workspace-card:focus-within { border-color: var(--scelta-bordo); }
 
 .eic-workspace-card[data-tone="orange"] .eic-workspace-icon {
-  border-color: #f2d2b2;
-  background: #fff3e6;
-  color: #9a4315;
+  border-color: var(--scelta-bordo);
+  background: var(--scelta-fondo);
+  color: var(--scelta-testo);
 }
 
 .dark .eic-workspace-card[data-tone="orange"] .eic-workspace-icon {
-  border-color: #6f442d;
-  background: #41291c;
-  color: #fbc397;
+  border-color: var(--scelta-bordo);
+  background: var(--scelta-fondo);
+  color: var(--scelta-testo);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -443,7 +519,7 @@ button .eic-voice-bars { color: inherit; }
 }
 
 @media (any-hover: hover) {
-  .eic-workspace-card:hover { box-shadow: 0 5px 17px rgb(26 59 100 / 0.11); }
+  .eic-workspace-card:hover { border-color: #cbd5e1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

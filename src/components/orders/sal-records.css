@@ -1,31 +1,89 @@
-/* La stessa densità di card, indicatori e tabelle delle altre viste di commessa. */
-.sal-workspace-overview { background: hsl(var(--background)); padding: 16px; border-radius: 10px; }
-.sal-workspace-overview dd.font-semibold { font-size: 18px; }
-.sal-records-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--background)); padding: 12px; }
-.sal-records-toolbar > div:first-child { flex-basis: 280px; }
-.sal-records-toolbar .sal-status-filter { width: 215px; height: 40px; box-shadow: none; border-radius: 6px; }
-.sal-records-count { flex-basis: 100%; color: hsl(var(--muted-foreground)); font-size: 12px; }
-.sal-record { border-radius: 10px; overflow: hidden; box-shadow: none; }
-.sal-record .sal-record-header { padding: 16px 16px 12px; }
-.sal-record-actions { justify-content: flex-end; }
-.sal-record-actions > [data-ui="button"] { height: 34px; min-height: 34px; font-size: 12px; }
-.sal-record[data-stato="approvato"] .sal-record-status { border-color: hsl(var(--border)); background: hsl(var(--muted) / .45); color: hsl(var(--foreground)); }
-.sal-record[data-stato="firmato"] .sal-record-status { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
-.sal-record[data-stato="bozza"] .sal-record-status { background: #fffbeb; border-color: #fde68a; color: #92400e; }
-.sal-record-amounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 16px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--muted) / .15); }
-.sal-record-amounts > div { padding: 10px 12px; }
-.sal-record-amounts > div + div { border-left: 1px solid hsl(var(--border)); }
-.sal-record-amounts dt { font-size: 12px; color: hsl(var(--muted-foreground)); }
-.sal-record-amounts dd { margin-top: 3px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.sal-record-amounts small { font-size: 11px; color: hsl(var(--muted-foreground)); }
-.sal-record-amounts > div:last-child { color: hsl(var(--primary)); }
-.sal-record-amounts [data-rettifica="true"] dd { color: hsl(var(--destructive)); }
-.sal-record-support { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; }
-.sal-record-support > div:first-child { margin-top: 0; order: 2; margin-left: auto; }
-.sal-record-support > div:first-child:has(dl) { flex-basis: 100%; }
-.sal-record-support > div:first-child > button { height: 32px; }
-.sal-record-support > p { flex-basis: 100%; order: 3; }
-.sal-record .sal-record-details { padding: 0 16px 6px; }
+/**
+ * I verbali SAL nella scheda Economia (22/12/2026): stessa testata, stessi numeri e stessi filtri di
+ * «Fatture e Incassi» e «Varianti» (cost-workspace.css). Qui solo quello che è dei verbali: la scheda
+ * bassa coi tre importi, il conto del certificato su una riga, le righe che chiedono qualcosa.
+ */
+.commessa-sal .sal-avviso {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+  padding: 6px 12px; border: 1px solid hsl(var(--border)); border-radius: 8px;
+  color: hsl(var(--muted-foreground)); font-size: 12.5px;
+}
+.sal-attesi { border: 1px dashed hsl(var(--border)); border-radius: 10px; overflow: hidden; }
+.sal-attesi > h4 { padding: 7px 12px 5px; color: hsl(var(--muted-foreground)); font-size: 12px; font-weight: 500; }
+.sal-attesi strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.sal-cerca { position: relative; }
+.sal-cerca > input { width: 290px; padding-right: 26px; }
+.sal-cerca > button { position: absolute; top: 4px; right: 4px; padding: 3px; border-radius: 4px; color: hsl(var(--muted-foreground)); }
+.sal-cerca > button:hover { background: hsl(var(--muted)); }
+.commessa-sal .sal-stato-filtro { width: 190px; height: 28px; min-height: 28px; border-radius: 7px; box-shadow: none; font-size: 13px; }
+.sal-conteggio { margin-left: auto; color: hsl(var(--muted-foreground)); font-size: 12px; }
+
+.sal-lista { display: grid; gap: 10px; }
+.sal-scheda { overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--background)); }
+.sal-scheda-testa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 12px; }
+.sal-scheda-chi { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; min-width: 0; font-size: 12.5px; }
+.sal-scheda-chi h4 { font-size: 14px; font-weight: 600; }
+.sal-scheda-voci { color: hsl(var(--primary)); font-weight: 500; }
+.sal-scheda-voci:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sal-scheda-voci:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: 3px; }
+.sal-scheda-azioni { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+:is(.sal-scheda, .sal-attesi, .sal-avviso) [data-ui="button"] { height: 30px; min-height: 30px; gap: 5px; padding: 0 10px; border-radius: 7px; font-size: 12.5px; }
+.sal-scheda .sal-scheda-altro { width: 30px; padding: 0; }
+.commessa-sal .sal-scheda a[data-ui="button"] { color: inherit; }
+/* Il perché di una voce spenta, sotto il suo nome: nel menu «…», che sta fuori dalla scheda. */
+.sal-menu-perche { display: block; max-width: 250px; font-size: 11.5px; line-height: 1.35; white-space: normal; }
+
+.sal-scheda-importi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid hsl(var(--border)); }
+.sal-scheda-importi > div { padding: 6px 12px 7px; }
+.sal-scheda-importi > div + div { border-left: 1px solid hsl(var(--border)); }
+.sal-scheda-importi dt { color: hsl(var(--muted-foreground)); font-size: 12px; }
+.sal-scheda-importi dd { margin-top: 1px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sal-scheda-importi [data-rettifica="true"] dd { color: hsl(var(--destructive)); }
+
+.sal-scheda-righe:empty, .sal-scheda-riga-azioni:empty { display: none; }
+.sal-scheda-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 34px; padding: 5px 12px; border-top: 1px solid hsl(var(--border)); font-size: 12.5px; line-height: 1.45; }
+.sal-scheda-riga > span:first-child { min-width: 0; }
+.sal-scheda-riga-azioni { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-left: auto; }
+.sal-scheda-avviso { color: hsl(32 90% 30%); }
+.dark .sal-scheda-avviso { color: hsl(38 92% 62%); }
+.sal-scheda-avviso > span:first-child { flex: 1 1 320px; }
+.sal-scheda-perche { color: hsl(var(--muted-foreground)); font-size: 12px; }
+.sal-oltre { display: block; margin-top: 2px; color: hsl(32 90% 30%); font-size: 11px; font-weight: 400; line-height: 1.4; white-space: normal; }
+.dark .sal-oltre { color: hsl(38 92% 62%); }
+
+/* Il conto del certificato: dai lavori del periodo al netto, una riga che va a capo da sé. */
+.sal-conto { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+.sal-conto > div { display: flex; align-items: baseline; gap: 5px; }
+.sal-conto dt { color: hsl(var(--muted-foreground)); }
+.sal-conto dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-conto > .sal-conto-netto { font-weight: 600; }
+.sal-conto > .sal-conto-netto dt { color: inherit; }
+
+@media (max-width: 639px) {
+  .sal-cerca, .sal-cerca > input, .commessa-sal .sal-stato-filtro { width: 100%; }
+  .sal-conteggio { margin-left: 0; }
+  .sal-scheda-azioni { width: 100%; }
+  .sal-scheda-azioni > [data-ui="button"]:not(.sal-scheda-altro) { flex: 1 1 auto; }
+  .sal-scheda-importi { grid-template-columns: minmax(0, 1fr); }
+  .sal-scheda-importi > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 12px; }
+  .sal-scheda-importi > div + div { border-left: 0; border-top: 1px solid hsl(var(--border) / .6); }
+  .sal-scheda-importi dd { margin: 0; white-space: nowrap; }
+  .sal-conto { flex-direction: column; width: 100%; }
+  .sal-conto > div { justify-content: space-between; gap: 12px; }
+  .sal-scheda-riga { padding-block: 7px; }
+  .sal-scheda-riga-azioni { width: 100%; margin-left: 0; }
+  .sal-attesi .sal-scheda-riga-azioni { justify-content: space-between; }
+}
+@media (pointer: coarse) {
+  :is(.sal-scheda, .sal-attesi, .sal-avviso) [data-ui="button"] { height: 40px; min-height: 40px; }
+  .sal-scheda .sal-scheda-altro { width: 40px; }
+  .sal-scheda-voci { min-height: 40px; }
+  .commessa-sal .sal-stato-filtro, .sal-cerca > input { height: 40px; min-height: 40px; }
+  .sal-cerca > button { top: 10px; }
+}
+
+/* ── La finestra «Voci del verbale» ── */
 [role="dialog"].commessa-modal-layout.sal-record-dialog { max-height: min(780px, 86dvh); }
 .sal-record-phase-options { display: flex; flex-wrap: wrap; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 12px; border-bottom: 1px solid hsl(var(--border)); }
 .sal-record-phase-modes { display: flex; padding: 2px; gap: 2px; border-radius: 6px; background: hsl(var(--muted)); }
@@ -58,7 +116,8 @@
 .sal-record-phase-certificate { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-left: 1px solid hsl(var(--border)); padding: 7px 12px; font-size: 11px; line-height: 1.35; color: hsl(var(--muted-foreground)); text-align: left; }
 .sal-record-phase-certificate:hover, .sal-record-phase-certificate[data-state="open"] { background: hsl(var(--primary) / .07); }
 .sal-record-phase-certificate strong { display: block; color: hsl(var(--primary)); margin-top: 2px; font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sal-record-phase-certificate[data-state="open"] svg { rotate: 180deg; }
+.sal-record-phase-certificate .sal-record-phase-dettaglio { color: hsl(var(--primary)); font-size: 12px; }
+.sal-record-phase-certificate:hover .sal-record-phase-dettaglio { text-decoration: underline; }
 .sal-record-phase-deductions { max-height: min(210px, 28dvh); overflow: auto; padding: 7px 12px; border-top: 1px solid hsl(var(--border)); background: hsl(var(--background)); font-size: 12px; }
 .sal-record-phase-deductions dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 3px 0; }
 .sal-record-phase-deductions dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -77,20 +136,8 @@
   .sal-record-phase-nav > .sal-record-phase-overview { margin: 0; border: 0; }
 }
 @media (max-width: 639px) {
-  .sal-records-toolbar .sal-status-filter { width: 100%; }
-  .sal-records-count { font-size: 11px; }
-  .sal-record-actions { justify-content: flex-start; width: 100%; }
-  .sal-record-amounts { grid-template-columns: 1fr; }
-  .sal-record-amounts > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; padding: 8px 10px; }
-  .sal-record-amounts > div + div { border-left: 0; border-top: 1px solid hsl(var(--border)); }
-  .sal-record-amounts dd { font-size: 16px; margin: 0; }
-  .sal-record-amounts small { grid-column: 1 / -1; }
-  .sal-record-support > div:first-child { margin-left: 0; }
   .sal-record-phase-summary { flex-wrap: wrap; }
   .sal-record-phase-totals { flex-basis: 100%; }
   .sal-record-phase-certificate { width: 100%; border-left: 0; border-top: 1px solid hsl(var(--border)); }
   .sal-record-phase-certificate span { display: flex; align-items: baseline; gap: 8px; }
 }
-@media (pointer: coarse) { .sal-record button, .sal-record-actions > a[data-ui="button"], .sal-records-toolbar button { min-height: 44px; } }
-.dark .sal-record[data-stato="firmato"] .sal-record-status { background: #064e3b; color: #a7f3d0; border-color: #047857; }
-.dark .sal-record[data-stato="bozza"] .sal-record-status { background: #451a03; color: #fde68a; border-color: #92400e; }

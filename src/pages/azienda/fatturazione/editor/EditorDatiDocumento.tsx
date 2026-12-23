@@ -49,7 +49,7 @@ export function EditorDatiDocumento({ state, dispatch, disabled, dataBloccata }:
   const td = state.tipo ? TIPO_TO_TD[state.tipo] : undefined;
 
   return (
-    <div className="rounded-lg border bg-card p-3 space-y-2 border-l-[3px] border-l-amber-400/60 shadow-sm">
+    <div className="rounded-lg border bg-card p-3 space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <Label className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-amber-600/80 dark:text-amber-400/80">{t("Dati documento")}</Label>
         {/* Tipo SDI e valuta: si leggono, non si scelgono. */}

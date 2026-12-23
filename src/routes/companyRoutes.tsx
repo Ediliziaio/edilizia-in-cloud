@@ -321,7 +321,7 @@ function AttivitaRouter() {
   const { role, isImpersonating, effectiveCompany } = useAuth();
   const [params] = useSearchParams();
   const STAFF_ROLES = ["company_admin", "company_staff", "salesperson", "call_center", "employee", "subcontractor"] as const;
-  if (params.get("tab") === "richiami") {
+  if (params.get("tab") === "richiami" || (!params.get("tab") && params.has("richiamo"))) {
     return <Navigate to={centralinoCallbackHref(params.get("richiamo") ?? undefined)} replace />;
   }
   if (role === "super_admin" && isImpersonating && effectiveCompany?.id) return <AttivitaStaff />;
@@ -337,7 +337,7 @@ const Centralino = lazy(() => import("@/pages/azienda/Centralino"));
 
 function CentralinoRouter() {
   const [params] = useSearchParams();
-  if (params.get("tab") === "richiami") {
+  if (params.get("tab") === "richiami" || (!params.get("tab") && params.has("richiamo"))) {
     return withCompanyPermission("canViewOrders", <Centralino />, permissions => permissions.isAdmin || permissions.canViewOrders);
   }
   return withCompanyPermission("canViewMarketingAiAgent", <FeatureRoute featureKey="ai_agents"><Centralino /></FeatureRoute>);
@@ -414,7 +414,6 @@ const FirmaCliente = lazy(() => import("@/pages/azienda/sopralluoghi/FirmaClient
 const SettingsSopralluoghi = lazy(() => import("@/pages/azienda/impostazioni/SettingsSopralluoghi"));
 // 🆕 GAP 7b: callback OAuth Gmail/Outlook
 const EmailOAuthCallbackPage = lazy(() => import("@/pages/azienda/settings/EmailOAuthCallbackPage"));
-const CalendarOAuthCallbackPage = lazy(() => import("@/pages/azienda/settings/CalendarOAuthCallbackPage"));
 // 2026-05-27: pagine callback per OAuth GBP e Google Ads — necessarie perché
 // il gateway Supabase forza CSP sandbox su edge functions verify_jwt=false
 // (script postMessage bloccato). Stesso pattern di calendar-callback.
@@ -806,11 +805,7 @@ export default function CompanyRoutesContainer() {
         <Route path="impostazioni/serramenti" element={<Navigate to="/azienda/impostazioni/template-preventivi?tab=moduli-vendita&modulo=serramenti" replace />} />
         {/* 🆕 GAP 7b: callback OAuth Gmail/Outlook */}
         <Route path="impostazioni/integrazioni/email-callback" element={<EmailOAuthCallbackPage />} />
-        {/* 2026-05-26: callback OAuth Google Calendar — sostituisce HTML inline
-            dell'edge function che era bloccato dal CSP del gateway Supabase. */}
-        <Route path="impostazioni/integrazioni/calendar-callback" element={<CalendarOAuthCallbackPage />} />
-        {/* 2026-05-27: callback OAuth GBP + Google Ads — stesso motivo di
-            calendar-callback (CSP sandbox sul gateway edge function). */}
+        {/* 2026-05-27: callback OAuth GBP + Google Ads — il ritorno di Google Calendar è in App.tsx (CSP sandbox sul gateway edge function). */}
         <Route path="impostazioni/integrazioni/gbp-callback" element={<GbpOAuthCallbackPage />} />
         <Route path="impostazioni/integrazioni/google-ads-callback" element={<GoogleAdsOAuthCallbackPage />} />
         {/* Callback OAuth Fatture in Cloud (fatturazione esterna). */}

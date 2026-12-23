@@ -41,11 +41,18 @@ export function useRitenuteBonifici(anno: number, enabled = true) {
     !permissions.isLoading;
   const query = useQuery({
     queryKey: ["ritenute-bonifici", companyId, anno],
-    enabled: !!companyId && enabled,
+    enabled: !!companyId && enabled && !permissions.isLoading,
     staleTime: 60000,
     retry: false,
-    queryFn: async ({ signal }) =>
-      readAllPages<RitenutaBonifico>(
+    queryFn: async ({ signal }) => {
+      // Il database le mostra a chi amministra e allo studio; agli altri risponde zero righe, non un errore.
+      // Prima la pagina leggeva quello zero come «nessuna ritenuta» (22/12/2026).
+      if (!permissions.isAdmin) {
+        const { data: studio, error } = await supabase.rpc("user_can_read_accountant_company", { p_company_id: companyId! });
+        if (error) throw error;
+        if (studio !== true) throw Object.assign(new Error("Ritenute non leggibili con questi permessi"), { code: "42501" });
+      }
+      return readAllPages<RitenutaBonifico>(
         (from, to) =>
           supabase
             .from("ritenute_bonifici" as never)
@@ -57,7 +64,8 @@ export function useRitenuteBonifici(anno: number, enabled = true) {
             .order("id")
             .range(from, to)
             .abortSignal(signal) as never,
-      ),
+      );
+    },
   });
   const mutation = useMutation({
     mutationFn: async (input: {

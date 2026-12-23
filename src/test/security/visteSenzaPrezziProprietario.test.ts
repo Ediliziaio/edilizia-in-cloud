@@ -51,7 +51,7 @@ describe("Viste senza prezzi", () => {
  * non aveva, e quattro viste erano tornate coi diritti di chi legge per mano di 20290801124900, che le
  * riaccende tutte in un ciclo senza nominarle: il controllo qui sopra non poteva vederlo.
  */
-const RIPARAZIONE = "20291231150000_viste_senza_prezzi_colonne_e_righe.sql";
+const RIPARAZIONE = "20291231180000_viste_senza_prezzi_colonne_e_righe.sql";
 
 describe("Viste senza prezzi: righe e colonne", () => {
   const sql = senzaCommenti(RIPARAZIONE);

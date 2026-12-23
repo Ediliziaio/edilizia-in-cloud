@@ -72,7 +72,7 @@ export function PannelloLateraleScheda({
                   aria-controls={accesa ? panelId : undefined}
                   className={cn(
                     "h-8 w-8 rounded flex items-center justify-center transition-colors",
-                    accesa ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    accesa ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                   onClick={() => onCambia(accesa ? null : s.key)}
                   aria-label={t(s.label)}

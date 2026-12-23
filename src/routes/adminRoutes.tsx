@@ -112,7 +112,6 @@ const AdminMarketingAutomationBuilder = lazy(() => import("@/pages/admin/marketi
 const AdminCampaignEditor = lazy(() => import("@/pages/admin/marketing/AdminCampaignEditor"));
 const AdminDragDropEmailBuilder = lazy(() => import("@/pages/admin/marketing/AdminDragDropEmailBuilder"));
 const AdminCampaignSendSettings = lazy(() => import("@/pages/admin/marketing/AdminCampaignSendSettings"));
-const AdminFacebookForms = lazy(() => import("@/pages/admin/marketing/AdminFacebookForms"));
 const AdminFormBuilder = lazy(() => import("@/pages/admin/marketing/AdminFormBuilder"));
 const AdminMarketingReportistica = lazy(() => import("@/pages/admin/marketing/AdminMarketingReportistica"));
 const AdminSalesOS = lazy(() => import("@/pages/admin/marketing/AdminSalesOS"));
@@ -386,7 +385,8 @@ export default function AdminRoutesContainer() {
         <Route path="marketing/whatsapp-locale/numeri" element={<RequireAdminPermission permission="can_manage_marketing"><AdminWhatsappLocaleHub /></RequireAdminPermission>} />
         <Route path="marketing/automazioni" element={<RequireAdminPermission permission="can_manage_marketing"><AdminMarketingAutomations /></RequireAdminPermission>} />
         {/* MP-CLEANUP: rotta admin marketing/whatsapp rimossa (vecchio dominio messaging). */}
-        <Route path="marketing/lead-forms" element={<RequireAdminPermission permission="can_manage_marketing"><AdminFacebookForms /></RequireAdminPermission>} />
+        {/* I moduli Facebook dei brand stanno in Impostazioni → Integrazioni: il vecchio indirizzo porta lì. */}
+        <Route path="marketing/lead-forms" element={<Navigate to="/admin/impostazioni/integrazioni?apri=meta" replace />} />
         <Route path="marketing/form-builder" element={<RequireAdminPermission permission="can_manage_marketing"><AdminFormBuilder /></RequireAdminPermission>} />
         <Route path="marketing/reportistica" element={<RequireAdminPermission permission="can_manage_marketing"><AdminMarketingReportistica /></RequireAdminPermission>} />
         <Route path="marketing/sales-os" element={<RequireAdminPermission permission="can_manage_marketing"><AdminSalesOS /></RequireAdminPermission>} />

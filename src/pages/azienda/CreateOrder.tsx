@@ -1821,7 +1821,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         {isScopriPlan ? (
           <UpgradeScopriWall type="max_orders" inline />
         ) : (
-          <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 p-6 text-center space-y-4">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center space-y-4">
             <div className="text-4xl">🏗️</div>
             <div>
               <h3 className="font-semibold text-base text-gray-900 mb-1">
@@ -1839,7 +1839,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
               {/* Dal telefono l'abbonamento non si gestisce (regola dell'utente, 25/09/2026). */}
               <Button
                 onClick={() => navigate("/azienda/impostazioni/abbonamento")}
-                className="gap-2 bg-[#E8521A] hover:bg-[#d44714] text-white max-md:hidden"
+                className="gap-2 max-md:hidden"
               >
                 <Sparkles className="h-4 w-4" />
                 {t("Gestisci abbonamento")}
@@ -1935,7 +1935,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
 
       {/* Draft restored banner */}
       {draftRestored && !createdOrderId && (
-        <Alert className="border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50">
+        <Alert className="border-amber-300 bg-amber-50">
           <AlertTriangle className="h-4 w-4 text-amber-600" />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-amber-900 font-medium">

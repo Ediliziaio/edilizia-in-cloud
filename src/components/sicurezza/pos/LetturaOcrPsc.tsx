@@ -70,7 +70,7 @@ export function LetturaOcrPsc({ companyId, posId, fonte, salva, ro = false, onPr
       .catch(() => toast.error(t("Impossibile aprire la pagina del PSC")));
   };
   return (
-    <section aria-label={t("Lettura del PSC")} className="space-y-3 rounded-xl border bg-gradient-to-br from-primary/5 via-card to-eic-orange/10 p-3.5 sm:p-4">
+    <section aria-label={t("Lettura del PSC")} className="space-y-3 rounded-xl border bg-card p-3.5 sm:p-4">
       <div className="flex items-start gap-2.5">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><FileSearch className="size-4" aria-hidden /></span>
         <div className="min-w-0">

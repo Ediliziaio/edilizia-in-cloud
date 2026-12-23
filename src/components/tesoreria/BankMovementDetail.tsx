@@ -536,11 +536,11 @@ function Detail({
                   className="basis-full scroll-mt-4 space-y-3 rounded-lg border bg-muted/20 p-3"
                 >
                   <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("Come collegare")}>
-                    <Button size="sm" variant={mode === "new" ? "default" : "outline"} aria-label={tr("Collega fatture e scadenze")} onClick={() => cambiaModo("new")}>
+                    <Button size="sm" variant={mode === "new" ? "scelta" : "outline"} aria-label={tr("Collega fatture e scadenze")} onClick={() => cambiaModo("new")}>
                       <FileText className="mr-1 h-3.5 w-3.5" />{tr("Fatture e scadenze")}
                     </Button>
                     {perms.canViewPrimaNota && (
-                      <Button size="sm" variant={mode === "existing" ? "default" : "outline"} aria-label={tr("Collega pagamenti già registrati")} onClick={() => cambiaModo("existing")}>
+                      <Button size="sm" variant={mode === "existing" ? "scelta" : "outline"} aria-label={tr("Collega pagamenti già registrati")} onClick={() => cambiaModo("existing")}>
                         <Link2 className="mr-1 h-3.5 w-3.5" />{tr("Pagamenti già registrati")}
                       </Button>
                     )}
@@ -550,7 +550,7 @@ function Detail({
                       </Button>
                     )}
                     {m.links.matched === 0 && (
-                      <Button size="sm" variant={mode === "none" ? "default" : "outline"} aria-label={tr("Senza fattura")} onClick={() => cambiaModo("none")}>
+                      <Button size="sm" variant={mode === "none" ? "scelta" : "outline"} aria-label={tr("Senza fattura")} onClick={() => cambiaModo("none")}>
                         {tr("Senza fattura")}
                       </Button>
                     )}

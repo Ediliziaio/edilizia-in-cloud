@@ -33,7 +33,7 @@ describe("fornitori dalle fatture", () => {
   it("niente da fare: niente avviso", async () => {
     apri();
     await new Promise((r) => setTimeout(r, 10));
-    expect(screen.queryByText(/non hanno un fornitore/)).toBeNull();
+    expect(screen.queryByText(/senza fornitore/)).toBeNull();
   });
 
   it("separa i creabili da quelli da fare a mano, segnala gli omonimi, crea solo i scelti", async () => {
@@ -61,6 +61,6 @@ describe("fornitori dalle fatture", () => {
   it("creabile solo con identificativo valido o se è già in rubrica; la pagina Fornitori lo mostra a chi può modificare", () => {
     expect(creabile(ced("x", { identificativo_valido: false }))).toBe(false);
     expect(creabile(ced("x", { identificativo_valido: false, gia_in_rubrica: "s" }))).toBe(true);
-    expect(readFileSync("src/pages/azienda/settings/SettingsSuppliers.tsx", "utf8")).toContain('{tab === "anagrafica" && puoModificare && effectiveCompany?.id && <FornitoriDalleFatture');
+    expect(readFileSync("src/pages/azienda/settings/SettingsSuppliers.tsx", "utf8")).toMatch(/<TabsContent value="anagrafica"(?:(?!<\/TabsContent>)[\s\S])*avviso=\{puoModificare && effectiveCompany\?\.id && <FornitoriDalleFatture/);
   });
 });

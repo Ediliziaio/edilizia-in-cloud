@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatPrezzoUnitario as formatCurrency } from "@/lib/tariffe/economiaTariffa";
 import { calcolaCostoLavorazione, MODALITA_COSTO_LABEL, numeroCosto, type CostoLavorazione, type ModalitaCostoLavorazione } from "@/lib/tariffe/costoLavorazione";
+import type { CostoUfficiale } from "@/lib/prezzario/manodoperaPerProvincia";
+import { CostoUfficialeManodopera } from "./CostoUfficialeManodopera";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface DipendenteCostoLavorazione { id: string; first_name: string; last_name: string; costo_orario: number | null; costo_calcolato?: boolean; costo_nota?: string }
@@ -17,9 +19,13 @@ interface Props {
   dipendenti?: DipendenteCostoLavorazione[];
   erroreDipendenti?: boolean;
   costoModificato?: boolean;
+  /** Costo orario ufficiale nella provincia dell'azienda: solo un confronto, non cambia i calcoli. */
+  costoUfficiale?: CostoUfficiale | null;
+  /** L'azienda non ha la provincia: al posto del confronto si dice dove inserirla. */
+  mancaProvincia?: boolean;
 }
 
-export function CostoLavorazioneEditor({ value, onChange, costoManuale, onCostoManuale, unita, dipendenti = [], erroreDipendenti, costoModificato }: Props) {
+export function CostoLavorazioneEditor({ value, onChange, costoManuale, onCostoManuale, unita, dipendenti = [], erroreDipendenti, costoModificato, costoUfficiale, mancaProvincia }: Props) {
   const t = useT();
   const calcolo = calcolaCostoLavorazione(value, numeroCosto(costoManuale));
   const [confronto, setConfronto] = useState(false);
@@ -36,7 +42,7 @@ export function CostoLavorazioneEditor({ value, onChange, costoManuale, onCostoM
       {costoModificato && <p role="status" className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">{t("Il costo è stato modificato da un'altra funzione: manteniamo il valore attuale come costo diretto. Puoi riapplicare uno dei calcoli salvati.")}</p>}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label={t("Metodo di costo")}>
         {(["manuale", "interna", "subappalto"] as ModalitaCostoLavorazione[]).map(m => (
-          <Button key={m} type="button" variant={value.modalita === m ? "default" : "outline"} className="h-auto flex-col items-start gap-1 px-3 py-2.5" aria-pressed={value.modalita === m} onClick={() => onChange({ ...value, modalita: m })}>
+          <Button key={m} type="button" variant={value.modalita === m ? "scelta" : "outline"} className="h-auto flex-col items-start gap-1 px-3 py-2.5" aria-pressed={value.modalita === m} onClick={() => onChange({ ...value, modalita: m })}>
             <span>{t(MODALITA_COSTO_LABEL[m])}</span><span aria-hidden="true" className="text-xs font-normal opacity-80">{scenari[m] == null ? t("Da impostare") : `${formatCurrency(scenari[m]!)} / ${unita}`}</span>
           </Button>
         ))}
@@ -46,6 +52,16 @@ export function CostoLavorazioneEditor({ value, onChange, costoManuale, onCostoM
         <Input aria-label={t("Costo diretto")} type="number" min="0" step="0.0001" value={costoManuale} onChange={e => onCostoManuale(e.target.value)} />
         <span className="block text-xs text-muted-foreground">{t("Conserva il costo già presente oppure inserisci un importo diretto. Non lo consideriamo automaticamente costo di un dipendente.")}</span>
       </label>}
+      {mancaProvincia && (value.modalita === "interna" || (value.modalita === "manuale" && unita === "h")) && (
+        <p role="note" className="text-xs text-muted-foreground">
+          {t("Per confrontarti col costo ufficiale della manodopera manca la provincia dell'azienda.")}{" "}
+          {/* In un'altra scheda: la voce che si sta scrivendo resta aperta. */}
+          <a href="/azienda/impostazioni/profilo" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">{t("Inseriscila nel profilo")}</a>
+        </p>
+      )}
+      {value.modalita === "manuale" && unita === "h" && costoUfficiale && (
+        <CostoUfficialeManodopera ufficiale={costoUfficiale} costo={numeroCosto(costoManuale)} onUsa={(costo) => onCostoManuale(String(costo))} />
+      )}
       <div className="grid gap-3">
         {(value.modalita === "interna" || confronto) && <div className={`space-y-3 rounded-lg border bg-background p-3 ${value.modalita === "interna" ? "border-primary" : ""}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -85,6 +101,8 @@ export function CostoLavorazioneEditor({ value, onChange, costoManuale, onCostoM
                   <Input aria-label={t("Costo orario operatore {index}", { index: index + 1 })} type="number" min="0" step="0.0001" value={r.costo_orario ?? ""} onChange={e => aggiornaRisorsa(index, { costo_orario: numeroCosto(e.target.value), dipendente_id: undefined })} />
                 </label>
               </div>
+              {costoUfficiale && <CostoUfficialeManodopera ufficiale={costoUfficiale} costo={r.costo_orario} nome={r.nome}
+                onUsa={(costo, qualifica) => aggiornaRisorsa(index, { costo_orario: costo, dipendente_id: undefined, nome: r.nome.trim() || qualifica })} />}
             </div>
           ))}
           <Button type="button" variant="outline" size="sm" onClick={() => onChange({ ...value, risorse: [...value.risorse, { id: crypto.randomUUID(), nome: "", operatori: 1, ore: null, costo_orario: null }] })}><Plus className="mr-1 h-4 w-4" />{t("Aggiungi operatore / qualifica")}</Button>

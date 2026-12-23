@@ -783,7 +783,7 @@ function TemplateEditorDialog({
                   key={o.k}
                   type="button"
                   size="sm"
-                  variant={form.headerKind === o.k ? "default" : "outline"}
+                  variant={form.headerKind === o.k ? "scelta" : "outline"}
                   className="h-8"
                   onClick={() => set({ headerKind: o.k, headerText: o.k === "text" ? form.headerText : "",
                     ...(o.k === "none" || o.k === "text" ? { headerHandle: "", headerMediaUrl: "", headerMediaNome: "" } : {}) })}

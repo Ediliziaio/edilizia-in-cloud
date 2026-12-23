@@ -791,7 +791,7 @@ function MessageBubble({ message, persona }: { message: ChatMessage; persona: Pe
         {message.role==="assistant" && !isError && Number(message.metadata?.persona_memory_count)>0 &&
           <div className="mt-2 flex flex-wrap gap-2">
             {[true,false].map(value=><Button type="button" className="min-h-11" key={String(value)}
-              variant={message.metadata?.memory_helpful===value?"default":"outline"} size="sm"
+              variant={message.metadata?.memory_helpful===value?"scelta":"outline"} size="sm"
               aria-pressed={message.metadata?.memory_helpful===value} disabled={voto.isPending}
               onClick={()=>voto.mutate(value)}>{value?t("Memoria utile"):t("Memoria non utile")}</Button>)}
           </div>}

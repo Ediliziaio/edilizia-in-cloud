@@ -332,7 +332,7 @@ export function TabCashFlow({ anno }: Props) {
                   type="button"
                   aria-pressed={vistaAttiva === k}
                   onClick={() => setVista(k)}
-                  className={cn("h-7 rounded-md px-3 text-xs font-medium transition-colors", vistaAttiva === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("h-7 rounded-md px-3 text-xs font-medium transition-colors", vistaAttiva === k ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:text-foreground")}
                 >
                   {t(label)}
                 </button>

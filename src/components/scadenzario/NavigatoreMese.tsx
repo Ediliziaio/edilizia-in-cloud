@@ -64,7 +64,7 @@ export function ScegliPeriodo({ preset, anno, annoVista, dal, al, onPeriodo, onD
         <div className="grid grid-cols-2 gap-1.5">
           {rapide.map(([nome, p, a]) => {
             const scelta = !etichettaFissa && preset === p && (p !== "" || anno === a);
-            return <Button key={nome} type="button" size="sm" variant={scelta ? "secondary" : "outline"} aria-pressed={scelta} className="h-8 text-xs max-lg:h-10"
+            return <Button key={nome} type="button" size="sm" variant={scelta ? "scelta" : "outline"} aria-pressed={scelta} className="h-8 text-xs max-lg:h-10"
               onClick={() => { onPeriodo(p, a); setAperto(false); }}>{nome}</Button>;
           })}
         </div>

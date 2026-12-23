@@ -87,7 +87,7 @@ export function useOperationalViewMemory(
       // Solo preferenze di vista. Ricerche, record e intervalli restano nella scheda.
       const durable = new URLSearchParams();
       for (const [name, value] of selected) {
-        if (!/(^|_)(vista|view|vistaPersonale|vistaRegia|visualizzazione|tab|sezione|gruppo|raggruppa|ordina|dir|per_pagina|stato|status|priorita|ambito|qualita|nascondi_completati)$/i.test(name)) continue;
+        if (!/(^|_)(vista|view|vistaPersonale|vistaRegia|di|visualizzazione|tab|sezione|gruppo|raggruppa|ordina|dir|per_pagina|stato|status|priorita|ambito|qualita|nascondi_completati)$/i.test(name)) continue;
         if (value.length <= 128) durable.set(name, value);
       }
       localStorage.setItem(key, durable.toString());

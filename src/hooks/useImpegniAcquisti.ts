@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffectiveCompanyId } from '@/hooks/useEffectiveCompanyId';
 import { documentiDb as db } from '@/lib/ddt/documentiPersistenti';
 import { readAllOrderRows } from '@/lib/orders/listScope';
-import { NOTE_DI_CREDITO } from '@/lib/fatturazione/noteDiCredito';
-import { dettaglioAcquisti, totaliAcquisti, type OrdineImpegno, type CostoImpegno, type QuotaImpegno, type NotaImpegno } from '@/lib/orders/impegniAcquisti';
+import { eNotaDiCredito } from '@/lib/fatturazione/noteDiCredito';
+import { annullateNonRifatte, dettaglioAcquisti, totaliAcquisti, type OrdineImpegno, type CostoImpegno, type QuotaImpegno, type NotaImpegno } from '@/lib/orders/impegniAcquisti';
 
 type QuotaDocumento = QuotaImpegno & {
   fattura: {
@@ -33,9 +33,10 @@ export async function leggiImpegniAcquisti(companyId: string, orderId: string) {
   for (let i = 0; i < costi.length; i += 100) {
     const ids = costi.slice(i, i + 100).map(c => c.id);
     const [crediti, divise] = await Promise.all([
-      readAllOrderRows<NotaImpegno>((from, to) => db.from('fatture_ricevute')
-        .select('company_cost_id,imponibile_totale').eq('company_id', companyId)
-        .in('company_cost_id', ids).in('tipo_documento', [...NOTE_DI_CREDITO])
+      // Note e fatture insieme: la data dice se una fattura annullata è stata rifatta.
+      readAllOrderRows<NotaImpegno & { tipo_documento: string | null; stato: string | null }>((from, to) => db.from('fatture_ricevute')
+        .select('company_cost_id,imponibile_totale,data_fattura,tipo_documento,stato').eq('company_id', companyId)
+        .in('company_cost_id', ids)
         .order('id').range(from, to)),
       // Un costo già su un ordine la cui fattura è anche divisa a quote: servono tutte, pure
       // quelle di altre commesse, per non contare due volte lo stesso documento.
@@ -43,7 +44,11 @@ export async function leggiImpegniAcquisti(companyId: string, orderId: string) {
         .select('purchase_order_id,importo,fattura:fatture_ricevute!inner(stato,company_cost_id)')
         .eq('company_id', companyId).in('fattura.company_cost_id', ids).order('id').range(from, to)),
     ]);
-    note.push(...crediti);
+    for (const f of crediti) {
+      if (eNotaDiCredito(f.tipo_documento)) { note.push(f); continue; }
+      const c = f.stato === 'contabilizzata' ? costi.find(x => x.id === f.company_cost_id) : undefined;
+      if (c) (c.fatture ??= []).push({ data: f.data_fattura ?? null, imponibile: f.imponibile_totale });
+    }
     quoteAltrove.push(...divise.filter(q => !propri.has(q.purchase_order_id)));
   }
   // Una fattura può coprire più ODA della stessa commessa. Conserva una sola
@@ -67,6 +72,8 @@ export async function leggiImpegniAcquisti(companyId: string, orderId: string) {
   }));
   return {
     dettaglio, ...totaliAcquisti(dettaglio),
+    annullate: annullateNonRifatte(ordini, costi, [...quote, ...quoteAltrove], note)
+      .map(a => ({ ...a, numero: ordini.find(o => o.id === a.id)?.oda_number ?? null })),
     dateOrdini: ordini.flatMap(o => o.issue_date ? [o.issue_date] : []),
   };
 }

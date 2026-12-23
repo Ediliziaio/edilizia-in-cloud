@@ -71,7 +71,7 @@ export function FreePlans() {
               {Number(p.price_monthly).toLocaleString("it-IT", {
                 style: "currency",
                 currency: "EUR",
-              })} al mese
+              })} + IVA al mese
             </span>
             {role === "company_admin" && (
               <Button

@@ -1,4 +1,4 @@
-// Migrazione 20291231150700 su un Postgres vero (PGlite): le funzioni sono quelle delle
+// Migrazione 20291231180700 su un Postgres vero (PGlite): le funzioni sono quelle delle
 // migrazioni, non copie. Stessa fattura su due strade una volta sola, TD08 come TD04,
 // nessun privilegio ad anon sulla vista del margine, rilancio senza effetti.
 import { PGlite } from "@electric-sql/pglite";
@@ -15,7 +15,7 @@ const pezzo = (sql: string, da: string, a: string) => {
 };
 const quote = migrazione("20281030100000_fattura_ricevuta_su_piu_ordini.sql");
 const attive = pezzo(migrazione("20291224204000_ce_consuntivo_quote_attive.sql"), "do $oda$", "$oda$;");
-const correzione = migrazione("20291231150700_ce_fattura_due_strade_una_volta.sql");
+const correzione = migrazione("20291231180700_ce_fattura_due_strade_una_volta.sql");
 const funzioni = [
   pezzo(quote, "create or replace function public.oda_quote_fatturate()", "$function$;"),
   pezzo(quote, "create or replace function public.marginalita_costo_oda()", "$function$;"),
@@ -43,7 +43,7 @@ beforeAll(async () => {
     create function user_can_access_company(uuid) returns boolean language sql as 'select true';
     create table purchase_orders(id uuid primary key, company_id uuid, order_id uuid, subtotal numeric, status text);
     create table company_costs(id uuid primary key, company_id uuid, purchase_order_id uuid, amount numeric, annullato_il timestamptz);
-    create table fatture_ricevute(id uuid primary key, company_id uuid, company_cost_id uuid, stato text, tipo_documento text, imponibile_totale numeric);
+    create table fatture_ricevute(id uuid primary key, company_id uuid, company_cost_id uuid, stato text, tipo_documento text, imponibile_totale numeric, data_fattura date not null default '2026-01-10');
     create table fattura_ricevuta_ordini(id uuid default gen_random_uuid(), company_id uuid, fattura_id uuid, purchase_order_id uuid, importo numeric);
     create view v_ordine_marginalita as select id from purchase_orders;
     grant all on v_ordine_marginalita to anon, authenticated;
@@ -98,6 +98,36 @@ describe("note di credito", () => {
     await portaIlCostoSu(ODA_A);
     await db.exec("update purchase_orders set subtotal=100; update company_costs set amount=80");
     expect(await costo(C1)).toBe(100);
+  });
+});
+
+describe("fattura annullata e rifatta (V01)", () => {
+  // [costo rimasto, imponibile, data della fattura, nota di credito, data della nota]
+  type Riga = [number, number, string, number?, string?];
+  const prova = async (righe: Riga[]) => {
+    await db.exec("truncate company_costs, fatture_ricevute; update purchase_orders set subtotal=1000");
+    for (const [i, [resta, imponibile, data, nota, dataNota]] of righe.entries()) {
+      const c = id(100 + i);
+      await db.query("insert into company_costs values ($1,$2,$3,$4,null)", [c, AZ, ODA_A, resta]);
+      await db.query("insert into fatture_ricevute values ($1,$2,$3,'contabilizzata','TD01',$4,$5)", [id(200 + i), AZ, c, imponibile, data]);
+      if (nota) await db.query("insert into fatture_ricevute values ($1,$2,$3,'contabilizzata','TD04',$4,$5)", [id(300 + i), AZ, c, nota, dataNota]);
+    }
+    return costo(C1);
+  };
+  it.each<[string, number, Riga[]]>([
+    ["rifatta: l'ordine resta intero", 1000, [[0, 400, "2026-01-10", 400, "2026-01-20"], [400, 400, "2026-01-20"]]],
+    ["rifatta due volte", 1000, [[0, 400, "2026-01-10", 400, "2026-01-20"], [0, 400, "2026-01-20", 400, "2026-02-01"], [400, 400, "2026-02-01"]]],
+    ["rifatta per meno", 900, [[0, 400, "2026-01-10", 400, "2026-01-20"], [300, 300, "2026-01-20"]]],
+    ["resa vera, l'altra fattura è di prima", 500, [[0, 500, "2026-01-10", 500, "2026-01-20"], [500, 500, "2026-01-15"]]],
+    ["reso parziale seguito da un'altra fattura", 900, [[400, 500, "2026-01-10", 100, "2026-01-20"], [500, 500, "2026-02-01"]]],
+    ["annullata e non ancora rifatta", 600, [[0, 400, "2026-01-10", 400, "2026-01-20"]]],
+  ])("%s", async (_caso, atteso, righe) => { expect(await prova(righe)).toBe(atteso); });
+  it("rifatta come fattura divisa fra ordini", async () => {
+    await prova([[0, 400, "2026-01-10", 400, "2026-01-20"]]);
+    await db.query("insert into company_costs values ($1,$2,null,400,null)", [COSTO, AZ]);
+    await db.query("insert into fatture_ricevute values ($1,$2,$3,'contabilizzata','TD01',400,'2026-01-21')", [FATTURA, AZ, COSTO]);
+    await db.query("insert into fattura_ricevuta_ordini(company_id,fattura_id,purchase_order_id,importo) values ($1,$2,$3,400)", [AZ, FATTURA, ODA_A]);
+    expect(await costo(C1)).toBe(1000);
   });
 });
 

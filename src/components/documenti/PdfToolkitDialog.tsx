@@ -769,7 +769,7 @@ export function PdfToolkitDialog({ open, onOpenChange }: Props) {
                           onClick={() => setPageFormat(v)}
                           className={cn(
                             "h-7 px-2.5 text-[11px] font-medium transition-colors",
-                            pageFormat === v ? "bg-orange-500 text-white" : "text-slate-600 hover:bg-slate-100",
+                            pageFormat === v ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-slate-600 hover:bg-slate-100",
                           )}
                         >
                           {l}
@@ -810,7 +810,7 @@ export function PdfToolkitDialog({ open, onOpenChange }: Props) {
                         type="button"
                         onClick={() => setAnnotMode("text")}
                         className={cn("h-7 px-2.5 text-[11px] font-medium flex items-center gap-1",
-                          annotMode === "text" ? "bg-orange-500 text-white" : "text-slate-600 hover:bg-slate-100")}
+                          annotMode === "text" ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-slate-600 hover:bg-slate-100")}
                       >
                         <Type className="h-3 w-3" /> {tr("Testo")}
                       </button>
@@ -818,7 +818,7 @@ export function PdfToolkitDialog({ open, onOpenChange }: Props) {
                         type="button"
                         onClick={() => setAnnotMode("draw")}
                         className={cn("h-7 px-2.5 text-[11px] font-medium flex items-center gap-1 border-l",
-                          annotMode === "draw" ? "bg-orange-500 text-white" : "text-slate-600 hover:bg-slate-100")}
+                          annotMode === "draw" ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-slate-600 hover:bg-slate-100")}
                       >
                         <PenLine className="h-3 w-3" /> {tr("Firma")}
                       </button>
@@ -846,7 +846,7 @@ export function PdfToolkitDialog({ open, onOpenChange }: Props) {
                             onClick={() => setAnnotSize(s)}
                             className={cn("h-8 w-8 font-semibold border-l first:border-l-0",
                               i === 0 ? "text-[10px]" : i === 1 ? "text-[13px]" : "text-[17px]",
-                              annotSize === s ? "bg-orange-500 text-white" : "text-slate-600 hover:bg-slate-100")}
+                              annotSize === s ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-slate-600 hover:bg-slate-100")}
                             aria-label={tr("Dimensione testo {s}pt", { s: String(s ?? "") })}
                           >
                             {l}
@@ -1025,7 +1025,7 @@ export function PdfToolkitDialog({ open, onOpenChange }: Props) {
                         onClick={() => { setCmpQuality(q); setCmpResult(null); }}
                         className={cn("h-8 px-3 text-[11px] font-medium transition-colors",
                           i > 0 && "border-l",
-                          cmpQuality === q ? "bg-orange-500 text-white" : "text-slate-600 hover:bg-slate-100")}
+                          cmpQuality === q ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-slate-600 hover:bg-slate-100")}
                       >
                         {tr(COMPRESS_PRESET[q].label)}
                       </button>

@@ -305,7 +305,7 @@ export function LavorazioniAssistenza({
     return (
       <div
         role="alert"
-        className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+        className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10"
       >
         <p>
           {nonInstallato
@@ -419,7 +419,7 @@ export function LavorazioniAssistenza({
     return (
       <div
         key={f.id}
-        className={`grid items-center gap-2 border-t px-3 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(120px,160px)_minmax(125px,165px)_auto] ${sottofase ? "bg-white sm:pl-9" : "bg-slate-50"}`}
+        className={`grid items-center gap-2 border-t px-3 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(120px,160px)_minmax(125px,165px)_auto] ${sottofase ? "bg-white sm:pl-9 dark:bg-white/5" : "bg-slate-50 dark:bg-white/5"}`}
       >
         <div className="flex min-w-0 items-center gap-2">
           {!sottofase && (
@@ -462,7 +462,7 @@ export function LavorazioniAssistenza({
             {f.nome}
           </span>
           {figlie && (
-            <span className="ml-auto shrink-0 text-xs text-slate-500">
+            <span className="ml-auto shrink-0 text-xs text-slate-500 dark:text-slate-400">
               {figlie.filter((v) => v.stato === "completata").length}/
               {figlie.length} sottofasi completate
             </span>
@@ -482,7 +482,7 @@ export function LavorazioniAssistenza({
               },
             });
           }}
-          className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-sm"
+          className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-white/15 dark:bg-white/5"
         >
           <option value="">Da assegnare</option>
           {staff.length > 0 && (
@@ -522,7 +522,7 @@ export function LavorazioniAssistenza({
               patch: { stato: e.target.value as Stato },
             })
           }
-          className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm dark:border-white/15 dark:bg-white/5"
         >
           {STATI.map((st) => (
             <option key={st.id} value={st.id}>
@@ -541,7 +541,7 @@ export function LavorazioniAssistenza({
           <Trash2 className="h-4 w-4" />
         </Button>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-4">
-          <label className="flex items-center gap-2 text-xs text-slate-600">
+          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
             Dal{" "}
             <Input
               type="date"
@@ -556,7 +556,7 @@ export function LavorazioniAssistenza({
               className="h-8 w-auto text-xs"
             />
           </label>
-          <label className="flex items-center gap-2 text-xs text-slate-600">
+          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
             Al{" "}
             <Input
               type="date"
@@ -572,7 +572,7 @@ export function LavorazioniAssistenza({
             />
           </label>
           {!figlie && criteri.scadute(f) && (
-            <span className="rounded-full bg-red-50 px-2 py-1 text-xs font-medium text-red-700">
+            <span className="rounded-full bg-red-50 px-2 py-1 text-xs font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300">
               Scaduta
             </span>
           )}
@@ -731,7 +731,7 @@ export function LavorazioniAssistenza({
                     disabled={inCorso}
                     value={chi}
                     onChange={(e) => assegna(e.target.value)}
-                    className="mt-1 block h-10 w-full rounded-md border bg-white px-2"
+                    className="mt-1 block h-10 w-full rounded-md border bg-white px-2 dark:bg-white/5"
                   >
                     <option value="">Da assegnare</option>
                     {staff.map((p) => (
@@ -772,21 +772,21 @@ export function LavorazioniAssistenza({
                 </p>
               </details>{" "}
               {duplicate.length > 0 && (
-                <p role="alert" className="text-sm text-red-700">
+                <p role="alert" className="text-sm text-red-700 dark:text-red-300">
                   Fasi già presenti o ripetute · {duplicate.join(", ")}
                 </p>
               )}
               {sovrapposte.length > 0 && (
                 <p
                   role="status"
-                  className="rounded-md bg-amber-50 p-2 text-sm text-amber-900"
+                  className="rounded-md bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-500/10"
                 >
                   Altre lavorazioni assegnate nelle stesse date in questa scheda
                   · {sovrapposte.map((f) => f.nome).join(", ")}
                 </p>
               )}
               {fine && inizio > fine && (
-                <p role="alert" className="text-sm text-red-700">
+                <p role="alert" className="text-sm text-red-700 dark:text-red-300">
                   La fine non può precedere l’inizio.
                 </p>
               )}
@@ -810,7 +810,7 @@ export function LavorazioniAssistenza({
       )}
       {principali.length > 0 ? (
         <>
-          <div className="rounded-lg border bg-slate-50 p-3">
+          <div className="rounded-lg border bg-slate-50 p-3 dark:bg-white/5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <strong className="flex items-center gap-2">
                 <Wrench className="h-4 w-4 text-orange-600" />
@@ -850,7 +850,7 @@ export function LavorazioniAssistenza({
                   key={id}
                   type="button"
                   size="sm"
-                  variant={focus === id ? "default" : "outline"}
+                  variant={focus === id ? "scelta" : "outline"}
                   aria-pressed={focus === id}
                   onClick={() => {
                     setFocus(focus === id ? null : id);
@@ -920,7 +920,7 @@ export function LavorazioniAssistenza({
                   />
                   <select
                     aria-label="Filtra per stato"
-                    className="h-10 rounded-md border bg-white px-3 text-sm"
+                    className="h-10 rounded-md border bg-white px-3 text-sm dark:bg-white/5"
                     value={filtroStato}
                     onChange={(e) => {
                       setFiltroStato(e.target.value as "tutte" | Stato);
@@ -940,7 +940,7 @@ export function LavorazioniAssistenza({
             )}
           </div>
           <div className="overflow-hidden rounded-lg border">
-            <div className="hidden grid-cols-[minmax(0,1fr)_minmax(120px,160px)_minmax(125px,165px)_40px] gap-2 bg-slate-50 px-3 py-2 text-xs text-slate-500 sm:grid">
+            <div className="hidden grid-cols-[minmax(0,1fr)_minmax(120px,160px)_minmax(125px,165px)_40px] gap-2 bg-slate-50 px-3 py-2 text-xs text-slate-500 sm:grid dark:bg-white/5 dark:text-slate-400">
               <span>Fase / lavorazione</span>
               <span>Chi la svolge</span>
               <span>Stato</span>
@@ -963,7 +963,7 @@ export function LavorazioniAssistenza({
                       {figlieVisibili(fase).map((f) => riga(f, true))}
                       {canEdit && (
                         <form
-                          className="flex flex-col sm:flex-row gap-2 border-t bg-white px-3 py-2 sm:pl-9"
+                          className="flex flex-col sm:flex-row gap-2 border-t bg-white px-3 py-2 sm:pl-9 dark:bg-white/5"
                           onSubmit={(e) => {
                             e.preventDefault();
                             crea.mutate({

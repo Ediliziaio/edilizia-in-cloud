@@ -40,3 +40,19 @@ export function verificheMargine(input: {
       perdita <= cent(input.impegno) ? input.impegno : 0,
   };
 }
+
+/**
+ * Quanto pesano sul margine gli ordini scelti: importo a conto meno i resi dei loro articoli.
+ * `null` se un reso riguarda un articolo comprato anche con altri ordini: non si sa di chi è.
+ */
+export function pesoNettoOrdini(lordo: number, scelti: ReadonlySet<string>,
+  righeOda: ReadonlyArray<{ order_item_id: string | null; purchase_order_id: string }>, resiPerArticolo: ReadonlyMap<string, number>) {
+  let netto = cent(lordo);
+  for (const [articolo, reso] of resiPerArticolo) {
+    const suoi = righeOda.filter(r => r.order_item_id === articolo).map(r => scelti.has(r.purchase_order_id));
+    if (!suoi.includes(true)) continue;
+    if (suoi.includes(false)) return null;
+    netto -= cent(reso);
+  }
+  return netto / 100;
+}

@@ -41,7 +41,7 @@ export function PassiPrimaNota({
                 className={
                   "flex items-center gap-2 rounded-md px-1.5 py-2 text-sm sm:px-3 " +
                   (attivo
-                    ? "bg-slate-900 text-white"
+                    ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
                     : "text-slate-700 hover:bg-muted")
                 }
               >

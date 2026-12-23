@@ -103,12 +103,8 @@
   margin: 7px 0 2px;
 }
 .ce-kpi .ce-accent {
-  background: #153761;
-  color: #fff;
-  border-color: #153761;
-}
-.ce-accent :is(small, span, svg) {
-  color: #d1e4ff;
+  background: var(--scelta-fondo, #fff7ed);
+  border-color: var(--scelta-bordo, #fed7aa);
 }
 .ce-bridge {
   display: grid;

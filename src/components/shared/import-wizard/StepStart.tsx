@@ -53,7 +53,7 @@ export function StepStart({ objectType, onObjectTypeChange }: StepStartProps) {
             >
               <div className={cn(
                 "w-12 h-12 rounded-full flex items-center justify-center",
-                selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                selected ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-muted text-muted-foreground"
               )}>
                 <Icon className="h-6 w-6" />
               </div>

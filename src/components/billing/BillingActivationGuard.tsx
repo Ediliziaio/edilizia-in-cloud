@@ -290,7 +290,7 @@ function RinnovaAbbonamento() {
         {t("Rinnova abbonamento")}
       </Button>
       {dalPiano && billing && (
-        <p className="text-xs text-muted-foreground">{t("{planName}: {planPriceMonthly} al mese, con carta o addebito SEPA.", { planName: String(billing.planName ?? ""), planPriceMonthly: formatCurrency(billing.planPriceMonthly) })}</p>
+        <p className="text-xs text-muted-foreground">{t("{planName}: {planPriceMonthly} + IVA al mese, con carta o addebito SEPA.", { planName: String(billing.planName ?? ""), planPriceMonthly: formatCurrency(billing.planPriceMonthly) })}</p>
       )}
     </div>
   );

@@ -15,11 +15,14 @@
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ShieldCheck, ShieldAlert, ShieldX, RefreshCw, Copy } from "lucide-react";
+import { useCaselleDelTeam } from "./CompanyEmailsOverview";
 import { eDominioGratuito } from "@/lib/email/dominiGratuiti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -60,16 +63,22 @@ export function dominioDaSistemare(d: EsitoDominio): boolean {
  * L'esito del controllo, già senza i domini delle caselle gratuite. Usato dal
  * popup e dalla pagina (stato della scheda, riquadro «Da sistemare»): stessa
  * chiave, una sola chiamata.
+ *
+ * La funzione guarda tutte le caselle che l'utente può leggere, anche le proprie collegate in un'altra azienda: a chi
+ * vede l'elenco dell'azienda si mostrano solo i domini delle caselle di quell'elenco. Nell'area superadmin guarda le
+ * caselle di tutto il team della piattaforma.
  */
 export function useAutenticazioneDomini(abilitato = true) {
   const qc = useQueryClient();
+  const { effectiveCompany } = useAuth();
+  const piattaforma = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
   const query = useQuery({
-    queryKey: ["email-domain-auth"],
+    queryKey: ["email-domain-auth", piattaforma],
     enabled: abilitato,
     staleTime: 6 * 60 * 60 * 1000,
     retry: 1,
     queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke("email-ai-deliverability", { body: { all: true } });
+      const { data, error } = await supabase.functions.invoke("email-ai-deliverability", { body: piattaforma ? { all: true, piattaforma: true } : { all: true } });
       // Nessuna casella collegata → la edge risponde 400 "domain_richiesto":
       // non è un errore, è "niente da controllare".
       const ctx = (error as { context?: Response } | null)?.context;
@@ -80,15 +89,19 @@ export function useAutenticazioneDomini(abilitato = true) {
       return (data?.domini ?? []) as EsitoDominio[];
     },
   });
+  const { isAdmin, isLoading: caselleInLettura, isError: caselleIllegibili, righe } = useCaselleDelTeam();
   const divisi = useMemo(() => {
-    const tutti = query.data ?? [];
+    const mie = new Set(righe.map((r) => r.email_address.toLowerCase()));
+    const tutti = (query.data ?? []).filter(
+      (d) => !isAdmin || caselleIllegibili || (!caselleInLettura && d.caselle.some((c) => mie.has(c.toLowerCase()))),
+    );
     const domini = tutti.filter((d) => !eDominioGratuito(d.dominio));
     return {
       domini,
       gratuiti: tutti.filter((d) => eDominioGratuito(d.dominio)).map((d) => d.dominio),
       daSistemare: domini.filter(dominioDaSistemare),
     };
-  }, [query.data]);
+  }, [query.data, isAdmin, caselleInLettura, caselleIllegibili, righe]);
   return {
     isLoading: query.isLoading,
     isError: query.isError,

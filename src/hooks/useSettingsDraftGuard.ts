@@ -1,4 +1,6 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
+import { impostaGuardiaIndietro } from "@/lib/guardiaIndietro";
 import { useBeforeUnload } from "./useBeforeUnload";
 
 const bozzeAttive = new Set<symbol>();
@@ -37,4 +39,62 @@ export function useSettingsDraftGuard(dirty: boolean) {
     return () => document.removeEventListener("click", onClick, true);
   }, [dirty, confermaUscita]);
   return confermaUscita;
+}
+
+const posizione = (stato: unknown) => {
+  const idx = (stato as { idx?: unknown } | null)?.idx;
+  return typeof idx === "number" ? idx : null;
+};
+
+/**
+ * Tasto indietro (del browser, del telefono o dell'intestazione) con una bozza aperta: chiede prima di uscire.
+ * Da usare una volta sola, nella pagina che contiene le bozze protette da useSettingsDraftGuard.
+ */
+export function useConfermaIndietro() {
+  const { key, pathname, search } = useLocation();
+  const qui = useRef({ indirizzo: "", indice: null as number | null });
+  useEffect(() => {
+    qui.current = { indirizzo: pathname + search, indice: posizione(window.history.state) };
+  }, [key, pathname, search]);
+  useEffect(() => {
+    let confermato = false;
+    /** Diverso da null mentre si torna alla pagina di partenza dopo un «Annulla». */
+    let ritorno: number | null = null;
+    // Si riprova finché si è davvero lì: con due «indietro» insieme il browser può scartare il primo ritorno.
+    const riporta = (tentativi: number) => {
+      const adesso = posizione(window.history.state);
+      const { indice } = qui.current;
+      if (indice === null || adesso === null || adesso === indice || tentativi === 0) {
+        ritorno = null;
+        return;
+      }
+      window.history.go(indice - adesso);
+      ritorno = window.setTimeout(() => riporta(tentativi - 1), 300);
+    };
+    const indietro = (event: PopStateEvent) => {
+      if (confermato) return;
+      if (ritorno !== null) {
+        // Il router non si è mai mosso: questi spostamenti non lo riguardano.
+        event.stopImmediatePropagation();
+        if (posizione(event.state) === qui.current.indice) {
+          window.clearTimeout(ritorno);
+          ritorno = null;
+        }
+        return;
+      }
+      if (bozzeAttive.size === 0 || window.location.pathname + window.location.search === qui.current.indirizzo) return;
+      // Prima si ferma l'evento, poi si chiede: altrimenti il router smonta la bozza mentre la domanda è aperta.
+      event.stopImmediatePropagation();
+      if (confermaNavigazioneImpostazioni()) {
+        confermato = true;
+        window.dispatchEvent(new PopStateEvent("popstate", { state: event.state }));
+        confermato = false;
+      } else riporta(5);
+    };
+    const togli = impostaGuardiaIndietro(indietro);
+    return () => {
+      togli();
+      if (ritorno !== null) window.clearTimeout(ritorno);
+    };
+  }, []);
 }

@@ -301,7 +301,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
               const attiva = x === p, nomi = cosaCe(x).map(n => t(n));
               const nome = nomi.length ? nomi.slice(0, 2).join(" + ") + (nomi.length > 2 ? " …" : "") : t("Vuota");
               return (
-                <Button key={x.parete.lettera} role="tab" aria-selected={attiva} size="sm" variant={attiva ? "default" : "outline"}
+                <Button key={x.parete.lettera} role="tab" aria-selected={attiva} size="sm" variant={attiva ? "scelta" : "outline"}
                   className="h-11 max-w-44 shrink-0 gap-2 px-2.5" aria-label={`${t("Parete")} ${x.parete.lettera}, ${nome}, ${numero(x.parete.lunghezza)} cm`}
                   onClick={() => { setLettera(x.parete.lettera); setDaAggiungere(null); }}>
                   <span className="text-base font-semibold">{x.parete.lettera}</span>
@@ -392,7 +392,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
               <div className="flex flex-wrap gap-1" role="group" aria-label={t("Aggiungi un punto")}>
                 <p className="w-full text-xs text-muted-foreground"><span className="font-medium text-foreground">{t("Aggiungi un punto")}</span> · {t("scegli cosa, poi tocca il disegno")}</p>
                 {RAPIDI.map(tipo => (
-                  <Button key={tipo} size="sm" variant={daAggiungere === tipo ? "default" : "outline"} className="h-9 gap-1.5 px-2 text-xs"
+                  <Button key={tipo} size="sm" variant={daAggiungere === tipo ? "scelta" : "outline"} className="h-9 gap-1.5 px-2 text-xs"
                     onClick={() => setDaAggiungere(daAggiungere === tipo ? null : tipo)}>
                     <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-bold text-white" style={{ background: COLORI_MESTIERE[mestiereDelPunto(tipo)] }}>{siglaPunto(tipo)}</span>
                     {t(NOMI_PUNTO[tipo])}

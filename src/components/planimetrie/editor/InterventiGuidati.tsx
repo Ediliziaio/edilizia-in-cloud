@@ -63,7 +63,7 @@ export function InterventiGuidati({documento, variante, locali, iniziale, costi,
           {PAVIMENTI_STANZA.map(p=>{
             const foto = fotoCampioneFinitura(p,"pavimento");
             return <button key={p.id} type="button" aria-pressed={scelta===p.id}
-              className="relative rounded-lg border p-1.5 text-left text-xs hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary/5"
+              className="relative rounded-lg border p-1.5 text-left text-xs hover:border-primary aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-primary/5"
               onClick={()=>scegli(scelta===p.id ? "" : p.id)}>
               <span className="mb-1 block h-14 overflow-hidden rounded" style={{backgroundColor:p.colore}} aria-hidden="true">
                 {foto && <ReferenceThumb photo={foto} alt=""/>}

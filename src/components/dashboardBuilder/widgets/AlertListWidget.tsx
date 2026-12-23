@@ -32,34 +32,29 @@ interface Props {
 
 const TONE_PALETTE: Record<
   WidgetTone,
-  { border: string; icon: string; iconBg: string; text: string }
+  { icon: string; iconBg: string; text: string }
 > = {
   success: {
-    border: "border-l-emerald-500",
     icon: "text-emerald-600",
     iconBg: "bg-emerald-50",
     text: "text-emerald-700",
   },
   warning: {
-    border: "border-l-amber-500",
     icon: "text-amber-600",
     iconBg: "bg-amber-50",
     text: "text-amber-700",
   },
   danger: {
-    border: "border-l-rose-500",
     icon: "text-rose-600",
     iconBg: "bg-rose-50",
     text: "text-rose-700",
   },
   info: {
-    border: "border-l-sky-500",
     icon: "text-sky-600",
     iconBg: "bg-sky-50",
     text: "text-sky-700",
   },
   neutral: {
-    border: "border-l-muted-foreground/40",
     icon: "text-muted-foreground",
     iconBg: "bg-muted",
     text: "text-foreground",
@@ -157,8 +152,7 @@ export function AlertListWidget({ widget, resolved }: Props) {
               <div
                 key={row.key}
                 className={cn(
-                  "flex items-center gap-3 rounded-md border-l-4 bg-muted/20 hover:bg-muted/40 transition-colors px-3 py-2",
-                  palette.border,
+                  "flex items-center gap-3 rounded-md border bg-muted/20 hover:bg-muted/40 transition-colors px-3 py-2",
                 )}
               >
                 <div
@@ -219,8 +213,7 @@ function SummaryRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-md border-l-4 bg-muted/20 px-3 py-3",
-        palette.border,
+        "flex items-center gap-3 rounded-md border bg-muted/20 px-3 py-3",
       )}
     >
       <div

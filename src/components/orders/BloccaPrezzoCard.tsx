@@ -457,8 +457,20 @@ export function BloccaPrezzoCard({
       {t("Versamenti non disponibili.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button>
     </p> : contenuto;
   if (!compatta) return corpo;
+  // Niente da dire e niente da restituire: una riga col suo comando, non una scheda da aprire.
+  if (!isLoading && !isError && !righe.length && !avvisi.length && !apertoForm) return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-lg border bg-background px-3 py-2">
+      <Lock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <p className="min-w-0 flex-1 text-sm" title={t("Versamenti per bloccare il listino, da restituire prima dei bonifici parlanti.")}>
+        <span className="font-semibold">{t("Blocca prezzo")}</span> <span className="text-muted-foreground">· {t("Nessun versamento")}</span>
+      </p>
+      {!readOnly && <Button type="button" variant="outline" size="sm" className="h-8" aria-label={t("Registra blocca prezzo")} onClick={() => setApertoForm(true)}>
+        <Plus className="mr-1 h-3.5 w-3.5" /><span className="max-sm:hidden">{t("Registra blocca prezzo")}</span><span className="sm:hidden">{t("Registra")}</span>
+      </Button>}
+    </div>
+  );
   return (
-    <SezioneRichiudibile titolo={t("Blocca prezzo")} icona={<Lock className="h-4 w-4" />} aperta={aperto > 0 || avvisi.length > 0}
+    <SezioneRichiudibile titolo={t("Blocca prezzo")} icona={<Lock className="h-4 w-4" />} aperta={aperto > 0 || avvisi.length > 0 || apertoForm}
       riepilogo={isLoading ? t("Caricamento…") : isError ? t("Dati non disponibili") : aperto > 0
         ? <span className="font-semibold text-amber-800 dark:text-amber-200">{t("{importo} da restituire", { importo: formatCurrency(aperto) })}</span>
         : <span className="text-muted-foreground">{righe.length ? t("Nessuna restituzione in sospeso") : t("Nessun versamento")}</span>}>

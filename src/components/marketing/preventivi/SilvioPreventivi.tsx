@@ -46,7 +46,7 @@ export function SilvioPreventivi({
           type="button"
           size="sm"
           variant="outline"
-          className="h-9 gap-1.5 border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 hover:text-teal-900 dark:bg-teal-950 dark:text-teal-100"
+          className="h-9 gap-1.5"
         >
           <Sparkles size={15} />
           {t("Chiedi a Silvio")}
@@ -55,7 +55,7 @@ export function SilvioPreventivi({
       <SheetContent className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            <Sparkles className="size-5 text-teal-700" />
+            <Sparkles className="size-5 text-orange-600" />
             Silvio
           </SheetTitle>
           <SheetDescription>{t("Preventivi")}</SheetDescription>
@@ -68,7 +68,7 @@ export function SilvioPreventivi({
               type="button"
               key={d}
               onClick={() => scrivi(t(d))}
-              className="block w-full rounded-lg border p-3 text-left text-sm hover:border-teal-600"
+              className="block w-full rounded-lg border p-3 text-left text-sm hover:border-orange-300"
             >
               {t(d)}
             </button>
@@ -80,7 +80,7 @@ export function SilvioPreventivi({
             onChange={(e) => scrivi(e.target.value)}
           />
           <Button
-            className="w-full bg-teal-800 text-white hover:bg-teal-900"
+            className="w-full"
             type="button"
             disabled={!testo.trim()}
             onClick={invia}

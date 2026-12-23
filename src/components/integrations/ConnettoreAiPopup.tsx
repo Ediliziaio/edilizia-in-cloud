@@ -31,7 +31,7 @@ const ASSISTENTI: Record<AssistenteAi, { nome: string; sito: string; aggiungi: s
   gemini: { nome: "Gemini", sito: "https://gemini.google.com/", aggiungi: "https://gemini.google.com/" },
 };
 
-function BloccoCopia({ testo, etichetta }: { testo: string; etichetta?: string }) {
+export function BloccoCopia({ testo, etichetta }: { testo: string; etichetta?: string }) {
   const t = useT();
   const [fatto, setFatto] = useState(false);
   const copia = async () => {
@@ -202,7 +202,8 @@ function CopiaTesto({ valore, label }: { valore: string; label: string }) {
   );
 }
 
-function Percorso({ assistente, azienda }: { assistente: AssistenteAi; azienda: string }) {
+/** I tre passi del collegamento web. `consenso` cambia l'ultimo: nel superadmin non si sceglie un'azienda. */
+export function PercorsoCollegamentoAi({ assistente, azienda = "", consenso }: { assistente: AssistenteAi; azienda?: string; consenso?: string }) {
   const t = useT();
   const { aggiungi } = ASSISTENTI[assistente];
   const apri = { claude: t("Apri Claude"), chatgpt: t("Apri Plugin di ChatGPT"), gemini: t("Apri Gemini") }[assistente];
@@ -224,7 +225,7 @@ function Percorso({ assistente, azienda }: { assistente: AssistenteAi; azienda: 
     { titolo: t("Copia l’indirizzo del connettore"), testo: t("Per il sito e l’app basta il tuo account.") },
     aggiunta,
     { titolo: t("Autorizza l’accesso e torna qui"),
-      testo: t("Seleziona {azienda}. Consulente permette di leggere, Operativo anche di agire. Gli invii sono facoltativi.", { azienda: azienda.replace(/\.$/, "") }) },
+      testo: consenso ?? t("Seleziona {azienda}. Consulente permette di leggere, Operativo anche di agire. Gli invii sono facoltativi.", { azienda: azienda.replace(/\.$/, "") }) },
   ];
   return (
     <>
@@ -319,7 +320,7 @@ function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClo
               </Button>
             </section>
           </>
-        ) : negato && !puoGestire ? null : <Percorso assistente={assistente} azienda={azienda} />}
+        ) : negato && !puoGestire ? null : <PercorsoCollegamentoAi assistente={assistente} azienda={azienda} />}
       {!errore && verificato && !busy && (
         <p role="status" className="text-xs text-muted-foreground">{collegato
           ? t("Stato aggiornato dal gestionale. Verifica la risposta anche nella chat.")
@@ -336,7 +337,7 @@ function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClo
         <details className="py-3">
           <summary className="cursor-pointer font-medium">{collegato ? t("Ricollega o modifica i permessi") : t("Hai bisogno di aiuto?")}</summary>
           <p className="my-2 text-muted-foreground">{t("Se hai già il connettore, scegli Riconnetti. Se manca il menu, contatta l’amministratore.")}</p>
-          {collegato && <Percorso assistente={assistente} azienda={azienda} />}
+          {collegato && <PercorsoCollegamentoAi assistente={assistente} azienda={azienda} />}
         </details>
         {!puoGestire && companyId && <AssistenteAiPersonale assistente={assistente} />}
         {puoGestire && companyId && (

@@ -186,8 +186,8 @@ export default function ScomposizioniVoce() {
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-md border bg-white p-0.5 text-sm">
-          <button type="button" className={`rounded px-3 py-1 ${filtro === "tutte" ? "bg-slate-900 text-white" : ""}`} onClick={() => setFiltro("tutte")}>{tr("Tutte")}</button>
-          <button type="button" className={`rounded px-3 py-1 ${filtro === "da_approvare" ? "bg-slate-900 text-white" : ""}`} onClick={() => setFiltro("da_approvare")}>{tr("Da approvare ({n})", { n: daApprovare.length })}</button>
+          <button type="button" className={`rounded px-3 py-1 ${filtro === "tutte" ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : ""}`} onClick={() => setFiltro("tutte")}>{tr("Tutte")}</button>
+          <button type="button" className={`rounded px-3 py-1 ${filtro === "da_approvare" ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : ""}`} onClick={() => setFiltro("da_approvare")}>{tr("Da approvare ({n})", { n: daApprovare.length })}</button>
         </div>
         {filtro === "da_approvare" && canValidateBom && daApprovare.length > 1 && (
           <Button size="sm" className="h-9" disabled={approvaTutte.isPending} onClick={() => approvaTutte.mutate(daApprovare.map((s) => s.id!))}>

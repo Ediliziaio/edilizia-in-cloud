@@ -35,13 +35,13 @@ interface Props {
 
 const STREAM_LABELS = {
   marketing: {
-    title: "Email Marketing",
-    desc: "Provider per campagne, newsletter e bulk email",
+    title: "Campagne ed email di servizio",
+    desc: "Provider per tutto ciò che non è un accesso: campagne, avvisi, preventivi, fatture, firme",
     icon: "📧",
   },
   transactional: {
-    title: "Email Transazionali",
-    desc: "Provider per email di sistema: notifiche, password reset, conferme",
+    title: "Email di accesso",
+    desc: "Provider per codici di accesso, inviti e password. Nient'altro parte da qui",
     icon: "⚡",
   },
 };
@@ -407,8 +407,8 @@ export function EmailProviderConfig({ stream }: Props) {
           <Alert className="border-blue-200 bg-blue-50">
             <Info className="h-4 w-4 text-blue-600" />
             <AlertDescription className="text-xs text-blue-700">
-              Le email transazionali sono messaggi di sistema inviati automaticamente: notifiche, conferme, reset password, inviti utente.
-              Queste email non contano come crediti marketing e utilizzano un provider separato per garantire alta deliverability.
+              Da qui partono solo le email di accesso: codici, inviti, link per entrare o per scegliere la password.
+              Avvisi, preventivi, fatture e firme escono dall'altro provider, così il tetto giornaliero resta libero per chi deve entrare.
             </AlertDescription>
           </Alert>
         )}

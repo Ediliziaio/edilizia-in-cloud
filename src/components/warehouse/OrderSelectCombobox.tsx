@@ -361,7 +361,7 @@ export function OrderSelectCombobox({
                 className={cn(
                   "text-[11px] px-2 py-1 rounded-md transition-colors",
                   filter === f.key
-                    ? "bg-primary text-primary-foreground font-medium"
+                    ? "font-medium border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                     : "text-muted-foreground hover:bg-muted",
                 )}
                 title={tr(f.description)}

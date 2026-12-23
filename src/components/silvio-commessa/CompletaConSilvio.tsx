@@ -62,7 +62,7 @@ export function CompletaConSilvio({ orderId, companyId, orderCode, puoModificare
           <Settings className="h-3.5 w-3.5" aria-hidden />{t("Cosa fa Silvio da solo")}
         </Link>
       )}
-      <Button type="button" size="sm" className="h-8 gap-1 bg-orange-700 hover:bg-orange-800 max-sm:w-full" onClick={() => setAperto(true)}>
+      <Button type="button" size="sm" className="h-8 gap-1 max-sm:w-full" onClick={() => setAperto(true)}>
         <Sparkles className="h-4 w-4" aria-hidden />{t("Completa con Silvio")}
       </Button>
       {aperto && (

@@ -1865,11 +1865,11 @@ export function OrderItemsList({
           <div className="flex items-center gap-2 mb-4 overflow-x-auto scrollbar-none pb-1 max-sm:hidden">
             <span className="text-sm text-muted-foreground shrink-0">{tr("Filtra:")}</span>
             <div className="flex gap-1">
-              <Button type="button" variant={sourceFilter === "all" ? "default" : "outline"} size="sm" className="h-7 text-xs shrink-0" onClick={() => setSourceFilter("all")}>{tr("Tutti")}</Button>
-              <Button type="button" variant={sourceFilter === "stock" ? "default" : "outline"} size="sm" className="h-7 text-xs gap-1 shrink-0" onClick={() => setSourceFilter("stock")}>
+              <Button type="button" variant={sourceFilter === "all" ? "scelta" : "outline"} size="sm" className="h-7 text-xs shrink-0" onClick={() => setSourceFilter("all")}>{tr("Tutti")}</Button>
+              <Button type="button" variant={sourceFilter === "stock" ? "scelta" : "outline"} size="sm" className="h-7 text-xs gap-1 shrink-0" onClick={() => setSourceFilter("stock")}>
                 <Warehouse className="h-3 w-3" />{tr("Da Giacenza")}
               </Button>
-              <Button type="button" variant={sourceFilter === "supplier" ? "default" : "outline"} size="sm" className="h-7 text-xs gap-1 shrink-0" onClick={() => setSourceFilter("supplier")}>
+              <Button type="button" variant={sourceFilter === "supplier" ? "scelta" : "outline"} size="sm" className="h-7 text-xs gap-1 shrink-0" onClick={() => setSourceFilter("supplier")}>
                 <Package className="h-3 w-3" />{tr("Da Fornitore")}
               </Button>
             </div>

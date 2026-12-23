@@ -216,7 +216,7 @@ export function ZoneFoto({
                   "rounded-md border px-3 py-2 text-sm " +
                   (kind === k
                     ? k === "edit"
-                      ? "bg-blue-700 text-white"
+                      ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                       : "bg-emerald-700 text-white"
                     : "")
                 }

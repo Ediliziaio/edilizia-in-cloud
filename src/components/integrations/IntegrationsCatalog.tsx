@@ -105,6 +105,8 @@ export type IntegrationItem = {
   troubleshoot?: boolean;
   /** Mostra "Moduli lead" nel kebab quando connesso (richiede onManageForms) */
   leadFormsMenu?: boolean;
+  /** Voce del kebab che apre il popup della scheda anche quando il pulsante porta altrove (es. «Ricollega») */
+  dettagliLabel?: string;
 };
 
 /**

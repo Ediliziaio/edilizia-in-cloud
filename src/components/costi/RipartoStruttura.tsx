@@ -228,7 +228,7 @@ function RipartoAzienda({
               size="sm"
               key={k}
               aria-pressed={criterio === k}
-              variant={criterio === k ? "default" : "outline"}
+              variant={criterio === k ? "scelta" : "outline"}
               onClick={() => {
                 scegli(k);
                 try {

@@ -207,8 +207,8 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
                   <div><Label className="text-xs">{tr("Descrizione")}</Label><ColSelect headers={headers} value={map.desc} onChange={(v) => setMap({ ...map, desc: v })} /></div>
                 </div>
                 <div className="flex gap-2">
-                  <Button type="button" size="sm" variant={amountMode === "single" ? "default" : "outline"} onClick={() => setAmountMode("single")}>{tr("Importo unico (±)")}</Button>
-                  <Button type="button" size="sm" variant={amountMode === "split" ? "default" : "outline"} onClick={() => setAmountMode("split")}>{tr("Entrate/Uscite separate")}</Button>
+                  <Button type="button" size="sm" variant={amountMode === "single" ? "scelta" : "outline"} onClick={() => setAmountMode("single")}>{tr("Importo unico (±)")}</Button>
+                  <Button type="button" size="sm" variant={amountMode === "split" ? "scelta" : "outline"} onClick={() => setAmountMode("split")}>{tr("Entrate/Uscite separate")}</Button>
                 </div>
                 {amountMode === "single" ? (
                   <div><Label className="text-xs">{tr("Colonna importo")}</Label><ColSelect headers={headers} value={map.amount} onChange={(v) => setMap({ ...map, amount: v })} /></div>

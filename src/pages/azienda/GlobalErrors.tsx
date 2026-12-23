@@ -109,8 +109,8 @@ const TYPE_META: Record<NormalizedType, { label: string; icon: typeof Package; c
   merce: { label: "Merce", icon: Package, color: "bg-red-50 text-red-700 border-red-200", chartKey: "supply" },
   fornitura: { label: "Fornitura", icon: Truck, color: "bg-orange-50 text-orange-700 border-orange-200", chartKey: "supply" },
   logistica: { label: "Logistica", icon: Truck, color: "bg-blue-50 text-blue-700 border-blue-200", chartKey: "logistics" },
-  manodopera: { label: "Manodopera", icon: HardHat, color: "bg-indigo-50 text-indigo-700 border-indigo-200", chartKey: "execution" },
-  esecuzione: { label: "Esecuzione", icon: Wrench, color: "bg-purple-50 text-purple-700 border-purple-200", chartKey: "execution" },
+  manodopera: { label: "Manodopera", icon: HardHat, color: "bg-teal-50 text-teal-700 border-teal-200", chartKey: "execution" },
+  esecuzione: { label: "Esecuzione", icon: Wrench, color: "bg-tinta-purple-50 text-tinta-purple-700 border-tinta-purple-200", chartKey: "execution" },
   altro: { label: "Altro", icon: AlertTriangle, color: "bg-slate-50 text-slate-700 border-slate-200", chartKey: "other" },
 };
 
@@ -130,7 +130,7 @@ const CATEGORY_META: Record<NormalizedCategory, { label: string; color: string }
 const RESPONSIBILITY_META: Record<ResponsibilityKey, { label: string; shortLabel: string; color: string }> = {
   supplier: { label: "Fornitore", shortLabel: "Fornitore", color: "bg-orange-50 text-orange-700 border-orange-200" },
   technical: { label: "Rilievo / tecnico", shortLabel: "Tecnico", color: "bg-blue-50 text-blue-700 border-blue-200" },
-  site_team: { label: "Squadra / cantiere", shortLabel: "Cantiere", color: "bg-purple-50 text-purple-700 border-purple-200" },
+  site_team: { label: "Squadra / cantiere", shortLabel: "Cantiere", color: "bg-tinta-purple-50 text-tinta-purple-700 border-tinta-purple-200" },
   logistics: { label: "Logistica / corriere", shortLabel: "Logistica", color: "bg-cyan-50 text-cyan-700 border-cyan-200" },
   internal: { label: "Comunicazione interna", shortLabel: "Interna", color: "bg-amber-50 text-amber-700 border-amber-200" },
   unassigned: { label: "Da assegnare", shortLabel: "Da assegnare", color: "bg-slate-50 text-slate-700 border-slate-200" },
@@ -144,8 +144,8 @@ const SEVERITY_META: Record<SeverityKey, { label: string; color: string }> = {
 
 const ATTRIBUTION_META: Record<AttributionKind, { label: string; shortLabel: string; icon: typeof UserRound; color: string }> = {
   salesperson: { label: "Venditore", shortLabel: "Vend.", icon: UserRound, color: "bg-blue-50 text-blue-700 border-blue-200" },
-  employee: { label: "Operaio", shortLabel: "Operaio", icon: HardHat, color: "bg-purple-50 text-purple-700 border-purple-200" },
-  subcontractor: { label: "Subappaltatore", shortLabel: "Sub", icon: Users, color: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+  employee: { label: "Operaio", shortLabel: "Operaio", icon: HardHat, color: "bg-tinta-purple-50 text-tinta-purple-700 border-tinta-purple-200" },
+  subcontractor: { label: "Subappaltatore", shortLabel: "Sub", icon: Users, color: "bg-teal-50 text-teal-700 border-teal-200" },
   supplier: { label: "Fornitore", shortLabel: "Forn.", icon: Truck, color: "bg-orange-50 text-orange-700 border-orange-200" },
   creator: { label: "Registrata da", shortLabel: "Autore", icon: UserCheck, color: "bg-slate-50 text-slate-700 border-slate-200" },
   unassigned: { label: "Da assegnare", shortLabel: "N/D", icon: AlertTriangle, color: "bg-slate-50 text-slate-700 border-slate-200" },
@@ -1428,8 +1428,8 @@ export default function GlobalErrors() {
                       type="button"
                       onClick={() => setAttributionFilter(active ? "all" : actorKey)}
                       className={cn(
-                        "rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md",
-                        active ? "border-orange-200 bg-orange-50/70 shadow-sm" : "border-slate-200 bg-gradient-to-br from-white to-slate-50/80",
+                        "rounded-2xl border p-4 text-left transition-all hover:border-orange-200",
+                        active ? "border-orange-200 bg-orange-50/70" : "border-slate-200 bg-card",
                       )}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -1707,7 +1707,7 @@ export default function GlobalErrors() {
           </div>
 
           <div className="shrink-0 space-y-2 border-t pt-4">
-            <Button className="w-full bg-orange-500 text-white hover:bg-orange-600" onClick={handleApplyFilters}>
+            <Button className="w-full" onClick={handleApplyFilters}>
               {t("Applica filtri")}
             </Button>
             <Button variant="outline" className="w-full text-sm" onClick={handleResetFilters}>

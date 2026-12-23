@@ -67,7 +67,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       let added = false;
       let patch: Record<string, unknown> = {};
       const q: Record<string, unknown> = {};
-      for (const method of ["select", "eq", "in", "order", "range"])
+      for (const method of ["select", "eq", "in", "is", "order", "range"])
         q[method] = () => q;
       q.update = (p: Record<string, unknown>) => {
         write = true;
@@ -81,10 +81,11 @@ vi.mock("@/integrations/supabase/client", () => ({
         return q;
       };
       q.single = () => q;
+      q.maybeSingle = () => q;
       q.then = (yes: (value: unknown) => unknown) =>
         Promise.resolve(
           write
-            ? { data: state.denied ? [] : [{ id: "a", ...patch }], error: null }
+            ? { data: state.denied ? null : { id: "a", ...patch, updated_at: "v2" }, error: null }
             : added
               ? { data: { id: "new" }, error: null }
               : table === "tasks"
@@ -139,10 +140,11 @@ afterEach(cleanup);
 describe("office workspace", () => {
   it("shows actual assignees, groups and office progress independently of construction", async () => {
     state.rows = [
-      row({ status: "completata" }),
+      row({ status: "completata", activity_scope: "ufficio" }),
       row({
         id: "b",
         title: "Ordine serramenti",
+        activity_scope: "ufficio",
         status: "in_attesa",
         attende_fase_id: "f1",
         office_stage: "acquisti",
@@ -150,24 +152,24 @@ describe("office workspace", () => {
     ];
     mount();
     expect(
-      await screen.findByText("1 di 2 completate · tutte le attività della commessa"),
+      await screen.findByText("1 di 2 completate"),
     ).toBeVisible();
     expect(
       screen.getByText(/Aspetta il cantiere: «Rilievo misure»/),
     ).toBeVisible();
-    expect(screen.getByText("Anna Rossi")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Completa" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Acquisti" })).toHaveTextContent("Anna Rossi");
+    expect(screen.queryByRole("region", { name: "Avvio commessa" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Completa ·/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Contratto" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Tutte" }));
-    expect(
-      screen.getByRole("button", { name: "Apri attività: Contratto" }),
-    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Contratto" })).toBeVisible();
   });
   it("completes once without claiming a nonexistent successor was unlocked", async () => {
     state.rows = [row()];
     mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Completa" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Completa · Contratto" }));
     await waitFor(() =>
-      expect(state.success).toHaveBeenCalledWith("Attività completata"),
+      expect(state.success).toHaveBeenCalledWith("Completata: Contratto", expect.anything()),
     );
     expect(state.update).toHaveBeenCalledWith(
       expect.objectContaining({ status: "completata" }),
@@ -177,14 +179,15 @@ describe("office workspace", () => {
     state.rows = [row()];
     state.denied = true;
     mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Completa" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Completa · Contratto" }));
     await waitFor(() => expect(state.error).toHaveBeenCalled());
     expect(state.success).not.toHaveBeenCalled();
   });
   it("can start a ready activity", async () => {
     state.rows = [row()];
     mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Inizia" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cambia stato · Contratto" }));
+    fireEvent.click(await screen.findByRole("button", { name: "In corso" }));
     await waitFor(() =>
       expect(state.update).toHaveBeenCalledWith({
         status: "in_corso",
@@ -195,14 +198,12 @@ describe("office workspace", () => {
   it("searches without modifying source data and opens the same task detail", async () => {
     state.rows = [row()];
     mount();
-    await screen.findByRole("button", { name: "Apri attività: Contratto" });
+    await screen.findByRole("button", { name: "Contratto" });
     fireEvent.change(
       screen.getByRole("textbox", { name: "Cerca tra le attività della commessa" }),
       { target: { value: "Anna" } },
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Apri attività: Contratto" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Contratto" }));
     expect(
       await screen.findByRole("dialog", { name: "Dettaglio attività" }),
     ).toHaveTextContent("Contratto · a");
@@ -239,7 +240,7 @@ describe("office workspace", () => {
   it("keeps waiting tasks undated until release", async () => {
     state.rows = [row()];
     mount();
-    await screen.findByRole("button", { name: "Inizia" });
+    await screen.findByRole("button", { name: "Contratto" });
     fireEvent.click(
       screen.getByRole("button", { name: "Nuova attività" }),
     );
@@ -270,8 +271,8 @@ describe("office workspace", () => {
     state.editable = false;
     state.rows = [row()];
     mount();
-    await screen.findByRole("button", { name: "Apri attività: Contratto" });
-    expect(screen.queryByRole("button", { name: "Completa" })).toBeNull();
+    await screen.findByRole("button", { name: "Contratto" });
+    expect(screen.queryByRole("button", { name: /^Completa ·|^Cambia/ })).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Nuova attività" }),
     ).toBeNull();
@@ -280,11 +281,9 @@ describe("office workspace", () => {
     state.readError = true;
     mount();
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Non riesco a leggere",
+      "Non riesco a caricare le attività",
     );
-    expect(
-      screen.queryByText("Organizza il lavoro d’ufficio della commessa"),
-    ).toBeNull();
+    expect(screen.queryByText("Nessuna attività su questa commessa")).toBeNull();
   });
   it("does not count completed or blocked tasks as overdue", () => {
     expect(

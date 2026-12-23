@@ -11,9 +11,9 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const ACCENT_BG: Record<string, string> = {
   "text-amber-600": "bg-amber-400",
   "text-blue-600": "bg-blue-400",
-  "text-indigo-600": "bg-indigo-400",
+  "text-indigo-600": "bg-teal-400",
   "text-green-600": "bg-green-500",
-  "text-purple-600": "bg-purple-400",
+  "text-purple-600": "bg-tinta-purple-400",
   "text-muted-foreground": "bg-slate-300",
 };
 
@@ -73,7 +73,7 @@ export default function WarehouseKanbanColumn({
               )}
             </div>
           </div>
-          <span className="flex h-7 min-w-[28px] shrink-0 items-center justify-center rounded-full bg-foreground/80 px-2 text-xs font-bold text-background tabular-nums">
+          <span className="flex h-7 min-w-[28px] shrink-0 items-center justify-center rounded-full bg-muted px-2 text-xs font-bold text-foreground tabular-nums">
             {items.length}
           </span>
         </div>

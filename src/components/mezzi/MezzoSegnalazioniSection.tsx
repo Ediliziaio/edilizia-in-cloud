@@ -66,14 +66,14 @@ export function MezzoSegnalazioniSection({ mezzoId, unita, puoModificare }: Prop
             role="tab"
             aria-selected={!soloKm}
             onClick={() => setSoloKm(false)}
-            className={`tap-compact rounded-md px-3 py-1 max-sm:flex-1 ${!soloKm ? "bg-slate-900 text-white" : "text-muted-foreground"}`}
+            className={`tap-compact rounded-md px-3 py-1 max-sm:flex-1 ${!soloKm ? "bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground"}`}
           >{t("Guasti e danni ({n})", { n: problemi.length })}</button>
           <button
             type="button"
             role="tab"
             aria-selected={soloKm}
             onClick={() => setSoloKm(true)}
-            className={`tap-compact rounded-md px-3 py-1 max-sm:flex-1 ${soloKm ? "bg-slate-900 text-white" : "text-muted-foreground"}`}
+            className={`tap-compact rounded-md px-3 py-1 max-sm:flex-1 ${soloKm ? "bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground"}`}
           >{t("Km ({n})", { n: letture.length })}</button>
         </div>
       </div>

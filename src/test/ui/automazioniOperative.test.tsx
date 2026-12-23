@@ -36,7 +36,7 @@ describe("Operazioni prima del pagamento", () => {
     expect(await screen.findAllByText("Completa i DDT della fattura 881/A")).toHaveLength(1);
     expect(screen.getByText(/DDT 609\/A/)).toBeVisible();
     expect(screen.getByText(/DDT 610\/A/)).toBeVisible();
-    expect(screen.getByText(/2 DDT da reperire/)).toBeVisible();
+    expect(screen.getAllByText(/da reperire/)).toHaveLength(2);
     expect(screen.getByText(/Data documento/)).toBeVisible();
     expect(screen.getByText("Operatore acquisti")).toBeVisible();
     expect(screen.getByRole("link", { name: "Apri fattura" })).toHaveAttribute("href", "/azienda/documenti/fatture-ricevute?fattura=fattura-1");
@@ -79,7 +79,7 @@ it("aggiorna la coda dai residui della fonte simulata, anche dopo riapertura",as
     }]:[]);
     const view=monta(<EccezioniOperative companyId="azienda"/>);
     if(count){
-      expect(await screen.findByText(count+" DDT da reperire")).toBeVisible();
+      expect(await screen.findByText(count > 3 ? count+" bolle citate in fattura ancora da caricare o collegare" : "DDT 001 · da reperire")).toBeVisible();
       fireEvent.click(screen.getByRole("button",{name:"Da assegnare"}));
       expect(screen.queryByText("Verifica bolla")).toBeNull();
       fireEvent.click(screen.getByRole("button",{name:"In carico a me"}));

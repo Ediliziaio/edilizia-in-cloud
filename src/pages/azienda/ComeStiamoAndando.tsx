@@ -343,14 +343,9 @@ export function ComeStiamoAndandoVista({ comeSezione = false, dati, tendenzaInca
                 <Link
                   to={v.url}
                   title={v.dettaglio ? `${v.titolo} — ${v.dettaglio}` : v.titolo}
-                  className="group flex items-center gap-3 border-l-[3px] px-4 py-2.5 transition-colors hover:bg-muted/50"
-                  style={{
-                    borderLeftColor:
-                      v.gravita === "urgente" ? "rgb(239 68 68)"
-                      : v.gravita === "attenzione" ? "rgb(245 158 11)"
-                      : "rgb(148 163 184)",
-                  }}
+                  className="group flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/50"
                 >
+                  <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", v.gravita === "urgente" ? "bg-red-500" : v.gravita === "attenzione" ? "bg-amber-500" : "bg-slate-400")} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium leading-snug text-foreground">{v.titolo}</p>
                     {v.dettaglio && <p className="truncate text-xs leading-4 text-muted-foreground">{v.dettaglio}</p>}

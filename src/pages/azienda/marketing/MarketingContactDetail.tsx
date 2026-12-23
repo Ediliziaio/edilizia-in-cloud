@@ -2132,7 +2132,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 aria-pressed={rightTab === tab.key}
                 className={cn(
                   "h-8 w-8 rounded flex items-center justify-center transition-colors",
-                  rightTab === tab.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  rightTab === tab.key ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
                 onClick={() => setRightTab(rightTab === tab.key ? null : tab.key)}
               >

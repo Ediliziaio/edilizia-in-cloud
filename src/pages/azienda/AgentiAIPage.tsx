@@ -110,11 +110,11 @@ export default function AgentiAIPage() {
   return (
     <div className="eic-workspace space-y-4">
       {searchParams.get("crea")==="assistenza" && <FishOnboardingWizard open initialFlowId="support_appointment" onClose={closeAssistance} onSuccess={id=>navigate(`/azienda/agenti-ai/${id}`)}/>}
-      <header className="eic-workspace-header eic-motion-enter flex flex-wrap items-center justify-between gap-3 px-3 py-3 sm:px-4">
+      <header className="eic-motion-enter mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="eic-workspace-icon"><Bot aria-hidden="true" className="size-5" /></span>
+          <span className="eic-workspace-icon eic-icona-pagina"><Bot aria-hidden="true" className="size-5" /></span>
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">{tr("Agenti AI")}</h1>
+            <h1 className="text-xl font-bold leading-tight tracking-tight">{tr("Agenti AI")}</h1>
             <p className="text-xs text-muted-foreground md:hidden">{tr("Configurazione da computer o tablet")}</p>
           </div>
         </div>
@@ -135,10 +135,9 @@ export default function AgentiAIPage() {
           )}
         </div>
       </header>
-
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <div className="min-w-0 overflow-x-auto px-1 pb-3 pt-1">
-          <WorkspaceTabs label={tr("Sezioni di Agenti AI")} selected={activeTab} compactIcons className="max-md:w-full"
+        <div className="eic-barra-fissa mb-3">
+          <WorkspaceTabs label={tr("Sezioni di Agenti AI")} selected={activeTab}
             items={TABS.filter(({ key }) => !isMobile || TAB_TELEFONO.includes(key))
               .map(({ key, label, labelBreve, icon }) => ({ id: key, label: tr(label), shortLabel: labelBreve ? tr(labelBreve) : undefined, icon }))} />
         </div>

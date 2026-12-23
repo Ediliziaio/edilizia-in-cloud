@@ -880,7 +880,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   return (
     <div className={incorporata ? "space-y-3" : "space-y-6"}>
       {/* Header */}
-      {!incorporata && <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-4 shadow-sm sm:p-5">
+      {!incorporata && <div className="rounded-2xl border border-slate-200 bg-card p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200">
@@ -947,7 +947,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
               </p>
             </div>
             {canEditGiornale && (
-              <Button onClick={openNew}>
+              <Button variant="outline" onClick={openNew}>
                 <Plus className="h-4 w-4 mr-2" /> {tr("Aggiungi report")}
               </Button>
             )}
@@ -1542,7 +1542,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       {canEditGiornale && (
       <button
         onClick={openNew}
-        className="md:hidden fixed right-4 z-40 flex items-center justify-center h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 active:scale-95 transition-all"
+        className="md:hidden fixed right-4 z-40 flex items-center justify-center h-14 w-14 rounded-full bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-lg active:scale-95 transition-all"
         aria-label={tr("Nuovo report giornaliero")}
         // safe-area sull'OFFSET, non come padding interno: il padding schiacciava
         // il content-box del cerchio h-14 e l'icona finiva decentrata/clippata

@@ -161,10 +161,10 @@ export default function RapportiniCommesse() {
   if (canViewOrderAmounts) sezioni.push(["rendiconti", t("Rendiconti")]);
   if (puoVedereGiornale) sezioni.push(["giornale", t("Giornale")]);
   const selettore = sezioni.length > 1 ? (
-    <div role="group" aria-label={t("Sezione")} className="flex flex-wrap gap-x-4 border-b border-slate-200 sm:border-0">
+    <div role="group" aria-label={t("Sezione")} className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-white/15 dark:bg-white/5">
       {sezioni.map(([v, etichetta]) => (
-        <button key={v} type="button" aria-pressed={sezione === v} className={cn("min-h-11 border-b-2 px-1 text-sm font-medium focus-visible:outline-primary",
-          sezione === v ? "border-primary text-primary" : "border-transparent text-slate-600 hover:text-slate-900")} onClick={() => scegli(v)}>{etichetta}</button>
+        <button key={v} type="button" aria-pressed={sezione === v} className={cn("min-h-10 rounded-lg border px-3 text-sm font-medium focus-visible:outline-primary sm:min-h-9",
+          sezione === v ? "border-orange-100 bg-orange-50 font-semibold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10")} onClick={() => scegli(v)}>{etichetta}</button>
       ))}
     </div>
   ) : null;
@@ -176,17 +176,17 @@ export default function RapportiniCommesse() {
   return (
     <div className="space-y-3">
       {(selettore || puoAssistenze) && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-2 sm:pb-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {selettore}
           {puoAssistenze && (
-            <div role="group" aria-label={t("Origine dei documenti")} className="flex flex-wrap items-center gap-1 py-1">
+            <div role="group" aria-label={t("Origine dei documenti")} className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-white/15 dark:bg-white/5">
               <span className="mr-1 hidden text-xs font-medium text-slate-500 lg:inline">{t("Origine dei documenti")}</span>
               {([["commesse", t("Commesse")], ["assistenze", t("Assistenze")], ["manutenzioni", t("Manutenzioni")]] as const)
                 .filter(([v]) => v !== "manutenzioni" || canViewManutenzione)
                 .map(([v, label]) => (
                   <button key={v} type="button" aria-pressed={origine === v}
-                    className={cn("min-h-11 rounded-md px-2 text-xs font-medium sm:min-h-9 sm:px-3",
-                      origine === v ? "bg-primary/10 text-primary" : "text-slate-600 hover:bg-slate-100")}
+                    className={cn("min-h-10 rounded-lg border px-2 text-xs font-medium sm:min-h-9 sm:px-3",
+                      origine === v ? "border-orange-100 bg-orange-50 font-semibold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10")}
                     onClick={() => setParams((prev) => {
                       const next = new URLSearchParams(prev);
                       if (v !== "commesse") next.set("rap_origine", v);

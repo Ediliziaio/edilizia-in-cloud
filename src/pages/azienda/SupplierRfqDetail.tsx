@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { SintesiOfferte } from "@/components/acquisti/SintesiOfferte";
 import { ConversazioniDocumentoDialog } from "@/components/conversazioni/ConversazioniDocumentoDialog";
 import { letturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
@@ -283,8 +284,9 @@ export default function SupplierRfqDetail() {
             </p>
           </div>
         </div>
-        {rfq.status !== "aggiudicata" && rfq.status !== "annullata" && (
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <NuovaAttivitaCollegata kind="supplier_rfqs" id={rfq.id} />
+          {rfq.status !== "aggiudicata" && rfq.status !== "annullata" && <>
             {haRisposte && confrontoVisibile && !chiusa && (
               <Button
                 size="sm"
@@ -309,8 +311,8 @@ export default function SupplierRfqDetail() {
             >
               {tTesto("Annulla richiesta")}
             </Button>
-          </div>
-        )}
+          </>}
+        </div>
       </div>
 
       <RdoDettagliCard
