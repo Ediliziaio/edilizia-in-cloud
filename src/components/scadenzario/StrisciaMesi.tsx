@@ -31,7 +31,8 @@ interface Props {
   senzaData?: number;
 }
 
-const COLORE = { entrate: "bg-sky-600 dark:bg-sky-400", uscite: "bg-orange-500 dark:bg-orange-400" };
+const COLORE = { entrate: "text-sky-600 dark:text-sky-400", uscite: "text-orange-600 dark:text-orange-400" };
+const segno = (s: "+" | "−", colore: string) => <span aria-hidden="true" className={cn("font-bold", colore)}>{s}</span>;
 
 const nomeMese = (anno: number, mese: number, formato: "long" | "short") => {
   const s = new Date(anno, mese - 1, 1).toLocaleDateString(intlCampo(), { month: formato });
@@ -51,21 +52,21 @@ export function StrisciaMesi({ anno, mesi, inErrore, meseScelto, annoScelto, onM
     if (riga && cella) riga.scrollLeft = cella.offsetLeft - (riga.clientWidth - cella.clientWidth) / 2;
   }, [inVista, anno]);
 
-  const massimo = Math.max(1, ...(mesi ?? []).flatMap((m) => [m.entrate, m.uscite]));
   const tot = (mesi ?? []).reduce((s, m) => ({ entrate: s.entrate + m.entrate, uscite: s.uscite + m.uscite }), { entrate: 0, uscite: 0 });
   const cifra = (n: number | undefined) => n === undefined ? (inErrore ? "—" : "…") : n === 0 ? "—" : formatCurrencyCompact(n);
   const titolo = (nome: string, m: MeseStriscia | undefined) => m
     ? t("{periodo}: entrate {entrate}, uscite {uscite}", { periodo: nome, entrate: formatCurrency(m.entrate), uscite: formatCurrency(m.uscite) })
     : inErrore ? t("Totali dei mesi non disponibili") : nome;
   const notaTotale = mesi && senzaData > 0 ? `. ${t("Non comprende {n} importi senza data.", { n: senzaData })}` : "";
-  const cifre = (m: MeseStriscia | undefined, forte = false) => (
-    <span className={cn("flex flex-col text-right text-[11px] leading-[15px] tabular-nums", forte ? "font-bold" : "font-medium")}>
-      <span className={cn(!m?.entrate && "font-normal text-muted-foreground")}>{cifra(m?.entrate)}</span>
-      <span className={cn(!m?.uscite && "font-normal text-muted-foreground")}>{cifra(m?.uscite)}</span>
-    </span>
+  // Il segno dice da che parte va la cifra; una cifra già negativa tiene il suo.
+  const rigaCifra = (n: number | undefined, s: "+" | "−", colore: string) => (
+    <span className={cn(!n && "font-normal text-muted-foreground")}>{!!n && n > 0 && segno(s, colore)}{cifra(n)}</span>
   );
-  const barra = (n: number | undefined, colore: string) => (
-    <span className={cn("w-1 rounded-t-sm", colore, !n && "opacity-0")} style={{ height: `${n ? Math.max(8, (n / massimo) * 100) : 0}%` }} />
+  const cifre = (m: MeseStriscia | undefined, forte = false) => (
+    <span className={cn("flex flex-col text-[11px] leading-[15px] tabular-nums", forte ? "font-bold" : "font-medium")}>
+      {rigaCifra(m?.entrate, "+", COLORE.entrate)}
+      {rigaCifra(m?.uscite, "−", COLORE.uscite)}
+    </span>
   );
 
   return (
@@ -77,8 +78,8 @@ export function StrisciaMesi({ anno, mesi, inErrore, meseScelto, annoScelto, onM
           <Button type="button" variant="ghost" size="icon" className="tap-compact size-6 max-lg:size-8" aria-label={t("Anno successivo")} onClick={() => onCambiaAnno(anno + 1)}><ChevronRight className="h-3.5 w-3.5" /></Button>
         </div>
         <div className="flex gap-2 px-1 text-[10px] leading-3 text-muted-foreground" title={t("Importi interi per mese di scadenza, anche già pagati, di tutta l'azienda.")}>
-          <span className="flex items-center gap-1"><span aria-hidden="true" className={cn("size-1.5 rounded-full", COLORE.entrate)} />{t("Entrate")}</span>
-          <span className="flex items-center gap-1"><span aria-hidden="true" className={cn("size-1.5 rounded-full", COLORE.uscite)} />{t("Uscite")}</span>
+          <span className="flex items-center gap-0.5">{segno("+", COLORE.entrate)}{t("Entrate")}</span>
+          <span className="flex items-center gap-0.5">{segno("−", COLORE.uscite)}{t("Uscite")}</span>
         </div>
       </div>
       <div ref={scorre} role="group" aria-label={t("Scegli il mese")} className="relative flex min-w-0 flex-1 overflow-x-auto scrollbar-none">
@@ -91,10 +92,7 @@ export function StrisciaMesi({ anno, mesi, inErrore, meseScelto, annoScelto, onM
               className={cn("flex min-w-[4.6rem] lg:min-w-[4.1rem] flex-1 flex-col justify-center border-r px-1.5 py-1 text-left transition-colors hover:bg-accent/50",
                 n === meseOggi && !scelto && "bg-accent/40", scelto && "bg-orange-50 shadow-[inset_0_-2px_0] shadow-orange-500 dark:bg-orange-950/40")}>
               <span className={cn("text-[10px] font-semibold uppercase leading-3", scelto ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground")}>{nomeMese(anno, n, "short").slice(0, 3)}</span>
-              <span className="flex items-end justify-between gap-1">
-                <span aria-hidden="true" className="flex h-7 items-end gap-0.5">{barra(m?.entrate, COLORE.entrate)}{barra(m?.uscite, COLORE.uscite)}</span>
-                {cifre(m)}
-              </span>
+              {cifre(m)}
             </button>
           );
         })}
