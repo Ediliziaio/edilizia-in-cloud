@@ -224,7 +224,7 @@ function Report({ company, user }: { company: string; user?: string }) {
       ) : (
         <>
           {/* Stesso posto di quando i numeri arrivano: niente salto. */}
-          <Numeri voci={NUMERI.filter((nome) => canViewMargins || nome !== "Margine mediano").map((nome) => ({ nome, valore: "" }))} inArrivo />
+          <Numeri voci={NUMERI.filter((nome) => canViewMargins || nome !== "Margine").map((nome) => ({ nome, valore: "" }))} inArrivo />
           <BarraElenco label={t("Filtri")}>{filtri}</BarraElenco>
           <p role="status" className="px-1 text-sm text-muted-foreground">{t("Caricamento…")}</p>
         </>
@@ -233,7 +233,7 @@ function Report({ company, user }: { company: string; user?: string }) {
   );
 }
 
-const NUMERI = ["Preventivi", "Valore vinto", "Tasso conversione", "Valore medio", "Margine mediano", "Sconto medio"];
+const NUMERI = ["Preventivi", "Valore vinto", "Conversione", "Valore medio", "Margine", "Sconto medio"];
 type Numero = {
   nome: string;
   valore: string;
@@ -484,7 +484,7 @@ export function Dashboard({
           [stats.total, prev.total, false],
         ),
         metric(
-          "Tasso conversione",
+          "Conversione",
           pct(stats.conversion),
           won.length + "/" + stats.closed + " " + t("Chiusi").toLowerCase(),
           current.filter((r) => vinte(r) || perse(r)),
@@ -492,7 +492,7 @@ export function Dashboard({
         ),
         metric("Valore medio", intero(stats.average), t("Vinti"), won, [stats.average, prev.average, false]),
         ...(showMargins ? [metric(
-            "Margine mediano",
+            "Margine",
             pct(stats.margin),
             missing.length ? t("{n} da verificare", { n: missing.length }) : t("Vinti"),
             stats.coverage ? won.filter((r) => margine(r) != null) : missing,

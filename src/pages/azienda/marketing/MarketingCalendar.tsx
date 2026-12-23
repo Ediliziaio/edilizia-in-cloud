@@ -1330,7 +1330,12 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
       )}
     >
       {telefono ? (
-        <KpiMobili coda={richiami} voci={[        ]} />
+        // Quanti oggi e, solo se ce ne sono, quanti da assegnare e in conflitto (toccati, filtrano).
+        <KpiMobili coda={richiami} voci={[
+          { label: tr("Oggi"), valore: headerStats.todayCount ?? "—", tono: "text-[color:var(--blu)]", onClick: goToday },
+          ...(headerStats.unassigned > 0 ? [{ label: tr("Da assegnare"), valore: headerStats.unassigned, tono: "text-orange-700 dark:text-orange-300", attivo: kpiFilter === "unassigned", onClick: filtraDaAssegnare }] : []),
+          ...(headerStats.conflicts > 0 ? [{ label: conflitti, valore: headerStats.conflicts, tono: onlyPastConflicts ? "text-[color:var(--blu)]" : "text-orange-700 dark:text-orange-300", attivo: kpiFilter === "conflicts", onClick: filtraConflitti }] : []),
+        ]} />
       ) : (
         <OperationalSummary compatto fascia label={tr("Riepilogo")} title={tr("Riepilogo")} icon={CalendarDays} destra={richiami}>
           {/* I numeri del periodo che si sta guardando, non di tutta l'azienda. */}
