@@ -31,7 +31,7 @@ describe("la testata di serie", () => {
     expect(pagineConTestata("fotovoltaico")).toEqual(["recensioni", "domande", "garanzie"]);
     expect(pagineConTestata("edili")).toEqual(["recensioni", "domande", "garanzie", "lavori"]);
     expect(testataDiSerie("garanzie", "fotovoltaico")?.titolo).toBeNull();
-    expect(testataDiSerie("garanzie", "fotovoltaico")?.segnaposto?.titolo).toMatch(/anni di tranquillità/);
+    expect(testataDiSerie("garanzie", "fotovoltaico")?.segnaposto?.titolo).toBe("La durata si riferisce ai pannelli indicati nella proposta.");
   });
 });
 
@@ -55,7 +55,7 @@ describe("la testata scritta dall'azienda", () => {
   it("un campo svuotato torna quello di serie", () => {
     const salvati = { testata_lavori: { occhiello: "   ", titolo: "", intro: "\n\n" } };
     expect(leggiTestata("lavori", "serramenti", salvati)).toEqual({
-      occhiello: "I nostri lavori", titolo: "Lavori finiti, non promesse.", intro: "Alcuni interventi che abbiamo già consegnato.",
+      occhiello: "I nostri lavori", titolo: "Interventi realizzati", intro: "Alcuni interventi che abbiamo già consegnato.",
     });
   });
 
@@ -72,7 +72,7 @@ describe("la testata scritta dall'azienda", () => {
   });
 
   it("un valore che non è un testo non conta", () => {
-    expect(leggiTestata("domande", "edili", { testata_domande: { titolo: 42 } }).titolo).toBe("Le domande che ci fanno *più spesso*.");
+    expect(leggiTestata("domande", "edili", { testata_domande: { titolo: 42 } }).titolo).toBe("Prima di *confermare*");
     expect(leggiTestata("domande", "edili", null).occhiello).toBe("Domande e risposte");
   });
 });
@@ -84,7 +84,7 @@ describe("i tre motori leggono la testata", () => {
       { progetto: PROGETTO, azienda: null, settore: "bagni" },
     );
     expect(modello.testate.recensioni).toEqual({ occhiello: "Dicono di noi", titolo: "Cosa dicono a Mario.", intro: "Tutte vere." });
-    expect(modello.testate.lavori.titolo).toBe("Lavori *finiti*, non promesse.");
+    expect(modello.testate.lavori.titolo).toBe("Interventi *realizzati*");
     const pdf = leggi("src/components/preventivi/pdf/DocumentoEdilePDF.tsx");
     expect(pdf).toContain("occhiello={tRecensioni.occhiello} titolo={tRecensioni.titolo} sommario={sommarioRecensioni}");
     expect(pdf).not.toContain('titolo="Più *certezze*, meno dubbi."');
