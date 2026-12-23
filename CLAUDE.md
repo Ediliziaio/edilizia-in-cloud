@@ -98,8 +98,26 @@ più piccola.
 
 ## Deploy
 
-- Il frontend sta su **Cloudflare Pages**, non su Vercel. Il deploy parte dal
-  push su `main` tramite l'app GitHub `cloudflare-workers-and-pages`.
+- Il frontend sta su **Cloudflare Pages**, non su Vercel. Dal 01/12/2026 la
+  produzione **non la compila più Cloudflare**: l'autobuild di produzione è
+  spento (`production_deployments_enabled: false`) e pubblica il job CI
+  **Deploy verified frontend artifact**, che carica con
+  `wrangler pages deploy dist` l'artefatto `frontend-<sha>` già verificato dallo
+  stesso run. Il job è chiuso a `refs/heads/main`: nessuna PR può pubblicare, e
+  quel token non va dato a un trigger di PR.
+  Perciò un deploy di produzione verde con `build=idle` è un caricamento, non
+  una prova che la build funzioni. Per lo stato del progetto Pages c'è il
+  workflow a mano `pages-stato.yml`.
+  **La build sta in piedi per un soffio.** Il launcher
+  `scripts/build-memory/bundle.mjs` si ferma da solo sopra `BUILD_MAX_RSS_MB`
+  (RSS sommato su tutto l'albero: Vite più il figlio Tailwind). Sul runner CI
+  servono Node, heap 12 GiB e guardia 14 GiB; con Bun su Linux si superano i
+  12 GiB. Dentro gli 8 GiB di default non ci sta: è così che il 01/12 si è
+  rotta l'anteprima dei rami su Cloudflare, ferma a 8233/8192 MiB. Chi tocca il
+  grafo dei moduli guardi `work/build-memory/*.json` (l'artefatto
+  `frontend-build-metrics-<sha>`) prima di dare per scontato il margine.
+  Le anteprime dei rami su Cloudflare vanno tenute spente, per lo stesso motivo:
+  vedi `docs/cloudflare-anteprima-rami-20261202.md`.
 - Le edge function vengono deployate dal job CI **Deploy edge functions** a ogni
   push su `main`: modificare un file sotto `supabase/functions/` e pushare è
   sufficiente, non serve `supabase functions deploy`.
