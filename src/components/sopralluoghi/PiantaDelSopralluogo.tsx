@@ -39,7 +39,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import type { SurveyAreaRow, SurveyMediaRow } from "@/types/surveys";
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
 import type { VerificaLettura } from "../../../shared/planimetrie/letturaTipi.ts";
-import { confermaVerifica, valoreSulDisegno, verificaConfermata, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
+import { confermaVerifica, quotaLontana, valoreSulDisegno, verificaConfermata, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
 
 /** Sotto questo lato lungo una foto non porta quote leggibili: si ferma prima di spendere il credito. */
 export const LATO_MINIMO_SCHIZZO_PX = 700;
@@ -420,7 +420,7 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
           <ul className="divide-y divide-violet-100">
             {dubbi.slice(0, 40).map((v) => {
               const attuale = valoreSulDisegno(documento, v);
-              const alternative = [...new Set(v.valoriLettiCm ?? [])].filter((cm) => attuale === null || Math.abs(cm - attuale) > 0.05);
+              const alternative = [...new Set(v.valoriLettiCm ?? [])].filter((cm) => attuale === null || (Math.abs(cm - attuale) > 0.05 && !quotaLontana(documento, v, cm)));
               const scritto = aMano[v.id] ?? "";
               const cmScritti = Math.round(Number(scritto.replace(",", ".")) * 100);
               return (

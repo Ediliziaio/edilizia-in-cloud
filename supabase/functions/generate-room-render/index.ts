@@ -2,7 +2,7 @@ import {regionPrompt} from "../../../shared/render-quality/regions.ts";
 import {renderEvidence} from "../../../shared/render-quality/verdict.ts";
 // 23/11/2026: ripubblicata per i nuovi campioni di finitura in shared/planimetrie/finiture.ts.
 // 22/12/2026: ripubblicata per shared/planimetrie/geometria.ts (i muri che non combaciano non inclinano più le stanze).
-// 23/12/2026: ripubblicata per shared/planimetrie/verificaDocumento.ts (le conferme dei riquadri con una lettera sola).
+// 23/12/2026: ripubblicata per shared/planimetrie/verificaDocumento.ts (le conferme dei riquadri con una lettera sola e del davanzale).
 import { rifiutaRenderStanza } from "../../../shared/render-planimetria/controlloRender.ts";
 import { validaColoriStanza } from "../../../shared/render-room/colours.ts";
 import { applicaMaterialiProgetto, vincoloInfissiProgetto } from "../../../shared/planimetrie/materialiProgetto.ts";

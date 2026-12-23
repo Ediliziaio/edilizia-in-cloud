@@ -79745,6 +79745,7 @@ const dizionario: Dizionario = {
   "{nome}: quanto misura da sinistra a destra?": "{nome}: how much does it measure from left to right?",
   "{nome}: quanto misura dall’alto in basso?": "{nome}: how much does it measure from top to bottom?",
   "{nome}: quanto è alto il soffitto?": "{nome}: how high is the ceiling?",
+  "{nome}: quanto è alto il davanzale?": "{nome}: how high is the sill?",
   "{nome}: da che parte si apre?": "{nome}: which way does it open?",
   "{nome}: quanto misura in larghezza?": "{nome}: how wide is it?",
   "{nome}: quanto misura in altezza?": "{nome}: how tall is it?",

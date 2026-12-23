@@ -80033,6 +80033,7 @@ const dizionario: Dizionario = {
   "{nome}: quanto misura da sinistra a destra?": "{nome}: cât măsoară de la stânga la dreapta?",
   "{nome}: quanto misura dall’alto in basso?": "{nome}: cât măsoară de sus în jos?",
   "{nome}: quanto è alto il soffitto?": "{nome}: ce înălțime are tavanul?",
+  "{nome}: quanto è alto il davanzale?": "{nome}: ce înălțime are parapetul?",
   "{nome}: da che parte si apre?": "{nome}: în ce parte se deschide?",
   "{nome}: quanto misura in larghezza?": "{nome}: cât măsoară în lățime?",
   "{nome}: quanto misura in altezza?": "{nome}: cât măsoară în înălțime?",

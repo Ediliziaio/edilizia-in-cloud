@@ -223,6 +223,65 @@ it("una lettera sola sul foglio: la domanda ha i bottoni, un tocco disegna e si 
   expect(voce().getByText("Verificata · Nessun sanitario: non disegnato")).toBeInTheDocument();
 });
 
+// Dal vivo, 23/12/2026: su un portatile la domanda si leggeva due volte e i bottoni finivano sotto lo schermo.
+it("accanto alla foto la domanda è scritta una volta sola e i bottoni vengono prima della spiegazione", () => {
+  const foto = { file: new Blob(["foto"], { type: "image/png" }), nome: "bagno.png" };
+  const { container } = render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={bagnoConSigla()} sorgente={foto} onAggiorna={vi.fn()} /></QueryClientProvider>);
+  expect(container.textContent!.match(/cosa c.è qui\?/g)).toHaveLength(1);
+  const risposte = screen.getByRole("group", { name: "Cosa c’è nel riquadro" });
+  const spiegazione = screen.getByText(/^Riquadro di 80 × 95 cm, tratteggiato sulla pianta/);
+  expect(risposte.compareDocumentPosition(spiegazione) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Indica dove si legge sulla foto" }));
+  expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Segna quota sulla foto" })).toBeEnabled();
+});
+
+it("finché si parla della scala, accanto alla foto non compare la domanda dopo", () => {
+  const d = bagnoConSigla();
+  d.livelli[0].riscontroScala = { stato: "da_verificare" };
+  const foto = { file: new Blob(["foto"], { type: "image/png" }), nome: "bagno.png" };
+  const { container } = render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={d} sorgente={foto} onAggiorna={vi.fn()} /></QueryClientProvider>);
+  expect(screen.getByRole("region", { name: "Prima cosa: la scala" })).toBeVisible();
+  expect(screen.getByRole("img", { name: "Foto originale da confrontare con la pianta" })).toBeInTheDocument();
+  expect(container).not.toHaveTextContent("D.");
+  expect(screen.queryByRole("button", { name: "Indica dove si legge sulla foto" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Voce successiva" }));
+  expect(screen.getByRole("group", { name: "Cosa c’è nel riquadro" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Indica dove si legge sulla foto" })).toBeInTheDocument();
+});
+
+it.each([[230, 38], [400, 40]])("su uno schermo basso porta in vista la risposta, mai oltre il titolo (fondo a %i)", (fondo, scorsa) => {
+  const riquadri = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const [top, bottom] = this.matches("[data-risposta]") ? [fondo - 32, fondo] : this.matches("section") ? [40, 500] : [0, 200];
+    return { top, bottom, left: 0, right: 300, x: 0, y: top, width: 300, height: bottom - top, toJSON: () => ({}) };
+  });
+  try {
+    render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={bagnoConSigla()} onAggiorna={vi.fn()} /></QueryClientProvider>);
+    const zona = screen.getByRole("heading", { name: "Verifica una voce alla volta" }).closest<HTMLElement>(".overflow-y-auto")!;
+    expect(zona.scrollTop).toBe(scorsa);
+    zona.scrollTop = 170;
+    fireEvent.click(screen.getByRole("button", { name: "Voce successiva" }));
+    expect(zona.scrollTop).toBe(scorsa);
+  } finally { riquadri.mockRestore(); }
+});
+
+it("il davanzale si corregge dalla sua domanda; i tratti troppo piccoli non diventano bottoni", () => {
+  const d = bagnoConSigla();
+  const l = d.livelli[0], finestra = l.fatto.aperture.find(a => a.tipo === "finestra")!;
+  const domanda = (id: string, campo: "altezza" | "larghezza", descrizione: string, valoriLettiCm: number[]) => ({ id, tipo: "quota" as const, descrizione, valoriLettiCm, riferimento: { livelloId: l.id, tipo: "apertura" as const, oggettoId: finestra.id, campo } });
+  d.letturaDocumento!.verifiche = [domanda("lettura-1", "altezza", "Altezza del davanzale della finestra: «H sotto dav. 80» e «H sotto anta 82».", [80, 82]), domanda("lettura-2", "larghezza", "Larghezza della finestra presa dal tratto 60. Le quote 6 e 8 potrebbero indicare un rientro.", [60, 6, 8])];
+  const salva = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={d} onAggiorna={salva} /></QueryClientProvider>);
+  expect(screen.getByText("Finestra: quanto è alto il davanzale?")).toBeVisible();
+  expect(screen.getByText("Sul disegno ora: 100 cm")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "80 cm" }));
+  fireEvent.click(screen.getByRole("button", { name: "Usa questa misura" }));
+  expect(salva.mock.calls[0][0].livelli[0].fatto.aperture.find((a: { id: string }) => a.id === finestra.id)).toMatchObject({ davanzale: 80, altezza: finestra.altezza });
+  // Risposto, passa da sola alla domanda dopo.
+  expect(screen.getByRole("button", { name: "60 cm" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "6 cm" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "8 cm" })).not.toBeInTheDocument();
+});
+
 it("in sola lettura le risposte si vedono ma non si toccano", () => {
   const aggiorna = vi.fn();
   render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={bagnoConSigla()} onAggiorna={aggiorna} solaLettura /></QueryClientProvider>);
