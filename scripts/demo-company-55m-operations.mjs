@@ -63,7 +63,7 @@ function prepare(){
       if(round(assigned)!==round(price))throw Error('Physical purchase allocation does not match existing PO');
     }
     // Prepend the parent uscita before the child movements (FK may be added in the future).
-    statements.splice(1+stockIds.length,0,insert('warehouse_uscite',{id:uscitaId,company_id:C,warehouse_id:warehouse,numero:`DEMO-USC-2025-${String(job.index+1).padStart(3,'0')}`,numero_seq:1000+job.index+1,anno:2025,data:job.start,destinatario_tipo:'cantiere',order_id:job.id,customer_id:order.customer_id,cliente_snapshot:{ragione_sociale:order.client_name,indirizzo:order.work_address},vettore:{tipo:'mittente'},note:OP+' Uscita interna simulata; DDT fiscale non emesso.',righe:lines,stato:'registrata',created_by:A,created_at:job.start+'T08:00:00Z'}));
+    statements.splice(1+stockIds.length,0,insert('warehouse_uscite',{id:uscitaId,company_id:C,warehouse_id:warehouse,numero:`DEMO-USC-2025-${String(job.index+1).padStart(3,'0')}`,numero_seq:1000+job.index+1,anno:2025,data:job.start,destinatario_tipo:'cantiere',order_id:job.id,cliente_snapshot:{ragione_sociale:order.client_name,indirizzo:order.work_address},vettore:{tipo:'mittente'},note:OP+' Uscita interna simulata; DDT fiscale non emesso.',righe:lines,stato:'registrata',created_by:A,created_at:job.start+'T08:00:00Z'}));
     for(const r of job.reports){
       const old=b.reports.find(x=>x.id===r.id);if(!old||old.stato!=='approvato'||!old.descrizione_lavori?.includes(MARK))throw Error('Report ownership/status changed');
       const updated={...old,materiali_usati:materials.get(r.id),note:OP+' Utilizzi fisici simulati; costo già incluso nell’OdA. Resi tracciati separatamente. Nessuna firma reale.'};
