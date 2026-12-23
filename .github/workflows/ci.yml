@@ -903,6 +903,9 @@ jobs:
           src/test/logic/whatsappOperativoFlussi.test.ts
           src/test/ui/campoDdtPersistente.test.tsx
           src/test/ui/warehouseConsegnaCantiere.test.tsx
+          src/test/logic/useWarehouses.test.tsx
+          src/test/logic/depositiUsabiliComeServer.test.ts
+          src/test/logic/preselezioneMagazzino.test.tsx
           src/test/ui/caricoRapidoNuovaSessione.test.tsx
           src/test/ui/correggiRigheBolla.test.tsx
           src/test/ui/righeLetteBolla.test.tsx

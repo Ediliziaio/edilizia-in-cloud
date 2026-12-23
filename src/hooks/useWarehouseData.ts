@@ -52,10 +52,12 @@ export function useWarehouseData(canViewCosts = false) {
   // Pre-selezione automatica del magazzino quando l'utente ha esattamente
   // un magazzino visibile (es. magazziniere assegnato a un solo warehouse).
   // Non sovrascrive MAI una selezione già effettuata dall'utente.
-  const { warehouses: visibleWarehouses } = useWarehouses(true);
+  // Chi non è assegnato a nessun magazzino parte da «Tutti»: preselezionargli l'unico
+  // dell'azienda nasconderebbe gli articoli delle commesse ancora senza destinazione.
+  const { warehouses: visibleWarehouses, senzaAssegnazioni } = useWarehouses(true);
   const warehouseFilter = warehouseChoice && warehouseChoice.companyId === companyId
     ? warehouseChoice.id
-    : visibleWarehouses.length === 1 ? visibleWarehouses[0].id : null;
+    : visibleWarehouses.length === 1 && !senzaAssegnazioni ? visibleWarehouses[0].id : null;
 
   // Reset page when filters change
   const setSearchQueryWithReset = useCallback((v: string) => { imposta("cerca", v); setPage(0); }, [imposta]);
