@@ -1,7 +1,7 @@
 -- Accensione del controllo guasti, ogni 15 minuti.
--- DA APPLICARE SOLO DOPO il deploy di ops-canarino con il modo «guasti»
--- (e dopo 20300108114000). Una versione vecchia risponde 400 e non spedisce,
--- ma il cron fallirebbe a ogni giro. Rilanciabile.
+-- Applicata dopo il deploy di ops-canarino con il modo «guasti» (e dopo
+-- 20300108114000): una versione vecchia risponderebbe 400 a ogni giro.
+-- Rilanciabile.
 
 select cron.unschedule(jobid) from cron.job where jobname = 'ops-guasti-controllo';
 

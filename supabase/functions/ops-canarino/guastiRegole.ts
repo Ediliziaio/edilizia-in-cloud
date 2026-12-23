@@ -13,7 +13,7 @@ import {
   type CausaEmail, causaEmail, DELL_ACCOUNT, eGuasto, GUASTI_DI_FILA, GUASTI_PER_MINUTI, messaggioEmail,
 } from "../_shared/causeEmail.ts";
 
-/** Una funzione è ferma con tante chiamate tutte fallite, la prima da almeno tante ore. */
+/** Una funzione è ferma con tante chiamate tutte fallite, lungo almeno tante ore. */
 export const CHIAMATE_FALLITE_MINIME = 3;
 export const FUNZIONE_FERMA_DA_ORE = 2;
 /** Oltre, il guasto di una funzione è troppo vecchio per aprire un allarme nuovo. */
@@ -112,7 +112,8 @@ function guastoEmail(p: DatiProvider): Guasto | null {
 function guastoFunzione(f: DatiFunzione, adesso: Date): Guasto | null {
   if (SONDE_ESCLUSE.has(f.funzione) || !f.primo_fallito || !f.ultimo_fallito) return null;
   if (f.falliti < CHIAMATE_FALLITE_MINIME) return null;
-  if (adesso.getTime() - t(f.primo_fallito) < FUNZIONE_FERMA_DA_ORE * ORA) return null;
+  // Dal primo all'ultimo fallimento, non dal primo a adesso: pochi tentativi di fila non sono un guasto.
+  if (t(f.ultimo_fallito) - t(f.primo_fallito) < FUNZIONE_FERMA_DA_ORE * ORA) return null;
   if (adesso.getTime() - t(f.ultimo_fallito) > FUNZIONE_ULTIMO_FALLIMENTO_ORE * ORA) return null;
   return {
     tipo: "funzione",

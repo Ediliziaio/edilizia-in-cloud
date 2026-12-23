@@ -132,7 +132,8 @@ export function VerbaleSalDialog({ numero, orderId, companyId, dal, al, inCorso,
             </CollapsibleContent>
           </Collapsible>
         </div>
-        <DialogFooter className="shrink-0 border-t px-4 py-3">
+        {/* Sul telefono il piede comune esce dal margine della finestra: questa non ne ha, e il pulsante toccava i bordi. */}
+        <DialogFooter className="shrink-0 border-t px-4 py-3 max-sm:!mx-0 max-sm:!mb-0 max-sm:!bottom-0">
           <Button size="sm" disabled={inCorso} onClick={() => onGenera(scelte, elencoAllegati, formato)}>
             {inCorso && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}{tr("Anteprima PDF")}
           </Button>

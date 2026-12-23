@@ -41,9 +41,10 @@ import {SalPlanInfo} from "./SalPlanInfo";
 import { FORMATI_VERBALE_SAL, type FormatoVerbaleSal } from "@/lib/orders/formatiVerbaleSal";
 import { VerbaleSalDialog } from "./VerbaleSalDialog";
 import { InviaLinkFirmaSal, type RichiestaFirmaSal } from "./InviaLinkFirmaSal";
+import { riepilogoSalPerFirma } from "@/lib/orders/salEmail";
 import { LetteraSalCommessa } from "./LetteraSalCommessa";
 import {CertificatoSal} from "./CertificatoSal";
-import {anticipazioneDalPiano,certificatoProposto,lordoCertificato,nettoCertificato,certificatoDelSal,motivoCertificatoBloccato, certificatoPrecedente, leggiImportoItaliano, percentualeRitenutaContratto, RITENUTA_MASSIMA} from "@/lib/orders/salCertificato";
+import {anticipazioneDalPiano,certificatoProposto,certificatoDelSal,motivoCertificatoBloccato, certificatoPrecedente, leggiImportoItaliano, percentualeRitenutaContratto, RITENUTA_MASSIMA} from "@/lib/orders/salCertificato";
 import {giornoLocale} from "@/lib/orders/cronoprogramma";
 import {leggiFasiPerSal} from "@/lib/orders/leggiFasiPerSal";
 import {arrotondamentoAbituale, campiDelCertificatoSalvato, certificatoNelModulo, detrazioniDelPeriodo, rataProposta, rataSaldoPerSalFinale, vociCheCambiano, type Arrotondamento} from "@/lib/orders/salNuovoVerbale";
@@ -472,7 +473,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
       setPrintHtml(data.html);
       setVerbaleDi(null);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : tr("Errore nell'esportazione"));
+      toast.error(err instanceof Error ? tr(err.message) : tr("Errore nell'esportazione"));
     } finally {
       setIsExporting(false);
     }
@@ -675,11 +676,12 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
     }))deleteSalMutation.mutate(sal.id);
   };
   const mandaInFirma=(sal:SalRecord)=>{
-    const cert=certificatoDelSal(sal.sal_certificati);
-    setSignatureUrl({salId:sal.id,numeroSal:sal.numero_sal,riepilogo:{
-      aTuttoIlSal:Number(sal.importo_totale),
-      ...(cert?{lavoriDelSal:lordoCertificato(cert),ritenuta:Number(cert.ritenuta)||0,ritenutaPct:Number(cert.ritenuta_pct)||null,anticipazione:Number(cert.recupero_anticipazione)||0,netto:nettoCertificato(cert)}:{}),
-    }});
+    // Gli stessi numeri della riga: questo SAL, non il cumulativo del certificato.
+    const prima=salList.find((x)=>x.numero_sal<sal.numero_sal && x.stato!=="bozza");
+    setSignatureUrl({salId:sal.id,numeroSal:sal.numero_sal,riepilogo:riepilogoSalPerFirma({
+      totale:sal.importo_totale,precedente:maturatoPrecedente(sal,salList),certificato:certificatoDelSal(sal.sal_certificati),
+      certificatoPrima:certificatoDelSal(prima?.sal_certificati),haPrima:!!prima,
+    })});
   };
   /** La rata prende il valore del SAL e il saldo la differenza: senza, il piano non torna più al totale del contratto. */
   const allineaRata=async(rata:Installment,proposta:number)=>{
