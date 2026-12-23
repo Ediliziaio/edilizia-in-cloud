@@ -3,15 +3,15 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
 import { useFinancialLive } from "@/hooks/useFinancialLive";
 
-const state = vi.hoisted(() => ({ company: "a", fingerprint: "1", rpc: vi.fn(), channels: [] as Array<{ name: string; filter: unknown; change: () => void; status: (s: string) => void }>, remove: vi.fn(), aperti: new Map<string, unknown>() }));
+const state = vi.hoisted(() => ({ company: "a", fingerprint: "1", rpc: vi.fn(), channels: [] as Array<{ name: string; filter: unknown; change: () => void; status: (s: string) => void; iscritto: boolean }>, remove: vi.fn(), setAuth: vi.fn(), aperti: new Map<string, unknown>() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: state.company } }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
-  rpc: state.rpc, removeChannel: state.remove,
+  rpc: state.rpc, removeChannel: state.remove, realtime: { setAuth: state.setAuth },
   // Come supabase-js: un nome già aperto restituisce lo stesso canale, e on() dopo subscribe() lancia.
   channel: (name: string) => {
     const esistente = state.aperti.get(name);
     if (esistente) return esistente;
-    const record = { name, filter: null as unknown, change: () => {}, status: (_s: string) => {} };
+    const record = { name, filter: null as unknown, change: () => {}, status: (_s: string) => {}, iscritto: false };
     state.channels.push(record);
     let iscritto = false;
     const channel = {
@@ -19,7 +19,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
         if (iscritto) throw new Error(`cannot add \`postgres_changes\` callbacks for realtime:${name} after \`subscribe()\`.`);
         record.filter = filter; record.change = change; return channel;
       },
-      subscribe: (status: (s: string) => void) => { iscritto = true; record.status = status; return channel; },
+      subscribe: (status: (s: string) => void) => { iscritto = record.iscritto = true; record.status = status; return channel; },
     };
     state.aperti.set(name, channel);
     return channel;
@@ -31,7 +31,7 @@ let fetchData: Mock<() => Promise<unknown[]>>;
 const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 const advance = async (ms = 350) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 beforeEach(() => {
-  vi.useFakeTimers(); state.company = "a"; state.fingerprint = "1"; state.channels = []; state.aperti = new Map(); state.remove.mockReset();
+  vi.useFakeTimers(); state.company = "a"; state.fingerprint = "1"; state.channels = []; state.aperti = new Map(); state.remove.mockReset(); state.setAuth.mockReset().mockResolvedValue(undefined);
   state.rpc.mockReset().mockImplementation(async () => ({ data: state.fingerprint, error: null }));
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } } });
   fetchData = vi.fn<() => Promise<unknown[]>>().mockResolvedValue([]);
@@ -86,4 +86,24 @@ it("una riapertura mentre il canale precedente si sta ancora chiudendo non rompe
   expect(state.channels.length).toBe(2);
   expect(state.channels[1].name).not.toBe(nome);
   expect(state.channels[1].name.startsWith("finanza-live:a:")).toBe(true);
+});
+
+it("non si iscrive prima che il collegamento in diretta abbia il token dell'utente", async () => {
+  // Un'iscrizione partita senza token vale come anonima: il server rifiuta il filtro per company_id
+  // («invalid column for filter company_id») e il canale non riceve più niente.
+  let arrivaIlToken = () => {};
+  state.setAuth.mockReturnValue(new Promise<void>(resolve => { arrivaIlToken = resolve; }));
+  renderHook(useFinancialLive, { wrapper }); await advance();
+  expect(state.channels[0].iscritto).toBe(false);
+  await act(async () => { arrivaIlToken(); }); await advance();
+  expect(state.channels[0].iscritto).toBe(true);
+});
+it("se la pagina si chiude prima che arrivi il token, non si iscrive più", async () => {
+  let arrivaIlToken = () => {};
+  state.setAuth.mockReturnValue(new Promise<void>(resolve => { arrivaIlToken = resolve; }));
+  const hook = renderHook(useFinancialLive, { wrapper }); await advance();
+  hook.unmount(); await advance();
+  await act(async () => { arrivaIlToken(); }); await advance();
+  expect(state.remove).toHaveBeenCalledTimes(1);
+  expect(state.channels[0].iscritto).toBe(false);
 });
