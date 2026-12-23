@@ -25,5 +25,7 @@ export function erroreLeggibile(e: unknown, ripiego: string = RIPIEGO_ERRORE): s
   if (SESSIONE.test(msg)) return "La sessione è scaduta: ricarica la pagina e rientra.";
   if (TROPPO_GRANDE.test(msg)) return "Il file è troppo grande: caricane uno più leggero.";
   if (TEMPO.test(msg)) return "Ci ha messo troppo: riprova tra poco.";
+  // Il numeratore dei documenti risponde col codice interno dell'azienda.
+  if (/anagrafica azienda non trovata/i.test(msg)) return "Mancano i dati fiscali della tua azienda: completali in Impostazioni → Fatturazione → Azienda.";
   return TECNICO.test(msg) ? ripiego : msg;
 }

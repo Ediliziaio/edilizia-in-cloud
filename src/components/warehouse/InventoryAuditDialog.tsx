@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAuth } from '@/contexts/AuthContext';
 import { useInventoryPreview, useInventoryHistory, useWarehouseOperation, type InventorySnapshot, type InventoryCount } from '@/hooks/warehouse/useWarehouseOperations';
-import { formattaQuantitaMovimento as fmt, leggiQuantitaNonNegativa } from '@/lib/magazzino/quantitaMovimento';
+import { formattaQuantitaMovimento as fmt, quantitaScrittaOZero } from '@/lib/magazzino/quantitaMovimento';
 import { unitaConsumoConfrontabile } from '@/lib/distinta/consumiMateriali';
 import { movementOutcomeUnknown } from '@/lib/magazzino/protocolloMovimenti';
 import { supabase } from '@/integrations/supabase/client';
@@ -27,7 +27,7 @@ function InventorySession({onOpenChange,stockItem,companyId,warehouseName}:Props
  const [reviewedInput,setReviewedInput]=useState<{quantity:number;serials:string[];notes:string|null}|null>(null);const attemptedCount=useRef<Record<string,unknown>|null>(null);const capture=useWarehouseOperation('inventory-count');const adjustment=useWarehouseOperation('inventory-apply');const pending=capture.isPending||adjustment.isPending;
  const state=snapshot.data;const v3=!!protocol.data?.inventory_counts;const serialized=v3&&state?.tracking==='serialized';
  const selected=checked??(state?.serials??[]).filter(u=>u.status!=='inventory_missing').map(u=>u.serial_number);
- const q=review&&reviewedInput?reviewedInput.quantity:serialized?selected.length:leggiQuantitaNonNegativa(actual);
+ const q=review&&reviewedInput?reviewedInput.quantity:serialized?selected.length:quantitaScrittaOZero(actual);
  const whole=!v3||serialized||unitaConsumoConfrontabile(state?.unit)==='pz';
  const coherent=!serialized||state?.quantity===(state?.serials??[]).filter(u=>u.status!=='inventory_missing').length;
  const valid=!!state&&canWrite&&q!==null&&(!whole||Number.isInteger(q))&&q>=state.reserved&&coherent&&(!state.tracking.includes('serialized')||v3);

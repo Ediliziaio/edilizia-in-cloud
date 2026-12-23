@@ -14,6 +14,14 @@ const supplier:Supplier={vat_rate:22,is_foreign:false,address:null,city:null,pro
 afterEach(cleanup);
 beforeEach(()=>{m.allowed=true;m.update.mockReset();m.eq.mockReset();m.single.mockReset().mockResolvedValue({data:{id:"fornitore"},error:null});m.invalidate.mockReset().mockResolvedValue(undefined);m.error.mockReset();});
 it("mostra email ordini, email generale e tutti i referenti con ruolo",()=>{render(<OdaFornitoreCard supplier={supplier}/>);expect(screen.getByText("ordini@esempio.it")).toBeInTheDocument();expect(screen.getByText("info@esempio.it")).toBeInTheDocument();expect(screen.getByText("Mario")).toBeInTheDocument();expect(screen.getByText("Luca")).toBeInTheDocument();expect(screen.getByText("Consegne / magazzino")).toBeInTheDocument();});
+it("i dati non compilati stanno in una riga sola e l'email uguale non si ripete",()=>{
+ render(<OdaFornitoreCard supplier={{...supplier,email_ordini:null,phone:null,contact_name:null,contact_email:null,contact_role:null,altri_referenti:[],vat_number:"01234567890"}}/>);
+ expect(screen.getAllByText("info@esempio.it")).toHaveLength(1);
+ expect(screen.queryByText("Email generale")).not.toBeInTheDocument();
+ expect(screen.getByText("01234567890")).toBeInTheDocument();
+ expect(screen.getByText("Dati mancanti: Telefono, PEC, Codice fiscale, Codice SDI, Nostro codice cliente, Referenti")).toBeInTheDocument();
+ expect(screen.queryByText("Non indicato")).not.toBeInTheDocument();
+});
 it("aggiorna l’anagrafica solo nell’azienda corrente e ricarica il dettaglio ordine",async()=>{render(<OdaFornitoreCard supplier={supplier}/>);fireEvent.click(screen.getByRole("button",{name:"Modifica fornitore"}));fireEvent.click(await screen.findByRole("button",{name:"Salva anagrafica di prova"}));await waitFor(()=>expect(m.update).toHaveBeenCalledWith(expect.objectContaining({email_ordini:"nuovo@esempio.it"})));expect(m.eq).toHaveBeenCalledWith("company_id","azienda");await waitFor(()=>expect(m.invalidate).toHaveBeenCalledWith({queryKey:["purchase-order-detail"]}));});
 it("non chiude l’editor se il salvataggio fallisce",async()=>{m.single.mockResolvedValueOnce({data:null,error:new Error("Rete assente")});render(<OdaFornitoreCard supplier={supplier}/>);fireEvent.click(screen.getByRole("button",{name:"Modifica fornitore"}));fireEvent.click(await screen.findByRole("button",{name:"Salva anagrafica di prova"}));await waitFor(()=>expect(m.error).toHaveBeenCalled());expect(screen.getByRole("button",{name:"Salva anagrafica di prova"})).toBeInTheDocument();});
 it("chi consulta l’ordine non riceve la modifica dell’anagrafica senza permesso",()=>{m.allowed=false;render(<OdaFornitoreCard supplier={supplier}/>);expect(screen.queryByRole("button",{name:"Modifica fornitore"})).not.toBeInTheDocument();});

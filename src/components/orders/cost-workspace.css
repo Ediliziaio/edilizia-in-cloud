@@ -1,4 +1,4 @@
-/* One presentation for the five cost views; financial logic stays in each module. */
+/* One presentation for the five cost views and the five material views; the logic stays in each module. */
 .commessa-cost-workspace .commessa-card {
   border-radius: 12px;
   border-color: hsl(var(--border));
@@ -61,26 +61,22 @@
 .commessa-cost-workspace .commessa-payment-filters button {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
+  gap: 6px;
+  min-height: 28px;
   margin: 0;
-  padding: 5px 10px;
+  padding: 0 10px;
   border: 1px solid hsl(var(--border));
-  border-radius: 7px;
+  border-radius: 999px;
   background: hsl(var(--background));
-  color: hsl(var(--muted-foreground));
-  font-size: 13px;
+  color: hsl(var(--foreground) / .8);
+  font-size: 12.5px;
+  font-weight: 500;
   line-height: 1.4;
 }
-.commessa-cost-workspace .commessa-filter-counters button > span { display: inline; margin: 0; font-size: 13px; }
-.commessa-cost-workspace .commessa-filter-counters button > span:last-child {
-  min-width: 20px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: hsl(var(--muted));
-  font-size: 12px;
-  text-align: center;
-}
+.commessa-cost-workspace .commessa-filter-counters button > span { display: inline; margin: 0; color: inherit; font-size: 12.5px; font-weight: 500; }
+.commessa-cost-workspace .commessa-filter-counters button > span:last-child { color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+.commessa-cost-workspace .commessa-filter-counters button[data-avviso] > span:last-child { color: hsl(32 90% 35%); font-weight: 600; }
+.commessa-cost-workspace .commessa-filter-counters button[aria-pressed="true"] > span { color: inherit; font-weight: 600; }
 .commessa-cost-workspace .commessa-filter-counters button[aria-pressed="true"],
 .commessa-cost-workspace .commessa-payment-filters button[aria-pressed="true"] {
   border-color: hsl(var(--primary) / .3);
@@ -203,3 +199,7 @@
   .commessa-table td:has(> [data-vuoto]) { display: none; }
   .commessa-barra .commessa-pillole button { flex: 0 0 auto; }
 }
+
+/* Materiali (23/12/2026): nelle celle strette la riga non va a capo, ma un nome lungo sì: tagliato non si riconosce. */
+.commessa-nome-lungo { display: block; white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 640px) { .commessa-nome-lungo { min-width: 11rem; } }

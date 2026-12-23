@@ -55,6 +55,8 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
+import { unitaConsumoConfrontabile } from "@/lib/distinta/consumiMateriali";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -69,7 +71,7 @@ import {
   ArrowLeft, FileCheck, Loader2, Truck, FileText,
   Package, Plus, CheckCircle2, Trash2, Edit3, Save, X, ExternalLink,
   Camera, User, Phone, Clock, MapPin, AlertTriangle, ShieldCheck,
-  FilePlus2, Hash, Calendar, PenLine, ListTree, ArrowLeftRight, MoreHorizontal,
+  FilePlus2, Calendar, PenLine, ArrowLeftRight, MoreHorizontal,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -85,7 +87,10 @@ import {
 } from "@/hooks/useDDTRicezione";
 import { usePurchaseOrderDetail } from "@/hooks/usePurchaseOrders";
 import { WarehouseSelect } from "@/components/warehouse/WarehouseSelect";
-import { DDTStatusBadge, DDT_STATO_META } from "@/components/ddt/DDTStatusBadge";
+import { DDTStatusBadge } from "@/components/ddt/DDTStatusBadge";
+import { arrivoBolla } from "@/lib/ddt/arrivoBolla";
+import { useQuoteRicezioniDDT } from "@/hooks/useQuoteRicezioniDDT";
+import { conSigla } from "@/lib/orders/conSigla";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -134,6 +139,7 @@ function ContenutoDDTRicezioneDetail() {
     fornitore: "", collegato: true, righe: [], bolle: [], avviso: null, dati: { ...ddt },
   } : undefined);
   const consegneDocumento = useConsegneDDT(ddt?.company_id ?? "",ddtId ?? "");
+  const quoteRicezioni = useQuoteRicezioniDDT(ddt?.company_id ?? "", ddtId ?? "");
   const destinazioneMista = new Set((consegneDocumento.data ?? []).filter(c=>c.tipo!=="servizio").map(c=>c.destinazione)).size>1;
   const { updateDDT, deleteDDT, createGoodsReceipt, deleteGoodsReceipt } =
     useDDTRicezioneMutations(ddt?.purchase_order_id ?? null);
@@ -174,7 +180,7 @@ function ContenutoDDTRicezioneDetail() {
       numero_ddt: ddt.numero_ddt,
       data_ricezione: ddt.data_ricezione,
       stato: ddt.stato,
-      quantita_ricevuta: String(ddt.quantita_ricevuta ?? ""),
+      quantita_ricevuta: testoDelNumero(ddt.quantita_ricevuta),
       warehouse_id: ddt.warehouse_id ?? null,
       note: ddt.note ?? "",
     });
@@ -187,6 +193,11 @@ function ContenutoDDTRicezioneDetail() {
       toast.error(t("Numero DDT obbligatorio"));
       return;
     }
+    const quantitaScritta = numeroScritto(editHeader.quantita_ricevuta) ?? 0;
+    if (Number.isNaN(quantitaScritta)) {
+      toast.error(t("Quantità non valida"));
+      return;
+    }
     updateDDT.mutate(
       {
         id: ddt.id,
@@ -194,7 +205,7 @@ function ContenutoDDTRicezioneDetail() {
           numero_ddt: editHeader.numero_ddt.trim(),
           data_ricezione: editHeader.data_ricezione,
           stato: editHeader.stato,
-          quantita_ricevuta: quantitaRicevutaLegacy(righeMerce, Number(editHeader.quantita_ricevuta || 0)),
+          quantita_ricevuta: quantitaRicevutaLegacy(righeMerce, quantitaScritta),
           warehouse_id: editHeader.warehouse_id,
           note: editHeader.note.trim() || null,
         },
@@ -369,7 +380,7 @@ function ContenutoDDTRicezioneDetail() {
   const itemPendingQty = (it: (typeof poItems)[number]) => {
     const qty = Number(it.quantity) || 0;
     const recv = Number(it.quantity_received) || 0;
-    return Math.max(0, qty - recv);
+    return Math.max(0, Math.round((qty - recv) * 1000) / 1000);
   };
 
   /**
@@ -413,7 +424,7 @@ function ContenutoDDTRicezioneDetail() {
       return;
     }
     setReceiveItemId(itemId);
-    setReceiveQty(String(itemPendingQty(it) || 1));
+    setReceiveQty(testoDelNumero(itemPendingQty(it) || 1));
     setReceiveQuality("ok");
     setReceiveNotes("");
   };
@@ -428,23 +439,22 @@ function ContenutoDDTRicezioneDetail() {
       toast.error(t("Ricezione già registrata: il riepilogo OdA deve essere verificato."));
       return;
     }
-    const rawQty = parseFloat(receiveQty);
+    const rawQty = numeroScritto(receiveQty);
     if (!rawQty || rawQty <= 0) {
       toast.error(t("La quantità deve essere maggiore di zero"));
       return;
     }
-    // Validation hardening: cap realistic + arrotonda a 2 decimali per
-    // evitare float precision artifacts (es. 1.999999999 → 2.00). Senza
-    // questi check si potevano inserire valori abnormi (999999999) o
-    // accumulare errori di virgola mobile su goods_receipts successivi.
+    // Un tetto ai valori abnormi e l'arrotondamento al millesimo, la precisione
+    // con cui l'ordine tiene le quantità.
     if (rawQty > 999999) {
       toast.error(t("Quantità troppo alta (max 999.999). Controlla il valore."));
       return;
     }
-    const qty = Math.round(rawQty * 100) / 100;
-    if (qty <= 0) { toast.error(t("La quantità minima è 0,01.")); return; }
-    if (!Number.isInteger(qty)) {
-      toast.error(t("Questa ricezione gestisce quantità intere: nessun movimento registrato."));
+    const qty = Math.round(rawQty * 1000) / 1000;
+    if (qty <= 0) { toast.error(t("La quantità deve essere maggiore di zero")); return; }
+    // Come il database: interi i pezzi, decimali metri e chili.
+    if (!Number.isInteger(qty) && unitaConsumoConfrontabile(selectedItem.unit_of_measure || "pz") === "pz") {
+      toast.error(t("Per questo articolo servono quantità intere."));
       return;
     }
     const pending = itemPendingQty(selectedItem);
@@ -539,7 +549,9 @@ function ContenutoDDTRicezioneDetail() {
   // Ritiro: non l'ha portata nessuno, siamo andati a prenderla noi. Cambia che
   // cosa la pagina chiede e che cosa mostra.
   const ritiro = ddt.trasporto_a_cura_di === "noi";
-  const meta = DDT_STATO_META[ddt.stato] ?? DDT_STATO_META.atteso;
+  const arrivo = consegneDocumento.isError ? "non_letto" as const
+    : arrivoBolla(righeMerce, consegneDocumento.data ?? [],
+      quoteRicezioni.isError ? null : new Map((quoteRicezioni.data ?? []).map((q) => [q.riga_id, q.quantita])));
   const apriConsegne = () => {
     const consegne = document.getElementById("consegne-ddt");
     consegne?.focus({ preventScroll: true });
@@ -576,9 +588,9 @@ function ContenutoDDTRicezioneDetail() {
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg sm:text-xl font-bold truncate">
-                DDT {ddt.numero_ddt}
+                {conSigla("DDT", ddt.numero_ddt)}
               </h1>
-              <DDTStatusBadge stato={ddt.stato} />
+              <DDTStatusBadge stato={ddt.stato} arrivo={arrivo} />
               {ddt.has_damages && ddt.stato !== "non_conforme" && (
                 <Badge className="bg-amber-100 text-amber-800 text-[10px]">
                   <AlertTriangle className="h-3 w-3 mr-1" />
@@ -620,7 +632,9 @@ function ContenutoDDTRicezioneDetail() {
             <Button
               size="sm"
               onClick={markVerified}
-              className={cn(BOTTONE_SECONDARIO, "bg-emerald-600 font-semibold text-white hover:bg-emerald-700")}
+              // È il passo che resta quando la merce è confermata; prima viene la conferma delle consegne, qui sotto.
+              variant={arrivo === "tutta" ? "default" : "outline"}
+              className={BOTTONE_SECONDARIO}
               disabled={updateDDT.isPending}
             >
               <ShieldCheck className="h-4 w-4" />
@@ -634,7 +648,7 @@ function ContenutoDDTRicezioneDetail() {
               size="sm"
               variant="outline"
               onClick={markNonConforme}
-              className={cn(BOTTONE_SECONDARIO, "border-rose-200 text-rose-700 hover:bg-rose-50 max-sm:hidden")}
+              className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}
               disabled={updateDDT.isPending}
             >
               <AlertTriangle className="h-4 w-4" />
@@ -651,9 +665,11 @@ function ContenutoDDTRicezioneDetail() {
                 variant="outline"
                 size="sm"
                 onClick={handleDelete}
-                className="h-8 w-8 p-0 text-destructive hover:text-destructive max-sm:hidden"
+                aria-label={t("Elimina il DDT")}
+                title={t("Elimina il DDT")}
+                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive max-sm:hidden"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-3.5 w-3.5" />
               </Button>
               {/* Telefono: un'azione in vista (Verifica), le altre nel menu. Prima: quattro
                   bottoni in fila con il cestino rosso a portata di pollice. */}
@@ -684,21 +700,16 @@ function ContenutoDDTRicezioneDetail() {
               <Button
                 variant="outline"
                 size="sm"
+                className={BOTTONE_SECONDARIO}
                 onClick={() => {
                   setIsEditingHeader(false);
                   setEditHeader(null);
                 }}
               >
-                <X className="h-4 w-4 mr-1" /> {t("Annulla")}
+                <X aria-hidden="true" /> {t("Annulla")}
               </Button>
-              <Button size="sm" onClick={saveEditHeader} disabled={updateDDT.isPending}>
-                {updateDDT.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    <Save className="h-4 w-4 mr-1" /> {t("Salva")}
-                  </>
-                )}
+              <Button size="sm" className={BOTTONE_SECONDARIO} onClick={saveEditHeader} disabled={updateDDT.isPending}>
+                {updateDDT.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />} {t("Salva")}
               </Button>
             </>
           )}
@@ -708,60 +719,14 @@ function ContenutoDDTRicezioneDetail() {
       {/* ═══════════════════════════════════════════════════════════
           METADATI BASE CARD (con edit inline)
           ═══════════════════════════════════════════════════════════ */}
-      <Card className={cn("border-l-4", `border-l-${meta.dotColor.replace("bg-", "")}`)}
-        style={{
-          borderLeftColor:
-            {
-              "bg-sky-500": "rgb(14 165 233)",
-              "bg-slate-400": "rgb(148 163 184)",
-              "bg-amber-500": "rgb(245 158 11)",
-              "bg-emerald-500": "rgb(16 185 129)",
-              "bg-green-600": "rgb(22 163 74)",
-              "bg-rose-500": "rgb(244 63 94)",
-            }[meta.dotColor] ?? "transparent",
-        }}
-      >
+      {/* 23/12/2026 — Numero, data e righe li dicono già il titolo e la merce qui sotto: resta la nota. */}
+      {(isEditingHeader || ddt.note) && <Card>
         <CardContent className="py-3">
-          {/* 11/11/2026 — Solo quello che non sta altrove: valore della merce
-              e destinazione li dicono già la tabella e i Collegamenti, lo
-              stato «verificata» la testata. */}
           {!isEditingHeader ? (
-            // Sul telefono numero e data sono già nel titolo: qui resta la merce.
-            <div className="grid grid-cols-3 gap-4 sm:max-w-2xl max-sm:grid-cols-1">
-              <MetaCell
-                className="max-sm:hidden"
-                icon={Hash}
-                label={t("Numero")}
-                value={<span className="font-mono font-medium">{ddt.numero_ddt}</span>}
-              />
-              <MetaCell
-                className="max-sm:hidden"
-                icon={Calendar}
-                label={t("Data ricezione")}
-                value={format(new Date(ddt.data_ricezione), "dd/MM/yyyy", { locale: dateFnsCampo() })}
-              />
-              <MetaCell
-                icon={ListTree}
-                label={t("Merce")}
-                value={
-                  righeMerce.length > 0 ? (
-                    <span>
-                      {righeMerce.length === 1 ? t("{n} riga", { n: 1 }) : t("{n} righe", { n: righeMerce.length })}
-                    </span>
-                  ) : receipts.length > 0 ? (
-                    <span>{receipts.length === 1 ? t("{n} articolo ricevuto", { n: 1 }) : t("{n} articoli ricevuti", { n: receipts.length })}</span>
-                  ) : (
-                    <span className="text-amber-600">{t("nessuna riga")}</span>
-                  )
-                }
-              />
-              {ddt.note && (
-                <div className="col-span-3 pt-1 border-t">
-                  <p className="text-xs text-muted-foreground">{t("Note")}</p>
-                  <p className="whitespace-pre-wrap break-words text-sm">{ddt.note}</p>
-                </div>
-              )}
-            </div>
+            <>
+              <p className="text-xs text-muted-foreground">{t("Note")}</p>
+              <p className="whitespace-pre-wrap break-words text-sm">{ddt.note}</p>
+            </>
           ) : editHeader ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
@@ -811,9 +776,8 @@ function ContenutoDDTRicezioneDetail() {
                 <Label htmlFor="ddt-edit-quantita" className="text-xs">{t("Quantità ricevuta")}</Label>
                 {righeMerce.length ? <output className="block min-h-9 rounded-md border px-3 py-2 text-sm" aria-label={t("Quantità ricevuta per unità")}>{formattaQuantitaPerUnita(righeMerce, intlCampo(), t)}</output> : <Input
                   id="ddt-edit-quantita"
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   value={editHeader.quantita_ricevuta}
                   onChange={(e) =>
                     setEditHeader({
@@ -846,7 +810,7 @@ function ContenutoDDTRicezioneDetail() {
             </div>
           ) : null}
         </CardContent>
-      </Card>
+      </Card>}
 
       {/* ═══════════════════════════════════════════════════════════
           GRID: Colonna sx (documenti / consegna / QC / items) + sidebar
@@ -891,7 +855,7 @@ function ContenutoDDTRicezioneDetail() {
             <DialogContent className={`${CLASSE_DIALOG_CONFRONTO} max-w-5xl`}>
               <DialogHeader className="border-b px-4 py-3 pr-12">
                 <DialogTitle>{t("Bolla originale")}</DialogTitle>
-                <DialogDescription>DDT {ddt.numero_ddt}</DialogDescription>
+                <DialogDescription>{conSigla("DDT", ddt.numero_ddt)}</DialogDescription>
               </DialogHeader>
               <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
                 {originaliDocumento.isLoading ? <p role="status" className="text-sm">{t("Caricamento originale…")}</p>
@@ -983,7 +947,7 @@ function ContenutoDDTRicezioneDetail() {
                     {t("Totale:")}{" "}
                     <strong>
                       {totalReceivedInDDT.toLocaleString(intlCampo(), {
-                        maximumFractionDigits: 2,
+                        maximumFractionDigits: 2, useGrouping: true,
                       })}
                     </strong>
                   </span>
@@ -999,7 +963,7 @@ function ContenutoDDTRicezioneDetail() {
                   {!scostamenti.nonAllineato && scostamenti.mancanti > 0 && (
                     <p className="flex items-start gap-1.5">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                      {t(scostamenti.articoliIncompleti === 1 ? "Mancano ancora {mancanti} unità su {n} articolo dell'ordine." : "Mancano ancora {mancanti} unità su {n} articoli dell'ordine.", { mancanti: scostamenti.mancanti.toLocaleString(intlCampo(), { maximumFractionDigits: 2 }), n: scostamenti.articoliIncompleti })}
+                      {t(scostamenti.articoliIncompleti === 1 ? "Mancano ancora {mancanti} unità su {n} articolo dell'ordine." : "Mancano ancora {mancanti} unità su {n} articoli dell'ordine.", { mancanti: scostamenti.mancanti.toLocaleString(intlCampo(), { maximumFractionDigits: 2, useGrouping: true }), n: scostamenti.articoliIncompleti })}
                     </p>
                   )}
                   {scostamenti.righeNonAbbinate > 0 && (
@@ -1058,7 +1022,7 @@ function ContenutoDDTRicezioneDetail() {
                       <div className="text-right shrink-0">
                         <p className="font-semibold">
                           {Number(r.quantity_received).toLocaleString(intlCampo(), {
-                            maximumFractionDigits: 2,
+                            maximumFractionDigits: 2, useGrouping: true,
                           })}
                         </p>
                         <p className="text-[10px] text-muted-foreground">{t("unità")}</p>
@@ -1119,7 +1083,7 @@ function ContenutoDDTRicezioneDetail() {
                                   </span>
                                 )}
                                 <span className="text-xs text-muted-foreground">
-                                  {t("Registrato sull’OdA: {ricevuti} / {ordinati} {unita}", { ricevuti: recv.toLocaleString(intlCampo(), { maximumFractionDigits: 2 }), ordinati: qty.toLocaleString(intlCampo(), { maximumFractionDigits: 2 }), unita: it.unit_of_measure || t("pz") })}
+                                  {t("Registrato sull’OdA: {ricevuti} / {ordinati} {unita}", { ricevuti: recv.toLocaleString(intlCampo(), { maximumFractionDigits: 2, useGrouping: true }), ordinati: qty.toLocaleString(intlCampo(), { maximumFractionDigits: 2, useGrouping: true }), unita: it.unit_of_measure || t("pz") })}
                                 </span>
                                 <Badge
                                   variant={pct === 100 ? "default" : "secondary"}
@@ -1172,15 +1136,13 @@ function ContenutoDDTRicezioneDetail() {
                                     {t("Quantità ricevuta")}
                                   </Label>
                                   <Input
-                                    type="number"
-                                    min="1"
-                                    step="1"
-                                    max={pending}
+                                    type="text"
+                                    inputMode="decimal"
                                     value={receiveQty}
                                     onChange={(e) => setReceiveQty(e.target.value)}
-                                    placeholder={String(pending)}
+                                    placeholder={testoDelNumero(pending)}
                                   />
-                                  <p className="text-[10px] text-muted-foreground">{t("Max da ricevere: {pending}", { pending: String(pending ?? "") })}</p>
+                                  <p className="text-[10px] text-muted-foreground">{t("Max da ricevere: {pending}", { pending: testoDelNumero(pending) })}</p>
                                 </div>
                                 <div className="space-y-1">
                                   <Label className="text-xs">{t("Qualità")}</Label>
@@ -1276,7 +1238,7 @@ function ContenutoDDTRicezioneDetail() {
                   {ritiro ? t("Ritirata da noi") : t("Chi ha portato la merce")}
                 </CardTitle>
                 {!isEditingConsegna ? (
-                  <Button size="sm" variant="ghost" onClick={startEditConsegna}>
+                  <Button size="sm" variant="ghost" className="-mr-3" onClick={startEditConsegna}>
                     <Edit3 className="h-3.5 w-3.5 sm:mr-1" />
                     <span className="hidden sm:inline">{t("Modifica")}</span>
                   </Button>
@@ -1536,7 +1498,7 @@ function ContenutoDDTRicezioneDetail() {
                   {t("Ricevente & controllo qualità")}
                 </CardTitle>
                 {!isEditingQC ? (
-                  <Button size="sm" variant="ghost" onClick={startEditQC}>
+                  <Button size="sm" variant="ghost" className="-mr-3" onClick={startEditQC}>
                     <Edit3 className="h-3.5 w-3.5 sm:mr-1" />
                     <span className="hidden sm:inline">{t("Modifica")}</span>
                   </Button>
@@ -1725,7 +1687,7 @@ function MetaCell({
 }) {
   return (
     <div className={cn("commessa-document-meta min-w-0", className)}>
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground flex items-center gap-1">
+      <p className="flex items-center gap-1 text-xs text-muted-foreground">
         <Icon className="h-3 w-3" />
         {label}
       </p>

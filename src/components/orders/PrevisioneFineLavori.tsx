@@ -24,6 +24,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSalvaStimeAFinire, useStimeAFinire } from "@/hooks/useStimeAFinire";
 import { toast } from "sonner";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 import {
   previsioneAFinire, vociDaConto,
   type ColonnePrevisione, type InputPrevisione, type PrevisioneAFinire, type RigaPrevisione,
@@ -468,7 +469,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
       {props.indicatori && props.mostraMargini && vista==="oggi" && <div className="mt-3 grid grid-cols-2 gap-y-3 rounded-lg border px-3 py-3 md:grid-cols-4 md:divide-x text-xs tabular-nums">
         {[[props.maturatoStimato?"Ricavi stimati ad oggi":"Ricavi maturati",eur(p.ricavi.consuntivo)],["Costi sostenuti",eur(p.costiDiretti.consuntivo)],["Margine diretto ad oggi",eur(p.margineDiretto.consuntivo)],["Margine diretto % ad oggi",pct(percento(p.margineDiretto.consuntivo,p.ricavi.consuntivo))]].map(([nome,valore],i)=><div key={nome} className="px-2"><div className="text-muted-foreground">{nome}</div><strong className={cn("text-base",i>=2 && p.margineDiretto.consuntivo!=null && (p.margineDiretto.consuntivo<0?"text-red-700":"text-emerald-700"))}>{valore}</strong></div>)}
       </div>}
-      {props.indicatori && <details className="mt-2 text-xs"><summary className="cursor-pointer text-muted-foreground">Contratto, avanzamento e cassa{props.indicatori.budgetIncompleto?" · Budget incompleto":""}{props.indicatori.consegneAperte?" · Consegne da verificare":""}</summary><Indicatori dati={props.indicatori} p={p} apri={apriRiga} /></details>}
+      {props.indicatori && <details className="mt-2 text-xs"><RigaApribile className="justify-start text-muted-foreground">Contratto, avanzamento e cassa{props.indicatori.budgetIncompleto?" · Budget incompleto":""}{props.indicatori.consegneAperte?" · Consegne da verificare":""}</RigaApribile><Indicatori dati={props.indicatori} p={p} apri={apriRiga} /></details>}
       {props.mostraMargini && (
         <div className="ce-sintesi mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 md:px-4 dark:bg-muted/40">
           <div className="ce-risultato">

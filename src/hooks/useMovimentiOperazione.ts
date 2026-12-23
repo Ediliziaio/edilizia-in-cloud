@@ -63,6 +63,8 @@ export interface DdtOperazione {
   corriere?: string | null;
   ricevuto_da_nome?: string | null;
   purchase_orders?: { oda_number: string | null } | null;
+  /** Una riga confermata solo in parte resta aperta: che sia arrivata qualcosa lo dicono le consegne. */
+  consegne?: Array<{ id: string }> | null;
 }
 export interface CostoOperazioneRiga {
   id: string;
@@ -305,7 +307,7 @@ export function useMovimentiOperazione(
           daSeguire ? "expected_delivery_date" : "issue_date",
           daSeguire ? q => q.in("status", ["inviato", "confermato", "parziale"]).lt("expected_delivery_date", oggi) : undefined) : [],
         vista === "ddt" || priorita("ddt") ? elenco<DdtOperazione>("ddt", "ddt_ricezione",
-          `id, order_id, numero_ddt, data_ricezione, stato, supplier_id, purchase_order_id${vista === "ddt" ? ", destinazione, corriere, ricevuto_da_nome, purchase_orders!ddt_ricezione_purchase_order_id_fkey(oda_number)" : ""}`,
+          `id, order_id, numero_ddt, data_ricezione, stato, supplier_id, purchase_order_id${vista === "ddt" ? ", destinazione, corriere, ricevuto_da_nome, purchase_orders!ddt_ricezione_purchase_order_id_fkey(oda_number), consegne:ddt_consegne(id)" : ""}`,
           "data_ricezione",
           daSeguire ? q => q.in("stato", ["ricevuto", "parziale", "non_conforme"]) : undefined) : [],
         vista === "fatture" && r.permessi.costi

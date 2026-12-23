@@ -17,6 +17,7 @@ import { isPipelineCardControl } from "@/lib/orders/cardInteraction";
 import type { ConteggioPipeline } from "@/lib/orders/conteggiPipeline";
 import { orderDetailLocation, type OrderDetailDestination } from "@/lib/orders/detailNavigation";
 import { emailVera } from "@/lib/preventivatore/selezionaCliente";
+import { MERCE_PRONTA } from "@/types/warehouse";
 import {
   lavoriCompletati, prossimoPasso, ritardoLavori, statoIncasso, statoMateriali, statoSquadra, type Tono,
 } from "@/lib/orders/etichettePipeline";
@@ -43,9 +44,7 @@ const SIGLE_SOCIETARIE = /\b(?:S\.?R\.?L|S\.?P\.?A|S\.?A\.?S|S\.?N\.?C|A\.?P\.?S
 function getMaterialSummary(order: OrderWithDetails) {
   const items = Array.isArray(order.order_items) ? order.order_items : [];
   const total = items.length;
-  const ready = items.filter((item) =>
-    ["in_magazzino", "prenotato", "installato"].includes(item.status || "")
-  ).length;
+  const ready = items.filter((item) => MERCE_PRONTA.includes(item.status || "")).length;
   const toOrder = items.filter((item) => item.status === "da_ordinare").length;
 
   return { total, ready, toOrder };
@@ -193,7 +192,8 @@ export const OrdersPipelineCard = memo(function OrdersPipelineCard({
   const periodoLavori = getWorkPeriodLabel(order, t);
   const dataPrevista = periodoLavori ?? (order.expected_date ? formatDateShort(order.expected_date) : null);
   const squadra = statoSquadra(labor.names, labor.employees.length > 0 || labor.internal.length > 0, labor.external.length > 0);
-  const materiali = statoMateriali(materials.total, materials.ready, materials.toOrder);
+  const materiali = order.order_items ? statoMateriali(materials.total, materials.ready, materials.toOrder)
+    : { testo: order.order_items === null ? "Non disponibile" : "Caricamento…", tono: "neutro" as const };
   const fasiRiga = <RigaInfo label="Fasi" {...riepilogoConteggio(order.fasiPipeline, t("Da definire"), (fatti, totale) => t("{fatti}/{totale} completate", { fatti, totale }), t)} icon={<ClipboardCheck aria-hidden />} />;
   const ufficioRiga = <RigaInfo label="Task ufficio" {...riepilogoConteggio(order.taskUfficioPipeline, t("Nessuna attività"), (fatti, totale) => t("{fatti}/{totale} fatti", { fatti, totale }), t)} icon={<ListTodo aria-hidden />} />;
   const due = showAmounts ? getAmountDue(order) : 0;

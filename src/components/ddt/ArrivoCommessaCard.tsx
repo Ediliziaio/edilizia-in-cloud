@@ -31,12 +31,12 @@ export function ArrivoCommessaCard({ orderId }: { orderId: string }) {
 
   return (
     <Card>
-      <CardContent className="space-y-2 p-3">
-        <button type="button" className="flex min-h-11 w-full items-center gap-2 text-left" aria-expanded={aperta} onClick={() => setAperta(v => !v)}>
-          <PackageCheck className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">{data.arrivate === 1 ? t("Si può posare 1 posizione su {posizioni}", { posizioni: String(data.posizioni ?? "") }) : t("Si possono posare {arrivate} posizioni su {posizioni}", { arrivate: String(data.arrivate ?? ""), posizioni: String(data.posizioni ?? "") })}</span>
-            <span className={cn("block text-sm", manca ? "text-red-700" : "text-green-700")}>{manca ?? t("È arrivato tutto giusto")}</span>
+      <CardContent className="space-y-2 px-4 py-2">
+        <button type="button" className="flex min-h-9 w-full items-center gap-2 text-left max-sm:min-h-11" aria-expanded={aperta} onClick={() => setAperta(v => !v)}>
+          <PackageCheck className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="font-semibold">{data.arrivate === 1 ? t("Si può posare 1 posizione su {posizioni}", { posizioni: String(data.posizioni ?? "") }) : t("Si possono posare {arrivate} posizioni su {posizioni}", { arrivate: String(data.arrivate ?? ""), posizioni: String(data.posizioni ?? "") })}</span>
+            <span className={manca ? "text-amber-700" : "text-muted-foreground"}>{manca ?? t("È arrivato tutto giusto")}</span>
           </span>
           <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", aperta && "rotate-180")} aria-hidden="true" />
         </button>

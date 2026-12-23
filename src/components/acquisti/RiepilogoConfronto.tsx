@@ -16,7 +16,7 @@ export function RiepilogoConfronto({ indicatori }: { indicatori: IndicatoreConfr
   return <div className="grid grid-cols-3 gap-2" aria-label={t("Riepilogo del confronto")}>
     {indicatori.map(i => <button key={i.label} type="button" disabled={!i.onClick} onClick={i.onClick}
       aria-pressed={i.onClick ? !!i.attivo : undefined}
-      className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-left disabled:cursor-default ${toni[i.tono || "neutro"]} ${i.attivo ? "ring-2 ring-blue-400" : ""}`}>
+      className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-left disabled:cursor-default ${toni[(i.valore > 0 && i.tono) || "neutro"]} ${i.attivo ? "ring-2 ring-blue-400" : ""}`}>
       <strong className="text-sm tabular-nums">{i.valore}</strong><span className="min-w-0 text-[11px] leading-tight" title={i.label}>{i.label}</span>
     </button>)}
   </div>;

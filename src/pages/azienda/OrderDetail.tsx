@@ -5,6 +5,8 @@ import { usePipelineLocali } from "@/lib/orders/pipelineLocali";
 import { mostraPipelinePrincipale } from "@/lib/orders/pipelinePrincipale";
 import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
 import { letturaMaterialiPerFase } from "@/hooks/useMaterialiPerFase";
+import { useMaterialProcurement } from "@/hooks/useMaterialProcurement";
+import { articoliPerAvvisi } from "@/lib/orders/avvisiMateriali";
 import { incassoParzialeDaVerificare } from "@/lib/fatturazione/incassoDaVerificare";
 import type { PropostaCommessaMappa } from "@/components/calendar/mappa/servizio";
 import { articoliPerEditor, useDatiArticoliCommessa, useScritturaArticoliCommessa } from "@/hooks/useArticoliCommessaEditor";
@@ -210,6 +212,7 @@ import { downloadNativePDF } from "@/lib/fatturazione/generatePDF";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useCommessaCampoSync } from "@/hooks/useCommessaCampoSync";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 // ── Giornale Tab Content ─────────────────────────────────────────
 
 // ── Order Alert logic ────────────────────────────────────────────
@@ -1236,7 +1239,15 @@ function OrderDetailInner() {
     }));
     return conDataEffettiva;
   }, [order, displayInstallments, agreedAmount, permissions.canViewOrderAmounts]);
-  const orderAlerts = useMemo(() => order ? getOrderAlerts(t, order, displayItems, resolvedInstallments) : [], [t, order, displayItems, resolvedInstallments]);
+  const ordiniArticoli = useMaterialProcurement(displayItems, activeTab === "panoramica" && displayItems.length > 0, companyId);
+  const orderAlerts = useMemo<OrderAlert[]>(() => {
+    if (!order) return [];
+    // Finché gli ordini non sono letti non si avvisa di niente: «da ordinare» potrebbe essere merce già arrivata.
+    const avvisi = getOrderAlerts(t, order, ordiniArticoli.data ? articoliPerAvvisi(displayItems, ordiniArticoli.data) : [], resolvedInstallments);
+    return ordiniArticoli.isError
+      ? [...avvisi, { type: "info", title: `${t("Materiali")} · ${t("Stato non letto")}`, description: t("Riprova tra poco."), icon: <AlertCircle className="h-4 w-4" /> }]
+      : avvisi;
+  }, [t, order, displayItems, ordiniArticoli.data, ordiniArticoli.isError, resolvedInstallments]);
 
   const handleAttachmentsRefresh = () => { refetchAttachments(); };
 
@@ -1928,7 +1939,7 @@ function OrderDetailInner() {
             {/* Come si misura e si fattura (28/11/2026): decide quali documenti l'app propone. */}
             {id && !interna && <ModalitaLavoroCard orderId={id} puoModificare={permissions.canEditOrders} />}
 
-              {id && <details className="rounded-lg border bg-card p-4 max-sm:p-3"><summary className="cursor-pointer text-sm font-semibold">{t("Campi aggiuntivi della commessa")}</summary><p className="my-2 text-xs text-muted-foreground">{t("Dati interni, senza modificare importi, contratto o documento cliente.")}</p><EntityCustomFieldsSection entityType="order" entityId={id} /></details>}
+              {id && <details className="rounded-lg border bg-card p-4 max-sm:p-3"><RigaApribile className="text-sm font-semibold">{t("Campi aggiuntivi della commessa")}</RigaApribile><p className="my-2 text-xs text-muted-foreground">{t("Dati interni, senza modificare importi, contratto o documento cliente.")}</p><EntityCustomFieldsSection entityType="order" entityId={id} /></details>}
               </div>
               <div className="min-w-0 space-y-3">
                 <QuoteCard title={t("Lavoro previsto")} icon={<HardHat className="h-4 w-4" />}>
@@ -1972,7 +1983,7 @@ function OrderDetailInner() {
           </TabsContent>
 
           {/* Materiali: acquisti, consegne, uscite e matricole. Le lavorazioni sono in Cantiere. */}
-          <TabsContent value="articoli" className="order-detail-tab-panel space-y-4 mt-4">
+          <TabsContent value="articoli" className="commessa-cost-workspace order-detail-tab-panel space-y-4 mt-4">
             {permissions.canEditOrders && effectiveCompany?.id && <LegacyWorkReview items={orderItems} orderId={id!} companyId={effectiveCompany.id} showAmounts={permissions.canViewOrderAmounts} />}
             <div id="materiali-workspace" className="commessa-subnav-sticky scroll-mt-24 space-y-2">
               <OrderWorkspaceNav label={t("Viste dei materiali")} views={MATERIALI_VIEWS} value={activeMaterialiView} onChange={materialiView => navigateTo({ tab: "articoli", materialiView })} counts={{ articoli: displayItems.length, offerte: conteggioOfferte, acquisti: conteggiViste?.ordiniAcquisto, bolle: bolleCommessa?.length }} />
@@ -2013,61 +2024,25 @@ function OrderDetailInner() {
                 <OrderMeasureControl orderId={id!} onProponiVariante={() => navigateTo({ tab: "finanza", economiaView: "varianti" })} />
               </ErrorBoundary>
             </div>
-            {/* Riepilogo del tab: quanto vale in tutto quello che si compra.
-                Prima i costi erano solo riga per riga (6.200 + 3.500 + 1.700…)
-                e il totale si trovava unicamente nel Conto economico, sopra i
-                tab: chi lavorava qui non aveva mai il quadro d'insieme. */}
-            {permissions.canViewCosts &&
-              displayItems.length > 0 &&
-              (() => {
-                const tot = displayItems.reduce(
-                  (sum, i) =>
-                    sum +
-                    (Number(i.purchase_price) || 0) * (Number(i.quantity) || 0),
-                  0,
-                );
-                return (
-                  <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-lg border bg-muted/30 px-4 py-3 max-sm:gap-x-3 max-sm:px-3 max-sm:py-2">
-                    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-                      <span className="text-muted-foreground">
-                        <strong className="text-foreground">
-                          {displayItems.length}
-                        </strong>{" "}
-                        {t("articoli")}
-                      </span>
-                    </div>
-                    <div className="text-sm">
-                      <span className="text-muted-foreground">
-                        <span className="max-sm:hidden">{t("Costo sulle righe articolo")}</span>
-                        <span className="sm:hidden">{t("Costo")}</span>{" "}
-                      </span>
-                      <strong className="tabular-nums">
-                        {formatCurrency(tot)}
-                      </strong>
-                    </div>
-                  </div>
-                );
-              })()}
+            {/* Quanti sono e quanto costano: da computer lo dice già la barra dell'elenco (conteggio e
+                totale); da telefono quella barra non c'è, e lo si legge qui sotto. */}
+            {permissions.canViewCosts && displayItems.length > 0 && (
+              <p className="flex items-baseline justify-between gap-3 px-1 text-sm text-muted-foreground md:hidden">
+                <span>{t(displayItems.length === 1 ? "{n} articolo" : "{n} articoli", { n: displayItems.length })}</span>
+                <span>{t("Costo")} <strong className="tabular-nums text-foreground">{formatCurrency(displayItems.reduce(
+                  (somma, i) => somma + (Number(i.purchase_price) || 0) * (Number(i.quantity) || 0), 0))}</strong></span>
+              </p>
+            )}
 
-            <div className="flex justify-end">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  navigateTo({
-                    tab: "cantiere",
-                    section: "section-lavorazioni",
-                  })
-                }
-              >
-                <HardHat className="mr-2 h-4 w-4" /> {t("Lavorazioni e manodopera in Cantiere")} <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </div>
+            <Button variant="link" size="sm" className="h-auto px-1 text-[13px] text-muted-foreground"
+              onClick={() => navigateTo({ tab: "cantiere", section: "section-lavorazioni" })}>
+              {t("Lavorazioni e manodopera in Cantiere")}
+            </Button>
             </>}
             {activeMaterialiView === "magazzino" && <div id="section-magazzino" className="space-y-4 scroll-mt-24">
               <OrderMaterialUsageCard orderId={id!} showCosts={permissions.canViewCosts} />
-              {!permissions.isLoading && permissions.canViewWarehouse && companyId && id && <OrderWarehouseExitsCard companyId={companyId} orderId={id} />}
               <OrderUsciteCard orderId={id!} canViewCosts={permissions.canViewCosts} />
+              {!permissions.isLoading && permissions.canViewWarehouse && companyId && id && <OrderWarehouseExitsCard companyId={companyId} orderId={id} />}
               <OrderSerialsTrackingCard orderId={id!} orderItems={materialItems} />
             </div>}
             {activeMaterialiView === "bolle" && <div id="section-bolle" className="space-y-4 scroll-mt-24">

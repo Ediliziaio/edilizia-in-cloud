@@ -340,8 +340,8 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
                         <div className="flex items-center gap-2">
                           {w.name}
                           {w.is_default && (
-                            <span className="text-[9px] uppercase bg-muted px-1.5 py-0.5 rounded">
-                              {t("default")}
+                            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                              {t("Predefinito")}
                             </span>
                           )}
                         </div>

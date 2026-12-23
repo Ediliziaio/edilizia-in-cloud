@@ -1,11 +1,12 @@
 import { useDraggable } from "@dnd-kit/core";
 import { format } from "date-fns";
-import { Calendar, FileText, GripVertical, Package, StickyNote, User } from "lucide-react";
+import { Calendar, FileText, GripVertical, StickyNote, User } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-import { getDaysUntilPosa, isItemUrgent, isItemCritical, isItemOverdue, getUrgencyLabel, STATUS_CONFIG } from "@/types/warehouse";
+import { getDaysUntilPosa, isItemUrgent, isItemCritical, isItemOverdue, getUrgencyLabel, STATUS_CONFIG, clienteDellaMerce } from "@/types/warehouse";
+import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import type { WarehouseItem } from "@/types/warehouse";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -32,7 +33,7 @@ export default function WarehouseKanbanCard({ item, supplierName, onSelect, isSe
   const isCritical = isItemCritical(item);
   const overdue = isItemOverdue(item);
 
-  const customerName = `${item.order.customer?.first_name ?? ""} ${item.order.customer?.last_name ?? ""}`.trim() || t("Cliente non disponibile");
+  const customerName = clienteDellaMerce(item.order);
   const expectedDate = item.order.expected_date || item.order.work_start_date;
   const formattedDate = expectedDate
     ? format(new Date(expectedDate), "d MMM", { locale: dateFnsCampo() })
@@ -79,14 +80,11 @@ export default function WarehouseKanbanCard({ item, supplierName, onSelect, isSe
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
-              <p className="line-clamp-2 text-sm font-semibold leading-snug">{item.name}</p>
-              <Badge variant="outline" className="shrink-0 gap-1 text-[11px] tabular-nums">
-                <Package className="h-3 w-3" aria-hidden="true" />
-                {item.quantity || 1}x
-              </Badge>
-            </div>
+            <p className="line-clamp-2 text-sm font-semibold leading-snug" title={item.name}>{item.name}</p>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {[formattaQuantitaMovimento(Number(item.quantity ?? 0)), item.unita_misura || "pz"].join(" ")}
+              </span>
               {(isUrgent || isCritical || overdue) && daysUntil !== null && (
                 <Badge
                   variant={overdue || isCritical ? "destructive" : "default"}
@@ -109,10 +107,12 @@ export default function WarehouseKanbanCard({ item, supplierName, onSelect, isSe
         </div>
 
         <div className="space-y-1 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <User className="h-3 w-3 shrink-0" />
-            <span className="truncate font-medium text-foreground/80">{customerName}</span>
-          </span>
+          {customerName && (
+            <span className="flex items-center gap-1.5">
+              <User className="h-3 w-3 shrink-0" />
+              <span className="truncate font-medium text-foreground/80">{customerName}</span>
+            </span>
+          )}
           {(item.order.order_code || supplierName) && (
             <span className="flex items-center gap-1.5">
               <FileText className="h-3 w-3 shrink-0" />

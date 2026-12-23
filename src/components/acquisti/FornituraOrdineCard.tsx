@@ -37,7 +37,7 @@ export function FornituraOrdineCard({
         <h2 id="fornitura-oda-titolo" className="flex items-center gap-2 text-sm font-semibold">
           <PackageCheck className="size-4 text-primary" aria-hidden="true" /> {t("Fornitura")}
         </h2>
-        {quantita.righe > 0 && (
+        {!compatto && quantita.righe > 0 && (
           <span className="text-xs text-muted-foreground">
             {quantita.completa ? t("Tutte le righe ricevute") : t("{complete} di {righe} righe ricevute per intero", { complete: String(quantita.complete ?? ""), righe: String(quantita.righe ?? "") })}
           </span>

@@ -82,6 +82,7 @@ import { ManualArticleAdder } from "./ManualArticleAdder";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 
 interface CaricoRapidoSheetProps {
   open: boolean;
@@ -949,8 +950,8 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                       <div className="flex items-center gap-2">
                         {w.name}
                         {w.is_default && (
-                          <span className="text-[9px] uppercase bg-muted px-1.5 py-0.5 rounded">
-                            {t("default")}
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                            {t("Predefinito")}
                           </span>
                         )}
                       </div>
@@ -1215,7 +1216,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             )}
           </div>
 
-          <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{t("Lotti, ubicazione e seriali (facoltativi)")}</summary><div className="mt-3 space-y-4">
+          <details className="rounded-lg border p-3"><RigaApribile className="text-sm font-medium">{t("Lotti, ubicazione e seriali (facoltativi)")}</RigaApribile><div className="mt-3 space-y-4">
           {/* B3 — Sezione di stoccaggio + scadenza lotto (entrata merce) */}
           {sections.length > 0 && (
             <div className="space-y-2">

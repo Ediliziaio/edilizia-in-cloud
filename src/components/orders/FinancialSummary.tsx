@@ -601,7 +601,7 @@ export function FinancialSummary({
           value={rawAmountInputs[inst.position] ?? ""}
           onChange={(e) => setRawAmountInputs(prev => ({ ...prev, [inst.position]: e.target.value }))}
           onBlur={() => handleInstallmentAmountBlur(inst.position)}
-          className="pl-8" placeholder="0.00"
+          className="pl-8" placeholder="0,00"
           disabled={readOnly}
         />
       </div>
@@ -948,7 +948,7 @@ export function FinancialSummary({
                     setRawFinancingCostInput(echo);
                     onFinancingCostChange?.(echo);
                   }}
-                  className="pl-8" placeholder="0.00"
+                  className="pl-8" placeholder="0,00"
                   disabled={readOnly}
                 />
               </div>

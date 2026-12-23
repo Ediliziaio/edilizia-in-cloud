@@ -63,6 +63,8 @@ interface Props {
    * e una fattura ricevuta non si poteva mettere su tutta l'operazione senza cercarla per nome.
    */
   generaliSempre?: boolean;
+  /** In una riga di campi: alto come gli altri, codice e nome su una riga sola. */
+  compatto?: boolean;
 }
 
 type Filter = "soon" | "in_corso" | "generali" | "all";
@@ -111,7 +113,7 @@ function relativeBadge(workStart: string | null, workEnd: string | null, expecte
 
 export function OrderSelectCombobox({
   id, soloOperative = false, generaliSempre = false, companyId, value, onChange, disabled,
-  placeholder, filtroIniziale, esclusi, ariaLabel,
+  placeholder, filtroIniziale, esclusi, ariaLabel, compatto = false,
 }: Props) {
   const tr = useT();
   const [open, setOpen] = useState(false);
@@ -125,8 +127,12 @@ export function OrderSelectCombobox({
     return () => clearTimeout(t);
   }, [search]);
 
+  // Chi scrive un nome sta cercando quella commessa: i «prossimi 30 giorni» sono la scorciatoia di partenza,
+  // non un motivo per rispondere che non c'è. Gli altri filtri li ha scelti l'utente e restano.
+  const filtroAttivo: Filter = debouncedSearch && filter === "soon" ? "all" : filter;
+
   const { data: orders = [], isLoading, isError, refetch } = useQuery<OrderOption[]>({
-    queryKey: ["scarico-cantiere-orders-v2", companyId, filter, debouncedSearch, soloOperative, generaliSempre],
+    queryKey: ["scarico-cantiere-orders-v2", companyId, filtroAttivo, debouncedSearch, soloOperative, generaliSempre],
     enabled: !!companyId && open,
     staleTime: 60_000,
     queryFn: async () => {
@@ -143,7 +149,7 @@ export function OrderSelectCombobox({
         .is("deleted_at", null);
 
       if (soloOperative) q = q.or("workflow_kind.neq.generale,workflow_kind.is.null");
-      if (filter === "soon") {
+      if (filtroAttivo === "soon") {
         const today = new Date();
         const in30 = new Date(today);
         in30.setDate(in30.getDate() + 30);
@@ -153,9 +159,9 @@ export function OrderSelectCombobox({
           `and(work_start_date.gte.${todayStr},work_start_date.lte.${in30Str}),` +
           `and(work_start_date.is.null,expected_date.gte.${todayStr},expected_date.lte.${in30Str})`,
         );
-      } else if (filter === "in_corso") {
+      } else if (filtroAttivo === "in_corso") {
         q = q.eq("status", "in_corso");
-      } else if (filter === "generali") {
+      } else if (filtroAttivo === "generali") {
         q = q.or("workflow_kind.eq.generale,commessa_generale_id.not.is.null");
       }
 
@@ -163,14 +169,14 @@ export function OrderSelectCombobox({
 
       // Tra i prossimi lavori prima il più vicino; altrimenti prima la commessa più recente, non quelle di anni fa.
       q =
-        filter === "generali"
+        filtroAttivo === "generali"
           ? q.order("order_code", { ascending: true }).limit(200)
-          : q.order("work_start_date", { ascending: filter === "soon", nullsFirst: false }).limit(200);
+          : q.order("work_start_date", { ascending: filtroAttivo === "soon", nullsFirst: false }).limit(200);
 
       const { data: trovate, error } = await q;
       if (error) throw error;
       let data = trovate ?? [];
-      if (generaliSempre && !soloOperative && filter !== "generali" && !debouncedSearch) {
+      if (generaliSempre && !soloOperative && filtroAttivo !== "generali" && !debouncedSearch) {
         const { data: generali, error: eG } = await supabase
           .from("orders")
           .select(`
@@ -323,11 +329,17 @@ export function OrderSelectCombobox({
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            "w-full justify-between text-left font-normal h-auto min-h-10 py-2",
+            "w-full justify-between text-left font-normal",
+            compatto ? "h-10 min-w-0 px-2 py-0" : "h-auto min-h-10 py-2",
             !selectedOrder && "text-muted-foreground",
           )}
         >
-          {selectedOrder ? (
+          {selectedOrder && compatto ? (
+            <span className="min-w-0 flex-1 truncate text-sm" title={[selectedOrder.order_code, nomeCommessa(selectedOrder)].filter(Boolean).join(" · ")}>
+              {selectedOrder.order_code}
+              {nomeCommessa(selectedOrder) && <span className="text-muted-foreground"> · {nomeCommessa(selectedOrder)}</span>}
+            </span>
+          ) : selectedOrder ? (
             <div className="flex flex-col items-start gap-0.5 truncate flex-1 min-w-0">
               <span className="flex items-center gap-1.5 font-medium text-sm">
                 {selectedOrder.order_code}
@@ -360,7 +372,7 @@ export function OrderSelectCombobox({
                 onClick={() => setFilter(f.key)}
                 className={cn(
                   "text-[11px] px-2 py-1 rounded-md transition-colors",
-                  filter === f.key
+                  filtroAttivo === f.key
                     ? "font-medium border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                     : "text-muted-foreground hover:bg-muted",
                 )}
@@ -394,16 +406,16 @@ export function OrderSelectCombobox({
               <CommandEmpty className="py-6 text-center text-sm text-muted-foreground">
                 {debouncedSearch
                   ? tr("Nessun ordine corrisponde a \"{debouncedSearch}\"", { debouncedSearch: String(debouncedSearch ?? "") })
-                  : filter === "soon"
+                  : filtroAttivo === "soon"
                     ? tr("Nessun ordine con lavori nei prossimi 30 giorni")
-                    : filter === "generali"
+                    : filtroAttivo === "generali"
                       ? tr("Nessuna commessa generale")
                       : tr("Nessun ordine trovato")}
               </CommandEmpty>
             ) : (
               <>
                 {/* Scadenze solo per i prossimi lavori: su tutte le commesse «Altri» non vuol dire niente. */}
-                {filter === "soon" && !debouncedSearch ? (
+                {filtroAttivo === "soon" ? (
                   <>
                     <OrderGroup heading={tr("Oggi")} orders={groups.today} value={value} onSelect={handleSelect} />
                     <OrderGroup heading={tr("Prossimi 7 giorni")} orders={groups.thisWeek} value={value} onSelect={handleSelect} />
@@ -414,7 +426,7 @@ export function OrderSelectCombobox({
                   <OrderGroup
                     orders={[...groups.today, ...groups.thisWeek, ...groups.thisMonth, ...groups.other].sort((a, b) =>
                       // Con le generali sempre presenti, prima le operazioni (con le loro unità sotto), poi il resto.
-                      (generaliSempre ? Number(eGenerale(b)) - Number(eGenerale(a)) : 0) || (filter === "generali" ? 0 : piuRecente(a, b)))}
+                      (generaliSempre ? Number(eGenerale(b)) - Number(eGenerale(a)) : 0) || (filtroAttivo === "generali" ? 0 : piuRecente(a, b)))}
                     raggruppa
                     value={value}
                     onSelect={handleSelect}

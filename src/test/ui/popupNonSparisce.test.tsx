@@ -13,7 +13,7 @@ import { DocumentiInPopup, DocumentiInPopupSeServe } from "@/components/orders/D
 
 vi.mock("@/pages/azienda/PurchaseOrderDetail", async () => {
   const { useIdDocumento } = await import("@/lib/orders/documentoPopup");
-  function OrdineFinto() { return <p>Ordine aperto: {useIdDocumento("id-della-route")}</p>; }
+  function OrdineFinto() { return <><p>Ordine aperto: {useIdDocumento("id-della-route")}</p><a href="/azienda/ordini-acquisto/oda-9">Un altro documento</a></>; }
   return { default: OrdineFinto };
 });
 afterEach(cleanup);
@@ -68,6 +68,17 @@ it("fuori dalla commessa l'ordine si apre sopra il riepilogo, senza cambiare pag
   expect(screen.getByText("Riepilogo fattura").closest('[role="dialog"]')).toHaveAttribute("data-state", "open");
   expect(screen.getByLabelText("Pagina corrente")).toHaveTextContent("/azienda/documenti/fatture-ricevute");
   expect(screen.getByText("Si apre senza lasciare la pagina.")).toBeInTheDocument();
+});
+
+it("un documento aperto da un altro parte dall'inizio, non da dove si era arrivati nel primo", async () => {
+  monta(false);
+  clicca(screen.getByRole("link", { name: "ODA-2026-0064" }));
+  const primo = (await screen.findByText("Ordine aperto: oda-1")).closest<HTMLElement>(".overflow-y-auto")!;
+  primo.scrollTop = 420;
+  clicca(screen.getByText("Un altro documento"));
+  const secondo = (await screen.findByText("Ordine aperto: oda-9")).closest<HTMLElement>(".overflow-y-auto")!;
+  expect(secondo).not.toBe(primo);
+  expect(secondo.scrollTop).toBe(0);
 });
 
 it("Esc chiude solo l'ordine in cima, il riepilogo resta", async () => {

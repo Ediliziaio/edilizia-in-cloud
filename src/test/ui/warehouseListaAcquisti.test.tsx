@@ -21,9 +21,9 @@ const articolo:WarehouseItem={
 };
 const stock=["a","b"].map(id=>({id,warehouse_id:id,internal_code:"COD-"+id,name:"Viti",
   quantity:8,quantity_available:8,unit_cost:3,min_stock_level:10,supplier_id:null as string|null}));
-function apri(warehouseFilter:string|null=null) {
+function apri(warehouseFilter:string|null=null,items=[articolo]) {
   render(<MemoryRouter><Tab companyId="az" suppliers={[]} warehouseFilter={warehouseFilter}
-    items={[articolo]} stockItems={stock}/></MemoryRouter>);
+    items={items} stockItems={stock}/></MemoryRouter>);
 }
 afterEach(()=>{cleanup();permessi.canViewCosts=true;vi.clearAllMocks();});
 it("su una riga di commessa apre la fonte senza creare un acquisto manuale",async()=>{
@@ -43,6 +43,42 @@ it("mostra entrambi i codici omonimi e permette la ricerca per codice",()=>{
   fireEvent.change(cerca,{target:{value:"COD-b"}});
   expect(screen.queryByText("Viti · COD-a")).toBeNull();
   expect(screen.getByText("Viti · COD-b")).toBeTruthy();
+});
+it("conta solo ciò che è da ordinare e non ripropone la merce arrivata",()=>{
+  apri(null,[{...articolo,quantity:1250,unita_misura:"kg"},{...articolo,id:"r2",name:"Malta",status:"ordinato"},{...articolo,id:"r3",name:"Gres",status:"in_magazzino"}]);
+  expect(screen.getByText("Rete zincata")).toBeTruthy();
+  expect(screen.getByText("Malta")).toBeTruthy();
+  expect(screen.queryByText("Gres")).toBeNull();
+  expect(screen.getByText("Da acquistare").closest(".eic-numero")!.textContent).toBe("1 Da acquistare righe operative");
+  expect(screen.getByText((_,el)=>el?.tagName==="P"&&el.textContent==="1.250 kg")).toBeTruthy();
+});
+it("dice quanto manca davvero: il resto di ciò che è arrivato, e il resto di ciò che è ordinato in parte",()=>{
+  apri(null,[{...articolo,quantity:10,da_comprare:6,unita_misura:"pz"},{...articolo,id:"r2",name:"Malta",quantity:10,da_comprare:4,status:"ordinato",unita_misura:"kg"},
+    {...articolo,id:"r3",name:"Colla",quantity:10,da_comprare:0,status:"ordinato",unita_misura:"kg"}]);
+  const cella=(testo:string)=>screen.getAllByText((_,el)=>el?.tagName==="P"&&el.textContent?.trim()===testo);
+  // Rete zincata: arrivati 4 su 10, se ne comprano 6 (60 €); Malta: ordinati 6 su 10, ne mancano 4 (40 €).
+  expect(cella("6 pz")).toHaveLength(1);
+  expect(cella("su 10 pz")).toHaveLength(1);
+  expect(cella("Da ordinare 4 kg")).toHaveLength(1);
+  expect(screen.queryByText(/Da ordinare 0/)).toBeNull();
+  expect(screen.getByText("Da acquistare").closest(".eic-numero")!.textContent).toBe("2 Da acquistare righe operative");
+  expect(screen.getByText("Importo da acquistare").closest(".eic-numero")!.textContent).toMatch(/100,00/);
+});
+it("la riga di una commessa si legge in una volta: codice e cliente insieme, data all'italiana, azioni in vista",()=>{
+  apri(null,[{...articolo,status:"ordinato",order:{...articolo.order,order_code:"ORD-008",client_name:"Cliente demo",work_start_date:"2026-07-15"}}]);
+  const commessa=screen.getByText("ORD-008 · Cliente demo");
+  expect(commessa.closest("a")?.getAttribute("href")).toBe("/azienda/ordini/comm?tab=articoli&vista_materiali=articoli");
+  expect(screen.getAllByText(/ORD-008/)).toHaveLength(1);
+  // Origine, commessa e cliente su una riga sola; senza un pagamento registrato niente etichetta colorata.
+  expect(commessa.closest("p")!.textContent).toBe("Commessa · ORD-008 · Cliente demo");
+  expect(screen.queryByText("pagamento da gestire")).toBeNull();
+  expect(screen.getByText("15 lug 2026")).toBeTruthy();
+  expect(screen.queryByText("2026-07-15")).toBeNull();
+  expect(screen.getByRole("button",{name:"Azioni per Rete zincata"})).toBeTruthy();
+  // Testata e righe hanno le stesse colonne, tutte elastiche o strette: nessun minimo che spinge fuori «Azioni».
+  const colonne=[...document.querySelectorAll('[class*="xl:grid-cols-["]')].map(el=>[...el.classList].find(c=>c.startsWith("xl:grid-cols-[")));
+  expect(new Set(colonne).size).toBe(1);
+  expect(colonne[0]).not.toMatch(/minmax\([1-9]/);
 });
 it("senza visibilità costi non espone importi o inserimento economico",()=>{
   permessi.canViewCosts=false;

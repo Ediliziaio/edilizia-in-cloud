@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { isItemUrgent, isItemCritical, getDaysUntilPosa, getUrgencyLabel } from "@/types/warehouse";
+import { isItemUrgent, isItemCritical, getDaysUntilPosa, getUrgencyLabel, MERCE_PRONTA } from "@/types/warehouse";
 import type { OrderItemStatus, WarehouseItem, OrderWithItems } from "@/types/warehouse";
 import WarehouseItemDetailDialog from "./WarehouseItemDetailDialog";
 import WarehouseItemRow from "./WarehouseItemRow";
@@ -40,7 +40,8 @@ interface WarehouseListViewProps {
 
 function getStatusIndicators(items: WarehouseItem[]) {
   return {
-    ready: items.filter(i => i.status === "in_magazzino" || i.status === "prenotato").length,
+    ready: items.filter(i => i.status !== "installato" && MERCE_PRONTA.includes(i.status)).length,
+    onSite: items.filter(i => i.status === "in_cantiere").length,
     ordered: items.filter(i => i.status === "ordinato" || i.status === "in_arrivo").length,
     toOrder: items.filter(i => i.status === "da_ordinare").length,
     installed: items.filter(i => i.status === "installato").length,
@@ -157,7 +158,7 @@ function WarehouseListView({
               {t("Ordinato")}
             </Button>
             <Button variant="outline" size="sm" onClick={() => handleBatchAction("in_magazzino")} disabled={isUpdating}>
-              {t("In Magazzino")}
+              {t("In magazzino")}
             </Button>
             <Button variant="outline" size="sm" onClick={() => handleBatchAction("installato")} disabled={isUpdating}>
               {t("Installato")}
@@ -192,9 +193,13 @@ function WarehouseListView({
                 ? t("Materiali da preparare")
                 : indicators.ordered > 0
                   ? t("Merce in arrivo")
-                  : indicators.ready >= totalActiveItems
-                    ? t("Pronto per uscita")
-                    : t("Da controllare");
+                  : totalActiveItems === 0
+                    ? t("Installato")
+                    : indicators.onSite === totalActiveItems
+                      ? t("In cantiere")
+                      : indicators.ready >= totalActiveItems
+                        ? t("Pronto per uscita")
+                        : t("Da controllare");
             const isExpanded = expandedOrders.has(group.orderId);
             const urgent = group.items.some(isItemUrgent);
             const critical = group.items.some(isItemCritical);
@@ -239,7 +244,7 @@ function WarehouseListView({
                           <span className="truncate text-sm font-semibold">
                             {isSupplierGroup
                               ? group.orderCode
-                              : `${group.orderCode || "Ordine"} - ${group.customerName}`}
+                              : [group.orderCode || t("Ordine"), group.customerName].filter(Boolean).join(" · ")}
                           </span>
                           {!isSupplierGroup && (
                             <Badge
@@ -274,20 +279,18 @@ function WarehouseListView({
 
                     <div className="flex items-center justify-between gap-3 sm:justify-end">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {indicators.ready > 0 && (
-                          <Badge variant="outline" className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-xs max-sm:hidden">{t("{ready} pronti", { ready: String(indicators.ready ?? "") })}</Badge>
-                        )}
                         {indicators.ordered > 0 && (
                           <Badge variant="outline" className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-xs max-sm:hidden">{t("{ordered} in arrivo", { ordered: String(indicators.ordered ?? "") })}</Badge>
                         )}
                         {indicators.toOrder > 0 && (
                           <Badge variant="outline" className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 text-xs max-sm:hidden">{t("{toOrder} in fase da ordinare", { toOrder: String(indicators.toOrder ?? "") })}</Badge>
                         )}
-                        <Badge variant="secondary" className="text-xs max-sm:px-1.5 max-sm:text-[11px]">
-                          {t("{pronti}/{totale} pronti", { pronti: indicators.ready, totale: totalActiveItems || group.items.length })}
-                        </Badge>
+                        {totalActiveItems > 0 && (
+                          <span className="text-xs tabular-nums text-muted-foreground max-sm:text-[11px]">
+                            {t("{pronti}/{totale} pronti", { pronti: indicators.ready, totale: totalActiveItems })}
+                          </span>
+                        )}
                       </div>
-                      <span className="text-xs text-muted-foreground">{t("{n} art.", { n: group.items.length })}</span>
                       {isExpanded && !readOnly && (
                         <Button
                           variant="ghost"
@@ -313,10 +316,10 @@ function WarehouseListView({
                           </Link>
                         </Button>
                       )}
-                      {/* «Vai all'ordine» in testata (26/11/2026): prima aveva una riga sua sotto gli articoli. */}
+                      {/* «Vai alla commessa» in testata (26/11/2026): prima aveva una riga sua sotto gli articoli. */}
                       {!isSupplierGroup && (
                         <Button variant="ghost" size="icon" className="h-7 w-7 max-sm:hidden" asChild onClick={(e) => e.stopPropagation()}>
-                          <Link to={`/azienda/ordini/${group.orderId}`} aria-label={t("Vai all'ordine")} title={t("Vai all'ordine")}>
+                          <Link to={`/azienda/ordini/${group.orderId}`} aria-label={t("Vai alla commessa")} title={t("Vai alla commessa")}>
                             <ExternalLink className="h-3.5 w-3.5" />
                           </Link>
                         </Button>
@@ -380,7 +383,7 @@ function WarehouseListView({
                           <Button variant="ghost" size="sm" asChild className="sm:hidden">
                             <Link to={`/azienda/ordini/${group.orderId}`} className="text-xs">
                               <ExternalLink className="h-3 w-3 mr-1" />
-                              {t("Vai all'ordine")}
+                              {t("Vai alla commessa")}
                             </Link>
                           </Button>
                         )}

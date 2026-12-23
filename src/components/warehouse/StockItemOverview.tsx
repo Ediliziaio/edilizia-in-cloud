@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { isSottoScorta, type StockItem } from "@/types/warehouse";
 import type { InArrivoArticolo } from "@/hooks/useMagazzinoRiepilogo";
 import { formatCurrency } from "@/lib/formatters";
+import { valoreGiacenza } from "@/lib/magazzino/valoreGiacenza";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -28,6 +29,7 @@ export function StockItemOverview({ item, supplierName, sectionName, warehouseNa
   const um = item.unita_misura || "";
   const disponibile = Number(item.quantity_available ?? item.quantity);
   const sottoScorta = isSottoScorta(item);
+  const valore = valoreGiacenza(item);
   const arrivo = !arriviUnavailable && inArrivo && inArrivo.quantita > 0 ? inArrivo.quantita : 0;
   const numeri: Array<{ label: string; value: string; unita?: boolean; tono?: string }> = [
     { label: "Giacenza fisica", value: quantity(item.quantity), unita: true },
@@ -36,7 +38,7 @@ export function StockItemOverview({ item, supplierName, sectionName, warehouseNa
     { label: "In arrivo", value: arriviUnavailable ? "—" : quantity(arrivo), unita: !arriviUnavailable },
     { label: "Scorta minima", value: item.min_stock_level ? quantity(item.min_stock_level) : "—", unita: !!item.min_stock_level },
   ];
-  if (canViewCosts) numeri.push({ label: "Valore totale", value: item.prezzo_da_definire ? t("Da valorizzare") : formatCurrency(Number(item.unit_cost) * Number(item.quantity)) });
+  if (canViewCosts) numeri.push({ label: "Valore totale", value: valore.valore == null ? t("Da valorizzare") : formatCurrency(valore.valore) });
   const data = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(intlCampo()) : "—");
   // Il codice è già in testa al riquadro; il barcode compare qui solo se è un altro codice.
   const voci: Array<[string, string]> = [
@@ -47,7 +49,7 @@ export function StockItemOverview({ item, supplierName, sectionName, warehouseNa
     ["Fornitore", supplierName || t("Non indicato")],
   ];
   if (canViewCosts) {
-    voci.push(["Costo unitario", item.prezzo_da_definire ? t("Da definire") : formatCurrency(item.unit_cost)]);
+    voci.push(["Costo unitario", valore.costo == null ? t("Da definire") : `${formatCurrency(valore.costo)}${valore.provvisorio ? ` · ${t("provvisorio")}` : ""}`]);
     voci.push(["IVA", item.vat_rate != null ? `${item.vat_rate}%` : "—"]);
   }
   voci.push(["Tracciamento", item.tracking_mode === "serialized" ? t("Con matricola") : t("A quantità")]);

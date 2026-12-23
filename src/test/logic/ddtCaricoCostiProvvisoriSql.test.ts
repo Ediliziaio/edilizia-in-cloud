@@ -6,6 +6,7 @@
 //   5. lo scarico uscito a costo provvisorio prende il medio quando arriva il
 //      prezzo, e il margine della commessa viene ricalcolato;
 //   6. il medio che non si ricalcola lascia scritto il perché.
+// 23/12/2026 — con 20300117090000 la bolla senza prezzo entra al netto dell'ordine: un valore, ma provvisorio.
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
@@ -192,6 +193,41 @@ it("carico senza prezzo e fatture parziali: non valorizza il residuo finché man
   await valorizza([{ riga: r, q: 2, p: 3 }], f3);
   expect(await articolo("Tubo")).toMatchObject({ costo: 3, da_definire: false });
   expect((await db.query("select costo::float8 from costo_commessa")).rows).toEqual([{ costo: 12 }]);
+});
+
+it("bolla di un ordine: entra al netto dell'ordine, resta da definire e la fattura rimette il costo vero", async () => {
+  // Il pezzo di 20300117090000 sulla funzione vera, non riscritto qui.
+  const [, prima, dopo] = migrazione("20300117090000_arrivo_in_magazzino_con_commessa.sql").match(/ddt_conferma_consegna\(uuid[\s\S]*?\$v\$([\s\S]*?)\$v\$[\s\S]*?\$n\$([\s\S]*?)\$n\$/)!;
+  const originale = (await db.query<{ d: string }>("select pg_get_functiondef('public.ddt_conferma_consegna(uuid,uuid,jsonb)'::regprocedure) d")).rows[0].d;
+  // La nota del movimento è quella di 20290820230000, senza il codice della consegna.
+  const attuale = originale.replace("||' · consegna '||p_id::text", "");
+  expect(attuale.split(prima)).toHaveLength(2);
+  // Il medio ponderato di produzione: è lui che porta il prezzo del carico sulla scheda.
+  const funzione = (file: string, nome: string) => migrazione(file).match(new RegExp(`create or replace function public\\.${nome}\\([\\s\\S]*?\\$\\$[\\s\\S]*?\\$\\$;`))![0];
+  await db.exec(`alter table purchase_order_items add column if not exists line_total numeric, add column if not exists price_pending boolean not null default false;
+    alter table warehouse_movements add column if not exists medio_prima numeric;
+    ${funzione("20281129100000_magazzino_costo_medio_ponderato.sql", "magazzino_medio_ponderato")}
+    ${funzione("20281203100000_magazzino_rincari_acquisti.sql", "magazzino_valorizza_medio")}
+    create trigger trg_warehouse_movimento_valorizza_medio before insert on warehouse_movements for each row execute function magazzino_valorizza_medio();`);
+  await db.exec(attuale.replace(prima, () => dopo));
+  try {
+    const [oda, riga] = [id(30), id(31)];
+    await db.exec(`insert into purchase_orders(id,company_id,supplier_id,order_id,status) values('${oda}','${c}','${s}',null,'inviato');
+      insert into purchase_order_items(id,purchase_order_id,company_id,quantity,unit_of_measure,line_total) values('${riga}','${oda}','${c}',10,'pz',22.5);
+      update ddt_righe set purchase_order_item_id='${riga}' where id='${r}'`);
+    await conferma(81, [{ riga: r, q: 10 }]);
+    const tubo = await articolo("Tubo");
+    expect(tubo).toMatchObject({ costo: 2.25, da_definire: true });
+    await scarica(tubo.id, 4);
+    const movimenti = async () => (await db.query("select movement_type tipo,unit_cost::float8 costo,costo_provvisorio provvisorio from warehouse_movements order by created_at")).rows;
+    expect(await movimenti()).toEqual([{ tipo: "carico", costo: 2.25, provvisorio: false }, { tipo: "scarico", costo: 2.25, provvisorio: true }]);
+    await valorizza([{ riga: r, q: 10, p: 2.5 }]);
+    expect(await articolo("Tubo")).toMatchObject({ costo: 2.5, da_definire: false, sospeso: null });
+    expect(await movimenti()).toEqual([{ tipo: "carico", costo: 2.5, provvisorio: false }, { tipo: "scarico", costo: 2.5, provvisorio: false }]);
+  } finally {
+    await db.exec("drop trigger trg_warehouse_movimento_valorizza_medio on warehouse_movements");
+    await db.exec(originale);
+  }
 });
 
 it("anche la funzione privata usata dall'automazione lascia provvisoria la parte non fatturata", async () => {

@@ -1,4 +1,4 @@
-import { leggiQuantitaNonNegativa } from "@/lib/magazzino/quantitaMovimento";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 /**
  * BatchBarcodeScanner — scanner continuo per carico/scarico/ODA.
  *
@@ -1152,8 +1152,8 @@ function ConfirmAddPanel({
   const t = useT();
   const matched = !!result.stockItemId;
   const serialized = result.trackingMode === "serialized";
-  const [quantityText, setQuantityText] = useState(String(Math.min(1, maxQuantity)));
-  const qty = Number(quantityText.trim().replace(",", "."));
+  const [quantityText, setQuantityText] = useState(testoDelNumero(Math.min(1, maxQuantity)));
+  const qty = numeroScritto(quantityText) ?? 0;
   const quantityValid = Number.isFinite(qty) && qty > 0 && qty <= maxQuantity && (result.unitOfMeasure !== "pz" || Number.isInteger(qty));
   const [creating, setCreating] = useState(false);
 
@@ -1186,11 +1186,11 @@ function ConfirmAddPanel({
         <div className="space-y-2">
           <Label htmlFor="scanner-confirm-quantity" className="text-sm">{t("Quantità")}{result.unitOfMeasure ? ` (${result.unitOfMeasure})` : ""}</Label>
           <div className="flex items-center gap-2">
-            <Button type="button" size="icon" variant="outline" className="h-12 w-12 shrink-0" aria-label={t("Riduci quantità da aggiungere")} disabled={!quantityValid || qty <= 1} onClick={() => setQuantityText(String(Math.max(0, qty - 1)))}>−</Button>
+            <Button type="button" size="icon" variant="outline" className="h-12 w-12 shrink-0" aria-label={t("Riduci quantità da aggiungere")} disabled={!quantityValid || qty <= 1} onClick={() => setQuantityText(testoDelNumero(Math.max(0, qty - 1)))}>−</Button>
             <Input id="scanner-confirm-quantity" type="text" inputMode="decimal" value={quantityText} onChange={event => setQuantityText(event.target.value)} aria-invalid={!quantityValid} aria-describedby={!quantityValid ? "scanner-quantity-error" : undefined} className="h-12 min-w-0 flex-1 text-base text-center font-semibold tabular-nums" />
-            <Button type="button" size="icon" variant="outline" className="h-12 w-12 shrink-0" aria-label={t("Aumenta quantità da aggiungere")} disabled={!quantityValid || qty + 1 > maxQuantity} onClick={() => setQuantityText(String(qty + 1))}>+</Button>
+            <Button type="button" size="icon" variant="outline" className="h-12 w-12 shrink-0" aria-label={t("Aumenta quantità da aggiungere")} disabled={!quantityValid || qty + 1 > maxQuantity} onClick={() => setQuantityText(testoDelNumero(qty + 1))}>+</Button>
           </div>
-          {Number.isFinite(maxQuantity) && <p className="text-xs text-muted-foreground">{t("Residuo disponibile: {maxQuantity}", { maxQuantity: maxQuantity.toLocaleString(intlCampo()) })}</p>}
+          {Number.isFinite(maxQuantity) && <p className="text-xs text-muted-foreground">{t("Residuo disponibile: {maxQuantity}", { maxQuantity: maxQuantity.toLocaleString(intlCampo(), { useGrouping: true }) })}</p>}
           {!quantityValid && <p id="scanner-quantity-error" role="alert" className="text-xs text-destructive">{t("Inserisci una quantità positiva entro il residuo")}{result.unitOfMeasure === "pz" ? t(", senza decimali") : ""}.</p>}
         </div>
       )}
@@ -1340,16 +1340,9 @@ function EntryRow({
               <Input
                 type="text"
                 inputMode="decimal"
-                defaultValue={Number.isFinite(entry.purchasePrice) ? String(entry.purchasePrice) : ""}
+                defaultValue={Number.isFinite(entry.purchasePrice) ? testoDelNumero(entry.purchasePrice) : ""}
                 aria-invalid={Number.isNaN(entry.purchasePrice)}
-                onChange={(e) => {
-                  const raw = e.target.value.trim().replace(",", ".");
-                  if (raw === "") {
-                    onPriceChange?.(undefined);
-                    return;
-                  }
-                  onPriceChange?.(leggiQuantitaNonNegativa(raw) ?? Number.NaN);
-                }}
+                onChange={(e) => onPriceChange?.(numeroScritto(e.target.value) ?? undefined)}
                 placeholder="—"
                 className="h-11 w-24 pl-5 text-base tabular-nums"
                 aria-label={t("Prezzo d'acquisto per {articolo}", { articolo: String(entry.itemName ?? entry.rawCode ?? "") })}
@@ -1412,7 +1405,7 @@ function EntryRow({
             >
               <Minus className="h-3.5 w-3.5" />
             </Button>
-            <span className="min-w-8 text-center text-sm font-medium tabular-nums">{entry.quantity.toLocaleString(intlCampo())} {entry.unitOfMeasure || ""}</span>
+            <span className="min-w-8 text-center text-sm font-medium tabular-nums">{entry.quantity.toLocaleString(intlCampo(), { useGrouping: true })} {entry.unitOfMeasure || ""}</span>
             <Button
               type="button"
               variant="outline"

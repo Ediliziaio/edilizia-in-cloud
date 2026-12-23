@@ -37,7 +37,7 @@ export function TestaOrdinabile({
         onClick={() => onOrdina(chiave)}
         title={t("Ordina per questa colonna")}
         className={cn(
-          "group inline-flex max-w-full items-center gap-1 rounded px-0.5 -mx-0.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "group inline-flex max-w-full items-center gap-1 rounded px-0.5 -mx-0.5 align-middle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           destra && "flex-row-reverse",
           attiva && "text-foreground",
         )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planMaterial, avanzamentoOrdine, pendingMaterials, procurementLines, type ProcurementCoverage, type ProcurementItem } from "@/lib/orders/materialProcurement";
+import { arrivatoOrdine, fornitoreDellaRiga, planMaterial, avanzamentoOrdine, pendingMaterials, procurementLines, type ProcurementCoverage, type ProcurementItem } from "@/lib/orders/materialProcurement";
 
 const item: ProcurementItem = { id: "a", name: "Materiale", supplier_id: "s", quantity: 10, purchase_price: 12, vat_rate: 0, status: "da_ordinare" };
 const row = (status: string, quantity = 4, received = 0): ProcurementCoverage => ({ id: status, order_item_id: "a", quantity, quantity_received: received, purchase_orders: { id: status, oda_number: status, status } });
@@ -47,6 +47,35 @@ describe("Materiali: quantità preventivate, bozze, ordini e ricezioni", () => {
   it.each([-1, NaN, Infinity])("non crea costi non validi %s", purchase_price => expect(() => procurementLines([{ ...item, purchase_price }])).toThrow());
 });
 
+// 23/12/2026: assegnata la richiesta d'offerta a un altro fornitore, la riga continuava a mostrare quello di prima.
+describe("chi fornisce la riga", () => {
+  const da = (supplier: string | null, status = "inviato") => { const r = row(status, 10); return { ...r, purchase_orders: { ...r.purchase_orders, supplier_id: supplier } }; };
+  it("tutta ordinata: è il fornitore dell'ordine", () => expect(fornitoreDellaRiga("s", [da("vincitore")], 0)).toBe("vincitore"));
+  it("con un residuo da ordinare resta quello scelto sulla riga", () => expect(fornitoreDellaRiga("s", [da("vincitore")], 2)).toBe("s"));
+  it("con più fornitori, o solo ordini annullati, resta quello della riga", () => {
+    expect(fornitoreDellaRiga("s", [da("a"), da("b")], 0)).toBe("s");
+    expect(fornitoreDellaRiga("s", [da("a", "annullato")], 0)).toBe("s");
+    expect(fornitoreDellaRiga(undefined, [], 0)).toBeNull();
+  });
+});
+
+// «0/1 DDT» non diceva niente sulla merce: si dice quanto è arrivato, nell'unità dell'ordine.
+describe("quanto è arrivato di un ordine", () => {
+  const r = (quantity: number, quantity_received: number | null, unit_of_measure: string | null) => ({ quantity, quantity_received, unit_of_measure });
+  it("con una sola unità conta la merce", () => {
+    expect(arrivatoOrdine([r(62.5, 40, "mq")])).toEqual({ modo: "quantita", arrivato: 40, ordinato: 62.5, unita: "mq" });
+    expect(arrivatoOrdine([r(0.1, 0.1, "MQ"), r(0.2, 0.2, "mq")])).toMatchObject({ modo: "quantita", arrivato: 0.3, ordinato: 0.3 });
+  });
+  it("quello che arriva in più di un articolo non copre quello che manca di un altro", () => {
+    expect(arrivatoOrdine([r(10, 15, "pz"), r(5, 0, "pz")])).toEqual({ modo: "quantita", arrivato: 10, ordinato: 15, unita: "pz" });
+  });
+  it("con unità diverse o mancanti conta le righe complete, senza sommare mele e pere", () => {
+    expect(arrivatoOrdine([r(62.5, 62.5, "mq"), r(12, 4, "sacchi")])).toEqual({ modo: "righe", arrivato: 1, ordinato: 2, unita: "" });
+    expect(arrivatoOrdine([r(3, null, null)])).toMatchObject({ modo: "righe", arrivato: 0, ordinato: 1 });
+  });
+  it("senza righe non inventa", () => { expect(arrivatoOrdine([])).toBeNull(); expect(arrivatoOrdine(null)).toBeNull(); });
+});
+
 describe("unità di misura: niente falsi allarmi", () => {
   const corpo = { ...row("ricevuto", 1, 1), unit_of_measure: "corpo" };
   const voce = { ...item, quantity: 1 };
@@ -71,6 +100,32 @@ describe("avanzamento di un ordine", () => {
     expect(avanzamentoOrdine({ status: "ricevuto", expected_delivery_date: "2026-11-01", righe }, "2026-11-02")).toMatchObject({ aperto: false, inRitardo: false });
     expect(avanzamentoOrdine({ status: "inviato", expected_delivery_date: "2026-11-02", righe }, "2026-11-02").inRitardo).toBe(false);
     expect(avanzamentoOrdine({ status: "bozza", righe: null }, "2026-11-02")).toMatchObject({ righeTotali: 0, aperto: false });
+  });
+});
+
+// 23/12/2026: 10 silicone arrivati in cantiere con una bolla senza ordine restavano «Da ordinare», e la pagina li riproponeva.
+describe("Merce arrivata senza un ordine", () => {
+  it("arrivata tutta: non si ordina più", () => {
+    expect(planMaterial({ ...item, quantity_received: 10 }, [])).toMatchObject({ senzaOrdine: 10, arrivata: 10, remaining: 0, ricevuto: true, canOrder: false });
+    expect(pendingMaterials([{ ...item, quantity_received: 10 }], [])).toEqual([]);
+  });
+  it("arrivata in parte: si ordina solo il resto", () => {
+    expect(pendingMaterials([{ ...item, quantity_received: 4 }], [])[0].quantity).toBe(6);
+  });
+  it("con l'ordine la stessa consegna sta sulla riga e sull'ordine: si conta una volta", () => {
+    expect(planMaterial({ ...item, quantity_received: 4 }, [row("parziale", 6, 4)])).toMatchObject({ received: 4, senzaOrdine: 0, arrivata: 4, remaining: 4 });
+  });
+  it("in parte con l'ordine e in parte senza", () => {
+    expect(planMaterial({ ...item, quantity_received: 7 }, [row("ricevuto", 4, 4)])).toMatchObject({ received: 4, senzaOrdine: 3, arrivata: 7, remaining: 3 });
+  });
+  it("l'ordine annullato dopo l'arrivo non toglie la merce che c'è", () => {
+    expect(planMaterial({ ...item, quantity_received: 10 }, [row("annullato", 10, 10)])).toMatchObject({ senzaOrdine: 10, remaining: 0 });
+  });
+  it("con un'altra unità non si inventa una differenza", () => {
+    expect(planMaterial({ ...item, quantity_received: 10 }, [{ ...row("inviato", 2), unit_of_measure: "scatole" }])).toMatchObject({ senzaOrdine: 0, canOrder: false });
+  });
+  it("la distinta arrivata in parte va guardata: non si sa quali posizioni restano", () => {
+    expect(planMaterial({ ...item, quantity_received: 4, posizioni: [{ descrizione: "finestra", quantita: 10 }] }, [])).toMatchObject({ canOrder: false, review: expect.stringContaining("posizioni") });
   });
 });
 

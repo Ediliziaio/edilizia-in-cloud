@@ -110,7 +110,8 @@ import { LowStockReorderDialog } from "@/components/warehouse/LowStockReorderDia
 import { LottiScadenzaAlert } from "@/components/warehouse/LottiScadenzaAlert";
 import { MagazzinoVisteSwitch } from "@/components/warehouse/MagazzinoVisteSwitch";
 
-import { STATUS_CONFIG } from "@/types/warehouse";
+import { STATUS_CONFIG, clienteDellaMerce } from "@/types/warehouse";
+import { testoDelNumero } from "@/lib/parseDecimalIT";
 import { usePermissions } from "@/hooks/usePermissions";
 import type { WarehouseItem, StockItem } from "@/types/warehouse";
 import { useWarehouseData } from "@/hooks/useWarehouseData";
@@ -213,10 +214,10 @@ const DEFAULT_METRIC_PREFERENCES: MetricPreferences = {
 };
 
 const ORDER_METRIC_LABELS: Record<WarehouseOrderMetricKey, string> = {
-  overdue: "In Ritardo",
-  in_magazzino: "In Magazzino",
-  ordinato: "In Transito",
-  da_ordinare: "Da Ordinare",
+  overdue: "In ritardo",
+  in_magazzino: "In magazzino",
+  ordinato: "In transito",
+  da_ordinare: "Da ordinare",
 };
 
 const LocalWarehouseShell = import.meta.env.DEV ? lazy(() => import("../../../dev/magazzino-local/LocalWarehouseShell")) : null;
@@ -253,8 +254,6 @@ function WarehousePage() {
     isStockError,
     refetchStock,
     uniqueOrders,
-    urgentItemsCount,
-    activeItemsCount,
     page,
     setPage,
     totalPages,
@@ -272,6 +271,7 @@ function WarehousePage() {
     sectionFilter,
     setSectionFilter,
     warehouseFilter,
+    magazzinoMerce,
     setWarehouseFilter,
     groupBy,
     setGroupBy,
@@ -309,7 +309,6 @@ function WarehousePage() {
       isLoading: bolleNonFatturate.isLoading || discordanzeBolle.isLoading,
     };
   }, [puoControlliBolle, bolleNonFatturate.data, bolleNonFatturate.isError, bolleNonFatturate.isLoading, discordanzeBolle.data, discordanzeBolle.isError, discordanzeBolle.isLoading]);
-  const { data: riepilogo, isLoading: riepilogoLoading, isError: riepilogoError, isFetching: riepilogoFetching, refetch: refetchRiepilogo } = useMagazzinoRiepilogo(warehouseFilter ?? null);
   // Mobile: lista, da comprare, inventario e movimenti.
   const isMobile = useIsMobile();
   // «Scadenze» non ha più una scheda: apre le giacenze. Stessa regola di
@@ -317,6 +316,10 @@ function WarehousePage() {
   // memoizzazione del resto del componente.
   const vistaScelta: ViewMode = viewModeScelto === "scadenze" ? "stock" : viewModeScelto;
   const viewMode: ViewMode = vistaScelta === "valuation" && !canViewCosts ? "stock" : isMobile && !VISTE_MOBILE.includes(vistaScelta) ? "list" : vistaScelta;
+  // I riquadri di «Da preparare» contano la merce delle commesse, gli altri le giacenze: ognuno col suo filtro.
+  const { data: riepilogo, isLoading: riepilogoLoading, isError: riepilogoError, isFetching: riepilogoFetching, refetch: refetchRiepilogo } = useMagazzinoRiepilogo(
+    gruppoDi(viewMode) === "preparare" ? magazzinoMerce : warehouseFilter ?? null);
+  const daLavorare = riepilogo?.righe.da_lavorare?.n ?? 0, urgenti = riepilogo?.righe.urgenti?.n ?? 0;
   // Tornando a un gruppo si ritrova la sotto-vista lasciata.
   const ultimePerGruppo = useRef<Partial<Record<GruppoMagazzino, ViewMode>>>({});
 
@@ -594,6 +597,7 @@ function WarehousePage() {
     setSelectedMaterialMetricId("");
   };
 
+  const filtriScelti = [statusFilter, orderFilter, supplierFilter, sectionFilter, lottoFilter].filter((f) => f !== "all").length;
   const exportDate = format(new Date(), "yyyy-MM-dd");
   const exportCsv = (filename: string, columns: CsvColumn[], rows: Record<string, string>[]) => {
     exportCsvFile(rows, columns, filename);
@@ -603,11 +607,11 @@ function WarehousePage() {
   };
   const warehouseNameById = new Map(warehouses.map((warehouse) => [warehouse.id, warehouse.name]));
   const sectionNameById = new Map(sections.map((section) => [section.id, section.name]));
-  const formatItemCustomer = (item: { order?: { customer?: { first_name?: string | null; last_name?: string | null } | null } }) =>
-    `${item.order?.customer?.first_name ?? ""} ${item.order?.customer?.last_name ?? ""}`.trim();
+  const formatItemCustomer = (item: { order?: Parameters<typeof clienteDellaMerce>[0] }) => clienteDellaMerce(item.order);
   const orderItemColumns: CsvColumn[] = [
     { key: "articolo", label: "Articolo" },
     { key: "quantita", label: "Quantità" },
+    { key: "unita", label: "Unità" },
     { key: "stato", label: "Stato" },
     { key: "fornitore", label: "Fornitore" },
     { key: "commessa", label: "Commessa" },
@@ -620,14 +624,15 @@ function WarehousePage() {
   ];
   const mapOrderItemForExport = (item: typeof items[number]) => ({
     articolo: item.name,
-    quantita: String(item.quantity ?? 1),
+    quantita: testoDelNumero(Number(item.quantity ?? 0)),
+    unita: item.unita_misura || "pz",
     stato: STATUS_CONFIG[item.status]?.label ?? item.status,
     fornitore: getSupplierName(item.supplier_id) ?? "",
     commessa: item.order.order_code ?? "",
     cliente: formatItemCustomer(item),
     magazzino_arrivo: item.destination_warehouse_id ? warehouseNameById.get(item.destination_warehouse_id) ?? "" : "",
     zona: item.section_id ? sectionNameById.get(item.section_id) ?? "" : "",
-    costo: canViewCosts && item.purchase_price != null ? String(item.purchase_price) : "",
+    costo: canViewCosts && item.purchase_price != null ? testoDelNumero(Number(item.purchase_price)) : "",
     data_lavori: item.order.expected_date ?? item.order.work_start_date ?? "",
     note: item.notes ?? "",
   });
@@ -654,14 +659,14 @@ function WarehousePage() {
       // il magazzino scelto in testata, come i riquadri: prima uscivano tutti
       stockItems.filter((item) => !warehouseFilter || item.warehouse_id === warehouseFilter).map((item) => ({
         articolo: item.name,
-        quantita: String(item.quantity ?? 0),
-        costo_unitario: canViewCosts ? String(item.unit_cost ?? 0) : "",
+        quantita: testoDelNumero(Number(item.quantity ?? 0)),
+        costo_unitario: canViewCosts ? testoDelNumero(Number(item.unit_cost ?? 0)) : "",
         iva: item.vat_rate != null ? `${item.vat_rate}%` : "",
-        valore: canViewCosts ? String((item.quantity ?? 0) * (item.unit_cost ?? 0)) : "",
+        valore: canViewCosts ? testoDelNumero(Math.round((item.quantity ?? 0) * (item.unit_cost ?? 0) * 100) / 100) : "",
         fornitore: getSupplierName(item.supplier_id) ?? "",
         magazzino: item.warehouse_id ? warehouseNameById.get(item.warehouse_id) ?? "" : "",
         zona: item.section_id ? sectionNameById.get(item.section_id) ?? "" : "",
-        soglia: String(item.min_stock_level ?? 0),
+        soglia: testoDelNumero(Number(item.min_stock_level ?? 0)),
         barcode: item.barcode ?? "",
         codice_interno: item.internal_code ?? "",
       })),
@@ -740,7 +745,7 @@ function WarehousePage() {
                 onValueChange={(value) => setWarehouseFilter(value === "__all__" ? null : value)}
                 disabled={warehousesLoading}
               >
-                <SelectTrigger aria-label={t("Filtra per magazzino")} className="h-8 w-full min-w-0 text-xs max-sm:h-11 max-sm:text-sm sm:w-[180px]">
+                <SelectTrigger aria-label={t("Filtra per magazzino")} className="h-8 w-full min-w-0 text-xs max-sm:h-11 max-sm:text-sm sm:w-[260px]">
                   <SelectValue placeholder={t("Scegli magazzino")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -750,7 +755,7 @@ function WarehousePage() {
                   {warehouses.map((warehouse) => (
                     <SelectItem key={warehouse.id} value={warehouse.id}>
                       {warehouse.name}
-                      {warehouse.is_default ? ` ${t("· default")}` : ""}
+                      {warehouse.is_default ? ` ${t("· predefinito")}` : ""}
                       {" · "}
                       {t(WAREHOUSE_TYPE_LABEL[warehouse.type] ?? warehouse.type)}
                     </SelectItem>
@@ -1104,13 +1109,13 @@ function WarehousePage() {
                   placeholder={t("Cerca articolo...")}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-8 pl-8 text-xs max-sm:h-9"
+                  className="h-8 pl-8 text-xs max-sm:h-11"
                 />
               </div>
               <Button
                 variant="outline"
                 size="icon"
-                className="tap-compact sm:hidden shrink-0 max-sm:h-9 max-sm:w-9"
+                className="tap-compact sm:hidden shrink-0 max-sm:h-11 max-sm:w-11"
                 onClick={() => setScannerOpen(true)}
                 title={t("Scansiona barcode")}
               >
@@ -1119,21 +1124,13 @@ function WarehousePage() {
               <Button
                 variant="outline"
                 onClick={() => setFiltersSheetOpen(true)}
-                className="tap-compact h-8 shrink-0 gap-1.5 px-2.5 text-xs max-sm:h-9 [&_svg]:h-3.5 [&_svg]:w-3.5"
+                className="tap-compact h-8 shrink-0 gap-1.5 px-2.5 text-xs max-sm:h-11 max-sm:min-w-11 [&_svg]:h-3.5 [&_svg]:w-3.5"
                 title={t("Apri filtri avanzati")}
               >
                 <SlidersHorizontal className="h-4 w-4" />
                 <span className="hidden sm:inline">{t("Filtri")}</span>
-                {hasActiveFilters && (
-                  <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                    {[
-                      statusFilter !== "all",
-                      orderFilter !== "all",
-                      supplierFilter !== "all",
-                      sectionFilter !== "all",
-                      lottoFilter !== "all",
-                    ].filter(Boolean).length}
-                  </Badge>
+                {filtriScelti > 0 && (
+                  <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">{filtriScelti}</Badge>
                 )}
               </Button>
               <Button
@@ -1146,7 +1143,7 @@ function WarehousePage() {
                 <span className="hidden sm:inline">{t("Seriali")}</span>
               </Button>
               </>)}
-              <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{warehouseActions}
+              <div className="flex flex-wrap items-center gap-2 max-sm:w-full sm:ml-auto max-sm:[&>button]:flex-1">{warehouseActions}
                 <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" className="h-8 max-sm:h-11 gap-1.5 px-2.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5" aria-label={t("Altre azioni del magazzino")}><MoreHorizontal className="h-4 w-4" />{t("Altro")}</Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-64">{warehouseMenuItems}</DropdownMenuContent></DropdownMenu>
               </div>
             </div>}
@@ -1173,10 +1170,10 @@ function WarehousePage() {
                 className="tap-compact gap-1 shrink-0"
               >
                 <WarehouseIcon className="h-4 w-4" />
-                {t("Da Lavorare")}
-                {activeItemsCount > 0 && (
+                {t("Da lavorare")}
+                {daLavorare > 0 && (
                   <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-[10px]">
-                    {activeItemsCount}
+                    {daLavorare}
                   </Badge>
                 )}
               </Button>
@@ -1189,13 +1186,13 @@ function WarehousePage() {
               >
                 <AlertTriangle className="h-4 w-4" />
                 {t("Urgenti")}
-                {urgentItemsCount > 0 && (
+                {urgenti > 0 && (
                   <span className="ml-0.5 rounded-full bg-red-100 px-1.5 text-[10px] font-bold text-red-700">
-                    {urgentItemsCount}
+                    {urgenti}
                   </span>
                 )}
               </Button>
-              {/* "In Ritardo" pill rimosso — duplicato della KPI card cliccabile sopra. */}
+              {/* "In ritardo" pill rimosso — duplicato della KPI card cliccabile sopra. */}
               <Button
                 variant="outline"
                 aria-pressed={quickFilter === "thisWeek"}

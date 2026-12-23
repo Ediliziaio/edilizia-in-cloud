@@ -10,6 +10,8 @@
  * pipeline (codice della commessa, nome della fase, il materiale col suo costo
  * d'acquisto), mai prezzi di vendita o margini. Chi vede cosa lo decide il
  * database: azienda in cui si lavora, permesso, commesse assegnate.
+ * Quello che è arrivato senza un ordine, o viene dalla scorta, lo dice per le
+ * stesse righe acquisti_materiali_arrivati (migrazione 20300117090300).
  *
  * La chiave ["acquisti-da-fare", …] la invalidano le azioni sui materiali
  * (useAzioniMateriali): resta la stessa di quando era una pagina a parte.
@@ -31,11 +33,16 @@ export type RigaMaterialeDaOrdinare = Omit<MaterialeFase, "stato" | "ordinabile"
 };
 
 export async function caricaAcquistiDaOrdinare(companyId: string): Promise<MaterialeAcquisti[]> {
-  const { data, error } = await supabase.rpc("acquisti_materiali_da_ordinare" as never, { p_company: companyId } as never);
-  if (error) throw error;
-  const righe = (data ?? []) as unknown as RigaMaterialeDaOrdinare[];
+  const [materiali, arrivati] = await Promise.all([
+    supabase.rpc("acquisti_materiali_da_ordinare" as never, { p_company: companyId } as never),
+    supabase.rpc("acquisti_materiali_arrivati" as never, { p_company: companyId } as never),
+  ]);
+  if (materiali.error || arrivati.error) throw materiali.error ?? arrivati.error;
+  const righe = (materiali.data ?? []) as unknown as RigaMaterialeDaOrdinare[];
+  const arrivi = new Map(((arrivati.data ?? []) as unknown as Pick<MaterialeFase, "id" | "quantity_received" | "warehouse_supply_quantity">[]).map((r) => [r.id, r]));
   const copertura = await loadMaterialCoverage(companyId, righe.map((r) => r.id));
-  return righe.map(({ rfq_id, commessa, fase, posizione_fase, ...r }) => {
+  return righe.map(({ rfq_id, commessa, fase, posizione_fase, ...dati }) => {
+    const r = { ...dati, ...arrivi.get(dati.id) };
     const quantity = Number(r.quantity);
     const piano = planMaterial({ ...r, quantity }, copertura);
     const odaIds = [...new Set(copertura
@@ -44,7 +51,7 @@ export async function caricaAcquistiDaOrdinare(companyId: string): Promise<Mater
     return {
       ...r,
       quantity,
-      stato: statoAcquistoMateriale({ ...r, quantity, drafted: piano.drafted, issued: piano.issued, received: piano.received }),
+      stato: statoAcquistoMateriale({ ...r, quantity, drafted: piano.drafted, issued: piano.issued, received: piano.arrivata }),
       ordinabile: piano.canOrder,
       avviso: piano.review,
       commessa: commessa ?? "Commessa",

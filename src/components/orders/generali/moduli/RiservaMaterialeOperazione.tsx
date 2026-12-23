@@ -10,7 +10,7 @@ import type { RegistroMateriale } from "@/hooks/useMaterialiOperazione";
 import { supabase } from "@/integrations/supabase/client";
 import { riservaMaterialeOperazione } from "@/lib/distinta/registroMaterialiOperazione";
 import { unitaConsumoConfrontabile } from "@/lib/distinta/consumiMateriali";
-import { formattaQuantitaMovimento as numero, leggiQuantitaNonNegativa } from "@/lib/magazzino/quantitaMovimento";
+import { formattaQuantitaMovimento as numero, quantitaScrittaOZero } from "@/lib/magazzino/quantitaMovimento";
 import { unitaMateriale } from "@/lib/orders/materialProcurement";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -43,7 +43,7 @@ export function RiservaMaterialeOperazione({ generaleId, riga, stockId, suggerit
   });
 
   const um = unitaMateriale(riga);
-  const q = leggiQuantitaNonNegativa(valore);
+  const q = quantitaScrittaOZero(valore);
   const max = Math.max(0, Math.min(riga.piano.remaining + attuale, Number(giacenza.data?.quantity_available ?? 0) + attuale));
   const quantitaIntera = giacenza.data?.tracking_mode === "serialized" || unitaConsumoConfrontabile(um) === "pz";
   const valido = q !== null && q <= max + 1e-8

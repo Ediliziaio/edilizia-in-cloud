@@ -10,12 +10,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { CommessaCombobox } from "./CommessaCombobox";
 import { OfficeSelect } from "./OfficeSelect";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 
 type Quota = { chiave: number; tipo: DestinazioneRigaOda["tipo"]; id: string | null; quantita: string };
 
+/** Al millesimo, come la colonna del database; 0 se non si legge o ha più decimali. */
 const quantita = (v: string) => {
-  const s = v.trim().replace(",", ".");
-  return /^\d{1,9}(\.\d{1,3})?$/.test(s) ? Number(s) : 0;
+  const n = numeroScritto(v) || 0;
+  return n < 1e9 && Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-6 ? n : 0;
 };
 
 export function DestinazioniRigaOdaDialog({
@@ -30,11 +32,11 @@ export function DestinazioniRigaOdaDialog({
   const formato = new Intl.NumberFormat(intlCampo(), { maximumFractionDigits: 3 });
   const { warehouses } = useWarehouses();
   const [quote, setQuote] = useState<Quota[]>(() => item.destinazioni_previste?.length
-    ? item.destinazioni_previste.map((q, i) => ({ ...q, quantita: String(q.quantita), chiave: i }))
-    : [{ chiave: 0, tipo: "commessa", id: commessaId, quantita: String(item.quantity) }]);
+    ? item.destinazioni_previste.map((q, i) => ({ ...q, quantita: testoDelNumero(q.quantita), chiave: i }))
+    : [{ chiave: 0, tipo: "commessa", id: commessaId, quantita: testoDelNumero(item.quantity) }]);
   const [salvaInCorso, setSalvaInCorso] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
-  const [quantitaOrdinata, setQuantitaOrdinata] = useState(String(item.quantity));
+  const [quantitaOrdinata, setQuantitaOrdinata] = useState(testoDelNumero(item.quantity));
   const totaleQuote = quote.reduce((n, q) => n + Math.round(quantita(q.quantita) * 1000), 0);
   const totale = Math.round(quantita(quantitaOrdinata) * 1000);
   const chiavi = new Set(quote.map(q => `${q.tipo}:${q.id}`));
@@ -108,7 +110,7 @@ export function DestinazioniRigaOdaDialog({
           <Button type="button" variant="outline" size="sm" disabled={salvaInCorso || quote.length >= (commessaId ? 1 : 30)}
             onClick={() => setQuote(v => [...v, {
               chiave: Math.max(-1, ...v.map(q => q.chiave)) + 1, tipo: "commessa", id: commessaId,
-              quantita: totaleQuote < totale ? String((totale - totaleQuote) / 1000) : "",
+              quantita: totaleQuote < totale ? testoDelNumero((totale - totaleQuote) / 1000) : "",
             }])}>
             <Plus className="mr-1.5 h-4 w-4" /> {t("Aggiungi destinazione")}
           </Button>

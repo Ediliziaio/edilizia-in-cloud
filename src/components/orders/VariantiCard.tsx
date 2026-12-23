@@ -297,7 +297,7 @@ export function VariantiCard({ orderId, companyId, readOnly = false }: VariantiC
                     step="0.01"
                     value={form.importo}
                     onChange={(e) => setForm((p) => ({ ...p, importo: e.target.value }))}
-                    placeholder="0.00"
+                    placeholder="0,00"
                   />
                 </div>
                 <div className="space-y-1">

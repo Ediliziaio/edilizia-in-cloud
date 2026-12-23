@@ -119,7 +119,7 @@ describe("Scheda Contabilità dell'ODA", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={qc}><OdaAccountingCard odaId="oda4" totaleOrdine={1000} stato="ricevuto" righe={[{ quantity: 10, quantity_received: 10, price_pending: true }]} /></QueryClientProvider>);
     expect(await screen.findByText("Da valorizzare")).toBeTruthy();
-    expect(screen.getByText(/1 righe senza prezzo/)).toBeTruthy();
+    expect(screen.getByText(/1 riga senza prezzo/)).toBeTruthy();
     expect(screen.queryByText(/Finché non arrivano merce e fattura/)).toBeNull();
   });
 

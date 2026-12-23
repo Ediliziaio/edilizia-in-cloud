@@ -4,6 +4,9 @@ import { useState } from "react";
 import { DocumentiInPopupSeServe } from "@/components/orders/DocumentiInPopup";
 import { useQuery } from "@tanstack/react-query";
 import { formatCurrency } from "@/lib/formatters";
+import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
+import { unitaCompatibili } from "@/lib/ddt/unitaConfronto";
+import { STATI_DDT } from "@/lib/orders/materialProcurement";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import {
@@ -52,6 +55,7 @@ import {
   isItemCritical,
   isItemOverdue,
   getUrgencyLabel,
+  clienteDellaMerce,
 } from "@/types/warehouse";
 import type { OrderItemStatus, WarehouseItem } from "@/types/warehouse";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -84,6 +88,19 @@ interface WarehouseItemDetailDialogProps {
 
 type WorkflowPhase = "not_started" | "received" | "shipped" | "delivered" | "installed";
 
+type Consegna = {
+  id: string;
+  tipo: string;
+  quantita: number;
+  destinazione: string | null;
+  created_at: string;
+  ddt: { id: string; numero_ddt: string | null; data_ricezione: string | null; ddt_file_url: string | null; corriere: string | null; targa_mezzo: string | null } | null;
+  magazzino: { name: string } | null;
+  articolo: { id: string; name: string; quantity: number; unita_misura: string | null } | null;
+};
+
+const ESITO_CONTROLLO: Record<string, string> = { ok: "Conforme", pending: "Da verificare", damaged: "Danneggiato", partial: "Parziale" };
+
 const WORKFLOW_STEPS: { phase: WorkflowPhase; label: string; icon: typeof PackageOpen }[] = [
   { phase: "not_started", label: "Da ricevere", icon: PackageOpen },
   { phase: "received", label: "In magazzino", icon: PackageCheck },
@@ -93,8 +110,9 @@ const WORKFLOW_STEPS: { phase: WorkflowPhase; label: string; icon: typeof Packag
 ];
 
 function resolveWorkflowPhase(item: WarehouseItem): WorkflowPhase {
-  if (item.status === "installato") return "installed";
+  if (item.status === "installato" || item.fulfillment_status === "installed") return "installed";
   if (item.status === "in_magazzino" || item.status === "prenotato") return "received";
+  if (item.status === "in_cantiere") return "delivered";
   if (item.status === "in_arrivo") return "shipped";
   if (item.fulfillment_status && item.fulfillment_status !== "not_started") {
     return item.fulfillment_status as WorkflowPhase;
@@ -249,21 +267,46 @@ export default function WarehouseItemDetailDialog({
       return righe.map(r => ({ ...r, purchase_order: perId.get(r.purchase_order_id)! }));
     },
   });
-  const movimenti = useQuery({
-    queryKey: ["warehouse-item-uscite", azienda, item?.id],
+  // La merce confermata da una bolla sta in ddt_consegne, non fra le ricezioni: senza, qui si leggeva «Ricevuti 0» e
+  // «Nessun DDT collegato» accanto a un ordine tutto ricevuto, e la bolla veniva voglia di ricaricarla (23/12/2026).
+  const consegne = useQuery<Consegna[]>({
+    queryKey: ["warehouse-item-consegne", azienda, item?.id],
     enabled: open && !!azienda && !!item?.id,
     staleTime: 0,
     queryFn: () => tutteLePagine(async (da, a) => {
-      const { data, error } = await supabase.from("warehouse_movements")
-        .select("id, quantity, created_at, movement_type, rientro_commessa, notes")
-        .eq("company_id", azienda!).eq("order_item_id", item!.id)
+      const { data, error } = await supabase.from("ddt_consegne")
+        .select(`id, tipo, quantita, destinazione, created_at,
+          ddt:ddt_ricezione(id, numero_ddt, data_ricezione, ddt_file_url, corriere, targa_mezzo),
+          magazzino:warehouses(name), articolo:warehouse_stock(id, name, quantity, unita_misura)`)
+        .eq("company_id", azienda!).eq("order_item_id", item!.id).in("tipo", ["ingresso", "reso"])
+        .order("created_at", { ascending: false }).order("id").range(da, a);
+      if (error) throw error;
+      return (data ?? []) as unknown as Consegna[];
+    }),
+  });
+  const articoliArrivati = [...new Map((consegne.data ?? []).flatMap((c) => c.articolo ? [[c.articolo.id, c.articolo] as const] : [])).values()];
+  const idArticoli = [...new Set([item?.stock_item_id, ...articoliArrivati.map((s) => s.id)].filter((x): x is string => !!x))].sort();
+  const movimenti = useQuery({
+    queryKey: ["warehouse-item-uscite", azienda, item?.id, idArticoli],
+    enabled: open && !!azienda && !!item?.id && !consegne.isLoading,
+    staleTime: 0,
+    queryFn: () => tutteLePagine(async (da, a) => {
+      const base = supabase.from("warehouse_movements")
+        .select("id, quantity, created_at, movement_type, rientro_commessa, notes").eq("company_id", azienda!);
+      // «Uscita merce» registra l'articolo di magazzino e la commessa, non sempre la riga
+      const { data, error } = await (idArticoli.length
+        ? base.or(`order_item_id.eq.${item!.id},and(order_item_id.is.null,order_id.eq.${item!.order.id},stock_item_id.in.(${idArticoli.join(",")}))`)
+        : base.eq("order_item_id", item!.id))
         .in("movement_type", ["scarico", "carico"])
         .order("created_at", { ascending: false }).order("id").range(da, a);
       if (error) throw error;
       return data ?? [];
     }),
   });
-  const receipts = ricezioni.isError ? [] : ricezioni.data ?? [];
+  const bolle = consegne.isError ? [] : consegne.data ?? [];
+  // Lo stesso arrivo può stare fra le ricezioni e sulla bolla confermata: vale la bolla, una volta sola.
+  const receipts = (ricezioni.isError ? [] : ricezioni.data ?? [])
+    .filter((r) => !r.ddt_ricezione_id || !bolle.some((c) => c.ddt?.id === r.ddt_ricezione_id));
   const ordiniFornitore = ordiniQuery.isError ? [] : ordiniQuery.data ?? [];
   const uscite = (movimenti.isError ? [] : movimenti.data ?? []).filter(m => !m.notes?.startsWith("Divisione tra le fasi:"));
   const errore = (riprova: () => unknown) => <div role="alert" className="text-sm text-destructive">
@@ -282,10 +325,19 @@ export default function WarehouseItemDetailDialog({
   const totalPrice = (item.purchase_price ?? 0) * (item.quantity ?? 1);
   const hasPrice = item.purchase_price != null;
   const um = item.unita_misura || "";
-  const ricevuti = receipts.reduce((tot, r) => tot + Number(r.quantity_received ?? 0), 0);
+  const conUnita = (n: number, unita: string | null | undefined = um) => [formattaQuantitaMovimento(Number(n.toFixed(6))), unita].filter(Boolean).join(" ");
+  // Una ricezione registrata sull'ordine senza bolla sta solo sull'ordine: vale il maggiore dei due, a parità di unità.
+  const ricevuti = Math.max(
+    receipts.reduce((tot, r) => tot + Number(r.quantity_received ?? 0), 0)
+      + bolle.reduce((tot, c) => tot + (c.tipo === "reso" ? -1 : 1) * Number(c.quantita), 0),
+    ordiniFornitore.filter((r) => r.purchase_order?.status !== "annullato" && unitaCompatibili(r.unit_of_measure || "pz", um || "pz"))
+      .reduce((tot, r) => tot + Number(r.quantity_received ?? 0), 0),
+  );
+  const arriviLetti = ricezioni.isSuccess && consegne.isSuccess;
+  const inGiacenza = stockMatch ? [{ ...stockMatch, unita_misura: um }] : articoliArrivati;
   const usciti = uscite.filter((m) => m.movement_type === "scarico").reduce((tot, m) => tot + Number(m.quantity), 0)
     - uscite.filter((m) => m.movement_type === "carico" && m.rientro_commessa).reduce((tot, m) => tot + Number(m.quantity), 0);
-  const cliente = `${item.order.customer?.first_name ?? ""} ${item.order.customer?.last_name ?? ""}`.trim();
+  const cliente = clienteDellaMerce(item.order);
   const giorno = (iso: string) => format(new Date(iso), "dd MMM yyyy", { locale: dateFnsCampo() });
 
   const canReceive = currentPhase === "not_started" && item.status !== "in_magazzino" && item.status !== "prenotato";
@@ -419,7 +471,7 @@ export default function WarehouseItemDetailDialog({
             {/* Workflow stepper */}
             <div className="rounded-lg border bg-muted/30 px-3 py-2">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs font-semibold text-muted-foreground">
                   {t("Workflow tracciabilità")}
                 </span>
                 {isInstalled && (
@@ -434,13 +486,13 @@ export default function WarehouseItemDetailDialog({
             {/* Numeri su una riga: quantità della commessa, prezzo, ricevuti e usciti verso il cantiere. */}
             <dl className={cn("grid grid-cols-2 gap-2", mostraPrezzi ? "sm:grid-cols-5" : "sm:grid-cols-3")}>
               {[
-                { label: "Quantità", value: `${item.quantity ?? 1}${um ? ` ${um}` : ""}` },
+                { label: "Quantità", value: conUnita(Number(item.quantity ?? 0)) },
                 ...(mostraPrezzi ? [
                 { label: "Prezzo unitario", value: hasPrice && Number(item.purchase_price) > 0 ? formatCurrency(item.purchase_price!) : t("Da definire") },
                 { label: "Totale", value: hasPrice && Number(item.purchase_price) > 0 ? formatCurrency(totalPrice) : "—" },
                 ] : []),
-                { label: "Ricevuti", value: !ricezioni.isSuccess ? "—" : `${ricevuti}${um ? ` ${um}` : ""}` },
-                { label: "Usciti", value: !movimenti.isSuccess ? "—" : usciti < 0 ? t("Da verificare") : `${Number(usciti.toFixed(6))}${um ? ` ${um}` : ""}` },
+                { label: "Ricevuti", value: !arriviLetti || !ordiniQuery.isSuccess ? "—" : conUnita(ricevuti) },
+                { label: "Usciti", value: !movimenti.isSuccess || !consegne.isSuccess ? "—" : usciti < 0 ? t("Da verificare") : conUnita(usciti) },
               ].map((n) => (
                 <div key={n.label} className="min-w-0 rounded-md border bg-card px-2.5 py-1.5 last:max-sm:col-span-2">
                   <dt className="truncate text-[11px] text-muted-foreground">{t(n.label)}</dt>
@@ -462,7 +514,7 @@ export default function WarehouseItemDetailDialog({
                       <li key={r.id} className="flex items-baseline justify-between gap-2">
                         <Link to={`/azienda/ordini-acquisto/${r.purchase_order.id}`} className="truncate font-medium text-primary hover:underline">{r.purchase_order.oda_number || t("Ordine")}</Link>
                         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                          {Number(r.quantity_received ?? 0)}/{Number(r.quantity ?? 0)} {r.unit_of_measure || "—"}
+                          {formattaQuantitaMovimento(Number(r.quantity_received ?? 0))}/{formattaQuantitaMovimento(Number(r.quantity ?? 0))} {r.unit_of_measure || "—"}
                           {r.purchase_order.expected_delivery_date ? ` · ${giorno(r.purchase_order.expected_delivery_date)}` : ""}
                         </span>
                       </li>
@@ -471,19 +523,22 @@ export default function WarehouseItemDetailDialog({
                 )}
               </section>
               {/* Articolo di magazzino */}
-              <section className={cn("rounded-md border px-3 py-2", stockMatch ? "border-emerald-200 bg-emerald-50/60" : "bg-card")} aria-label={t("Articolo di magazzino")}>
+              <section className="rounded-md border bg-card px-3 py-2" aria-label={t("Articolo di magazzino")}>
                 <h3 className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><PackageCheck className="h-3.5 w-3.5" />{t("Articolo di magazzino")}</h3>
-                {stockMatch ? (
-                  <>
-                    <p className="truncate text-sm font-medium" title={stockMatch.name}>{stockMatch.name}</p>
-                    <p className="text-xs text-emerald-700">{t("{n} in giacenza", { n: String(stockMatch.quantity ?? 0) })}</p>
-                  </>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{t("Associa un articolo per verificare prenotazioni e prelievi")}</p>
+                {inGiacenza.map((s) => (
+                  <div key={s.id} className="flex items-baseline justify-between gap-2">
+                    <p className="truncate text-sm font-medium" title={s.name}>{s.name}</p>
+                    <p className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("{n} in giacenza", { n: conUnita(Number(s.quantity ?? 0), s.unita_misura) })}</p>
+                  </div>
+                ))}
+                {inGiacenza.length === 0 && !consegne.isLoading && (
+                  <p className="text-xs text-muted-foreground">
+                    {item.status === "in_cantiere" ? t("Consegnato in cantiere") : t("Associa un articolo per verificare prenotazioni e prelievi")}
+                  </p>
                 )}
                 {movimenti.isError && errore(movimenti.refetch)}
                 {uscite.filter((m) => m.movement_type === "scarico").slice(0, 3).map((m) => (
-                  <p key={m.id} className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><ArrowUpFromLine className="h-3 w-3" />{giorno(m.created_at)} · −{Number(m.quantity)} {um}</p>
+                  <p key={m.id} className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><ArrowUpFromLine className="h-3 w-3" />{giorno(m.created_at)} · −{conUnita(Number(m.quantity))}</p>
                 ))}
               </section>
             </div>
@@ -495,11 +550,6 @@ export default function WarehouseItemDetailDialog({
                   {t("DDT e ricezioni merce")}
                 </span>
                 <div className="flex items-center gap-2">
-                  {receipts.length > 0 && (
-                    <Badge variant="secondary" className="text-xs">
-                      {receipts.length === 1 ? t("{n} movimento", { n: 1 }) : t("{n} movimenti", { n: receipts.length })}
-                    </Badge>
-                  )}
                   {!readOnly && (
                     <Button
                       type="button"
@@ -516,21 +566,40 @@ export default function WarehouseItemDetailDialog({
                 </div>
               </div>
 
-              {ricezioni.isError ? errore(ricezioni.refetch) : !ricezioni.isSuccess ? (
+              {ricezioni.isError || consegne.isError ? errore(() => Promise.all([ricezioni.refetch(), consegne.refetch()])) : !arriviLetti ? (
                 <p className="text-sm text-muted-foreground">{t("Caricamento ricezioni...")}</p>
-              ) : receipts.length === 0 ? (
+              ) : receipts.length + bolle.length === 0 ? (
                 // Una riga: «Carica DDT» sta già in testata della sezione (prima c'era anche un secondo bottone).
                 <p className="text-xs text-muted-foreground">
                   {t("Nessun DDT collegato a questo articolo. Carica qui il DDT di arrivo merce, collega il documento all'ordine e registra quantità, magazzino e allegati.")}
                 </p>
               ) : (
-                <div className="space-y-2">
+                <div className="divide-y">
+                  {bolle.map((c) => (
+                    <div key={c.id} className="flex items-center justify-between gap-2 py-1.5">
+                      <div className="min-w-0">
+                        {c.ddt ? (
+                          <Link to={`/azienda/ddt/${c.ddt.id}`} className="block truncate text-sm font-medium text-primary hover:underline">{c.ddt.numero_ddt || t("DDT non indicato")}</Link>
+                        ) : <p className="truncate text-sm font-medium">{t("DDT non indicato")}</p>}
+                        <p className="truncate text-xs tabular-nums text-muted-foreground">
+                          {[giorno(c.ddt?.data_ricezione || c.created_at), `${c.tipo === "reso" ? "−" : ""}${conUnita(Number(c.quantita))}`,
+                            c.destinazione === "cantiere" ? t("In cantiere") : c.magazzino?.name ?? t("In magazzino"),
+                            [c.ddt?.corriere, c.ddt?.targa_mezzo].filter(Boolean).join(" ")].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      {c.ddt?.ddt_file_url && (
+                        <Button variant="ghost" size="sm" onClick={() => void openWarehouseDocument(c.ddt!.ddt_file_url!)} className="h-7 shrink-0 px-2 text-xs">
+                          <FileText className="mr-1 h-3 w-3" />{t("Allegato")}
+                        </Button>
+                      )}
+                    </div>
+                  ))}
                   {receipts.map((receipt) => {
                     const ddtNumber = receipt.ddt?.numero_ddt || receipt.ddt_number || t("DDT non indicato");
                     const receiptDate = receipt.ddt?.data_ricezione || receipt.receipt_date;
                     const fileUrl = receipt.ddt?.ddt_file_url || receipt.ddt_photo_url;
                     return (
-                      <div key={receipt.id} className="rounded-md border bg-muted/20 p-2.5">
+                      <div key={receipt.id} className="py-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="text-sm font-semibold truncate">{ddtNumber}</p>
@@ -539,7 +608,7 @@ export default function WarehouseItemDetailDialog({
                                 ? format(new Date(receiptDate), "dd MMM yyyy", { locale: dateFnsCampo() })
                                 : t("Data non indicata")}
                               {" · "}
-                              {t("{n} pz ricevuti", { n: receipt.quantity_received })}
+                              {conUnita(Number(receipt.quantity_received ?? 0))}
                               {receipt.warehouse?.name ? ` · ${receipt.warehouse.name}` : ""}
                             </p>
                             {(receipt.ddt?.corriere || receipt.ddt?.targa_mezzo) && (
@@ -547,7 +616,7 @@ export default function WarehouseItemDetailDialog({
                             )}
                           </div>
                           <Badge variant={receipt.quality_check_status === "damaged" ? "destructive" : "outline"} className="shrink-0">
-                            {receipt.quality_check_status || receipt.ddt?.stato || t("ricevuto")}
+                            {t(ESITO_CONTROLLO[receipt.quality_check_status ?? ""] ?? STATI_DDT[receipt.ddt?.stato ?? ""] ?? "ricevuto")}
                           </Badge>
                         </div>
                         <div className="mt-2 flex flex-wrap gap-2">
@@ -628,7 +697,7 @@ export default function WarehouseItemDetailDialog({
           </div>
 
           {/* Sticky footer CTA */}
-          <div className="border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/70 px-5 py-2.5 shrink-0">
+          <div className={cn("shrink-0 border-t bg-background/95 px-5 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/70", !readOnly && (isReceived || isInstalled) && "hidden")}>
             {readOnly ? (
               <div className="flex items-center justify-center gap-2 py-2 px-3 rounded-md bg-slate-50 border border-slate-200 text-slate-700 text-sm font-medium">
                 <FileText className="h-4 w-4 shrink-0" />
@@ -643,14 +712,6 @@ export default function WarehouseItemDetailDialog({
                 <PackageOpen className="h-4 w-4" />
                 {t("Ricevi Merce in Magazzino")}
               </Button>
-            )}
-            {!readOnly && isReceived && (
-              <div className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-md bg-success/10 border border-success/30 text-success text-sm font-medium">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span className="text-center">
-                  {t("Merce gia in magazzino. Gestisci DDT e allegati nella sezione sopra.")}
-                </span>
-              </div>
             )}
             {!readOnly && isInTransit && (
               <div className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-md bg-warning/10 border border-warning/30 text-warning text-sm font-medium">
@@ -669,12 +730,6 @@ export default function WarehouseItemDetailDialog({
                 <Wrench className="h-4 w-4" />
                 {t("Registra Installazione (foto prima/dopo)")}
               </Button>
-            )}
-            {!readOnly && isInstalled && (
-              <div className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-md bg-success/10 border border-success/30 text-success text-sm font-medium">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>{t("Installazione completata")}</span>
-              </div>
             )}
           </div>
         </DialogContent>

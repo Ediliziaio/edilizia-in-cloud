@@ -6,6 +6,7 @@ import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {useInputDraft} from '@/hooks/useInputDraft';
 import {formatCurrency} from '@/lib/formatters';
+import {numeroScritto,testoDelNumero} from '@/lib/parseDecimalIT';
 import {economiaOda,percentualeConsecutiva} from '@/lib/orders/economiaOda';
 import {refreshMaterialQueries} from '@/lib/orders/refreshMaterialQueries';
 import type {PurchaseOrder,PurchaseOrderItem} from '@/hooks/usePurchaseOrders';
@@ -14,12 +15,12 @@ import {toast} from 'sonner';
 export function OdaScontoFinale({order,items,editable}:{order:PurchaseOrder;items:PurchaseOrderItem[];editable:boolean}) {
  const t=useT(),qc=useQueryClient();
  const [tipo,setTipo]=useInputDraft(order.order_discount_type ?? 'none');
- const [valore,setValore]=useInputDraft(String(order.order_discount_value ?? 0));
+ const [valore,setValore]=useInputDraft(testoDelNumero(Number(order.order_discount_value ?? 0)));
  const [busy,setBusy]=useState(false);
  const salvata=economiaOda(items);
  let economia=salvata;
  const merceRicevuta=items.some(r=>Number(r.quantity_received)>0);
- const n=tipo==='percent'?percentualeConsecutiva(valore):Number(valore.replace(',','.'));
+ const n=tipo==='none'?0:tipo==='percent'?percentualeConsecutiva(valore):numeroScritto(valore);
  let errore='';
  try{if(n==null || !Number.isFinite(n))errore='Sconto non valido';else if(editable&&!merceRicevuta)economia=economiaOda(items,{tipo:tipo as 'none'|'percent'|'amount',valore:n});}catch(e){errore=(e as Error).message;}
  async function salva(){
@@ -31,17 +32,20 @@ export function OdaScontoFinale({order,items,editable}:{order:PurchaseOrder;item
   }catch(e){toast.error(t('Sconto non salvato'),{description:e instanceof Error?e.message:typeof e==='object'&&e&&'message'in e?String(e.message):t('Riprova')});}
   finally{setBusy(false);}
  }
- return <section className="space-y-3 border-t p-4" aria-label={t('Sconto complessivo ordine')}>
-  <div className="grid gap-2 text-sm sm:grid-cols-3">
-   <p>{t('Totale lordo righe')}: <strong>{formatCurrency(economia.lordo)}</strong></p>
-   <p>{t('Sconti sulle righe')}: <strong>{formatCurrency(economia.scontiRiga)}</strong></p>
-   <p>{t('Subtotale')}: <strong>{formatCurrency(economia.subtotale)}</strong></p>
-   <p>{t('Sconto complessivo ordine')}: <strong>{formatCurrency(economia.scontoFinale)}</strong></p>
-   <p>{t('Imponibile')}: <strong>{formatCurrency(economia.imponibile)}</strong></p>
-   <p>{t('IVA')}: <strong>{formatCurrency(economia.iva)}</strong></p>
-   <p>{economia.daConfermare?t('Totale parziale'):t('Totale ordine')}: <strong>{formatCurrency(economia.totale)}</strong></p>
-   <p>{t('Risparmio complessivo')}: <strong>{formatCurrency(economia.risparmio)}</strong></p>
-  </div>
+ const conSconti=economia.scontiRiga>0||economia.scontoFinale>0||tipo!=='none';
+ // Imponibile, IVA e totale sono già in fondo alla tabella: senza sconti qui non c'è niente da aggiungere.
+ if(!editable&&!conSconti&&!economia.daConfermare)return null;
+ const voce=(nome:string,importo:number)=><p>{nome}: <strong className="tabular-nums">{formatCurrency(importo)}</strong></p>;
+ return <section className="space-y-3 border-t px-5 py-3 sm:px-6" aria-label={t('Sconto complessivo ordine')}>
+  {(conSconti||economia.daConfermare>0)&&<div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+   {conSconti&&<>
+    {voce(t('Totale lordo righe'),economia.lordo)}
+    {economia.scontiRiga>0&&voce(t('Sconti sulle righe'),economia.scontiRiga)}
+    {economia.scontoFinale>0&&voce(t('Sconto complessivo ordine'),economia.scontoFinale)}
+   </>}
+   {voce(economia.daConfermare?t('Totale parziale'):t('Totale ordine'),economia.totale)}
+   {economia.risparmio>0&&economia.scontiRiga>0&&economia.scontoFinale>0&&voce(t('Risparmio complessivo'),economia.risparmio)}
+  </div>}
   {economia.daConfermare>0&&<p role="status" className="text-xs text-amber-800">{t('Da confermare')}: {economia.daConfermare}</p>}
   {editable&&!merceRicevuta&&<div className="flex flex-wrap items-end gap-3">
    <div><Label htmlFor={`sconto-tipo-${order.id}`}>{t('Sconto finale')}</Label><select id={`sconto-tipo-${order.id}`} value={tipo} disabled={busy} onChange={e=>setTipo(e.target.value)} className="block h-9 rounded border bg-background px-2">
@@ -51,7 +55,7 @@ export function OdaScontoFinale({order,items,editable}:{order:PurchaseOrder;item
    <Button type="button" disabled={busy||!!errore} onClick={()=>void salva()}>{busy?t('Salvataggio…'):t('Applica sconto')}</Button>
    {errore&&<p role="alert" className="text-sm text-destructive">{t(errore)}</p>}
   </div>}
-  {merceRicevuta&&<p className="text-xs text-muted-foreground">{t('Merce già ricevuta: lo sconto richiede una rettifica documentata.')}</p>}
-  <p className="text-xs text-muted-foreground">{t('Sconti consecutivi: 10 + 5 equivale al 14,5%. Trasporto e oneri possono essere aggiunti come righe escluse dallo sconto.')}</p>
+  {editable&&merceRicevuta&&<p className="text-xs text-muted-foreground">{t('Merce già ricevuta: lo sconto richiede una rettifica documentata.')}</p>}
+  {editable&&!merceRicevuta&&tipo!=='none'&&<p className="text-xs text-muted-foreground">{t('Sconti consecutivi: 10 + 5 equivale al 14,5%. Trasporto e oneri possono essere aggiunti come righe escluse dallo sconto.')}</p>}
  </section>;
 }

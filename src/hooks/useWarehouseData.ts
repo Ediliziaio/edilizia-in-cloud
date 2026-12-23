@@ -2,13 +2,15 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { readAllOrderRows } from "@/lib/orders/listScope";
+import { righeMagazzino } from "@/lib/magazzino/righeMagazzino";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { toast } from "sonner";
 import { format, startOfWeek, endOfWeek, addWeeks } from "date-fns";
 import { exportToCSV as exportCsvUtil } from "@/lib/csvExport";
-import { STATUS_CONFIG } from "@/types/warehouse";
+import { STATUS_CONFIG, clienteDellaMerce } from "@/types/warehouse";
+import { testoDelNumero } from "@/lib/parseDecimalIT";
 import type { OrderItemStatus, WarehouseItem, OrderWithItems } from "@/types/warehouse";
 import { useWarehouses } from "@/hooks/useWarehouses";
 
@@ -21,6 +23,8 @@ export type GroupBy = "order" | "date" | "status" | "supplier";
 export type QuickFilter = "all" | "active" | "urgent" | "overdue" | "thisWeek" | "nextWeek";
 
 const PAGE_SIZE = 50;
+/** Merce che non è più da aspettare: non è urgente né in ritardo (come isItemOverdue e i riquadri). */
+const ARRIVATA = '("in_magazzino","in_cantiere","installato")';
 
 export function useWarehouseData(canViewCosts = false) {
   const { effectiveCompany } = useAuth();
@@ -56,6 +60,9 @@ export function useWarehouseData(canViewCosts = false) {
   const warehouseFilter = warehouseChoice && warehouseChoice.companyId === companyId
     ? warehouseChoice.id
     : visibleWarehouses.length === 1 ? visibleWarehouses[0].id : null;
+  // Il magazzino della merce è scritto sulla commessa, mai sulla riga. Con un magazzino solo è sempre quello, anche
+  // se non è scritto: filtrarlo svuotava «Da preparare» e «Da comprare».
+  const magazzinoMerce = visibleWarehouses.length > 1 ? warehouseFilter : null;
 
   // Reset page when filters change
   const setSearchQueryWithReset = useCallback((v: string) => { imposta("cerca", v); setPage(0); }, [imposta]);
@@ -165,6 +172,8 @@ export function useWarehouseData(canViewCosts = false) {
   const lastStatusId = useMemo(() => {
     return orderStatuses.length > 0 ? orderStatuses[0].id : null;
   }, [orderStatuses]);
+  // Una commessa senza stato è aperta: chiedendo solo «diverso dall'ultimo» spariva, perché NULL non è diverso da niente.
+  const commesseAperte = lastStatusId ? `current_status_id.is.null,current_status_id.neq.${lastStatusId}` : null;
 
   // Build date filter helpers
   const dateFilters = useMemo(() => {
@@ -188,13 +197,11 @@ export function useWarehouseData(canViewCosts = false) {
     isError: isErrorItems,
     refetch: refetchItems,
   } = useQuery({
-    queryKey: [...queryKeys.warehouse.items(companyId, searchQuery, statusFilter, orderFilter, supplierFilter, sectionFilter, quickFilter, page, warehouseFilter), lottoFilter, canViewCosts],
+    queryKey: [...queryKeys.warehouse.items(companyId, searchQuery, statusFilter, orderFilter, supplierFilter, sectionFilter, quickFilter, page, magazzinoMerce, lastStatusId), lottoFilter, canViewCosts],
     queryFn: async () => {
       if (!companyId) return { items: [] as WarehouseItem[], totalCount: 0 };
 
-      let query = supabase
-        .from("order_items")
-        .select(`
+      let query = righeMagazzino(companyId, `
           id,
           name,
           description,
@@ -203,6 +210,7 @@ export function useWarehouseData(canViewCosts = false) {
           supplier_id,
           ${canViewCosts ? "purchase_price," : ""}
           notes,
+          created_at,
           updated_at,
           section_id,
           destination_warehouse_id,
@@ -210,22 +218,8 @@ export function useWarehouseData(canViewCosts = false) {
           stock_item_id,
           unita_misura,
           warehouse_reserved_quantity,
-          order:orders!inner(
-            id,
-            order_code,
-            expected_date,
-            work_start_date,
-            work_end_date,
-            warehouse_arrival_date,
-            company_id,
-            current_status_id,
-            deleted_at,
-            customer:profiles!orders_customer_id_fkey(first_name, last_name)
-          )
-        `, { count: "estimated" }) // "exact" su tabella grande rallenta il primo render (mobile): la stima basta per la paginazione
-        .eq("order.company_id", companyId)
-        // le commesse nel cestino non hanno merce da gestire (stessa regola dei riquadri)
-        .is("order.deleted_at", null);
+          order:commessa
+        `, true);
 
       // Server-side filters
       if (statusFilter !== "all") {
@@ -261,8 +255,8 @@ export function useWarehouseData(canViewCosts = false) {
       }
 
       // Warehouse filter
-      if (warehouseFilter) {
-        query = query.eq("destination_warehouse_id", warehouseFilter);
+      if (magazzinoMerce) {
+        query = query.eq("destination_warehouse_id", magazzinoMerce);
       }
 
       // Lotto filter: order_items NON ha lotto_id direttamente — il lotto vive
@@ -293,35 +287,35 @@ export function useWarehouseData(canViewCosts = false) {
       // Quick filters that exclude statuses
       if (quickFilter === "active") {
         query = query.neq("status", "installato");
-        if (lastStatusId) {
-          query = query.neq("order.current_status_id", lastStatusId);
+        if (commesseAperte) {
+          query = query.or(commesseAperte);
         }
       } else if (quickFilter === "urgent") {
-        query = query.not("status", "in", '("in_magazzino","installato")');
-        query = query.gte("order.expected_date", dateFilters.todayStr).lte("order.expected_date", dateFilters.sevenDaysStr);
+        query = query.not("status", "in", ARRIVATA);
+        query = query.gte("expected_date", dateFilters.todayStr).lte("expected_date", dateFilters.sevenDaysStr);
       } else if (quickFilter === "overdue") {
-        query = query.not("status", "in", '("in_magazzino","installato")');
+        query = query.not("status", "in", ARRIVATA);
         // stessa regola del riquadro e del segno sulle righe: la posa, o
         // l'inizio lavori se la posa non c'è (prima qui contava solo la posa)
         query = query.or(
           `expected_date.lt.${dateFilters.todayStr},and(expected_date.is.null,work_start_date.lt.${dateFilters.todayStr})`,
-          { referencedTable: "order" },
         );
       } else if (quickFilter === "thisWeek") {
-        query = query.gte("order.expected_date", dateFilters.weekStart).lte("order.expected_date", dateFilters.weekEnd);
+        query = query.gte("expected_date", dateFilters.weekStart).lte("expected_date", dateFilters.weekEnd);
       } else if (quickFilter === "nextWeek") {
-        query = query.gte("order.expected_date", dateFilters.nextWeekStart).lte("order.expected_date", dateFilters.nextWeekEnd);
+        query = query.gte("expected_date", dateFilters.nextWeekStart).lte("expected_date", dateFilters.nextWeekEnd);
       }
 
       // Order filter (specific order)
       if (orderFilter !== "all") {
-        query = query.eq("order.id", orderFilter);
+        query = query.eq("order_id", orderFilter);
       }
 
       // Pagination
       const from = page * PAGE_SIZE;
       const to = from + PAGE_SIZE - 1;
-      query = query.order("created_at", { ascending: false }).range(from, to);
+      // Righe create insieme hanno la stessa data: senza l'id una poteva comparire in due pagine e un'altra in nessuna.
+      query = query.order("created_at", { ascending: false }).order("id").range(from, to);
 
       const { data, error, count } = await query;
       if (error) throw error;
@@ -340,14 +334,12 @@ export function useWarehouseData(canViewCosts = false) {
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   const { data: purchaseItems = [], isLoading: loadingPurchases, isError: purchaseError, refetch: reloadPurchases } = useQuery({
-    queryKey: ["warehouse-purchase-items", companyId, warehouseFilter, canViewCosts],
+    queryKey: ["warehouse-purchase-items", companyId, magazzinoMerce, canViewCosts],
     queryFn: async () => {
       if (!companyId) return [] as WarehouseItem[];
 
       return readAllOrderRows<WarehouseItem>((da, a) => {
-        let query = supabase
-          .from("order_items")
-          .select(`
+        let query = righeMagazzino(companyId, `
             id,
             name,
             description,
@@ -356,6 +348,7 @@ export function useWarehouseData(canViewCosts = false) {
             supplier_id,
             ${canViewCosts ? "purchase_price," : ""}
             notes,
+            created_at,
             updated_at,
             section_id,
             destination_warehouse_id,
@@ -363,27 +356,16 @@ export function useWarehouseData(canViewCosts = false) {
             stock_item_id,
             unita_misura,
             warehouse_reserved_quantity,
-            order:orders!inner(
-              id,
-              order_code,
-              expected_date,
-              work_start_date,
-              work_end_date,
-              warehouse_arrival_date,
-              company_id,
-              current_status_id,
-              deleted_at,
-              customer:profiles!orders_customer_id_fkey(first_name, last_name)
-            )
+            da_comprare,
+            order:commessa
           `)
-          .eq("order.company_id", companyId)
-          .is("order.deleted_at", null)
-          .in("status", ["da_ordinare", "ordinato", "in_arrivo", "in_magazzino"])
+          // la merce arrivata non è più da comprare: sta in «Da preparare»
+          .in("status", ["da_ordinare", "ordinato", "in_arrivo"])
           .order("created_at", { ascending: false })
           .order("id");
 
-        if (warehouseFilter) {
-          query = query.eq("destination_warehouse_id", warehouseFilter);
+        if (magazzinoMerce) {
+          query = query.eq("destination_warehouse_id", magazzinoMerce);
         }
 
         return query.range(da, a) as unknown as PromiseLike<{ data: WarehouseItem[] | null; error: unknown }>;
@@ -392,59 +374,6 @@ export function useWarehouseData(canViewCosts = false) {
     enabled: !!companyId,
     staleTime: 5 * 60 * 1000,
   });
-
-  // Badge counts - lightweight COUNT queries
-  const { data: badgeCounts } = useQuery({
-    queryKey: queryKeys.warehouse.badgeCounts(companyId, lastStatusId),
-    queryFn: async () => {
-      if (!companyId) return { active: 0, urgent: 0, overdue: 0 };
-
-      const [activeRes, urgentRes, overdueRes] = await Promise.all([
-        // Active: not installato, not last status
-        (() => {
-          // Note: can't filter on joined table in head query easily, so we use a simpler approach
-          return supabase
-            .from("order_items")
-            .select(`id, order:orders!inner(company_id, current_status_id, deleted_at)`, { count: "exact", head: true })
-            .eq("order.company_id", companyId)
-            .is("order.deleted_at", null)
-            .neq("status", "installato");
-        })(),
-        // Urgent: not ready, expected_date within 7 days
-        supabase
-          .from("order_items")
-          .select(`id, order:orders!inner(company_id, expected_date, deleted_at)`, { count: "exact", head: true })
-          .eq("order.company_id", companyId)
-            .is("order.deleted_at", null)
-          .not("status", "in", '("in_magazzino","installato")')
-          .gte("order.expected_date", dateFilters.todayStr)
-          .lte("order.expected_date", dateFilters.sevenDaysStr),
-        // Overdue: not ready, expected_date in past
-        supabase
-          .from("order_items")
-          .select(`id, order:orders!inner(company_id, expected_date, work_start_date, deleted_at)`, { count: "exact", head: true })
-          .eq("order.company_id", companyId)
-            .is("order.deleted_at", null)
-          .not("status", "in", '("in_magazzino","installato")')
-          .or(
-            `expected_date.lt.${dateFilters.todayStr},and(expected_date.is.null,work_start_date.lt.${dateFilters.todayStr})`,
-            { referencedTable: "order" },
-          ),
-      ]);
-
-      return {
-        active: activeRes.count || 0,
-        urgent: urgentRes.count || 0,
-        overdue: overdueRes.count || 0,
-      };
-    },
-    enabled: !!companyId,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const activeItemsCount = badgeCounts?.active ?? 0;
-  const urgentItemsCount = badgeCounts?.urgent ?? 0;
-  const overdueItemsCount = badgeCounts?.overdue ?? 0;
 
   // Unique orders for filter dropdown (lightweight query)
   const { data: uniqueOrders = [] } = useQuery({
@@ -491,7 +420,7 @@ export function useWarehouseData(canViewCosts = false) {
         return dateA.localeCompare(dateB);
       });
     } else if (groupBy === "status") {
-      const statusOrder: OrderItemStatus[] = ["da_ordinare", "ordinato", "in_arrivo", "in_magazzino", "prenotato", "installato"];
+      const statusOrder: OrderItemStatus[] = ["da_ordinare", "ordinato", "in_arrivo", "in_magazzino", "in_cantiere", "prenotato", "installato"];
       sortedItems.sort((a, b) => statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status));
     } else if (groupBy === "supplier") {
       sortedItems.sort((a, b) => (a.supplier_id || "").localeCompare(b.supplier_id || ""));
@@ -525,7 +454,7 @@ export function useWarehouseData(canViewCosts = false) {
         grouped.set(orderId, {
           orderId,
           orderCode: item.order.order_code,
-          customerName: `${item.order.customer?.first_name ?? ""} ${item.order.customer?.last_name ?? ""}`.trim() || "Cliente non disponibile",
+          customerName: clienteDellaMerce(item.order),
           expectedDate: item.order.expected_date || item.order.work_start_date,
           items: [],
         });
@@ -541,6 +470,17 @@ export function useWarehouseData(canViewCosts = false) {
     return result;
   }, [filteredItems, groupBy, supplierMap]);
 
+  /** Lo stato lo dicono ordini e bolle: se la riga resta dov'era, «Stato aggiornato» sarebbe falso. */
+  const restanoComeErano = (itemIds: string[], status: OrderItemStatus) => {
+    const lette = [queryKeys.warehouse.itemsAll, ["warehouse-purchase-items"]].flatMap((queryKey) =>
+      queryClient.getQueryCache().findAll({ queryKey, type: "active" }).flatMap((q) => {
+        const dati = q.state.data as { items: WarehouseItem[] } | WarehouseItem[] | undefined;
+        return (Array.isArray(dati) ? dati : dati?.items) ?? [];
+      }));
+    return itemIds.map((id) => lette.find((r) => r.id === id)).filter((r) => !!r && r.status !== status);
+  };
+  const LO_DICONO_I_DOCUMENTI = "Lo stato lo dicono l'ordine d'acquisto e la bolla: si corregge da lì.";
+
   // Mutations
   const updateItemStatusMutation = useMutation({
     mutationFn: async ({ itemId, status }: { itemId: string; status: OrderItemStatus }) => {
@@ -552,11 +492,14 @@ export function useWarehouseData(canViewCosts = false) {
       if (error) throw error;
       if (!righe?.length) throw new Error(ARTICOLI_NEGATI);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.itemsAll });
-      queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.badgeCountsAll });
-      queryClient.invalidateQueries({ queryKey: ["warehouse-purchase-items"] });
-      toast.success("Stato aggiornato", { description: "Lo stato dell'articolo è stato aggiornato." });
+    onSuccess: async (_, { itemId, status }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.itemsAll }),
+        queryClient.invalidateQueries({ queryKey: ["warehouse-purchase-items"] }),
+      ]);
+      const [resta] = restanoComeErano([itemId], status);
+      if (resta) toast.info(`L'articolo resta «${STATUS_CONFIG[resta.status]?.label ?? resta.status}»`, { description: LO_DICONO_I_DOCUMENTI });
+      else toast.success("Stato aggiornato", { description: "Lo stato dell'articolo è stato aggiornato." });
     },
     onError: (e: unknown) => {
       toast.error("Errore", { description: (e as { message?: string } | null)?.message || "Impossibile aggiornare lo stato dell'articolo." });
@@ -573,11 +516,14 @@ export function useWarehouseData(canViewCosts = false) {
       if (error) throw error;
       if ((righe?.length ?? 0) < itemIds.length) throw new Error(righe?.length ? `Aggiornati ${righe.length} articoli su ${itemIds.length}. ${ARTICOLI_NEGATI}` : ARTICOLI_NEGATI);
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.itemsAll });
-      queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.badgeCountsAll });
-      queryClient.invalidateQueries({ queryKey: ["warehouse-purchase-items"] });
-      toast.success("Articoli aggiornati", { description: `${variables.itemIds.length} articoli sono stati aggiornati.` });
+    onSuccess: async (_, { itemIds, status }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.itemsAll }),
+        queryClient.invalidateQueries({ queryKey: ["warehouse-purchase-items"] }),
+      ]);
+      const restano = restanoComeErano(itemIds, status).length;
+      if (restano) toast.info(`${restano} articoli su ${itemIds.length} restano com'erano`, { description: LO_DICONO_I_DOCUMENTI });
+      else toast.success("Articoli aggiornati", { description: `${itemIds.length} articoli sono stati aggiornati.` });
     },
     onError: (e: unknown) => {
       toast.error("Errore", { description: (e as { message?: string } | null)?.message || "Impossibile aggiornare gli articoli." });
@@ -652,6 +598,7 @@ export function useWarehouseData(canViewCosts = false) {
     const columns = [
       { key: "articolo", label: "Articolo" },
       { key: "quantita", label: "Quantità" },
+      { key: "unita", label: "Unità" },
       { key: "stato", label: "Stato" },
       { key: "fornitore", label: "Fornitore" },
       { key: "ordine", label: "Commessa" },
@@ -660,11 +607,12 @@ export function useWarehouseData(canViewCosts = false) {
     ];
     const rows = filteredItems.map((item) => ({
       articolo: item.name,
-      quantita: String(item.quantity || 1),
+      quantita: testoDelNumero(Number(item.quantity ?? 0)),
+      unita: item.unita_misura || "pz",
       stato: STATUS_CONFIG[item.status].label,
       fornitore: getSupplierName(item.supplier_id) || "",
       ordine: item.order.order_code || "",
-      cliente: `${item.order.customer?.first_name ?? ""} ${item.order.customer?.last_name ?? ""}`.trim() || "Cliente non disponibile",
+      cliente: clienteDellaMerce(item.order),
       data_posa: item.order.expected_date || item.order.work_start_date || "",
     }));
     exportCsvUtil(rows, columns, `magazzino_${format(new Date(), "yyyy-MM-dd")}.csv`);
@@ -682,7 +630,6 @@ export function useWarehouseData(canViewCosts = false) {
         if (debounceTimer) clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
           queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.itemsAll });
-          queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.badgeCountsAll });
           queryClient.invalidateQueries({ queryKey: ["warehouse-purchase-items"] });
         }, 500);
       })
@@ -711,9 +658,6 @@ export function useWarehouseData(canViewCosts = false) {
     isStockError,
     refetchStock,
     uniqueOrders,
-    urgentItemsCount,
-    overdueItemsCount,
-    activeItemsCount,
     // Pagination
     page,
     setPage,
@@ -734,6 +678,7 @@ export function useWarehouseData(canViewCosts = false) {
     sectionFilter,
     setSectionFilter: setSectionFilterWithReset,
     warehouseFilter,
+    magazzinoMerce,
     setWarehouseFilter: setWarehouseFilterWithReset,
     groupBy,
     setGroupBy,

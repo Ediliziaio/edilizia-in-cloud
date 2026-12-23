@@ -67,7 +67,7 @@ export function OrderWorkspaceNav<T extends string>({
           );
         })}
       </nav>
-      {description && <p className="commessa-section-description">{t(description)}</p>}
+      {description && <p className="commessa-section-description" title={t(description)}>{t(description)}</p>}
     </div>
   );
 }

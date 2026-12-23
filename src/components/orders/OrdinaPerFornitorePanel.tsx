@@ -122,7 +122,7 @@ export function OrdinaPerFornitorePanel({ orderId, orderCode, items }: PanelProp
         // Si atterra DENTRO l'ordine appena creato: il vecchio flusso faceva
         // cosi', e senza questa navigazione il click sembrava non fare nulla
         // (la riga sparisce dal pannello, ma e' un feedback troppo sottile).
-        toast.success(t("Bozza OdA creata per {fornitore} ({n} articoli)", { fornitore: supplierName(supplierId), n }));
+        toast.success(t(n === 1 ? "Bozza OdA creata per {fornitore} ({n} articolo)" : "Bozza OdA creata per {fornitore} ({n} articoli)", { fornitore: supplierName(supplierId), n }));
         navigate(`/azienda/ordini-acquisto/${poId}`);
       }
     },

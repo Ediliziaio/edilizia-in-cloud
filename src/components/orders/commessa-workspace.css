@@ -140,11 +140,21 @@
   background: var(--scelta-fondo, #fff7ed); color: var(--blu, #1b3f6b); 
   font-weight: 700;
 }
+/* Sempre sulla riga delle viste: con le descrizioni lunghe andava a capo e, passando da una vista
+   all'altra, il contenuto sotto saltava. Due righe stanno nell'altezza delle viste (46 px): sugli
+   schermi da 1280 la frase si legge intera e la riga non cresce. Il testo intero sta anche nel title. */
 .commessa-section-description {
+  display: -webkit-box;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-align: right;
+  text-wrap: balance;
   color: var(--commessa-muted);
   font-size: 12px;
-  line-height: 1.5;
-  max-width: 100%;
+  line-height: 1.4;
 }
 .commessa-workspace :where(.bg-card) { box-shadow: 0 1px 3px hsl(215 30% 20% / .035); }
 .dark .commessa-workspace {
@@ -158,7 +168,6 @@
   .commessa-heading-copy { flex-basis: 100%; }
   .commessa-workspace .commessa-main-tabs[role="tablist"] { gap: 2px; }
   .commessa-workspace .commessa-main-tabs [role="tab"] { flex: 1 1 0; font-size: 12px; padding: 9px 4px; gap: 4px; }
-  .commessa-section-description { flex-basis: 100%; }
 }
 
 .commessa-workspace .commessa-financial-overview,

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Plus, Ruler, Trash2, FileCheck2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -8,8 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SupplierSelect } from "../SupplierSelect";
 import type { OrderItem } from "../OrderItemsList";
 import { formatCurrency } from "@/lib/formatters";
+import { quantitaConUnita } from "@/lib/distinta/statoMateriale";
 import { parseDecimalITStrict } from "@/lib/parseDecimalIT";
-import { calcolaPreparazione, cambiaBaseIva, fontePrezzoArticolo, numeroCampo, ripartisciPreparazione, type RigaPreparazione } from "@/lib/orders/preparazioneForniture";
+import { calcolaPreparazione, cambiaBaseIva, fontePrezzoArticolo, importoCampo, ripartisciPreparazione, type RigaPreparazione } from "@/lib/orders/preparazioneForniture";
 
 interface Props {
   forniture: Record<string, TotaleFornitura>;
@@ -23,6 +24,8 @@ interface Props {
   contestoFornitore?: string;
   onContestoFornitore: (id: string | undefined) => void;
   onNuova: () => void;
+  /** In quale fase finiscono gli articoli che si stanno preparando. */
+  sceltaFase?: ReactNode;
   onMisure: (chiave: string) => void;
   onDettagli: (chiave: string) => void;
   onModifica?: (indice: number) => void;
@@ -32,7 +35,7 @@ interface Props {
 export interface TotaleFornitura { ivato: boolean; totale: string; criterio: "valore" | "uguale" }
 const base: TotaleFornitura = { ivato: false, totale: "", criterio: "valore" };
 
-export function PreparazioneForniture({ forniture, onFornitureChange: setForniture, righe, onChange, articoli, fornitori, companyId, canViewCosts, contestoFornitore, onContestoFornitore, onNuova, onMisure, onDettagli, onModifica, onSalva, salvando }: Props) {
+export function PreparazioneForniture({ sceltaFase, forniture, onFornitureChange: setForniture, righe, onChange, articoli, fornitori, companyId, canViewCosts, contestoFornitore, onContestoFornitore, onNuova, onMisure, onDettagli, onModifica, onSalva, salvando }: Props) {
   const t = useT();
   const [errore, setErrore] = useState<string | null>(null);
   const gruppi = new Map<string, RigaPreparazione[]>();
@@ -58,19 +61,20 @@ export function PreparazioneForniture({ forniture, onFornitureChange: setFornitu
   };
   return <div className="space-y-5" aria-label={t("Preparazione per fornitore")}>
     <fieldset disabled={salvando} className="min-w-0 space-y-5">
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0 flex-1 space-y-1 sm:max-w-lg"><Label>{t("Fornitore per i nuovi articoli liberi")}</Label><SupplierSelect searchable inlineCreate value={contestoFornitore} onValueChange={onContestoFornitore} fallbackCompanyId={companyId} />
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+      {sceltaFase}
+      <div className="min-w-0 flex-1 space-y-1 sm:min-w-64 sm:max-w-md"><Label>{t("Fornitore per i nuovi articoli liberi")}</Label><SupplierSelect searchable inlineCreate value={contestoFornitore} onValueChange={onContestoFornitore} fallbackCompanyId={companyId} />
         <p className="text-xs text-muted-foreground">{t("Le voci del listino mantengono il proprio fornitore. Questo vale per le nuove righe senza un fornitore già indicato.")}</p></div>
-      <Button type="button" variant="outline" onClick={onNuova} disabled={salvando}><Plus className="mr-1 h-4 w-4" />{t("Aggiungi riga libera")}</Button>
+      <Button type="button" variant="outline" className="sm:ml-auto sm:mt-6" onClick={onNuova} disabled={salvando}><Plus className="mr-1 h-4 w-4" />{t("Aggiungi riga libera")}</Button>
     </div>
-    {canViewCosts && <p className="text-sm text-muted-foreground">{t("Qui prepari articoli e prezzi stimati, anche da definire. I prezzi confermati seguono gli ODA, i DDT e le fatture ricevute collegati.")}</p>}
+    {canViewCosts && righe.length > 0 && <p className="text-xs text-muted-foreground">{t("Qui prepari articoli e prezzi stimati, anche da definire. I prezzi confermati seguono gli ODA, i DDT e le fatture ricevute collegati.")}</p>}
     {righe.length === 0 && <div className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">{t("Cerca gli articoli a sinistra o aggiungi una riga libera. Puoi preparare più prodotti e posizioni prima di salvarli insieme.")}</div>}
     {[...gruppi].map(([id, gruppo]) => {
       const s = stato(id), calcoli = gruppo.map(calcolaPreparazione);
       const totali = calcoli.reduce((n,c) => ({ netto:n.netto+c.netto, iva:n.iva+c.iva, lordo:n.lordo+c.lordo, mancanti:n.mancanti+Number(c.daDefinire) }),{netto:0,iva:0,lordo:0,mancanti:0});
       return <section key={id} className="min-w-0 rounded-xl border bg-background" aria-label={id === "_nessuno" ? t("Fornitura senza fornitore") : t("Fornitura {nome}", { nome: nome(id) })}>
         <div className="flex flex-wrap items-start justify-between gap-3 border-b bg-muted/20 p-3">
-          <div className="min-w-0 flex-1"><h3 className="font-semibold">{id === "_nessuno" ? t("Fornitore da scegliere") : nome(id)}</h3><p className="text-xs text-muted-foreground">{t("{n} righe in preparazione", { n: gruppo.length })}</p></div>
+          <div className="min-w-0 flex-1"><h3 className="font-semibold">{id === "_nessuno" ? t("Fornitore da scegliere") : nome(id)}</h3><p className="text-xs text-muted-foreground">{t(gruppo.length === 1 ? "{n} riga in preparazione" : "{n} righe in preparazione", { n: gruppo.length })}</p></div>
           <div className="w-full min-w-0 sm:w-64"><SupplierSelect searchable inlineCreate value={id === "_nessuno" ? undefined : id} fallbackCompanyId={companyId} onValueChange={nuovo => {
             onChange(righe.map(r => gruppo.some(g => g.chiave === r.chiave) ? { ...r, articolo: { ...r.articolo, supplier_id: nuovo }, prezzo: id === "_nessuno" || nuovo === id ? r.prezzo : { versione:1,modo:"unitario",ivato:s.ivato,valore:"" } } : r));
           }} /></div>
@@ -78,7 +82,7 @@ export function PreparazioneForniture({ forniture, onFornitureChange: setFornitu
             try {
               const convertite = gruppo.map(r => cambiaBaseIva(r,v === "ivato"));
               onChange(righe.map(r => convertite.find(c => c.chiave === r.chiave) ?? r));
-              cambiaStato(id,{ ivato:v === "ivato", totale:s.totale.trim() ? numeroCampo(v === "ivato" ? totali.lordo : totali.netto) : "" }); setErrore(null);
+              cambiaStato(id,{ ivato:v === "ivato", totale:s.totale.trim() ? importoCampo(v === "ivato" ? totali.lordo : totali.netto) : "" }); setErrore(null);
             } catch (e) { setErrore((e as Error).message); }
           }}><SelectTrigger aria-label={t("Prezzi IVA {id}", { id })} className="w-48"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="netto">{t("Prezzi IVA esclusa")}</SelectItem><SelectItem value="ivato">{t("Prezzi IVA inclusa")}</SelectItem></SelectContent></Select>}
         </div>
@@ -94,8 +98,8 @@ export function PreparazioneForniture({ forniture, onFornitureChange: setFornitu
                 <div className="space-y-1"><Label htmlFor={`q-${r.chiave}`} className="text-xs">{t("Quantità")}</Label><Input id={`q-${r.chiave}`} inputMode="decimal" value={r.quantita} onChange={e => aggiorna(r.chiave,x => ({...x,quantita:e.target.value}))} /></div>
                 <div className="space-y-1"><Label htmlFor={`um-${r.chiave}`} className="text-xs">{t("Unità")}</Label><Input id={`um-${r.chiave}`} value={r.articolo.unita_misura ?? "pz"} disabled={!!r.articolo.gruppo_id} onChange={e => aggiorna(r.chiave,x => ({...x,articolo:{...x.articolo,unita_misura:e.target.value}}))} /></div>
                 {canViewCosts && <>
-                  <div className="space-y-1"><Label htmlFor={`cad-${r.chiave}`} className="text-xs">{t("Prezzo cad. €")}</Label><Input id={`cad-${r.chiave}`} inputMode="decimal" placeholder={t("Da definire")} value={r.prezzo.modo === "unitario" && r.prezzo.ivato === valutaIvata ? r.prezzo.valore : c.daDefinire || c.errore ? "" : numeroCampo(unitario)} onChange={e => aggiorna(r.chiave,x => ({...x,articolo:{...x.articolo,prezzo_fonte:"manuale"},prezzo:{versione:1,modo:"unitario",ivato:valutaIvata,valore:e.target.value}}))} /></div>
-                  <div className="space-y-1"><Label htmlFor={`tot-${r.chiave}`} className="text-xs">{t("Totale riga €")}</Label><Input id={`tot-${r.chiave}`} inputMode="decimal" placeholder={t("Da definire")} value={r.prezzo.modo === "totale" && r.prezzo.ivato === valutaIvata ? r.prezzo.valore : c.daDefinire || c.errore ? "" : numeroCampo(totaleVisibile)} onChange={e => aggiorna(r.chiave,x => ({...x,articolo:{...x.articolo,prezzo_fonte:"manuale"},prezzo:{versione:1,modo:"totale",ivato:valutaIvata,valore:e.target.value}}))} /></div>
+                  <div className="space-y-1"><Label htmlFor={`cad-${r.chiave}`} className="text-xs">{t("Prezzo cad. €")}</Label><Input id={`cad-${r.chiave}`} className="placeholder:text-xs" inputMode="decimal" placeholder={t("Da definire")} value={r.prezzo.modo === "unitario" && r.prezzo.ivato === valutaIvata ? r.prezzo.valore : c.daDefinire || c.errore ? "" : importoCampo(unitario)} onChange={e => aggiorna(r.chiave,x => ({...x,articolo:{...x.articolo,prezzo_fonte:"manuale"},prezzo:{versione:1,modo:"unitario",ivato:valutaIvata,valore:e.target.value}}))} /></div>
+                  <div className="space-y-1"><Label htmlFor={`tot-${r.chiave}`} className="text-xs">{t("Totale riga €")}</Label><Input id={`tot-${r.chiave}`} className="placeholder:text-xs" inputMode="decimal" placeholder={t("Da definire")} value={r.prezzo.modo === "totale" && r.prezzo.ivato === valutaIvata ? r.prezzo.valore : c.daDefinire || c.errore ? "" : importoCampo(totaleVisibile)} onChange={e => aggiorna(r.chiave,x => ({...x,articolo:{...x.articolo,prezzo_fonte:"manuale"},prezzo:{versione:1,modo:"totale",ivato:valutaIvata,valore:e.target.value}}))} /></div>
                   <div className="space-y-1"><Label htmlFor={`iva-${r.chiave}`} className="text-xs">{t("IVA %")}</Label><Input id={`iva-${r.chiave}`} inputMode="decimal" value={r.aliquota} onChange={e => aggiorna(r.chiave,x => ({...x,aliquota:e.target.value}))} /></div>
                 </>}
                 <Button type="button" size="icon" variant="ghost" className="mt-5 self-start" aria-label={t("Togli {nome}", { nome: r.articolo.name || t("riga") })} onClick={() => onChange(righe.filter(x => x.chiave !== r.chiave))}><Trash2 className="h-4 w-4" /></Button>
@@ -116,20 +120,20 @@ export function PreparazioneForniture({ forniture, onFornitureChange: setFornitu
             <Button type="button" variant="outline" onClick={() => { try { const nuove = ripartisciPreparazione(gruppo,s.totale,s.ivato,s.criterio,crypto.randomUUID()); onChange(righe.map(r => nuove.find(n => n.chiave === r.chiave) ?? r)); setErrore(null); } catch(e) { setErrore((e as Error).message); } }}>{t("Ripartisci totale")}</Button>
           </div>
           <p className="text-xs text-muted-foreground">{t("La ripartizione valorizza le righe una sola volta. Le misure e le quantità restano quelle preparate.")}</p>
-          <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-sm"><span>{t("Netto {importo}", { importo: formatCurrency(totali.netto) })}</span><span>{t("IVA {importo}", { importo: formatCurrency(totali.iva) })}</span><strong>{t("Totale {importo}", { importo: formatCurrency(totali.lordo) })}</strong>{totali.mancanti>0 && <span className="text-amber-800">{t("{n} prezzi da definire", { n: totali.mancanti })}</span>}</div>
+          <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-sm"><span>{t("Netto {importo}", { importo: formatCurrency(totali.netto) })}</span><span>{t("IVA {importo}", { importo: formatCurrency(totali.iva) })}</span><strong>{t("Totale {importo}", { importo: formatCurrency(totali.lordo) })}</strong>{totali.mancanti>0 && <span className="text-amber-800">{t(totali.mancanti === 1 ? "{n} prezzo da definire" : "{n} prezzi da definire", { n: totali.mancanti })}</span>}</div>
         </div>}
       </section>;
     })}
     </fieldset>
     {errore && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{errore}</p>}
-    {righe.length>0 && <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t bg-background py-3"><p className="text-sm text-muted-foreground">{t("{righe} righe · {forniture} forniture · ancora da salvare", { righe: righe.length, forniture: gruppi.size })}</p><Button type="button" onClick={() => void salva()} disabled={salvando}>{salvando ? t("Salvataggio…") : t("Salva preparazione")}</Button></div>}
+    {righe.length>0 && <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t bg-background py-3"><p className="text-sm text-muted-foreground">{t(righe.length === 1 ? "{n} riga" : "{n} righe", { n: righe.length })} · {t(gruppi.size === 1 ? "{n} fornitura" : "{n} forniture", { n: gruppi.size })} · {t("ancora da salvare")}</p><Button type="button" onClick={() => void salva()} disabled={salvando}>{salvando ? t("Salvataggio…") : t("Salva preparazione")}</Button></div>}
     {articoli.length>0 && <section aria-label={t("Articoli già nella commessa")} className="space-y-2 border-t pt-4"><h3 className="font-semibold">{t("Già nella commessa")}</h3><p className="text-xs text-muted-foreground">{t("I prezzi confermati dai documenti restano separati dalle nuove stime.")}</p>
       {[...salvati].map(([id, righeSalvate]) => <section key={id} className="rounded-lg border" aria-label={id === "_nessuno" ? t("Fornitura salvata senza fornitore") : t("Fornitura salvata {nome}", { nome: nome(id) })}>
         <h4 className="border-b bg-muted/20 px-3 py-2 text-sm font-semibold">{id === "_nessuno" ? t("Fornitore da scegliere") : nome(id)}</h4>
         {righeSalvate.map(({r,indice}) => <div key={r.id ?? indice} className="flex min-w-0 flex-wrap items-center gap-3 border-b p-3 last:border-b-0">
           <FileCheck2 className="h-4 w-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{r.name}{r.riferimento ? ` · ${r.riferimento}` : ""}</p>
-            <p className="text-xs text-muted-foreground">{r.supplier_id ? nome(r.supplier_id) : t("Fornitore da scegliere")} · {r.quantity} {r.unita_misura || "pz"} · {fontePrezzoArticolo(r)}</p>
+            <p className="text-xs text-muted-foreground">{r.supplier_id ? nome(r.supplier_id) : t("Fornitore da scegliere")} · {quantitaConUnita(r.quantity, r.unita_misura || "pz")} · {fontePrezzoArticolo(r)}</p>
             {canViewCosts && r.costo_stimato_iniziale != null && Math.abs(r.costo_stimato_iniziale-(r.purchase_price ?? 0))>0.000001 && <p className="text-xs text-muted-foreground">{t("Stima iniziale: {importo} IVA esclusa", { importo: formatCurrency(r.costo_stimato_iniziale*r.quantity) })}</p>}
           </div>
           {canViewCosts && <span className="text-right text-sm">{r.prezzo_da_definire || (!(r.purchase_price ?? 0) && !r.prezzo_fonte) ? t("Da definire") : <>{formatCurrency((r.purchase_price ?? 0)*r.quantity)}<span className="block text-xs text-muted-foreground">{t("IVA esclusa")}</span></>}</span>}

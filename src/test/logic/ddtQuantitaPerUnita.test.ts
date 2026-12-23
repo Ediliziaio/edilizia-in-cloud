@@ -6,8 +6,14 @@ const righe=[{quantita:1000,unita_misura:'pz'},{quantita:12.5,unita_misura:'mq'}
 describe('DDT con quantità per unità',()=>{
  it('non inventa il totale 1015.25 della fixture multipagina',()=>{
    expect(quantitaOmogenea(righe)).toBeNull();expect(quantitaRicevutaLegacy(righe,1015.25)).toBe(0);
-   expect(formattaQuantitaPerUnita(righe)).toBe('1000 pz · 12,5 mq · 0,75 ml · 2 conf');
+   expect(formattaQuantitaPerUnita(righe)).toBe('1.000 pz · 12,5 mq · 0,75 ml · 2 conf');
    expect(quantitaPerUnita(righe)).toHaveLength(4);
+ });
+ it('l’unità si legge come sta scritta sulle righe: «48,5 m» non diventa «48,5 ml»',()=>{
+   expect(formattaQuantitaPerUnita([{quantita:48.5,unita_misura:'m'}])).toBe('48,5 m');
+   expect(formattaQuantitaPerUnita([{quantita:2,unita_misura:'m'},{quantita:3,unita_misura:'m'}])).toBe('5 m');
+   // Scritte diverse della stessa unità: si sommano e vale il nome comune.
+   expect(formattaQuantitaPerUnita([{quantita:2,unita_misura:'m²'},{quantita:3,unita_misura:'mq'}])).toBe('5 mq');
  });
  it('mantiene quantità omogenee e alias di database senza conversioni',()=>{
    expect(quantitaOmogenea([{quantita:.1,unita_misura:'PZ'},{quantita:.2,unita_misura:'PCS'}])).toBe(.3);

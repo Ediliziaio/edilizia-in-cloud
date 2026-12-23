@@ -3,10 +3,15 @@ import { Package, ShoppingCart, Truck, CheckCircle2 } from "lucide-react";
 
 export type OrderItemStatus = "da_ordinare" | "ordinato" | "in_arrivo" | "in_magazzino" | "in_cantiere" | "prenotato" | "installato";
 
+/** La merce c'è: in magazzino, già in cantiere, messa da parte per la commessa o posata. */
+export const MERCE_PRONTA: readonly string[] = ["in_magazzino", "in_cantiere", "prenotato", "installato"] satisfies OrderItemStatus[];
+
 export interface WarehouseItem {
   stock_item_id?: string | null;
   unita_misura?: string | null;
   warehouse_reserved_quantity?: number | null;
+  /** Quanto ne manca da comprare, tolto quello già ordinato, arrivato o preso dalla scorta. */
+  da_comprare?: number | null;
   id: string;
   name: string;
   description: string | null;
@@ -29,10 +34,19 @@ export interface WarehouseItem {
     company_id: string;
     current_status_id: string | null;
     customer: {
-      first_name: string;
-      last_name: string;
-    };
+      first_name: string | null;
+      last_name: string | null;
+      business_name?: string | null;
+    } | null;
+    /** Il nome scritto sulla commessa, quando il cliente non ha una scheda collegata. */
+    client_name?: string | null;
   };
+}
+
+/** Il cliente della commessa: la sua scheda o, se manca, il nome scritto sulla commessa. Vuoto se non c'è nessuno. */
+export function clienteDellaMerce(ordine: Partial<Pick<WarehouseItem["order"], "customer" | "client_name">> | null | undefined): string {
+  const c = ordine?.customer;
+  return c?.business_name?.trim() || `${c?.first_name ?? ""} ${c?.last_name ?? ""}`.trim() || ordine?.client_name?.trim() || "";
 }
 
 export interface OrderWithItems {
@@ -50,7 +64,7 @@ export const STATUS_CONFIG: Record<OrderItemStatus, {
   icon: typeof Package;
 }> = {
   da_ordinare: {
-    label: "Da Ordinare",
+    label: "Da ordinare",
     color: "text-amber-600",
     bgColor: "bg-amber-50/50 dark:bg-amber-950/20",
     icon: ShoppingCart,
@@ -62,18 +76,18 @@ export const STATUS_CONFIG: Record<OrderItemStatus, {
     icon: Truck,
   },
   in_arrivo: {
-    label: "In Arrivo",
+    label: "In arrivo",
     color: "text-indigo-600",
     bgColor: "bg-indigo-50/50 dark:bg-indigo-950/20",
     icon: Truck,
   },
   in_magazzino: {
-    label: "In Magazzino",
+    label: "In magazzino",
     color: "text-green-600",
     bgColor: "bg-green-50/50 dark:bg-green-950/20",
     icon: Package,
   },
-  in_cantiere: {label:"In Cantiere",color:"text-teal-700",bgColor:"bg-teal-50/50 dark:bg-teal-950/20",icon:CheckCircle2},
+  in_cantiere: {label:"In cantiere",color:"text-teal-700",bgColor:"bg-teal-50/50 dark:bg-teal-950/20",icon:CheckCircle2},
   prenotato: {
     label: "Prenotato",
     color: "text-purple-600",

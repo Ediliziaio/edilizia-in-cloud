@@ -8,6 +8,7 @@
  * cambia. Se la commessa non ha fasi, si propone di crearle dalle categorie.
  */
 import { normalizzaTesto, type VoceComputo } from "./generaDistinta";
+import { STATI_RIGA_ARRIVATI, STATI_RIGA_ORDINATI } from "./statoMateriale";
 
 export interface FaseCommessa {
   id: string;
@@ -186,12 +187,13 @@ export function statoAcquistoMateriale(m: {
   supplier_rfq_item_id?: string | null;
   drafted?: number;
   issued?: number;
+  /** Tutto quello che c'è: arrivato con un ordine o senza, e preso dalla scorta (planMaterial.arrivata). */
   received?: number;
 }): StatoAcquistoMateriale {
   const q = Number(m.quantity) || 0;
   if ((m.received ?? 0) >= q && q > 0) return "consegnato";
-  if (["in_magazzino", "installato", "disponibile"].includes(m.status ?? "")) return "consegnato";
-  if ((m.issued ?? 0) > 0 || ["ordinato", "in_arrivo", "in_produzione"].includes(m.status ?? "")) return "ordinato";
+  if (m.status === "installato" || STATI_RIGA_ARRIVATI.includes(m.status ?? "")) return "consegnato";
+  if ((m.issued ?? 0) > 0 || STATI_RIGA_ORDINATI.includes(m.status ?? "")) return "ordinato";
   if ((m.drafted ?? 0) > 0) return "in_bozza_oda";
   if (m.supplier_rfq_item_id) return "in_offerta";
   return "da_ordinare";

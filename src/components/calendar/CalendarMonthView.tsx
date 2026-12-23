@@ -67,6 +67,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { MERCE_PRONTA, STATUS_CONFIG, type OrderItemStatus } from "@/types/warehouse";
 
 interface CalendarMonthViewProps {
   isLoading?: boolean;
@@ -695,9 +696,9 @@ export function CalendarMonthView({
                   >
                     <span className="truncate">{item.name}</span>
                     <span
-                      className={`ml-2 shrink-0 font-medium ${item.status === "in_magazzino" || item.status === "installato" ? "text-green-600" : "text-amber-600"}`}
+                      className={`ml-2 shrink-0 font-medium ${MERCE_PRONTA.includes(item.status) ? "text-green-600" : "text-amber-600"}`}
                     >
-                      {item.status}
+                      {t(STATUS_CONFIG[item.status as OrderItemStatus]?.label ?? item.status)}
                     </span>
                   </div>
                 ))}
@@ -707,7 +708,7 @@ export function CalendarMonthView({
                 className="block w-full text-center text-xs text-primary hover:underline mt-2"
                 onClick={() => setWarehouseDrawer(null)}
               >
-                {t("Vai all'ordine completo →")}
+                {t("Vai alla commessa")}
               </Link>
             </div>
           </SheetContent>

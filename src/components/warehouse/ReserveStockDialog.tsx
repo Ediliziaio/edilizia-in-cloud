@@ -8,7 +8,7 @@ import { useWarehouseOperation, useWarehouseProtocol } from "@/hooks/warehouse/u
 import { useReturnCandidates } from "@/hooks/warehouse/useReturnCandidates";
 import { supabase } from "@/integrations/supabase/client";
 import { readAllOrderRows } from "@/lib/orders/listScope";
-import { leggiQuantitaNonNegativa, formattaQuantitaMovimento as fmt } from "@/lib/magazzino/quantitaMovimento";
+import { quantitaScrittaOZero, formattaQuantitaMovimento as fmt } from "@/lib/magazzino/quantitaMovimento";
 import { unitaConsumoConfrontabile } from "@/lib/distinta/consumiMateriali";
 import type { StockItem } from "@/types/warehouse";
 import { OrderSelectCombobox } from "./OrderSelectCombobox";
@@ -75,7 +75,7 @@ export function ReserveStockDialog({ items, initialItem, warehouseNames = {}, on
   const issued = returns.data?.filter((r) => r.orderItemId === line?.id)
     .reduce((sum, r) => sum + Math.max(0, r.usciti - r.rientrati), 0) ?? 0;
   const maxQuantity = line ? Math.max(0, Math.min(Number(line.quantity) - issued, available + ownReserved)) : 0;
-  const q = leggiQuantitaNonNegativa(quantity);
+  const q = quantitaScrittaOZero(quantity);
   const whole = item?.tracking_mode === "serialized" || unitaConsumoConfrontabile(item?.unita_misura) === "pz";
   const loading = stock.isLoading || lines.isLoading || returns.isLoading || protocol.isLoading || stock.isFetching || lines.isFetching || returns.isFetching;
   const historicalUnknown = returns.data?.some((r) => (r.orderItemId === line?.id || r.id === line?.id) && r.verified === false) ?? false;

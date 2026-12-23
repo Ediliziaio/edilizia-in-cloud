@@ -204,7 +204,7 @@ export function DDTRigheCard({
   const totaleBolla = totale != null || totaleServizi != null ? (totale ?? 0) + (totaleServizi ?? 0) : null;
   const quantitaRighe = quantitaOmogenea(righe);
   const gruppiQuantita = raggruppaQuantitaPerUnita(righeMerce);
-  const quantitaPerUnita = new Map(gruppiQuantita.map(g => [g.unita || "UM da indicare", g.quantita]));
+  const quantitaPerUnita = new Map(gruppiQuantita.map(g => [g.scritta || "UM da indicare", g.quantita]));
   const senzaPrezzo = righe.filter((r) => importoRiga(r) == null).length;
   // Scarto fra la quantità in testata e la somma delle righe: una testata a
   // zero è un campo vuoto, non uno scarto (vedi avvisoQuantitaTestata).
@@ -332,7 +332,7 @@ export function DDTRigheCard({
                 tabella era larga il doppio dello schermo e la colonna Codice era quasi sempre «—». */}
             <table className="w-full text-xs">
               <thead className="bg-muted/40 text-muted-foreground">
-                <tr className="[&>th]:px-2 [&>th]:py-1.5 [&>th]:text-left [&>th]:font-medium">
+                <tr className="text-left [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-medium">
                   <th className={cn("w-[15%]", stretta && "max-sm:hidden")}>{t("Codice")}</th>
                   <th>{t("Descrizione")}</th>
                   <th className="w-[10%] text-right">{t("Q.tà")}</th>
@@ -463,7 +463,7 @@ export function DDTRigheCard({
                       </td>
                       <td
                         className={cn(
-                          "text-right tabular-nums font-medium",
+                          "whitespace-nowrap text-right tabular-nums font-medium",
                           importoRiga(r) == null && "text-amber-600",
                         )}
                       >

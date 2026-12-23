@@ -1,6 +1,7 @@
 import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { rfqSearchFields } from "@/lib/acquisti/documentSearchFields";
 import { PurchasingSearchError, useSupplierRfqSearchContents } from "@/hooks/usePurchasingSearchContents";
+import { MiglioreOfferta } from "@/components/acquisti/MiglioreOfferta";
 import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useOperationalDeletion } from "@/hooks/useOperationalDeletion";
@@ -63,7 +64,6 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { RDO_STATUS_LABELS, RDO_STATUS_COLORS } from "@/lib/rdoStatus";
 import { TestataScheda, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { exportToCSV } from "@/lib/csvExport";
-import { formatCurrency } from "@/lib/formatters";
 import {
   inOperationalPeriod,
   operationalPeriod,
@@ -371,11 +371,11 @@ export default function SupplierRfqsList() {
           {t("Termine di risposta superato")}
         </p>
       )}
-      {perm.canViewCosts && contatori[r.id]?.migliore != null && (
+      {perm.canViewCosts && (contatori[r.id]?.risposte ?? 0) > 0 && (
         <p className="mt-3 text-xs">
           {t("Migliore offerta")}{" "}
           <strong className="float-right tabular-nums">
-            {formatCurrency(contatori[r.id].migliore!)}
+            <MiglioreOfferta richiesta={r} contatori={contatori[r.id]} />
           </strong>
         </p>
       )}
@@ -713,9 +713,7 @@ export default function SupplierRfqsList() {
                     ),
                     migliore: (
                     <td className="whitespace-nowrap p-3 text-right tabular-nums">
-                      {contatori[r.id]?.migliore != null
-                        ? formatCurrency(contatori[r.id].migliore!)
-                        : "—"}
+                      <MiglioreOfferta richiesta={r} contatori={contatori[r.id]} />
                     </td>
                     ),
                     stato: (

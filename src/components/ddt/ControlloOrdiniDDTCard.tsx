@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 import {
   Dialog,
   DialogContent,
@@ -37,6 +38,7 @@ import {
 } from "@/lib/ddt/controlloOrdini";
 import { documentiDb as db } from "@/lib/ddt/documentiPersistenti";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
+import { conSigla } from "@/lib/orders/conSigla";
 import { ProposteOrdiniDDT } from "./ProposteOrdiniDDT";
 import { CLASSE_DIALOG_CONFRONTO, RiepilogoConfronto, PannelliConfrontoMobile } from "@/components/acquisti/RiepilogoConfronto";
 import { OriginaliOrdineConfronto } from "@/components/acquisti/OriginaliOrdineConfronto";
@@ -45,7 +47,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 const numero = (n: number | null) =>
   n == null
     ? "—"
-    : Number(n).toLocaleString(intlCampo(), { maximumFractionDigits: 4 });
+    : Number(n).toLocaleString(intlCampo(), { maximumFractionDigits: 4, useGrouping: true });
 const etichette = {
   completa: "Completa",
   parziale: "Parziale",
@@ -70,7 +72,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
   const [pannelloMobile,setPannelloMobile]=useState("sinistra");
   const [ordineAttivo,setOrdineAttivo]=useState(ordineIniziale ?? "tutti");
   const [vistaOrdine,setVistaOrdine]=useState("righe");
-  const [vistaDDT,setVistaDDT]=useState(mostraOriginale ? "originale" : "righe");
+  const [vistaDDTScelta,setVistaDDT]=useState<string | null>(null);
   const [filtroRighe,setFiltroRighe]=useState("tutte");
   const [cerca, setCerca] = useState("");
   const [collega, setCollega] = useState(false);
@@ -101,6 +103,8 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
         }
       : undefined,
   );
+  // Aperto dall'ordine parte dall'originale; se la bolla non ne ha, dalle sue righe.
+  const vistaDDT = vistaDDTScelta ?? (mostraOriginale && originali.data?.length !== 0 ? "originale" : "righe");
   const candidati = useQuery<
     Array<{ id: string; oda_number: string; status: string }>
   >({
@@ -237,7 +241,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
               <td className="max-w-72 px-2 py-2">
                 <Link
                   to={`/azienda/ordini-acquisto/${r.purchase_order_id}`}
-                  className="block text-xs text-blue-700 hover:underline"
+                  className="flex items-center text-xs text-blue-700 hover:underline"
                 >
                   {r.oda_number}
                 </Link>
@@ -329,7 +333,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs"
               >
                 <Link
-                  className="text-blue-700 hover:underline"
+                  className="inline-flex items-center text-blue-700 hover:underline"
                   to={`/azienda/ordini-acquisto/${o.id}`}
                 >
                   {o.oda_number}
@@ -455,8 +459,8 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
           <PannelliConfrontoMobile valore={pannelloMobile} onChange={setPannelloMobile} sinistra="DDT" destra={tTesto("Ordini e conferme")}/>
           <ConfrontoDocumentiLayout>
             <Tabs value={vistaDDT} onValueChange={setVistaDDT} className="contents">
-              <PannelloDocumento nome={`DDT ${ddt.numero_ddt}`} lato="sinistra" attivo={pannelloMobile==="sinistra"}
-                testata={<div className="space-y-2 border-b px-4 py-3 sm:px-5"><h3 className="text-sm font-semibold">DDT {ddt.numero_ddt}</h3><div className="flex h-8 items-center justify-between rounded-md border px-2 text-xs text-slate-600"><span>{ddt.data_ricezione?.split('-').reverse().join('/')}</span><span>{righe.data?.length??0} {tTesto("voci")}</span></div></div>}
+              <PannelloDocumento nome={conSigla("DDT", ddt.numero_ddt)} lato="sinistra" attivo={pannelloMobile==="sinistra"}
+                testata={<div className="space-y-2 border-b px-4 py-3 sm:px-5"><h3 className="text-sm font-semibold">{conSigla("DDT", ddt.numero_ddt)}</h3><div className="flex h-8 items-center justify-between rounded-md border px-2 text-xs text-slate-600"><span>{ddt.data_ricezione?.split('-').reverse().join('/')}</span><span>{tTesto(righe.data?.length===1?"{n} voce":"{n} voci",{n:righe.data?.length??0})}</span></div></div>}
                 viste={<div className="px-4 py-2 sm:px-5">                <TabsList className="h-8">
                   <TabsTrigger value="righe">{tTesto("Righe della bolla")}</TabsTrigger>
                   <TabsTrigger value="originale">
@@ -527,9 +531,9 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
           </ConfrontoDocumentiLayout>
           <div className="flex shrink-0 flex-wrap items-start gap-3 border-t bg-slate-50/60 px-5 py-2">
               <details className="max-h-32 min-w-52 overflow-auto rounded-lg border bg-white px-3 py-2 text-xs">
-                <summary className="cursor-pointer font-medium">
+                <RigaApribile className="font-medium">
                   {tTesto("Tutti i DDT di questi ordini ({n})", { n: controllo.data?.bolle.length ?? 0 })}
-                </summary>
+                </RigaApribile>
                 <ul className="mt-3 space-y-2">
                   {controllo.data?.bolle.map((b) => (
                     <li key={b.id}>

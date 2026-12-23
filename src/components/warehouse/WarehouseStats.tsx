@@ -4,7 +4,7 @@
  * Cards CLICCABILI: ognuna applica il filtro corrispondente (toggle on/off).
  * Elimina la duplicazione tra KPI cards e pill quick filter sotto.
  *
- * Cards: In Ritardo · In Magazzino · In Transito · Da Ordinare.
+ * Cards: In ritardo · In magazzino · In transito · Da ordinare.
  */
 
 import { Package, ShoppingCart, Truck, AlertOctagon } from "lucide-react";
@@ -78,7 +78,7 @@ export default function WarehouseStats({ riepilogo, activeFilter, onCardClick, v
           active={isFilterActive(activeFilter, { kind: "quick", value: "overdue" })}
           onClick={() => handleClick({ kind: "quick", value: "overdue" })}
           accent={stats.overdue.count > 0 ? "red" : "muted"}
-          label={t("In Ritardo")}
+          label={t("In ritardo")}
           icon={AlertOctagon}
           value={stats.overdue.count}
           hint={stats.overdue.count > 0 ? t("{commesse} · scaduti", { commesse: commesse(stats.overdue.orders) }) : t("nessun ritardo")}
@@ -92,7 +92,7 @@ export default function WarehouseStats({ riepilogo, activeFilter, onCardClick, v
           active={isFilterActive(activeFilter, { kind: "status", value: "in_magazzino" })}
           onClick={() => handleClick({ kind: "status", value: "in_magazzino" })}
           accent="emerald"
-          label={t("In Magazzino")}
+          label={t("In magazzino")}
           icon={Package}
           value={stats.inMagazzino.count}
           hint={
@@ -110,7 +110,7 @@ export default function WarehouseStats({ riepilogo, activeFilter, onCardClick, v
           active={isFilterActive(activeFilter, { kind: "status", value: "ordinato" })}
           onClick={() => handleClick({ kind: "status", value: "ordinato" })}
           accent="blue"
-          label={t("In Transito")}
+          label={t("In transito")}
           icon={Truck}
           value={stats.ordinati.count}
           hint={
@@ -127,8 +127,8 @@ export default function WarehouseStats({ riepilogo, activeFilter, onCardClick, v
           isLoading={isLoading || !riepilogo}
           active={isFilterActive(activeFilter, { kind: "status", value: "da_ordinare" })}
           onClick={() => handleClick({ kind: "status", value: "da_ordinare" })}
-          accent="amber"
-          label={t("Da Ordinare")}
+          accent={stats.daOrdinare.count > 0 ? "amber" : "muted"}
+          label={t("Da ordinare")}
           icon={ShoppingCart}
           value={stats.daOrdinare.count}
           hint={

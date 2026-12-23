@@ -129,7 +129,7 @@ async function pianoAcquisti(ctx: KeyCtx, commessa: string) {
         da_scorta: piano.daScorta,
         in_bozza: piano.drafted,
         emessi: piano.issued,
-        ricevuti: piano.received,
+        ricevuti: piano.received + piano.senzaOrdine,
         residuo: piano.remaining,
         ordinabile: piano.canOrder && !motivo &&
           !prezzoAcquistoDaDefinire(item) && item.purchase_price != null,

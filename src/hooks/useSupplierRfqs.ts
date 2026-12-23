@@ -1,4 +1,4 @@
-import { confrontoOfferta, coperturaOfferta } from "@/lib/acquisti/confronto";
+import { confrontoOfferta, coperturaOfferta, motivoNonConfrontabile } from "@/lib/acquisti/confronto";
 import { oggiLocale } from "@/lib/acquisti/attivita";
 import { readAllOrderRows } from "@/lib/orders/listScope";
 import type {TablesUpdate} from "@/integrations/supabase/types";
@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { refreshPurchasingQueries } from "@/lib/orders/financialRefresh";
 
 export const rfqKeys = {
   all: ["supplier-rfqs"] as const,
@@ -121,6 +122,10 @@ export interface ContatoriRichiesta {
   /** la richiesta più vecchia ancora senza risposta: da qui si contano i giorni */
   attesaDal: string | null;
   migliore: number | null;
+  /** Le offerte ci sono ma nessuna si può ancora confrontare: la prima cosa da completare. */
+  daCompletare: string | null;
+  /** Il totale noto di ogni fornitore che ha risposto: serve a mostrare quello scelto. */
+  totali: Record<string, number>;
   /** Fornitori invitati: servono al filtro per fornitore della pipeline acquisti. */
   fornitori: string[];
 }
@@ -141,48 +146,71 @@ export function useConteggioRichiesteCommessa(orderId: string | undefined, compa
   });
 }
 
-export function useSupplierRfqs() {
+/**
+ * Senza argomenti: tutte le richieste dell'azienda (l'elenco generale e la pipeline acquisti).
+ * Con le commesse: solo le loro. Dentro una scheda commessa non si rilegge l'archivio intero.
+ */
+export function useSupplierRfqs(commesse?: readonly string[]) {
   const { effectiveCompany } = useAuth();
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
+  const ambito = commesse ? [...new Set(commesse)].sort() : null;
+  const chiave = ambito ? [...rfqKeys.list(companyId), "commesse", ambito] as const : rfqKeys.list(companyId);
 
   const listQuery = useQuery({
-    queryKey: rfqKeys.list(companyId),
-    queryFn: ({ signal }) => readAllOrderRows<SupplierRfq>((from, to) =>
-      (supabase as any)
+    queryKey: chiave,
+    queryFn: ({ signal }) => readAllOrderRows<SupplierRfq>((from, to) => {
+      const lettura = (supabase as any)
         .from("supplier_rfqs")
         .select("*, orders(order_code, work_address)")
-        .eq("company_id", companyId!)
+        .eq("company_id", companyId!);
+      return (ambito ? lettura.in("order_id", ambito) : lettura)
         .order("created_at", { ascending: false }).order("id")
-        .range(from, to).abortSignal(signal)),
-    enabled: !!companyId,
+        .range(from, to).abortSignal(signal);
+    }),
+    enabled: !!companyId && (!ambito || ambito.length > 0),
   });
+  const richieste = ambito ? (listQuery.data ?? []).map((r) => r.id) : null;
 
   // Quanti fornitori e quante risposte per ciascuna richiesta: serve in lista
   // per sapere a colpo d'occhio chi e' ancora in attesa. Query separata invece
   // di un embed annidato: l'embed con RLS su tre livelli e' lento.
   const contatoriQuery = useQuery({
-    queryKey: [...rfqKeys.list(companyId), "contatori"],
+    queryKey: richieste ? [...chiave, "contatori", richieste] : [...chiave, "contatori"],
     queryFn: async () => {
       const PAGINA = 1000;
-      // tutte le pagine di una tabella dell'azienda, ordinate per id
-      const tutte = async <T,>(tabella: string, colonne: string): Promise<T[]> => {
+      // Tutte le pagine di una tabella dell'azienda, ordinate per id. Con «solo» si leggono le righe di quelle
+      // madri, a gruppi di cento per non allungare troppo l'indirizzo.
+      const tutte = async <T,>(tabella: string, colonne: string, solo?: { colonna: string; id: string[] }): Promise<T[]> => {
         const out: T[] = [];
-        for (let da = 0; ; da += PAGINA) {
-          const { data, error } = await (supabase as any).from(tabella).select(colonne)
-            .eq("company_id", companyId!).order("id").range(da, da + PAGINA - 1);
-          if (error) throw error;
-          out.push(...((data ?? []) as T[]));
-          if (!data || data.length < PAGINA) return out;
+        for (let gruppo = 0; gruppo === 0 || (solo && gruppo < solo.id.length); gruppo += 100) {
+          for (let da = 0; ; da += PAGINA) {
+            const lettura = (supabase as any).from(tabella).select(colonne).eq("company_id", companyId!);
+            const { data, error } = await (solo ? lettura.in(solo.colonna, solo.id.slice(gruppo, gruppo + 100)) : lettura)
+              .order("id").range(da, da + PAGINA - 1);
+            if (error) throw error;
+            out.push(...((data ?? []) as T[]));
+            if (!data || data.length < PAGINA) break;
+          }
         }
+        return out;
+      };
+      const delleRichieste = richieste ? { colonna: "rfq_id", id: richieste } : undefined;
+      const leggiFornitori = tutte<RfqSupplier>(
+        "supplier_rfq_suppliers", "id, rfq_id, supplier_id, status, totale_offerto, inviata_at, trasporto_tipo, costo_trasporto, validita_offerta, aggancio_da_confermare", delleRichieste);
+      // I prezzi stanno sotto il fornitore invitato: nella commessa si chiedono dopo, e solo di chi ha risposto.
+      type Prezzo = RfqQuote & { supplier_rfq_items: { quantita: number } | null };
+      const leggiPrezzi = async (): Promise<Prezzo[]> => {
+        const risposte = richieste ? (await leggiFornitori).filter((f) => f.status === "risposta").map((f) => f.id) : null;
+        return risposte?.length === 0 ? [] : tutte<Prezzo>(
+          "supplier_rfq_quotes", "id, rfq_supplier_id, prezzo_unitario, sconto_percentuale, disponibile, supplier_rfq_items(quantita)",
+          risposte ? { colonna: "rfq_supplier_id", id: risposte } : undefined);
       };
 
       const [fornitori, voci, righe] = await Promise.all([
-        tutte<RfqSupplier>(
-          "supplier_rfq_suppliers", "id, rfq_id, supplier_id, status, totale_offerto, inviata_at, trasporto_tipo, costo_trasporto, validita_offerta, aggancio_da_confermare"),
-        tutte<{ id: string; rfq_id: string }>("supplier_rfq_items", "id, rfq_id"),
-        tutte<RfqQuote & { supplier_rfq_items: { quantita: number } | null }>(
-          "supplier_rfq_quotes", "id, rfq_supplier_id, prezzo_unitario, sconto_percentuale, disponibile, supplier_rfq_items(quantita)"),
+        leggiFornitori,
+        tutte<{ id: string; rfq_id: string }>("supplier_rfq_items", "id, rfq_id", delleRichieste),
+        leggiPrezzi(),
       ]);
 
       // Il totale di chi ha risposto si calcola come nel dettaglio: la somma
@@ -205,7 +233,7 @@ export function useSupplierRfqs() {
       const mappa: Record<string, ContatoriRichiesta> = {};
       const offerte = new Map<string, Array<{ totale: number; coperte: number }>>();
       for (const r of fornitori) {
-        const m = (mappa[r.rfq_id] ??= { invitati: 0, risposte: 0, inAttesa: 0, attesaDal: null, migliore: null, fornitori: [] });
+        const m = (mappa[r.rfq_id] ??= { invitati: 0, risposte: 0, inAttesa: 0, attesaDal: null, migliore: null, daCompletare: null, totali: {}, fornitori: [] });
         m.invitati += 1;
         m.fornitori.push(r.supplier_id);
         // in attesa = chiesta e senza risposta; chi non è ancora stato contattato non «tace»
@@ -218,17 +246,21 @@ export function useSupplierRfqs() {
           const righe = sommaRighe.get(r.id) ?? { somma: 0, quotate: 0, indisponibili: 0 };
           const numeroVoci=vociPerRichiesta.get(r.rfq_id)??0;
           const offerta = confrontoOfferta(r, coperturaOfferta(r.totale_offerto, righe, numeroVoci), numeroVoci, oggiLocale());
+          if (offerta.totale != null) m.totali[r.supplier_id] = offerta.totale;
+          m.daCompletare ??= motivoNonConfrontabile(offerta, r.aggancio_da_confermare);
           if (offerta.confrontabile && offerta.totale!=null) offerte.set(r.rfq_id,[...(offerte.get(r.rfq_id)??[]),{totale:offerta.totale,coperte:numeroVoci}]);
         }
       }
       for (const [rfqId, elenco] of offerte) {
         const piuCompleta = Math.max(...elenco.map((o) => o.coperte));
         const valide = elenco.filter((o) => o.coperte === piuCompleta).map((o) => o.totale);
-        if (mappa[rfqId] && valide.length > 0) mappa[rfqId].migliore = Math.min(...valide);
+        if (mappa[rfqId] && valide.length > 0) Object.assign(mappa[rfqId], { migliore: Math.min(...valide), daCompletare: null });
       }
       return mappa;
     },
-    enabled: !!companyId,
+    enabled: !!companyId && (!richieste || richieste.length > 0),
+    // Una richiesta in più cambia la chiave: finché arrivano i numeri nuovi restano quelli di prima.
+    placeholderData: richieste ? (precedenti) => precedenti : undefined,
   });
 
   const create = useMutation({
@@ -433,7 +465,7 @@ export function useSupplierRfqDetail(rfqId: string | null) {
     },
     onSuccess: (r) => {
       toast.success(`Ordine ${r.odaNumber} creato`, {
-        description: r.righe > 0 ? `${r.righe} righe dai prezzi offerti` : "Nessuna riga: il fornitore non aveva prezzi",
+        description: r.righe > 0 ? `${r.righe} ${r.righe === 1 ? "riga" : "righe"} dai prezzi offerti` : "Nessuna riga: il fornitore non aveva prezzi",
       });
       if (r.saltate.length > 0) {
         toast.warning(`${r.saltate.length} ${r.saltate.length === 1 ? "voce non ordinata" : "voci non ordinate"}: già coperte`, {
@@ -442,7 +474,8 @@ export function useSupplierRfqDetail(rfqId: string | null) {
       }
       invalida();
       queryClient.invalidateQueries({ queryKey: rfqKeys.all });
-      queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+      // L'ordine nato dall'offerta cambia prezzo e stato degli articoli, l'elenco ordini e i numeri accanto alle viste.
+      refreshPurchasingQueries(queryClient);
     },
     onError: (e) => {
       invalida();

@@ -1,22 +1,24 @@
 /**
  * OrderUsciteCard — uscite di magazzino registrate per una commessa.
  *
- * Mostra le uscite (warehouse_uscite con order_id = questa commessa) con stato
- * registrata / DDT creato, e permette di generare il DDT direttamente da qui
- * (RPC create_ddt_from_uscita) — stesso "doppio controllo" della scheda Uscite.
+ * Mostra le uscite (warehouse_uscite con order_id = questa commessa) con stato registrata / DDT creato.
+ * Da qui si registra un'uscita già intestata a questa commessa e se ne crea il DDT, con la stessa finestra
+ * del Magazzino: prima il DDT partiva senza chiedere colli, porto e causale (23/12/2026).
  */
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
-import { ArrowUpFromLine, FileText, Loader2, ExternalLink, Truck } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
+import { ArrowUpFromLine, FileText, ExternalLink, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RiquadroCommessa, StatoPill, TabellaCommessa, type ColonnaTabella, type TonoStato } from "@/components/orders/TabellaCommessa";
-import { useBillingMode } from "@/contexts/BillingModeContext";
-import { useShipmentDDTPDF } from "@/hooks/useShipmentDDTPDF";
+import { usePermissions } from "@/hooks/usePermissions";
 import { formatCurrency } from "@/lib/formatters";
+import { uscitaPerDdt, type UscitaPerDdt } from "@/lib/magazzino/usciteDdt";
+import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
-import { useUsciteByOrder, useCreateDdtFromUscita, valoreUscita, type UscitaRow } from "@/hooks/warehouse/useWarehouseUscita";
+import { useUsciteByOrder, valoreUscita, type UscitaRow } from "@/hooks/warehouse/useWarehouseUscita";
+
+const UscitaCommessaDialog = lazy(() => import("@/components/warehouse/UscitaCommessaDialog"));
+const CreaDdtDaUscitaDialog = lazy(() => import("@/components/warehouse/CreaDdtDaUscitaDialog").then((m) => ({ default: m.CreaDdtDaUscitaDialog })));
 
 type RigaUscita = UscitaRow["righe"][number] & { i: number };
 
@@ -32,32 +34,20 @@ const STATO: Record<UscitaRow["stato"], { label: string; tono: TonoStato }> = {
  */
 export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: string; canViewCosts?: boolean }) {
   const t = useT();
-  const navigate = useNavigate();
-  const { isNative } = useBillingMode();
-  const { generate: generateDDT } = useShipmentDDTPDF();
+  const naviga = useNavigaDocumento();
+  const permessi = usePermissions();
+  // Stessa regola del Magazzino: registra chi può modificarlo.
+  const puoRegistrare = !permessi.isLoading && !permessi.solaLettura && permessi.canViewWarehouse && permessi.canEditWarehouse;
+  // Il documento invece lo fa anche chi segue commesse o fatture: è la regola di `create_ddt_from_uscita`.
+  const puoCreareDdt = !permessi.isLoading && !permessi.solaLettura
+    && (permessi.canEditWarehouse || permessi.canEditOrders || permessi.canViewBilling);
   const { data: uscite = [], isLoading, isError, refetch, isFetching } = useUsciteByOrder(orderId);
-  const createDdt = useCreateDdtFromUscita();
-  const [creatingId, setCreatingId] = useState<string | null>(null);
   const [dettaglio, setDettaglio] = useState<UscitaRow | null>(null);
+  const [nuova, setNuova] = useState(false);
+  const [perDdt, setPerDdt] = useState<UscitaPerDdt | null>(null);
   const valoreTotale = uscite
     .filter((uscita) => uscita.stato !== "annullata")
     .reduce((totale, uscita) => totale + valoreUscita(uscita.righe), 0);
-
-  const handleCreateDdt = async (u: UscitaRow) => {
-    setCreatingId(u.id);
-    try {
-      const res = await createDdt.mutateAsync({ uscitaId: u.id });
-      toast.success(t("DDT {ddt} creato dalla uscita {uscita}", { ddt: res.numero_ddt, uscita: u.numero }));
-      if (res.documento_id) {
-        if (isNative) navigate(`/azienda/documenti/${res.documento_id}`);
-        else void generateDDT(res.documento_id);
-      }
-    } catch (e) {
-      toast.error(t("Errore creazione DDT: {errore}", { errore: (e as Error).message }));
-    } finally {
-      setCreatingId(null);
-    }
-  };
 
   const colonne: ColonnaTabella<UscitaRow>[] = [
     { titolo: t("Uscita"), principale: true, cella: (u) => (
@@ -68,7 +58,7 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
             <Truck className="h-3 w-3" aria-hidden /> {"ragione_sociale" in u.vettore ? u.vettore.ragione_sociale : t("vettore")}
           </span>
         )}
-        {u.note && <p className="mt-0.5 line-clamp-1 max-w-md text-xs font-normal text-muted-foreground max-sm:hidden" title={u.note}>{u.note}</p>}
+        {u.note && <p className="commessa-troncato mt-0.5 text-xs font-normal text-muted-foreground max-sm:hidden" title={u.note}>{u.note}</p>}
       </div>
     ) },
     { titolo: t("Data"), cella: (u) => new Date(u.data).toLocaleDateString(intlCampo()) },
@@ -86,43 +76,31 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
     } }] : []),
     { titolo: t("Stato"), cella: (u) => <StatoPill tono={STATO[u.stato].tono}>{t(STATO[u.stato].label)}</StatoPill> },
     { titolo: t("Azione"), intestazione: <span className="sr-only">{t("Azione")}</span>, destra: true, cella: (u) => (
-      u.stato === "registrata" ? (
-        <Button size="sm" variant="outline" className="h-8" onClick={() => handleCreateDdt(u)} disabled={creatingId === u.id}>
-          {creatingId === u.id ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileText className="mr-1.5 h-3.5 w-3.5" />}
-          {t("Crea DDT")}
+      u.stato === "registrata" ? (puoCreareDdt ? (
+        <Button size="sm" variant="outline" className="commessa-azione h-8" onClick={() => setPerDdt(uscitaPerDdt(u))}>
+          <FileText className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t("Crea DDT")}
         </Button>
-      ) : u.documento_id ? (
-        <Button size="sm" variant="outline" className="h-8" onClick={() => navigate(`/azienda/documenti/${u.documento_id}`)}>
-          <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> {t("Apri DDT")}
+      ) : null) : u.documento_id ? (
+        <Button size="sm" variant="outline" className="commessa-azione h-8" onClick={() => naviga(`/azienda/documenti/${u.documento_id}`)}>
+          <ExternalLink className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t("Apri DDT")}
         </Button>
       ) : null
     ) },
   ];
 
-  // Card sempre presente: anche vuota spiega come registrare un'uscita.
-  // Mobile: solo se ci sono uscite, e senza spiegazione.
+  // Riquadro sempre presente: anche vuoto si registra da qui. Da telefono solo se ci sono uscite.
   const vuota = !isLoading && !isError && uscite.length === 0;
   return (
     <div className={vuota ? "max-sm:hidden" : undefined}>
-      <RiquadroCommessa icona={<ArrowUpFromLine className="h-4 w-4 text-muted-foreground" aria-hidden />} titolo={t("Uscite di magazzino")}
-        conteggio={uscite.length} riassunto={canViewCosts && valoreTotale > 0 ? formatCurrency(valoreTotale) : undefined}>
+      <RiquadroCommessa icona={<ArrowUpFromLine aria-hidden />} titolo={t("Uscite di magazzino")}
+        conteggio={uscite.length} riassunto={canViewCosts && valoreTotale > 0 ? formatCurrency(valoreTotale) : undefined}
+        azioni={puoRegistrare ? <Button size="sm" onClick={() => setNuova(true)}><ArrowUpFromLine className="mr-1.5 h-4 w-4" aria-hidden />{t("Uscita merce")}</Button> : undefined}>
         {isLoading ? (
           <div className="py-6 text-center text-sm text-muted-foreground">{t("Caricamento…")}</div>
         ) : isError ? (
           <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">{t("Impossibile caricare le uscite di magazzino.")}<Button size="sm" variant="outline" disabled={isFetching} onClick={() => refetch()}>{t("Riprova")}</Button></div>
         ) : uscite.length === 0 ? (
-          /* Prima diceva solo "vai in Magazzino → Uscita merce": un'istruzione
-             senza il modo di eseguirla. Ora il collegamento c'e'. */
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              {t("Nessuna uscita registrata. Scegli questa commessa come destinazione (Cantiere).")}
-            </p>
-            <Button variant="outline" size="sm" className="shrink-0 gap-1.5"
-              onClick={() => navigate("/azienda/magazzino")}>
-              <ArrowUpFromLine className="h-4 w-4" />
-              {t("Vai al magazzino")}
-            </Button>
-          </div>
+          <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna uscita registrata per questo cantiere.")}</p>
         ) : (
           <TabellaCommessa etichetta={t("Uscite di magazzino")} colonne={colonne} righe={uscite} chiave={(u) => u.id} />
         )}
@@ -138,12 +116,16 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
               righe={(dettaglio?.righe ?? []).map((riga, i) => ({ ...riga, i }))}
               colonne={[
                 { titolo: t("Articolo"), principale: true, cella: (r) => r.descrizione },
-                { titolo: t("Quantità"), destra: true, cella: (r) => Number(r.quantita ?? 0).toLocaleString(intlCampo(), { maximumFractionDigits: 3 }) },
+                { titolo: t("Quantità"), destra: true, cella: (r) => `${Number(r.quantita ?? 0).toLocaleString(intlCampo(), { maximumFractionDigits: 3, useGrouping: true })}${r.unita_misura ? ` ${r.unita_misura}` : ""}` },
                 ...(canViewCosts ? [{ titolo: t("Valore"), destra: true, cella: (r: RigaUscita) => formatCurrency(valoreUscita([r])) }] : []),
               ]} />
           </div>
         </DialogContent>
       </Dialog>
+      <Suspense fallback={null}>
+        {nuova && <UscitaCommessaDialog orderId={orderId} onClose={() => setNuova(false)} />}
+        {perDdt && <CreaDdtDaUscitaDialog uscita={perDdt} onOpenChange={(aperto) => { if (!aperto) setPerDdt(null); }} />}
+      </Suspense>
     </div>
   );
 }

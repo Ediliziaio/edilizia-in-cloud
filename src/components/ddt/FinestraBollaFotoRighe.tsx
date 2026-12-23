@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CampoNumeroValore } from "@/components/ui/campo-numero-valore";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { SupplierSelect } from "@/components/orders/SupplierSelect";
@@ -29,7 +30,7 @@ import { importoTotale } from "@/lib/ddt/letturaAI";
 import { eUnPdf } from "@/lib/ddt/importBolle";
 import { paginePdfComeImmagini } from "@/lib/ddt/dividiPdf";
 import {
-  aggiungiRiga, correggiRiga, numeroDaCampo, problemiBolla, togliRiga,
+  aggiungiRiga, correggiRiga, problemiBolla, togliRiga,
   type TestataBolla,
 } from "@/lib/ddt/righeBolla";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -277,7 +278,6 @@ export function VisoreBolla({ files, compatto = false, evidenza }: {
 
 // ─── Le righe ────────────────────────────────────────────────────────────
 
-const campoNumero = (v: number | null) => (v == null ? "" : String(v));
 
 /** Le righe della merce, modificabili: le stesse in ogni finestra che salva bolle. */
 const CLASSI_RIGA = {
@@ -354,7 +354,7 @@ export function RigheBollaEditor({
           {righe.map((r, i) => (
             <li
               key={i}
-              className={cn("grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)_2.25rem] gap-1.5 px-2 py-2", c.riga)}
+              className={cn("grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)_2.25rem] gap-1.5 px-2 py-2 [&_.campo-numero-motivo]:order-last [&_.campo-numero-motivo]:col-span-full [&_.campo-numero-motivo]:mt-0", c.riga)}
             >
               <Input
                 ref={i === righe.length - 1 ? ultima : undefined}
@@ -373,17 +373,13 @@ export function RigheBollaEditor({
                 onChange={(e) => onChange(correggiRiga(righe, i, { codice_articolo: e.target.value || null }))}
                 className={cn("h-9 font-mono text-xs", c.codice)}
               />
-              <Input
+              <CampoNumeroValore
                 aria-label={t("Quantità riga {i}", { i: i + 1 })}
                 onFocus={() => onFonte?.(i, "quantita")}
                 placeholder={t("Q.tà")}
-                type="number"
-                min="0"
-                step="any"
-                inputMode="decimal"
-                value={campoNumero(r.quantita)}
-                onChange={(e) => onChange(correggiRiga(righe, i, { quantita: numeroDaCampo(e.target.value) }))}
-                className={cn("h-9 text-right text-sm", c.quantita)}
+                valore={r.quantita}
+                onValore={(n) => onChange(correggiRiga(righe, i, { quantita: n }))}
+                className={cn("h-9 text-right text-sm tabular-nums", c.quantita)}
               />
               <Input
                 aria-label={t("UM riga {i}", { i: i + 1 })}
@@ -393,17 +389,13 @@ export function RigheBollaEditor({
                 onChange={(e) => onChange(correggiRiga(righe, i, { unita_misura: e.target.value || null }))}
                 className={cn("h-9 text-sm", c.um)}
               />
-              <Input
+              <CampoNumeroValore
                 aria-label={t("Prezzo riga {i}", { i: i + 1 })}
                 onFocus={() => onFonte?.(i, "prezzo_unitario_eur")}
                 placeholder={t("€/UM")}
-                type="number"
-                min="0"
-                step="any"
-                inputMode="decimal"
-                value={campoNumero(r.prezzo_unitario)}
-                onChange={(e) => onChange(correggiRiga(righe, i, { prezzo_unitario: numeroDaCampo(e.target.value) }))}
-                className={cn("h-9 text-right text-sm", c.prezzo)}
+                valore={r.prezzo_unitario}
+                onValore={(n) => onChange(correggiRiga(righe, i, { prezzo_unitario: n }))}
+                className={cn("h-9 text-right text-sm tabular-nums", c.prezzo)}
               />
               <Button
                 type="button"
@@ -476,6 +468,8 @@ function useSchermoLargo(): boolean {
 export interface FinestraBollaProps {
   open: boolean;
   incorporata?: boolean;
+  /** Dentro una finestra che ha già titolo e margini: niente cornice né secondo titolo, e «Indietro» in fondo. */
+  senzaCornice?: boolean;
   onOpenChange: (v: boolean) => void;
   files: ReadonlyArray<File>;
   testata: TestataBolla;
@@ -511,7 +505,7 @@ export interface FinestraBollaProps {
 export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
   const t = useT();
   const {
-    open, incorporata = false, onOpenChange, files, testata, onTestataChange, righe, onRigheChange, companyId,
+    open, incorporata = false, senzaCornice = false, onOpenChange, files, testata, onTestataChange, righe, onRigheChange, companyId,
     fornitoreLetto, ordineAcquisto, commessaFissa, mostraDestinazione, carico, conferma,
     etichettaChiudi = "Chiudi", disabled = false, avvisi = [], stato, testataExtra, children,
     titolo = "Controlla la bolla", letturaOriginale,
@@ -539,7 +533,8 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
             </div>
           )}
 
-          <div className={cn("min-w-0 space-y-3 p-3 sm:p-4", !incorporata && "lg:overflow-y-auto", !conOriginale && "mx-auto max-w-3xl")}>
+          <div className={cn("min-w-0 space-y-3 p-3 sm:p-4", !incorporata && "lg:overflow-y-auto",
+            !conOriginale && (senzaCornice ? "px-0 pt-0 sm:px-0 sm:pt-0" : "mx-auto max-w-3xl"))}>
             {stato}
             {!conOriginale && <p className="text-xs text-muted-foreground">{t("Nessun originale caricato. Puoi inserire e correggere i dati a mano.")}</p>}
             {conOriginale && <QualitaDocumento files={files} />}
@@ -547,9 +542,9 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
             {conOriginale && evidenze.some(e => e.campo.startsWith("intestazione.") || e.campo.startsWith("fornitore.")) && <div className="flex flex-wrap gap-1" aria-label={t("Fonti della testata")}>
               {[["intestazione.numero_ddt", "Numero"], ["intestazione.data_ddt", "Data"], ["fornitore.ragione_sociale", "Fornitore"]].map(([campo, nome]) => evidenzaPerCampo(evidenze, campo) && <Button key={campo} type="button" size="sm" variant="outline" onClick={() => fonteCampo(campo)}>{t("Fonte")} · {t(nome)}</Button>)}
             </div>}
-            {/* Accanto all'originale due colonne (numero e data, poi fornitore e commessa): a quattro
-                il fornitore si leggeva «N.» e la commessa «Faco…». */}
-            <fieldset disabled={disabled} className={cn("grid grid-cols-2 gap-2", !conOriginale && "sm:grid-cols-4")}>
+            {/* Due colonne (numero e data, poi fornitore e commessa): a quattro il fornitore si leggeva
+                «N.» e la commessa «Faco…», con l'originale accanto e senza. */}
+            <fieldset disabled={disabled} className="grid grid-cols-2 gap-2">
               <legend className="sr-only">{t("Testata della bolla")}</legend>
               <label className="space-y-1 text-xs font-medium text-muted-foreground">
                 {t("Numero")}
@@ -650,12 +645,13 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t bg-background px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-4">
+        <div className={cn("flex shrink-0 flex-wrap items-center gap-2 border-t bg-background px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-4",
+          senzaCornice && "sticky bottom-0 z-10 px-0 pb-0 sm:px-0")}>
           {carico?.visibile && (
             <SpuntaCaricoMagazzino checked={carico.valore} onChange={carico.onChange} disabled={disabled || conferma?.inCorso} />
           )}
           <div className="ml-auto flex gap-2">
-            {!incorporata && <Button type="button" variant="outline" disabled={conferma?.inCorso} onClick={() => onOpenChange(false)}>
+            {(!incorporata || senzaCornice) && <Button type="button" variant="outline" disabled={conferma?.inCorso} onClick={() => onOpenChange(false)}>
               {etichettaChiudi}
             </Button>}
             {conferma && (
@@ -674,8 +670,8 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
     </>
   );
   if (incorporata) {
-    return <section aria-label={titolo} className="flex min-w-0 flex-col rounded-xl border bg-card">
-      <h2 className="border-b px-4 py-3 text-sm font-semibold">{titolo}</h2>
+    return <section aria-label={titolo} className={cn("flex min-w-0 flex-col", !senzaCornice && "rounded-xl border bg-card")}>
+      {!senzaCornice && <h2 className="border-b px-4 py-3 text-sm font-semibold">{titolo}</h2>}
       {contenuto}
     </section>;
   }
@@ -704,7 +700,7 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
 export function SezioneBolla({ titolo, children, className }: { titolo: string; children: ReactNode; className?: string }) {
   return (
     <section className={cn("rounded-lg border p-3", className)} aria-label={titolo}>
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{titolo}</h3>
+      <h3 className="mb-2 text-sm font-medium">{titolo}</h3>
       {children}
     </section>
   );

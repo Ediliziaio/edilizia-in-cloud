@@ -205,7 +205,7 @@ export function OdaAccountingCard({
         {quantita.righe > 0 && <div className="rounded-lg border bg-muted/20 p-3" aria-label={t("Quantità della fornitura")}>
           <p className="font-medium">{quantita.completa ? t("Quantità complete") : t("{complete} di {righe} righe complete", { complete: quantita.complete, righe: quantita.righe })}</p>
           {quantita.unita.map(q => <p key={q.um} className="mt-1 text-xs text-muted-foreground">
-            {t("{ordinate} {um} ordinati · {ricevute} ricevuti · {residue} da ricevere", { ordinate: q.ordinate.toLocaleString(intlCampo()), um: q.um, ricevute: q.ricevute.toLocaleString(intlCampo()), residue: q.residue.toLocaleString(intlCampo()) })}
+            {t("{ordinate} {um} ordinati · {ricevute} ricevuti · {residue} da ricevere", { ordinate: q.ordinate.toLocaleString(intlCampo(), { useGrouping: true }), um: q.um, ricevute: q.ricevute.toLocaleString(intlCampo(), { useGrouping: true }), residue: q.residue.toLocaleString(intlCampo(), { useGrouping: true }) })}
           </p>)}
         </div>}
         <div className="flex items-start justify-between gap-3">
@@ -215,8 +215,8 @@ export function OdaAccountingCard({
           ) : costi.length > 0 ? (
             <button type="button" onClick={()=>setPagamentiAperti(true)} className="text-right group">
               <span className="font-semibold text-slate-900 group-hover:text-orange-600 inline-flex items-center gap-1">
+                <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100" aria-hidden="true" />
                 {formatCurrency(totaleCosti)}
-                <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100" />
               </span>
               <span className="block text-[11px] text-slate-500">
                 {nonPagati > 0 ? t("{n} da pagare", { n: nonPagati }) : t("pagato")}
@@ -238,8 +238,8 @@ export function OdaAccountingCard({
           ) : fatture.length > 0 ? (
             <button type="button" disabled={!costi.length} onClick={()=>setPagamentiAperti(true)} className="text-right group">
               <span className="font-semibold text-slate-900 group-hover:text-orange-600 inline-flex items-center gap-1">
+                <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100" aria-hidden="true" />
                 {formatCurrency(conto.fatturato)}
-                <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100" />
               </span>
               <span className="block text-[11px] text-slate-500">
                 {fatture.length === 1
@@ -289,7 +289,7 @@ export function OdaAccountingCard({
               <span className="font-semibold text-slate-900">{arrivo.consegnato > 0 ? formatCurrency(arrivo.consegnato) : t("Da valorizzare")}</span>
               <span className="block text-[11px] text-slate-500">
                 {t("IVA compresa · le differenze di prezzo non indicano merce mancante")}
-                {arrivo.righeSenzaPrezzo > 0 ? t(" · {n} righe senza prezzo", { n: arrivo.righeSenzaPrezzo }) : ""}
+                {arrivo.righeSenzaPrezzo > 0 ? ` · ${t(arrivo.righeSenzaPrezzo === 1 ? "{n} riga senza prezzo" : "{n} righe senza prezzo", { n: arrivo.righeSenzaPrezzo })}` : ""}
               </span>
             </span>
           </div>

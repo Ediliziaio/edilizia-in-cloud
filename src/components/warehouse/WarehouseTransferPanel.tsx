@@ -13,7 +13,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { supabase } from '@/integrations/supabase/client';
 import { warehouseRpc, movementOutcomeUnknown } from '@/lib/magazzino/protocolloMovimenti';
 import { useWarehouseOperation, useWarehouseProtocol } from '@/hooks/warehouse/useWarehouseOperations';
-import { leggiQuantitaMovimento, formattaQuantitaMovimento as fmt } from '@/lib/magazzino/quantitaMovimento';
+import { quantitaScritta, formattaQuantitaMovimento as fmt } from '@/lib/magazzino/quantitaMovimento';
 import { unitaConsumoConfrontabile } from '@/lib/distinta/consumiMateriali';
 import { toast } from 'sonner';
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -50,7 +50,7 @@ function TransferSession({onOpenChange}:{onOpenChange:(value:boolean)=>void}) {
   if(!from||!to||from===to)return tr("Scegli due magazzini diversi.");
   if(!rows.length)return tr("Aggiungi almeno un articolo.");
   const seen=new Set<string>();
-  for(const row of rows){const item=stock.data?.find(s=>s.id===row.stockId);const q=leggiQuantitaMovimento(row.quantity);
+  for(const row of rows){const item=stock.data?.find(s=>s.id===row.stockId);const q=quantitaScritta(row.quantity);
    if(!item)return tr("Scegli un articolo per ogni riga.");if(seen.has(item.id))return tr("Un articolo può comparire una sola volta.");seen.add(item.id);
    if(q===null)return tr("Inserisci quantità positive valide.");
    if(q>Number(item.quantity_available))return tr("{nome}: disponibili {quantita} {unita}.", { nome: item.name, quantita: fmt(Number(item.quantity_available)), unita: item.unita_misura??"" });
@@ -62,7 +62,7 @@ function TransferSession({onOpenChange}:{onOpenChange:(value:boolean)=>void}) {
  function patch(key:string,values:Partial<Row>){setRows(old=>old.map(r=>r.key===key?{...r,...values}:r));setError(null);}
  async function confirm(){if(flight.current||save.isPending||(!uncertain&&validation))return;flight.current=true;setError(null);
   try {const payload=uncertain&&attemptedPayload.current?attemptedPayload.current:{p_company_id:companyId,p_from_warehouse_id:from,p_to_warehouse_id:to,p_transfer_date:date,p_notes:notes.trim()||null,
-   p_items:rows.map(row=>({stock_item_id:row.stockId,quantity:leggiQuantitaMovimento(row.quantity),...(v3?{serial_numbers:row.serials}:{})}))};
+   p_items:rows.map(row=>({stock_item_id:row.stockId,quantity:quantitaScritta(row.quantity),...(v3?{serial_numbers:row.serials}:{})}))};
    attemptedPayload.current=payload;await save.mutateAsync({rpc:v3?'warehouse_transfer_v3':'create_warehouse_transfer_atomic',payload,legacy:!v3});
    toast.success(tr("Trasferimento registrato: entrambi i magazzini sono aggiornati."));onOpenChange(false);
   }catch(e){setError((e as Error).message);setUncertain(v3&&movementOutcomeUnknown(e));}finally{flight.current=false;}

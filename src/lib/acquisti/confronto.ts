@@ -21,6 +21,16 @@ export function coperturaOfferta(
   };
 }
 
+/** Perché un'offerta ricevuta non entra nel confronto: la prima cosa da completare. */
+export function motivoNonConfrontabile(offerta: ReturnType<typeof confrontoOfferta>, daAbbinare?: boolean) {
+  if (offerta.confrontabile) return null;
+  if (daAbbinare) return "Fornitore da confermare";
+  if (offerta.scaduta) return "Offerta scaduta";
+  if (!offerta.completa) return "Voci da quotare";
+  if (!offerta.trasportoNoto) return "Trasporto da definire";
+  return "Importo da verificare";
+}
+
 /** Totale documento = complessivo netto, già comprensivo del trasporto. Non sommarlo due volte. */
 export function confrontoOfferta(
   f: Pick<

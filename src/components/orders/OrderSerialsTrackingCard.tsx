@@ -9,7 +9,7 @@
  * Una query sola per tutte le righe (batched), non una per riga.
  */
 import { useMemo, useState } from "react";
-import { Package, ScanLine } from "lucide-react";
+import { ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RiquadroCommessa, StatoPill, TabellaCommessa, type ColonnaTabella } from "@/components/orders/TabellaCommessa";
 import { AssignSerialsDialog } from "@/components/warehouse/AssignSerialsDialog";
@@ -47,9 +47,9 @@ export function OrderSerialsTrackingCard({ orderId, orderItems }: OrderSerialsTr
 
   const colonne: ColonnaTabella<OrderItemData>[] = [
     { titolo: t("Articolo"), principale: true, cella: (it) => (
-      <span className="flex flex-wrap items-center gap-2 font-medium">
+      <span className="commessa-nome-lungo font-medium">
         {it.name}
-        {it.product_code && <span className="font-mono text-xs font-normal text-muted-foreground">{it.product_code}</span>}
+        {it.product_code && <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">{it.product_code}</span>}
       </span>
     ) },
     { titolo: t("Seriali"), cella: (it) => {
@@ -65,12 +65,12 @@ export function OrderSerialsTrackingCard({ orderId, orderItems }: OrderSerialsTr
   ];
 
   return (
-    <RiquadroCommessa icona={<Package className="h-4 w-4 text-orange-600" aria-hidden />} titolo={t("Seriali e garanzie")} conteggio={daSeguire.length}
+    <RiquadroCommessa icona={<ScanLine aria-hidden />} titolo={t("Seriali e garanzie")} conteggio={daSeguire.length}
       riassunto={daSeguire.length > 0 ? t("{completi} su {totale} completi", { completi: complete, totale: daSeguire.length }) : undefined}>
       <div className="space-y-3">
         {daSeguire.length > 0
           ? <TabellaCommessa etichetta={t("Seriali degli articoli")} colonne={colonne} righe={daSeguire} chiave={(it) => it.id} />
-          : <p className="text-sm text-muted-foreground">{t("Nessuna matricola risulta collegata alle righe materiale elencate.")}</p>}
+          : <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna matricola risulta collegata alle righe materiale elencate.")}</p>}
         {erroreSenzaRiga && <p role="alert" className="text-sm text-destructive">{t("Non è stato possibile controllare i seriali associati direttamente alla commessa.")}</p>}
         {senzaRiga.length > 0 && (
           <div className="rounded-md border p-3 space-y-2">
@@ -80,7 +80,7 @@ export function OrderSerialsTrackingCard({ orderId, orderItems }: OrderSerialsTr
           </div>
         )}
         {altri.length > 0 && (
-          <Button variant="ghost" size="sm" className="h-8 text-muted-foreground" aria-expanded={altriAperti} onClick={() => setAltriAperti((v) => !v)}>
+          <Button variant="outline" size="sm" className="h-8" aria-expanded={altriAperti} onClick={() => setAltriAperti((v) => !v)}>
             {altriAperti ? t("Nascondi gli altri articoli") : t("Altri articoli ({n})", { n: altri.length })}
           </Button>
         )}

@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { Button } from "@/components/ui/button";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,6 +58,7 @@ import {
 import { WarehouseSelect } from "@/components/warehouse/WarehouseSelect";
 import { useWarehouses } from "@/hooks/useWarehouses";
 import { destinazioneBollaNuova, senzaMagazzini } from "@/lib/ddt/senzaMagazzini";
+import { destinazioneOda } from "@/lib/orders/dettagliDocumentoOda";
 import { SupplierSelect } from "@/components/orders/SupplierSelect";
 import { DDTAttachmentUploader } from "./DDTAttachmentUploader";
 import { FinestraBollaFotoRighe, SezioneBolla } from "./FinestraBollaFotoRighe";
@@ -71,10 +73,13 @@ import { erroreVerificaDDT } from "@/lib/ddt/verificaNuovoDDT";
 import { problemiBolla } from "@/lib/ddt/righeBolla";
 import { abbinaRigheAgliOrdiniCitati, ordiniCitatiNellaBolla, riferimentoOrdineLetto } from "@/lib/ddt/ordiniCitati";
 import type { RigaOrdine } from "@/lib/ddt/abbinaRigheOrdine";
+import { confrontoConOrdine, mantieniLegameOrdine, righeDaOrdine, righeOrdineDellaBolla } from "@/lib/ddt/righeDaOrdine";
+import { quantitaConUnita } from "@/lib/distinta/statoMateriale";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { documentiDb } from "@/lib/ddt/documentiPersistenti";
 import {
-  avvisaEsitoCarico, caricaAlSalvataggio, mostraSpuntaCarico,
+  avvisaEsitoCarico, caricaAlSalvataggio, mostraSpuntaCarico, type EsitoCarico,
 } from "@/lib/ddt/caricoAlSalvataggio";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -108,10 +113,14 @@ interface NewDDTDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Pre-seleziona un ODA (usato dal dettaglio PO per "Registra DDT") */
   prefillPurchaseOrderId?: string | null;
+  /** La merce è già stata registrata («Ricevi merce»): le righe che mancano sull'ordine non sono su questa bolla. */
+  merceGiaRegistrata?: boolean;
   /** Parte già sulla commessa (la bolla caricata dalla commessa): merce in cantiere. */
   prefillOrderId?: string | null;
   /** Dopo il salvataggio resta dov'è (la commessa) invece di aprire la bolla. */
   restaQui?: boolean;
+  /** Si parte da «Arrivata merce»: finché la bolla non è entrata tutta, il passo dopo è confermare la consegna. */
+  merceArrivata?: boolean;
   /** Callback dopo la creazione (es. refetch) */
   onCreated?: (ddtId: string) => void;
 }
@@ -133,13 +142,15 @@ export function NewDDTDialog({
   incorporata = false,
   onOpenChange,
   prefillPurchaseOrderId,
+  merceGiaRegistrata = false,
   prefillOrderId,
   restaQui,
+  merceArrivata = false,
   onCreated,
 }: NewDDTDialogProps) {
   const tr = useT();
   const navigate = useNavigaDocumento();
-  const { orders } = usePurchaseOrders();
+  const { orders } = usePurchaseOrders({ elenco: open });
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
   const companyId = effectiveCompany?.id ?? null;
@@ -163,10 +174,14 @@ export function NewDDTDialog({
   const caricoToccato = useRef(false);
   const [riferimentiOrdini, setRiferimentiOrdini] = useState("");
   const [collegaCitati, setCollegaCitati] = useState(true);
+  const [altriOrdini, setAltriOrdini] = useState(false);
 
   // ── Quello che l'AI ha letto ──────────────────────
   const [lettura, setLettura] = useState<"no" | "in_corso" | "fatta" | "errore">("no");
   const [righe, setRighe] = useState<DDTRigaNuova[]>([]);
+  // Le righe preparate dall'ordine, una volta sola. Finché sono intatte (lo stesso elenco) la lettura
+  // della bolla vince: il documento conta più della proposta.
+  const [righePronte, setRighePronte] = useState<DDTRigaNuova[] | null>(null);
   const [aiLettura, setAiLettura] = useState<Record<string, unknown> | null>(null);
   const [aiConfidenza, setAiConfidenza] = useState<number | null>(null);
   const [aiAvvisi, setAiAvvisi] = useState<string[]>([]);
@@ -201,6 +216,8 @@ export function NewDDTDialog({
   const [qty, setQty] = useState("");
   const [stato, setStato] = useState<DDTStato>("atteso");
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
+  const magazzinoAzienda = elencoMagazzini.warehouses.find((w) => w.is_default)?.id
+    ?? (elencoMagazzini.warehouses.length === 1 ? elencoMagazzini.warehouses[0].id : null);
   const [nomeMagazzino, setNomeMagazzino] = useState(NOME_MAGAZZINO);
   const [creandoMagazzino, setCreandoMagazzino] = useState(false);
   const [ricevutoDaNome, setRicevutoDaNome] = useState("");
@@ -245,7 +262,7 @@ export function NewDDTDialog({
     setAutistaNome((a) => a || letta.autistaNome || "");
     setOraArrivo((o) => o || letta.oraInizioTrasporto || "");
     setNote((n) => n || letta.note || "");
-    setRighe((attuali) => (attuali.length ? attuali : letta.righe));
+    setRighe((attuali) => (attuali.length && (attuali !== righePronte || !letta.righe.length) ? attuali : letta.righe));
     const documento = grezzo && typeof grezzo === "object" ? (grezzo as Record<string, unknown>) : null;
     const revisione = documento?.revisione && typeof documento.revisione === "object" ? documento.revisione as Record<string, unknown> : null;
     if (revisione?.completa === false || Array.isArray(revisione?.proposte) && revisione.proposte.length > 0) {
@@ -307,10 +324,10 @@ export function NewDDTDialog({
       setFase("scelta");
       setPagine([]); setExtraFiles([]);
       setPoId(prefillPurchaseOrderId ?? ""); setOrderId(prefillOrderId ?? null);
-      setRiferimentiOrdini(""); setCollegaCitati(true);
+      setRiferimentiOrdini(""); setCollegaCitati(true); setAltriOrdini(false);
       setSupplierId(undefined); setNumero(""); setData(format(new Date(), "yyyy-MM-dd"));
       dataToccata.current = false;
-      setLettura("no"); setRighe([]); setAiLettura(null); setAiConfidenza(null); setAiAvvisi([]); setFornitoreLetto(null);
+      setLettura("no"); setRighe([]); setRighePronte(null); setAiLettura(null); setAiConfidenza(null); setAiAvvisi([]); setFornitoreLetto(null);
       letturaCompletata.current = null;
       setDestinazioneLetta(null); setPropostaCommessa(null); setConAI(null); propostaFattaPer.current = null;
       setTrasportoACuraDi(null); setPorto(null); setCorriere(""); setTargaMezzo(""); setAutistaNome("");
@@ -403,27 +420,53 @@ export function NewDDTDialog({
   const idsDaConfrontare = Array.from(new Set([...idsCitati, ...(prefillPurchaseOrderId && poId ? [poId] : [])]));
   const righeOrdiniCitati = useQuery({
     queryKey: ["ddt-righe-ordini-citati", companyId, idsDaConfrontare],
-    enabled: open && fase === "compila" && !!companyId && idsDaConfrontare.length > 0,
+    // Dall'ordine si parte subito: quando si preme «Compila ora» le righe ci sono già.
+    enabled: open && (fase === "compila" || !!prefillPurchaseOrderId) && !!companyId && idsDaConfrontare.length > 0,
+    // Il residuo cambia a ogni consegna confermata: riaprendo si rilegge.
+    staleTime: 0,
     queryFn: () => loadCatalogPages<RigaOrdine & { order_items?: { gruppo_id?: string; measure_status?: string } | null }>(
       (a,b) => documentiDb.from("purchase_order_items")
         .select("id,purchase_order_id,description,sku,unit_of_measure,quantity,quantity_received,order_items(gruppo_id,measure_status)")
-        .eq("company_id", companyId).in("purchase_order_id", idsDaConfrontare).order("id").range(a,b),
+        .eq("company_id", companyId).in("purchase_order_id", idsDaConfrontare).order("sort_order").order("id").range(a,b),
     ),
   });
-  const abbinamentiCitati = abbinaRigheAgliOrdiniCitati(righe, (righeOrdiniCitati.data ?? []).map(o => ({
+  const righeOrdini: RigaOrdine[] = (righeOrdiniCitati.data ?? []).map(o => ({
     ...o, su_misura: !!o.order_items?.gruppo_id || !!o.order_items?.measure_status,
-  })), righe.map((_, i) => citati.perRiga[i]?.length ? citati.perRiga[i] : (prefillPurchaseOrderId && poId ? [poId] : [])));
+  }));
+  const abbinamentiCitati = abbinaRigheAgliOrdiniCitati(righe, righeOrdini,
+    righe.map((_, i) => citati.perRiga[i]?.length ? citati.perRiga[i] : (prefillPurchaseOrderId && poId ? [poId] : [])));
+
+  // ── Aperta da un ordine: le righe partono da quello che manca ─────────
+  const daOrdine = !!prefillPurchaseOrderId && poId === prefillPurchaseOrderId && !merceGiaRegistrata;
+  if (daOrdine && open && fase === "compila" && !righePronte && lettura !== "in_corso"
+    && righeOrdiniCitati.isSuccess && !righeOrdiniCitati.isFetching) {
+    // Stato derivato durante il render, come nella conferma della consegna: le righe compaiono insieme alla finestra.
+    const pronte = righe.length ? [] : righeDaOrdine(righeOrdini, poId);
+    setRighePronte(pronte);
+    if (pronte.length) setRighe(pronte);
+  }
+  const legate = daOrdine
+    ? righeOrdineDellaBolla(righe, righeOrdini, poId, collegaCitati ? abbinamentiCitati : [])
+    : righe.map((_, i) => (collegaCitati ? abbinamentiCitati[i] : null));
+  const confronto = daOrdine ? confrontoConOrdine(righe, legate, righeOrdini, poId) : [];
+  const righeFuoriOrdine = daOrdine && righeOrdiniCitati.isSuccess ? righe.filter((r, i) => !legate[i] && r.descrizione.trim()) : [];
+  const righeOrdine = daOrdine ? righeOrdini.filter((o) => o.purchase_order_id === poId) : [];
+  const suMisura = righeOrdine.filter((o) => o.su_misura && Number(o.quantity) > Number(o.quantity_received ?? 0)).length;
 
   // «In cantiere» si può dire solo se si sa quale: con l'ODA la commessa arriva
   // dall'ordine, altrimenti è quella scelta a mano.
   const commessaNota = poId ? !!selectedPO?.orders?.order_code : !!orderId;
   const commessaEffettiva = poId ? selectedPO?.order_id ?? null : orderId;
+  const destinazioneDellOrdine = selectedPO && destinazioneOda(selectedPO);
   const destinazioneEffettiva = destinazioneBollaNuova({
     scelta: destinazione,
     sceltaToccata: destinazioneToccata,
     commessaNota,
     nessunMagazzino,
+    dallOrdine: destinazioneDellOrdine,
   });
+  // Dove entra davvero: quello scelto, quello scritto sull'ordine, altrimenti il predefinito dell'azienda.
+  const magazzinoProposto = warehouseId ?? selectedPO?.delivery_warehouse_id ?? magazzinoAzienda;
   // L'OdA collegato non prova che l'intero residuo sia arrivato.
   const spuntaCarico = !citati.citati && mostraSpuntaCarico({
     destinazione: destinazioneEffettiva,
@@ -445,17 +488,19 @@ export function NewDDTDialog({
     if (altri.length) await uploadAttachments.mutateAsync({ ddtId, files: altri.map((f) => ({ file: f.file, kind: f.kind })) });
   };
 
-  const dopoIlSalvataggio = (id: string, etichetta: string) => {
+  const dopoIlSalvataggio = (id: string, etichetta: string, { registrata = false, carico = null }: { registrata?: boolean; carico?: EsitoCarico | null } = {}) => {
+    const apri = () => navigate(`/azienda/ddt/${id}?conferma=1`);
+    const entrataTutta = carico?.stato === "caricato" && carico.escluse.length === 0;
+    // L1, 07/12/2026: si arriva sulla conferma della consegna, già proposta riga per riga.
+    // 23/12/2026: anche da «Arrivata merce», che si chiudeva lasciando la bolla «Attesa» e l'ordine da ricevere.
+    const allaConferma = !restaQui || (registrata && merceArrivata && !entrataTutta);
+    const azione = { label: tr("Apri"), onClick: apri };
     onCreated?.(id);
     onOpenChange(false);
-    if (restaQui) {
-      toast.success(tr("Bolla {etichetta} caricata", { etichetta: String(etichetta ?? "") }), {
-        action: { label: tr("Apri"), onClick: () => navigate(`/azienda/ddt/${id}?conferma=1`) },
-      });
-    } else {
-      // L1, 07/12/2026: si arriva sulla conferma della consegna, già proposta riga per riga.
-      navigate(`/azienda/ddt/${id}?conferma=1`);
-    }
+    // Un avviso solo: «Bolla caricata» copriva quello con le righe rimaste fuori dal magazzino.
+    const avvisato = !!carico && avvisaEsitoCarico(carico, etichetta, allaConferma ? undefined : azione);
+    if (allaConferma) apri();
+    else if (!avvisato) toast.success(tr("Bolla {etichetta} caricata", { etichetta: String(etichetta ?? "") }), { action: azione });
   };
 
   /** Doppio clic: due bolle. Il guardiano nel ref chiude la finestra fra i due clic. */
@@ -517,18 +562,21 @@ export function NewDDTDialog({
         magazzinoFacoltativo: nessunMagazzino,
         trasporto_a_cura_di: trasportoACuraDi,
         porto,
-        righe: righe.map((r, i) => collegaCitati && abbinamentiCitati[i]
-          ? { ...r, purchase_order_item_id: abbinamentiCitati[i]?.id, abbinamento: "auto" }
+        righe: righe.map((r, i) => legate[i] && !r.purchase_order_item_id
+          ? { ...r, purchase_order_item_id: legate[i]?.id, abbinamento: "auto" }
           : r),
+        // «Bolla caricata» con «Apri» lo dice già questa finestra: due avvisi uno sull'altro no.
+        senzaAvviso: !!restaQui,
         ai_lettura: aiLettura,
         ai_confidenza: aiConfidenza,
         ai_avvisi: aiAvvisi,
         numero_ddt: numero.trim(),
         data_ricezione: data,
-        quantita_ricevuta: citati.citati ? 0 : quantitaRicevutaLegacy(righe, Number(qty || 0)),
-        stato: citati.citati && stato !== "non_conforme" ? "atteso" : stato,
+        quantita_ricevuta: citati.citati ? 0 : quantitaRicevutaLegacy(righe, numeroScritto(qty) ?? 0),
+        // Dall'ordine lo stato non si sceglie: lo dà la conferma della consegna, tranne il danno segnalato qui.
+        stato: daOrdine ? (hasDamages ? "non_conforme" : "atteso") : citati.citati && stato !== "non_conforme" ? "atteso" : stato,
         note: note.trim() || null,
-        warehouse_id: warehouseId,
+        warehouse_id: destinazioneEffettiva === "magazzino" ? magazzinoProposto : null,
         corriere: corriere.trim() || null,
         targa_mezzo: targaMezzo.trim() || null,
         autista_nome: autistaNome.trim() || null,
@@ -553,8 +601,8 @@ export function NewDDTDialog({
         navigate(`/azienda/ddt/${created.id}`);
         return;
       }
-      if (spuntaCarico && caricaMagazzino) avvisaEsitoCarico(await caricaAlSalvataggio(created.id), numero.trim());
-      dopoIlSalvataggio(created.id, numero.trim());
+      const carico = spuntaCarico && caricaMagazzino ? await caricaAlSalvataggio(created.id) : null;
+      dopoIlSalvataggio(created.id, numero.trim(), { registrata: true, carico });
     });
   };
 
@@ -586,7 +634,8 @@ export function NewDDTDialog({
   // La stessa compilazione può vivere nella finestra di ricezione dell'ordine.
   const scelta = (
     <>
-          <DialogHeader>
+          {/* Dentro «Registra arrivo merce» titolo e spiegazione ci sono già. */}
+          {!incorporata && <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
               <FileCheck className="h-5 w-5 text-primary" />
               {tr("Nuovo DDT fornitore")}
@@ -594,7 +643,7 @@ export function NewDDTDialog({
             <DialogDescription className="text-xs">
               {tr("Allega una foto o un PDF, oppure compila i dati a mano anche senza allegato.")}
             </DialogDescription>
-          </DialogHeader>
+          </DialogHeader>}
 
           <div className="space-y-3">
             {poId && !incorporata && <p className="rounded-md border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs text-slate-700">{tr("La merce è arrivata senza DDT? Chiudi questa finestra e usa «Arrivata merce» nell'ordine. Potrai collegare il documento in seguito.")}</p>}
@@ -692,9 +741,9 @@ export function NewDDTDialog({
           <DialogContent ampiezza="modulo" struttura="scorrevole" className="max-w-lg">{scelta}</DialogContent>
         </Dialog>
       )}
-      {incorporata && open && fase === "compila" && <Button type="button" variant="ghost" onClick={() => setFase("scelta")}>{tr("Indietro")}</Button>}
       {(!incorporata || (open && fase === "compila")) && <FinestraBollaFotoRighe
         incorporata={incorporata}
+        senzaCornice={incorporata}
         open={open && fase === "compila"}
         onOpenChange={(v) => { if (!v) setFase("scelta"); }}
         titolo={tr("Nuovo DDT fornitore")}
@@ -709,7 +758,7 @@ export function NewDDTDialog({
           if (p.orderId !== undefined) setOrderId(p.orderId);
         }}
         righe={righe}
-        onRigheChange={setRighe}
+        onRigheChange={(dopo) => setRighe((prima) => mantieniLegameOrdine(prima, dopo))}
         fornitoreLetto={supplierId ? null : fornitoreLetto}
         ordineAcquisto={selectedPO ? `${selectedPO.oda_number}${selectedPO.suppliers?.name ? ` · ${selectedPO.suppliers.name}` : ""}` : null}
         testataExtra={<>
@@ -751,21 +800,8 @@ export function NewDDTDialog({
               Commessa {propostaCommessa.codice ?? ""} proposta dall’indirizzo scritto sulla bolla ({propostaCommessa.motivo}). Controlla prima di registrare.
             </p>
           )}
-          {prefillPurchaseOrderId && righe.length > 0 && <div className="col-span-full rounded-md border bg-slate-50 p-3 text-xs" aria-live="polite">
-            <p className="font-medium">{tr("Confronto con l'ordine")}</p>
-            {righeOrdiniCitati.isFetching ? <p>{tr("Confronto in corso…")}</p> : righeOrdiniCitati.isError ? <p role="alert">{tr("Impossibile confrontare le righe: verifica l'ordine prima di confermare.")}</p> : <ul className="mt-1 space-y-1">{righe.map((r, i) => {
-              const abbinata = abbinamentiCitati[i];
-              return <li key={i}>{r.descrizione || r.codice_articolo || tr("Articolo")} · {abbinata ? `${tr("Abbinato")} · ${tr("arrivano")} ${r.quantita} ${r.unita_misura || ""} · ${tr("mancavano")} ${Math.max(0, Number(abbinata.quantity) - Number(abbinata.quantity_received ?? 0))}` : tr("Da verificare: nessun abbinamento univoco")}</li>;
-            })}</ul>}
-            {!righeOrdiniCitati.isFetching && !righeOrdiniCitati.isError && (righeOrdiniCitati.data ?? []).filter(o => o.purchase_order_id === poId).map(o => {
-              const inBolla = righe.reduce((totale, r, i) => totale + ((r.purchase_order_item_id === o.id || abbinamentiCitati[i]?.id === o.id) ? Number(r.quantita || 0) : 0), 0);
-              const giaRicevuto = Number(o.quantity_received ?? 0);
-              const residuo = Math.max(0, Number(o.quantity) - giaRicevuto - inBolla);
-              return <p key={o.id} className="mt-1">{o.description || o.sku || tr("Articolo")} · {tr("ordinati")} {o.quantity} · {tr("già ricevuti")} {giaRicevuto} · {tr("in questo DDT")} {inBolla} · {tr("resterebbero")} {residuo} {o.unit_of_measure || ""}</p>;
-            })}
-            <p className="mt-1 text-muted-foreground">{tr("Quantità del DDT da verificare: il residuo previsto non è una conferma di ricezione.")}</p>
-          </div>}
-          <div className="col-span-full space-y-1">
+          {/* Dall'ordine il riferimento si sa già: il campo serve solo se la stessa bolla ne consegna altri. */}
+          {(!daOrdine || altriOrdini || !!riferimentiOrdini.trim() || citati.citati) ? <div className="col-span-full space-y-1">
             <Label htmlFor="ddt-ordini-citati">{tr("Riferimenti ordini d’acquisto")}</Label>
             <Input id="ddt-ordini-citati" value={riferimentiOrdini} onChange={e => setRiferimentiOrdini(e.target.value)}
               placeholder={tr("Numeri degli ordini sulla bolla, separati da virgole")} />
@@ -784,7 +820,11 @@ export function NewDDTDialog({
             </>}
             {citati.pendenti.length > 0 && <p role="alert" className="text-xs text-amber-800 dark:text-amber-300">{tr("Ordini da verificare. {pendenti}", { pendenti: citati.pendenti.join(", ") })}</p>}
             {citati.citati && <p className="text-xs text-muted-foreground">{tr("Conferma le quantità in Consegne dopo il salvataggio.")}</p>}
-          </div>
+          </div> : (
+            <button type="button" className="col-span-full justify-self-start text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => setAltriOrdini(true)}>
+              {tr("La bolla consegna anche altri ordini")}
+            </button>
+          )}
         </>}
         stato={
           lettura === "in_corso" ? (
@@ -799,12 +839,65 @@ export function NewDDTDialog({
             <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
               {tr("Lettura non riuscita: scrivi i dati guardando l'originale.")}
             </p>
+          ) : daOrdine && righePronte?.length && legate.some(Boolean) ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              {tr("Le righe sono quelle che mancano dall'ordine: correggi le quantità guardando la bolla.")}
+            </p>
           ) : null
         }
         carico={{ visibile: spuntaCarico, valore: caricaMagazzino, onChange: (v) => { caricoToccato.current = true; setCaricaMagazzino(v); } }}
         conferma={{ etichetta: "Registra DDT", onConferma: () => void registra(), inCorso: isSubmitting, bloccata }}
         etichettaChiudi="Indietro"
       >
+        {daOrdine && (righeOrdiniCitati.isError || righeOrdiniCitati.isLoading || righeOrdine.length > 0) && (
+          <SezioneBolla titolo={tr("Confronto con l'ordine")}>
+            {righeOrdiniCitati.isError ? (
+              <p role="alert" className="text-xs text-destructive">
+                {tr("Impossibile confrontare le righe: verifica l'ordine prima di confermare.")}{" "}
+                <button type="button" className="underline" onClick={() => void righeOrdiniCitati.refetch()}>{tr("Riprova")}</button>
+              </p>
+            ) : righeOrdiniCitati.isLoading ? (
+              <p role="status" className="text-xs text-muted-foreground">{tr("Confronto in corso…")}</p>
+            ) : <>
+              {confronto.length > 0 ? (
+                <table className="w-full text-xs">
+                  <thead className="text-muted-foreground">
+                    <tr className="grid grid-cols-4 gap-x-2 sm:table-row">
+                      <th scope="col" className="hidden pb-1 text-left font-medium sm:table-cell">{tr("Articolo")}</th>
+                      {["Ordinato", "Ricevuto", "In bolla", "Residuo"].map((c) => <th key={c} scope="col" className="!whitespace-nowrap pb-1 text-right font-medium sm:pl-4">{tr(c)}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {confronto.map((c) => (
+                      <tr key={c.id} className="grid grid-cols-4 gap-x-2 border-t py-1.5 sm:table-row sm:py-0">
+                        <td className="col-span-4 sm:w-full sm:py-1.5">{c.articolo}</td>
+                        {[c.ordinato, c.ricevuto, c.inBolla].map((q, i) => (
+                          <td key={i} className={cn("whitespace-nowrap text-right tabular-nums sm:py-1.5 sm:pl-4", i < 2 && "text-muted-foreground")}>{quantitaConUnita(q, c.unita)}</td>
+                        ))}
+                        <td className={cn("whitespace-nowrap text-right tabular-nums sm:py-1.5 sm:pl-4", c.inPiu > 0 && "font-medium text-amber-700 dark:text-amber-300")}>
+                          {c.inPiu > 0 ? tr("{quantita} in più", { quantita: quantitaConUnita(c.inPiu, c.unita) }) : quantitaConUnita(c.residuo, c.unita)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : suMisura === 0 && (
+                <p className="text-xs text-muted-foreground">{tr("Di quest'ordine è già arrivato tutto.")}</p>
+              )}
+              {righeFuoriOrdine.length > 0 && (
+                <p className="mt-2 text-xs text-amber-800 dark:text-amber-300">
+                  {tr("Non trovo nell'ordine: {righe}. Lo decidi quando confermi la consegna.", { righe: righeFuoriOrdine.map((r) => r.descrizione.trim()).join(", ") })}
+                </p>
+              )}
+              {suMisura > 0 && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {tr(suMisura === 1 ? "1 articolo su misura: si spunta sulla pagina della bolla." : "{n} articoli su misura: si spuntano sulla pagina della bolla.", { n: suMisura })}
+                </p>
+              )}
+            </>}
+          </SezioneBolla>
+        )}
+
         <SezioneBolla titolo={tr("Trasporto")}>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("Chi ha portato la merce")}>
             {TRASPORTI.map((t) => (
@@ -877,11 +970,12 @@ export function NewDDTDialog({
               {tr("Direttamente in cantiere")}
             </button>
             {!commessaNota && <span className="text-[11px] text-muted-foreground">{tr("Per il cantiere scegli prima la commessa.")}</span>}
+            {commessaNota && !destinazioneToccata && destinazioneDellOrdine === destinazioneEffettiva && <span className="text-[11px] text-muted-foreground">{tr("Dall'ordine")}</span>}
           </div>
           {destinazioneEffettiva === "magazzino" && (
             <div className="mt-2">
               {!nessunMagazzino ? (
-                <WarehouseSelect value={warehouseId} onChange={setWarehouseId} placeholder={tr("Default (dal fornitore o dall'ODA)")} />
+                <WarehouseSelect value={magazzinoProposto} onChange={setWarehouseId} placeholder={tr("Scegli il magazzino")} />
               ) : warehouseId ? (
                 <p className="text-xs text-emerald-800 dark:text-emerald-300">{tr("Magazzino creato: la merce entra lì.")}</p>
               ) : permessi.isAdmin ? (
@@ -904,7 +998,7 @@ export function NewDDTDialog({
 
         <SezioneBolla titolo={tr("Ricevimento")}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <label className="space-y-1 text-xs text-muted-foreground">
+            {!daOrdine && <label className="space-y-1 text-xs text-muted-foreground">
               {tr("Stato")}
               <Select value={stato} onValueChange={(v) => { statoToccato.current = true; setStato(v as DDTStato); }}>
                 <SelectTrigger className="h-9 text-sm text-foreground" aria-label={tr("Stato DDT")}><SelectValue /></SelectTrigger>
@@ -912,12 +1006,13 @@ export function NewDDTDialog({
                   {STATI.map((s) => <SelectItem key={s.key} value={s.key}>{tr(s.label)}</SelectItem>)}
                 </SelectContent>
               </Select>
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">
+            </label>}
+            {/* Dall'ordine il totale sta già nel confronto, riga per riga. */}
+            {!(daOrdine && righe.length > 0) && <label className="space-y-1 text-xs text-muted-foreground">
               {tr("Quantità ricevuta")}
               {righe.length ? <output aria-label={tr("Quantità ricevuta per unità")} className="block min-h-9 rounded-md border bg-muted/30 px-3 py-2 text-sm text-foreground">{formattaQuantitaPerUnita(righe, intlCampo(), tr)}</output>
-                : <Input type="number" min="0" step="0.01" aria-label={tr("Quantità ricevuta")} value={qty} onChange={(e) => setQty(e.target.value)} placeholder="0" className="h-9 text-right text-sm text-foreground" />}
-            </label>
+                : <Input type="text" inputMode="decimal" aria-label={tr("Quantità ricevuta")} value={qty} onChange={(e) => setQty(e.target.value)} placeholder="0" className="h-9 text-right text-sm tabular-nums text-foreground" />}
+            </label>}
             <label className="col-span-2 space-y-1 text-xs text-muted-foreground">
               {tr("Ricevuto da")}
               <Input aria-label={tr("Ricevuto da")} value={ricevutoDaNome} onChange={(e) => setRicevutoDaNome(e.target.value)} placeholder={tr("Chi ha preso la merce")} className="h-9 text-sm text-foreground" />
@@ -944,10 +1039,10 @@ function AltriAllegati({ files, onChange }: { files: LocalFile[]; onChange: (f: 
   const [pickerKind, setPickerKind] = useState<DDTAttachmentKind>("packing_list");
   return (
     <details className="rounded-md border bg-muted/10">
-      <summary className="flex cursor-pointer select-none items-center gap-2 px-3 py-2 text-xs font-medium">
-        <Paperclip className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+      <RigaApribile className="select-none px-3 py-2 text-xs font-medium">
+        <Paperclip className="mr-2 inline h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
         {t("Altri allegati (facoltativi)")}{files.length > 0 ? ` · ${files.length}` : ""}
-      </summary>
+      </RigaApribile>
       <div className="space-y-2 border-t p-3">
         <Select value={pickerKind} onValueChange={(v) => setPickerKind(v as DDTAttachmentKind)}>
           <SelectTrigger className="h-8 text-xs" aria-label={t("Tipo di allegato")}><SelectValue /></SelectTrigger>

@@ -25,6 +25,8 @@ export interface CalcoloPreparazione {
   lordo: number;
 }
 export const numeroCampo = (n: number) => n.toFixed(12).replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
+/** Un importo nel campo: almeno due decimali, «310,40» e non «310,4». */
+export const importoCampo = (n: number) => numeroCampo(n).replace(/^([^,]*)(?:,(\d*))?$/, (_, interi: string, decimali = "") => `${interi},${decimali.padEnd(2, "0")}`);
 const cents = (n: number) => Math.round((n + Number.EPSILON) * 100);
 const round12 = (n: number) => Number(n.toFixed(12));
 const vuoto: CalcoloPreparazione = { errore: null, daDefinire: true, prezzoNetto: 0, netto: 0, iva: 0, lordo: 0 };
@@ -75,7 +77,7 @@ export function cambiaBaseIva(r: RigaPreparazione, ivato: boolean): RigaPreparaz
   if (c.errore) throw new Error(c.errore);
   if (c.daDefinire) return { ...r, prezzo: { ...r.prezzo, ivato } };
   const valore = r.prezzo.modo === "totale" ? (ivato ? c.lordo : c.netto) : c.prezzoNetto * (ivato ? 1 + parseDecimalITStrict(r.aliquota) / 100 : 1);
-  return { ...r, prezzo: { ...r.prezzo, ivato, valore: numeroCampo(valore) } };
+  return { ...r, prezzo: { ...r.prezzo, ivato, valore: importoCampo(valore) } };
 }
 
 /** Ripartisce centesimi e assegna i resti in modo stabile. Nessuna somma fra kg e pezzi. */
@@ -91,7 +93,7 @@ export function ripartisciPreparazione(righe: RigaPreparazione[], totale: string
   let mancanti = target - quote.reduce((n,r) => n+r.quota,0);
   for (const r of [...quote].sort((a,b) => b.resto-a.resto || a.indice-b.indice)) { if (mancanti-- <= 0) break; r.quota++; }
   return righe.map((r,i) => {
-    const dopo: RigaPreparazione = { ...r, prezzo: { versione: 1, modo: "totale", ivato, valore: numeroCampo(quote[i].quota / 100), ripartizione: { id, totale, ivato, criterio } } };
+    const dopo: RigaPreparazione = { ...r, prezzo: { versione: 1, modo: "totale", ivato, valore: importoCampo(quote[i].quota / 100), ripartizione: { id, totale, ivato, criterio } } };
     const c = calcolaPreparazione(dopo);
     if (c.errore) throw new Error(`${r.articolo.name}: ${c.errore}`);
     return dopo;

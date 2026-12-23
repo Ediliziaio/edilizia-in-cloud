@@ -8,7 +8,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useRientroMateriale } from "@/hooks/useConsumiMateriali";
 import type { ReturnCandidate } from "@/lib/magazzino/resiCantiere";
 import { unitaConsumoConfrontabile } from "@/lib/distinta/consumiMateriali";
-import { leggiQuantitaMovimento, formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
+import { quantitaScritta, formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
+import { testoDelNumero } from "@/lib/parseDecimalIT";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function RientroMagazzinoDialog({ orderId, orderLabel, riga, onClose, onBack }: {
@@ -26,14 +27,14 @@ export default function RientroMagazzinoDialog({ orderId, orderLabel, riga, onCl
   const wholeOnly = !v2 || serialized || unitaConsumoConfrontabile(riga.unita) === "pz";
   const canWrite = !permissions.isLoading && permissions.canEditOrders && (!v2 || permissions.canEditWarehouse);
   const magazzini = warehouses.filter((w) => !w.linked_order_id && w.type !== "site");
-  const [quantita, setQuantita] = useState(!wholeOnly || Number.isInteger(riga.avanzano) ? String(riga.avanzano) : "");
+  const [quantita, setQuantita] = useState(!wholeOnly || Number.isInteger(riga.avanzano) ? testoDelNumero(riga.avanzano) : "");
   const [selectedSerials, setSelectedSerials] = useState<string[]>([]);
   const [magazzino, setMagazzino] = useState<string | null>(null);
   const [review, setReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const rientro = useRientroMateriale(orderId);
-  const q = serialized ? selectedSerials.length : leggiQuantitaMovimento(quantita) ?? 0;
+  const q = serialized ? selectedSerials.length : quantitaScritta(quantita) ?? 0;
   const scelto = magazzino ?? magazzini.find((w) => w.is_default)?.id ?? magazzini[0]?.id ?? null;
   const valida = canWrite && (!wholeOnly || Number.isInteger(q)) && q > 0 && q <= riga.avanzano && (riga.daGiacenza || (!warehousesLoading && !!scelto && magazzini.some((w) => w.id === scelto)));
   const save = () => {

@@ -30,6 +30,7 @@ import { CAUSALI_TRASPORTO, causalePerDestinatario } from "@/lib/ddt/causaliTras
 import { datiTrasportoDdt, type UscitaPerDdt } from "@/lib/magazzino/usciteDdt";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { cn } from "@/lib/utils";
 
 export function CreaDdtDaUscitaDialog({
@@ -96,7 +97,7 @@ function Modulo({
         else void generaPdf(res.documento_id);
       }
     } catch (e) {
-      toast.error(t("DDT non creato"), { description: (e as Error).message });
+      toast.error(t("DDT non creato"), { description: messaggioErrore(e) });
     }
   };
 

@@ -12,10 +12,12 @@
  *
  * Regole, dalla più avanzata:
  *   - Installato: la riga è segnata «installato».
- *   - Consegnato: gli ordini emessi hanno ricevuto tutta la quantità prevista;
- *     oppure la riga è segnata in magazzino / disponibile. Se l'unità dell'ordine
- *     è diversa da quella della riga le quantità non si confrontano: conta che
- *     ogni riga d'ordine emessa sia arrivata per intero.
+ *   - Consegnato: la quantità prevista è arrivata tutta, con gli ordini o senza
+ *     (la bolla si carica anche senza ordine), o l'ha coperta la scorta del
+ *     magazzino (copertoSenzaOrdine); oppure la riga è segnata in magazzino,
+ *     disponibile, prenotata o in cantiere. Se l'unità dell'ordine è diversa da
+ *     quella della riga le quantità non si confrontano: conta che ogni riga
+ *     d'ordine emessa sia arrivata per intero.
  *   - Ordinato: c'è almeno un ordine emesso (inviato, confermato, parziale,
  *     ricevuto in parte) o la riga è segnata ordinata / in produzione / in arrivo.
  *     Se è arrivato qualcosa ma non tutto, il dettaglio lo dice.
@@ -25,6 +27,7 @@
  * Gli ordini annullati non contano.
  */
 import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
+import { copertoSenzaOrdine, type RigaCoperta } from "@/lib/orders/copertoSenzaOrdine";
 import { normalizzaUnita } from "./generaDistinta";
 
 export type StatoMateriale = "da_ordinare" | "in_offerta" | "in_bozza_oda" | "ordinato" | "consegnato" | "installato";
@@ -83,9 +86,11 @@ export interface InfoStatoMateriale {
    * «a corpo» sulla riga della commessa; l'ordine non si tocca.
    */
   allineaA: string | null;
+  /** È arrivato tutto, e lo dicono le quantità: non lo stato scritto sulla riga. */
+  arrivato?: boolean;
 }
 
-export interface RigaPerStato {
+export interface RigaPerStato extends RigaCoperta {
   id?: string;
   quantity: number;
   status?: string | null;
@@ -93,8 +98,9 @@ export interface RigaPerStato {
   unita_misura?: string | null;
 }
 
-const STATI_RIGA_ARRIVATI = ["in_magazzino", "disponibile"];
-const STATI_RIGA_ORDINATI = ["ordinato", "in_arrivo", "in_produzione", "in_lavorazione"];
+/** Gli stati scritti sulla riga che vogliono dire «la merce c'è» e «è ordinata». */
+export const STATI_RIGA_ARRIVATI = ["in_magazzino", "disponibile", "prenotato", "in_cantiere"];
+export const STATI_RIGA_ORDINATI = ["ordinato", "in_arrivo", "in_produzione", "in_lavorazione"];
 
 /** Come la confronta planMaterial: minuscole, vuota = pezzi. */
 const unitaGrezza = (u: string | null | undefined) => (u ?? "").trim().toLowerCase();
@@ -104,7 +110,7 @@ export const eACorpo = (u: string | null | undefined) => normalizzaUnita(u) === 
 
 const arrotonda = (n: number) => Math.round(n * 1_000_000) / 1_000_000;
 const num = (n: unknown) => (Number.isFinite(Number(n)) ? Number(n) : 0);
-const numero = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2 });
+const numero = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: true });
 
 export function statoMateriale(riga: RigaPerStato, copertura: RigaOrdineCollegata[]): InfoStatoMateriale {
   const q = num(riga.quantity);
@@ -137,25 +143,28 @@ export function statoMateriale(riga: RigaPerStato, copertura: RigaOrdineCollegat
 
   const ordinata = arrotonda(emesse.reduce((n, c) => n + num(c.quantity), 0));
   const ricevuta = arrotonda(emesse.reduce((n, c) => n + num(c.quantity_received), 0));
+  const senzaOrdine = copertoSenzaOrdine(riga, ricevuta, !!unitaDaVerificare);
+  const arrivata = arrotonda(ricevuta + senzaOrdine.arrivato);
+  // La parte messa da parte dalla scorta è già nostra: deve arrivare il resto.
+  const serve = arrotonda(Math.max(0, q - senzaOrdine.daScorta));
   const tuttoArrivato = unitaDaVerificare
     ? emesse.length > 0 && emesse.every((c) => c.purchase_orders.status === "ricevuto" || (num(c.quantity) > 0 && num(c.quantity_received) >= num(c.quantity)))
-    : q > 0 && ricevuta >= q;
+    : q > 0 && arrivata >= serve;
 
   const info = (stato: StatoMateriale, dettaglio: string | null = null): InfoStatoMateriale => ({
-    stato, dettaglio, ordini: [...ordini.values()], unitaDaVerificare, allineaA,
+    stato, dettaglio, ordini: [...ordini.values()], unitaDaVerificare, allineaA, arrivato: tuttoArrivato,
   });
+  const parziale = arrivata <= 0 ? null : unitaDaVerificare ? "Arrivo parziale" : `Arrivati ${numero(arrivata)} di ${numero(serve)}`;
 
   if (riga.status === "installato") return info("installato");
   if (tuttoArrivato || STATI_RIGA_ARRIVATI.includes(riga.status ?? "")) return info("consegnato");
   if (emesse.length > 0 || STATI_RIGA_ORDINATI.includes(riga.status ?? "")) {
-    let dettaglio: string | null = null;
-    if (ricevuta > 0) dettaglio = unitaDaVerificare ? "Arrivo parziale" : `Arrivati ${numero(ricevuta)} di ${numero(q)}`;
-    else if (!unitaDaVerificare && emesse.length > 0 && ordinata < q) dettaglio = `Ordinati ${numero(ordinata)} di ${numero(q)}`;
-    return info("ordinato", dettaglio);
+    const inParte = !unitaDaVerificare && emesse.length > 0 && ordinata < serve;
+    return info("ordinato", parziale ?? (inParte ? `Ordinati ${numero(ordinata)} di ${numero(serve)}` : null));
   }
-  if (bozze.length > 0) return info("in_bozza_oda");
-  if (riga.supplier_rfq_item_id) return info("in_offerta");
-  return info("da_ordinare");
+  if (bozze.length > 0) return info("in_bozza_oda", parziale);
+  if (riga.supplier_rfq_item_id) return info("in_offerta", parziale);
+  return info("da_ordinare", parziale);
 }
 
 /** Lo stato d'acquisto di prima (5 valori) portato sulla scala: per le righe che non hanno la copertura. */
@@ -215,6 +224,12 @@ export function quantitaLeggibile(quantita: number, unita: string | null | undef
   return { numero: numero(quantita), unita: unitaGrezza(unita) || "pz" };
 }
 
+/** «62,5 mq» in un testo solo. */
+export function quantitaConUnita(quantita: number, unita: string | null | undefined): string {
+  const q = quantitaLeggibile(quantita, unita);
+  return [q.numero, q.unita].filter(Boolean).join(" ");
+}
+
 /**
  * Lo stato si cambia a mano solo per i passi che nessun documento decide.
  * «In offerta» e «In bozza d'ordine» li scrive la richiesta d'offerta o
@@ -230,8 +245,9 @@ export const STATUS_DEL_PASSO: Partial<Record<StatoMateriale, string>> = {
   installato: "installato",
 };
 
-/** Il passo più avanzato che ordini e offerte dimostrano da soli. */
-export function passoDaiDocumenti(info: Pick<InfoStatoMateriale, "ordini">, inOfferta: boolean): StatoMateriale {
+/** Il passo più avanzato che ordini, arrivi e offerte dimostrano da soli. */
+export function passoDaiDocumenti(info: Pick<InfoStatoMateriale, "ordini" | "arrivato">, inOfferta: boolean): StatoMateriale {
+  if (info.arrivato) return "consegnato";
   const emessi = info.ordini.filter((o) => (ODA_STATI_EMESSI as string[]).includes(o.stato));
   if (emessi.length > 0) return emessi.every((o) => o.arrivato) ? "consegnato" : "ordinato";
   if (info.ordini.some((o) => o.stato === "bozza")) return "in_bozza_oda";
@@ -247,13 +263,16 @@ export interface PassoScegliibile {
   motivo: string | null;
 }
 
-export function passiScegliibili(info: Pick<InfoStatoMateriale, "stato" | "ordini">, inOfferta: boolean): PassoScegliibile[] {
+export function passiScegliibili(info: Pick<InfoStatoMateriale, "stato" | "ordini" | "arrivato">, inOfferta: boolean): PassoScegliibile[] {
   const minimo = SCALA_STATI.indexOf(passoDaiDocumenti(info, inOfferta));
+  // Arrivata senza un ordine emesso: non c'è un ordine da citare.
+  const senzaOrdine = !!info.arrivato && !info.ordini.some((o) => (ODA_STATI_EMESSI as string[]).includes(o.stato));
   const numeri = info.ordini.map((o) => o.numero).join(", ");
   return SCALA_STATI.map((stato, i) => {
     const status = STATUS_DEL_PASSO[stato] ?? null;
     const motivo = !status
       ? stato === "in_offerta" ? "Lo decide la richiesta d'offerta" : "Lo decide l'ordine in bozza"
+      : i < minimo && senzaOrdine ? "La merce c'è già"
       : i < minimo ? `L'ordine ${numeri || "collegato"} dice già «${ETICHETTA_STATO_MATERIALE[SCALA_STATI[minimo]].toLowerCase()}»` : null;
     return { stato, status: motivo ? null : status, attuale: stato === info.stato, motivo };
   });
@@ -271,17 +290,20 @@ export const ETICHETTA_IN_CANTIERE: Record<StatoInCantiere, string> = {
 /**
  * Lo stato che serve a chi va in cantiere: c'è o non c'è. Dal telefono non si
  * leggono gli ordini al fornitore, solo le righe d'ordine con il ricevuto:
- * «arrivato» quando ogni riga d'ordine è arrivata per intero (o la riga è
- * segnata in magazzino), «in parte» se è arrivato qualcosa.
+ * «arrivato» quando ogni riga d'ordine è arrivata per intero, quando il
+ * previsto è arrivato senza ordine o c'è già a magazzino, o la riga è segnata
+ * così; «in parte» se è arrivato qualcosa.
  */
 export function statoInCantiere(
-  riga: { status?: string | null },
+  riga: RigaCoperta & { status?: string | null; quantity?: number | null },
   righeOrdine: ReadonlyArray<{ quantity: number | null; quantity_received: number | null }>,
 ): StatoInCantiere {
   if (riga.status === "installato") return "posato";
   if (STATI_RIGA_ARRIVATI.includes(riga.status ?? "")) return "arrivato";
   const conQuantita = righeOrdine.filter((r) => num(r.quantity) > 0);
   if (conQuantita.length && conQuantita.every((r) => num(r.quantity_received) >= num(r.quantity))) return "arrivato";
-  if (righeOrdine.some((r) => num(r.quantity_received) > 0)) return "arrivato_in_parte";
+  const { arrivato, daScorta } = copertoSenzaOrdine(riga, 0, false);
+  if (num(riga.quantity) > 0 && arrotonda(arrivato + daScorta) >= num(riga.quantity)) return "arrivato";
+  if (arrivato + daScorta > 0 || righeOrdine.some((r) => num(r.quantity_received) > 0)) return "arrivato_in_parte";
   return "non_arrivato";
 }

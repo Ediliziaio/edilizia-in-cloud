@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { righeMagazzino } from "@/lib/magazzino/righeMagazzino";
 import { shiftWorkDay } from "@/lib/campo/workDay";
 import { loadDashboardRows, type DashboardTask } from "./dashboardTasks";
 import { giornoRoma } from "./squadra";
@@ -33,12 +34,9 @@ export async function segnaliCommesse(company: string, payments: boolean, wareho
   const closed = new Set(states.filter(s => CHIUSA.test(s.name.trim())).map(s => s.id));
   const conAcconto = new Set(paid.map(o => o.id));
   const ready = new Set<string>();
-  if (warehouse) for (let i = 0; i < list.length; i += 75) {
-    const ids = list.slice(i, i + 75).map(o => o.id);
-    const items = await loadDashboardRows((a, b) => supabase.from("order_items").select("id,order_id,status")
-      .in("order_id", ids).in("status", ARRIVATO).order("id").range(a, b));
-    for (const item of items) if (ARRIVATO.includes(item.status || "")) ready.add(item.order_id);
-  }
+  // Con lo stato che dicono ordini e bolle: quello scritto sulla riga non avanza quando la merce arriva.
+  if (warehouse) for (const item of await loadDashboardRows((a, b) => righeMagazzino(company, "id,order_id")
+    .in("status", ARRIVATO).order("id").range(a, b) as unknown as PromiseLike<{ data: { id: string; order_id: string }[] | null; error: { message: string } | null }>)) ready.add(item.order_id);
   return list.map(o => ({
     id: o.id, label: o.order_code || o.id.slice(0, 8),
     paid: conAcconto.has(o.id), closed: closed.has(o.current_status_id || ""), ready: ready.has(o.id),

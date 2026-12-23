@@ -29,6 +29,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { leggiMovimentiMagazzino } from "@/lib/magazzino/registroMovimenti";
 import { queryKeys } from "@/lib/queryKeys";
+import { senzaSiglaDoppia } from "@/lib/orders/conSigla";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { ArticoloMagazzinoDialog } from "./ArticoloMagazzinoDialog";
@@ -120,7 +121,7 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
       lotto: r.lot_number ?? "",
       commessa: r.orderCode ?? "",
       operatore: r.performerName ?? "",
-      note: r.notes ?? "",
+      note: senzaSiglaDoppia(r.notes ?? ""),
     }));
     exportToCSV(data, columns, `magazzino_movimenti_${format(new Date(), "yyyy-MM-dd")}.csv`);
   };
@@ -217,7 +218,7 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
                     <TableHead className="whitespace-nowrap max-sm:px-2">{t("Data")}</TableHead>
                     <TableHead className="max-sm:px-2">{t("Tipo")}</TableHead>
                     <TableHead className="max-sm:px-2">{t("Articolo")}</TableHead>
-                    <TableHead className="text-right max-sm:px-2 sm:text-center">{t("Qtà")}</TableHead>
+                    <TableHead className="text-right max-sm:px-2">{t("Qtà")}</TableHead>
                     <TableHead className="hidden md:table-cell">{t("Lotto")}</TableHead>
                     <TableHead className="hidden lg:table-cell">{t("Commessa")}</TableHead>
                     <TableHead className="hidden lg:table-cell">{t("Operatore")}</TableHead>
@@ -254,7 +255,7 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
                           {m.performerName && <p className="break-words">{m.performerName}</p>}
                         </div>
                       </TableCell>
-                      <TableCell className={`text-right text-sm font-semibold tabular-nums max-sm:px-2 sm:text-center ${m.movement_type === "carico" ? "text-emerald-600" : "text-red-600"}`}>
+                      <TableCell className={`text-right text-sm font-semibold tabular-nums whitespace-nowrap max-sm:px-2 ${m.movement_type === "carico" ? "text-emerald-600" : "text-red-600"}`}>
                         {m.movement_type === "carico" ? "+" : "−"}{formattaQuantitaMovimento(Number(m.quantity))}{m.unit ? ` ${m.unit}` : ""}
                       </TableCell>
                       <TableCell className="hidden md:table-cell text-sm text-muted-foreground">{m.lot_number || "—"}</TableCell>
@@ -264,7 +265,7 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
                         ) : "—"}
                       </TableCell>
                       <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">{m.performerName || "—"}</TableCell>
-                      <TableCell className="hidden sm:table-cell max-w-[240px] truncate text-sm text-muted-foreground" title={m.notes || undefined}>{m.notes || "—"}</TableCell>
+                      <TableCell className="hidden sm:table-cell max-w-[240px] truncate text-sm text-muted-foreground" title={m.notes ? senzaSiglaDoppia(m.notes) : undefined}>{m.notes ? senzaSiglaDoppia(m.notes) : "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

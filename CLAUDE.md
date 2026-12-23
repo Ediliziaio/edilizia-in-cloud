@@ -376,6 +376,27 @@ GET e gli embed (`lib/orders/protectedPhaseRequests.ts`). Le scritture restano s
 - Niente regola restrittiva sulle righe per proteggerle: il 12/11 una restrittiva su `orders`
   ha svuotato 61 regole di altre tabelle.
 
+## Lo stato di un materiale non è `order_items.status`
+
+`order_items.status` è quello scritto a mano: l'ordine d'acquisto e la bolla non lo aggiornano. Merce ordinata e arrivata
+resta «da_ordinare», e con lei le lavorazioni, che non si comprano. Fino al 23/12/2026 lo leggevano Magazzino, «Da
+comprare», pipeline, calendario, avvisi della commessa e PDF di riepilogo: ognuno diceva di ordinare merce già arrivata.
+- **Dentro una commessa:** `statoMateriale(riga, copertura)`, con la copertura di `useMaterialProcurement`.
+- **Per tutta l'azienda:** `righeMagazzino(companyId, colonne)`, cioè la funzione SQL `magazzino_righe`: si filtra e si
+  impagina come una tabella, e `status` è già quello vero.
+- Finché gli ordini non sono letti non si scrive «da ordinare»; se la lettura fallisce si dice che non è stata letta.
+- `magazzino_righe` è una funzione, non una tabella: si filtrano solo le sue colonne (non `order.company_id`: PostgREST 14
+  risponde errore), si ordina solo per colonne chieste nel select, e il prezzo d'acquisto lo toglie lei a chi non ha
+  «Costi», perché la regola `costi_solo_con_permesso` si apre per ogni lettura che passa da una rpc.
+- Nel database l'arrivo si riconosce da `purchase_order_items.quantity_received` e da `ddt_consegne` (`tipo = 'ingresso'`).
+- **La merce può arrivare senza ordine, o venire dalla scorta:** allora il ricevuto sta solo su `order_items.quantity_received`
+  e su `warehouse_supply_quantity`. Quando l'ordine c'è, la stessa consegna scrive la riga **e** l'ordine: si conta solo
+  quello in più, mai due volte. La regola è `copertoSenzaOrdine` (app) e `_materiali_riconciliazione_righe` (database):
+  si cambiano insieme, `magazzinoStatoMerceSql.test.ts` le confronta su tutte le combinazioni. Chi legge le righe per
+  calcolare lo stato chiede anche `quantity_received`, `stock_item_id` e `warehouse_supply_quantity`: senza, la merce
+  arrivata torna «da ordinare» e nessuno dà errore. Chi ha solo «Ufficio acquisti» non legge `order_items`: gliele dà
+  `acquisti_materiali_arrivati`.
+
 ## Backup e ripristino delle aziende
 
 Il job `company-backup-settimanale` (domenica 02:30 UTC) salva un JSON per

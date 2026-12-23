@@ -19,6 +19,8 @@ import { OdaFornitoreCard } from "@/components/orders/OdaFornitoreCard";
 import type { Supplier } from "@/lib/suppliers/anagraficaFornitore";
 import { scaricaBlob } from "@/components/orders/generali/vendita/scarica";
 import { salvaPrezzoRdo } from "@/lib/orders/salvaPrezzoRdo";
+import { prezzoNelCampo } from "@/lib/orders/prezzoNelCampo";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { FornitoreCombobox } from "@/components/orders/FornitoreCombobox";
 /**
  * Richiesta d'offerta — dettaglio.
@@ -38,6 +40,7 @@ import { useMemo, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useDentroPopupDocumento, useIdDocumento, useNavigaDocumento, useParametriDocumento } from "@/lib/orders/documentoPopup";
 import { Button } from "@/components/ui/button";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -205,6 +208,8 @@ export default function SupplierRfqDetail() {
   const senzaPrezzi = letturaSenzaPrezzi();
   const chiusa = senzaPrezzi || rfq.status === "aggiudicata" || rfq.status === "annullata";
   const haRisposte = fornitori.some((f) => f.status === "risposta");
+  const inviate = fornitori.filter((f) => f.inviata_at || f.status === "inviata").length;
+  const risposte = fornitori.filter((f) => f.risposta_at || f.status === "risposta").length;
   const fornitoreApertoId =
     fornitoreAperto === undefined ? (fornitori.length === 1 ? fornitori[0].id : null) : fornitoreAperto;
   const confrontoVisibile = !senzaPrezzi && fornitori.length > 0 && items.length > 0;
@@ -276,8 +281,8 @@ export default function SupplierRfqDetail() {
             </div>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
               <span className="font-mono">{rfq.rfq_number}</span>
-              <span>{tTesto("· {n} richieste inviate", { n: fornitori.filter(f => f.inviata_at || f.status === "inviata").length })}</span>
-              <span>{tTesto("· {n} risposte", { n: fornitori.filter(f => f.risposta_at || f.status === "risposta").length })}</span>
+              <span>{tTesto(inviate === 1 ? "· {n} richiesta inviata" : "· {n} richieste inviate", { n: inviate })}</span>
+              <span>{tTesto(risposte === 1 ? "· {n} risposta" : "· {n} risposte", { n: risposte })}</span>
               {rfq.scadenza_offerte && <span>{tTesto("· Scadenza {scadenza_offerte}", { scadenza_offerte: String(dataIt(rfq.scadenza_offerte) ?? "") })}</span>}
               <span>{tTesto("· creata il {created_at}", { created_at: String(dataIt(rfq.created_at) ?? "") })}</span>
               {rfq.orders?.order_code && <span>· {rfq.orders.order_code}</span>}
@@ -451,7 +456,7 @@ export default function SupplierRfqDetail() {
                       <tr key={it.id} className="border-b">
                         <td className="p-2 pl-3"><span className="block whitespace-pre-wrap">{it.descrizione}</span>{it.misure_testo && <span className="mt-0.5 block whitespace-pre-line text-xs text-muted-foreground">{it.misure_testo}</span>}</td>
                         <td className="p-2 text-right text-slate-500">
-                          {Number(it.quantita).toLocaleString(intlCampo())} {it.unita_misura ?? tTesto("pz")}
+                          {Number(it.quantita).toLocaleString(intlCampo(), { useGrouping: true })} {it.unita_misura ?? tTesto("pz")}
                         </td>
                         {fornitori.map((f) => {
                           const q = prezzi.get(it.id + ":" + f.id);
@@ -466,27 +471,27 @@ export default function SupplierRfqDetail() {
                                 // compare nella cella (con defaultValue restava «—», e uscendo
                                 // dalla cella vuota il prezzo si cancellava)
                                 key={`${q?.id ?? "nuova"}:${q?.prezzo_unitario ?? ""}`}
-                                type="number"
-                                step="0.01"
-                                // a richiesta chiusa si legge soltanto: due decimali, come un prezzo
-                                defaultValue={chiusa && q?.prezzo_unitario != null ? Number(q.prezzo_unitario).toFixed(2) : q?.prezzo_unitario ?? ""}
+                                type="text"
+                                inputMode="decimal"
+                                defaultValue={prezzoNelCampo(q?.prezzo_unitario == null ? null : Number(q.prezzo_unitario))}
                                 placeholder="—"
                                 disabled={chiusa}
-                                className={`h-8 min-w-0 text-sm text-right ${vince ? "font-semibold text-emerald-700" : ""}`}
+                                className={`h-8 min-w-0 text-sm text-right tabular-nums ${vince ? "font-semibold text-emerald-700" : ""}`}
                                 aria-label={tTesto("Prezzo offerto da {fornitore} per {voce}", { fornitore: f.suppliers?.name || tTesto("fornitore"), voce: it.descrizione })}
-                                min="0"
                                 onBlur={async (e) => {
                                   const input = e.currentTarget;
                                   const raw = input.value.trim();
                                   const precedente = q?.prezzo_unitario == null ? null : Number(q.prezzo_unitario);
+                                  if (raw === input.defaultValue) return;
                                   try {
                                     await salvaPrezzoRdo({raw,precedente,
                                       salva: value => setQuote.mutateAsync({ rfq_supplier_id:f.id,rfq_item_id:it.id,updates:{prezzo_unitario:value,disponibile:value != null} }),
                                       registraRisposta: f.status !== "risposta" ? () => registraOfferta.mutateAsync(f) : undefined,
                                     });
+                                    if (input.value.trim() === raw) input.value = prezzoNelCampo(numeroScritto(raw));
                                   } catch (error) {
-                                    if (input.value.trim() === raw) input.value = precedente == null ? "" : String(precedente);
-                                    toast.error(error instanceof Error ? error.message : tTesto("Prezzo non salvato"));
+                                    if (input.value.trim() === raw) input.value = prezzoNelCampo(precedente);
+                                    toast.error(error instanceof Error ? tTesto(error.message) : tTesto("Prezzo non salvato"));
                                   }
                                 }}
                               />
@@ -496,7 +501,8 @@ export default function SupplierRfqDetail() {
                               <StatoVoceCella
                                 stato={stato}
                                 etichettaAccessibile={tTesto("Disponibilità {voce} da {fornitore}", { voce: it.descrizione, fornitore: f.suppliers?.name ?? tTesto("fornitore") })}
-                                disabled={chiusa || setQuote.isPending}
+                                // Non si spegne mentre un prezzo si salva: chi passa col tasto Tab ci arriva proprio in quel momento.
+                                disabled={chiusa}
                                 onChange={(nuovo) =>
                                   setQuote.mutate({
                                     rfq_supplier_id: f.id,
@@ -623,10 +629,13 @@ export default function SupplierRfqDetail() {
                   {/* 11/11/2026 — Una riga per fornitore: nome, stato, totale,
                       consegna e «Scegli questo». Il resto (PDF, email,
                       condizioni, offerta) si apre con un clic, uno alla volta. */}
-                  <div className="flex items-center gap-1.5 px-2 py-1.5">
+                  {/* 23/12/2026 — Nella colonna stretta i due pulsanti schiacciavano il nome fino a
+                      farlo sparire appena arrivava l'offerta: ora vanno a capo loro, e lo stato sta
+                      accanto al totale. */}
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-2 py-1.5">
                     <button
                       type="button"
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-0.5 text-left hover:bg-slate-50"
+                      className="flex min-w-0 flex-[1_1_12rem] items-center gap-2 rounded px-1 py-0.5 text-left hover:bg-slate-50"
                       id={"rdo-dettagli-"+f.id} style={{scrollMarginTop:100}} aria-expanded={aperto}
                       aria-controls={`rdo-fornitore-${f.id}`}
                       aria-label={tTesto("Dettagli {nome}", { nome: String(nome ?? "") })}
@@ -634,17 +643,16 @@ export default function SupplierRfqDetail() {
                     >
                       <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${aperto ? "rotate-90" : ""}`} />
                       <span className="min-w-0 flex-1">
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate text-sm font-semibold text-slate-900">{nome}</span>
-                          <Badge className={`${statoRiga.colore} shrink-0 px-1.5 py-0 text-[10px] font-medium`}>{tTesto(statoRiga.etichetta)}</Badge>
-                        </span>
-                        <span className="block truncate text-[11px] tabular-nums text-slate-500">
-                          {senzaPrezzi ? null : c?.totale != null ? <span className="font-medium text-slate-800">{formatCurrency(c.totale)}</span> : tTesto("totale —")}
-                          {senzaPrezzi ? null : " · "}
-                          {f.giorni_consegna != null ? tTesto("consegna {giorni_consegna} gg", { giorni_consegna: String(f.giorni_consegna ?? "") }) : tTesto("consegna —")}
+                        <span className="block truncate text-sm font-semibold text-slate-900" title={nome}>{nome}</span>
+                        <span className="mt-0.5 block text-xs tabular-nums text-slate-500">
+                          <Badge className={`${statoRiga.colore} mr-1.5 px-1.5 py-0 text-[11px] font-medium`}>{tTesto(statoRiga.etichetta)}</Badge>
+                          {!senzaPrezzi && c?.totale != null && <span className="font-medium text-slate-800">{formatCurrency(c.totale)}</span>}
+                          {!senzaPrezzi && c?.totale != null && f.giorni_consegna != null && " · "}
+                          {f.giorni_consegna != null && tTesto("consegna {giorni_consegna} gg", { giorni_consegna: String(f.giorni_consegna) })}
                         </span>
                       </span>
                     </button>
+                    <span className="ml-auto flex shrink-0 items-center gap-1.5">
                     <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={()=>setConversazioneCon(f)}>{tTesto("Conversazioni")}</Button>
                     {!chiusa && f.status === "risposta" && (
                       <Button
@@ -657,6 +665,7 @@ export default function SupplierRfqDetail() {
                         <Trophy className="h-3 w-3 sm:mr-1" /><span className="hidden sm:inline">{tTesto("Scegli questo")}</span><span className="sr-only sm:hidden">{tTesto("Scegli {nome}", { nome: String(nome ?? "") })}</span>
                       </Button>
                     )}
+                    </span>
                   </div>
                   {aperto && (
                   <div id={`rdo-fornitore-${f.id}`} className="space-y-2 border-t border-slate-100 px-2.5 pb-2.5 pt-2">
@@ -680,7 +689,7 @@ export default function SupplierRfqDetail() {
                     </DropdownMenu>
                   </div>
                   {f.status !== "risposta" && <div><Label className="text-[11px] text-slate-500">{tTesto("Pagamento per questa richiesta")}</Label><Input aria-label={tTesto("Pagamento richiesta {name}", { name: String(f.suppliers?.name ?? "") })} className="h-8 text-xs" disabled={chiusa} key={`${f.id}:${f.condizioni_pagamento ?? documentoInvio(f).pagamento}`} defaultValue={f.condizioni_pagamento || documentoInvio(f).pagamento || ""} onBlur={e=>{const v=e.target.value.trim() || null;if(v !== (f.condizioni_pagamento || documentoInvio(f).pagamento || null))updateFornitore.mutate({id:f.id,updates:{condizioni_pagamento:v}});}}/></div>}
-                  {anagrafiche.find(s=>s.id===f.supplier_id) && <details className="rounded-lg border border-slate-100 bg-slate-50/50 p-2"><summary className="cursor-pointer text-xs font-medium text-slate-600">{tTesto("Anagrafica, referenti e pagamento")}</summary><div className="mt-2"><OdaFornitoreCard supplier={anagrafiche.find(s=>s.id===f.supplier_id)}/></div></details>}
+                  {anagrafiche.find(s=>s.id===f.supplier_id) && <details className="rounded-lg border border-slate-100 bg-slate-50/50 p-2"><RigaApribile className="text-xs font-medium text-slate-600">{tTesto("Anagrafica, referenti e pagamento")}</RigaApribile><div className="mt-2"><OdaFornitoreCard supplier={anagrafiche.find(s=>s.id===f.supplier_id)}/></div></details>}
 
                   <RdoCondizioniOfferta fornitore={f} chiusa={chiusa} onSave={updates=>updateFornitore.mutateAsync({id:f.id,updates})} onEditingChange={editing=>setEditingOffers(ids=>editing?[...new Set([...ids,f.id])]:ids.filter(id=>id!==f.id))}/>
                   {editingOffers.includes(f.id)&&<p role="status" className="text-xs text-amber-700">{tTesto("Salva o annulla le condizioni aperte prima di preparare PDF, email o aggiudicare.")}</p>}
@@ -739,23 +748,23 @@ export default function SupplierRfqDetail() {
                         <Label className="text-[10px] text-slate-500">{tTesto("Totale offerto (€)")}</Label>
                         <Input
                           key={`${f.id}:${f.totale_offerto ?? ""}`}
-                          type="number"
-                          step="0.01"
-                          className="h-7 text-xs"
+                          type="text"
+                          inputMode="decimal"
+                          className="h-7 text-xs tabular-nums"
                           disabled={chiusa}
                           aria-label={tTesto("Totale offerto {name}", { name: String(f.suppliers?.name ?? "") })}
                           aria-describedby={proposto && proposto.origine !== "scritto" ? `rdo-totale-proposto-${f.id}` : undefined}
-                          min="0"
                           // Non scritto a mano: si propone la somma delle voci,
                           // senza salvarla (vedi totaleOffertoProposto).
                           placeholder={proposto && proposto.origine !== "scritto" ? formatCurrency(proposto.valore) : undefined}
-                          defaultValue={f.totale_offerto ?? ""}
+                          defaultValue={prezzoNelCampo(f.totale_offerto == null ? null : Number(f.totale_offerto))}
                           onBlur={(e) => {
-                            const v = e.target.value === "" ? null : Number(e.target.value);
-                            if (v != null && (!Number.isFinite(v) || v < 0)) {e.target.value = f.totale_offerto == null ? "" : String(f.totale_offerto);toast.error(tTesto("Il totale offerto non può essere negativo."));return;}
-                            if (v !== (f.totale_offerto == null ? null : Number(f.totale_offerto))) {
-                              updateFornitore.mutate({ id: f.id, updates: { totale_offerto: v } });
-                            }
+                            const salvato = f.totale_offerto == null ? null : Number(f.totale_offerto);
+                            const v = numeroScritto(e.target.value);
+                            const valido = !Number.isNaN(v);
+                            e.target.value = prezzoNelCampo(valido ? v : salvato);
+                            if (!valido) { toast.error(tTesto("Numero non valido")); return; }
+                            if (v !== salvato) updateFornitore.mutate({ id: f.id, updates: { totale_offerto: v } });
                           }}
                         />
                         {proposto && proposto.origine !== "scritto" && (

@@ -5,6 +5,7 @@ export interface ConteggioPipeline {
 
 export const FASI_PIPELINE = "orders-pipeline-phases";
 export const TASK_UFFICIO_PIPELINE = "orders-pipeline-office-tasks";
+export const MERCE_PIPELINE = "orders-pipeline-goods";
 
 export function queryConteggioPipeline(
   queryKey: readonly unknown[],

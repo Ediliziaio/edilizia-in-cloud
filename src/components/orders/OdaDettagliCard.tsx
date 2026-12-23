@@ -26,8 +26,8 @@ export function OdaDettagliCard({documento,orderId,internalNotes,condizioniForni
   const cambiaEditing = (v:boolean) => {setEditing(v);onEditingChange?.(v);};
   const dato = (label:string,value?:ReactNode) => value == null || value === "" || value === "—" ? null : <div><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm font-medium text-slate-800">{value}</dd></div>;
   return <><QuoteCard title={t("Dettagli ordine e pagamento")} icon={<CreditCard className="h-4 w-4" />} action={canEdit && !editing && <Button size="sm" variant="outline" onClick={()=>cambiaEditing(true)}><Pencil className="mr-1.5 h-3.5 w-3.5" />{t("Modifica dettagli")}</Button>}>
-      <div className="mb-5 rounded-xl border border-orange-100 bg-orange-50/60 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">{t("Condizioni di pagamento dell’ordine")}</p>
+      <div className="mb-4 rounded-lg border bg-slate-50 px-4 py-3">
+        <p className="text-xs text-slate-500">{t("Condizioni di pagamento dell’ordine")}</p>
         <p className="mt-1 whitespace-pre-wrap text-sm font-semibold text-slate-900">{documento.pagamento || condizioniFornitore}</p>
         {documento.pagamento && documento.pagamento !== condizioniFornitore && <p className="mt-2 text-xs text-slate-500">{t("Anagrafica fornitore: {condizioni}", { condizioni: condizioniFornitore })}</p>}
       </div>

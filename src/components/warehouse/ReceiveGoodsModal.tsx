@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { quantitaScritta } from "@/lib/magazzino/quantitaMovimento";
 import {
   Select,
   SelectContent,
@@ -145,8 +146,8 @@ export function ReceiveGoodsModal({
       toast.error(t("Inserire la quantità ricevuta"));
       return;
     }
-    const qty = Number(quantityReceived.trim().replace(",", "."));
-    if (!Number.isFinite(qty) || qty <= 0) {
+    const qty = quantitaScritta(quantityReceived);
+    if (qty === null) {
       toast.error(t("Quantità non valida — deve essere maggiore di zero"));
       return;
     }
@@ -271,10 +272,8 @@ export function ReceiveGoodsModal({
                   {t("Quantità ricevuta *")}
                 </label>
                 <Input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min="0"
-                  step="0.01"
                   value={quantityReceived}
                   onChange={(e) => setQuantityReceived(e.target.value)}
                   placeholder={t("Es. 10")}

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Truck, Check, User, Loader2 } from "lucide-react";
@@ -24,6 +24,7 @@ import type { ClienteSnapshot } from "@/types/fatturazione";
 import { useRigheComposer, type RigaComposerItem } from "@/components/orders/RigheComposer";
 import { CAUSALI_TRASPORTO } from "@/lib/ddt/causaliTrasporto";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 
 // ── Types ────────────────────────────────────────────────────────
 
@@ -68,6 +69,8 @@ export function CreaDDTDialog({
   const [aspettoBeni, setAspettoBeni] = useState("");
   const [numeroColli, setNumeroColli] = useState("");
   const [pesoKg, setPesoKg] = useState("");
+  const peso = numeroScritto(pesoKg);
+  const pesoIlleggibile = Number.isNaN(peso);
 
   // Reset fields on open
   useEffect(() => {
@@ -144,6 +147,11 @@ export function CreaDDTDialog({
       return;
     }
 
+    if (pesoIlleggibile) {
+      toast.error(t("Peso non leggibile"), { description: t("Scrivi solo il numero dei chili, per esempio 12,5.") });
+      return;
+    }
+
     const clienteSnapshot: ClienteSnapshot | undefined = matchedAnagrafica
       ? {
           ragione_sociale: matchedAnagrafica.ragione_sociale || customerName,
@@ -177,7 +185,7 @@ export function CreaDDTDialog({
         ddt_porto: porto,
         ...(aspettoBeni && { ddt_aspetto_beni: aspettoBeni }),
         ...(numeroColli && { ddt_numero_colli: parseInt(numeroColli, 10) || undefined }),
-        ...(pesoKg && { ddt_peso: parseFloat(pesoKg) || undefined }),
+        ...(peso && { ddt_peso: peso }),
       },
       {
         onSuccess: async (doc) => {
@@ -210,12 +218,6 @@ export function CreaDDTDialog({
       }
     );
   };
-
-  // Compute total colli from the composed lines (rispetta le esclusioni)
-  const autoColli = useMemo(
-    () => previewRighe.reduce((sum, r) => sum + (r.quantita ?? 1), 0),
-    [previewRighe]
-  );
 
   // ── Render ───────────────────────────────────────────────────
   return (
@@ -302,7 +304,7 @@ export function CreaDDTDialog({
                 <Input
                   className="h-8 text-xs"
                   type="number"
-                  placeholder={String(autoColli)}
+                  placeholder="0"
                   value={numeroColli}
                   onChange={(e) => setNumeroColli(e.target.value)}
                 />
@@ -311,8 +313,8 @@ export function CreaDDTDialog({
                 <Label className="text-xs">Peso (kg)</Label>
                 <Input
                   className="h-8 text-xs"
-                  type="number"
-                  step="0.1"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="0"
                   value={pesoKg}
                   onChange={(e) => setPesoKg(e.target.value)}

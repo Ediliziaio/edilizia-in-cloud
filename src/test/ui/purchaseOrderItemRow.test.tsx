@@ -95,7 +95,7 @@ describe("Inserimento articoli dell’ordine", () => {
         }),
       ),
     );
-    expect(screen.getByLabelText("Prezzo di acquisto")).toHaveValue(null);
+    expect(screen.getByLabelText("Prezzo di acquisto")).toHaveValue("");
     expect(screen.getByLabelText("Prezzo da confermare")).toBeChecked();
     expect(screen.queryByText(/3.800/)).not.toBeInTheDocument();
   });
@@ -132,7 +132,7 @@ describe("Inserimento articoli dell’ordine", () => {
     });
     fireEvent.blur(screen.getByLabelText("Quantità"));
     expect(salva).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Quantità")).toHaveValue(40);
+    expect(screen.getByLabelText("Quantità")).toHaveValue("40");
   });
   it("salva il prezzo senza includere una quantità rimasta vuota nel form", async () => {
     const salva = apri();
@@ -158,7 +158,7 @@ it("dati aggiornati dal server si vedono senza perdere ciò che è ancora in mod
  const save=vi.fn().mockResolvedValue(undefined);const draw=(value:PurchaseOrderItem)=><table><tbody><PurchaseOrderItemRow item={value} isEditable showReceived={false} onUpdate={save} onDelete={()=>{}}/></tbody></table>;
  const v=render(draw(item));fireEvent.change(screen.getByLabelText("Quantità"),{target:{value:"9"}});
  v.rerender(draw({...item,quantity:50,unit_price:18}));
- await waitFor(()=>expect(screen.getByLabelText("Prezzo di acquisto")).toHaveValue(18));expect(screen.getByLabelText("Quantità")).toHaveValue(9);
+ await waitFor(()=>expect(screen.getByLabelText("Prezzo di acquisto")).toHaveValue("18,00"));expect(screen.getByLabelText("Quantità")).toHaveValue("9");
 });
 
 it("le modifiche veloci del prezzo si salvano in ordine e l'indicatore resta fino all'ultima",async()=>{
@@ -185,7 +185,7 @@ describe("Modifica di un ordine parzialmente ricevuto", () => {
     fireEvent.change(screen.getByLabelText("Quantità"), {target: {value: "11"}});
     fireEvent.blur(screen.getByLabelText("Quantità"));
     expect(save).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Quantità")).toHaveValue(40);
+    expect(screen.getByLabelText("Quantità")).toHaveValue("40");
   });
   it("permette di correggere quantità e prezzo preservando la ricezione", async () => {
     const save = apri({ ...item, quantity_received: 12 });
@@ -255,7 +255,7 @@ describe("Unità e IVA si scelgono, non si scrivono (09/11/2026)", () => {
 
 it("mostra ricevuto e residuo senza una modifica fuori dal flusso DDT", () => {
   const aggiorna = apri({ ...item, quantity: 10, quantity_received: 4 }, true);
-  expect(screen.queryByRole("spinbutton", { name: "Quantità ricevuta" })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Quantità ricevuta")).not.toBeInTheDocument();
   expect(screen.getByRole("cell", { name: "4" })).toBeInTheDocument();
   expect(screen.getByRole("cell", { name: "6" })).toBeInTheDocument();
   expect(aggiorna).not.toHaveBeenCalled();

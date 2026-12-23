@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/formatters";
 import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
 import { OfficeSelect } from "./OfficeSelect";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export interface LegacyWorkRow {
   id: string;
@@ -19,6 +20,7 @@ export interface LegacyWorkRow {
   purchase_price?: number | null;
   status: string;
   gruppo_id?: string | null;
+  origine_materiale?: string | null;
 }
 export function LegacyWorkReviewForm({
   items,
@@ -38,7 +40,9 @@ export function LegacyWorkReviewForm({
     (i) =>
       (i.natura_riga && i.natura_riga !== "materiale") ||
       // Un bene su misura nasce senza fornitore né costo: non è una riga storica da classificare.
+      // E nemmeno l'articolo appena preparato col prezzo da definire: chi l'ha creato ha già detto che è un materiale.
       (!i.gruppo_id &&
+        !i.origine_materiale &&
         !i.supplier_id &&
         !i.stock_item_id &&
         !Number(i.purchase_price) &&
@@ -46,10 +50,11 @@ export function LegacyWorkReviewForm({
   );
   if (!rows.length) return null;
   return (
-    <details className="rounded-xl border border-amber-200 bg-background p-4">
-      <summary className="cursor-pointer font-medium">
-        {t("Rivedi le righe storiche: lavorazioni o materiali")}
-      </summary>
+    <details className="rounded-xl border bg-card px-4 py-3">
+      <RigaApribile className="text-sm font-medium">
+        <span>{t("Rivedi le righe storiche: lavorazioni o materiali")}</span>
+        <span className="ml-2 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs tabular-nums text-amber-800">{rows.length}</span>
+      </RigaApribile>
       <p className="my-3 text-sm text-muted-foreground">
         {t("Le vecchie righe possono contenere una lavorazione completa, anche con fornitura e posa. Seleziona solo quelle da riclassificare. Descrizioni, quantità e prezzi restano originali: il testo non viene usato per ricalcolare gli importi.")}
       </p>
@@ -105,9 +110,7 @@ export function LegacyWorkReviewForm({
               </span>
             </label>
             <details className="mt-2 text-sm">
-              <summary className="cursor-pointer text-muted-foreground">
-                {t("Descrizione originale")}
-              </summary>
+              <RigaApribile className="justify-start text-muted-foreground">{t("Descrizione originale")}</RigaApribile>
               <p className="mt-2 whitespace-pre-wrap break-words">{i.name}</p>
             </details>
           </div>

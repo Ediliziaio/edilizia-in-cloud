@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/select";
 import { exportToCSV } from "@/lib/csvExport";
 import { formatCurrency } from "@/lib/formatters";
+import { valoreGiacenza } from "@/lib/magazzino/valoreGiacenza";
 import { logger } from "@/utils/logger";
 import { StockItemDialog } from "./StockItemDialog";
 import { StockMovementDialog } from "./StockMovementDialog";
@@ -1306,6 +1307,8 @@ const DraggableStockRow = memo(function DraggableStockRow({
     onHistory();
   };
   const disponibile = Number(item.quantity_available ?? item.quantity);
+  const valore = valoreGiacenza(item);
+  const notaProvvisorio = valore.provvisorio && <span className="mr-1 text-[11px] text-muted-foreground" title={t("Prezzo provvisorio: si conferma con la fattura del fornitore")}>{t("provvisorio")}</span>;
   const um = item.unita_misura || "";
   return (
     <TableRow
@@ -1366,8 +1369,8 @@ const DraggableStockRow = memo(function DraggableStockRow({
         {inArrivo && inArrivo.quantita > 0 ? <InArrivoNota inArrivo={inArrivo} /> : <span className="text-xs text-muted-foreground">—</span>}
       </TableCell>}
       {optionalColumns.includes("threshold") && <TableCell className="text-right tabular-nums text-muted-foreground">{item.min_stock_level ? formattaQuantitaMovimento(item.min_stock_level) : "—"}</TableCell>}
-      {canViewCosts && optionalColumns.includes("unit_cost") && <TableCell className="text-right tabular-nums">{item.prezzo_da_definire ? <span className="text-xs text-amber-700">{t("Da definire")}</span> : formatCurrency(item.unit_cost)}</TableCell>}
-      {canViewCosts && optionalColumns.includes("total_value") && <TableCell className="text-right tabular-nums">{item.prezzo_da_definire ? <span className="text-xs text-muted-foreground">{t("Da valorizzare")}</span> : formatCurrency(item.unit_cost * item.quantity)}</TableCell>}
+      {canViewCosts && optionalColumns.includes("unit_cost") && <TableCell className="whitespace-nowrap text-right tabular-nums">{valore.costo == null ? <span className="text-xs text-amber-700">{t("Da definire")}</span> : <>{notaProvvisorio}{formatCurrency(valore.costo)}</>}</TableCell>}
+      {canViewCosts && optionalColumns.includes("total_value") && <TableCell className="whitespace-nowrap text-right tabular-nums">{valore.valore == null ? <span className="text-xs text-muted-foreground">{t("Da valorizzare")}</span> : <>{notaProvvisorio}{formatCurrency(valore.valore)}</>}</TableCell>}
       {optionalColumns.includes("supplier") && <TableCell className="max-w-[140px] truncate" title={supplierName}>{supplierName || <span className="text-muted-foreground">—</span>}</TableCell>}
       <TableCell><Badge variant={isLow ? "outline" : "secondary"} className={cn("px-1.5 py-0 text-[11px] font-medium", isLow ? "border-amber-300 bg-amber-50 text-amber-800" : disponibile > 0 ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>{isLow ? t("Sotto scorta") : disponibile > 0 ? t("Disponibile") : t("Non disponibile")}</Badge></TableCell>
       <TableCell className="text-right">
@@ -1435,6 +1438,7 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
   const unita = item.unita_misura || t("unità");
   const impegnato = Number(item.quantity_reserved ?? 0);
   const disponibile = Number(item.quantity_available ?? item.quantity);
+  const valore = valoreGiacenza(item);
   const dettagli = [
     impegnato > 0 ? t("{n} disponibili", { n: formattaQuantitaMovimento(disponibile) }) : null,
     impegnato > 0 ? t("{n} impegnati", { n: formattaQuantitaMovimento(impegnato) }) : null,
@@ -1465,7 +1469,7 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
         </p>
         {canViewCosts && (
           <p className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
-            {item.prezzo_da_definire ? t("da valorizzare") : formatCurrency(item.unit_cost * item.quantity)}
+            {valore.valore == null ? t("da valorizzare") : <>{valore.provvisorio && `${t("provvisorio")} `}{formatCurrency(valore.valore)}</>}
           </p>
         )}
       </div>

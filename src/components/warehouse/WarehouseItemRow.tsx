@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/tooltip";
 import { MapPin, StickyNote, PackageCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { STATUS_CONFIG } from "@/types/warehouse";
+import { STATUS_CONFIG, clienteDellaMerce } from "@/types/warehouse";
 import type { OrderItemStatus, WarehouseItem } from "@/types/warehouse";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -111,6 +111,9 @@ const WarehouseItemRow = React.memo(function WarehouseItemRow({
 }: WarehouseItemRowProps) {
   const t = useT();
   const statusConfig = STATUS_CONFIG[item.status] ?? STATUS_CONFIG.da_ordinare;
+  // Il consiglio serve finché c'è da comprare: a merce arrivata l'articolo di magazzino lo ha già creato la bolla.
+  const nota = item.stock_item_id ? t("Quantità da verificare")
+    : item.status === "da_ordinare" ? t("Associa un articolo per verificare prenotazioni e prelievi") : null;
 
   return (
     <div
@@ -133,12 +136,12 @@ const WarehouseItemRow = React.memo(function WarehouseItemRow({
             className="mt-0.5 sm:mt-0 max-sm:hidden"
           />
         )}
-        <Badge variant="secondary" className="font-mono text-xs shrink-0">
-          {fmt(Number(item.quantity ?? 0))} {item.unita_misura ?? ""}
-        </Badge>
-        {/* Da 1024px nome, quantità della commessa e fornitore su una riga sola (26/11/2026). */}
-        <div className="min-w-0 flex-1 lg:flex lg:items-center lg:gap-4">
-          <div className="flex flex-wrap items-center gap-1.5 lg:min-w-0 lg:max-w-[340px] lg:flex-none lg:flex-nowrap">
+        <span className="w-[76px] shrink-0 text-right text-sm font-medium leading-snug tabular-nums sm:w-[88px]">
+          {fmt(Number(item.quantity ?? 0))} <span className="text-xs font-normal text-muted-foreground">{item.unita_misura ?? ""}</span>
+        </span>
+        {/* Da 1024px nome, fornitore e quantità della commessa su una riga sola, in colonna fra una riga e l'altra. */}
+        <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1.4fr)] lg:items-center lg:gap-4">
+          <div className="flex flex-wrap items-center gap-1.5 lg:min-w-0 lg:flex-nowrap">
             <p className="min-w-0 flex-1 text-sm font-semibold leading-snug text-foreground lg:truncate" title={item.name}>
               {item.name}
             </p>
@@ -156,13 +159,13 @@ const WarehouseItemRow = React.memo(function WarehouseItemRow({
               </Tooltip>
             )}
           </div>
-          {preparation ? <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4 lg:mt-0 lg:flex lg:flex-none lg:gap-4" aria-label={t("Quantità commessa {name}", { name: String(item.name ?? "") })}>
+          {preparation ? <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4 lg:order-3 lg:mt-0 lg:flex lg:min-w-0 lg:gap-4" aria-label={t("Quantità commessa {name}", { name: String(item.name ?? "") })}>
             {[["Previsti", preparation.previsti],["Prenotati",preparation.impegnato],["Fuori deposito",preparation.fuori],["Da coprire",preparation.daCoprire]].map(([label, quantity]) => <div key={label} className="lg:flex lg:items-baseline lg:gap-1 lg:whitespace-nowrap"><dt className="text-muted-foreground">{t(String(label))}</dt><dd className="font-semibold tabular-nums">{fmt(Number(quantity))} {item.unita_misura ?? ""}</dd></div>)}
-          </dl> : <p className="mt-1 text-xs text-muted-foreground lg:mt-0 lg:truncate">{item.stock_item_id ? t("Quantità da verificare") : t("Associa un articolo per verificare prenotazioni e prelievi")}</p>}
+          </dl> : nota && <p className="mt-1 text-xs text-muted-foreground lg:order-3 lg:mt-0 lg:truncate" title={nota}>{nota}</p>}
           {(supplierName || (isSupplierGroup && item.order.order_code)) && (
-            <p className="text-xs text-muted-foreground truncate lg:min-w-0">
+            <p className="truncate text-xs text-muted-foreground lg:order-2 lg:min-w-0">
               {isSupplierGroup
-                ? `${item.order.order_code || "Ordine"} - ${item.order.customer?.first_name ?? ""} ${item.order.customer?.last_name ?? ""}`.trim()
+                ? [item.order.order_code || t("Ordine"), clienteDellaMerce(item.order)].filter(Boolean).join(" · ")
                 : supplierName}
             </p>
           )}

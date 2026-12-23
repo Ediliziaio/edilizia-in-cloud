@@ -5,6 +5,7 @@
  */
 import { calcolaPrezzoFamiglia, type GridPoint } from "@/hooks/useFamilyPricing";
 import type { AxisSelection, FamilyWithAxes } from "@/types/articleFamily";
+import { parseDecimalITStrict } from "@/lib/parseDecimalIT";
 
 export type StatoMisure = "da_rilevare" | "rilevato" | "confermato";
 
@@ -102,16 +103,12 @@ export interface PosizioneBozza {
 }
 
 const numero = (t: string): number | null => {
-  const n = Number(t.trim().replace(",", "."));
-  return t.trim() && Number.isFinite(n) ? n : null;
+  const n = t.trim() ? parseDecimalITStrict(t) : Number.NaN;
+  return Number.isFinite(n) ? n : null;
 };
 
-/** Il costo scritto, con la virgola o col punto; null se vuoto o illeggibile. */
-export function costoScritto(t: string): number | null {
-  if (!t.trim()) return null;
-  const n = Number(t.trim().replace(",", "."));
-  return Number.isFinite(n) ? n : null;
-}
+/** Il costo scritto all'italiana («1.500» è millecinquecento, «1.234,56» si legge); null se vuoto o illeggibile. */
+export const costoScritto = (t: string): number | null => numero(t);
 
 /** Una posizione mai toccata: riferimento automatico e nessuna misura. Non diventa una riga. */
 export function posizioneIntatta(p: PosizioneBozza): boolean {

@@ -1,6 +1,6 @@
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { useState, useMemo, useRef, useEffect, type ReactNode } from "react";
-import { Plus, Trash2, Pencil, Package, Warehouse, CheckCircle, Clock, Copy, Link2, Tag, Truck, Wallet, Paperclip, Upload, FileText, X, ChevronRight, ExternalLink, AlertTriangle, ChevronUp, ChevronDown, MoreHorizontal,
+import { Plus, Trash2, Pencil, Package, Warehouse, CheckCircle, Clock, Copy, Link2, Paperclip, Upload, FileText, X, ChevronRight, ExternalLink, AlertTriangle, ChevronUp, ChevronDown, MoreHorizontal,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
@@ -8,14 +8,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { ODA_STATUS_LABELS } from "@/lib/odaStatus";
 import { useMaterialProcurement } from "@/hooks/useMaterialProcurement";
-import { planMaterial, type ProcurementCoverage } from "@/lib/orders/materialProcurement";
+import { coperturaPerArticolo, fornitoreDellaRiga, planMaterial, prezzoAcquistoDaDefinire, type ProcurementCoverage } from "@/lib/orders/materialProcurement";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Select,
@@ -45,8 +44,9 @@ import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { quantitaDaCampo } from "@/lib/orders/quantitaDaCampo";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { quantitaSommabili, trovaDoppione } from "@/lib/distinta/elencoArticoli";
-import { ETICHETTA_STATO_MATERIALE, quantitaLeggibile, statoMateriale } from "@/lib/distinta/statoMateriale";
+import { ETICHETTA_STATO_MATERIALE, quantitaConUnita, quantitaLeggibile, STATI_ARRIVATI, statoMateriale } from "@/lib/distinta/statoMateriale";
 import { COLORE_STATO } from "./materiali/coloriStato";
 import { AggiungiArticoloDialog, type GruppoDaModificare } from "./articoli/AggiungiArticoloDialog";
 import type { EsitoSuMisura } from "./articoli/FormSuMisura";
@@ -80,6 +80,8 @@ export interface OrderItem {
   description?: string;
   quantity: number;
   quantity_received?: number;
+  /** Messo da parte dalla scorta per la commessa, o già uscito per lei. */
+  warehouse_supply_quantity?: number;
   status: OrderItemStatus;
   position: number;
   supplier_id?: string;
@@ -200,6 +202,10 @@ interface OrderItemsListProps {
    * chiede di aprire, modificare o duplicare un articolo (`richiesta`).
    */
   soloFinestra?: boolean;
+  /** Gli ordini d'acquisto delle righe, già letti da chi apre la sola finestra: qui non si rileggono. */
+  copertura?: ProcurementCoverage[];
+  /** Le fasi della commessa, per scegliere dove finisce un articolo nuovo (solo chi lavora per fase). */
+  fasi?: Array<{ id: string; nome: string }>;
   richiesta?: RichiestaArticolo | null;
   /**
    * «compatta»: una riga per articolo (nome, quantità, costo, stato, ⋯), con
@@ -216,7 +222,7 @@ interface OrderItemsListProps {
 
 export const STATUS_CONFIG: Record<OrderItemStatus, { label: string; badgeColor: string; borderColor: string }> = {
   da_ordinare: { 
-    label: "Da Ordinare", 
+    label: "Da ordinare", 
     badgeColor: "bg-amber-500 text-white hover:bg-amber-500",
     borderColor: "border-l-4 border-l-amber-500 bg-amber-50 dark:bg-amber-950/20"
   },
@@ -226,7 +232,7 @@ export const STATUS_CONFIG: Record<OrderItemStatus, { label: string; badgeColor:
     borderColor: "border-l-4 border-l-blue-500 bg-blue-50 dark:bg-blue-950/20"
   },
   in_produzione: {
-    label: "In Produzione",
+    label: "In produzione",
     badgeColor: "bg-cyan-500 text-white hover:bg-cyan-500",
     borderColor: "border-l-4 border-l-cyan-500 bg-cyan-50 dark:bg-cyan-950/20"
   },
@@ -235,22 +241,22 @@ export const STATUS_CONFIG: Record<OrderItemStatus, { label: string; badgeColor:
     // una voce corrispondente <SelectValue> non trovava l'etichetta e il menu
     // restava VUOTO — un riquadro colorato e illeggibile. Ambra come il
     // fallback che mostrava finora, cosi' le righe non cambiano colore.
-    label: "In Lavorazione",
+    label: "In lavorazione",
     badgeColor: "bg-amber-600 text-white hover:bg-amber-600",
     borderColor: "border-l-4 border-l-amber-500 bg-amber-50 dark:bg-amber-950/20"
   },
   in_arrivo: {
-    label: "In Arrivo",
+    label: "In arrivo",
     badgeColor: "bg-indigo-500 text-white hover:bg-indigo-500",
     borderColor: "border-l-4 border-l-indigo-500 bg-indigo-50 dark:bg-indigo-950/20"
   },
   in_magazzino: { 
-    label: "In Magazzino", 
+    label: "In magazzino", 
     badgeColor: "bg-emerald-500 text-white hover:bg-emerald-500",
     borderColor: "border-l-4 border-l-emerald-500 bg-emerald-50 dark:bg-emerald-950/20"
   },
   in_cantiere: {
-    label: "In Cantiere",
+    label: "In cantiere",
     badgeColor: "bg-teal-600 text-white hover:bg-teal-600",
     borderColor: "border-l-4 border-l-teal-500 bg-teal-50 dark:bg-teal-950/20"
   },
@@ -284,6 +290,10 @@ interface Supplier {
   payment_method: string | null;
 }
 
+/** Il costo come si legge nel campo: vuoto solo se è da definire, uno zero deciso resta «0». */
+const costoNelCampo = (item: OrderItem) =>
+  item.purchase_price || !prezzoAcquistoDaDefinire(item) ? testoDelNumero(item.purchase_price ?? 0) : "";
+
 export function OrderItemsList({
   items,
   onItemsChange,
@@ -302,7 +312,9 @@ export function OrderItemsList({
   allowDelete = true,
   canViewCosts = true,
   soloFinestra = false,
+  copertura,
   richiesta = null,
+  fasi,
   vista = "schede",
   altreFonti,
   azioneTestata,
@@ -329,6 +341,7 @@ export function OrderItemsList({
   const [itemSupplierId, setItemSupplierId] = useState<string | undefined>();
   const [itemPurchasePrice, setItemPurchasePrice] = useState("");
   const [itemVatRate, setItemVatRate] = useState<number>(22);
+  const [ivaDelFornitore, setIvaDelFornitore] = useState<number | undefined>();
   // Aggancio listino: baseline costo standard (€ da listino) + link + categoria
   const [itemStandardCost, setItemStandardCost] = useState<number | undefined>();
   const [itemArticleTemplateId, setItemArticleTemplateId] = useState<string | undefined>();
@@ -498,7 +511,9 @@ export function OrderItemsList({
   }, [items]);
 
   // One quantity source for the supplier panel, row badges and both OdA actions.
-  const coverage = useMaterialProcurement(items, showOdaCoverage, companyId);
+  const compatta = vista === "compatta";
+  // L'elenco compatto non mostra gli ordini, ma lo stato della riga lo dicono loro: quello scritto non avanza da solo.
+  const coverage = useMaterialProcurement(items, showOdaCoverage || compatta, companyId);
   const poItemCoverage = coverage.data ?? [];
   const poItemMap = useMemo(() => {
     const map = new Map<string, ProcurementCoverage["purchase_orders"][]>();
@@ -513,6 +528,16 @@ export function OrderItemsList({
   const qtaOrdinataMap = useMemo(() => new Map(items.flatMap(item =>
     item.id ? [[item.id, planMaterial(item, poItemCoverage).issued] as const] : [],
   )), [items, poItemCoverage]);
+
+  // Nel popup la riga tutta ordinata va sotto il fornitore dell'ordine, come nell'elenco della pagina: la
+  // richiesta d'offerta può averla vinta un altro.
+  const articoliDelPopup = useMemo(() => {
+    const perArticolo = coperturaPerArticolo(copertura ?? poItemCoverage);
+    return items.map(item => {
+      const righe = item.id ? perArticolo.get(item.id) : undefined;
+      return righe ? { ...item, supplier_id: fornitoreDellaRiga(item.supplier_id, righe, planMaterial(item, righe).remaining) ?? undefined } : item;
+    });
+  }, [items, copertura, poItemCoverage]);
 
   const getSupplierName = (supplierId?: string) => {
     if (!supplierId) return null;
@@ -534,6 +559,7 @@ export function OrderItemsList({
     setItemSupplierId(undefined);
     setItemPurchasePrice("");
     setItemVatRate(22);
+    setIvaDelFornitore(undefined);
     setItemStandardCost(undefined);
     setItemArticleTemplateId(undefined);
     setItemProductCode(undefined);
@@ -592,8 +618,9 @@ export function OrderItemsList({
     setItemQuantity(String(Number(item.quantity)).replace(".", ","));
     setItemPosizioni(item.posizioni ?? []);
     setItemSupplierId(item.supplier_id);
-    setItemPurchasePrice(item.purchase_price?.toString() || "");
+    setItemPurchasePrice(costoNelCampo(item));
     setItemVatRate(item.vat_rate ?? 22);
+    setIvaDelFornitore(undefined);
     setItemStandardCost(item.standard_cost != null && item.standard_cost > 0 ? item.standard_cost : undefined);
     setItemArticleTemplateId(item.article_template_id ?? undefined);
     setItemProductCode(item.product_code ?? undefined);
@@ -712,13 +739,14 @@ export function OrderItemsList({
     const quantity = posizioniPulite.length > 0
       ? posizioniPulite.reduce((sum, po) => sum + po.quantita, 0)
       : quantitaDaCampo(itemQuantity);
-    const purchasePrice = itemPurchasePrice.trim() ? Number(itemPurchasePrice) : 0;
+    const costoScritto = numeroScritto(itemPurchasePrice);
+    const purchasePrice = costoScritto ?? 0;
     if (!Number.isFinite(quantity) || quantity <= 0) {
       setDialogError(tr("La quantità deve essere maggiore di zero."));
       return false;
     }
-    if (!Number.isFinite(purchasePrice) || purchasePrice < 0) {
-      setDialogError(tr("Il costo di acquisto non può essere negativo."));
+    if (!Number.isFinite(purchasePrice)) {
+      setDialogError(tr("Il costo non è un numero valido."));
       return false;
     }
     if (!Number.isFinite(itemVatRate) || itemVatRate < 0 || itemVatRate > 100) {
@@ -784,6 +812,11 @@ export function OrderItemsList({
         // (per esempio quello letto dal contratto), invece di tornare a zero.
         unit_price: existing.unit_price ?? 0,
         discount_percent: existing.discount_percent ?? 0,
+        // Un costo scritto qui è deciso, uno svuotato torna da definire: senza dirlo la riga restava
+        // «da definire» anche nell'ordine al fornitore. Chi non vede i costi non tocca niente.
+        ...(canViewCosts && costoScritto !== numeroScritto(costoNelCampo(existing))
+          ? { prezzo_da_definire: costoScritto === null, prezzo_fonte: costoScritto === null ? null : "manuale" }
+          : {}),
       };
       if (onItemUpdate && allowEdit) {
         onItemUpdate(updatedItem);
@@ -961,9 +994,9 @@ export function OrderItemsList({
     if (!Number.isFinite(quantity) || quantity <= 0) {
       setDialogError(tr("La quantità deve essere maggiore di zero.")); return;
     }
-    const purchasePrice = itemPurchasePrice.trim() ? Number(itemPurchasePrice) : 0;
-    if (!Number.isFinite(purchasePrice) || purchasePrice < 0) {
-      setDialogError(tr("Il costo di acquisto non può essere negativo.")); return;
+    const purchasePrice = numeroScritto(itemPurchasePrice) ?? 0;
+    if (!Number.isFinite(purchasePrice)) {
+      setDialogError(tr("Il costo non è un numero valido.")); return;
     }
 
     // Salva l'item (riusa la stessa logica di handleSaveItem).
@@ -1004,7 +1037,7 @@ export function OrderItemsList({
       setItemManodoperaCosto(templateData.manodopera_costo ?? undefined);
       if (templateData.standard_cost > 0) {
         setItemStandardCost(templateData.standard_cost);
-        setItemPurchasePrice(templateData.standard_cost.toString());
+        setItemPurchasePrice(testoDelNumero(templateData.standard_cost));
       } else {
         setItemStandardCost(undefined);
       }
@@ -1025,9 +1058,8 @@ export function OrderItemsList({
 
   const handleSupplierChange = (supplierId: string | undefined, supplierVatRate?: number, paymentMethod?: string) => {
     setItemSupplierId(supplierId);
-    if (supplierVatRate !== undefined) {
-      setItemVatRate(supplierVatRate);
-    }
+    // L'IVA scritta sull'articolo resta: quella abituale del fornitore si propone accanto al campo.
+    setIvaDelFornitore(supplierVatRate);
     if (paymentMethod) {
       setItemPaymentMethod(paymentMethod);
     } else if (!supplierId) {
@@ -1080,15 +1112,13 @@ export function OrderItemsList({
     }
   };
 
+  const unitaInModifica = editingIndex !== null ? items[editingIndex]?.unita_misura : null;
   const renderNewArticleForm = () => (
     <div className="space-y-4">
       {/* ── Section 1: Articolo ─────────────────────────── */}
       <div className="space-y-3">
-        <h4 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground">
-          <Package className="h-4 w-4" /> {tr("Articolo")}
-        </h4>
         <div className="space-y-2">
-          <Label>{tr("Nome Articolo *")}</Label>
+          <Label>{tr("Nome articolo *")}</Label>
           <ArticleCombobox value={itemName} onValueChange={handleArticleSelect} placeholder={tr("Cerca articolo dal listino o digita…")} fallbackCompanyId={fallbackCompanyId} includeListino salvaNuoviNelCatalogo={false} />
           {((itemStandardCost != null && itemStandardCost > 0) || itemImageUrl || (itemManodoperaCosto != null && itemManodoperaCosto > 0)) && (
             <div className="flex items-start gap-2.5 rounded-md bg-blue-50 border border-blue-100 p-2.5">
@@ -1142,7 +1172,72 @@ export function OrderItemsList({
         </div>
       </div>
 
-      <Separator />
+      {/* ── Quantità, costo, IVA e fornitore: gli altri tre dati che si scrivono quasi sempre ─── */}
+      <div className="space-y-2">
+        <div className={cn("grid grid-cols-2 gap-3", canViewCosts && "sm:grid-cols-3")}>
+          <div className="space-y-2">
+            <Label>{tr("Quantità")}{unitaInModifica && <span className="font-normal text-muted-foreground"> ({unitaInModifica})</span>}</Label>
+            <Input inputMode="decimal" aria-label={tr("Quantità")} value={itemPosizioni.length > 0 ? String(itemPosizioni.reduce((t, x) => t + (x.quantita || 0), 0)) : itemQuantity} disabled={itemPosizioni.length > 0} onChange={(e) => setItemQuantity(e.target.value)} />
+          </div>
+          {/* Costo d'acquisto e listino solo a chi vede i costi: nascosti, i valori restano quelli salvati. */}
+          {canViewCosts && (
+          <div className="space-y-2">
+            <Label>
+              {tr("Costo unitario previsto")}
+            </Label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">€</span>
+              <Input inputMode="decimal" aria-label={tr("Costo unitario previsto")} value={itemPurchasePrice} onChange={(e) => setItemPurchasePrice(e.target.value)} aria-invalid={Number.isNaN(numeroScritto(itemPurchasePrice)) || undefined} className={cn("pl-8", Number.isNaN(numeroScritto(itemPurchasePrice)) && "border-destructive")} placeholder={tr("Da definire")} />
+            </div>
+          </div>
+          )}
+          <div className="space-y-2 max-sm:col-span-2">
+            <Label>{tr("IVA acquisto")}</Label>
+            <Select value={itemVatRate.toString()} onValueChange={(v) => setItemVatRate(parseInt(v))}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {VAT_RATES.map((rate) => (
+                  <SelectItem key={rate.value} value={rate.value.toString()}>{tr(rate.label)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        {canViewCosts && itemStandardCost != null && itemStandardCost > 0 && (() => {
+          const reale = numeroScritto(itemPurchasePrice) ?? 0;
+          if (!Number.isFinite(reale)) return null;
+          const delta = reale - itemStandardCost!;
+          const pct = (delta / itemStandardCost!) * 100;
+          const over = delta > 0.005, under = delta < -0.005;
+          return (
+            <p className={cn("text-xs", over ? "text-rose-600" : under ? "text-emerald-600" : "text-muted-foreground")}>
+              {tr("Listino {importo}", { importo: formatCurrency(itemStandardCost!) })} · {over ? "▲" : under ? "▼" : "="} {delta > 0 ? "+" : ""}{formatCurrency(delta)} ({pct > 0 ? "+" : ""}{pct.toFixed(0)}%)
+            </p>
+          );
+        })()}
+        {canViewCosts && (() => {
+          const qty = quantitaDaCampo(itemQuantity) || 0;
+          const price = numeroScritto(itemPurchasePrice) ?? 0;
+          if (!Number.isFinite(qty) || !Number.isFinite(price) || qty <= 0 || price <= 0) return null;
+          return (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {tr("Totale riga:")} <span className="font-semibold text-foreground">{formatCurrency(qty * price)}</span>
+              <span className="ml-1">({quantitaConUnita(qty, unitaInModifica)} × {formatCurrency(price)})</span>
+            </p>
+          );
+        })()}
+      </div>
+
+      <div className="space-y-2">
+        <Label>{tr("Fornitore")} <span className="text-xs text-muted-foreground font-normal">{tr("(opzionale)")}</span></Label>
+        <SupplierSelect searchable inlineCreate value={itemSupplierId} onValueChange={handleSupplierChange} fallbackCompanyId={fallbackCompanyId} />
+        {ivaDelFornitore !== undefined && ivaDelFornitore !== itemVatRate && (
+          <p role="status" className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {tr("Questo fornitore di solito applica l'IVA al {iva}%.", { iva: testoDelNumero(ivaDelFornitore) })}
+            <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => setItemVatRate(ivaDelFornitore)}>{tr("Usa {iva}%", { iva: testoDelNumero(ivaDelFornitore) })}</button>
+          </p>
+        )}
+      </div>
 
       {/* ── Distinta / posizioni (opzionale) ───────────────────
           L'abaco del serramentista: "2 ante 1000x1000 x1, 2 ante 1500x1500 x2".
@@ -1150,8 +1245,8 @@ export function OrderItemsList({
           dell'articolo e' la somma. Vuota = articolo semplice, come prima. */}
       <div className="space-y-2 rounded-lg border bg-muted/20 p-2.5">
         <div className="flex items-center justify-between">
-          <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {tr("Distinta / posizioni (opzionale)")}
+          <Label className="text-sm">
+            {tr("Posizioni e misure")} <span className="text-xs font-normal text-muted-foreground">{tr("(opzionale)")}</span>
           </Label>
           <Button
             type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs"
@@ -1162,7 +1257,7 @@ export function OrderItemsList({
         </div>
         {itemPosizioni.length === 0 ? (
           <p className="text-xs text-muted-foreground max-sm:hidden">
-            {tr("Per ordini con piu' misure (es. serramenti): una riga per posizione, il fornitore le vedra' cosi' nell'ordine.")}
+            {tr("Per ordini con più misure (es. serramenti): una riga per posizione, il fornitore le vedrà così nell'ordine.")}
           </p>
         ) : (
           <div className="space-y-1.5">
@@ -1185,7 +1280,7 @@ export function OrderItemsList({
                   value={po.quantita}
                   onChange={(e) => setItemPosizioni((prev) => prev.map((x, j) => j === pi ? { ...x, quantita: Math.max(1, Math.round(Number(e.target.value) || 1)) } : x))}
                   className="h-8 w-16 text-sm"
-                  aria-label={tr("Quantita' posizione")}
+                  aria-label={tr("Quantità posizione")}
                 />
                 <Button
                   type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive"
@@ -1197,82 +1292,10 @@ export function OrderItemsList({
               </div>
             ))}
             <p className="text-[11px] text-muted-foreground">
-              {tr("Quantita' articolo = somma posizioni ({n} pz)", { n: itemPosizioni.reduce((t, x) => t + (x.quantita || 0), 0) })}
+              {tr("Quantità articolo = somma posizioni ({n} pz)", { n: itemPosizioni.reduce((t, x) => t + (x.quantita || 0), 0) })}
             </p>
           </div>
         )}
-      </div>
-
-      {/* ── Section 2: Costi & IVA ─────────────────────────── */}
-      <div className="space-y-3">
-        <h4 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground">
-          <Tag className="h-4 w-4" /> {tr("Costi")}
-        </h4>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <Label>{tr("Quantità")}</Label>
-            <Input inputMode="decimal" aria-label={tr("Quantità")} value={itemPosizioni.length > 0 ? String(itemPosizioni.reduce((t, x) => t + (x.quantita || 0), 0)) : itemQuantity} disabled={itemPosizioni.length > 0} onChange={(e) => setItemQuantity(e.target.value)} />
-          </div>
-          {/* Costo d'acquisto e listino solo a chi vede i costi: nascosti, i valori restano quelli salvati. */}
-          {canViewCosts && (
-          <div className="space-y-2">
-            <Label>
-              {tr("Costo unitario previsto")}
-            </Label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">€</span>
-              <Input type="number" min="0" step="0.01" value={itemPurchasePrice} onChange={(e) => setItemPurchasePrice(e.target.value)} className="pl-8" placeholder="0.00" />
-            </div>
-            {itemStandardCost != null && itemStandardCost > 0 && (() => {
-              const reale = itemPurchasePrice.trim() ? Number(itemPurchasePrice) : 0;
-              if (!Number.isFinite(reale)) return null;
-              const delta = reale - itemStandardCost!;
-              const pct = (delta / itemStandardCost!) * 100;
-              const over = delta > 0.005, under = delta < -0.005;
-              return (
-                <p className={cn("text-[11px]", over ? "text-rose-600" : under ? "text-emerald-600" : "text-muted-foreground")}>
-                  {tr("Listino {importo}", { importo: formatCurrency(itemStandardCost!) })} · {over ? "▲" : under ? "▼" : "="} {delta > 0 ? "+" : ""}{formatCurrency(delta)} ({pct > 0 ? "+" : ""}{pct.toFixed(0)}%)
-                </p>
-              );
-            })()}
-          </div>
-          )}
-        </div>
-        {canViewCosts && (() => {
-          const qty = quantitaDaCampo(itemQuantity) || 0;
-          const price = itemPurchasePrice.trim() ? Number(itemPurchasePrice) : 0;
-          if (!Number.isFinite(qty) || !Number.isFinite(price) || qty <= 0 || price <= 0) return null;
-          return (
-            <p className="text-xs text-right text-muted-foreground">
-              {tr("Totale riga:")} <span className="font-semibold text-foreground">{formatCurrency(qty * price)}</span>
-              <span className="ml-1">({qty} × {formatCurrency(price)})</span>
-            </p>
-          );
-        })()}
-        <div className="space-y-2">
-          <Label>{tr("IVA Acquisto")}</Label>
-          <Select value={itemVatRate.toString()} onValueChange={(v) => setItemVatRate(parseInt(v))}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {VAT_RATES.map((rate) => (
-                <SelectItem key={rate.value} value={rate.value.toString()}>{tr(rate.label)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      <Separator />
-
-      {/* ── Section 3: Fornitore & Pagamento ─────────────────────────── */}
-      <div className="space-y-3">
-        <h4 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground">
-          <Truck className="h-4 w-4" /> {tr("Fornitore")}
-        </h4>
-        <div className="space-y-2">
-          <Label>{tr("Fornitore")} <span className="text-xs text-muted-foreground font-normal">{tr("(opzionale)")}</span></Label>
-          <SupplierSelect searchable inlineCreate value={itemSupplierId} onValueChange={handleSupplierChange} fallbackCompanyId={fallbackCompanyId} />
-        </div>
       </div>
 
       {/* ── Altri dettagli, ripiegati. All'inserimento non entra quasi mai
@@ -1294,8 +1317,9 @@ export function OrderItemsList({
           <Label>{tr("Descrizione")} <span className="text-xs text-muted-foreground font-normal">{tr("(opzionale)")}</span></Label>
           <Input value={itemDescription} onChange={(e) => setItemDescription(e.target.value)} placeholder={tr("Es. dimensioni, finitura, codice fornitore…")} />
         </div>
+        <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label>{tr("Stato Articolo")}</Label>
+          <Label>{tr("Stato articolo")}</Label>
           <Select value={itemStatus} onValueChange={(v: OrderItemStatus) => setItemStatus(v)}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -1307,8 +1331,7 @@ export function OrderItemsList({
         </div>
         <div className="space-y-2">
           <Label className="flex items-center gap-1.5">
-            <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
-            {tr("Modalità Pagamento")}
+            {tr("Modalità di pagamento")}
           </Label>
           <Select value={itemPaymentMethod} onValueChange={setItemPaymentMethod}>
             <SelectTrigger><SelectValue placeholder={tr("Seleziona modalità…")} /></SelectTrigger>
@@ -1318,6 +1341,8 @@ export function OrderItemsList({
               ))}
             </SelectContent>
           </Select>
+        </div>
+
         </div>
 
         {/* Conditional: single payment vs installments */}
@@ -1353,7 +1378,7 @@ export function OrderItemsList({
         {/* Installment tracking: 50/50 or 30/70 */}
         {(itemPaymentMethod === "50_50" || itemPaymentMethod === "30_70") && (() => {
           const qty = Math.max(0, quantitaDaCampo(itemQuantity)) || 1;
-          const price = Math.max(0, parseFloat(itemPurchasePrice) || 0);
+          const price = numeroScritto(itemPurchasePrice) || 0;
           const totalCost = price * qty;
           const depositPercent = itemPaymentMethod === "50_50" ? 0.5 : 0.3;
           const depositAmt = Math.round(totalCost * depositPercent * 100) / 100;
@@ -1444,15 +1469,12 @@ export function OrderItemsList({
 
       {/* ── Section 4: Tracking & ODA (v8.6.35) ─────────────────────────── */}
       <div className="space-y-3">
-        <h4 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground">
-          <FileText className="h-4 w-4" /> {tr("Tracking & Ordine di Acquisto")}
-        </h4>
+        <h4 className="text-sm font-semibold text-muted-foreground">{tr("Consegna e ordine d'acquisto")}</h4>
 
         {/* Data Arrivo Prevista */}
         <div className="space-y-2">
           <Label className="flex items-center gap-1.5">
-            <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
-            {tr("Data Arrivo Prevista")} <span className="text-xs text-muted-foreground font-normal">{tr("(opzionale)")}</span>
+            {tr("Arrivo previsto")} <span className="text-xs text-muted-foreground font-normal">{tr("(opzionale)")}</span>
           </Label>
           <div className="flex gap-2">
             <Popover>
@@ -1593,6 +1615,8 @@ export function OrderItemsList({
         companyId={companyId}
         canViewCosts={canViewCosts}
         phaseId={faseNuovo}
+        fasi={fasi}
+        onFase={setFaseNuovo}
         onAggiungiRiga={dalPopupAggiungiRiga}
         onPrendiDaMagazzino={dalPopupMagazzino}
         onEsitoSuMisura={dalPopupSuMisura}
@@ -1608,7 +1632,7 @@ export function OrderItemsList({
           if (onSalvaForniture) await onSalvaForniture(righe, richiesta);
           else await onItemsChange([...items, ...righe.map((r,n) => ({...r,position:items.length+n}))]);
         }}
-        articoli={items}
+        articoli={articoliDelPopup}
         onModificaArticolo={openEditDialog}
         modificaArticolo={dialogOpen ? <div>          {dialogError && (
             <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -1659,11 +1683,11 @@ export function OrderItemsList({
               <div className="text-sm text-muted-foreground">
                 {doppione && <>
                   {doppione.esistente.phase_id
-                    ? tr("Nella commessa, nella stessa fase, c'è già questo articolo ({quantita} {unita}).", { quantita: doppione.esistente.quantity.toLocaleString(intlCampo()), unita: doppione.esistente.unita_misura || "pz" })
-                    : tr("Nella commessa c'è già questo articolo ({quantita} {unita}).", { quantita: doppione.esistente.quantity.toLocaleString(intlCampo()), unita: doppione.esistente.unita_misura || "pz" })}
+                    ? tr("Nella commessa, nella stessa fase, c'è già questo articolo ({quantita} {unita}).", { quantita: doppione.esistente.quantity.toLocaleString(intlCampo(), { useGrouping: true }), unita: doppione.esistente.unita_misura || "pz" })
+                    : tr("Nella commessa c'è già questo articolo ({quantita} {unita}).", { quantita: doppione.esistente.quantity.toLocaleString(intlCampo(), { useGrouping: true }), unita: doppione.esistente.unita_misura || "pz" })}
                   {" "}
                   {sommabile
-                    ? tr("Sommando, la riga passa a {quantita}: una riga sola da ordinare e da ricevere.", { quantita: (doppione.esistente.quantity + doppione.nuovo.quantity).toLocaleString(intlCampo()) })
+                    ? tr("Sommando, la riga passa a {quantita}: una riga sola da ordinare e da ricevere.", { quantita: (doppione.esistente.quantity + doppione.nuovo.quantity).toLocaleString(intlCampo(), { useGrouping: true }) })
                     : !stessoPrezzo
                       ? tr("Prezzo o fornitore sono diversi da quelli della riga che c'è: aggiungilo come riga a parte, così il costo resta giusto.")
                       : tr("Le quantità non si sommano (riga già avviata, unità diversa, posizioni o prelievo dal magazzino): se serve davvero, aggiungilo come riga a parte.")}
@@ -1684,7 +1708,8 @@ export function OrderItemsList({
 
   if (soloFinestra) return finestra;
 
-  if (vista === "compatta") {
+  if (compatta) {
+    const ordiniDi = coperturaPerArticolo(poItemCoverage);
     const totaleCosti = items.reduce((n, i) => n + (i.purchase_price ?? 0) * i.quantity, 0);
     return (
       <Card>
@@ -1769,9 +1794,12 @@ export function OrderItemsList({
                 }
                 const item = voce.riga;
                 const index = voce.indice;
-                const stato = statoMateriale({ quantity: item.quantity, status: item.status, unita_misura: item.unita_misura }, []).stato;
+                const stato = statoMateriale(item, (item.id && ordiniDi.get(item.id)) || []).stato;
+                // Finché gli ordini non sono letti, «Da ordinare» sarebbe un'invenzione: si ordinerebbe due volte.
+                const statoLetto = !item.id || !!coverage.data || STATI_ARRIVATI.includes(stato);
                 const qta = quantitaLeggibile(item.quantity, item.unita_misura);
-                const fornitore = item.supplier_name || getSupplierName(item.supplier_id);
+                const dellOrdine = articoliDelPopup[index]?.supplier_id;
+                const fornitore = (dellOrdine !== item.supplier_id && getSupplierName(dellOrdine)) || item.supplier_name || getSupplierName(item.supplier_id);
                 const sotto = [item.stock_item_id ? tr("Da giacenza") : fornitore, item.description].filter(Boolean).join(" · ");
                 return (
                   <li key={item.id || index} className="flex items-center gap-3 px-4 py-2 max-sm:px-3">
@@ -1787,9 +1815,13 @@ export function OrderItemsList({
                         {item.purchase_price ? formatCurrency(item.purchase_price * item.quantity) : <span className="text-xs text-muted-foreground">—</span>}
                       </span>
                     )}
-                    <span className={cn("shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-medium", COLORE_STATO[stato])}>
-                      {tr(ETICHETTA_STATO_MATERIALE[stato])}
-                    </span>
+                    {statoLetto ? (
+                      <span className={cn("shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-medium", COLORE_STATO[stato])}>
+                        {tr(ETICHETTA_STATO_MATERIALE[stato])}
+                      </span>
+                    ) : (
+                      <span className="shrink-0 whitespace-nowrap px-1.5 py-0.5 text-[11px] text-muted-foreground">{coverage.isError ? tr("Stato non letto") : "…"}</span>
+                    )}
                     {(editable || allowEdit) && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -2027,10 +2059,10 @@ export function OrderItemsList({
                                 ? "bg-red-100 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-400 dark:border-red-700"
                                 : "bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-700"
                             }`}
-                            title={tr("Quantita' ordinata ai fornitori (OdA emessi) rispetto alla quantita' prevista in commessa")}
+                            title={tr("Quantità ordinata ai fornitori (OdA emessi) rispetto alla quantità prevista in commessa")}
                           >
                             {oltre && <AlertTriangle className="h-3 w-3" />}
-                            {tr("Ordinato {ordinata}/{prevista}", { ordinata: ordinata.toLocaleString(intlCampo()), prevista: prevista.toLocaleString(intlCampo()) })}
+                            {tr("Ordinato {ordinata}/{prevista}", { ordinata: ordinata.toLocaleString(intlCampo(), { useGrouping: true }), prevista: prevista.toLocaleString(intlCampo(), { useGrouping: true }) })}
                             {oltre && ` (+${pct}%)`}
                           </Badge>
                         );
@@ -2108,15 +2140,16 @@ export function OrderItemsList({
                       )}
                       {showOdaCoverage && item.id && !coverage.isPending && !coverage.isError && (() => {
                         const plan = planMaterial(item, poItemCoverage);
-                        if (plan.covered === 0) return null;
+                        // Il materiale nato da una bolla dice già il suo ricevuto nella riga qui sotto.
+                        if (plan.covered === 0 && (!plan.senzaOrdine || item.ddt_riga_origine_id)) return null;
                         return <span className="basis-full text-xs text-muted-foreground">
-                          {plan.drafted > 0 && <>{tr("In bozza {n}", { n: plan.drafted.toLocaleString(intlCampo()) })}{" · "}</>}
-                          {tr("Ricevuto {ricevuto} · Residuo da acquistare {residuo}", { ricevuto: plan.received.toLocaleString(intlCampo()), residuo: plan.remaining.toLocaleString(intlCampo()) })}
+                          {plan.drafted > 0 && <>{tr("In bozza {n}", { n: plan.drafted.toLocaleString(intlCampo(), { useGrouping: true }) })}{" · "}</>}
+                          {tr("Ricevuto {ricevuto} · Residuo da acquistare {residuo}", { ricevuto: (plan.received + plan.senzaOrdine).toLocaleString(intlCampo(), { useGrouping: true }), residuo: plan.remaining.toLocaleString(intlCampo(), { useGrouping: true }) })}
                         </span>;
                       })()}
                     </div>
 
-                    {item.ddt_riga_origine_id && <p className="text-xs text-muted-foreground">{tr("Materiale da DDT · ricevuto {quantita} {unita}", { quantita: Number(item.quantity_received ?? 0).toLocaleString(intlCampo()), unita: item.unita_misura || "" })}</p>}
+                    {item.ddt_riga_origine_id && <p className="text-xs text-muted-foreground">{tr("Materiale da DDT · ricevuto {quantita} {unita}", { quantita: Number(item.quantity_received ?? 0).toLocaleString(intlCampo(), { useGrouping: true }), unita: item.unita_misura || "" })}</p>}
                     {/* Colonna 3 — costo e pagamento, allineati a destra */}
                     <div className="flex min-w-0 flex-col gap-1 text-sm lg:items-end lg:text-right">
                       {canViewCosts && item.prezzo_da_definire && <p className="text-xs font-medium text-amber-700">{tr("Prezzo da definire con il fornitore")}</p>}

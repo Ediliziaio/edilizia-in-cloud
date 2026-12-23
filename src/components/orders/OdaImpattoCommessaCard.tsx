@@ -17,6 +17,7 @@ import { QuoteCard } from "@/components/marketing/preventivi/ui/builderUI";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
+import { agreedContractValue } from "@/lib/orders/contractValue";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -33,7 +34,7 @@ export function OdaImpattoCommessaCard({ odaId, orderId, imponibileOrdine, stato
     queryKey: ["oda-impatto-commessa", orderId, odaId],
     queryFn: async () => {
       const [commessaRes, odaRes] = await Promise.all([
-        supabase.from("orders").select("order_code, total_amount").eq("id", orderId!).single(),
+        supabase.from("orders").select("order_code, total_amount, variazioni:ordini_variazione(status,impatto_economico)").eq("id", orderId!).single(),
         supabase
           .from("purchase_orders")
           .select("id, subtotal, status")
@@ -48,9 +49,14 @@ export function OdaImpattoCommessaCard({ odaId, orderId, imponibileOrdine, stato
           o.id !== odaId &&
           (ODA_STATI_EMESSI as readonly string[]).includes(o.status),
       );
+      const { order_code, total_amount, variazioni } = commessaRes.data as unknown as {
+        order_code: string | null; total_amount: number | null; variazioni: Array<{ status: string; impatto_economico: number | null }> | null;
+      };
       return {
-        codice: commessaRes.data.order_code as string | null,
-        valoreCommessa: Number(commessaRes.data.total_amount) || 0,
+        codice: order_code,
+        // Lo stesso valore del conto economico: contratto più varianti approvate. Vuoto = chi legge non vede gli importi.
+        valoreCommessa: total_amount == null ? null : agreedContractValue(total_amount, variazioni ?? []),
+        conVarianti: (variazioni ?? []).some((v) => v.status === "approvato" && Number(v.impatto_economico)),
         impegnatoAltri: altri.reduce((s, o) => s + Number(o.subtotal || 0), 0),
         numAltri: altri.length,
       };
@@ -60,10 +66,10 @@ export function OdaImpattoCommessaCard({ odaId, orderId, imponibileOrdine, stato
 
   if (!orderId || !data) return null;
 
-  const { codice, valoreCommessa, impegnatoAltri, numAltri } = data;
+  const { codice, valoreCommessa, conVarianti, impegnatoAltri, numAltri } = data;
   const questoEmesso = (ODA_STATI_EMESSI as readonly string[]).includes(statoOrdine);
   const totale = impegnatoAltri + imponibileOrdine;
-  const pct = valoreCommessa > 0 ? (totale / valoreCommessa) * 100 : null;
+  const pct = valoreCommessa != null && valoreCommessa > 0 ? (totale / valoreCommessa) * 100 : null;
 
   // Fasce oneste sull'incidenza acquisti/vendita: sotto meta' commessa e'
   // fisiologico, fra 50 e 70 va guardato, oltre 70 il margine e' in pericolo
@@ -82,11 +88,13 @@ export function OdaImpattoCommessaCard({ odaId, orderId, imponibileOrdine, stato
   return (
     <QuoteCard title={t("Impatto sulla commessa")} icon={<Scale className="h-4 w-4" />}>
       <div className="space-y-2 text-sm">
-        <p className="text-xs text-slate-500">{t("Importi al netto dell’IVA.")}</p>
-        <div className="flex justify-between">
-          <span className="text-slate-500">{codice ? t("Valore commessa ({codice})", { codice }) : t("Valore commessa")}</span>
-          <span className="font-medium text-slate-900 tabular-nums">{formatCurrency(valoreCommessa)}</span>
-        </div>
+        <p className="text-xs text-slate-500">{valoreCommessa != null && conVarianti ? t("Contratto più varianti approvate, IVA esclusa.") : t("Importi al netto dell’IVA.")}</p>
+        {valoreCommessa != null && (
+          <div className="flex justify-between">
+            <span className="text-slate-500">{codice ? t("Valore commessa ({codice})", { codice }) : t("Valore commessa")}</span>
+            <span className="font-medium text-slate-900 tabular-nums">{formatCurrency(valoreCommessa)}</span>
+          </div>
+        )}
         <div className="flex justify-between">
           <span className="text-slate-500">
             {numAltri > 0 ? t("Altri ordini emessi ({n})", { n: numAltri }) : t("Altri ordini emessi")}
@@ -112,7 +120,7 @@ export function OdaImpattoCommessaCard({ odaId, orderId, imponibileOrdine, stato
         {pct != null && (
           <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all duration-500 ${colore}`}
+              className={`h-full rounded-full ${colore}`}
               style={{ width: `${Math.min(pct, 100)}%` }}
             />
           </div>

@@ -348,6 +348,7 @@ export function PostReceiptDDTPrompt({
             if (!o) onDone();
           }}
           prefillPurchaseOrderId={poId}
+          merceGiaRegistrata
         />
       )}
     </>

@@ -124,7 +124,7 @@ export function CommessaCombobox({
 
   const etichetta = value
     ? selezionata
-      ? `${selezionata.order_code ?? tr("Commessa")}${selezionata.description ? ` — ${selezionata.description.slice(0, 40)}` : ""}${eGenerale(selezionata) ? ` (${tr("generale")})` : ""}`
+      ? `${selezionata.order_code ?? tr("Commessa")}${selezionata.description ? ` — ${selezionata.description.length > 40 ? `${selezionata.description.slice(0, 40).trimEnd()}…` : selezionata.description}` : ""}${eGenerale(selezionata) ? ` (${tr("generale")})` : ""}`
       : tr("Commessa collegata")
     : nessunaLabel;
 
@@ -136,6 +136,7 @@ export function CommessaCombobox({
           role="combobox"
           aria-expanded={open}
           aria-label={ariaLabel ?? tr("Commessa")}
+          title={selezionata?.description ?? undefined}
           disabled={disabled}
           className={cn(
             "w-full justify-between font-normal",

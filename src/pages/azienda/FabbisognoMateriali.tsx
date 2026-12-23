@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { VerificaDatiMaterialeDialog } from "@/components/orders/materiali/VerificaDatiMateriale";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 const COLORE: Record<Urgenza, string> = {
@@ -268,7 +269,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
             <button type="button" key={id} aria-label={t(nome) + " " + (isLoading || isError ? "—" : n)} aria-pressed={vista === id} disabled={isLoading || isError}
               onClick={() => { setVista(vista === id ? "tutte" : id); cambiaFiltro(); }}
               className={cn("flex items-center gap-2 rounded-xl border bg-card p-3 text-left shadow-sm transition hover:border-blue-400 focus-visible:ring-2 sm:gap-3 sm:p-4", vista === id && "border-blue-600 bg-blue-50/50 ring-1 ring-blue-600 dark:bg-blue-950")}>
-              <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tinta)}><Icon className="size-5" aria-hidden /></span>
+              <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", n > 0 ? tinta : "bg-muted text-muted-foreground")}><Icon className="size-5" aria-hidden /></span>
               <span className="min-w-0"><span className="block text-xs font-medium text-muted-foreground sm:text-sm">{t(nome)}</span>
                 <strong className="block text-xl tabular-nums tracking-tight sm:text-2xl">{isLoading || isError ? "—" : n}</strong></span>
             </button>
@@ -328,7 +329,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
       </div>}
       {effectiveCompany?.id && (orderId ? <EccezioniOperative key={effectiveCompany.id + orderId}
         companyId={effectiveCompany.id} tipo="cantiere" commessaId={orderId} /> :
-        <details className="text-sm"><summary className="cursor-pointer font-medium text-muted-foreground">{t("Attività sui materiali a rischio")}</summary>
+        <details className="text-sm"><RigaApribile className="justify-start font-medium text-muted-foreground">{t("Attività sui materiali a rischio")}</RigaApribile>
           <EccezioniOperative key={effectiveCompany.id} companyId={effectiveCompany.id} tipo="cantiere" />
         </details>)}
 

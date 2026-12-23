@@ -31,9 +31,9 @@ vi.mock("@/components/orders/OrderItemsList", async (importOriginal) => {
   const vero = await importOriginal<typeof import("@/components/orders/OrderItemsList")>();
   return {
     ...vero,
-    OrderItemsList: (p: { richiesta: unknown; soloFinestra?: boolean }) => {
+    OrderItemsList: (p: { richiesta: unknown; soloFinestra?: boolean; copertura?: unknown[] }) => {
       if (p.richiesta) stato.richieste.push(p.richiesta);
-      return p.soloFinestra ? <div data-testid="finestra-articolo" /> : null;
+      return p.soloFinestra ? <div data-testid="finestra-articolo" data-ordini={p.copertura?.length ?? "non passati"} /> : null;
     },
   };
 });
@@ -45,7 +45,7 @@ vi.mock("@/hooks/useOperationalSuppliers", () => ({ useOperationalSuppliers: () 
 vi.mock("@/hooks/useMaterialiPerFase", () => {
   const muta = (fn = vi.fn()) => ({ mutate: fn, isPending: false });
   return {
-    useMaterialiPerFase: () => ({ fasi: stato.fasi, isLoading: false, isError: false, refetch: vi.fn() }),
+    useMaterialiPerFase: () => ({ fasi: stato.fasi, data: { copertura: [{}] }, isLoading: false, isError: false, refetch: vi.fn() }),
     useAzioniMateriali: () => ({
       cambiaStato: muta(stato.cambia), validaFasi: muta(), aggiornaMateriale: muta(stato.quantita), spostaInFase: muta(), assegnaFornitore: muta(),
       richiediOfferta: muta(stato.richiediOfferta), creaOrdini: muta(stato.creaOrdini), elimina: muta(), allineaUnita: muta(stato.allinea), modificaMultipla: muta(stato.modificaMultipla),
@@ -160,7 +160,7 @@ describe("Materiali per fase nella commessa", () => {
       materiali: [materiale("a")] }];
     await disegna();
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona Materiale a" }));
-    expect(screen.getByText("1 selezionati")).toBeInTheDocument();
+    expect(screen.getByText("1 selezionato")).toBeInTheDocument();
     expect(screen.getByText(/fase da validare/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Crea ordine/ })).toBeDisabled();
   });
@@ -173,7 +173,7 @@ describe("Materiali per fase nella commessa", () => {
     expect(screen.getAllByText("Elettroforniture Srl").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /Invia al tecnico/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Ordina$/ }));
-    expect(screen.getByText("1 selezionati")).toBeInTheDocument();
+    expect(screen.getByText("1 selezionato")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Crea ordine/ }));
     expect(stato.creaOrdini).toHaveBeenCalledWith({ materiali: [expect.objectContaining({ id: "a" })] }, expect.anything());
   });
@@ -217,14 +217,14 @@ describe("Materiali per fase nella commessa", () => {
     await disegna();
     const filtri = screen.getByRole("group", { name: "Filtra per stato" });
     expect(within(filtri).getByRole("button", { name: "4 materiali" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(filtri).getByRole("button", { name: "1 Da ordinare" })).toBeInTheDocument();
-    expect(within(filtri).getByRole("button", { name: "2 In bozza d'ordine" })).toBeInTheDocument();
-    expect(within(filtri).getByRole("button", { name: "1 Ordinato" })).toBeInTheDocument();
+    expect(within(filtri).getByRole("button", { name: "1 da ordinare" })).toBeInTheDocument();
+    expect(within(filtri).getByRole("button", { name: "2 in bozza d'ordine" })).toBeInTheDocument();
+    expect(within(filtri).getByRole("button", { name: "1 ordinato" })).toBeInTheDocument();
     expect(within(filtri).queryByRole("button", { name: /Consegnato/ })).not.toBeInTheDocument();
     const el = screen.getByRole("rowgroup", { name: "Fase Impianto elettrico" });
     expect(within(el).getByText(/3 materiali/)).toHaveTextContent("1 da ordinare · 2 in bozza d'ordine");
     expect(within(el).getAllByText("In bozza d'ordine")).toHaveLength(2);
-    fireEvent.click(within(filtri).getByRole("button", { name: "2 In bozza d'ordine" }));
+    fireEvent.click(within(filtri).getByRole("button", { name: "2 in bozza d'ordine" }));
     expect(screen.queryByText("Materiale c")).not.toBeInTheDocument();
     expect(screen.getByText("Materiale a")).toBeInTheDocument();
     // La fase senza righe col filtro sparisce.
@@ -309,11 +309,14 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
     const fase = screen.getByRole("rowgroup", { name: "Fase Impianto elettrico" });
     expect(within(fase).getByText("Posa canaline")).toBeInTheDocument();
     expect(within(fase).getByText("Lavorazione")).toBeInTheDocument();
+    // Una lavorazione non si ordina: lo stato con cui nasce la riga non si scrive.
+    expect(within(within(fase).getByText("Posa canaline").closest("tr")!).queryByText("Da ordinare")).not.toBeInTheDocument();
     expect(within(fase).getByText(/1 materiale · 1 altra riga/)).toBeInTheDocument();
     const senza = screen.getByRole("rowgroup", { name: "Fase Senza fase" });
     expect(within(senza).getByText("Materiale s")).toBeInTheDocument();
     expect(within(senza).getByText("Da giacenza")).toBeInTheDocument();
-    expect(screen.getByTestId("finestra-articolo")).toBeInTheDocument();
+    // Alla finestra arrivano gli ordini già letti: senza, un articolo arrivato era «Fornitore da scegliere».
+    expect(screen.getByTestId("finestra-articolo")).toHaveAttribute("data-ordini", "1");
   });
 
   it("aggiunta manuale: dall'intestazione nasce senza fase, dalla fase nasce in quella fase", () => {

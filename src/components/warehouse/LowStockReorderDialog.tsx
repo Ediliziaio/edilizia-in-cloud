@@ -8,9 +8,10 @@ import { Input } from '@/components/ui/input';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useWarehouseOperation, type ReorderCandidate } from '@/hooks/warehouse/useWarehouseOperations';
 import { movementOutcomeUnknown } from '@/lib/magazzino/protocolloMovimenti';
-import { leggiQuantitaNonNegativa, formattaQuantitaMovimento as fmt } from '@/lib/magazzino/quantitaMovimento';
+import { quantitaScrittaOZero, formattaQuantitaMovimento as fmt } from '@/lib/magazzino/quantitaMovimento';
 import { unitaConsumoConfrontabile } from '@/lib/distinta/consumiMateriali';
 import { formatCurrency } from '@/lib/formatters';
+import { testoDelNumero } from '@/lib/parseDecimalIT';
 import { useWarehouses } from '@/hooks/useWarehouses';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 interface Props {open:boolean;onOpenChange:(value:boolean)=>void;companyId:string;readOnly?:boolean;warehouseId?:string|null;articoliVisibili?:Set<string>|null}
@@ -28,8 +29,8 @@ function ReorderSession({onOpenChange,companyId,readOnly=false,warehouseId=null,
  const rows=(candidates.data??[]).filter(r=>(!warehouseId||r.warehouseId===warehouseId)&&(!articoliVisibili||articoliVisibili.has(r.stockItemId)));
  const groups=new Map<string,{supplierId:string|null;name:string;warehouseId:string|null;rows:ReorderCandidate[]}>();
  for(const row of rows){const key=`${row.supplierId}:${row.warehouseId}`;if(!groups.has(key))groups.set(key,{supplierId:row.supplierId,name:row.supplierName||'Senza fornitore',warehouseId:row.warehouseId,rows:[]});groups.get(key)!.rows.push(row);}
- const value=(row:ReorderCandidate)=>quantities[row.stockItemId]??String(row.suggested);
- const amount=(row:ReorderCandidate)=>leggiQuantitaNonNegativa(value(row));
+ const value=(row:ReorderCandidate)=>quantities[row.stockItemId]??testoDelNumero(row.suggested);
+ const amount=(row:ReorderCandidate)=>quantitaScrittaOZero(value(row));
  const valid=(row:ReorderCandidate)=>{const q=amount(row);return q!==null&&((v3&&row.tracking!=='serialized'&&unitaConsumoConfrontabile(row.unit)!=='pz')||Number.isInteger(q));};
  function prepare(group:NonNullable<ReturnType<typeof groups.get>>){
   if(!group.supplierId||!canWrite||group.rows.some(r=>!valid(r)))return;

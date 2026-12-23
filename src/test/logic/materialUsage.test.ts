@@ -39,4 +39,32 @@ describe('physical material usage', () => {
     expect(con.unlinked).toBe(0);
     expect(con.rows[0]).toMatchObject({ id: 's1', used: 4 });
   });
+
+  describe('merce arrivata dal fornitore in cantiere, senza passare dal magazzino', () => {
+    const articoli = { gres: { name: 'Gres 60×60', unit: 'mq' } };
+    const riga = { id: 'po', order_item_id: 'gres', stock_item_id: 'cement', quantity: 50, line_total: 1000 };
+    const bolla = (id: string, quantita: number, extra = {}) =>
+      ({ id, tipo: 'ingresso', quantita, unita_misura: 'mq', order_item_id: 'gres', purchase_order_item_id: 'po', ...extra });
+
+    it('si somma ai prelievi della stessa merce: una voce sola, 40 dal fornitore e 10 dal magazzino', () => {
+      const { rows } = materialUsage([move('out', 10, 'scarico', 20)], [], names, {}, { dirette: [bolla('b', 40)], righeOrdini: [riga], articoli, unita: { cement: 'mq' } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ id: 'cement', unit: 'mq', delivered: 50, remaining: 50, review: false });
+    });
+    it('compare anche se quell\'articolo in magazzino non c\'è mai stato', () => {
+      const r = { id: 'uff', stato: 'approvato', materiali_usati: [{ quantita: 15, order_item_id: 'gres', unita: 'mq' }] };
+      const { rows, unlinked } = materialUsage([], [r], {}, {}, { dirette: [bolla('b', 40)], righeOrdini: [{ ...riga, stock_item_id: null }], articoli });
+      expect(unlinked).toBe(0);
+      expect(rows).toEqual([expect.objectContaining({ name: 'Gres 60×60', unit: 'mq', delivered: 40, used: 15, remaining: 25, estimatedUsedValue: 300, review: false })]);
+    });
+    it('quello reso al fornitore non è più in cantiere; una bolla senza articolo tiene il nome scritto sulla bolla', () => {
+      const { rows } = materialUsage([], [], {}, {}, { articoli, dirette: [bolla('b', 40), bolla('r', 5, { tipo: 'reso' }),
+        bolla('x', 3, { order_item_id: null, purchase_order_item_id: null, descrizione: 'Pedana', unita_misura: 'pz' })] });
+      expect(rows.map(r => [r.name, r.delivered, r.unit])).toEqual([['Gres 60×60', 35, 'mq'], ['Pedana', 3, 'pz']]);
+    });
+    it('scatole e metri non si sommano in silenzio', () => {
+      const { rows } = materialUsage([move('out', 10)], [], names, {}, { dirette: [bolla('b', 4, { unita_misura: 'scatole' })], righeOrdini: [riga], articoli, unita: { cement: 'mq' } });
+      expect(rows[0]).toMatchObject({ review: true, estimatedUsedValue: null });
+    });
+  });
 });
