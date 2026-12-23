@@ -1,13 +1,14 @@
 import type { ChatLine } from './quoteChatDocument';
+import { prezzoDalPrezzario } from './quoteProposalReview';
 
 const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', useGrouping: true });
-const aiEstimateLabel = 'Stima AI indicativa, non prezzario verificato';
+const aiEstimateLabel = 'Stima AI indicativa, non prezzario verificato', prezzarioLabel = 'Stima indicativa dalle voci del prezzario';
 
 /** Restore only an explicitly indicative label, never a verified reference or
  * supplier identity from free text. The full original interval stays in fonte.
  */
 export function wizardAiPricingFromSource(source: string | null | undefined): ChatLine['pricing'] {
-  return source?.startsWith(`${aiEstimateLabel}. `)
+  return source?.startsWith(`${aiEstimateLabel}. `) || source?.startsWith(`${prezzarioLabel}. `)
     ? { origin: 'ai-estimate', basis: source.slice(0, 1000) }
     : undefined;
 }
@@ -22,7 +23,7 @@ export function wizardAiPriceSource(line: ChatLine): string | null {
       manual: 'Prezzo manuale dichiarato',
       company: 'Prezzo aziendale dichiarato',
       supplier: 'Offerta fornitore dichiarata',
-      'ai-estimate': aiEstimateLabel,
+      'ai-estimate': prezzoDalPrezzario(line) ? prezzarioLabel : aiEstimateLabel,
       demo: 'Esempio dimostrativo, non offerta commerciale',
     };
     const { low, high } = line.pricing;

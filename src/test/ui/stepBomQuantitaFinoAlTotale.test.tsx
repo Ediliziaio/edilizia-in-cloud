@@ -3,7 +3,7 @@
  * La quantità scritta senza uscire dal campo arriva al database con importo e m² giusti, entra subito nei dati del
  * preventivo (da cui leggono totale IVA inclusa e PDF a destra) e una rilettura non la riporta indietro.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FamilyWithAxes } from "@/types/articleFamily";
@@ -50,7 +50,7 @@ vi.mock("@/hooks/useListinoMacrocategorie", () => ({ useListinoMacrocategorie: (
 vi.mock("@/features/serramenti-listini/hooks/useSupplierProductLines", () => ({ useSupplierProductLines: () => ({ lines: nessuno }) }));
 vi.mock("@/components/serramenti/useComplementiFinestre", () => ({
   useComplementiFinestre: () => ({
-    blocco: (): null => null, riepilogo: (): null => null, seguiLaFinestra: async (): Promise<void> => undefined, duplicaComplementi: vi.fn(),
+    blocco: (): null => null, riepilogo: (): null => null, importo: (): number => 0, seguiLaFinestra: async (): Promise<void> => undefined, duplicaComplementi: vi.fn(),
     barraTutte: null as null, picker: null as null, eliminazione: null as null,
   }),
 }));
@@ -100,7 +100,7 @@ describe("Quantità nel passo Offerta", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={qc}><Passo /></QueryClientProvider>);
 
-    fireEvent.click(await screen.findByText("×2"));
+    fireEvent.click(within(await screen.findByRole("group", { name: "Riga 1" })).getByRole("button", { expanded: false }));
     const campo = await screen.findByRole("spinbutton", { name: "Quantità" });
     expect(totaliDelPreventivo(qc.getQueryData<SrProgettoDetail>(CHIAVE)!, { iva_percentuale: 10 }).totale_max).toBeCloseTo(2217.6, 2);
     const chiavePdfPrima = JSON.stringify(qc.getQueryData(CHIAVE));
