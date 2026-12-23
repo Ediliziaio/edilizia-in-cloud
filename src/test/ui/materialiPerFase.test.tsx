@@ -216,20 +216,20 @@ describe("Materiali per fase nella commessa", () => {
     ];
     await disegna();
     const filtri = screen.getByRole("group", { name: "Filtra per stato" });
-    expect(within(filtri).getByRole("button", { name: "4 materiali" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(filtri).getByRole("button", { name: "1 Da ordinare" })).toBeInTheDocument();
-    expect(within(filtri).getByRole("button", { name: "2 In bozza d'ordine" })).toBeInTheDocument();
-    expect(within(filtri).getByRole("button", { name: "1 Ordinato" })).toBeInTheDocument();
+    expect(within(filtri).getByRole("button", { name: "Tutti 4" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(filtri).getByRole("button", { name: "Da ordinare 1" })).toBeInTheDocument();
+    expect(within(filtri).getByRole("button", { name: "In bozza d'ordine 2" })).toBeInTheDocument();
+    expect(within(filtri).getByRole("button", { name: "Ordinato 1" })).toBeInTheDocument();
     expect(within(filtri).queryByRole("button", { name: /Consegnato/ })).not.toBeInTheDocument();
     const el = screen.getByRole("rowgroup", { name: "Fase Impianto elettrico" });
     expect(within(el).getByText(/3 materiali/)).toHaveTextContent("1 da ordinare · 2 in bozza d'ordine");
     expect(within(el).getAllByText("In bozza d'ordine")).toHaveLength(2);
-    fireEvent.click(within(filtri).getByRole("button", { name: "2 In bozza d'ordine" }));
+    fireEvent.click(within(filtri).getByRole("button", { name: "In bozza d'ordine 2" }));
     expect(screen.queryByText("Materiale c")).not.toBeInTheDocument();
     expect(screen.getByText("Materiale a")).toBeInTheDocument();
     // La fase senza righe col filtro sparisce.
     expect(screen.queryByRole("rowgroup", { name: "Fase Pavimenti" })).not.toBeInTheDocument();
-    fireEvent.click(within(filtri).getByRole("button", { name: "4 materiali" }));
+    fireEvent.click(within(filtri).getByRole("button", { name: "Tutti 4" }));
     expect(screen.getByText("Materiale c")).toBeInTheDocument();
   });
 

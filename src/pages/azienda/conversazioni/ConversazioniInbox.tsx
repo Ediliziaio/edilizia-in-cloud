@@ -372,7 +372,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
   };
 
   if (showCompanyLocal && localAccess.canRead && companyId) return <div className="space-y-3 p-3">
-    <div className="flex items-center gap-3"><Button variant="ghost" size="sm" onClick={() => selectProvider("other")}><ChevronLeft className="mr-1 size-4"/>{t('Conversazioni')}</Button><span className="text-sm font-medium">WhatsApp Locale aziendale</span></div>
+    <div className="flex items-center gap-3"><Button variant="ghost" size="sm" onClick={() => selectProvider("other")}><ChevronLeft className="mr-1 size-4"/>{t('Conversazioni')}</Button><span className="text-sm font-medium">WhatsApp QR Code aziendale</span></div>
     <CompanyWhatsappLocaleInbox key={companyId} companyId={companyId} canViewContacts={localPermissions.canViewMarketingContacts} canSend={localAccess.canSend} initialChat={params.get("session")&&params.get("chat")?`${params.get("session")}|${params.get("chat")}`:""}/>
   </div>;
 
@@ -446,7 +446,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
             {(Object.keys(CANALE_META) as CanaleConversazione[]).map((ch) => {
               const M = CANALE_META[ch];
               const active = canaleFilter === ch;
-              if(ch==='whatsapp'&&localAccess.canRead)return <DropdownMenu key={ch}><DropdownMenuTrigger asChild><button type="button" aria-label={t("Filtra {cosa}",{cosa:t(M.label)})} title={t(M.label)} aria-pressed={active} className={cn("flex items-center gap-0.5 rounded-full p-1 transition-colors max-md:h-8 max-md:px-2",active?"border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300":"text-muted-foreground hover:bg-muted")}><M.Icon className="size-3.5"/><ChevronDown className="size-2.5"/></button></DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onSelect={()=>selectProvider('meta')}>WhatsApp Meta</DropdownMenuItem><DropdownMenuItem onSelect={()=>selectProvider('openwa')}>WhatsApp Locale aziendale</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
+              if(ch==='whatsapp'&&localAccess.canRead)return <DropdownMenu key={ch}><DropdownMenuTrigger asChild><button type="button" aria-label={t("Filtra {cosa}",{cosa:t(M.label)})} title={t(M.label)} aria-pressed={active} className={cn("flex items-center gap-0.5 rounded-full p-1 transition-colors max-md:h-8 max-md:px-2",active?"border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300":"text-muted-foreground hover:bg-muted")}><M.Icon className="size-3.5"/><ChevronDown className="size-2.5"/></button></DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onSelect={()=>selectProvider('meta')}>WhatsApp Meta</DropdownMenuItem><DropdownMenuItem onSelect={()=>selectProvider('openwa')}>WhatsApp QR Code aziendale</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
               return (
                 <button
                   key={ch}
@@ -523,7 +523,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
                         </div>
                         <div className="flex items-center justify-between gap-2 mt-0.5">
                           <span className="text-xs text-muted-foreground truncate">
-                            {c.entita_tipo === "openwa" && <strong className="block truncate text-[11px] text-emerald-700 dark:text-emerald-400">WhatsApp Locale {c.numero && "+" + c.numero}</strong>}
+                            {c.entita_tipo === "openwa" && <strong className="block truncate text-[11px] text-emerald-700 dark:text-emerald-400">WhatsApp QR Code {c.numero && "+" + c.numero}</strong>}
                             {bozze.has(keyOf(c))&&<span className="mr-1 font-semibold text-amber-700">{t("Bozza")} · </span>}{c.ultimo_direzione === "out" ? `${t("Tu:")} ` : ""}{c.anteprima || "—"}
                           </span>
                           {c.non_letti > 0 && (
@@ -537,9 +537,9 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
               })}
             </ul>
           )}
-          {localAccess.canRead && local.q.isError && <Button variant="ghost" onClick={()=>void local.q.refetch()}>{t("Riprova a caricare WhatsApp Locale")}</Button>}
+          {localAccess.canRead && local.q.isError && <Button variant="ghost" onClick={()=>void local.q.refetch()}>{t("Riprova")} · WhatsApp QR Code</Button>}
           {localAccess.canRead && local.q.hasNextPage && canaleFilter === "tutti" &&
-            <Button variant="ghost" className="w-full" disabled={local.q.isFetching} onClick={()=>void local.q.fetchNextPage()}>{t("Mostra altre chat WhatsApp Locale")}</Button>}
+            <Button variant="ghost" className="w-full" disabled={local.q.isFetching} onClick={()=>void local.q.fetchNextPage()}>{t("Mostra altre")} · WhatsApp QR Code</Button>}
           {partnerQuery.isError&&<p role="alert" className="p-3 text-xs text-red-700">{t('Non riesco a caricare fornitori e subappaltatori.')} <Button size="sm" variant="ghost" onClick={()=>void partnerQuery.refetch()}>{t('Riprova')}</Button></p>}
           {(partnerQuery.isFetching||partnerSearch!==search.trim())&&<p role="status" className="p-3 text-xs text-muted-foreground">{t('Caricamento interlocutori…')}</p>}
           {partnerQuery.hasNextPage&&<Button variant="ghost" className="w-full" disabled={partnerQuery.isFetching} onClick={()=>void partnerQuery.fetchNextPage()}>{t('Mostra altri interlocutori')}</Button>}
@@ -745,7 +745,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
                     // e' l'informazione che serve davvero.
                     const locale = m.ref_tabella === "openwa_messages";
                     const meta = CANALE_META[m.canale] ?? CANALE_META.email;
-                    const etichetta = locale ? t("WA Locale") : m.canale === "whatsapp" ? "WhatsApp Meta" : t(meta.label);
+                    const etichetta = locale ? "WhatsApp QR Code" : m.canale === "whatsapp" ? "WhatsApp Meta" : t(meta.label);
                     const out = m.direzione === "out";
                     // Per l'email `oggetto` è l'oggetto; per il WhatsApp
                     // ufficiale è l'esito («modello · ✓✓ letto», «× non consegnato: …»).

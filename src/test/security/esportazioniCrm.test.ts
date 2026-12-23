@@ -106,7 +106,6 @@ const CON_PERMESSO_E_REGISTRO: Record<string, string[]> = {
 const SENZA_RIGHE_DI_CLIENTI: Record<string, string> = {
   "src/components/marketing/preventivi/StampaPdf.tsx": "il PDF di un preventivo solo, non un elenco di clienti",
   "src/components/clients/FascicoloCliente.tsx": "scarica un documento alla volta dalla scheda di un cliente già aperto, non un elenco",
-  "src/pages/azienda/marketing/MarketingDashboard.tsx": "KPI aggregati (metrica e valore), nessuna persona",
   "src/pages/azienda/marketing/QuoteDetail.tsx": "il PDF di un preventivo, non un elenco",
   "src/pages/azienda/marketing/QuoteBuilder.tsx": "il PDF del preventivo aperto, non un elenco",
   "src/components/reporting/facebook-ads/ExportDialog.tsx": "rendimento delle campagne pubblicitarie, nessuna persona",

@@ -14,7 +14,7 @@ import {TICKET_STATI_CHIUSI} from "@/types/tickets";
 import {readOrdersPage, soloQuesteCommesse, type OrdersReaderFilters} from "@/lib/orders/listQuery";
 import { parseOrderAdvancedFilters } from "@/lib/orders/advancedFilters";
 import { ordiniNelleFasi } from "@/lib/orders/filtriPipeline";
-import { useState, useMemo, useCallback, useEffect, Suspense, type ReactNode } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef, Suspense, type ReactNode } from "react";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { matchesOrderPayment } from "@/lib/orders/listPayments";
 import { readAllOrderRows, readOrderRowsById, orderMarginKind, orderMarginGroups, ORDER_FOCUS_LABELS, type OrderFocus, type OrderMarginRow } from "@/lib/orders/listScope";
@@ -36,7 +36,7 @@ import { useRiepilogoCommesse } from "@/hooks/useRiepilogoCommesse";
 import { RiepilogoCommesseScelta } from "@/components/orders/RiepilogoCommesseScelta";
 import { CATALOGO_RIQUADRI, commesseInRitardo, margineDelPeriodo, riquadriVisibili, serieVisibili, usaGenerali, type RiquadroRiepilogo } from "@/lib/orders/riepilogoCommesse";
 import { useCruscottoGenerali } from "@/hooks/useCruscottoGenerali";
-import { Plus, Package, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, Receipt, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen } from "lucide-react";
+import { Plus, Package, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, ReceiptEuro, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen } from "lucide-react";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -70,7 +70,9 @@ import { exportToCSV, exportToXLSX } from "@/lib/csvExport";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tabs } from "@/components/ui/tabs";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { seguiLuce } from "@/lib/luceVetro";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -81,6 +83,7 @@ import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTab
 import { ElencoColonne, TestaSceltaColonne } from "@/components/tabelle/SceltaColonne";
 import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
 import { PipelineCommesseBoard } from "@/components/orders/PipelineCommesseBoard";
+import { VisteElenco } from "@/components/orders/BarraElenco";
 import { FiltriCommesseCompatti, OrdersFilters } from "@/components/orders/OrdersFilters";
 import { OrdersTable } from "@/components/orders/OrdersTable";
 import { CSVImportDialog } from "@/components/shared/CSVImportDialog";
@@ -304,6 +307,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   // Il riepilogo blu è sempre aperto, anche da telefono (decisione del founder, 23/11/2026):
   // prima da telefono stava dietro un bottone «Riepilogo» chiuso.
   const riepilogoVisibile = true;
+  const riepilogoRef = useRef<HTMLElement>(null);
+  useEffect(() => seguiLuce(riepilogoRef.current), []);
   // Visibile al primo accesso; conserva la scelta esplicita di nasconderlo.
   const [analisiAperta, setAnalisiAperta] = useState(() => {
     try { return localStorage.getItem("orders-analisi-aperta") !== "0"; } catch { return true; }
@@ -1134,7 +1139,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
 
   // Da telefono la parte blu è il riassunto dei soldi. Fatturato: il registro vendite, come nel cruscotto.
   const { data: kpiFatturazione, isLoading: billingLoading } = useDashboardBillingKPI(
-    effectiveCompany?.id ?? null, elencoInizializzato && isNative && orderPerms.canViewBilling && sceltaRiepilogo.riquadri.includes("fatturato"));
+    effectiveCompany?.id ?? null, elencoInizializzato && orderPerms.canViewBilling && sceltaRiepilogo.riquadri.includes("fatturato"));
   const costiSostenuti = useMemo(() => {
     if (!scopeMargins || !riepilogoPeriodo) return null;
     const delPeriodo = new Set(riepilogoPeriodo.ids);
@@ -1471,7 +1476,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const [sceltaRiepilogoAperta, setSceltaRiepilogoAperta] = useState(false);
   const permessiRiepilogo = {
     importi: orderPerms.canViewOrderAmounts, costi: orderPerms.canViewCosts, margini: orderPerms.canViewMargins,
-    fatturazione: orderPerms.canViewBilling && isNative,
+    // Anche a chi fattura con un altro programma: il registro vendite conta pure le fatture importate.
+    fatturazione: orderPerms.canViewBilling,
     appalti: modelliGenerali.includes("appalto"), operazioni: modelliGenerali.includes("sviluppo") || modelliGenerali.includes("compravendita"),
   };
   const margineMedio = useMemo(() => directMarginSummary(scopeMargins ?? [], new Set(riepilogoPeriodo?.ids ?? [])), [scopeMargins, riepilogoPeriodo]);
@@ -1558,7 +1564,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         nota: t("{lavori} lavori · {assistenze} assistenze · {saldi} saldi", { lavori: globalStats?.reasons.work ?? 0, assistenze: globalStats?.reasons.support ?? 0, saldi: globalStats?.reasons.payment ?? 0 }) },
       fatturato: { titolo: t("Fatturato {anno}", { anno: String(currentYear ?? "") }),
         valore: kpiFatturazione?.fatturato_ytd_ivato != null ? euro(kpiFatturazione.fatturato_ytd_ivato) : kpiFatturazione?.fatturato_ytd == null ? "—" : euro(kpiFatturazione.fatturato_ytd),
-        icona: Receipt, nota: kpiFatturazione?.fatturato_ytd_ivato != null ? t("fatture emesse") : t("fatture emesse · senza IVA") },
+        icona: ReceiptEuro, nota: !isNative && kpiFatturazione && !kpiFatturazione.fatturato_ytd ? t("Nessuna fattura importata.") : kpiFatturazione?.fatturato_ytd_ivato != null ? t("fatture emesse") : t("fatture emesse · senza IVA") },
       appalti_valore: { titolo: t("Valore appalti in corso"), valore: soldi(ta?.valore), icona: Landmark,
         nota: t(ta?.appalti === 1 ? "{n} appalto · eseguito {eseguito}" : "{n} appalti · eseguito {eseguito}", { n: ta?.appalti ?? 0, eseguito: soldi(ta?.eseguito) }) },
       appalti_da_eseguire: { titolo: t("Lavori da eseguire"), valore: soldi(ta?.daEseguire), icona: Hammer, nota: t("su {valore} di appalti", { valore: String(soldi(ta?.valore) ?? "") }) },
@@ -1658,12 +1664,11 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     {!mostraPipelinePrincipale(effectiveCompany?.id) && <option value={SENZA_PIPELINE}>{t("Senza pipeline")}</option>}
   </>;
   const filtriCommesse = (<OrdersFilters
+            altriFiltri={<Button variant="outline" size="sm" onClick={() => setSidebarOpen(true)} aria-label={t("Apri filtri avanzati")} className="h-8 gap-1 px-2 text-xs"><SlidersHorizontal className="size-3.5" />{t("Filtri")}{countActiveFilters(sidebarFilters) > 0 && <span className="rounded-full bg-primary px-1 text-primary-foreground">{countActiveFilters(sidebarFilters)}</span>}</Button>}
             trailingControls={<>
-              <Button variant="outline" size="sm" onClick={() => setSidebarOpen(true)} aria-label={t("Apri filtri avanzati")} className="h-8 gap-1 px-2 text-xs"><SlidersHorizontal className="size-3.5" />{t("Filtri")}{countActiveFilters(sidebarFilters) > 0 && <span className="rounded-full bg-primary px-1 text-primary-foreground">{countActiveFilters(sidebarFilters)}</span>}</Button>
-              <ToggleGroup type="single" value={viewMode} onValueChange={value => value && setViewMode(value as "table" | "pipeline")} className="rounded-md border">
-                <ToggleGroupItem value="table" aria-label={t("Vista tabella")} className="h-8 px-2"><LayoutList className="size-3.5" /></ToggleGroupItem>
-                <ToggleGroupItem value="pipeline" aria-label={t("Vista pipeline")} className="h-8 px-2"><Columns3 className="size-3.5" /></ToggleGroupItem>
-              </ToggleGroup>{opzioniTabella}</>}
+              {opzioniTabella}
+              <VisteElenco valore={viewMode} onCambia={v => setViewMode(v as "table" | "pipeline")} label={t("Vista")}
+                viste={[{ id: "table", nome: t("Elenco"), icona: LayoutList, aria: t("Vista tabella") }, { id: "pipeline", nome: t("Pipeline"), icona: Columns3, aria: t("Vista pipeline") }]} /></>}
             summary={
               <span role="status" aria-live="polite" title={t("Risultati con i filtri attuali")}>
                 <strong className="tabular-nums text-slate-900">{conteggioFiltri ?? (conteggioNonDisponibile ? "—" : "…")}</strong> {t("risultati")}
@@ -1728,12 +1733,18 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm max-lg:rounded-none max-lg:border-0 max-lg:bg-none max-lg:p-0 max-lg:shadow-none flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 max-lg:gap-2 max-lg:rounded-none max-lg:border-0 max-lg:bg-none max-lg:p-0 max-lg:shadow-none">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {navigazioneCompatta}
-          <div className="hidden h-9 w-9 lg:flex rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber text-white items-center justify-center shrink-0 shadow-[0_3px_10px_rgba(249,115,22,0.28)]">
+          <div className="icona-solo-computer hidden h-9 w-9 lg:flex rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber text-white items-center justify-center shrink-0 shadow-[0_3px_10px_rgba(249,115,22,0.28)]">
             <Package className="h-4 w-4" />
           </div>
           <div className="min-w-0">
             <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900 max-lg:sr-only">{t("Commesse")}</h1>
           </div>
+          {/* La pipeline scelta vale per tutta la pagina: sta accanto al titolo, non fra i filtri. */}
+          <UniformSelect aria-label={t("Pipeline commesse")} className="h-8 w-auto max-w-[180px] shrink-0 text-xs max-lg:hidden" disabled={archivioTabella.caricamento || !!archivioTabella.errore}
+            value={pipelineSelezionata?.id ?? (mostraPipelinePrincipale(effectiveCompany?.id) ? PIPELINE_PRINCIPALE : SENZA_PIPELINE)}
+            onChange={e => cambiaPipeline(e.target.value)}>
+            {opzioniPipeline}
+          </UniformSelect>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 lg:flex-wrap lg:justify-end">
           {canDeleteOrders && <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs max-lg:hidden" onClick={() => setTrashOpen(true)}>{t("Cestino")}</Button>}
@@ -1886,16 +1897,17 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           </button>
         ))}
       </div>}
-      <section id="riepilogo-commesse" aria-labelledby="titolo-riepilogo-commesse" hidden={!riepilogoVisibile} className="eic-riepilogo dark:bg-card overflow-hidden">
-        {riepilogoVisibile && <div className={`grid gap-0 ${analisiAperta && orderPerms.canViewOrderAmounts && !isMobile ? "xl:grid-cols-2" : ""}`}>
-          <div className="flex flex-col px-3 py-2">
+      <section id="riepilogo-commesse" aria-labelledby="titolo-riepilogo-commesse" hidden={!riepilogoVisibile} ref={riepilogoRef} className="eic-workspace">
+        {riepilogoVisibile && <div className={`grid gap-3 ${analisiAperta && orderPerms.canViewOrderAmounts && !isMobile ? "xl:grid-cols-2" : ""}`}>
+          {/* Due pannelli staccati, riepilogo e grafico, col filo di luce delle pagine «vetro» (scelta dell'utente, 23/12/2026). */}
+          <div className="flex min-w-0 flex-col rounded-xl border bg-card p-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_8px_18px_rgba(249,115,22,0.28)]">
                   <Target className="h-4 w-4 sm:h-5 sm:w-5" />
                 </div>
                 <div className="min-w-0">
-                  <h2 id="titolo-riepilogo-commesse" className="text-base font-semibold text-foreground">
+                  <h2 id="titolo-riepilogo-commesse" className="text-base font-bold text-foreground">
                     {t("Riepilogo commesse · {periodo}", { periodo: selectedMonthLabel ?? (isYearCorrente ? currentYear : selectedYear ?? t("Tutti gli anni")) })}
                   </h2>
                 </div>
@@ -1918,7 +1930,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
             {orderPerms.canViewMargins && !riquadriRiepilogo.includes("costi") && <OrdersMarginSummary average={margineMedio} completed={margineConseguito}
               loading={isEconomicStatsLoading || scopeMarginsPending} error={scopeMarginsError || isGlobalStatsError || isStatusesError} />}
             {(isGlobalStatsError || isStatusesError) && <div role="alert" className="mt-3 rounded-lg border border-amber-300 dark:border-amber-500/40 p-3 text-sm text-amber-700 dark:text-amber-300">{t("Riepilogo non disponibile.")} <button type="button" className="underline" onClick={()=>{void retryStatuses();void queryClient.invalidateQueries({queryKey:["orders-global-stats"]});}}>{t("Riprova")}</button></div>}
-            {!isGlobalStatsError && !isStatusesError && <div className={`mt-1.5 grid grid-cols-1 gap-1.5 min-[360px]:grid-cols-2 ${analisiAperta ? "" : "xl:grid-cols-4"}`}>
+            {!isGlobalStatsError && !isStatusesError && <div className={`mt-2.5 grid flex-1 grid-cols-1 gap-2 min-[360px]:grid-cols-2 ${analisiAperta ? "" : "xl:grid-cols-4"}`}>
               {riquadriRiepilogo.map((id) => {
                 const v = valoriRiepilogo[id];
                 const voce = CATALOGO_RIQUADRI.find(c => c.id === id);
@@ -1957,11 +1969,11 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                       : v.nota}
                   icon={v.icona} loading={inAttesa} ring={ring}
                   info={info}>
-                  {id === "incassato" && <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground"><span>{t("Da incassare")}</span><strong className="font-semibold tabular-nums text-foreground">{isEconomicStatsLoading ? "…" : valoriRiepilogo.da_incassare.valore}</strong></div>}
+                  {id === "incassato" && <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground"><span>{t("Da incassare")}</span><strong className="font-bold tabular-nums text-foreground">{isEconomicStatsLoading ? "…" : valoriRiepilogo.da_incassare.valore}</strong></div>}
                   {id === "costi" && <>
-                    {fissiSulFatturato != null && <div className="mb-0.5 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground" title={t("Dal Controllo di Gestione: costi fissi dell'anno (affitti, personale d'ufficio, ammortamenti…) divisi per il fatturato senza IVA.")}><span>{t("Costi fissi")}</span><strong className="font-semibold tabular-nums text-foreground">{t("il {n}% del fatturato", { n: String(Math.round(fissiSulFatturato)) })}</strong></div>}
+                    {fissiSulFatturato != null && <div className="mb-0.5 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground" title={t("Dal Controllo di Gestione: costi fissi dell'anno (affitti, personale d'ufficio, ammortamenti…) divisi per il fatturato senza IVA.")}><span>{t("Costi fissi")}</span><strong className="font-bold tabular-nums text-foreground">{t("il {n}% del fatturato", { n: String(Math.round(fissiSulFatturato)) })}</strong></div>}
                     {orderPerms.canViewOrderPayables && <>
-                    <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground"><span>{t("Da pagare")}</span><strong className="font-semibold tabular-nums text-foreground">{costiDaPagare.isError ? "—" : costiDaPagare.isPending ? "…" : (costiDaPagare.data ?? 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div>
+                    <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground"><span>{t("Da pagare")}</span><strong className="font-bold tabular-nums text-foreground">{costiDaPagare.isError ? "—" : costiDaPagare.isPending ? "…" : (costiDaPagare.data ?? 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div>
                     {costiDaPagare.isError && <button type="button" onClick={() => void costiDaPagare.refetch()} className="mt-1 text-xs text-amber-700 dark:text-amber-300 underline">{t("Costi da pagare non disponibili · Riprova")}</button>}
                     </>}
                   </>}
@@ -1974,7 +1986,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           </div>
 
           {analisiAperta && orderPerms.canViewOrderAmounts && !isMobile && (
-          <aside id="orders-annual-chart" className="flex min-w-0 border-t border-slate-200 bg-white px-3 py-2 dark:border-white/15 dark:bg-transparent xl:border-l xl:border-t-0">
+          <aside id="orders-annual-chart" className="flex min-w-0 rounded-xl border bg-card p-3">
             {isStatusesError || isGlobalStatsError ? <div role="alert" className="p-4 text-sm text-amber-800">{t("Andamento non disponibile.")} <Button variant="outline" size="sm" onClick={() => {
               if (isStatusesError) void retryStatuses();
               else if (errorePerimetro) void ricaricaPerimetro();
@@ -2021,14 +2033,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       />
 
       <div className="space-y-2">
-          <div className="flex items-center gap-2 max-lg:hidden">
-            <UniformSelect aria-label={t("Pipeline commesse")} className="h-8 w-auto max-w-[180px] shrink-0 text-xs" disabled={archivioTabella.caricamento || !!archivioTabella.errore}
-              value={pipelineSelezionata?.id ?? (mostraPipelinePrincipale(effectiveCompany?.id) ? PIPELINE_PRINCIPALE : SENZA_PIPELINE)}
-              onChange={e => cambiaPipeline(e.target.value)}>
-              {opzioniPipeline}
-            </UniformSelect>
-            <div className="min-w-0 flex-1">{filtriCommesse}</div>
-          </div>
+          <div className="max-lg:hidden">{filtriCommesse}</div>
 
           {viewMode === "pipeline" && pipelineRefreshError && !archivioTabella.errore && (
             <div role="alert" className="text-sm text-amber-800">
@@ -2268,10 +2273,10 @@ export default function OrdersList() {
     { id: "rapportini", label: tr("Rapportini"), icon: NotebookPen, show: permissions.canViewOrders },
     { id: "sopralluoghi", label: tr("Sopralluoghi"), icon: MapIcon, show: surveysEnabled },
     // Prima degli ordini perche' e' il passo prima: si chiede il prezzo, poi si ordina.
-    { id: "offerte", label: tr("Richieste d'offerta"), icon: FileQuestion, show: permissions.canViewOrders && !isMobile },
+    { id: "offerte", label: tr("Richieste d'offerta"), shortLabel: tr("Offerte"), icon: FileQuestion, show: permissions.canViewOrders && !isMobile },
     // Il centro degli acquisti (23/10/2026): materiali da ordinare, offerte,
     // ordini e consegne in una pipeline. Ha preso il posto di «Acquisti da fare».
-    { id: "acquisto", label: tr("Ordini e Acquisti"), icon: ShoppingCart, show: permissions.canViewOrders || permissions.canManagePurchasing },
+    { id: "acquisto", label: tr("Ordini e Acquisti"), shortLabel: tr("Acquisti"), icon: ShoppingCart, show: permissions.canViewOrders || permissions.canManagePurchasing },
     { id: "ddt", label: "DDT", icon: FileCheck, show: permissions.canViewOrders },
     { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts && !isMobile },
     { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
@@ -2307,45 +2312,14 @@ export default function OrdersList() {
   );
 
   return (
-    <div className="space-y-3 overflow-x-hidden">
+    <div className="space-y-3 overflow-x-clip">
       {/* ─── Tab navigation ─────────────────────────────────────────── */}
       {activeTab !== "ordini" && activeTab !== "programmazione" && navigazioneCompatta}
-      <div className={activeTab === "programmazione" ? "hidden" : "hidden rounded-xl border border-slate-200 bg-white p-1 shadow-sm lg:block"}>
-        <nav
-          className="flex min-h-0 flex-wrap items-center gap-1 px-0.5"
-          role="tablist"
-          aria-label={tr("Sezioni commesse")}
-        >
-          {tabs.map((t) => {
-            const isActive = activeTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => handleTabChange(t.id)}
-                className={`relative flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-all sm:px-3.5 ${
-                  isActive
-                    ? "bg-orange-50 text-slate-950 font-semibold shadow-sm ring-1 ring-orange-100"
-                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
-                }`}
-              >
-                <t.icon
-                  className={`h-4 w-4 shrink-0 ${isActive ? "text-orange-500" : "text-slate-400"}`}
-                  aria-hidden="true"
-                />
-                {t.label}
-                {("beta" in t && t.beta) ? (
-                  <span className="ml-1 inline-flex items-center rounded-full bg-orange-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-orange-700 ring-1 ring-orange-200">
-                    {tr("Beta")}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
+      <Tabs value={activeTab} onValueChange={handleTabChange} className={activeTab === "programmazione" ? "hidden" : "eic-workspace hidden lg:contents"}>
+        <div className="eic-barra-fissa eic-barra-piena">
+          <WorkspaceTabs items={tabs} selected={activeTab} label={tr("Sezioni commesse")} />
+        </div>
+      </Tabs>
 
       {activeTab === "ordini" && (
         <ErrorBoundary title={tr("Errore nella lista commesse")}>

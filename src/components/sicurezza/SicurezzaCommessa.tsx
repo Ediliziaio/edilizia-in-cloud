@@ -52,6 +52,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScadenzeCommessa } from "./ScadenzeCommessa";
+import { RiquadroCommessa } from "@/components/orders/TabellaCommessa";
+import { TestataRigaPos } from "./pos/TestataRigaPos";
 import { NuovoPosDialog, type PosCreato } from "./pos/NuovoPosDialog";
 import { usePosElenco } from "@/hooks/usePos";
 import { useDocumentiSicurezza } from "@/hooks/useDocumentiSicurezza";
@@ -436,19 +438,17 @@ export function SicurezzaCommessa({
       if (d.to.split(/[?#]/)[0] === `/azienda/ordini/${orderId}`) setVista(null);
       else setScheda(d);
     }); }}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-semibold">{t("Sicurezza della commessa")}</h3>
-          <p className="text-sm text-muted-foreground">
-            {t("Parti dall’avvio sicurezza o scegli un’area. I dettagli si aprono senza lasciare la commessa.")}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs text-muted-foreground">
+      <RiquadroCommessa
+        vista
+        icona={<ShieldCheck />}
+        titolo={t("Sicurezza della commessa")}
+        riassunto={t("Parti dall’avvio sicurezza o scegli un’area. I dettagli si aprono senza lasciare la commessa.")}
+        azioni={<>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
             {t("Data di applicabilità")}
             <input
               type="date"
-              className="mt-1 block h-9 rounded-md border bg-background px-2 text-sm text-foreground"
+              className="h-9 rounded-md border bg-background px-2 text-sm text-foreground"
               value={oggi}
               onChange={(e) => {
                 setDataRiferimento(e.target.value || oggiRoma());
@@ -456,10 +456,10 @@ export function SicurezzaCommessa({
               }}
             />
           </label>
-          <label className="text-xs text-muted-foreground">
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
             {t("Fase")}
             <UniformSelect
-              className="mt-1 block h-9 max-w-64 rounded-md border bg-background px-2 text-sm text-foreground"
+              className="h-9 max-w-64 rounded-md border bg-background px-2 text-sm text-foreground"
               value={faseAttiva}
               onChange={(e) => {
                 setFaseScelta(e.target.value);
@@ -474,47 +474,39 @@ export function SicurezzaCommessa({
               ))}
             </UniformSelect>
           </label>
-        </div>
-      </div>
-      <AvvioSicurezzaPos companyId={companyId} orderId={orderId} solaLettura={!scrive} />
+        </>}
+      >
+      <div className="space-y-3">
       {fasi.isError && (
-        <p
-          role="alert"
-          className="rounded-md border border-amber-300 p-3 text-sm text-amber-900"
-        >
+        <p role="alert" className="text-xs font-semibold text-orange-800 dark:text-orange-300">
           {t("Fasi non disponibili: il contesto è parziale.")}
         </p>
       )}
       {fontiParziali && (
-        <p role="alert" className="text-sm text-amber-900">
+        <p role="alert" className="text-xs font-semibold text-orange-800 dark:text-orange-300">
           {t("Alcune fonti non sono disponibili: i riepiloghi non confermano la completezza.")}
         </p>
       )}
       <ScadenzeCommessa companyId={companyId} orderId={orderId} />
-      <Card className="border-primary/20 bg-primary/[0.025]">
-        <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <div className="flex items-start gap-3">
-            <div className="rounded-xl border bg-background p-3 text-primary">
-              <FileText className="h-6 w-6" />
-            </div>
-            <div>
-              <h4 className="font-semibold">{t("Il POS della commessa")}</h4>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {caricoPos
-                  ? t("Caricamento dei POS…")
-                  : posQuery.isError
-                    ? t("Elenco POS non disponibile. Riprova prima di crearne uno.")
-                    : pos.length
-                      ? t(pos.length === 1 ? "{n} documento presente · consulta bozze e revisioni" : "{n} documenti presenti · consulta bozze e revisioni", { n: pos.length })
-                      : t("Prepara la bozza con i dati della commessa, poi completa e verifica il documento.")}
-              </p>
-            </div>
-          </div>
+      {/* Avvio, POS e aree: righe tutte uguali, icona, nome e una riga di spiegazione. */}
+      <div className="divide-y rounded-xl border">
+        <AvvioSicurezzaPos companyId={companyId} orderId={orderId} solaLettura={!scrive} nelPannello />
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <h4 className="flex min-w-0 flex-1 max-sm:basis-full">
+            <TestataRigaPos icona={FileText} titolo={t("Il POS della commessa")} daFare={!caricoPos && !posQuery.isError && !pos.length} sotto={caricoPos
+              ? t("Caricamento dei POS…")
+              : posQuery.isError
+                ? t("Elenco POS non disponibile. Riprova prima di crearne uno.")
+                : pos.length
+                  ? t(pos.length === 1 ? "{n} documento presente · consulta bozze e revisioni" : "{n} documenti presenti · consulta bozze e revisioni", { n: pos.length })
+                  : t("Prepara la bozza con i dati della commessa, poi completa e verifica il documento.")} />
+          </h4>
           <div className="flex flex-wrap gap-2">
             {posQuery.isError ? (
-              <Button variant="outline" onClick={() => void posQuery.refetch()}>{t("Ricarica elenco POS")}</Button>
+              <Button size="sm" variant="outline" onClick={() => void posQuery.refetch()}>{t("Ricarica elenco POS")}</Button>
             ) : pos.length > 0 && (
               <Button
+                size="sm"
                 onClick={() => setVista("pos")}
                 disabled={caricoPos || posQuery.isError}
               >
@@ -523,6 +515,7 @@ export function SicurezzaCommessa({
             )}
             {!pos.length && scrive && (
               <Button
+                size="sm"
                 onClick={preparaPos}
                 disabled={!puoCrearePos}
               >
@@ -530,8 +523,8 @@ export function SicurezzaCommessa({
               </Button>
             )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
       <div className="grid gap-3 md:grid-cols-2">
         {aree.map((a) => (
           <button
@@ -539,21 +532,10 @@ export function SicurezzaCommessa({
             key={a.id}
             aria-label={t("Apri {nome}", { nome: String(a.titolo ?? "") })}
             onClick={() => setVista(a.id)}
-            className="group flex items-start gap-4 rounded-xl border bg-background p-5 text-left shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="rounded-lg bg-slate-100 p-2.5 text-slate-600">
-              <a.icona className="h-5 w-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{a.titolo}</span>
-              <span className="mt-1 block text-sm text-muted-foreground">
-                {a.descrizione}
-              </span>
-              <span className="mt-3 block text-xs text-muted-foreground">
-                {a.dettaglio}
-              </span>
-            </span>
-            <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+            <TestataRigaPos icona={a.icona} titolo={a.titolo} sotto={<>{a.descrizione}<span className="block">{a.dettaglio}</span></>} />
+            <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         ))}
       </div>
@@ -565,6 +547,8 @@ export function SicurezzaCommessa({
           {t("La data filtra requisiti, incarichi, assegnazioni note e attrezzature pianificate; la fase limita le evidenze specifiche. Sono inclusi i documenti non limitati alla fase. Gli esiti e i POS mostrati sono quelli attuali: questa vista non ricostruisce uno stato storico. I conteggi non attestano completezza, idoneità o autorizzazione all’ingresso.")}
         </p>
       </details>
+      </div>
+      </RiquadroCommessa>
       <Dialog
         open={!!attiva}
         onOpenChange={(o) => {

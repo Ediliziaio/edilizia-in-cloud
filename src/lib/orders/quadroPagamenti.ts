@@ -155,8 +155,8 @@ export const CATEGORIE: Array<{ value: CategoriaUscita; label: string }> = [
 
 export const STATO_USCITA: Record<StatoUscita, { label: string; classe: string }> = {
   scaduto: { label: "Scaduto", classe: "bg-red-100 text-red-800" },
-  da_pagare: { label: "Da pagare", classe: "bg-amber-100 text-amber-800" },
-  parziale: { label: "Pagato in parte", classe: "bg-amber-50 text-amber-800" },
+  da_pagare: { label: "Da pagare", classe: "bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300" },
+  parziale: { label: "Pagato in parte", classe: "bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300" },
   fattura_da_arrivare: { label: "Fattura da arrivare", classe: "bg-blue-50 text-blue-800" },
   da_maturare: { label: "Da maturare", classe: "bg-slate-100 text-slate-700" },
   pagato: { label: "Pagato", classe: "bg-green-50 text-green-800" },
@@ -191,7 +191,7 @@ export function documentoUscita(u: Uscita): string {
 export function statoRata(r: RataCliente): { label: string; classe: string } {
   if (r.is_paid) return { label: "Incassata", classe: "bg-green-50 text-green-800" };
   if (r.scaduta) return { label: "Scaduta", classe: "bg-red-100 text-red-800" };
-  return { label: "Da incassare", classe: "bg-amber-100 text-amber-800" };
+  return { label: "Da incassare", classe: "bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300" };
 }
 
 /** Le uscite sono finanziarie. In previsione serve il residuo imponibile prima delle ritenute. */

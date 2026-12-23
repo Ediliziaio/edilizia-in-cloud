@@ -4,7 +4,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useState, useMemo, useCallback } from "react";
-import { getDateRange } from "@/lib/dateRangeUtils";
+import { usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
 import { withClientTimeout, retryListQuery } from "@/lib/query-timeout";
 
 const MARKETING_DASHBOARD_TIMEOUT_MS = 12_000;
@@ -137,24 +137,25 @@ export interface DashboardStats {
   trend: TrendPoint[];
 }
 
-// getDateRange is now imported from @/lib/dateRangeUtils
+/** Quello che si sceglie nella pagina: il periodo è quello comune delle dashboard. */
+export type ScelteMarketing = Pick<DashboardFiltersState, "assignedUserIds" | "sources" | "pipelineId">;
+
+/** I contatti senza fonte arrivano sotto questo nome, che nel database non esiste: non si può filtrare. */
+const FONTE_ASSENTE = "Non specificata";
+
+/**
+ * Chi non è amministratore, in un'azienda che ha dato i permessi commerciali risorsa per risorsa,
+ * non può leggere i totali: il database risponde 42501. Non è un guasto e riprovare non serve.
+ */
+export const accessoNegato = (errore: unknown): boolean => (errore as { code?: string } | null)?.code === "42501";
 
 export function useMarketingDashboard() {
   const { effectiveCompany, user, role, isImpersonating, viewAsRole, viewAsUserId } = useAuth();
   const permissions = usePermissions();
   const companyId = effectiveCompany?.id;
-  const initialMonthRange = useMemo(() => getDateRange("month"), []);
-
-  const [filters, setFilters] = useState<DashboardFiltersState>({
-    datePreset: "month",
-    dateFrom: initialMonthRange.from,
-    dateTo: initialMonthRange.to,
-    assignedUserIds: [],
-    sources: [],
-    pipelineId: null,
-  });
-
-  const dateRange = useMemo(() => getDateRange(filters.datePreset, filters.dateFrom, filters.dateTo), [filters.datePreset, filters.dateFrom, filters.dateTo]);
+  const { da, a } = usePeriodoCruscotti();
+  const [scelte, setScelte] = useState<ScelteMarketing>({ assignedUserIds: [], sources: [], pipelineId: null });
+  const filters = useMemo<DashboardFiltersState>(() => ({ datePreset: "custom", dateFrom: da, dateTo: a, ...scelte }), [da, a, scelte]);
 
   // «Vista come»: i permessi sono quelli della persona simulata, quindi anche
   // «solo i propri» va ristretto a lei e non al super admin che guarda (prima
@@ -170,13 +171,13 @@ export function useMarketingDashboard() {
   }, [permissions.onlyAssigned, proprioId, filters.assignedUserIds]);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: queryKeys.marketing.dashboard(companyId, dateRange.from.toISOString().slice(0, 10), dateRange.to.toISOString().slice(0, 10), effectiveAssignedIds, filters.sources, filters.pipelineId),
+    queryKey: queryKeys.marketing.dashboard(companyId, da.toISOString().slice(0, 10), a.toISOString().slice(0, 10), effectiveAssignedIds, filters.sources, filters.pipelineId),
     queryFn: async () => {
       const { data, error } = await withClientTimeout(
         supabase.rpc("get_marketing_dashboard_stats", {
           p_company_id: companyId!,
-          p_date_from: dateRange.from.toISOString(),
-          p_date_to: dateRange.to.toISOString(),
+          p_date_from: da.toISOString(),
+          p_date_to: a.toISOString(),
           p_assigned_user_ids: effectiveAssignedIds,
           p_sources: filters.sources.length > 0 ? filters.sources : null,
           p_pipeline_id: filters.pipelineId,
@@ -193,20 +194,20 @@ export function useMarketingDashboard() {
     // Era retry:false — la RPC è pesante e al primo load freddo un timeout
     // transitorio lasciava la dashboard in errore; un retry la salva quasi
     // sempre (il secondo colpo trova DB/plan caldi).
-    retry: retryListQuery,
+    retry: (volte, errore) => !accessoNegato(errore) && retryListQuery(volte, errore),
   });
 
-  const updateFilters = useCallback((partial: Partial<DashboardFiltersState>) => {
-    setFilters(prev => {
-      const next = { ...prev, ...partial };
-      if (partial.datePreset && partial.datePreset !== "custom") {
-        const range = getDateRange(partial.datePreset);
-        next.dateFrom = range.from;
-        next.dateTo = range.to;
-      }
-      return next;
-    });
-  }, []);
+  const updateFilters = useCallback((parziale: Partial<ScelteMarketing>) => setScelte((prima) => ({ ...prima, ...parziale })), []);
 
-  return { data, isLoading, error, refetch, filters, updateFilters, permissions, effectiveAssignedIds };
+  // Le fonti da proporre sono quelle dell'ultima lettura senza quel filtro: a parte servirebbero tutti
+  // i contatti dell'azienda, e il database ne dà mille per volta (l'elenco restava a metà).
+  const intere = scelte.sources.length === 0 ? data?.sources : undefined;
+  const [ultime, setUltime] = useState(intere);
+  if (intere && intere !== ultime) setUltime(intere);
+  const fonti = useMemo(
+    () => [...new Set([...(intere ?? ultime ?? []).map((f) => f.source), ...scelte.sources])].filter((f) => f && f !== FONTE_ASSENTE).sort((x, y) => x.localeCompare(y)),
+    [intere, ultime, scelte.sources],
+  );
+
+  return { data, isLoading, error, refetch, filters, updateFilters, fonti, permissions, effectiveAssignedIds };
 }

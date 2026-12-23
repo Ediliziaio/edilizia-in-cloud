@@ -74,6 +74,10 @@ export function normalizeOpportunityUrlState(input: OpportunityUrlStateInput): O
   };
 }
 
+/** `?ferme=1` (dalla dashboard Marketing) apre la pagina già su «In stallo». */
+export const strisciaDallIndirizzo = (indirizzo: URLSearchParams): "stallo" | null =>
+  indirizzo.get("ferme") === "1" ? "stallo" : null;
+
 export function resolveOpportunityPipelineId(
   requestedPipelineId: unknown,
   pipelines: OpportunityPipelineLike[],

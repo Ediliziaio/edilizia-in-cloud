@@ -76,7 +76,7 @@ export function OrderRichiesteOfferta({ orderId, orderCode, commesse }: {
 
   return (
     <>
-      <RiquadroCommessa
+      <RiquadroCommessa vista
         icona={<FileQuestion className="h-5 w-5 text-primary" aria-hidden="true" />}
         titolo={t("Richieste d’offerta")} conteggio={dellaCommessa.length}
         azioni={puoCreare ? <Button size="sm" onClick={() => setNuova(true)}><Plus className="mr-1.5 h-4 w-4" />{commesse ? t("Nuova richiesta sulla generale") : t("Nuova richiesta")}</Button> : undefined}
@@ -94,7 +94,7 @@ export function OrderRichiesteOfferta({ orderId, orderCode, commesse }: {
         ) : isError ? (
           <p role="alert" className="text-sm">{t("Non riesco a leggere le richieste d’offerta.")}</p>
         ) : dellaCommessa.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{commesse ? t("Nessuna richiesta d’offerta sull’operazione.") : t("Nessuna richiesta d’offerta per questa commessa.")}</p>
+          <p className="commessa-empty text-sm text-muted-foreground">{commesse ? t("Nessuna richiesta d’offerta sull’operazione.") : t("Nessuna richiesta d’offerta per questa commessa.")}</p>
         ) : (
           <TabellaCommessa etichetta={t("Richieste d’offerta")} colonne={colonne} righe={visibili} chiave={(r) => r.id} />
         )}

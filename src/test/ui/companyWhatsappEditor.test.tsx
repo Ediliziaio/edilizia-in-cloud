@@ -26,9 +26,9 @@ describe("Company WhatsApp editor", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("1024");
     fireEvent.keyDown(screen.getByLabelText("Messaggio"),{key:"Enter",ctrlKey:true});
     expect(send).not.toHaveBeenCalled();
-    expect(screen.getByRole("button",{name:"Invia con WhatsApp Locale"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Invia con WhatsApp QR Code"})).toBeDisabled();
     fireEvent.click(screen.getByRole("button",{name:"Rimuovi allegato"}));
-    expect(screen.getByRole("button",{name:"Invia con WhatsApp Locale"})).toBeEnabled();
+    expect(screen.getByRole("button",{name:"Invia con WhatsApp QR Code"})).toBeEnabled();
     expect(screen.getByText("1100/4096")).toBeInTheDocument();
   });
   it("supports the send shortcut only when the sender is ready and the draft is nonempty", () => {

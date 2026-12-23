@@ -17,7 +17,8 @@ import { CampiModulo } from "@/components/campo/CampiModulo";
 import { FirmaVerbaleDialog, type FirmaVerbale } from "@/components/orders/FirmaVerbaleDialog";
 import { useModuliAzienda, type ModuloAzienda } from "@/hooks/useModuliCantiere";
 import { componiValori, leggiValori, valoriInBozza } from "../../../supabase/functions/_shared/moduliCantiere";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { EmptyRow } from "./EmptyRow";
+import { RiquadroCommessa } from "./TabellaCommessa";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -218,30 +219,23 @@ export function OrderAcceptanceReports({
     setOpen(next);
   };
   return (
-    <Card id="section-collaudo" className="scroll-mt-24">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
-        <div>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ClipboardCheck className="h-5 w-5 text-orange-500" />
-            {t("Collaudo e consegna")}
-          </CardTitle>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("Verifiche, riserve e interventi da completare, in un solo verbale.")}
-          </p>
-        </div>
-        {canEditOrders && (
-          <Button
-            onClick={nuovo}
-            disabled={query.isLoading || query.isError}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t("Nuovo verbale")}
-          </Button>
-        )}
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <RiquadroCommessa
+      id="section-collaudo"
+      vista
+      icona={<ClipboardCheck />}
+      titolo={t("Collaudo e consegna")}
+      conteggio={query.data?.length}
+      riassunto={t("Verifiche, riserve e interventi da completare, in un solo verbale.")}
+      azioni={canEditOrders && (
+        <Button size="sm" onClick={nuovo} disabled={query.isLoading || query.isError}>
+          <Plus className="h-4 w-4" />
+          {t("Nuovo verbale")}
+        </Button>
+      )}
+    >
+      <div className="space-y-2">
         {scegliModello && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-slate-50 p-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2">
             <span className="text-sm font-medium">{t("Quale modello?")}</span>
             {modelli.map((m) => (
               <Button key={m.id} variant="outline" size="sm" onClick={() => start(null, m)}>
@@ -260,21 +254,21 @@ export function OrderAcceptanceReports({
             </Button>
           </div>
         ) : !query.data?.length ? (
-          <p className="rounded-lg bg-slate-50 p-4 text-sm text-muted-foreground">
+          <EmptyRow icon={ClipboardCheck} className="[&_span]:line-clamp-none">
             {t("Nessun verbale. Parti dai controlli e registra ciò che è stato effettivamente verificato. Le fasi completate non valgono come accettazione del cliente.")}
-          </p>
+          </EmptyRow>
         ) : (
           query.data.map((row) => (
             <button
               key={row.id}
               onClick={() => start(row)}
-              className="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border p-4 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             >
               <span className="min-w-0">
-                <span className="block break-words font-medium">
+                <span className="block break-words text-sm font-semibold">
                   {row.content.title}
                 </span>
-                <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                   <span>{formatDateShort(row.content.date)}</span>
                   <Badge
                     variant="outline"
@@ -294,7 +288,7 @@ export function OrderAcceptanceReports({
             </button>
           ))
         )}
-      </CardContent>
+      </div>
       <Dialog open={open} onOpenChange={close}>
         <DialogContent className="flex max-h-[92dvh] w-[calc(100%-1rem)] max-w-4xl flex-col overflow-hidden p-0">
           <DialogHeader className="border-b p-5 pr-10">
@@ -739,6 +733,6 @@ export function OrderAcceptanceReports({
           onConferma={(firma) => invoke("sign", firma)}
         />
       )}
-    </Card>
+    </RiquadroCommessa>
   );
 }

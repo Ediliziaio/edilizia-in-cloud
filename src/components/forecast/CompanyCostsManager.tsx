@@ -8,9 +8,8 @@ import { useState, useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { format, addMonths, endOfMonth, startOfMonth } from "date-fns";
 import {
-  AlertTriangle, ArrowRight, CalendarIcon, CheckCircle2, ChevronLeft, ChevronRight, Download, FilterX, Landmark, Link2, ListChecks, MoreHorizontal, Plus, Repeat, Search, Settings2, Upload, Users, WalletCards,
+  AlertTriangle, ArrowRight, CalendarIcon, ChevronLeft, ChevronRight, Download, FilterX, Landmark, ListChecks, Search, Settings2, Upload, Users, WalletCards,
 } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,7 +18,6 @@ import {
 } from "recharts";
 import { useAuth } from "@/contexts/AuthContext";
 import { resolveCostOrigin } from "@/lib/forecastTypes";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -34,7 +32,11 @@ import { cn } from "@/lib/utils";
 import { CSVImportDialog, type ImportField } from "@/components/shared/CSVImportDialog";
 import { CostiBankReconcileDialog } from "@/components/costi/CostiBankReconcileDialog";
 import { RicorrentiDialog } from "@/components/costi/RicorrentiDialog";
-import { NavyStatCard } from "@/components/costi/KpiCard";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { formatCurrency } from "@/lib/formatters";
 import { testoDelNumero } from "@/lib/parseDecimalIT";
@@ -123,7 +125,7 @@ export function CostIntegrationPanel({
   const paidPct = summary.amountWithoutEstimates > 0 ? Math.round((summary.paidAmount / summary.amountWithoutEstimates) * 100) : null;
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <div className="rounded-xl border border-border bg-card p-3">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -136,7 +138,7 @@ export function CostIntegrationPanel({
 
       </div>
 
-      <div className="mt-4 grid gap-3 md:grid-cols-3">
+      <div className="mt-3 grid gap-3 md:grid-cols-3">
         <div className="rounded-xl border border-border bg-muted/50/70 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Da dove arrivano")}</span>
@@ -283,6 +285,9 @@ export default function CompanyCostsManager({
   const [importOpen, setImportOpen] = useState(false);
   // Mobile: i filtri stanno in un pannello dal basso.
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
+  const telefono = useIsMobile(640);
+  // Il pulsante «Colonne» vive nella tabella: questo è il suo posto nella barra dei filtri.
+  const [postoColonne, setPostoColonne] = useState<HTMLElement | null>(null);
   const [taskCostId, setTaskCostId] = useState<string | null>(null);
 
   // Bulk selection
@@ -701,32 +706,32 @@ export default function CompanyCostsManager({
 
   if (data.isLoading) {
     return (
-      <Card>
-        <CardHeader><Skeleton className="h-8 w-48" /></CardHeader>
-        <CardContent className="space-y-4">
-          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
-        </CardContent>
-      </Card>
+      <>
+        <Skeleton className="h-[50px] w-full rounded-xl" />
+        <Skeleton className="h-[54px] w-full rounded-xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </>
     );
   }
 
   // ── Vista PIANIFICAZIONE: regia, statistiche, budget e semaforo cassa ──────
   if (view === "pianificazione") {
     return (
-      <div className="space-y-6">
-        <CostIntegrationPanel
-          summary={integrationSummary}
-          missingCategory={operationalControl.missingCategory}
-          missingSupplier={operationalControl.missingSupplier}
-          unscheduled={operationalControl.unscheduled}
-          onShowOrderCosts={() => goToSpese("order")}
-          onShowUnscheduled={() => goToSpese("unscheduled")}
-          onShowMissingCategories={() => goToSpese("missing-categories")}
-          onShowMissingSuppliers={() => goToSpese("missing-suppliers")}
-        />
-
-        <ResiduoTesoreria dal={selectedYear+"-01-01"} al={selectedYear+"-12-31"}/>
+      <div className="space-y-3">
         <CostsStatsCards
+          altriNumeri={<ResiduoTesoreria dal={selectedYear+"-01-01"} al={selectedYear+"-12-31"}/>}
+          dopoNumeri={
+          <CostIntegrationPanel
+            summary={integrationSummary}
+            missingCategory={operationalControl.missingCategory}
+            missingSupplier={operationalControl.missingSupplier}
+            unscheduled={operationalControl.unscheduled}
+            onShowOrderCosts={() => goToSpese("order")}
+            onShowUnscheduled={() => goToSpese("unscheduled")}
+            onShowMissingCategories={() => goToSpese("missing-categories")}
+            onShowMissingSuppliers={() => goToSpese("missing-suppliers")}
+          />
+          }
           monthlyDistribution={data.monthlyDistribution}
           yearlyStats={data.yearlyStats}
           senzaScadenza={data.senzaScadenzaStats}
@@ -777,81 +782,88 @@ export default function CompanyCostsManager({
 
   return (
     <>
-      {/* Mobile: senza la scheda intorno, due numeri (il secondo filtra gli
-          scaduti) al posto della testata blu con quattro numeri e spiegazioni. */}
-      <Card className="overflow-hidden rounded-2xl border-border shadow-sm max-sm:overflow-visible max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
-        {/* Riepilogo chiaro: le card bordate portano i numeri che contano. Ogni
-            card cliccabile filtra (anello arancio quando attiva). Le azioni
-            vivono nella riga dei filtri, sotto. */}
-        <div className="eic-riepilogo m-3 mb-0 p-3 max-sm:hidden">
-          {/* Senza il titoletto con lo slogan («La struttura: li paghi
-              comunque»): la linguetta aperta dice già quali spese sono. */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-            <NavyStatCard
-              chiaro
-              label={t("Totale")}
-              value={eur0(sommaVoci(vociTipo))}
-              sub={`${vociTipo.length} voci · senza IVA`}
-              icon={WalletCards}
-              tone="text-orange-100"
-            />
-            <NavyStatCard
-              chiaro
-              label={t("Scaduti")}
-              value={scadutiTipo.length > 0 ? eur0(sommaVoci(scadutiTipo)) : "0"}
-              sub={scadutiTipo.length > 0 ? `${scadutiTipo.length} da gestire` : "nessuno in ritardo"}
-              icon={AlertTriangle}
-              tone={scadutiTipo.length > 0 ? "text-amber-300" : "text-emerald-200"}
-              onClick={showOverdueCosts}
-              active={statusTabFilter === "in_ritardo"}
-            />
-            {typeLock === "fixed" ? (
-              <NavyStatCard
-              chiaro
+      <ComandiPagina
+        azioni={permissions.canReconcileBankTransactions && !soloLettura && (
+          <Button variant="outline" size="sm" onClick={() => setBankReconcileOpen(true)} className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}>
+            <Landmark /> {t("Riconcilia banca")}
+          </Button>
+        )}
+        altre={telefono ? undefined : [
+          ...(soloLettura ? [] : [{ etichetta: t("Importa"), icona: Upload, onSelect: () => setImportOpen(true) }]),
+          { etichetta: t("Esporta CSV"), icona: Download, onSelect: () => { data.exportCostsCSV(); toast({ title: t("CSV esportato") }); } },
+        ]}
+        nuovo={soloLettura ? undefined : {
+          etichetta: typeLock === "fixed" ? t("Nuovo costo fisso") : t("Nuovo costo variabile"),
+          breve: t("Nuovo"),
+          onClick: () => openCreate(typeLock),
+        }}
+      />
+
+      {telefono ? (
+        <KpiMobili
+          voci={[
+            { label: t("Totale"), valore: eur0(sommaVoci(vociTipo)), tono: "text-[color:var(--blu)]" },
+            {
+              label: t("Scaduti"),
+              valore: scadutiTipo.length > 0 ? eur0(sommaVoci(scadutiTipo)) : "0",
+              tono: scadutiTipo.length > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
+              onClick: () => (statusTabFilter === "in_ritardo" ? setStatusTabFilter("all") : showOverdueCosts()),
+              attivo: statusTabFilter === "in_ritardo",
+            },
+          ]}
+        />
+      ) : (
+        <OperationalSummary compatto fascia label={typeLock === "fixed" ? t("Spese fisse") : t("Spese variabili")} title={t("Riepilogo")} icon={WalletCards}>
+          <OperationalSummaryMetric label={t("Totale")} value={eur0(sommaVoci(vociTipo))} hint={`${vociTipo.length} voci · senza IVA`} tone="blue" />
+          <OperationalSummaryMetric
+            label={t("Scaduti")}
+            value={scadutiTipo.length > 0 ? eur0(sommaVoci(scadutiTipo)) : "0"}
+            hint={scadutiTipo.length > 0 ? `${scadutiTipo.length} da gestire` : "nessuno in ritardo"}
+            tone="orange"
+            onClick={showOverdueCosts}
+            active={statusTabFilter === "in_ritardo"}
+          />
+          {typeLock === "fixed" ? (
+            <>
+              <OperationalSummaryMetric
                 label={t("Ricorrenti aziendali")}
-                value={ricorrentiSintesi.isError || !ricorrentiSintesi.data ? "—" : <>{eur0(ricorrentiSintesi.data.mensile)}<span className="text-sm font-normal text-muted-foreground">/mese</span></>}
+                value={ricorrentiSintesi.isError || !ricorrentiSintesi.data ? "—" : <>{eur0(ricorrentiSintesi.data.mensile)}<span className="text-xs font-normal text-muted-foreground">/mese</span></>}
                 // 15/11/2026: le voci senza generazione automatica non creano i mesi in Costi
-                sub={ricorrentiSintesi.isError ? "Dati non disponibili" : !ricorrentiSintesi.data ? "Caricamento…" : `${ricorrentiSintesi.data.attive} voci${ricorrentiSintesi.data?.senzaAuto ? ` · ${ricorrentiSintesi.data.senzaAuto} non si generano` : ""}${soloLettura ? "" : " · gestisci"}`}
-                icon={Repeat}
+                hint={ricorrentiSintesi.isError ? "Dati non disponibili" : !ricorrentiSintesi.data ? "Caricamento…" : `${ricorrentiSintesi.data.attive} voci${ricorrentiSintesi.data?.senzaAuto ? ` · ${ricorrentiSintesi.data.senzaAuto} non si generano` : ""}${soloLettura ? "" : " · gestisci"}`}
+                tone="blue"
                 onClick={soloLettura ? undefined : () => setRicorrentiOpen(true)}
               />
-            ) : (
-              <NavyStatCard
-              chiaro
-                label={t("Da moduli")}
-                value={String(daModuliTipo.length)}
-                sub="ordini, team, provvigioni"
-                icon={Link2}
-                onClick={() => setOriginFilter(originFilter === "order" ? "all" : "order")}
-                active={originFilter === "order"}
-              />
-            )}
-            {typeLock === "fixed" ? (
-              <NavyStatCard
-              chiaro
+              <OperationalSummaryMetric
                 label={t("Pagato")}
                 value={eur0(sommaVoci(perTipo(data.statusTabLists.sostenuti) as { amount?: number | string | null }[]))}
-                sub={t("Escluse le stime del personale")}
-                icon={CheckCircle2}
-                tone="text-emerald-200"
+                hint={t("Escluse le stime del personale")}
+                tone="blue"
                 onClick={() => setStatusTabFilter(statusTabFilter === "sostenuti" ? "all" : "sostenuti")}
                 active={statusTabFilter === "sostenuti"}
               />
-            ) : (
-              <NavyStatCard
-              chiaro
+            </>
+          ) : (
+            <>
+              <OperationalSummaryMetric
+                label={t("Da moduli")}
+                value={daModuliTipo.length}
+                hint="ordini, team, provvigioni"
+                tone="blue"
+                onClick={() => setOriginFilter(originFilter === "order" ? "all" : "order")}
+                active={originFilter === "order"}
+              />
+              <OperationalSummaryMetric
                 label={t("Senza fornitore")}
-                value={String(senzaFornitoreTipo.length)}
-                sub={senzaFornitoreTipo.length > 0 ? "da completare" : "tutti assegnati"}
-                icon={Users}
-                tone={senzaFornitoreTipo.length > 0 ? "text-amber-200" : "text-emerald-200"}
+                value={senzaFornitoreTipo.length}
+                hint={senzaFornitoreTipo.length > 0 ? "da completare" : "tutti assegnati"}
+                tone="orange"
                 onClick={() => { setSupplierFilter(supplierFilter === "none" ? "all" : "none"); setOriginFilter("manual"); }}
                 active={supplierFilter === "none"}
               />
-            )}
-          </div>
-        </div>
-        <CardContent className="space-y-4 pt-4 max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:space-y-0 max-sm:p-0">
+            </>
+          )}
+        </OperationalSummary>
+      )}
           {data.isError && (
             <Alert className="border-red-200 bg-red-50 text-red-900">
               <AlertTriangle className="h-4 w-4 text-red-600" />
@@ -864,15 +876,33 @@ export default function CompanyCostsManager({
             </Alert>
           )}
 
-          {/* Filtri: una riga nuda — cerca, periodo, e il resto in un popover.
-              Niente scatola dentro la scatola: la tabella deve iniziare subito. */}
-          <div className="flex flex-wrap items-center gap-2 max-sm:hidden">
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder={t("Cerca tra i costi...")} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-9 pl-9" />
+          <BarraElenco
+            label={typeLock === "fixed" ? t("Spese fisse") : t("Spese variabili")}
+            destra={telefono ? undefined : <div ref={setPostoColonne} className="contents" />}
+          >
+            <div className={RICERCA_ELENCO}>
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input placeholder={t("Cerca tra i costi...")} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-8 pl-8 text-xs" />
             </div>
+            {telefono ? <BottoneFiltri attivi={nFiltriMobile} onClick={() => setFiltriMobileAperti(true)} /> : <>
+            <Select value={statusTabFilter} onValueChange={(v) => setStatusTabFilter(v as StatusTabFilter)}>
+              <SelectTrigger aria-label={t("Stato")} className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {([
+                  // Conteggi del SOLO tipo di questa tab: la tab gemella ha i suoi.
+                  { value: "all" as StatusTabFilter, label: t("Tutti gli stati"), count: null },
+                  { value: "sostenuti" as StatusTabFilter, label: t("Sostenuti"), count: contaStato(data.statusTabLists.sostenuti) },
+                  { value: "previsti" as StatusTabFilter, label: t("Previsti"), count: contaStato(data.statusTabLists.previsti) },
+                  { value: "in_ritardo" as StatusTabFilter, label: t("In ritardo"), count: contaStato(data.statusTabLists.inRitardo) },
+                  { value: "in_scadenza" as StatusTabFilter, label: t("In scadenza"), count: contaStato(data.statusTabLists.inScadenza) },
+                  { value: "senza_scadenza" as StatusTabFilter, label: t("Senza scadenza"), count: contaStato(data.statusTabLists.senzaScadenza) },
+                ]).filter((s) => s.count !== 0 || s.value === statusTabFilter).map((s) => (
+                  <SelectItem key={s.value} value={s.value}>{s.label}{s.count !== null && ` (${s.count})`}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <div className="flex items-center gap-0.5">
-              <Button variant="ghost" size="icon" className="h-9 w-7" aria-label={t("Mese precedente")} onClick={() => stepMese(-1)}>
+              <Button variant="ghost" size="icon" className="h-8 w-7" aria-label={t("Mese precedente")} onClick={() => stepMese(-1)}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <Select value={periodFilter} onValueChange={(v) => {
@@ -880,7 +910,7 @@ export default function CompanyCostsManager({
                 setPeriodFilter(v as PeriodFilter);
                 if (v !== "custom") setCustomDateRange(null);
               }}>
-                <SelectTrigger className="h-9 w-[150px]">
+                <SelectTrigger aria-label={t("Periodo")} className="h-8 w-auto max-w-[180px] gap-1 text-xs">
                   <SelectValue placeholder={t("Periodo")}>
                     {selectedMonth
                       ? format(selectedMonth, "MMMM yyyy", { locale: dateFnsCampo() }).replace(/^./, (c) => c.toUpperCase())
@@ -896,7 +926,7 @@ export default function CompanyCostsManager({
                 <SelectItem value="custom">{t("Personalizzato")}</SelectItem>
               </SelectContent>
               </Select>
-              <Button variant="ghost" size="icon" className="h-9 w-7" aria-label={t("Mese successivo")} onClick={() => stepMese(1)}>
+              <Button variant="ghost" size="icon" className="h-8 w-7" aria-label={t("Mese successivo")} onClick={() => stepMese(1)}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
@@ -941,7 +971,7 @@ export default function CompanyCostsManager({
                 non meritano una riga fissa. Il badge dice se sono attivi. */}
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9 gap-1.5">
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
                   <FilterX className="h-3.5 w-3.5" />
                   {t("Filtri")}
                   {(supplierFilter !== "all" || categoryFilter !== "all" || methodFilter !== "all") && (
@@ -985,84 +1015,12 @@ export default function CompanyCostsManager({
               </PopoverContent>
             </Popover>
             {hasActiveFilters && (
-              <Button variant="ghost" size="sm" onClick={resetFilters} className="h-9 gap-1.5 text-muted-foreground">
+              <Button variant="ghost" size="sm" onClick={resetFilters} className="h-8 gap-1.5 text-xs text-muted-foreground">
                 <FilterX className="h-3.5 w-3.5" /> {t("Pulisci")}
               </Button>
             )}
-            {/* Azioni a destra della stessa riga: la testata navy e' solo numeri. */}
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              {permissions.canReconcileBankTransactions && !soloLettura && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setBankReconcileOpen(true)}
-                  className="h-9 gap-1 border-orange-300 text-orange-700 hover:bg-orange-50"
-                >
-                  <Landmark className="h-4 w-4" /> {t("Riconcilia banca")}
-                </Button>
-              )}
-              {/* Importa ed Esporta nel menu «⋯»: con Riconcilia e Nuovo erano
-                  quattro bottoni e a 768 la riga andava a capo. */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-9 w-9" aria-label={t("Altre azioni")} title={t("Altre azioni")}>
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {!soloLettura && (
-                    <DropdownMenuItem className="gap-2" onSelect={() => setImportOpen(true)}>
-                      <Upload className="h-4 w-4" /> {t("Importa")}
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem className="gap-2" onSelect={() => { data.exportCostsCSV(); toast({ title: t("CSV esportato") }); }}>
-                    <Download className="h-4 w-4" /> {t("Esporta CSV")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {!soloLettura && (
-                <Button size="sm" onClick={() => openCreate(typeLock)} className="h-9 gap-1">
-                  <Plus className="h-4 w-4" /> {typeLock === "fixed" ? t("Nuovo costo fisso") : t("Nuovo costo variabile")}
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {/* Mobile: in cima alla colonna (order -1). Stanno qui, dopo la riga
-              dei filtri del desktop, perché da primi figli nascosti
-              sposterebbero il desktop di 16px. */}
-          <KpiMobili
-            className="sm:hidden max-sm:-order-1"
-            voci={[
-              { label: t("Totale"), valore: eur0(sommaVoci(vociTipo)) },
-              {
-                label: t("Scaduti"),
-                valore: scadutiTipo.length > 0 ? eur0(sommaVoci(scadutiTipo)) : "0",
-                tono: scadutiTipo.length > 0 ? "text-rose-600" : undefined,
-                onClick: () => (statusTabFilter === "in_ritardo" ? setStatusTabFilter("all") : showOverdueCosts()),
-                attivo: statusTabFilter === "in_ritardo",
-              },
-            ]}
-          />
-          {/* Mobile: ricerca, filtri e «+» su una riga; riconcilia, importa ed
-              esporta restano al desktop. */}
-          <div className="flex items-center gap-2 sm:hidden max-sm:-order-1">
-            <div className="relative min-w-0 flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder={t("Cerca")} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-9 bg-background pl-9 text-sm" />
-            </div>
-            <BottoneFiltri attivi={nFiltriMobile} onClick={() => setFiltriMobileAperti(true)} />
-            {!soloLettura && (
-              <Button
-                size="icon"
-                onClick={() => openCreate(typeLock)}
-                aria-label={typeLock === "fixed" ? t("Nuovo costo fisso") : t("Nuovo costo variabile")}
-                className="tap-compact h-9 w-9 shrink-0"
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
+            </>}
+          </BarraElenco>
           {soloLettura && (
             <AvvisoSolaLettura>
               {permissions.studioDelegato
@@ -1192,32 +1150,7 @@ export default function CompanyCostsManager({
           <CostsTable
             soloLettura={soloLettura}
             statoUscitaById={statoUscitaById}
-                  leftSlot={<div className="flex gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0 [&>button]:shrink-0">
-            {([
-              // Conteggi del SOLO tipo di questa tab: la tab gemella ha i suoi.
-              { value: "all" as StatusTabFilter, label: t("Tutti"), count: getItemsForTab(typeLock).length },
-              { value: "sostenuti" as StatusTabFilter, label: t("Sostenuti"), count: data.statusTabLists.sostenuti.filter((c: { cost_type?: string }) => c.cost_type === typeLock).length },
-              { value: "previsti" as StatusTabFilter, label: t("Previsti"), count: data.statusTabLists.previsti.filter((c: { cost_type?: string }) => c.cost_type === typeLock).length },
-              { value: "in_ritardo" as StatusTabFilter, label: t("In ritardo"), count: data.statusTabLists.inRitardo.filter((c: { cost_type?: string }) => c.cost_type === typeLock).length },
-              { value: "in_scadenza" as StatusTabFilter, label: t("In scadenza"), count: data.statusTabLists.inScadenza.filter((c: { cost_type?: string }) => c.cost_type === typeLock).length },
-              { value: "senza_scadenza" as StatusTabFilter, label: t("Senza scadenza"), count: data.statusTabLists.senzaScadenza.filter((c: { cost_type?: string }) => c.cost_type === typeLock).length },
-            ]).filter(tab => tab.count > 0 || tab.value === "all" || tab.value === statusTabFilter).map(tab => (
-              <Button
-                key={tab.value}
-                variant={statusTabFilter === tab.value ? "scelta" : "outline"}
-                size="sm"
-                className={cn(
-                  "text-xs gap-1",
-                  tab.value === "in_ritardo" && tab.count > 0 && statusTabFilter !== tab.value && "border-red-300 text-red-700 dark:text-red-400 dark:border-red-700 dark:text-red-400",
-                  tab.value === "in_scadenza" && tab.count > 0 && statusTabFilter !== tab.value && "border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-400",
-                  tab.value === "senza_scadenza" && tab.count > 0 && statusTabFilter !== tab.value && "border-slate-300 text-muted-foreground",
-                )}
-                onClick={() => setStatusTabFilter(tab.value)}
-              >
-                {tab.label} ({tab.count})
-              </Button>
-            ))}
-          </div>}
+            postoColonne={postoColonne}
                   items={getItemsForTab(typeLock)}
                   type={typeLock}
                   selectedIds={selectedIds}
@@ -1240,8 +1173,6 @@ export default function CompanyCostsManager({
                   bulkMarkPaidPending={mutations.bulkMarkPaidMutation.isPending}
                   bulkMarkUnpaidPending={mutations.bulkMarkUnpaidMutation.isPending}
                 />
-        </CardContent>
-      </Card>
 
       <CostFormDialog
         open={dialogOpen}

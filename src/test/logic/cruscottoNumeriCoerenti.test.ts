@@ -68,10 +68,11 @@ describe("nella pagina", () => {
     expect(dati).not.toContain("get_cruscotto_invoice_stats");
     expect(dati).not.toMatch(/T00:00:00`/);
     const pagina = leggi("src/pages/azienda/CruscottoAziendale.tsx");
-    expect(pagina).toMatch(/<ComeStiamoAndandoVista\s+comeSezione\s+dati=\{cruscotto\}/);
-    // L'etichetta può essere letterale o passare dal sistema di traduzione.
-    expect(pagina).toMatch(/label: (?:"Incassato periodo \(IVA incl\.\)"|(?:t|tr|tTesto)\("Incassato periodo \(IVA incl\.\)"\))/);
-    expect(pagina).not.toMatch(/label: (?:"Saldo scadenze mese"|(?:t|tr|tTesto)\("Saldo scadenze mese"\))/);
+    expect(pagina).toMatch(/numeriInCima\(\{\s+t: tr,\s+dati: cruscotto,/);
+    // 23/12/2026: il periodo è quello della cornice, uno per tutte le dashboard.
+    expect(pagina).toContain("const periodo = usePeriodoCruscotti();");
+    expect(pagina).toMatch(/useCruscottoData\(/);
+    expect(pagina).not.toMatch(/DatePicker|CruscottoFilters|updateFilters/);
   });
 
 });
@@ -97,9 +98,9 @@ describe("lavoro in portafoglio (20281022110000)", () => {
   });
 
   it("i mesi sono il portafoglio sul venduto medio mensile, con le soglie 2 e 4", () => {
-    expect(valutaPortafoglio(1_200_000, 50, 1_200_000).valore).toBe(12);
-    expect(valutaPortafoglio(150_000, 5, 1_200_000).stato).toBe("allarme");
-    expect(valutaPortafoglio(300_000, 5, 1_200_000).stato).toBe("attenzione");
+    expect(valutaPortafoglio(1_200_000, 50, 100_000).valore).toBe(12);
+    expect(valutaPortafoglio(150_000, 5, 100_000).stato).toBe("allarme");
+    expect(valutaPortafoglio(300_000, 5, 100_000).stato).toBe("attenzione");
     expect(valutaPortafoglio(100, 1, 0).stato).toBe("nd");
   });
 });
@@ -131,13 +132,9 @@ describe("schede del cruscotto (08/11/2026)", () => {
   const pagina = leggi("src/pages/azienda/CruscottoAziendale.tsx");
   const inCima = leggi("src/pages/azienda/ComeStiamoAndando.tsx");
 
-  it("due schede, solo di soldi; una scheda salvata che non c'è più torna a «Incassi e cassa»", () => {
-    expect(pagina).toContain('<TabsTrigger value="incassi"');
-    expect(pagina).toContain('<TabsTrigger value="commesse"');
-    for (const vecchia of ['value="sintesi"', 'value="finanza"', 'value="operations"', 'value="vendite"', 'value="team"']) {
-      expect(pagina).not.toContain(vecchia);
-    }
-    expect(pagina).toContain('["incassi", "commesse"].includes(cruscottoTab) ? cruscottoTab : "incassi"');
+  it("una pagina sola, senza schede dentro la scheda (23/12/2026)", () => {
+    expect(pagina).not.toContain("TabsTrigger");
+    expect(pagina).not.toContain("cruscottoTab");
   });
 
   it("niente doppioni della Dashboard Operativa e della Dashboard Marketing", () => {
@@ -150,16 +147,15 @@ describe("schede del cruscotto (08/11/2026)", () => {
     expect(inCima).not.toMatch(propTradotta("etichetta", "Cantieri in ritardo"));
     expect(inCima).not.toContain('id: "cantieri-ritardo"');
     expect(inCima).not.toContain('id: "ticket"');
-    expect(inCima).toMatch(propTradotta("etichetta", "Saldo delle scadenze"));
-    // 14/11/2026: da oggi a fine mese, così le rate già scadute stanno solo nello scaduto.
-    expect(inCima).toMatch(propTradotta("periodo", "Da oggi a fine mese"));
+    // 23/12/2026: quattro numeri. Il saldo delle scadenze è nelle righe di «Soldi in arrivo e in uscita».
+    for (const nome of ["Acquisito", "Incassato", "Scaduto da incassare", "Margine cantieri"]) expect(inCima).toMatch(propTradotta("nome", nome));
+    expect(inCima.match(/<NumeroChiave/g)).toHaveLength(4);
   });
 
-  it("si chiamano Cruscotto Economico e Dashboard Operativa, anche nel selettore", () => {
-    const selettore = leggi("src/components/dashboard/DashboardSelectorBar.tsx");
-    expect(selettore).toContain('label: "Cruscotto Economico"');
-    expect(selettore).toContain('label: "Dashboard Operativa"');
-    expect(pagina).toMatch(propTradotta("title", "Cruscotto Economico"));
+  it("titolo e periodo stanno nella cornice comune, non nella pagina (23/12/2026)", () => {
+    expect(leggi("src/lib/cruscotto/schede.ts")).toContain('"Economico"');
+    expect(leggi("src/components/dashboard/CorniceCruscotti.tsx")).toContain("<h1");
+    expect(pagina).not.toMatch(/<h1|DashboardPageHeader|DashboardSelectorBar/);
   });
 });
 
@@ -175,14 +171,16 @@ describe("numeri corretti dopo il confronto coi dati veri (20290108100000)", () 
 
   it("il venduto non conta le commesse con data futura", () => {
     expect(sqlNuovo).toContain("created_at > now() - interval '12 months' and created_at <= now()");
-    expect(dati).toContain("o.created_at >= dal && o.created_at <= adesso");
+    // 23/12/2026: nel browser lo fa `vendutoPerMese` (provato in vendutoCommesse.test.ts).
+    expect(dati).toContain("vendutoPerMese(vendutoQuery.data, new Date())");
   });
 
   it("l'incassato è dell'azienda sullo schermo, non di quella scelta per ultima", () => {
     expect(sqlNuovo).toContain("create or replace function public.incassato_rate_periodo(p_company_id uuid, p_da date, p_a date)");
     expect(sqlNuovo).toContain("revoke all on function public.incassato_rate_periodo(uuid, date, date) from public, anon;");
     expect(dati).not.toMatch(/rpc\("incassato_rate_periodo", \{ p_da/);
-    expect((dati.match(/rpc\("incassato_rate_periodo", \{ p_company_id: companyId,/g) ?? []).length).toBe(2);
+    // 23/12/2026: un incassato solo, quello del periodo scelto (prima anche quello del mese).
+    expect((dati.match(/rpc\("incassato_rate_periodo", \{ p_company_id: companyId,/g) ?? []).length).toBe(1);
   });
 
   it("niente letture che si fermano a mille o cinquecento righe", () => {

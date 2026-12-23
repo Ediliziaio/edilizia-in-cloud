@@ -39,7 +39,8 @@ describe("Materiali e acquisti: percorso guidato", () => {
     state.data = [{ ...row("ricevuto", 1, 1), unit_of_measure: "corpo" }];
     const { container } = draw(<><OrderMaterialsSummary orderId="order" items={[voce]} /><OrdinaPerFornitorePanel orderId="order" items={[voce]} /></>);
     expect(screen.getByText("Ricevuti").parentElement).toHaveTextContent("1");
-    expect(screen.getByText("Da verificare").parentElement).toHaveTextContent("0");
+    // Un conteggio a zero non è un filtro: non si mostra (23/12/2026).
+    expect(screen.queryByText("Da verificare")).not.toBeInTheDocument();
     expect(container).not.toHaveTextContent("Acquisti per fornitore");
   });
   it("un numero apre gli articoli che conta, con il loro ordine", () => {
@@ -49,7 +50,7 @@ describe("Materiali e acquisti: percorso guidato", () => {
     const elenco = screen.getByRole("list", { name: "Articoli: In attesa di ricezione" });
     expect(elenco).toHaveTextContent("Pavimento");
     expect(elenco.querySelector("a")).toHaveAttribute("href", "/azienda/ordini-acquisto/inviato");
-    expect(screen.getByText("In bozza OdA").closest("button")).toBeDisabled();
+    expect(screen.queryByText("In bozza OdA")).not.toBeInTheDocument();
   });
   it("lo stesso motivo su più articoli è una riga sola", () => {
     const due = [{ ...item, id: "a", unita_misura: "m" }, { ...item, id: "b", name: "Battiscopa", unita_misura: "m" }];
@@ -108,7 +109,7 @@ describe("Materiali e acquisti: percorso guidato", () => {
     expect(screen.getByRole("button", { name: "Apri ODA-LEGACY" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Prepara acquisto…" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Crea bozza OdA" })).toBeDisabled();
-    expect(screen.getByText("Da acquistare").parentElement).toHaveTextContent("0");
+    expect(screen.queryByText("Da acquistare")).not.toBeInTheDocument();
   });
   it("il secondo ingresso mostra le stesse quantità residue", () => {
     state.data = [row("bozza", 3)]; draw(<CreatePurchaseOrderButton orderId="order" items={[item]} />); fireEvent.click(screen.getByRole("button", { name: "Crea bozza OdA" })); expect(screen.getByRole("dialog")).toHaveTextContent("× 7");

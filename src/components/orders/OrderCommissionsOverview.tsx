@@ -1,4 +1,5 @@
-import { TestataScheda, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { TestataScheda, BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -1279,12 +1280,15 @@ export function OrderCommissionsOverview() {
     setAddDialogOpen(true);
   }
 
+  const noteImporti = t("Importi riferiti ai filtri attivi · Totale netto {netto} · Premi {premi} · Decurtazioni {decurtazioni}. In attesa include stime, scadenze future, verifiche e blocchi.", { netto: formatCurrency(totals.net), premi: formatCurrency(totals.bonus), decurtazioni: formatCurrency(totals.deductions) });
+  const quantiCompensi = t("{compensi} compensi · {beneficiari} beneficiari", { compensi: filteredRows.length, beneficiari: beneficiarySummaries.length });
+
   return (
     <div className="space-y-3 min-w-0">
       {/* Testata comune delle schede di Commesse (25/11/2026): «Aggiungi compenso» arancio come gli
           altri «Nuovo» (era blu, dentro la barra dei filtri), «Esporta» nel «⋯». */}
       <TestataScheda
-        titolo={t("Provvigioni e compensi")}
+        icona={Euro} titolo={t("Provvigioni e compensi")}
         azioni={!readOnly && <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}><Link to="/azienda/impostazioni/persone?tab=venditori">{t("Configura venditori")}</Link></Button>}
         altre={[
           { gruppo: t("Esporta"), etichetta: t("Compensi (righe filtrate) CSV"), icona: FileText, onSelect: exportCompensationsCsv, disabled: filteredRows.length === 0 },
@@ -1296,16 +1300,33 @@ export function OrderCommissionsOverview() {
         {t("Non è stato possibile caricare tutti i compensi. Gli importi potrebbero essere incompleti.")}
         <Button variant="outline" size="sm" className="ml-3" onClick={() => { queryClient.invalidateQueries({ queryKey: ["orders-commissions-overview"] }); queryClient.invalidateQueries({ queryKey: ["orders-variable-compensations"] }); queryClient.invalidateQueries({ queryKey: ["orders-commissions-overview-ledger"] }); }}>{t("Riprova")}</Button>
       </div>}
-      <OperationalSummary compatto fascia label={t("Riepilogo provvigioni")} title={t("Compensi e pagamenti")} icon={WalletCards} columns={3} error={!!legacyError || !!genericError || !!ledgerError} note={t("Importi riferiti ai filtri attivi.")}>
+      <OperationalSummary compatto fascia label={t("Riepilogo provvigioni")} title={t("Compensi e pagamenti")} icon={WalletCards} columns={3} error={!!legacyError || !!genericError || !!ledgerError} note={t("Importi riferiti ai filtri attivi.")}
+        destra={<>
+            <Select value={dateBasis} onValueChange={(value) => { setDateBasis(value as typeof dateBasis); setPage(1); }}>
+              <SelectTrigger aria-label={t("Data di riferimento del periodo")} className="h-8 w-auto text-xs max-sm:flex-1"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="expected">{t("Pagamento previsto")}</SelectItem><SelectItem value="paid">{t("Pagamento effettuato")}</SelectItem><SelectItem value="created">{t("Inserimento compenso")}</SelectItem></SelectContent>
+            </Select>
+            <Select value={periodFilter} onValueChange={(value) => { setPeriodFilter(value as PeriodFilter); setPage(1); }}>
+              <SelectTrigger aria-label={t("Periodo")} className="h-8 w-auto text-xs max-sm:flex-1"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("Tutti i periodi")}</SelectItem>
+                <SelectItem value="current_month">{t("Mese corrente")}</SelectItem>
+                <SelectItem value="last_month">{t("Mese scorso")}</SelectItem>
+                <SelectItem value="current_year">{t("Anno corrente")}</SelectItem>
+              </SelectContent>
+            </Select>
+        </>}>
         <OperationalSummaryMetric label={t("Da pagare ora")} isLoading={isLoading} value={formatCurrency(totals.payable)} icon={WalletCards} tone="green" />
         <OperationalSummaryMetric label={t("In attesa")} isLoading={isLoading} value={formatCurrency(totals.held)} icon={Clock3} tone="orange" />
         <OperationalSummaryMetric label={t("Già pagato")} isLoading={isLoading} value={formatCurrency(totals.paid)} icon={CheckCircle2} tone="blue" />
       </OperationalSummary>
-      <p className="text-xs text-muted-foreground">{t("Importi riferiti ai filtri attivi · Totale netto {netto} · Premi {premi} · Decurtazioni {decurtazioni}. In attesa include stime, scadenze future, verifiche e blocchi.", { netto: formatCurrency(totals.net), premi: formatCurrency(totals.bonus), decurtazioni: formatCurrency(totals.deductions) })}</p>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:overflow-x-auto">
-          <div className={cn(RICERCA_BARRA, "max-lg:w-full")}>
+      <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap"
+        destra={<>
+          {view === "rows" && <SceltaColonne colonne={compensi.scelta} compatto />}
+          <VisteElenco valore={view} onCambia={setView} label={t("Vista provvigioni")} viste={[{ id: "rows", nome: t("Elenco compensi") }, { id: "beneficiaries", nome: t("Per venditore / beneficiario") }]} />
+        </>}>
+          <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
@@ -1315,10 +1336,8 @@ export function OrderCommissionsOverview() {
               className="h-8 pl-8 text-xs"
             />
           </div>
-          {/* Keep desktop filters and actions on a single line. */}
-          <div className="grid min-w-0 grid-cols-2 gap-2 lg:contents">
             <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value as StatusFilter); setPage(1); }}>
-              <SelectTrigger aria-label={t("Stato del compenso")} className={cn(TENDINA_STATO_BARRA, "max-lg:w-auto max-lg:min-w-0")}><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={t("Stato del compenso")} className={cn(TENDINA_STATO_BARRA, "max-sm:w-auto max-sm:min-w-0 max-sm:flex-1")}><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(STATUS_FILTER_LABELS).map(([value, label]) => (
                   <SelectItem key={value} value={value}>{t(label)}</SelectItem>
@@ -1326,7 +1345,7 @@ export function OrderCommissionsOverview() {
               </SelectContent>
             </Select>
             <Select value={beneficiaryFilter} onValueChange={(value) => { setBeneficiaryFilter(value); setPage(1); }}>
-              <SelectTrigger aria-label={t("Beneficiario")} className="h-8 min-w-0 text-xs lg:w-[170px] lg:shrink-0"><SelectValue placeholder={t("Beneficiario")} /></SelectTrigger>
+              <SelectTrigger aria-label={t("Beneficiario")} className="h-8 w-[170px] text-xs max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"><SelectValue placeholder={t("Beneficiario")} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("Tutti i beneficiari")}</SelectItem>
                 {filterBeneficiaries.map(([id, name]) => (
@@ -1334,45 +1353,20 @@ export function OrderCommissionsOverview() {
                 ))}
               </SelectContent>
             </Select>
-            <Select value={periodFilter} onValueChange={(value) => { setPeriodFilter(value as PeriodFilter); setPage(1); }}>
-              <SelectTrigger aria-label={t("Periodo")} className="h-8 col-span-2 min-w-0 text-xs lg:w-[145px] lg:shrink-0"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("Tutti i periodi")}</SelectItem>
-                <SelectItem value="current_month">{t("Mese corrente")}</SelectItem>
-                <SelectItem value="last_month">{t("Mese scorso")}</SelectItem>
-                <SelectItem value="current_year">{t("Anno corrente")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground lg:contents">
-            <span className="lg:sr-only">{t("Date riferite a:")}</span>
-            <Select value={dateBasis} onValueChange={(value) => { setDateBasis(value as typeof dateBasis); setPage(1); }}>
-              <SelectTrigger aria-label={t("Data di riferimento del periodo")} className="h-8 w-full text-xs lg:w-[180px] lg:shrink-0"><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="expected">{t("Pagamento previsto")}</SelectItem><SelectItem value="paid">{t("Pagamento effettuato")}</SelectItem><SelectItem value="created">{t("Inserimento compenso")}</SelectItem></SelectContent>
-            </Select>
-          </div>
           {(search || statusFilter !== "all" || beneficiaryFilter !== "all" || periodFilter !== "all") && <Button variant="ghost" size="sm" className="h-8 shrink-0 whitespace-nowrap px-2.5 text-xs" onClick={() => { setSearch(""); setStatusFilter("all"); setBeneficiaryFilter("all"); setPeriodFilter("all"); setPage(1); }}>{t("Azzera filtri")}</Button>}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-3 overflow-x-auto">
-        <div className="flex shrink-0 gap-0.5 whitespace-nowrap rounded-lg border p-0.5" aria-label={t("Vista provvigioni")}>
-          <Button size="sm" className="h-7 px-2.5 text-xs" variant={view === "rows" ? "secondary" : "ghost"} aria-pressed={view === "rows"} onClick={() => setView("rows")}>{t("Elenco compensi")}</Button>
-          <Button size="sm" className="h-7 px-2.5 text-xs" variant={view === "beneficiaries" ? "secondary" : "ghost"} aria-pressed={view === "beneficiaries"} onClick={() => setView("beneficiaries")}>{t("Per venditore / beneficiario")}</Button>
-        </div>
-        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{t("{compensi} compensi · {beneficiari} beneficiari", { compensi: filteredRows.length, beneficiari: beneficiarySummaries.length })}</span>
-      </div>
+      </BarraElenco>
       {periodFilter !== "all" && dateBasis === "expected" && <p className="text-xs text-muted-foreground">{t("I compensi senza una data prevista non rientrano nel periodo scelto. Seleziona “Tutti i periodi” per vederli.")}</p>}
       <div className="min-w-0">
         {view === "beneficiaries" && <Card>
-          <CardHeader>
+          <CardHeader className="space-y-0.5 px-3 py-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <UsersRound className="h-4 w-4" />
               {t("Beneficiari")}
+              <span className="text-xs font-normal text-muted-foreground">{quantiCompensi}</span>
             </CardTitle>
-            <CardDescription>{t("Commerciali, partner, tecnici o altri soggetti remunerati.")}</CardDescription>
+            <CardDescription className="text-xs" title={t("Commerciali, partner, tecnici o altri soggetti remunerati.")}>{noteImporti}</CardDescription>
           </CardHeader>
-          <CardContent className="overflow-x-auto">
+          <CardContent className="overflow-x-auto px-3 pb-3">
             <Table className="min-w-[700px]">
               <TableHeader><TableRow><TableHead>{t("Venditore / beneficiario")}</TableHead><TableHead>{t("Compensi")}</TableHead><TableHead className="text-right">{t("Da pagare ora")}</TableHead><TableHead className="text-right">{t("In attesa")}</TableHead><TableHead className="text-right">{t("Pagato")}</TableHead><TableHead>{t("Azioni")}</TableHead></TableRow></TableHeader>
               <TableBody>
@@ -1390,17 +1384,15 @@ export function OrderCommissionsOverview() {
         </Card>}
 
         {view === "rows" && <Card>
-          <CardHeader>
+          <CardHeader className="space-y-0.5 px-3 py-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <Euro className="h-4 w-4" />
               {t("Elenco compensi")}
+              <span className="text-xs font-normal text-muted-foreground">{quantiCompensi}</span>
             </CardTitle>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardDescription>{t("Una riga per compenso. Apri il dettaglio per vedere calcolo, date e situazione del pagamento.")}</CardDescription>
-              <SceltaColonne colonne={compensi.scelta} compatto />
-            </div>
+            <CardDescription className="text-xs" title={t("Una riga per compenso. Apri il dettaglio per vedere calcolo, date e situazione del pagamento.")}>{noteImporti}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-3 pb-3">
             <div className="overflow-x-auto -mx-3 sm:mx-0 px-3 sm:px-0">
               <Table className="min-w-[1100px] [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_td]:py-2.5">
                 <TableHeader>

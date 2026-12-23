@@ -82,7 +82,7 @@ describe("La commessa in numeri: previsto e reale", () => {
     mount({ totalAmount: 0, cashTotalGross: 0 });
     expect(cella("Costi sostenuti")).toHaveTextContent("570,00");
     expect(cella("Costi sostenuti")).toHaveTextContent("Sui costi registrati");
-    expect(cella("Margine reale")).toHaveTextContent("—");
+    expect(cella("Margine reale")).toHaveTextContent("Da calcolare");
   });
 
   it("le provvigioni entrano nel previsto (si conoscono alla firma)", () => {
@@ -106,7 +106,7 @@ describe("La commessa in numeri: previsto e reale", () => {
     cleanup();
     state.previsto = { ...state.previsto, costo: 0 };
     mount();
-    expect(cella("Margine previsto")).toHaveTextContent("—");
+    expect(cella("Margine previsto")).toHaveTextContent("Da calcolare");
     expect(cella("Margine reale")).not.toHaveTextContent("A fine lavori");
   });
 
@@ -142,7 +142,8 @@ describe("La commessa in numeri: previsto e reale", () => {
   it.each(["loading", "error", "missing"] as const)("non mostra margini reali falsi: %s", condition => {
     state.pending = condition === "loading"; state.error = condition === "error"; state.costs = condition === "missing" ? 0 : 400;
     mount();
-    expect(cella("Margine reale")).toHaveTextContent("—");
+    // Mentre carica o se la lettura fallisce resta il trattino: «da calcolare» sarebbe un'altra cosa.
+    expect(cella("Margine reale")).toHaveTextContent(condition === "missing" ? "Da calcolare" : "—");
     expect(cella("Margine reale")).not.toHaveTextContent("60%");
   });
 
@@ -164,8 +165,8 @@ describe("La commessa in numeri: previsto e reale", () => {
   it("non trasforma il contratto in ricavo maturato e separa il credito dalle rate", () => {
     state.previsto.lavorazioniSenzaPrevisto = 1;
     mount({salConfermato:null, fatture:{fatturato:350,incassato:200,residuo:150}});
-    expect(cella("Margine previsto")).toHaveTextContent("—");
-    expect(cella("Margine su SAL")).toHaveTextContent("—");
+    expect(cella("Margine previsto")).toHaveTextContent("Da calcolare");
+    expect(cella("Margine su SAL")).toHaveTextContent("Da calcolare");
     expect(cella("Da incassare su fatture")).toHaveTextContent("150,00");
     expect(cella("Incassato")).toHaveTextContent("1.020,00");
     expect(screen.queryByText(/Oltre il previsto/)).toBeNull();
@@ -207,13 +208,93 @@ describe("La commessa in numeri: previsto e reale", () => {
   it("sospende il saldo se il fatturato netto non quadra con incassi e residui", () => {
     mount({fatture:{fatturato:2259169.87,incassato:2600698.79,residuo:120471.08}});
     expect(cella("Incassato")).toHaveTextContent("462.000,00");
-    expect(cella("Saldo di cassa")).toHaveTextContent("—");
+    expect(cella("Saldo di cassa")).toHaveTextContent("Da riconciliare");
   });
 
   it("non mostra un saldo quando il quadro dei pagamenti è assente", () => {
     mount({quadro:null});
     expect(cella("Saldo di cassa")).toHaveTextContent("—");
     expect(cella("Pagato")).toHaveTextContent("—");
+  });
+
+  it("commessa senza importo e senza budget: dice cosa fare e il clic ci porta", () => {
+    state.revenue = 0; state.costs = 0; state.previsto = { ...state.previsto, costo: 0, lavorazioniSenzaPrevisto: 3 };
+    const onSetAmount = vi.fn(); const onOpenBudget = vi.fn();
+    const props = mount({ totalAmount: 0, cashTotalGross: 0, salConfermato: null, salAssenti: true, fattureAssenti: true, puoCompletare: true, onSetAmount, onOpenBudget });
+    expect(cella("Contratto")).toHaveTextContent("Importo da definire");
+    expect(cella("Contratto")).not.toHaveTextContent("0,00");
+    fireEvent.click(cella("Contratto"));
+    expect(onSetAmount).toHaveBeenCalledOnce();
+    expect(props.onOpenPayments).not.toHaveBeenCalled();
+    expect(cella("Costo previsto")).toHaveTextContent("Completa il budget");
+    fireEvent.click(cella("Costo previsto"));
+    expect(onOpenBudget).toHaveBeenCalledOnce();
+    expect(cella("Ultimo SAL confermato")).toHaveTextContent("Nessun SAL");
+    expect(cella("Costi registrati")).toHaveTextContent("0,00");
+    expect(screen.getByRole("table")).not.toHaveTextContent("—");
+  });
+
+  it("chi non può modificare legge che manca, senza un invito che non può seguire", () => {
+    state.revenue = 0; state.previsto = { ...state.previsto, costo: 0, lavorazioniSenzaPrevisto: 3 };
+    const props = mount({ totalAmount: 0, cashTotalGross: 0 });
+    expect(cella("Contratto")).toHaveTextContent("Importo da definire");
+    expect(cella("Contratto")).not.toHaveTextContent("Inserisci il totale");
+    fireEvent.click(cella("Contratto"));
+    expect(props.onOpenPayments).toHaveBeenCalledOnce();
+    expect(cella("Costo previsto")).toHaveTextContent("Da completare");
+    expect(cella("Costo previsto")).not.toHaveTextContent("Completa il budget");
+  });
+
+  it("un SAL non confermato o fatture non leggibili non diventano «Nessuno»", () => {
+    mount({ salConfermato: null, fatture: null });
+    expect(cella("Ultimo SAL confermato")).toHaveTextContent("—");
+    expect(cella("Da incassare su fatture")).not.toHaveTextContent("Nessuna fattura");
+  });
+
+  it("fuori dalla Panoramica è una riga sola: si apre con un clic e resta aperto", () => {
+    const props: ComponentProps<typeof OrderFinancialOverview> = { salConfermato: 500, quadro: { pagato: 270, daPagare: 0, pagamentoScaduto: 0 }, orderId: "order", totalAmount: 1000, vatRate: 22, items: [], installments: [], collectedGross: 200, cashTotalGross: 1220, canViewAmounts: true, canViewMargins: true, onOpenEconomics: vi.fn(), onOpenPayments: vi.fn() } satisfies ComponentProps<typeof OrderFinancialOverview>;
+    const vista = render(<OrderFinancialOverview {...props} suUnaRiga />);
+    expect(screen.getAllByRole("cell")).toHaveLength(6);
+    expect(screen.getByRole("cell", { name: "Apri dettagli: Contratto" })).toHaveTextContent("1.000,00");
+    expect(screen.queryByText("La commessa in numeri")).not.toBeInTheDocument();
+    const apri = screen.getByRole("button", { name: "Espandi: Riepilogo economico commessa" });
+    expect(apri).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(apri);
+    expect(screen.getByText("La commessa in numeri")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Riduci: Riepilogo economico commessa" })).toHaveFocus();
+    // Passando dalla Panoramica (sempre intero, senza pulsante) la scelta resta.
+    vista.rerender(<OrderFinancialOverview {...props} suUnaRiga={false} />);
+    expect(screen.queryByRole("button", { name: /^(Riduci|Espandi)/ })).not.toBeInTheDocument();
+    vista.rerender(<OrderFinancialOverview {...props} suUnaRiga />);
+    expect(screen.getByRole("button", { name: /^Riduci/ })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("costi registrati: la stessa percentuale intera o su una riga, e gli ordini aperti restano a parte", () => {
+    state.costs = 210; state.impegno = 60;
+    for (const suUnaRiga of [false, true]) {
+      mount({ suUnaRiga });
+      expect(screen.getByRole("cell", { name: "Apri dettagli: Costi registrati" })).toHaveTextContent("50%");
+      cleanup();
+    }
+    mount();
+    // 150 € su 300 €: restano 150 €. I 60 € già ordinati si leggono in testata.
+    expect(cella("Costi registrati")).toHaveTextContent("Speso il 50% del previsto · restano 150,00");
+    expect(screen.getByRole("button", { name: /Ordini aperti/ })).toHaveTextContent("60,00");
+    // In «Cassa» si parla di soldi mossi: gli ordini aperti non c'entrano.
+    fireEvent.click(screen.getByRole("button", { name: /^Cassa/ }));
+    expect(screen.queryByRole("button", { name: /Ordini aperti/ })).not.toBeInTheDocument();
+  });
+
+  it("su una riga il reale sta sotto il suo previsto, con la quota della cifra che si legge", () => {
+    state.costs = 210; state.impegno = 60;
+    mount({ suUnaRiga: true });
+    const righe = screen.getAllByRole("row").map((r) => [...r.children].map((c) => c.firstElementChild?.textContent));
+    expect(righe).toEqual([["Contratto", "Costo previsto", "Margine previsto"], ["Ultimo SAL confermato", "Costi registrati", "Margine su SAL"]]);
+    expect(cella("Ultimo SAL confermato")).toHaveTextContent("50%");
+    // 150 € registrati su 300 € previsti: gli ordini aperti (60 €) non entrano nella percentuale accanto.
+    expect(cella("Costi registrati")).toHaveTextContent("50%");
+    expect(cella("Costo previsto")).not.toHaveTextContent("%");
+    expect(cella("Margine previsto")).toHaveTextContent("70,0%");
   });
 
   it("non trasforma IVA zero in 22%", () => {
@@ -241,7 +322,7 @@ describe("subappalti a contratto non ancora maturati", () => {
   it("budget incompleto: non promette un margine, dice «al massimo» e rimanda a Economia", () => {
     demo(); state.previsto = { ...state.previsto, costo: 5000, lavorazioniSenzaPrevisto: 2 };
     const props = mount({ totalAmount: 28000, subappaltiNonMaturati: 28000, onOpenBudget: vi.fn() });
-    expect(cella("Margine previsto")).toHaveTextContent("—");
+    expect(cella("Margine previsto")).toHaveTextContent("Da calcolare");
     expect(cella("Margine previsto")).toHaveTextContent("A fine lavori al massimo -23.300,20 € · -83,2%");
     expect(cella("Margine previsto")).toHaveTextContent("Completa il budget nelle lavorazioni");
     fireEvent.click(cella("Margine previsto"));

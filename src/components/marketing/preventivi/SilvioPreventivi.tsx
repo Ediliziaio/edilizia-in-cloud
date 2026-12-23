@@ -4,6 +4,7 @@ import { Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import {
   Dialog,
   DialogContent,
@@ -46,7 +47,7 @@ export function SilvioPreventivi({
           type="button"
           size="sm"
           variant="outline"
-          className="h-9 gap-1.5"
+          className={BOTTONE_SECONDARIO}
         >
           <Sparkles size={15} />
           {t("Chiedi a Silvio")}

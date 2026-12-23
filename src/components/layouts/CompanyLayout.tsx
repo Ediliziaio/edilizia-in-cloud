@@ -103,9 +103,9 @@ import { useGarePilot } from "@/modules/gare-appalti/useGarePilot";
 import { currentGareSection, sectionHref } from "@/modules/gare-appalti/navigation";
 import { macroAreas, type NavItem, type MacroArea } from "@/lib/sidebarConfig";
 import { voceSidebarAttiva } from "@/lib/sidebarAttiva";
+import { areeVisibili, nelCruscotto, SCHEDE } from "@/lib/cruscotto/schede";
 import { areeCommercialista, voceCommercialistaAccesa } from "@/lib/commercialista/menuAzienda";
 import { useContabilitaGeneraleAttiva } from "@/components/contabilita/ContabilitaInCasa";
-import { getSmartCruscottoPath } from "@/lib/dashboardRouting";
 import { canAccessMediaLibrary } from "@/lib/mediaLibrary";
 import { useBillingMode } from "@/contexts/BillingModeContext";
 import { NotificationsBellPopover } from "@/components/notifications/NotificationsBellPopover";
@@ -678,7 +678,14 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
   filterNavItems: (items: NavItem[]) => NavItem[];
   badgePronti: boolean;
 }) {
-  const items = filterNavItems(macroAreas.find(a => a.id === "area_cruscotto")?.items ?? []);
+  const permissions = usePermissions();
+  // «Cruscotto» c'è per chi vede almeno una delle sue pagine, e apre la prima che vede: chi ha solo
+  // Marketing o Call center prima non aveva nessuna voce per tornare alla sua dashboard.
+  const { pathname } = useLocation();
+  const areeCruscotto = areeVisibili(permissions);
+  const primaDelCruscotto = SCHEDE.find((s) => areeCruscotto.has(s.id))?.url;
+  const items = filterNavItems((macroAreas.find(a => a.id === "area_cruscotto")?.items ?? [])
+    .map((item) => (primaDelCruscotto && nelCruscotto(item.url) ? { ...item, permissionKey: undefined } : item)));
   const leggiChat = badgePronti && items.some(item => item.url === "/azienda/chat");
   const { data: taskCounts } = useMyTaskCount(badgePronti && items.some(item => item.url === "/azienda/attivita"));
   const { data: emailCounts } = useUnreadEmailCount(badgePronti && items.some(item => item.url === "/azienda/email"));
@@ -686,8 +693,6 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
   // esterne (WhatsApp/email/IG…). Due badge di colore diverso nella sidebar.
   const internalChatUnread = useInternalChatUnreadTotal(leggiChat);
   const conversazioniUnread = useConversazioniNonLette(leggiChat);
-  const permissions = usePermissions();
-  const { role } = useAuth();
   const t = useT();
 
   return (
@@ -701,8 +706,8 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
             const itemUrl =
               isChatItem && (permissions.canViewCompanyWhatsappInbox || permissions.canViewMarketingWhatsapp)
                 ? "/azienda/chat?tab=conversazioni"
-                : item.url === "/azienda/cruscotto"
-                ? (permissions.isLoading ? item.url : getSmartCruscottoPath(permissions, role))
+                : nelCruscotto(item.url)
+                ? primaDelCruscotto ?? item.url
                 : item.url;
 
             // Badge calcolato in modo coerente con la voce: tasks o email.
@@ -737,7 +742,10 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
                   <NavLink
                     to={itemUrl}
                     end={itemUrl === "/azienda" || itemUrl === "/azienda/marketing"}
-                    className="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[11.5px] text-muted-foreground/90 transition-all duration-150 hover:bg-muted hover:text-foreground border-l-2 border-l-transparent"
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[11.5px] text-muted-foreground/90 transition-all duration-150 hover:bg-muted hover:text-foreground border-l-2 border-l-transparent",
+                      nelCruscotto(item.url) && nelCruscotto(pathname) && "bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary",
+                    )}
                     activeClassName="bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary"
                   >
                     <item.icon className="h-3.5 w-3.5" />

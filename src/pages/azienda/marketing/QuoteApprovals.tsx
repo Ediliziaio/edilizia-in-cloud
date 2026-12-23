@@ -14,6 +14,8 @@ import {
   Send,
   XCircle,
   TrendingDown,
+  Percent,
+  type LucideIcon,
   Inbox,
   Eye,
   MoreHorizontal,
@@ -35,7 +37,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { AccantoPagina } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { VisteElenco } from "@/components/orders/BarraElenco";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Select,
   SelectContent,
@@ -195,22 +201,16 @@ export default function QuoteApprovals() {
     decided.length > 0
       ? Math.round(((approvedCount + counterCount) / decided.length) * 100)
       : null;
-  const avgApprovedDiscount = useMemo(() => {
-    const approvedOnes = decided.filter(
-      (a) =>
-        (a.decision === "approved" || a.decision === "counter_proposed") &&
-        (a.decision==="approved" || a.sconto_autorizzato_pct != null)
-    );
-    if (approvedOnes.length === 0) return null;
-    return (
-      approvedOnes.reduce(
-        (s, a) => s + (a.sconto_autorizzato_pct ?? a.sconto_richiesto_pct),
-        0
-      ) / approvedOnes.length
-    );
-  }, [decided]);
+  const approvedOnes = decided.filter(
+    (a) => a.decision === "approved" || (a.decision === "counter_proposed" && a.sconto_autorizzato_pct != null)
+  );
+  const avgApprovedDiscount =
+    approvedOnes.length === 0
+      ? null
+      : approvedOnes.reduce((s, a) => s + (a.sconto_autorizzato_pct ?? a.sconto_richiesto_pct), 0) / approvedOnes.length;
   const pendingValue = pending.reduce((s, a) => s + a.importo_preventivo, 0);
 
+  const telefono = useIsMobile(640);
   // Tab pending/history persistente in URL (refresh + back/forward friendly)
   const [searchParams, setSearchParams] = useSearchParams();
   const subTab = searchParams.get("status") === "history" ? "history" : "pending";
@@ -650,134 +650,69 @@ export default function QuoteApprovals() {
   const costo=quote?.totale_costo_interno && permissions.canViewMargins?quote.totale_costo_interno+(quote.totale_overhead??0):null;
   const base=quote?.prezzo_manuale||!quote?.subtotal||quote.total==null||Math.abs(quote.total-(dialog.approval?.importo_preventivo??0))>0.01?0:quote.subtotal;
   const confronto=simulaSconto(base,costo,dialog.mode==="counter"?counterPct:counterMax);
-  if(isError||errorePreventivi)return <p role="alert">{t("Errore nel caricamento dei dati")}</p>;
-  return (
-    <TooltipProvider delayDuration={200}>
-    <div className="space-y-3">
-      {/* Header — telefono: il titolo lo dice già la scheda in alto; resta il filtro. */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-xl font-bold tracking-tight">{t("Approvazioni sconto")}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <SilvioPreventivi contesto={[
+  const silvio = <SilvioPreventivi contesto={[
             t("In attesa")+" · "+pending.length+" · "+formatCurrency(pendingValue),
             ...pending.slice(0,5).map(a => [
               quotesById.get(a.quote_id)?.quote_number ?? "—",
               a.requested_at.slice(0,10), a.sconto_richiesto_pct + "%", formatCurrency(a.importo_preventivo)
             ].join(" · "))
-          ].join("\n")} domande={["Quali richieste devo valutare prima?","Come confronto due sconti?"]}/>
-          <Select value={spFilter} onValueChange={setSpFilter}>
-            <SelectTrigger className="w-[200px] h-9 max-sm:w-full">
-              <SelectValue placeholder={t("Tutti i commerciali")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tutti">{t("Tutti i commerciali")}</SelectItem>
-              <SelectItem value="none">{t("Senza commerciale")}</SelectItem>
-              {salespeopleList.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.first_name} {s.last_name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+          ].join("\n")} domande={["Quali richieste devo valutare prima?","Come confronto due sconti?"]}/>;
+  const scegliCommerciale = (
+    <Select value={spFilter} onValueChange={setSpFilter}>
+      <SelectTrigger className="h-8 w-[180px] text-xs max-sm:w-full" aria-label={t("Commerciale")}>
+        <SelectValue placeholder={t("Tutti i commerciali")} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="tutti">{t("Tutti i commerciali")}</SelectItem>
+        <SelectItem value="none">{t("Senza commerciale")}</SelectItem>
+        {salespeopleList.map((s) => (
+          <SelectItem key={s.id} value={s.id}>
+            {s.first_name} {s.last_name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  const autorizzate = approvedCount + counterCount;
+  const numeri: { nome: string; valore: string | number; nota?: string; daFare?: boolean; icona: LucideIcon }[] = [
+    { nome: t("In attesa"), valore: pending.length, nota: pendingValue > 0 ? formatCurrency(pendingValue) : t("nessuna richiesta"), daFare: true, icona: Clock },
+    { nome: t("Approvate"), valore: autorizzate, nota: counterCount > 0 ? t("{approvedCount} + {counterCount} contro-proposte", { approvedCount: String(approvedCount ?? ""), counterCount: String(counterCount ?? "") }) : t("nel totale storico"), icona: Check },
+    { nome: t("Rifiutate"), valore: rejectedCount, nota: approvalRate !== null ? t("{approvalRate}% approval rate", { approvalRate: String(approvalRate ?? "") }) : undefined, icona: XCircle },
+    { nome: t("Sconto medio"), valore: avgApprovedDiscount !== null ? `${avgApprovedDiscount.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%` : "—", nota: `${t("su")} ${autorizzate} ${t("autorizzat")}${autorizzate === 1 ? "a" : "e"}`, icona: TrendingDown },
+  ];
+  if(isError||errorePreventivi)return <p role="alert">{t("Errore nel caricamento dei dati")}</p>;
+  return (
+    <TooltipProvider delayDuration={200}>
+    <div className="space-y-3">
+      <AccantoPagina>
+        <VisteElenco
+          label={t("Approvazioni sconto")}
+          valore={subTab}
+          onCambia={setSubTab}
+          viste={[
+            { id: "pending", nome: `${t("Da decidere")} ${pending.length}` },
+            { id: "history", nome: `${t("Storico")} ${decided.length}` },
+          ]}
+        />
+      </AccantoPagina>
+      {telefono ? (
+        <>
+          <KpiMobili coda={silvio} voci={numeri.map(({ nome, valore, daFare }) => ({
+            label: nome, valore,
+            tono: daFare && valore !== 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
+          }))} />
+          {scegliCommerciale}
+        </>
+      ) : (
+        <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={Percent} destra={<>{scegliCommerciale}{silvio}</>}>
+          {numeri.map(({ nome, valore, nota, daFare, icona }) => (
+            <OperationalSummaryMetric key={nome} label={nome} value={valore} hint={nota} icon={icona} tone={daFare ? "orange" : "blue"} isLoading={isLoading} />
+          ))}
+        </OperationalSummary>
+      )}
 
-      {/* KPI hero — telefono: i quattro numeri su una riga, senza icone né note. */}
-      {approvalsFiltered.length>0&&<div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <Card className="overflow-hidden border-l-2 border-l-orange-500">
-          <CardContent className="px-3 py-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide max-sm:truncate max-sm:text-[11px]">
-                {t("In attesa")}
-              </p>
-              <Clock className="h-4 w-4 text-amber-500 max-sm:hidden" />
-            </div>
-            <p className="text-lg font-semibold max-sm:mt-0 max-sm:text-lg">{pending.length}</p>
-            <p className="text-xs text-muted-foreground mt-0.5 truncate max-sm:hidden">
-              {pendingValue > 0 ? formatCurrency(pendingValue) + " da decidere" : t("nessuna richiesta")}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="overflow-hidden border-l-2 border-l-emerald-500">
-          <CardContent className="px-3 py-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide max-sm:truncate max-sm:text-[11px]">
-                {t("Approvate")}
-              </p>
-              <Check className="h-4 w-4 text-emerald-500 max-sm:hidden" />
-            </div>
-            <p className="text-lg font-semibold max-sm:mt-0 max-sm:text-lg">
-              {approvedCount + counterCount}
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5 max-sm:hidden">
-              {counterCount > 0
-                ? t("{approvedCount} + {counterCount} contro-proposte", { approvedCount: String(approvedCount ?? ""), counterCount: String(counterCount ?? "") })
-                : t("nel totale storico")}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="overflow-hidden border-l-2 border-l-red-500">
-          <CardContent className="px-3 py-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide max-sm:truncate max-sm:text-[11px]">
-                {t("Rifiutate")}
-              </p>
-              <XCircle className="h-4 w-4 text-red-500 max-sm:hidden" />
-            </div>
-            <p className="text-lg font-semibold max-sm:mt-0 max-sm:text-lg">{rejectedCount}</p>
-            <p className="text-xs text-muted-foreground mt-0.5 max-sm:hidden">
-              {approvalRate !== null
-                ? t("{approvalRate}% approval rate", { approvalRate: String(approvalRate ?? "") })
-                : "—"}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="overflow-hidden border-l-2 border-l-primary">
-          <CardContent className="px-3 py-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide max-sm:truncate max-sm:text-[11px]">
-                {t("Sconto")}<span className="max-sm:hidden"> {t("medio autorizzato")}</span>
-              </p>
-              <TrendingDown className="h-4 w-4 text-primary max-sm:hidden" />
-            </div>
-            <p className="text-lg font-semibold tabular-nums max-sm:mt-0 max-sm:text-lg">
-              {avgApprovedDiscount !== null
-                ? `${avgApprovedDiscount.toLocaleString("it-IT",{maximumFractionDigits:2})}%`
-                : "—"}
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5 max-sm:hidden">
-              {t("su")} {approvedCount + counterCount} {t("autorizzat")}
-              {approvedCount + counterCount === 1 ? "a" : "e"}
-            </p>
-          </CardContent>
-        </Card>
-      </div>}
-
-      {/* Tabs (persistenti in URL ?status=) */}
-      <Tabs value={subTab} onValueChange={setSubTab}>
-        <TabsList className="h-9">
-          <TabsTrigger value="pending" className="gap-1.5 text-xs">
-            {t("Da decidere")}
-            <span
-              className={`text-[10px] rounded px-1.5 py-0.5 tabular-nums ${
-                pending.length > 0
-                  ? "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300"
-                  : "bg-muted"
-              }`}
-            >
-              {pending.length}
-            </span>
-          </TabsTrigger>
-          <TabsTrigger value="history" className="gap-1.5 text-xs">
-            {t("Storico")}
-            <span className="text-[10px] bg-muted rounded px-1.5 py-0.5 tabular-nums">
-              {decided.length}
-            </span>
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="pending" className="mt-4">
-          {isLoading ? (
+      {subTab === "pending" ? (
+          isLoading ? (
             <div className="p-12 text-center text-muted-foreground border rounded-lg">
               {t("Caricamento…")}
             </div>
@@ -791,11 +726,9 @@ export default function QuoteApprovals() {
             </div>
           ) : (
             renderTable(pending)
-          )}
-        </TabsContent>
-
-        <TabsContent value="history" className="mt-4">
-          {decided.length === 0 ? (
+          )
+      ) : (
+          decided.length === 0 ? (
             <div className="border rounded-lg p-12 text-center">
               <Inbox className="h-10 w-10 mx-auto mb-3 text-muted-foreground/40" />
               <p className="font-medium">{t("Nessuna decisione ancora")}</p>
@@ -805,9 +738,8 @@ export default function QuoteApprovals() {
             </div>
           ) : (
             renderTable(decided)
-          )}
-        </TabsContent>
-      </Tabs>
+          )
+      )}
 
       {/* Dialog decisione */}
       <Dialog

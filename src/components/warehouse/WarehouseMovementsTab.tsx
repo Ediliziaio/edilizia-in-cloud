@@ -4,7 +4,7 @@
  * Vista d'insieme di tutti i carichi/scarichi (warehouse_movements) della company
  * nel periodo selezionato, con filtri tipo/periodo/ricerca, riepilogo e export CSV.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { format, subDays } from "date-fns";
@@ -30,12 +30,17 @@ import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { leggiMovimentiMagazzino } from "@/lib/magazzino/registroMovimenti";
 import { queryKeys } from "@/lib/queryKeys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { cn } from "@/lib/utils";
 import { ArticoloMagazzinoDialog } from "./ArticoloMagazzinoDialog";
 
 interface Props {
   companyId: string;
   warehouseFilter: string | null;
+  /** Registro | Ritiri dal cantiere, a destra nella barra. */
+  sottoViste?: ReactNode;
 }
 
 type PeriodKey = "7" | "30" | "90" | "all";
@@ -47,7 +52,7 @@ const PERIOD_LABEL: Record<PeriodKey, string> = {
   all: "Tutto lo storico",
 };
 
-export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Props) {
+export default function WarehouseMovementsTab({ companyId, warehouseFilter, sottoViste }: Props) {
   const t = useT();
   const permissions = usePermissions();
   const canViewCosts = !permissions.isLoading && permissions.canViewCosts;
@@ -126,53 +131,48 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
   };
 
   return (
-    <div className="space-y-2">
-      {/* 26/11/2026: barra senza riquadro e numeri su una fascia sola, come le altre schede
-          (prima riquadro alto 88px e quattro riquadri da 150px anche con zero movimenti). */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className={RICERCA_BARRA}>
+    <div className="space-y-3">
+      {/* Il periodo vale per i numeri, quindi sta con loro. */}
+      <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={History} destra={<Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
+          <SelectTrigger className="h-8 w-full text-xs sm:w-[160px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {(Object.keys(PERIOD_LABEL) as PeriodKey[]).map((k) => (
+              <SelectItem key={k} value={k}>{t(PERIOD_LABEL[k])}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>}>
+        <OperationalSummaryMetric label={t("Movimenti")} value={summary.count} isLoading={isLoading} />
+        <OperationalSummaryMetric label={t("Carichi e resi · movimenti")} value={summary.carichi} icon={ArrowDownToLine} isLoading={isLoading} />
+        <OperationalSummaryMetric label={t("Scarichi · movimenti")} value={summary.scarichi} icon={ArrowUpFromLine} isLoading={isLoading} />
+        {canViewCosts && <OperationalSummaryMetric label={t("Valore movimentato")} value={formatCurrency(summary.valore)} isLoading={isLoading} />}
+      </OperationalSummary>
+      <BarraElenco label={t("Cerca nei movimenti")} destra={sottoViste}>
+        <div className={RICERCA_ELENCO}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label={t("Cerca nei movimenti")}
             placeholder={t("Cerca articolo, commessa, operatore…")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-8 pl-8 text-xs"
+            className="h-8 pl-8 sm:text-xs max-sm:h-9"
           />
         </div>
         <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v as typeof typeFilter)}>
-          <SelectTrigger className="h-8 w-full text-xs sm:w-[140px]"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-8 w-[140px] text-xs max-sm:h-9 max-sm:w-[8.5rem] max-sm:shrink-0"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("Tutti i tipi")}</SelectItem>
             <SelectItem value="carico">{t("Solo carichi")}</SelectItem>
             <SelectItem value="scarico">{t("Solo scarichi")}</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
-          <SelectTrigger className="h-8 w-full text-xs sm:w-[150px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {(Object.keys(PERIOD_LABEL) as PeriodKey[]).map((k) => (
-              <SelectItem key={k} value={k}>{t(PERIOD_LABEL[k])}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" aria-label={t("Riepilogo")}>
-          <SummaryCard label={t("Movimenti")} value={String(summary.count)} icon={History} tone="slate" />
-          <SummaryCard label={t("Carichi e resi · movimenti")} value={String(summary.carichi)} icon={ArrowDownToLine} tone="emerald" />
-          <SummaryCard label={t("Scarichi · movimenti")} value={String(summary.scarichi)} icon={ArrowUpFromLine} tone="red" />
-          {canViewCosts && <SummaryCard label={t("Valore movimentato")} value={formatCurrency(summary.valore)} icon={Download} tone="blue" />}
-        </div>
-        <div className="flex items-center gap-1.5 sm:ml-auto">
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className={BOTTONE_SECONDARIO} title={t("Aggiorna")}>
-            {isFetching ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-            <span className="sr-only">{t("Aggiorna")}</span>
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleExport} disabled={filtered.length === 0} className={BOTTONE_SECONDARIO}>
-            <Download />
-            CSV
-          </Button>
-        </div>
-      </div>
+        <Button variant="outline" size="icon" onClick={() => refetch()} disabled={isFetching} className="h-8 w-8 shrink-0 max-sm:h-9 max-sm:w-9 [&_svg]:h-3.5 [&_svg]:w-3.5" title={t("Aggiorna")} aria-label={t("Aggiorna")}>
+          {isFetching ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+        </Button>
+        <Button variant="outline" size="sm" onClick={handleExport} disabled={filtered.length === 0} className={cn(BOTTONE_SECONDARIO, "shrink-0 max-sm:hidden")}>
+          <Download />
+          CSV
+        </Button>
+      </BarraElenco>
 
       {isError ? (
         <Alert variant="destructive">
@@ -284,25 +284,3 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
 }
 
 /** Un numero del riepilogo: icona, etichetta e valore su una riga. */
-function SummaryCard({
-  label, value, icon: Icon, tone,
-}: {
-  label: string;
-  value: string;
-  icon: React.ElementType;
-  tone: "slate" | "emerald" | "red" | "blue";
-}) {
-  const toneCls: Record<string, string> = {
-    slate: "text-slate-500",
-    emerald: "text-emerald-600",
-    red: "text-red-600",
-    blue: "text-blue-600",
-  };
-  return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-      <Icon className={`h-3.5 w-3.5 shrink-0 ${toneCls[tone]}`} aria-hidden />
-      <span>{label}</span>
-      <b className="tabular-nums text-foreground">{value}</b>
-    </span>
-  );
-}

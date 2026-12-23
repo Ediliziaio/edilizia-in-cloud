@@ -10,15 +10,14 @@ import { Suspense } from "react";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { HardHat, Truck, Users } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { useSchedeManodopera } from "@/hooks/useSchedeManodopera";
 import { useStatoPiano } from "@/hooks/useStatoPiano";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import { SCHEDE_MANODOPERA, schedaDaAprire, type SchedaManodopera } from "@/lib/manodopera/schede";
-import { cn } from "@/lib/utils";
-import { PILLOLA_TAB } from "@/lib/ui/pillole";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -36,9 +35,8 @@ function Attesa() {
   const t = useT();
   return (
     <div className="space-y-3" aria-busy="true" aria-label={t("Caricamento")}>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}
-      </div>
+      <Skeleton className="h-11 w-full rounded-xl" />
+      <Skeleton className="h-[53px] w-full rounded-xl" />
       <Skeleton className="h-64 w-full rounded-xl" />
     </div>
   );
@@ -52,13 +50,14 @@ export default function ManodoperaPage() {
   const telefono = useIsMobile(640);
   const attiva = schedaDaAprire(schede, searchParams.get("tab"));
 
+  const cornice = { titolo: telefono ? t("Manodopera") : t("Manodopera e Mezzi"), icona: HardHat };
+
   if (inCaricamento) {
     return (
-      <div className="space-y-3">
-        <Skeleton className="h-8 w-60" />
-        <Skeleton className="h-11 w-full max-w-md rounded-2xl" />
+      <PaginaAzienda {...cornice}>
+        <Skeleton className="h-12 w-full rounded-xl" />
         <Attesa />
-      </div>
+      </PaginaAzienda>
     );
   }
 
@@ -73,61 +72,38 @@ export default function ManodoperaPage() {
   };
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-foreground max-sm:text-lg max-sm:leading-6">{t("Manodopera e Mezzi")}</h1>
-
-      </div>
-
-      <Tabs value={attiva} onValueChange={cambia} className="w-full">
-        {schede.length > 1 && (
-          <TabsList
-            className={cn(
-              "flex h-auto w-full sm:w-fit justify-start gap-1 overflow-x-auto scrollbar-none",
-              // Telefono: pillole tonde come nelle altre pagine, non un riquadro con tre caselle.
-              "max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none",
-            )}
-          >
-            {SCHEDE_MANODOPERA.filter((s) => schede.includes(s.chiave)).map((s) => {
-              const Icona = ICONE[s.chiave];
-              return (
-                <TabsTrigger
-                  key={s.chiave}
-                  value={s.chiave}
-                  className={cn("tap-compact shrink-0 gap-1.5", telefono && PILLOLA_TAB)}
-                >
-                  <Icona className="h-4 w-4 max-sm:hidden" aria-hidden="true" />
-                  {s.chiave === "mezzi"
-                    ? <><span className="sm:hidden">{t("Mezzi")}</span><span className="hidden sm:inline">{s.etichetta}</span></>
-                    : s.etichetta}
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-        )}
-
-        {schede.includes("operai") && (
-          <TabsContent value="operai" className="mt-3">
+    <PaginaAzienda
+      {...cornice}
+      schede={{
+        label: t("Manodopera e Mezzi"),
+        // Da telefono «Mezzi» basta: le tre schede stanno su una riga.
+        voci: SCHEDE_MANODOPERA.filter((s) => schede.includes(s.chiave))
+          .map((s) => ({ id: s.chiave, label: s.chiave === "mezzi" && telefono ? t("Mezzi") : s.etichetta, icon: ICONE[s.chiave] })),
+        scelta: attiva,
+        onCambia: cambia,
+      }}
+    >
+      {schede.includes("operai") && (
+          <TabsContent value="operai" className="mt-0">
             <ErrorBoundary title={t("Errore nella scheda Operai")}>
               <Suspense fallback={<Attesa />}><OperaiTab /></Suspense>
             </ErrorBoundary>
           </TabsContent>
         )}
-        {schede.includes("subappaltatori") && (
-          <TabsContent value="subappaltatori" className="mt-3">
+      {schede.includes("subappaltatori") && (
+          <TabsContent value="subappaltatori" className="mt-0">
             <ErrorBoundary title={t("Errore nella scheda Subappaltatori")}>
-              <Suspense fallback={<Attesa />}><SubappaltatoriPage incorporata /></Suspense>
+              <Suspense fallback={<Attesa />}><SubappaltatoriPage /></Suspense>
             </ErrorBoundary>
           </TabsContent>
         )}
-        {schede.includes("mezzi") && (
-          <TabsContent value="mezzi" className="mt-3">
+      {schede.includes("mezzi") && (
+          <TabsContent value="mezzi" className="mt-0">
             <ErrorBoundary title={t("Errore nella scheda Mezzi")}>
-              <Suspense fallback={<Attesa />}><MezziList incorporata /></Suspense>
+              <Suspense fallback={<Attesa />}><MezziList /></Suspense>
             </ErrorBoundary>
           </TabsContent>
         )}
-      </Tabs>
-    </div>
+    </PaginaAzienda>
   );
 }

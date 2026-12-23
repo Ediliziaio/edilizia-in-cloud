@@ -124,7 +124,7 @@ export default function Centralino() {
 
   return (
     <div className="eic-workspace centralino space-y-2 sm:space-y-3">
-      <header className="eic-motion-enter mb-3 flex flex-wrap items-center justify-between gap-3">
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="eic-workspace-icon eic-icona-pagina"><Phone aria-hidden="true" className="size-5" /></span>
           <h1 className="text-xl font-bold leading-tight tracking-tight">{t("Centralino")}</h1>

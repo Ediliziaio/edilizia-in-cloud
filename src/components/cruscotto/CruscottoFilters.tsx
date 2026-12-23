@@ -5,9 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
-import type { CruscottoFiltersState, CruscottoDatePreset } from "@/hooks/useCruscottoData";
 import { cn } from "@/lib/utils";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+
+// Dal 23/12/2026 il periodo dei cruscotti è uno solo (`usePeriodoCruscotti`, nella cornice): questi
+// tipi restano qui perché li usa soltanto questo componente.
+type CruscottoDatePreset = "today" | "yesterday" | "last7" | "last30" | "month" | "quarter" | "custom";
+interface CruscottoFiltersState { datePreset: CruscottoDatePreset; dateFrom: Date; dateTo: Date }
 
 interface Props {
   filters: CruscottoFiltersState;

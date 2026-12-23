@@ -7,6 +7,8 @@
  * ciò che tiene in piedi il flusso quando le persone cambiano.
  */
 
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
@@ -30,7 +32,7 @@ import {
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, Plus } from "lucide-react";
+import { Building2, MoreHorizontal, Plus } from "lucide-react";
 import { FuoriDagliUffici } from "@/components/personale/FuoriDagliUffici";
 import { cn } from "@/lib/utils";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -76,23 +78,16 @@ export function TabUffici() {
   const puoCambiare = canEdit && !staffQuery.isLoading && !staffQuery.isError;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {staffQuery.isError && <HrQueryError label={t("Membri aziendali non disponibili")} onRetry={staffQuery.refetch} />}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <p className="mr-auto text-sm text-muted-foreground">
-          {t("Un passo del flusso commessa può essere assegnato a un ufficio invece che a una persona.")}
-        </p>
+      <ComandiPagina nuovo={canEdit ? { etichetta: t("Nuovo ufficio"), breve: t("Nuovo"), onClick: () => setNuovoAperto(true), disabled: !puoCambiare } : undefined} />
+      <OperationalSummary compatto fascia label={t("Uffici")} title={t("Riepilogo")} icon={Building2}
+        note={t("Un passo del flusso commessa può essere assegnato a un ufficio invece che a una persona.")}>
+        <OperationalSummaryMetric tone="blue" label={t("Uffici")} value={uffici.length} isLoading={isLoading} />
         {uffici.length > 0 && senzaUfficio.length > 0 && (
-          <Button variant="outline" size="sm" onClick={() => setFuoriAperto(true)}>
-            {senzaUfficio.length === 1 ? t("1 fuori da ogni ufficio") : t("{n} fuori da ogni ufficio", { n: senzaUfficio.length })}
-          </Button>
+          <OperationalSummaryMetric tone="orange" label={t("Fuori da ogni ufficio")} value={senzaUfficio.length} onClick={() => setFuoriAperto(true)} />
         )}
-        {canEdit && (
-          <Button disabled={!puoCambiare} size="sm" onClick={() => setNuovoAperto(true)}>
-            <Plus className="h-4 w-4 mr-1" /> {t("Nuovo ufficio")}
-          </Button>
-        )}
-      </div>
+      </OperationalSummary>
 
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground">{t("Caricamento…")}</div>
@@ -138,7 +133,7 @@ export function TabUffici() {
                   </span>
                   {/* Un ufficio vuoto non è un dettaglio: le attività che gli arrivano non le vedrebbe nessuno. */}
                   {nomi.length === 0
-                    ? <span className="text-amber-700 max-md:order-3 max-md:basis-full max-md:text-xs" title={t("Nessun membro: le attività assegnate qui non le vedrebbe nessuno.")}>{t("Nessuno: le attività non le vede nessuno")}</span>
+                    ? <span className="text-orange-700 dark:text-orange-300 max-md:order-3 max-md:basis-full max-md:text-xs" title={t("Nessun membro: le attività assegnate qui non le vedrebbe nessuno.")}>{t("Nessuno: le attività non le vede nessuno")}</span>
                     : <span className="line-clamp-2 max-md:order-3 max-md:basis-full max-md:text-xs" title={nomi.join(", ")}>{nomi.join(", ")}</span>}
                   {canEdit ? (
                     <DropdownMenu>

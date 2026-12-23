@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Search } from "lucide-react";
+import { BarraElenco, RICERCA_ELENCO } from "./BarraElenco";
 import { TestataScheda } from "./TestataScheda";
 import { ScriviRendicontoScegliCommessa } from "./ScriviRendicontoScegliCommessa";
 import { ScriviRapportiniScegliCommessa } from "./ScriviRapportiniScegliCommessa";
@@ -62,7 +64,12 @@ export function DiarioAssistenzeAzienda({ rendiconti, manutenzioni = false }: { 
     <TestataScheda titolo={manutenzioni ? rendiconti ? t("Rendiconti manutenzioni") : t("Rapportini manutenzioni") : rendiconti ? t("Rendiconti assistenze") : t("Rapportini assistenze")} nuovo={p.canEditOrders && p.canEditTickets ? rendiconti
       ? <ScriviRendicontoScegliCommessa contestoIniziale={manutenzioni ? "manutenzione" : "assistenza"} daRapportini={daRapportini} onDaRapportiniChange={setDaRapportini} />
       : <ScriviRapportiniScegliCommessa contestoIniziale={manutenzioni ? "manutenzione" : "assistenza"} /> : undefined} />
-    <Input aria-label={manutenzioni ? t("Cerca nei documenti delle manutenzioni") : t("Cerca nei documenti delle assistenze")} placeholder={manutenzioni ? t("Cerca nei documenti delle manutenzioni") : t("Cerca nei documenti delle assistenze")} value={cerca} onChange={(e) => setCerca(e.target.value)} />
+    <BarraElenco label={t("Filtri")}>
+      <div className={RICERCA_ELENCO}>
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+        <Input className="h-8 w-full pl-8 text-xs max-sm:h-10" aria-label={manutenzioni ? t("Cerca nei documenti delle manutenzioni") : t("Cerca nei documenti delle assistenze")} placeholder={manutenzioni ? t("Cerca nei documenti delle manutenzioni") : t("Cerca nei documenti delle assistenze")} value={cerca} onChange={(e) => setCerca(e.target.value)} />
+      </div>
+    </BarraElenco>
     {lettura.isLoading ? <Skeleton className="h-32" /> : lettura.isError ? <div role="alert" className="rounded-lg border p-4">{t("Documenti non caricati.")} <Button variant="link" onClick={() => void lettura.refetch()}>{t("Riprova")}</Button></div>
       : !righe.length ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{manutenzioni ? t("Nessun documento di manutenzione trovato.") : t("Nessun documento di assistenza trovato.")}</p>
       : <ul className="divide-y rounded-lg border bg-background">{righe.map((r) => <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-3">

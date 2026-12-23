@@ -278,7 +278,7 @@ export default function LocalAssistanceLabPage() {
     snapshot?.fixture || bootstrap?.customers.find((c) => c.id === customer);
   return (
     <main className="mx-auto max-w-7xl space-y-5 p-3 sm:p-6">
-      <div className="eic-motion-enter flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="mb-2 flex items-center gap-2 text-xs font-medium text-emerald-700">
             <FlaskConical className="h-4 w-4" /> {t("Collaudo locale")}

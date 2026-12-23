@@ -5,7 +5,7 @@ import { linkMateriali } from "@/lib/acquisti/fabbisogno";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useReorderPreview, daRiassortire } from "@/hooks/warehouse/useReorderPreview";
 import { useScopedStorage } from "@/hooks/warehouse/useScopedStorage";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -16,9 +16,9 @@ import {
   Search,
   Trash2,
   Truck,
-  Euro,
+  
   ShoppingCart,
-  Wallet,
+  
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -58,7 +58,11 @@ import { useAcquistiAMano } from "@/hooks/warehouse/useAcquistiAMano";
 import type { ManualPurchaseItem } from "@/lib/magazzino/acquistiAMano";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
-import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { STATUS_CONFIG } from "@/types/warehouse";
 import type { OrderItemStatus, StockItem, WarehouseItem } from "@/types/warehouse";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -117,6 +121,10 @@ interface WarehousePurchaseListTabProps {
   onRegisterArrival?: () => void;
   onReorder?: () => void;
   readOnly?: boolean;
+  /** Pulsanti della pagina, in testata. */
+  comandi?: ReactNode;
+  /** Lista | Pipeline | Calendario | Da comprare, a destra nella barra. */
+  sottoViste?: ReactNode;
 }
 
 const SOURCE_LABELS: Record<PurchaseRow["source"], string> = {
@@ -219,8 +227,11 @@ export default function WarehousePurchaseListTab({
   onRegisterArrival,
   onReorder,
   readOnly: solaLettura = false,
+  comandi,
+  sottoViste,
 }: WarehousePurchaseListTabProps) {
   const t = useT();
+  const telefono = useIsMobile(640);
   const permessi = usePermissions();
   const mostraCosti = !permessi.isLoading && permessi.canViewCosts;
   const { protocol, candidates, v3 } = useReorderPreview(companyId, warehouseFilter, mostraCosti);
@@ -717,7 +728,7 @@ export default function WarehousePurchaseListTab({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {manualError && <p role="alert">{t("Dati non disponibili")} <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button></p>}
       {dismissedRowIds.size > 0 && <Button variant="outline" size="sm" onClick={() => setDismissedRowIds(new Set())}>{t("Mostra tutti gli articoli")}</Button>}
       {protocol.isError || candidates.isError ? (
@@ -726,33 +737,27 @@ export default function WarehousePurchaseListTab({
             onClick={() => { if (protocol.isError) void protocol.refetch(); else void candidates.refetch(); }}>{t("Riprova")}</Button>
         </div>
       ) : !candidates.isSuccess && <p role="status">{t("Verifica giacenze e ordini aperti…")}</p>}
-      <div className={cn("grid gap-3", mostraCosti ? "md:grid-cols-4" : "md:grid-cols-2")}>
-        <RiquadroNumero icon={ShoppingCart} label={t("Da acquistare")} value={totals.total} hint={t("righe operative")} />
-        <RiquadroNumero icon={AlertTriangle} label={t("Urgenti")} value={totals.urgent} hint={t("lavori vicini o scorta zero")} attenzione={totals.urgent > 0} />
+      <ComandiPagina azioni={comandi} nuovo={!readOnly && { etichetta: t("Aggiungi acquisto"), breve: t("Aggiungi"), onClick: openAddDialog }} />
+      {telefono ? (
+        <KpiMobili voci={[
+          { label: t("Da acquistare"), valore: totals.total, tono: "text-[color:var(--blu)]" },
+          { label: t("Urgenti"), valore: totals.urgent, tono: totals.urgent > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]" },
+          ...(mostraCosti ? [
+            { label: t("Importo da acquistare"), valore: manualError || manualLoading || !candidates.isSuccess || protocol.isError ? "—" : formatCurrency(totals.estimated), tono: "text-[color:var(--blu)]" },
+            { label: `${t("Da pagare")} · ${t("Manuale")}`, valore: manualError || manualLoading ? "—" : formatCurrency(totals.toPay), tono: "text-[color:var(--blu)]" },
+          ] : []),
+        ]} />
+      ) : <OperationalSummary compatto fascia label={t("Lista acquisti operativa")} title={t("Riepilogo")} icon={ShoppingCart}
+        note={readOnly
+          ? t("Vista consulente: acquisti, fabbisogni e scorte sono consultabili senza azioni operative.")
+          : t("Aggiungi prodotti manuali o usa i suggerimenti da inventario e storico acquisti. Quando una voce scritta a mano è ordinata, entra nei Costi e nel previsionale con acconto e saldo.")}>
+        <OperationalSummaryMetric label={t("Da acquistare")} value={totals.total} hint={t("righe operative")} />
+        <OperationalSummaryMetric label={t("Urgenti")} value={totals.urgent} hint={t("lavori vicini o scorta zero")} tone="orange" />
         {mostraCosti && <>
-        <RiquadroNumero icon={Euro} label={t("Importo da acquistare")} value={manualError || manualLoading || !candidates.isSuccess || protocol.isError ? "—" : formatCurrency(totals.estimated)} hint={t("Importo stimato")} />
-        <RiquadroNumero icon={Wallet} label={`${t("Da pagare")} · ${t("Manuale")}`} value={manualError || manualLoading ? "—" : formatCurrency(totals.toPay)} hint={t("{ordered} ordinati/in arrivo · {arrived} arrivati", { ordered: String(totals.ordered ?? ""), arrived: String(totals.arrived ?? "") })} />
+          <OperationalSummaryMetric label={t("Importo da acquistare")} value={manualError || manualLoading || !candidates.isSuccess || protocol.isError ? "—" : formatCurrency(totals.estimated)} hint={t("Importo stimato")} />
+          <OperationalSummaryMetric label={`${t("Da pagare")} · ${t("Manuale")}`} value={manualError || manualLoading ? "—" : formatCurrency(totals.toPay)} hint={t("{ordered} ordinati/in arrivo · {arrived} arrivati", { ordered: String(totals.ordered ?? ""), arrived: String(totals.arrived ?? "") })} />
         </>}
-      </div>
-
-      <Card>
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold">{t("Lista acquisti operativa")}</p>
-            <p className="text-xs text-muted-foreground">
-              {readOnly
-                ? t("Vista consulente: acquisti, fabbisogni e scorte sono consultabili senza azioni operative.")
-                : t("Aggiungi prodotti manuali o usa i suggerimenti da inventario e storico acquisti. Quando una voce scritta a mano è ordinata, entra nei Costi e nel previsionale con acconto e saldo.")}
-            </p>
-          </div>
-          {!readOnly && (
-            <Button type="button" onClick={openAddDialog} className="gap-2 sm:w-auto">
-              <PackagePlus className="h-4 w-4" aria-hidden="true" />
-              {t("Aggiungi acquisto")}
-            </Button>
-          )}
-        </CardContent>
-      </Card>
+      </OperationalSummary>}
 
       <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -1377,18 +1382,18 @@ export default function WarehousePurchaseListTab({
         </DialogContent>
       </Dialog>
 
-      <div className="flex flex-col gap-2 lg:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <BarraElenco label={t("Lista acquisti operativa")} destra={sottoViste} classeFiltri="max-sm:flex-wrap">
+        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="pl-9"
+            className="h-8 pl-8 sm:text-xs max-sm:h-9"
             placeholder={t("Cerca prodotto, fornitore o commessa...")}
           />
         </div>
         <Select value={sourceFilter} onValueChange={(value) => setSourceFilter(value as typeof sourceFilter)}>
-          <SelectTrigger className="w-full lg:w-[170px]">
+          <SelectTrigger className="h-8 w-[145px] shrink-0 text-xs max-sm:h-9 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -1399,7 +1404,7 @@ export default function WarehousePurchaseListTab({
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
-          <SelectTrigger className="w-full lg:w-[170px]">
+          <SelectTrigger className="h-8 w-[145px] shrink-0 text-xs max-sm:h-9 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -1412,7 +1417,7 @@ export default function WarehousePurchaseListTab({
           </SelectContent>
         </Select>
         <Select value={paymentFilter} onValueChange={(value) => setPaymentFilter(value as typeof paymentFilter)}>
-          <SelectTrigger className="w-full lg:w-[170px]">
+          <SelectTrigger className="h-8 w-[145px] shrink-0 text-xs max-sm:h-9 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -1423,7 +1428,7 @@ export default function WarehousePurchaseListTab({
             <SelectItem value="unknown">{t("Da definire")}</SelectItem>
           </SelectContent>
         </Select>
-      </div>
+      </BarraElenco>
 
       {!readOnly && selectedRowIds.size > 0 && (
         <Card className="border-blue-200 bg-blue-50">

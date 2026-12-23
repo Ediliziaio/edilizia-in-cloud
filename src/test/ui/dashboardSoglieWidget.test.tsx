@@ -47,7 +47,7 @@ describe("scheda KPI", () => {
 
   it("fascia male: numero rosso e avviso con icona e testo", () => {
     render(<KpiCard widget={widget("kpi_card", { title: "Margine", thresholds: soglie, format: { suffix: "%" } })} resolved={ok(4)} />);
-    expect(screen.getByText("4%").className).toMatch(/rose/);
+    expect(screen.getByText("4%").className).toMatch(/red/);
     const avviso = screen.getByRole("status");
     expect(avviso).toHaveTextContent("Sotto la soglia di 10%");
     expect(avviso.querySelector("svg")).not.toBeNull();
@@ -55,7 +55,7 @@ describe("scheda KPI", () => {
 
   it("più basso è meglio: sopra la seconda soglia è male, con la soglia giusta nel testo", () => {
     render(<KpiCard widget={widget("kpi_card", { title: "Costo per contatto", thresholds: { low: 20, high: 40, lowerIsBetter: true } })} resolved={ok(55)} />);
-    expect(screen.getByText("55").className).toMatch(/rose/);
+    expect(screen.getByText("55").className).toMatch(/red/);
     expect(screen.getByRole("status")).toHaveTextContent("Oltre la soglia di 40");
   });
 

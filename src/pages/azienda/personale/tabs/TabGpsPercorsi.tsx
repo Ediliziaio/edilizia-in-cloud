@@ -1,9 +1,12 @@
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
 import { Suspense, lazy, useState } from "react";
-import { Loader2, Users, RefreshCw, Navigation } from "lucide-react";
+import { Loader2, MapPin, Navigation, RefreshCw, Route, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLiveTecnici, STALE_THRESHOLD_SEC } from "@/hooks/useLiveTecnici";
 import { useGeofence } from "@/hooks/useGeofence";
@@ -53,59 +56,24 @@ export function TabGpsPercorsi() {
   const selectedTecnico = tecnici.find((t) => t.userId === selectedUserId) ?? null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {ultimaViolazione && (
         <GeofenceAlertBanner
           violazione={ultimaViolazione}
           onDismiss={() => dismissViolazione(ultimaViolazione.id)}
         />
       )}
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-base font-semibold flex items-center gap-2">
-            <Navigation className="h-4 w-4 text-blue-500" />
-            {tr("GPS FleetTrack")}
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {tr("Tracciamento live e storico percorsi dei tecnici")}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="gap-1">
-            <Users className="h-3 w-3" />
-            {onlineTecnici.length} {tr("online")}
-          </Badge>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1"
-            onClick={refresh}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            {tr("Aggiorna")}
-          </Button>
-        </div>
-      </div>
-
+      <ComandiPagina azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={refresh}><RefreshCw aria-hidden="true" />{tr("Aggiorna")}</Button>} />
+      <BarraElenco label={tr("GPS FleetTrack")} destra={<VisteElenco label={tr("GPS FleetTrack")} valore={activeTab} onCambia={setActiveTab} viste={[
+        { id: "live", nome: tr("Mappa live"), icona: Navigation },
+        { id: "storico", nome: tr("Storico percorsi"), icona: Route },
+        { id: "geofence", nome: tr("Zone geofence"), icona: MapPin },
+      ]} />}>
+        <span className="flex h-8 items-center gap-1.5 text-sm text-muted-foreground" title={tr("Tracciamento live e storico percorsi dei tecnici")}><Users className="h-4 w-4" aria-hidden="true" /><b className="text-[color:var(--blu)]">{onlineTecnici.length}</b> {tr("online")}</span>
+      </BarraElenco>
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)}>
-        <TabsList className="h-auto gap-1 p-1">
-          <TabsTrigger value="live" className="h-9 text-xs gap-1.5">
-            <Navigation className="h-3.5 w-3.5" />
-            {tr("Mappa live")}
-          </TabsTrigger>
-          <TabsTrigger value="storico" className="h-9 text-xs gap-1.5">
-            <RefreshCw className="h-3.5 w-3.5" />
-            {tr("Storico percorsi")}
-          </TabsTrigger>
-          <TabsTrigger value="geofence" className="h-9 text-xs gap-1.5">
-            {tr("Zone geofence")}
-          </TabsTrigger>
-        </TabsList>
-
         {/* ── Mappa live ──────────────────────────────────────────────────── */}
-        <TabsContent value="live" className="mt-4">
+        <TabsContent value="live" className="mt-0">
           {tecniciLoading ? (
             <MapLoader />
           ) : tecniciError ? <HrQueryError label={tr("Posizioni GPS non disponibili")} onRetry={refresh} /> : tecnici.length === 0 ? (
@@ -175,7 +143,7 @@ export function TabGpsPercorsi() {
         </TabsContent>
 
         {/* ── Storico percorsi ────────────────────────────────────────────── */}
-        <TabsContent value="storico" className="mt-4 space-y-4">
+        <TabsContent value="storico" className="mt-0 space-y-3">
           {/* Selettore tecnico */}
           <div className="flex flex-wrap gap-2">
             {tecnici.map((t) => (
@@ -220,7 +188,7 @@ export function TabGpsPercorsi() {
         </TabsContent>
 
         {/* ── Geofence ────────────────────────────────────────────────────── */}
-        <TabsContent value="geofence" className="mt-4">
+        <TabsContent value="geofence" className="mt-0">
           <GeofenceEditor companyId={companyId} />
         </TabsContent>
       </Tabs>

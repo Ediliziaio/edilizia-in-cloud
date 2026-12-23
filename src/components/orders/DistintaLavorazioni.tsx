@@ -1,3 +1,4 @@
+import { FiltriSezione } from "./SezioneCommessa";
 import { durataDaDate, fineDaDurata } from "@/lib/orders/durataGantt";
 // src/components/orders/DistintaLavorazioni.tsx
 // Le lavorazioni in una tabella sola: ogni fase si apre sulle sue voci, tutto sulla stessa riga,
@@ -32,6 +33,7 @@ import {
 } from "@/lib/orders/distintaLavorazioni";
 import { conAliquota, saldoIva, type IvaCommessa } from "@/lib/orders/ivaCommessa";
 import { percentualeDaQuantita, quantitaEseguita, type GiornoLavorativo, type Sottofase } from "@/lib/orders/sottofasi";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { OfficeSelect } from "./OfficeSelect";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -139,19 +141,20 @@ export function BarraAndamento({ a, sintesi = false }: { a: Andamento; sintesi?:
     : a.fatto >= 100 ? t("lavori finiti") : a.stato === "in_linea" ? t("in linea coi tempi") : t("senza date sulle fasi");
   return (
     <div className={cn("min-w-0", !sintesi && "flex-1 basis-56 self-center")} data-testid="barra-andamento">
-      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
-        <span className={sintesi ? "text-2xl font-semibold leading-none tracking-tight tabular-nums" : "text-muted-foreground"}>
-          {sintesi ? `${a.fatto}%` : t("Stato avanzamento lavori")}
+      <div className={cn("mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-xs", sintesi && "leading-4")}>
+        {/* In sintesi la scritta «Avanzamento» sta già, per chi legge lo schermo a voce, nella voce dell'elenco. */}
+        <span className={sintesi ? undefined : "text-muted-foreground"} aria-hidden={sintesi || undefined}>
+          {sintesi ? <><span className="text-muted-foreground">{t("Avanzamento")}</span> <span className="text-sm font-semibold tabular-nums text-primary">{a.fatto}%</span></> : t("Stato avanzamento lavori")}
         </span>
         <span className={cn("font-medium", ritardo ? "text-amber-800 dark:text-amber-200" : "text-muted-foreground")}>
           {!sintesi && <><span className="font-semibold tabular-nums text-foreground">{a.fatto}%</span> · </>}{testo}
         </span>
       </div>
-      <div className="relative h-2.5 rounded-full bg-muted" role="progressbar" aria-label={t("Stato avanzamento lavori")} aria-valuenow={a.fatto} aria-valuemin={0} aria-valuemax={100}
+      <div className={cn("relative rounded-full bg-muted", sintesi ? "h-1.5" : "h-2.5")} role="progressbar" aria-label={t("Stato avanzamento lavori")} aria-valuenow={a.fatto} aria-valuemin={0} aria-valuemax={100}
         aria-valuetext={`${t("{percentuale}% fatto", { percentuale: a.fatto })}${a.tempo !== null ? `, ${t("{percentuale}% del tempo trascorso", { percentuale: a.tempo })}` : ""}, ${testo}`}>
         <div className={cn("h-full rounded-full transition-all", colore)} style={{ width: `${a.fatto}%` }} />
         {a.tempo !== null && a.fatto < 100 && (
-          <div className="absolute -top-1 h-[18px] w-0.5 -translate-x-1/2 rounded bg-slate-900" style={{ left: `${a.tempo}%` }}
+          <div className={cn("absolute -top-1 w-0.5 -translate-x-1/2 rounded bg-slate-900 dark:bg-slate-100", sintesi ? "h-3.5" : "h-[18px]")} style={{ left: `${a.tempo}%` }}
             title={t("Oggi: è passato il {percentuale}% del tempo previsto", { percentuale: a.tempo })} aria-hidden="true" />
         )}
       </div>
@@ -170,7 +173,7 @@ function Stat({ etichetta, children, nota }: { etichetta: string; children: Reac
   return (
     <div className="min-w-0 shrink-0 max-md:hidden">
       <dt className="whitespace-nowrap text-xs text-muted-foreground">{etichetta}</dt>
-      <dd className="whitespace-nowrap text-sm font-semibold tabular-nums">{children}{nota && <span className="block text-[11px] font-normal text-amber-800 dark:text-amber-200">{nota}</span>}</dd>
+      <dd className="whitespace-nowrap text-sm font-semibold tabular-nums text-primary">{children}{nota && <span className="block text-[11px] font-normal text-amber-800 dark:text-amber-200">{nota}</span>}</dd>
     </div>
   );
 }
@@ -310,6 +313,7 @@ export function DistintaLavorazioni({
   const conti = useMemo(() => contaFiltri(dellaScelta, oggi), [dellaScelta, oggi]);
   const filtriDistinta = FILTRI_DISTINTA.filter((f) => (!f.soloCosti || vedeCosti) && (f.value === "tutte" || conti[f.value] > 0 || filtro === f.value));
   const righe = useMemo(() => filtraDistinta(dellaScelta, { testo, filtro, oggi }), [dellaScelta, testo, filtro, oggi]);
+  const telefono = useIsMobile();
   const filtrando = !!testo.trim() || filtro !== "tutte";
 
   // Numeri di tutta la commessa.
@@ -721,6 +725,14 @@ export function DistintaLavorazioni({
     );
   };
 
+  // Su schermo grande sta in testa alla colonna delle caselle, come in ogni tabella; da telefono, dove la testata
+  // non c'è, resta nella barra con la sua scritta.
+  const etichettaTutto = `${tr("Seleziona tutto")} · ${tr("Fasi")} (${fasi.length})`;
+  const caselleTutto = puoModificare && !!onEliminaFasi && fasi.length > 0 && !filtrando && (
+    <Checkbox aria-label={etichettaTutto} checked={fasi.every(f => scelteFasi.has(f.id)) ? true : scelteFasi.size ? "indeterminate" : false}
+      onCheckedChange={v => { azzeraScelte(); setFaseId(null); if (v) setScelteFasi(new Set(fasi.map(f => f.id))); }} />
+  );
+
   return (
     <section aria-label={tr("Lavorazioni della commessa")} className={soloOrganizza ? undefined : "space-y-3"}>
       {voceDaModificare && puoModificare && onSalvaVoce && <Dialog open onOpenChange={open => { if (!open) setModifica(null); }}>
@@ -734,9 +746,10 @@ export function DistintaLavorazioni({
         </DialogContent>
       </Dialog>}
       {!soloOrganizza && <>
-      <dl className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border bg-card p-3">
-        {andamento && <div className="min-w-[min(100%,14rem)] flex-1 basis-[15rem] rounded-lg bg-muted/50 px-3 py-2 lg:max-w-[21rem]">
-          <dt className="mb-1.5 text-xs font-medium text-muted-foreground">{tr("Avanzamento")}</dt>
+      {/* Una striscia sola (23/12/2026): prima l'avanzamento aveva un riquadro suo dentro il riquadro, alto il doppio. */}
+      <dl className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-3 py-2">
+        {andamento && <div className="min-w-[min(100%,15rem)] flex-1 lg:max-w-[21rem]">
+          <dt className="sr-only">{tr("Avanzamento")}</dt>
           <dd><BarraAndamento a={andamento} sintesi /></dd>
         </div>}
         {vedeVenduto && <Stat etichetta={tr("Imponibile")} nota={daRipartire > 0.5 && vendutoFasi > 0 ? tr("{importo} da ripartire", { importo: formatCurrency(daRipartire) }) : undefined}>{formatCurrency(venduto)}</Stat>}
@@ -749,7 +762,7 @@ export function DistintaLavorazioni({
         {vedeVenduto && vedeCosti && iva && daVersare && (
           <div className="shrink-0 max-md:hidden" title={`${tr("Vendite {importo}", { importo: formatCurrency(Math.max(iva.debito_previsto, iva.debito_fatturato)) })} · ${tr("credito acquisti {importo}", { importo: formatCurrency(iva.credito_fatture + iva.credito_previsto_costi + iva.credito_previsto_ditte) })}${iva.reverse_charge_imponibile > 0 ? ` · ${tr("reverse charge {importo}", { importo: formatCurrency(iva.reverse_charge_imponibile) })}` : ""}`}>
             <dt className="whitespace-nowrap text-xs text-muted-foreground">{daVersare.verso === "credito" ? tr("IVA a credito") : tr("IVA da versare")}</dt>
-            <dd className="whitespace-nowrap text-sm font-semibold tabular-nums">{daVersare.verso === "pari" ? "—" : formatCurrency(daVersare.importo)}</dd>
+            <dd className="whitespace-nowrap text-sm font-semibold tabular-nums text-primary">{daVersare.verso === "pari" ? "—" : formatCurrency(daVersare.importo)}</dd>
           </div>
         )}
       </dl>
@@ -792,14 +805,8 @@ export function DistintaLavorazioni({
       </nav>
       <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b p-2.5">
-        {puoModificare && onEliminaFasi && fasi.length > 0 && !filtrando && (
-          <label className="flex items-center gap-2 text-xs">
-            <Checkbox checked={fasi.every(f => scelteFasi.has(f.id)) ? true : scelteFasi.size ? "indeterminate" : false}
-              onCheckedChange={v => { azzeraScelte(); setFaseId(null); if (v) setScelteFasi(new Set(fasi.map(f => f.id))); }} />
-            {tr("Seleziona tutto")} · {tr("Fasi")} ({fasi.length})
-          </label>
-        )}
-        <div className="relative min-w-[min(100%,12rem)] flex-1">
+        {telefono && caselleTutto && <label className="flex items-center gap-2 text-xs">{caselleTutto}<span aria-hidden="true">{etichettaTutto}</span></label>}
+        <div className="relative min-w-[min(100%,9rem)] flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
           <Input value={testo} onChange={(e) => setTesto(e.target.value)} placeholder={tr("Cerca voce o codice…")} aria-label={tr("Cerca nella distinta")} className="h-9 pl-8 pr-8" />
           {testo && <button type="button" aria-label={tr("Cancella ricerca")} className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setTesto("")}>
@@ -808,13 +815,8 @@ export function DistintaLavorazioni({
         </div>
         {/* Con il solo «Tutte» non c'è niente da scegliere: niente riga di filtri (a lavori finiti
             restava un bottone «Tutte» da solo). */}
-        {filtriDistinta.length > 1 && <div role="group" aria-label={tr("Filtri")} className="flex flex-wrap items-center gap-1 max-md:-mx-1 max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:[scrollbar-width:none]">
-          {filtriDistinta.map((f) => (
-            <Button key={f.value} type="button" size="sm" variant="ghost" className={cn("h-8 shrink-0 gap-1 rounded-md px-2 text-xs", filtro === f.value ? "bg-primary/10 font-semibold text-primary hover:bg-primary/15" : "text-muted-foreground")} aria-pressed={filtro === f.value} onClick={() => setFiltro(f.value)}>
-              {tr(f.label)}{f.value !== "tutte" && <span className={cn("rounded px-1 text-[10px] tabular-nums", filtro === f.value ? "bg-primary/10" : "bg-muted")}>{conti[f.value]}</span>}
-            </Button>
-          ))}
-        </div>}
+        {filtriDistinta.length > 1 && <FiltriSezione etichetta={tr("Filtri")} scelto={filtro} onScegli={setFiltro}
+          voci={filtriDistinta.map((f) => ({ valore: f.value, nome: tr(f.label), n: f.value === "tutte" ? null : conti[f.value] }))} />}
         {puoModificare && (
           <Button type="button" size="sm" variant={rapido ? "default" : "outline"} className="h-8 px-2 text-xs max-md:hidden" aria-pressed={rapido}
             onClick={() => { const si = !rapido; setRapido(si); if (si && filtro === "tutte") setFiltro(conti.settimana > 0 ? "settimana" : "da_fare"); }}>
@@ -834,7 +836,7 @@ export function DistintaLavorazioni({
       <div ref={scrollRef} className={cn("max-h-[78vh] overflow-y-auto", !virtuale && "max-md:max-h-none")}>
         <div>
         <div style={stileColonne} className={cn("sticky top-0 z-10 hidden items-center gap-x-2 border-b bg-card px-2.5 py-2 text-[11px] font-semibold text-muted-foreground md:grid", COLONNE)}>
-          <div /><div>{tr("Voce")}</div><div className="text-right">{tr("Quantità")}</div><div>{tr("Stato")}</div><div className="max-xl:hidden">{tr("Dal")}</div><div className="max-xl:hidden">{tr("Al")}</div>
+          <div title={etichettaTutto} className="flex items-center">{!telefono && caselleTutto}</div><div>{tr("Voce")}</div><div className="text-right">{tr("Quantità")}</div><div>{tr("Stato")}</div><div className="max-xl:hidden">{tr("Dal")}</div><div className="max-xl:hidden">{tr("Al")}</div>
           {soldi.map((k) => (
             <div key={k} className={cn("text-right", classeSoldi(k))}>
               {k === "imponibile" ? (

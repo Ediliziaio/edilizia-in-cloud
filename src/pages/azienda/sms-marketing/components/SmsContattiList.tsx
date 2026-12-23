@@ -162,7 +162,7 @@ export function SmsContattiList() {
       {!isLoading && contatti.length === 0 && (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 gap-3 text-center">
-            <UserCheck className="h-8 w-8 text-muted-foreground/40" />
+            <UserCheck aria-hidden="true" className="eic-icona-vuoto" />
             <p className="text-sm text-muted-foreground">{t("Nessun contatto trovato.")}</p>
             <Button size="sm" variant="outline" onClick={() => setSheetOpen(true)}>
               <Plus className="h-4 w-4 mr-1" /> {t("Aggiungi il primo contatto")}

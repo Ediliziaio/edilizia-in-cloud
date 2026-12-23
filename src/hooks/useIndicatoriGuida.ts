@@ -94,10 +94,9 @@ export function useIndicatoriGuida(): IndicatoriGuidaData {
   const companyId = effectiveCompany?.id;
 
   // Fonti condivise (già usate altrove nella stessa pagina → nessun costo extra)
-  // Qui servono costi fissi mensili, pareggio annuo e se è calcolabile: non il venduto medio
-  // mensile, che costa due letture su tutte le commesse e le rate (lo chiede il riquadro del
-  // punto di pareggio quando lo si apre).
-  const margin = useMarginData({ conVendutoMensile: false });
+  // Dal 23/12/2026 anche l'acquisito medio al mese viene da qui, come nel riquadro «Punto di
+  // pareggio»: due medie diverse nella stessa pagina si contraddicevano.
+  const margin = useMarginData();
   const workQuery = useCruscottoWorkOrders(companyId);
   const personale = useCostiPersonale(companyId, new Date());
 
@@ -169,8 +168,8 @@ export function useIndicatoriGuida(): IndicatoriGuidaData {
     const oreSuCommessa = dipendenti.reduce((s, d) => s + d.oreLavorate + d.oreStraordinario, 0);
     const saturazione = valutaSaturazione(oreSuCommessa, oreContrattuali);
 
-    const margineSicurezza = valutaMargineSicurezza(g?.venduto_12m ?? 0, margin.breakEvenAnnual, margin.statoPareggio);
-    const portafoglio = valutaPortafoglio(Number(g?.portafoglio ?? 0), g?.portafoglio_commesse ?? 0, g?.venduto_12m ?? 0);
+    const margineSicurezza = valutaMargineSicurezza(margin.currentMonthlyRevenue, margin.breakEvenRevenue, margin.statoPareggio);
+    const portafoglio = valutaPortafoglio(Number(g?.portafoglio ?? 0), g?.portafoglio_commesse ?? 0, margin.currentMonthlyRevenue);
     const firmaOrdine = valutaFirmaOrdine((g?.giorni_firma_ordine ?? []).map(Number));
 
     return {
@@ -197,7 +196,7 @@ export function useIndicatoriGuida(): IndicatoriGuidaData {
     saldoQuery.data, saldoQuery.isLoading, saldoQuery.isError,
     primaNotaRecente.data, primaNotaRecente.isLoading,
     workQuery.data, workQuery.isLoading,
-    margin.isLoading, margin.isError, margin.totalFixedCostsMonthly, margin.breakEvenAnnual, margin.statoPareggio,
+    margin.isLoading, margin.isError, margin.totalFixedCostsMonthly, margin.breakEvenRevenue, margin.currentMonthlyRevenue, margin.statoPareggio,
     personale.dipendenti, personale.isLoading,
   ]);
 }

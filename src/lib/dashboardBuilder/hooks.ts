@@ -4,6 +4,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { eDashboardStandard } from "@/lib/cruscotto/blocchi";
 import {
   cloneTemplateToCo,
   deleteDashboard,
@@ -37,6 +38,7 @@ import type {
   AppRole,
   BreakdownDim,
   DashboardLayout,
+  DashboardListItem,
   WidgetFilter,
 } from "./types";
 
@@ -57,10 +59,15 @@ export function useMetricCatalog() {
   });
 }
 
-export function useDashboards() {
+/** Le disposizioni delle quattro schede del Cruscotto stanno nella stessa tabella: non sono dashboard da elencare. */
+const soloCreate = (righe: DashboardListItem[]) => righe.filter((d) => !eDashboardStandard(d));
+
+export function useDashboards(enabled = true) {
   return useQuery({
     queryKey: KEYS.list,
     queryFn: listDashboards,
+    select: soloCreate,
+    enabled,
     staleTime: 30 * 1000,
   });
 }

@@ -1,6 +1,7 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
 import { FiscalSourceViewer } from "@/components/fatturazione/FiscalSourceViewer";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -18,12 +19,11 @@ import { formatCurrency } from "@/lib/formatters";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { FiscalLegacyRedirect } from "@/components/fatturazione/FiscalWorkspace";
 import { FiscalQueryState } from "@/components/fatturazione/FiscalQueryState";
-import {
-  FiscalSectionHeader,
-  FiscalMetric,
-} from "@/components/fatturazione/FiscalSectionLayout";
+import { FiscalSectionHeader } from "@/components/fatturazione/FiscalSectionLayout";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { Button } from "@/components/ui/button";
-import { Printer, FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Percent, Printer } from "lucide-react";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { useIntestazioneAzienda } from "@/hooks/useIntestazioneAzienda";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
@@ -260,7 +260,7 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {stampa && (
         <PrintPreviewModal
           open
@@ -277,67 +277,55 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
           <>{tr("Dal {dal} al {al} · valori delle fatture presenti, non una liquidazione fiscale approvata.", { dal: String(fiscalDate(p.dal) ?? ""), al: String(fiscalDate(p.al) ?? "") })}</>
         }
         actions={
-          // Dentro Contabilità generale la liquidazione è la linguetta accanto: il pulsante era un doppione.
-          dentroContabilita ? undefined : (
-            <Button size="sm" className="h-8 px-2.5 text-xs" onClick={() => p.set({ sezione: "contabilita", vista: "iva" })}>
-              {tr("Vai alla liquidazione IVA")}
+          <>
+            <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" disabled={!filtered.length} onClick={apriStampa}>
+              <Printer className="mr-1.5 h-3.5 w-3.5" />{tr("Stampa")}
             </Button>
-          )
+            <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" disabled={!filtered.length} onClick={() => { void scaricaExcel(); }}>
+              <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" />Excel
+            </Button>
+            <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" onClick={exportCsv}
+              disabled={!filtered.length || filtered.some((r) => r.tax === null || r.base === null)}>
+              {tr("Esporta CSV")}
+            </Button>
+            <GestioneSezionaliIva company={company} registri={registri} />
+            {registri.puoScrivere && side !== "tutti" && <AssegnaProtocolliIva righe={filtered} lato={side} registri={registri} />}
+            {/* Niente «Vai alla liquidazione»: è già la voce accanto, in Fiscalità e in Contabilità generale. */}
+          </>
         }
       />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <OperationalSummary compatto fascia label={tr("Registro IVA documentale")} title={tr("Riepilogo")} icon={Percent}>
         {(["vendite", "acquisti"] as const).map((s) => {
           const t = fiscalTotals(rows.filter((r) => r.side === s));
           return (
-            <FiscalMetric
+            <OperationalSummaryMetric
               key={s}
               label={tr("IVA documenti {s}", { s: String(s ?? "") })}
               value={tr(money(t.tax))}
+              hint={tr(t.count === 1 ? "{n} documento · imponibile {imponibile} · proiezioni RC escluse" : "{n} documenti · imponibile {imponibile} · proiezioni RC escluse", { n: t.count, imponibile: tr(money(t.base)) })}
+              tone="blue"
+              active={side === s && !onlyIssues && !selectedGroup}
               onClick={() => {
-                p.set({
-                  registro: s,
-                  filtro_iva: "tutti",
-                  gruppo_iva: "",
-                  q_iva: "",
-                });
+                p.set({ registro: s, filtro_iva: "tutti", gruppo_iva: "", q_iva: "" });
                 setPage(0);
               }}
-              active={side === s && !onlyIssues && !selectedGroup}
-              description={
-                <>
-                  {tr(t.count === 1 ? "{n} documento · imponibile {imponibile} · proiezioni RC escluse" : "{n} documenti · imponibile {imponibile} · proiezioni RC escluse", { n: t.count, imponibile: tr(money(t.base)) })}
-                </>
-              }
             />
           );
         })}
-        <FiscalMetric
-          label={tr("Qualità dei dati")}
-          warning
+        <OperationalSummaryMetric
+          label={tr("Da verificare")}
+          value={issues.length}
+          hint={tr("Gli importi presenti non attestano detraibilità, esigibilità o adempimento.")}
+          tone={issues.length > 0 ? "orange" : "blue"}
+          active={onlyIssues}
           onClick={() => {
-            p.set({
-              registro: "tutti",
-              filtro_iva: "verificare",
-              gruppo_iva: "",
-              q_iva: "",
-            });
+            p.set({ registro: "tutti", filtro_iva: "verificare", gruppo_iva: "", q_iva: "" });
             setPage(0);
           }}
-          active={onlyIssues}
-          value={
-            <>
-              {tr(issues.length === 1 ? "{n} documento da verificare" : "{n} documenti da verificare", { n: issues.length })}
-            </>
-          }
-          description={tr("Gli importi presenti non attestano detraibilità, esigibilità o adempimento.")}
         />
-      </div>
-      {issues.length > 0 && (
-        <details className="rounded-xl border bg-white p-4">
-          <summary className="cursor-pointer text-sm font-medium">
-            {tr("Controlli e dati mancanti")}
-          </summary>
-          <ul className="mt-3 max-h-56 space-y-2 overflow-auto text-sm">
+        {issues.length > 0 && (
+        <AvvisoInRiga testo={tr("Controlli e dati mancanti")}>
+          <ul className="space-y-2">
             {issues.map((r) => (
               <li key={r.id}>
                 <FiscalSourceViewer
@@ -351,64 +339,44 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
               </li>
             ))}
           </ul>
-        </details>
-      )}
-      {/* Due righe (24/11/2026): sopra quello che si usa ogni volta (registro, ricerca, stampa ed export),
-          sotto i filtri e le azioni rare. Prima nove comandi mescolati in una riga sola. */}
+        </AvvisoInRiga>
+        )}
+      </OperationalSummary>
       {(registri.protocolli.isError || registri.sezionali.isError) && <p role="alert" className="text-sm text-destructive">{tr("Protocolli IVA non disponibili.")} <button className="underline" onClick={() => void registri.ricarica()}>{tr("Riprova")}</button></p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label={tr("Registri IVA")} className="flex flex-wrap gap-1">
-          {(["vendite", "acquisti", "tutti"] as const).map((s) => (
-            <Button
-              key={s}
-              size="sm"
-              role="tab"
-              aria-selected={side === s}
-              variant={side === s ? "scelta" : "outline"}
-              onClick={() => {
-                p.set({ registro: s, gruppo_iva: "" });
-                setSezionale("tutti");
-                setPage(0);
-              }}
-            >
-              {s === "tutti" ? tr("Tutti i documenti") : tr("Registro {s}", { s: String(s ?? "") })}
-            </Button>
-          ))}
+      <BarraElenco
+        label={tr("Filtri")}
+        destra={
+          <VisteElenco
+            comeSchede
+            label={tr("Registri IVA")}
+            valore={side}
+            onCambia={(s) => {
+              p.set({ registro: s, gruppo_iva: "" });
+              setSezionale("tutti");
+              setPage(0);
+            }}
+            viste={(["vendite", "acquisti", "tutti"] as const).map((s) => ({
+              id: s,
+              nome: s === "tutti" ? tr("Tutti i documenti") : tr("Registro {s}", { s: String(s ?? "") }),
+            }))}
+          />
+        }
+      >
+        <div className={RICERCA_ELENCO}>
+          <Input
+            className="h-8 text-xs"
+            aria-label={tr("Cerca nel registro IVA")}
+            placeholder={tr("Numero o controparte…")}
+            value={search}
+            onChange={(e) => {
+              p.set({ q_iva: e.target.value }, true);
+              setPage(0);
+            }}
+          />
         </div>
-        <Input
-          className="h-8 w-72 max-w-full text-xs max-sm:w-full"
-          aria-label={tr("Cerca nel registro IVA")}
-          placeholder={tr("Numero o controparte…")}
-          value={search}
-          onChange={(e) => {
-            p.set({ q_iva: e.target.value }, true);
-            setPage(0);
-          }}
-        />
-        <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" disabled={!filtered.length} onClick={apriStampa}>
-          <Printer className="mr-2 h-4 w-4" />{tr("Stampa")}
-        </Button>
-        <Button size="sm" variant="outline" disabled={!filtered.length} onClick={() => { void scaricaExcel(); }}>
-          <FileSpreadsheet className="mr-2 h-4 w-4" />Excel
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={
-            !filtered.length ||
-            filtered.some((r) => r.tax === null || r.base === null)
-          }
-          onClick={exportCsv}
-        >
-          {tr("Esporta CSV")}
-        </Button>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 text-xs">
         <UniformSelect
           aria-label={tr("Aliquota")}
-          className="h-8 rounded-md border bg-background px-2 text-xs"
+          className="h-8 w-auto rounded-md border bg-background px-2 text-xs"
           value={aliquota}
           onChange={(e) => {
             setAliquota(e.target.value);
@@ -420,14 +388,10 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
             <option key={a} value={a}>{a}</option>
           ))}
         </UniformSelect>
-        <UniformSelect aria-label={tr("Sezionale IVA")} className="h-8 rounded-md border bg-background px-2 text-xs" value={sezionale} onChange={e => { setSezionale(e.target.value); setPage(0); }}>
+        <UniformSelect aria-label={tr("Sezionale IVA")} className="h-8 w-auto rounded-md border bg-background px-2 text-xs" value={sezionale} onChange={e => { setSezionale(e.target.value); setPage(0); }}>
           <option value="tutti">{tr("Tutti i sezionali")}</option><option value="non_assegnato">{tr("Senza protocollo")}</option>{(registri.sezionali.data ?? []).filter(s => side === "tutti" || s.lato === side).map(s => <option key={s.id} value={s.id}>{s.codice} · {s.nome}</option>)}
         </UniformSelect>
-        <span className="ml-auto flex flex-wrap items-center gap-2">
-          <GestioneSezionaliIva company={company} registri={registri} />
-          {registri.puoScrivere && side !== "tutti" && <AssegnaProtocolliIva righe={filtered} lato={side} registri={registri} />}
-        </span>
-      </div>
+      </BarraElenco>
       {(search || onlyIssues || selectedGroup) && (
         <p className="text-xs text-muted-foreground">
           {tr("La ricerca filtra l’elenco; i riepiloghi in alto si riferiscono all’intero periodo.")}{" "}

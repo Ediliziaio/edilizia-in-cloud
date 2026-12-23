@@ -13,7 +13,7 @@ export interface ConversazioniAdapter {
   elenco(cerca: string, pagina: number, tipo?:TipoInterlocutore): Promise<{ righe: Interlocutore[]; altre: boolean }>;
   messaggi(persona: Interlocutore, documento: DocumentoConversazione | null, pagina: number): Promise<{ righe: MessaggioAziendale[]; altre: boolean }>;
 }
-export const etichettaInterlocutore: Record<TipoInterlocutore,string> = {cliente:'Cliente',contatto:'Contatto',fornitore:'Fornitore',subappaltatore:'Subappaltatore',numero:'Numero WhatsApp Locale'};
+export const etichettaInterlocutore: Record<TipoInterlocutore,string> = {cliente:'Cliente',contatto:'Contatto',fornitore:'Fornitore',subappaltatore:'Subappaltatore',numero:'Numero WhatsApp QR Code'};
 export const chiaveInterlocutore = (p: Interlocutore) => `${p.tipo}:${p.id}`;
 export const testoRicerca = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('it');
 /** Provider retries and a procurement snapshot of the same outbox are one message, never two. */

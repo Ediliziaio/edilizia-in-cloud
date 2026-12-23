@@ -1,24 +1,4 @@
 /* One presentation for the five cost views; financial logic stays in each module. */
-.commessa-cost-workspace .commessa-card {
-  border-radius: 12px;
-  border-color: hsl(var(--border));
-  box-shadow: 0 1px 2px hsl(var(--foreground) / .035);
-}
-.commessa-cost-workspace .commessa-card-header { padding: 16px 16px 12px; }
-.commessa-cost-workspace .commessa-card-body { padding: 0 16px 16px; }
-.commessa-cost-workspace .commessa-card-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border-radius: 7px;
-  background: hsl(var(--primary) / .07);
-  color: hsl(var(--primary));
-}
-.commessa-cost-workspace .commessa-card-icon svg { width: 16px; height: 16px; }
-.commessa-cost-workspace .commessa-card-header button,
 .commessa-cost-workspace .commessa-table td button {
   min-height: 34px;
   height: auto;
@@ -26,81 +6,19 @@
   font-size: 13px;
 }
 .commessa-cost-workspace .commessa-card-numeri { display: grid; gap: 12px; }
-.commessa-cost-workspace .commessa-card-numeri dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 0;
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid hsl(var(--border));
-  border-radius: 8px;
-  background: hsl(var(--muted) / .2);
-}
-.commessa-cost-workspace .commessa-card-numeri dl > div { min-width: 0; padding: 10px 12px; }
-.commessa-cost-workspace .commessa-card-numeri dt { font-size: 12px; line-height: 1.4; }
-.commessa-cost-workspace .commessa-card-numeri dd:first-of-type {
-  margin-top: 4px;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
-  font-variant-numeric: tabular-nums;
-}
-.commessa-cost-workspace .commessa-filter-group[data-has-counts="false"] { display: none; }
-.commessa-cost-workspace .commessa-filter-counters,
-.commessa-cost-workspace .commessa-payment-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.commessa-cost-workspace .commessa-filter-counters button,
-.commessa-cost-workspace .commessa-payment-filters button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  margin: 0;
-  padding: 5px 10px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 7px;
-  background: hsl(var(--background));
-  color: hsl(var(--muted-foreground));
-  font-size: 13px;
-  line-height: 1.4;
-}
-.commessa-cost-workspace .commessa-filter-counters button > span { display: inline; margin: 0; font-size: 13px; }
-.commessa-cost-workspace .commessa-filter-counters button > span:last-child {
-  min-width: 20px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: hsl(var(--muted));
-  font-size: 12px;
-  text-align: center;
-}
-.commessa-cost-workspace .commessa-filter-counters button[aria-pressed="true"],
-.commessa-cost-workspace .commessa-payment-filters button[aria-pressed="true"] {
-  border-color: hsl(var(--primary) / .3);
-  background: hsl(var(--primary) / .08);
-  color: hsl(var(--primary));
-  font-weight: 600;
-}
-.commessa-cost-workspace .commessa-filter-counters button:disabled { opacity: .55; }
 .commessa-cost-workspace .commessa-table th { padding: 9px 8px; background: hsl(var(--muted) / .3); }
 .commessa-cost-workspace .commessa-table td { padding: 10px 8px; }
 .commessa-cost-workspace .commessa-table-wrap { border-radius: 8px; }
 .commessa-cost-workspace .commessa-card-body a { color: hsl(var(--primary)); text-underline-offset: 3px; }
-.commessa-cost-workspace .commessa-empty {
+/* L'elenco vuoto è una riga, uguale a EmptyRow. */
+.commessa-empty {
   margin: 0;
-  padding: 12px;
+  padding: 10px 12px;
   border: 1px dashed hsl(var(--border));
   border-radius: 8px;
-  background: hsl(var(--muted) / .15);
+  background: hsl(var(--muted) / .2);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 .commessa-cost-workspace .commessa-empty-success {
   border-style: solid;
@@ -113,71 +31,19 @@
   color: hsl(142 65% 82%);
 }
 @media (max-width: 639px) {
-  .commessa-cost-workspace .commessa-card-header { padding: 12px 12px 10px; }
-  .commessa-cost-workspace .commessa-card-body { padding: 0 12px 12px; }
-  .commessa-cost-workspace .commessa-card-numeri dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .commessa-cost-workspace .commessa-table td { padding: 3px 0; }
-  .commessa-cost-workspace .commessa-filter-counters button:disabled { display: none; }
 }
-@media (pointer: coarse) {
-  .commessa-cost-workspace .commessa-filter-counters button,
-  .commessa-cost-workspace .commessa-payment-filters button { min-height: 44px; }
-}
-
-/* Telefono (collaudo 23/11/2026): i filtri dei pagamenti e i contatori su una riga sola che scorre
-   di lato. Prima andavano a capo in tre righe di bottoni da 44 px. */
-@media (max-width: 639px) {
-  .commessa-cost-workspace .commessa-filter-counters,
-  .commessa-cost-workspace .commessa-payment-filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .commessa-cost-workspace .commessa-filter-counters button,
-  .commessa-cost-workspace .commessa-payment-filters button { flex-shrink: 0; white-space: nowrap; min-height: 36px; }
-}
-
 /* ── Una sola veste per le cinque viste (18/12/2026): numeri, barra, tabella densa. ─────────── */
-.commessa-numeri-costi > div { display: flex; flex-direction: column; justify-content: flex-start; }
-.commessa-cost-workspace .commessa-card-numeri dl.commessa-numeri-costi {
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-}
-.commessa-cost-workspace .commessa-card-numeri dl.commessa-numeri-costi > div { padding: 8px 12px; }
-.commessa-cost-workspace .commessa-card-numeri dl.commessa-numeri-costi > div + div { border-left: 1px solid hsl(var(--border) / .7); }
-.commessa-numeri-costi dt { color: hsl(var(--muted-foreground)); font-size: 12px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.commessa-numeri-costi .commessa-numero { margin-top: 2px; font-size: 15px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.commessa-cost-workspace .commessa-card-numeri .commessa-numeri-costi dd.commessa-numero { margin-top: 2px; font-size: 15px; }
-.commessa-numeri-costi .commessa-numero-nota { margin-top: 1px; font-size: 11.5px; line-height: 1.35; color: hsl(var(--muted-foreground)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
 .commessa-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 8px; margin-bottom: 8px; }
 .commessa-barra-colonne { margin-left: auto; }
-.commessa-barra-colonne button { min-height: 30px; height: 30px; font-size: 13px; }
-.commessa-pillole { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.commessa-pillole button {
-  display: inline-flex; align-items: center; gap: 6px;
-  height: 28px; padding: 0 10px;
-  border: 1px solid hsl(var(--border)); border-radius: 999px;
-  background: hsl(var(--background)); color: hsl(var(--foreground) / .8);
-  font-size: 12.5px; font-weight: 500; white-space: nowrap;
-}
-.commessa-pillole button:hover { background: hsl(var(--muted)); }
-.commessa-pillole button[aria-pressed="true"] { border-color: hsl(var(--primary) / .35); background: hsl(var(--primary) / .09); color: hsl(var(--primary)); font-weight: 600; }
-.commessa-pillola-numero { font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); font-weight: 500; }
-.commessa-pillole button[data-avviso] .commessa-pillola-numero { color: hsl(32 90% 35%); }
-.commessa-pillole button[aria-pressed="true"] .commessa-pillola-numero { color: inherit; }
-.commessa-cerca {
-  height: 28px; width: 200px; max-width: 100%; padding: 0 10px;
-  border: 1px solid hsl(var(--border)); border-radius: 7px; background: hsl(var(--background));
-  font-size: 13px;
-}
-.commessa-cerca:focus { outline: 2px solid hsl(var(--ring) / .5); outline-offset: 0; }
-
+.commessa-barra-colonne button { min-height: 2rem; height: 2rem; font-size: 13px; }
 .commessa-troncato { display: block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .commessa-chip-conto {
   display: inline-block; max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;
   padding: 1px 6px; border-radius: 4px; background: hsl(var(--muted)); color: hsl(var(--foreground) / .8); font-size: 12px;
 }
-.commessa-chip-conto-vuoto { background: hsl(48 96% 89%); color: hsl(32 81% 29%); }
+.commessa-chip-conto-vuoto { background: hsl(33 100% 96%); color: hsl(15 79% 34%); }
+.dark .commessa-chip-conto-vuoto { background: hsl(15 75% 15% / .6); color: hsl(31 97% 72%); }
 
 @media (min-width: 640px) {
   .commessa-cost-workspace .commessa-table th { padding: 7px 8px; }
@@ -186,8 +52,7 @@
   .commessa-cost-workspace .commessa-table td .commessa-azione { height: 28px; min-height: 28px; padding: 0 8px; font-size: 12px; }
 }
 @media (max-width: 639px) {
-  .commessa-barra .commessa-pillole { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
-  .commessa-cerca { width: 100%; }
+  .commessa-barra > * { max-width: 100%; }
 }
 
 /* Registro varianti (22/12/2026): il titolo prende lo spazio che resta e si tronca, così pulsanti e

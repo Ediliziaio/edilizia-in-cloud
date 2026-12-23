@@ -4,11 +4,10 @@ import {
   fireEvent,
   render,
   screen,
-  within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { CalendarViewNavigation } from "@/components/calendar/CalendarViewNavigation";
+import { PeriodoCalendario, schedeCalendario } from "@/components/calendar/CalendarViewNavigation";
 import { CalendarGanttView } from "@/components/calendar/CalendarGanttView";
 import { CalendarHeatmapView } from "@/components/calendar/CalendarHeatmapView";
 import type { CalendarOrder } from "@/types/calendar";
@@ -156,61 +155,26 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("Modalità distinte, dati e dettagli condivisi", () => {
-  it("Gantt, Squadre e Carico sono strumenti separati dal selettore del periodo", () => {
-    const onViewChange = vi.fn();
-    page(
-      <CalendarViewNavigation
-        view="gantt"
-        onViewChange={onViewChange}
-        isMobile={false}
-        canViewTeam
-      />,
-    );
-    const nav = within(
-      screen.getByRole("navigation", { name: "Strumenti del calendario" }),
-    );
-    expect(
-      nav.getByRole("button", { name: "Gantt" }).getAttribute("aria-pressed"),
-    ).toBe("true");
-    expect(screen.queryByRole("combobox")).toBeNull();
-    fireEvent.click(nav.getByRole("button", { name: "Squadre e persone" }));
-    expect(onViewChange).toHaveBeenCalledWith("teams");
+  it("Gantt, Squadre, Carico e Mappa sono schede; Squadre solo con l'accesso", () => {
+    const nomi = (o: Parameters<typeof schedeCalendario>[0]) => schedeCalendario(o).map((s) => s.label);
+    expect(nomi({ isMobile: false, canViewTeam: true, conMappa: true })).toEqual(["Calendario", "Gantt", "Squadre e persone", "Carico", "Mappa"]);
+    expect(nomi({ isMobile: false, canViewTeam: false, conMappa: false })).toEqual(["Calendario", "Gantt", "Carico"]);
+    expect(nomi({ isMobile: true, canViewTeam: true, conMappa: true })).toEqual(["Calendario", "Mappa"]);
   });
-  it("il calendario ha il proprio selettore e non espone Squadre senza accesso", () => {
-    page(
-      <CalendarViewNavigation
-        view="month"
-        onViewChange={vi.fn()}
-        isMobile={false}
-        canViewTeam={false}
-      />,
-    );
-    expect(
-      screen.getByRole("combobox", { name: "Periodo del calendario" }),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: "Squadre e persone" }),
-    ).toBeNull();
-  });
-  it("su mobile mantiene mese, agenda e il ritorno a oggi", () => {
+  it("nella pianificazione resta solo «Oggi», senza il periodo", () => {
     const onToday = vi.fn();
-    page(
-      <CalendarViewNavigation
-        view="agenda"
-        onViewChange={vi.fn()}
-        onToday={onToday}
-        isMobile
-        canViewTeam
-      />,
-    );
-    expect(
-      screen.queryByRole("navigation", { name: "Strumenti del calendario" }),
-    ).toBeNull();
-    expect(
-      screen.getByRole("combobox", { name: "Periodo del calendario" }),
-    ).toBeTruthy();
+    page(<PeriodoCalendario view="gantt" onViewChange={vi.fn()} onToday={onToday} isMobile={false} senzaPeriodo />);
+    expect(screen.queryByRole("combobox")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Oggi" }));
     expect(onToday).toHaveBeenCalledOnce();
+  });
+  it("il calendario ha il periodo e il ritorno a oggi, anche da telefono", () => {
+    for (const isMobile of [false, true]) {
+      page(<PeriodoCalendario view="agenda" onViewChange={vi.fn()} onToday={vi.fn()} isMobile={isMobile} />);
+      expect(screen.getByRole("combobox", { name: "Periodo del calendario" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Oggi" })).toBeTruthy();
+      cleanup();
+    }
   });
   it("le barre delle fasi restano cliccabili in sola lettura e aprono il dettaglio corretto", () => {
     state.readonly = true;

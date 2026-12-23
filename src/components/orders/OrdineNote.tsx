@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { StickyNote, Loader2 } from "lucide-react";
+import { StickyNote, Loader2, Pencil, Plus } from "lucide-react";
 import {
   QuoteCard,
   QuotePrimaryButton,
@@ -31,17 +31,14 @@ export function OrdineNote({
   const t = useT();
   return (
     <QuoteCard
-      title={t("Note Interne")}
+      title={t("Note interne")}
       icon={<StickyNote className="h-4 w-4" />}
       action={
         !isEditing ? (
-          <button
-            type="button"
-            onClick={onEdit}
-            className="text-xs font-semibold text-orange-600 hover:text-orange-700 hover:underline"
-          >
-            {t("Modifica")}
-          </button>
+          <Button type="button" variant="outline" size="sm" onClick={onEdit}>
+            {notes?.trim() ? <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> : <Plus className="mr-1 h-4 w-4" aria-hidden="true" />}
+            {notes?.trim() ? t("Modifica") : t("Aggiungi nota")}
+          </Button>
         ) : null
       }
     >

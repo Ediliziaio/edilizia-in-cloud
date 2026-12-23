@@ -98,6 +98,7 @@ describe("Costi → Utenze: il costo della bolletta scartata", () => {
     };
     stato.rpc.costo_annullo_anteprima = anteprima();
     avvolgi(<UtenzeTab />);
+    fireEvent.click(await screen.findByRole("button", { name: /Costi da annullare/ }));
     expect(await screen.findByText(/costo «Luce ottobre»/)).toBeTruthy();
     expect(screen.queryByText(/costo «Luce novembre»/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Annulla costo" }));

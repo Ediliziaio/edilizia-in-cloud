@@ -79,7 +79,7 @@ function ModuleQuoteWhatsappActionInner(props: Props) {
   return <div className="space-y-2 rounded-lg border bg-background p-3">
     {canPrepare && <Button type="button" variant="outline" disabled={busy || props.disabled || props.total <= 0}
       onClick={() => void prepare()}>
-      {busy ? "Preparazione PDF…" : prepared ? "Aggiorna copia PDF per WhatsApp Locale" : "Prepara PDF per WhatsApp Locale"}
+      {busy ? "Preparazione PDF…" : prepared ? "Aggiorna copia PDF per WhatsApp QR Code" : "Prepara PDF per WhatsApp QR Code"}
     </Button>}
     {canRead && (!prepared || !canPrepare) && <CompanyWhatsappAction companyId={props.companyId}
       context={{ type: "quote", id: props.savedQuoteId! }} canSend={false} compact />}

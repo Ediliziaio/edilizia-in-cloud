@@ -12,7 +12,7 @@ vi.mock("@/components/tabelle/useTabellaAScelta", () => ({ useTabellaAScelta: ()
 
 it("passando sulla scheda si preparano i suoi dati prima del clic", () => {
   const anticipa = vi.fn();
-  render(<Tabs value="finanza"><OrderDetailNavigation onAnticipa={anticipa} /></Tabs>);
+  render(<Tabs value="finanza"><OrderDetailNavigation selected="finanza" onAnticipa={anticipa} /></Tabs>);
   const scheda = screen.getByRole("tab", { name: "Articoli e Materiali" });
   fireEvent.pointerEnter(scheda);
   fireEvent.focus(scheda);

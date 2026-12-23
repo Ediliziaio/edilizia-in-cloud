@@ -1,3 +1,6 @@
+import { AccantoPagina, ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Tab "Candidati" — banca dati + pipeline di selezione.
@@ -41,15 +44,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  ArrowDown, ArrowUp, BrainCircuit, MoreHorizontal, CalendarCheck, Copy, Download, ExternalLink, FileText, Globe,
+  ArrowDown, ArrowUp, BrainCircuit, CalendarCheck, Copy, Download, ExternalLink, FileText, Globe,
   HardHat, Link2, Mail, MapPin, Phone, Plus, Search, Star, Trash2,
   Upload, UserRoundSearch, Users, XCircle, CheckCircle2, Archive,
+  ClipboardCheck, Kanban, List,
 } from "lucide-react";
 
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { ConfermaQuantita, useConfermaQuantita } from "@/components/shared/ConfermaQuantita";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 const RUOLI_SUGGERITI = [
@@ -1007,68 +1007,54 @@ function CandidatiGestione() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border p-0.5" role="group" aria-label={t("Vista")}>
-          {([
-            ["pipeline", t("Pipeline"), kpi.in_selezione],
-            ["elenco", t("Elenco"), candidati.length],
-            ["test", t("Test attitudinali"), null],
-          ] as const).map(([id, nome, quanti]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={vista === id}
-              onClick={() => cambiaVista(id)}
-              className={`rounded-md px-2.5 py-1.5 text-xs font-medium ${vista === id ? "bg-orange-50 text-orange-700" : "text-muted-foreground hover:bg-muted"}`}
-            >
-              {nome}{quanti != null && !isLoading && !isError && <span className="ml-1 font-normal opacity-70">{quanti}</span>}
-            </button>
-          ))}
-        </div>
-        {vista !== "test" && (
-          <>
-            <div className={RICERCA_BARRA}>
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input className="h-9 pl-8" placeholder={t("Cerca per nome, telefono, email…")} aria-label={t("Cerca per nome, telefono, email…")} value={ricerca} onChange={(e) => setRicerca(e.target.value)} />
-            </div>
-            {ruoliPresenti.length > 1 && (
-              <Select value={filtroRuolo} onValueChange={setFiltroRuolo}>
-                <SelectTrigger className="h-9 w-[150px]" aria-label={t("Ruolo")}><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tutti">{t("Tutti i ruoli")}</SelectItem>
-                  {ruoliPresenti.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            )}
-            {vista === "elenco" && (
-              <Select value={filtroEsito} onValueChange={(v) => setFiltroEsito(v as typeof filtroEsito)}>
-                <SelectTrigger className="h-9 w-[170px]" aria-label={t("Esito")}><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="in_selezione">{t("In selezione")} ({kpi.in_selezione})</SelectItem>
-                  <SelectItem value="assunto">{t("Assunti")} ({kpi.assunto})</SelectItem>
-                  <SelectItem value="scartato">{t("Non idonei")} ({kpi.scartato})</SelectItem>
-                  <SelectItem value="archiviato">{t("In archivio")} ({kpi.archiviato})</SelectItem>
-                  <SelectItem value="tutti">{t("Tutti")} ({candidati.length})</SelectItem>
-                </SelectContent>
-              </Select>
-            )}
-            <div className="ml-auto flex items-center gap-2">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-9 w-9" aria-label={t("Altre azioni")}><MoreHorizontal className="h-4 w-4" /></Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => setFasiAperte(true)}>{t("Le fasi della tua selezione")}</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setModuliAperti(true)}>{t("Moduli di candidatura per il tuo sito")}</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setPrivacyAperta(true)}>{t("Pulizia privacy — candidati chiusi")}</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button size="sm" onClick={() => setNuovoAperto(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo candidato")}</Button>
-            </div>
-          </>
+    <div className="space-y-3">
+      <AccantoPagina>
+        <VisteElenco label={t("Vista")} valore={vista} onCambia={cambiaVista} viste={[
+          { id: "pipeline", nome: t("Pipeline"), icona: Kanban },
+          { id: "elenco", nome: t("Elenco"), icona: List },
+          { id: "test", nome: t("Test attitudinali"), icona: ClipboardCheck },
+        ]} />
+      </AccantoPagina>
+      {vista !== "test" && <>
+        <ComandiPagina
+          altre={[
+            { etichetta: t("Le fasi della tua selezione"), icona: Kanban, onSelect: () => setFasiAperte(true) },
+            { etichetta: t("Moduli di candidatura per il tuo sito"), icona: FileText, onSelect: () => setModuliAperti(true) },
+            { etichetta: t("Pulizia privacy — candidati chiusi"), icona: Archive, onSelect: () => setPrivacyAperta(true) },
+          ]}
+          nuovo={{ etichetta: t("Nuovo candidato"), breve: t("Nuovo"), onClick: () => setNuovoAperto(true) }}
+        />
+        {!isError && (
+          <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={UserRoundSearch}>
+            {([
+              ["in_selezione", t("In selezione"), kpi.in_selezione],
+              ["assunto", t("Assunti"), kpi.assunto],
+              ["scartato", t("Non idonei"), kpi.scartato],
+              ["archiviato", t("In archivio"), kpi.archiviato],
+              ["tutti", t("Tutti"), candidati.length],
+            ] as const).map(([id, nome, n]) => (
+              <OperationalSummaryMetric key={id} tone="blue" label={nome} value={n} isLoading={isLoading}
+                active={vista === "elenco" ? filtroEsito === id : id === "in_selezione"}
+                onClick={() => { setFiltroEsito(id); if (vista !== "elenco") cambiaVista("elenco"); }} />
+            ))}
+          </OperationalSummary>
         )}
-      </div>
+        <BarraElenco label={t("Filtri")}>
+          <div className={RICERCA_ELENCO}>
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input className="h-8 pl-8 text-xs" placeholder={t("Cerca per nome, telefono, email…")} aria-label={t("Cerca per nome, telefono, email…")} value={ricerca} onChange={(e) => setRicerca(e.target.value)} />
+          </div>
+          {ruoliPresenti.length > 1 && (
+            <Select value={filtroRuolo} onValueChange={setFiltroRuolo}>
+              <SelectTrigger className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs" aria-label={t("Ruolo")}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tutti">{t("Tutti i ruoli")}</SelectItem>
+                {ruoliPresenti.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+        </BarraElenco>
+      </>}
 
       {/* Corpo */}
       {!fasiLoading && !fasiError && fasi.length === 0 && vista !== "test" && <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-slate-50 p-3 text-sm">
@@ -1114,7 +1100,7 @@ function CandidatiGestione() {
       ) : filtrati.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">{t("Nessun candidato con questi filtri.")}</p>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {/* Intestazioni: l'elenco si legge come una tabella, colonne allineate
               su tutti i gruppi (su mobile le righe tornano a scorrere). */}
           <div className={`hidden lg:grid ${COLONNE_ELENCO} items-center gap-x-3 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground`}>

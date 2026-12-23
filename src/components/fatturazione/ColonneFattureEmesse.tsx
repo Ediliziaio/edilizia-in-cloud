@@ -114,11 +114,13 @@ export function useColonneEmesse(companyId?: string, userId?: string) {
  *  solo pannellino così la barra dei filtri resta su una riga anche a 1280px (25/11/2026,
  *  come in Commesse). Il trascinamento vuole un popover, non un menu: un DropdownMenu di
  *  Radix si prende i movimenti del puntatore e la riga non si lascia prendere. */
-export function SceltaColonneEmesse({ ordinamento, ...colonne }: ReturnType<typeof useColonneEmesse> & {
+export function SceltaColonneEmesse({ ordinamento, compatto, ...colonne }: ReturnType<typeof useColonneEmesse> & {
+  /** Solo l'icona, come nelle altre barre. */
+  compatto?: boolean;
   ordinamento?: { valore: string; cambia: (v: string) => void; voci: { value: string; label: string }[] };
 }) {
   const t = useT();
-  return <SceltaColonne colonne={colonne} extra={ordinamento ? (
+  return <SceltaColonne colonne={colonne} compatto={compatto} extra={ordinamento ? (
     <div className="mb-2 border-b pb-2">
       <p className="mb-1 px-1.5 text-xs font-medium text-muted-foreground">{t("Ordina per")}</p>
       <UniformSelect value={ordinamento.valore} onChange={e => ordinamento.cambia(e.target.value)}

@@ -2,7 +2,8 @@ import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
 import { useOperationalDeletion } from "@/hooks/useOperationalDeletion";
 import { OperationalExtraFilters } from "@/components/orders/OperationalExtraFilters";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
-import { TestataScheda, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { TestataScheda, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { PipelineCardHeading } from "@/components/orders/PipelineDrag";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import {
@@ -37,7 +38,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
+import { Map as IconaScheda,
   ClipboardList,
   Plus,
   MapPin,
@@ -406,7 +407,7 @@ export default function SopralluoghiList() {
           «Modelli e impostazioni» nel «⋯», «Nuovo» arancio sfumato come «Nuova Commessa». */}
       <TestataScheda
         className={cn(slotAzioni && "hidden")}
-        titolo={t("Sopralluoghi")}
+        icona={IconaScheda} titolo={t("Sopralluoghi")}
         altre={permessi.isAdmin || permessi.canViewSettingsCustomization ? [{ etichetta: t("Modelli e impostazioni"), icona: Settings, onSelect: () => vaiA("/azienda/impostazioni/sopralluoghi") }] : undefined}
         nuovo={puoCreare ? { etichetta: t("Nuovo sopralluogo"), onClick: () => vaiA("/azienda/sopralluoghi/nuovo") } : undefined}
       />
@@ -463,23 +464,10 @@ export default function SopralluoghiList() {
           )}
         </OperationalSummary>
       )}
-      <section aria-label={t("Filtri sopralluoghi")} className="rounded-xl border bg-white p-2.5 shadow-sm max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
-        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto max-sm:flex-wrap max-sm:overflow-visible"><div className={cn(RICERCA_BARRA, "max-sm:basis-full")}>
-            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
-            <Input
-              aria-label={t("Cerca per cliente, telefono, indirizzo o codice")}
-              placeholder={t("Cliente, indirizzo, codice o telefono…")}
-              className="h-8 pl-8 text-xs max-sm:h-9 max-sm:text-sm"
-              value={filtri.testo}
-              onChange={(e) => imposta({ testo: e.target.value })}
-            />
-          </div><Select value={filtri.fase} onValueChange={value => imposta({fase:value as FasePratica | "tutte"})}>
-          <SelectTrigger aria-label={t("Fase dei sopralluoghi")} className={cn(TENDINA_STATO_BARRA, "max-sm:h-9 max-sm:w-[8.5rem] max-sm:text-sm")}><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value="tutte">{t("Tutte le fasi")}</SelectItem>{FASI.map(f => <SelectItem key={f.fase} value={f.fase}>{t(f.etichetta)}</SelectItem>)}</SelectContent>
-        </Select><Select value={filtri.ambito ?? "tutti"} onValueChange={value => imposta({ambito:value as FiltriBacheca["ambito"]})}>
-          <SelectTrigger aria-label={t("Tipo di sopralluogo")} className="h-8 w-[150px] max-w-full text-xs max-sm:h-9 max-sm:w-[8.5rem] max-sm:text-sm"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value="tutti">{t("Commerciali e tecnici")}</SelectItem><SelectItem value="commerciali">{t("Commerciali")}</SelectItem><SelectItem value="tecnici">{t("Tecnici")}</SelectItem></SelectContent>
-        </Select>{!telefono && <OperationalViewSwitch
+      <BarraElenco label={t("Filtri sopralluoghi")} classeFiltri="max-sm:flex-wrap"
+        destra={<>
+          {!telefono && vista === "elenco" && <SceltaColonne colonne={colonneSop.scelta} compatto />}
+          {!telefono && <OperationalViewSwitch
             value={vista}
             label={t("Vista sopralluoghi")}
             onChange={(v) =>
@@ -493,7 +481,24 @@ export default function SopralluoghiList() {
                 { replace: true },
               )
             }
-          />}<OperationalExtraFilters count={Number(filtri.periodo !== "tutti") + Number(filtri.tecnico !== "tutti") + Number(!!filtri.soloSenzaPreventivo) + Number(!!filtri.soloBozzeFerme) + Number(archive.scope !== "all")}>      <div className="space-y-3">
+          />}
+        </>}>
+        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+            <Input
+              aria-label={t("Cerca per cliente, telefono, indirizzo o codice")}
+              placeholder={t("Cliente, indirizzo, codice o telefono…")}
+              className="h-8 pl-8 text-xs max-sm:h-9 max-sm:text-sm"
+              value={filtri.testo}
+              onChange={(e) => imposta({ testo: e.target.value })}
+            />
+          </div><Select value={filtri.fase} onValueChange={value => imposta({fase:value as FasePratica | "tutte"})}>
+          <SelectTrigger aria-label={t("Fase dei sopralluoghi")} className={cn(TENDINA_STATO_BARRA, "max-sm:h-9 max-sm:min-w-0 max-sm:flex-1 max-sm:text-sm")}><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="tutte">{t("Tutte le fasi")}</SelectItem>{FASI.map(f => <SelectItem key={f.fase} value={f.fase}>{t(f.etichetta)}</SelectItem>)}</SelectContent>
+        </Select><Select value={filtri.ambito ?? "tutti"} onValueChange={value => imposta({ambito:value as FiltriBacheca["ambito"]})}>
+          <SelectTrigger aria-label={t("Tipo di sopralluogo")} className="h-8 w-[172px] max-w-full text-xs max-sm:h-9 max-sm:min-w-0 max-sm:flex-1 max-sm:text-sm"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="tutti">{t("Commerciali e tecnici")}</SelectItem><SelectItem value="commerciali">{t("Commerciali")}</SelectItem><SelectItem value="tecnici">{t("Tecnici")}</SelectItem></SelectContent>
+        </Select><OperationalExtraFilters count={Number(filtri.periodo !== "tutti") + Number(filtri.tecnico !== "tutti") + Number(!!filtri.soloSenzaPreventivo) + Number(!!filtri.soloBozzeFerme) + Number(archive.scope !== "all")}>      <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
 
           <OperationalHelp>
@@ -594,8 +599,8 @@ export default function SopralluoghiList() {
             )}
           </div>
         </div>
-      </div></OperationalExtraFilters></div>
-      </section>
+      </div></OperationalExtraFilters>
+      </BarraElenco>
       {isLoading ? (
         <div className="grid gap-3 md:grid-cols-3">
           {[0, 1, 2].map((i) => (
@@ -668,7 +673,6 @@ export default function SopralluoghiList() {
           )}
           {!telefono && selection.toolbar}
           {!telefono && selection.confirmation}
-          {!telefono && <div className="flex justify-end"><SceltaColonne colonne={colonneSop.scelta} compatto /></div>}
           {!telefono && <OperationalTable label={t("Elenco sopralluoghi")}>
             <thead>
               <tr>

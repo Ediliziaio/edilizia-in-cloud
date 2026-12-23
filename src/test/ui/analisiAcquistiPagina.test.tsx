@@ -55,13 +55,13 @@ afterEach(() => {
 });
 
 describe("Analisi Acquisti", () => {
-  it("la panoramica mostra i quattro riquadri e l'avviso degli acquisti senza commessa", () => {
+  it("la panoramica mostra i quattro numeri e quello degli acquisti senza commessa", () => {
     apri("/azienda/analisi-acquisti");
     expect(screen.getAllByText("Ordinato").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Fatturato").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Scaduto").length).toBeGreaterThan(0);
     expect(screen.getByText("In scadenza 30 gg")).toBeTruthy();
-    expect(screen.getByText(/di acquisti senza commessa/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Senza commessa/ })).toBeTruthy();
     expect(screen.queryByText(/Top:/)).toBeNull();
     expect(screen.queryByText("Sola lettura")).toBeNull();
   });

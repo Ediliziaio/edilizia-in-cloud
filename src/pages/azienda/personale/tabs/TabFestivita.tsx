@@ -1,3 +1,7 @@
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
@@ -31,6 +35,7 @@ export function TabFestivita() {
   const importa = useImportHrFestivita();
   const permessi = usePermissions();
   const puoModificare = !permessi.isLoading && !permessi.solaLettura && (permessi.isAdmin || permessi.canEditPersone) && !isLoading && !isError;
+  const telefono = useIsMobile(640);
   const [mese, setMese] = useState(() => new Date());
   const [finestra, setFinestra] = useState<Finestra | null>(null);
 
@@ -55,25 +60,28 @@ export function TabFestivita() {
   };
   const chiudi = () => setFinestra(null);
 
-  return <div className="space-y-4">
+  return <div className="space-y-3">
+    <ComandiPagina
+      azioni={puoModificare ? <Button size="sm" variant="outline" className={`${BOTTONE_SECONDARIO} max-sm:hidden`} onClick={() => setFinestra({ tipo: "nuova", festa: { data: "", descrizione: "" } })}>{t("Altra festa")}</Button> : undefined}
+      altre={puoModificare ? [
+        ...(telefono ? [{ etichetta: t("Altra festa"), icona: Plus, onSelect: () => setFinestra({ tipo: "nuova", festa: { data: "", descrizione: "" } }) }] : []),
+        ...(!haPatrono(voci) ? [{ etichetta: t("Santo patrono"), icona: Plus, onSelect: () => setFinestra({ tipo: "nuova", festa: nuovoPatrono() }) }] : []),
+      ] : undefined}
+      nuovo={puoModificare ? { etichetta: t("Chiusura aziendale"), breve: t("Chiusura"), onClick: () => setFinestra({ tipo: "chiusura" }) } : undefined}
+    />
     {isError && <HrQueryError label={t("Calendario non disponibile")} onRetry={refetch} />}
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      <div className="mr-auto flex items-center">
-        <Button size="icon" variant="ghost" aria-label={t("Anno precedente")} onClick={() => setMese(new Date(anno - 1, mese.getMonth(), 1))}><ChevronLeft className="h-4 w-4" /></Button>
-        <span className="min-w-12 text-center text-lg font-semibold tabular-nums" aria-live="polite">{anno}</span>
-        <Button size="icon" variant="ghost" aria-label={t("Anno successivo")} onClick={() => setMese(new Date(anno + 1, mese.getMonth(), 1))}><ChevronRight className="h-4 w-4" /></Button>
+    <BarraElenco label={t("Filtri")}>
+      <div className="flex items-center">
+        <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={t("Anno precedente")} onClick={() => setMese(new Date(anno - 1, mese.getMonth(), 1))}><ChevronLeft className="h-4 w-4" /></Button>
+        <span className="min-w-12 text-center text-sm font-semibold tabular-nums" aria-live="polite">{anno}</span>
+        <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={t("Anno successivo")} onClick={() => setMese(new Date(anno + 1, mese.getMonth(), 1))}><ChevronRight className="h-4 w-4" /></Button>
       </div>
-      {puoModificare && <>
-        {mancano > 0 && <Button variant="outline" disabled={importa.isPending} onClick={() => importa.mutate(anno)}>{mancano === 1 ? t("Aggiungi la festa nazionale che manca") : t("Aggiungi {n} feste nazionali", { n: mancano })}</Button>}
-        {!haPatrono(voci) && <Button variant="outline" onClick={() => setFinestra({ tipo: "nuova", festa: nuovoPatrono() })}>{t("Santo patrono")}</Button>}
-        <Button variant="outline" onClick={() => setFinestra({ tipo: "nuova", festa: { data: "", descrizione: "" } })}>{t("Altra festa")}</Button>
-        <Button onClick={() => setFinestra({ tipo: "chiusura" })}><Plus className="mr-1 h-4 w-4" />{t("Chiusura aziendale")}</Button>
-      </>}
-    </div>
+      {puoModificare && mancano > 0 && <Button size="sm" variant="outline" className="h-8 text-xs" disabled={importa.isPending} onClick={() => importa.mutate(anno)}>{mancano === 1 ? t("Aggiungi la festa nazionale che manca") : t("Aggiungi {n} feste nazionali", { n: mancano })}</Button>}
+    </BarraElenco>
 
-    {!isError && <div className="grid items-start gap-4 lg:grid-cols-[auto_1fr]">
-      <Calendar className="hidden rounded-lg border bg-card lg:block" mode="multiple" selected={giorni} month={mese} onMonthChange={setMese} onSelect={() => undefined} onDayClick={puoModificare ? apriGiorno : undefined} />
-      <div className="overflow-hidden rounded-lg border bg-card">
+    {!isError && <div className="grid items-start gap-3 lg:grid-cols-[auto_1fr]">
+      <Calendar className="hidden rounded-xl border bg-card lg:block" mode="multiple" selected={giorni} month={mese} onMonthChange={setMese} onSelect={() => undefined} onDayClick={puoModificare ? apriGiorno : undefined} />
+      <div className="overflow-hidden rounded-xl border bg-card">
         {isLoading ? <p className="py-12 text-center text-sm text-muted-foreground">{t("Caricamento...")}</p>
           : !voci.length ? <p className="py-12 text-center text-sm text-muted-foreground">{t("Nessuna festa nel {anno}", { anno })}</p>
           : <ul className="divide-y">{voci.map((v) => {

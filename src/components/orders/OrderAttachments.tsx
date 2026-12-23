@@ -150,12 +150,10 @@ async function getSignedUrl(filePath: string): Promise<string | null> {
 const ACCENTI = {
   commessa: {
     targhetta: "bg-primary/10 text-primary",
-    pannello: "border-border bg-muted/20",
     bordo: "border-primary/25",
   },
   cantiere: {
     targhetta: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300",
-    pannello: "border-border bg-muted/20",
     bordo: "border-amber-300/70 dark:border-amber-900/70",
   },
 } as const;
@@ -411,6 +409,7 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
   });
   const condivisi = tutti.filter(a => a.visible_to_customer).length;
   const filtriAttivi = (inCantiere ? tipoCantiere !== TUTTI : selezione !== TUTTI) || !!ricerca || visibilita !== "tutti";
+  const mostraFiltri = tutti.length > 0 || filtriAttivi || (!inCantiere && mancanti.length > 0);
   const azzeraFiltri = () => { setSelezione(TUTTI); setTipoCantiere(TUTTI); setRicerca(""); setVisibilita("tutti"); };
 
   if (isLoading) {
@@ -477,10 +476,11 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
         )}
       </CardHeader>
 
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3">
         {documentiCollegati}
         {/* Due aree distinte, stessa struttura: l'ufficio (cartelle dell'azienda) e il cantiere (tipi di documento). */}
-        <div role="group" aria-label={t("Sezioni documenti")} className="flex items-stretch gap-1 overflow-x-auto rounded-xl border p-1">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <div role="group" aria-label={t("Sezioni documenti")} className="flex max-w-full items-stretch gap-1 overflow-x-auto rounded-xl border p-1">
           {([
             ["commessa", Paperclip, t("Allegati commessa"), documentiGenerali.length],
             ["cantiere", HardHat, t("Documenti di cantiere"), documentiCantiere.length],
@@ -493,7 +493,7 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
                 type="button"
                 aria-pressed={attiva}
                 onClick={() => { setSezione(id); azzeraFiltri(); }}
-                className={`flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors ${attiva ? "border-orange-100 bg-orange-50 font-semibold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                className={`flex min-h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors max-sm:min-h-11 ${attiva ? "border-orange-100 bg-orange-50 font-semibold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-muted-foreground hover:text-foreground"}`}
               >
                 <Icona className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{etichetta}</span>
@@ -503,13 +503,15 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
           })}
         </div>
 
-        {/* Il pannello della sezione: descrizione, caricamento e filtri di quella sola area. */}
-        <div className={`space-y-3 rounded-xl border p-3 sm:p-4 ${accento.pannello}`}>
-          <p className="max-w-prose text-xs text-muted-foreground">
+          <p className="min-w-0 flex-1 basis-64 text-xs text-muted-foreground max-sm:hidden">
             {inCantiere
               ? t("I documenti operativi approvati compaiono nell’app per il capocantiere e le persone abilitate alla scheda.")
               : t("Contratti, pratiche, fatture e allegati d’ufficio: ogni file nella sua cartella.")}
           </p>
+        </div>
+
+        {/* I comandi della sezione. Senza documenti non c'è niente da filtrare: resta l'invito a caricare. */}
+        {(inCantiere && editable && permissions.isAdmin || isDragging || mostraFiltri) && <div className="space-y-3">
 
           {inCantiere && editable && permissions.isAdmin && (
             <div className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background/70 px-3 py-2.5 ${accento.bordo}`}>
@@ -536,7 +538,7 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
             </div>
           )}
 
-          <div className="flex flex-col gap-2 xl:flex-row xl:items-start">
+          {mostraFiltri && <div className="flex flex-col gap-2 xl:flex-row xl:items-start">
             {inCantiere
               ? <label className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium xl:flex-none">{t("Tipo")}
                   <OfficeSelect label={t("Tipo di documento di cantiere")} value={tipoCantiere} onValueChange={setTipoCantiere}
@@ -582,9 +584,9 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
                 </div>
               </div>
             )}
-          </div>
+          </div>}
 
-          {tutti.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+          {tutti.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2">
             <div role="group" aria-label={t("Visibilità documenti")} className="flex flex-wrap gap-1">
               {([
                 ["tutti", t("Tutti"), tutti.length],
@@ -602,7 +604,7 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
               <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{t("Azzera filtri")}
             </Button>}
           </div>}
-        </div>
+        </div>}
 
         {!inCantiere && erroreCliente && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm"><span>{t("Documenti del cliente non disponibili. L'elenco mostra solo gli allegati della commessa.")}</span><Button type="button" variant="outline" size="sm" onClick={() => { void rileggiCliente(); }}>{t("Riprova documenti cliente")}</Button></div>}
         {!inCantiere && caricoCliente && <p role="status" className="text-xs text-muted-foreground">{t("Verifica documenti del cliente…")}</p>}
@@ -626,7 +628,7 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
         <div className="space-y-3">
           <div className="min-w-0 space-y-2">
             {visibili.length === 0 ? (
-              <div className="rounded-md border border-dashed px-4 py-8 text-center text-sm text-muted-foreground max-sm:py-4 max-sm:text-xs">
+              <div className="rounded-lg border border-dashed px-4 py-4 text-center text-sm text-muted-foreground max-sm:text-xs">
                 {filtriAttivi
                   ? <><p>{t("Nessun documento con questi filtri.")}</p><Button type="button" variant="link" onClick={azzeraFiltri}>{t("Mostra tutti i documenti")}</Button></>
                   : inCantiere

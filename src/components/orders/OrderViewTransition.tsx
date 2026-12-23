@@ -1,32 +1,20 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { DescrizioneVista } from "./SezioneCommessa";
 import "./order-view-transition.css";
 
-/** One entrance per navigation, without remounting forms or animating the header. */
-export function OrderViewTransition({
-  viewKey,
-  children,
-}: {
+/**
+ * Il contenuto di una vista della commessa. Cambia e basta: la dissolvenza a ogni clic, insieme allo
+ * scorrimento, disorientava (richiesta dell'utente, 23/12/2026). Senza `key`, così i moduli non si rimontano.
+ */
+export function OrderViewTransition({ viewKey, descrizione, children }: {
   viewKey: string;
+  /** Cosa si trova nella vista: compare sotto al titolo del riquadro principale. */
+  descrizione?: string;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (
-      !element?.animate ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    const animation = element.animate([{ opacity: 0.72 }, { opacity: 1 }], {
-      duration: 180,
-      easing: "cubic-bezier(0.2, 0, 0, 1)",
-    });
-    return () => animation.cancel();
-  }, [viewKey]);
-
   return (
-    <div ref={ref} data-order-view={viewKey} className="space-y-3 sm:space-y-4">
-      {children}
+    <div data-order-view={viewKey} className="space-y-3 sm:space-y-4">
+      <DescrizioneVista.Provider value={descrizione}>{children}</DescrizioneVista.Provider>
     </div>
   );
 }

@@ -25,7 +25,7 @@ import { statoGiornale } from "@/lib/campo/statoGiornale";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
-import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { ColonneInBarra } from "@/components/orders/BarraElenco";
 
 const STATI: Record<string, { label: string; classe: string }> = {
   inviato: {
@@ -69,7 +69,10 @@ export function TabellaDocumentiCantiere({
   giornoLungo,
   selezione,
   azioniRiga,
+  postoColonne,
 }: {
+  /** Il posto del pulsante «Colonne» nella barra della pagina; senza, resta sopra la tabella. */
+  postoColonne?: HTMLElement | null;
   righe: DocumentoCantiere[];
   onApri: (id: string) => void;
   onPdf: (r: RapportinoRiga) => void;
@@ -108,22 +111,20 @@ export function TabellaDocumentiCantiere({
     { chiave: "indirizzo", titolo: t("Indirizzo"), spenta: true, valore: (d) => (d.riga.order as RapportinoRiga["order"])?.work_address?.trim() || null, classe: "w-40 px-3 py-2 font-medium" },
     { chiave: "lavori", titolo: t("Lavori eseguiti"), valore: (d) => descrizioneDi(d), classe: "px-3 py-2 font-medium" },
     { chiave: "persone", titolo: t("Persone / presenze"), valore: (d) => (d.tipo === "giornale" ? d.riga.personale_presente ?? null : personeDi(d.riga).length), classe: "w-[8.25rem] px-3 py-2 font-medium" },
-    { chiave: "ore", titolo: t("Ore"), destra: true, valore: (d) => (d.tipo === "giornale" ? null : oreDi(d.riga)), classe: "w-20 px-3 py-2 font-medium" },
+    { chiave: "ore", titolo: t("Ore"), destra: true, valore: (d) => (d.tipo === "giornale" ? null : oreDi(d.riga)), classe: "w-16 px-3 py-2 font-medium" },
     { chiave: "foto", titolo: t("Foto"), destra: true, valore: (d) => fotoDi(d) || null, classe: "w-14 px-3 py-2 font-medium" },
-    { chiave: "azioni", titolo: t("Azioni"), ultima: true, classe: cn(azioniRiga ? "w-24" : "w-20", "px-3 py-2 font-medium") },
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true, classe: cn(azioniRiga ? "w-[7.25rem]" : "w-20", "px-3 py-2 font-medium") },
   ]);
   const ordinate = tab.ordina(righe);
   return (
     <>
-      <div className="flex justify-end px-3 pb-2">
-        <SceltaColonne colonne={tab.scelta} compatto />
-      </div>
+      <ColonneInBarra colonne={tab.scelta} posto={postoColonne} />
       <div className="documenti-cantiere overflow-x-auto">
         <table
           aria-label={t("Elenco rapportini")}
           className="w-full table-fixed border-collapse text-sm"
           // «Lavori eseguiti» prende lo spazio che resta: ogni colonna accesa allarga la tabella, o sparirebbe.
-          style={{ minWidth: 1040 + (tab.vede("descrizione_commessa") ? 180 : 0) + (tab.vede("indirizzo") ? 160 : 0) }}
+          style={{ minWidth: 1010 + (tab.vede("descrizione_commessa") ? 180 : 0) + (tab.vede("indirizzo") ? 160 : 0) }}
         >
           <thead className="border-b bg-slate-50 text-xs text-slate-500">
             <tr>

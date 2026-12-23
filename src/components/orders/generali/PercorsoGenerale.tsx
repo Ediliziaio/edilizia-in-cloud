@@ -34,7 +34,7 @@ export function PercorsoGenerale({ orderId }: { orderId: string }) {
   const vai = (id: string) => navigate(`/azienda/ordini/${id}`);
 
   return (
-    <nav aria-label={t("Commessa generale")} className="px-3 pt-2 sm:px-6">
+    <nav aria-label={t("Commessa generale")} className="pb-2">
       <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-2 py-1.5">
         <Link
           to={`/azienda/ordini/${g.id}`}

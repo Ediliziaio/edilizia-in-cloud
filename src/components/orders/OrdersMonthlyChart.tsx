@@ -168,7 +168,7 @@ export function OrdersMonthlyChart({
     <section aria-label={t("Andamento commesse")} className="flex min-w-0 flex-1 flex-col">
       {/* 07/12/2026: la spiegazione sta nella «i» del titolo. Due righe di testo rendevano il grafico
           più alto del riepilogo accanto, e sotto il riepilogo restava una striscia blu vuota. */}
-      <h3 className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-slate-950">
+      <h3 className="flex items-center gap-1.5 text-base font-bold tracking-tight text-slate-950">
         <span>{t("Andamento commesse")} <span className="font-normal text-slate-500">· {period}</span></span>
         <span
           role="img"
@@ -200,7 +200,7 @@ export function OrdersMonthlyChart({
                 setAnimateInteraction(event.detail > 0);
                 setView(item.value);
               }}
-              className={`orders-chart-control rounded-md px-2 py-1 text-xs font-medium ${view === item.value ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
+              className={`orders-chart-control rounded-md px-2 py-1 text-xs font-medium ${view === item.value ? "bg-white text-slate-950 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
             >
               {item.label}
             </button>
@@ -297,7 +297,7 @@ export function OrdersMonthlyChart({
         )}
       </div>
       <div
-        className={`mt-1 h-[126px] shrink-0 ${onSelectMonth ? "cursor-pointer" : ""}`}
+        className={`relative mt-1 min-h-[126px] flex-1 ${onSelectMonth ? "cursor-pointer" : ""}`}
         role="img"
         aria-label={
           view === "money"
@@ -305,7 +305,9 @@ export function OrdersMonthlyChart({
             : t("Numero di commesse create per mese")
         }
       >
-        <ResponsiveContainer width="100%" height={126}>
+        {/* Riempie il pannello, alto quanto il riepilogo accanto; assoluto perché l'altezza la decide il pannello e non il grafico. */}
+        <div className="absolute inset-0">
+        <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={data}
             margin={{ top: 18, right: 12, left: 0, bottom: 0 }}
@@ -364,7 +366,8 @@ export function OrdersMonthlyChart({
             {current && current.key !== selected?.key && (
               <ReferenceLine
                 x={current.mese}
-                label={{ value: t("In corso"), position: "insideTop", fontSize: 10, fill: "#475569" }}
+                // Sull'ultimo mese la scritta centrata uscirebbe tagliata dal bordo destro.
+                label={{ value: t("In corso"), position: current.key === data[data.length - 1]?.key ? "insideTopRight" : "insideTop", fontSize: 10, fill: "#475569" }}
                 stroke="#94a3b8"
                 strokeDasharray="4 4"
               />
@@ -372,7 +375,7 @@ export function OrdersMonthlyChart({
             {selected && (
               <ReferenceLine
                 x={selected.mese}
-                label={selected.current ? { value: t("In corso"), position: "insideTop", fontSize: 10 } : undefined}
+                label={selected.current ? { value: t("In corso"), position: selected.key === data[data.length - 1]?.key ? "insideTopRight" : "insideTop", fontSize: 10 } : undefined}
                 stroke="#f97316"
                 strokeWidth={2}
                 strokeDasharray="3 3"
@@ -471,6 +474,7 @@ export function OrdersMonthlyChart({
             )}
           </ComposedChart>
         </ResponsiveContainer>
+        </div>
       </div>
       {onSelectMonth && (
         <div className="mt-1">

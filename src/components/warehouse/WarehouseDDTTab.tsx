@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useQuery } from "@tanstack/react-query";
@@ -11,11 +14,11 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { BolleInBloccoDialog } from "@/components/ddt/BolleInBloccoDialog";
 import { usePermissions } from "@/hooks/usePermissions";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   Table, TableBody, TableCell, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { FileText, AlertTriangle, RefreshCw, ArrowDownToLine, Truck, Download, Loader2 } from "lucide-react";
+import { FileText, AlertTriangle, RefreshCw, Download, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { useDocumentiFiscali } from "@/hooks/useDocumentiFiscali";
 import { useShipmentDDTPDF } from "@/hooks/useShipmentDDTPDF";
@@ -29,6 +32,11 @@ interface Props {
   /** id magazzino selezionato in UI; null = tutti i magazzini visibili via RLS. */
   warehouseFilter: string | null;
   onRegisterArrival?: () => void;
+  /** Pulsanti della pagina, in testata. */
+  comandi?: ReactNode;
+  nuovo?: ReactNode;
+  /** Bolle in arrivo | Uscite, a destra nella barra. */
+  sottoViste?: ReactNode;
 }
 
 interface DDTRow extends DocumentoQuantitaDDT {
@@ -90,8 +98,9 @@ function fmtDate(d: string | null | undefined) {
  *  - uscita  → editor documento (/azienda/documenti/:id), stessa rotta usata
  *              dal flusso "Spedisci a cantiere" alla generazione del DDT.
  */
-export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival }: Props) {
+export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, nuovo, sottoViste }: Props) {
   const t = useT();
+  const [sezione, setSezione] = useState<"entrata" | "uscita">("entrata");
   const isMobile = useIsMobile();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -170,29 +179,20 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival }: Props) {
   ]);
 
   return (
-    <Tabs defaultValue="entrata" className="space-y-2">
-      {/* Linguette e «Carica più bolle» sulla stessa riga (prima una riga ciascuno). */}
-      <div className="flex flex-wrap items-center gap-2">
-      <TabsList className="h-8">
-        <TabsTrigger value="entrata" className="h-7 gap-1.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5">
-          <ArrowDownToLine className="h-4 w-4" />
-          {t("In entrata")}
-          {ddts.length > 0 && (
-            <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-[10px]">{ddts.length}</Badge>
-          )}
-        </TabsTrigger>
-        <TabsTrigger value="uscita" className="h-7 gap-1.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5">
-          <Truck className="h-4 w-4" />
-          {t("DDT emessi")}
-          {uscite.length > 0 && (
-            <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-[10px]">{uscite.length}</Badge>
-          )}
-        </TabsTrigger>
-      </TabsList>
-        {!permessi.solaLettura && (
-          <Button variant="outline" size="sm" className="ml-auto h-8 px-2.5 text-xs" onClick={() => setCaricaPiu(true)}>{t("Carica più bolle")}</Button>
-        )}
-      </div>
+    <Tabs value={sezione} className="space-y-3">
+      <ComandiPagina
+        azioni={<>
+          {!permessi.solaLettura && <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => setCaricaPiu(true)}>{t("Carica più bolle")}</Button>}
+          {comandi}
+        </>}
+        nuovo={nuovo}
+      />
+      <BarraElenco label={t("Bolle in arrivo")} destra={<><SceltaColonne colonne={(sezione === "entrata" ? entrata : uscita).scelta} compatto />{sottoViste}</>}>
+        <VisteElenco comeSchede label={t("Bolle in arrivo")} valore={sezione} onCambia={setSezione} viste={[
+          { id: "entrata", nome: ddts.length > 0 ? `${t("In entrata")} (${ddts.length})` : t("In entrata") },
+          { id: "uscita", nome: uscite.length > 0 ? `${t("DDT emessi")} (${uscite.length})` : t("DDT emessi") },
+        ]} />
+      </BarraElenco>
 
       {/* ───────────────── In entrata ───────────────── */}
       <TabsContent value="entrata" className="mt-0">
@@ -229,7 +229,6 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival }: Props) {
           </Card>
         ) : (
           <Card>
-            <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={entrata.scelta} compatto /></div>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
@@ -326,7 +325,6 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival }: Props) {
           </Card>
         ) : (
           <Card>
-            <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={uscita.scelta} compatto /></div>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>

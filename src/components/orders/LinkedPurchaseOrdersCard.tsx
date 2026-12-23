@@ -145,14 +145,14 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
         <button type="button" className="text-left text-xs text-muted-foreground underline-offset-2 hover:underline" aria-label={t("Bolle e fatture dell'ordine {numero}", { numero: po.oda_number })}
           onClick={() => setOdaAperto({ id: po.id, oda_number: po.oda_number, status: po.status, total: po.total, fornitore: po.suppliers?.name ?? null })}>
           {a.righeTotali > 0 && <p className="whitespace-nowrap">{t("{arrivate}/{totali} righe", { arrivate: a.righeArrivate, totali: a.righeTotali })}</p>}
-          {ddt && ddt.total > 0 && <p className={`whitespace-nowrap ${ddt.parziali > 0 || ddt.non_conformi > 0 ? "text-amber-700" : ""}`} title={ddt.non_conformi > 0 ? t("{n} non conformi", { n: ddt.non_conformi }) : undefined}>{ddtArrivati(ddt)}/{ddt.total} DDT</p>}
+          {ddt && ddt.total > 0 && <p className={`whitespace-nowrap ${ddt.parziali > 0 || ddt.non_conformi > 0 ? "text-orange-800 dark:text-orange-300" : ""}`} title={ddt.non_conformi > 0 ? t("{n} non conformi", { n: ddt.non_conformi }) : undefined}>{ddtArrivati(ddt)}/{ddt.total} DDT</p>}
         </button>
       );
     } },
     { titolo: t("Consegna"), cella: (po) => {
       const a = avanzamentoOrdine(po, oggi);
       if (!a.aperto || !po.expected_delivery_date) return <span className="text-muted-foreground">—</span>;
-      return <span className={a.inRitardo ? "whitespace-nowrap font-medium text-amber-700 dark:text-amber-400" : "whitespace-nowrap"}>{a.inRitardo ? `${t("In ritardo")}, ` : ""}{dataIt(po.expected_delivery_date)}</span>;
+      return <span className={a.inRitardo ? "whitespace-nowrap font-medium text-orange-800 dark:text-orange-300" : "whitespace-nowrap"}>{a.inRitardo ? `${t("In ritardo")}, ` : ""}{dataIt(po.expected_delivery_date)}</span>;
     } },
     ...(letturaSenzaPrezzi() ? [] : [{ titolo: t("Importo"), destra: true, cella: (po: (typeof linkedPOs)[number]) => <span className="font-medium">{formatCurrency(Number(po.total))}</span> }]),
     { titolo: t("Azioni"), destra: true, senzaEtichetta: true, cella: (po) => (
@@ -175,7 +175,7 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
 
   return (
     <>
-    <RiquadroCommessa
+    <RiquadroCommessa vista
       icona={<Package className="h-5 w-5 text-primary" aria-hidden="true" />}
       descrizione={t("Acquisti della commessa, consegne previste e documenti collegati.")}
       titolo={t("Ordini ai fornitori")} conteggio={linkedPOs.length}

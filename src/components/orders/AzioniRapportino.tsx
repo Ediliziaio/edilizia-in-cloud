@@ -26,9 +26,9 @@ export function AzioniRapportino({ report, orderId, onFatto, compatto }: {
   return <>
     {!(report.ufficio_employee_id && report.stato === "rifiutato") && <CorreggiRapportino compatto={compatto} rapportinoId={report.id} orderId={orderId} onCorretto={onFatto} />}
     {compatto
-      ? <Button type="button" size="sm" variant="ghost" className="h-9 gap-1 text-red-700 hover:text-red-700" disabled={!report.updated_at}
+      ? <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-red-700 hover:text-red-700" disabled={!report.updated_at}
           aria-label={elimina ? t("Elimina rapportino") : t("Annulla rapportino")} title={elimina ? t("Elimina rapportino") : t("Annulla rapportino")}
-          onClick={e => { e.stopPropagation(); setAperto(true); }}><Trash2 className="h-4 w-4" aria-hidden="true" /><span className="hidden lg:inline">{elimina ? t("Elimina") : t("Annulla")}</span></Button>
+          onClick={e => { e.stopPropagation(); setAperto(true); }}><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
       : <Button type="button" size="sm" variant="outline" className="text-red-700" disabled={!report.updated_at} onClick={() => setAperto(true)}>
           {elimina ? t("Elimina rapportino") : t("Annulla rapportino")}
         </Button>}

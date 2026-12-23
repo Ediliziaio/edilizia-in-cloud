@@ -7,7 +7,7 @@ export function TestataRigaPos({ icona: Icona, titolo, sotto, daFare }: {
 }) {
   return (
     <span className="flex min-w-0 flex-1 items-start gap-3">
-      <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${daFare ? "bg-amber-50 text-amber-700" : "bg-muted text-muted-foreground"}`}>
+      <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${daFare ? "bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300" : "bg-muted text-muted-foreground"}`}>
         <Icona className="size-4" aria-hidden />
       </span>
       <span className="min-w-0">

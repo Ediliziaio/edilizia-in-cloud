@@ -136,6 +136,14 @@ function withCompanyPermissionOrCommercialista(
   );
 }
 
+/** Chi vede almeno una delle quattro può aprire e fare le sue: dentro trova solo i dati che già vede. */
+const vedeUnaDashboard = (p: Permissions) => p.canViewCruscotto || p.canViewDashboard || p.canViewMarketingDashboard || p.canViewCallcenterDashboard;
+
+function VecchiaDashboard({ modifica }: { modifica?: boolean }) {
+  const { id } = useParams();
+  return <Navigate to={id ? `/azienda/cruscotto?d=${id}${modifica ? "&modifica=1" : ""}` : "/azienda/cruscotto"} replace />;
+}
+
 function CommercialistaOrderEditGuard({ children }: { children: ReactNode }) {
   const { id } = useParams();
   const location = useLocation();
@@ -166,16 +174,13 @@ import { SoloTabletDesktop } from "@/components/layouts/SoloTabletDesktop";
 // Company pages
 const SettingsLayout = lazy(() => import("@/components/layouts/SettingsLayout"));
 const GareAppalti = lazy(() => import("@/pages/azienda/GareAppalti"));
+const CorniceCruscotti = lazy(() => import("@/components/dashboard/CorniceCruscotti"));
 const CompanyDashboard = lazy(() => import("@/pages/azienda/CompanyDashboard"));
 const UpgradePage = lazy(() => import("@/pages/azienda/UpgradePage"));
 const DemoPreviewShowcase = lazy(() => import("@/pages/azienda/DemoPreviewShowcase"));
 const SettingsIndexRoute = lazy(() => import("@/pages/azienda/settings/SettingsIndexRoute"));
 const CruscottoAziendale = lazy(() => import("@/pages/azienda/CruscottoAziendale"));
-const CruscottoHub = lazy(() => import("@/pages/azienda/CruscottoHub"));
-const CruscottoDashboardPage = lazy(() => import("@/pages/azienda/CruscottoDashboardPage"));
-const DashboardsList = lazy(() => import("@/pages/azienda/dashboards/DashboardsList"));
-const DashboardView = lazy(() => import("@/pages/azienda/dashboards/DashboardView"));
-const DashboardBuilder = lazy(() => import("@/pages/azienda/dashboards/DashboardBuilder"));
+const DashboardCreata = lazy(() => import("@/pages/azienda/DashboardCreata"));
 const SettingsProfile = lazy(() => import("@/pages/azienda/settings/SettingsProfile"));
 const SettingsCatalog = lazy(() => import("@/pages/azienda/settings/SettingsCatalog"));
 const SettingsCatalogoRender = lazy(() => import("@/pages/azienda/settings/SettingsCatalogoRender"));
@@ -664,11 +669,18 @@ export default function CompanyRoutesContainer() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<AziendaIndex />} />
+        {/* Le quattro dashboard sotto una cornice sola (titolo, schede, periodo): passando dall'una
+            all'altra si ricarica solo il contenuto. */}
+        <Route element={<CorniceCruscotti />}>
+          <Route index element={<AziendaIndex />} />
+          <Route path="cruscotto/aziendale" element={withCompanyPermission("canViewCruscotto", <CruscottoAziendale />)} />
+          <Route path="marketing" element={withCompanyPermission("canViewMarketingDashboard", <MarketingDashboard />)} />
+          <Route path="call-center" element={withCompanyPermission("canViewCallcenterDashboard", <CallCenterDashboard />)} />
+          {/* Le dashboard create: ognuno ci vede solo i dati delle aree che ha già. */}
+          <Route path="cruscotto" element={withCompanyPermission("canViewCruscotto", <DashboardCreata />, vedeUnaDashboard)} />
+        </Route>
         <Route path="onboarding/vertical" element={<ErrorBoundary title="Errore nel caricamento onboarding settore"><OnboardingVertical /></ErrorBoundary>} />
-        <Route path="cruscotto" element={withCompanyPermission("canViewCruscotto", <CruscottoDashboardPage />)} />
-        <Route path="cruscotto/gestisci" element={withCompanyPermission("canViewCruscotto", <CruscottoHub />)} />
-        <Route path="cruscotto/aziendale" element={withCompanyPermission("canViewCruscotto", <CruscottoAziendale />)} />
+        <Route path="cruscotto/gestisci" element={<Navigate to="/azienda/cruscotto" replace />} />
 
         {/* Modulo Controllo di Gestione (MP-CG, add-on opzionale).
             Una sola route che accetta sub-path facoltativo: la pagina legge
@@ -689,14 +701,11 @@ export default function CompanyRoutesContainer() {
         <Route path="upgrade" element={isIOSNativePlatform ? <IosBillingBlocked /> : <UpgradePage />} />
         {/* v8.6.63 — Showcase Feature Preview Mode (per QA / demo commerciale) */}
         <Route path="preview-demo" element={<DemoPreviewShowcase />} />
-        {/* Dashboard Builder v1 — custom dashboards (gated: dashboard_builder_v1).
-            Sono il Cruscotto: stesso permesso di /cruscotto/gestisci. Prima
-            bastava il flag, acceso di serie, e chiunque metteva in un widget
-            cassa, fatturato e crediti scaduti (25/09/2026). */}
-        <Route path="dashboards" element={withCompanyPermission("canViewCruscotto", <FeatureRoute featureKey="dashboard_builder_v1"><ErrorBoundary title="Errore dashboards"><DashboardsList /></ErrorBoundary></FeatureRoute>)} />
-        <Route path="dashboards/nuova" element={withCompanyPermission("canViewCruscotto", <FeatureRoute featureKey="dashboard_builder_v1"><ErrorBoundary title="Errore builder"><DashboardBuilder /></ErrorBoundary></FeatureRoute>)} />
-        <Route path="dashboards/:id" element={withCompanyPermission("canViewCruscotto", <FeatureRoute featureKey="dashboard_builder_v1"><ErrorBoundary title="Errore dashboard"><DashboardView /></ErrorBoundary></FeatureRoute>)} />
-        <Route path="dashboards/:id/modifica" element={withCompanyPermission("canViewCruscotto", <FeatureRoute featureKey="dashboard_builder_v1"><ErrorBoundary title="Errore builder"><DashboardBuilder /></ErrorBoundary></FeatureRoute>)} />
+        {/* Gli indirizzi di prima (23/12/2026): le dashboard create si aprono nel Cruscotto. */}
+        <Route path="dashboards" element={withCompanyPermission("canViewCruscotto", <VecchiaDashboard />, vedeUnaDashboard)} />
+        <Route path="dashboards/nuova" element={withCompanyPermission("canViewCruscotto", <Navigate to="/azienda/cruscotto" replace />, vedeUnaDashboard)} />
+        <Route path="dashboards/:id" element={withCompanyPermission("canViewCruscotto", <VecchiaDashboard />, vedeUnaDashboard)} />
+        <Route path="dashboards/:id/modifica" element={withCompanyPermission("canViewCruscotto", <VecchiaDashboard modifica />, vedeUnaDashboard)} />
         <Route path="gare/*" element={<ErrorBoundary title="Errore Gare e appalti"><GareAppalti /></ErrorBoundary>} />
         <Route path="commesse" element={<Navigate to="/azienda/ordini" replace />} />
         <Route path="commesse/:id" element={<LegacyCommessaRedirect />} />
@@ -991,10 +1000,7 @@ export default function CompanyRoutesContainer() {
         <Route path="render/porte-interne/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGallery moduleId="porte-interne" /></FeatureRoute>)} />
         <Route path="render/porte-interne/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGalleryDetail moduleId="porte-interne" /></FeatureRoute>)} />
 
-        <Route path="call-center" element={withCompanyPermission("canViewCallcenterDashboard", <CallCenterDashboard />)} />
-
         {/* Marketing Routes */}
-        <Route path="marketing" element={withCompanyPermission("canViewMarketingDashboard", <MarketingDashboard />)} />
         <Route path="marketing/contatti" element={withCompanyPermission("canViewMarketingContacts", <FeatureRoute featureKey="crm_modulo"><MarketingContacts /></FeatureRoute>)} />
         <Route path="marketing/contatti/:id" element={withCompanyPermission("canViewMarketingContacts", <FeatureRoute featureKey="crm_modulo"><MarketingContactDetail /></FeatureRoute>)} />
         <Route path="marketing/opportunita" element={withCompanyPermission("canViewMarketingOpportunities", <FeatureRoute featureKey="crm_modulo"><MarketingOpportunities /></FeatureRoute>)} />

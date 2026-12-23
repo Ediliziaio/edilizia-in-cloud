@@ -108,7 +108,7 @@ export function WhatsAppNumberCard({ number, onOpenSettings }: Props) {
   };
 
   return (
-    <Card className="transition-shadow hover:shadow-md">
+    <Card>
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0">

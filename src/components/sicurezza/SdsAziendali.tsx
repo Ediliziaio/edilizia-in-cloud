@@ -1,3 +1,7 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { OperationalHelp } from "@/components/orders/OperationalHelp";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -37,22 +41,21 @@ function LibreriaSds({ companyId }: { companyId: string }) {
   const t = useT();
   const p = usePermissions();
   const q = useSdsAziendali(companyId);
+  const telefono = useIsMobile(640);
   const [fonti, setFonti] = useState<SdsAziendale[] | null>(null);
   if (!p.canViewSicurezzaCantiere) return null;
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
-        <div className="max-w-3xl text-sm">
-          <p className="font-medium">
-            {t("Una libreria per i prodotti della tua impresa")}
-          </p>
-          <p className="mt-1 text-muted-foreground">
-            {t("Carica ogni nuova SDS come documento distinto. Collega poi le revisioni e consulta le commesse che usano ancora la versione precedente. Il collegamento non verifica il documento e non sostituisce le SDS nei prodotti o nei POS già emessi.")}
-          </p>
-        </div>
+    <section className="space-y-3">
+      <ComandiPagina azioni={<>
+        {!telefono && <OperationalHelp>
+          <p className="font-medium">{t("Una libreria per i prodotti della tua impresa")}</p>
+          <p className="mt-1">{t("Carica ogni nuova SDS come documento distinto. Collega poi le revisioni e consulta le commesse che usano ancora la versione precedente. Il collegamento non verifica il documento e non sostituisce le SDS nei prodotti o nei POS già emessi.")}</p>
+        </OperationalHelp>}
         {!p.solaLettura && (
           <Button
             variant="outline"
+            size="sm"
+            className={`${BOTTONE_SECONDARIO} max-sm:hidden`}
             disabled={
               q.isPending ||
               q.isError ||
@@ -64,7 +67,7 @@ function LibreriaSds({ companyId }: { companyId: string }) {
             {t("Collega revisioni")}
           </Button>
         )}
-      </div>
+      </>} />
       <FascicoloDocumenti companyId={companyId} soloSdsAziendali />
       {q.isError && (
         <p role="alert" className="text-sm text-destructive">

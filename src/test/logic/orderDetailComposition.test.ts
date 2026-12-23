@@ -73,7 +73,10 @@ describe("contratto di composizione del dettaglio commessa", () => {
       if (ts.isJsxElement(parent)) expect(parent.openingElement.tagName.getText(source)).not.toBe("OrderHeaderSummary");
     }
     expect(named("OrderHeaderSummary")).toHaveLength(0);
-    expect(named("OrderFinancialOverview")[0].pos).toBeLessThan(named("OrderDetailNavigation")[0].pos);
+    // 23/12/2026: la barra delle schede sta sopra i numeri. Fuori dalla Panoramica i numeri sono una riga
+    // sola, e con la barra sotto ogni cambio di scheda l'avrebbe fatta saltare via da sotto il mouse.
+    expect(named("OrderDetailNavigation")[0].pos).toBeLessThan(named("OrderFinancialOverview")[0].pos);
+    expect(value(named("OrderFinancialOverview")[0], "suUnaRiga")).toBe('{activeTab !== "panoramica"}');
     expect(named("CassaVerdettoBand")).toHaveLength(0);
     expect(named("EsposizioneCommessa")).toHaveLength(1);
     expect(area(named("EsposizioneCommessa")[0])).toBe("finanza");
@@ -121,6 +124,21 @@ describe("contratto di composizione del dettaglio commessa", () => {
     }
   });
 
+  it("tutto ciò che aspetta qualcuno sta nel riquadro «Da fare», accanto ai dati della commessa", () => {
+    const daFare = named("LinkedAppointments")[0];
+    expect(value(daFare, "prima")).toBeTruthy();
+    for (const voce of ["AvvisoCommessa", "DaApprovareAvviso", "OrderAssistenzaAlert", "CantiereDaOrganizzare", "AttivitaCommessa"]) {
+      expect(named(voce), voce).toHaveLength(1);
+      expect(value(daFare, "prima"), voce).toContain(`<${voce}`);
+    }
+    // Le attività si creano da qui, come gli appuntamenti.
+    expect(value(daFare, "onNuovaAttivita")).toContain("setTaskDialogOpen(true)");
+    // «Prima di partire» è un controllo, non un compito: in fondo, dopo gli appuntamenti.
+    expect(named("ProntezzaCommessa")).toHaveLength(1);
+    expect(value(daFare, "dopo")).toContain("<ProntezzaCommessa");
+    expect(daFare.pos).toBeLessThan(named("OrdineCliente")[0].pos);
+  });
+
   it("non duplica le comunicazioni e rimuove i contenitori ambigui", () => {
     expect(named("OrderActivityFeed")).toHaveLength(0);
     const overview = named("TabsContent").find(tag => value(tag, "value") === '"panoramica"')!.parent.getText(source);
@@ -150,7 +168,8 @@ describe("contratto di composizione del dettaglio commessa", () => {
     for (const name of ["OrderCommessaSummary", "OrderStatusWorkflow", "OrderQuickActions"]) {
       expect(named(name)).toHaveLength(1);
       expect(area(named(name)[0])).toBeUndefined();
-      expect(named(name)[0].pos).toBeLessThan(named("OrderDetailNavigation")[0].pos);
+      // Fuori da ogni pannello e prima di tutti: restano visibili qualunque scheda sia aperta.
+      for (const pannello of named("TabsContent")) expect(named(name)[0].pos).toBeLessThan(pannello.pos);
     }
     for (let parent = named("OrderCommessaSummary")[0].parent; parent; parent = parent.parent) {
       if (ts.isJsxElement(parent)) {
@@ -193,7 +212,8 @@ describe("contratto di composizione del dettaglio commessa", () => {
   });
   it("date e appuntamenti stanno in Panoramica, visibili e modificabili", () => {
     expect(named("OrdineCliente")[0].pos).toBeLessThan(named("OrdineTempistiche")[0].pos);
-    expect(named("OrdineTempistiche")[0].pos).toBeLessThan(named("LinkedAppointments")[0].pos);
+    // Dal 23/12/2026 gli appuntamenti stanno con le cose da fare, le date con i dati della commessa.
+    expect(named("LinkedAppointments")[0].pos).toBeLessThan(named("OrdineTempistiche")[0].pos);
     expect(value(named("LinkedAppointments")[0], "editable")).toBe("{permissions.canEditOrders}");
     expect(value(named("OrdineTempistiche")[0], "workStartTime")).toBe("{order.work_start_time}");
     expect(value(named("OrdineTempistiche")[0], "updatedAt")).toBe("{order.updated_at}");

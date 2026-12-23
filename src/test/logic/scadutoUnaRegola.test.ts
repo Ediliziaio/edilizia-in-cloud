@@ -52,9 +52,9 @@ describe("le pagine leggono la stessa funzione", () => {
   it("nel Cruscotto lo scaduto non è più quello delle sole rate", () => {
     const pagina = leggi("src/pages/azienda/CruscottoAziendale.tsx");
     expect(pagina).not.toContain("<ScadutoPerEtaWidget scaduto={scaduto}");
-    expect(pagina).toContain("scaduto={{");
+    expect(pagina).toContain("scaduto={scadutoTesoreria ??");
     const inCima = leggi("src/pages/azienda/ComeStiamoAndando.tsx");
-    expect(inCima).toContain("valore={formatCurrency(scadutoEuro)}");
+    expect(inCima).toContain("valore={formatEuroRiquadro(scaduto.totale)}");
   });
 });
 

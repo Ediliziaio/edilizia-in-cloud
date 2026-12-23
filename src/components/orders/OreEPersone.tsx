@@ -9,7 +9,7 @@
  */
 import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Plus, UsersRound } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2, Plus, UsersRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDailyHours } from "@/hooks/useDailyHours";
@@ -24,6 +24,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyRow } from "./EmptyRow";
+import { BarraSezione, FiltriSezione, NumeriSezione } from "./SezioneCommessa";
 import { RiquadroCommessa } from "./TabellaCommessa";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -149,39 +151,36 @@ export function OreEPersone({ orderId, inizioLavori }: { orderId: string; inizio
   };
 
   const numeri = c.loading || c.error ? undefined : (
-    <dl className="grid grid-cols-2 gap-2 rounded-md border bg-muted/20 p-3 sm:grid-cols-4">
-      {[
-        [tr("Ore confermate"), ore(totConfermate)],
-        [tr("In attesa di approvazione"), ore(totAttesa)],
-        [tr("Persone"), String(righe.length)],
-        ...(c.showCosts ? [[tr("Costo confermato"), totCosto == null ? tr("Da completare") : formatCurrency(totCosto)]] : []),
-      ].map(([etichetta, valore]) => (
-        <div key={etichetta}><dt className="text-xs text-muted-foreground">{etichetta}</dt><dd className="mt-1 text-sm font-semibold tabular-nums">{valore}</dd></div>
-      ))}
-    </dl>
+    <NumeriSezione voci={[
+      { nome: tr("Ore confermate"), valore: ore(totConfermate) },
+      { nome: tr("In attesa di approvazione"), valore: ore(totAttesa), daFare: totAttesa > 0 },
+      { nome: tr("Persone"), valore: righe.length },
+      ...(c.showCosts ? [{ nome: tr("Costo confermato"), valore: totCosto == null ? tr("Da completare") : formatCurrency(totCosto), daFare: totCosto == null }] : []),
+    ]} />
   );
 
   return (
     <RiquadroCommessa
       id="section-ore-persone"
-      icona={<UsersRound className="h-5 w-5 text-primary" aria-hidden="true" />}
+      vista
+      icona={<UsersRound />}
       titolo={tr("Ore e persone")}
       descrizione={tr("Chi ha lavorato su questa commessa, quanto, e se torna con le timbrature.")}
-      conteggio={c.loading || c.error ? undefined : righe.length}
+      riassunto={`${dataIt(intervallo.da)} – ${dataIt(intervallo.a)}`}
+      avvisi={!c.loading && !c.error && daControllare > 0 && (
+        <span className="text-xs font-semibold text-orange-800 dark:text-orange-300">
+          {tr(daControllare === 1 ? "Per 1 persona le ore registrate non tornano con quelle timbrate." : "Per {n} persone le ore registrate non tornano con quelle timbrate.", { n: daControllare })}
+        </span>
+      )}
       azioni={c.canEdit && <Button size="sm" onClick={() => setInserisci({ persone: [] })} disabled={c.loading || !!c.error} className="gap-1.5"><Plus className="h-4 w-4" />{tr("Inserisci ore")}</Button>}
       numeri={numeri}
     >
-      <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <div role="radiogroup" aria-label={tr("Periodo")} className="inline-flex rounded-lg border p-0.5">
-          {([["commessa", tr("Tutta la commessa")], ["mese", tr("Un mese")]] as const).map(([v, t]) => (
-            <button key={v} type="button" role="radio" aria-checked={periodo === v} onClick={() => setPeriodo(v)}
-              className={`min-h-9 rounded-md px-3 ${periodo === v ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground"}`}>{t}</button>
-          ))}
-        </div>
+      <div className="space-y-3">
+      <BarraSezione>
+        <FiltriSezione modi radio etichetta={tr("Periodo")} scelto={periodo} onScegli={setPeriodo}
+          voci={[{ valore: "commessa", nome: tr("Tutta la commessa") }, { valore: "mese", nome: tr("Un mese") }]} />
         {periodo === "mese" && <Input aria-label={tr("Mese")} type="month" className="h-9 w-40" value={mese} max={oggi.slice(0, 7)} onChange={(e) => /^\d{4}-\d{2}$/.test(e.target.value) && setMese(e.target.value)} />}
-        <span className="tabular-nums text-muted-foreground">{dataIt(intervallo.da)} – {dataIt(intervallo.a)}</span>
-      </div>
+      </BarraSezione>
 
       {c.error ? (
         <p role="alert" className="text-sm text-destructive">{c.error} <Button variant="outline" size="sm" onClick={c.retry}>{tr("Riprova")}</Button></p>
@@ -189,15 +188,8 @@ export function OreEPersone({ orderId, inizioLavori }: { orderId: string; inizio
         <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{tr("Carico le ore…")}</p>
       ) : (
         <>
-          {daControllare > 0 && (
-            <p className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {tr(daControllare === 1 ? "Per 1 persona le ore registrate non tornano con quelle timbrate." : "Per {n} persone le ore registrate non tornano con quelle timbrate.", { n: daControllare })}
-            </p>
-          )}
-
           {righe.length === 0 ? (
-            <p className="py-4 text-sm text-muted-foreground">{tr("Nessuna ora in questo periodo. Arrivano dai rapportini approvati o le inserisci tu con «Inserisci ore».")}</p>
+            <EmptyRow icon={UsersRound}>{tr("Nessuna ora in questo periodo. Arrivano dai rapportini approvati o le inserisci tu con «Inserisci ore».")}</EmptyRow>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
@@ -228,9 +220,9 @@ export function OreEPersone({ orderId, inizioLavori }: { orderId: string; inizio
                           <td className="py-2 pr-2 text-right font-semibold tabular-nums">{ore(r.ore)}</td>
                           <td className="py-2 pr-2 text-xs text-muted-foreground">
                             {[r.oreRapportino > 0 && tr("rapportini {ore}", { ore: ore(r.oreRapportino) }), r.oreUfficio > 0 && tr("ufficio {ore}", { ore: ore(r.oreUfficio) })].filter(Boolean).join(" · ") || "—"}
-                            {r.oreInAttesa > 0 && <span className="ml-1 rounded bg-amber-100 px-1 text-amber-800">{tr("{ore} in attesa", { ore: ore(r.oreInAttesa) })}</span>}
+                            {r.oreInAttesa > 0 && <span className="ml-1 font-semibold text-orange-800 dark:text-orange-300">{tr("{ore} in attesa", { ore: ore(r.oreInAttesa) })}</span>}
                           </td>
-                          <td className={`py-2 pr-2 text-right tabular-nums ${daGuardare(r) ? "font-semibold text-amber-700" : ""}`}>
+                          <td className={`py-2 pr-2 text-right tabular-nums ${daGuardare(r) ? "font-semibold text-orange-800 dark:text-orange-300" : ""}`}>
                             {timbrate.isLoading ? "…" : ore(r.oreTimbrate)}
                           </td>
                           <td className="py-2 pr-2 tabular-nums">{dataIt(r.ultimoGiorno)}</td>

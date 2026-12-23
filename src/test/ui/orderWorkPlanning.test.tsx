@@ -128,6 +128,30 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 const draw = () => render(<OrderWorkPhases modo="schede" orderId="order" />);
+
+describe("testata della pagina Lavorazioni (23/12/2026)", () => {
+  const apri = () => render(<OrderWorkPhases modo="schede" orderId="order" view="lavorazioni" logisticaIntegrata
+    onApriCronoprogramma={vi.fn()} lavoriExtra={<button>Lavori extra</button>} />);
+
+  it("azioni su una riga sola, «Aggiungi fasi» per ultima, senza doppioni delle schede", () => {
+    apri();
+    const riga = screen.getByRole("group", { name: "Strumenti delle lavorazioni" });
+    const nomi = within(riga).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
+    expect(nomi).toEqual(expect.arrayContaining(["Importa fasi", "Lavori extra", "Assegna", "Altro sulle lavorazioni"]));
+    expect(nomi.at(-1)).toBe("Aggiungi fasi");
+    // Il cronoprogramma ha la sua scheda, le ditte stanno dentro «Assegna».
+    expect(screen.queryByRole("button", { name: "Cronoprogramma" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ditte e contratti" })).not.toBeInTheDocument();
+  });
+
+  it("gli strumenti occasionali restano raggiungibili da «Altro»", async () => {
+    apri();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Altro sulle lavorazioni" }), { button: 0, ctrlKey: false });
+    const voci = (await screen.findAllByRole("menuitem")).map((v) => v.textContent);
+    // Senza il permesso sui mezzi l’ultima voce porta al solo indirizzo.
+    expect(voci).toEqual(["Ditte e contratti", "Squadra e sicurezza", "Indirizzo cantiere"]);
+  });
+});
 const chooseEmployee = () => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Scegli chi" }), { key: "ArrowDown" });

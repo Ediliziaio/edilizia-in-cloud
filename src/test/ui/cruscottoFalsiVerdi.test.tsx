@@ -93,26 +93,27 @@ describe("Scaduto per età", () => {
   });
 });
 
-describe("Dettaglio del venduto", () => {
-  const riga = (i: number) => ({ id: `o${i}`, order_code: `C-${i}`, description: null as string | null, total_amount: 1000, customer: null as null, variazioni: [] as unknown[] });
-  const apri = () => render(<DrilldownDrawer type="revenue" onClose={vi.fn()} dateFrom={new Date("2026-01-01")} dateTo={new Date("2026-12-31")} />);
+describe("Dettaglio dell'acquisito", () => {
+  // Gli importi sono quelli del numero in cima (IVA inclusa): il dettaglio legge solo i nomi.
+  const acquisito = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `o${i}`, creataIl: `2026-12-${String((i % 28) + 1).padStart(2, "0")}T09:00:00Z`, lordo: 1220 + i }));
+  const nome = (i: number) => ({ id: `o${i}`, order_code: `C-${i}`, description: null as string | null, customer: null as null });
+  const apri = (n: number) => render(
+    <MemoryRouter><DrilldownDrawer type="revenue" onClose={vi.fn()} dateFrom={new Date("2026-01-01")} dateTo={new Date("2026-12-31")} acquisito={acquisito(n)} /></MemoryRouter>,
+  );
 
   it("se l'elenco è tagliato dice quante righe mostra e quante sono", () => {
-    stato.dettaglio = { righe: Array.from({ length: 50 }, (_, i) => riga(i)), totale: 137 };
-    apri();
+    stato.dettaglio = { righe: Array.from({ length: 137 }, (_, i) => nome(i)), totale: null };
+    apri(137);
+    expect(screen.getAllByRole("link")).toHaveLength(50);
     expect(screen.getByRole("status")).toHaveTextContent("Elenco parziale: 50 righe su 137");
   });
 
-  it("se l'elenco è intero non dice niente", () => {
-    stato.dettaglio = { righe: [riga(1), riga(2)], totale: 2 };
-    apri();
+  it("se l'elenco è intero non dice niente, e ogni riga apre la sua commessa con lo stesso importo", () => {
+    stato.dettaglio = { righe: [nome(0), nome(1)], totale: null };
+    apri(2);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(screen.getByText("C-1")).toBeInTheDocument();
-  });
-
-  it("senza conteggio e con l'elenco pieno avvisa comunque", () => {
-    stato.dettaglio = { righe: Array.from({ length: 50 }, (_, i) => riga(i)), totale: null };
-    apri();
-    expect(screen.getByRole("status")).toHaveTextContent("Potrebbero essercene altre");
+    const riga = screen.getByRole("link", { name: /C-1/ });
+    expect(riga).toHaveAttribute("href", "/azienda/ordini/o1");
+    expect(riga).toHaveTextContent("1.221");
   });
 });

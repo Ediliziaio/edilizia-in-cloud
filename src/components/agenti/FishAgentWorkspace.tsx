@@ -644,7 +644,7 @@ export function FishAgentWorkspace({
   }
   return (
     <div className="eic-workspace min-w-0 text-foreground">
-      <header className="eic-motion-enter mb-3">
+      <header className="mb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <Button

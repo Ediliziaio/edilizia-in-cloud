@@ -111,10 +111,10 @@ export function RiquadroRiferimentiPa({ orderId, puoModificare }: { orderId: str
   };
 
   return (
-    <section aria-labelledby="riquadro-riferimenti-pa" className="rounded-xl border bg-card p-4" data-testid="riquadro-riferimenti-pa">
-      <div className="mb-3 flex items-center gap-2">
-        <Landmark className="h-4 w-4 text-slate-600" aria-hidden="true" />
-        <h2 id="riquadro-riferimenti-pa" className="text-base font-semibold">{t("Dati appalto e fatturazione PA")}</h2>
+    <section aria-labelledby="riquadro-riferimenti-pa" className="riquadro-commessa riquadro-largo rounded-xl border bg-card px-4 py-3" data-testid="riquadro-riferimenti-pa">
+      <div className="riquadro-commessa-testa mb-2 flex items-center gap-2">
+        <Landmark className="h-4 w-4 text-orange-500" aria-hidden="true" />
+        <h2 id="riquadro-riferimenti-pa" className="riquadro-commessa-titolo text-base font-semibold">{t("Dati appalto e fatturazione PA")}</h2>
         {puoModificare && (
           <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={apri}>
             <Pencil className="mr-1.5 h-3.5 w-3.5" />{t("Modifica")}

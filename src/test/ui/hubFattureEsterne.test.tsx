@@ -104,12 +104,11 @@ describe("Hub fatture per chi fattura con un altro programma", () => {
   it("vede l'hub con tutte le schede e le sue fatture importate", () => {
     monta();
     for (const scheda of ["Fatture", "Clienti fiscali", "Registro incassi", "Cassetto SDI", "Fiscalità"]) {
-      expect(screen.getAllByRole("button", { name: new RegExp(scheda) }).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole("tab", { name: new RegExp(scheda) }).length).toBeGreaterThan(0);
     }
     expect(screen.getAllByText("Rossi Costruzioni").length).toBeGreaterThan(0);
     // Stessa intestazione del nativo, parola per parola.
     expect(screen.getByRole("heading", { name: "Fatturazione" })).toBeInTheDocument();
-    expect(screen.getByText("Gestisci documenti fiscali, SDI, incassi e scadenze operative.")).toBeInTheDocument();
     // Stesse colonne della tabella nativa.
     for (const col of ["Numero", "Cliente", "Emessa il", "Imponibile", "Totale", "Netto a pagare", "SDI", "Incasso", "Incassato", "Residuo", "Prossima scadenza", "Collegata a", "Note", "Note interne", "Allegati"]) {
       expect(screen.getByRole("columnheader", { name: col })).toBeInTheDocument();
@@ -147,7 +146,7 @@ describe("Hub fatture per chi fattura con un altro programma", () => {
 
   it("«Sincronizza» sta dove il nativo ha «Nuovo documento»: ultimo pulsante della testata", () => {
     monta();
-    const testata = screen.getByRole("heading", { name: "Fatturazione" }).closest(".testata-pagina") as HTMLElement;
+    const testata = screen.getByRole("heading", { name: "Fatturazione" }).closest("header") as HTMLElement;
     const pulsanti = Array.from(testata.querySelectorAll("button, a")).map((e) => e.textContent?.trim());
     expect(pulsanti.at(-1)).toBe("Sincronizza");
   });

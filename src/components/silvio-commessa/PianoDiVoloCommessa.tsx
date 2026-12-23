@@ -137,7 +137,7 @@ export function PianoDiVoloCommessa({ orderId, companyId, puoModificare, db }: {
   const rilegge = () => { void queryClient.invalidateQueries({ queryKey: chiave }); void queryClient.invalidateQueries({ queryKey: ["orders"] }); };
 
   return (
-    <section className={cn("mx-0 mt-2 rounded-xl border border-sky-200 bg-sky-50 sm:mx-6")} aria-label={t("Piano di volo di Silvio")}>
+    <section className={cn("mx-0 mt-2 rounded-xl border border-sky-200 bg-sky-50")} aria-label={t("Piano di volo di Silvio")}>
       <h2 className="flex items-center gap-2 border-b border-sky-200 px-4 py-1.5 text-sm font-semibold text-sky-950">
         <CalendarCheck className="h-4 w-4 text-sky-700" aria-hidden />
         {t("Silvio ha controllato la partenza")}

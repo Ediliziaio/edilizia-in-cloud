@@ -11,21 +11,22 @@
  * Sezione 1: scadenze di tutta l'azienda.
  * Sezione 2: documenti della singola persona (stesso editor della scheda).
  */
+import { AccantoPagina } from "@/components/shared/PaginaAzienda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useHrScadenzeAzienda, type ScadenzaAzienda } from "@/hooks/useHrDocumenti";
 import { STATO_BADGE, categoriaLabel } from "@/types/hrDocumenti";
-import { FileText, AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { FileText, AlertTriangle, ArrowLeft, CheckCircle2, Search } from "lucide-react";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -130,57 +131,51 @@ export function TabDocumenti({ filtroIniziale }: { filtroIniziale?: string | nul
   const correntePersone = Math.min(paginaPersone, Math.max(0, Math.ceil(persone.length / PER_PAGINA) - 1));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {!pushBannerDismissed && (
         <PushConsentBanner onDismiss={() => setPushBannerDismissed(true)} />
       )}
 
-      <Tabs value={view} onValueChange={setView}>
-        <TabsList className="h-auto gap-1 p-1">
-          <TabsTrigger value="scadenze" className="gap-1.5">
-            <AlertTriangle className="h-3.5 w-3.5" />
-            {t("Scadenze globali")}
-          </TabsTrigger>
-          <TabsTrigger value="per-persona" className="gap-1.5">
-            <FileText className="h-3.5 w-3.5" />
-            {t("Per persona")}
-          </TabsTrigger>
-        </TabsList>
+      <AccantoPagina>
+        <VisteElenco label={t("Documenti da mostrare")} valore={view} onCambia={setView} viste={[
+          { id: "scadenze", nome: t("Scadenze globali"), icona: AlertTriangle },
+          { id: "per-persona", nome: t("Per persona"), icona: FileText },
+        ]} />
+      </AccantoPagina>
 
+      {/* I numeri di tutta l'azienda: dalla scheda «Per persona» un tocco porta all'elenco di quei documenti. */}
+      {!errorScadenze && (
+        <OperationalSummary compatto fascia label={t("Documenti da mostrare")} title={t("Riepilogo")} icon={FileText}>
+          {([
+            [t("Scaduti"), scaduti, "scaduto"],
+            [t("In scadenza"), inScadenza, "in_scadenza"],
+            [t("Senza data di scadenza"), daControllare.length, "senza_data"],
+          ] as const).map(([nome, n, quale]) => (
+            <OperationalSummaryMetric key={nome} tone="orange" label={nome} value={n} isLoading={loadingScadenze} active={view === "scadenze" && filtro === quale}
+              onClick={() => { if (view === "scadenze") mostra(quale); else { setView("scadenze"); setFiltro(quale); setPage(0); } }} />
+          ))}
+          <OperationalSummaryMetric tone="blue" label={t("Documenti in tutto")} value={documenti.length} isLoading={loadingScadenze} />
+        </OperationalSummary>
+      )}
+
+      {view === "scadenze" ? <>
         {/* ── Scadenze di tutta l'azienda ───────────────────────────────────── */}
-        <TabsContent value="scadenze" className="mt-4 space-y-4">
-          {!errorScadenze && !loadingScadenze && (
-            <div role="group" aria-label={t("Documenti da mostrare")} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {([
-                [t("Scaduti"), scaduti, "scaduto", "text-red-600"],
-                [t("In scadenza"), inScadenza, "in_scadenza", "text-amber-600"],
-                [t("Senza data di scadenza"), daControllare.length, "senza_data", "text-slate-700"],
-              ] as const).map(([nome, n, quale, colore]) => (
-                <button key={nome} type="button" aria-pressed={filtro === quale} onClick={() => mostra(quale)}
-                  className={cn("rounded-xl border bg-card p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", filtro === quale && "border-primary/50 ring-1 ring-primary/50")}>
-                  <span className={cn("block text-2xl font-semibold", colore)}>{n}</span>
-                  <span className="text-xs text-muted-foreground">{nome}</span>
-                </button>
-              ))}
-              <div className="rounded-xl border bg-card p-4">
-                <p className="text-2xl font-semibold">{documenti.length}</p>
-                <p className="text-xs text-muted-foreground">{t("Documenti in tutto")}</p>
-              </div>
-            </div>
-          )}
           {!errorScadenze && !loadingScadenze && senzaData && elenco.length > 0 && (
             <p className="text-xs text-muted-foreground">{t("Per questi documenti non arriva nessun avviso. Apri la persona: scrivi la data oppure indica che la scadenza non è prevista.")}</p>
           )}
 
           {!errorScadenze && !loadingScadenze && (daMostrare.length > 0 || cercaDoc || sostituiti > 0) && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Input type="search" className="max-w-sm" value={cercaDoc} aria-label={t("Cerca persona o documento")} placeholder={t("Cerca persona o documento")}
-                onChange={(e) => { setCercaDoc(e.target.value); setPage(0); }} />
+            <BarraElenco label={t("Filtri")}>
+              <div className={RICERCA_ELENCO}>
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input type="search" className="h-8 pl-8 text-xs" value={cercaDoc} aria-label={t("Cerca persona o documento")} placeholder={t("Cerca persona o documento")}
+                  onChange={(e) => { setCercaDoc(e.target.value); setPage(0); }} />
+              </div>
               {/* Quelli già rinnovati non contano fra gli scaduti, ma si possono sempre rivedere. */}
-              {sostituiti > 0 && <Button type="button" size="sm" variant={filtro === "sostituito" ? "secondary" : "ghost"} className="text-muted-foreground" aria-pressed={filtro === "sostituito"} onClick={() => mostra("sostituito")}>
+              {sostituiti > 0 && <Button type="button" size="sm" variant={filtro === "sostituito" ? "secondary" : "ghost"} className="h-8 shrink-0 text-xs text-muted-foreground" aria-pressed={filtro === "sostituito"} onClick={() => mostra("sostituito")}>
                 {sostituiti === 1 ? t("1 già rinnovato") : t("{n} già rinnovati", { n: sostituiti })}
               </Button>}
-            </div>
+            </BarraElenco>
           )}
 
           {loadingScadenze ? (
@@ -244,20 +239,18 @@ export function TabDocumenti({ filtroIniziale }: { filtroIniziale?: string | nul
             </div>
           )}
           {!errorScadenze && <HrPager total={elenco.length} page={page} onPage={setPage} />}
-        </TabsContent>
-
+      </> : <>
         {/* ── Documenti della singola persona ───────────────────────────────── */}
-        <TabsContent value="per-persona" className="mt-4 space-y-4">
           {errorProfili ? <HrQueryError label={t("Elenco persone non disponibile")} onRetry={retryProfili} /> : loadingProfili ? (
             <Skeleton className="h-40 w-full rounded-xl" />
           ) : selectedProfilo && companyId ? (
             <>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" variant="outline" className="gap-1.5 max-sm:min-h-11" onClick={() => setSelectedProfilo("")}>
+              <BarraElenco label={t("Persona")}>
+                <Button size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 text-xs" onClick={() => setSelectedProfilo("")}>
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("Tutte le persone")}
                 </Button>
                 <Select value={selectedProfilo} onValueChange={setSelectedProfilo}>
-                  <SelectTrigger className="w-64" aria-label={t("Persona")}>
+                  <SelectTrigger className="h-8 w-auto min-w-0 max-w-64 gap-1 text-xs" aria-label={t("Persona")}>
                     <SelectValue placeholder={t("Seleziona persona…")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -268,13 +261,18 @@ export function TabDocumenti({ filtroIniziale }: { filtroIniziale?: string | nul
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+              </BarraElenco>
               <HrDocumentiSection key={selectedProfilo} profiloId={selectedProfilo} companyId={companyId} />
             </>
           ) : (
             <>
-              <Input type="search" className="max-w-sm" value={cerca} aria-label={t("Cerca persona o mansione")} placeholder={t("Cerca persona o mansione…")}
-                onChange={(e) => { setCerca(e.target.value); setPaginaPersone(0); }} />
+              <BarraElenco label={t("Filtri")}>
+                <div className={RICERCA_ELENCO}>
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                  <Input type="search" className="h-8 pl-8 text-xs" value={cerca} aria-label={t("Cerca persona o mansione")} placeholder={t("Cerca persona o mansione…")}
+                    onChange={(e) => { setCerca(e.target.value); setPaginaPersone(0); }} />
+                </div>
+              </BarraElenco>
               {errorScadenze && <HrQueryError label={t("Scadenze non disponibili")} onRetry={retryScadenze} />}
               {persone.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">{t("Nessuna persona trovata.")}</p> : (
                 <ul className="divide-y rounded-xl border">
@@ -300,8 +298,7 @@ export function TabDocumenti({ filtroIniziale }: { filtroIniziale?: string | nul
               <HrPager total={persone.length} page={correntePersone} onPage={setPaginaPersone} />
             </>
           )}
-        </TabsContent>
-      </Tabs>
+      </>}
     </div>
   );
 }

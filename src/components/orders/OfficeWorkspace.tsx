@@ -3,7 +3,6 @@ import { TaskCommands } from "@/components/attivita/TaskCommands";
 import { useTaskRefresh } from "@/hooks/useTaskRefresh";
 import { AudioNote } from "@/components/attivita/AudioNote";
 import { ElencoInArrivo, ErroreElenco } from "@/components/attivita/StatiElenco";
-import { pillola } from "@/components/attivita/taskViewStyles";
 import { dataBreve } from "@/lib/attivita/dataBreve";
 import { OfficeTaskList } from "./OfficeTaskList";
 import { SchedaInArrivo } from "@/components/attivita/SchedaInArrivo";
@@ -42,6 +41,8 @@ import {
 import { PlaybookEditorDialog } from "./PlaybookEditorDialog";
 import { OfficeTemplateApplyDialog } from "./OfficeTemplateApplyDialog";
 import { OfficeSelect } from "./OfficeSelect";
+import { BarraSezione, FiltriSezione } from "./SezioneCommessa";
+import { RiquadroCommessa } from "./TabellaCommessa";
 import {
   OFFICE_STAGES,
   officeStage,
@@ -465,102 +466,108 @@ export function OfficeWorkspace({ orderId, inFinestra }: {
       ? rows.filter((r) => done(r.status) && cercata(r) && String(r.completed_at ?? "").slice(0, 10) >= chiuseDa)
       : [];
   const detail = rows.find((r) => r.id === selected);
-  return (
+  const rapida = editable && (
+    <form
+      className={cn("flex h-9 min-w-0 items-center gap-1 rounded-lg border bg-card pe-1 ps-2.5 focus-within:ring-2 focus-within:ring-ring", inFinestra ? "max-lg:order-last max-lg:w-full lg:flex-1" : "flex-1 max-sm:basis-full sm:min-w-72")}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (intent.title) prepare(quick);
+      }}
+    >
+      <Plus aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <input
+        className="h-full min-w-0 flex-1 bg-transparent px-1 text-sm outline-none"
+        maxLength={250}
+        aria-label={t("Aggiunta rapida in commessa")}
+        placeholder={t("Es. Confermare la posa domani urgente")}
+        value={quick}
+        onChange={(e) => typeQuick(e.target.value)}
+      />
+      {intent.parsed && (
+        <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+          {[intent.due && dataBreve(intent.due), intent.priority !== "normale" && t(PRIORITY_CONFIG[intent.priority]?.label ?? intent.priority)].filter(Boolean).join(" · ")}
+        </span>
+      )}
+      {quick.trim() && (
+        <Button type="submit" size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs">
+          {t("Prepara attività")}
+        </Button>
+      )}
+      <button
+        type="button"
+        aria-expanded={silvio}
+        aria-label={t("Silvio · Crea da voce o messaggio")}
+        title={t("Silvio · Crea da voce o messaggio")}
+        className="tap-compact grid size-7 !min-h-0 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground"
+        onClick={() => setSilvio(!silvio)}
+      >
+        <Sparkles aria-hidden className="size-4" />
+      </button>
+    </form>
+  );
+  const azioni = (
+    <>
+      {editable && (
+        <Button variant="outline" size="sm" className="h-9 gap-1.5 max-sm:w-9 max-sm:p-0" aria-label={t("Applica modello")} title={t("Applica modello")} onClick={() => setApplyTemplate(true)}>
+          <ClipboardList aria-hidden className="size-4" />
+          <span className="max-sm:hidden">{t("Applica modello")}</span>
+        </Button>
+      )}
+      {editable && permissions.canEditSettingsOrders && (
+        <Button variant="outline" size="sm" className="h-9 gap-1.5 max-sm:hidden" onClick={() => setConfig(true)}>
+          <Settings2 aria-hidden className="size-4" />
+          {t("Modello aziendale")}
+        </Button>
+      )}
+      {editable && (
+        <Button
+          size="sm"
+          className="h-9 gap-1.5 max-sm:flex-1"
+          onClick={() => {
+            setDraft(emptyDraft());
+            setCreating(true);
+          }}
+        >
+          <Plus aria-hidden className="size-4" />
+          {t("Nuova attività")}
+        </Button>
+      )}
+    </>
+  );
+  const filtri = rows.length > 0 && !tasks.isError && (
+    <FiltriSezione
+      etichetta={t("Filtra attività")}
+      scelto={filter}
+      onScegli={setFilter}
+      voci={(
+        [
+          ["aperte", "Aperte", 0],
+          ["pronte", "Da fare adesso", counts.ready],
+          ["scadute", "Scadute", counts.late],
+          ["bloccate", "In attesa", counts.blocked],
+          ["senza-responsabile", "Da assegnare", counts.unassigned],
+          ["completate", "Completate", counts.done],
+          ["tutte", "Tutte", 0],
+        ] as const
+      )
+        // Un filtro che non troverebbe niente non si mostra, tranne quello in uso.
+        .filter(([valore, , n]) => n > 0 || valore === "aperte" || valore === "tutte" || valore === filter)
+        .map(([valore, nome, n]) => ({ valore, nome: t(nome), n: n > 0 ? n : null }))}
+    />
+  );
+  const corpo = (
     <section aria-label={t("Attività della commessa")} className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {!inFinestra && (
-          /* Sul telefono il nome della vista è già nel menu qui sopra. */
-          <h3 className="me-1 text-lg font-semibold tracking-tight max-sm:sr-only">
-            {t("Le attività della commessa")}
-          </h3>
-        )}
-        {editable ? (
-          <form
-            className="flex h-9 min-w-0 items-center gap-1 rounded-lg border bg-card pe-1 ps-2.5 focus-within:ring-2 focus-within:ring-ring max-lg:order-last max-lg:w-full lg:flex-1"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (intent.title) prepare(quick);
-            }}
-          >
-            <Plus aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            <input
-              className="h-full min-w-0 flex-1 bg-transparent px-1 text-sm outline-none"
-              maxLength={250}
-              aria-label={t("Aggiunta rapida in commessa")}
-              placeholder={t("Es. Confermare la posa domani urgente")}
-              value={quick}
-              onChange={(e) => typeQuick(e.target.value)}
-            />
-            {intent.parsed && (
-              <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                {[intent.due && dataBreve(intent.due), intent.priority !== "normale" && t(PRIORITY_CONFIG[intent.priority]?.label ?? intent.priority)].filter(Boolean).join(" · ")}
-              </span>
-            )}
-            {quick.trim() && (
-              <Button type="submit" size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs">
-                {t("Prepara attività")}
-              </Button>
-            )}
-            <button
-              type="button"
-              aria-expanded={silvio}
-              aria-label={t("Silvio · Crea da voce o messaggio")}
-              title={t("Silvio · Crea da voce o messaggio")}
-              className="tap-compact grid size-7 !min-h-0 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground"
-              onClick={() => setSilvio(!silvio)}
-            >
-              <Sparkles aria-hidden className="size-4" />
-            </button>
-          </form>
-        ) : (
-          <span className="flex-1" />
-        )}
-        {/* Dentro una finestra ⌘K resta alla pagina che sta sotto. */}
-        {!inFinestra && (
-          <TaskCommands
-            className="max-sm:hidden"
-            rows={rows}
-            describe={who}
-            open={(r) => apri(r.id)}
-            create={
-              editable
-                ? (text) => {
-                    if (text.trim()) prepare(text);
-                    else {
-                      setDraft(emptyDraft());
-                      setCreating(true);
-                    }
-                  }
-                : undefined
-            }
-          />
-        )}
-        {editable && (
-          <Button variant="outline" size="sm" className="h-9 gap-1.5 max-sm:w-9 max-sm:p-0" aria-label={t("Applica modello")} title={t("Applica modello")} onClick={() => setApplyTemplate(true)}>
-            <ClipboardList aria-hidden className="size-4" />
-            <span className="max-sm:hidden">{t("Applica modello")}</span>
-          </Button>
-        )}
-        {editable && permissions.canEditSettingsOrders && (
-          <Button variant="outline" size="sm" className="h-9 gap-1.5 max-sm:hidden" onClick={() => setConfig(true)}>
-            <Settings2 aria-hidden className="size-4" />
-            {t("Modello aziendale")}
-          </Button>
-        )}
-        {editable && (
-          <Button
-            size="sm"
-            className="h-9 gap-1.5 max-sm:flex-1"
-            onClick={() => {
-              setDraft(emptyDraft());
-              setCreating(true);
-            }}
-          >
-            <Plus aria-hidden className="size-4" />
-            {t("Nuova attività")}
-          </Button>
-        )}
-      </div>
+      {/* Dentro una finestra il titolo lo dice la finestra: comandi e aggiunta rapida su una riga. */}
+      {inFinestra && (
+        <div className="flex flex-wrap items-center gap-2">
+          {rapida || <span className="flex-1" />}
+          {azioni}
+        </div>
+      )}
+      <BarraSezione>
+        {!inFinestra && rapida}
+        {filtri}
+      </BarraSezione>
       {editable && silvio && (
         <div className="space-y-2 rounded-xl border bg-card p-3 text-sm">
           <p className="text-xs text-muted-foreground">
@@ -579,26 +586,6 @@ export function OfficeWorkspace({ orderId, inFinestra }: {
           </Button>
         </div>
       )}
-      {rows.length > 0 && !tasks.isError && (
-        <div role="group" aria-label={t("Filtra attività")} className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide sm:flex-wrap sm:gap-1">
-          {(
-            [
-              ["aperte", "Aperte", 0],
-              ["pronte", "Da fare adesso", counts.ready],
-              ["scadute", "Scadute", counts.late],
-              ["bloccate", "In attesa", counts.blocked],
-              ["senza-responsabile", "Da assegnare", counts.unassigned],
-              ["completate", "Completate", counts.done],
-              ["tutte", "Tutte", 0],
-            ] as const
-          ).map(([key, label, count]) => (
-            <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={pillola}>
-              {t(label)}
-              {count > 0 && <span className={cn("tabular-nums", key === "scadute" ? "text-destructive" : "opacity-80")}>{count}</span>}
-            </button>
-          ))}
-        </div>
-      )}
       {tasks.isSuccess && rows.length > 0 && (
         <details className="group rounded-xl border bg-card text-sm">
           <summary className="flex min-h-10 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-0.5 rounded-xl px-3 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -615,9 +602,9 @@ export function OfficeWorkspace({ orderId, inFinestra }: {
                 aria-valuenow={Math.round((counts.done / counts.total) * 100)}
                 className="h-1.5 w-24 overflow-hidden rounded-full bg-muted max-sm:hidden"
               >
-                <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${(counts.done / counts.total) * 100}%` }} />
+                <span className="block h-full rounded-full bg-primary" style={{ width: `${(counts.done / counts.total) * 100}%` }} />
               </span>
-              <span>{t("{fatte} di {totale} completate", { fatte: counts.done, totale: counts.total })}</span>
+              {inFinestra && <span>{t("{fatte} di {totale} completate", { fatte: counts.done, totale: counts.total })}</span>}
             </span>
             {blockedLate > 0 && <span className="text-xs text-destructive">{t("In attesa oltre il termine")} · {blockedLate}</span>}
           </summary>
@@ -1040,5 +1027,38 @@ export function OfficeWorkspace({ orderId, inFinestra }: {
         </DialogContent>
       </Dialog>
     </section>
+  );
+  if (inFinestra) return corpo;
+  return (
+    <RiquadroCommessa
+      vista
+      icona={<ListTodo />}
+      titolo={t("Attività")}
+      riassunto={tasks.isSuccess && rows.length > 0 ? t("{fatte} di {totale} completate", { fatte: counts.done, totale: counts.total }) : undefined}
+      etichettaAzioni={t("Attività della commessa")}
+      azioni={<>
+        {/* Dentro una finestra ⌘K resta alla pagina che sta sotto. */}
+        <TaskCommands
+          className="max-sm:hidden"
+          rows={rows}
+          describe={who}
+          open={(r) => apri(r.id)}
+          create={
+            editable
+              ? (text) => {
+                  if (text.trim()) prepare(text);
+                  else {
+                    setDraft(emptyDraft());
+                    setCreating(true);
+                  }
+                }
+              : undefined
+          }
+        />
+        {azioni}
+      </>}
+    >
+      {corpo}
+    </RiquadroCommessa>
   );
 }

@@ -99,6 +99,12 @@ vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ 
 
 import ContabilitaGenerale from "@/components/contabilita/ContabilitaGenerale";
 
+/** Stampe ed esportazioni stanno nel «…» della testata (23/12/2026). */
+async function dalMenu(voce: string) {
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Altre azioni" }), { key: "Enter", code: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: voce }));
+}
+
 function apri(vista: string) {
   return render(
     <MemoryRouter initialEntries={[`/?anno=2026&vista=${vista}`]}>
@@ -161,7 +167,7 @@ it("liquidazione IVA in contabilità: si stampa e si scarica (23/11/2026)", asyn
   csv.file = [];
   apri("iva&iva=contabile");
   expect(await screen.findByText("gennaio 2026")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /Esporta/ }));
+  await dalMenu("Esporta CSV");
   expect(csv.file).toHaveLength(1);
   expect(csv.file[0].nome).toBe("liquidazioni-iva-2026-mensili");
   expect(csv.file[0].contenuto.split("\r\n")).toHaveLength(13);
@@ -201,7 +207,7 @@ it("vista IVA: un permesso che manca non si presenta come un guasto da riprovare
 
 it("scritture: «Stampa registri IVA» porta ai registri", async () => {
   apri("scritture");
-  fireEvent.click(await screen.findByRole("button", { name: /Stampa registri IVA/ }));
+  await dalMenu("Stampa registri IVA");
   expect(await screen.findByText("REGISTRO IVA DI FISCALITÀ")).toBeTruthy();
 });
 

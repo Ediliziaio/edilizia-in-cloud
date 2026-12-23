@@ -44,3 +44,15 @@
     display: inline;
   }
 }
+/* Telefono: i nomi per ordinare stanno su una riga che scorre, invece che su tre (23/12/2026). */
+@container documenti (width < 600px) {
+  .documenti-cantiere > table > thead > tr {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-block: .25rem;
+    scrollbar-width: none;
+  }
+  .documenti-cantiere > table > thead > tr > th {
+    flex: none;
+  }
+}

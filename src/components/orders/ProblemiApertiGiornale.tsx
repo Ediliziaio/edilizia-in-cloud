@@ -1,4 +1,5 @@
 /** Riquadro corto in commessa: i problemi del giornale ancora aperti. Se non ce ne sono, niente. */
+import { RiquadroCommessa } from "./TabellaCommessa";
 import { useQuery } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Link } from "react-router-dom";
@@ -38,11 +39,7 @@ export function ProblemiApertiGiornale({ orderId, companyId }: { orderId: string
   const oggi = oggiRoma();
 
   return (
-    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/30">
-      <p className="mb-2 flex items-center gap-1.5 text-sm font-medium">
-        <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
-        {t("Problemi aperti dal giornale")}
-      </p>
+    <RiquadroCommessa icona={<AlertTriangle />} titolo={t("Problemi aperti dal giornale")} conteggio={problemi.length}>
       <ul className="space-y-1.5">
         {problemi.map((p) => {
           // Stesso testo di testoGiorniAperto (che resta in italiano per i messaggi del server).
@@ -58,6 +55,6 @@ export function ProblemiApertiGiornale({ orderId, companyId }: { orderId: string
           );
         })}
       </ul>
-    </div>
+    </RiquadroCommessa>
   );
 }

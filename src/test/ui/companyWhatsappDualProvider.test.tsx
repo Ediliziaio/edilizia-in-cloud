@@ -23,55 +23,55 @@ describe('Distinct Meta and Locale providers', () => {
     expect(TRIGGER_MAP.whatsapp_ricevuto.configSchema[0].id).toBe('numero_whatsapp_id');
     expect(TRIGGER_MAP.whatsapp_ricevuto.description).toMatch(/compatibilità/);
     expect(ACTION_CATALOG.find((a) => a.id === 'invia_whatsapp')?.label).toBe('Invia WhatsApp Meta');
-    expect(ACTION_CATALOG.find((a) => a.id === 'invia_whatsapp_locale_azienda')?.label).toBe('Invia WhatsApp Locale aziendale');
+    expect(ACTION_CATALOG.find((a) => a.id === 'invia_whatsapp_locale_azienda')?.label).toBe('Invia WhatsApp QR Code aziendale');
   });
   it('offers provider-specific wait events while preserving the legacy wait value', () => {
     const choices = ACTION_CATALOG.find((a) => a.id === 'wait_for_event')!.configSchema.find((f) => f.id === 'await_event')!.options!;
     expect(ACTION_CATALOG.find((a) => a.id === 'wait_for_event')!.configSchema.find((f) => f.id === 'sessione_locale')).toMatchObject({type:'company_whatsapp_locale_session_select',required:false});
     expect(choices).toEqual(expect.arrayContaining([
       { value: 'whatsapp_message_received', label: 'Risposta WhatsApp ricevuta' },
-      { value: 'company_whatsapp_locale_message_received', label: 'Risposta WhatsApp Locale aziendale' },
+      { value: 'company_whatsapp_locale_message_received', label: 'Risposta WhatsApp QR Code aziendale' },
       { value: 'company_whatsapp_meta_message_received', label: 'Risposta WhatsApp Meta' },
     ]));
   });
   it('offers both provider triggers and actions when Locale is enabled', () => {
     render(<TriggerCatalogList companyId="company-a" search="WhatsApp" onSelect={vi.fn()} onDragStart={vi.fn()}/>);
     expect(screen.getByText('Messaggio WhatsApp Meta ricevuto')).toBeInTheDocument();
-    expect(screen.getByText('Messaggio WhatsApp Locale aziendale ricevuto')).toBeInTheDocument();
+    expect(screen.getByText('Messaggio WhatsApp QR Code aziendale ricevuto')).toBeInTheDocument();
     cleanup();
     render(<ActionCatalogList companyId="company-a" search="WhatsApp" onSelect={vi.fn()} onDragStart={vi.fn()}/>);
     expect(screen.getByText('Invia WhatsApp Meta')).toBeInTheDocument();
-    expect(screen.getByText('Invia WhatsApp Locale aziendale')).toBeInTheDocument();
+    expect(screen.getByText('Invia WhatsApp QR Code aziendale')).toBeInTheDocument();
   });
   it('retains Meta while excluding disabled company Locale from categories and recents', () => {
     api.enabled = false;
     localStorage.setItem('flow_recent_triggers', JSON.stringify(['whatsapp_locale_azienda_ricevuto']));
     render(<TriggerCatalogList companyId="company-a" search="WhatsApp" onSelect={vi.fn()} onDragStart={vi.fn()}/>);
-    expect(screen.queryByText('Messaggio WhatsApp Locale aziendale ricevuto')).toBeNull();
+    expect(screen.queryByText('Messaggio WhatsApp QR Code aziendale ricevuto')).toBeNull();
     expect(screen.getByText('Messaggio WhatsApp Meta ricevuto')).toBeInTheDocument();
     cleanup();
     render(<TriggerCatalogList companyId="company-a" search="" onSelect={vi.fn()} onDragStart={vi.fn()}/>);
-    expect(screen.queryByText('Messaggio WhatsApp Locale aziendale ricevuto')).toBeNull();
+    expect(screen.queryByText('Messaggio WhatsApp QR Code aziendale ricevuto')).toBeNull();
     cleanup();
     render(<ActionCatalogList companyId="company-a" search="WhatsApp" onSelect={vi.fn()} onDragStart={vi.fn()}/>);
-    expect(screen.queryByText('Invia WhatsApp Locale aziendale')).toBeNull();
+    expect(screen.queryByText('Invia WhatsApp QR Code aziendale')).toBeNull();
     expect(screen.getByText('Invia WhatsApp Meta')).toBeInTheDocument();
   });
   it('excludes company-wide Local triggers and actions for row-scoped operators', () => {
     api.recordOnly = true;
     render(<TriggerCatalogList companyId="company-a" search="WhatsApp" onSelect={vi.fn()} onDragStart={vi.fn()}/>);
-    expect(screen.queryByText('Messaggio WhatsApp Locale aziendale ricevuto')).toBeNull();
+    expect(screen.queryByText('Messaggio WhatsApp QR Code aziendale ricevuto')).toBeNull();
     expect(screen.getByText('Messaggio WhatsApp Meta ricevuto')).toBeInTheDocument();
     cleanup();
     render(<ActionCatalogList companyId="company-a" search="WhatsApp" onSelect={vi.fn()} onDragStart={vi.fn()}/>);
-    expect(screen.queryByText('Invia WhatsApp Locale aziendale')).toBeNull();
+    expect(screen.queryByText('Invia WhatsApp QR Code aziendale')).toBeNull();
     expect(screen.getByText('Invia WhatsApp Meta')).toBeInTheDocument();
   });
   it('lets the operator select a provider explicitly without choosing a fallback', async () => {
     const onChange = vi.fn();
     const view = render(<CompanyWhatsappProviderFilter value="other" allowLocal onChange={onChange}/>);
     fireEvent.keyDown(screen.getByRole('combobox',{name:'Canale o numero collegato'}),{key:'ArrowDown'});
-    fireEvent.click(await screen.findByRole('option',{name:'WhatsApp Locale aziendale'}));
+    fireEvent.click(await screen.findByRole('option',{name:'WhatsApp QR Code aziendale'}));
     expect(onChange).toHaveBeenLastCalledWith('openwa');
     fireEvent.keyDown(screen.getByRole('combobox',{name:'Canale o numero collegato'}),{key:'ArrowDown'});
     fireEvent.click(await screen.findByRole('option',{name:'WhatsApp Meta'}));
@@ -79,7 +79,7 @@ describe('Distinct Meta and Locale providers', () => {
     view.rerender(<CompanyWhatsappProviderFilter value="meta" allowLocal onChange={onChange}/>);
     expect(screen.getByText(/Il filtro riguarda l’elenco/)).toBeInTheDocument();
     view.rerender(<CompanyWhatsappProviderFilter value="openwa" allowLocal={false} onChange={onChange}/>);
-    expect(screen.queryByRole('option', {name:'WhatsApp Locale aziendale'})).toBeNull();
+    expect(screen.queryByRole('option', {name:'WhatsApp QR Code aziendale'})).toBeNull();
     // Rendering a narrower permission does not trigger an automatic send/channel action.
     expect(onChange).toHaveBeenCalledTimes(2);
   });

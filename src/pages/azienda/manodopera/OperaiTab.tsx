@@ -1,8 +1,11 @@
-import { BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, type VoceAltre } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useStatiAppOperai, StatoAppOperaio, type AccessoOperaio } from "@/components/manodopera/AccessoAppOperaio";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { CalendarDays, Clock, Crown, FileWarning, HardHat,
+import { CalendarDays, Clock, Crown, HardHat,
   MoreHorizontal, Pencil, Plus, RefreshCw, Search, Smartphone, Users, UsersRound,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,7 +20,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
-import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { KpiMobili, RigaMobile } from "@/components/mobile/FiltriMobile";
 import { AvatarOperaio } from "@/components/manodopera/AvatarOperaio";
 import { DaiAppDialog } from "@/components/manodopera/DaiAppDialog";
@@ -38,10 +41,7 @@ import { CALENDARI_SQUADRE, percorsoSquadra } from "@/lib/manodopera/collegament
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type Vista = "squadre" | "elenco";
-const VISTE: { v: Vista; etichetta: string }[] = [
-  { v: "elenco", etichetta: "Elenco" },
-  { v: "squadre", etichetta: "Squadre" },
-];
+type FiltroElenco = "tutti" | "app" | "documenti" | "senza_squadra";
 
 export default function OperaiTab() {
   const t = useT();
@@ -54,8 +54,22 @@ export default function OperaiTab() {
   const [nuovaSquadra, setNuovaSquadra] = useState(false);
   const [linkAperto, setLinkAperto] = useState(false);
   const navigate = useNavigate();
-  const { data: operai } = useOperai();
+  const telefono = useIsMobile(640);
+  const [cerca, setCerca] = useState("");
+  const [soloAttivi, setSoloAttivi] = useState(true);
+  const [filtro, setFiltro] = useState<FiltroElenco>("tutti");
+  const { data: operai, isLoading } = useOperai();
   const stati = useStatiAppOperai().data;
+  const numeri = useMemo(() => {
+    const attivi = (operai ?? []).filter((o) => o.attivo);
+    return {
+      attivi: attivi.length,
+      nonAttivi: (operai ?? []).length - attivi.length,
+      conApp: attivi.filter((o) => stati?.[o.id]?.stato === "attivo").length,
+      documenti: attivi.filter((o) => o.documenti_scaduti > 0 || o.documenti_in_scadenza > 0).length,
+      senzaSquadra: attivi.filter((o) => !o.squadra_id).length,
+    };
+  }, [operai, stati]);
   const senzaApp = useMemo(
     () => (operai ?? []).filter((o) => o.attivo && stati?.[o.id]?.stato === "mai_dato" && !!o.employee_id),
     [operai, stati],
@@ -67,72 +81,86 @@ export default function OperaiTab() {
     setSearchParams(next, { replace: true });
   };
 
+  // I numeri contano gli operai: premuti dalle squadre, aprono l'elenco già filtrato.
+  const alterna = (f: FiltroElenco) => {
+    setSoloAttivi(true);
+    setFiltro((attuale) => (f !== "tutti" && attuale === f && soloAttivi && vista === "elenco" ? "tutti" : f));
+    if (vista !== "elenco") cambiaVista("elenco");
+  };
+  const togliFiltri = () => { setCerca(""); setFiltro("tutti"); setSoloAttivi(true); };
+  const acceso = (f: FiltroElenco) => vista === "elenco" && soloAttivi && filtro === f;
+
+  const calendari = vista === "squadre" && !perms.isLoading && (perms.canViewSettingsOrders === true || perms.isAdmin);
+  const puoDareApp = senzaApp.length > 0 && perms.isAdmin;
+  const scritteApp = t("Dai l'app ({n})", { n: senzaApp.length });
+  // Telefono: un bottone in vista, il resto nel menu.
+  const altre: VoceAltre[] = !telefono ? [] : [
+    ...(puoModificare ? [{ etichetta: t("Nuova squadra"), icona: UsersRound, onSelect: () => setNuovaSquadra(true) }] : []),
+    ...(puoModificare && puoDareApp ? [{ etichetta: scritteApp, icona: Smartphone, onSelect: () => setLinkAperto(true) }] : []),
+    ...(calendari ? [{ etichetta: t("Calendari delle squadre"), icona: CalendarDays, onSelect: () => navigate(CALENDARI_SQUADRE) }] : []),
+  ];
+  const viste = (
+    <VisteElenco label={t("Vista")} valore={vista} onCambia={cambiaVista}
+      viste={[{ id: "elenco", nome: t("Elenco") }, { id: "squadre", nome: t("Squadre") }]} className="max-sm:[&>button]:h-8" />
+  );
+
   return (
-    <div className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <div role="group" aria-label={t("Vista")} className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none dark:border-border dark:bg-card">
-          {VISTE.map(({ v, etichetta }) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={vista === v}
-              onClick={() => cambiaVista(v)}
-              className={cn(
-                "tap-compact rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                vista === v ? "bg-orange-50 text-orange-700 dark:bg-orange-500/10 dark:text-orange-300" : "text-slate-600 hover:text-slate-900 dark:text-muted-foreground dark:hover:text-foreground",
-                // Telefono: pillole tonde come le altre pagine (decisione del founder, 23/11/2026).
-                "max-sm:h-9 max-sm:rounded-full max-sm:border max-sm:py-0",
-                vista === v ? "max-sm:border-orange-200 dark:max-sm:border-orange-500/30" : "max-sm:border-border max-sm:bg-background",
-              )}
-            >
-              {t(etichetta)}
-            </button>
-          ))}
-        </div>
-        {puoModificare && (
+    <div className="space-y-3">
+      <ComandiPagina
+        azioni={!telefono && (
           <>
-            <div className="hidden items-center gap-2 sm:flex">
-              {senzaApp.length > 0 && perms.isAdmin && (
-                <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => setLinkAperto(true)}>
-                  <Smartphone className="h-4 w-4" aria-hidden="true" />{t("Dai l'app (")}{senzaApp.length})
-                </Button>
-              )}
+            {calendari && (
+              <Button asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}>
+                <Link to={CALENDARI_SQUADRE}><CalendarDays aria-hidden="true" />{t("Calendari delle squadre")}</Link>
+              </Button>
+            )}
+            {puoModificare && puoDareApp && (
+              <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => setLinkAperto(true)}>
+                <Smartphone aria-hidden="true" />{scritteApp}
+              </Button>
+            )}
+            {puoModificare && (
               <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => setNuovaSquadra(true)}>
-                <UsersRound className="h-4 w-4" aria-hidden="true" />{t("Nuova squadra")}
+                <UsersRound aria-hidden="true" />{t("Nuova squadra")}
               </Button>
-              <Button
-                size="sm"
-                onClick={() => setNuovoAperto(true)}
-                className={BOTTONE_NUOVO}
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />{t("Nuovo operaio")}
-              </Button>
-            </div>
-            {/* Telefono: un bottone solo, le due scelte nel menu. */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  size="icon"
-                  aria-label={t("Aggiungi")}
-                  className="h-9 w-9 rounded-full bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm sm:hidden"
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setNuovoAperto(true)}>{t("Nuovo operaio")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setNuovaSquadra(true)}>{t("Nuova squadra")}</DropdownMenuItem>
-                {senzaApp.length > 0 && perms.isAdmin && (
-                  <DropdownMenuItem onSelect={() => setLinkAperto(true)}>{t("Dai l'app ({n})", { n: senzaApp.length })}</DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            )}
           </>
         )}
+        altre={altre}
+        nuovo={puoModificare ? { etichetta: t("Nuovo operaio"), breve: t("Nuovo"), onClick: () => setNuovoAperto(true) } : undefined}
+      />
+
+      <KpiMobili
+        className="sm:hidden"
+        voci={[
+          { label: t("Operai"), valore: String(numeri.attivi) },
+          { label: t("Documenti da rifare"), valore: String(numeri.documenti), tono: numeri.documenti > 0 ? "text-red-600 dark:text-red-300" : undefined, onClick: () => alterna("documenti"), attivo: acceso("documenti") },
+        ]}
+      />
+      <div className="max-sm:hidden">
+        <OperationalSummary compatto fascia label={t("Operai")} title={t("Manodopera")} icon={Users}>
+          <OperationalSummaryMetric label={t("Operai")} value={numeri.attivi} hint={t("che lavorano in cantiere")} isLoading={isLoading} active={acceso("tutti")} onClick={() => alterna("tutti")} />
+          <OperationalSummaryMetric label={t("Con l'app di cantiere")} value={numeri.conApp} hint={t("timbrano dal telefono")} isLoading={isLoading} active={acceso("app")} onClick={() => alterna("app")} />
+          <OperationalSummaryMetric label={t("Documenti da rifare")} value={numeri.documenti} hint={t("scaduti o in scadenza")} tone="orange" isLoading={isLoading} active={acceso("documenti")} onClick={() => alterna("documenti")} />
+          <OperationalSummaryMetric label={t("Senza squadra")} value={numeri.senzaSquadra} hint={t("da mettere in una squadra")} tone="orange" isLoading={isLoading} active={acceso("senza_squadra")} onClick={() => alterna("senza_squadra")} />
+        </OperationalSummary>
       </div>
 
-      {vista === "squadre" && <SquadreOperai puoModificare={puoModificare} onNuova={() => setNuovaSquadra(true)} />}
-      {vista === "elenco" && <ElencoOperai onNuovo={puoModificare ? () => setNuovoAperto(true) : undefined} />}
+      <BarraElenco label={t("Cerca operai")} destra={!telefono && viste}>
+        <div className={RICERCA_ELENCO}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input id="cerca-operai" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={t("Cerca per nome, squadra, mezzo…")} aria-label={t("Cerca operai")} className="h-8 pl-8 sm:text-xs max-sm:h-9 max-sm:bg-white dark:max-sm:bg-card" />
+        </div>
+        {vista === "elenco" && numeri.nonAttivi > 0 && (
+          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:h-9")} onClick={() => { setSoloAttivi((x) => !x); setFiltro("tutti"); }} aria-pressed={!soloAttivi}>
+            {soloAttivi ? t("Non più attivi ({nonAttivi})", { nonAttivi: String(numeri.nonAttivi) }) : t("Torna agli attivi")}
+          </Button>
+        )}
+        {telefono && viste}
+      </BarraElenco>
+
+      {vista === "squadre" && <SquadreOperai puoModificare={puoModificare} cerca={cerca} onNuova={() => setNuovaSquadra(true)} />}
+      {vista === "elenco" && <ElencoOperai cerca={cerca} filtro={filtro} soloAttivi={soloAttivi} onTogliFiltri={togliFiltri} onNuovo={puoModificare ? () => setNuovoAperto(true) : undefined} />}
 
       {linkAperto && <DaiAppDialog onClose={() => setLinkAperto(false)}
         persone={senzaApp.map((o) => ({ id: o.id, employee_id: o.employee_id as string, nome: `${o.cognome} ${o.nome}`.trim(), mansione: o.mansione, telefono: o.telefono }))} />}
@@ -152,7 +180,7 @@ export default function OperaiTab() {
 
 // ── Vista «Squadre» ──────────────────────────────────────────────────────────
 
-function SquadreOperai({ puoModificare, onNuova }: { puoModificare: boolean; onNuova: () => void }) {
+function SquadreOperai({ puoModificare, cerca, onNuova }: { puoModificare: boolean; cerca: string; onNuova: () => void }) {
   const t = useT();
   const perms = usePermissions();
   const [params, setParams] = useSearchParams();
@@ -172,17 +200,15 @@ function SquadreOperai({ puoModificare, onNuova }: { puoModificare: boolean; onN
   const linkCommesse = perms.canViewOrders === true || perms.isAdmin;
   const linkCalendari = !perms.isLoading && (perms.canViewSettingsOrders === true || perms.isAdmin);
   const selezionata = squadre.find(s => s.id === richiesta);
-  const visibili = selezionata ? [selezionata] : squadre;
+  const q = cerca.trim().toLowerCase();
+  const visibili = (selezionata ? [selezionata] : squadre).filter((s) => !q
+    || [s.nome, ...s.componenti.map((p) => `${p.nome} ${p.cognome}`), ...s.commesse.flatMap((c) => [c.codice, c.cliente])].some((x) => x?.toLowerCase().includes(q)));
 
   if (error) return <ErroreCaricamento testo={t("Non riesco a caricare le squadre.")} onRiprova={() => refetch()} inCorso={isFetching} />;
   if (isLoading) return <ScheletroLista />;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{t("Componi le squadre e assegnale ai lavori delle commesse.")}</p>
-        {linkCalendari && <Button asChild variant="outline" size="sm"><Link to={CALENDARI_SQUADRE}><CalendarDays className="mr-2 h-4 w-4" />{t("Calendari delle squadre")}</Link></Button>}
-      </div>
+    <div className="space-y-3">
       {richiesta && <p className="rounded-lg border bg-muted/20 px-3 py-2 text-sm">{selezionata ? t("Squadra selezionata: {nome}.", { nome: String(selezionata.nome ?? "") }) : t("La squadra richiesta non è attiva o non è disponibile.")} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setParams(prev => { const next = new URLSearchParams(prev); next.delete("squadra"); return next; }, { replace: true })}>{t("Mostra tutte le squadre")}</Button></p>}
       {squadre.length === 0 ? (
         <div className="rounded-2xl border border-dashed bg-white px-6 py-10 text-center dark:bg-card">
@@ -198,7 +224,8 @@ function SquadreOperai({ puoModificare, onNuova }: { puoModificare: boolean; onN
           )}
         </div>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid items-start gap-3 lg:grid-cols-2">
+          {visibili.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground lg:col-span-2">{t("Nessuna squadra corrisponde ai filtri.")}</p>}
           {visibili.map((s) => (
             <article key={s.id} className="flex flex-col overflow-hidden rounded-2xl border bg-white shadow-sm dark:bg-card" aria-label={s.nome}>
               <div className="h-1.5" style={{ backgroundColor: s.colore ?? "#94A3B8" }} aria-hidden="true" />
@@ -353,24 +380,13 @@ function SquadreOperai({ puoModificare, onNuova }: { puoModificare: boolean; onN
 
 // ── Vista «Elenco» ───────────────────────────────────────────────────────────
 
-type FiltroElenco = "tutti" | "app" | "documenti" | "senza_squadra";
-
-function ElencoOperai({ onNuovo }: { onNuovo?: () => void }) {
+function ElencoOperai({ cerca, filtro, soloAttivi, onTogliFiltri, onNuovo }: {
+  cerca: string; filtro: FiltroElenco; soloAttivi: boolean; onTogliFiltri: () => void; onNuovo?: () => void;
+}) {
   const t = useT();
   const { data = [], isLoading, error, refetch, isFetching } = useOperai();
-  const [cerca, setCerca] = useState("");
   const [tabella, setTabella] = useState<HTMLDivElement | null>(null);
-  const [soloAttivi, setSoloAttivi] = useState(true);
-  const [filtro, setFiltro] = useState<FiltroElenco>("tutti");
-
   const stati = useStatiAppOperai().data;
-  const attivi = useMemo(() => data.filter((o) => o.attivo), [data]);
-  const numeri = useMemo(() => ({
-    attivi: attivi.length,
-    conApp: attivi.filter((o) => stati?.[o.id]?.stato === "attivo").length,
-    documenti: attivi.filter((o) => o.documenti_scaduti > 0 || o.documenti_in_scadenza > 0).length,
-    senzaSquadra: attivi.filter((o) => !o.squadra_id).length,
-  }), [attivi, stati]);
 
   const righe = useMemo(() => {
     const q = cerca.trim().toLowerCase();
@@ -384,40 +400,8 @@ function ElencoOperai({ onNuovo }: { onNuovo?: () => void }) {
     });
   }, [data, cerca, soloAttivi, filtro, stati]);
 
-  const nonAttivi = data.length - attivi.length;
-  const alterna = (f: FiltroElenco) => {
-    setSoloAttivi(true);
-    setFiltro(attuale => attuale === f && soloAttivi ? "tutti" : f);
-  };
-
   return (
-    <div className="space-y-2.5">
-      <KpiMobili
-        className="sm:hidden"
-        voci={[
-          { label: t("Operai"), valore: String(numeri.attivi) },
-          { label: t("Documenti da rifare"), valore: String(numeri.documenti), tono: numeri.documenti > 0 ? "text-red-600 dark:text-red-300" : undefined, onClick: () => alterna("documenti"), attivo: filtro === "documenti" },
-        ]}
-      />
-      <div className="hidden grid-cols-4 gap-2 sm:grid">
-        <RiquadroNumero icon={Users} label={t("Operai")} value={numeri.attivi} hint={t("che lavorano in cantiere")} isLoading={isLoading} active={filtro === "tutti" && soloAttivi} onClick={() => { setFiltro("tutti"); setSoloAttivi(true); }} />
-        <RiquadroNumero icon={Smartphone} label={t("Con l'app di cantiere")} value={numeri.conApp} hint={t("timbrano dal telefono")} isLoading={isLoading} active={filtro === "app"} onClick={() => alterna("app")} />
-        <RiquadroNumero icon={FileWarning} label={t("Documenti da rifare")} value={numeri.documenti} hint={t("scaduti o in scadenza")} attenzione={numeri.documenti > 0} isLoading={isLoading} active={filtro === "documenti"} onClick={() => alterna("documenti")} />
-        <RiquadroNumero icon={UsersRound} label={t("Senza squadra")} value={numeri.senzaSquadra} hint={t("da mettere in una squadra")} attenzione={numeri.senzaSquadra > 0} isLoading={isLoading} active={filtro === "senza_squadra"} onClick={() => alterna("senza_squadra")} />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input id="cerca-operai" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={t("Cerca per nome, squadra, mezzo…")} aria-label={t("Cerca operai")} className="pl-9" />
-        </div>
-        {nonAttivi > 0 && (
-          <Button variant="outline" size="sm" onClick={() => { setSoloAttivi((x) => !x); setFiltro("tutti"); }} aria-pressed={!soloAttivi}>
-            {soloAttivi ? t("Non più attivi ({nonAttivi})", { nonAttivi: String(nonAttivi ?? "") }) : t("Torna agli attivi")}
-          </Button>
-        )}
-      </div>
-
+    <>
       {error ? (
         <ErroreCaricamento testo={t("Non riesco a caricare gli operai.")} onRiprova={() => refetch()} inCorso={isFetching} />
       ) : isLoading ? (
@@ -427,7 +411,7 @@ function ElencoOperai({ onNuovo }: { onNuovo?: () => void }) {
       ) : righe.length === 0 ? (
         <p className="rounded-xl border border-dashed bg-white px-4 py-8 text-center text-sm text-muted-foreground dark:bg-card">
           {t("Nessun operaio con questi filtri.")}{" "}
-          <button type="button" className="font-medium text-orange-700 hover:underline dark:text-orange-300" onClick={() => { setCerca(""); setFiltro("tutti"); setSoloAttivi(true); }}>{t("Togli i filtri")}</button>
+          <button type="button" className="font-medium text-orange-700 hover:underline dark:text-orange-300" onClick={onTogliFiltri}>{t("Togli i filtri")}</button>
         </p>
       ) : (
         <>
@@ -468,7 +452,7 @@ function ElencoOperai({ onNuovo }: { onNuovo?: () => void }) {
           </div>
         </>
       )}
-    </div>
+    </>
   );
 }
 

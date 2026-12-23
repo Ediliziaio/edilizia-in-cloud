@@ -4,7 +4,7 @@
 // senza toccare il codice. Niente termini tecnici in schermata.
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, Bell, CalendarClock, ClipboardCheck, ListChecks, Loader2, Plus, Sun, Trash2 } from "lucide-react";
+import { AlertTriangle, Bell, Bot, CalendarClock, ClipboardCheck, ListChecks, Loader2, Plus, Sun, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -163,7 +163,7 @@ export default function AutomazioniBotPage({ canale = "meta" }: { canale?: Canal
   if (!operativo) {
     return (
       <div className="p-4 md:p-0">
-        <Card className="p-6 border-dashed">
+        <Card className="p-6">
           <div className="flex items-start gap-3">
             <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>
@@ -211,8 +211,9 @@ export default function AutomazioniBotPage({ canale = "meta" }: { canale?: Canal
         {routineFilter && !lista.some(r=>r.attiva===(routineFilter==="on")) && <span className="text-sm text-muted-foreground">Nessuna automazione con questo stato.</span>}
       </div>}
       {lista.length === 0 ? (
-        <Card className="border-dashed">
+        <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
+            <Bot aria-hidden="true" className="eic-icona-vuoto mx-auto mb-3" />
             {vuotoPrima}<strong>{t("Nuova")}</strong>{vuotoDopo}
           </CardContent>
         </Card>

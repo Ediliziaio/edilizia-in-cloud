@@ -1,21 +1,21 @@
 import { oraRomaHM } from "@/lib/oraLocaleCalendario";
 import { AnteprimaAssistenza } from "@/components/tickets/AgendaAssistenza";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import React, { Fragment, useState, useMemo, type ReactNode } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
-import { createPortal } from "react-dom";
 import { TICKET_STATI, TICKET_STATI_CHIUSI, TICKET_FASI } from "@/types/tickets";
 import { chiudeUnaVisita, proponiVisitaFatta } from "@/lib/manutenzione/visitaDaSegnare";
 import { calcolaFermo, CLASSI_FERMO } from "@/lib/assistenzaSla";
 import { AssistenzaPipeline } from "@/components/tickets/AssistenzaPipeline";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { NuovoTicketDialog } from "@/components/tickets/NuovoTicketDialog";
-import { type StatTileTone } from "@/components/common/StatTile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Enums } from "@/integrations/supabase/types";
@@ -47,11 +47,9 @@ import {
   Package,
   AlertCircle,
   RefreshCw,
-  Plus,
   LifeBuoy,
   Wrench,
   AlertTriangle,
-  ClipboardList,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -188,10 +186,8 @@ function compareSortValues(a: string | number, b: string | number): number {
   return String(a).localeCompare(String(b), "it", { numeric: true, sensitivity: "base" });
 }
 
-// «Assistenza» vive dentro AssistenzaPage, che in cima mostra le due schede
-// grandi (Assistenza | Manutenzioni). Qui restano i soli ticket. `incorporata`:
-// la testata grande la dà AssistenzaPage, così non la ripetiamo.
-const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; actionsSlot?: HTMLElement | null }>(({ incorporata = false, actionsSlot = null }, ref) => {
+// «Assistenza» vive dentro AssistenzaPage, che dà la testata e le schede: qui restano i soli ticket.
+const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
   const tr = useT();
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
@@ -327,6 +323,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
     scadenzaFilter !== "tutte", assegnatoFilter !== "tutti",
   ].filter(Boolean).length;
   const isMobile = useIsMobile();
+  const telefono = useIsMobile(640);
 
   // Vista tabella o pipeline, come in Commesse. Su mobile il trascinamento non
   // è usabile: lì resta sempre la tabella.
@@ -591,62 +588,9 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
     return c;
   }, [tickets]);
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-xl font-bold">{tr("Assistenza")}</h1>
-          <p className="sr-only">{tr("Caricamento ticket, interventi e richieste clienti...")}</p>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
-        </div>
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-xl font-bold">{tr("Assistenza")}</h1>
-          <p className="sr-only">{tr("Gestisci ticket di supporto e interventi sul campo")}</p>
-        </div>
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription className="flex items-center justify-between">
-            {tr("Errore nel caricamento dei ticket.")}
-            <Button variant="outline" size="sm" onClick={() => refetch()}>
-              <RefreshCw className="h-4 w-4 mr-2" /> {tr("Riprova")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
-
-  // Filtri dentro «Altri filtri» (da tablet): quanti sono attivi.
-  const nAltriFiltri = [
-    scadenzaFilter !== "tutte",
-    fonteFilter !== "tutti",
-    pagamentoFilter !== "tutti",
-    merceFilter !== "tutte",
-  ].filter(Boolean).length;
-
-  // I pulsanti azione: dentro Assistenza vanno a destra della riga delle schede
-  // (portal nello slot), da soli hanno la loro testata.
-  const azioni = (
-    <>
-      {modifica && selectedTicketIds.size > 0 && (
-        <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)} className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}>
-          <CheckSquare />
-          {selectedTicketIds.size} {tr("selezionati")}
-        </Button>
-      )}
-      {/* Mobile no: niente esportazioni da telefono. */}
-      <div className="hidden sm:contents">
+  const comandi = (
+    <ComandiPagina
+      azioni={
         <ExportButton
           getData={() => filteredTickets.map((t) => ({
             id: t.id?.slice(0, 8) || "",
@@ -673,46 +617,65 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
             { key: "created", label: "Creato il" },
           ]}
           filename="assistenza-interventi"
-          className={BOTTONE_SECONDARIO}
+          className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}
         />
-      </div>
-      <Button
-        size="sm"
-        disabled={!modifica} onClick={() => setNuovoOpen(true)}
-        className={cn(BOTTONE_NUOVO, "max-sm:h-9 max-sm:w-9 max-sm:rounded-full max-sm:p-0")}
-        aria-label={tr("Nuovo Ticket")}
-      >
-        <Plus className="h-4 w-4" />
-        <span className="hidden sm:inline">{tr("Nuovo Ticket")}</span>
-      </Button>
-    </>
+      }
+      nuovo={{ etichetta: tr("Nuovo Ticket"), breve: tr("Nuovo"), onClick: () => setNuovoOpen(true), disabled: !modifica }}
+    />
   );
 
-  return (
-    <div ref={ref} className="space-y-6 max-sm:space-y-3">
-      {/* Dentro AssistenzaPage i pulsanti stanno sulla riga delle schede (a
-          destra): niente riga vuota qui. Da soli, la testata con titolo. */}
-      {incorporata && actionsSlot ? (
-        createPortal(azioni, actionsSlot)
-      ) : (
-        <div className={incorporata ? "flex items-center justify-end gap-2" : "testata-pagina"}>
-          <div className={incorporata ? "flex items-center gap-2" : "flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"}>
-            {!incorporata && (
-              <div className="flex min-w-0 items-center gap-2">
-                <LifeBuoy className="h-5 w-5 shrink-0 text-orange-500" aria-hidden="true" />
-                <div className="min-w-0">
-                  <h1 className="text-xl font-bold tracking-tight">{tr("Assistenza")}</h1>
-                  <p className="sr-only">
-                    {tr("Ticket clienti, interventi collegati alle commesse, responsabilita e costi da tenere sotto controllo.")}
-                  </p>
-                </div>
-              </div>
-            )}
-            <div className="flex items-center gap-2">{azioni}</div>
-          </div>
-        </div>
-      )}
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        {comandi}
+        <Skeleton className="h-12 w-full rounded-xl" />
+        <Skeleton className="h-12 w-full rounded-xl" />
+        <Skeleton className="h-64 w-full rounded-xl" />
+      </div>
+    );
+  }
 
+  if (isError) {
+    return (
+      <div className="space-y-3">
+        {comandi}
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="flex items-center justify-between">
+            {tr("Errore nel caricamento dei ticket.")}
+            <Button variant="outline" size="sm" onClick={() => refetch()}>
+              <RefreshCw className="h-4 w-4 mr-2" /> {tr("Riprova")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  // Filtri dentro «Altri filtri» (da tablet): quanti sono attivi.
+  const nAltriFiltri = [
+    scadenzaFilter !== "tutte",
+    fonteFilter !== "tutti",
+    pagamentoFilter !== "tutti",
+    merceFilter !== "tutte",
+  ].filter(Boolean).length;
+
+  const indicatori = [
+    { key: "aperti", label: tr("Da lavorare"), n: metrics.aperti, daFare: false, attivo: statusFilter === "aperto", onClick: () => setStatusFilter(statusFilter === "aperto" ? "all" : "aperto") },
+    { key: "urgenti", label: tr("Urgenti"), n: metrics.urgenti, daFare: true, attivo: priorityFilter === "urgente" || priorityFilter === "alta", onClick: () => setPriorityFilter(priorityFilter === "urgente" ? "all" : "urgente") },
+    { key: "scadenza", label: tr("In scadenza"), n: metrics.inScadenza, daFare: true, attivo: scadenzaFilter === "scaduto_oggi" || scadenzaFilter === "settimana", onClick: () => setScadenzaFilter(scadenzaFilter === "scaduto_oggi" ? "tutte" : "scaduto_oggi") },
+    { key: "nonassegnati", label: tr("Senza tecnico"), n: metrics.nonAssegnati, daFare: true, attivo: assegnatoFilter === "unassigned", onClick: () => setAssegnatoFilter(assegnatoFilter === "unassigned" ? "tutti" : "unassigned") },
+  ];
+  // Da telefono non c'è «Altri filtri»: questi tre stanno in coda alle pillole, solo quando servono.
+  const altriIndicatori = [
+    { key: "ferme", label: tr("Ferme"), n: metrics.ferme, daFare: true, attivo: soloFerme, onClick: () => setSoloFerme((v) => !v) },
+    { key: "merce", label: tr("Merce in arrivo"), n: metricheMerce.inArrivo, daFare: false, attivo: merceFilter !== "tutte", onClick: () => setMerceFilter(merceFilter === "tutte" ? "in_arrivo" : "tutte") },
+    { key: "richiami", label: tr("Solo chi richiama"), n: metricheMerce.solleciti, daFare: true, attivo: soloRichiami, onClick: () => setSoloRichiami((v) => !v) },
+  ];
+
+  return (
+    <div ref={ref} className="space-y-3">
+      {comandi}
       <AnteprimaAssistenza key={anteprima+"-"+tickets.find(r=>r.id===anteprima)?.updated_at} economia={!!permissions.canViewCosts} elenco={tickets} staff={staffList} ticket={tickets.find(r=>r.id===anteprima)} chiudi={()=>apri("")}
         modifica={modifica} salva={(id,updates)=>updateTicketsMutation.mutate({ids:[id],updates})} busy={updateTicketsMutation.isPending} />
       {/* Apertura assistenza in finestra, come «Nuovo Impianto». */}
@@ -723,128 +686,87 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
         onCreated={(id) => navigate(`/azienda/assistenza/${id}`)}
       />
 
-      {/* Tab tipo (supporto / intervento / emergenza / tutti) */}
-      {/* Mobile: il tipo sta nel pannello dei filtri (una riga di pillole in meno). */}
-      <div className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm max-sm:hidden dark:border-white/15 dark:bg-white/5">
-        {[
-          { value: "all",           label: tr("Tutti"),        icon: ClipboardList },
-          { value: "supporto",      label: tr("Supporto"),     icon: LifeBuoy },
-          { value: "intervento",    label: tr("Interventi"),   icon: Wrench },
-          { value: "emergenza",     label: tr("Emergenze"),    icon: AlertTriangle },
-        ].map(tab => {
-          const Icon = tab.icon;
-          const active = tipoFilter === tab.value;
-          return (
-            <button
-              key={tab.value}
-              onClick={() => setTipoFilter(tab.value)}
-              className={cn(
-                "tap-compact flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-all whitespace-nowrap max-sm:h-8 max-sm:rounded-full max-sm:border max-sm:px-3 max-sm:py-0 max-sm:text-xs",
-                active
-                  ? "bg-orange-50 text-orange-700 shadow-sm ring-1 ring-orange-100"
-                  : "text-muted-foreground hover:bg-slate-50 hover:text-slate-900"
-              )}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Scorciatoie secondarie su telefono; i quattro indicatori principali sono nel riepilogo comune. */}
-      <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] sm:hidden">
-        {[
-          { key: "ferme", label: "Ferme", n: metrics.ferme, attivo: soloFerme, tono: "text-red-600", onClick: () => setSoloFerme((v) => !v) },
-          { key: "merce", label: "Merce in arrivo", n: metricheMerce.inArrivo, attivo: merceFilter !== "tutte", tono: "", onClick: () => setMerceFilter(merceFilter === "tutte" ? "in_arrivo" : "tutte") },
-          { key: "richiami", label: "Richiamano", n: metricheMerce.solleciti, attivo: soloRichiami, tono: "text-amber-600", onClick: () => setSoloRichiami((v) => !v) },
-        ].filter((f) => f.n > 0 || f.attivo).map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            onClick={f.onClick}
-            aria-pressed={f.attivo}
-            className={cn(
-              "tap-compact flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium",
-              f.attivo ? "border-orange-200 bg-orange-50 text-orange-700" : "bg-white text-slate-700 dark:bg-white/5 dark:text-slate-200",
-            )}
-          >
-            {f.label}
-            <span className={cn("font-bold tabular-nums", !f.attivo && f.tono)}>{f.n}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Stesso riepilogo su desktop e telefono, con i filtri originali. */}
-      <OperationalSummary compatto label={tr("Riepilogo assistenza")} title={tr("Gli interventi da seguire")} icon={LifeBuoy} note={tr("Indicatori dell’assistenza nel perimetro caricato.")}>
-        {([
-          { key: "aperti", label: tr("Da lavorare"), n: metrics.aperti, tono: "red", attivo: statusFilter === "aperto", onClick: () => setStatusFilter(statusFilter === "aperto" ? "all" : "aperto") },
-          { key: "urgenti", label: tr("Urgenti"), n: metrics.urgenti, tono: "amber", attivo: priorityFilter === "urgente" || priorityFilter === "alta", onClick: () => setPriorityFilter(priorityFilter === "urgente" ? "all" : "urgente") },
-          { key: "scadenza", label: tr("In scadenza"), n: metrics.inScadenza, tono: "amber", attivo: scadenzaFilter === "scaduto_oggi" || scadenzaFilter === "settimana", onClick: () => setScadenzaFilter(scadenzaFilter === "scaduto_oggi" ? "tutte" : "scaduto_oggi") },
-          { key: "nonassegnati", label: tr("Senza tecnico"), n: metrics.nonAssegnati, tono: "blue", attivo: assegnatoFilter === "unassigned", onClick: () => setAssegnatoFilter(assegnatoFilter === "unassigned" ? "tutti" : "unassigned") },
-        ] as { key: string; label: string; n: number; tono: StatTileTone; attivo: boolean; onClick: () => void }[]).map((t) => (
-          <OperationalSummaryMetric
-            key={t.key}
-            label={t.label}
-            value={t.n}
-            tone={t.n > 0 ? t.tono : "neutral"}
-            active={t.attivo}
-            onClick={t.onClick}
-          />
-        ))}
-      </OperationalSummary>
-
-      {modifica && selectedTicketIds.size > 0 && (
-        <div className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/80 p-3 text-sm text-blue-950 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge className="bg-blue-600">{tr("{size} selezionati", { size: String(selectedTicketIds.size ?? "") })}</Badge>
-            <span>{tr("{selectedOpen} ancora aperti", { selectedOpen: String(selectedOpen ?? "") })}</span>
-            <span className="hidden sm:inline">·</span>
-            <span>{tr("{selectedHasOrder} collegati a commesse", { selectedHasOrder: String(selectedHasOrder ?? "") })}</span>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={clearSelection}>{tr("Annulla selezione")}</Button>
-            <Button size="sm" onClick={() => setBulkOpen(true)}>{tr("Azioni massive")}</Button>
-          </div>
-        </div>
+      {telefono ? (
+        <KpiMobili voci={[...indicatori, ...altriIndicatori.filter((f) => f.n > 0 || f.attivo)].map((m) => ({
+          label: m.label, valore: m.n, attivo: m.attivo, onClick: m.onClick,
+          tono: m.daFare && m.n > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
+        }))} />
+      ) : (
+        <OperationalSummary compatto fascia label={tr("Riepilogo assistenza")} title={tr("Riepilogo")} icon={LifeBuoy} note={tr("Indicatori dell’assistenza nel perimetro caricato.")}>
+          {indicatori.map((m) => (
+            <OperationalSummaryMetric key={m.key} label={m.label} value={m.n} tone={m.daFare ? "orange" : "blue"} active={m.attivo} onClick={m.onClick} />
+          ))}
+        </OperationalSummary>
       )}
 
-      {/* Filters row. Da tablet una riga sullo sfondo: ricerca, stato,
-          priorità e assegnato; scadenza, fonte, pagamento e merce stanno in
-          «Altri filtri». Prima erano un riquadro con sette tendine su due
-          righe sotto la ricerca. */}
-      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
-        {/* Fino a 1024 (telefono e tablet): ricerca + «Filtri» su una riga; a 768 le tre tendine
-            e «Altri filtri» andavano su due righe (segnalazione del founder). */}
-        <div className="flex items-center gap-2 lg:contents">
-          <div className={cn(RICERCA_BARRA, "max-lg:w-auto max-lg:min-w-0 max-lg:flex-1 max-lg:shrink")}>
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder={isMobile ? tr("Cerca") : tr("Cerca per cliente, oggetto o email…")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 max-sm:h-9 max-sm:bg-white sm:h-8 sm:bg-white sm:text-xs"
-            />
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="tap-compact relative h-9 w-9 shrink-0 bg-white lg:hidden dark:bg-white/5"
-            onClick={() => setFiltriMobileAperti(true)}
-            aria-label={tr("Filtri")}
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            {nFiltriMobile > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-[10px] font-bold text-white">
-                {nFiltriMobile}
+      {/* Da 1024 una riga: ricerca, tipo, stato, priorità e assegnato; scadenza, fonte, pagamento e merce stanno in
+          «Altri filtri». Sotto (telefono e tablet) ricerca e «Filtri», che apre il pannello. */}
+      <BarraElenco
+        label={tr("Assistenza")}
+        destra={<div className="flex items-center gap-2 max-lg:hidden">
+          {vista === "tabella" && sortedTickets.length > 0 && <SceltaColonne colonne={colonneTicket} compatto />}
+          <VisteElenco label={tr("Vista")} valore={vista} onCambia={cambiaVista} viste={[
+            { id: "tabella", nome: tr("Elenco"), icona: LayoutList },
+            { id: "pipeline", nome: tr("Pipeline"), icona: Columns3 },
+          ]} />
+        </div>}
+        sotto={<>
+          {modifica && selectedTicketIds.size > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 text-xs">
+              <span className="font-semibold">{tr("{size} selezionati", { size: String(selectedTicketIds.size ?? "") })}</span>
+              <span className="text-muted-foreground">{tr("{selectedOpen} ancora aperti", { selectedOpen: String(selectedOpen ?? "") })} · {tr("{selectedHasOrder} collegati a commesse", { selectedHasOrder: String(selectedHasOrder ?? "") })}</span>
+              <span className="ml-auto flex gap-2">
+                <Button variant="outline" size="sm" className="h-8 text-xs" onClick={clearSelection}>{tr("Annulla selezione")}</Button>
+                <Button size="sm" className="h-8 text-xs" onClick={() => setBulkOpen(true)}>{tr("Azioni massive")}</Button>
               </span>
-            )}
-          </Button>
+            </div>
+          )}
+          {hasMoreTickets && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+              {tr("Vista limitata ai primi {n} ticket su {totalTickets}. Usa filtri e ricerca per lavorare con precisione su archivi molto grandi.", { n: tickets.length.toLocaleString(intlCampo()), totalTickets: totalTickets.toLocaleString(intlCampo()) })}
+              <button type="button" className="font-semibold text-primary hover:underline disabled:opacity-50" disabled={isFetching} onClick={() => setFetchLimit((n) => n + TICKETS_FETCH_LIMIT)}>
+                {isFetching ? tr("Caricamento…") : tr("Carica altri")}
+              </button>
+            </p>
+          )}
+        </>}
+      >
+        <div className={RICERCA_ELENCO}>
+          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder={isMobile ? tr("Cerca") : tr("Cerca per cliente, oggetto o email…")}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="h-8 pl-8 text-xs"
+          />
         </div>
-        <div className="flex flex-wrap items-center gap-2 max-lg:hidden lg:contents">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="tap-compact relative h-8 w-8 shrink-0 bg-white lg:hidden"
+          onClick={() => setFiltriMobileAperti(true)}
+          aria-label={tr("Filtri")}
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          {nFiltriMobile > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-[10px] font-bold text-white">
+              {nFiltriMobile}
+            </span>
+          )}
+        </Button>
+        <div className="contents max-lg:hidden">
+          <Select value={tipoFilter} onValueChange={setTipoFilter}>
+            <SelectTrigger aria-label={tr("Tipo")} className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs"><SelectValue placeholder={tr("Tipo")} /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{tr("Tutti i tipi")}</SelectItem>
+              <SelectItem value="supporto">{tr("Supporto")}</SelectItem>
+              <SelectItem value="intervento">{tr("Interventi")}</SelectItem>
+              <SelectItem value="emergenza">{tr("Emergenze")}</SelectItem>
+            </SelectContent>
+          </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger aria-label={tr("Filtra assistenze per stato")} className="flex-1 sm:h-8 sm:w-[180px] sm:flex-none sm:text-xs"><SelectValue placeholder={tr("Stato")} /></SelectTrigger>
+            <SelectTrigger aria-label={tr("Filtra assistenze per stato")} className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs"><SelectValue placeholder={tr("Stato")} /></SelectTrigger>
             <SelectContent className="max-h-[380px]">
               <SelectItem value="all">{tr("Tutti gli stati ({all})", { all: String(statusCounts.all ?? "") })}</SelectItem>
               {TICKET_FASI.map((fase) => {
@@ -868,7 +790,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
             </SelectContent>
           </Select>
           <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-            <SelectTrigger aria-label={tr("Filtra assistenze per priorità")} className="flex-1 sm:h-8 sm:w-auto sm:flex-none sm:text-xs"><SelectValue placeholder={tr("Priorità")} /></SelectTrigger>
+            <SelectTrigger aria-label={tr("Filtra assistenze per priorità")} className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs"><SelectValue placeholder={tr("Priorità")} /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{tr("Tutte le priorità")}</SelectItem>
               <SelectItem value="urgente">{tr("🔴 Urgente")}</SelectItem>
@@ -878,7 +800,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
             </SelectContent>
           </Select>
           <Select value={assegnatoFilter} onValueChange={setAssegnatoFilter}>
-            <SelectTrigger aria-label={tr("Filtra assistenze per assegnatario")} className="flex-1 sm:h-8 sm:w-auto sm:flex-none sm:text-xs"><SelectValue placeholder={tr("Assegnato a")} /></SelectTrigger>
+            <SelectTrigger aria-label={tr("Filtra assistenze per assegnatario")} className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs"><SelectValue placeholder={tr("Assegnato a")} /></SelectTrigger>
             <SelectContent>
               <SelectItem value="tutti">{tr("Tutti (assegnato o no)")}</SelectItem>
               <SelectItem value="unassigned">{tr("Non assegnato")}</SelectItem>
@@ -949,39 +871,8 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
               </label>
             </PopoverContent>
           </Popover>
-          <ToggleGroup
-            type="single"
-            value={vista}
-            onValueChange={(v) => v && cambiaVista(v as "tabella" | "pipeline")}
-            className="ml-auto hidden rounded-md border lg:flex"
-          >
-            <ToggleGroupItem value="tabella" aria-label={tr("Vista elenco")} className="h-8 px-2.5">
-              <LayoutList className="h-3.5 w-3.5" />
-            </ToggleGroupItem>
-            <ToggleGroupItem value="pipeline" aria-label={tr("Vista pipeline")} className="h-8 px-2.5">
-              <Columns3 className="h-3.5 w-3.5" />
-            </ToggleGroupItem>
-          </ToggleGroup>
         </div>
-      </div>
-
-      {hasMoreTickets && (
-        <Alert className="border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <span>{tr("Vista limitata ai primi {n} ticket su {totalTickets}. Usa filtri e ricerca per lavorare con precisione su archivi molto grandi.", { n: tickets.length.toLocaleString(intlCampo()), totalTickets: totalTickets.toLocaleString(intlCampo()) })}</span>
-            <Button
-              variant="outline"
-              size="sm"
-              className="shrink-0 border-amber-300 bg-white dark:border-amber-500/40 dark:bg-white/5"
-              disabled={isFetching}
-              onClick={() => setFetchLimit((n) => n + TICKETS_FETCH_LIMIT)}
-            >
-              {isFetching ? tr("Caricamento…") : tr("Carica altri")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
+      </BarraElenco>
 
       {/* Pipeline: stessa lista filtrata, disposta per fase */}
       {vista === "pipeline" ? (
@@ -1028,7 +919,6 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
               assegnato a larghezza fissa la tabella usciva dalla pagina anche
               a 1440 e l'oggetto restava di 70px. */}
           <div className="hidden lg:block">
-            <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={colonneTicket} compatto /></div>
             <BarraScorrimentoOrizzontale contenitore={tabella} className="mx-3" />
             <Table wrapperRef={setTabella} className="whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3">
               <TableHeader>

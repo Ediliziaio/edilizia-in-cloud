@@ -198,10 +198,14 @@ const riga = (id: string, extra: Partial<CommessaDaCompletare> = {}): CommessaDa
   punteggio: 33, mancano: ["fasi.order_work_phases", "pagamenti.rate", "fasi.work_start_date"], totale: 6, ...extra,
 });
 
-describe("La riga sulla commessa", () => {
-  it("dice cosa manca e porta alle impostazioni di Silvio", async () => {
+describe("La completezza nella testata della commessa", () => {
+  it("un clic sulla percentuale dice cosa manca e porta alle impostazioni di Silvio", async () => {
     conClient(<CompletaConSilvio orderId={ORDINE} companyId={AZIENDA} puoModificare leggi={async () => [riga(ORDINE, { mancano: ["cliente.customer_id"] })]} />);
+    const pillola = await screen.findByRole("button", { name: "Completa al 33 %" });
+    expect(screen.queryByText(/manca: cliente in anagrafica/)).not.toBeInTheDocument();
+    fireEvent.click(pillola);
     expect(await screen.findByText(/manca: cliente in anagrafica/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Completa con Silvio" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Cosa fa Silvio da solo/ })).toHaveAttribute("href", "/azienda/impostazioni/silvio-commesse");
   });
 });

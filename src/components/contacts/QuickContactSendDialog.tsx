@@ -421,7 +421,7 @@ function QuickContactEditor({
               <TabsTrigger value="whatsapp" disabled={!hasPhone} title={hasPhone ? "WhatsApp" : tr("Telefono mancante")} className="h-6 gap-1 px-2 text-xs"><MessageSquare className="h-3.5 w-3.5" /> WhatsApp</TabsTrigger>
               <TabsTrigger value="email" disabled={!hasEmail} title={hasEmail ? "Email" : tr("Email mancante")} className="h-6 gap-1 px-2 text-xs"><Mail className="h-3.5 w-3.5" /> Email</TabsTrigger>
               {(isPlatformContext || nativeLocalAvailable) && (
-                <TabsTrigger value="whatsapp_locale" disabled={isPlatformContext && !hasPhone} className="h-6 gap-1 px-2 text-xs"><MessageSquare className="h-3.5 w-3.5" /> {tr("WhatsApp Locale")}</TabsTrigger>
+                <TabsTrigger value="whatsapp_locale" disabled={isPlatformContext && !hasPhone} className="h-6 gap-1 px-2 text-xs"><MessageSquare className="h-3.5 w-3.5" /> WhatsApp QR Code</TabsTrigger>
               )}
             </TabsList>
           </DialogHeader>
@@ -549,7 +549,7 @@ function QuickContactEditor({
                             body: { action: "send_text", contact_id: contactId ?? null, to: cleanPhone, text: waLocaleText.trim() },
                           });
                           if (error) throw new Error(await extractInvokeError(error));}
-                          toast.success(tr("Messaggio WhatsApp Locale inviato"));
+                          toast.success(tr("Messaggio inviato"), { description: "WhatsApp QR Code" });
                           waLocaleRequest.current=null;setWaLocaleText("");
                           onSent?.();
                           onOpenChange(false);

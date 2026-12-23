@@ -500,14 +500,14 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
       if (companyWaScope.current.companyId === effectiveCompany?.id && companyWaScope.current.contactId === id) {
         setMessageText(current => current === messageText ? "" : current);
       }
-      toast.success(tr("Messaggio WhatsApp Locale inviato"));
+      toast.success(tr("Messaggio inviato"), { description: "WhatsApp QR Code" });
       queryClient.invalidateQueries({ queryKey: ["contact_messages", id] });
       queryClient.invalidateQueries({ queryKey: ["marketing_contact_activities", id] });
       // Il messaggio vive in openwa_messages: senza questa invalidazione la
       // bolla appena inviata non comparirebbe in timeline fino al refetch.
       queryClient.invalidateQueries({ queryKey: ["unified_wa_locale", id] });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : tr("Errore invio WhatsApp Locale"));
+      toast.error(e instanceof Error ? e.message : tr("Invio non riuscito"));
     } finally {
       companyWaInFlight.current = false;
       setWaLocaleSending(false);
@@ -1074,7 +1074,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               )}
               {contact.phone && (
                 <Button variant="outline" size="sm" className="gap-1.5 h-9 border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200" onClick={() => setMessageChannel(null)}>
-                  <MessageSquare className="h-3.5 w-3.5" /> {preferLocal ? "WA Locale" : "WhatsApp"}
+                  <MessageSquare className="h-3.5 w-3.5" /> {preferLocal ? "WhatsApp QR Code" : "WhatsApp"}
                 </Button>
               )}
               {/* Registra chiamata: spostato qui tra le azioni di testata (prima
@@ -1649,7 +1649,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             {([
               contact.email && { key: "email" as const, icon: Mail, label: "Email", active: "bg-violet-100 text-violet-700 ring-1 ring-violet-300" },
               contact.phone && { key: "whatsapp" as const, icon: MessageSquare, label: "WhatsApp", active: "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-300" },
-              contact.phone && (isPlatformContext || (companyWa.data?.enabled && !companyWa.data.record_only)) && { key: "whatsapp_locale" as const, icon: MessageSquare, label: "WA Locale", active: "bg-teal-100 text-teal-700 ring-1 ring-teal-300", title: isPlatformContext ? "WhatsApp Locale della piattaforma" : "WhatsApp Locale della tua azienda" },
+              contact.phone && (isPlatformContext || (companyWa.data?.enabled && !companyWa.data.record_only)) && { key: "whatsapp_locale" as const, icon: MessageSquare, label: "WhatsApp QR Code", active: "bg-teal-100 text-teal-700 ring-1 ring-teal-300", title: isPlatformContext ? "WhatsApp QR Code della piattaforma" : "WhatsApp QR Code della tua azienda" },
               contact.phone && { key: "sms" as const, icon: Smartphone, label: "SMS", active: "bg-sky-100 text-sky-700 ring-1 ring-sky-300" },
             ].filter(Boolean) as Array<{ key: typeof messageChannel; icon: typeof Mail; label: string; active: string; title?: string }>).map((ch) => {
               const Icon = ch.icon;
@@ -1798,12 +1798,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               />
             ) : messageChannel === "whatsapp_locale" ? (
               <>
-                {!isPlatformContext && companyWa.data?.record_only && <p className="text-xs text-muted-foreground" role="status">WhatsApp Locale è disponibile soltanto dalle schede autorizzate. Scegli esplicitamente un altro canale per questo invio.</p>}
+                {!isPlatformContext && companyWa.data?.record_only && <p className="text-xs text-muted-foreground" role="status">WhatsApp QR Code è disponibile soltanto dalle schede autorizzate. Scegli esplicitamente un altro canale per questo invio.</p>}
                 <Textarea
                   ref={composerRef}
                   placeholder={tr("Scrivi il messaggio WhatsApp…")}
                   disabled={!isPlatformContext && !canSendCompanyLocal}
-                  aria-label={tr("Messaggio WhatsApp Locale")}
+                  aria-label={`${tr("Scrivi un messaggio")} · WhatsApp QR Code`}
                   value={messageText}
                   onChange={(e) => setMessageText(e.target.value.slice(0, 4096))}
                   onInput={(e) => autoGrow(e.currentTarget)}
@@ -1814,7 +1814,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 <Button
                   size="icon"
                   className="h-9 w-9 shrink-0 self-end bg-teal-600 hover:bg-teal-700"
-                  aria-label={tr("Invia messaggio WhatsApp Locale")}
+                  aria-label={`${tr("Invia messaggio")} · WhatsApp QR Code`}
                   disabled={!messageText.trim() || waLocaleSending || (!isPlatformContext && !canSendCompanyLocal)}
                   onClick={sendWaLocale}
                 >

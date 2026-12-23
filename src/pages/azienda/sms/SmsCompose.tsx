@@ -60,7 +60,7 @@ export function SmsCompose() {
   return (
     <Card>
       <CardHeader className="max-md:p-3 max-md:pb-2">
-        <CardTitle className="flex items-center gap-2 max-md:text-sm">
+        <CardTitle className="flex items-center gap-2 text-lg max-md:text-sm">
           <Send className="h-5 w-5 text-eic-navy max-md:hidden" />
           {t("Nuovo SMS")}
         </CardTitle>

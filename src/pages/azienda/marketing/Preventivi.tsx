@@ -29,8 +29,6 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { SelettoreSezione } from "@/components/mobile/FiltriMobile";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -50,15 +48,13 @@ import {
   Inbox,
   Plus,
   Library,
-  MoreHorizontal,
+  
   Trash2,
 } from "lucide-react";
 
-import {
-  QuoteHubTabs,
-  type HubTab,
-} from "@/components/marketing/preventivi/ui/builderUI";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
+import { ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { TabsContent } from "@/components/ui/tabs";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { PreventiviCestinoDialog } from "@/components/marketing/preventivi/PreventiviCestinoDialog";
 import { NewQuoteDialog } from "@/components/marketing/preventivi/moduli/NewQuoteDialog";
 import { useModuliVendita } from "@/lib/moduli-vendita";
@@ -101,16 +97,6 @@ export default function Preventivi() {
   // I «Listini lavorazioni» dei moduli attivi, spostati qui dopo il ritiro delle pagine-hub di modulo.
   const { moduli: moduliVendita } = useModuliVendita();
   const listiniModuli = moduliVendita.filter((m) => LISTINO_SLUGS.has(m.modulo.slug) && m.isEnabled);
-  const renderListiniItems = () =>
-    listiniModuli.map((m) => {
-      const Icon = m.modulo.icon;
-      return (
-        <DropdownMenuItem key={m.modulo.slug} onClick={() => { const modulo = moduloDaSlug(m.modulo.slug); navigate(modulo ? percorsoManodoperaDelModulo(modulo) : `${m.modulo.href}/listino`); }}>
-          <Icon className="mr-2 h-4 w-4 opacity-70" />
-          {m.modulo.nome}
-        </DropdownMenuItem>
-      );
-    });
   const [searchParams, setSearchParams] = useSearchParams();
   const [showNewQuote, setShowNewQuote] = useState(false);
   const [cestinoOpen, setCestinoOpen] = useState(false);
@@ -205,34 +191,18 @@ export default function Preventivi() {
 
   // ─── Tab navigation config ───────────────────────────────────────────────
   // Le stesse sezioni, anche sul telefono.
-  const isMobile = useIsMobile();
-  const vistaCompatta = useIsMobile(1024);
-  const hubTabs: HubTab[] = [
-    { key: "lista", label: t("Elenco"), icon: <FileSignature className="h-4 w-4" /> },
-    ...(canSeeApprovazioni
-      ? [
-          {
-            key: "approvazioni",
-            label: t("Approvazioni sconto"),
-            icon: <Percent className="h-4 w-4" />,
-            badge: pendingApprovalsCount > 0 ? (
-              <Badge variant="destructive" className="ml-0.5 h-4 px-1.5 text-[10px]">
-                {pendingApprovalsCount}
-              </Badge>
-            ) : null,
-          },
-        ]
-      : []),
-    ...(canSeeAnalisi
-      ? [
-          {
-            key: "analisi",
-            label: t("Analisi"),
-            icon: <ChartColumn className="h-4 w-4" />,
-          },
-        ]
-      : []),
+  const telefono = useIsMobile(640);
+  const schede = [
+    { id: "lista", label: t("Elenco"), icon: FileSignature },
+    ...(canSeeApprovazioni ? [{ id: "approvazioni", label: pendingApprovalsCount > 0 ? `${t("Approvazioni sconto")} (${pendingApprovalsCount})` : t("Approvazioni sconto"), icon: Percent }] : []),
+    ...(canSeeAnalisi ? [{ id: "analisi", label: t("Analisi"), icon: ChartColumn }] : []),
   ];
+  const listini = listiniModuli.map((m) => ({
+    etichetta: m.modulo.nome,
+    icona: m.modulo.icon,
+    gruppo: t("Manodopera e servizi"),
+    onSelect: () => { const modulo = moduloDaSlug(m.modulo.slug); navigate(modulo ? percorsoManodoperaDelModulo(modulo) : `${m.modulo.href}/listino`); },
+  }));
 
   const fonti = puoCreare && <div className="flex flex-wrap gap-2 px-4 pb-3 sm:px-6">
     {localAiEnabled && <Button variant="outline" type="button" className="gap-1" onClick={()=>{handleQuoteDialog(false);setShowAiQuote(true)}}><Sparkles className="size-4"/>{t("Preventivo AI")}</Button>}
@@ -242,79 +212,45 @@ export default function Preventivi() {
     <Button variant="ghost" type="button" onClick={()=>{handleQuoteDialog(false);setShowSmartInbox(true)}}><Inbox className="mr-1 size-4"/>{t("Importazioni recenti")}</Button>
   </div>;
   return (
-    <div className="space-y-4 max-lg:space-y-3">
-      {hubTabs.length > 1 && (
-        <SelettoreSezione nome={t("Sezioni preventivi")} valore={activeTab} onScegli={handleTabChange}
-          sezioni={hubTabs.map(({ key, label }) => ({ id: key, label: key === "approvazioni" && pendingApprovalsCount > 0 ? `${label} (${pendingApprovalsCount})` : label }))}
-          className="lg:hidden" />
-      )}
-      <QuoteHubTabs tabs={hubTabs} active={activeTab} onSelect={handleTabChange} className="max-lg:hidden" />
-
+    <PaginaAzienda
+      titolo={t("Preventivi")}
+      icona={FileSignature}
+      schede={{ label: t("Sezioni preventivi"), voci: schede, scelta: activeTab, onCambia: handleTabChange }}
+    >
+      <TabsContent value={activeTab} className="mt-0 space-y-3">
       {activeTab === "lista" && (
         <>
-          {vistaCompatta ? (
-            <div className="flex items-center justify-between gap-2">
-              <h1 className="text-lg font-bold text-foreground">{t("Preventivi")}</h1>
-              <div className="flex shrink-0 items-center gap-2">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="icon" className="size-11" aria-label={t("Azioni preventivi")}>
-                      <MoreHorizontal aria-hidden="true" className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-60 [&_[role=menuitem]]:min-h-11">
-                    {permissions.canViewSettingsPricing && (
-                      <DropdownMenuItem onSelect={() => navigate("/azienda/impostazioni/template-preventivi")}>
-                        <Library className="mr-2 h-4 w-4" />{t("Modelli dei preventivi")}
-                      </DropdownMenuItem>
-                    )}
-                    <DropdownMenuItem onSelect={() => setCestinoOpen(true)}>
-                      <Trash2 className="mr-2 h-4 w-4" />{t("Cestino")}
-                    </DropdownMenuItem>
-                    {listiniModuli.length > 0 && <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuLabel>{t("Manodopera e servizi")}</DropdownMenuLabel>
-                      {renderListiniItems()}
-                    </>}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                {puoCreare && <NewQuoteDialog fonti={fonti} open={quoteDialogOpen} onOpenChange={handleQuoteDialog} params={searchParams}
-                  trigger={<Button size="sm" className="min-h-11 bg-orange-700 px-3 text-white hover:bg-orange-800"><Plus className="mr-1 h-4 w-4" />{t("Nuovo")}</Button>} />}
-                {localAiEnabled && <NewQuoteDialog ai open={showAiQuote} onOpenChange={setShowAiQuote} params={searchParams} />}
-              </div>
-            </div>
-          ) : (
-            // Testata come Commesse e Finanza (25/11/2026): titolo 20px, comandi a 32px, «Nuovo» arancio.
-            <TestataScheda
-              titolo={t("Preventivi")}
-              azioni={
-                <>
-                  {localAiEnabled && <NewQuoteDialog ai open={showAiQuote} onOpenChange={setShowAiQuote} params={searchParams} />}
-                  {listiniModuli.length > 0 && !isMobile && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} aria-label={t("Manodopera e servizi")} title={t("Manodopera e servizi")}>
-                          <Library />
-                          <span className="hidden xl:inline">{t("Listini")}</span>
-                          <ChevronDown className="opacity-60" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-64">
-                        <DropdownMenuLabel>{t("Manodopera e servizi")}</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        {renderListiniItems()}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                </>
-              }
-              nuovo={puoCreare && <NewQuoteDialog fonti={fonti} open={quoteDialogOpen} onOpenChange={handleQuoteDialog} params={searchParams}
-                trigger={<Button size="sm" className={BOTTONE_NUOVO}><Plus className="h-3.5 w-3.5" />{t("Nuovo preventivo")}</Button>} />}
-            />
-          )}
+          <ComandiPagina
+            azioni={listini.length > 0 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className={`${BOTTONE_SECONDARIO} max-sm:hidden`} title={t("Manodopera e servizi")}>
+                    <Library /> {t("Listini")} <ChevronDown className="opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  <DropdownMenuLabel>{t("Manodopera e servizi")}</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {listini.map(({ etichetta, icona: Icona, onSelect }) => (
+                    <DropdownMenuItem key={etichetta} onSelect={onSelect}><Icona className="mr-2 h-4 w-4 opacity-70" />{etichetta}</DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : undefined}
+            altre={[
+              ...(permissions.canViewSettingsPricing ? [{ etichetta: t("Modelli dei preventivi"), icona: Library, onSelect: () => navigate("/azienda/impostazioni/template-preventivi") }] : []),
+              { etichetta: t("Cestino"), icona: Trash2, onSelect: () => setCestinoOpen(true) },
+              ...(telefono ? listini : []),
+            ]}
+            nuovo={puoCreare && (
+              <NewQuoteDialog fonti={fonti} open={quoteDialogOpen} onOpenChange={handleQuoteDialog} params={searchParams}
+                trigger={<Button size="sm" className={BOTTONE_NUOVO}><Plus className="h-3.5 w-3.5" />{telefono ? t("Nuovo") : t("Nuovo preventivo")}</Button>} />
+            )}
+          />
+          {localAiEnabled && <NewQuoteDialog ai open={showAiQuote} onOpenChange={setShowAiQuote} params={searchParams} />}
 
           {/* I computi salvati sono righe dell'elenco (tipo «Computo»), tra le bozze: non più un riquadro in cima. */}
-          <UnifiedPreventiviList key={companyId} onApriCestino={() => setCestinoOpen(true)} />
+          <UnifiedPreventiviList key={companyId} />
           {cestinoOpen && <PreventiviCestinoDialog open onOpenChange={setCestinoOpen} companyId={companyId ?? null} />}
         </>
       )}
@@ -323,6 +259,7 @@ export default function Preventivi() {
         {activeTab === "approvazioni" && canSeeApprovazioni && <QuoteApprovals key={companyId} />}
         {activeTab === "analisi" && canSeeAnalisi && <AnalisiPreventivi />}
       </Suspense>
+      </TabsContent>
 
       {/* Modal AI: Computo metrico → Preventivo */}
       {showComputoModal !== null && (
@@ -375,6 +312,6 @@ export default function Preventivi() {
           />
         </Suspense>
       )}
-    </div>
+    </PaginaAzienda>
   );
 }

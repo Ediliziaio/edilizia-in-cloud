@@ -28,7 +28,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { TestataSezione } from "@/components/orders/SezioneCommessa";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -657,18 +658,15 @@ export function OrderErrors({ orderId }: OrderErrorsProps) {
     .sort((a, b) => b.count - a.count);
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 px-5 py-3">
-        <CardTitle className="flex items-center gap-2 min-w-0 text-base">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="truncate">{tr("Errori / Perdite")}</span>
-        </CardTitle>
-        <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)} className="shrink-0">
-          <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline ml-1">{tr("Aggiungi")}</span>
-        </Button>
+    <Card className="rounded-2xl shadow-none">
+      <CardHeader className="p-3 sm:px-4">
+        <TestataSezione livello="h3" icona={<AlertTriangle />} titolo={tr("Errori / Perdite")} azioni={(
+          <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
+            <Plus className="h-4 w-4" />{tr("Aggiungi")}
+          </Button>
+        )} />
       </CardHeader>
-      <CardContent className="space-y-3 px-5 pb-4 pt-0">
+      <CardContent className="space-y-3 p-3 pt-0 sm:px-4 sm:pb-4">
         {errors.length === 0 ? (
           <p className="text-sm text-muted-foreground">{tr("Nessun errore registrato")}</p>
         ) : (

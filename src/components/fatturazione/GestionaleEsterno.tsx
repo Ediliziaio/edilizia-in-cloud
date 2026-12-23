@@ -1,3 +1,4 @@
+import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -175,7 +176,7 @@ export function GestionaleEsternoAzioni({ companyId }: { companyId: string }) {
   if (isLoading) return null;
 
   // Stesso posto e stesso aspetto di «Nuovo documento» nell'hub nativo.
-  const primario = "gap-2 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm hover:from-orange-600 hover:to-amber-600 max-sm:h-8 max-sm:gap-1 max-sm:px-3 max-sm:text-xs";
+  const primario = BOTTONE_NUOVO;
 
   if (!integration) {
     return (

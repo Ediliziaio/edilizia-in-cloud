@@ -1,8 +1,8 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { COLORI_GRAFICO, TESTO_ASSE, defsGrafico, idSvg } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
-import { Clock, Calculator, TrendingUp, ArrowUpDown, Eye, BarChart3, AlertTriangle, CheckCircle2, Target, WalletCards } from "lucide-react";
-import { NavyStatCard } from "@/components/costi/KpiCard";
+import { Clock, Calculator, TrendingUp, ArrowUpDown, Eye, BarChart3, Target } from "lucide-react";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { ContenutoNumero } from "@/components/ui/riquadro-numero";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Ciambella } from "@/components/charts/grafici/Ciambella";
@@ -55,6 +55,10 @@ interface MonthlyDistItem {
 }
 
 interface CostsStatsCardsProps {
+  /** Altri numeri in coda alla fascia dell'anno. */
+  altriNumeri?: ReactNode;
+  /** Ciò che viene subito sotto i numeri dell'anno. */
+  dopoNumeri?: ReactNode;
   /** Rate mensili dei finanziamenti attivi (cg_loans): secondo pareggio. */
   rateFinanziamenti?: number;
   /** Dati per il capitale circolante (cap. 26): acconti medi e ciclo reale. */
@@ -82,7 +86,7 @@ const PIE_COLORS = [
   "hsl(45 93% 47%)", "hsl(270 67% 58%)", "hsl(200 70% 50%)", "hsl(var(--muted-foreground))",
 ];
 
-export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear, onYearChange, activeStatusTab, onStatusTabChange, categoryDistribution = [], availableYears = [], fixedCostsTrend = [], breakEvenData, senzaScadenza, rateFinanziamenti = 0, circolante = null, mediaUsciteMensili = 0 }: CostsStatsCardsProps) {
+export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, yearlyStats, selectedYear, onYearChange, activeStatusTab, onStatusTabChange, categoryDistribution = [], availableYears = [], fixedCostsTrend = [], breakEvenData, senzaScadenza, rateFinanziamenti = 0, circolante = null, mediaUsciteMensili = 0 }: CostsStatsCardsProps) {
   const t = useT();
   const idDist = idSvg(useId());
   const fermo = usePreferisceMenoMovimento();
@@ -104,23 +108,12 @@ export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear
 
   return (
     <>
-      {/* Riepilogo: la situazione dell'anno in quattro card,
-          col selettore anno. */}
-      <div>
-        <div className="eic-riepilogo p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white sm:h-11 sm:w-11">
-                <Target className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-700 dark:text-orange-300 sm:text-xs">{t("Pianificazione")}</p>
-                <h2 className="mt-0.5 text-base font-semibold text-foreground sm:text-xl">{t("Situazione {selectedYear}", { selectedYear: String(selectedYear ?? "") })}</h2>
-              </div>
-            </div>
-            {availableYears.length > 2 ? (
+      {/* La situazione dell'anno, col selettore dell'anno a destra. */}
+      <OperationalSummary
+        compatto fascia label={t("Pianificazione")} title={t("Situazione {selectedYear}", { selectedYear: String(selectedYear ?? "") })} icon={Target}
+        destra={availableYears.length > 2 ? (
               <Select value={String(selectedYear)} onValueChange={(v) => onYearChange(Number(v))}>
-                <SelectTrigger className="h-9 w-[100px]">
+                <SelectTrigger className="h-8 w-auto gap-1 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -147,51 +140,38 @@ export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear
                 </Button>
               </div>
             )}
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3 xl:grid-cols-4">
-            <NavyStatCard
-              chiaro
-              label={t("Totale {selectedYear}", { selectedYear: String(selectedYear ?? "") })}
-              value={formatCurrency(yearlyStats.total)}
-              sub={yearlyStats.personaleStimato ? t("Di cui personale stimato") + " " + formatCurrency(yearlyStats.personaleStimato) : `${yearlyStats.count} costi · senza IVA`}
-              icon={WalletCards}
-              tone="text-orange-100"
-            />
-            <NavyStatCard
-              chiaro
-              label={t("Imponibile saldato")}
-              value={formatCurrency(yearlyStats.totalPaid)}
-              sub={`${yearlyStats.pctPaid}% escluse stime del personale · ${yearlyStats.paidCount} pagati`}
-              icon={CheckCircle2}
-              tone="text-emerald-200"
-              onClick={() => handleCardClick("sostenuti")}
-              active={activeStatusTab === "sostenuti"}
-            />
-            <NavyStatCard
-              chiaro
-              label={t("Imponibile aperto")}
-              value={formatCurrency(yearlyStats.totalUnpaid)}
-              sub={t("Prima dei pagamenti parziali")}
-              icon={Clock}
-            />
-            <NavyStatCard
-              chiaro
-              label={t("Imponibile scaduto")}
-              value={formatCurrency(yearlyStats.totalOverdue)}
-              sub={`${yearlyStats.overdueCount} da saldare`}
-              icon={AlertTriangle}
-              tone={yearlyStats.overdueCount > 0 ? "text-amber-300" : "text-emerald-200"}
-              onClick={() => handleCardClick("in_ritardo")}
-              active={activeStatusTab === "in_ritardo"}
-            />
-          </div>
-        </div>
-      </div>
+      >
+        <OperationalSummaryMetric
+          label={t("Totale {selectedYear}", { selectedYear: String(selectedYear ?? "") })}
+          value={formatCurrency(yearlyStats.total)}
+          hint={yearlyStats.personaleStimato ? t("Di cui personale stimato") + " " + formatCurrency(yearlyStats.personaleStimato) : `${yearlyStats.count} costi · senza IVA`}
+          tone="blue"
+        />
+        <OperationalSummaryMetric
+          label={t("Saldato")}
+          value={formatCurrency(yearlyStats.totalPaid)}
+          hint={`${yearlyStats.pctPaid}% escluse stime del personale · ${yearlyStats.paidCount} pagati · ${t("senza IVA")}`}
+          tone="blue"
+          onClick={() => handleCardClick("sostenuti")}
+          active={activeStatusTab === "sostenuti"}
+        />
+        <OperationalSummaryMetric label={t("Aperto")} value={formatCurrency(yearlyStats.totalUnpaid)} hint={`${t("Prima dei pagamenti parziali")} · ${t("senza IVA")}`} tone="blue" />
+        <OperationalSummaryMetric
+          label={t("Scaduto")}
+          value={formatCurrency(yearlyStats.totalOverdue)}
+          hint={`${yearlyStats.overdueCount} da saldare · ${t("senza IVA")}`}
+          tone="orange"
+          onClick={() => handleCardClick("in_ritardo")}
+          active={activeStatusTab === "in_ritardo"}
+        />
+        {altriNumeri}
+      </OperationalSummary>
+      {dopoNumeri}
 
       {/* Card periodo cliccabili. "Sostenuti" e "Da pagare (scaduti)" non ci
           sono più: erano gli stessi numeri di "Pagato" e "Scaduti" qui sopra,
           che ora sono cliccabili loro. Dieci riquadri → otto. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <button type="button" className="eic-numero" aria-pressed={activeStatusTab === "previsti"} onClick={() => handleCardClick("previsti")}>
           <ContenutoNumero
             icon={TrendingUp}

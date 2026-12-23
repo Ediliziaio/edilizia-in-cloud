@@ -1,8 +1,9 @@
 import { usePermissions } from "@/hooks/usePermissions";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { useForecastLedger } from "@/hooks/useForecastLedger";
-import { formatCurrency } from "@/lib/formatters";
-import { Link } from "react-router-dom";
+import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
+import { useNavigate } from "react-router-dom";
+import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export function ResiduoTesoreria({ dal, al }: { dal: string; al: string }) {
   const p = usePermissions();
@@ -16,6 +17,7 @@ function Abilitato({ dal, al }: { dal: string; al: string }) {
 }
 function Residui({ dal, al }: { dal: string; al: string }) {
   const t = useT(),
+    vai = useNavigate(),
     { data, isError, isPending } = useForecastLedger();
   const righe = data?.movements.filter(
     (m) =>
@@ -27,28 +29,21 @@ function Residui({ dal, al }: { dal: string; al: string }) {
       m.date <= al,
   );
   const stimati = righe?.filter((m) => m.estimated).length;
+  const testo = isPending
+    ? t("Calcolo…")
+    : !righe || isError || data.issues.length
+      ? t("Verifica le fonti")
+      : formatEuroRiquadro(righe.reduce((s, m) => s + m.cents, 0) / 100);
+  const nota =
+    t("Rate ancora da pagare") + ". " + t("Solo rate dei costi in scadenza nel periodo, dopo gli acconti e con IVA dove prevista.") +
+    (stimati ? " " + t("Stime incluse") + " · " + stimati : "");
   return (
-    <Link
-      to="/azienda/tesoreria?tab=previsioni"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3 text-sm"
-    >
-      <span>
-        <b>{t("Rate ancora da pagare")}</b>
-        <span className="block text-xs text-muted-foreground">
-          {t(
-            "Solo rate dei costi in scadenza nel periodo, dopo gli acconti e con IVA dove prevista.",
-          )}{" "}
-          {!!stimati && t("Stime incluse") + " · " + stimati}
-        </span>
-      </span>
-      <b className="tabular-nums">
-        {isPending
-          ? t("Calcolo…")
-          : !righe || isError || data.issues.length
-            ? t("Verifica le fonti")
-            : formatCurrency(righe.reduce((s, m) => s + m.cents, 0) / 100)}{" "}
-        ↗
-      </b>
-    </Link>
+    <OperationalSummaryMetric
+      label={t("Da pagare")}
+      value={testo}
+      hint={nota}
+      tone="blue"
+      onClick={() => vai("/azienda/tesoreria?tab=previsioni")}
+    />
   );
 }

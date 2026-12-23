@@ -1,7 +1,12 @@
+import { useEffect, useId, useRef } from "react";
+import { LayoutGroup, MotionConfig, motion } from "framer-motion";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { seguiLuce } from "@/lib/luceVetro";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import "@/components/ui/fish-agent-pipeline.css";
+import "./commessa-workspace.css";
 
 export function OrderWorkspaceNav<T extends string>({
   label,
@@ -9,6 +14,7 @@ export function OrderWorkspaceNav<T extends string>({
   value,
   onChange,
   counts,
+  senzaDescrizione,
 }: {
   label: string;
   views: readonly { value: T; label: string; description: string }[];
@@ -16,9 +22,14 @@ export function OrderWorkspaceNav<T extends string>({
   onChange: (value: T) => void;
   /** Quanti elementi ha ogni vista («Diario 16»). Zero o ignoto: nessun numero. */
   counts?: Partial<Record<T, number | null | undefined>>;
+  /** La descrizione della vista sta sotto al titolo del riquadro (OrderViewTransition): qui non si ripete. */
+  senzaDescrizione?: boolean;
 }) {
   const isMobile = useIsMobile();
   const t = useT();
+  const gruppo = useId();
+  const barra = useRef<HTMLDivElement>(null);
+  useEffect(() => seguiLuce(barra.current), [isMobile]);
   const description = views.find((view) => view.value === value)?.description;
   // Telefono: la tendina basta, senza riga sotto né spazio in più (06/10/2026).
   if (isMobile) return <nav data-order-navigation aria-label={t(label)} className="min-h-0">
@@ -32,13 +43,14 @@ export function OrderWorkspaceNav<T extends string>({
       })}
     </UniformSelect>
   </nav>;
-  // Secondo livello: schede sottolineate, più leggere di quelle principali
-  // (riquadro + arancio). Il livello si capisce dalla forma, non solo dal colore;
-  // la descrizione sta sulla stessa riga e a destra, non su una riga a parte.
+  // Secondo livello: la stessa barra di vetro delle aree, senza icone e coi nomi più leggeri.
+  // La descrizione sta sulla stessa riga, a destra; se non ci sta intera non si vede.
+  // L'anello è sottile: Chrome lo mostra anche a chi clicca, appena tocca un tasto (per esempio uno screenshot).
   return (
-    <div className="commessa-section-toolbar">
+    <MotionConfig reducedMotion="user"><LayoutGroup id={gruppo}>
+    <div ref={barra} className="eic-workspace commessa-section-toolbar">
       {/* min-h-0: il CSS globale dà `nav { min-height: 64px }` e allungava le schede. */}
-      <nav data-order-navigation aria-label={t(label)} className="commessa-sub-navigation flex min-h-0 flex-wrap">
+      <nav data-order-navigation aria-label={t(label)} className="commessa-sub-navigation eic-barra-vetro flex min-h-0 flex-wrap">
         {views.map((view) => {
           const n = counts?.[view.value];
           return (
@@ -48,13 +60,15 @@ export function OrderWorkspaceNav<T extends string>({
               aria-current={value === view.value ? "page" : undefined}
               onClick={() => onChange(view.value)}
               className={cn(
-                "inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-600",
+                "relative isolate inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-orange-600",
                 value === view.value
-                  ? "border-orange-200 bg-orange-50 text-blue-950"
+                  ? "border-transparent text-blue-950"
                   : "border-transparent text-slate-600 hover:bg-slate-100 hover:text-blue-950",
               )}
             >
-              {t(view.label)}
+              {value === view.value && <motion.span aria-hidden="true" className="eic-workspace-tab-marker" layoutId="vista-scelta"
+                transition={{ type: "spring", stiffness: 500, damping: 38, mass: 0.65 }} />}
+              <span className="eic-scheda-testo" data-testo={t(view.label)}>{t(view.label)}</span>
               {typeof n === "number" && n > 0 && (
                 <span className={cn(
                   "rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums",
@@ -67,7 +81,8 @@ export function OrderWorkspaceNav<T extends string>({
           );
         })}
       </nav>
-      {description && <p className="commessa-section-description">{t(description)}</p>}
+      {description && !senzaDescrizione && <p className="commessa-section-description">{t(description)}</p>}
     </div>
+    </LayoutGroup></MotionConfig>
   );
 }
