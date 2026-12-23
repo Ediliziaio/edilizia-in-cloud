@@ -15337,6 +15337,7 @@ const dizionario: Dizionario = {
   "SAL del cliente": "SAL des Kunden",
   "IVA inclusa ({imponibile} + IVA {pct}%)": "inkl. IVA ({imponibile} + IVA {pct}%)",
   "incassato": "eingenommen",
+  "del totale": "vom Gesamtbetrag",
   "da incassare con «{rata}»": "einzunehmen mit „{rata}“",
   "approvato, senza rata": "genehmigt, ohne Rate",
   "Materiali e fornitori": "Materialien und Lieferanten",

@@ -15337,6 +15337,7 @@ const dizionario: Dizionario = {
   "SAL del cliente": "SAL ديال الكليان",
   "IVA inclusa ({imponibile} + IVA {pct}%)": "IVA داخلة ({imponibile} + IVA {pct}%)",
   "incassato": "تحصّل",
+  "del totale": "من المجموع",
   "da incassare con «{rata}»": "خاصو يتحصّل مع «{rata}»",
   "approvato, senza rata": "متوافق عليه، بلا قسط",
   "Materiali e fornitori": "المواد والفورنيسورات",

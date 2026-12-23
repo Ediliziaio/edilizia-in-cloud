@@ -16271,6 +16271,7 @@ const dizionario: Dizionario = {
   "SAL del cliente": "SAL-et e klientit",
   "IVA inclusa ({imponibile} + IVA {pct}%)": "Me TVSH ({imponibile} + TVSH {pct}%)",
   "incassato": "arkëtuar",
+  "del totale": "e totalit",
   "da incassare con «{rata}»": "për t'u arkëtuar me «{rata}»",
   "approvato, senza rata": "miratuar, pa këst",
   "Materiali e fornitori": "Materiale dhe furnitorë",

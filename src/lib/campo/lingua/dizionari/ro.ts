@@ -16271,6 +16271,7 @@ const dizionario: Dizionario = {
   "SAL del cliente": "SAL-urile clientului",
   "IVA inclusa ({imponibile} + IVA {pct}%)": "TVA inclus ({imponibile} + TVA {pct}%)",
   "incassato": "încasat",
+  "del totale": "din total",
   "da incassare con «{rata}»": "de încasat cu «{rata}»",
   "approvato, senza rata": "aprobat, fără rată",
   "Materiali e fornitori": "Materiale și furnizori",
