@@ -5,15 +5,15 @@ import { FvMisureFaldeMappa } from "./FvMisureFaldeMappa";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { TracciaAreaPosa } from "./TracciaAreaPosa";
 import { SceltaPosaLocale } from "./SceltaPosaLocale";
-import { useState, useMemo } from "react";
+import { useCallback, useRef, useState, useMemo } from "react";
 import { schemaDalDisegno } from "./schema3d";
-import { pannelliDalDisegnoReale, cambiaModuloReale, sagomeOstacoliEdificio, type SelezioneReale, type InquadraturaReale } from "./tettoReale";
+import { pannelliDalDisegnoReale, spostamentoSulloSchermo, cambiaModuloReale, sagomeOstacoliEdificio, type SelezioneReale, type InquadraturaReale } from "./tettoReale";
 import { FotoTettoReale } from "./FotoTettoReale";
 import { VistaReale } from "./VistaTettoReale3D";
 import { intornoAllaCasa } from "./intornoAllaCasa";
 import { MaterialeDroneLocale } from "./MaterialeDroneLocale";
 import { FvDisegnoPreventivo, type FvDisegnoPreventivoProps } from "../FvDisegnoPreventivo";
-import { aggiornaOstacoloConPosa, ingombroModulo, pannelliDaRivedere, rettangoloNellaFalda, type DisegnoCommercialeFv, type PuntoFv } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
+import { aggiornaOstacoloConPosa, ingombroModulo, pannelliDaRivedere, piantaCapovolta, rettangoloNellaFalda, type DisegnoCommercialeFv, type PuntoFv } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
 import { RUNTIME_VUOTO, RilievoContext, useRilievoArchiviato } from "./RilievoContext";
 import { CapannoneLocale } from "./CapannoneLocale";
 import { ImportaRilievoLocale } from "./ImportaRilievoLocale";
@@ -47,6 +47,7 @@ function ProvaFalde(props:FvDisegnoPreventivoProps){
 function EditorBase(props: FvDisegnoPreventivoProps) {
   const t = useT();
     const [areaFalda, setAreaFalda] = useState("");
+    const suVista = useRef<PuntoFv | null>(null), onVerso = useCallback((su: PuntoFv) => { suVista.current = su; }, []);
     const [alto, setAlto] = useState(false), [texture, setTexture] = useState(true), [selezione, setSelezione] = useState<SelezioneReale>(null), [provvisorio, setProvvisorio] = useState<DisegnoCommercialeFv | null>(null);
     const [inquadratura, setInquadratura] = useState<InquadraturaReale>({ faldaId: null, versione: 0 }), [nota, setNota] = useState("");
     const caricato = useRilievoArchiviato(props.value?.mappa ? undefined : props.value?.rilievo?.id), runtime = props.value?.mappa ? null : caricato.runtime;
@@ -65,9 +66,14 @@ function EditorBase(props: FvDisegnoPreventivoProps) {
     const renderVista = (salva: (p: DisegnoCommercialeFv) => void, modo: "foto" | "3d" | "confronto" | "alto") => {
         if (!visualRuntime)
             return <p role="status" className="fv-roof-photo-note">{caricato.errore || t("Caricamento del rilievo dell’azienda…")} {t("Apri Rilievo e altezza per importare o ripristinare i file.")}</p>;
-        const modifica = (sposta: PuntoFv) => {
+        // Le frecce seguono quello che si vede: sulla foto e dall'alto il nord è in alto, in 3D vale il lato da cui si guarda.
+        const prospettiva = modo === "3d" && !alto;
+        const modifica = (freccia: PuntoFv) => {
             if (!props.modificabile)
                 return;
+            const scelto = modulo ?? ostacolo;
+            if (!scelto) return;
+            const sposta = spostamentoSulloSchermo(edificio, piantaCapovolta(piano) ? faldaId ?? null : null, scelto, freccia, prospettiva && suVista.current || undefined);
             const next = modulo ? cambiaModuloReale(piano, modulo.id, { x: modulo.x + sposta.x, y: modulo.y + sposta.y }) : ostacolo ? aggiornaOstacoloConPosa(piano, { ...ostacolo, x: ostacolo.x + sposta.x, y: ostacolo.y + sposta.y }) : null;
             if (next) {
                 salva(next);
@@ -78,14 +84,14 @@ function EditorBase(props: FvDisegnoPreventivoProps) {
         };
         const Foto = piano.mappa ? FotoGoogleMappa : FotoTettoReale;
         const foto = <Foto piano={piano} onChange={salva} modificabile={props.modificabile} selezione={selezione} onSelezione={setSelezione} onProvvisorio={setProvvisorio} inquadratura={inquadratura}/>;
-        const vista3d = <><VistaReale industriale={props.consentiCapannone ?? !!piano.industriale} pannelli={pannelli} ids={ids} faldaId={faldaId ?? piano.falde[0]?.id ?? ""} alto={modo==="alto" || alto} foto={texture} ostacoli={ostacoli} selezione={selezione} onSelezione={setSelezione} inquadratura={inquadratura} invalidi={invalidi} areaPosa={pianoVista} vicini={intorno.vicini} sud={intorno.sud}/><p className="fv-roof-photo-note">{t("Trascina per ruotare, rotella per lo zoom, clicca un pannello per spostarlo.")}{piano.mappa?.fotoSolar && <>{" "}{t("Google Maps · Foto Google Solar del {data}. Source: Includes solar data from Google.", { data: String(piano.mappa.fotoSolar.data ?? "") })}</>}</p></>;
+        const vista3d = <><VistaReale industriale={props.consentiCapannone ?? !!piano.industriale} pannelli={pannelli} ids={ids} faldaId={faldaId ?? piano.falde[0]?.id ?? ""} alto={modo==="alto" || alto} foto={texture} ostacoli={ostacoli} selezione={selezione} onSelezione={setSelezione} inquadratura={inquadratura} invalidi={invalidi} areaPosa={pianoVista} vicini={intorno.vicini} sud={intorno.sud} onVerso={onVerso}/><p className="fv-roof-photo-note">{t("Trascina per ruotare, rotella per lo zoom, clicca un pannello per spostarlo.")}{piano.mappa?.fotoSolar && <>{" "}{t("Google Maps · Foto Google Solar del {data}. Source: Includes solar data from Google.", { data: String(piano.mappa.fotoSolar.data ?? "") })}</>}</p></>;
         return <><div className="fv-roof-photo-tools fv-roof-focus-tools">
         {modo !== "foto" && modo !== "alto" && <button type="button" aria-pressed={alto} onClick={() => setAlto(v => !v)}>{alto ? t("Vista prospettica") : t("Vista dall’alto")}</button>}
         {modo !== "foto" && !!visualRuntime.orto && <button type="button" aria-pressed={texture} onClick={() => setTexture(v => !v)}>{t("Ortofoto sul modello")}</button>}
         {piano.falde.length > 1 && <UniformSelect aria-label={t("Falda da inquadrare")} value={inquadratura.faldaId ?? ""} onChange={e => { if (!e.target.value) setAlto(false); inquadra(e.target.value || null); }}><option value="">{t("Tutto il tetto")}</option>{piano.falde.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}</UniformSelect>}</div>
       {(modulo || ostacolo) && <div className="fv-roof-photo-selection" aria-label={t("Selezione condivisa foto e 3D")}>
         <strong>{modulo ? t("Pannello {n} · {falda}", { n: piano.pannelli.findIndex(m => m.id === modulo.id) + 1, falda: String(piano.falde.find(f => f.id === modulo.faldaId)?.nome ?? "") }) : t("Ostacolo selezionato")}</strong>
-        <div className="fv-roof-photo-tools"><span>{t("Sposta di 5 cm")}</span>{([{ x: -.05, y: 0, label: "sinistra", simbolo: "←" }, { x: .05, y: 0, label: "destra", simbolo: "→" }, { x: 0, y: -.05, label: "alto", simbolo: "↑" }, { x: 0, y: .05, label: "basso", simbolo: "↓" }] as const).map(p => <button key={p.label} type="button" disabled={!props.modificabile} aria-label={t("Sposta selezione a {label}", { label: t(p.label) })} onClick={() => modifica(p)}>{p.simbolo}</button>)}
+        <div className="fv-roof-photo-tools"><span>{t("Sposta di 5 cm")}</span>{([{ x: -.05, y: 0, label: "sinistra", simbolo: "←" }, { x: .05, y: 0, label: "destra", simbolo: "→" }, { x: 0, y: .05, label: "alto", simbolo: "↑" }, { x: 0, y: -.05, label: "basso", simbolo: "↓" }] as const).map(p => <button key={p.label} type="button" disabled={!props.modificabile} aria-label={t("Sposta selezione a {label}", { label: t(p.label) })} onClick={() => modifica(p)}>{p.simbolo}</button>)}
           {modulo && <button type="button" disabled={!props.modificabile} onClick={() => { if (!props.modificabile)
                 return; const r = ingombroModulo(modulo, piano.modulo), ingombro = ingombroModulo({...modulo,orizzontale:!modulo.orizzontale},piano.modulo), next = cambiaModuloReale(piano, modulo.id, { orizzontale: !modulo.orizzontale, x: modulo.x + (r.w - ingombro.w) / 2, y: modulo.y + (r.h - ingombro.h) / 2 }); if (next) {
                 salva(next);

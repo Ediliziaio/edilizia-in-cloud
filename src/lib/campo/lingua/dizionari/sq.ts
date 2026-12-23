@@ -79471,5 +79471,6 @@ const dizionario: Dizionario = {
   "Ho controllato, i dati sono giusti": "I kontrollova, të dhënat janë të sakta",
   "Stima solare provvisoria": "Vlerësim diellor i përkohshëm",
   "PVGIS non rispondeva: le ore vengono dai dati NASA, un po’ meno precisi. Ricalcola quando torna disponibile.": "PVGIS nuk përgjigjej: orët vijnë nga të dhënat e NASA-s, pak më pak të sakta. Rillogarit kur të kthehet.",
+  "Alcuni pannelli di questa misura arrivano a {volt} V: con {n} in fila l’inverter si guasterebbe. Prima di ordinare scrivi i volt a vuoto dalla scheda del pannello.": "Disa panele të kësaj mase arrijnë {volt} V: me {n} në rresht inverteri do të prishej. Para porosisë, shkruaj voltët pa ngarkesë nga skeda e panelit.",
 };
 export default dizionario;

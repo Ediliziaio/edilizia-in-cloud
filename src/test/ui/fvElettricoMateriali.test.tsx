@@ -26,6 +26,16 @@ it("controllate le schede, il collegamento torna", () => {
   expect(screen.getByText("Da rivedere")).toBeTruthy();
   expect(screen.getByText(/si può guastare/)).toBeTruthy();
 });
+it("volt del pannello non confermati: avvisa se il modello più alto di quella misura romperebbe l'inverter", () => {
+  const misure = { corto: 1.134, lungo: 1.762, stimato: true };
+  const props = { potenzaModuloW: 450, modulo: misure, pannelloId: "p1", inverter };
+  const { rerender } = render(<FvDimensionamentoStringhe {...props} gruppi={[{ nome: "Sud", pannelli: 12 }]}/>);
+  expect(screen.getByText(/arrivano a 53 V: con 12 in fila/)).toBeTruthy();
+  rerender(<FvDimensionamentoStringhe {...props} gruppi={[{ nome: "Sud", pannelli: 9 }]}/>);
+  expect(screen.queryByText(/arrivano a/)).toBeNull();
+  rerender(<FvDimensionamentoStringhe {...props} gruppi={[{ nome: "Sud", pannelli: 12 }]} elettrico={{ inverterId: "i1", pannelloId: "p1", voc: 39.6 }}/>);
+  expect(screen.queryByText(/arrivano a/)).toBeNull();
+});
 it("col kit dice che usa dati tipici", () => {
   render(<FvDimensionamentoStringhe gruppi={[{ nome: "", pannelli: 12 }]} potenzaModuloW={450} inverter={{ id: "kit:1", delKit: true }}/>);
   expect(screen.getByText(/Inverter compreso nel kit/)).toBeTruthy();

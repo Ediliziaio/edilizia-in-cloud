@@ -45,7 +45,7 @@ export function stimaDaClima(clima: ClimaSole, lat: number, kwp: number, inclina
     produzione_annua_kwh: Math.round(ore * kwp * .7565),
     produzione_mensile_kwh: mesi.map((v) => Math.round(v * kwp * .7565 * 10) / 10),
     perdite_totali_pct: 14,
-    elevation: null,
+    elevation: null as number | null,
     raddatabase: "NASA POWER",
     ore_sole_annue_equivalenti: Math.round(ore),
   };

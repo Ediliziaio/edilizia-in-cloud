@@ -170,6 +170,22 @@ export function dallaFotoAlDisegno(edificio: EdificioReale, faldaId: string, p: 
     const d = sub({ x, y, z }, r.piano.origine);
     return { x: dot(d, r.piano.u) + r.offset.x, y: dot(d, r.piano.v) + r.offset.y };
 }
+/**
+ * Uno spostamento detto guardando lo schermo (x a destra, y in alto) riportato sugli assi del
+ * disegno. `su` è la direzione del mondo che sullo schermo sta in alto: il nord sulla foto, dove
+ * guarda la telecamera in 3D. Si prende l'asse più vicino, uguale per le quattro frecce, così le
+ * file restano allineate. `faldaId` nullo: foglio disegnato a mano, con la y che scende.
+ */
+export function spostamentoSulloSchermo(edificio: EdificioReale, faldaId: string | null, da: PuntoFv, sposta: PuntoFv, su: PuntoFv = { x: 0, y: 1 }): PuntoFv {
+    let v = su;
+    if (faldaId) {
+        const q = dalDisegnoAlMondo(edificio, faldaId, da), r = dallaFotoAlDisegno(edificio, faldaId, { x: q.x + su.x, y: q.y + su.y });
+        v = { x: r.x - da.x, y: r.y - da.y };
+    }
+    const giro = Math.round(Math.atan2(v.x, v.y) / (Math.PI / 2)) * Math.PI / 2, c = Math.round(Math.cos(giro)), s = Math.round(Math.sin(giro));
+    const y = sposta.y * c - sposta.x * s;
+    return { x: sposta.x * c + sposta.y * s, y: faldaId ? y : -y };
+}
 export function pannelliDalDisegnoReale(edificio: EdificioReale, disegno: DisegnoCommercialeFv): PannelloReale[] {
     const refs = riferimentiTettoReale(edificio);
     return disegno.pannelli.map(m => {

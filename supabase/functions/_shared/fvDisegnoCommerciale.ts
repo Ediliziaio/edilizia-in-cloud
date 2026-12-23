@@ -360,9 +360,18 @@ export function leggiDisegnoCommerciale(raw: unknown): DisegnoCommercialeFv | nu
     modulo: { corto: m.corto, lungo: m.lungo, stimato: m.stimato !== false }, distanzaBordo: raw.distanzaBordo, spazioModuli: raw.spazioModuli };
 }
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/**
+ * Mappe e rilievi misurano la falda con la y che sale verso il colmo o il nord; sul foglio la y
+ * scende. Senza capovolgerla la pianta sarebbe allo specchio: gli ostacoli finirebbero sul lato opposto.
+ */
+export const piantaCapovolta = (piano: Pick<DisegnoCommercialeFv, "mappa" | "rilievo">) => !!(piano.mappa || piano.rilievo);
+/** Tiene dritta una scritta alla quota `y` dentro la pianta capovolta. */
+export const scrittaDritta = (capovolta: boolean, y: number) => capovolta ? `matrix(1 0 0 -1 0 ${2 * y})` : undefined;
 export function svgDisegnoCommerciale(piano: DisegnoCommercialeFv) {
+  const su = piantaCapovolta(piano);
   const b = limitiDisegno(piano), bad = new Set(pannelliDaRivedere(piano));
-  const falde = piano.falde.map((f, i) => '<polygon points="' + f.punti.map(p => p.x + "," + p.y).join(" ") + '" fill="' + (i % 2 ? "#E4EAF0" : "#F1F5F9") + '" stroke="#8494A7" stroke-width=".05"/><text x="' + (f.punti.reduce((n,p)=>n+p.x,0)/f.punti.length) + '" y="' + (Math.min(...f.punti.map(p=>p.y)) + .22) + '" text-anchor="middle" font-size=".2" fill="#64748B">' + esc(f.nome) + '</text>').join("");
+  const quotaNome = (f: FaldaFv) => su ? Math.max(...f.punti.map(p=>p.y)) - .22 : Math.min(...f.punti.map(p=>p.y)) + .22;
+  const falde = piano.falde.map((f, i) => '<polygon points="' + f.punti.map(p => p.x + "," + p.y).join(" ") + '" fill="' + (i % 2 ? "#E4EAF0" : "#F1F5F9") + '" stroke="#8494A7" stroke-width=".05"/><text x="' + (f.punti.reduce((n,p)=>n+p.x,0)/f.punti.length) + '" y="' + quotaNome(f) + '"' + (su ? ' transform="' + scrittaDritta(true, quotaNome(f)) + '"' : '') + ' text-anchor="middle" font-size=".2" fill="#64748B">' + esc(f.nome) + '</text>').join("");
   const ostacoli = piano.ostacoli.map(o => '<rect x="' + o.x + '" y="' + o.y + '" width="' + o.w + '" height="' + o.h + '" fill="#EABF93" stroke="#A16207" stroke-width=".04"/>').join("");
   const moduli = piano.pannelli.map(p => {
     const r = ingombroModulo(p, piano.modulo);
@@ -370,7 +379,7 @@ export function svgDisegnoCommerciale(piano: DisegnoCommercialeFv) {
   }).join("");
   const c=piano.industriale;
   const legenda=c?'<text x="'+b.x+'" y="'+(b.y+b.h+.7)+'" font-size=".4" fill="#475569">Pianta · '+(c.posa==="aderente"?'posa aderente':c.posa==="sud"?'file sud':'coppie est–ovest')+' · supporti '+(c.posa==="aderente"?0:c.inclinazione)+'° · spazio libero '+c.interfila+' m</text>':'';
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (b.x-1) + ' ' + (b.y-1) + ' ' + (b.w+2) + ' ' + (b.h+2) + '" role="img" aria-label="Disposizione proposta dei pannelli sul tetto" style="width:100%;height:auto;background:#FAFCFE">' + falde + ostacoli + moduli + legenda + '</svg>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (b.x-1) + ' ' + (b.y-1) + ' ' + (b.w+2) + ' ' + (b.h+2) + '" role="img" aria-label="Disposizione proposta dei pannelli sul tetto" style="width:100%;height:auto;background:#FAFCFE">' + (su ? '<g transform="matrix(1 0 0 -1 0 ' + (2*b.y+b.h) + ')">' : '') + falde + ostacoli + moduli + (su ? '</g>' : '') + legenda + '</svg>';
 }
 
 /** Proposta esplicita, senza spostare moduli tra falde o cambiare orientamento. */
