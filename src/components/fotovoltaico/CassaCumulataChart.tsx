@@ -6,7 +6,7 @@
  * wizard fotovoltaico (3456 → 3314 righe).
  */
 
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
   cassa: Array<{ anno: number; cumulato: number }>;
@@ -110,9 +110,9 @@ export function CassaCumulataChart({ cassa, payback }: Props) {
           <g transform={`translate(${breakevenX + 5}, ${padT + 10})`}>
             <rect width="120" height="32" rx="6" fill="#F97316" />
             <text x="10" y="14" fontSize="10" fill="white" fontWeight="700">
-              {t("BREAKEVEN")}
+              {t("RIENTRO")}
             </text>
-            <text x="10" y="26" fontSize="10" fill="white">{t("Anno {payback} · 0 €", { payback: payback?.toFixed(1) })}</text>
+            <text x="10" y="26" fontSize="10" fill="white">{t("Anno {payback} · 0 €", { payback: payback?.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) ?? "" })}</text>
           </g>
         </>
       )}

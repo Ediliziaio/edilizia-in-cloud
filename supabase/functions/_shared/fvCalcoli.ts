@@ -7,7 +7,7 @@
  * trasparenti quando i dati mancano (annotato con // ESTIMATE).
  */
 
-import { leggiAnalisiConsumi } from "./fvBollette.ts";
+import { leggiAnalisiConsumi, profiloOrarioDaCodice, type ProfiloOrarioFv } from "./fvBollette.ts";
 import { simulaEnergiaFv } from "./fvSimulazioneEnergetica.ts";
 import { resaMappaFv } from "./fvMappa.ts";
 // ─── ENERGY FLOWS ──────────────────────────────────────────────────────────
@@ -36,6 +36,8 @@ export interface FvFlowsInput {
   /** La quota della produzione consumata in casa, dal profilo di consumo (quotaAutoconsumo):
    *  la stessa del calcolo finanziario. Senza, si stima dal profilo come prima. */
   autoconsumo_pct?: number | null;
+  /** Il profilo orario quando non c'è l'analisi completa (profiloOrarioDaCodice): se c'è, vince sulla quota fissa. */
+  profilo_orario?: ProfiloOrarioFv | null;
 }
 
 /** Le quote di autoconsumo di un profilo (fv_profili_autoconsumo). */
@@ -80,6 +82,29 @@ export interface FvFlows {
 }
 
 /**
+ * I flussi del documento, con la stessa quota del calcolo salvato: risparmio, rientro e pagina dell'energia
+ * dicono gli stessi kWh. I preventivi calcolati prima del 23/12/2026 (quota fissa per profilo) restano com'erano.
+ */
+export function flussiDelDocumentoFv(
+  input: FvFlowsInput,
+  profilo: FvProfiloAutoconsumo | null | undefined,
+  autoconsumoCalcolato: number | null | undefined,
+): { flussi: FvFlows; senzaAccumulo: FvFlows | null } {
+  const quota = quotaAutoconsumo(profilo, input.has_accumulo ? input.capacita_accumulo_kwh : 0);
+  const salvata = autoconsumoCalcolato == null ? NaN : Number(autoconsumoCalcolato);
+  const quotaFissa = quota != null && Number.isFinite(salvata) && Math.abs(salvata - quota) < 1e-4;
+  const base: FvFlowsInput = quotaFissa
+    ? { ...input, profilo_orario: null, autoconsumo_pct: quota }
+    : { ...input, profilo_orario: input.profilo_orario ?? profiloOrarioDaCodice(input.profilo_consumo) };
+  return {
+    flussi: calcolaEnergyFlows(base),
+    senzaAccumulo: input.has_accumulo
+      ? calcolaEnergyFlows({ ...base, has_accumulo: false, capacita_accumulo_kwh: 0, ...(quotaFissa ? { autoconsumo_pct: quotaAutoconsumo(profilo, 0) } : {}) })
+      : null,
+  };
+}
+
+/**
  * Calcola i flussi energetici annuali.
  * Modello W1 semplificato:
  *   produzione = kWp × ore_sole(LORDO) × PR × efficienza_sistema
@@ -101,9 +126,10 @@ export function calcolaEnergyFlows(input: FvFlowsInput): FvFlows {
     : Math.round(input.potenza_kwp * oreSole * pr * effSistema * (1 - perdita_ombra));
   const analisi=leggiAnalisiConsumi(input.analisi_consumi);
   if(input.analisi_consumi!=null&&!analisi)throw Error("Le ipotesi energetiche non sono valide: verifica i consumi.");
-  if(analisi){
+  const profiloOrario=analisi?.profilo??input.profilo_orario;
+  if(profiloOrario){
     const produzioneSimulata=input.produzione_kwh??input.potenza_kwp*oreSole*pr*effSistema*(1-perdita_ombra);
-    const f=simulaEnergiaFv({consumoAnnuo:input.consumo_annuo_kwh,produzioneAnnua:produzioneSimulata,batteriaKwh:input.has_accumulo?input.capacita_accumulo_kwh:0,costoEvitabileKwh:0,prezzoImmissione:0,profilo:analisi.profilo,pesiProduzioneMensili:resa?.pesiMensili});
+    const f=simulaEnergiaFv({consumoAnnuo:input.consumo_annuo_kwh,produzioneAnnua:produzioneSimulata,batteriaKwh:input.has_accumulo?input.capacita_accumulo_kwh:0,costoEvitabileKwh:0,prezzoImmissione:0,profilo:profiloOrario,pesiProduzioneMensili:resa?.pesiMensili});
     return{produzione_kwh:f.produzione,autoconsumo_kwh:f.autoconsumo,ceduto_rete_kwh:f.immessa,prelievo_rete_kwh:f.acquistata,autoconsumo_pct:f.quotaProduzioneUsata,autosufficienza_pct:f.coperturaConsumi,consumo_da_rete_pct:1-f.coperturaConsumi,consumo_da_fv_pct:f.coperturaConsumi,perdite_accumulo_kwh:f.perditeAccumulo,energia_accumulo_finale_kwh:f.energiaFinaleBatteria,consumo_simulato_kwh:f.consumo};
   }
 
@@ -444,6 +470,8 @@ export function fmtData(d: Date | string): string {
     day: "numeric",
     month: "long",
     year: "numeric",
+    // Il server gira in UTC: di sera la data del documento era quella del giorno dopo o di prima.
+    timeZone: "Europe/Rome",
   });
 }
 

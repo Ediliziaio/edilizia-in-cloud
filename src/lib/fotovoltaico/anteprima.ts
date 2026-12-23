@@ -167,8 +167,7 @@ export function economiaOffertaFv(d: DatiAnteprimaFv, opzioni: OpzioniAnteprimaF
   const componenti = righeComponentiFv(d, opzioni.listino);
   const manodopera = d.manodopera_righe;
   const servizi = d.servizi_righe;
-  // Come la Fase 5: con un kit il prezzo a corpo non vale (il kit ha il suo).
-  const prezzoManuale = d.kit_bundle_id ? null : (num(d.prezzo_vendita_manuale) > 0 ? num(d.prezzo_vendita_manuale) : null);
+  const prezzoManuale = num(d.prezzo_vendita_manuale) > 0 ? num(d.prezzo_vendita_manuale) : null;
 
   const haRighe = componenti.length + manodopera.length + servizi.length > 0;
   const haQualcosaDaSommare = haRighe || prezzoManuale != null;
@@ -176,7 +175,7 @@ export function economiaOffertaFv(d: DatiAnteprimaFv, opzioni: OpzioniAnteprimaF
   const prezzoPieno = componenti.reduce((s, c) => s + num(c.quantita) * num(c.prezzo_unitario_vendita), 0)
     + manodopera.reduce((s, m) => s + num(m.ore) * num(m.tariffa_oraria_vendita), 0)
     + servizi.reduce((s, x) => s + num(x.quantita) * num(x.prezzo_vendita), 0);
-  const regole = evaluateDiscountRules(opzioni.regoleSconto, { importo: prezzoPieno, tipoLavoro: "fotovoltaico" });
+  const regole = evaluateDiscountRules(opzioni.regoleSconto, { importo: prezzoManuale ?? prezzoPieno, tipoLavoro: "fotovoltaico" });
   const prezzo: PrezzoFv = calcolaPrezzoFv({
     componenti,
     manodopera,
@@ -239,7 +238,7 @@ export function anteprimaFotovoltaico(d: DatiAnteprimaFv, opzioni: OpzioniAntepr
     totali.push({
       id: "lordo",
       etichetta: prezzo.usaPrezzoManuale ? "Prezzo concordato" : "Totale voci",
-      importo: prezzo.usaPrezzoManuale ? prezzo.imponibile : prezzo.prezzoPieno,
+      importo: prezzo.prezzoBase,
     });
     if (prezzo.scontoApplicato > 0.005) {
       const pct = d.sconto_tipo === "pct" ? num(d.sconto_valore) : 0;

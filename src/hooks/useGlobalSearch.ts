@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useDebounce } from "./useDebounce";
+import { usePermissions } from "./usePermissions";
+import { linkRigaQuotes } from "@/lib/preventivi/linkPreventivo";
 import { queryKeys } from "@/lib/queryKeys";
 import { filtriRicercaContatti, filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
 
@@ -16,9 +18,11 @@ export interface SearchResult {
 
 export function useGlobalSearch(query: string, companyId: string | undefined, includiCestino = false) {
   const debouncedQuery = useDebounce(query, 250);
+  const permessi = usePermissions();
+  const puoModificare = permessi.canEditPreventivi && !permessi.solaLettura;
 
   return useQuery<SearchResult[]>({
-    queryKey: queryKeys.globalSearch.results(companyId, debouncedQuery, includiCestino),
+    queryKey: [...queryKeys.globalSearch.results(companyId, debouncedQuery, includiCestino), puoModificare],
     queryFn: async () => {
       if (!debouncedQuery || debouncedQuery.length < 2) return [];
 
@@ -30,7 +34,7 @@ export function useGlobalSearch(query: string, companyId: string | undefined, in
       // Tutte in parallelo. Una che fallisce (permesso, tabella non leggibile)
       // non deve azzerare la ricerca: si mostra quello che si è trovato.
       const orders = supabase.from("orders").select("id, order_code, description, deleted_at").eq("company_id", companyId!);
-      const quotes = supabase.from("quotes").select("id, quote_number, title, client_name, deleted_at").eq("company_id", companyId!);
+      const quotes = supabase.from("quotes").select("id, quote_number, title, client_name, deleted_at, status, source").eq("company_id", companyId!);
       const trovaOrdini = (q: typeof orders) => q.or(`order_code.ilike.${pattern},description.ilike.${pattern}`).limit(5);
       const trovaPreventivi = (q: typeof quotes) => q.or(`quote_number.ilike.${pattern},title.ilike.${pattern},client_name.ilike.${pattern}`).limit(5);
       const [ordersRes, customersRes, contactsRes, ticketsRes, quotesRes, ordiniCestinati, preventiviCestinati] = await Promise.all([
@@ -68,7 +72,7 @@ export function useGlobalSearch(query: string, companyId: string | undefined, in
         trovaPreventivi(quotes.is("deleted_at", null)),
         includiCestino ? trovaOrdini(supabase.from("orders").select("id, order_code, description, deleted_at")
           .eq("company_id", companyId!).not("deleted_at", "is", null)) : null,
-        includiCestino ? trovaPreventivi(supabase.from("quotes").select("id, quote_number, title, client_name, deleted_at")
+        includiCestino ? trovaPreventivi(supabase.from("quotes").select("id, quote_number, title, client_name, deleted_at, status, source")
           .eq("company_id", companyId!).not("deleted_at", "is", null)) : null,
       ]);
 
@@ -116,7 +120,7 @@ export function useGlobalSearch(query: string, companyId: string | undefined, in
           type: "quote",
           title: q.title || q.quote_number || "Preventivo",
           subtitle: [q.quote_number, q.client_name].filter(Boolean).join(" · "),
-          url: `/azienda/marketing/preventivi/${q.id}`,
+          url: linkRigaQuotes(q, puoModificare && !q.deleted_at),
           icon: "FileText",
           cestinato: !!q.deleted_at,
         });

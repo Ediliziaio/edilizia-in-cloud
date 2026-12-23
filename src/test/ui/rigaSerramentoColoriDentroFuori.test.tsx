@@ -16,6 +16,7 @@ import { comeListinoFamily } from "@/lib/serramenti/pickerListino";
 import { schedaPosizione, scelteDaAssi } from "@/lib/serramenti/schedaPosizione";
 import { MACRO_SERRAMENTI, finestraSalamander, idColore, prodottoSenzaColore } from "../fixtures/finestraSalamander";
 import { CHIAVE_CATALOGO_COLORI, catalogoVuoto } from "@/lib/serramenti/catalogoColori";
+import { haPrezzoAMano, segnaPrezzoAMano } from "@/lib/serramenti/prezzoAManoRiga";
 
 const { dati } = vi.hoisted(() => ({ dati: { famiglie: [] as unknown[], nessuno: [] as unknown[] } }));
 
@@ -172,6 +173,22 @@ describe("riga del preventivo: «Colore» sono due tendine", () => {
     expect(p.valori_assi?.colore).toBe(c.fuori);
     expect(p.scelte_assi).toEqual({ colore: GREY });
     expect(p.prezzo_unitario).toBeCloseTo(1159.2, 2);
+  });
+
+  it("col prezzo scritto a mano il colore cambia e il prezzo no; la riga non dice che «segue il colore» né che è «a m²»", async () => {
+    const c = idColore("f2a");
+    const scelte = segnaPrezzoAMano({ colore: c.standard, telaio: "f2a-telaio-l" }, 950);
+    const onPatch = monta(posizione({ valori_assi: scelte, scelte_assi: { colore: NOCE }, prezzo_unitario: 950 }));
+    await scegli("Colore esterno", NERO_U);
+    const p = onPatch.mock.calls[0][0];
+    expect(p.colore_esterno).toBe(NERO_U);
+    expect(p).not.toHaveProperty("prezzo_unitario");
+    expect(haPrezzoAMano({ prezzo_unitario: 950, valori_assi: p.valori_assi! })).toBe(true);
+    // Il listino di adesso ha dentro il +15% del colore nuovo.
+    expect(screen.getByRole("button", { name: /Torna al prezzo di listino/ }).textContent).toContain("€ 1.159");
+    expect(screen.queryByText(/Il prezzo segue il colore/)).toBeNull();
+    expect(screen.queryByText("a m²")).toBeNull();
+    expect(screen.getByText("prezzo manuale")).toBeTruthy();
   });
 
   it("tornando uguali dentro e fuori il prezzo scende alla fascia scelta e i testi restano scritti", async () => {

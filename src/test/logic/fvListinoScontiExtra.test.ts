@@ -123,9 +123,7 @@ describe("C. Sconto — wizard step 6 + edge fv-calcolo-finanziario", () => {
     expect(src).toContain('update("sconto_tipo", "pct")');
     expect(src).toContain('update("sconto_tipo", "importo")');
     // messaggi verdetto
-    // "approvazione admin" può essere avvolto in <strong> nel markup del verdetto,
-    // quindi si verifica la sottostringa robusta al tag, non la frase contigua.
-    expect(src).toContain("approvazione admin");
+    expect(src).toContain("l'approvazione di chi gestisce gli sconti");
     expect(src).toContain("oltre il massimo consentito");
     // riepilogo sempre visibile
     expect(src).toContain("Prezzo pieno (netto)");
@@ -150,7 +148,7 @@ describe("C. Sconto — wizard step 6 + edge fv-calcolo-finanziario", () => {
     // margine minimo rispettato
     expect(src).toContain("margine_min_pct");
     // metriche a valle sul prezzo scontato
-    expect(src).toContain("prezzo_pieno_netto - sconto_eur_applicato");
+    expect(src).toContain("prezzo_base_netto - sconto_eur_applicato");
   });
 });
 

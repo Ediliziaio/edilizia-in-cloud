@@ -8,6 +8,7 @@ const normalized = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,
 const words = (s: string): string[] => normalized(s).match(/[a-z0-9]+/g) ?? [];
 const stop = new Set("di del della delle dei degli da con per il la le gli lo una uno un in e ed o or posa fornitura lavoro lavorazione cucina camera regione lombardia prezzario smaltimento esistente confermare verificare".split(" "));
 const tokens = (s: string) => [...new Set(words(s).filter(w => w.length > 2 && !stop.has(w)))];
+export const catalogueTokens = tokens;
 export function catalogueUnit(s: string): string {
   const u = normalized(s).replace(/[^a-z0-9]/g, "");
   return ({ mq: "m2", metroquadro: "m2", metriquadri: "m2", metroquadrato: "m2", mc: "m3", metrocubo: "m3", metricubi: "m3", ml: "m", metro: "m", metrolineare: "m", metrilineari: "m", cad: "cad", cadauno: "cad", pz: "cad", pezzo: "cad", pezzi: "cad", n: "cad", nr: "cad", num: "cad", h: "h", ora: "h", ore: "h", ton: "t", tonnellata: "t", chilogrammo: "kg", chili: "kg", lt: "l", litro: "l", litri: "l", acorpo: "a corpo", acorpo1: "a corpo" } as Record<string, string>)[u] ?? u;
@@ -27,7 +28,7 @@ function kind(s: string): Kind {
   if (/paviment|piastrell|\bgres\b/.test(n)) return "floor";
   return "other";
 }
-const catalogueObject = (description: string) => description.split(/—|\blavoro:|\bincluso:|\b(?:sono\s+)?esclus[aoie](?:\s+|:)|;\s*(?:funzione|impiego|geometria|specifiche tecniche):/i)[0];
+export const catalogueObject = (description: string) => description.split(/—|\blavoro:|\bincluso:|\b(?:sono\s+)?esclus[aoie](?:\s+|:)|;\s*(?:funzione|impiego|geometria|specifiche tecniche):/i)[0];
 /** L'oggetto elettrico deve essere esplicito, non citato tra accessori di un'altra opera. */
 function electricalObject(s: string): string | null {
   const n = normalized(s);

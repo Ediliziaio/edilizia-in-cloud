@@ -39,6 +39,8 @@ interface Props {
   guidaId?: string | null;
   /** La fascia del lato più caro adesso: la riga dice «segue il più caro» solo se coincide con `guidaId`. */
   piuCaraId?: string | null;
+  /** Il prezzo è scritto a mano: nessuna nota su quale colore lo decide. */
+  prezzoFermo?: boolean;
   /** Il listino scrive le etichette da 11px, la riga di un preventivo da 10px con le tendine bianche. */
   formato: "listino" | "riga";
   /** Scrive «· standard» accanto al valore di serie (la riga lo fa, il listino no). */
@@ -55,7 +57,7 @@ const ETICHETTA_ALTRO = "Altro colore (scrivi)…";
 
 const conSuffisso = (v: AxisValue) => `${v.label}${suffissoMaggiorazione(v.maggiorazione_tipo, v.maggiorazione_valore)}`;
 
-export function SceltaColoriDentroFuori({ asse, colori, onChange, onScrivi, onElenco, guidaId, piuCaraId, formato, mostraStandard, catalogo }: Props) {
+export function SceltaColoriDentroFuori({ asse, colori, onChange, onScrivi, onElenco, guidaId, piuCaraId, prezzoFermo, formato, mostraStandard, catalogo }: Props) {
   const t = useT();
   const stile = FORMATO[formato];
   // Un lato è «in scrittura» se lo si è aperto adesso o se il colore della riga non è nel listino.
@@ -92,7 +94,7 @@ export function SceltaColoriDentroFuori({ asse, colori, onChange, onScrivi, onEl
   const fasciaPrezzo = guidaId ? asse.values.find((v) => v.id === guidaId) : undefined;
   // La nota dice solo il vero: «segue il più caro» se la fascia della riga è davvero quella del lato più caro.
   const scrivendo = LATI_COLORE.some(inScrittura);
-  const nota = !fasciaPrezzo
+  const nota = !fasciaPrezzo || prezzoFermo
     ? null
     : scrivendo
       ? t("Colore scritto: il prezzo resta quello di {colore}.", { colore: conSuffisso(fasciaPrezzo) })

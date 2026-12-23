@@ -11,9 +11,9 @@ const archivio={salva:vi.fn(async()=>{}),leggi:vi.fn(async()=>{throw Error("Rili
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 function Simulazione({readonly=false,rilievo=false,capannone=false}:{readonly?:boolean;rilievo?:boolean;capannone?:boolean}){const [p,setP]=useState<DisegnoCommercialeFv>(()=>({...disponiModuliAutomaticamente(creaDisegnoTetto("due_falde"),12),...(rilievo?{rilievo:{versione:1 as const,id:"rilievo-assente",nome:"Tetto cliente"}}:{})}));return <><FvEditorTetto value={p} onChange={setP} archivio={archivio} modulo={p.modulo} potenzaModuloW={450} quantitaIniziale={12} modificabile={!readonly} consentiCapannone={capannone}/><output aria-label="Moduli confermati">{p.pannelli.length}</output><output aria-label="Altezza salvata">{p.schema3d?.altezza??8}</output></>;}
 describe("Editor completo nel preventivatore di produzione",()=>{
- it("passa da 2D a 3D e modifica l’altezza mantenendo moduli, poi riapre la stessa posa",async()=>{render(<Simulazione/>);await screen.findByRole("button",{name:"Vista 3D"});expect(screen.getByRole("button",{name:"Pianta e posa"})).toBeTruthy();fireEvent.click(screen.getByRole("button",{name:"Vista 3D"}));expect(screen.getByRole("img",{name:"Vista 3D del tetto"})).toHaveTextContent("12 moduli");fireEvent.change(screen.getByLabelText("Altezza edificio schema"),{target:{value:"18"}});expect(screen.getByLabelText("Altezza salvata")).toHaveTextContent("18");expect(screen.getByLabelText("Moduli confermati")).toHaveTextContent("12");fireEvent.click(screen.getByRole("button",{name:"Pianta e posa"}));expect(screen.getByRole("button",{name:"Modulo 1"})).toBeTruthy();});
+ it("passa da 2D a 3D e modifica l’altezza mantenendo moduli, poi riapre la stessa posa",async()=>{render(<Simulazione/>);await screen.findByRole("button",{name:"Vista 3D"});expect(screen.getByRole("button",{name:"Pianta e posa"})).toBeTruthy();fireEvent.click(screen.getByRole("button",{name:"Vista 3D"}));expect(screen.getByRole("img",{name:"Vista 3D del tetto"})).toHaveTextContent("12 moduli");fireEvent.change(screen.getByLabelText("Altezza gronda (m)"),{target:{value:"18"}});expect(screen.getByLabelText("Altezza salvata")).toHaveTextContent("18");expect(screen.getByLabelText("Moduli confermati")).toHaveTextContent("12");fireEvent.click(screen.getByRole("button",{name:"Pianta e posa"}));expect(screen.getByRole("button",{name:"Modulo 1"})).toBeTruthy();});
  it("offre confronto pose e importazione senza strumenti industriali nel residenziale",async()=>{render(<Simulazione/>);await screen.findByRole("button",{name:"Vista 3D"});for(const name of ["Confronta pose","Rilievo e altezza"])expect(screen.getByRole("button",{name})).toBeTruthy();expect(screen.queryByRole("button",{name:"Capannone"})).toBeNull();expect(screen.queryByRole("button",{name:"Foto sul tetto"})).toBeNull();expect(screen.queryByText(/Delft/)).toBeNull();fireEvent.click(screen.getByRole("button",{name:"Rilievo e altezza"}));expect(screen.getByLabelText("Ortofoto cliente")).toBeTruthy();expect(screen.getByText(/archivio privato dell’azienda/)).toBeTruthy();});
- it("mantiene visualizzabile il 3D in sola lettura senza consentire cambi di quote",async()=>{render(<Simulazione readonly/>);await screen.findByRole("button",{name:"Vista 3D"});fireEvent.click(screen.getByRole("button",{name:"Vista 3D"}));expect(screen.getByRole("img",{name:"Vista 3D del tetto"})).toBeTruthy();expect(screen.getByLabelText("Altezza edificio schema")).toBeDisabled();});
+ it("mantiene visualizzabile il 3D in sola lettura senza consentire cambi di quote",async()=>{render(<Simulazione readonly/>);await screen.findByRole("button",{name:"Vista 3D"});fireEvent.click(screen.getByRole("button",{name:"Vista 3D"}));expect(screen.getByRole("img",{name:"Vista 3D del tetto"})).toBeTruthy();expect(screen.getByLabelText("Altezza gronda (m)")).toBeDisabled();});
  it("non sostituisce un rilievo mancante con un campione di un altro edificio",async()=>{render(<Simulazione rilievo/>);await waitFor(()=>expect(screen.getByText(/Rilievo non disponibile nell’azienda/)).toBeTruthy());expect(screen.queryByText(/Delft/)).toBeNull();});
 });
 
@@ -38,7 +38,7 @@ it("la casa usa la falda sulla mappa e ignora un vecchio rilievo rimasto associa
  expect(svg.querySelector('[data-fv-roof="f-cliente"]')).toBeTruthy();
  expect(svg.querySelector('[data-fv-roof="f-cliente"]')!.getAttribute("points")!.split(" ")).toHaveLength(6);
  fireEvent.click(screen.getByRole("button",{name:"Vista 3D"}));
- expect(screen.getByLabelText("Altezza gronda sulla mappa")).toBeTruthy();
+ expect(screen.getByLabelText("Altezza gronda (m)")).toBeTruthy();
  expect(archivio.leggi).not.toHaveBeenCalled();
 });
 
@@ -104,11 +104,11 @@ it("passa dalla casa alla posa editabile conservando altezza, pendenza e pannell
  fireEvent.change(gronda,{target:{value:"6"}});
  fireEvent.blur(gronda);
  fireEvent.change(screen.getByLabelText("Pendenza schema 3D"),{target:{value:"24"}});
- fireEvent.click(screen.getByText("Posa dall’alto"));
+ fireEvent.click(screen.getByRole("button",{name:"Pianta e posa"}));
  expect(screen.getByLabelText("Aggiungi pannello")).toBeEnabled();
  expect(screen.getByLabelText("Altezza gronda (m)")).toHaveValue(6);
  expect(screen.getByLabelText("Pendenza schema 3D")).toHaveValue(24);
- fireEvent.click(screen.getByText("Prospettiva"));
+ fireEvent.click(screen.getByText("Vista della casa"));
  expect(screen.getByLabelText("Moduli confermati")).toHaveTextContent("12");
  expect(screen.getByLabelText("Altezza salvata")).toHaveTextContent("6");
 });

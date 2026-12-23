@@ -9,7 +9,8 @@ export function schemaDalDisegno(p: DisegnoCommercialeFv): {
 } {
     const b = limitiDisegno(p), profilo=profiloFalda(p);
     const mondo = (_fid:string,q:PuntoFv):P3=>({
-      x:q.x-b.x-b.w/2, y:(q.y-b.y-b.h/2)*profilo.coseno, z:profilo.quota(q.y),
+      // Sul foglio la y scende, nel mondo sale: senza il cambio di segno la casa sarebbe allo specchio.
+      x:q.x-b.x-b.w/2, y:-(q.y-b.y-b.h/2)*profilo.coseno, z:profilo.quota(q.y),
     });
     const falde = p.falde.map(f => ({ ...nuovaFalda(f.punti.map(q => mondo(f.id, q)), f.id, f.nome), nome: f.nome })), edificio = { ...edificioDaFalde(falde, true), id: "schema-preventivo", attributi: { paretiIllustrative: true, schemaPreventivo: true } };
     const refs = riferimentiTettoReale(edificio), proietta = (fid: string, q: PuntoFv) => { const r = refs.find(r => r.faccia.id === fid)!, v = sub(mondo(fid, q), r.piano.origine); return { x: dot(v, r.piano.u) + r.offset.x, y: dot(v, r.piano.v) + r.offset.y }; };

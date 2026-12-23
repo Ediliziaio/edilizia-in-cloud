@@ -11,6 +11,7 @@ import type {ParametriEconomiaAzienda,SnapshotEconomiaAzienda} from "../../../..
 import type {
   FvArchetipo, FvProfiloAutoconsumoCodice, FvTariffaTipo,
 } from "@/lib/fotovoltaico/tipi";
+import type { DettagliComponentiFv } from "@/lib/fotovoltaico/componentiConfigurazione";
 import type { LayoutPosaFv } from "../../../../../supabase/functions/_shared/fvModalitaProgettazione";
 
 export interface WizardData {
@@ -92,6 +93,8 @@ export interface WizardData {
   pannello_id: string | null;
   inverter_id: string | null;
   accumulo_id: string | null;
+  /** Quantità di inverter e batterie, prezzi e dati scritti sul preventivo, per id dell'articolo. */
+  dettagli_componenti?: DettagliComponentiFv;
   /** Kit/bundle scelto dal listino (Fase 5): alternativa alla configurazione manuale.
    *  Se valorizzato, kWp/accumulo/prezzo arrivano dal kit e il salvataggio crea
    *  un'unica voce-kit col prezzo offerta (niente pannello/inverter separati). */

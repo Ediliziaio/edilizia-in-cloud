@@ -9,6 +9,7 @@ import type { WizardAiCommercialDraft } from "@/lib/preventivi/wizardAiCommercia
 import type { QuoteItemPro } from "@/types/quoteItem";
 import { QUOTE_LISTINO_SOURCES } from "../../../supabase/functions/_shared/quoteListinoSource";
 import { calcolaVoce, numeroEditor, rettificaQuantitaMisurata, voceVuota, type BozzaComputo, type VoceEditor } from "@/lib/computo/editorNativo";
+import { riepilogoElencoComputo } from "@/lib/computo/totaleComputo";
 import { unitaCompatibili } from "@/lib/prezzario/confronto";
 import type { WizardAiSnapshot } from "@/lib/preventivi/wizardAiMemory";
 import { AnteprimaComputoSilvio, type RendiPdfComputo } from "./AnteprimaComputoSilvio";
@@ -169,6 +170,11 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
     }
   };
 
+  const totali = (bozzaChat: ChatDocument, capitoli: Record<string, string>) => {
+    const { voci } = preparaAnteprima(bozzaChat, capitoli);
+    return voci?.length ? riepilogoElencoComputo({ ...bozza, voci }) : null;
+  };
+
   const anteprima = (bozzaChat: ChatDocument, capitoli: Record<string, string>, visibile = true) => {
     const { voci, errore, modifiche } = preparaAnteprima(bozzaChat, capitoli);
     if (errore) return <p role="alert" className="p-3 text-sm text-amber-800">{errore}</p>;
@@ -192,7 +198,7 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
     commercial={{ draft: commerciale, defaultVat: aliquota, module: MODULO }} chapters chapterMaxLength={MAX_NOME_CAPITOLO}
     computo={Object.fromEntries(bozza.voci.map(voce => [voce.id, { capitolo: voce.capitolo, codice: voce.tariffa, detrazione: voce.detrazione }]))}
     initialInput={initialInput ?? (capitoloIniziale ? `Aiutami a preparare le lavorazioni del capitolo «${capitoloIniziale}». Mantieni le voci già inserite e segnala le quantità e i prezzi da verificare.` : undefined)}
-    preview={anteprima} costPreview={mostraAnalisiCosti ? anteprimaCosti : undefined}
+    preview={anteprima} totali={totali} costPreview={mostraAnalisiCosti ? anteprimaCosti : undefined}
     costEditable={mostraAnalisiCosti && modificaAnalisiCosti}
     review={(bozzaChat, capitoli) => riconcilia(bozzaChat, capitoli)} listinoSourceId={QUOTE_LISTINO_SOURCES[MODULO].id} preferredSourceId={priceSourceId} onPriceSourceChange={onPriceSourceChange} initialFile={fileIniziale} initialFiles={fileIniziali}
     onApply={async (bozzaChat, capitoli) => {

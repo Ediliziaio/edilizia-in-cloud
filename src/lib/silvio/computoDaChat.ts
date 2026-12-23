@@ -88,12 +88,13 @@ export function contestoComputoDaChat(testo: string, messaggi: readonly Messaggi
 
 /** Validazione prima di creare una sessione: nessun allegato viene scartato in silenzio. */
 export function erroreAllegatiComputo(files: readonly Pick<File, "type" | "name" | "size">[]): string | null {
-  if (files.length > 5) return "Usa un disegno e fino a quattro foto per avviare il preventivo.";
+  if (files.length > 5) return "Usa al massimo cinque file: i PDF del progetto e fino a quattro foto.";
   if (files.some(f => !f.size || f.size > 10 * 1024 * 1024)) return "Ogni allegato deve essere non vuoto e non superare 10 MB.";
   const foto = files.filter(f => ["image/png", "image/jpeg"].includes(f.type));
   const disegni = files.filter(f => f.type === "application/pdf" || /\.dwg$/i.test(f.name));
   if (foto.length + disegni.length !== files.length) return "Per il preventivo usa foto PNG/JPEG, un PDF o un disegno DWG. Gli altri documenti restano nella chat generale.";
   if (foto.length > 4) return "Puoi avviare il preventivo con fino a quattro foto e un disegno PDF o DWG.";
-  if (disegni.length > 1) return "Scegli un solo disegno PDF o DWG insieme alle foto, per non confondere le misure.";
+  // Più PDF insieme sì (le tavole di un progetto); un DWG invece resta da solo, per non confondere le misure.
+  if (disegni.length > 1 && disegni.some(f => /\.dwg$/i.test(f.name))) return "Scegli un solo DWG, senza altri disegni, per non confondere le misure.";
   return null;
 }

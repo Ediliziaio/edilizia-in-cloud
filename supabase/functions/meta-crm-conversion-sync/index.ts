@@ -1,3 +1,4 @@
+import { eLeadDiProva } from "../_shared/leadDiProva.ts";
 import {commercialConversionContext,applyCommercialConversion} from "../_shared/commercialConversion.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, jsonResponse, errorResponse } from "../_shared/headers.ts";
@@ -206,6 +207,12 @@ async function processQueueEvent(
         payload: { reason: "not_meta_attributed" },
       });
       return { id: event.id, status: "skipped", reason: "not_meta_attributed" };
+    }
+
+    // Il lead di prova non è una conversione: falserebbe i conti di Meta.
+    if (eLeadDiProva(context.contact.meta_lead_id)) {
+      await markQueueEvent(adminClient, event.id, "skipped", { payload: { reason: "lead_di_prova" } });
+      return { id: event.id, status: "skipped", reason: "lead_di_prova" };
     }
 
     // Meta rifiuta gli eventi più vecchi di 7 giorni: inutile mandarli e

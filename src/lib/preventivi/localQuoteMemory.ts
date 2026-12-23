@@ -1,3 +1,4 @@
+import { readTavoleTecniche, type TavolaTecnica } from './tavoleTecniche';
 import { leggiProvenienzaPrezzo } from './provenienzaPrezzo';
 import { progressionePubblicaSchema } from './progressioneVoce';
 import { createStore, getMany, promisifyRequest, type UseStore } from "idb-keyval";
@@ -17,11 +18,16 @@ import { readPreliminaryQuoteBudget, QUOTE_ADVANCED_MODELS, type PreliminaryQuot
 import { readQuoteComponentDecisions, type QuoteComponentDecision } from './quoteComponentMemory';
 import { readQuoteDossier, type QuoteDossierPage } from './quoteDossier';
 import { readQuoteCadState, type QuoteCadState } from './quoteCad';
+import type { SchedaPrezziTavole } from './schedaPrezziTavole';
 export type LocalChatMessage = QuoteChatMessage & { editorSummary?: string; scheduleFollowUp?: boolean; picker?: 'simulations' | 'templates'; preliminaryBudget?: PreliminaryQuoteBudget; budgetRevision?: number; budgetModel?: string; diagnostic?: boolean; questions?: string[]; warnings?: string[]; actions?: string[]; actionRevision?: number; receipt?: string; benchmarkRaw?: QuoteChatTurn[]; sources?: import('./quoteSourcePresentation').QuoteChatSource[]; choices?: QuoteChatChoice[]; choiceRevision?: number; selectedChoiceId?: string; catalogueRefs?: QuoteChatReference[];
   /** Risultati del disegno visibili nella stessa chat. La versione è presente solo per un salvataggio riuscito. */
   origineProgetto?: true; riferimentoProgetto?: string;
   /** Il testo davvero inviato al modello, quando la bolla ne mostra un altro (una risposta cliccata, senza il prefisso). */
-  sent?: string };
+  sent?: string;
+  /** I file di un solo invio: la bolla li mostra in fila invece di ripetere la richiesta per ognuno. */
+  allegati?: string[];
+  /** Le voci nate dalle tavole: la chat ne fa una scheda coi numeri di adesso, non un elenco di codici. */
+  prezziTavole?: SchedaPrezziTavole };
 export type SavedQuoteBudget = { preliminaryBudget: PreliminaryQuoteBudget; budgetRevision: number; budgetModel: string };
 export type LocalQuoteSnapshot = {
   version: 1; document: ChatDocument; messages: LocalChatMessage[]; input: string; sessionId: string;
@@ -40,6 +46,7 @@ export type LocalQuoteSnapshot = {
   componentDecisions?: QuoteComponentDecision[];
   dossier?: QuoteDossierPage[];
   cad?: QuoteCadState | null;
+  tavole?: TavolaTecnica[];
   plan: PlanAttachment | null; rooms: PlanRoom[]; selectedRoom: string | null; rectangle: PlanRectangle | null;
 };
 export type LocalDraftScope = { ownerId: string; companyId: string; mode: "plan" | "real"; scenarioId?: QuoteSimulationId; flow?: QuoteAiFlow; localTrialId?: string };
@@ -118,6 +125,12 @@ export function readLocalQuoteSnapshot(raw: unknown): LocalQuoteSnapshot {
       message.picker = m.picker as LocalChatMessage['picker'];
     }
     if (m.receipt != null) { if (m.role !== "assistant") throw new Error("Riscontro azioni non valido."); message.receipt = str(m.receipt, 2400); }
+    if (m.allegati != null) { if (m.role !== "user") throw new Error("File allegati non validi."); message.allegati = bounded(m.allegati, 40).map(v => str(v, 180)); }
+    if (m.prezziTavole != null) {
+      if (m.role !== "assistant") throw new Error("Scheda dei prezzi non valida.");
+      const s = obj(m.prezziTavole);
+      message.prezziTavole = { fonte: s.fonte == null ? null : str(s.fonte, 300), voci: bounded(s.voci, 200).map(v => str(v, 200)), edizioneDiversa: s.edizioneDiversa === true, nonCompresi: bounded(s.nonCompresi, 100).map(v => str(v, 400)), ...(s.nota == null ? {} : { nota: str(s.nota, 600) }) };
+    }
     if (m.sent != null) { if (m.role !== "user") throw new Error("Testo inviato non valido."); message.sent = str(m.sent, 3000); }
     if (m.benchmarkRaw != null) { if (m.role !== "assistant") throw new Error("Confronto salvato non valido."); message.benchmarkRaw = bounded(m.benchmarkRaw, 2).map(readQuoteChatTurn); }
     if (m.actionRevision != null) { if (m.role !== "assistant" || !Number.isSafeInteger(m.actionRevision) || Number(m.actionRevision) < 0) throw new Error("Revisione azioni non valida."); message.actionRevision = Number(m.actionRevision); }
@@ -160,6 +173,7 @@ export function readLocalQuoteSnapshot(raw: unknown): LocalQuoteSnapshot {
   }
   const result: LocalQuoteSnapshot = { version: 1, document: { title: str(d.title, 200), revision: Number(d.revision), lines }, messages,
     ...(r.cad === undefined ? {} : { cad: r.cad === null ? null : readQuoteCadState(r.cad) }),
+    ...(r.tavole === undefined ? {} : { tavole: readTavoleTecniche(r.tavole) }),
     ...(r.dossier == null ? {} : { dossier: readQuoteDossier(r.dossier) }),
     ...(r.componentDecisions == null ? {} : { componentDecisions: readQuoteComponentDecisions(r.componentDecisions) }),
     ...(classicDraft ? { classicDraft } : {}),

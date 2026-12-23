@@ -17,7 +17,7 @@ import {
 } from "../../../supabase/functions/_shared/fvHtmlTemplate.ts";
 import { FV_PDF_PAGES_META as PAGINE_DELL_EDITOR, normalizeFvPdfPagesOrder as ordineDellEditor } from "@/lib/fotovoltaico/pdfPages";
 import { condizioniStandard } from "../../../supabase/functions/_shared/condizioniStandard.ts";
-import { calcolaBollettaPrimaDopo, calcolaEnergyFlows, quotaAutoconsumo } from "../../../supabase/functions/_shared/fvCalcoli.ts";
+import { calcolaBollettaPrimaDopo, calcolaEnergyFlows, flussiDelDocumentoFv, quotaAutoconsumo } from "../../../supabase/functions/_shared/fvCalcoli.ts";
 import { indirizzoCompleto } from "../../../supabase/functions/_shared/fvHtmlTemplate.ts";
 
 function basePdfData(): FvPdfTemplateData {
@@ -733,7 +733,11 @@ describe("fotovoltaico PDF — l'accumulo con numeri calcolati", () => {
 
   it("il generatore calcola i flussi senza batteria con gli stessi dati", () => {
     const src = readFileSync(resolve(process.cwd(), "supabase/functions/fv-genera-pdf/index.ts"), "utf8");
-    expect(src).toContain("calcolaEnergyFlows({ ...ingressiFlussi, has_accumulo: false, capacita_accumulo_kwh: 0, autoconsumo_pct: quotaAutoconsumo(profilo, 0) })");
+    expect(src).toContain("flussi: flows, senzaAccumulo: flowsSenzaAccumulo } = flussiDelDocumentoFv(");
+    const base = { potenza_kwp: 6, has_accumulo: true, capacita_accumulo_kwh: 5, consumo_annuo_kwh: 4800, ore_sole_annue: 1480, profilo_consumo: "sera" };
+    const { flussi, senzaAccumulo } = flussiDelDocumentoFv(base, null, null);
+    expect(senzaAccumulo!.produzione_kwh).toBe(flussi.produzione_kwh);
+    expect(senzaAccumulo!.autoconsumo_kwh).toBeLessThan(flussi.autoconsumo_kwh);
     expect(src).toContain("flows_senza_accumulo: flowsSenzaAccumulo,");
   });
 });
@@ -944,14 +948,12 @@ describe("fotovoltaico PDF — i badge delle garanzie", () => {
 describe("fotovoltaico PDF — numeri che tornano fra le pagine", () => {
   const profiloSera = { codice: "sera", autoconsumo_no_accumulo: 0.25, autoconsumo_accumulo_5kwh: 0.55, autoconsumo_accumulo_10kwh: 0.75, autoconsumo_accumulo_15kwh: 0.85 };
 
-  it("autoconsumo con le fasce del calcolo finanziario, per il PDF e per il calcolo", () => {
+  it("le fasce fisse di autoconsumo, per i preventivi calcolati prima del 23/12/2026", () => {
     expect(quotaAutoconsumo(profiloSera, 0)).toBe(0.25);
     expect(quotaAutoconsumo(profiloSera, 5)).toBe(0.55);
     expect(quotaAutoconsumo(profiloSera, 8)).toBe(0.75);
     expect(quotaAutoconsumo(profiloSera, 15)).toBe(0.85);
     expect(quotaAutoconsumo(null, 5)).toBeNull();
-    const calcolo = readFileSync(resolve(process.cwd(), "supabase/functions/fv-calcolo-finanziario/index.ts"), "utf8");
-    expect(calcolo).toContain("quotaAutoconsumo(prof, prog.con_accumulo === false ? 0 : prog.capacita_accumulo_kwh ?? 0)");
   });
 
   it("i flussi usano la produzione e la quota del calcolo: 3.633 kWh in casa, come il risparmio", () => {

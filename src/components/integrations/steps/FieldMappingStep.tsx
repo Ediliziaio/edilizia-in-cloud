@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { forwardRef, useImperativeHandle, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -12,11 +12,19 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
+/**
+ * Il bottone «Salva mappatura» sta nel piede del pop-up. Non con un <form>: lì dentro
+ * i Select di Radix azzerano un valore le cui voci non sono ancora caricate.
+ */
+export interface AzioniMappatura { salva: () => void }
+
 interface FieldMappingStepProps {
   hook: any;
   formId: string;
   /** Chiamata DOPO il salvataggio riuscito (il wizard avanza da qui). */
   onSaved?: () => void;
+  /** Chiamata alla prima modifica dell'utente: serve a chiedere conferma prima di perderla. */
+  onCambiata?: () => void;
 }
 
 interface MetaQuestion {
@@ -100,7 +108,7 @@ const EXAMPLE_BY_CRM: Record<string, string> = {
   company_name: "Rossi Srl",
 };
 
-export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProps) {
+export const FieldMappingStep = forwardRef<AzioniMappatura, FieldMappingStepProps>(function FieldMappingStep({ hook, formId, onSaved, onCambiata }, ref) {
   const tr = useT();
   const { callProxy, mappings, saveMapping } = hook;
   const companyId = useMetaCompanyId();
@@ -218,6 +226,7 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
   // Riapplica l'auto-mapping ai campi standard non ancora mappati, senza
   // sovrascrivere le scelte manuali dell'utente.
   const handleAutoMap = () => {
+    onCambiata?.();
     const auto = buildAutoMap(questions);
     const added = Object.keys(auto).filter((k) => !fieldMap[k]).length;
     setFieldMap((prev) => {
@@ -229,6 +238,7 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
   };
 
   const handleSave = () => {
+    if (loading || saveMapping.isPending) return;
     const mappedValues = Object.values(fieldMap).filter(Boolean);
     const hasContactKey = mappedValues.some((value) => ["email", "phone", "full_name", "first_name", "last_name"].includes(value));
     if (!hasContactKey) {
@@ -257,6 +267,8 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
       onSuccess: () => onSaved?.(),
     });
   };
+
+  useImperativeHandle(ref, () => ({ salva: handleSave }));
 
   const buildRules = () => {
     return {
@@ -323,6 +335,7 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
 
       <div className="flex justify-end">
         <Button
+          type="button"
           variant="outline"
           size="sm"
           className="text-xs gap-1.5"
@@ -335,8 +348,8 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
       </div>
 
       {/* Field mapping table */}
-      <div className="border rounded-lg divide-y max-h-[250px] overflow-y-auto">
-        <div className="grid grid-cols-2 gap-4 px-4 py-2 bg-muted/50 text-xs font-medium text-muted-foreground sticky top-0">
+      <div className="border rounded-lg divide-y">
+        <div className="grid grid-cols-2 gap-4 px-4 py-2 bg-muted/50 text-xs font-medium text-muted-foreground">
           <span>{tr("Campo modulo (Meta)")}</span>
           <span>{tr("Campo CRM")}</span>
         </div>
@@ -348,7 +361,8 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
             </div>
             <Select
               value={fieldMap[q.key] || "__skip__"}
-              onValueChange={(val) =>
+              onValueChange={(val) => {
+                onCambiata?.();
                 setFieldMap((prev) => {
                   const next = { ...prev };
                   if (val === "__skip__") {
@@ -357,8 +371,8 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
                     next[q.key] = val;
                   }
                   return next;
-                })
-              }
+                });
+              }}
             >
               <SelectTrigger className="h-8 text-sm">
                 <SelectValue placeholder={tr("Non mappare")} />
@@ -379,7 +393,7 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
       {/* Preview mapping */}
       <Collapsible open={previewOpen} onOpenChange={setPreviewOpen}>
         <CollapsibleTrigger asChild>
-          <Button variant="outline" size="sm" className="text-xs gap-1">
+          <Button type="button" variant="outline" size="sm" className="text-xs gap-1">
             <Eye className="h-3 w-3" />
             {tr("Anteprima risultato")}
           </Button>
@@ -418,7 +432,7 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
       {/* Advanced settings */}
       <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
         <CollapsibleTrigger asChild>
-          <Button variant="ghost" size="sm" className="text-xs gap-1">
+          <Button type="button" variant="ghost" size="sm" className="text-xs gap-1">
             <Wand2 className="h-3 w-3" />
             {tr("Impostazioni avanzate")}
           </Button>
@@ -427,7 +441,7 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs">{tr("Pipeline")}</Label>
-              <Select value={pipelineId} onValueChange={setPipelineId}>
+              <Select value={pipelineId} onValueChange={(v) => { onCambiata?.(); setPipelineId(v); setStageId(""); }}>
                 <SelectTrigger className="h-8 text-sm">
                   <SelectValue placeholder={tr("Nessuna")} />
                 </SelectTrigger>
@@ -441,7 +455,7 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
             </div>
             <div className="space-y-1">
               <Label className="text-xs">{tr("Fase")}</Label>
-              <Select value={stageId} onValueChange={setStageId} disabled={!pipelineId || pipelineId === "__none__"}>
+              <Select value={stageId} onValueChange={(v) => { onCambiata?.(); setStageId(v); }} disabled={!pipelineId || pipelineId === "__none__"}>
                 <SelectTrigger className="h-8 text-sm">
                   <SelectValue placeholder={tr("Seleziona")} />
                 </SelectTrigger>
@@ -457,7 +471,7 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs">{tr("Deduplica per")}</Label>
-              <Select value={dedupePolicy} onValueChange={setDedupePolicy}>
+              <Select value={dedupePolicy} onValueChange={(v) => { onCambiata?.(); setDedupePolicy(v); }}>
                 <SelectTrigger className="h-8 text-sm">
                   <SelectValue />
                 </SelectTrigger>
@@ -470,7 +484,7 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
             </div>
             <div className="space-y-1">
               <Label className="text-xs">{tr("Policy aggiornamento")}</Label>
-              <Select value={updatePolicy} onValueChange={setUpdatePolicy}>
+              <Select value={updatePolicy} onValueChange={(v) => { onCambiata?.(); setUpdatePolicy(v); }}>
                 <SelectTrigger className="h-8 text-sm">
                   <SelectValue />
                 </SelectTrigger>
@@ -487,7 +501,7 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
             <Label className="text-xs">{tr("Tag (separati da virgola)")}</Label>
             <Input
               value={tags}
-              onChange={(e) => setTags(e.target.value)}
+              onChange={(e) => { onCambiata?.(); setTags(e.target.value); }}
               placeholder="lead-ads, facebook"
               className="h-8 text-sm"
             />
@@ -497,17 +511,13 @@ export function FieldMappingStep({ hook, formId, onSaved }: FieldMappingStepProp
             <Label className="text-xs">{tr("Fonte")}</Label>
             <Input
               value={source}
-              onChange={(e) => setSource(e.target.value)}
+              onChange={(e) => { onCambiata?.(); setSource(e.target.value); }}
               className="h-8 text-sm"
             />
           </div>
         </CollapsibleContent>
       </Collapsible>
 
-      <Button onClick={handleSave} disabled={saveMapping.isPending} className="w-full">
-        {saveMapping.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-        {tr("Salva mappatura")}
-      </Button>
     </div>
   );
-}
+});

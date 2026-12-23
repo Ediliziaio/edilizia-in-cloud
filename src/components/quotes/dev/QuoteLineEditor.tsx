@@ -1,39 +1,20 @@
+import { origineVoce, quoteLineFields } from './campiVoce';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import { ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatters';
-import { chatLineProgression, type ChatDocument } from '@/lib/preventivi/quoteChatDocument';
-import { importoProgressivo } from '@/lib/preventivi/progressioneVoce';
-import { quotePriceLabel } from '@/lib/preventivi/quoteProposalReview';
+import { chatDraftLineSelected, type ChatDocument } from '@/lib/preventivi/quoteChatDocument';
+import { contaDatiDaCompletare, importoVoceComputo, prezzoIndicativo, sommaVociComputo, statiVociComputo, type ComputoLineMetadata, type TotaliComputo } from '@/lib/preventivi/riepilogoVociSilvio';
+import { unitaVisibile, type QuoteMissingDatum } from '@/lib/preventivi/quoteMissingData';
+import type { GruppoVoci } from './QuotePrezziTavoleCard';
+import { fonteCalcolata, prezzoDalPrezzario, quotePriceLabel } from '@/lib/preventivi/quoteProposalReview';
 import { quantitaProposta, type WizardAiChange } from '@/lib/preventivi/wizardAiDraft';
 import type { ApartmentOverride } from "@/lib/preventivi/devLombardiaApartment";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 export type EditableQuoteLine = { id: string; title: string; description: string; quantity: number | null; price: number | null; unit: string; included: boolean; issue: string | null; reference: string; originalDescription?: string; archived?: boolean };
 export type QuoteLineActions = { onPatch: (id: string, patch: ApartmentOverride) => void; onReset: (id: string) => void };
-export type ComputoLineMetadata = { codice: string; capitolo: string; detrazione?: boolean; scontoPct?: number };
-const numeric = (value: string) => {
-  if (!value.trim()) return null;
-  const n = Number(value); return Number.isFinite(n) && (n === 0 || n >= .01) && n <= 1_000_000 ? n : null;
-};
-
-function quoteLineFields(t: ReturnType<typeof useT>, row: EditableQuoteLine, number: number, { onPatch, onReset }: QuoteLineActions) {
-  return {
-    description: <>
-      <input aria-label={t("Titolo voce {n}", { n: number })} value={row.title} maxLength={200} onChange={e => onPatch(row.id, { title: e.target.value })} />
-      <details><summary>{t("Descrizione")}</summary><textarea aria-label={t("Descrizione voce {n}", { n: number })} rows={3} maxLength={6000} value={row.description} onChange={e => onPatch(row.id, { description: e.target.value })} /></details>
-    </>,
-    quantity: <input aria-label={t("Quantità voce {n}", { n: number })} type="number" min="0" max="1000000" step="0.01" value={row.quantity ?? ''} placeholder={t("Da definire")} onChange={e => onPatch(row.id, { quantity: numeric(e.target.value) })} />,
-    unit: <input key={row.unit} aria-label={t("Unità voce {n}", { n: number })} defaultValue={row.unit} maxLength={24}
-      onBlur={e => { if (e.currentTarget.value !== row.unit) onPatch(row.id, { unit: e.currentTarget.value }); }}
-      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />,
-    price: <input aria-label={t("Prezzo voce {n}", { n: number })} type="number" min="0" max="1000000" step="0.01" value={row.price ?? ''} placeholder={t("Da definire")} onChange={e => onPatch(row.id, { price: numeric(e.target.value) })} />,
-    included: <input aria-label={t("Includi voce {n}", { n: number })} type="checkbox" checked={row.included} disabled={!!row.issue} onChange={e => onPatch(row.id, { approved: e.target.checked })} />,
-    reference: <>
-      <small>{row.reference}</small>
-      {row.originalDescription && <details><summary>{t("Testo originale del listino")}</summary><p>{row.originalDescription}</p></details>}
-    </>,
-    reset: <button type="button" className="chat-inline-reset" onClick={() => onReset(row.id)} aria-label={t("Ripristina voce {n}", { n: number })}>{t("Ripristina")}</button>,
-  };
-}
+/** Le stesse azioni, per chi mostra le voci fuori dalla chat: restituiscono la bozza già corretta. */
+export type CorrezioniVoci = { onPatch: (id: string, patch: ApartmentOverride) => ChatDocument; onReset: (id: string) => ChatDocument };
+export type { ComputoLineMetadata };
 /** Compact direct edits; the parent can keep this mounted in a workbench tab. */
 export default function QuoteLineEditor({ rows, onPatch, onReset }: { rows: EditableQuoteLine[] } & QuoteLineActions) {
   const t = useT();
@@ -72,41 +53,90 @@ export default function QuoteLineEditor({ rows, onPatch, onReset }: { rows: Edit
   </section>;
 }
 
-function unitaVisibile(unit: string) {
-  return ({ mq: 'm²', mc: 'm³' } as Record<string, string>)[unit] ?? unit;
-}
-
 const labels: Record<WizardAiChange['kind'], string> = { aggiunta: 'Nuova proposta', modifica: 'Modifica proposta', esclusione: 'Esclusione proposta' };
 const testoRicerca = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('it');
 
-export function QuoteComputoLines({ document, original, changes, rows, metadata, reviewValid, ...actions }: {
+type VoceElenco = { row: EditableQuoteLine; line: ChatDocument['lines'][number]; previous?: ChatDocument['lines'][number]; kind?: WizardAiChange['kind']; meta?: ComputoLineMetadata; number: number; capitolo?: string; confermato?: boolean };
+
+/** Il totale sotto le voci: sempre in vista, con quello che manca per renderlo definitivo. */
+function TotaleVociComputo({ voci, metadata, totali, missing, document, onCompleta }: {
+  voci: VoceElenco[]; metadata?: Record<string, ComputoLineMetadata>; totali?: TotaliComputo | null;
+  missing: QuoteMissingDatum[]; document: ChatDocument; onCompleta?: () => void;
+}) {
+  const t = useT();
+  const { netto, senzaImporto } = sommaVociComputo(voci.filter(voce => voce.kind !== 'esclusione').map(voce => voce.line), metadata);
+  const { prezzi, dati } = contaDatiDaCompletare(document, missing);
+  const avviso = [prezzi && (prezzi === 1 ? t("1 prezzo da confermare") : t("{n} prezzi da confermare", { n: prezzi })),
+    dati && (dati === 1 ? t("1 dato mancante") : t("{n} dati mancanti", { n: dati }))].filter(Boolean).join(' · ');
+  // Capitoli esclusi dal PDF e voci facoltative: si vedono nell'elenco ma non fanno parte del totale.
+  const esclusi = totali ? netto - (totali.imponibile ?? netto) - totali.sconto : 0;
+  const importi: Array<[string, number, boolean?]> = totali
+    ? [...(Math.abs(esclusi) >= 0.01 ? [[t("Fuori dal totale"), esclusi] as [string, number]] : []), ...(totali.sconto ? [[t("Sconto"), -totali.sconto] as [string, number]] : []),
+      [t("Totale netto"), totali.imponibile ?? netto, !totali.iva],
+      ...(totali.iva ? [[t("IVA"), totali.iva], [t("Totale IVA inclusa"), totali.totale, true]] as Array<[string, number, boolean?]> : [])]
+    : [[senzaImporto ? t("Totale parziale") : t("Totale netto"), netto, true]];
+  return <div className="quote-computo-totale" role="group" aria-label={t("Totale delle voci")}>
+    {avviso ? onCompleta ? <button type="button" className="quote-computo-totale-avviso" onClick={onCompleta}>{avviso}</button>
+      : <span className="quote-computo-totale-avviso">{avviso}</span> : <span className="quote-computo-totale-pronto"><Check size={14} aria-hidden="true" />{t("Dati completi")}</span>}
+    <dl>{importi.map(([nome, valore, forte]) => <div key={nome} data-forte={forte || undefined}><dt>{nome}</dt><dd>{formatCurrency(valore)}</dd></div>)}</dl>
+  </div>;
+}
+
+export function QuoteComputoLines({ document, original, changes, rows, metadata, reviewValid, missing, totali, gruppo, onTogliGruppo, onCompleta, onConfermaPrezzo, ...actions }: {
   document: ChatDocument; original: ChatDocument;
   changes: WizardAiChange[]; reviewValid?: boolean; rows: EditableQuoteLine[]; metadata?: Record<string, ComputoLineMetadata>;
+  /** Dati ancora da completare: danno lo stato di ogni riga e l'avviso accanto al totale. */
+  missing?: QuoteMissingDatum[];
+  totali?: TotaliComputo | null;
+  /** Le voci scelte dalla scheda in chat. L'elenco è fermo al momento del tocco: correggere una riga non la fa sparire. */
+  gruppo?: GruppoVoci | null;
+  onTogliGruppo?: () => void;
+  onCompleta?: () => void;
+  onConfermaPrezzo?: (id: string) => void;
 } & QuoteLineActions) {
   const t = useT();
   const [soloModifiche, setSoloModifiche] = useState(false);
   const [ricerca, setRicerca] = useState('');
   const [voceAperta, setVoceAperta] = useState<string | null>(null);
+  // Un gruppo appena scelto si vede tutto: la ricerca di prima non lo nasconde.
+  const [gruppoVisto, setGruppoVisto] = useState(gruppo);
+  if (gruppo !== gruppoVisto) { setGruppoVisto(gruppo); if (gruppo) { setRicerca(''); setSoloModifiche(false); } }
   const idDettaglio = useId();
   const before = new Map(original.lines.map(line => [line.id, line]));
-  const proposed = new Map(changes.map(change => [change.id, change.kind]));
-  const entries = rows.map((row, index) => {
+  const proposed = new Map(changes.map(change => [change.id, change]));
+  const stati = missing && statiVociComputo(document, missing);
+  const entries = rows.map((row, index): VoceElenco => {
     const line = document.lines[index];
     const previous = before.get(row.id);
     const changed = previous && (previous.title !== row.title || previous.description !== row.description || previous.quantity !== row.quantity ||
       previous.unit !== row.unit || previous.price !== row.price || previous.included !== row.included);
-    const kind = proposed.get(row.id) ?? (row.archived && previous ? 'esclusione' : !previous ? 'aggiunta' : changed && !reviewValid ? 'modifica' : undefined);
-    return { row, line, previous, kind, meta: metadata?.[row.id], number: index + 1 };
+    const change = proposed.get(row.id);
+    const kind = change?.kind ?? (row.archived && previous ? 'esclusione' : !previous ? 'aggiunta' : changed && !reviewValid ? 'modifica' : undefined);
+    const meta = metadata?.[row.id];
+    return { row, line, previous, kind, meta, number: index + 1, confermato: change?.prezzoConfermato,
+      // Senza i dati del computo (altri usi della tabella) i capitoli non si mostrano.
+      capitolo: metadata && ((meta?.capitolo ?? change?.chapter ?? line.nativeChapter)?.trim() || undefined) };
   });
   const visible = entries.filter(({ row, previous }) => !row.archived || previous);
   const revisioni = visible.filter(({ kind }) => kind);
   const storico = entries.filter(({ row, previous }) => row.archived && !previous);
   const cerca = testoRicerca(ricerca.trim());
-  const filtered = (soloModifiche && revisioni.length ? revisioni : visible).filter(({ row, line, meta }) => (
-    !cerca || testoRicerca([row.title, row.description, meta?.capitolo, meta?.codice, line.reference?.code, line.reference?.sourceName].filter(Boolean).join(' ')).includes(cerca)
+  const scelte = new Set(gruppo?.ids), gruppoAttivo = gruppo && visible.some(({ row }) => scelte.has(row.id)) ? gruppo : null;
+  const filtered = (soloModifiche && revisioni.length ? revisioni : visible).filter(({ row, line, meta, capitolo }) => (!gruppoAttivo || scelte.has(row.id)) && (
+    !cerca || testoRicerca([row.title, row.description, capitolo, meta?.codice, line.reference?.code, line.reference?.sourceName].filter(Boolean).join(' ')).includes(cerca)
   ));
   // New suggestions lead the list. Editing a saved row keeps it in its original position.
-  const ordered = [...filtered.filter(entry => !entry.previous), ...filtered.filter(entry => entry.previous)];
+  const nuove = filtered.filter(entry => !entry.previous), esistenti = filtered.filter(entry => entry.previous);
+  // Un capitolo solo non si ripete su ogni riga. Con più capitoli diventano titoli col loro totale.
+  const conCapitoli = new Set(visible.map(entry => entry.capitolo).filter(Boolean)).size > 1;
+  const capitoli = conCapitoli ? [...new Set(esistenti.map(entry => entry.capitolo))] : [];
+  const ordered = [...nuove, ...(conCapitoli ? capitoli.flatMap(capitolo => esistenti.filter(entry => entry.capitolo === capitolo)) : esistenti)];
+  const titoloGruppo = (entry: VoceElenco, prima?: VoceElenco) => {
+    if (!conCapitoli) return null;
+    if (!entry.previous) return prima ? null : { nome: t("Nuove proposte"), voci: nuove };
+    return prima?.previous && prima.capitolo === entry.capitolo ? null : { nome: entry.capitolo ?? t("Senza capitolo"), voci: esistenti.filter(voce => voce.capitolo === entry.capitolo) };
+  };
+  const mostraTotale = missing !== undefined && visible.some(({ line }) => chatDraftLineSelected(line));
 
   return <section className="quote-computo-lines" aria-label={t("Voci del computo")}>
     <div className="quote-computo-lines-toolbar" data-has-modifiche={!!revisioni.length || undefined}>
@@ -118,6 +148,7 @@ export function QuoteComputoLines({ document, original, changes, rows, metadata,
         <input type="checkbox" checked={soloModifiche} onChange={e => setSoloModifiche(e.target.checked)} />
         {t("Solo modifiche")} <span className="tabular-nums">{revisioni.length}</span>
       </label>}
+      {gruppoAttivo && <button type="button" className="quote-computo-gruppo" title={t("Mostra tutte le voci")} onClick={onTogliGruppo}>{gruppoAttivo.nome}<X size={14} aria-hidden="true" /><span className="sr-only"> · {t("Mostra tutte le voci")}</span></button>}
       <span className="quote-computo-lines-count" role="status">
         {ordered.length === visible.length ? t(visible.length === 1 ? "{n} voce" : "{n} voci", { n: visible.length }) : t("{n} di {totale} voci", { n: ordered.length, totale: visible.length })}
       </span>
@@ -127,20 +158,25 @@ export function QuoteComputoLines({ document, original, changes, rows, metadata,
       <colgroup><col className="quote-cme-numero" /><col /><col className="quote-cme-quantita" /><col className="quote-cme-unita" /><col className="quote-cme-prezzo" /><col className="quote-cme-importo" /><col className="quote-cme-stato" /></colgroup>
       <thead><tr><th scope="col">{t("N.")}</th><th scope="col">{t("Lavorazione")}</th><th scope="col">{t("Quantità")}</th><th scope="col">{t("U.M.")}</th><th scope="col">{t("Prezzo unit. €")}</th><th scope="col">{t("Importo netto")}</th><th scope="col">{t("Stato")}</th></tr></thead>
       <tbody>
-      {ordered.map(({ row, line, previous, kind, meta, number }) => {
+      {ordered.map((entry, posizione) => {
+        const { row, line, previous, kind, meta, number, capitolo, confermato } = entry;
+        const gruppo = titoloGruppo(entry, ordered[posizione - 1]);
         const excluded = kind === 'esclusione';
         const shown = excluded && previous ? previous : line;
         const quantity = quantitaProposta(shown);
         const estimate = shown.price == null ? shown.estimate : undefined;
         const reference = shown.reference?.id === shown.referenceId ? shown.reference : null;
-        const fonte = reference ? `${reference.code} · ${reference.sourceName}` : [meta?.codice, meta?.capitolo, kind && shown.quantityBasis].filter(Boolean).join(' · ');
+        const origine = origineVoce(t, shown);
+        const calcolata = fonteCalcolata(shown);
+        const fonte = reference ? `${reference.code} · ${reference.sourceName}` : calcolata ?? [origine?.tipo === 'storico' && origine.testo, meta?.codice, conCapitoli && !previous && capitolo, kind && !confermato && shown.quantityBasis].filter(Boolean).join(' · ');
         const open = voceAperta === row.id;
         const fields = !row.archived ? quoteLineFields(t, row, number, actions) : null;
-        const amount = shown.unit.trim() ? importoProgressivo({
-          quantita: shown.proposedCalculation ? null : shown.unit.trim() === '%' && shown.quantity != null ? shown.quantity / 100 : shown.quantity,
-          prezzo: shown.price, progressione: chatLineProgression(shown), detrazione: meta?.detrazione, scontoPct: meta?.scontoPct,
-        }) : null;
+        const amount = importoVoceComputo(shown, meta);
+        const stato = row.issue ? 'dati' : stati?.get(row.id);
+        const daConfermare = !row.archived && prezzoIndicativo(line);
         return <Fragment key={row.id}>
+          {gruppo && <tr className="quote-computo-capitolo"><th scope="colgroup" colSpan={5}>{gruppo.nome}</th>
+            <td>{!cerca && !soloModifiche && !gruppoAttivo && formatCurrency(sommaVociComputo(gruppo.voci.filter(voce => voce.kind !== 'esclusione').map(voce => voce.line), metadata).netto)}</td><td aria-hidden="true" /></tr>}
           <tr className="quote-computo-line" data-kind={kind} data-open={open || undefined}>
             <td className="quote-cme-numero">{number}</td>
             <td className="quote-cme-nome"><button type="button" aria-expanded={open} aria-controls={open ? idDettaglio : undefined}
@@ -155,14 +191,20 @@ export function QuoteComputoLines({ document, original, changes, rows, metadata,
             <td className="quote-cme-unita" data-label={t("U.M.")}>{fields?.unit ?? unitaVisibile(shown.unit)}</td>
             <td className="quote-cme-prezzo" data-label={t("Prezzo unit. €")}>{fields?.price ?? (shown.price != null ? formatCurrency(shown.price) : '—')}</td>
             <td className="quote-cme-importo" data-label={t("Importo netto")}><output aria-label={t("Importo netto voce {n}", { n: number })}>{amount == null ? '—' : formatCurrency(amount)}</output></td>
-            <td className="quote-cme-stato">{kind ? <span className="quote-wizard-ai-change" data-kind={kind}>{t(labels[kind])}</span> : row.issue ? t("Da completare") : null}</td>
+            <td className="quote-cme-stato" data-vuoto={!kind && (!stato || stato === 'completa') || undefined}>
+              {kind && confermato && <span className="quote-computo-stato" data-stato="completa" title={t("Prezzo confermato")}><Check size={13} aria-hidden="true" />{t("Confermato")}</span>}
+              {kind && !confermato && <span className="quote-wizard-ai-change" data-kind={kind}>{t(labels[kind])}</span>}
+              {kind !== 'esclusione' && (stato === 'prezzo' || stato === 'dati') && <span className="quote-computo-stato" data-stato={stato} title={stato === 'prezzo' ? t("Prezzo da confermare") : undefined}>{stato === 'prezzo' ? t("Da confermare") : t("Da completare")}</span>}
+              {!kind && stato === 'completa' && <span className="quote-computo-stato" data-stato="completa" title={t("Dati completi")}><Check size={15} aria-hidden="true" /><span className="sr-only">{t("Dati completi")}</span></span>}
+            </td>
           </tr>
           {open && <tr className="quote-computo-line-detail"><td colSpan={7} id={idDettaglio}>
             {fields ? (
               <div className="quote-computo-line-fields">
                 {fields.description}
-                {reference && line.quantityBasis && <small>{line.quantityBasis}</small>}
-                {line.price != null && <small>{quotePriceLabel(line)}{line.pricing?.basis && ` · ${line.pricing.basis}`}</small>}
+                {(reference || calcolata) && line.quantityBasis && <small>{line.quantityBasis}</small>}
+                {line.price != null && <small>{line.pricing && (prezzoDalPrezzario(line) || line.pricing.basis.startsWith(quotePriceLabel(line))) ? line.pricing.basis : <>{quotePriceLabel(line)}{line.pricing?.basis && ` · ${line.pricing.basis}`}</>}</small>}
+                {daConfermare && onConfermaPrezzo && <button type="button" className="quote-computo-conferma" onClick={() => onConfermaPrezzo(row.id)}><Check size={14} aria-hidden="true" />{t("Conferma prezzo")}</button>}
                 {estimate && <small>{estimate.basis} · {estimate.assumptions}</small>}
                 {row.originalDescription && <details><summary>{t("Testo originale del listino")}</summary><p>{row.originalDescription}</p></details>}
                 {row.issue && <p className="text-amber-800" role="status">{row.issue}</p>}
@@ -178,5 +220,6 @@ export function QuoteComputoLines({ document, original, changes, rows, metadata,
       {storico.map(({ row }) => <article key={row.id} className="mt-2"><strong>{row.title}</strong><p>{row.description}</p><p>{row.issue} {t("Per ripristinare, chiedi «Mostra doppioni» in chat.")}</p></article>)}
     </details>}
     </div>
+    {mostraTotale && <TotaleVociComputo voci={visible} metadata={metadata} totali={totali} missing={missing} document={document} onCompleta={onCompleta} />}
   </section>;
 }
