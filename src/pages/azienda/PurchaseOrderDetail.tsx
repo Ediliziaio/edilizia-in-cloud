@@ -680,10 +680,18 @@ function ContenutoPurchaseOrderDetail() {
                       })}
                     </ul>
                     {!senzaPrezzi && (
-                      <p className="flex items-baseline justify-between border-t px-4 py-2.5 text-sm font-bold">
-                        <span>{totaliRighe.daConfermare ? t("Totale parziale") : t("Totale")}</span>
-                        <span className="tabular-nums">{importiInAttesa ? t("Da confermare") : fmtEur(totaliRighe.totale)}</span>
-                      </p>
+                      <div className="border-t px-4 py-2.5">
+                        <p className="flex items-baseline justify-between text-sm font-bold">
+                          <span>{totaliRighe.daConfermare ? t("Totale parziale") : t("Totale")}</span>
+                          <span className="tabular-nums">{importiInAttesa ? t("Da confermare") : fmtEur(totaliRighe.totale)}</span>
+                        </p>
+                        {/* Le righe sono senza IVA e il totale no: senza questa riga i due numeri sembrano non tornare. */}
+                        {!importiInAttesa && (
+                          <p className="text-right text-xs tabular-nums text-muted-foreground">
+                            {t("Imponibile {importo}", { importo: fmtEur(totaliRighe.imponibile) })} · {documentoInvio.inversioneContabile ? t("Inversione contabile") : t("IVA {importo}", { importo: fmtEur(totaliRighe.iva) })}
+                          </p>
+                        )}
+                      </div>
                     )}
                     {isEditable && (
                       <div className="border-t px-4 py-2.5">
