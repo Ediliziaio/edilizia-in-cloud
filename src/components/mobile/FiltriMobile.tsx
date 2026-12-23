@@ -369,7 +369,8 @@ export function RigaMobile({
       {(valore !== undefined || stato !== undefined) && (
         <div className="shrink-0 text-right">
           {valore !== undefined && <div className="text-sm font-semibold leading-tight tabular-nums">{valore}</div>}
-          {stato !== undefined && <div className="mt-0.5 text-[11px] leading-tight">{stato}</div>}
+          {/* Uno stato lungo va a capo: a destra non deve mangiarsi il nome. */}
+          {stato !== undefined && <div className="ml-auto mt-0.5 max-w-[7.5rem] text-[11px] leading-tight">{stato}</div>}
         </div>
       )}
     </>
