@@ -206,6 +206,19 @@ describe("Materiali per fase nella commessa", () => {
     expect(screen.getByRole("rowgroup", { name: "Fase Tinteggiature" })).toBeInTheDocument();
   });
 
+  it("un gruppo solo parte aperto anche con tutto arrivato, e si può chiudere", async () => {
+    stato.fasi = [
+      { id: "fase-el", nome: "Impianto elettrico", posizione: 1, validazione: null, materiali: [] },
+      { id: null, nome: "Senza fase", posizione: null, validazione: null, materiali: ["c", "d"].map((id) => materiale(id, { phase_id: null, stato: "consegnato" })) },
+    ];
+    await disegna();
+    expect(screen.getByText("Materiale c")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Chiudi la fase Senza fase" }));
+    expect(screen.queryByText("Materiale c")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Apri tutte" }));
+    expect(screen.getByText("Materiale d")).toBeInTheDocument();
+  });
+
   it("numeri coerenti: la testata conta come le fasi e le righe, e i contatori filtrano", async () => {
     stato.fasi = [
       { id: "fase-el", nome: "Impianto elettrico", posizione: 1, validazione: null,
@@ -376,8 +389,7 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
       { stato: "approvato", materiali_usati: [{ order_item_id: "a", quantita: 5, unita: "sacco", fase_id: "altra" }] },
     ] };
     const { unmount } = disegna();
-    // Tutto consegnato: la fase parte chiusa.
-    fireEvent.click(screen.getByRole("button", { name: "Apri la fase Impianto elettrico" }));
+    // Tutto consegnato, ma è l'unica fase: parte aperta.
     expect(screen.getByText(/Posati 8 di 10/)).toBeInTheDocument();
     expect(screen.getByText(/2 disponibili in cantiere/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Segna installato" })).not.toBeInTheDocument();
@@ -388,13 +400,11 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
       ordini: [{ numero: "ODA-1", stato: "ricevuto", data: null, arrivo: null, arrivato: true }] };
     (stato.fasi[0] as { materiali: Record<string, unknown>[] }).materiali[0].scala = conOrdine;
     const secondo = disegna();
-    fireEvent.click(screen.getByRole("button", { name: "Apri la fase Impianto elettrico" }));
     expect(screen.getByRole("button", { name: "Fai rientrare 2" })).toBeInTheDocument();
     secondo.unmount();
     for (const [disponibili, testo] of [[1, /1 disponibili in cantiere/], [null, /Verifica quantità e unità/], [-2, /2 da riconciliare/]] as const) {
       stato.consumi.saldi.set("a", { ...saldo, consegnati: 8 + (disponibili ?? 0), disponibili });
       const parziale = disegna();
-      fireEvent.click(screen.getByRole("button", { name: "Apri la fase Impianto elettrico" }));
       expect(screen.getByText(testo)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Fai rientrare 2" })).not.toBeInTheDocument();
       if (disponibili === 1) expect(screen.getByRole("button", { name: "Fai rientrare 1" })).toBeInTheDocument();
@@ -404,7 +414,6 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
     // I 2 avanzati rientrano in magazzino: l'articolo è chiuso e si segna installato.
     stato.consumi = { ...stato.consumi, saldi: new Map([["a", { ...saldo, rientrati: 2, disponibili: 0 }]]) };
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: "Apri la fase Impianto elettrico" }));
     expect(screen.getByText(/0 disponibili in cantiere/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Segna installato" }));
     expect(stato.aggiorna).toHaveBeenCalledWith(expect.objectContaining({ id: "a", status: "installato" }));

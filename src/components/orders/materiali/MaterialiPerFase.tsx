@@ -3,7 +3,8 @@
  * (con il gruppo «Senza fase»): materiali, lavorazioni e descrizioni, in una
  * tabella compatta. Ogni fase ha un'intestazione sottile (nome, conteggio,
  * importo, pillola della validazione, UN pulsante principale, «+») e si
- * chiude; le fasi con tutto arrivato partono chiuse.
+ * chiude; le fasi con tutto arrivato partono chiuse, tranne quando il gruppo è
+ * uno solo: chiuso lui, la pagina sembrerebbe senza materiali.
  *
  * Lo stato di ogni materiale è UNO, sulla scala di statoMateriale (Da ordinare
  * → In offerta → In bozza d'ordine → Ordinato → Consegnato → Installato): la
@@ -973,12 +974,13 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const daCompletareNelGruppo = tuttiMateriali.filter(m => nellaVistaBase(m) && verificaDelMateriale(m)?.stato === "da_verificare").length;
   const nellaVista = (m: MaterialeFase) => nellaVistaBase(m) && (!soloDaCompletare || verificaDelMateriale(m)?.stato === "da_verificare");
 
+  const unaFaseSola = fasi.filter((f) => f.materiali.length > 0).length === 1;
   const sezioni = fasi.map((f) => {
     const chiave = f.id ?? "_senza";
     const materiali = f.materiali.filter(eMateriale);
     const completa = faseCompleta(contaStati(materiali.map((m) => infoStato(m).stato)));
     const righe = ordinaRighe(filtraStato(filtraPerFonte(f.materiali.filter(nellaVista), filtro)), ordine, nomeFornitore, rangoStato);
-    return { f, chiave, righe, aperta: cercaArticoli.trim() ? true : aperte.get(chiave) ?? !completa };
+    return { f, chiave, righe, aperta: cercaArticoli.trim() ? true : aperte.get(chiave) ?? (unaFaseSola || !completa) };
   });
   const vuote = sezioni.filter((s) => s.f.materiali.length === 0).length;
   const visibili = sezioni.filter((s) => (s.f.materiali.length === 0 ? (mostraVuote && !filtrato) || (vista === "fasi" && gruppo === s.chiave) : !filtrato || s.righe.length > 0));
@@ -986,8 +988,9 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const daOrdinareVisibili = articoliVisibili.filter(m => STATI_DA_ORDINARE.includes(infoStato(m).stato));
   const gruppiInVista = gruppiNavigazione.map(g => ({ ...g, righe: ordinaRighe(articoliVisibili.filter(m => g.articoli.includes(m.id)), ordine, nomeFornitore, rangoStato),
     chiave: vista + ":" + g.id })).filter(g => g.righe.length > 0);
+  const gruppoAperto = (chiave: string) => aperte.get(chiave) ?? (gruppo !== "_tutti" || !!cercaArticoli.trim() || gruppiInVista.length === 1);
   const tutteAperte = vista === "fasi" ? visibili.length > 0 && visibili.every(s => s.aperta)
-    : gruppiInVista.length > 0 && gruppiInVista.every(g => aperte.get(g.chiave) ?? (gruppo !== "_tutti" || !!cercaArticoli.trim()));
+    : gruppiInVista.length > 0 && gruppiInVista.every(g => gruppoAperto(g.chiave));
   const apriTutteLeViste = (valore: boolean) => setAperte(new Map([...visibili.map(s => [s.chiave, valore] as const), ...gruppiInVista.map(g => [g.chiave, valore] as const)]));
   const gestisciDalPiano = (ids: string[]) => {
     azzeraFiltri(); setSelezione(new Set(ids));
@@ -1295,7 +1298,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                   verificaDi={verificaDi}
                 />
               )) : gruppiInVista.map(g => {
-                const aperta = aperte.get(g.chiave) ?? (gruppo !== "_tutti" || !!cercaArticoli.trim());
+                const aperta = gruppoAperto(g.chiave);
                 const conteggioGruppo = contaStati(g.righe.map(m => infoStato(m).stato));
                 const daOrdinare = g.righe.filter(m => STATI_DA_ORDINARE.includes(infoStato(m).stato));
                 return <tbody key={g.chiave} aria-label={vista === "fornitori" ? t("Fornitore {nome}", { nome: g.nome }) : t("Magazzino {nome}", { nome: g.nome })} className="block border-t lg:table-row-group">
