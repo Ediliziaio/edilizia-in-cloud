@@ -109,12 +109,8 @@ const scrivi = (n: number) => String(cent(n)).replace(".", ",");
 const numeroNelTesto = (testo: string, n: number) => new RegExp(`(^|[^\\d,.])${String(cent(n)).replace(".", "[.,]")}(?![\\d]|[.,]\\d)`).test(testo);
 const DISCORDANZA = /non\s+(?:è\s+)?concili|incoeren|non\s+(?:è\s+)?coeren|non\s+torn|discord|incompatibil|provvisori/i;
 
-/**
- * Una catena torna se la sua somma va da uno spigolo a un altro di QUEL lato del locale, anche passando
- * per più tratti rientrati. Gli spigoli del lato opposto non contano: in un bagno a L vero un rientro a
- * sinistra faceva tornare per caso una catena di destra sbagliata di 34,5 cm.
- */
-function tornaSulLato(contorno: RispostaAI["locali"][number]["contorno"], parete: CatenaQuoteAI["parete"], valori: number[]): boolean {
+/** Gli spigoli di un lato del locale, in centimetri lungo la catena. */
+function livelliDelLato(contorno: RispostaAI["locali"][number]["contorno"], parete: CatenaQuoteAI["parete"]): number[] {
   const n = contorno.length;
   const verso = Math.sign(contorno.reduce((s, p, i) => { const q = contorno[(i + 1) % n]; return s + p[0] * q[1] - q[0] * p[1]; }, 0));
   const k = parete === "alto" || parete === "basso" ? 0 : 1;
@@ -124,8 +120,118 @@ function tornaSulLato(contorno: RispostaAI["locali"][number]["contorno"], parete
     const fuori = k === 0 ? -(q[0] - p[0]) * verso : (q[1] - p[1]) * verso;
     if (parete === "basso" || parete === "destra" ? fuori > 0.001 : fuori < -0.001) { livelli.add(cent(p[k] * 100)); livelli.add(cent(q[k] * 100)); }
   });
+  return [...livelli];
+}
+
+/**
+ * Una catena torna se la sua somma va da uno spigolo a un altro di QUEL lato del locale, anche passando
+ * per più tratti rientrati. Gli spigoli del lato opposto non contano: in un bagno a L vero un rientro a
+ * sinistra faceva tornare per caso una catena di destra sbagliata di 34,5 cm.
+ */
+function tornaSulLato(contorno: RispostaAI["locali"][number]["contorno"], parete: CatenaQuoteAI["parete"], valori: number[]): boolean {
+  const livelli = livelliDelLato(contorno, parete);
   const somma = valori.reduce((t, v) => t + v, 0);
-  return [...livelli].some((a) => [...livelli].some((b) => b > a && (Math.abs(b - a - somma) <= Math.max(5, tolleranzaCatena(b - a)) || !!riscontraCatena(valori, b - a))));
+  return livelli.some((a) => livelli.some((b) => b > a && (Math.abs(b - a - somma) <= Math.max(5, tolleranzaCatena(b - a)) || !!riscontraCatena(valori, b - a))));
+}
+
+/**
+ * La catena sembra tornare solo perché salta il pezzo in fondo, che però è proprio la sua ultima quota:
+ * 103,5 + 60 + 185 + 35 = 383,5 contro 386,5 disegnati SENZA il rientro da 35. Quel 35 è già contato:
+ * la catena copre tutto il lato, e il disegno è più lungo.
+ */
+function saltaUnTrattoGiaContato(contorno: RispostaAI["locali"][number]["contorno"], parete: CatenaQuoteAI["parete"], valori: number[]): boolean {
+  const livelli = livelliDelLato(contorno, parete);
+  if (livelli.length < 3) return false;
+  const min = Math.min(...livelli), max = Math.max(...livelli);
+  const somma = valori.reduce((t, v) => t + v, 0);
+  if (Math.abs(max - min - somma) <= Math.max(5, tolleranzaCatena(max - min))) return false;
+  const vicino = (a: number, b: number) => Math.abs(b - a - somma) <= Math.max(5, tolleranzaCatena(b - a));
+  return livelli.some((l) => (vicino(min, l) && Math.abs(max - l - valori[valori.length - 1]) <= 1) || (vicino(l, max) && Math.abs(l - min - valori[0]) <= 1));
+}
+
+const SANITARI_CON_ASSE = ["wc", "bidet", "lavabo", "lavatrice"];
+const PUNTI_CON_ASSE = ["scarico", "colonna_scarico", "punto_acqua", "attacco_lavatrice"];
+const OPPOSTA = { alto: "basso", basso: "alto", sinistra: "destra", destra: "sinistra" } as const;
+
+/**
+ * L'asse di un sanitario sommato come un pezzo di muro. Caso vero (bagno a L, 22/12/2026, AI dell'app):
+ * a destra 150 + 64 + 59 + 67 + 34,5 + 47 = 421,5, a sinistra 383,5. Il 34,5 è la distanza del WC, scritta
+ * dentro il tratto da 67: senza, la destra fa 387 e i due lati tornano.
+ * Il disegno si accorcia solo se tutto concorda: un locale solo, il disegno lungo quanto la catena sbagliata,
+ * UNA sola quota interna che fa tornare i due lati, un sanitario lì accanto, nessuna porta o finestra di
+ * mezzo. Resta comunque da confermare. In ogni altro caso non si tocca niente.
+ */
+export function togliAsseSommato(r: RispostaAI): { risposta: RispostaAI; note: string[] } {
+  const invariata = { risposta: r, note: [] as string[] };
+  const l = r.locali[0];
+  if (r.sistema !== "metri" || r.locali.length !== 1 || l.contorno.length < 3) return invariata;
+  const somma = (v: number[]) => cent(v.reduce((t, n) => t + n, 0));
+  for (const k of [0, 1] as const) {
+    const valoriAsse = l.contorno.map((p) => p[k] * 100);
+    const min = Math.min(...valoriAsse), totale = cent(Math.max(...valoriAsse) - min);
+    const catene = (r.catene_quote ?? []).filter((c) => (k === 0 ? ["alto", "basso"] : ["sinistra", "destra"]).includes(c.parete));
+    for (const lunga of catene) {
+      const corta = catene.find((c) => c.parete === OPPOSTA[lunga.parete] && somma(c.valori_cm) >= totale * 0.75);
+      if (!corta || Math.abs(somma(lunga.valori_cm) - totale) > 2) continue;
+      // Se il modello ha trascritto la catena dal fondo, gli spigoli del lato lo dicono.
+      const livelli = livelliDelLato(l.contorno, lunga.parete).map((x) => x - min);
+      const agganci = (v: number[]) => v.slice(0, -1).filter((_, i) => livelli.some((x) => Math.abs(x - somma(v.slice(0, i + 1))) <= 1)).length;
+      const alContrario = [...lunga.valori_cm].reverse();
+      const valori = agganci(alContrario) > agganci(lunga.valori_cm) ? alContrario : lunga.valori_cm;
+      const candidati = valori.flatMap((v, i) => (i > 0 && i < valori.length - 1 && v >= 10
+        && Math.abs(somma(valori) - v - somma(corta.valori_cm)) <= 5 && Math.max(valori[i - 1], valori[i + 1]) > v ? [i] : []));
+      if (candidati.length !== 1) continue;
+      const i = candidati[0], v = valori[i];
+      const b0 = (min + somma(valori.slice(0, i))) / 100, b1 = b0 + v / 100;
+      const muro = lunga.parete === "destra" || lunga.parete === "basso" ? Math.max(...l.contorno.map((p) => p[1 - k])) : Math.min(...l.contorno.map((p) => p[1 - k]));
+      const vicino = (lungo: number, traverso: number) => lungo >= b0 - 0.8 && lungo <= b1 + 0.8 && Math.abs(traverso - muro) <= 0.6;
+      const centro = (e: { riquadro: number[] }, asse: 0 | 1) => (e.riquadro[asse] + e.riquadro[asse + 2]) / 2;
+      const sanitari = (r.elementi ?? []).filter((e) => SANITARI_CON_ASSE.includes(e.tipo) && vicino(centro(e, k), centro(e, k === 0 ? 1 : 0)));
+      const punti = (r.punti_impianto ?? []).filter((p) => PUNTI_CON_ASSE.includes(p.tipo) && vicino(p.posizione[k], p.posizione[1 - k]));
+      if (!sanitari.length && !punti.length) continue;
+      if (r.aperture.some((a) => Math.min(a.da[k], a.a[k]) < b1 - 0.001 && Math.max(a.da[k], a.a[k]) > b0 + 0.001)) continue;
+
+      const sposta = (x: number) => (x <= b0 ? x : x >= b1 ? Math.round((x - v / 100) * 10000) / 10000 : b0);
+      const punto = (p: Estremo): Estremo => (k === 0 ? [sposta(p[0]), p[1]] : [p[0], sposta(p[1])]);
+      const contorno = l.contorno.map((p) => punto(p)).filter((p, j, tutti) => { const q = tutti[(j + 1) % tutti.length]; return Math.abs(p[0] - q[0]) > 0.0005 || Math.abs(p[1] - q[1]) > 0.0005; });
+      const senza = valori.filter((_, j) => j !== i);
+      if (contorno.length < 4 || !tornaSulLato(contorno, lunga.parete, senza) || !tornaSulLato(contorno, corta.parete, corta.valori_cm) || saltaUnTrattoGiaContato(contorno, corta.parete, corta.valori_cm)) continue;
+
+      // L'asse sta dentro il tratto accanto: quello dove il sanitario è disegnato, o il più lungo.
+      const disegnato = sanitari.length ? centro(sanitari[0], k) : punti[0].posizione[k];
+      const prima = valori[i - 1] > v && (valori[i + 1] <= v || disegnato <= (b0 + b1) / 2);
+      const asse = prima ? b0 - v / 100 : b0 + v / 100;
+      const elementi = r.elementi?.map((e) => {
+        const c = centro(e, k);
+        const di = e === sanitari[0] && sanitari.length === 1 ? asse - c : c >= b1 ? -v / 100 : c > b0 ? b0 - c : 0;
+        const q = [...e.riquadro] as typeof e.riquadro;
+        q[k] += di; q[k + 2] += di;
+        const { verticiIngombro, ...resto } = e;
+        return { ...resto, riquadro: q, ...(verticiIngombro ? { verticiIngombro: verticiIngombro.map((p): Estremo => (k === 0 ? [p[0] + di, p[1]] : [p[0], p[1] + di])) } : {}) };
+      });
+      const misura = k === 0 ? "larghezza" : "profondità";
+      const nuova = somma(senza);
+      const nota = `${l.nome}: la quota ${scrivi(v)} è la distanza di un sanitario, scritta dentro un tratto di parete, ed era stata sommata alla catena ${lunga.parete === "alto" ? "in alto" : lunga.parete === "basso" ? "in basso" : `a ${lunga.parete}`}. L'ho tolta: la ${misura} passa da ${scrivi(totale)} a ${scrivi(nuova)} cm e torna con il lato opposto (${scrivi(somma(corta.valori_cm))} cm). Conferma la misura sul foglio.`;
+      const parlaDelVecchio = (x: string) => numeroNelTesto(x, somma(lunga.valori_cm)) && DISCORDANZA.test(x);
+      return { note: [nota], risposta: { ...r,
+        locali: [{ ...l, contorno, misure_lette: false }],
+        aperture: r.aperture.map((a) => ({ ...a, da: punto(a.da), a: punto(a.a) })),
+        quote: r.quote.map((q) => ({ ...q, da: punto(q.da), a: punto(q.a) })),
+        ...(elementi ? { elementi } : {}),
+        ...(r.aree ? { aree: r.aree.map((x) => ({ ...x, contorno: x.contorno.map((p) => punto(p)) })) } : {}),
+        ...(r.muretti ? { muretti: r.muretti.map((m) => ({ ...m, da: punto(m.da), a: punto(m.a) })) } : {}),
+        ...(r.punti_impianto ? { punti_impianto: r.punti_impianto.map((p) => ({ ...p, posizione: punto(p.posizione) })) } : {}),
+        catene_quote: r.catene_quote!.map((c) => (c === lunga ? { ...c, valori_cm: senza } : c)),
+        avvisi: (r.avvisi ?? []).filter((x) => !parlaDelVecchio(x)),
+        verifiche_documento: [
+          ...(r.verifiche_documento ?? []).filter((x) => !(x.campo === (k === 0 ? "larghezza" : "profondita") && x.valori_cm.some((n) => Math.abs(n - totale) <= 0.5))),
+          { descrizione: nota, locale_nome: l.nome, piano: l.piano ?? null, apertura_indice: null, campo: k === 0 ? "larghezza" as const : "profondita" as const, ambito_misura: "totale_locale" as const,
+            valori_cm: [...new Set([nuova, somma(corta.valori_cm), totale])] },
+        ],
+      } };
+    }
+  }
+  return invariata;
 }
 
 /**
@@ -228,7 +334,7 @@ export function confrontaCateneTotali(r: RispostaAI): { risposta: RispostaAI; di
         && (c.locale_nome ? c.locale_nome.toLowerCase() === l.nome.toLowerCase() : r.locali.length === 1));
       const fuori = catene.flatMap((c) => {
         const somma = cent(c.valori_cm.reduce((t, v) => t + v, 0));
-        if (tornaSulLato(l.contorno, c.parete, c.valori_cm)) return [];
+        if (tornaSulLato(l.contorno, c.parete, c.valori_cm) && !saltaUnTrattoGiaContato(l.contorno, c.parete, c.valori_cm)) return [];
         return somma >= totale * 0.75 ? [{ parete: c.parete, somma, testo: `${c.valori_cm.map(scrivi).join(" + ")} = ${scrivi(somma)} cm` }] : [];
       });
       if (!fuori.length) continue;

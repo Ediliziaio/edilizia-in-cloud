@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { leggiRispostaAI } from "../../../supabase/functions/planimetria-genera/rispostaAI";
 import { costruisciPiani } from "../../../supabase/functions/planimetria-genera/costruisci";
-import { applicaCateneQuote, confrontaCateneTotali } from "../../../supabase/functions/planimetria-genera/riscontroQuoteVani";
+import { applicaCateneQuote, confrontaCateneTotali, togliAsseSommato } from "../../../supabase/functions/planimetria-genera/riscontroQuoteVani";
 import { generaPlanimetria } from "../../../supabase/functions/planimetria-genera/genera";
 import { prospettiDelLocale } from "@/lib/planimetrie/prospettoInterno";
 import { controllaPlanimetria } from "../../../shared/planimetrie/controllo";
@@ -125,5 +125,81 @@ describe("le catene di quote che non tornano", () => {
     const y = l.contorno.map((p) => p.y);
     expect(Math.max(...y) - Math.min(...y)).toBeCloseTo(387, 0);
     expect(l.origine).toBe("da_documento");
+  });
+});
+
+// La risposta vera dell'AI dell'app sul bagno a L (22/12/2026): il disegno segue la catena sbagliata.
+describe("la distanza del WC sommata come un pezzo di muro", () => {
+  const contorno: P[] = [[0, 0], [148.2, 0], [148.2, 374.5], [93.5, 374.5], [93.5, 421.5], [20.5, 421.5], [20.5, 386.5], [0, 386.5], [0, 163.5], [22, 163.5], [22, 103.5], [0, 103.5]];
+  const destra = [150, 64, 59, 67, 34.5, 47], sinistra = [103.5, 60, 185, 35];
+  const catena = (parete: string, valori_cm: number[]) => ({ locale_nome: "Bagno", parete, valori_cm, apertura_indice: null as number | null });
+  const wc = { tipo: "wc", riquadro: [0.932, 3.174, 1.482, 3.576], lato_muro: "destra" };
+  const base = (extra: Record<string, unknown> = {}) => leggiRispostaAI(grezza([locale("Bagno", contorno)], {
+    catene_quote: [catena("destra", destra), catena("sinistra", sinistra)], elementi: [wc],
+    aperture: [{ tipo: "porta", da: [0.205, 4.215], a: [0.935, 4.215] }, { tipo: "finestra", da: [1.482, 1.5], a: [1.482, 2.14] }],
+    avvisi: ["La catena destra (421,5 cm) non torna con quella sinistra (383,5 cm).", "Il verso della porta non è certo."], ...extra }), "metri");
+  const profondita = (r: { locali: Array<{ contorno: P[] }> }) => { const y = r.locali[0].contorno.map((p) => p[1] * 100); return Math.round((Math.max(...y) - Math.min(...y)) * 10) / 10; };
+
+  it("toglie il 34,5, accorcia il bagno a 387 e lascia la misura da confermare", () => {
+    const { risposta, note } = togliAsseSommato(base());
+    expect(profondita(risposta)).toBe(387);
+    expect(note[0]).toContain("da 421,5 a 387 cm");
+    expect(risposta.locali[0].misure_lette).toBe(false);
+    expect(risposta.verifiche_documento?.at(-1)).toMatchObject({ campo: "profondita", valori_cm: [387, 383.5, 421.5] });
+    expect(risposta.avvisi).toEqual(["Il verso della porta non è certo."]);
+    // la porta segue il muro, la finestra resta dov'era, il WC torna dentro il suo tratto
+    expect(risposta.aperture[0].da[1]).toBeCloseTo(3.87, 3);
+    expect(risposta.aperture[1]).toMatchObject({ da: [1.482, 1.5], a: [1.482, 2.14] });
+    const [, y0, , y1] = risposta.elementi![0].riquadro;
+    expect((y0 + y1) / 2).toBeCloseTo(3.055, 3);
+    expect(y1).toBeLessThanOrEqual(3.4);
+    expect(confrontaCateneTotali(risposta).discordanze).toEqual([]);
+  });
+
+  it("vale anche con la catena trascritta dal basso e girando il foglio di un quarto", () => {
+    expect(profondita(togliAsseSommato(base({ catene_quote: [catena("destra", [...destra].reverse()), catena("sinistra", sinistra)] })).risposta)).toBe(387);
+    const girato = leggiRispostaAI(grezza([locale("Bagno", contorno.map(([x, y]): P => [y, x]))], {
+      catene_quote: [catena("basso", destra), catena("alto", sinistra)], elementi: [{ tipo: "wc", riquadro: [3.174, 0.932, 3.576, 1.482], lato_muro: "basso" }] }), "metri");
+    const x = togliAsseSommato(girato).risposta.locali[0].contorno.map((p) => p[0] * 100);
+    expect(Math.max(...x) - Math.min(...x)).toBeCloseTo(387, 1);
+  });
+
+  const prudenza: Array<[string, Record<string, unknown>]> = [
+    ["nessun sanitario lì accanto", { elementi: [] }],
+    ["il WC sta sulla parete opposta", { elementi: [{ ...wc, riquadro: [0, 3.174, 0.55, 3.576], lato_muro: "sinistra" }] }],
+    ["i due lati non tornano nemmeno senza", { catene_quote: [catena("destra", destra), catena("sinistra", [103.5, 60, 160, 35])] }],
+    ["due quote possibili", { catene_quote: [catena("destra", [150, 64, 33.5, 34.5, 92.5, 47]), catena("sinistra", sinistra)] }],
+    ["una porta di mezzo", { aperture: [{ tipo: "porta", da: [0, 2.9], a: [0, 3.6] }] }],
+    ["un lato solo quotato", { catene_quote: [catena("destra", destra)] }],
+  ];
+  it.each(prudenza)("non tocca il disegno: %s", (_nome, extra) => {
+    const r = base(extra);
+    const esito = togliAsseSommato(r);
+    expect(esito.risposta).toBe(r);
+    expect(esito.note).toEqual([]);
+  });
+
+  it("se non sa spiegarlo, i due lati diversi si vedono: prima il 383,5 tornava per caso", () => {
+    expect(confrontaCateneTotali(base({ elementi: [] })).discordanze[0]).toContain("103,5 + 60 + 185 + 35 = 383,5 cm");
+  });
+
+  it("dalla risposta dell'AI alla pianta: 387 cm, chiusa, con porta e finestra, senza rileggere", async () => {
+    let chiamate = 0;
+    const testo = JSON.stringify(grezza([locale("Bagno", contorno)], { catene_quote: [catena("destra", destra), catena("sinistra", sinistra)], elementi: [wc],
+      aperture: [{ tipo: "porta", da: [0.205, 4.215], a: [0.935, 4.215] }, { tipo: "finestra", da: [1.482, 1.5], a: [1.482, 2.14] }] }));
+    const e = await generaPlanimetria({ ingresso: "schizzo", file: { dataUrl: "data:image/png;base64,AAAA", mime: "image/png" } }, async (_m, n) => {
+      if (n === 3) return { modello: "finto", testo: JSON.stringify({ verifiche: [{ id: "a1", esito: "visibile", evidenza: "simbolo_porta" }, { id: "a2", esito: "visibile", evidenza: "simbolo_finestra" }] }) };
+      chiamate++;
+      return { modello: "finto", testo };
+    });
+    expect(e.ok).toBe(true);
+    if (!e.ok) return;
+    expect(chiamate).toBe(1);
+    const fatto = e.pianta.planimetria.livelli[0].fatto;
+    const y = fatto.locali[0].contorno.map((p) => p.y);
+    expect(Math.max(...y) - Math.min(...y)).toBeCloseTo(387, 1);
+    expect(fatto.locali[0].origine).toBe("stimata");
+    expect(fatto.aperture.map((a) => a.tipo).sort()).toEqual(["finestra", "porta"]);
+    expect(controllaPlanimetria(e.pianta.planimetria)).toEqual([]);
   });
 });
