@@ -3,6 +3,7 @@ import type {
   Proposta,
   PrezzoVocePlanimetria,
 } from "../../../shared/planimetrie/modello";
+import { oggiIso } from "./dataPrezzi";
 import type { RigaStudio } from "./studioImmobiliare";
 
 export const mqConSfrido = (mq: number, sfrido: number) =>
@@ -60,7 +61,7 @@ export function configuraPavimento(
       importo,
       fonte: "Manuale · pavimenti",
       tariffa: "",
-      data: new Date().toISOString().slice(0, 10),
+      data: oggiIso(),
     };
     prezzi[id] = prezzo;
   }

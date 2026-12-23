@@ -21,6 +21,9 @@ import { costoMensileVero } from "@/lib/costoPersonale";
 import { quotaNonRipartita } from "@/lib/controlloGestione/strutturaCommessa";
 import { useParametriCostoPersonale } from "@/hooks/useParametriCostoPersonale";
 import { percentuale, rapporto } from "@/lib/kpi/definizioniComuni";
+import { costiFissiPareggio, manodoperaInternaMensile, servonoDateVendita, type FixedCostBreakdown } from "@/lib/kpi/costiFissiPareggio";
+
+export type { FixedCostBreakdown };
 
 /**
  * Se il punto di pareggio si può calcolare (18/12/2026).
@@ -53,11 +56,6 @@ export interface OrderMargin {
   marginPercent: number;
 }
 
-export interface FixedCostBreakdown {
-  category: string;
-  amount: number;
-}
-
 export interface MarginData {
   isLoading: boolean;
   isError: boolean;
@@ -73,9 +71,22 @@ export interface MarginData {
   maxMarginOrder: OrderMargin | null;
   stdDeviation: number;
   // Fixed costs
+  /** Costi fissi per categoria, SENZA le voci di personale: il personale è `personale`. */
   fixedCosts: FixedCostBreakdown[];
   totalFixedCostsMonthly: number;
+  /** Costo mensile vero dei dipendenti attivi (anagrafica), prima di togliere le commesse. */
   salariesMonthly: number;
+  /**
+   * Il personale nei costi fissi, contato una volta sola (21/12/2026, `costiFissiPareggio`):
+   * lordo (anagrafica, o voci di personale se manca), quota già nelle commesse, residuo.
+   */
+  personale: {
+    daAnagrafica: boolean;
+    lordo: number;
+    vociEscluse: number;
+    quotaNelleCommesse: number;
+    residuo: number;
+  };
   // Break even
   breakEvenRevenue: number;
   breakEvenAnnual: number;
@@ -102,6 +113,8 @@ interface MarginViewRow {
   costo_diretto: number | null;
   margine: number | null;
   margine_perc: number | null;
+  /** Squadre esterne al netto IVA: la parte di costo_manodopera che NON è personale nostro. */
+  costo_squadre_esterne?: number;
 }
 
 /**
@@ -141,8 +154,25 @@ export function useMarginData(opzioni: { conVendutoMensile?: boolean } = {}): Ma
       const righe = await leggiEconomiaCommesse<MarginViewRow & { company_id?: string }>(
         ordini.map((o) => o.id).filter((id) => !archiviate.has(id)),
       );
-      return righe
-        .filter((r) => !r.company_id || r.company_id === companyId)
+      const mie = righe.filter((r) => !r.company_id || r.company_id === companyId);
+      // 21/12/2026: costo_manodopera = ore interne (order_employees) + squadre esterne al netto
+      // IVA. Per non contare due volte gli stipendi serve la sola parte interna: le squadre si
+      // leggono a parte, con la stessa formula della vista, e solo per chi ha manodopera.
+      const conManodopera = mie.filter((r) => (Number(r.costo_manodopera) || 0) > 0).map((r) => r.id);
+      const esterne = new Map<string, number>();
+      for (let i = 0; i < conManodopera.length; i += 100) {
+        const { data, error } = await supabase
+          .from("order_external_teams")
+          .select("order_id, total_cost, vat_rate")
+          .in("order_id", conManodopera.slice(i, i + 100));
+        if (error) throw error;
+        for (const t of data ?? []) {
+          const netto = (Number(t.total_cost) || 0) / (1 + (Number(t.vat_rate) || 0) / 100);
+          esterne.set(t.order_id, (esterne.get(t.order_id) ?? 0) + netto);
+        }
+      }
+      return mie
+        .map((r) => ({ ...r, costo_squadre_esterne: esterne.get(r.id) ?? 0 }))
         .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
     },
     enabled: !!companyId,
@@ -151,7 +181,12 @@ export function useMarginData(opzioni: { conVendutoMensile?: boolean } = {}): Ma
 
   // 1b. In che mese è stata venduta ogni commessa (08/11/2026): la data più antica che porta
   // con sé, non solo created_at. Chi importa lo storico crea tutto in un giorno (vedi dataVendita).
-  const { data: giorniVendita } = useQuery({
+  // 23/12/2026: le date servono anche agli indicatori guida (`conVendutoMensile: false`) se
+  // l'azienda ha ore interne sulle commesse: il pareggio toglie quelle ore sulla finestra del
+  // venduto, e deve uscire uguale nei due riquadri. Senza ore interne la sottrazione è zero e
+  // gli indicatori non le leggono (la lettura tolta il 18/12 per l'apertura del Cruscotto).
+  const dateNecessarie = conVendutoMensile || servonoDateVendita(ordersRaw ?? []);
+  const { data: giorniVendita, isLoading: loadingGiorni, isError: errGiorni } = useQuery({
     queryKey: [...queryKeys.margin.orders(companyId), "giorni-vendita"],
     queryFn: async (): Promise<Map<string, string | null>> => {
       type Ordine = { id: string; created_at: string | null; work_start_date: string | null; deposit_expected_date: string | null; deposit_paid_date: string | null };
@@ -172,7 +207,7 @@ export function useMarginData(opzioni: { conVendutoMensile?: boolean } = {}): Ma
       }
       return new Map(ordini.map((o) => [o.id, dataVendita(o, dateRate.get(o.id))]));
     },
-    enabled: !!companyId && conVendutoMensile,
+    enabled: !!companyId && !!ordersRaw && dateNecessarie,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -216,8 +251,6 @@ export function useMarginData(opzioni: { conVendutoMensile?: boolean } = {}): Ma
     staleTime: 5 * 60 * 1000,
   });
 
-  const isLoading = loadingOrders || loadingFixedCosts || loadingEmployees;
-  const isError = errOrders || errFixedCosts || errEmployees;
 
   // --- Calculations ---
 
@@ -283,27 +316,33 @@ export function useMarginData(opzioni: { conVendutoMensile?: boolean } = {}): Ma
   // Fixed costs aggregation (normalize to monthly using shared utility).
   // company_costs.amount è imponibile per convenzione: usarlo così com'è —
   // lo scorporo IVA di prima SOTTOSTIMAVA i costi fissi del break-even.
-  const fixedCostsByCategory = new Map<string, number>();
-  (fixedCostsRaw || []).forEach(cost => {
+  const partiMensili = (fixedCostsRaw || []).flatMap(cost => {
     const monthly = quotaNonRipartita(cost.amount, cost.allocations, cost.quota_magazzino) * recurrenceMultiplier(cost.recurrence);
-    for (const p of partiPerCategoria(cost, monthly)) {
-      const cat = p.categoria || "Altro";
-      fixedCostsByCategory.set(cat, (fixedCostsByCategory.get(cat) || 0) + p.importo);
-    }
+    return partiPerCategoria(cost, monthly);
   });
 
-  const fixedCosts: FixedCostBreakdown[] = Array.from(fixedCostsByCategory.entries())
-    .map(([category, amount]) => ({ category, amount }))
-    .sort((a, b) => b.amount - a.amount);
-
-  const totalFixedCostsFromCosts = fixedCosts.reduce((s, c) => s + c.amount, 0);
   // Costo vero del mese (stessa formula della pagina Costi): mensilità aggiuntive,
   // contributi, Cassa Edile e TFR del tipo di dipendente.
   const salariesMonthly = (employees || []).reduce((s, e) => s + costoMensileVero(e, parametriCosto), 0);
-  const totalFixedCostsMonthly = totalFixedCostsFromCosts + salariesMonthly;
+
+  // Personale una volta sola (21/12/2026). Il margine % qui sopra è già al netto delle ore
+  // interne dei rapportini: prima i costi fissi aggiungevano lo stipendio di TUTTI i
+  // dipendenti, e in più le voci «Stipendi/Personale» dei costi fissi. Ora (costiFissiPareggio):
+  // una sola fonte di personale (anagrafica, altrimenti le voci), meno la media mensile delle
+  // ore interne caricate sulle commesse nella STESSA finestra di 12 mesi del venduto, senza
+  // scendere sotto zero. Le squadre esterne restano fuori dalla sottrazione: non sono stipendi.
+  // Finché le date di vendita servono e non ci sono, il pareggio non si mostra (null).
+  const manodoperaInterna = manodoperaInternaMensile(ordersRaw ?? [], giorniVendita);
+  const dateMancanti = manodoperaInterna === null;
+  const isLoading = loadingOrders || loadingFixedCosts || loadingEmployees
+    || (dateNecessarie && loadingGiorni) || (dateMancanti && !errGiorni);
+  const isError = errOrders || errFixedCosts || errEmployees || (dateMancanti && errGiorni);
+  const costiFissi = costiFissiPareggio({ parti: partiMensili, stipendiAnagrafica: salariesMonthly, manodoperaInternaMensile: manodoperaInterna ?? 0 });
+  const fixedCosts: FixedCostBreakdown[] = costiFissi.fixedCosts;
+  const totalFixedCostsMonthly = costiFissi.totale;
 
   // Break even
-  const pareggio = statoPareggio(marginePercentuale, totalFixedCostsMonthly);
+  const pareggio: StatoPareggio = dateMancanti ? "dati_mancanti" : statoPareggio(marginePercentuale, totalFixedCostsMonthly);
   const breakEvenRevenue = pareggio === "calcolabile"
     ? rapporto(totalFixedCostsMonthly, avgMarginPercent / 100) ?? 0
     : 0;
@@ -342,6 +381,13 @@ export function useMarginData(opzioni: { conVendutoMensile?: boolean } = {}): Ma
     fixedCosts,
     totalFixedCostsMonthly,
     salariesMonthly,
+    personale: {
+      daAnagrafica: salariesMonthly > 0,
+      lordo: costiFissi.personaleLordo,
+      vociEscluse: costiFissi.vociPersonaleEscluse,
+      quotaNelleCommesse: costiFissi.quotaNelleCommesse,
+      residuo: costiFissi.personaleResiduo,
+    },
     breakEvenRevenue,
     breakEvenAnnual,
     breakEvenMonthOfYear,

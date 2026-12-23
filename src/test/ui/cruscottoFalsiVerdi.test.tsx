@@ -37,6 +37,7 @@ const base = {
   isLoading: false, isError: false, orders: [] as unknown[], avgMarginEur: 0, minMarginOrder: null as unknown, maxMarginOrder: null as unknown,
   stdDeviation: 0, fixedCosts: [{ category: "Affitto", amount: 20_000 }], totalFixedCostsMonthly: 20_000,
   salariesMonthly: 0, companyId: "az1",
+  personale: { daAnagrafica: false, lordo: 0, vociEscluse: 0, quotaNelleCommesse: 0, residuo: 0 },
 };
 
 describe("Punto di pareggio", () => {
