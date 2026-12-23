@@ -151,10 +151,10 @@ describe("calcolaPrezzoFv — il prezzo come lo calcola il server", () => {
     expect(p.costiIncompleti).toBe(true);
   });
 
-  it("col prezzo a corpo vale quello: lo sconto non si applica e il margine è prezzo meno costi di tutte le righe", () => {
+  it("il prezzo scritto a mano prende il posto del listino: lo sconto si toglie da lì e il margine è prezzo meno costi di tutte le righe", () => {
     const p = calcolaPrezzoFv({ ...INPUT, prezzoManuale: 4000, sconto: { tipo: "pct", valore: 5 } });
-    expect(p).toMatchObject({ usaPrezzoManuale: true, scontoApplicato: 0, scontoLimitato: false, imponibile: 4000, totale: 4400 });
-    expect(p.margineEur).toBe(860);
+    expect(p).toMatchObject({ usaPrezzoManuale: true, prezzoBase: 4000, scontoApplicato: 200, scontoLimitato: false, imponibile: 3800, totale: 4180 });
+    expect(p.margineEur).toBe(660);
   });
 
   it("un kit (costo non noto) non ha margine; il totale è il prezzo del kit più IVA", () => {
@@ -185,10 +185,11 @@ describe("calcolaPrezzoFv — resta uguale al calcolo del server", () => {
   it("il server ha ancora le formule che qui si ripetono (se cambiano, cambia anche prezzoPreventivo.ts)", () => {
     expect(server).toContain("const prezzo_pieno_netto = costo_componenti_vendita + costo_manodopera_vendita + costo_servizi_vendita;");
     expect(server).toContain("const costo_totale_netto = costo_componenti_netto + costo_manodopera_netto + costo_servizi_netto;");
-    expect(server).toContain("const capRegoleEur = prezzo_pieno_netto * (scontoMaxPct / 100);");
-    expect(server).toContain("Math.max(0, prezzo_pieno_netto - costo_totale_netto / (1 - margineMinPct / 100))");
-    expect(server).toContain("const sconto_eur_applicato = usaPrezzoManuale ? 0 : round2(Math.min(sconto_eur_richiesto, scontoCapEur));");
-    expect(server).toContain(": round2(prezzo_pieno_netto - sconto_eur_applicato);");
+    expect(server).toContain("const capRegoleEur = prezzo_base_netto * (scontoMaxPct / 100);");
+    expect(server).toContain("Math.max(0, prezzo_base_netto - costo_totale_netto / (1 - margineMinPct / 100))");
+    expect(server).toContain("const prezzo_base_netto = usaPrezzoManuale ? round2(prezzoManuale) : prezzo_pieno_netto;");
+    expect(server).toContain("const sconto_eur_applicato = round2(Math.min(sconto_eur_richiesto, scontoCapEur));");
+    expect(server).toContain("const prezzo_vendita_netto = round2(prezzo_base_netto - sconto_eur_applicato);");
     expect(server).toContain("const prezzo_vendita_iva_inclusa = prezzo_vendita_netto * (1 + iva_aliquota);");
     expect(server).toContain("const margine_eur = prezzo_vendita_netto - costo_totale_netto;");
     expect(server).toContain("margine_eur: costi_incompleti ? null : round2(margine_eur)");

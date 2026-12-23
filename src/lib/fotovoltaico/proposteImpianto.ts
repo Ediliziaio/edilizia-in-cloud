@@ -5,7 +5,7 @@ import { type DisegnoCommercialeFv } from "../../../supabase/functions/_shared/f
 import { resaMappaFv } from "../../../supabase/functions/_shared/fvMappa";
 import { consigliaModuliFv, simulaEnergiaFv } from "../../../supabase/functions/_shared/fvSimulazioneEnergetica";
 import { anteprimaFotovoltaico, stimaProduzioneFv } from "./anteprima";
-import { type ArticoloFv, type ListinoComponentiFv, righeComponentiFv } from "./componentiConfigurazione";
+import { type ArticoloFv, capacitaBatterieFv, type ListinoComponentiFv, righeComponentiFv } from "./componentiConfigurazione";
 import { datiDalDisegno } from "./disegnoPreventivo";
 
 export type IdPropostaImpiantoFv = "contenuta" | "consigliata" | "accumulo";
@@ -37,7 +37,7 @@ export function proposteImpiantoFv(data: WizardData, listino: ListinoComponentiF
   if (!energetica) return null;
   const costoConfermato = data.costo_kwh_attuale != null && Number.isFinite(data.costo_kwh_attuale) && data.costo_kwh_attuale >= 0;
   const costruisci = (n: number, batteria?: ArticoloFv): Omit<PropostaImpiantoFv, "id"> => {
-    const conAccumulo = !!batteria, capacita = conAccumulo ? Number(batteria.capacita_kwh) : 0;
+    const conAccumulo = !!batteria, capacita = conAccumulo ? capacitaBatterieFv(batteria, data.dettagli_componenti) : 0;
     const prezzoCorpoDaRivedere = (data.prezzo_vendita_manuale ?? 0) > 0 &&
       (n !== data.numero_pannelli_scelti || conAccumulo !== data.con_accumulo || (conAccumulo && String(batteria.id) !== data.accumulo_id));
     const configurazione: WizardData = {

@@ -166,6 +166,7 @@ export function useMetaIntegration(integration: Integration | null) {
     onSuccess: () => {
       refetchAssets();
     },
+    onError: () => { toast.error("Scelta non salvata. Riprova."); },
   });
 
   // Save form status
@@ -211,6 +212,7 @@ export function useMetaIntegration(integration: Integration | null) {
       refetchForms();
       toast.success("Modulo aggiornato");
     },
+    onError: () => { toast.error("Modulo non salvato. Riprova."); },
   });
 
   // Save field mapping

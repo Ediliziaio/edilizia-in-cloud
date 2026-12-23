@@ -21,6 +21,9 @@ export interface SpecModulo {
   tempCoeffVocPctC: number;
   /** Coeff. temperatura Vmp (%/°C, negativo). Default = tempCoeffVocPctC. */
   tempCoeffVmpPctC?: number;
+  /** Corrente di corto circuito e di lavoro @STC (A): senza, il controllo guarda solo le tensioni. */
+  isc?: number;
+  imp?: number;
 }
 
 export interface SpecInverter {
@@ -34,6 +37,9 @@ export interface SpecInverter {
   nMppt: number;
   /** Stringhe collegabili per MPPT (default 2). */
   maxStringhePerMppt?: number;
+  /** Corrente di lavoro e di corto circuito ammesse da ogni ingresso MPPT (A). */
+  iMax?: number;
+  iscMax?: number;
 }
 
 export interface OpzioniTemperatura {
@@ -172,4 +178,101 @@ export function dimensionaStringhe(
     valido,
     warnings,
   };
+}
+
+/** I pannelli di una falda: stessa esposizione, quindi possono stare sulla stessa stringa. */
+export interface GruppoPannelli {
+  nome: string;
+  pannelli: number;
+}
+
+export interface StringaProposta {
+  falda: string;
+  pannelli: number;
+  /** Tensione massima col gelo e tensione di lavoro col caldo (V). */
+  vocFreddo: number;
+  vmpCaldo: number;
+}
+
+/** Cosa non torna nei collegamenti: chi mostra il risultato ha una frase per ognuno. */
+export type ProblemaStringhe =
+  | { tipo: "finestra" }
+  | { tipo: "pochi"; falda: string; pannelli: number; minimo: number }
+  /** Oltre il limite di corto si rischia il guasto; oltre quello di lavoro si perde produzione. */
+  | { tipo: "corto"; pannello: number; limite: number }
+  | { tipo: "corrente"; pannello: number; limite: number }
+  | { tipo: "ingressi"; servono: number; disponibili: number }
+  | { tipo: "piccolo" | "grande"; rapporto: number };
+
+export interface ProgettoStringhe {
+  stringhe: StringaProposta[];
+  minimo: number;
+  massimo: number;
+  /** File uguali che possono stare in parallelo sullo stesso ingresso, coi limiti di corrente. */
+  perIngresso: number;
+  /** Ingressi indipendenti dell'inverter usati e disponibili (tutti gli inverter insieme). */
+  ingressiUsati: number;
+  ingressiDisponibili: number;
+  /** Potenza dei pannelli diviso potenza dell'inverter. `null` se la potenza dell'inverter non si sa. */
+  rapportoPotenza: number | null;
+  problemi: ProblemaStringhe[];
+}
+
+/**
+ * Inverter tipico quando il listino non dice i dati elettrici: monofase da casa fino a
+ * 6 kW, trifase sopra. Chi compila li vede scritti e li corregge dalla scheda.
+ */
+export function inverterTipico(kw: number | null | undefined): SpecInverter {
+  const p = Number(kw);
+  if (Number.isFinite(p) && p > 0 && p <= 6) return { vMaxDc: 600, vMpptMin: 90, nMppt: 2, maxStringhePerMppt: 1, iMax: 16, iscMax: 20 };
+  if (Number.isFinite(p) && p > 30) return { vMaxDc: 1100, vMpptMin: 200, nMppt: Math.max(3, Math.ceil(p / 15)), maxStringhePerMppt: 2, iMax: 32, iscMax: 40 };
+  return { vMaxDc: 1000, vMpptMin: 160, nMppt: 2, maxStringhePerMppt: 2, iMax: 32, iscMax: 40 };
+}
+
+/**
+ * Collegamenti dal disegno: ogni falda ha le sue stringhe, perché pannelli che guardano
+ * da parti diverse sulla stessa stringa si frenano a vicenda. Sullo stesso ingresso
+ * vanno in parallelo solo stringhe uguali della stessa falda.
+ */
+export function progettaStringhe(
+  gruppi: GruppoPannelli[],
+  modulo: SpecModulo,
+  inverter: SpecInverter,
+  opzioni: OpzioniTemperatura & { numeroInverter?: number; kwInverter?: number | null; kwp?: number } = {},
+): ProgettoStringhe {
+  const n = Math.max(1, Math.trunc(opzioni.numeroInverter ?? 1));
+  const voc = tensioneATemp(modulo.voc, modulo.tempCoeffVocPctC, opzioni.tCellaFreddo ?? -10);
+  const vmp = tensioneATemp(modulo.vmp, modulo.tempCoeffVmpPctC ?? modulo.tempCoeffVocPctC, opzioni.tCellaCaldo ?? 70);
+  const massimo = Math.floor(inverter.vMaxDc / voc), minimo = Math.max(1, Math.ceil(inverter.vMpptMin / vmp));
+  // Col caldo la corrente sale appena (0,05% per grado): si conta sul pannello a 70 °C.
+  const caldo = 1 + .0005 * ((opzioni.tCellaCaldo ?? 70) - 25), isc = (modulo.isc ?? 0) * caldo, imp = (modulo.imp ?? 0) * caldo;
+  const quanteCiStanno = (limite: number | undefined, corrente: number) => limite && corrente > 0 ? Math.floor(limite / corrente + 1e-9) : Infinity;
+  const corto = quanteCiStanno(inverter.iscMax, isc), lavoro = quanteCiStanno(inverter.iMax, imp);
+  const perIngresso = Math.max(1, Math.min(inverter.maxStringhePerMppt ?? 2, corto, lavoro));
+  const problemi: ProblemaStringhe[] = [], stringhe: StringaProposta[] = [];
+  let ingressiUsati = 0;
+  if (minimo > massimo || massimo < 1) problemi.push({ tipo: "finestra" });
+  else {
+    for (const g of gruppi.filter((g) => g.pannelli > 0)) {
+      if (g.pannelli < minimo) problemi.push({ tipo: "pochi", falda: g.nome, pannelli: g.pannelli, minimo });
+      // Il minor numero di stringhe che stanno sotto il limite di tensione, il più possibile uguali.
+      const quante = Math.ceil(g.pannelli / massimo), base = Math.floor(g.pannelli / quante), lunghe = g.pannelli % quante;
+      if (quante > 1 && base < minimo) problemi.push({ tipo: "pochi", falda: g.nome, pannelli: base, minimo });
+      const r1 = (v: number) => Math.round(v * 10) / 10;
+      for (let i = 0; i < quante; i++) {
+        const pannelli = base + (i < lunghe ? 1 : 0);
+        stringhe.push({ falda: g.nome, pannelli, vocFreddo: r1(voc * pannelli), vmpCaldo: r1(vmp * pannelli) });
+      }
+      ingressiUsati += Math.ceil(lunghe / perIngresso) + Math.ceil((quante - lunghe) / perIngresso);
+    }
+  }
+  if (stringhe.length && corto < 1) problemi.push({ tipo: "corto", pannello: Math.round(isc * 10) / 10, limite: inverter.iscMax! });
+  else if (stringhe.length && lavoro < 1) problemi.push({ tipo: "corrente", pannello: Math.round(imp * 10) / 10, limite: inverter.iMax! });
+  const ingressiDisponibili = inverter.nMppt * n;
+  if (ingressiUsati > ingressiDisponibili) problemi.push({ tipo: "ingressi", servono: ingressiUsati, disponibili: ingressiDisponibili });
+  const kw = Number(opzioni.kwInverter) * n;
+  const rapportoPotenza = kw > 0 && Number(opzioni.kwp) > 0 ? Math.round(Number(opzioni.kwp) / kw * 100) / 100 : null;
+  if (rapportoPotenza !== null && rapportoPotenza > 1.5) problemi.push({ tipo: "piccolo", rapporto: rapportoPotenza });
+  if (rapportoPotenza !== null && rapportoPotenza < .6) problemi.push({ tipo: "grande", rapporto: rapportoPotenza });
+  return { stringhe, minimo, massimo, perIngresso, ingressiUsati, ingressiDisponibili, rapportoPotenza, problemi };
 }

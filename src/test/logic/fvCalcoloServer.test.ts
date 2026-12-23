@@ -12,6 +12,12 @@ import { stimaProduzioneFv } from "@/lib/fotovoltaico/anteprima";
 import { calcolaPrezzoFv } from "@/lib/fotovoltaico/prezzoPreventivo";
 import { evaluateDiscountRules } from "@/lib/serramenti/discountRules";
 import type { DiscountRule } from "@/hooks/useDiscountRules";
+import { analisiConsumiIniziale, profiloOrarioDaCodice } from "../../../supabase/functions/_shared/fvBollette";
+import { simulaEnergiaFv } from "../../../supabase/functions/_shared/fvSimulazioneEnergetica";
+
+/** Quanta della produzione si usa in casa, ora per ora (la simulazione ha le sue prove in fvBilancioEnergia). */
+const quotaOraria = (profilo: string, produzioneAnnua: number, consumoAnnuo: number, batteriaKwh = 0) =>
+  simulaEnergiaFv({ produzioneAnnua, consumoAnnuo, batteriaKwh, costoEvitabileKwh: 0, prezzoImmissione: 0, profilo: profiloOrarioDaCodice(profilo) }).quotaProduzioneUsata;
 
 vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({ createClient: () => ({}) }));
 vi.mock("../../../supabase/functions/_shared/auth.ts", () => ({
@@ -206,14 +212,15 @@ describe("fv-calcolo-finanziario — prezzo, sconto e IVA", () => {
     expect(r.costi.margine_pct).toBeCloseTo(0.25, 3);
   });
 
-  it("prezzo a corpo 5.000 con IVA 22%: totale 6.100, lo sconto non vale, margine 5.000 − 2.920", async () => {
+  it("prezzo scritto a mano 5.000 con IVA 22%: lo sconto dell'8% si toglie da lì, margine 4.600 − 2.920", async () => {
     prepara(progetto({ prezzo_vendita_manuale: 5000, iva_aliquota: 0.22, sconto_tipo: "pct", sconto_valore: 8 }));
     const r = await calcola();
-    expect(r.costi.prezzo_vendita_netto).toBe(5000);
-    expect(r.costi.sconto_eur_applicato).toBe(0);
+    expect(r.costi.prezzo_base_netto).toBe(5000);
+    expect(r.costi.sconto_eur_applicato).toBe(400);
     expect(r.costi.sconto_limitato).toBe(false);
-    expect(r.costi.prezzo_vendita_iva_inclusa).toBe(6100);
-    expect(r.costi.margine_eur).toBe(2080);
+    expect(r.costi.prezzo_vendita_netto).toBe(4600);
+    expect(r.costi.prezzo_vendita_iva_inclusa).toBe(5612);
+    expect(r.costi.margine_eur).toBe(1680);
   });
 
   it.each([
@@ -307,17 +314,20 @@ describe("fv-calcolo-finanziario — il tetto dello sconto e le regole dell'azie
 });
 
 describe("fv-calcolo-finanziario — produzione, autoconsumo, risparmio", () => {
-  it("6 kWp × 1.500 h × PR 0,85 × (1 − 11% di perdite) = 6.808,5 kWh; autoconsumo 35% = 2.382,98; immessi 4.425,53", async () => {
+  it("6 kWp × 1.500 h × PR 0,85 × (1 − 11% di perdite) = 6.808,5 kWh; una casa senza batteria ne usa il 27%, ora per ora", async () => {
     prepara(progetto());
     const r = await calcola();
     expect(r.produzione_annua_kwh).toBeCloseTo(6808.5, 2);
-    expect(r.autoconsumo_pct).toBe(0.35);
-    expect(r.energia_autoconsumata_kwh).toBeCloseTo(2382.975, 1);
-    expect(r.energia_immessa_rete_kwh).toBeCloseTo(4425.525, 1);
-    // risparmio in bolletta 2.382,975 × 0,32 = 762,55; ritiro dedicato 4.425,525 × 0,10 = 442,55
-    expect(r.risparmio_bolletta_eur).toBeCloseTo(762.55, 2);
-    expect(r.ricavi_rid_eur).toBeCloseTo(442.55, 2);
-    expect(banca.tabelle.fv_progetti[0].risparmio_anno1).toBeCloseTo(762.552 + 442.5525, 3);
+    // Fino al 23/12/2026 era una quota fissa del 35%: con l'analisi completa lo stesso impianto dava il 27%.
+    const quota = quotaOraria("misto", 6808.5, 4500);
+    expect(quota).toBeGreaterThan(0.24);
+    expect(quota).toBeLessThan(0.3);
+    expect(r.autoconsumo_pct).toBeCloseTo(quota, 4);
+    expect(r.energia_autoconsumata_kwh).toBeCloseTo(6808.5 * quota, 0);
+    expect(r.energia_autoconsumata_kwh + r.energia_immessa_rete_kwh).toBeCloseTo(6808.5, 0);
+    expect(r.risparmio_bolletta_eur).toBeCloseTo(6808.5 * quota * 0.32, 0);
+    expect(r.ricavi_rid_eur).toBeCloseTo(6808.5 * (1 - quota) * 0.1, 0);
+    expect(banca.tabelle.fv_progetti[0].risparmio_anno1).toBeCloseTo(r.risparmio_bolletta_eur + r.ricavi_rid_eur, 1);
   });
 
   it("con gli ottimizzatori il rendimento è 0,88: 9.000 × 0,88 × 0,89 = 7.048,8 kWh", async () => {
@@ -351,26 +361,40 @@ describe("fv-calcolo-finanziario — produzione, autoconsumo, risparmio", () => 
     }
   });
 
-  it("l'autoconsumo non supera mai il consumo: con 2.000 kWh di consumo si fermano a 2.000 e il resto è ceduto", async () => {
+  it("senza batteria non si copre mai tutto il consumo (la sera il sole non c'è): con 2.000 kWh ne restano da comprare", async () => {
     prepara(progetto({ consumo_annuo_kwh: 2000 }));
     const r = await calcola();
-    expect(r.energia_autoconsumata_kwh).toBe(2000);
-    expect(r.energia_immessa_rete_kwh).toBeCloseTo(4808.5, 2);
-    expect(r.risparmio_bolletta_eur).toBeCloseTo(640, 2); // 2.000 × 0,32
+    // La quota fissa diceva 2.000 su 2.000: bolletta azzerata con i soli pannelli.
+    expect(r.energia_autoconsumata_kwh).toBeGreaterThan(700);
+    expect(r.energia_autoconsumata_kwh).toBeLessThan(1000);
+    expect(r.energia_autoconsumata_kwh + r.energia_immessa_rete_kwh).toBeCloseTo(6808.5, 0);
   });
 
-  it("la batteria alza l'autoconsumo per fasce (0 / fino a 5 / fino a 10 kWh) e una capacità rimasta con la batteria spenta non conta", async () => {
-    prepara(progetto({ con_accumulo: true, capacita_accumulo_kwh: 5 }));
-    expect((await calcola()).autoconsumo_pct).toBe(0.55);
-    prepara(progetto({ con_accumulo: true, capacita_accumulo_kwh: 5.5 }));
-    expect((await calcola()).autoconsumo_pct).toBe(0.7);
-    prepara(progetto({ con_accumulo: false, capacita_accumulo_kwh: 10 }));
-    expect((await calcola()).autoconsumo_pct).toBe(0.35);
+  it("la batteria alza l'autoconsumo in proporzione alla capacità, e una capacità rimasta con la batteria spenta non conta", async () => {
+    const quota = async (con_accumulo: boolean, capacita_accumulo_kwh: number) => {
+      prepara(progetto({ con_accumulo, capacita_accumulo_kwh }));
+      return (await calcola()).autoconsumo_pct as number;
+    };
+    const [senza, cinque, cinqueEMezzo, dieci, spenta] = [await quota(false, 0), await quota(true, 5), await quota(true, 5.5), await quota(true, 10), await quota(false, 10)];
+    expect(cinque).toBeGreaterThan(senza + 0.1);
+    // prima 5,5 kWh saltava alla fascia dei 10
+    expect(cinqueEMezzo - cinque).toBeLessThan(0.05);
+    expect(dieci).toBeGreaterThan(cinqueEMezzo);
+    expect(spenta).toBe(senza);
+  });
+
+  it("con l'analisi completa e senza, stesso profilo e stesso prezzo: stessi numeri (prima 5,7 anni contro 18)", async () => {
+    prepara(progetto());
+    const senza = await calcola();
+    prepara(progetto({ analisi_consumi: analisiConsumiIniziale() }));
+    const con = await calcola();
+    for (const k of ["autoconsumo_pct", "risparmio_bolletta_eur", "ricavi_rid_eur", "payback_anni", "npv_25_anni"]) expect(con[k], k).toEqual(senza[k]);
   });
 
   it("senza prezzo del kWh sul progetto vale quello di serie (0,32)", async () => {
     prepara(progetto({ costo_kwh_attuale: null }));
-    expect((await calcola()).risparmio_bolletta_eur).toBeCloseTo(762.55, 2);
+    const r = await calcola();
+    expect(r.risparmio_bolletta_eur).toBeCloseTo(r.energia_autoconsumata_kwh * 0.32, 1);
   });
 
   it("la risposta dice con quali prezzi dell'energia ha calcolato (kWh del cliente e ritiro dedicato), perché il confronto varianti del wizard parta da quelli", async () => {
@@ -385,13 +409,13 @@ describe("fv-calcolo-finanziario — produzione, autoconsumo, risparmio", () => 
 });
 
 /** Cassa a 25 anni fatta a mano con i parametri di serie: inflazione 2,5% (energia) e 2% (ritiro), degrado 0,5%, manutenzione 8 €/kWp, inverter 1.500 € al 12°. */
-function cassaIngenua(o: { investimento: number; produzione: number; autoconsumo: number; consumo: number; prezzoKwh: number; detrazioneAnno: number; kwp: number }) {
+function cassaIngenua(o: { investimento: number; produzione: number; consumo: number; prezzoKwh: number; detrazioneAnno: number; kwp: number }) {
   let cumulato = -o.investimento;
   const cumulati = [cumulato];
   const flussi = [-o.investimento];
   for (let anno = 1; anno <= 25; anno++) {
     const prod = o.produzione * Math.pow(1 - 0.005, anno - 1);
-    const auto = Math.min(prod * o.autoconsumo, o.consumo);
+    const auto = prod * quotaOraria("misto", prod, o.consumo);
     const flusso = auto * o.prezzoKwh * Math.pow(1.025, anno - 1)
       + (prod - auto) * 0.1 * Math.pow(1.02, anno - 1)
       + (anno <= 10 ? o.detrazioneAnno : 0)
@@ -482,7 +506,7 @@ describe("fv-calcolo-finanziario — detrazione, cassa, payback", () => {
   it("la cassa a 25 anni, il payback e il valore attuale tornano col calcolo fatto a mano (4.818 €, detrazione 240,90)", async () => {
     prepara(progetto());
     const r = await calcola();
-    const att = cassaIngenua({ investimento: 4818, produzione: 6808.5, autoconsumo: 0.35, consumo: 4500, prezzoKwh: 0.32, detrazioneAnno: 240.9, kwp: 6 });
+    const att = cassaIngenua({ investimento: 4818, produzione: 6808.5, consumo: 4500, prezzoKwh: 0.32, detrazioneAnno: 240.9, kwp: 6 });
     expect(r.cassa_anno_per_anno).toHaveLength(26);
     expect(r.cassa_anno_per_anno[0].cumulato).toBe(-4818);
     for (const anno of [1, 5, 10, 12, 25]) expect(r.cassa_anno_per_anno[anno].cumulato).toBeCloseTo(att.cumulati[anno], 1);
@@ -518,6 +542,50 @@ describe("fv-calcolo-finanziario — detrazione, cassa, payback", () => {
     const r = await calcola();
     const produzione25 = r.cassa_anno_per_anno.slice(1).reduce((s: number, f: Riga) => s + (f.produzione_kwh as number), 0);
     expect(r.co2_evitata_25_anni_kg).toBe(Math.round(produzione25 * 0.319));
+  });
+});
+
+describe("fv-calcolo-finanziario — Reddito Energetico (DM 8/8/2023)", () => {
+  const conFondo = (extra: Riga = {}, righe: Record<string, Riga[]> = {}) => prepara(progetto({ isee: 12000, ...extra }), {
+    fv_incentivi_catalogo: [...CATALOGO, { codice: "REDDITO_ENERGETICO", nome: "Reddito Energetico", tipo: "fondo_perduto", aliquota: null, plafond_max_eur: 11000, attivo: true }], ...righe,
+  });
+  const contributo = (r: Riga) => (r.incentivi as Riga[]).find((i) => i.codice === "REDDITO_ENERGETICO")?.importo_eur;
+
+  it("non supera il prezzo (4.818 €), si toglie dalla spesa, e niente detrazione né ricavo dall'energia ceduta", async () => {
+    conFondo();
+    const r = await calcola();
+    expect(contributo(r)).toBe(4818); // 2.000 + 6 × 1.500 = 11.000, ma l'impianto ne costa 4.818
+    expect(r.contributo_eur).toBe(4818);
+    expect(r.cassa_anno_per_anno[0].cumulato).toBeCloseTo(0, 2);
+    expect(r.detrazione_anno_eur).toBe(0);
+    expect(r.ricavi_rid_eur).toBe(0);
+    expect((r.incentivi as Riga[]).some((i) => String(i.codice).startsWith("DETR_"))).toBe(false);
+  });
+
+  it("su un impianto più caro la formula è 2.000 + 1.500 per kW: 4 kW → 8.000 €, a carico del cliente 3.000", async () => {
+    conFondo({ potenza_kwp: 4 }, { fv_componenti_progetto: [{ progetto_id: "p1", quantita: 1, prezzo_unitario_vendita: 10000, prezzo_unitario_netto: 6000 }] });
+    const r = await calcola();
+    expect(contributo(r)).toBe(8000);
+    expect(r.cassa_anno_per_anno[0].cumulato).toBeCloseTo(-3000, 2);
+    expect(r.payback_anni).toBeGreaterThan(0);
+  });
+
+  it("fuori requisito non si conta: ISEE alto o assente, oltre 6 kW, seconda casa; con 4 figli la soglia è 30.000", async () => {
+    for (const extra of [{ isee: 15000 }, { isee: null }, { potenza_kwp: 6.5 }, { prima_casa: false }, { cliente_tipo: "azienda" }]) {
+      conFondo(extra);
+      expect(contributo(await calcola()), JSON.stringify(extra)).toBeUndefined();
+    }
+    conFondo({ isee: 25000, numero_figli: 4 });
+    expect(contributo(await calcola())).toBe(4818);
+  });
+});
+
+describe("fv-calcolo-finanziario — la sostituzione dell'inverter", () => {
+  it("costa come l'inverter scelto; senza prezzo, 1.500 € fino a 6 kWp e in proporzione oltre", async () => {
+    prepara(progetto(), { fv_componenti_progetto: [{ progetto_id: "p1", quantita: 1, categoria: "inverter", prezzo_unitario_vendita: 2400, prezzo_unitario_netto: 1600 }] });
+    expect((await calcola()).cassa_anno_per_anno[12].sostituzione_inverter_eur).toBe(2400);
+    prepara(progetto({ potenza_kwp: 60, consumo_annuo_kwh: 60000 }));
+    expect((await calcola()).cassa_anno_per_anno[12].sostituzione_inverter_eur).toBe(15000);
   });
 });
 
@@ -563,7 +631,7 @@ describe("fv-calcolo-finanziario — cosa scrive sul progetto", () => {
     expect(senzaPotenza.status).toBe(400);
     // il wizard mostra questo testo: niente nomi di colonne
     const { error } = (await senzaPotenza.json()) as { error: string };
-    expect(error).toMatch(/incompleto.*potenza.*ore di sole.*consumo/);
+    expect(error).toMatch(/incompleto.*consumi annui.*fase Consumi.*potenza.*ore di sole.*fase Impianto/);
     expect(error).not.toMatch(/_/);
     prepara(progetto({ consumo_annuo_kwh: null }));
     expect((await chiama()).status).toBe(400);

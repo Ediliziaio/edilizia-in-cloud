@@ -27,7 +27,7 @@ export function RotazionePosa({piano,modulo,salva,mostra}:{
     </div>
     <div>
       <button type="button" onClick={()=>prova(delta-1)}>−1°</button>
-      <input type="range" min="-180" max="179.9" step="0.1" aria-label="Regola angolo in pianta" value={delta} onChange={e=>prova(Number(e.target.value))}/>
+      <label>di <input type="number" min="-180" max="179.9" step="0.1" aria-label="Regola angolo in pianta" value={delta} onChange={e=>prova(Number(e.target.value))}/> °</label>
       <button type="button" onClick={()=>prova(delta+1)}>+1°</button>
       {falda && <button type="button" title="Usa il lato più lungo della falda" onClick={()=>prova(angoloBordo(falda)-base)}>Allinea al bordo</button>}
       <button type="button" onClick={()=>prova(-base)}>0°</button>

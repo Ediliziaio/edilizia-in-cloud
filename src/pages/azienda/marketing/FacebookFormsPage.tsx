@@ -618,6 +618,7 @@ export default function FacebookFormsPage({ comeAdmin = false }: { comeAdmin?: b
         open={wizardOpen}
         onOpenChange={setWizardOpen}
         integration={integration || null}
+        initialStep="forms"
         onComplete={handleWizardComplete}
       />
     </div>

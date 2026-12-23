@@ -1,3 +1,4 @@
+import { conservaDatiCasa } from "@/lib/fotovoltaico/soleDisegno";
 import {lazy,Suspense} from "react";
 const MappaProspettica=lazy(()=>import("./tetto/FvMappaProspettica"));
 import { geometriaTettoDocumento } from "../../../supabase/functions/_shared/fvTettoDocumento";
@@ -1037,7 +1038,7 @@ export function FvMappaTetto(
               setIntero(true);
               setFalde(misure.falde);
               setErrore("");
-              onChange({ ...next, distanzaBordo: bordo, schema3d });
+              onChange(conservaDatiCasa({ ...next, distanzaBordo: bordo, schema3d }, piano));
               } catch(e) {setErrore(e instanceof Error?e.message:"Verifica il contorno prima di applicare le falde.");}
             }}/>
             </details>

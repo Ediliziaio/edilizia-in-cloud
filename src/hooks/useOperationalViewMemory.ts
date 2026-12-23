@@ -30,6 +30,12 @@ export function useOperationalViewMemory(
      * dell'elenco non tornano.
      */
     nonRicordare?: readonly string[];
+    /**
+     * Filtri che restano anche chiudendo il browser (23/12/2026), oltre alle scelte di vista
+     * che restano sempre. Senza, vivono solo nella scheda aperta. Non ci vanno ricerche e
+     * date: riaprire l'elenco un mese dopo sul periodo di ieri lo farebbe sembrare vuoto.
+     */
+    ricordaSempre?: readonly string[];
   } = {},
 ) {
   const { user, effectiveCompany, viewAsUserId } = useAuth();
@@ -43,6 +49,7 @@ export function useOperationalViewMemory(
   const fieldNames = fields.join("|");
   const vietati = JSON.stringify(options.nonRipristinare ?? {});
   const maiRicordati = (options.nonRicordare ?? []).join("|");
+  const sempre = (options.ricordaSempre ?? []).join("|");
   useEffect(() => {
     if (!key) { restored.current = null; return; }
     const mai = new Set(maiRicordati ? maiRicordati.split("|") : []);
@@ -87,12 +94,12 @@ export function useOperationalViewMemory(
       // Solo preferenze di vista. Ricerche, record e intervalli restano nella scheda.
       const durable = new URLSearchParams();
       for (const [name, value] of selected) {
-        if (!/(^|_)(vista|view|vistaPersonale|vistaRegia|visualizzazione|tab|sezione|gruppo|raggruppa|ordina|dir|per_pagina|stato|status|priorita|ambito|qualita|nascondi_completati)$/i.test(name)) continue;
+        if (!sempre.split("|").includes(name) && !/(^|_)(vista|view|vistaPersonale|vistaRegia|visualizzazione|tab|sezione|gruppo|raggruppa|ordina|dir|per_pagina|stato|status|priorita|ambito|qualita|nascondi_completati)$/i.test(name)) continue;
         if (value.length <= 128) durable.set(name, value);
       }
       localStorage.setItem(key, durable.toString());
     } catch {
       /* List controls remain usable when browser storage is unavailable. */
     }
-  }, [key, fieldNames, params, setParams, restoreView, vietati, maiRicordati]);
+  }, [key, fieldNames, params, setParams, restoreView, vietati, maiRicordati, sempre]);
 }

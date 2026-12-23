@@ -1,10 +1,12 @@
 import { useViewPreference } from "@/hooks/useViewPreference";
 import { useMarketingSelection } from "@/hooks/useMarketingSelection";
+import { BordoFiltri } from "@/components/marketing/BordoFiltri";
+import { FILTRI_PREDEFINITA, larghezzaFiltriValida } from "@/components/marketing/larghezzaFiltri";
 import { AgendaRichiami } from "@/components/opportunities/AgendaRichiami";
 import { calendarSummary } from "@/lib/marketing/calendarSummary";
 import type { PropostaAppuntamentoMappa, TipoCandidato } from "@/components/calendar/mappa/servizio";
 import type { TablesUpdate } from "@/integrations/supabase/types";
-import { useState, useMemo, useCallback, useEffect, useRef, lazy, Suspense } from "react";
+import { type CSSProperties, useState, useMemo, useCallback, useEffect, useRef, lazy, Suspense } from "react";
 import { useGoogleCalendarSync } from "@/hooks/useGoogleCalendarSync";
 import { useAppleCalendarSync } from "@/hooks/useAppleCalendarSync";
 import { useOutlookCalendarSync } from "@/hooks/useOutlookCalendarSync";
@@ -49,6 +51,7 @@ import {
   RefreshCw,
   Loader2,
   Map as MapIcon,
+  Maximize2, Minimize2, PanelRightOpen,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -199,6 +202,7 @@ export default function MarketingCalendar() {
   const [searchParams] = useSearchParams();
   const [wide, setWide] = useState(false);
   const [hideFilters, setHideFilters] = useViewPreference<boolean>("calendar.hideFilters", false);
+  const [larghezzaFiltri, setLarghezzaFiltri] = useViewPreference<number>("calendar.filtersWidth", FILTRI_PREDEFINITA, larghezzaFiltriValida);
   useEffect(() => {
     if (!wide) return;
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setWide(false); };
@@ -1265,6 +1269,13 @@ export default function MarketingCalendar() {
     ? appuntamentiMappa(kpiFilter === "all" ? filteredAppointments : displayAppointments, giornoMappa, calendars, user?.id) : [],
   [activeTab, kpiFilter, displayAppointments, filteredAppointments, giornoMappa, calendars, user?.id]);
 
+  const azzeraFiltri = () => {
+    setSelectedCalendarIds(calendars.map(c => c.id));
+    setSelectedUserIds(users.map(u => u.id));
+    statoMappa.onState({ risorsa: "", stato: "", id: null });
+    setKpiFilter("all");
+  };
+
   return (
     <div className="min-w-0 max-w-full space-y-4 overflow-x-hidden max-sm:space-y-3">
       <ApiHealthBanner filter={["googlemaps"]} />
@@ -1322,15 +1333,16 @@ export default function MarketingCalendar() {
               {activeFilterCount > 0 && (
                 <>
                   {" "}·{" "}
-                  <span className="text-primary font-medium">
-                    {activeFilterCount} {tr("filtro")}{activeFilterCount > 1 ? "i" : ""} {tr("attiv")}{activeFilterCount > 1 ? "i" : "o"}
-                  </span>
+                  <button type="button" className="font-medium text-primary" aria-label={tr("Azzera filtri")} onClick={azzeraFiltri}>
+                    {activeFilterCount} {tr("filtro")}{activeFilterCount > 1 ? "i" : ""} {tr("attiv")}{activeFilterCount > 1 ? "i" : "o"} ×
+                  </button>
                 </>
               )}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2 max-sm:shrink-0">
+          {!isAdminContext && <AgendaRichiami giorno={format(currentDate,"yyyy-MM-dd")} className={cn(BOTTONE_SECONDARIO, "max-sm:h-11")} classeTesto="max-sm:hidden" />}
           <Button
             size="sm"
             variant="outline"
@@ -1385,26 +1397,24 @@ export default function MarketingCalendar() {
           Nome a 11px e cifra a 16px, come gli altri riquadri numero del telefono. */}
       {/* Telefono: i riquadri non ci sono, i numeri stanno nella riga sotto il titolo. */}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-5 max-sm:hidden">
-        <div className="rounded-lg border bg-card px-3 py-2 max-sm:hidden">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground max-md:text-[11px] max-md:normal-case max-md:tracking-normal">{monthly ? tr("Nel mese") : activeTab === "list" ? tr("Nel periodo") : tr("Visibili")}</p>
-          <p className="text-lg font-bold tabular-nums max-md:text-base">{monthly ? inMonthCount : headerStats.visible}</p>
-          <p className="text-xs text-muted-foreground">
-            {monthly ? tr("{n} nella griglia", { n: String(headerStats.visible) }) :
-              activeTab === "list" ? [dateRange.start, dateRange.end].map(d => format(parseISO(d), "dd/MM/yy")).join(" – ") : null}
-          </p>
+        <div className="flex items-center justify-between gap-2 rounded-lg border bg-card px-2.5 py-1.5"
+          title={monthly ? tr("{n} nella griglia", { n: String(headerStats.visible) }) :
+            activeTab === "list" ? [dateRange.start, dateRange.end].map(d => format(parseISO(d), "dd/MM/yy")).join(" – ") : undefined}>
+          <p className="min-w-0 truncate text-[11px] font-medium text-muted-foreground">{monthly ? tr("Nel mese") : activeTab === "list" ? tr("Nel periodo") : tr("Visibili")}</p>
+          <p className="shrink-0 text-sm font-bold tabular-nums">{monthly ? inMonthCount : headerStats.visible}</p>
         </div>
         <button
           type="button"
           onClick={goToday}
-          className="rounded-lg border bg-card px-3 py-2 text-left transition-colors hover:bg-muted/50 max-sm:hidden"
+          className="flex items-center justify-between gap-2 rounded-lg border bg-card px-2.5 py-1.5 text-left transition-colors hover:bg-muted/50 max-sm:hidden"
           title={tr("Vai a oggi")}
         >
-          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground max-md:text-[11px] max-md:normal-case max-md:tracking-normal">{tr("Oggi")}</p>
-          <p className="text-lg font-bold tabular-nums max-md:text-base">{headerStats.todayCount ?? "—"}</p>
+          <p className="min-w-0 truncate text-[11px] font-medium text-muted-foreground">{tr("Oggi")}</p>
+          <p className="shrink-0 text-sm font-bold tabular-nums">{headerStats.todayCount ?? "—"}</p>
         </button>
-        <div className="rounded-lg border bg-card px-3 py-2 max-sm:hidden">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground max-md:text-[11px] max-md:normal-case max-md:tracking-normal">{tr("Questa settimana")}</p>
-          <p className="text-lg font-bold tabular-nums max-md:text-base">{headerStats.weekCount ?? "—"}</p>
+        <div className="flex items-center justify-between gap-2 rounded-lg border bg-card px-2.5 py-1.5">
+          <p className="min-w-0 truncate text-[11px] font-medium text-muted-foreground">{tr("Questa settimana")}</p>
+          <p className="shrink-0 text-sm font-bold tabular-nums">{headerStats.weekCount ?? "—"}</p>
         </div>
         {/* KPI-filtro (toggle): mostra solo il sottoinsieme sulla griglia/elenco. */}
         <button
@@ -1413,16 +1423,16 @@ export default function MarketingCalendar() {
           aria-pressed={kpiFilter === "unassigned"}
           title={kpiFilter === "unassigned" ? tr("Mostra tutti gli appuntamenti") : tr("Mostra solo i non assegnati")}
           className={cn(
-            "rounded-lg border px-3 py-2 text-left transition-colors hover:bg-amber-50/70 dark:hover:bg-amber-950/40",
+            "flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors hover:bg-amber-50/70 dark:hover:bg-amber-950/40",
             headerStats.unassigned > 0 ? "border-amber-200 bg-amber-50 dark:bg-amber-950/30" : "bg-card max-sm:hidden",
             kpiFilter === "unassigned" && "ring-2 ring-amber-400 ring-offset-1",
           )}
         >
-          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground max-md:text-[11px] max-md:normal-case max-md:tracking-normal">
+          <p className="min-w-0 truncate text-[11px] font-medium text-muted-foreground">
             {tr("Da assegnare")}<span className="max-sm:hidden">{kpiFilter === "unassigned" && ` ${tr("· filtro attivo")}`}</span>
           </p>
           <p className={cn(
-            "text-lg font-bold tabular-nums max-md:text-base",
+            "shrink-0 text-sm font-bold tabular-nums",
             headerStats.unassigned > 0 && "text-amber-700 dark:text-amber-400"
           )}>{headerStats.unassigned}</p>
         </button>
@@ -1434,26 +1444,23 @@ export default function MarketingCalendar() {
             ? tr("Mostra tutti gli appuntamenti")
             : tr("Conflitti: appuntamenti della stessa persona che si accavallano negli orari, lo stesso giorno. Clicca per vedere solo quelli.")}
           className={cn(
-            "col-span-2 rounded-lg border px-3 py-2 text-left transition-colors hover:bg-red-50/70 dark:hover:bg-red-950/40 md:col-span-1",
+            "col-span-2 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors hover:bg-red-50/70 dark:hover:bg-red-950/40 md:col-span-1",
             onlyPastConflicts ? "bg-muted/30" : headerStats.conflicts > 0 ? "border-red-200 bg-red-50 dark:bg-red-950/30" : "bg-card max-sm:hidden",
             kpiFilter === "conflicts" && "ring-2 ring-red-400 ring-offset-1",
           )}
         >
-          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground max-md:text-[11px] max-md:normal-case max-md:tracking-normal">
+          <p className="min-w-0 truncate text-[11px] font-medium text-muted-foreground">
             {onlyPastConflicts ? tr("Conflitti passati") : tr("Conflitti")}{kpiFilter === "conflicts" && ` ${tr("· filtro attivo")}`}
           </p>
           <p className={cn(
-            "text-lg font-bold tabular-nums max-md:text-base",
+            "shrink-0 text-sm font-bold tabular-nums",
             headerStats.conflicts > 0 && !onlyPastConflicts ? "text-red-700 dark:text-red-400" : "text-foreground"
-          )}>{headerStats.conflicts}
-            <span className="ml-1 text-xs font-normal text-muted-foreground">{tr("appuntamenti coinvolti")}</span>
-          </p>
+          )}>{headerStats.conflicts}</p>
         </button>
       </div>
 
       {/* Striscia di stato del filtro KPI: rende evidente perché la griglia è
           "vuota" quando il filtro nasconde tutto, con uscita a un click. */}
-      {!isAdminContext && <AgendaRichiami giorno={format(currentDate,"yyyy-MM-dd")}/>}
       {kpiFilter !== "all" && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
           <span>
@@ -1481,27 +1488,9 @@ export default function MarketingCalendar() {
           ))}
         </div>
       )}
-      {(activeFilterCount > 0 || statoMappa.state.risorsa || statoMappa.state.stato) && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-1 text-sm">
-          <span>{tr("Filtri attivi")}</span>
-          <Button type="button" size="sm" variant="ghost" onClick={() => {
-            setSelectedCalendarIds(calendars.map(c => c.id));
-            setSelectedUserIds(users.map(u => u.id));
-            statoMappa.onState({risorsa: "", stato: "", id: null});
-            setKpiFilter("all");
-          }}>{tr("Azzera filtri")}</Button>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-      {googleSync.connection?.last_sync_at && <div className="text-xs text-muted-foreground">
-        {tr("Il mio Google Calendar")} · {tr("Ultimo aggiornamento")} {format(parseISO(googleSync.connection.last_sync_at),"dd/MM/yyyy HH:mm")}
-      </div>}
-      {canViewSettings && <button type="button" className="self-start text-xs text-primary hover:underline"
-        onClick={() => navigate(calendarSettingsPath+"?tab=connections")}>{tr("Collegamenti e sincronizzazione")}</button>}
-      </div>
       {/* Tab bar con icona */}
-      <div className="border-b">
-        <nav className="-mb-px flex min-h-0 items-center gap-1 overflow-x-auto" role="tablist" aria-label={tr("Viste appuntamenti")}>
+      <div className="flex items-center justify-between gap-3 border-b">
+        <nav className="-mb-px flex min-h-0 min-w-0 items-center gap-1 overflow-x-auto" role="tablist" aria-label={tr("Viste appuntamenti")}>
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -1524,6 +1513,14 @@ export default function MarketingCalendar() {
             </button>
           ))}
         </nav>
+        {/* Prima era una riga intera sopra le schede. Con la colonna dei filtri aperta basta il «Reset» che c'è lì. */}
+        {(activeFilterCount > 0 || statoMappa.state.risorsa || statoMappa.state.stato) && (
+          <button type="button" className={cn("ml-auto shrink-0 text-xs text-muted-foreground hover:text-foreground hover:underline max-sm:hidden", activeTab === "calendar" && !hideFilters && "xl:hidden")}
+            aria-label={tr("Azzera filtri")} onClick={azzeraFiltri}>{tr("Azzera filtri")}</button>
+        )}
+        {canViewSettings && <button type="button" className="shrink-0 text-xs text-primary hover:underline max-md:hidden"
+          title={googleSync.connection?.last_sync_at ? `${tr("Il mio Google Calendar")} · ${tr("Ultimo aggiornamento")} ${format(parseISO(googleSync.connection.last_sync_at),"dd/MM/yyyy HH:mm")}` : undefined}
+          onClick={() => navigate(calendarSettingsPath+"?tab=connections")}>{tr("Collegamenti e sincronizzazione")}</button>}
       </div>
 
       {calendarLoadErrorMessage && (
@@ -1589,20 +1586,14 @@ export default function MarketingCalendar() {
       )}
 
       {/* Content */}
-      {activeTab === "calendar" && companyId && user?.id && !wide && (
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="text-muted-foreground">{tr("Utenti e calendari")}</span>
-          <button type="button" className="text-primary hover:underline" onClick={salvaFiltri}>{tr("Salva selezione")}</button>
-          <button type="button" className="text-primary hover:underline" onClick={ripristinaFiltri}>{tr("Richiama selezione")}</button>
-        </div>
-      )}
       {activeTab === "calendar" && (
         // Colonna dei filtri a destra solo da 1280: tra 768 e 1280 lasciava al
         // calendario 436px e la barra di navigazione scorreva di lato. Lì i
         // filtri si aprono dal bottone «Filtri», come sul telefono.
         <div className={cn("grid grid-cols-1 gap-3 overflow-hidden",
           wide ? "fixed inset-0 z-40 bg-background p-3" : "h-[calc(100vh-240px)] min-h-[560px] md:h-[calc(100vh-220px)]",
-          !hideFilters && "xl:grid-cols-[minmax(0,1fr)_18rem]")}>
+          !hideFilters && "xl:grid-cols-[minmax(0,1fr)_var(--filtri)]")}
+          style={{ "--filtri": `${larghezzaFiltri}px` } as CSSProperties}>
           <div className="flex min-w-0 flex-col gap-3 overflow-hidden">
             {/* Navigation bar — redesign responsive */}
             <div className="flex shrink-0 items-center gap-2 overflow-x-auto pb-0.5 max-sm:flex-wrap max-sm:overflow-visible">
@@ -1661,10 +1652,8 @@ export default function MarketingCalendar() {
               <div className="flex-1" />
 
               {/* Mobile: filtri drawer */}
-              <Button size="sm" variant="outline" className="hidden xl:inline-flex" aria-pressed={!hideFilters}
-                onClick={() => setHideFilters(v=>!v)}>{hideFilters ? tr("Mostra filtri") : tr("Nascondi filtri")}</Button>
-              <Button size="sm" variant="outline" className="hidden md:inline-flex" aria-pressed={wide}
-                onClick={() => setWide(v=>!v)}>{wide ? tr("Riduci") : tr("Espandi")}</Button>
+              <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "hidden shrink-0 md:inline-flex")} aria-pressed={wide}
+                onClick={() => setWide(v=>!v)}>{wide ? <Minimize2/> : <Maximize2/>}{wide ? tr("Riduci") : tr("Espandi")}</Button>
               <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
                 <SheetTrigger asChild>
                   <Button
@@ -1701,6 +1690,8 @@ export default function MarketingCalendar() {
                       onToggleCalendar={handleToggleCalendar}
                       onToggleUser={handleToggleUser}
                       onConfigureCalendars={canManageSettings ? () => navigate(calendarSettingsPath) : undefined}
+                      onSalvaSelezione={salvaFiltri}
+                      onRichiamaSelezione={ripristinaFiltri}
                       inSheet
                     />
                   </div>
@@ -1783,6 +1774,11 @@ export default function MarketingCalendar() {
                   <span className="hidden xl:inline">{showOperativi ? tr("Operativi visibili") : tr("Mostra operativi")}</span>
                 </button>
               )}
+              {/* Chiusi i filtri, il pulsante per riaprirli resta nello stesso angolo dove si chiudono. */}
+              {hideFilters && <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "hidden shrink-0 xl:inline-flex")} aria-label={tr("Mostra filtri")} title={tr("Mostra filtri")}
+                onClick={() => setHideFilters(false)}><SlidersHorizontal/>{tr("Filtri")}
+                {activeFilterCount > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold tabular-nums text-primary-foreground">{activeFilterCount}</span>}
+                <PanelRightOpen/></Button>}
             </div>
 
             {loadingCalendars ? <p role="status">{tr("Caricamento…")}</p> :
@@ -1883,7 +1879,9 @@ export default function MarketingCalendar() {
             )}
           </div>
 
-          <div className={cn("hidden min-w-0 overflow-hidden rounded-lg border bg-background", !hideFilters && "xl:block")}>
+          <div className={cn("relative hidden min-h-0 min-w-0", !hideFilters && "xl:block")}>
+            <BordoFiltri larghezza={larghezzaFiltri} imposta={setLarghezzaFiltri} nascondi={() => setHideFilters(true)} />
+            <div className="h-full overflow-hidden rounded-lg border bg-background">
             <MarketingCalendarFilters
               calendars={calendars.map(calendar => ({ ...calendar, default_meeting_provider: calendar.default_meeting_provider === "google_meet" ? "google_meet" as const : "none" as const }))}
               users={users}
@@ -1892,7 +1890,11 @@ export default function MarketingCalendar() {
               onToggleCalendar={handleToggleCalendar}
               onToggleUser={handleToggleUser}
               onConfigureCalendars={canManageSettings ? () => navigate(calendarSettingsPath) : undefined}
+              onSalvaSelezione={salvaFiltri}
+              onRichiamaSelezione={ripristinaFiltri}
+              onNascondi={() => setHideFilters(true)}
             />
+            </div>
           </div>
         </div>
       )}

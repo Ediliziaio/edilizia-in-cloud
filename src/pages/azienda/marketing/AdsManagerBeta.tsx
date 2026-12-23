@@ -1828,6 +1828,7 @@ export default function AdsManagerBeta() {
             open={adAccountPickerOpen}
             onOpenChange={setAdAccountPickerOpen}
             integration={meta.integration ?? null}
+            initialStep="ad_account"
             onComplete={() => { queryClient.invalidateQueries({ queryKey: ["ads-manager-beta"] }); }}
           />
           <div className="mt-5">
@@ -1986,6 +1987,7 @@ export default function AdsManagerBeta() {
           open={adAccountPickerOpen}
           onOpenChange={setAdAccountPickerOpen}
           integration={meta.integration ?? null}
+          initialStep="ad_account"
           onComplete={() => { queryClient.invalidateQueries({ queryKey: ["ads-manager-beta"] }); }}
         />
 

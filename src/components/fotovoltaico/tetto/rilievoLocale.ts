@@ -1,3 +1,4 @@
+import { conservaDatiCasa } from "@/lib/fotovoltaico/soleDisegno";
 import type { Object3D } from "three";
 import { puntiFaldaInQuota } from "../../../../supabase/functions/_shared/fvGeometriaFalda";
 import { pianoDellaFaccia, dot, sub, nelMondo, riferimentiTettoReale, creaPianoReale, type EdificioReale, type FacciaReale, type P3 } from "./tettoReale";
@@ -144,10 +145,18 @@ export function edificioCorretto(r: RilievoLocale): EdificioReale {
     const quota = funzioneAltezza(r.edificioBase, r.altezzaManuale), altezzaModello = r.edificioBase.attributi.altezzaModello;
     return { ...r.edificioBase, attributi: { ...r.edificioBase.attributi, ...(typeof altezzaModello === "number" ? { altezzaModello: quota(altezzaModello) } : {}) }, facce: r.edificioBase.facce.map(f => ({ ...f, anelli: f.anelli.map(r => r.map(p => ({ ...p, z: quota(p.z) }))) })) };
 }
+/** Nel rilievo ogni falda sa già dove guarda e quanto pende: la resa parte da lì. */
+function conEsposizione(piano: DisegnoCommercialeFv, edificio: EdificioReale): DisegnoCommercialeFv {
+    const refs = riferimentiTettoReale(edificio);
+    return { ...piano, falde: piano.falde.map(f => {
+            const n = refs.find(r => r.faccia.id === f.id)!.piano.n, inclinazione = Math.round(Math.acos(Math.min(1, Math.abs(n.z))) * 1800 / Math.PI) / 10, verso = n.z < 0 ? -1 : 1;
+            return inclinazione < 1 ? { ...f, inclinazione: 0 } : { ...f, inclinazione, azimut: Math.round(Math.atan2(n.x * verso, n.y * verso) * 180 / Math.PI + 360) % 360 };
+        }) };
+}
 export function pianoDelRilievo(r: RilievoLocale, modulo: DisegnoCommercialeFv["modulo"], quantita: number) {
     if (!r.allineamentoConfermato || !r.edificioBase.facce.some(f => f.tipo === "RoofSurface"))
         throw new Error("Traccia almeno una falda e conferma l’allineamento del rilievo.");
-    const schema = creaPianoReale(edificioCorretto(r), modulo);
+    const schema = conEsposizione(creaPianoReale(edificioCorretto(r), modulo), edificioCorretto(r));
     schema.rilievo = { versione: 1, id: r.id, nome: r.nome };
     if (!leggiDisegnoCommerciale(schema))
         throw new Error("La tavola supera i limiti del disegno commerciale.");
@@ -156,7 +165,7 @@ export function pianoDelRilievo(r: RilievoLocale, modulo: DisegnoCommercialeFv["
 export function conservaPosaDopoCorrezione(piano: DisegnoCommercialeFv, prima: EdificioReale, dopo: EdificioReale): DisegnoCommercialeFv {
     const vecchi = riferimentiTettoReale(prima), nuovi = riferimentiTettoReale(dopo), delta = (fid: string) => { const a = vecchi.find(r => r.faccia.id === fid), b = nuovi.find(r => r.faccia.id === fid); if (!a || !b)
         throw new Error("Falda mancante nel rilievo."); return { x: b.offset.x - a.offset.x, y: b.offset.y - a.offset.y }; };
-    const out = { ...creaPianoReale(dopo, piano.modulo), rilievo: piano.rilievo, industriale: piano.industriale, distanzaBordo: piano.distanzaBordo, spazioModuli: piano.spazioModuli, pannelli: piano.pannelli.map(m => { const d = delta(m.faldaId); return { ...m, x: m.x + d.x, y: m.y + d.y }; }), ostacoli: piano.ostacoli.map(o => { const f = piano.falde.find(f => rettangoloNellaFalda(o, f, 0)); if (!f)
-            throw new Error("Ostacolo senza falda."); const d = delta(f.id); return { ...o, x: o.x + d.x, y: o.y + d.y }; }) };
+    const out = conservaDatiCasa({ ...conEsposizione(creaPianoReale(dopo, piano.modulo), dopo), rilievo: piano.rilievo, industriale: piano.industriale, distanzaBordo: piano.distanzaBordo, spazioModuli: piano.spazioModuli, pannelli: piano.pannelli.map(m => { const d = delta(m.faldaId); return { ...m, x: m.x + d.x, y: m.y + d.y }; }), ostacoli: piano.ostacoli.map(o => { const f = piano.falde.find(f => rettangoloNellaFalda(o, f, 0)); if (!f)
+            throw new Error("Ostacolo senza falda."); const d = delta(f.id); return { ...o, x: o.x + d.x, y: o.y + d.y }; }) }, piano);
     return out;
 }

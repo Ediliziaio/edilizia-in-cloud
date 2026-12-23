@@ -181,7 +181,7 @@ describe("fotovoltaico preventivatore", () => {
 
     expect(guard.status).toBe("ready");
     expect(guard.score).toBeGreaterThanOrEqual(85);
-    expect(guard.nextAction).toContain("scalare");
+    expect(guard.nextAction).toContain("in linea");
   });
 
   it("builds FV service rows from the company catalog instead of hardcoded practices", () => {

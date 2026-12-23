@@ -11,6 +11,7 @@ import vm from "node:vm";
 import { webcrypto } from "node:crypto";
 import ts from "typescript";
 import { evaluateAutomationFilters, matchesAutomationTriggerConfig } from "../../../supabase/functions/_shared/automationFilters";
+import { azioneVersoIlContatto, eLeadDiProva } from "../../../supabase/functions/_shared/leadDiProva";
 import { resolveAutomationRecord, automationEntityType, loadAutomationCustomFields, automationEventEntity, automationEventPayload } from "../../../supabase/functions/_shared/automationContext";
 import { minutiAllApertura } from "../../../supabase/functions/_shared/finestraFlusso";
 import { calendarioDelGiorno, giornoAmmesso, leggiPeriodi, leggiSettimane } from "../../../supabase/functions/_shared/attesaCalendario";
@@ -68,6 +69,7 @@ function load(name: string, globals: Record<string, any> = {}, source = engine):
     jsonResponse: (body: any, status = 200) => ({ body, status }), completeExecutionRun: async () => {},
     fusoDelFlusso: (s: string) => s || "Europe/Rome", matchesAutomationTriggerConfig, evaluateAutomationFilters,
     resolveAutomationRecord, automationEntityType, loadAutomationCustomFields, automationEventEntity, automationEventPayload,
+    azioneVersoIlContatto, eLeadDiProva,
     readAutomationCustomField,resolveAutomationCustomConfig,writeAutomationCustomField,AUTOMATION_NATIVE_FIELDS,automationNativeField,customFieldId,
     actionConfigErrors, conditionConfigErrors, delayConfigErrors,
     automationWebhookUrl,
@@ -1216,6 +1218,16 @@ it('holds an uncertain SMS provider outcome instead of advancing the automation'
 it('holds an uncertain Meta operation receipt instead of advancing or silently retrying',async()=>{const mock=db(q=>({data:q.table==='marketing_contacts'?(has(q,'in')?[{id:chosen,optout_whatsapp:false}]:{id,phone:'+393331234567'}):[],error:null as null}));const send=load('executeSendWhatsApp',{numeroWhatsApp,resolveContactText:async(_db:any,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async()=>({ok:false,status:409,json:async()=>({success:false,code:'operation_unknown'})})});const result=await send(mock,{whatsapp_to:'+393339876543',whatsapp_body:'Private Meta',modello_whatsapp_numero:'number'},id,'company',{id:'queue',context_json:{payload:{}}});expect(result.manualReviewRequired).toBe(true);expect(result.success).toBe(false);});
 it('holds a Meta timeout instead of advancing or silently retrying',async()=>{const mock=db(q=>({data:q.table==='marketing_contacts'?(has(q,'in')?[{id:chosen,optout_whatsapp:false}]:{id,phone:'+393331234567'}):[],error:null as null}));const send=load('executeSendWhatsApp',{numeroWhatsApp,resolveContactText:async(_db:any,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async()=>{throw new Error("timeout")}});const result=await send(mock,{whatsapp_to:'+393339876543',whatsapp_body:'Private Meta',modello_whatsapp_numero:'number'},id,'company',{id:'queue',context_json:{payload:{}}});expect(result.manualReviewRequired).toBe(true);expect(result.success).toBe(false);});
 it.each(['email','sms'])('does not send an unadapted external staff %s notification in restricted mode',async(tipo)=>{let providerCalls=0;const mock=db(q=>({data:q.table==='marketing_contacts'?{id,first_name:'Private'}:q.table==='profiles'?[{id:chosen,email:'staff@example.invalid',phone:'+393331234567'}]:[],error:null as null}));const result=await load('executeAction',{commercialDatabaseMode:async()=>({restricted:true}),resolveContactText:async(_db:any,text:string)=>text,loadProviderSettings:async()=>{providerCalls++;throw new Error('Must not contact provider');},fetch:async()=>{providerCalls++;throw new Error('Must not contact provider');}})(mock,{action_type:'internal_notification',tipo,messaggio:'Private staff message',destinatari_utenti:[chosen]},id,'company',{id:'queue',context_json:{payload:{}}});expect(result.success).toBe(false);expect(result.error).toContain('canale commerciale compatibile');expect(providerCalls).toBe(0);});
+it.each(["send_sms", "send_email", "send_whatsapp", "call_with_ai_agent"])("%s non raggiunge mai il contatto di un lead di prova", async (azione) => {
+  const inviato = vi.fn(async () => { throw new Error("nessun messaggio deve partire"); });
+  const esito = await load("executeAction", {
+    resolveAutomationRecord: async () => ({ id: chosen, phone: "+393330000000", email: "mario.test@example.com", meta_lead_id: "test_1_abc" }),
+    resolveContactText: async (_db: unknown, testo: string) => testo, fetch: inviato,
+    executeSendEmail: inviato, executeSendWhatsApp: inviato,
+  })(db(() => ({ data: null })), { action_type: azione, sms_body: "Ciao", message: "Ciao" }, id, "company", { id, entity_type: "contact" });
+  expect(inviato).not.toHaveBeenCalled();
+  expect(JSON.stringify(esito)).toContain("lead di prova");
+});
 it('passes the resolved contact for an opportunity-triggered SMS, preserving the actual source queue',async()=>{let request:any;const result=await load('executeAction',{resolveAutomationRecord:async()=>({id:chosen,phone:'+393331234567',optout_sms:false}),resolveContactText:async(_db:any,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async(_url:string,options:any)=>{request=JSON.parse(options.body);return{ok:true,json:async()=>({success:true,message_id:'provider-receipt'})};}})(db(),{action_type:'send_sms',sms_body:'Private source SMS'},id,'company',{id:'actual-queue',entity_type:'opportunity',context_json:{payload:{}}});expect(result.success).toBe(true);expect(request.commercialQueueId).toBe('actual-queue');expect(request.payload.contact_id).toBe(chosen);expect(request.payload.contact_id).not.toBe(id);});
 describe('standalone and sender-bound Meta wait compatibility',()=>{
  it('keeps standalone Meta as a future wildcard wait without a send receipt',async()=>{

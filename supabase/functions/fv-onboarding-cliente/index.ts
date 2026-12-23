@@ -15,7 +15,7 @@
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth } from "../_shared/auth.ts";
 import { resolveEffectiveCompanyId, canAccessCompany } from "../_shared/effectiveCompany.ts";
-import { detrazioneCasaFv, immobileResidenzialeFv } from "../_shared/fvDetrazione.ts";
+import { detrazioneCasaFv, immobileResidenzialeFv, motivoSenzaRedditoEnergetico, REDDITO_ENERGETICO } from "../_shared/fvDetrazione.ts";
 import { modelloFotovoltaico } from "../_shared/modelloFotovoltaico.ts";
 
 import { posizioneImpianto } from "../_shared/fvPosizioneImpianto.ts";
@@ -44,7 +44,8 @@ interface FvSolarLeadInput {
   ha_impianto_esistente?: boolean;
   /** Scelta esplicita del nuovo wizard; i chiamanti precedenti restano invariati. */
   senza_mappa?: boolean;
-  consumo_annuo_kwh: number;
+  /** Facoltativo: un preventivo nasce anche senza conoscere i consumi, si scrivono nella fase Consumi. */
+  consumo_annuo_kwh?: number | null;
   costo_kwh_attuale?: number;
   tariffa_tipo?: "monoraria" | "bioraria" | "trioraria";
   profilo_consumo?: string;
@@ -69,11 +70,11 @@ function validateInput(p: FvSolarLeadInput): string | null {
   const posizione = posizioneImpianto(p);
   if ("errore" in posizione) return posizione.errore;
   if (
-    typeof p.consumo_annuo_kwh !== "number" ||
-    p.consumo_annuo_kwh < 500 ||
-    p.consumo_annuo_kwh > 100000
+    p.consumo_annuo_kwh != null &&
+    (typeof p.consumo_annuo_kwh !== "number" ||
+      !(p.consumo_annuo_kwh >= 500 && p.consumo_annuo_kwh <= 100000))
   ) {
-    return "consumo_annuo_kwh deve essere tra 500 e 100.000";
+    return "Il consumo annuo deve essere tra 500 e 100.000 kWh";
   }
   return null;
 }
@@ -90,8 +91,8 @@ function preQualificaIncentivi(p: FvSolarLeadInput): string[] {
     if (!detrazioneCasaFv(p)) {
       // Capannone, ufficio o altro: niente detrazione sulla casa né Reddito Energetico.
     } else if (p.prima_casa === true) {
-      const sogliaIsee = (p.numero_figli ?? 0) >= 4 ? 30000 : 15000;
-      if (p.isee !== undefined && p.isee !== null && p.isee <= sogliaIsee) {
+      // La potenza non si sa ancora: qui conta il requisito del cliente (stessa regola del calcolo).
+      if (motivoSenzaRedditoEnergetico({ ...p, potenza_kwp: REDDITO_ENERGETICO.kwMax }) === null) {
         codici.push("REDDITO_ENERGETICO");
       }
       codici.push("DETR_50_PRIMA");
@@ -241,7 +242,7 @@ Deno.serve(async (req: Request) => {
         anno_costruzione: payload.anno_costruzione ?? null,
         ha_impianto_esistente: payload.ha_impianto_esistente ?? false,
         layout_overlay: payload.senza_mappa === true ? { modalita: "senza_mappa" } : null,
-        consumo_annuo_kwh: payload.consumo_annuo_kwh,
+        consumo_annuo_kwh: payload.consumo_annuo_kwh ?? null,
         costo_kwh_attuale: payload.costo_kwh_attuale ?? 0.32,
         tariffa_tipo: payload.tariffa_tipo ?? "monoraria",
         profilo_consumo: payload.profilo_consumo ?? null,

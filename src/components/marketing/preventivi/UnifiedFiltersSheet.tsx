@@ -20,9 +20,10 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { SlidersHorizontal, X, Layers, Briefcase, Wallet, Calendar, ArrowUpDown } from "lucide-react";
+import { SlidersHorizontal, X, Layers, Briefcase, Wallet, Calendar, ArrowUpDown, ListChecks } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PreventivoTipo, UnifiedStato } from "./UnifiedPreventiviList";
+import type { VistaElenco } from "@/lib/preventivi/elencoPreventivi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export type UnifiedSort =
@@ -52,7 +53,7 @@ export const DEFAULT_FILTERS: UnifiedFilters = {
 };
 
 const TIPO_OPTIONS: Array<{ value: PreventivoTipo; label: string; emoji: string }> = [
-  { value: "classico",         label: "Classico",         emoji: "📄" },
+  { value: "classico",         label: "Storico",          emoji: "📄" },
   { value: "serramenti",       label: "Serramenti",       emoji: "🟧" },
   { value: "fotovoltaico",     label: "Fotovoltaico",     emoji: "☀" },
   { value: "ristrutturazione", label: "Ristrutturazione", emoji: "🔨" },
@@ -101,11 +102,15 @@ interface Props {
   pavimentiEnabled: boolean;
   piscineEnabled: boolean;
   totalResults: number;
+  /** Da seguire, in scadenza, bozze vuote: erano tre bottoni sopra l'elenco. */
+  vista: VistaElenco;
+  onVista: (vista: VistaElenco) => void;
+  conteggi: Record<Exclude<VistaElenco, "tutte">, number>;
 }
 
 export function UnifiedFiltersSheet({
   open, onOpenChange, filters, onApply, commerciali,
-  serramentiEnabled, fotovoltaicoEnabled, ristrutturazioneEnabled, bagniEnabled, tettiEnabled, climatizzazioneEnabled, elettricoEnabled, termoidraulicoEnabled, pavimentiEnabled, piscineEnabled, totalResults,
+  serramentiEnabled, fotovoltaicoEnabled, ristrutturazioneEnabled, bagniEnabled, tettiEnabled, climatizzazioneEnabled, elettricoEnabled, termoidraulicoEnabled, pavimentiEnabled, piscineEnabled, totalResults, vista, onVista, conteggi,
 }: Props) {
   const tr = useT();
   const toggleTipo = (t: PreventivoTipo) => {
@@ -119,8 +124,8 @@ export function UnifiedFiltersSheet({
     onApply({ ...filters, stati: Array.from(set) });
   };
 
-  const activeCount = countActive(filters);
-  const resetAll = () => onApply(DEFAULT_FILTERS);
+  const activeCount = countActive(filters) + (vista === "tutte" ? 0 : 1);
+  const resetAll = () => { onApply(DEFAULT_FILTERS); onVista("tutte"); };
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -139,6 +144,18 @@ export function UnifiedFiltersSheet({
         </SheetHeader>
 
         <div className="space-y-6 py-5">
+          <Section icon={<ListChecks className="h-3.5 w-3.5" />} title={tr("Da fare")}>
+            <div className="flex flex-wrap gap-2">
+              {([["da_seguire", tr("Da seguire")], ["in_scadenza", tr("In scadenza")], ["bozze_vuote", tr("Bozze vuote")]] as const).map(([chiave, nome]) => (
+                <button key={chiave} type="button" aria-pressed={vista === chiave} onClick={() => onVista(vista === chiave ? "tutte" : chiave)}
+                  className={cn("h-9 rounded-md border px-3 text-xs font-medium transition-colors",
+                    vista === chiave ? "border-orange-300 bg-orange-100 text-orange-700" : "border-slate-200 bg-white text-muted-foreground hover:bg-slate-50")}>
+                  {nome} <b className="tabular-nums">{conteggi[chiave]}</b>
+                </button>
+              ))}
+            </div>
+          </Section>
+
           {/* TIPO PREVENTIVO */}
           <Section icon={<Layers className="h-3.5 w-3.5" />} title={tr("Tipo preventivo")}>
             <div className="flex flex-wrap gap-2">

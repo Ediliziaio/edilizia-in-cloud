@@ -630,7 +630,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   "Altro — R10": [
     "src/components/integrations/steps/ActivationStep.tsx",
     "src/components/integrations/steps/AdAccountSelectionStep.tsx",
-    "src/components/integrations/steps/ConnectionConfirmStep.tsx",
     "src/components/integrations/steps/FieldMappingStep.tsx",
     "src/components/integrations/steps/FormListStep.tsx",
     "src/components/integrations/steps/OAuthStep.tsx",

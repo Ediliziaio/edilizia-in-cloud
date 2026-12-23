@@ -1,12 +1,36 @@
-import { leggiMappaFv, type MappaFv } from "./fvMappa.ts";
+import { leggiMappaFv, leggiSoleFalde, type MappaFv, type SoleFaldaFv } from "./fvMappa.ts";
+import { faldePerSole } from "./fvSoleTetto.ts";
 import { leggiConfermaMisure, type ConfermaMisureFv } from "./fvVerificaMisure.ts";
 /** Geometria commerciale in metri, condivisa da editor, salvataggio e PDF.
  * Nessuna verifica elettrica o strutturale: la posa proposta è da confermare.
  */
 export type PuntoFv = { x: number; y: number };
-export type FaldaFv = { id: string; nome: string; punti: PuntoFv[] };
+/** `azimut`: da che parte guarda la falda di uno schema (0 nord, 180 sud). Con la mappa lo dice la mappa.
+ * `inclinazione`: solo nei rilievi, dove ogni falda ha la sua; negli schemi vale quella di `schema3d`. */
+export type FaldaFv = { id: string; nome: string; punti: PuntoFv[]; azimut?: number; inclinazione?: number };
 export type ModuloPosatoFv = { id: string; faldaId: string; x: number; y: number; orizzontale: boolean; rotazione?: number; supporto?: {inclinazione:number;verso:"x+"|"x-"|"y-";gruppo:number} };
-export type OstacoloFv = { id: string; x: number; y: number; w: number; h: number; tipo?: "lucernario"|"evacuatore"|"corridoio"|"impianto" };
+export type OstacoloFv = { id: string; x: number; y: number; w: number; h: number; tipo?: "lucernario"|"evacuatore"|"corridoio"|"impianto"|"camino"|"abbaino"|"antenna"; /** Metri sopra la falda: zero o assente non fa ombra. */ altezza?: number };
+/** Dati delle schede di inverter e pannello corretti a mano; valgono solo per quei prodotti. */
+export type ElettricoFv = { inverterId: string | null; pannelloId: string | null; vMaxDc?: number; vMpptMin?: number; nMppt?: number; stringhe?: number; iMax?: number; iscMax?: number; voc?: number; vmp?: number; isc?: number };
+const LIMITI_ELETTRICI = { vMaxDc: [50, 1500], vMpptMin: [10, 1000], nMppt: [1, 24], stringhe: [1, 8], iMax: [1, 200], iscMax: [1, 300], voc: [5, 200], vmp: [5, 200], isc: [.5, 40] } as const;
+function leggiNomiRighe(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const righe = Object.entries(raw).filter((r): r is [string, string] => /^fv-(fissaggi|industriale)-[a-z]+$/.test(r[0]) && typeof r[1] === "string" && !!r[1].trim() && r[1].length <= 2000).slice(0, 20);
+  return righe.length ? Object.fromEntries(righe) : undefined;
+}
+function leggiElettrico(raw: unknown): ElettricoFv | undefined {
+  if (!record(raw)) return undefined;
+  const id = (v: unknown) => typeof v === "string" && v.length <= 80 ? v : null;
+  const letto: ElettricoFv = { inverterId: id(raw.inverterId), pannelloId: id(raw.pannelloId) };
+  let trovati = 0;
+  for (const k of Object.keys(LIMITI_ELETTRICI) as Array<keyof typeof LIMITI_ELETTRICI>) {
+    const v = raw[k];
+    if (finito(v) && v >= LIMITI_ELETTRICI[k][0] && v <= LIMITI_ELETTRICI[k][1]) { letto[k] = v; trovati++; }
+  }
+  return trovati ? letto : undefined;
+}
+/** Albero o edificio accanto alla casa. Direzione vista dalla casa (0 nord), distanza dal bordo del tetto, altezza da terra. */
+export type VicinoFv = { id: string; tipo: "albero"|"edificio"; azimut: number; distanza: number; altezza: number; larghezza: number };
 export type DisegnoCommercialeFv = {
   modalita: "disegno_commerciale"; versione: 1;
   falde: FaldaFv[]; pannelli: ModuloPosatoFv[]; ostacoli: OstacoloFv[];
@@ -18,6 +42,14 @@ export type DisegnoCommercialeFv = {
   vistePdf?: { satellite: boolean; pianta: boolean; treD: boolean };
   mappa?: MappaFv;
   confermaMisure?: ConfermaMisureFv;
+  vicini?: VicinoFv[];
+  elettrico?: ElettricoFv;
+  /** Righe del preventivo nate dal disegno e rinominate: chiave della riga → nome scritto. */
+  nomiRighe?: Record<string, string>;
+  /** Ore di sole per falda di uno schema senza mappa (con la mappa stanno in `mappa.solare`). */
+  soleFalde?: SoleFaldaFv[];
+  /** La perdita per ombra del preventivo viene dal disegno (`calcolata`) o l'ha scritta chi prepara il preventivo. */
+  ombre?: "calcolata" | "manuale";
 };
 const EPS = 0.00001;
 const finito = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -156,7 +188,7 @@ export function disponiModuliIndustriali(piano:DisegnoCommercialeFv,quantita:num
   const conservati=soloFalda?piano.pannelli.filter(p=>p.faldaId!==soloFalda):[],next={...piano,pannelli:[...conservati]};
   const target=Math.min(limiteModuliDisegno(piano),conservati.length+Math.max(0,Math.floor(Number.isFinite(quantita)?quantita:0))),ids=new Set(conservati.map(m=>m.id));let seriale=0,tentativi=0;
   const nuovoId=()=>{let id;do{id=`modulo-${++seriale}`;}while(ids.has(id));ids.add(id);return id;};
-  for(const f of piano.falde.filter(f=>!soloFalda||f.id===soloFalda)){
+  for(const f of faldePerSole(piano,piano.falde.filter(f=>!soloFalda||f.id===soloFalda))){
     const b=limitiDisegno({falde:[f]}),{w,h}=dimensioniModulo({orizzontale},piano.modulo),c=Math.cos(cfg.inclinazione*Math.PI/180),pw=w*(cfg.posa==="est_ovest"?c:1),ph=h*(cfg.posa==="sud"?c:1),gap=Math.max(piano.spazioModuli,cfg.interfila),sx0=cfg.posa==="est_ovest"?Math.ceil((pw+piano.spazioModuli)*100)/100+pw+gap:pw+piano.spazioModuli,sy0=ph+(cfg.posa==="sud"?gap:piano.spazioModuli),sx=Math.ceil(sx0*100)/100,sy=Math.ceil(sy0*100)/100;
     let riga=0;for(let y=b.y+piano.distanzaBordo;y+ph<=b.y+b.h-piano.distanzaBordo+EPS;y+=sy,riga++){
       let colonna=0;for(let x=b.x+piano.distanzaBordo;x+pw<=b.x+b.w-piano.distanzaBordo+EPS;x+=sx,colonna++){
@@ -185,7 +217,7 @@ export function disponiModuliAutomaticamente(piano: DisegnoCommercialeFv, quanti
   const w = orizzontale ? piano.modulo.lungo : piano.modulo.corto, h = orizzontale ? piano.modulo.corto : piano.modulo.lungo;
   const a = rotazione * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
   const gira = (p: PuntoFv, inverso = false) => ({x:p.x*c-p.y*s*(inverso?-1:1),y:p.x*s*(inverso?-1:1)+p.y*c});
-  for (const f of piano.falde.filter(f => !soloFalda || f.id === soloFalda)) {
+  for (const f of faldePerSole(piano, piano.falde.filter(f => !soloFalda || f.id === soloFalda))) {
     const contorno = rotazione ? f.punti.map(p=>gira(p,true)) : f.punti;
     const xs = contorno.map(p => p.x), ys = contorno.map(p => p.y);
     for (let y = Math.min(...ys) + piano.distanzaBordo; y + h <= Math.max(...ys) - piano.distanzaBordo + EPS; y += Math.ceil((h + piano.spazioModuli) * 100) / 100) {
@@ -216,7 +248,7 @@ export function disponiModuliOttimizzati(piano: DisegnoCommercialeFv, quantita: 
   let tentativi = 0, seriale = 0;
   const ids = new Set(conservati.map(p => p.id));
   const nuovoId = () => { do { seriale++; } while (ids.has("modulo-" + seriale)); const id = "modulo-" + seriale; ids.add(id); return id; };
-  for (const f of piano.falde.filter(f => !soloFalda || f.id === soloFalda)) {
+  for (const f of faldePerSole(piano, piano.falde.filter(f => !soloFalda || f.id === soloFalda))) {
     if (!poligonoValido(f.punti) || next.pannelli.length >= target) continue;
     const b = limitiDisegno({ falde: [f] }), mancanti = target - next.pannelli.length;
     let migliore: ModuloPosatoFv[] = [];
@@ -281,7 +313,7 @@ export function leggiDisegnoCommerciale(raw: unknown): DisegnoCommercialeFv | nu
   for (const f of raw.falde) {
     if (!record(f) || !idValido(f.id) || typeof f.nome !== "string" || f.nome.length > 80 || !Array.isArray(f.punti) || !poligonoValido(f.punti as PuntoFv[])) return null;
     if (falde.some(x => x.id === f.id)) return null;
-    falde.push({ id: f.id, nome: f.nome, punti: f.punti.map(p => ({ x: p.x, y: p.y })) });
+    falde.push({ id: f.id, nome: f.nome, punti: f.punti.map(p => ({ x: p.x, y: p.y })), ...(finito(f.azimut) && f.azimut >= 0 && f.azimut < 360 ? { azimut: f.azimut } : {}), ...(finito(f.inclinazione) && f.inclinazione >= 0 && f.inclinazione <= 90 ? { inclinazione: f.inclinazione } : {}) });
   }
   const pannelli: ModuloPosatoFv[] = [];
   for (const p of raw.pannelli) {
@@ -295,8 +327,8 @@ export function leggiDisegnoCommerciale(raw: unknown): DisegnoCommercialeFv | nu
   const ostacoli: OstacoloFv[] = [];
   for (const o of raw.ostacoli) {
     if (!record(o) || !idValido(o.id) || !puntoValido(o) || !finito(o.w) || !finito(o.h) || o.w < 0.1 || o.h < 0.1 || o.w > (industriale?200:20) || o.h > (industriale?200:20) || ostacoli.some(x => x.id === o.id)) return null;
-    if(o.tipo!==undefined&&!["lucernario","evacuatore","corridoio","impianto"].includes(String(o.tipo)))return null;
-    ostacoli.push({ ...(o.tipo?{tipo:o.tipo as OstacoloFv["tipo"]}:{}),id: o.id, x: o.x, y: o.y, w: o.w, h: o.h });
+    if(o.tipo!==undefined&&!["lucernario","evacuatore","corridoio","impianto","camino","abbaino","antenna"].includes(String(o.tipo)))return null;
+    ostacoli.push({ ...(o.tipo?{tipo:o.tipo as OstacoloFv["tipo"]}:{}),...(finito(o.altezza)&&o.altezza>0&&o.altezza<=30?{altezza:o.altezza}:{}),id: o.id, x: o.x, y: o.y, w: o.w, h: o.h });
   }
   let rilievo: DisegnoCommercialeFv["rilievo"];
   if (raw.rilievo !== undefined) {
@@ -315,7 +347,16 @@ export function leggiDisegnoCommerciale(raw: unknown): DisegnoCommercialeFv | nu
     vistePdf = { satellite: v.satellite, pianta: v.pianta, treD: v.treD };
   }
   const confermaMisure = leggiConfermaMisure(raw.confermaMisure);
-  return { modalita: "disegno_commerciale", versione: 1, falde, pannelli, ostacoli, ...(industriale?{industriale}:{}),...(rilievo ? {rilievo} : {}),...(schema3d?{schema3d}:{}),...(mappa?{mappa}:{}),...(vistePdf?{vistePdf}:{}),...(confermaMisure?{confermaMisure}:{}),
+  // Dati facoltativi: una riga rovinata si salta, il disegno resta buono.
+  const vicini: VicinoFv[] = [];
+  if (Array.isArray(raw.vicini)) for (const v of raw.vicini.slice(0, 20)) {
+    if (!record(v) || !idValido(v.id) || (v.tipo !== "albero" && v.tipo !== "edificio") || vicini.some(q => q.id === v.id) ||
+      !finito(v.azimut) || v.azimut < 0 || v.azimut >= 360 || !finito(v.distanza) || v.distanza < 0 || v.distanza > 200 ||
+      !finito(v.altezza) || v.altezza <= 0 || v.altezza > 150 || !finito(v.larghezza) || v.larghezza <= 0 || v.larghezza > 200) continue;
+    vicini.push({ id: v.id, tipo: v.tipo, azimut: v.azimut, distanza: v.distanza, altezza: v.altezza, larghezza: v.larghezza });
+  }
+  const soleFalde = leggiSoleFalde(raw), elettrico = leggiElettrico(raw.elettrico), nomiRighe = leggiNomiRighe(raw.nomiRighe);
+  return { modalita: "disegno_commerciale", versione: 1, falde, pannelli, ostacoli, ...(industriale?{industriale}:{}),...(rilievo ? {rilievo} : {}),...(schema3d?{schema3d}:{}),...(mappa?{mappa}:{}),...(vistePdf?{vistePdf}:{}),...(confermaMisure?{confermaMisure}:{}),...(vicini.length?{vicini}:{}),...(elettrico?{elettrico}:{}),...(nomiRighe?{nomiRighe}:{}),...(soleFalde?{soleFalde}:{}),...(raw.ombre==="calcolata"||raw.ombre==="manuale"?{ombre:raw.ombre}:{}),
     modulo: { corto: m.corto, lungo: m.lungo, stimato: m.stimato !== false }, distanzaBordo: raw.distanzaBordo, spazioModuli: raw.spazioModuli };
 }
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
