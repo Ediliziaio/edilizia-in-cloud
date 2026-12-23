@@ -115,7 +115,7 @@ describe("ImportaSerieDialog", () => {
   });
 
   describe("i numeri scritti a mano si leggono all'italiana (23/12/2026)", () => {
-    // «vi.mocked» sulle chiamate vere fa superare a TypeScript il limite di profondità (TS2589).
+    // Non vi.mocked(): sul client tipato TypeScript non arriva in fondo (TS2589).
     const rpc = supabase.rpc as unknown as Mock;
     const campo = (id: string) => document.querySelector<HTMLInputElement>(id)!;
     const apri = async () => {
