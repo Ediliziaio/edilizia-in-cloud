@@ -27,6 +27,8 @@ import { controllaBackupMancanti, provaAvvisoBackup } from "./backupMancanti.ts"
 import { controllaAllegatiMancanti, provaAvvisoAllegati } from "./allegatiMancanti.ts";
 import { controllaQuadratura, type EsitoQuadratura, provaAvvisoQuadratura } from "./quadratura.ts";
 import { appuntamentiDiOggi, giornoLungo } from "./appuntamenti.ts";
+import { type CorpoAvviso, spedisciAvvisoDatabase } from "./avvisoDatabase.ts";
+import { sendViaProvider } from "../_shared/emailProvider.ts";
 import { componiMattino, rigaSegnale } from "../_shared/mattino.ts";
 import { componiRiepilogo } from "../_shared/outreachRiepilogo.ts";
 import { raccogliRiepilogoOutreach } from "../_shared/outreachRiepilogoDati.ts";
@@ -89,8 +91,10 @@ serveConMetricheRapida("ops-canarino", async (req) => {
   // priorità né segnare il giro (regola del founder: prima di attivare un
   // invio automatico, un test vero).
   let prova = false;
+  let avviso: CorpoAvviso = {};
   try {
     const corpo = await req.json();
+    avviso = corpo ?? {};
     modo = String(corpo?.modo ?? "");
     oraRoma = corpo?.ora_roma == null ? null : Number(corpo.ora_roma);
     anteprima = corpo?.anteprima === true;
@@ -98,6 +102,14 @@ serveConMetricheRapida("ops-canarino", async (req) => {
   } catch {
     // corpo vuoto: rapporto di piattaforma
   }
+  // Gli avvisi scritti dal database («Edilizia in Cloud non risponde», guasti delle
+  // integrazioni). Primo della fila, e senza letture: vedi avvisoDatabase.ts.
+  if (modo === "avviso") {
+    const { stato, esito } = await spedisciAvvisoDatabase(avviso, Deno.env.get("EMAIL_MARKETING_API_KEY") ?? "", sendViaProvider);
+    if (!esito.ok) console.error("[ops-canarino avviso]", esito.error);
+    return new Response(JSON.stringify(esito), { status: stato, headers: corsH });
+  }
+
   // Il credito AI (05/10/2026): ogni 5 minuti, e a ogni primo errore di credito
   // che una funzione vede. Sonda a OpenRouter, saldo, apertura e chiusura degli
   // allarmi, email con il MOTIVO. Il perché e le regole stanno in creditoAI.ts.
