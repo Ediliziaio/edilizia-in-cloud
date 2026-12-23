@@ -1,34 +1,30 @@
 /**
- * Assistenti AI collegati all'area superadmin (25/11/2026).
+ * Claude e ChatGPT collegati all'area superadmin (25/11/2026): il contenuto dei due popup di Integrazioni.
  *
- * «Devo poter collegare Claude e ChatGPT, ma con il potere di agire nell'area
- * del superadmin: statistiche, email, CRM, gestionale, creare aziende,
- * modificare i piani.» Il server MCP è lo stesso delle aziende (platform-mcp);
- * cambia l'ambito del consenso: sulla pagina di consenso il super admin sceglie
- * «Area superadmin» e il server gli dà gli strumenti di piattaforma.
+ * Il server MCP è lo stesso delle aziende (platform-mcp); cambia l'ambito del consenso: sulla pagina di consenso il
+ * super admin sceglie «Area superadmin» e il server gli dà gli strumenti di piattaforma.
  *
- * Qui: come collegare, chi è collegato (con revoca) e le ultime azioni.
- * I collegamenti li legge admin_mcp_collegamenti (solo i propri, solo super admin).
+ * Tre sezioni: come collegare e chi è collegato (con revoca), le azioni da approvare con la pausa di tutti, le ultime
+ * azioni. I collegamenti li legge admin_mcp_collegamenti (solo i propri, solo super admin).
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Crown, ExternalLink, KeyRound, Loader2, Unlink } from "lucide-react";
+import { Loader2, Unlink } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ChatGptLogo, ClaudeLogo } from "@/components/integrations/brand-logos";
-import {
-  MCP_ENDPOINT, PASSI_CHATGPT, PASSI_CLAUDE_CONNETTORE, assistenteDelClient, statoCollegamentoAi,
-  type AssistenteAi,
-} from "@/lib/aiConnector";
+import ApprovazioniAgente, { useAzioniInAttesa } from "@/components/integrations/ApprovazioniAgente";
+import PausaCollegamentiAi, { usePausaCollegamenti } from "@/components/integrations/PausaCollegamentiAi";
+import { PercorsoCollegamentoAi } from "@/components/integrations/ConnettoreAiPopup";
+import { PallinoStato } from "@/components/integrations/StatoCollegamento";
+import type { PopupComponentProps } from "@/components/integrations/IntegrationsCatalog";
+import { LIVELLI_SUPERADMIN, assistenteDelClient, statoCollegamentoAi, type AssistenteAi } from "@/lib/aiConnector";
 import { cn } from "@/lib/utils";
 
 export interface CollegamentoAi {
@@ -61,11 +57,8 @@ const rpc = supabase as unknown as RpcLibera;
 type UntypedFrom = { from: (t: string) => any };
 
 const CHIAVE = ["admin", "assistenti-ai"] as const;
-
-const ASSISTENTI: { id: AssistenteAi; nome: string; Logo: typeof ClaudeLogo; passi: string[] }[] = [
-  { id: "claude", nome: "Claude", Logo: ClaudeLogo, passi: PASSI_CLAUDE_CONNETTORE },
-  { id: "chatgpt", nome: "ChatGPT", Logo: ChatGptLogo, passi: PASSI_CHATGPT },
-];
+const NOME: Record<AssistenteAi, string> = { claude: "Claude", chatgpt: "ChatGPT" };
+const LIVELLO: Record<string, string> = { operativo: "Operativo", proponi: "Propone", consulente: "Consulente" };
 
 function quando(iso: string | null): string {
   if (!iso) return "mai";
@@ -75,6 +68,20 @@ function quando(iso: string | null): string {
   if (minuti < 60) return `${minuti} min fa`;
   if (minuti < 24 * 60) return `${Math.round(minuti / 60)} h fa`;
   return d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "2-digit" });
+}
+
+/** Un client sconosciuto si vede da Claude, come nel popup dell'azienda: altrimenti non si potrebbe revocare. */
+function appartieneA(assistente: AssistenteAi, nome: string | null): boolean {
+  return (assistenteDelClient(nome) ?? "claude") === assistente;
+}
+
+/** Stato di un assistente nell'area superadmin: scheda e popup dicono la stessa cosa. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function statoAssistentePiattaforma(assistente: AssistenteAi, collegamenti: CollegamentoAi[]) {
+  const suoi = collegamenti
+    .filter((c) => c.ambito === "piattaforma" && appartieneA(assistente, c.client_name))
+    .map((c) => ({ client_name: NOME[assistente], last_used_at: c.last_used_at }));
+  return statoCollegamentoAi(assistente, suoi, []);
 }
 
 export function useCollegamentiAi() {
@@ -93,7 +100,7 @@ function useUltimeAzioni() {
   return useQuery({
     queryKey: [...CHIAVE, "azioni"],
     queryFn: async (): Promise<AzioneAi[]> => {
-      const { data, error } = await rpc.rpc("admin_mcp_ultime_azioni", { p_limite: 12 });
+      const { data, error } = await rpc.rpc("admin_mcp_ultime_azioni", { p_limite: 50 });
       if (error) throw new Error(error.message);
       return (data ?? []) as AzioneAi[];
     },
@@ -129,184 +136,101 @@ function useRevoca() {
   });
 }
 
-function CopiaUrl() {
-  const [copiato, setCopiato] = useState(false);
-  return (
-    <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-2 py-1.5">
-      <code className="min-w-0 flex-1 truncate font-mono text-xs">{MCP_ENDPOINT}</code>
-      <Button
-        size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs"
-        onClick={async () => {
-          await navigator.clipboard.writeText(MCP_ENDPOINT);
-          setCopiato(true);
-          setTimeout(() => setCopiato(false), 1500);
-        }}
-      >
-        {copiato ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-        {copiato ? "Copiato" : "Copia"}
-      </Button>
-    </div>
-  );
-}
-
-function PannelloCollega({ assistente, onClose }: { assistente: (typeof ASSISTENTI)[number] | null; onClose: () => void }) {
-  return (
-    <Sheet open={!!assistente} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
-        {assistente && (
-          <>
-            <SheetHeader>
-              <SheetTitle className="flex items-center gap-2">
-                <assistente.Logo className="h-5 w-5" /> Collega {assistente.nome}
-              </SheetTitle>
-              <SheetDescription>
-                Al momento del consenso scegli <strong>«Area superadmin»</strong>: l'assistente lavora sulla
-                piattaforma, non su un'azienda.
-              </SheetDescription>
-            </SheetHeader>
-            <div className="mt-4 space-y-4">
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-muted-foreground">URL del server</p>
-                <CopiaUrl />
-              </div>
-              <ol className="space-y-2 text-sm">
-                {assistente.passi.map((p, i) => (
-                  <li key={i} className="flex gap-2">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">
-                      {i + 1}
-                    </span>
-                    <span className="text-muted-foreground">{p.replace("scegli azienda e livello", "scegli «Area superadmin» e il livello")}</span>
-                  </li>
-                ))}
-              </ol>
-              <div className="rounded-md border bg-amber-50/60 p-3 text-xs text-amber-900 dark:bg-amber-950/20 dark:text-amber-200">
-                Se {assistente.nome} era già collegato a un'azienda, revoca prima quel collegamento qui sotto: altrimenti
-                il consenso viene saltato e resta legato all'azienda.
-              </div>
-              <div className="rounded-md border p-3 text-xs text-muted-foreground">
-                <p className="font-medium text-foreground">Livelli</p>
-                <p className="mt-1"><strong>Consulente</strong>: statistiche, MRR, insoluti, aziende, piani, salute, registro, CRM e gestionale. Non cambia niente.</p>
-                <p className="mt-1"><strong>Operativo</strong>: in più crea aziende, cambia stato, prova e piano, regala piani, aggiunge crediti, lavora nel CRM. Ogni azione chiede conferma.</p>
-                <p className="mt-1"><strong>Invii reali</strong>: spunta a parte, per mandare email vere.</p>
-              </div>
-            </div>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-export default function AdminAssistentiAi() {
-  const { data: collegamenti = [], isLoading, error } = useCollegamentiAi();
-  const { data: azioni = [] } = useUltimeAzioni();
+function Collegamento({ assistente }: { assistente: AssistenteAi }) {
+  const { data: tutti = [], isLoading, error, refetch } = useCollegamentiAi();
   const revoca = useRevoca();
-  const [aperto, setAperto] = useState<(typeof ASSISTENTI)[number] | null>(null);
   const [daRevocare, setDaRevocare] = useState<CollegamentoAi | null>(null);
+  const nome = NOME[assistente];
+  const collegamenti = tutti.filter((c) => appartieneA(assistente, c.client_name));
   const diPiattaforma = collegamenti.filter((c) => c.ambito === "piattaforma");
+  const soloAzienda = diPiattaforma.length === 0 && collegamenti.length > 0;
+  const stato = statoAssistentePiattaforma(assistente, collegamenti);
+  const { data: inPausa = false } = usePausaCollegamenti(null, "piattaforma");
+  const fermo = inPausa && diPiattaforma.length > 0;
+  const percorso = (
+    <PercorsoCollegamentoAi
+      assistente={assistente}
+      consenso="Nella pagina di consenso scegli «Area superadmin», il livello e, solo se servono, gli invii reali."
+    />
+  );
+
+  if (isLoading) return <Loader2 className="size-5 animate-spin text-muted-foreground" />;
+  if (error) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm" role="alert">
+        <span className="text-destructive">Collegamenti non caricati: {(error as Error).message}</span>
+        <Button size="sm" variant="outline" onClick={() => void refetch()}>Riprova</Button>
+      </div>
+    );
+  }
 
   return (
-    <Card>
-      <CardContent className="space-y-4 p-4">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {ASSISTENTI.map((a) => {
-            const stato = statoCollegamentoAi(a.id, diPiattaforma, []);
-            return (
-              <div key={a.id} className="flex items-center gap-3 rounded-lg border p-3">
-                <a.Logo className="h-7 w-7 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold">{a.nome}</span>
-                    <span
-                      className={cn(
-                        "h-2 w-2 rounded-full",
-                        stato.status === "connected" ? "bg-emerald-500" : stato.status === "warning" ? "bg-amber-500" : "bg-muted-foreground/30",
-                      )}
-                      aria-hidden
-                    />
-                  </div>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {isLoading ? "…" : stato.status === "disconnected" ? "Non collegato all'area superadmin" : stato.detail}
-                  </p>
-                </div>
-                <Button size="sm" variant={stato.status === "disconnected" ? "default" : "outline"} onClick={() => setAperto(a)}>
-                  {stato.status === "disconnected" ? "Collega" : "Istruzioni"}
-                </Button>
-              </div>
-            );
-          })}
+    <div className="space-y-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2.5">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">Dove lavora</p>
+          <p className="font-semibold">Area superadmin</p>
         </div>
+        <PallinoStato tono={fermo ? "attenzione" : stato.status === "connected" ? "ok" : stato.status === "warning" ? "attenzione" : "spento"}>
+          {fermo ? "In pausa: si riattiva da Approvazioni" : stato.status === "disconnected" ? "Non collegato" : stato.detail}
+        </PallinoStato>
+      </div>
 
-        {error && <p className="text-xs text-destructive">Collegamenti non caricati: {(error as Error).message}</p>}
-
-        <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">I tuoi collegamenti</p>
-            <Button asChild size="sm" variant="ghost" className="h-7 gap-1 text-xs">
-              <Link to="/admin/impostazioni/api-mcp"><KeyRound className="h-3.5 w-3.5" /> Chiavi per Claude Code</Link>
-            </Button>
-          </div>
-          {collegamenti.length === 0 ? (
-            <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
-              {isLoading ? "Caricamento…" : "Nessun assistente collegato."}
-            </p>
-          ) : (
-            <div className="divide-y rounded-md border">
-              {collegamenti.map((c) => {
-                const chi = assistenteDelClient(c.client_name);
-                const Logo = chi === "chatgpt" ? ChatGptLogo : chi === "claude" ? ClaudeLogo : null;
-                return (
-                  <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
-                    {Logo ? <Logo className="h-4 w-4" /> : <span className="h-4 w-4" />}
-                    <span className="min-w-[110px] font-medium">{c.client_name ?? "Assistente"}</span>
-                    {c.ambito === "piattaforma" ? (
-                      <Badge className="gap-1"><Crown className="h-3 w-3" /> Area superadmin</Badge>
-                    ) : (
-                      <Badge variant="secondary">{c.company_name ?? "Azienda"}</Badge>
-                    )}
-                    <span className="text-xs text-muted-foreground">
-                      {c.livello === "operativo" ? "Operativo" : "Consulente"}{c.invii ? " · invii reali" : ""}
-                    </span>
-                    <span className="ml-auto text-xs text-muted-foreground">
-                      usato {quando(c.last_used_at)} · {c.chiamate_24h} {c.chiamate_24h === 1 ? "chiamata" : "chiamate"}/24h
-                      {c.errori_24h > 0 && <span className="text-destructive"> · {c.errori_24h} {c.errori_24h === 1 ? "errore" : "errori"}</span>}
-                    </span>
-                    <Button
-                      size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-destructive hover:text-destructive"
-                      onClick={() => setDaRevocare(c)}
-                    >
-                      <Unlink className="h-3.5 w-3.5" /> Revoca
-                    </Button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {azioni.length > 0 && (
-          <div>
-            <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">Ultime azioni degli assistenti</p>
-            <div className="divide-y rounded-md border text-xs">
-              {azioni.map((a, i) => (
-                <div key={`${a.created_at}-${i}`} className="flex items-center gap-3 px-3 py-1.5">
-                  <span className="w-16 shrink-0 text-muted-foreground">{quando(a.created_at)}</span>
-                  <code className="font-mono">{a.strumento}</code>
-                  {a.azienda && <span className="truncate text-muted-foreground">{a.azienda}</span>}
-                  <span className={cn("ml-auto shrink-0", a.esito >= 400 ? "text-destructive" : "text-emerald-600")}>
-                    {a.esito >= 400 ? `errore ${a.esito}` : "ok"}
+      {collegamenti.length > 0 && (
+        <ul className="divide-y rounded-lg border" aria-label={`Collegamenti di ${nome}`}>
+          {collegamenti.map((c) => (
+            <li key={c.id} className="flex items-center gap-3 px-3 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">
+                  {c.client_name ?? "Assistente"}
+                  <span className={cn("font-normal", c.ambito === "piattaforma" ? "text-primary" : "text-muted-foreground")}>
+                    {" · "}{c.ambito === "piattaforma" ? "Area superadmin" : c.company_name ?? "Azienda"}
                   </span>
-                </div>
-              ))}
-            </div>
-            <Button asChild size="sm" variant="link" className="h-7 px-0 text-xs">
-              <Link to="/admin/impostazioni/audit">Registro attività completo <ExternalLink className="ml-1 h-3 w-3" /></Link>
-            </Button>
-          </div>
-        )}
-      </CardContent>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {LIVELLO[c.livello] ?? c.livello}
+                  {c.invii && <span className="font-medium text-amber-700 dark:text-amber-400"> · invii reali</span>}
+                  {" · "}usato {quando(c.last_used_at)} · {c.chiamate_24h} {c.chiamate_24h === 1 ? "chiamata" : "chiamate"}/24h
+                  {c.errori_24h > 0 && <span className="text-destructive"> · {c.errori_24h} {c.errori_24h === 1 ? "errore" : "errori"}</span>}
+                </p>
+              </div>
+              <Button
+                size="sm" variant="ghost" className="h-8 shrink-0 gap-1 px-2 text-destructive hover:text-destructive"
+                disabled={revoca.isPending} onClick={() => setDaRevocare(c)}
+              >
+                <Unlink className="h-3.5 w-3.5" /> Revoca
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
 
-      <PannelloCollega assistente={aperto} onClose={() => setAperto(null)} />
+      {soloAzienda && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          {nome} oggi è collegato a un'azienda. Per portarlo nell'area superadmin revoca prima quel collegamento: altrimenti
+          il consenso viene saltato e resta legato all'azienda.
+        </p>
+      )}
+
+      {diPiattaforma.length === 0 && percorso}
+
+      <div className="divide-y border-t">
+        {diPiattaforma.length > 0 && (
+          <details className="py-3">
+            <summary className="cursor-pointer font-medium">Ricollega o cambia i permessi</summary>
+            <p className="my-2 text-muted-foreground">Revoca il collegamento qui sopra, poi rifai i tre passi.</p>
+            {percorso}
+          </details>
+        )}
+        <details className="py-3">
+          <summary className="cursor-pointer font-medium">Che cosa può fare a ogni livello</summary>
+          <ul className="mt-2 space-y-2">
+            {LIVELLI_SUPERADMIN.map((l) => (
+              <li key={l.id}><span className="font-medium">{l.titolo}.</span> <span className="text-muted-foreground">{l.descrizione}</span></li>
+            ))}
+          </ul>
+        </details>
+      </div>
 
       <AlertDialog open={!!daRevocare} onOpenChange={(o) => !o && setDaRevocare(null)}>
         <AlertDialogContent>
@@ -324,11 +248,77 @@ export default function AdminAssistentiAi() {
               onClick={() => { if (daRevocare) revoca.mutate(daRevocare); setDaRevocare(null); }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {revoca.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Revoca"}
+              Revoca
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </div>
   );
+}
+
+function Attivita({ assistente }: { assistente: AssistenteAi }) {
+  const { data = [], isLoading, error } = useUltimeAzioni();
+  const azioni = data.filter((a) => appartieneA(assistente, a.collegamento)).slice(0, 12);
+  if (isLoading) return <Loader2 className="size-5 animate-spin text-muted-foreground" />;
+  if (error) return <p role="alert" className="text-sm text-destructive">Attività non caricata: {(error as Error).message}</p>;
+  return (
+    <div className="space-y-2">
+      {azioni.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">{NOME[assistente]} non ha ancora fatto niente nella piattaforma.</p>
+      ) : (
+        <ul className="divide-y rounded-lg border text-xs">
+          {azioni.map((a, i) => (
+            <li key={`${a.created_at}-${i}`} className="flex items-center gap-3 px-3 py-1.5">
+              <span className="w-16 shrink-0 text-muted-foreground">{quando(a.created_at)}</span>
+              <code className="min-w-0 truncate font-mono">{a.strumento}</code>
+              {a.azienda && <span className="min-w-0 truncate text-muted-foreground">{a.azienda}</span>}
+              <span className={cn("ml-auto shrink-0", a.esito >= 400 ? "text-destructive" : "text-emerald-600")}>
+                {a.esito >= 400 ? `errore ${a.esito}` : "ok"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button asChild size="sm" variant="link" className="h-7 px-0 text-xs">
+        <Link to="/admin/impostazioni/audit">Registro attività completo</Link>
+      </Button>
+    </div>
+  );
+}
+
+function AssistentePopup({ assistente, scheda }: { assistente: AssistenteAi; scheda?: string }) {
+  const [attiva, setAttiva] = useState(scheda === "approvazioni" ? "approvazioni" : "collegamento");
+  const { data: azioni = [] } = useAzioniInAttesa(null, "piattaforma");
+  const inAttesa = azioni.filter((a) => a.stato === "in_attesa").length;
+  return (
+    <Tabs value={attiva} onValueChange={setAttiva} className="min-w-0">
+      <TabsList className="grid w-full grid-cols-3">
+        <TabsTrigger value="collegamento" className="max-sm:px-1.5 max-sm:text-xs">Collegamento</TabsTrigger>
+        <TabsTrigger value="approvazioni" className="max-sm:px-1.5 max-sm:text-xs">
+          Approvazioni
+          {inAttesa > 0 && (
+            <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-[10px] font-medium tabular-nums text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">{inAttesa}</span>
+          )}
+        </TabsTrigger>
+        <TabsTrigger value="attivita" className="max-sm:px-1.5 max-sm:text-xs">Attività</TabsTrigger>
+      </TabsList>
+      <TabsContent value="collegamento" className="mt-4"><Collegamento assistente={assistente} /></TabsContent>
+      <TabsContent value="approvazioni" className="mt-4 space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Vale per tutti gli assistenti dell'area superadmin: chi è collegato al livello «Propone» non esegue niente finché non approvi qui.
+        </p>
+        <PausaCollegamentiAi companyId={null} ambito="piattaforma" />
+        <ApprovazioniAgente companyId={null} ambito="piattaforma" />
+      </TabsContent>
+      <TabsContent value="attivita" className="mt-4"><Attivita assistente={assistente} /></TabsContent>
+    </Tabs>
+  );
+}
+
+export function ClaudeAdminPopup({ scheda }: PopupComponentProps) {
+  return <AssistentePopup assistente="claude" scheda={scheda} />;
+}
+export function ChatGptAdminPopup({ scheda }: PopupComponentProps) {
+  return <AssistentePopup assistente="chatgpt" scheda={scheda} />;
 }

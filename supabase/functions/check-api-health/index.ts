@@ -1,7 +1,7 @@
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { requireAuth, requireRole, isInternalRequest } from "../_shared/auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { leggiImpostazioniPiattaforma } from "../_shared/getPlatformSetting.ts";
+import { leggiImpostazioniPiattaformaEsito } from "../_shared/getPlatformSetting.ts";
 import {
   erroreProviderPiuFresco,
   esitoCloudflare,
@@ -246,9 +246,10 @@ serveConMetriche("check-api-health", async (req) => {
       "cloudflare_account_id",
     ];
 
-    // I segreti dal 19/09/2026 stanno nel Vault: li legge leggiImpostazioniPiattaforma.
+    // I segreti dal 19/09/2026 stanno nel Vault. `nonLette`: chiavi che il Vault non ha restituito per un guasto, non assenti.
+    const { valori, nonLette } = await leggiImpostazioniPiattaformaEsito(settingsKeys);
     const settingsMap: Record<string, string> = {};
-    for (const [chiave, valore] of Object.entries(await leggiImpostazioniPiattaforma(settingsKeys))) {
+    for (const [chiave, valore] of Object.entries(valori)) {
       if (valore) settingsMap[chiave] = valore;
     }
 
@@ -283,7 +284,9 @@ serveConMetriche("check-api-health", async (req) => {
         error: ping.ok ? null : (ping.error || `HTTP ${ping.status}`),
       });
     } else {
-      results.push({ name: "stripe", status: "unconfigured", last_seen: null, response_ms: null, error: "API key not configured" });
+      // Una chiave non letta non è una chiave che manca: senza la riga, Integrazioni direbbe «Manca la chiave».
+      const nonLetta = nonLette.includes("stripe_secret_key");
+      results.push({ name: "stripe", status: nonLetta ? "down" : "unconfigured", last_seen: null, response_ms: null, error: nonLetta ? "Chiave non leggibile dal Vault" : "API key not configured" });
     }
 
     // ── OpenAI ────────────────────────────────────────────────────────────
@@ -662,12 +665,13 @@ serveConMetriche("check-api-health", async (req) => {
 
     // ── Google Maps ───────────────────────────────────────────────────────
     const mapsKey = settingsMap["google_maps_api_key"] || Deno.env.get("GOOGLE_MAPS_API_KEY");
+    const mapsNonLetta = !mapsKey && nonLette.includes("google_maps_api_key");
     results.push({
       name: "google_maps",
-      status: mapsKey ? "healthy" : "unconfigured",
+      status: mapsKey ? "healthy" : mapsNonLetta ? "down" : "unconfigured",
       last_seen: mapsKey ? now : null,
       response_ms: null,
-      error: mapsKey ? null : "API key not configured",
+      error: mapsKey ? null : mapsNonLetta ? "Chiave non leggibile dal Vault" : "API key not configured",
     });
 
     // ── Persist results to integration_health_log (super_admin only) ──────

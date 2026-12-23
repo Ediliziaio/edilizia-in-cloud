@@ -184,7 +184,7 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
     },
     onSuccess: () => {
       invalidateCompanies();
-      toast.success(`Trial esteso di ${trialDays} giorni per ${count} aziende`);
+      toast.success(`Prova allungata di ${trialDays} giorni per ${count} ${count === 1 ? "azienda" : "aziende"}`);
       onClearSelection();
       setTrialDialog(false);
     },
@@ -216,12 +216,12 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.csTasks.all });
-      toast.success(`CS Task creato per ${count} aziend${count === 1 ? "a" : "e"}`);
+      toast.success(`Attività creata per ${count} aziend${count === 1 ? "a" : "e"}`);
       setCsTaskDialog(false);
       setCsTitle(""); setCsDesc(""); setCsPriority("medium"); setCsDueDate("");
       onClearSelection();
     },
-    onError: (error: Error) => toast.error("Errore nella creazione CS Task", { description: error.message }),
+    onError: (error: Error) => toast.error("Errore nella creazione dell'attività", { description: error.message }),
   });
 
   const isPending = bulkStatusMutation.isPending || bulkPlanMutation.isPending || bulkExtendTrialMutation.isPending || bulkCsTaskMutation.isPending;
@@ -253,7 +253,7 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
             disabled={isPending || !permissions.billing_write || hasUnauthorizedSelection}
           >
             <CalendarPlus className="h-3.5 w-3.5 mr-1.5" />
-            Estendi Trial
+            Allunga la prova
           </Button>
           <Button
             variant="outline"
@@ -280,7 +280,7 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
             disabled={isPending || !permissions.bulk_actions || hasUnauthorizedSelection}
           >
             <ClipboardList className="h-3.5 w-3.5 mr-1.5" />
-            Crea CS Task
+            Crea attività
           </Button>
         </div>
 
@@ -361,7 +361,7 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
       <Dialog open={csTaskDialog} onOpenChange={setCsTaskDialog}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Crea CS Task</DialogTitle>
+            <DialogTitle>Crea attività</DialogTitle>
             <DialogDescription>
               Crea un task per {count} aziend{count === 1 ? "a" : "e"} selezionat{count === 1 ? "a" : "e"}.
             </DialogDescription>
@@ -410,7 +410,7 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
       <Dialog open={trialDialog} onOpenChange={setTrialDialog}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Estendi Trial</DialogTitle>
+            <DialogTitle>Allunga la prova</DialogTitle>
             <DialogDescription>
               Estendi il trial per {count} aziend{count === 1 ? "a" : "e"}.
             </DialogDescription>

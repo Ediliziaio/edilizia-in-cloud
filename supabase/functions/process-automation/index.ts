@@ -1980,7 +1980,8 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
     const c = { ...raw };
     // Task fields
     if (c.titolo && !c.task_title) c.task_title = c.titolo;
-    if (c.priorita && !c.task_priority) c.task_priority = c.priorita;
+    // «media» nell'editor delle automazioni è la «normale» delle attività: con l'altro nome la scheda non la riconosce.
+    if (c.priorita && !c.task_priority) c.task_priority = c.priorita === "media" ? "normale" : c.priorita;
     if (c.note && !c.task_notes) c.task_notes = c.note;
     if (c.descrizione && !c.task_notes) c.task_notes = c.descrizione;
     if (c.scadenza_giorni != null && c.task_due_days == null) c.task_due_days = c.scadenza_giorni;

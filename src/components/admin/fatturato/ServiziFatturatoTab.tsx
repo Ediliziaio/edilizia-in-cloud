@@ -13,6 +13,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BrandTrendChart } from "@/components/admin/BrandTrendChart";
+import { leggiTutto } from "@/components/admin/settings/letturaServizi";
+import { oggiLocale } from "@/components/admin/settings/formatoServizi";
+import { contiPerContratto, ricorrenteMese, sommaConti } from "@/components/admin/settings/contiServizi";
 import { Loader2, Package, TrendingUp, Wallet, Building2, Repeat, Users, PiggyBank, AlertTriangle } from "lucide-react";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -22,7 +25,7 @@ const monthKey = (d: string) => d.slice(0, 7);
 const monthShort = (k: string) => new Date(k + "-01T00:00:00").toLocaleDateString("it-IT", { month: "short", year: "2-digit" });
 
 interface Billing { id: string; service_client_id: string; periodo: string; importo_dovuto: number; importo_incassato: number; societa: string | null; provvigione_importo: number; provvigione_stato: string; provvigione_commerciale: string | null; righe_provvigione: { base: string; importo: number }[] | null; }
-interface Client { id: string; product_line_id: string; importo: number; ricorrenza: string; stato: string; cliente_nome: string; }
+interface Client { id: string; product_line_id: string; billing_model: string; importo: number; ricorrenza: string; stato: string; cliente_nome: string; }
 interface Line { id: string; nome: string; categoria: string; colore: string | null; }
 const CAT_LABEL: Record<string, string> = { saas: "SaaS", consulenza: "Consulenza", agenzia: "Agenzia", performance: "Performance", una_tantum: "Una-tantum" };
 
@@ -31,13 +34,14 @@ export function ServiziFatturatoTab() {
     queryKey: ["admin", "servizi-fatturato"],
     queryFn: async () => {
       const [b, c, l] = await Promise.all([
-        sb().from("aedix_service_billings").select("id,service_client_id,periodo,importo_dovuto,importo_incassato,societa,provvigione_importo,provvigione_stato,provvigione_commerciale,righe_provvigione"),
-        sb().from("aedix_service_clients").select("id,product_line_id,importo,ricorrenza,stato,cliente_nome"),
+        leggiTutto<Billing>("aedix_service_billings", "id,service_client_id,periodo,importo_dovuto,importo_incassato,societa,provvigione_importo,provvigione_stato,provvigione_commerciale,righe_provvigione"),
+        leggiTutto<Client>("aedix_service_clients", "id,product_line_id,billing_model,importo,ricorrenza,stato,cliente_nome"),
         sb().from("aedix_product_lines").select("id,nome,categoria,colore"),
       ]);
+      if (l.error) throw l.error;
       return {
-        billings: (b.data ?? []) as Billing[],
-        clients: (c.data ?? []) as Client[],
+        billings: b,
+        clients: c,
         lines: (l.data ?? []) as Line[],
       };
     },
@@ -88,13 +92,14 @@ export function ServiziFatturatoTab() {
     }
 
     // Ricorrente attivo (stima MRR servizi) dai clienti-servizio attivi
-    const mrr = clients.filter((c) => c.stato === "attivo").reduce((s, c) => s + (c.ricorrenza === "mensile" ? Number(c.importo) : c.ricorrenza === "annuale" ? Number(c.importo) / 12 : 0), 0);
+    const mrr = clients.reduce((s, c) => s + ricorrenteMese(c), 0);
 
     const trend = Array.from(perMese.entries()).sort((a, b) => a[0].localeCompare(b[0])).slice(-12)
       .map(([k, v]) => ({ mese: monthShort(k), dovuto: v.dovuto, incassato: v.incassato }));
 
     return {
       dovuto, incassato, mrr,
+      daIncassare: sommaConti([...contiPerContratto(billings, oggiLocale().slice(0, 7)).values()]).daIncassare,
       provTot, provDaPagare, margineNetto: incassato - provTot,
       servizi: Array.from(perServizio.values()).sort((a, b) => b.dovuto - a.dovuto),
       societa: Array.from(perSocieta.entries()).map(([nome, v]) => ({ nome, ...v })).sort((a, b) => b.incassato - a.incassato),
@@ -126,7 +131,7 @@ export function ServiziFatturatoTab() {
   const kpis = [
     { l: "Fatturato servizi", v: eur(agg.dovuto), icon: TrendingUp, grad: "from-blue-500 to-indigo-500" },
     { l: "Incassato", v: eur(agg.incassato), icon: Wallet, grad: "from-emerald-500 to-teal-400" },
-    { l: "Da incassare", v: eur(Math.max(0, agg.dovuto - agg.incassato)), icon: Package, grad: "from-orange-500 to-eic-amber" },
+    { l: "Da incassare", v: eur(agg.daIncassare), icon: Package, grad: "from-orange-500 to-eic-amber" },
     { l: "Provvigioni da pagare", v: eur(agg.provDaPagare), icon: Users, grad: "from-rose-500 to-red-400" },
     { l: "Margine netto", v: eur(agg.margineNetto), icon: PiggyBank, grad: "from-teal-500 to-emerald-400" },
     { l: "Ricorrente ~mese", v: eur(agg.mrr), icon: Repeat, grad: "from-violet-500 to-purple-400" },
@@ -181,10 +186,10 @@ export function ServiziFatturatoTab() {
               <CardContent className="p-4 sm:p-5">
                 <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Users className="h-4 w-4" /> Top clienti · per incassato</div>
                 <div className="space-y-2.5">
-                  {agg.clienti.map((c) => {
+                  {agg.clienti.map((c, i) => {
                     const pct = agg.incassato > 0 ? Math.round((c.incassato / agg.incassato) * 100) : 0;
                     return (
-                      <div key={c.nome}>
+                      <div key={`${c.nome}-${i}`}>
                         <div className="flex items-center justify-between text-sm">
                           <span className="truncate font-medium">{c.nome}</span>
                           <span className="tabular-nums text-muted-foreground">{eur(c.incassato)} / <span className="text-foreground">{eur(c.dovuto)}</span></span>

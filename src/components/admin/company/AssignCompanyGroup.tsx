@@ -29,7 +29,7 @@ export function AssignCompanyGroup({ companyIds }: { companyIds: string[] }) {
   });
   if (!companyIds.length) return null;
   return <>
-    <Button variant="outline" size="sm" onClick={() => { setName(""); setOpen(true); }}>Assegna gruppo a {companyIds.length} aziende</Button>
+    <Button variant="outline" size="sm" onClick={() => { setName(""); setOpen(true); }}>Assegna gruppo a {companyIds.length} {companyIds.length === 1 ? "azienda" : "aziende"}</Button>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent>
       <DialogHeader><DialogTitle>Gruppo aziendale</DialogTitle><DialogDescription>
         Assegna un gruppo alle {companyIds.length} aziende selezionate, sostituendo quello precedente. Dati, accessi e piani restano indipendenti.

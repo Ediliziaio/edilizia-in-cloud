@@ -57,7 +57,12 @@ async function slugLibero(admin: any, nome: string): Promise<string | null> {
   return null;
 }
 
-async function handleStart(req: Request, userId: string, companyId: string, busyOnly: boolean): Promise<Response> {
+/** L'indirizzo già collegato: la pagina di accesso lo propone, così non si ricollega per sbaglio un altro account. */
+function indirizzoProposto(v: unknown): string | null {
+  return typeof v === "string" && v.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(v) ? v : null;
+}
+
+async function handleStart(req: Request, userId: string, companyId: string, busyOnly: boolean, loginHint: string | null): Promise<Response> {
   const clientId = await getPlatformSetting("google_calendar_client_id", "GOOGLE_CALENDAR_CLIENT_ID");
   if (!clientId) {
     return new Response(JSON.stringify({ error: "Google Calendar non configurato. Contatta l'amministratore." }), {
@@ -79,6 +84,7 @@ async function handleStart(req: Request, userId: string, companyId: string, busy
     prompt: "consent",
     state,
   });
+  if (loginHint) params.set("login_hint", loginHint);
 
   const url = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
   return new Response(JSON.stringify({ url }), {
@@ -685,7 +691,7 @@ Deno.serve(async (req) => {
       case "team-save":
         return await teamCalendar(req,admin,userId,companyId,body,id=>handleListCalendars(req,userId,companyId,id));
       case "start":
-        return handleStart(req, userId, companyId, body.busyOnly === true);
+        return handleStart(req, userId, companyId, body.busyOnly === true, indirizzoProposto(body.loginHint));
       case "disconnect": {
         // Scheda utente lato admin: scollegare il calendario di un collega.
         // Prima la pagina cancellava la riga dal browser: la RLS lo impediva

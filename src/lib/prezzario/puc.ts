@@ -6,11 +6,32 @@ export const puc = {
   url_fonte: "https://sisma2016.gov.it/puc-2026/",
   licenza: "",
 };
+/** Fonti ufficiali fuori dalle regioni: [nome, pagina, cosa c'è]. Verificate il 22/12/2026 dove c'è l'anno. */
 export const riferimentiEsterni = [
+  [
+    "PUC 2026 · Cratere sisma 2016",
+    puc.url_fonte,
+    "Lavorazioni, attrezzature, prodotti e manodopera per la ricostruzione in Centro Italia. I prezzi delle lavorazioni sono anche in Excel (tabella di trascodifica, aggiornata al decreto 584/2026).",
+  ],
+  [
+    "ANAS 2026 Rev. 1",
+    "https://www.stradeanas.it/it/elenco-prezzi",
+    "Strade: nuove costruzioni, manutenzione, sicurezza, impianti, prove. Cinque PDF. La pagina non indica una licenza: chiedere prima di caricarli.",
+  ],
+  [
+    "RFI · Prestazioni e lavori",
+    "https://www.rfi.it/it/fornitori-e-gare/regole-e-documentazione/tariffe-di-prestazioni-e-lavori.html",
+    "Opere civili e manutenzioni ferroviarie. Verificare i diritti di riuso.",
+  ],
   [
     "Camera di commercio di Bergamo",
     "https://bg.camcom.it/informazione-economica/statistica-e-prezzi/prezzi-informativi-delle-opere-edili",
     "Opere edili. Verificare abbonamento e diritti di importazione.",
+  ],
+  [
+    "Camera di commercio di Cuneo",
+    "https://cn.camcom.it/prezzi/prezzario-delle-opere-edili-impiantistiche",
+    "Edilizia e impianti, anche in Excel. Licenza CC BY-NC-SA: vietato l'uso commerciale, non caricare senza un accordo.",
   ],
   [
     "Camera di commercio di Modena",
@@ -21,26 +42,6 @@ export const riferimentiEsterni = [
     "Comune di Venezia",
     "https://www.comune.venezia.it/it/prezzari",
     "Prezzari comunali. Verificare edizione e licenza prima del riuso.",
-  ],
-  [
-    puc.nome,
-    puc.url_fonte,
-    "PDF ufficiale. La tabella XLSX contiene la trascodifica, non i prezzi.",
-  ],
-  [
-    "RFI · Prestazioni e lavori",
-    "https://www.rfi.it/it/fornitori-e-gare/regole-e-documentazione/tariffe-di-prestazioni-e-lavori.html",
-    "Opere civili e manutenzioni ferroviarie. Solo consultazione.",
-  ],
-  [
-    "Camera di commercio di Cuneo",
-    "https://cn.camcom.it/prezzi/prezzario-delle-opere-edili-impiantistiche",
-    "Edilizia e impianti. Solo consultazione, verificare i diritti di riuso commerciale.",
-  ],
-  [
-    "ANAS · Manutenzione ricorrente 2025 Rev. 1",
-    "https://www.stradeanas.it/sites/default/files/fornitori/doc/elenco%20prezzi/MR_LISTINO_PREZZI_2025_Rev1.pdf",
-    "Confronto storico per lavori stradali. Solo consultazione.",
   ],
 ];
 /** Testo UTF-8 ottenuto con pdftotext -layout. Si mantiene il contesto del codice padre. */

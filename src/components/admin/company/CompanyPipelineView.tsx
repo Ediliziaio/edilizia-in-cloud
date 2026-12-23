@@ -1,126 +1,137 @@
-import { useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Building2 } from "lucide-react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { HardHat, Users } from "lucide-react";
+import { isPast } from "date-fns";
+import { Button } from "@/components/ui/button";
+import { CanoneCliente, DataCliente, LogoCliente, PianoCliente, SaluteCliente, StatoCliente } from "@/components/admin/company/ClientCells";
+import { dividiAziende, type DividiPer } from "@/components/admin/company/pipelineGroups";
 import { formatCurrency } from "@/lib/formatters";
-import { getCompanyMonthlyRevenue, isRevenueEligibleCompany } from "@/lib/adminRevenue";
-import { differenceInDays } from "date-fns";
+import { getAdminRevenueState, getCompanyMonthlyRevenue, isRevenueEligibleCompany } from "@/lib/adminRevenue";
+import { cn } from "@/lib/utils";
 
-interface PipelineCompany {
+export interface PipelineCompany {
   id: string;
   name: string;
+  email?: string | null;
   status: string;
   created_at: string;
   trial_ends_at: string | null;
   logo_url: string | null;
   subscription_plans: { name: string; price_monthly: number; price_yearly?: number | null } | null;
-  // Campi billing per il calcolo MRR "pagante" (stessa fonte della lista).
+  // Campi billing: stessa fonte dell'elenco, così i due totali non possono divergere.
   payment_method?: string | null;
   stripe_customer_id?: string | null;
   stripe_subscription_status?: string | null;
   is_platform_admin_company?: boolean | null;
 }
 
-interface CompanyPipelineViewProps {
-  companies: PipelineCompany[];
-  healthScores?: Record<string, { score: number; health: string }>;
+interface CompanyPipelineViewProps<C extends PipelineCompany> {
+  companies: C[];
+  /** Quante aziende corrispondono in tutto: se sono di più si dice, non si tace. */
+  totale: number;
+  healthScores: Record<string, { score: number; health: string }>;
+  /** null finché il dato non è letto: mai uno zero inventato. */
+  staff: (id: string) => number | null;
+  commesse: (id: string) => number | null;
+  per?: DividiPer;
+  accessi?: Record<string, string | null | undefined> | null;
+  accesso: (id: string) => ReactNode;
+  indirizzo: (id: string) => string;
+  azioni: (company: C) => ReactNode;
 }
 
-const COLUMNS: { key: string; label: string; color: string }[] = [
-  { key: "free", label: "Scopri", color: "border-t-sky-500" },
-  { key: "trial", label: "Trial", color: "border-t-blue-500" },
-  { key: "active", label: "Attivo", color: "border-t-green-500" },
-  { key: "suspended", label: "Sospeso", color: "border-t-amber-500" },
-  { key: "expired", label: "Scaduto", color: "border-t-red-500" },
-  { key: "other", label: "Altro", color: "border-t-gray-400" },
-];
+const BORDO_SALUTE: Record<string, string> = { healthy: "border-l-emerald-500", at_risk: "border-l-amber-500", critical: "border-l-red-500" };
+/** Schede disegnate per volta in ogni colonna: con centinaia di aziende la pagina resta scorrevole. */
+const PER_VOLTA = 40;
 
-const healthBadge: Record<string, { label: string; className: string }> = {
-  healthy: { label: "●", className: "text-green-500" },
-  at_risk: { label: "●", className: "text-amber-500" },
-  critical: { label: "●", className: "text-red-500" },
-};
-
-export function CompanyPipelineView({ companies, healthScores = {} }: CompanyPipelineViewProps) {
-  const navigate = useNavigate();
-
-  const grouped = useMemo(() => {
-    const map: Record<string, PipelineCompany[]> = { free: [], trial: [], active: [], suspended: [], expired: [], other: [] };
-    companies.forEach((c) => {
-      const st = c.status || "trial";
-      // Stati sconosciuti in "Altro": prima finivano dentro "Trial" (falso).
-      if (map[st]) map[st].push(c);
-      else map.other.push(c);
-    });
-    return map;
-  }, [companies]);
-
-  // Colonne "Scopri" e "Altro" solo se popolate: il layout resta compatto.
-  const visibleColumns = COLUMNS.filter(
-    (col) => !["free", "other"].includes(col.key) || (grouped[col.key] || []).length > 0,
+function Numero({ icona: Icona, valore, nome }: { icona: typeof Users; valore: number | null; nome: string }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 tabular-nums" title={valore === null ? `${nome}: dato non disponibile` : `${nome}: ${valore}`}>
+      <Icona aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" /><span className="sr-only">{nome}: </span>{valore ?? "N/D"}
+    </span>
   );
+}
+
+function riassunto(aziende: PipelineCompany[], salute: Record<string, { health: string }>) {
+  const voci: string[] = [];
+  const pagano = aziende.filter(isRevenueEligibleCompany).length;
+  const regalate = aziende.filter(c => getAdminRevenueState(c) === "complimentary").length;
+  const finite = aziende.filter(c => c.status === "trial" && c.trial_ends_at && isPast(new Date(c.trial_ends_at))).length;
+  const daSeguire = aziende.filter(c => ["at_risk", "critical"].includes(salute[c.id]?.health ?? "")).length;
+  if (pagano) voci.push(pagano === 1 ? "1 paga" : `${pagano} pagano`);
+  if (regalate) voci.push(regalate === 1 ? "1 regalata" : `${regalate} regalate`);
+  if (finite) voci.push(finite === 1 ? "1 prova finita" : `${finite} prove finite`);
+  if (daSeguire) voci.push(`${daSeguire} da seguire`);
+  return voci.join(" · ") || "Niente da segnalare";
+}
+
+/** Clienti in colonne, divisi per stato o per un altro dato (vedi pipelineGroups). Ogni scheda ha gli stessi dati della riga dell'elenco. */
+export function CompanyPipelineView<C extends PipelineCompany>({ companies, totale, healthScores, staff, commesse, per = "stato", accessi = null, accesso, indirizzo, azioni }: CompanyPipelineViewProps<C>) {
+  const [mostrate, setMostrate] = useState<Record<string, number>>({});
+  const colonne = useMemo(() => dividiAziende(companies, per, { salute: healthScores, accessi }), [companies, per, healthScores, accessi]);
+  const sola = colonne.length === 1;
+  // Sugli schermi larghi la colonna più piena prende il posto di due, se le altre sono molto più corte.
+  const piena = [...colonne].sort((a, b) => b.aziende.length - a.aziende.length)[0];
+  const doppia = piena && piena.aziende.length > 8 && piena.aziende.length > companies.length / 2 ? piena.key : null;
+  const misure = {
+    // Oltre quattro colonne si scorre comunque: tanto vale che i nomi si leggano.
+    "--minima": colonne.length > 4 ? "270px" : "235px",
+    "--colonne": `repeat(${colonne.length}, minmax(var(--minima), 1fr))`,
+    "--colonne-larghe": colonne.map(c => (c.key === doppia ? "minmax(500px, 2fr)" : "minmax(var(--minima), 1fr)")).join(" "),
+  } as CSSProperties;
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-      {visibleColumns.map((col) => {
-        const items = grouped[col.key] || [];
-        // Solo aziende davvero paganti (stessa fonte di verità della lista):
-        // le regalate/gratuite non gonfiano più l'MRR di colonna.
-        const totalMrr = items.reduce((s, c) => s + (isRevenueEligibleCompany(c) ? getCompanyMonthlyRevenue(c) : 0), 0);
-        return (
-          <div key={col.key} className="space-y-2">
-            <div className={`rounded-lg border border-t-4 ${col.color} bg-card p-3`}>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">{col.label}</span>
-                <Badge variant="secondary" className="text-xs">{items.length}</Badge>
+    <div className="space-y-2">
+      {totale > companies.length && <p role="note" className="text-xs text-amber-800 dark:text-amber-300">Mostro le prime {companies.length} aziende di {totale.toLocaleString("it-IT")}: usa la ricerca o i filtri per vedere le altre.</p>}
+      <div style={misure} className="flex snap-x gap-3 overflow-x-auto pb-1 xl:grid xl:grid-cols-[var(--colonne)] min-[1600px]:grid-cols-[var(--colonne-larghe)]">
+        {colonne.map(({ key, label, testata, numero, aziende }) => {
+          const canone = aziende.reduce((s, c) => s + (isRevenueEligibleCompany(c) ? getCompanyMonthlyRevenue(c) : 0), 0);
+          const blocco = `${per}:${key}`;
+          const quante = mostrate[blocco] ?? PER_VOLTA;
+          return (
+            <section key={key} aria-label={`${label}: ${aziende.length} aziende`} className={cn("snap-start xl:w-auto xl:max-w-none", sola ? "w-full" : "w-[82vw] max-w-[300px] shrink-0")}>
+              <header className={cn("mb-2 rounded-lg border border-t-4 px-2.5 py-1.5", testata)}>
+                <div className="flex items-center gap-2">
+                  <h2 title={label} className="min-w-0 truncate text-sm font-semibold">{label}</h2>
+                  <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] font-semibold leading-5 tabular-nums", numero)}>{aziende.length}</span>
+                  {canone > 0 && <span className="ml-auto shrink-0 text-sm font-semibold tabular-nums text-emerald-800 dark:text-emerald-300" title="Somma di quello che entra davvero ogni mese">{formatCurrency(canone)}<span className="text-xs font-normal">/mese</span></span>}
+                </div>
+                <p className="truncate text-xs text-muted-foreground">{riassunto(aziende, healthScores)}</p>
+              </header>
+              <div className="overflow-y-auto overscroll-y-auto max-md:max-h-[65dvh] md:max-h-[calc(100dvh-17.5rem)]">
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-1.5">
+                  {aziende.slice(0, quante).map(c => (
+                    <li key={c.id} data-scheda={c.id} className={cn("relative min-w-0 space-y-1 rounded-lg border border-l-4 bg-card py-1.5 pl-2 pr-1.5 transition-colors hover:bg-muted/50 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring", BORDO_SALUTE[healthScores[c.id]?.health] ?? "border-l-slate-300")}>
+                      <div className="flex items-center gap-1.5">
+                        <LogoCliente azienda={c} />
+                        <Link to={indirizzo(c.id)} title={[c.name, c.email].filter(Boolean).join(" · ")}
+                          className="min-w-0 flex-1 truncate text-sm font-semibold outline-none after:absolute after:inset-0 after:content-['']">{c.name}</Link>
+                        <span className="relative z-10 flex shrink-0 items-center">{azioni(c)}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="min-w-0"><PianoCliente piano={c.subscription_plans} /></span>
+                        <span className="shrink-0"><CanoneCliente azienda={c} importo={getCompanyMonthlyRevenue(c)} conta={isRevenueEligibleCompany(c)} /></span>
+                        <span className="ml-auto shrink-0">{per === "stato" ? healthScores[c.id] && <SaluteCliente salute={healthScores[c.id]} /> : <StatoCliente stato={c.status} />}</span>
+                      </div>
+                      <div className="flex items-center gap-2.5 text-xs">
+                        <Numero icona={Users} valore={staff(c.id)} nome="Staff" />
+                        <Numero icona={HardHat} valore={commesse(c.id)} nome="Commesse" />
+                        <span className="min-w-0 truncate" title="Ultimo accesso">{accesso(c.id)}</span>
+                        <span className="ml-auto shrink-0"><DataCliente azienda={c} /></span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {aziende.length > quante && (
+                  <Button type="button" variant="outline" size="sm" className="mt-1.5 w-full" onClick={() => setMostrate(m => ({ ...m, [blocco]: quante + PER_VOLTA }))}>
+                    Mostra altre {Math.min(PER_VOLTA, aziende.length - quante)}
+                  </Button>
+                )}
               </div>
-              {totalMrr > 0 && (
-                <p className="text-xs text-muted-foreground mt-0.5" title="Somma dei soli abbonamenti paganti delle aziende in questa pagina">
-                  MRR pagante: {formatCurrency(totalMrr)}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
-              {items.map((c) => {
-                const plan = c.subscription_plans;
-                const hs = healthScores[c.id];
-                const daysInStatus = differenceInDays(new Date(), new Date(c.created_at));
-                const hb = hs ? healthBadge[hs.health] || healthBadge.critical : null;
-
-                return (
-                  <Card
-                    key={c.id}
-                    className="cursor-pointer hover:shadow-md transition-shadow"
-                    onClick={() => navigate(`/admin/aziende/${c.id}`)}
-                  >
-                    <CardContent className="p-3">
-                      <div className="flex items-center gap-2">
-                        {c.logo_url ? (
-                          <img width={24} height={24} loading="lazy" src={c.logo_url} alt="" className="h-6 w-6 rounded object-cover" />
-                        ) : (
-                          <div className="h-6 w-6 rounded bg-primary/10 flex items-center justify-center">
-                            <Building2 className="h-3 w-3 text-primary" />
-                          </div>
-                        )}
-                        <span className="text-sm font-medium truncate flex-1">{c.name}</span>
-                        {hb && <span className={`text-xs ${hb.className}`} title={`Health: ${hs?.score}`}>{hb.label}</span>}
-                      </div>
-                      <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
-                        <span>{plan ? formatCurrency(plan.price_monthly) : "—"}</span>
-                        <span title="Giorni dalla creazione dell'azienda">{daysInStatus}gg su EiC</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-              {items.length === 0 && (
-                <p className="text-xs text-muted-foreground text-center py-4">Nessuna azienda</p>
-              )}
-            </div>
-          </div>
-        );
-      })}
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

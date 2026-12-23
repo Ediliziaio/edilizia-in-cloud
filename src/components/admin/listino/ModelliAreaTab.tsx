@@ -1,14 +1,12 @@
 /**
  * Libreria listino → «Modelli di area»: le aree pronte da dare alle aziende.
- * Ogni scheda dice cosa c'è dentro, da dove viene, se ha i prezzi, se le
+ * Ogni riga dice cosa c'è dentro, da dove viene, se ha i prezzi, se le
  * aziende la vedono e dove è già stata installata.
  */
 import { useMemo, useState } from "react";
 import { Download, Eye, Loader2, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
@@ -27,7 +25,6 @@ import { iconaArea } from "@/components/listino/iconaArea";
 import { useModelliArea, useModelliAreaMutations, type ModelloConInstallazioni } from "@/hooks/useModelliArea";
 import { nomeArea } from "@/lib/listino/areeStandard";
 import { filtraModelli, testoContenuto } from "@/lib/listino/modelliArea";
-import { cn } from "@/lib/utils";
 
 const data = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
 
@@ -92,10 +89,10 @@ export function ModelliAreaTab() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative sm:w-72">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input className="pl-8" placeholder="Cerca un modello…" aria-label="Cerca un modello" value={cerca} onChange={(e) => setCerca(e.target.value)} />
+              <Input className="h-9 pl-8" placeholder="Cerca un modello…" aria-label="Cerca un modello" value={cerca} onChange={(e) => setCerca(e.target.value)} />
             </div>
-            <Button onClick={() => setNuovo(true)} className="sm:ml-auto">
-              <Plus className="mr-2 h-4 w-4" aria-hidden="true" /> Nuovo modello
+            <Button size="sm" onClick={() => setNuovo(true)} className="h-9 sm:ml-auto">
+              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Modello da un&apos;azienda
             </Button>
           </div>
           {aree.length > 1 && (
@@ -129,14 +126,13 @@ export function ModelliAreaTab() {
         </div>
       )}
       {!isLoading && !isError && modelli.length === 0 && (
-        <div className="rounded-lg border border-dashed py-12 text-center">
-          <p className="font-medium">Ancora nessun modello</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            Parti da un&apos;azienda che ha già un&apos;area fatta bene — per esempio il fotovoltaico con moduli, inverter e
-            accumuli — e rendila un modello da dare alle aziende nuove.
-          </p>
-          <Button className="mt-4" onClick={() => setNuovo(true)}>
-            <Plus className="mr-2 h-4 w-4" aria-hidden="true" /> Crea il primo modello
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border bg-card px-4 py-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="font-medium">Ancora nessun modello</p>
+            <p className="text-sm text-muted-foreground">Prendi un&apos;area fatta bene da un&apos;azienda, oppure parti da un catalogo qui sotto.</p>
+          </div>
+          <Button size="sm" className="h-9" onClick={() => setNuovo(true)}>
+            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Modello da un&apos;azienda
           </Button>
         </div>
       )}
@@ -144,45 +140,46 @@ export function ModelliAreaTab() {
         <p className="py-8 text-center text-sm text-muted-foreground">Nessun modello con questa ricerca.</p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {visibili.map((m) => {
-          const Icona = iconaArea(m.area);
-          const copertina = m.immagine_url ?? m.riepilogo?.copertina ?? null;
-          return (
-            <Card key={m.id} className="flex flex-col overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setInAnteprima(m)}
-                className="group relative flex h-32 items-center justify-center bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                aria-label={`Guarda cosa c'è in ${m.nome}`}
-              >
-                {copertina ? (
-                  <img src={copertina} alt="" loading="lazy" className="h-full w-full object-contain p-3" />
-                ) : (
-                  <Icona className="h-10 w-10 text-muted-foreground/40" aria-hidden="true" />
-                )}
-                <Badge variant="secondary" className="absolute left-2 top-2 gap-1">
-                  <Icona className="h-3 w-3" aria-hidden="true" /> {nomeArea(m.area)}
-                </Badge>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "absolute right-2 top-2 bg-background",
-                    m.pubblicato ? "border-emerald-300 text-emerald-700 dark:text-emerald-400" : "text-muted-foreground",
-                  )}
-                >
-                  {m.pubblicato ? "Visibile alle aziende" : "Solo per te"}
-                </Badge>
-                <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded bg-background/90 px-1.5 py-0.5 text-[11px] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                  <Eye className="h-3 w-3" aria-hidden="true" /> Guarda
-                </span>
-              </button>
-              <CardContent className="flex flex-1 flex-col gap-2 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold leading-tight">{m.nome}</h3>
+      {visibili.length > 0 && (
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+          {visibili.map((m) => {
+            const Icona = iconaArea(m.area);
+            const copertina = m.immagine_url ?? m.riepilogo?.copertina ?? null;
+            return (
+              <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-muted/40 md:px-4">
+                <button type="button" onClick={() => setInAnteprima(m)} className="flex min-w-0 flex-1 basis-60 items-center gap-3 text-left" aria-label={`Guarda cosa c'è in ${m.nome}`}>
+                  <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg border bg-muted/40">
+                    {copertina
+                      ? <img src={copertina} alt="" loading="lazy" className="h-full w-full object-contain" />
+                      : <Icona className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-medium leading-tight">
+                      {m.nome} {m.nome !== nomeArea(m.area) && <span className="text-xs font-normal text-muted-foreground">{nomeArea(m.area)}</span>}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">{testoContenuto(m.riepilogo)} · {m.con_prezzi_vendita ? "con prezzi" : "senza prezzi"}</span>
+                    <span className="block text-xs text-muted-foreground" title={m.installazioni.map((i) => i.azienda).join(", ") || undefined}>
+                      Da {m.origine_nome ?? "un'azienda"}, {data(m.fotografato_il)}
+                      {m.installazioni.length > 0 && ` · installato in ${m.installazioni.length === 1 ? "1 azienda" : `${m.installazioni.length} aziende`}`}
+                    </span>
+                  </span>
+                </button>
+                <div className="ml-auto flex items-center gap-2">
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    {m.pubblicato ? "Visibile" : "Nascosto"}
+                    <Switch
+                      checked={m.pubblicato}
+                      disabled={modifica.isPending}
+                      onCheckedChange={(v) => pubblica(m, v)}
+                      aria-label={`${m.nome}: visibile alle aziende`}
+                    />
+                  </label>
+                  <Button size="sm" variant="outline" onClick={() => setDaInstallare(m)}>
+                    <Download className="mr-1.5 h-4 w-4" aria-hidden="true" /> Installa
+                  </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button size="icon" variant="ghost" className="-mr-2 -mt-1 h-8 w-8 shrink-0" aria-label={`Altre azioni per ${m.nome}`}>
+                      <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label={`Altre azioni per ${m.nome}`}>
                         <MoreHorizontal className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>
@@ -203,45 +200,11 @@ export function ModelliAreaTab() {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
-                {m.descrizione && <p className="line-clamp-2 text-sm text-muted-foreground">{m.descrizione}</p>}
-                <p className="text-xs">{testoContenuto(m.riepilogo)}</p>
-                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                  <Badge variant="outline" className="font-normal">
-                    {m.con_prezzi_vendita ? "Con prezzi di vendita" : "Senza prezzi"}
-                  </Badge>
-                  <span>
-                    da {m.origine_nome ?? "un'azienda"}, {data(m.fotografato_il)}
-                  </span>
-                </div>
-                {m.installazioni.length > 0 && (
-                  <p className="text-xs text-muted-foreground" title={m.installazioni.map((i) => i.azienda).join(", ")}>
-                    Installato in {m.installazioni.length === 1 ? "1 azienda" : `${m.installazioni.length} aziende`}:{" "}
-                    {m.installazioni
-                      .slice(0, 3)
-                      .map((i) => i.azienda)
-                      .join(", ")}
-                    {m.installazioni.length > 3 && "…"}
-                  </p>
-                )}
-                <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3">
-                  <label className="flex items-center gap-2 text-sm">
-                    <Switch
-                      checked={m.pubblicato}
-                      disabled={modifica.isPending}
-                      onCheckedChange={(v) => pubblica(m, v)}
-                      aria-label={`${m.nome}: visibile alle aziende`}
-                    />
-                    Visibile
-                  </label>
-                  <Button size="sm" className="h-9" onClick={() => setDaInstallare(m)}>
-                    <Download className="mr-1.5 h-4 w-4" aria-hidden="true" /> Installa
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {nuovo && <NuovoModelloDialog nomiEsistenti={modelli.map((m) => m.nome)} onChiudi={() => setNuovo(false)} />}
       {daInstallare && <InstallaModelloDialog modello={daInstallare} onChiudi={() => setDaInstallare(null)} />}

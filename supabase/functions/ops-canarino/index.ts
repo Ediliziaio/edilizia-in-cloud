@@ -21,6 +21,8 @@ import { getCorsHeaders } from "../_shared/headers.ts";
 import { oraDiRoma, rapportoClientiMarketing, ricordaPriorita } from "./clienti-marketing.ts";
 import { statoPiattaforma } from "./stato.ts";
 import { controllaCreditoAI, provaAvvisoCreditoAI } from "./creditoAI.ts";
+import { controllaGuasti } from "./guasti.ts";
+import { inviaConRipiego } from "../_shared/invioConRipiego.ts";
 import { controllaBackupMancanti, provaAvvisoBackup } from "./backupMancanti.ts";
 import { controllaAllegatiMancanti, provaAvvisoAllegati } from "./allegatiMancanti.ts";
 import { controllaQuadratura, type EsitoQuadratura, provaAvvisoQuadratura } from "./quadratura.ts";
@@ -115,6 +117,20 @@ serveConMetricheRapida("ops-canarino", async (req) => {
     }
   }
 
+  // Email ferme e funzioni ferme (22/12/2026): ogni 15 minuti. Il piano Elastic
+  // scaduto per un mese non l'ha detto nessuno, perché il rapporto partiva da lì.
+  // Le regole stanno in guastiRegole.ts. `anteprima` non registra e non spedisce.
+  if (modo === "guasti") {
+    try {
+      // `prova` non esiste per questo modo: non deve diventare un giro vero.
+      const esito = await controllaGuasti(supabase, { anteprima: anteprima || prova, riservaDestinatari: destinatariRapporto });
+      return new Response(JSON.stringify({ ok: true, ...esito }), { headers: corsH });
+    } catch (err) {
+      console.error("[ops-canarino guasti]", err);
+      return new Response(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }), { status: 500, headers: corsH });
+    }
+  }
+
   // I backup mancanti (23/11/2026): una volta al giorno, dopo il giro notturno.
   // Quattordici aziende sono state senza copia per quindici giorni mentre il
   // rapporto del mattino lo diceva ogni mattina, in una riga fra i segnali
@@ -182,7 +198,7 @@ serveConMetricheRapida("ops-canarino", async (req) => {
     }
     const avvio = new Date();
     const base = Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com";
-    const urlMarketing = `${base}/admin/marketing/clienti-servizio`;
+    const urlMarketing = `${base}/admin/marketing/clienti-servizio?vista=marketing`;
     const urlOutreach = `${base}/admin/marketing?tab=posta`;
     const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e));
     try {
@@ -227,14 +243,13 @@ serveConMetricheRapida("ops-canarino", async (req) => {
       if (!destinatari.length) {
         return new Response(JSON.stringify({ ok: false, reason: "nessun super_admin con email" }), { headers: corsH });
       }
-      const sendResult = await sendEmailUnified({
-        companyId: null,
-        stream: "transactional",
+      // Se il provider del marketing non spedisce, il rapporto esce dall'altro
+      // (22/12/2026: trenta mattine perse col piano Elastic scaduto).
+      const sendResult = await inviaConRipiego({
         to: destinatari,
         subject,
         html,
         templateName: prova ? "mattino_prova" : "mattino",
-        skipCredits: true,
         adminClient: supabase,
         // 08/11/2026, deciso dal founder: le email del mattino partono dal provider del
         // marketing (Elastic Email, mittente sul dominio marketing), non da Resend.
@@ -285,7 +300,7 @@ serveConMetricheRapida("ops-canarino", async (req) => {
           console.error("[ops-canarino mattino] quadratura:", e);
         }
       }
-      return new Response(JSON.stringify({ ok: true, subject, destinatari: destinatari.length, prova, da_sistemare: daSistemare.length, quadratura }), { headers: corsH });
+      return new Response(JSON.stringify({ ok: true, subject, destinatari: destinatari.length, prova, da_sistemare: daSistemare.length, quadratura, ripiego: sendResult.ripiego, stesso_provider: sendResult.stessoProvider }), { headers: corsH });
     } catch (err) {
       console.error("[ops-canarino mattino]", err);
       return new Response(JSON.stringify({ ok: false, error: motivo(err) }), { status: 500, headers: corsH });
@@ -297,7 +312,7 @@ serveConMetricheRapida("ops-canarino", async (req) => {
     // quello che cade davvero all'ora di Roma chiesta (06:00).
     if (anteprima) {
       try {
-        const urlAnteprima = `${Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com"}/admin/marketing/clienti-servizio`;
+        const urlAnteprima = `${Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com"}/admin/marketing/clienti-servizio?vista=marketing`;
         const r = await rapportoClientiMarketing(supabase, urlAnteprima);
         return new Response(JSON.stringify({ ok: true, anteprima: true, subject: r.subject, html: r.html, priorita: r.priorita }), { headers: corsH });
       } catch (err) {
@@ -312,7 +327,7 @@ serveConMetricheRapida("ops-canarino", async (req) => {
       if (!destinatari.length) {
         return new Response(JSON.stringify({ ok: false, reason: "nessun super_admin con email" }), { headers: corsH });
       }
-      const urlConsole = `${Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com"}/admin/marketing/clienti-servizio`;
+      const urlConsole = `${Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com"}/admin/marketing/clienti-servizio?vista=marketing`;
       const r = await rapportoClientiMarketing(supabase, urlConsole);
       const sendResult = await sendEmailUnified({
         companyId: null,

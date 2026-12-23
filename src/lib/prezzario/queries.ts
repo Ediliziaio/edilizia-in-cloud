@@ -146,7 +146,10 @@ export function usePrezzarioVociPagina({ fonteId, search = "", capitoliIds, pagi
       let q = sb().from("prezzario_voce").select(CAMPI_VOCE, { count: "exact" }).eq("fonte_id", fonteId);
       if (prefissoCodice) q = q.like("codice", prefissoCodice + "%");
       if (capitoliIds?.length) q = q.in("capitolo_id", capitoliIds);
-      if (term) q = q.or(`codice.ilike.%${term}%,descrizione.ilike.%${term}%`);
+      // Ogni parola dev'esserci, in qualunque ordine: «scavo roccia» trova «scavo di sbancamento in roccia».
+      for (const parola of new Set(term.split(" ").filter(Boolean))) {
+        q = q.or(`codice.ilike.%${parola}%,descrizione.ilike.%${parola}%`);
+      }
       const { data, error, count } = await q.order("ordine").order("id")
         .range(pagina * PREZZARIO_PAGE_SIZE, (pagina + 1) * PREZZARIO_PAGE_SIZE - 1).abortSignal(signal);
       if (error) throw new Error(error.message);
