@@ -41,6 +41,27 @@ const aree: Record<string, Vista> = {
   sport: "esterni",
   pulizie: "essenziale",
   studi: "essenziale",
+  // I 20 settori di servizi: ognuno prende la vista del settore che gli somiglia di più.
+  terra: "cantiere",
+  segnaletica: "cantiere",
+  noli: "prodotto",
+  memoriali: "prodotto",
+  officina: "prodotto",
+  "interni-legno": "interni",
+  subappalti: "tecnico",
+  bonifiche: "tecnico",
+  "impianti-fabbrica": "tecnico",
+  florovivaismo: "esterni",
+  "verde-ciclico": "esterni",
+  rurale: "esterni",
+  urbano: "esterni",
+  trasporti: "essenziale",
+  igiene: "essenziale",
+  spurghi: "essenziale",
+  recupero: "essenziale",
+  stabili: "essenziale",
+  urgenze: "essenziale",
+  tecnici: "essenziale",
 };
 export function vistaConsigliata(modulo: string, id: unknown): Vista {
   if (typeof id !== "string") return "classico";
