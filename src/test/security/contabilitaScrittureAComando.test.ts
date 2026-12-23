@@ -363,6 +363,11 @@ describe("contabilità: le scritture chieste con un pulsante", () => {
       });
     });
 
+    it("lo script di rettifica dei conti riconosce il corpo che c'è adesso", async () => {
+      const impronta = await uno<string>("select md5(prosrc) from pg_proc where proname='contabilita_inserisci_scrittura'");
+      expect(await readFile("scripts/sql/audit-conti-rettifica-verificata.sql", "utf8")).toContain(`'${impronta}'`);
+    });
+
     it("le funzioni nuove sono chiuse al pubblico e quelle interne a tutti", async () => {
       const aperte = await q<{ f: string }>(`select n.nspname||'.'||p.proname f from pg_proc p join pg_namespace n on n.oid=p.pronamespace
         where p.proname in ('contabilita_registra_apertura','contabilita_partite_soggetti','contabilita_origine_comandata','contabilita_origine_automatica','contabilita_verifica_annullabile',

@@ -77515,7 +77515,7 @@ const dizionario: Dizionario = {
   "È già uno storno.": "It is already a reversal.",
   "La scrittura è già stata stornata.": "The entry has already been reversed.",
   "La scrittura nasce da un documento: correggi il documento di origine e aggiorna le scritture.": "The entry comes from a document: correct the source document and update the entries.",
-  "Può registrare in contabilità, IVA e F24, e modificare commesse, magazzino, clienti e ticket.": "Can record in accounting, VAT and F24, and edit jobs, warehouse, customers and tickets.",
+  "Può registrare in contabilità, IVA e F24, gestire prima nota, scadenze e costi, e modificare i ticket.": "Can record in accounting, VAT and F24, manage the cash book, due dates and costs, and edit tickets.",
   "Pagamento F24": "F24 payment",
   "Ammortamento": "Depreciation",
   "Rateo": "Accrual",

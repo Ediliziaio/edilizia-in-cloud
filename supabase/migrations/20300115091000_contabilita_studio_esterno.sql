@@ -20,8 +20,10 @@
 --    incassi, costi, prima nota, scadenze… e risponde no a chi non è membro dell'azienda. Lo studio non lo è
 --    mai: le regole scritte apposta per lui (invoices_accountant_select e le altre) non valevano più.
 --    Ora la funzione non mette il veto allo studio: che cosa vede lo decidono, come prima, le regole
---    permissive di ogni tabella. Il testo delle regole NON cambia: scadenze_saldi_policy_contract e
---    ricevute_reader_policy_contract lo confrontano carattere per carattere e fermerebbero lo Scadenzario.
+--    permissive di ogni tabella. Il testo di quelle dello Scadenzario e dei costi NON cambia:
+--    scadenze_saldi_policy_contract e ricevute_reader_policy_contract lo confrontano carattere per carattere e
+--    fermerebbero lo Scadenzario. Restano chiuse allo studio tre cose che la contabilità non usa (vedi il punto 2 sotto):
+--    scrivere sui documenti di cantiere, scrivere le righe di una fattura emessa, leggere sconti e venditori dei preventivi.
 -- 3. CESPITI E IMPOSTAZIONI IVA non avevano nessuna regola per lo studio.
 --
 -- E tre porte che dicevano il contrario di quello che promettono:
@@ -237,6 +239,43 @@ BEGIN
   END LOOP;
   EXECUTE v_def;
 END $veto$;
+
+-- CHE COSA NON SI RIAPRE. Senza il veto decidono le regole di ogni tabella: provate tutte con l'utente di uno studio,
+-- in delega operativa e in sola lettura, prima e dopo. Tornano fatture, incassi, costi, prima nota, scadenze, ordini
+-- d'acquisto (la testata: la fattura ricevuta rimanda al suo ordine), subappalti, magazzino, ticket e documenti di
+-- cantiere. Tre cose no: la contabilità non le usa e l'app non le promette. Oggi sono chiuse, restano chiuse.
+-- a) Giornale dei lavori, foto e segnalazioni di cantiere: lo studio le legge, non le scrive e non le cancella.
+DO $cantiere$
+DECLARE t text; a text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['giornale_lavori', 'foto_cantiere', 'cantiere_segnalazioni'] LOOP
+    FOREACH a IN ARRAY ARRAY['insert', 'update', 'delete'] LOOP
+      EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_accountant_' || a, t);
+    END LOOP;
+  END LOOP;
+END $cantiere$;
+
+-- b) Le righe di una fattura emessa: la testata lo studio non la cambia, e cambiare solo le righe la farebbe non
+--    tornare. Resta la regola di 20280920120000 per chi in azienda gestisce i pagamenti.
+DROP POLICY IF EXISTS invoice_lines_scrittura ON public.invoice_lines;
+CREATE POLICY invoice_lines_scrittura ON public.invoice_lines FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.invoices i WHERE i.id = invoice_lines.invoice_id
+    AND i.company_id = (SELECT public.get_my_company_id())
+    AND (SELECT public.has_permission((SELECT auth.uid()), 'can_manage_payments'))))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.invoices i WHERE i.id = invoice_lines.invoice_id
+    AND i.company_id = (SELECT public.get_my_company_id())
+    AND (SELECT public.has_permission((SELECT auth.uid()), 'can_manage_payments'))));
+
+-- c) Sconti chiesti e approvati, venditori di un preventivo: dati di vendita. La loro regola dice «chi ha accesso
+--    all'azienda», studio compreso: qui serve essere dell'azienda, come ha preteso finora il veto.
+DROP POLICY IF EXISTS vendita_solo_azienda ON public.quote_approvals;
+CREATE POLICY vendita_solo_azienda ON public.quote_approvals AS RESTRICTIVE FOR ALL TO authenticated
+  USING (private.commercial_member((SELECT auth.uid()), company_id))
+  WITH CHECK (private.commercial_member((SELECT auth.uid()), company_id));
+DROP POLICY IF EXISTS vendita_solo_azienda ON public.quote_salespeople;
+CREATE POLICY vendita_solo_azienda ON public.quote_salespeople AS RESTRICTIVE FOR ALL TO authenticated
+  USING (private.commercial_member((SELECT auth.uid()), company_id))
+  WITH CHECK (private.commercial_member((SELECT auth.uid()), company_id));
 
 -- 3. Cespiti e impostazioni IVA: li legge chi legge la contabilità; le impostazioni le scrive chi la può scrivere.
 DROP POLICY IF EXISTS cespiti_lettura_contabilita ON public.cespiti;
