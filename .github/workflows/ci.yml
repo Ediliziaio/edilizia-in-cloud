@@ -931,6 +931,11 @@ jobs:
           src/test/logic/useWarehouses.test.tsx
           src/test/logic/depositiUsabiliComeServer.test.ts
           src/test/logic/preselezioneMagazzino.test.tsx
+          src/test/logic/arrivoConCommessaSql.test.ts
+          src/test/logic/attivitaMerceArrivataSql.test.ts
+          src/test/logic/magazzinoStatoMerceSql.test.ts
+          src/test/logic/prelievoOltreOrdineSql.test.ts
+          src/test/logic/prezzoDecisoSql.test.ts
           src/test/ui/caricoRapidoNuovaSessione.test.tsx
           src/test/ui/correggiRigheBolla.test.tsx
           src/test/ui/righeLetteBolla.test.tsx
