@@ -96,7 +96,7 @@ describe("ombre dal disegno", () => {
     expect(ombreDelDisegno({ ...palazzo(180), pannelli: [] }, 42)).toBeNull();
   });
   it("si salva e si rilegge; una riga rovinata si salta senza perdere il disegno", () => {
-    const p = { ...palazzo(180), ombre: "calcolata" as const, ostacoli: [] };
+    const p = { ...palazzo(180), ombre: "calcolata" as const, ostacoli: [] as DisegnoCommercialeFv["ostacoli"] };
     expect(riletto(p).vicini).toEqual(p.vicini);
     expect(riletto(p).ombre).toBe("calcolata");
     const rotto = riletto({ ...p, vicini: [{ id: "x", tipo: "albero", azimut: "sud" }, ...p.vicini] });

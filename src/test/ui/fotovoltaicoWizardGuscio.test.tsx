@@ -518,9 +518,9 @@ describe("Il sole del disegno", () => {
   const casaNord = async (extra: Record<string, unknown> = {}) => {
     const { creaDisegnoTetto, disponiModuliAutomaticamente } = await import("../../../supabase/functions/_shared/fvDisegnoCommerciale");
     const { orientaFalda } = await import("../../../supabase/functions/_shared/fvSoleTetto");
-    return { ...disponiModuliAutomaticamente(orientaFalda(creaDisegnoTetto("monofalda", 14, 9), "falda-1", 0), 12), ...extra };
+    return { ...disponiModuliAutomaticamente(orientaFalda(creaDisegnoTetto("singola", 14, 9), "falda-1", 0), 12), ...extra };
   };
-  const risposta = (ore: number, altro: Record<string, unknown> = {}) => ({ data: { fonte: "pvgis", ore_sole_annue_equivalenti: ore, produzione_mensile_kwh: Array(12).fill(100), ...altro }, error: null });
+  const risposta = (ore: number, altro: Record<string, unknown> = {}) => ({ data: { fonte: "pvgis", ore_sole_annue_equivalenti: ore, produzione_mensile_kwh: Array(12).fill(100), ...altro }, error: null as null });
   const bozza = () => JSON.parse(localStorage.getItem(`fv_wizard_draft_v1_${stato.id ?? "new"}::u1:c1:generale`)!).data;
 
   it("con il disegno escluso dal PDF la stima chiede comunque la direzione vera, e il disegno resta escluso", async () => {

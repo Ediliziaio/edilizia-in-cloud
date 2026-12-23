@@ -9,7 +9,7 @@ import { A, Q, moduleConversionSchema, moduleMigration, seedModules } from "../f
  * e il registro dei lettori di importi).
  */
 const leggi = (f: string) => readFileSync(f, "utf8");
-const PENDENTE = leggi("supabase/migrations-pending/20291231350000_fv_firma_copia_commessa.sql");
+const PENDENTE = leggi("supabase/migrations/20300118140000_fv_firma_copia_commessa.sql");
 const pezzo = (sql: string, nome: string, fine: string) => {
   const i = sql.indexOf(`create or replace function public.${nome}(`);
   const f = sql.indexOf(fine, i);
@@ -228,6 +228,6 @@ describe.each([["funzioni nude", false], ["involucro di produzione", true]] as c
   });
   if (involucro) it("il registro dei lettori di importi resta allineato", async () => {
     expect(await righe("select * from private.commessa_importi_lettori_scoperti")).toEqual([]);
-    expect(await righe("select funzione from private.commessa_importi_lettori_verificati where motivo like '20291231350000%'")).toHaveLength(2);
+    expect(await righe("select funzione from private.commessa_importi_lettori_verificati where motivo like '20300118140000%'")).toHaveLength(2);
   });
 });

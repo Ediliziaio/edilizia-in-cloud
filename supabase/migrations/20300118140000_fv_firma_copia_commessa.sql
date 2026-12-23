@@ -1,4 +1,4 @@
--- Fotovoltaico, dalla firma alla commessa (23/12/2026). Da applicare a mano, si può rilanciare.
+-- Fotovoltaico, dalla firma alla commessa (23/12/2026). Si può rilanciare.
 --
 -- 1. Rate della commessa come sul documento firmato: con il finanziamento sono l'anticipo (se c'è)
 --    e la riga «Finanziamento»; con noleggio o leasing nessuna rata, nemmeno quelle di partenza
@@ -231,7 +231,7 @@ begin
       if lettore is not null then
         update private.commessa_importi_lettori_verificati
            set body_md5 = md5(nuovo), verificato_il = current_date,
-               motivo = '20291231350000: prezzo scontato, rate, costi e nome cliente dal preventivo fotovoltaico; nessuna nuova lettura di importi della commessa.'
+               motivo = '20300118140000: prezzo scontato, rate, costi e nome cliente dal preventivo fotovoltaico; nessuna nuova lettura di importi della commessa.'
          where funzione = lettore;
       end if;
     end loop;
