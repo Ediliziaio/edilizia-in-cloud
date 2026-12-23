@@ -80288,5 +80288,6 @@ const dizionario: Dizionario = {
   "Manca la conferma finale della banca. Se la finestra si è chiusa, usa Verifica collegamento prima di iniziare un altro tentativo.": "Lipsește confirmarea finală a băncii. Dacă fereastra s-a închis, folosește «Verifică legătura» înainte de a începe altă încercare.",
   "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} minus {quota} ore deja în rapoartele de lucru ale comenzilor (medie 12 luni): personalul se socotește o singură dată.",
   "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "Costurile fixe de personal ({importo}) nu sunt adunate: salariile vin din registrul angajaților.",
+  "gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.": "salariile angajaților minus orele deja trecute pe comenzi, plus cheltuielile generale: fiecare euro de personal se socotește o singură dată.",
 };
 export default dizionario;

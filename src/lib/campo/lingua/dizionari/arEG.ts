@@ -80002,5 +80002,6 @@ const dizionario: Dizionario = {
   "Manca la conferma finale della banca. Se la finestra si è chiusa, usa Verifica collegamento prima di iniziare un altro tentativo.": "ناقص التأكيد الأخير من البنك. لو النافذة اتقفلت، استخدم «راجع الربط» قبل ما تبدأ محاولة تانية.",
   "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} ناقص {quota} ساعات موجودة أصلاً في تقارير الشغل بتاعة المشاريع (متوسط 12 شهر): الموظفين بيتحسبوا مرة واحدة بس.",
   "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "بنود الموظفين في التكاليف الثابتة ({importo}) ماتجمعتش: المرتبات جاية من سجل الموظفين.",
+  "gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.": "مرتبات الموظفين ناقص الساعات اللي اتحسبت أصلاً على المشاريع، زائد المصاريف العامة: كل يورو للموظفين بيتحسب مرة واحدة بس.",
 };
 export default dizionario;

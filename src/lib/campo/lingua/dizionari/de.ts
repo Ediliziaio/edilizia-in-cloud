@@ -80002,5 +80002,6 @@ const dizionario: Dizionario = {
   "Manca la conferma finale della banca. Se la finestra si è chiusa, usa Verifica collegamento prima di iniziare un altro tentativo.": "Die abschließende Bestätigung der Bank fehlt. Wurde das Fenster geschlossen, nutze «Verknüpfung prüfen», bevor du einen neuen Versuch beginnst.",
   "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} abzüglich {quota} an Stunden, die schon in den Arbeitsberichten der Aufträge stehen (Durchschnitt 12 Monate): Personal zählt nur einmal.",
   "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "Personalposten der Fixkosten ({importo}) nicht addiert: die Gehälter kommen aus den Mitarbeiterdaten.",
+  "gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.": "die Gehälter der Mitarbeiter abzüglich der schon auf Aufträge gebuchten Stunden, plus Gemeinkosten: jeder Euro Personal zählt nur einmal.",
 };
 export default dizionario;

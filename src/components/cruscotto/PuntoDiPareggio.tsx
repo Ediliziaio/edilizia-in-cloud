@@ -189,6 +189,7 @@ export function PuntoDiPareggio() {
   const t = useT();
   const {
     isLoading,
+    isError,
     avgMarginPercent,
     fixedCosts,
     personale,
@@ -225,6 +226,17 @@ export function PuntoDiPareggio() {
       <div className="space-y-3">
         <Skeleton className="h-40 rounded-xl" />
       </div>
+    );
+  }
+
+  // 23/12/2026: una lettura fallita non è «nessun dato» né un pareggio provvisorio.
+  if (isError) {
+    return (
+      <Card data-stato-pareggio="errore">
+        <CardContent className="p-3 text-sm text-muted-foreground">
+          {t("Numeri non disponibili in questo momento: ricarica la pagina tra poco.")}
+        </CardContent>
+      </Card>
     );
   }
 
@@ -367,7 +379,7 @@ export function PuntoDiPareggio() {
                     <strong>{t("Margine lordo")}</strong> {t("= Venduto delle commesse (IVA esclusa) − costi diretti registrati sulle commesse")}
                   </p>
                   <p>
-                    <strong>{t("Costi fissi")}</strong> {t("includono gli stipendi dei dipendenti interni (anche quelli che fanno posa): sono un costo fisso indipendentemente dal volume di lavoro.")}
+                    <strong>{t("Costi fissi")}</strong> {t("gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.")}
                   </p>
                   <p>
                     <strong>{t("Formula")}</strong>{t(": Break-even = Costi Fissi ÷ Margine%")}

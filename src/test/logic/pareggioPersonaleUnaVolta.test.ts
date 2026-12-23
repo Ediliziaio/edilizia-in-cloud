@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { costiFissiPareggio, eCategoriaPersonale } from "@/lib/kpi/costiFissiPareggio";
+import { costiFissiPareggio, eCategoriaPersonale, manodoperaInternaMensile } from "@/lib/kpi/costiFissiPareggio";
 
 const leggi = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 
@@ -68,5 +68,33 @@ describe("costi fissi del pareggio senza doppi conteggi del personale", () => {
     expect(hook).toContain("costiFissiPareggio(");
     expect(hook).toContain("order_external_teams");
     expect(hook).not.toMatch(/totalFixedCostsFromCosts \+ salariesMonthly/);
+  });
+});
+
+describe("ore interne: stessa finestra del venduto, mai un numero provvisorio", () => {
+  const oggi = new Date("2026-12-23T12:00:00");
+  const righe = [
+    { id: "a", costo_manodopera: 30_000, costo_squadre_esterne: 6_000 },
+    { id: "b", costo_manodopera: 0 },
+  ];
+
+  it("storico importato in un giorno: con le date di vendita le ore si spalmano su 12 mesi", () => {
+    const date = new Map([["a", "2026-06-15"], ["b", "2025-03-01"]]);
+    expect(manodoperaInternaMensile(righe, date, oggi)).toBeCloseTo(24_000 / 12, 6);
+  });
+
+  it("senza le date (non ancora lette o fallite) non c'è un numero: null", () => {
+    expect(manodoperaInternaMensile(righe, undefined, oggi)).toBeNull();
+  });
+
+  it("senza ore interne non servono le date: zero", () => {
+    expect(manodoperaInternaMensile([{ id: "b", costo_manodopera: 0 }], undefined, oggi)).toBe(0);
+    // solo squadre esterne: non sono stipendi
+    expect(manodoperaInternaMensile([{ id: "c", costo_manodopera: 5_000, costo_squadre_esterne: 5_000 }], undefined, oggi)).toBe(0);
+  });
+
+  it("una commessa assente dalle date (interna, esclusa) non toglie ore", () => {
+    const date = new Map([["b", "2025-03-01"]]);
+    expect(manodoperaInternaMensile(righe, date, oggi)).toBe(0);
   });
 });

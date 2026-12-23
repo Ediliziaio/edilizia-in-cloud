@@ -80002,5 +80002,6 @@ const dizionario: Dizionario = {
   "Manca la conferma finale della banca. Se la finestra si è chiusa, usa Verifica collegamento prima di iniziare un altro tentativo.": "ناقص التأكيد الأخير ديال البنكة. إلا تسدات النافذة، استعمل «تحقق من الربط» قبل ما تبدا محاولة أخرى.",
   "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} ناقص {quota} ديال السوايع اللي ديجا كاينين ف التقارير ديال الأوراش (معدل 12 شهر): الخدامة كيتحسبو غير مرة وحدة.",
   "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "مصاريف الخدامة ف التكاليف الثابتة ({importo}) ما تزادوش: الشهرية كتجي من اللائحة ديال الخدامة.",
+  "gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.": "الشهرية ديال الخدامة ناقص السوايع اللي ديجا تحسبو على الأوراش، زائد المصاريف العامة: كل أورو ديال الخدامة كيتحسب غير مرة وحدة.",
 };
 export default dizionario;

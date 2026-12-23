@@ -17,6 +17,7 @@
  *    costo fisso; non scende sotto zero.
  */
 import { destinazioneCosto } from "@/lib/controlloGestione/strutturaCommessa";
+import { fatturatoMedioMensile } from "@/lib/dataVendita";
 
 export interface FixedCostBreakdown {
   category: string;
@@ -87,4 +88,39 @@ export function costiFissiPareggio({
     personaleResiduo,
     totale,
   };
+}
+
+/** Le ore interne di una commessa: `costo_manodopera` meno le squadre esterne (al netto IVA). */
+export function oreInterneCommessa(r: { costo_manodopera?: number | string | null; costo_squadre_esterne?: number | null }): number {
+  return Math.max(0, (Number(r.costo_manodopera) || 0) - (Number(r.costo_squadre_esterne) || 0));
+}
+
+/** Se servono le date di vendita per il pareggio: solo se qualche commessa ha ore interne. */
+export function servonoDateVendita(righe: ReadonlyArray<Parameters<typeof oreInterneCommessa>[0]>): boolean {
+  return righe.some((r) => oreInterneCommessa(r) > 0);
+}
+
+/**
+ * Media mensile delle ore interne sulle commesse, sulla STESSA finestra e con lo stesso divisore
+ * del venduto (`fatturatoMedioMensile` sulle date di vendita, 23/12/2026).
+ *
+ * - Nessuna ora interna → 0, senza bisogno delle date.
+ * - Ore interne ma date non (ancora) lette → `null`: il pareggio NON si calcola. Ripiegare su
+ *   `created_at` dava un numero diverso tra indicatori guida e riquadro, e a chi ha importato
+ *   un anno di commesse in un giorno toglieva in un mese le ore di dodici.
+ *
+ * Le ore sono datate col mese di vendita della commessa, come il venduto: un'approssimazione
+ * (le ore cadono durante i lavori), ma coerente col fatturato con cui si confronta il pareggio.
+ * Le commesse interne non sono in `righe` né in `giorniVendita`: le loro ore restano nei costi
+ * fissi, perché nessuna vendita le copre.
+ */
+export function manodoperaInternaMensile(
+  righe: ReadonlyArray<{ id: string } & Parameters<typeof oreInterneCommessa>[0]>,
+  giorniVendita: ReadonlyMap<string, string | null> | undefined,
+  oggi: Date = new Date(),
+): number | null {
+  if (!servonoDateVendita(righe)) return 0;
+  if (!giorniVendita) return null;
+  const ore = new Map(righe.map((r) => [r.id, oreInterneCommessa(r)]));
+  return fatturatoMedioMensile([...giorniVendita.entries()].map(([id, giorno]) => ({ giorno, importo: ore.get(id) ?? 0 })), oggi);
 }

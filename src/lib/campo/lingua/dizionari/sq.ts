@@ -80268,5 +80268,6 @@ const dizionario: Dizionario = {
   "Manca la conferma finale della banca. Se la finestra si è chiusa, usa Verifica collegamento prima di iniziare un altro tentativo.": "Mungon konfirmimi përfundimtar i bankës. Nëse dritarja u mbyll, përdor «Verifiko lidhjen» para se të nisësh një përpjekje tjetër.",
   "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} minus {quota} orë që janë tashmë në raportet e punimeve (mesatarja 12 muaj): personeli llogaritet vetëm një herë.",
   "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "Zërat e personelit në kostot fikse ({importo}) nuk shtohen: pagat vijnë nga regjistri i punonjësve.",
+  "gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.": "pagat e punonjësve minus orët e ngarkuara tashmë në punime, plus shpenzimet e përgjithshme: çdo euro personeli llogaritet vetëm një herë.",
 };
 export default dizionario;

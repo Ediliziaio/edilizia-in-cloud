@@ -80002,5 +80002,6 @@ const dizionario: Dizionario = {
   "Manca la conferma finale della banca. Se la finestra si è chiusa, usa Verifica collegamento prima di iniziare un altro tentativo.": "The bank's final confirmation is missing. If the window closed, use «Check link» before starting another attempt.",
   "{lordo} meno {quota} di ore già nei rapportini delle commesse (media 12 mesi): il personale pesa una volta sola.": "{lordo} minus {quota} of hours already in the job reports (12-month average): staff costs count only once.",
   "Voci di personale dei costi fissi ({importo}) non sommate: gli stipendi vengono dall'anagrafica.": "Staff items in fixed costs ({importo}) not added: salaries come from the employee records.",
+  "gli stipendi dei dipendenti meno le ore già caricate sulle commesse, più le spese generali: ogni euro di personale conta una volta sola.": "employee salaries minus the hours already charged to jobs, plus overheads: every euro of staff cost counts only once.",
 };
 export default dizionario;
