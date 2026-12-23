@@ -85,11 +85,53 @@ async function giaCreata(admin: Admin, firmId: string, chiave: string): Promise<
 }
 
 /**
+ * Si può invitare un titolare su un'azienda che esiste già? Solo lo studio che l'ha creata, finché il titolare non c'è:
+ * l'invitato diventa amministratore, quindi con un titolare presente (o una delega già confermata) lo studio si
+ * farebbe entrare da solo in casa del cliente. Una lettura che va in errore vale come un no.
+ */
+export async function motivoInvitoNegato(admin: Admin, firmId: string, companyId: string): Promise<string | null> {
+  const incerto = "Non riesco a verificare se l'azienda ha già un titolare: l'invito non è partito. Riprova più tardi.";
+  const { data: presa, error } = await admin.from("studio_prese_in_carico").select("company_id, delega_confermata_il")
+    .eq("firm_id", firmId).eq("company_id", companyId).maybeSingle();
+  if (error) return incerto;
+  if (!presa) return "L'invito al titolare lo rifà solo lo studio che ha creato l'azienda.";
+  if (presa.delega_confermata_il) return "Il titolare ha già confermato la delega: gli altri accessi li dà lui.";
+  const presente = "L'azienda ha già un amministratore: gli altri accessi li dà lui. Se non trova l'invito, può usare «Password dimenticata».";
+  const { data: multi, error: mErr } = await admin.from("multi_company_access").select("user_id")
+    .eq("company_id", companyId).eq("access_role", "company_admin").eq("status", "active").limit(1);
+  if (mErr) return incerto;
+  if (multi?.length) return presente;
+  const { data: persone, error: pErr } = await admin.from("profiles").select("id").eq("company_id", companyId).limit(200);
+  if (pErr) return incerto;
+  const ids = ((persone ?? []) as { id: string }[]).map((p) => p.id);
+  if (!ids.length) return null;
+  // Un'azienda con così tante persone è avviata: l'elenco potrebbe essere tagliato, e non si decide su un elenco a metà.
+  if (ids.length >= 200) return presente;
+  const { data: ruoli, error: rErr } = await admin.from("user_roles").select("user_id").in("user_id", ids).eq("role", "company_admin").limit(1);
+  if (rErr) return incerto;
+  return ruoli?.length ? presente : null;
+}
+
+/** Oltre questo tempo l'account restituito da Auth non è nato con l'invito appena mandato. */
+const ACCOUNT_NUOVO_MS = 5 * 60_000;
+const GIA_ACCOUNT = "Ha già un account: non è stato collegato all'azienda senza il suo consenso.";
+
+/**
  * Invita il titolare e lega all'azienda solo l'utente appena invitato. Chi ha già un account (di un'altra azienda o di
  * nessuna) non viene agganciato senza il suo consenso: l'esito lo dice e lo studio sceglie un'altra strada.
  */
 export async function invitaTitolare(admin: Admin, companyId: string, email: string, nome: string, origine: string): Promise<{ esito: EsitoInvito; errore?: string }> {
   if (!email) return { esito: "senza_email" };
+  // Prima si guarda chi c'è: per un account non ancora confermato Auth rimanda l'invito SENZA errore, e il codice
+  // sotto sposterebbe qui l'invitato di un'altra azienda. Il confronto esatto è nel codice: `ilike` ha i suoi jolly.
+  const { data: simili, error: sErr } = await admin.from("profiles").select("id, email, company_id")
+    .ilike("email", email.replace(/[\\%_]/g, "\\$&")).limit(50);
+  if (sErr) return { esito: "errore", errore: `Invito non partito: ${sErr.message}`.slice(0, 500) };
+  const conosciuti = ((simili ?? []) as { email?: string | null; company_id?: string | null }[])
+    .filter((p) => String(p.email ?? "").trim().toLowerCase() === email.trim().toLowerCase());
+  if (conosciuti.some((p) => p.company_id && p.company_id !== companyId)) return { esito: "utente_altra_azienda" };
+  if (conosciuti.length) return { esito: "utente_esistente", ...(conosciuti.some((p) => p.company_id) ? {} : { errore: GIA_ACCOUNT }) };
+
   const { data: inv, error: invErr } = await admin.auth.admin.inviteUserByEmail(email, {
     // /reset-password e non /cambia-password: chi riceve l'invito non ha ancora una password.
     redirectTo: `${origine}/reset-password`,
@@ -97,14 +139,16 @@ export async function invitaTitolare(admin: Admin, companyId: string, email: str
   });
   const utente: string | null = (inv?.user?.id as string | undefined) ?? null;
   if (invErr || !utente) {
-    const { data: prof } = await admin.from("profiles").select("id, company_id").eq("email", email).limit(1).maybeSingle();
-    if (prof?.id && prof.company_id && prof.company_id !== companyId) return { esito: "utente_altra_azienda" };
-    if (prof?.id && prof.company_id === companyId) return { esito: "utente_esistente" };
-    if (prof?.id) return { esito: "utente_esistente", errore: "Ha già un account: non è stato collegato all'azienda senza il suo consenso." };
+    // Account senza profilo, o con un'altra email nel profilo: Auth lo conosce, noi no.
+    if (/already.*registered|email_exists/i.test(`${invErr?.message ?? ""} ${invErr?.code ?? ""}`)) return { esito: "utente_esistente", errore: GIA_ACCOUNT };
     return { esito: "errore", errore: String(invErr?.message ?? "Invito non partito").slice(0, 500) };
   }
   // L'utente appena invitato: il profilo può averlo già creato il trigger di auth, e allora il nome resta il suo.
-  const { data: prof } = await admin.from("profiles").select("id").eq("id", utente).maybeSingle();
+  const { data: prof, error: lErr } = await admin.from("profiles").select("id, company_id").eq("id", utente).maybeSingle();
+  if (lErr) return { esito: "errore", errore: `Invito partito, profilo non letto: ${lErr.message}`.slice(0, 500) };
+  if (prof?.company_id && prof.company_id !== companyId) return { esito: "utente_altra_azienda" };
+  const nato = Date.parse(String(inv?.user?.created_at ?? ""));
+  if (Number.isFinite(nato) && Date.now() - nato > ACCOUNT_NUOVO_MS) return { esito: "utente_esistente", errore: GIA_ACCOUNT };
   const { error: pErr } = prof
     ? await admin.from("profiles").update({ company_id: companyId }).eq("id", utente)
     : await admin.from("profiles").insert({ id: utente, company_id: companyId, email, first_name: nome });
@@ -139,8 +183,8 @@ export async function gestisci(admin: Admin, userId: string, corpo: Corpo, origi
     const companyId = String(corpo.company_id ?? "");
     if (!email) return errore(400, "Scrivi l'email del titolare");
     if (!companyId || !(await delegaAttiva(admin, firmId, companyId))) return errore(403, "Questa azienda non ha una delega attiva con lo studio.");
-    const { data: presa, error } = await admin.from("studio_prese_in_carico").select("company_id").eq("firm_id", firmId).eq("company_id", companyId).maybeSingle();
-    if (!error && !presa) return errore(403, "L'invito al titolare lo rifà solo lo studio che ha creato l'azienda.");
+    const negato = await motivoInvitoNegato(admin, firmId, companyId);
+    if (negato) return errore(403, negato, { codice: "invito_non_ammesso" });
     const { data: az } = await admin.from("companies").select("name").eq("id", companyId).maybeSingle();
     const r = await invitaTitolare(admin, companyId, email, String(az?.name ?? ""), origine);
     await registraInvito(admin, firmId, companyId, email, r, true);
@@ -166,7 +210,7 @@ export async function gestisci(admin: Admin, userId: string, corpo: Corpo, origi
       if (!(await delegaAttiva(admin, firmId, esistente))) return errore(409, "Questa azienda non ha più una delega attiva con lo studio.", { codice: "delega_non_attiva" });
       const { data: presa } = await admin.from("studio_prese_in_carico").select("invito_esito").eq("firm_id", firmId).eq("company_id", esistente).maybeSingle();
       let esito = (presa?.invito_esito as EsitoInvito | undefined) ?? "senza_email";
-      if (email && esito !== "inviato" && esito !== "utente_esistente") {
+      if (email && esito !== "inviato" && esito !== "utente_esistente" && !(await motivoInvitoNegato(admin, firmId, esistente))) {
         const r = await invitaTitolare(admin, esistente, email, nome, origine);
         await registraInvito(admin, firmId, esistente, email, r, true);
         esito = r.esito;

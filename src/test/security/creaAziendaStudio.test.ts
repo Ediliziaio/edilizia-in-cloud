@@ -38,7 +38,7 @@ beforeEach(async () => {
     subscription_plans: [{ id: "piano", trial_days: 30, is_active: true, is_full_plan: true, produttore_id: null, position: 1 }],
     companies: [{ id: "esistente", name: "Bianchi", vat_number: "IT 01234567890", deleted_at: null }],
     accountant_company_access: [], studio_prese_in_carico: [], studio_richieste_collegamento: [], accountant_audit_log: [],
-    profiles: [{ id: "u-altra", email: "altra@esempio.it", company_id: "esistente" }], user_roles: [],
+    profiles: [{ id: "u-altra", email: "altra@esempio.it", company_id: "esistente" }], user_roles: [], multi_company_access: [],
   });
   invita = vi.fn(async (email: string) => ({ data: { user: { id: `auth-${email}` } }, error: null }));
   rpcUtente = vi.fn(async (_nome: string, args: Record<string, unknown>) => {
@@ -137,7 +137,11 @@ describe("errori a metà e invito", () => {
   });
 
   it("il profilo creato dal trigger per l'invitato tiene il suo nome", async () => {
-    db.righe("profiles").push({ id: "auth-nuovo@rossi.it", email: "nuovo@rossi.it", company_id: null, first_name: "Luca" });
+    // Il trigger scatta DURANTE l'invito: un profilo che c'era già prima è un'altra persona, e non si aggancia.
+    invita.mockImplementationOnce(async (email: string) => {
+      db.righe("profiles").push({ id: `auth-${email}`, email, company_id: null, first_name: "Luca" });
+      return { data: { user: { id: `auth-${email}`, created_at: new Date().toISOString() } }, error: null };
+    });
     const r = await crea({ admin_email: "nuovo@rossi.it" });
     expect(db.righe("profiles").find((p) => p.id === "auth-nuovo@rossi.it")).toMatchObject({ company_id: r.corpo.company_id, first_name: "Luca" });
   });
@@ -170,5 +174,81 @@ describe("errori a metà e invito", () => {
     expect(db.righe("studio_prese_in_carico")[0]).toMatchObject({ email_titolare: "nuovo@rossi.it", tentativi: 2 });
     expect(await gestisci(admin(), "u-altro", { modo: "invito", company_id: id, admin_email: "x@y.it", firm_id: STUDIO }, "https://app.test")).toMatchObject({ stato: 403 });
     expect(await crea({}, COLLEGA)).toMatchObject({ stato: 403 });
+  });
+});
+
+describe("lo studio non entra da solo in casa del cliente", () => {
+  const ASSENTE = { message: 'relation "public.studio_prese_in_carico" does not exist', code: "42P01" };
+  const rifai = (id: string, email = "seconda@studio.it") => gestisci(admin(), TITOLARE, { modo: "invito", company_id: id, admin_email: email, firm_id: STUDIO }, "https://app.test");
+  const nuova = async (corpo: Record<string, unknown> = {}) => String((await crea({ chiave: "tentativo-0009", ...corpo })).corpo.company_id);
+
+  it("tabella assente: 403 e nessun invito", async () => {
+    const id = await nuova();
+    db.erroriProssimi["studio_prese_in_carico:select"] = ASSENTE;
+    expect(await rifai(id)).toMatchObject({ stato: 403, corpo: { codice: "invito_non_ammesso" } });
+    expect(invita).not.toHaveBeenCalled();
+  });
+
+  it("titolare presente, anche solo da più aziende: 403 e nessun nuovo amministratore", async () => {
+    const id = await nuova({ admin_email: "titolare@rossi.it" });
+    expect(db.righe("user_roles")).toHaveLength(1);
+    expect(await rifai(id)).toMatchObject({ stato: 403 });
+    db.tabelle.user_roles = [];
+    db.righe("multi_company_access").push({ user_id: "u-x", company_id: id, access_role: "company_admin", status: "active" });
+    expect(await rifai(id)).toMatchObject({ stato: 403 });
+    expect(invita).toHaveBeenCalledTimes(1);
+    expect(db.righe("user_roles")).toEqual([]);
+  });
+
+  it("delega già confermata, o azienda che lo studio non ha creato: 403", async () => {
+    const id = await nuova();
+    db.righe("studio_prese_in_carico")[0].delega_confermata_il = "2026-12-20T10:00:00Z";
+    expect(await rifai(id)).toMatchObject({ stato: 403 });
+    db.righe("accountant_company_access").push({ firm_id: STUDIO, company_id: "esistente", status: "active", access_mode: "read_only" });
+    expect(await rifai("esistente")).toMatchObject({ stato: 403 });
+    expect(invita).not.toHaveBeenCalled();
+  });
+
+  it.each(["multi_company_access", "profiles", "user_roles"])("lettura di %s in errore: 403", async (tabella) => {
+    const id = await nuova();
+    db.righe("profiles").push({ id: "u-dip", email: "dip@rossi.it", company_id: id });
+    // Il primo passaggio su profiles è il controllo di chi chiama: si guasta solo la lettura delle persone dell'azienda.
+    const vero = db.client;
+    const guasto = { ...vero, auth: { admin: { inviteUserByEmail: invita } }, from: (t: string) => {
+      const q = vero.from(t);
+      if (t !== tabella) return q;
+      const limite = q.limit.bind(q);
+      q.limit = ((n: number) => { db.erroriProssimi[`${tabella}:select`] = "rete giù"; return limite(n); }) as typeof q.limit;
+      return q;
+    } };
+    expect(await gestisci(guasto, TITOLARE, { modo: "invito", company_id: id, admin_email: "seconda@studio.it", firm_id: STUDIO }, "https://app.test")).toMatchObject({ stato: 403 });
+    expect(invita).not.toHaveBeenCalled();
+  });
+
+  it("la ripresa con la stessa chiave non è una scorciatoia", async () => {
+    const id = await nuova();
+    db.righe("profiles").push({ id: "u-tit", email: "vero@rossi.it", company_id: id });
+    db.righe("user_roles").push({ user_id: "u-tit", role: "company_admin" });
+    expect((await crea({ chiave: "tentativo-0009", admin_email: "seconda@studio.it" })).corpo).toMatchObject({ ripresa: true, company_id: id, invited: false });
+    expect(invita).not.toHaveBeenCalled();
+    expect(db.righe("user_roles")).toHaveLength(1);
+  });
+
+  it("l'invitato non confermato di un'altra azienda non si sposta, comunque sia scritta l'email", async () => {
+    db.righe("profiles").push({ id: "u-att", email: "In.Attesa@Esempio.it", company_id: "esistente" });
+    expect((await crea({ admin_email: "in.attesa@esempio.it" })).corpo).toMatchObject({ success: true, invito: "utente_altra_azienda" });
+    expect(invita).not.toHaveBeenCalled();
+    expect(db.righe("profiles").find((p) => p.id === "u-att")).toMatchObject({ company_id: "esistente" });
+    expect(db.righe("user_roles")).toEqual([]);
+  });
+
+  it("se Auth restituisce un account che c'era già (email diversa nel profilo, o senza profilo) non lo aggancia", async () => {
+    db.righe("profiles").push({ id: "u-cambiata", email: "nuova@esempio.it", company_id: "esistente" });
+    invita.mockResolvedValueOnce({ data: { user: { id: "u-cambiata", created_at: new Date().toISOString() } }, error: null });
+    expect((await crea({ admin_email: "vecchia@esempio.it" })).corpo).toMatchObject({ invito: "utente_altra_azienda" });
+    invita.mockResolvedValueOnce({ data: { user: { id: "u-senza-profilo", created_at: "2026-01-01T00:00:00Z" } }, error: null });
+    expect((await crea({ admin_email: "orfano@esempio.it" })).corpo).toMatchObject({ invito: "utente_esistente" });
+    expect(db.righe("profiles").find((p) => p.id === "u-cambiata")).toMatchObject({ company_id: "esistente" });
+    expect(db.righe("user_roles")).toEqual([]);
   });
 });
