@@ -612,7 +612,7 @@ function ScadenzarioContenuto() {
           il bottone serve per tutto il resto (22/12/2026: mese, date e striscia dicevano la stessa cosa). */}
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-1 text-xl font-bold max-lg:order-1 max-sm:text-lg">{tr("Scadenzario")}</h1>
-        <ScegliPeriodo className="max-lg:order-4 max-lg:shrink-0 max-lg:grow" preset={datePreset} anno={yearFilter} annoVista={annoStriscia}
+        <ScegliPeriodo className="max-lg:order-4 max-lg:shrink-0 max-lg:grow max-sm:px-2 max-sm:[&>svg:first-child]:hidden" preset={datePreset} anno={yearFilter} annoVista={annoStriscia}
           etichettaFissa={tab === "senza_data" ? tr("Senza data") : inArretrato && ritornoPeriodo ? tr("Arretrato al {data}", { data: ritornoPeriodo.fine.split("-").reverse().join("/") }) : undefined}
           dal={valoriFiltri.dal} al={valoriFiltri.al}
           onPeriodo={(preset, anno) => { cambiaPeriodo(preset, anno); if (tab === "senza_data" || inArretrato) setTab("tutte"); }}
@@ -622,7 +622,7 @@ function ScadenzarioContenuto() {
             <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />{tr("Torna al mese")}
           </Button>
         )}
-        <div className="flex items-center gap-2 empty:hidden max-lg:order-6">
+        <div className={cn("flex items-center gap-2 empty:hidden max-lg:order-6", tab !== "senza_data" && "max-sm:order-1")}>
           {tab === "senza_data" && (
             <Button size="sm" variant="secondary" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-lg:h-10")} onClick={() => { setTab("aperte"); setPage(1); }}>
               <ChevronLeft aria-hidden="true" />{tr("Torna alle aperte")}
@@ -631,7 +631,7 @@ function ScadenzarioContenuto() {
           <QuadraturaScadenzario companyId={companyId} senzaData={nSenzaData} onSenzaData={() => { clearFilters(); setTab("senza_data"); }} />
         </div>
         <span aria-hidden="true" className="w-full max-lg:order-3 lg:hidden" />
-        <div className="flex items-center gap-2 max-lg:contents lg:ml-auto max-lg:[&>*]:order-5">
+        <div className="flex items-center gap-2 max-lg:contents lg:ml-auto max-lg:[&>*]:order-5 max-lg:[&_button]:h-10 max-sm:[&_button>svg]:hidden">
           {companyId && <DaPagare key={companyId} companyId={companyId} azienda={effectiveCompany?.name ?? undefined}
             carica={caricaPerEsportazione} onApri={(s) => void apriDocumentoScadenza(s)}
             onModifica={!permessi.solaLettura ? setDaModificare : undefined}
@@ -639,7 +639,8 @@ function ScadenzarioContenuto() {
           {companyId && conDistinte && <DistintePagamenti key={`distinte-${companyId}`} companyId={companyId} />}
         </div>
         <div className="flex items-center gap-2 max-lg:order-2 max-lg:ml-auto">
-          <div className="lg:hidden">
+          {/* Da telefono basta l'icona: il nome resta per chi usa il lettore di schermo. */}
+          <div className="lg:hidden max-sm:[&_button]:gap-0 max-sm:[&_button]:px-3 max-sm:[&_button]:text-[0px]">
             <EsportaScadenzario colonneTabella={chiaviColonneTabella} carica={caricaPerEsportazione} azienda={effectiveCompany?.name ?? undefined}
               periodo={periodoEsportazione} descrizioneFiltri={filtriEsportazione} nomeFile={nomeFileEsportazione}
               disabilitato={exportDisabilitato} />
