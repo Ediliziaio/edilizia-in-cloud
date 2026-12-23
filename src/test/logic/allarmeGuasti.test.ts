@@ -6,15 +6,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
  * Allarmi «servizio email fermo» e «funzione ferma»: le funzioni SQL sono quelle
  * vere (PGlite), email e campanella sono finte e qui non parte niente.
  */
-const { invia, avvisa, settings } = vi.hoisted(() => ({ invia: vi.fn(), avvisa: vi.fn(), settings: vi.fn() }));
+const { invia, avvisa } = vi.hoisted(() => ({ invia: vi.fn(), avvisa: vi.fn() }));
 vi.mock("../../../supabase/functions/_shared/sendEmailUnified.ts", () => ({ sendEmailUnified: invia }));
-vi.mock("../../../supabase/functions/_shared/emailProvider.ts", () => ({ loadProviderSettings: settings }));
 vi.mock("../../../supabase/functions/_shared/avvisaSuperAdmin.ts", () => ({ avvisaSuperAdmin: avvisa }));
 
 import { flussiEmail } from "../../components/admin/platform-health/email";
 import { type GruppoErroreEmail, valutaGuasti } from "../../../supabase/functions/ops-canarino/guastiRegole";
 import { controllaGuasti } from "../../../supabase/functions/ops-canarino/guasti";
-import { inviaConRipiego } from "../../../supabase/functions/_shared/invioConRipiego";
 
 // La migrazione cambia cartella quando viene pubblicata: si cerca per nome.
 const migrazione = ["supabase/migrations-pending", "supabase/migrations"]
@@ -49,7 +47,6 @@ beforeEach(async () => {
   await db.exec("truncate email_delivery_log, system_health_metrics, ops_guasti_allarmi");
   invia.mockReset().mockResolvedValue({ ok: true, status: 200, body: {} });
   avvisa.mockReset().mockResolvedValue(undefined);
-  settings.mockReset().mockImplementation(async (s: string) => ({ provider: s === "marketing" ? "elastic_email" : "resend" }));
   (globalThis as Record<string, unknown>).Deno = { env: { get: (): string | undefined => undefined } };
 });
 
@@ -106,11 +103,11 @@ const allarmi = async () => (await db.query<Record<string, unknown>>("select * f
 const oggetti = () => invia.mock.calls.map((c) => c[0].subject as string);
 
 describe("servizio email fermo", () => {
-  it("il guasto Elastic del 22/11: un errore di account basta, e l'avviso esce da Resend", async () => {
+  it("il guasto Elastic del 22/11: un errore di account basta, e l'avviso non passa da Resend", async () => {
     await email(1);
     expect((await controlla()).avvisi_inviati).toBe(1);
     expect(oggetti()).toEqual(["URGENTE — Elastic (marketing) non spedisce"]);
-    expect(invia.mock.calls[0][0]).toMatchObject({ viaMarketingProvider: false, to: ["titolare@esempio.it"] });
+    expect(invia.mock.calls[0][0]).toMatchObject({ viaMarketingProvider: true, to: ["titolare@esempio.it"] });
     expect(invia.mock.calls[0][0].html).toContain("Rinnova il piano");
     await avanza(15);
     await controlla();
@@ -251,7 +248,7 @@ describe("cadenze, riassunto e rientro", () => {
       await avanza(15);
     }
     expect(avvisa).toHaveBeenCalledTimes(2); // subito e dopo 30 minuti; la terza a 2 ore
-    expect(invia).toHaveBeenCalledTimes(8); // 4 tentativi (0, 15, 45, 105 minuti) per 2 canali
+    expect(invia).toHaveBeenCalledTimes(4); // 4 tentativi (0, 15, 45, 105 minuti), solo da Elastic
   });
 
   it("tre guasti insieme: una email e una campanella", async () => {
@@ -303,19 +300,13 @@ describe("cadenze, riassunto e rientro", () => {
   });
 });
 
-describe("il ripiego", () => {
-  const manda = () => inviaConRipiego({ to: "a@b.it", subject: "s", html: "h", templateName: "mattino", viaMarketingProvider: true });
-
-  it("il provider del marketing rifiuta: parte dall'altro", async () => {
-    invia.mockResolvedValueOnce({ ok: false, status: 400, body: { Error: "Your plan expired" } });
-    expect(await manda()).toMatchObject({ ok: true, ripiego: true, stessoProvider: false });
-    expect(invia.mock.calls.map((c) => c[0].viaMarketingProvider)).toEqual([true, false]);
-  });
-
-  it("due canali sullo stesso provider: lo dice nell'esito", async () => {
-    settings.mockResolvedValue({ provider: "elastic_email" });
+describe("senza riserva su Resend (23/12/2026)", () => {
+  it("se Elastic rifiuta, un solo tentativo; campanella e push partono lo stesso", async () => {
+    invia.mockResolvedValue({ ok: false, status: 400, body: { Error: "Your plan expired" } });
     await email(1);
-    expect((await controlla()).errori).toContain("i due canali email usano lo stesso provider: non c'è una seconda via");
-    expect(await manda()).toMatchObject({ stessoProvider: true });
+    const esito = await controlla();
+    expect(esito).toMatchObject({ avvisi_inviati: 0, avvisi_falliti: 1 });
+    expect(invia.mock.calls.map((c) => c[0].viaMarketingProvider)).toEqual([true]);
+    expect(avvisa).toHaveBeenCalledTimes(1);
   });
 });

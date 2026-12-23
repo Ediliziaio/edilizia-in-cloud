@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, jsonResponse, errorResponse } from "../_shared/headers.ts";
 import { decrypt, getEncryptionKey } from "../_shared/encryption.ts";
-import { loadProviderSettings, sendViaProviderWithFailover } from "../_shared/emailProvider.ts";
+import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { getMetaCredentials } from "../_shared/getMetaCredentials.ts";
 import { completaNomiSocialMancanti, iscriviPaginaMeta, messaggiSocialAttivi, modalitaMessaggiSocial } from "../_shared/socialMessaggiMeta.ts";
 
@@ -142,14 +142,16 @@ Deno.serve(async (req) => {
           `<p style="color:#6b7280;font-size:12px">Email automatica di meta-health-check — inviata solo quando lo stato peggiora.</p>` +
           `</div>`;
 
-        const provider = await loadProviderSettings("transactional");
-        const r = await sendViaProviderWithFailover("transactional", provider, {
-          from: provider.fromDefault,
+        const r = await sendEmailUnified({
+          companyId: null,
+          stream: "transactional",
           to: [ALERT_EMAIL],
           subject: `EiC: ${criticals.length} integrazion${criticals.length === 1 ? "e" : "i"} Meta in errore`,
           html,
+          templateName: "integrazioni_meta_in_errore",
+          adminClient: admin,
         });
-        if (!r.ok) console.error("meta-health-check: alert email fallita:", r.error ?? r.status);
+        if (!r.ok) console.error("meta-health-check: alert email fallita:", r.status);
       } catch (e) {
         // best-effort: l'alert non deve mai far fallire il check
         console.error("meta-health-check: invio alert email fallito:", e);

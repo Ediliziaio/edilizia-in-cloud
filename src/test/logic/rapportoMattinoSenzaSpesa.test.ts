@@ -86,7 +86,7 @@ describe("l'email del mattino parte dal provider del marketing (08/11/2026)", ()
 describe("email di piattaforma dal provider del marketing: mittente verificato (08/11/2026)", () => {
   it("senza azienda il mittente si risolve sul canale marketing, non resta noreply@ediliziaincloud.it", () => {
     const src = readFileSync("supabase/functions/_shared/sendEmailUnified.ts", "utf8");
-    expect(src).toContain("} else if (!args.companyId && args.viaMarketingProvider) {");
+    expect(src).toContain('} else if ((!args.companyId || args.platformSender) && streamProvider === "marketing") {');
     expect(src).toContain('await resolveSender(null, "marketing", admin, { senzaSuffisso: true })');
   });
 });

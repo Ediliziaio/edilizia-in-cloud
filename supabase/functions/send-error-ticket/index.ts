@@ -27,14 +27,13 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
+import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
 
 // Destinatario fisso super-admin
 const SUPER_ADMIN_EMAIL = "notificheotm@gmail.com";
-const FROM_EMAIL = "EdiliziaInCloud Alerts <alerts@ediliziaincloud.com>";
 
 interface TicketBody {
   error_name: string;
@@ -133,53 +132,41 @@ Deno.serve(async (req) => {
       console.warn("[send-error-ticket] insert health metric failed", e);
     }
 
-    // ─── Invia email super-admin via Resend ───────────────────────────────
+    // ─── Email al super admin, dal mittente comune ────────────────────────
     let emailed = false;
-    if (RESEND_API_KEY) {
-      try {
-        const subject = `Errore EiC — ${companyLabel} — ${shortPath(body.url)}`;
-        const html = buildEmailHtml({
-          userLabel,
-          userEmail,
-          companyLabel,
-          companyId,
-          url: body.url,
-          errorName: body.error_name,
-          errorMessage: body.error_message,
-          stack: body.stack,
-          componentStack: body.component_stack,
-          userAgent: body.user_agent,
-          extraNote: body.extra_note,
-          timestamp,
-          ticketId,
-        });
+    try {
+      const subject = `Errore EiC — ${companyLabel} — ${shortPath(body.url)}`;
+      const html = buildEmailHtml({
+        userLabel,
+        userEmail,
+        companyLabel,
+        companyId,
+        url: body.url,
+        errorName: body.error_name,
+        errorMessage: body.error_message,
+        stack: body.stack,
+        componentStack: body.component_stack,
+        userAgent: body.user_agent,
+        extraNote: body.extra_note,
+        timestamp,
+        ticketId,
+      });
 
-        const resendResp = await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${RESEND_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            from: FROM_EMAIL,
-            to: [SUPER_ADMIN_EMAIL],
-            subject,
-            html,
-            reply_to: userEmail || undefined,
-          }),
-        });
-
-        if (resendResp.ok) {
-          emailed = true;
-        } else {
-          const errText = await resendResp.text();
-          console.error("[send-error-ticket] Resend error", resendResp.status, errText);
-        }
-      } catch (e) {
-        console.error("[send-error-ticket] email send failed", e);
-      }
-    } else {
-      console.warn("[send-error-ticket] RESEND_API_KEY missing — email not sent");
+      const inviata = await sendEmailUnified({
+        companyId: null,
+        stream: "transactional",
+        to: [SUPER_ADMIN_EMAIL],
+        subject,
+        html,
+        replyTo: userEmail || undefined,
+        templateName: "segnalazione_errore",
+        adminClient: supabase,
+        metadata: { ticket_id: ticketId, company_id: companyId },
+      });
+      emailed = inviata.ok;
+      if (!inviata.ok) console.error("[send-error-ticket] email non inviata", inviata.status);
+    } catch (e) {
+      console.error("[send-error-ticket] email send failed", e);
     }
 
     return json({ ok: true, ticket_id: ticketId, emailed }, 200, corsHeaders);

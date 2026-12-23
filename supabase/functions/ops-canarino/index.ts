@@ -22,11 +22,12 @@ import { oraDiRoma, rapportoClientiMarketing, ricordaPriorita } from "./clienti-
 import { statoPiattaforma } from "./stato.ts";
 import { controllaCreditoAI, provaAvvisoCreditoAI } from "./creditoAI.ts";
 import { controllaGuasti } from "./guasti.ts";
-import { inviaConRipiego } from "../_shared/invioConRipiego.ts";
 import { controllaBackupMancanti, provaAvvisoBackup } from "./backupMancanti.ts";
 import { controllaAllegatiMancanti, provaAvvisoAllegati } from "./allegatiMancanti.ts";
 import { controllaQuadratura, type EsitoQuadratura, provaAvvisoQuadratura } from "./quadratura.ts";
 import { appuntamentiDiOggi, giornoLungo } from "./appuntamenti.ts";
+import { type CorpoAvviso, spedisciAvvisoDatabase } from "./avvisoDatabase.ts";
+import { sendViaProvider } from "../_shared/emailProvider.ts";
 import { componiMattino, rigaSegnale } from "../_shared/mattino.ts";
 import { componiRiepilogo } from "../_shared/outreachRiepilogo.ts";
 import { raccogliRiepilogoOutreach } from "../_shared/outreachRiepilogoDati.ts";
@@ -89,8 +90,10 @@ serveConMetricheRapida("ops-canarino", async (req) => {
   // priorità né segnare il giro (regola del founder: prima di attivare un
   // invio automatico, un test vero).
   let prova = false;
+  let avviso: CorpoAvviso = {};
   try {
     const corpo = await req.json();
+    avviso = corpo ?? {};
     modo = String(corpo?.modo ?? "");
     oraRoma = corpo?.ora_roma == null ? null : Number(corpo.ora_roma);
     anteprima = corpo?.anteprima === true;
@@ -98,6 +101,14 @@ serveConMetricheRapida("ops-canarino", async (req) => {
   } catch {
     // corpo vuoto: rapporto di piattaforma
   }
+  // Gli avvisi scritti dal database («Edilizia in Cloud non risponde», guasti delle
+  // integrazioni). Primo della fila, e senza letture: vedi avvisoDatabase.ts.
+  if (modo === "avviso") {
+    const { stato, esito } = await spedisciAvvisoDatabase(avviso, Deno.env.get("EMAIL_MARKETING_API_KEY") ?? "", sendViaProvider);
+    if (!esito.ok) console.error("[ops-canarino avviso]", esito.error);
+    return new Response(JSON.stringify(esito), { status: stato, headers: corsH });
+  }
+
   // Il credito AI (05/10/2026): ogni 5 minuti, e a ogni primo errore di credito
   // che una funzione vede. Sonda a OpenRouter, saldo, apertura e chiusura degli
   // allarmi, email con il MOTIVO. Il perché e le regole stanno in creditoAI.ts.
@@ -243,9 +254,12 @@ serveConMetricheRapida("ops-canarino", async (req) => {
       if (!destinatari.length) {
         return new Response(JSON.stringify({ ok: false, reason: "nessun super_admin con email" }), { headers: corsH });
       }
-      // Se il provider del marketing non spedisce, il rapporto esce dall'altro
-      // (22/12/2026: trenta mattine perse col piano Elastic scaduto).
-      const sendResult = await inviaConRipiego({
+      // Senza riserva su Resend (deciso dal titolare il 23/12/2026): se Elastic si
+      // ferma lo dice il modo «guasti», con campanella e push.
+      const sendResult = await sendEmailUnified({
+        companyId: null,
+        stream: "transactional",
+        skipCredits: true,
         to: destinatari,
         subject,
         html,
@@ -300,7 +314,7 @@ serveConMetricheRapida("ops-canarino", async (req) => {
           console.error("[ops-canarino mattino] quadratura:", e);
         }
       }
-      return new Response(JSON.stringify({ ok: true, subject, destinatari: destinatari.length, prova, da_sistemare: daSistemare.length, quadratura, ripiego: sendResult.ripiego, stesso_provider: sendResult.stessoProvider }), { headers: corsH });
+      return new Response(JSON.stringify({ ok: true, subject, destinatari: destinatari.length, prova, da_sistemare: daSistemare.length, quadratura }), { headers: corsH });
     } catch (err) {
       console.error("[ops-canarino mattino]", err);
       return new Response(JSON.stringify({ ok: false, error: motivo(err) }), { status: 500, headers: corsH });

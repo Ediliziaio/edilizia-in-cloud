@@ -1,5 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { canaleProvider } from "../_shared/canaleEmail.ts";
 import { loadProviderSettings, sendViaProviderWithFailover } from "../_shared/emailProvider.ts";
 import { logEmailDelivery } from "../_shared/email-log.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
@@ -153,8 +154,10 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const settings = await loadProviderSettings(job.stream);
-      const result = await sendViaProviderWithFailover(job.stream, settings, {
+      // Da Resend solo le email di accesso, come sendEmailUnified (canaleEmail.ts).
+      const canale = canaleProvider({ stream: job.stream, templateName: job.template_name });
+      const settings = await loadProviderSettings(canale);
+      const result = await sendViaProviderWithFailover(canale, settings, {
         from: job.sender_from || settings.fromDefault,
         to: [job.recipient],
         subject: job.subject,
@@ -164,8 +167,9 @@ Deno.serve(async (req) => {
         headers: job.headers ?? undefined,
       }, {
         domain: job.provider_domain ?? settings.domain ?? undefined,
-        stream: job.stream,
-        disableNativeTracking: job.stream === "marketing",
+        stream: canale,
+        disableNativeTracking: canale === "marketing",
+        elasticTransactionalClass: canale !== job.stream ? true : undefined,
       });
 
       const providerUsed = result.providerUsed ?? settings.provider;
