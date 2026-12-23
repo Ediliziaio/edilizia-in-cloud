@@ -8,6 +8,9 @@
  * i programmi di posta rispettano.
  */
 import { formatCurrency } from "@/lib/formatters";
+import { nettoCertificato, type SalCertificato } from "@/lib/orders/salCertificato";
+import { nettoSal } from "@/lib/orders/salNetto";
+import { detrazioniDelPeriodo } from "../../../supabase/functions/_shared/salDetrazioni";
 
 export interface SalEmailDati {
   numeroSal: number;
@@ -26,10 +29,44 @@ export interface SalEmailDati {
   ritenuta?: number | null;
   ritenutaPct?: number | null;
   anticipazione?: number | null;
+  /** Quello che resta tra i lavori e il netto: altre detrazioni, rinvii, conguagli. Positivo se si toglie. */
+  altreDetrazioni?: number | null;
   /** Netto da liquidare, IVA esclusa. */
   netto?: number | null;
   /** Giorni di validità del link (14). */
   giorniValidita?: number;
+}
+
+/** I numeri del SAL che finestra ed email riassumono: tutti facoltativi, senza il riquadro sparisce. */
+export type RiepilogoSalLink = Pick<
+  SalEmailDati,
+  "periodo" | "aTuttoIlSal" | "lavoriDelSal" | "ritenuta" | "ritenutaPct" | "anticipazione" | "altreDetrazioni" | "netto"
+>;
+
+/**
+ * I numeri di un SAL di commessa per chi lo firma: lavori, detrazioni e netto dello STESSO periodo (23/12/2026).
+ * Verbale e certificato sono cumulativi, il netto no: l'email scriveva «Lavori del SAL n. 2: 44.600» con un netto
+ * di 10.722,86, e il committente non poteva far tornare il conto.
+ */
+export function riepilogoSalPerFirma(d: {
+  /** Lavori dall'inizio con questo SAL, e quelli già riconosciuti coi SAL prima. */
+  totale: number;
+  precedente: number;
+  certificato: SalCertificato | null;
+  certificatoPrima: SalCertificato | null;
+  haPrima: boolean;
+}): RiepilogoSalLink {
+  const lavoriDelSal = nettoSal(d.totale, d.precedente).daFatturare;
+  const riepilogo: RiepilogoSalLink = { aTuttoIlSal: Number(d.totale), lavoriDelSal };
+  if (!d.certificato) return riepilogo;
+  const righe = detrazioniDelPeriodo(lavoriDelSal, d.certificato, d.certificatoPrima, d.haPrima);
+  const tolto = (chiave: string) => -(righe.find((r) => r.chiave === chiave)?.amount ?? 0) || 0;
+  const ritenuta = tolto("Ritenuta {pct}% del periodo"), anticipazione = tolto("Recupero anticipo del periodo");
+  const netto = nettoCertificato(d.certificato);
+  return {
+    ...riepilogo, ritenuta, ritenutaPct: Number(d.certificato.ritenuta_pct) || null, anticipazione, netto,
+    altreDetrazioni: Math.round((lavoriDelSal - ritenuta - anticipazione - netto) * 100) / 100,
+  };
 }
 
 /** Descrizioni e nomi sono testo libero: qui diventano HTML. */
@@ -42,6 +79,8 @@ function esc(v: unknown): string {
 }
 
 const eur = (n: number) => formatCurrency(n);
+/** Una detrazione si toglie; se è negativa (una ritenuta che scende, un rinvio che torna) si aggiunge. */
+const meno = (n: number) => `${n < 0 ? "+" : "−"} ${eur(Math.abs(n))}`;
 const ha = (n: number | null | undefined): n is number => n != null && Number.isFinite(Number(n));
 
 export function buildSalEmailSubject(d: Pick<SalEmailDati, "numeroSal" | "commessa" | "aziendaNome">): string {
@@ -61,9 +100,10 @@ export function buildSalEmailBody(d: SalEmailDati): string {
     ha(d.aTuttoIlSal) ? riga("Avanzamento a tutto il presente SAL", eur(d.aTuttoIlSal)) : "",
     ha(d.lavoriDelSal) ? riga(`Lavori del SAL n. ${d.numeroSal}`, eur(d.lavoriDelSal)) : "",
     ha(d.ritenuta) && d.ritenuta !== 0
-      ? riga(`Ritenuta di garanzia${ha(d.ritenutaPct) && d.ritenutaPct > 0 ? ` ${String(d.ritenutaPct).replace(".", ",")}%` : ""}`, `− ${eur(Math.abs(d.ritenuta))}`)
+      ? riga(`Ritenuta di garanzia${ha(d.ritenutaPct) && d.ritenutaPct > 0 ? ` ${String(d.ritenutaPct).replace(".", ",")}%` : ""}`, meno(d.ritenuta))
       : "",
-    ha(d.anticipazione) && d.anticipazione !== 0 ? riga("Recupero dell'anticipazione", `− ${eur(Math.abs(d.anticipazione))}`) : "",
+    ha(d.anticipazione) && d.anticipazione !== 0 ? riga("Recupero dell'anticipazione", meno(d.anticipazione)) : "",
+    ha(d.altreDetrazioni) && d.altreDetrazioni !== 0 ? riga("Altre detrazioni e conguagli", meno(d.altreDetrazioni)) : "",
     ha(d.netto) ? riga("Netto da liquidare (IVA esclusa)", eur(d.netto), true) : "",
   ].filter(Boolean);
 

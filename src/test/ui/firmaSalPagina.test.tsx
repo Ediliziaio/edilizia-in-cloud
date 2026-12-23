@@ -41,6 +41,25 @@ describe("pagina di firma del SAL", () => {
     expect(screen.getByRole("button", { name: /Firma il verbale/ })).toBeDisabled();
   });
 
+  it("SAL di commessa: il certificato è cumulativo e il conto arriva al netto (23/12/2026)", async () => {
+    // 44.600 − 2.230 − 12.702,53 − 18.944,61 = 10.722,86: prima la pagina scriveva «Lavori di questo SAL 44.600» e i certificati prima non c'erano.
+    finto.risposta = { error: null, data: { ...BASE, importo_totale: 44600, gia_firmato: false, stato: "emesso",
+      quadro: { lordo: 44600, ritenuta: 2230, ritenuta_pct: 5, recupero: 12702.53, altre_detrazioni: 0, acconti_precedenti: 18944.61, netto: 10722.86 } } };
+    apri();
+    expect((await screen.findByText("Lavori a tutto il presente SAL")).nextSibling).toHaveTextContent("44.600,00");
+    expect(screen.getByText("Certificati dei SAL precedenti").nextSibling).toHaveTextContent(/^− 18\.944,61/);
+    expect(screen.queryByText("Lavori di questo SAL")).toBeNull();
+    expect(screen.queryByText("Arrotondamento, al prossimo SAL")).toBeNull();
+    // Il totale è già la prima riga del conto: sotto non si ripete.
+    expect(screen.queryByText("Avanzamento a tutto il SAL")).toBeNull();
+    cleanup();
+    // Netto arrotondato a 10.700: i 22,86 passano al SAL dopo, e si dice.
+    finto.risposta = { error: null, data: { ...BASE, importo_totale: 44600, gia_firmato: false, stato: "emesso",
+      quadro: { lordo: 44600, ritenuta: 2230, ritenuta_pct: 5, recupero: 12702.53, altre_detrazioni: 0, acconti_precedenti: 18944.61, netto: 10700 } } };
+    apri();
+    expect((await screen.findByText("Arrotondamento, al prossimo SAL")).nextSibling).toHaveTextContent(/^− 22,86/);
+  });
+
   it("già firmato: dice chi e quando e non offre più la firma", async () => {
     finto.risposta = { error: null, data: { ...BASE, gia_firmato: true, firmato_da: "Mario Rossi", firmato_il: "2026-12-08T09:30:00Z", stato: "firmato" } };
     apri();
