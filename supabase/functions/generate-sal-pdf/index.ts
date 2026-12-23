@@ -165,6 +165,12 @@ Deno.serve(async (req) => {
     const {data:certificato,error:certificatoError}=await supabase.from("sal_certificati").select("lavori_contrattuali,varianti,ritenuta_pct,ritenuta,recupero_anticipazione,altre_detrazioni,altre_detrazioni_nota,acconti_precedenti,rinviato,netto").eq("sal_id",sal.id).eq("company_id",company_id).maybeSingle();
     if(certificatoError)throw new Error("Certificato di pagamento non leggibile: riprova");
     extra.certificato=(certificato ?? null) as SalExtra["certificato"];
+    // «Solo periodo» e «Sintetico»: ritenuta e recupero di questo SAL sono la differenza col certificato di prima.
+    if(certificato && ultimoPrecedente && extra.formato!=="completo"){
+      const {data:certificatoPrima,error:certificatoPrimaError}=await supabase.from("sal_certificati").select("ritenuta_pct,ritenuta,recupero_anticipazione,altre_detrazioni,rinviato,netto").eq("sal_id",ultimoPrecedente.id).eq("company_id",company_id).maybeSingle();
+      if(certificatoPrimaError)throw new Error("Certificato del SAL precedente non leggibile: riprova");
+      extra.certificatoPrecedente=(certificatoPrima ?? null) as SalExtra["certificatoPrecedente"];
+    }
     if(ultimoPrecedente){
       const { data: vociPrec, error: vociPrecError, count: numeroVoci } = await supabase.from("sal_voci")
         .select("fase_id,descrizione,importo_sal,sal_voci_sottofasi(sottofase_id,percentuale_avanzamento,quantita_a_oggi,unita,importo_sal)", { count: "exact" })

@@ -32,6 +32,8 @@ interface QuadroSal {
   ritenuta_pct?: number | null;
   recupero?: number | null;
   altre_detrazioni?: number | null;
+  /** Solo nei SAL di commessa: lì lavori e detrazioni vanno dall'inizio a oggi, e questo è già stato certificato. */
+  acconti_precedenti?: number | null;
   netto?: number | null;
   periodo_dal?: string | null;
   periodo_al?: string | null;
@@ -175,6 +177,10 @@ export default function FirmaSal() {
   const ritenuta = num(q?.ritenuta);
   const recupero = num(q?.recupero);
   const altre = num(q?.altre_detrazioni);
+  // Il certificato di una commessa è cumulativo: senza gli acconti dei SAL prima il conto non arriva al netto (23/12/2026).
+  const acconti = num(q?.acconti_precedenti);
+  const cumulativo = acconti != null;
+  const resto = cumulativo && lordo != null && netto != null ? Math.round((lordo - (ritenuta ?? 0) - (recupero ?? 0) - (altre ?? 0) - acconti - netto) * 100) / 100 : 0;
   const giorni = giorniA(dati.scade_il);
   const inScadenza = !giaFirmato && giorni != null && giorni <= 2;
   const periodo = q?.periodo_dal && q?.periodo_al ? `dal ${dataIt(q.periodo_dal)} al ${dataIt(q.periodo_al)}` : q?.periodo_al ? `al ${dataIt(q.periodo_al)}` : null;
@@ -280,12 +286,14 @@ export default function FirmaSal() {
               <p className="mb-2 text-3xl font-bold tabular-nums" style={{ color: "var(--accento-testo)" }}>{formatCurrency(netto)}</p>
               <p className="mb-2 text-xs text-slate-500">IVA esclusa{q?.split_payment ? " · scissione dei pagamenti (split payment)" : ""}</p>
               <div className="divide-y divide-slate-200/70">
-                {lordo != null && <Riga etichetta="Lavori di questo SAL" valore={lordo} />}
+                {lordo != null && <Riga etichetta={cumulativo ? "Lavori a tutto il presente SAL" : "Lavori di questo SAL"} valore={lordo} />}
                 {ritenuta != null && ritenuta !== 0 && (
                   <Riga etichetta={`Ritenuta di garanzia${num(q?.ritenuta_pct) ? ` ${pct(Number(q?.ritenuta_pct))}` : ""}`} valore={ritenuta} meno />
                 )}
                 {recupero != null && recupero !== 0 && <Riga etichetta="Recupero dell'anticipazione" valore={recupero} meno />}
                 {altre != null && altre !== 0 && <Riga etichetta="Altre detrazioni" valore={altre} meno />}
+                {acconti != null && acconti !== 0 && <Riga etichetta="Certificati dei SAL precedenti" valore={acconti} meno />}
+                {resto !== 0 && <Riga etichetta="Arrotondamento, al prossimo SAL" valore={resto} meno={resto > 0} />}
               </div>
             </div>
           ) : (
@@ -294,7 +302,7 @@ export default function FirmaSal() {
               <span className="text-2xl font-bold tabular-nums" style={{ color: "var(--accento-testo)" }}>{formatCurrency(Number(dati.importo_totale ?? 0))}</span>
             </div>
           )}
-          {netto != null && (
+          {netto != null && !(cumulativo && lordo === num(dati.importo_totale)) && (
             <div className="flex items-baseline justify-between border-t px-5 py-3 text-sm">
               <span className="text-slate-500">Avanzamento a tutto il SAL</span>
               <span className="font-medium tabular-nums text-slate-800">{formatCurrency(Number(dati.importo_totale ?? 0))}</span>

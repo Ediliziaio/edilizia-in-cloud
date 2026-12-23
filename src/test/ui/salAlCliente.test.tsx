@@ -381,6 +381,22 @@ describe("Certificato di pagamento", () => {
   });
 });
 
+describe("Manda in firma", () => {
+  it("chi firma legge i lavori di QUESTO SAL, non quelli dall'inizio (23/12/2026)", async () => {
+    // SAL 2: 10.000 a tutto oggi, 5.000 nuovi; ritenuta 250 del periodo → netto 4.750. Prima diceva «Lavori di questo SAL 10.000».
+    stato.sal = [
+      verbale(2, "emesso", { sal_certificati: { ...certificato, lavori_contrattuali: 10000, ritenuta: 500, acconti_precedenti: 4750, netto: 4750 } }),
+      verbale(1, "approvato", { sal_certificati: certificato }),
+    ];
+    disegna();
+    fireEvent.click(within(await scheda(2)).getByRole("button", { name: /Manda in firma/ }));
+    const finestra = within(await screen.findByRole("dialog"));
+    expect(finestra.getByText("Lavori di questo SAL").nextSibling).toHaveTextContent("5.000,00");
+    expect(finestra.getByText("Netto da liquidare").nextSibling).toHaveTextContent("4.750,00");
+    expect(finestra.queryByText(/10\.000,00/)).toBeNull();
+  });
+});
+
 describe("Il certificato di una bozza riaperta", () => {
   // Contratto 20.000, acconto incassato di 2.440 con l'IVA al 22%: 2.000 da recuperare in proporzione ai lavori.
   const acconto: Installment = { id: "a0", position: 0, label: "Acconto", type: "deposit", amount: 2440, is_paid: true, trigger_evento: "firma_contratto" };
