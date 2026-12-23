@@ -78894,6 +78894,8 @@ const dizionario: Dizionario = {
   "Pagare": "Zahlen",
   "Incassati {fatto} su {totale}": "{fatto} von {totale} eingenommen",
   "Pagati {fatto} su {totale}": "{fatto} von {totale} bezahlt",
+  "{fatto} incassati": "{fatto} eingegangen",
+  "{fatto} pagati": "{fatto} bezahlt",
   "Scegli le date": "Daten wählen",
   "Scegli un mese o un anno": "Monat oder Jahr wählen",
   "incassi meno pagamenti": "Eingänge minus Zahlungen",

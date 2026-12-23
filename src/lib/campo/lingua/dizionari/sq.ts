@@ -79166,6 +79166,8 @@ const dizionario: Dizionario = {
   "Pagare": "Për t'u paguar",
   "Incassati {fatto} su {totale}": "Arkëtuar {fatto} nga {totale}",
   "Pagati {fatto} su {totale}": "Paguar {fatto} nga {totale}",
+  "{fatto} incassati": "{fatto} të arkëtuara",
+  "{fatto} pagati": "{fatto} të paguara",
   "Scegli le date": "Zgjidh datat",
   "Scegli un mese o un anno": "Zgjidh një muaj ose një vit",
   "incassi meno pagamenti": "arkëtime minus pagesa",

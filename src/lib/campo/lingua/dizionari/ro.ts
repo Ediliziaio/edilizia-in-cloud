@@ -79187,6 +79187,8 @@ const dizionario: Dizionario = {
   "Pagare": "De plătit",
   "Incassati {fatto} su {totale}": "Încasat {fatto} din {totale}",
   "Pagati {fatto} su {totale}": "Plătit {fatto} din {totale}",
+  "{fatto} incassati": "{fatto} încasate",
+  "{fatto} pagati": "{fatto} plătite",
   "Scegli le date": "Alege datele",
   "Scegli un mese o un anno": "Alege o lună sau un an",
   "incassi meno pagamenti": "încasări minus plăți",

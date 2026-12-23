@@ -78893,6 +78893,8 @@ const dizionario: Dizionario = {
   "Pagare": "للدفع",
   "Incassati {fatto} su {totale}": "تم تحصيل {fatto} من {totale}",
   "Pagati {fatto} su {totale}": "تم دفع {fatto} من {totale}",
+  "{fatto} incassati": "تقبض {fatto}",
+  "{fatto} pagati": "تخلص {fatto}",
   "Scegli le date": "اختر التواريخ",
   "Scegli un mese o un anno": "اختر شهرا أو سنة",
   "incassi meno pagamenti": "التحصيلات ناقص المدفوعات",
