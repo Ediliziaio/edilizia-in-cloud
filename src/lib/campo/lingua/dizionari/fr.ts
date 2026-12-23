@@ -77305,7 +77305,7 @@ const dizionario: Dizionario = {
   "È già uno storno.": "C'est déjà une extourne.",
   "La scrittura è già stata stornata.": "L'écriture a déjà été extournée.",
   "La scrittura nasce da un documento: correggi il documento di origine e aggiorna le scritture.": "L'écriture vient d'un document : corrigez le document d'origine et mettez à jour les écritures.",
-  "Può registrare in contabilità, IVA e F24, e modificare commesse, magazzino, clienti e ticket.": "Peut enregistrer en comptabilité, IVA et F24, et modifier affaires, stock, clients et tickets.",
+  "Può registrare in contabilità, IVA e F24, gestire prima nota, scadenze e costi, e modificare i ticket.": "Peut enregistrer en comptabilité, IVA et F24, gérer le journal de caisse, les échéances et les coûts, et modifier les tickets.",
   "Pagamento F24": "Paiement F24",
   "Ammortamento": "Amortissement",
   "Rateo": "Charge ou produit à recevoir",

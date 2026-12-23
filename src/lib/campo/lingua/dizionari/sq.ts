@@ -77582,7 +77582,7 @@ const dizionario: Dizionario = {
   "È già uno storno.": "Është tashmë një storno.",
   "La scrittura è già stata stornata.": "Regjistrimi është stornuar tashmë.",
   "La scrittura nasce da un documento: correggi il documento di origine e aggiorna le scritture.": "Regjistrimi vjen nga një dokument: korrigjo dokumentin e origjinës dhe përditëso regjistrimet.",
-  "Può registrare in contabilità, IVA e F24, e modificare commesse, magazzino, clienti e ticket.": "Mund të regjistrojë në kontabilitet, TVSH dhe F24, dhe të ndryshojë porosi, magazinë, klientë dhe tiketa.",
+  "Può registrare in contabilità, IVA e F24, gestire prima nota, scadenze e costi, e modificare i ticket.": "Mund të regjistrojë në kontabilitet, TVSH dhe F24, të menaxhojë regjistrin e arkës, afatet dhe kostot, dhe të ndryshojë tiketat.",
   "Pagamento F24": "Pagesa F24",
   "Ammortamento": "Amortizim",
   "Rateo": "Përllogaritje",

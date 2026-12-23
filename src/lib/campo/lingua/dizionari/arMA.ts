@@ -77305,7 +77305,7 @@ const dizionario: Dizionario = {
   "È già uno storno.": "هادا أصلا قيد عكسي.",
   "La scrittura è già stata stornata.": "القيد ديجا تعكس.",
   "La scrittura nasce da un documento: correggi il documento di origine e aggiorna le scritture.": "القيد جاي من وثيقة: صحح الوثيقة الأصلية وجدد القيود.",
-  "Può registrare in contabilità, IVA e F24, e modificare commesse, magazzino, clienti e ticket.": "يقدر يسجل فالمحاسبة، IVA و F24، ويبدّل الكوميسات، المخزن، الكليان والتيكيات.",
+  "Può registrare in contabilità, IVA e F24, gestire prima nota, scadenze e costi, e modificare i ticket.": "يقدر يسجل فالمحاسبة، IVA و F24، ويدبّر اليومية، الآجال والمصاريف، ويبدّل التيكيات.",
   "Pagamento F24": "خلاص F24",
   "Ammortamento": "الاستهلاك",
   "Rateo": "مستحقات",

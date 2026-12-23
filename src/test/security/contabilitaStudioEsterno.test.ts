@@ -76,6 +76,30 @@ const involucro = ([nome, args, ritorno, copia]: (typeof FUNZIONI)[number], n: n
     grant execute on function private.commercial_${copia}_rpc_${n}(${tipi(args).join(",")}) to authenticated;`;
 };
 
+/** Le tabelle col veto dei commerciali e la regola che oggi hanno per lo studio: `vendita` = «chi ha accesso all'azienda». */
+const VETATE: Record<string, "legge" | "scrive" | "vendita"> = { company_costs: "scrive", purchase_orders: "legge", giornale_lavori: "scrive", foto_cantiere: "scrive",
+  cantiere_segnalazioni: "scrive", quote_approvals: "vendita", quote_salespeople: "vendita" };
+const veto = (t: string, azienda = "company_id") => ([["select", "using", ""], ["insert", "with check", ", 'create'"], ["update", "using", ", 'edit'"], ["delete", "using", ", 'delete'"]] as const)
+  .map(([a, dove, azione]) => `create policy commercial_ancestor_${a} on ${t} as restrictive for ${a} to authenticated ${dove} (commercial_ancestor_access(${azienda}, to_jsonb(${t}.*)${azione}));`).join("\n");
+/** Le due regole vere delle righe fattura, come le scrive la migrazione che le ha create. */
+const RIGHE_FATTURA = readFileSync("supabase/migrations/20280920120000_fatturazione_correzioni_gruppo_a.sql", "utf8").match(/CREATE POLICY invoice_lines_[\s\S]*?\n {2}\)\);/g)!.join("\n");
+const TABELLE_VETATE = `
+create table orders(id uuid primary key, customer_id uuid);
+create table invoice_lines(id uuid primary key default gen_random_uuid(), invoice_id uuid);
+alter table invoice_lines enable row level security;
+${RIGHE_FATTURA}
+${veto("invoice_lines", "null::uuid")}
+${Object.entries(VETATE).map(([t, chi]) => `create table ${t}(id uuid primary key default gen_random_uuid(), company_id uuid, requested_by uuid);
+alter table ${t} enable row level security;
+${veto(t)}
+${chi === "vendita" ? `create policy ${t}_lettura on ${t} for select to authenticated using (user_can_access_company(company_id) and not (select utente_e_cliente_esterno()));
+create policy ${t}_richiesta on ${t} for insert to authenticated with check (user_can_access_company(company_id) and requested_by=(select auth.uid()));`
+    : `create policy ${t}_azienda on ${t} to authenticated using (company_id=(select get_my_company_id())) with check (company_id=(select get_my_company_id()));
+create policy ${t}_accountant_select on ${t} for select to authenticated using (user_can_read_accountant_company(company_id));`}
+${chi === "scrive" ? `create policy ${t}_accountant_insert on ${t} for insert to authenticated with check (user_can_write_accountant_company(company_id));
+create policy ${t}_accountant_update on ${t} for update to authenticated using (user_can_write_accountant_company(company_id)) with check (user_can_write_accountant_company(company_id));
+create policy ${t}_accountant_delete on ${t} for delete to authenticated using (user_can_write_accountant_company(company_id));` : ""}`).join("\n")}`;
+
 const BASE = `
 create role anon; create role authenticated; create role service_role;
 create schema auth; create schema private; grant usage on schema auth, private, public to anon, authenticated, service_role;
@@ -91,6 +115,8 @@ create table accountant_firm_members(firm_id uuid, user_id uuid, status text);
 create table accountant_company_access(firm_id uuid, company_id uuid, status text, access_mode text, permissions jsonb);
 create function has_role(uuid, app_role) returns boolean language sql stable security definer as $$ select exists(select 1 from public.user_roles where user_id=$1 and role=$2) $$;
 create function get_user_company_id(uuid) returns uuid language sql stable security definer as $$ select company_id from public.profiles where id=$1 $$;
+create function get_my_company_id() returns uuid language sql stable security definer as $$ select public.get_user_company_id(auth.uid()) $$;
+create function has_permission(uuid, text) returns boolean language sql stable security definer as $$ select public.has_role($1,'company_admin') or exists(select 1 from public.permessi where user_id=$1 and permesso=$2) $$;
 create function e_amministratore_di(uuid) returns boolean language sql stable security definer as $$ select public.has_role(auth.uid(),'company_admin') and public.get_user_company_id(auth.uid())=$1 $$;
 create function aziende_con_permesso(text) returns uuid[] language sql stable security definer as $$ select array(select company_id from public.permessi where user_id=auth.uid() and permesso=$1) $$;
 create function utente_bloccato() returns boolean language sql stable as $$ select false $$;
@@ -124,11 +150,11 @@ create function fiscalita_verifica_scrittura(p_company uuid) returns void langua
 create function private.commercial_rpc_restricted(uuid) returns boolean language sql stable security definer as $$ select auth.uid() is not null and not exists(select 1 from public.profiles where id=auth.uid() and company_id is not null) $$;
 create function private.commercial_member(uuid, uuid) returns boolean language sql stable security definer as $$ select exists(select 1 from public.profiles where id=$1 and company_id=$2) $$;
 create function private.commercial_governo_attivo(uuid) returns boolean language sql stable as $$ select coalesce(nullif(current_setting('prova.governo',true),'')::boolean,false) $$;
-create function private.commercial_azienda_della_riga(jsonb) returns uuid language sql stable as $$ select ($1->>'company_id')::uuid $$;
+create function private.commercial_azienda_della_riga(jsonb) returns uuid language plpgsql stable security definer as $$ begin return coalesce(($1->>'company_id')::uuid, (select company_id from public.invoices where id=($1->>'invoice_id')::uuid)); end $$;
 create function private.commercial_company_plain_chain(jsonb) returns uuid language sql stable as $$ select null::uuid $$;
 create function private.commercial_ancestor_allowed(uuid, uuid, jsonb, text) returns boolean language sql stable security definer as $$ select private.commercial_member($1,coalesce($2,($3->>'company_id')::uuid)) $$;
 create function commercial_ancestor_access(p_company_id uuid, p_row jsonb, p_action text default 'view') returns boolean language plpgsql stable security definer set search_path to '' as $f$${VETO_COMMERCIALI}$f$;
-create table invoices(id uuid primary key, company_id uuid);
+create table invoices(id uuid primary key, company_id uuid, client_id uuid, order_id uuid);
 create table fatture_ricevute(id uuid primary key, company_id uuid, conti_righe jsonb not null default '{}');
 create table contabilita_conti(id uuid primary key, company_id uuid, movimentabile boolean default true, attivo boolean default true, natura text default 'costo');
 create table contabilita_scritture(id uuid primary key, company_id uuid);
@@ -148,6 +174,7 @@ BEGIN
   ${solaLettura("p_company")}
   RETURN 3;
 END $f$;
+${TABELLE_VETATE}
 grant select, insert, update, delete on all tables in schema public to authenticated;
 alter table invoices enable row level security; alter table fatture_ricevute enable row level security; alter table contabilita_scritture enable row level security;
 alter table cespiti enable row level security; alter table fiscalita_impostazioni_iva enable row level security; alter table f24_entries enable row level security;
@@ -203,6 +230,20 @@ describe("contabilità: il commercialista esterno", () => {
     (select count(*)::int from contabilita_scritture) giornale, (select count(*)::int from cespiti) cespiti, (select count(*)::int from fiscalita_impostazioni_iva) impostazioni, (select count(*)::int from f24_entries) f24`))[0]);
   const TUTTO = { fatture: 1, ricevute: 1, giornale: 1, cespiti: 1, impostazioni: 1, f24: 1 };
   const NIENTE = { fatture: 0, ricevute: 0, giornale: 0, cespiti: 0, impostazioni: 0, f24: 0 };
+  /** Che cosa può fare un utente su ogni tabella col veto: L legge, c crea, m modifica, e elimina. */
+  const puoSu = async (utente: Utente) => {
+    const esito: Record<string, string> = {};
+    for (const t of [...Object.keys(VETATE), "invoice_lines"]) {
+      const riga = t === "invoice_lines" ? `(invoice_id) values('${id(200)}')` : `(company_id,requested_by) values('${az}','${U[utente]}')`;
+      const righe = (sql: string) => come(utente, () => db.query(sql).then((r) => r.rows.length, () => 0));
+      esito[t] = "";
+      for (const [lettera, sql] of [["L", `select 1 from ${t}`], ["c", `insert into ${t}${riga} returning id`], ["m", `update ${t} set id=id returning id`], ["e", `delete from ${t} returning id`]] as const)
+        esito[t] += (await righe(sql)) > 0 ? lettera : "-";
+    }
+    return esito;
+  };
+  const AZIENDA = ["titolare", "ufficio", "fatturazione", "operaio"] as const;
+  const aziendaPrima: Record<string, Record<string, string>> = {};
   const applica = async () => {
     for (const f of ["20300115090000_contabilita_lettura_una_volta", "20300115091000_contabilita_studio_esterno"])
       await db.exec(`begin; ${await readFile(`supabase/migrations/${f}.sql`, "utf8")}; commit;`);
@@ -224,7 +265,10 @@ describe("contabilità: il commercialista esterno", () => {
     for (const [i, c] of [az, altra].entries()) await db.exec(`insert into invoices values('${id(200 + i)}','${c}'); insert into fatture_ricevute values('${id(210 + i)}','${c}'); insert into contabilita_scritture values('${id(220 + i)}','${c}');
       insert into cespiti values('${id(230 + i)}','${c}'); insert into fiscalita_impostazioni_iva values('${c}',2026,null); insert into contabilita_conti values('${id(240 + i)}','${c}');`);
     await db.exec(`select set_config('request.jwt.claims','{"sub":"${U.titolare}"}',false); insert into f24_entries values('${id(250)}','${az}',100); select set_config('request.jwt.claims','',false);`);
+    for (const t of Object.keys(VETATE)) await db.exec(`insert into ${t}(company_id) values('${az}'),('${altra}');`);
+    await db.exec(`insert into invoice_lines(invoice_id) values('${id(200)}'),('${id(201)}');`);
     regolePrima = await regoleFatture();
+    for (const u of AZIENDA) aziendaPrima[u] = await puoSu(u);
   }, 60000);
   afterAll(() => db.close());
 
@@ -244,6 +288,7 @@ describe("contabilità: il commercialista esterno", () => {
     expect(await prova("operaio", chiama(FUNZIONI[7]))).toEqual({ ok: '{"vp2": 10100}' });
     for (const u of ["ufficio", "fatturazione", "lettura"] as const) expect([u, await prova(u, elenco())]).toEqual([u, { no: "42501 Accesso negato" }]);
     expect(await prova("operativo", `select crea_f24_della_liquidazione('${az}')::text v`)).toEqual({ no: "42501 Operazione fiscale non autorizzata" });
+    expect([...new Set(Object.values(await puoSu("operativo")))]).toEqual(["----"]);
   });
 
   describe("dopo", () => {
@@ -296,6 +341,20 @@ describe("contabilità: il commercialista esterno", () => {
         expect([await puo("operativo", az, "view", g), await puo("operativo", az, "edit", g), await puo("lettura", az, "view", g), await puo("lettura", az, "edit", g)]).toEqual([true, true, true, false]);
         expect([await puo("sospeso", az, "view", g), await puo("operativo", altra, "view", g), await puo("titolare", az, "edit", g), await puo("titolare", altra, "view", g)]).toEqual([false, false, true, false]);
       }
+    });
+
+    // 23/12/2026: tolto il veto, tornavano aperte anche tabelle che la contabilità non usa (provate tutte, una per una).
+    it("tolto il veto si riapre solo quello che serve: cantiere e righe fattura in lettura, i dati di vendita no", async () => {
+      const operativo = { company_costs: "Lcme", purchase_orders: "L---", giornale_lavori: "L---", foto_cantiere: "L---", cantiere_segnalazioni: "L---", quote_approvals: "----", quote_salespeople: "----", invoice_lines: "L---" };
+      expect(await puoSu("operativo")).toEqual(operativo);
+      for (const u of ["lettura", "approvazione"] as const) expect([u, await puoSu(u)]).toEqual([u, { ...operativo, company_costs: "L---" }]);
+      for (const u of ["sospeso", "invitato", "revocato"] as const) expect([u, ...new Set(Object.values(await puoSu(u)))]).toEqual([u, "----"]);
+    });
+
+    it("per chi è dell'azienda non cambia niente: sconti, righe fattura e documenti di cantiere come prima", async () => {
+      for (const u of AZIENDA) expect([u, await puoSu(u)]).toEqual([u, aziendaPrima[u]]);
+      expect(aziendaPrima.titolare).toEqual({ company_costs: "Lcme", purchase_orders: "Lcme", giornale_lavori: "Lcme", foto_cantiere: "Lcme", cantiere_segnalazioni: "Lcme", quote_approvals: "Lc--", quote_salespeople: "Lc--", invoice_lines: "Lcme" });
+      expect(aziendaPrima.operaio.invoice_lines).toBe("----");
     });
 
     it("la prova che confronta il veto coi membri riconosce il corpo che c'è adesso", async () => {

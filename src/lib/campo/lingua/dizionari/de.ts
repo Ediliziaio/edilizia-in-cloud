@@ -77305,7 +77305,7 @@ const dizionario: Dizionario = {
   "È già uno storno.": "Das ist bereits ein Storno.",
   "La scrittura è già stata stornata.": "Die Buchung wurde bereits storniert.",
   "La scrittura nasce da un documento: correggi il documento di origine e aggiorna le scritture.": "Die Buchung stammt aus einem Dokument: Korrigiere das Ursprungsdokument und aktualisiere die Buchungen.",
-  "Può registrare in contabilità, IVA e F24, e modificare commesse, magazzino, clienti e ticket.": "Kann in Buchhaltung, IVA und F24 buchen und Aufträge, Lager, Kunden und Tickets ändern.",
+  "Può registrare in contabilità, IVA e F24, gestire prima nota, scadenze e costi, e modificare i ticket.": "Kann in Buchhaltung, IVA und F24 buchen, Kassenbuch, Fälligkeiten und Kosten verwalten und Tickets ändern.",
   "Pagamento F24": "F24-Zahlung",
   "Ammortamento": "Abschreibung",
   "Rateo": "Antizipative Abgrenzung",

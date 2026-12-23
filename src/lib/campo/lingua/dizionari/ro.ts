@@ -77602,7 +77602,7 @@ const dizionario: Dizionario = {
   "È già uno storno.": "Este deja o stornare.",
   "La scrittura è già stata stornata.": "Înregistrarea a fost deja stornată.",
   "La scrittura nasce da un documento: correggi il documento di origine e aggiorna le scritture.": "Înregistrarea provine dintr-un document: corectează documentul de origine și actualizează înregistrările.",
-  "Può registrare in contabilità, IVA e F24, e modificare commesse, magazzino, clienti e ticket.": "Poate înregistra în contabilitate, TVA și F24 și poate modifica lucrări, magazie, clienți și tichete.",
+  "Può registrare in contabilità, IVA e F24, gestire prima nota, scadenze e costi, e modificare i ticket.": "Poate înregistra în contabilitate, TVA și F24, poate gestiona registrul de casă, scadențele și costurile și poate modifica tichetele.",
   "Pagamento F24": "Plată F24",
   "Ammortamento": "Amortizare",
   "Rateo": "Venit sau cheltuială angajată",
