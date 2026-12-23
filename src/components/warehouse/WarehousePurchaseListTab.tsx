@@ -1389,7 +1389,7 @@ export default function WarehousePurchaseListTab({
                 </div>
 
                 {editingItem.status === "in_magazzino" && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                  <div className="rounded-lg border border-orange-200 bg-card p-3 text-sm">
                     {t("Merce arrivata: registra il DDT/carico per farla entrare nell'inventario reale.")}
                   </div>
                 )}
