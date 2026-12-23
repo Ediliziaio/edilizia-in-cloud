@@ -700,7 +700,7 @@ export function NewDDTDialog({
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label className="text-xs">{tr("Numero DDT")}</Label>
-                <Input aria-label={tr("Numero DDT")} value={numero} onChange={(e) => setNumero(e.target.value)} placeholder={tr("Se lo sai")} className="h-9 font-mono" />
+                <Input aria-label={tr("Numero DDT")} value={numero} onChange={(e) => setNumero(e.target.value)} placeholder={tr("Se lo sai")} className="h-9" />
               </div>
               {!poId && (
                 <div className="space-y-1">

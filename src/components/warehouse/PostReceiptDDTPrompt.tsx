@@ -44,6 +44,7 @@ import {
   useDDTAttachments,
 } from "@/hooks/useDDTRicezione";
 import { NewDDTDialog } from "@/components/ddt/NewDDTDialog";
+import { metaStatoDDT } from "@/components/ddt/DDTStatusBadge";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface PostReceiptDDTPromptProps {
@@ -268,14 +269,14 @@ export function PostReceiptDDTPrompt({
                       {existingDdts.map((d) => (
                         <SelectItem key={d.id} value={d.id}>
                           <div className="flex flex-col gap-0.5 py-0.5">
-                            <span className="font-mono text-xs font-medium">
+                            <span className="text-xs font-medium">
                               {d.numero_ddt}
                             </span>
                             <span className="text-[10px] text-muted-foreground">
                               {format(new Date(d.data_ricezione), "dd/MM/yyyy", {
                                 locale: dateFnsCampo(),
                               })}{" "}
-                              · {d.stato}
+                              · {t(metaStatoDDT(d.stato).label)}
                             </span>
                           </div>
                         </SelectItem>

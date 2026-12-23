@@ -164,7 +164,7 @@ function giorno(data: string): string {
 const STATUS_BADGE_STYLES: Record<PurchaseStatus, string> = {
   da_ordinare: "border-orange-200 bg-orange-50 text-orange-800",
   ordinato: "border-blue-200 bg-blue-50 text-blue-700",
-  in_arrivo: "border-indigo-200 bg-indigo-50 text-indigo-700",
+  in_arrivo: "border-blue-200 bg-blue-50 text-blue-700",
   in_magazzino: "border-emerald-200 bg-emerald-50 text-emerald-700",
 };
 

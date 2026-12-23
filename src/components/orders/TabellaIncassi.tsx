@@ -33,7 +33,7 @@ const CLASSE_STATO: Record<StatoRigaIncasso, string> = {
 const CLASSE_FATTURA: Record<TonoFattura, string> = {
   verde: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   blu: 'bg-sky-50 text-sky-800 ring-sky-200',
-  ambra: 'bg-amber-50 text-amber-800 ring-amber-200',
+  ambra: 'bg-orange-50 text-orange-800 ring-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:ring-orange-900',
   rosso: 'bg-red-50 text-red-800 ring-red-200',
   grigio: 'bg-background text-muted-foreground ring-border',
 };

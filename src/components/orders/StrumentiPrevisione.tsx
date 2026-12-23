@@ -110,7 +110,7 @@ export function Flussi({ dati }: { dati: IndicatoriCommessa }) {
           {nome}
           <div className="h-1.5 rounded bg-muted">
             <div
-              className={i ? "h-full rounded bg-orange-500" : "h-full rounded bg-teal-600"}
+              className={i ? "h-full rounded bg-orange-500" : "h-full rounded bg-blue-600"}
               style={{ width: Math.max(0, (100 * valore) / max) + "%" }}
             />
           </div>

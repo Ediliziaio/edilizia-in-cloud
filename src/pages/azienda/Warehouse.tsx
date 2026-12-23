@@ -933,10 +933,12 @@ function WarehousePage() {
       {isStockError && <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>{t("Inventario non disponibile")}</AlertTitle><AlertDescription>{t("Articoli ed esportazione dell’inventario non sono aggiornati.")} <Button variant="outline" size="sm" onClick={() => void refetchStock()}>{t("Riprova inventario")}</Button></AlertDescription></Alert>}
 
       {!numeriPropri && <div className="space-y-3 print:hidden">
-        {riepilogoError && <Alert variant="destructive"><AlertDescription>
-          {t("Riepilogo non aggiornato")} <Button variant="outline" size="sm" onClick={() => void refetchRiepilogo()}>{t("Riprova riepilogo")}</Button>
-        </AlertDescription></Alert>}
-        {gruppoAttivo === "preparare" ? (
+        {riepilogoError && <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+          {t("Riepilogo non aggiornato")}
+          <Button variant="outline" size="sm" onClick={() => void refetchRiepilogo()}>{t("Riprova riepilogo")}</Button>
+        </p>}
+        {/* Senza dati restano solo l'errore e «Riprova»: i numeri in attesa per sempre sembrerebbero in arrivo. */}
+        {riepilogoError && !riepilogo ? null : gruppoAttivo === "preparare" ? (
           <WarehouseStats riepilogo={riepilogo?.righe} activeFilter={activeStatsFilter} onCardClick={handleStatsCardClick} isLoading={riepilogoLoading} canViewCosts={canViewCosts} visibleCards={metricPreferences.order} altri={giacenzeScelte} />
         ) : (
           <WarehouseInventoryStats riepilogo={riepilogo} visibleCards={metricPreferences.inventory} onCardClick={handleInventoryCardClick} activeKey={viewMode === "stock" && stockMetricFilter !== "all" ? stockMetricFilter : null} isLoading={riepilogoLoading} canViewCosts={canViewCosts} controlli={controlliBolle} altri={giacenzeScelte} />

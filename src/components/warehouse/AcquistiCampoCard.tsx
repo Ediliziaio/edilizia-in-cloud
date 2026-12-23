@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { MODALITA, euro, numeroDocumento, type ModalitaAcquisto, type RigaAcquisto, type StatoAcquisto, type StatoRimborso } from "@/lib/campo/acquisti";
 import { messaggioErrore } from "@/lib/campo/messaggioErrore";
 import { ODA_STATUS_LABELS } from "@/lib/odaStatus";
@@ -119,7 +120,8 @@ export function AcquistiCampoCard({ orderId }: { orderId?: string } = {}) {
     onError: (e: unknown) => toast.error(t("Operazione non riuscita"), { description: messaggioErrore(e, "Riprova.") }),
   });
 
-  if (!puoDecidere || (!isLoading && !isError && !sospesi && acquisti.length === 0)) return null;
+  // Finché l'elenco non è arrivato il riquadro non compare: aprirsi vuoto e poi sparire faceva saltare la pagina.
+  if (!puoDecidere || isLoading || (!isError && !sospesi && acquisti.length === 0)) return null;
 
   return (
     <Card>
@@ -127,7 +129,7 @@ export function AcquistiCampoCard({ orderId }: { orderId?: string } = {}) {
         <CardTitle className="flex items-center gap-2 text-base">
           <ShoppingBag className="h-5 w-5 text-orange-600" aria-hidden="true" />
           {orderId ? t("Bolle e merce presa") : t("Merce presa in negozio")}
-          {!isError && !isLoading && <Badge className="bg-orange-100 text-orange-700">{sospesi ?? acquisti.length}</Badge>}
+          {!isError && <Badge className="bg-orange-50 text-orange-800">{sospesi ?? acquisti.length}</Badge>}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -136,36 +138,30 @@ export function AcquistiCampoCard({ orderId }: { orderId?: string } = {}) {
           <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button>
         </p>}
         {isError && <p role="alert" className="text-sm text-destructive">{t("Non riesco a caricare la merce da verificare.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>}
-        {isLoading ? (
-          <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-        ) : (
-          <>
-            {daVerificare.length > 0 && (
-              <div className="space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Da verificare")}</p>
-                {daVerificare.map(a => (
-                  <Verifica key={a.id} a={a} aperto={aperto === a.id} onApri={() => setAperto(aperto === a.id ? null : a.id)}
-                    occupato={azione.isPending && azione.variables?.id === a.id}
-                    onRegistra={(totale, ordine) => azione.mutate({ id: a.id, azione: "registra", totale, ordineAcquisto: ordine })}
-                    onRifiuta={motivo => azione.mutate({ id: a.id, azione: "rifiuta", motivo })} />
-                ))}
+        {daVerificare.length > 0 && (
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Da verificare")}</p>
+            {daVerificare.map(a => (
+              <Verifica key={a.id} a={a} aperto={aperto === a.id} onApri={() => setAperto(aperto === a.id ? null : a.id)}
+                occupato={azione.isPending && azione.variables?.id === a.id}
+                onRegistra={(totale, ordine) => azione.mutate({ id: a.id, azione: "registra", totale, ordineAcquisto: ordine })}
+                onRifiuta={motivo => azione.mutate({ id: a.id, azione: "rifiuta", motivo })} />
+            ))}
+          </div>
+        )}
+        {daRimborsare.length > 0 && (
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Da rimborsare agli operai")}</p>
+            {daRimborsare.map(a => (
+              <div key={a.id} className="rounded-xl border p-3">
+                <Testa a={a} />
+                <Button size="sm" className="mt-3 w-full gap-1.5" disabled={azione.isPending && azione.variables?.id === a.id}
+                  onClick={() => azione.mutate({ id: a.id, azione: "rimborsato" })}>
+                  <Banknote className="h-4 w-4" aria-hidden="true" />{t("Segna rimborsato · {totale}", { totale: euro(a.totale) })}
+                </Button>
               </div>
-            )}
-            {daRimborsare.length > 0 && (
-              <div className="space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Da rimborsare agli operai")}</p>
-                {daRimborsare.map(a => (
-                  <div key={a.id} className="rounded-xl border p-3">
-                    <Testa a={a} />
-                    <Button size="sm" className="mt-3 w-full gap-1.5" disabled={azione.isPending && azione.variables?.id === a.id}
-                      onClick={() => azione.mutate({ id: a.id, azione: "rimborsato" })}>
-                      <Banknote className="h-4 w-4" aria-hidden="true" />{t("Segna rimborsato · {totale}", { totale: euro(a.totale) })}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
+            ))}
+          </div>
         )}
       </CardContent>
     </Card>
@@ -211,7 +207,7 @@ function Testa({ a }: { a: AcquistoUfficio }) {
           {(a.righe ?? []).slice(0, 6).map((r, i) => (
             <li key={i} className="flex items-center justify-between gap-2">
               <span className="min-w-0 truncate">{r.descrizione}</span>
-              <span className="shrink-0 tabular-nums text-muted-foreground">× {r.quantita}{r.unita ? ` ${r.unita}` : ""}</span>
+              <span className="shrink-0 tabular-nums text-muted-foreground">× {formattaQuantitaMovimento(Number(r.quantita))}{r.unita ? ` ${r.unita}` : ""}</span>
             </li>
           ))}
           {(a.righe ?? []).length > 6 && <li className="text-xs text-muted-foreground">{t("+ {n} altri prodotti", { n: (a.righe ?? []).length - 6 })}</li>}

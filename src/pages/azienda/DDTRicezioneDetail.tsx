@@ -732,7 +732,6 @@ function ContenutoDDTRicezioneDetail() {
                   onChange={(e) =>
                     setEditHeader({ ...editHeader, numero_ddt: e.target.value })
                   }
-                  className="font-mono"
                 />
               </div>
               <div className="space-y-1">

@@ -532,10 +532,10 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
           <div className="min-w-0">
           <button type="button" className="mb-1 text-xs text-primary" aria-pressed={confronto} onClick={()=>confronta(!confronto)}>{confronto?"Torna al margine":"Confronta costi per voce"}</button>
           {confronto ? <div className="space-y-2 text-xs">
-            <div className="flex flex-wrap gap-3"><span>■ Budget</span><span className="text-blue-600">■ Ad oggi</span><span className="text-teal-700">■ Finale previsto</span></div>
+            <div className="flex flex-wrap gap-3"><span><span className="text-slate-400">■</span> Budget</span><span><span className="text-blue-600 dark:text-blue-400">■</span> Ad oggi</span><span><span className="text-orange-500">■</span> Finale previsto</span></div>
             {p.voci.filter(v=>!vuote.has(v.key)).map(v=><button type="button" key={v.key} onClick={()=>apriRiga(v.key)} className="grid w-full grid-cols-[36%_1fr_auto] items-center gap-2 text-left">
               <span>{v.label}</span>
-              <span className="space-y-1">{[v.budget,v.consuntivo,v.finale].map((n,i)=><span className="block h-1.5 rounded bg-slate-200/70" key={i} title={["Budget","Ad oggi","Finale"][i]+" · "+eur(n)}><span className={cn("block h-1.5 rounded",n!=null&&n<0?"bg-orange-600":["bg-slate-500","bg-blue-600","bg-teal-600"][i])} style={{width:Math.abs(n??0)/scala*100+"%"}}/></span>)}</span>
+              <span className="space-y-1">{[v.budget,v.consuntivo,v.finale].map((n,i)=><span className="block h-1.5 rounded bg-slate-200/70" key={i} title={["Budget","Ad oggi","Finale"][i]+" · "+eur(n)}><span className={cn("block h-1.5 rounded",n!=null&&n<0?"bg-orange-600":["bg-slate-400","bg-blue-600 dark:bg-blue-400","bg-orange-500"][i])} style={{width:Math.abs(n??0)/scala*100+"%"}}/></span>)}</span>
               <span className="tabular-nums">{eur(v[periodo])}</span>
             </button>)}
           </div> : <GraficoRisultato euro={eur} traduci={t} limite={limiteGrafico}

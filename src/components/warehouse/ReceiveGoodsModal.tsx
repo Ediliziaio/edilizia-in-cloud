@@ -293,7 +293,7 @@ export function ReceiveGoodsModal({
                   onChange={(e) => setDdtNumber(e.target.value)}
                   placeholder={t("Es. DT-2026-0123")}
                   disabled={isCreating}
-                  className="h-10 font-mono text-sm"
+                  className="h-10 text-sm"
                 />
               </div>
             </div>
