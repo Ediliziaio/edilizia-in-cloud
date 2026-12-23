@@ -53,7 +53,7 @@ it("le viste aggiuntive condividono bozza, sola lettura e annulla/ripeti dell’
     return <><output aria-label="Moduli della bozza">{patch.numero_pannelli_scelti}</output><FvDisegnoPreventivo value={value} onChange={onChange} modulo={modulo} potenzaModuloW={450} quantitaIniziale={16} modificabile contorniBloccati vistaIniziale="foto" visteAggiuntive={[{id:"foto",nome:"Foto sul tetto",contenuto:salva=><button onClick={()=>{const p=value.pannelli[0];const next=aggiornaOstacoloConPosa(value,{id:"camino",x:p.x,y:p.y,w:1,h:1});if(next)salva(next);}}>Segna ingombro di prova</button>} ]}/></>;
   }
   render(<MontaViste/>);
-  expect(screen.queryByRole("button",{name:"Tetto e misure"})).toBeNull();
+  expect(screen.getByLabelText("Larghezza del tetto").closest("[hidden]")).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:"Segna ingombro di prova"}));
   expect(screen.getByRole("button",{name:"Annulla ultima modifica"})).not.toBeDisabled();
   fireEvent.click(screen.getByRole("button",{name:"Pianta delle falde"}));
@@ -103,7 +103,7 @@ it("ridisegna il contorno della falda senza duplicarla né perdere i moduli",()=
 
 
 it("annulla anche misure e forma del tetto",()=>{
-  render(<Monta/>);fireEvent.click(screen.getByRole("button",{name:"Tetto e misure"}));
+  render(<Monta/>);fireEvent.click(screen.getByRole("button",{name:"Tetto"}));
   changeFormControl(screen.getByLabelText("Larghezza del tetto"),{target:{value:"6"}});
   fireEvent.click(screen.getByRole("button",{name:"Applica misure e ridisponi"}));
   expect(screen.getByLabelText("Larghezza del tetto")).toHaveValue(6);
@@ -154,7 +154,7 @@ it("conserva gli ostacoli quando cambia lo schema del tetto",()=>{
     fireEvent.click(screen.getByRole("button",{name:"Aggiungi ostacolo"}));
     fireEvent.pointerDown(svg,{clientX:75,clientY:185});
     expect(screen.getAllByRole("button",{name:/^Ostacolo /})).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button",{name:"Tetto e misure"}));
+    fireEvent.click(screen.getByRole("button",{name:"Tetto"}));
     changeFormControl(screen.getByLabelText("Larghezza del tetto"),{target:{value:"6"}});
     fireEvent.click(screen.getByRole("button",{name:"Applica misure e ridisponi"}));
     expect(screen.getAllByRole("button",{name:/^Ostacolo /})).toHaveLength(1);
@@ -192,7 +192,7 @@ it("non applica una proposta finché non viene scelta",()=>{
 
 it("passa da colmo a centro basso e a tetto piano senza variare potenza",()=>{
   render(<Monta/>);
-  fireEvent.click(screen.getByRole("button",{name:"Inclinazione"}));
+  fireEvent.click(screen.getByRole("button",{name:"Tetto"}));
   fireEvent.click(screen.getByRole("button",{name:"Verso l’interno"}));
   expect(screen.getByRole("button",{name:"Verso l’interno"})).toHaveAttribute("aria-pressed","true");
   fireEvent.click(screen.getByRole("button",{name:"Piano"}));

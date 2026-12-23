@@ -1,3 +1,4 @@
+import { conservaDatiCasa } from "@/lib/fotovoltaico/soleDisegno";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RilievoContext, preparaRuntime, RUNTIME_VUOTO } from "./RilievoContext";
@@ -74,7 +75,7 @@ function Preparazione({ fonte, piano, onChange, onFinito }: {
         const r = { ...fonte, edificioBase: edificio, allineamentoConfermato: true };
         const next = pianoDelRilievo(r, piano.modulo, piano.pannelli.length);
         await salvaRilievoLocale(r);
-        onChange(next);
+        onChange(conservaDatiCasa(next, piano));
         onFinito();
     }
     catch (e) {

@@ -16,11 +16,12 @@ const wizard = readFileSync(join(ROOT, "src/components/integrations/MetaIntegrat
 describe("wizard Meta da collegati", () => {
   it("offre «Aggiorna permessi», che riporta al login con Facebook", () => {
     expect(wizard).toMatch(/Aggiorna permessi/);
-    expect(wizard).toMatch(/onClick=\{\(\) => setStep\("oauth"\)\}/);
+    expect(wizard).toMatch(/onClick=\{\(\) => prova\("oauth"\)\}/);
   });
 
   it("il passo del login è montato anche nella vista da collegati", () => {
-    const vistaCollegati = wizard.slice(wizard.indexOf("isConnected && integration ?"), wizard.indexOf('TabsContent value="logs"'));
-    expect(vistaCollegati).toMatch(/step === "oauth" && <OAuthStep/);
+    // Fuori da ogni condizione sul collegamento: vale da collegati e da scollegati.
+    expect(wizard).toMatch(/\{step === "oauth" && <OAuthStep/);
+    expect(wizard.indexOf('step === "oauth" && <OAuthStep')).toBeLessThan(wizard.indexOf("{isConnected && integration && ("));
   });
 });

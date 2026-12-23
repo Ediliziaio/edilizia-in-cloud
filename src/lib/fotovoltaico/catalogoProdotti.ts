@@ -47,6 +47,21 @@ export function derivaSpecModuloDaPotenza(potenzaW: number): SpecModulo {
   };
 }
 
+/**
+ * Dati tipici di un pannello dalle sue misure: sei celle sul lato corto dicono quanto è grande
+ * la cella, il lato lungo quante file ci stanno. Ogni cella vale circa 0,71 V a vuoto.
+ * Fra le due stime si tiene il voltaggio più alto, che col gelo è quello che rompe
+ * l'inverter; oltre 1,25 m le celle sono grandi e la stima a potenza non vale.
+ * Senza misure vere si va a potenza.
+ */
+export function specModuloTipico(potenzaW: number, misure?: { corto: number; lungo: number; stimato?: boolean } | null): SpecModulo {
+  const base = derivaSpecModuloDaPotenza(potenzaW), w = potenzaW > 0 ? potenzaW : 540;
+  const file = misure && !misure.stimato && misure.corto > .9 && misure.corto < 1.4 ? Math.round((misure.lungo - .03) / (misure.corto / 6)) : 0;
+  const daMisure = file >= 8 && file <= 14 ? file * 6 * .71 : 0;
+  const spec = daMisure ? { ...base, voc: misure!.corto > 1.25 ? r2(daMisure) : Math.max(r2(daMisure), base.voc), vmp: r2(daMisure * .84) } : base, imp = w / spec.vmp;
+  return { ...spec, imp: r2(imp), isc: r2(imp * 1.06) };
+}
+
 /** SpecModulo da un articolo: usa i datasheet se presenti, altrimenti deriva dalla potenza. */
 export function specModuloDaArticolo(art: ArticoloElettrico | null | undefined): SpecModulo {
   const potenza = art?.potenza_unitaria_w ?? art?.potenza_w ?? 540;

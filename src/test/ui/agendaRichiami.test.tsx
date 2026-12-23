@@ -36,7 +36,10 @@ it("limita i richiami per azienda, operatore e giorno e apre la trattativa filtr
       <AgendaRichiami giorno="2020-04-04" apri={apri} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByText(/I miei richiami/));
+  // Chiuso è un pulsante col numero dei richiami da fare; l'elenco sta nel pop-up.
+  expect(await screen.findByRole("button", { name: "I miei richiami del 04/04/2020 · 1 da fare · 1 in ritardo" })).toBeTruthy();
+  expect(screen.queryByText("In ritardo · 1")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /I miei richiami/ }));
   fireEvent.click(await screen.findByText("In ritardo · 1"));
   expect(await screen.findByText("1 su 2")).toBeTruthy();
   expect(screen.getAllByText("1 h 27 min")).toHaveLength(2);
@@ -48,10 +51,14 @@ it("limita i richiami per azienda, operatore e giorno e apre la trattativa filtr
   expect(eq).toHaveBeenCalledWith("company_id", "azienda");
   expect(eq).toHaveBeenCalledWith("assigned_to", "io");
   expect(eq).toHaveBeenCalledWith("due_date", "2020-04-04");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /I miei richiami/ }));
   expect(screen.queryByText("Tetto")).toBeNull();
   fireEvent.click(screen.getByText("Spostati · 1"));
   fireEvent.click(screen.getByText("Apri trattativa"));
   expect(apri).toHaveBeenCalledWith("a");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /I miei richiami/ }));
   fireEvent.click(screen.getByText("Completati · 1"));
   expect(screen.queryByText("Bagno")).toBeNull();
   expect(screen.getByText("Tetto")).toBeTruthy();

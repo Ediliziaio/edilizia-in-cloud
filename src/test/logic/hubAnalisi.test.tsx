@@ -9,6 +9,7 @@ import {
   riepilogo,
   simulaSconto,
   mesiPrima,
+  mesiDelPeriodo,
   raggruppa,
   type RigaAnalisi,
 } from "@/lib/preventivi/hubAnalisi";
@@ -95,6 +96,39 @@ describe("Preventivi · report e simulazioni", () => {
   });
   it("rispetta la fine del mese", () =>
     expect(mesiPrima(new Date("2024-03-31T12:00Z"), 1)).toBe("2024-02-29T12:00:00.000Z"));
+  it("mostra anche i mesi senza preventivi, a cavallo d'anno", () => {
+    expect(mesiDelPeriodo("2025-11-23T10:00:00Z", "2026-02-01T00:00:00Z")).toEqual([
+      "2025-11",
+      "2025-12",
+      "2026-01",
+      "2026-02",
+    ]);
+    expect(mesiDelPeriodo("2026-05-01", "2026-04-01")).toEqual([]);
+  });
+  it("il mese vuoto resta visibile, quello pieno apre i suoi preventivi in un pop-up", () => {
+    render(
+      <MemoryRouter>
+        <Dashboard
+          showCosts
+          showMargins
+          start="2026-02-01"
+          end="2026-04-30"
+          people={new Map()}
+          models={new Map()}
+          min={18}
+          target={30}
+          filtro="tutti / Tutti"
+          rows={[make(0), make(1, { created_at: "2026-04-10T00:00:00Z" })]}
+        />
+      </MemoryRouter>,
+    );
+    const mese = (nome: RegExp) => screen.getByRole("button", { name: nome }) as HTMLButtonElement;
+    expect(mese(/^febbraio 2026/).disabled).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(mese(/^aprile 2026/));
+    expect(screen.getByRole("dialog").textContent).toContain("PRV-1");
+    expect(screen.getByRole("dialog").textContent).not.toContain("PRV-0");
+  });
   it.each([true, false])("soglie aziendali e permessi margini %s", (visible) => {
     render(
       <MemoryRouter>

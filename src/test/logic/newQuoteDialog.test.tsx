@@ -6,7 +6,8 @@ import { NewQuoteDialog } from "@/components/marketing/preventivi/moduli/NewQuot
 import { MODULI_VENDITA, deriveModuloStato } from "@/lib/moduli-vendita/config";
 import type { ModuloVenditaView } from "@/lib/moduli-vendita/useModuliVendita";
 import Preventivi from "@/pages/azienda/marketing/Preventivi";
-import type { SalesArea } from "@/lib/moduli-vendita/areas";
+import { SALES_AREAS, type SalesArea } from "@/lib/moduli-vendita/areas";
+import { GRUPPI_AREE } from "@/components/marketing/preventivi/moduli/sceltaPreventivo";
 
 const state = vi.hoisted(() => ({ views: [] as ModuloVenditaView[], hidden: new Set<string>(), loading: false, error: false, visibleLoading: false, isMobile: false,
   company: "A", support: { supported: true, isLoading: false, isError: false }, permissions: { canEditPreventivi: true, canEditMarketingOpportunities: true, canEditSettingsPricing: false }, montaImportazione: vi.fn() }));
@@ -72,7 +73,7 @@ beforeEach(() => {
   state.permissions = { canEditPreventivi: true, canEditMarketingOpportunities: true, canEditSettingsPricing: false };
   state.support = { supported: true, isLoading: false, isError: false };
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); localStorage.clear(); });
 
 it("da telefono carica la finestra d'importazione solo quando viene aperta", async () => {
   state.isMobile = true;
@@ -259,5 +260,22 @@ describe("popup unico di creazione preventivi", () => {
       expect(img).toHaveAttribute("loading", "lazy");
       expect(img.getAttribute("src")).toMatch(/^\/quote-picker\/tetti-/);
     }
+  });
+  it("ogni area sta in un solo gruppo, e il filtro mostra solo le sue", () => {
+    const inGruppo = GRUPPI_AREE.flatMap(gruppo => [...gruppo.aree] as string[]);
+    expect([...inGruppo].sort()).toEqual(SALES_AREAS.map(area => area.id).sort());
+    mount(); fireEvent.click(screen.getByRole("button", { name: "Involucro" }));
+    expect(screen.getAllByRole("button", { name: /^Scegli area/ })).toHaveLength(4);
+    fireEvent.click(screen.getByRole("button", { name: "Tutte" }));
+    expect(screen.getAllByRole("button", { name: /^Scegli area/ })).toHaveLength(50);
+  });
+  it("ripropone l'ultima scelta col cliente di adesso, solo nella sua azienda e se l'area è ancora aperta", () => {
+    mount("area=tetti"); fireEvent.click(screen.getByRole("link", { name: "Apri preventivatore Ripasso del tetto" })); cleanup();
+    mount("contact_id=c2");
+    expect(screen.getByRole("link", { name: "Ripasso del tetto" })).toHaveAttribute("href", "/azienda/tetti/nuovo?modello=ripasso&contact_id=c2"); cleanup();
+    state.hidden.add("tetti"); mount();
+    expect(screen.queryByText("Usati di recente")).not.toBeInTheDocument(); cleanup();
+    state.hidden.clear(); state.company = "B"; mount();
+    expect(screen.queryByText("Usati di recente")).not.toBeInTheDocument();
   });
 });

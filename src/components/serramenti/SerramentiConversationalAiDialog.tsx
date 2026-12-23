@@ -191,13 +191,13 @@ export default function SerramentiConversationalAiDialog({
           });
       }}
       preview={(draft) => (
-        <section className="rounded-2xl border bg-white p-3">
+        <section className="flex flex-col rounded-2xl border bg-white p-3 lg:h-full">
           <h2 className="font-semibold">{tr("Anteprima del modello Serramenti")}</h2>
           <p className="my-2 text-xs text-slate-500">
             {tr("Stesso PDF del wizard, incluse foto, disegni e schede del modello scelto.")}
           </p>
           {ready && !failed ? (
-            <div className="h-[65dvh]">
+            <div className="h-[65dvh] lg:h-auto lg:min-h-0 lg:flex-1">
               <PdfBlobLivePreviewPanel
                 depsKey={JSON.stringify([draft, template.data, company.data])}
                 debounceMs={1000}

@@ -9,7 +9,8 @@ import { dettagliFacciata, aspettoTettoFv, azimutVistaTettoFv } from "../../../.
 import { textureCoperturaFv, distanzaCameraTettoFv } from "./materialiTetto3d";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const vec = (p: P3) => new THREE.Vector3(p.x, p.z, -p.y);
-export function VistaReale({ industriale = false, pannelli, ids, faldaId, alto, foto, ostacoli, selezione, onSelezione, inquadratura, invalidi = [], onPunto, puntiTracciati = [], areaPosa }: {
+export type VicinoNelMondo = { id: string; tipo: "albero" | "edificio"; x: number; y: number; giro: number; larghezza: number; profondita: number; altezza: number };
+export function VistaReale({ industriale = false, pannelli, ids, faldaId, alto, foto, ostacoli, selezione, onSelezione, inquadratura, invalidi = [], onPunto, puntiTracciati = [], areaPosa, vicini, sud }: {
     pannelli: PannelloReale[];
     ids: string[];
     faldaId: string;
@@ -18,7 +19,11 @@ export function VistaReale({ industriale = false, pannelli, ids, faldaId, alto, 
     ostacoli: Array<{
         id: string;
         vertici: P3[];
+        altezza?: number;
     }>;
+    /** Alberi e palazzi segnati nelle ombre, e da che parte sta il sud. */
+    vicini?: VicinoNelMondo[];
+    sud?: { x: number; y: number } | null;
     selezione: SelezioneReale;
     onSelezione: (s: SelezioneReale) => void;
     inquadratura: InquadraturaReale;
@@ -236,15 +241,42 @@ export function VistaReale({ industriale = false, pannelli, ids, faldaId, alto, 
             scena.add(new THREE.LineSegments(g, m));
         }
         for (const o of ostacoli) {
-            const punti = o.vertici.map(vec), geo = new THREE.BufferGeometry().setFromPoints([punti[0], punti[1], punti[2], punti[0], punti[2], punti[3]]);
+            const punti = o.vertici.map(vec), alto = o.altezza ?? 0;
+            // Con un'altezza l'ostacolo è un volume vero, col piano in cima orizzontale come un camino.
+            const cima = punti.map((p) => new THREE.Vector3(p.x, Math.max(...punti.map((q) => q.y)) + alto, p.z));
+            const facce = alto > 0
+                ? [cima[0], cima[1], cima[2], cima[0], cima[2], cima[3], ...[0, 1, 2, 3].flatMap((i) => { const j = (i + 1) % 4; return [punti[i], punti[j], cima[j], punti[i], cima[j], cima[i]]; })]
+                : [punti[0], punti[1], punti[2], punti[0], punti[2], punti[3]];
+            const geo = new THREE.BufferGeometry().setFromPoints(facce);
             geo.computeVertexNormals();
             geometrie.push(geo);
-            const mat = new THREE.MeshBasicMaterial({ color: selezione?.tipo === "ostacolo" && selezione.id === o.id ? "#facc15" : "#fb923c", transparent: true, opacity: .85, side: THREE.DoubleSide });
+            const colore = selezione?.tipo === "ostacolo" && selezione.id === o.id ? "#facc15" : alto > 0 ? "#b98a68" : "#fb923c";
+            const mat = alto > 0 ? new THREE.MeshStandardMaterial({ color: colore, roughness: .9, side: THREE.DoubleSide })
+                : new THREE.MeshBasicMaterial({ color: colore, transparent: true, opacity: .85, side: THREE.DoubleSide });
             materiali.push(mat);
             const mesh = new THREE.Mesh(geo, mat);
+            mesh.castShadow = alto > 0;
             mesh.userData.selezione = { tipo: "ostacolo", id: o.id };
             scena.add(mesh);
             cliccabili.push(mesh);
+        }
+        for (const v of vicini ?? []) {
+            const pezzo = (geo: THREE.BufferGeometry, color: string, y: number) => {
+                // Trasparenti: davanti alla casa non devono coprire i pannelli. L'ombra resta piena.
+                const mat = new THREE.MeshStandardMaterial({ color, roughness: .95, transparent: true, opacity: .45, depthWrite: false }), mesh = new THREE.Mesh(geo, mat);
+                geometrie.push(geo);
+                materiali.push(mat);
+                mesh.position.set(v.x, y, -v.y);
+                mesh.rotation.y = v.giro;
+                mesh.castShadow = mesh.receiveShadow = true;
+                scena.add(mesh);
+                return mesh;
+            };
+            if (v.tipo === "edificio") pezzo(new THREE.BoxGeometry(v.larghezza, v.altezza, v.profondita), "#cfc8ba", v.altezza / 2);
+            else {
+                pezzo(new THREE.CylinderGeometry(v.larghezza * .05, v.larghezza * .07, v.altezza * .5, 8), "#7b5b41", v.altezza * .25);
+                pezzo(new THREE.SphereGeometry(.5, 18, 12), "#5f8a58", v.altezza * .62).scale.set(v.larghezza, v.altezza * .76, v.larghezza);
+            }
         }
         const bordo = orto ? verticiOrto(orto) : [{ x: -50, y: 50, z: 0 }, { x: 50, y: 50, z: 0 }, { x: 50, y: -50, z: 0 }, { x: -50, y: -50, z: 0 }];
         const terrenoGeo = new THREE.BufferGeometry().setFromPoints([bordo[0], bordo[1], bordo[2], bordo[0], bordo[2], bordo[3]].map(p => vec({ ...p, z: -.04 })));
@@ -266,21 +298,36 @@ export function VistaReale({ industriale = false, pannelli, ids, faldaId, alto, 
             contesto.setFromPoints(bordo.map(vec));
         const centro = contesto.getCenter(new THREE.Vector3()), raggio = Math.max(12, contesto.getSize(new THREE.Vector3()).length() * .8);
         const volume = [...contesto.min.toArray(), ...contesto.max.toArray()].map(n => n.toFixed(2)).join(",");
-        Object.assign(sole.shadow.camera, { left: -raggio, right: raggio, top: raggio, bottom: -raggio, far: raggio * 8 });
+        const portata = Math.min(90, Math.max(raggio, ...(vicini ?? []).map((v) => Math.hypot(v.x - centro.x, -v.y - centro.z) + Math.max(v.larghezza, v.altezza))));
+        Object.assign(sole.shadow.camera, { left: -portata, right: portata, top: portata, bottom: -portata, far: portata * 8 });
         sole.shadow.camera.updateProjectionMatrix();
-        sole.position.copy(centro).add(new THREE.Vector3(-raggio, raggio * 2, raggio));
+        // Quando si sa dov'è il sud, la luce viene da lì, a mezzogiorno di mezza stagione.
+        sole.position.copy(centro).add(sud ? new THREE.Vector3(sud.x * portata * 2, portata * 2, -sud.y * portata * 2) : new THREE.Vector3(-raggio, raggio * 2, raggio));
         sole.target.position.copy(centro);
         scena.add(sole.target);
         const camera = new THREE.PerspectiveCamera(36, Math.max(.1, nodo.clientWidth / nodo.clientHeight), .05, 10000);
         const az = azimutVistaTettoFv(edificio.facce.filter(f => f.tipo === "RoofSurface").map(f => ({ id: f.id, azimut: f.azimut, area: new THREE.Box3().setFromPoints(f.anelli.flat().map(vec)).getSize(new THREE.Vector3()).lengthSq() })), areaPosa?.pannelli ?? []) * Math.PI / 180;
         const direzione = alto ? new THREE.Vector3(0, 1, .00001) : new THREE.Vector3(Math.sin(az), foto && !industriale && (areaPosa?.falde.length ?? 0)>2 ? 1.65 : .9, -Math.cos(az)).normalize();
         let daInquadrare = contesto;
-        camera.position.copy(centro).addScaledVector(direzione, distanzaCameraTettoFv(contesto, direzione, camera.fov, camera.aspect));
+        // Alberi e palazzi entrano nell'inquadratura finché la casa resta leggibile: quelli lontani la rimpicciolirebbero.
+        const mira = centro.clone();
+        let distanza = distanzaCameraTettoFv(contesto, direzione, camera.fov, camera.aspect);
+        if (vicini?.length && !inquadratura.faldaId) {
+            const tutto = contesto.clone();
+            for (const v of vicini) {
+                const m = Math.hypot(v.larghezza, v.profondita) / 2;
+                tutto.expandByPoint(new THREE.Vector3(v.x - m, contesto.min.y, -v.y - m)).expandByPoint(new THREE.Vector3(v.x + m, Math.max(contesto.min.y, contesto.min.y + v.altezza), -v.y + m));
+            }
+            const intera = distanzaCameraTettoFv(tutto, direzione, camera.fov, camera.aspect), massima = distanza * 2.2;
+            mira.lerp(tutto.getCenter(new THREE.Vector3()), Math.min(1, (massima / intera) ** 2));
+            distanza = Math.min(intera, massima);
+        }
+        camera.position.copy(mira).addScaledVector(direzione, distanza);
         const controls = new OrbitControls(camera, renderer.domElement);
-        controls.target.copy(centro);
+        controls.target.copy(mira);
         controls.maxPolarAngle = Math.PI / 2 - .03;
         controls.minDistance = 4;
-        controls.maxDistance = Math.max(65, raggio * 6);
+        controls.maxDistance = Math.max(65, raggio * 6, distanza * 2);
         controls.enableDamping = false;
         if (posaCamera.current?.alto === alto && posaCamera.current.versione === inquadratura.versione && posaCamera.current.volume === volume) {
             camera.position.copy(posaCamera.current.pos);
@@ -316,13 +363,13 @@ export function VistaReale({ industriale = false, pannelli, ids, faldaId, alto, 
         let cameraManuale = !!(posaCamera.current?.alto === alto && posaCamera.current.versione === inquadratura.versione && posaCamera.current.volume === volume);
         const manuale = () => { cameraManuale = true; };
         controls.addEventListener("start", manuale);
-        const resize = () => { const w = nodo.clientWidth, h = nodo.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); if (!cameraManuale) { camera.position.copy(controls.target).addScaledVector(direzione, distanzaCameraTettoFv(daInquadrare, direzione, camera.fov, camera.aspect)); controls.update(); } render(); };
+        const resize = () => { const w = nodo.clientWidth, h = nodo.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); if (!cameraManuale) { camera.position.copy(controls.target).addScaledVector(direzione, respiro * distanzaCameraTettoFv(daInquadrare, direzione, camera.fov, camera.aspect)); controls.update(); } render(); };
         controls.addEventListener("change", render);
         const observer = new ResizeObserver(resize);
         observer.observe(nodo);
         resize();
         return () => { distrutto = true; posaCamera.current = { pos: camera.position.clone(), target: controls.target.clone(), alto, versione: inquadratura.versione, volume }; renderer.domElement.removeEventListener("pointerdown", down); renderer.domElement.removeEventListener("pointerup", up); if (modello)
             scena.remove(modello); facciate.forEach(t=>t.dispose()); texture?.dispose(); corpi.dispose(); celleTexture.dispose(); tegole.map.dispose(); tegole.bumpMap.dispose(); sole.dispose(); observer.disconnect(); controls.dispose(); geometrie.forEach(g => g.dispose()); materiali.forEach(m => m.dispose()); };
-    }, [pannelli, ids, faldaId, alto, foto, ostacoli, selezione, onSelezione, inquadratura, invalidi, edificio, orto, modello, onPunto, puntiTracciati, areaPosa, industriale]);
+    }, [pannelli, ids, faldaId, alto, foto, ostacoli, selezione, onSelezione, inquadratura, invalidi, edificio, orto, modello, onPunto, puntiTracciati, areaPosa, industriale, vicini, sud]);
     return <div className="relative w-full overflow-hidden rounded-xl bg-slate-100" style={{ height: "var(--fv-vista-height, clamp(370px, 50vh, 540px))" }} ref={host}>{errore && <p role="alert" className="p-5 text-sm">{tr("WebGL non disponibile in questo browser. Puoi comunque confrontare l’ortofoto e i dati delle falde.")}</p>}</div>;
 }

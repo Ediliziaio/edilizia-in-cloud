@@ -3,7 +3,7 @@
  * già creato (id nell'indirizzo), con il calcolo finanziario che risponde quello che
  * risponderebbe il server. Si guarda cosa vede e cosa salva chi compila.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -15,7 +15,8 @@ const { stato, NESSUNO, aggiorna, invoca, vista, atomicSave, legacyRows } = vi.h
   stato: {
     company: 'c1',
     inverters: [] as unknown[],
-    margini: true,
+    margini: true, approva: true,
+    kit: null as unknown[] | null,
     progetto: null as Record<string, unknown> | null,
     scenario: null as Record<string, unknown> | null,
     regole: [] as unknown[],
@@ -49,13 +50,13 @@ vi.mock("@/integrations/supabase/client", () => {
   const nulla = () => Promise.resolve({ data: null as null, error: null as null });
   return { supabase: { from: () => catena, rpc: nulla, functions: { invoke: (nome: string, opzioni?: unknown) => invoca(nome, opzioni) }, storage: { from: () => catena } } };
 });
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewMargins: stato.margini, canViewCosts: stato.margini }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewMargins: stato.margini, canViewCosts: stato.margini, canApproveDiscounts: stato.approva }) }));
 vi.mock("@/hooks/useSupportoModelliPreventivo", () => ({ useSupportoModelloPreventivo: () => ({ supported: true, isLoading: false }) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => stato.company }));
 vi.mock('@/lib/fotovoltaico/useConfigurazioneAtomica',()=>({useConfigurazioneAtomica:()=>({mutateAsync:atomicSave})}));
 vi.mock('@/components/fotovoltaico/FotovoltaicoConversationalAiDialog',()=>({default:({data,onApply,onClose}:{data:import('@/pages/azienda/fotovoltaico/FotovoltaicoWizard/types').WizardData;onApply:(d:import('@/pages/azienda/fotovoltaico/FotovoltaicoWizard/types').WizardData)=>void;onClose:()=>void})=><div role="dialog" aria-label="Adattatore FV di prova"><button onClick={()=>{onApply({...data,numero_pannelli_scelti:20,potenza_kwp:9});onClose();}}>Conferma configurazione di prova</button><button onClick={onClose}>Annulla adattatore di prova</button></div>}));
 vi.mock("@/hooks/useDiscountRules", () => ({ useDiscountRules: () => ({ data: stato.regole, isLoading: false }) }));
-vi.mock("@/hooks/useBundles", () => ({ useBundlesList: () => ({ bundles: NESSUNO }) }));
+vi.mock("@/hooks/useBundles", () => ({ useBundlesList: () => ({ bundles: stato.kit ?? NESSUNO }) }));
 vi.mock("@/lib/fotovoltaico/queries", async () => {
   const { useEffect, useState } = await import("react");
   const lista = { data: NESSUNO, isLoading: false };
@@ -82,8 +83,8 @@ vi.mock("@/lib/fotovoltaico/queries", async () => {
     useUpsertManodopera: () => ({...mutazione,mutateAsync:legacyRows}),
     useUpsertServizi: () => ({...mutazione,mutateAsync:legacyRows}),
     useTariffeFv: () => lista,
-    useManodoperaProgetto: () => ({ data: undefined as unknown, isLoading: false }),
-    useServiziProgetto: () => ({ data: undefined as unknown, isLoading: false }),
+    useManodoperaProgetto: () => ({ data: NESSUNO, isLoading: false }),
+    useServiziProgetto: () => ({ data: NESSUNO, isLoading: false }),
     useTabelleFinanziamentoFv: () => ({ data: stato.tabelle, isLoading: false }),
     useTopFinanziamentiFv: () => ({ data: stato.top, isLoading: false }),
     useTemplatePdf: () => ({ data: stato.template, isLoading: false }),
@@ -155,10 +156,10 @@ function apriAllaFase(step: number, extra: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   stato.company='c1';stato.inverters=[];atomicSave.mockReset();legacyRows.mockClear();
-  stato.margini = true;
+  stato.margini = true; stato.kit = null;
   stato.progetto = riga();
   stato.scenario = scenarioDelServer();
-  stato.regole = [];
+  stato.regole = []; stato.approva = true;
   stato.template = null;
   stato.tabelle = [];
   stato.top = [];
@@ -167,7 +168,7 @@ beforeEach(() => {
   stato.componenti = undefined;
   vista.confronto = null;
   vista.simulatore = null;
-  aggiorna.mockClear();
+  aggiorna.mockReset(); aggiorna.mockResolvedValue(undefined);
   vi.mocked(toast.error).mockClear();
   invoca.mockReset();
   invoca.mockImplementation(async (nome: string) => ({ data: nome === "fv-calcolo-finanziario" ? stato.scenario : nome === "fv-genera-pdf" ? { url: "x.html" } : null, error: null }));
@@ -203,7 +204,7 @@ describe('Demo 2: conversational FV transfer and atomic native save',()=>{
     apriAllaFase(5);return monta();
   };
   it('opens the module adapter; transfers confirmed data without saving until the native save action',async()=>{
-    prepare();fireEvent.click(await screen.findByRole('button',{name:'Apri Silvio AI · configura l’impianto'}));
+    prepare();fireEvent.click(await screen.findByRole('button',{name:'Apri Silvio AI'}));
     fireEvent.click(await screen.findByRole('button',{name:'Conferma configurazione di prova'}));
     expect(atomicSave).not.toHaveBeenCalled();expect(aggiorna).not.toHaveBeenCalled();expect(legacyRows).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button',{name:/Avanti/}));await waitFor(()=>expect(atomicSave).toHaveBeenCalledTimes(1));
@@ -217,13 +218,13 @@ describe('Demo 2: conversational FV transfer and atomic native save',()=>{
   });
   it('uses the same atomic path for Save and close, and does not fall back if it fails',async()=>{
     prepare();atomicSave.mockRejectedValue(new Error('Transazione fallita'));
-    await screen.findByRole('button',{name:'Apri Silvio AI · configura l’impianto'});
+    await screen.findByRole('button',{name:'Apri Silvio AI'});
     fireEvent.click(screen.getByRole('button',{name:'Salva e chiudi'}));await waitFor(()=>expect(atomicSave).toHaveBeenCalledTimes(1));
     expect(aggiorna).not.toHaveBeenCalled();expect(legacyRows).not.toHaveBeenCalled();expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Transazione fallita'));
   });
   it('keeps the version belonging to the loaded editor, not a newer background project snapshot',async()=>{
-    prepare();await screen.findByRole('button',{name:'Apri Silvio AI · configura l’impianto'});
-    fireEvent.click(await screen.findByRole('button',{name:'4. Prezzo e IVA'}));
+    prepare();await screen.findByRole('button',{name:'Apri Silvio AI'});
+    fireEvent.click(await screen.findByRole('button',{name:'3. Prezzo e IVA'}));
     stato.progetto={...stato.progetto,updated_at:'2026-10-25T08:00:00Z'};
     fireEvent.change(screen.getByRole('textbox',{name:'Prezzo a corpo (imponibile, IVA esclusa)'}),{target:{value:'9000'}});
     fireEvent.click(screen.getByRole('button',{name:'Salva e chiudi'}));await waitFor(()=>expect(atomicSave).toHaveBeenCalledTimes(1));
@@ -260,15 +261,10 @@ describe("Fase 6: il guadagno in 25 anni", () => {
     apriAllaFase(6);
     monta();
     await arrivaAllaFase6();
-    const etichetta = await screen.findByText("guadagno netto in 25 anni vs senza FV");
-    const hero = etichetta.closest(".relative") as HTMLElement;
-    expect(hero.textContent).toContain("€ 25.400");
-    expect(hero.textContent).not.toContain("37.500");
-    // lo stesso numero sul grafico della cassa e nella frase «Investi … e guadagnerai …»
-    expect(screen.getByText(/a fine vita/).textContent).toContain("25.400");
     expect(screen.getByText(/Saldo cumulato stimato a 25 anni/).textContent).toContain("25.400");
-    // il totale dei risparmi resta, col suo nome, tra i numeri chiave
-    expect(screen.getByText("Risparmio 25 anni").parentElement?.textContent).toContain("37.500");
+    expect(document.body.textContent).not.toContain("37.500");
+    // e le cifre che gonfiavano la proposta non ci sono più
+    expect(document.body.textContent).not.toMatch(/240%|Codacons|stipendio/);
   });
 });
 
@@ -289,7 +285,7 @@ describe("Fase 6: la rata col finanziamento a tasso zero e l'anticipo", () => {
     const rata = (await screen.findByText("Rata mensile (tasso 0%)")).parentElement as HTMLElement;
     expect(rata.textContent).toContain("€ 141");
     expect(rata.textContent).not.toContain("€ 202");
-    const netto = screen.getByText("Costo netto reale").parentElement as HTMLElement;
+    const netto = screen.getByText("Tolto il risparmio in bolletta, l'impianto costa").parentElement as HTMLElement;
     expect(netto.textContent).toContain("€ 61");
     // il riquadro dei pagamenti dice la stessa rata
     expect(screen.getByText("Rata mensile").parentElement?.textContent).toContain("€ 141");
@@ -378,7 +374,7 @@ describe("Fase 5: la potenza dell'impianto alla riapertura del progetto", () => 
     stato.progetto = riga({ layout_overlay: layout, numero_pannelli_scelti: 0, potenza_kwp: 0 });
     apriAllaFase(5, { layout_overlay: layout, pannello_id: "pan-1" });
     monta();
-    fireEvent.click(await screen.findByRole("button",{name:"3. Posa sul tetto"}));
+    fireEvent.click(await screen.findByRole("button",{name:"2. Posa sul tetto"}));
     fireEvent.click(await screen.findByRole("button", { name: "Modifica disposizione pannelli" }));
     // Alla prima apertura React carica anche il motore 3D con lazy().
     expect(await screen.findByText("450 Wp · 1,13 × 2,28 m", {}, { timeout: 4000 })).toBeInTheDocument();
@@ -390,11 +386,13 @@ describe("Fase 5: la potenza dell'impianto alla riapertura del progetto", () => 
   it('blocca gli extra incompleti prima di consentire il salvataggio della configurazione', async () => {
     apriAllaFase(5, { pannello_id: 'pan-1', inverter_id: 'inv-1', prodotti_extra: [{ uid: 'extra', listino_id: null, descrizione: '', quantita: 0, prezzo_vendita: 0, prezzo_acquisto: null }] });
     monta(); await screen.findByText(/Prezzo di vendita e IVA/);
+    fireEvent.click(screen.getByRole('button', { name: '3. Prezzo e IVA' }));
     expect(screen.getByRole('button', { name: /Avanti/ })).toBeDisabled();
   });
   it('un articolo non più disponibile non provoca neppure il primo aggiornamento del progetto', async () => {
     apriAllaFase(5, { pannello_id: 'deleted', inverter_id: 'inv-1' });
     monta(); await screen.findByText(/Prezzo di vendita e IVA/); aggiorna.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: '3. Prezzo e IVA' }));
     fireEvent.click(screen.getByRole('button', { name: /Avanti/ }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('non è disponibile')));
     expect(aggiorna).not.toHaveBeenCalled(); expect(screen.getByText(/Prezzo di vendita e IVA/)).toBeInTheDocument();
@@ -406,7 +404,7 @@ describe("Fase 5: la potenza dell'impianto alla riapertura del progetto", () => 
     monta();
     await screen.findByText(/Prezzo di vendita e IVA/);
     await new Promise((r) => setTimeout(r, 450));
-    expect(potenzaMostrata()).toContain("5.40");
+    expect(potenzaMostrata()).toContain("5,40");
   });
 
   it("se il modello salvato non è più a listino la potenza salvata non cambia (prima diventava moduli × 540 W)", async () => {
@@ -416,7 +414,30 @@ describe("Fase 5: la potenza dell'impianto alla riapertura del progetto", () => 
     monta();
     await screen.findByText(/Prezzo di vendita e IVA/);
     await new Promise((r) => setTimeout(r, 300));
-    expect(potenzaMostrata()).toContain("5.40");
+    expect(potenzaMostrata()).toContain("5,40");
+  });
+
+  it("riaprendo il preventivo tornano quantità e prezzo scritti sui prodotti, non quelli del listino", async () => {
+    progettoCon12ModuliDa450();
+    stato.componenti = [
+      { ...(stato.componenti as Array<Record<string, unknown>>)[0], prezzo_unitario_vendita: 210 },
+    ];
+    apriAllaFase(5);
+    monta();
+    await waitFor(() => expect(screen.getByLabelText("Prezzo unitario · Pannelli")).toHaveValue("210,00"));
+    expect(screen.getByText(/Nel listino costa/)).toHaveTextContent("180");
+  });
+
+  it("la quantità di un prodotto extra si cancella e si riscrive: 25 resta 25", async () => {
+    progettoCon12ModuliDa450();
+    apriAllaFase(5);
+    monta();
+    fireEvent.click(await screen.findByRole("button", { name: "+ Prodotto libero" }));
+    const quantita = await screen.findByLabelText("Quantità · pz");
+    fireEvent.change(quantita, { target: { value: "" } });
+    expect(quantita).toHaveValue(null);
+    fireEvent.change(quantita, { target: { value: "25" } });
+    expect(quantita).toHaveValue(25);
   });
 
   it("chi sposta il numero dei moduli ricalcola la potenza sui watt del modello scelto: 16 × 450 W = 7,20 kWp", async () => {
@@ -424,10 +445,9 @@ describe("Fase 5: la potenza dell'impianto alla riapertura del progetto", () => 
     apriAllaFase(5);
     monta();
     await screen.findByText(/Prezzo di vendita e IVA/);
-    await waitFor(() => expect(potenzaMostrata()).toContain("5.40"));
-    const cursore = document.querySelector('input[type="range"]') as HTMLInputElement;
-    fireEvent.change(cursore, { target: { value: "16" } });
-    await waitFor(() => expect(potenzaMostrata()).toContain("7.20"));
+    await waitFor(() => expect(potenzaMostrata()).toContain("5,40"));
+    fireEvent.change(screen.getByLabelText("Numero pannelli"), { target: { value: "16" } });
+    await waitFor(() => expect(potenzaMostrata()).toContain("7,20"));
   });
 });
 
@@ -482,7 +502,7 @@ describe("Fase 6: riaprire un progetto ripristina la scelta di finanziamento, la
     apriAllaFase(6);
     monta();
     await arrivaAllaFase6();
-    await waitFor(() => expect(riquadroRata("Rata mensile finanziata")).toContain("Findomestic · 60 mesi · TAEG 6.10%"));
+    await waitFor(() => expect(riquadroRata("Rata mensile finanziata")).toContain("Findomestic · 60 mesi · TAEG 6,10%"));
     // la rata è quella della tabella scelta (150), non quella della «top consigliata» (120)
     expect(riquadroRata("Rata mensile finanziata")).toContain("€ 150");
   });
@@ -532,7 +552,7 @@ it("Fase 5 · usa il testo PDF del listino e impedisce un doppio inserimento", a
   progettoCon12ModuliDa450();
   apriAllaFase(5, {pannello_id:"pan-1"});
   monta();
-  fireEvent.click(await screen.findByRole("button", {name:/2. Prodotti/}));
+  fireEvent.click(await screen.findByRole("button", {name:/1. Prodotti/}));
   fireEvent.click(await screen.findByRole("button", {name:"Cavo"}));
   fireEvent.click(await screen.findByRole("button", {name:"Aggiungi Cavo solare"}));
   expect(await screen.findByLabelText("Descrizione del prodotto nel PDF")).toHaveValue("Cavo solare — Posa in tubo");
@@ -549,11 +569,310 @@ it("Fase 5 · conferma la posa del kit e permette di escluderla", async () => {
   stato.progetto=riga(kit);
   apriAllaFase(5,kit);
   monta();
-  fireEvent.click(await screen.findByRole("button",{name:/3. Posa sul tetto/}));
+  fireEvent.click(await screen.findByRole("button",{name:/2. Posa sul tetto/}));
   fireEvent.click(await screen.findByRole("button",{name:"Modifica disposizione pannelli"}));
   fireEvent.click(await screen.findByRole("button",{name:"Centra e compatta"}));
   fireEvent.click(await screen.findByRole("button",{name:"Conferma posa del kit per il PDF"}));
   expect(await screen.findByText(/Posa confermata · 12/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"Escludi il disegno dal PDF"}));
   expect(screen.queryByText(/Posa confermata · 12/)).toBeNull();
+});
+
+describe("Kit pronto o prodotti singoli, e il prezzo scritto a mano", () => {
+  const KIT = { id: "k1", company_id: "c1", nome: "Kit 6 kWp", descrizione: null as string | null, attivo: true, fv_kwp: 6, fv_accumulo_kwh: 10, prezzo_offerta: 9000, voci: [] as unknown[] };
+  const scelta = (nome: RegExp) => screen.findByRole("button", { name: nome });
+
+  it("la scelta si vede anche senza kit a listino", async () => {
+    apriAllaFase(5); monta();
+    expect(await scelta(/^Kit pronto.*Nessun kit a listino/)).toBeDisabled();
+    expect(await scelta(/^Prodotti singoli/)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("col kit scelto si aggiunge manodopera, si scrive un prezzo e si torna ai prodotti singoli", async () => {
+    const kit = { kit_bundle_id: "k1", kit_nome: "Kit 6 kWp", kit_prezzo: 9000, potenza_kwp: 6, prezzo_vendita_manuale: 8500 };
+    stato.kit = [KIT];
+    stato.progetto = riga(kit);
+    apriAllaFase(5, kit); monta();
+    expect(await scelta(/^Kit pronto.*Kit 6 kWp.*Cambia kit/)).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getAllByRole("button", { name: "+ Voce libera" })[0]);
+    expect(await screen.findByText(/Manodopera e servizi · 1 voce/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Prezzo a corpo (imponibile, IVA esclusa)")).toHaveValue("8500");
+    fireEvent.click(await scelta(/^Prodotti singoli/));
+    expect(await scelta(/^Prodotti singoli/)).toHaveAttribute("aria-pressed", "true");
+    // La manodopera aggiunta resta; il prezzo scritto era per il kit.
+    expect(screen.getByText(/Manodopera e servizi · 1 voce/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Prezzo a corpo (imponibile, IVA esclusa)")).toHaveValue("");
+  });
+
+  it("dalla Finanza: prezzo a mano sul kit, sconto tolto da quello, e il conto si rifà con i valori nuovi", async () => {
+    const kit = { kit_bundle_id: "k1", kit_nome: "Kit 6 kWp", kit_prezzo: 9000, potenza_kwp: 6 };
+    stato.progetto = riga(kit);
+    apriAllaFase(6, kit); monta(); await arrivaAllaFase6();
+    await waitFor(() => expect(invoca).toHaveBeenCalledWith("fv-calcolo-finanziario", expect.anything()));
+    aggiorna.mockClear(); invoca.mockClear();
+    fireEvent.click(await screen.findByRole("button", { name: "Cambia prezzo o sconto" }));
+    const popup = within(await screen.findByRole("dialog"));
+    fireEvent.change(popup.getByLabelText("Prezzo (IVA esclusa)"), { target: { value: "10.000" } });
+    fireEvent.change(popup.getByLabelText("Sconto"), { target: { value: "5" } });
+    expect(popup.getByTestId("fv-pop-totale")).toHaveTextContent("€ 10.450,00");
+    fireEvent.click(popup.getByRole("button", { name: "Applica" }));
+    await waitFor(() => expect(patchPrimaDelCalcolo()).toMatchObject({ prezzo_vendita_manuale: 10000, sconto_tipo: "pct", sconto_valore: 5 }));
+    await waitFor(() => expect(invoca).toHaveBeenCalledWith("fv-calcolo-finanziario", expect.anything()));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("chi non approva gli sconti viene avvisato se prezzo e sconto insieme scendono troppo sotto il listino", async () => {
+    const kit = { kit_bundle_id: "k1", kit_nome: "Kit 6 kWp", kit_prezzo: 10000, potenza_kwp: 6 };
+    stato.approva = false;
+    stato.progetto = riga(kit);
+    apriAllaFase(6, kit); monta(); await arrivaAllaFase6();
+    fireEvent.click(await screen.findByRole("button", { name: "Cambia prezzo o sconto" }));
+    const popup = within(await screen.findByRole("dialog"));
+    fireEvent.change(popup.getByLabelText("Prezzo (IVA esclusa)"), { target: { value: "9500" } });
+    expect(popup.queryByText(/sotto il listino/)).toBeNull();
+    fireEvent.change(popup.getByLabelText("Sconto"), { target: { value: "10" } });
+    expect(popup.getByText(/14,5% sotto il listino/)).toBeInTheDocument();
+  });
+});
+
+describe("Le modifiche non si perdono", () => {
+  const patch = () => Object.assign({}, ...aggiorna.mock.calls.map(([x]) => (x as { patch: object }).patch)) as Record<string, unknown>;
+  const fase = (n: number) => document.querySelector(`nav [data-fase="${n}"]`) as HTMLElement;
+  const pronta = () => {
+    stato.company = 'd2000000-0000-4000-a000-000000000002';
+    stato.pannelli = [{ id: 'panel', potenza_w: 450, prezzo_vendita: 180, prezzo_acquisto: 100 }];
+    stato.inverters = [{ id: 'inv', prezzo_vendita: 1200, prezzo_acquisto: 700 }];
+    stato.componenti = [{ id: 'c1', categoria: 'pannello', articolo_id: 'panel', quantita: 12 }, { id: 'c2', categoria: 'inverter', articolo_id: 'inv', quantita: 1 }];
+    stato.progetto = riga({ company_id: stato.company, updated_at: '2026-10-24T08:00:00Z' });
+    atomicSave.mockResolvedValue({ projectId: 'p1', updatedAt: '2026-10-24T09:00:00Z', replayed: false });
+  };
+  const vaiAGenera = async () => {
+    apriAllaFase(6, { finanziamento_modalita: 'cash' }); monta(); await arrivaAllaFase6();
+    fireEvent.click(screen.getByRole('button', { name: /Avanti/ }));
+    await screen.findByRole('button', { name: /Vai a generazione/ });
+    await new Promise((fatto) => setTimeout(fatto, 220)); // il blocco dei doppi clic
+    fireEvent.click(screen.getByRole('button', { name: /Vai a generazione/ }));
+    await screen.findByRole('button', { name: /Genera ed emetti preventivo/ });
+    aggiorna.mockClear(); invoca.mockClear();
+  };
+
+  it("il telefono corretto tornando indietro si salva prima di emettere, e il documento parte dopo", async () => {
+    pronta(); await vaiAGenera();
+    fireEvent.click(fase(1));
+    fireEvent.change(await screen.findByDisplayValue("347 123 4567"), { target: { value: "333 999 0000" } });
+    fireEvent.click(fase(8));
+    await waitFor(() => expect(patch().cliente_telefono).toBe("333 999 0000"));
+    fireEvent.click(await screen.findByRole('button', { name: /Genera ed emetti preventivo/ }));
+    await waitFor(() => expect(patch().stato).toBe("emesso"));
+    const prima = aggiorna.mock.calls.findIndex(([x]) => 'cliente_telefono' in (x as { patch: object }).patch);
+    expect(aggiorna.mock.invocationCallOrder[prima]).toBeLessThan(
+      invoca.mock.invocationCallOrder[invoca.mock.calls.findIndex(([n]) => n === "fv-genera-pdf")]);
+  });
+
+  it("cambiati i consumi non si salta alla generazione col conto vecchio: si salva e si rifà", async () => {
+    pronta(); await vaiAGenera();
+    fireEvent.click(fase(3));
+    fireEvent.change(await screen.findByDisplayValue("4500"), { target: { value: "6000" } });
+    fireEvent.click(fase(8));
+    await arrivaAllaFase6();
+    expect(patch().consumo_annuo_kwh).toBe(6000);
+    expect(invoca.mock.calls.filter(([n]) => n === "fv-calcolo-finanziario")).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Genera ed emetti preventivo/ })).not.toBeInTheDocument();
+  });
+
+  it("un dato lasciato vuoto ferma la barra col motivo, invece di passare", async () => {
+    pronta(); await vaiAGenera();
+    fireEvent.click(fase(1));
+    fireEvent.change(await screen.findByDisplayValue("Rossi"), { target: { value: "" } });
+    fireEvent.click(fase(8));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Cognome obbligatorio"));
+    expect(aggiorna).not.toHaveBeenCalled();
+  });
+
+  it("«Salva bozza» in Impianto scrive anche una configurazione a metà: il pannello senza inverter", async () => {
+    pronta();
+    stato.componenti = [{ id: 'c1', categoria: 'pannello', articolo_id: 'panel', quantita: 12 }];
+    apriAllaFase(5); monta();
+    fireEvent.click(await screen.findByRole('button', { name: /Salva bozza/ }));
+    await waitFor(() => expect(legacyRows).toHaveBeenCalledTimes(3));
+    expect(legacyRows).toHaveBeenCalledWith(expect.objectContaining({ righe: [expect.objectContaining({ categoria: 'pannello', articolo_id: 'panel' })] }));
+    expect(atomicSave).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Bozza salvata");
+  });
+
+  it("se il salvataggio fallisce la modifica resta da salvare: il tentativo dopo la riscrive", async () => {
+    pronta(); await vaiAGenera();
+    fireEvent.click(fase(1));
+    fireEvent.change(await screen.findByDisplayValue("Mario"), { target: { value: "Marco" } });
+    aggiorna.mockRejectedValueOnce(new Error("rete assente"));
+    fireEvent.click(fase(8));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("rete assente")));
+    aggiorna.mockClear();
+    await waitFor(() => expect(screen.getByDisplayValue("Marco")).toBeInTheDocument());
+    fireEvent.click(fase(8));
+    await waitFor(() => expect(patch().cliente_nome).toBe("Marco"));
+  });
+
+  it("percentuali che non fanno 100 non passano la finanza", async () => {
+    pronta();
+    stato.progetto = riga({ company_id: stato.company, updated_at: '2026-10-24T08:00:00Z', modalita_pagamento: { tranche: [{ label: "Acconto", pct: 30 }, { label: "Saldo", pct: 40 }], note: null } });
+    apriAllaFase(6); monta(); await arrivaAllaFase6();
+    aggiorna.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: /Avanti/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("100%")));
+    expect(aggiorna).not.toHaveBeenCalled();
+  });
+});
+
+describe("Pagamento, sconti e aziende", () => {
+  const TABELLA = { id: "t1", finanziaria_nome: "Findomestic", nome_prodotto: "Verde", durate_disponibili: [60, 72], righe_count: 3, importo_min: 1000, importo_max: 60000 };
+  const TOP = { ...TABELLA, rata: { id: "r", tabella_id: "t1", importo_erogato: 12100, durata_mesi: 72, numero_rate: 72, importo_rata: 190, tan: 5, taeg: 6, importo_totale_dovuto: 13680, spese_istruttoria: null as number | null, spese_incasso_rata: null as number | null, interessi_cliente: null as number | null } };
+  const daImpianto = async () => {
+    stato.company = 'd2000000-0000-4000-a000-000000000002';
+    stato.pannelli = [{ id: 'panel', potenza_w: 450, prezzo_vendita: 180, prezzo_acquisto: 100 }];
+    stato.inverters = [{ id: 'inv', prezzo_vendita: 1200, prezzo_acquisto: 700 }];
+    stato.componenti = [{ id: 'c1', categoria: 'pannello', articolo_id: 'panel', quantita: 12 }, { id: 'c2', categoria: 'inverter', articolo_id: 'inv', quantita: 1 }];
+    stato.progetto = { ...riga({ company_id: stato.company, updated_at: '2026-10-24T08:00:00Z' }), ...stato.progetto };
+    atomicSave.mockResolvedValue({ projectId: 'p1', updatedAt: '2026-10-24T09:00:00Z', replayed: false });
+    apriAllaFase(5); monta();
+    fireEvent.click(await screen.findByRole('button', { name: /^Avanti/ }));
+    await arrivaAllaFase6();
+  };
+
+  it("senza tabelle si parte dal pagamento diretto, senza nessuna rata, e si va avanti", async () => {
+    stato.progetto = { company_id: 'd2000000-0000-4000-a000-000000000002' };
+    await daImpianto();
+    expect(screen.getByText("Senza rate")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/stima generica|84 mesi/);
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Avanti/ })).not.toBeDisabled());
+  });
+
+  it("con una tabella propone le rate, sulla durata che la tabella ha davvero", async () => {
+    stato.tabelle = [TABELLA]; stato.top = [TOP];
+    stato.progetto = { company_id: 'd2000000-0000-4000-a000-000000000002' };
+    await daImpianto();
+    expect(screen.getByText("Rata mensile finanziata").parentElement?.textContent).toMatch(/190.*Findomestic · 72 mesi/);
+  });
+
+  it("se nessuna tabella copre il prezzo resta il pagamento diretto, e si va avanti", async () => {
+    stato.tabelle = [{ ...TABELLA, importo_max: 5000 }]; stato.top = [];
+    stato.progetto = { company_id: 'd2000000-0000-4000-a000-000000000002' };
+    await daImpianto();
+    expect(await screen.findByText("Senza rate")).toBeInTheDocument();
+  });
+
+  it("uno sconto scritto in Impianto non toglie la proposta delle rate", async () => {
+    stato.tabelle = [TABELLA]; stato.top = [TOP];
+    stato.progetto = { company_id: 'd2000000-0000-4000-a000-000000000002', sconto_tipo: "pct", sconto_valore: 3 };
+    stato.approva = true;
+    stato.company = 'd2000000-0000-4000-a000-000000000002';
+    stato.pannelli = [{ id: 'panel', potenza_w: 450, prezzo_vendita: 180, prezzo_acquisto: 100 }];
+    stato.inverters = [{ id: 'inv', prezzo_vendita: 1200, prezzo_acquisto: 700 }];
+    stato.componenti = [{ id: 'c1', categoria: 'pannello', articolo_id: 'panel', quantita: 12 }, { id: 'c2', categoria: 'inverter', articolo_id: 'inv', quantita: 1 }];
+    stato.progetto = { ...riga({ company_id: stato.company, updated_at: '2026-10-24T08:00:00Z' }), modalita_pagamento: null };
+    atomicSave.mockResolvedValue({ projectId: 'p1', updatedAt: '2026-10-24T09:00:00Z', replayed: false });
+    apriAllaFase(5); monta();
+    fireEvent.click(await screen.findByRole('button', { name: '3. Prezzo e IVA' }));
+    fireEvent.change(screen.getByPlaceholderText(/es\. 5/), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }));
+    await arrivaAllaFase6();
+    expect(await screen.findByText("Rata mensile finanziata")).toBeInTheDocument();
+  });
+
+  it("scelte le rate senza tabella la rata è un trattino, non un numero inventato", async () => {
+    stato.progetto = { company_id: 'd2000000-0000-4000-a000-000000000002' };
+    await daImpianto();
+    fireEvent.click(screen.getByRole('button', { name: /Rateale finanziato/ }));
+    expect((await screen.findByText("Rata mensile finanziata")).parentElement?.textContent).toMatch(/—.*Nessuna tabella/);
+  });
+
+  it("la vista del cliente non mostra margini nemmeno a chi può vederli", async () => {
+    apriAllaFase(6); monta(); await arrivaAllaFase6();
+    expect(document.body.textContent).not.toMatch(/Margine lordo|Margine reale|per un contatto/);
+  });
+
+  const REGOLA = { id: "r1", nome: "Sconti", scope: "globale", sconto_max_pct: 10, approva_oltre_pct: 5, margine_min_pct: 0, priority: 1, is_active: true };
+  const emetti = async (approva: boolean, pct: number, aCorpo: number | null = null) => {
+    stato.regole = [REGOLA]; stato.approva = approva;
+    stato.company = 'd2000000-0000-4000-a000-000000000002';
+    stato.pannelli = [{ id: 'panel', potenza_w: 450, prezzo_vendita: 180, prezzo_acquisto: 100 }];
+    stato.inverters = [{ id: 'inv', prezzo_vendita: 1200, prezzo_acquisto: 700 }];
+    stato.componenti = [{ id: 'c1', categoria: 'pannello', articolo_id: 'panel', quantita: 12 }, { id: 'c2', categoria: 'inverter', articolo_id: 'inv', quantita: 1 }];
+    stato.progetto = riga({ company_id: stato.company, updated_at: '2026-10-24T08:00:00Z', sconto_tipo: "pct", sconto_valore: pct, prezzo_vendita_manuale: aCorpo });
+    atomicSave.mockResolvedValue({ projectId: 'p1', updatedAt: '2026-10-24T09:00:00Z', replayed: false });
+    stato.scenario = scenarioDelServer({}, { prezzo_pieno_netto: 11000, sconto_eur_applicato: aCorpo ? 0 : 110 * Math.min(pct, 10), prezzo_vendita_netto: aCorpo ?? 11000 - 110 * Math.min(pct, 10) }); // il server taglia al 10%
+    apriAllaFase(6, { sconto_tipo: "pct", sconto_valore: pct, prezzo_vendita_manuale: aCorpo }); monta(); await arrivaAllaFase6();
+    fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }));
+    await screen.findByRole('button', { name: /Vai a generazione/ });
+    await new Promise((fatto) => setTimeout(fatto, 220));
+    fireEvent.click(screen.getByRole('button', { name: /Vai a generazione/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Genera ed emetti preventivo/ }));
+  };
+  const generati = () => invoca.mock.calls.filter(([n]) => n === "fv-genera-pdf").length;
+
+  it("sconto oltre la soglia, da chi non può approvarlo: il preventivo resta in bozza e dice cosa fare", async () => {
+    await emetti(false, 8);
+    expect(await screen.findByText("Sconto da approvare")).toBeInTheDocument();
+    expect(generati()).toBe(0);
+  });
+  it("oltre il massimo il calcolo taglia al massimo, che è comunque sopra la soglia: fermo lo stesso", async () => {
+    await emetti(false, 40);
+    expect(await screen.findByText("Sconto da approvare")).toBeInTheDocument();
+    expect(generati()).toBe(0);
+  });
+  it("chi approva gli sconti emette, e sotto la soglia emettono tutti", async () => {
+    await emetti(true, 8);
+    await waitFor(() => expect(generati()).toBe(1));
+    cleanup(); localStorage.clear(); invoca.mockClear();
+    await emetti(false, 5);
+    await waitFor(() => expect(generati()).toBe(1));
+  });
+
+  it("il prezzo a corpo molto sotto il listino si approva come uno sconto", async () => {
+    await emetti(false, 0, 8000);
+    expect(await screen.findByText("Prezzo da approvare")).toBeInTheDocument();
+    expect(screen.getByText(/27,3% sotto il listino/)).toBeInTheDocument();
+    expect(generati()).toBe(0);
+  });
+  it("il prezzo a corpo sopra il listino, o di chi approva gli sconti, si emette", async () => {
+    await emetti(false, 0, 12000);
+    await waitFor(() => expect(generati()).toBe(1));
+    cleanup(); localStorage.clear(); invoca.mockClear();
+    await emetti(true, 0, 8000);
+    await waitFor(() => expect(generati()).toBe(1));
+  });
+
+  it("un'azienda va avanti con la sola ragione sociale; nome e cognome sono il referente", async () => {
+    stato.progetto = riga({ cliente_tipo: "azienda", archetipo: "pmi", cliente_nome: null, cliente_cognome: null, cliente_ragione_sociale: "Rossi Costruzioni S.r.l." });
+    apriAllaFase(1); monta();
+    expect(await screen.findByText("Nome del referente")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Avanti/ })).not.toBeDisabled();
+    // il referente da solo non basta: preventivo e commessa vanno intestati all'azienda
+    fireEvent.change(screen.getByLabelText(/Nome del referente/), { target: { value: "Mario" } });
+    fireEvent.change(screen.getByLabelText(/Ragione sociale/), { target: { value: "" } });
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Avanti/ })).toBeDisabled());
+  });
+
+  it("Reddito Energetico: chiede ISEE e figli e dice subito se il contributo non spetta", async () => {
+    stato.progetto = riga({ archetipo: "privato_isee" });
+    apriAllaFase(1); monta();
+    expect(await screen.findByText(/Senza ISEE il contributo non entra/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/ISEE della famiglia/), { target: { value: "20000" } });
+    expect(await screen.findByText(/Con questo ISEE il contributo non spetta/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Figli a carico"), { target: { value: "4" } });
+    expect(await screen.findByText(/finché il fondo della regione è aperto/)).toBeInTheDocument();
+  });
+
+  it("Impianto nuovo: un solo «Avanti» che passa le schede, poi salva", async () => {
+    stato.componenti = [];
+    stato.pannelli = [{ id: 'panel', potenza_w: 450, prezzo_vendita: 180, prezzo_acquisto: 100 }];
+    stato.inverters = [{ id: 'inv', prezzo_vendita: 1200, prezzo_acquisto: 700 }];
+    apriAllaFase(5, { pannello_id: 'panel', inverter_id: 'inv' }); monta();
+    fireEvent.click(await screen.findByRole('button', { name: /^Avanti · Posa sul tetto/ }));
+    expect(screen.getByRole('button', { name: "2. Posa sul tetto" })).toHaveAttribute("aria-current", "step");
+    await new Promise((fatto) => setTimeout(fatto, 220));
+    fireEvent.click(screen.getByRole('button', { name: /^Avanti · Prezzo e IVA/ }));
+    expect(screen.queryByRole('button', { name: /^Continua/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: "Avanti" })).toBeInTheDocument();
+  });
 });

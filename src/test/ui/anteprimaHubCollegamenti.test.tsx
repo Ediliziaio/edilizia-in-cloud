@@ -71,7 +71,7 @@ it("venditore senza costi, margini e commesse: non li riceve e il popup non dice
   expect(screen.queryByText(/Collega quello che manca/)).toBeNull();
   expect(screen.getByRole("button", { name: "Stato commerciale: In corso" })).toBeInTheDocument();
   expect(finti.lette.join("\n")).toMatch(/fv_progetti/);
-  expect(finti.lette.join("\n")).not.toMatch(/costo|margine/);
+  expect(finti.lette.join("\n")).not.toMatch(/costo_(?!kwh)|costi|margine/);
 });
 
 it("amministratore con la scheda eliminata: lo dice, e propone di ricollegarla", async () => {
@@ -89,6 +89,21 @@ it("fotovoltaico: con la firma chiesta è «Inviato al cliente», con la data", 
   monta({ ...computo, id: "f", tipo: "fotovoltaico", stato_raw: "emesso", stato_unif: "in_corso", inviatoIl: "2026-12-20T10:00:00Z" });
   expect(await screen.findByText("Firma chiesta al cliente il 20/12/2026.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Stato commerciale: Inviato al cliente" })).toBeInTheDocument();
+});
+
+it("fotovoltaico in bozza: i dati dell'impianto sono nel popup e il bottone porta alla modifica", async () => {
+  finti.righe = {
+    fv_progetti: { id: "f", potenza_kwp: 6.3, payback_anni: 7.4, risparmio_anno1: 1840, numero_pannelli_scelti: 14, consumo_annuo_kwh: 5200, capienza_irpef_warning: "Reddito basso" },
+    fv_componenti_progetto: { id: "c", descrizione: "Inverter ibrido", quantita: 1, prezzo_unitario_vendita: 0 },
+  };
+  monta({ ...computo, id: "f", tipo: "fotovoltaico", stato_raw: "bozza", href: "/azienda/marketing/fotovoltaico/f/modifica" });
+  expect(await screen.findByText("6,3 kWp")).toBeInTheDocument();
+  expect(screen.getByText("7,4 anni")).toBeInTheDocument();
+  expect(screen.getByText("5.200 kWh")).toBeInTheDocument();
+  expect(screen.getByText("Reddito basso")).toBeInTheDocument();
+  expect(screen.getByText("Inverter ibrido")).toBeInTheDocument();
+  expect(screen.queryByText("0,00 €")).toBeNull();
+  expect(screen.getByRole("link", { name: "Modifica preventivo" })).toHaveAttribute("href", "/azienda/marketing/fotovoltaico/f/modifica");
 });
 
 it("un computo vinto a mano si riapre dal popup, agendo sul documento del cliente", async () => {

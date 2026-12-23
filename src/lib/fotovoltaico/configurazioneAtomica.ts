@@ -41,9 +41,7 @@ export function fvConfigurationPayload(
       kit_bundle_id: data.kit_bundle_id,
       kit_nome: data.kit_nome,
       kit_prezzo: data.kit_prezzo,
-      prezzo_vendita_manuale: data.kit_bundle_id
-        ? null
-        : data.prezzo_vendita_manuale,
+      prezzo_vendita_manuale: data.prezzo_vendita_manuale,
       iva_aliquota: data.iva_aliquota,
       layout_overlay: data.layout_overlay,
     },

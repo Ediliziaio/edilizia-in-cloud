@@ -51,7 +51,7 @@ export type FvTipologiaImmobile =
 
 // ─── Fonte dati tetto ───────────────────────────────────────────────────────
 export type FvFonteDatiTetto = "solar_api" | "pvgis" | "manuale";
-export type FvQualitaDatiTetto = "high" | "medium" | "low" | "manual" | "mock";
+export type FvQualitaDatiTetto = "high" | "medium" | "low" | "manual" | "mock" | "nasa";
 
 // ─── Tariffa tipo ───────────────────────────────────────────────────────────
 export type FvTariffaTipo = "monoraria" | "bioraria" | "trioraria";

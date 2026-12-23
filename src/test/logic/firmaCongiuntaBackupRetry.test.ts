@@ -102,6 +102,38 @@ describe("firme congiunte e backup ripetuti", () => {
     expect(pdf).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["annullato", { stato: "annullato", annullato: true }, /annullato dall'impresa/],
+    ["già firmato su carta", { stato: "firmato", annullato: false, firma_modo: "carta" }, /già firmato su carta/],
+  ])("fotovoltaico %s mentre il link era aperto: la firma non si registra", async (_n, fv, motivo) => {
+    let handler!: (input: Request) => Promise<Response>;
+    const richiesta = {
+      id: "richiesta-fv", status: "otp_verified", expires_at: "2099-01-01T00:00:00Z",
+      tipo_documento: "fv", fv_progetto_id: "progetto", tipo_firmatario: "b2b", sessione_firma_hash: "hash",
+    };
+    const scrittura = vi.fn();
+    const rpc = vi.fn();
+    const from = (tabella: string) => {
+      const query = {
+        select: () => query, in: () => query, eq: () => query, order: () => query, limit: () => query,
+        maybeSingle: async () => ({ data: tabella === "fv_progetti" ? fv : richiesta }), update: scrittura, insert: scrittura,
+      };
+      return query;
+    };
+    caricaFile("supabase/functions/fea-completa-firma/index.ts", "", {
+      Request, Response, console,
+      Deno: { env: { get: () => "locale" }, serve: (fn: typeof handler) => { handler = fn; } },
+      createClient: () => ({ from, rpc }),
+      getCorsHeaders: () => ({}), variantiTokenFirma: () => ["token"], ipDellaRichiesta: (): null => null,
+      erroreStatoFirma, missingCampoDocument: () => false, controllaSessioneFirma: async () => true,
+    });
+    const res = await handler(new Request("http://localhost/firma", { method: "POST", body: "{}" }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(motivo);
+    expect(scrittura).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("preserva l'indice e i blocchi completi mentre un nuovo backup si interrompe e poi riparte", async () => {
     const azienda = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const giorno = new Date().toISOString().slice(0, 10);

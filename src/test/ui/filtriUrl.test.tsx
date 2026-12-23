@@ -189,3 +189,36 @@ describe("i filtri di un elenco", () => {
     expect(valori()).toBe("|all|all");
   });
 });
+
+function ElencoCheSalvaLaVista() {
+  const { valori, impostaPiu } = useFiltriUrl(
+    "prova-vista", { cerca: "", tipi: "", comm: "all", dal: "" }, [], undefined, undefined, ["tipi", "comm"],
+  );
+  return (
+    <div>
+      <button onClick={() => impostaPiu({ cerca: "rossi", tipi: "tetti", comm: "u7", dal: "2026-12-01" })}>Scegli</button>
+      <button onClick={() => impostaPiu({ tipi: "", comm: "all" })}>Togli</button>
+      <p data-testid="vista">{`${valori.cerca}|${valori.tipi}|${valori.comm}|${valori.dal}`}</p>
+    </div>
+  );
+}
+
+describe("la vista si salva da sola (23/12/2026)", () => {
+  const apri = () => render(<MemoryRouter initialEntries={["/elenco"]}><ElencoCheSalvaLaVista /></MemoryRouter>);
+
+  it("chiuso il browser restano i filtri scelti, non la ricerca e le date", async () => {
+    localStorage.clear(); sessionStorage.clear();
+    apri();
+    fireEvent.click(screen.getByText("Scegli"));
+    expect(screen.getByTestId("vista")).toHaveTextContent("rossi|tetti|u7|2026-12-01");
+    cleanup();
+    sessionStorage.clear(); // il browser chiuso
+    apri();
+    expect(await screen.findByText("|tetti|u7|")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Togli"));
+    cleanup();
+    sessionStorage.clear();
+    apri();
+    expect(screen.getByTestId("vista")).toHaveTextContent("||all|");
+  });
+});

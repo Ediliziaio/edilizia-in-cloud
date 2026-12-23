@@ -26,3 +26,30 @@ export function immobileResidenzialeFv(d: DatiDetrazioneFv): boolean {
 export function detrazioneCasaFv(d: DatiDetrazioneFv): boolean {
   return clientePrivatoFv(d) && immobileResidenzialeFv(d);
 }
+
+/** Potenza ammessa e tetti del Reddito Energetico Nazionale (DM 8 agosto 2023, artt. 6, 7 e 9). */
+export const REDDITO_ENERGETICO = { kwMin: 2, kwMax: 6, quotaFissa: 2000, perKw: 1500, isee: 15000, iseeFamiglia: 30000, figliFamiglia: 4 };
+
+export type DatiRedditoEnergetico = DatiDetrazioneFv & {
+  prima_casa?: boolean | null;
+  isee?: number | null;
+  numero_figli?: number | null;
+  potenza_kwp?: number | null;
+};
+
+/** Perché il contributo non si conta, detto a chi prepara il preventivo. `null` = si conta. */
+export function motivoSenzaRedditoEnergetico(d: DatiRedditoEnergetico): "cliente" | "isee_mancante" | "isee_alto" | "potenza" | null {
+  if (!detrazioneCasaFv(d) || !d.prima_casa) return "cliente";
+  if (d.isee == null) return "isee_mancante";
+  const soglia = (d.numero_figli ?? 0) >= REDDITO_ENERGETICO.figliFamiglia ? REDDITO_ENERGETICO.iseeFamiglia : REDDITO_ENERGETICO.isee;
+  if (!(Number(d.isee) >= 0 && Number(d.isee) < soglia)) return "isee_alto";
+  const kw = Number(d.potenza_kwp);
+  if (!(kw >= REDDITO_ENERGETICO.kwMin && kw <= REDDITO_ENERGETICO.kwMax)) return "potenza";
+  return null;
+}
+
+/** Il contributo: 2.000 € più 1.500 € per kW, mai più di quanto costa l'impianto. */
+export function contributoRedditoEnergetico(d: DatiRedditoEnergetico, costo: number): number {
+  if (motivoSenzaRedditoEnergetico(d) !== null || !(costo > 0)) return 0;
+  return Math.round(Math.min(costo, REDDITO_ENERGETICO.quotaFissa + REDDITO_ENERGETICO.perKw * Number(d.potenza_kwp)) * 100) / 100;
+}

@@ -17,6 +17,9 @@ import { problemiConfigurazioneFv } from "@/lib/fotovoltaico/configurazioneValid
 import {
   righeComponentiFv,
   type ListinoComponentiFv,
+  capacitaBatterieFv,
+  completaArticoloFv,
+  type ArticoloFv,
 } from "@/lib/fotovoltaico/componentiConfigurazione";
 import { servizioDaCatalogo } from "@/lib/fotovoltaico/servizioDaCatalogo";
 import {
@@ -679,8 +682,13 @@ export function applyFvNativeTurn(
       if (!data.kit_bundle_id) {
         data.kit_nome = null;
         data.kit_prezzo = null;
-        const panel = catalogue.pannelli.find((p) => p.id === data.pannello_id),
-          battery = catalogue.accumuli.find((p) => p.id === data.accumulo_id);
+        // Potenza o capacità mancanti nel listino possono essere scritte sul preventivo.
+        const trova = (articoli: ArticoloFv[], id: string | null) => {
+          const a = articoli.find((p) => p.id === id);
+          return a && completaArticoloFv(a, data.dettagli_componenti);
+        };
+        const panel = trova(catalogue.pannelli, data.pannello_id),
+          battery = trova(catalogue.accumuli, data.accumulo_id);
         if (!panel || !positive(Number(panel.potenza_w)))
           throw new Error(
             "Potenza del pannello non verificata: nessun valore da 540 W viene assunto",
@@ -691,7 +699,7 @@ export function applyFvNativeTurn(
         if (data.con_accumulo) {
           if (!battery || !positive(Number(battery.capacita_kwh)))
             throw new Error("Seleziona l’accumulo e verifica la capacità");
-          data.capacita_accumulo_kwh = Number(battery.capacita_kwh);
+          data.capacita_accumulo_kwh = capacitaBatterieFv(battery, data.dettagli_componenti);
         } else {
           data.accumulo_id = null;
           data.capacita_accumulo_kwh = 0;

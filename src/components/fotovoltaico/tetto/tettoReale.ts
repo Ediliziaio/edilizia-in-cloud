@@ -211,5 +211,5 @@ export function cambiaModuloReale(piano: DisegnoCommercialeFv, id: string, patch
 }
 export function sagomeOstacoliEdificio(edificio: EdificioReale, piano: DisegnoCommercialeFv) {
     const originali = creaPianoReale(edificio, piano.modulo).falde;
-    return piano.ostacoli.flatMap(o => { const f = piano.falde.find(f => rettangoloNellaFalda(o, f, 0)) ?? originali.find(f => rettangoloNellaFalda(o, f, 0)); return f ? [{ id: o.id, vertici: [{ x: o.x, y: o.y }, { x: o.x + o.w, y: o.y }, { x: o.x + o.w, y: o.y + o.h }, { x: o.x, y: o.y + o.h }].map(p => dalDisegnoAlMondo(edificio, f.id, p, .08)) }] : []; });
+    return piano.ostacoli.flatMap(o => { const f = piano.falde.find(f => rettangoloNellaFalda(o, f, 0)) ?? originali.find(f => rettangoloNellaFalda(o, f, 0)); return f ? [{ id: o.id, altezza: o.altezza ?? 0, vertici: [{ x: o.x, y: o.y }, { x: o.x + o.w, y: o.y }, { x: o.x + o.w, y: o.y + o.h }, { x: o.x, y: o.y + o.h }].map(p => dalDisegnoAlMondo(edificio, f.id, p, .08)) }] : []; });
 }

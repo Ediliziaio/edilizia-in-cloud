@@ -108,8 +108,68 @@ export function leggiMappaFv(raw: unknown): MappaFv | null {
     ...(leggiFotoSolar(raw.fotoSolar) ? {fotoSolar:leggiFotoSolar(raw.fotoSolar)!} : {}),
   };
 }
+/** Le ore di sole di una falda di uno schema, con la posizione per cui sono state chieste. */
+export type SoleFaldaFv = { faldaId: string; ore: number; pesiMensili: number[]; azimut: number; inclinazione: number };
+/** La pendenza di uno schema senza misure scritte: la stessa che si vede nel disegno. */
+const PENDENZA_SCHEMA = 20;
+/** Il nome della fonte delle ore di sole, come si scrive a schermo e nel PDF. */
+export const fontePvgis = (qualita: string | null | undefined) => qualita === "nasa" ? "NASA POWER" : "PVGIS";
+/** Come stanno i pannelli su una falda di uno schema: sui supporti decide la posa, altrimenti la falda. */
+export function posaFaldaFv(raw: Record<string, unknown>, falda: Record<string, unknown>): { azimut?: number; inclinazione: number; coppie?: true } {
+  const cfg = raw.industriale;
+  if (record(cfg) && n(cfg.inclinazione) && (cfg.posa === "sud" || cfg.posa === "est_ovest"))
+    return cfg.posa === "sud" ? { azimut: 180, inclinazione: cfg.inclinazione } : { azimut: 90, inclinazione: cfg.inclinazione, coppie: true };
+  return {
+    ...(n(falda.azimut) ? { azimut: falda.azimut } : {}),
+    inclinazione: n(falda.inclinazione) ? falda.inclinazione : record(raw.schema3d) && n(raw.schema3d.pendenza) ? raw.schema3d.pendenza : PENDENZA_SCHEMA,
+  };
+}
+/**
+ * Ore per falda di uno schema senza mappa. Valgono solo se coprono tutte le falde come
+ * sono adesso: girata o inclinata una falda, la stima vecchia non è più la sua.
+ */
+export function leggiSoleFalde(raw: unknown): SoleFaldaFv[] | null {
+  if (!record(raw) || raw.mappa || !Array.isArray(raw.soleFalde) || !Array.isArray(raw.falde) || !raw.falde.length) return null;
+  const righe = raw.soleFalde as unknown[];
+  const uscita: SoleFaldaFv[] = [];
+  for (const f of raw.falde) {
+    if (!record(f)) return null;
+    const s = righe.find((r) => record(r) && r.faldaId === f.id), posa = posaFaldaFv(raw, f);
+    if (
+      !record(s) || typeof s.faldaId !== "string" || !n(s.ore) || s.ore <= 0 || s.ore > 4000 ||
+      !n(s.azimut) || !n(s.inclinazione) || s.inclinazione !== posa.inclinazione ||
+      (posa.inclinazione > 0 && s.azimut !== posa.azimut) ||
+      !Array.isArray(s.pesiMensili) || s.pesiMensili.length !== 12 ||
+      !s.pesiMensili.every((x) => n(x) && x >= 0 && x <= 1) ||
+      Math.abs((s.pesiMensili as number[]).reduce((a, b) => a + b, 0) - 1) > .00001
+    ) return null;
+    uscita.push({ faldaId: s.faldaId, ore: s.ore, pesiMensili: s.pesiMensili as number[], azimut: s.azimut, inclinazione: s.inclinazione });
+  }
+  return uscita;
+}
+/** Media delle falde di uno schema, pesata sui pannelli posati (o sulla superficie, prima della posa). */
+function resaSchemaFv(raw: Record<string, unknown>) {
+  const sole = leggiSoleFalde(raw);
+  if (!sole) return null;
+  const pannelli = raw.pannelli as unknown[], falde = raw.falde as Array<Record<string, unknown>>;
+  let peso = 0, ore = 0;
+  const mesi = Array(12).fill(0) as number[];
+  for (const s of sole) {
+    const punti = falde.find((f) => f.id === s.faldaId)?.punti as Array<{ x: number; y: number }> | undefined;
+    const area = Array.isArray(punti) ? Math.abs(punti.reduce((v, p, i) => {
+      const q = punti[(i + 1) % punti.length];
+      return v + p.x * q.y - q.x * p.y;
+    }, 0)) / 2 : 0;
+    const w = pannelli.length ? pannelli.filter((p) => record(p) && p.faldaId === s.faldaId).length : area;
+    peso += w;
+    ore += s.ore * w;
+    for (let i = 0; i < 12; i++) mesi[i] += s.pesiMensili[i] * s.ore * w;
+  }
+  return peso > 0 && ore > 0 ? { ore: ore / peso, pesiMensili: mesi.map((x) => x / ore) } : null;
+}
 export function resaMappaFv(raw: unknown) {
   if (!record(raw) || !Array.isArray(raw.pannelli)) return null;
+  if (!raw.mappa) return resaSchemaFv(raw);
   const m = leggiMappaFv(raw.mappa);
   if (!m?.solare?.length) return null;
   let peso = 0, ore = 0;

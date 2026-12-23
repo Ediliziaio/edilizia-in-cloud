@@ -13,6 +13,10 @@
  * niente.
  */
 
+import { percorsoComputoNativo, idComputoNativo } from "@/lib/computo/percorsiComputo";
+import { preventivoDelModulo } from "@/lib/moduli/quoteBridge";
+import { mapClassicoStato } from "./statoUnificato";
+
 /** I tipi che la vista `v_preventivi_unificati` può restituire. */
 export type TipoPreventivo =
   | "classico"
@@ -26,6 +30,34 @@ export type TipoPreventivo =
   | "termoidraulico"
   | "pavimenti"
   | "piscine";
+
+/**
+ * Il fotovoltaico ha due pagine. Finché si può lavorare (bozza, configurato) si va dritti alla modifica:
+ * il riepilogo sta già nel popup, e aprirlo di nuovo era un passaggio in più (richiesta del founder, 23/12/2026).
+ * Da emesso in poi il wizard è in sola lettura: firma, PDF e commessa stanno nella pagina del progetto.
+ */
+export function linkFotovoltaico(id: string, stato: string | null | undefined, puoModificare: boolean): string {
+  const daFinire = stato === "bozza" || stato === "configurato";
+  return `/azienda/marketing/fotovoltaico/${id}${puoModificare && daFinire ? "/modifica" : ""}`;
+}
+
+/**
+ * Una riga di `quotes` può essere solo la copia di firma di un preventivo nato altrove (Bagni, Tetti, computo…):
+ * chi può modificare va dritto a quello, senza passare dalla pagina della copia. Una bozza va dritta alla modifica.
+ */
+export function linkRigaQuotes(
+  q: { id: string; status?: string | null; source?: string | null },
+  puoModificare: boolean,
+): string {
+  if (puoModificare) {
+    const computo = idComputoNativo(q.source);
+    if (computo) return percorsoComputoNativo(computo);
+    const modulo = preventivoDelModulo(q.source);
+    if (modulo) return modulo.href;
+    if (!q.source?.startsWith("modulo:") && mapClassicoStato(q.status) === "bozza") return `/azienda/marketing/preventivi/${q.id}/modifica`;
+  }
+  return `/azienda/marketing/preventivi/${q.id}`;
+}
 
 /** Percorso della pagina che apre quel preventivo, per tipo. */
 const PERCORSO: Record<TipoPreventivo, (id: string) => string> = {
@@ -63,10 +95,27 @@ const ETICHETTA: Record<TipoPreventivo, string> = {
  * apribile" e non renderlo cliccabile: un collegamento che non porta da nessuna
  * parte è peggio di nessun collegamento.
  */
-export function linkPreventivo(tipo: string | null | undefined, id: string): string | null {
+export function linkPreventivo(
+  tipo: string | null | undefined, id: string, stato?: string | null, puoModificare = false,
+): string | null {
   if (!tipo) return null;
+  if (tipo === "fotovoltaico") return linkFotovoltaico(id, stato, puoModificare);
+  if (tipo === "classico") return linkRigaQuotes({ id, status: stato }, puoModificare);
   const costruisci = PERCORSO[tipo as TipoPreventivo];
   return costruisci ? costruisci(id) : null;
+}
+
+/**
+ * Nella scheda cliente (`scheda_cliente`) il tipo arriva nel campo del titolo, e l'id è quello del preventivo del
+ * suo modulo: aprirlo come un preventivo generico portava a una pagina che non lo trova.
+ */
+export function linkDallaScheda(
+  p: { id: string; title?: string | null; status?: string | null },
+  puoModificare = false,
+): string {
+  const tipo = p.title && Object.hasOwn(PERCORSO, p.title) ? p.title : "classico";
+  // Il fotovoltaico passa dalla sua pagina, che manda da sola una bozza alla modifica se chi apre ne ha i permessi.
+  return linkPreventivo(tipo, p.id, p.status, puoModificare && tipo !== "fotovoltaico") ?? `/azienda/marketing/preventivi/${p.id}`;
 }
 
 /** Etichetta leggibile del tipo; se sconosciuto restituisce il tipo grezzo. */

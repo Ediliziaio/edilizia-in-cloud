@@ -92,17 +92,17 @@ describe("anteprimaFotovoltaico — il prezzo", () => {
     expect(limitato.avvisi[0]).toMatch(/Sconto richiesto € 800.*limitano a € 500/);
   });
 
-  it("col prezzo a corpo parte da quello, lo dice, e lo sconto non vale", () => {
+  it("col prezzo a corpo parte da quello, lo dice, e lo sconto si toglie da lì", () => {
     const a = costruisci({ prezzo_vendita_manuale: 4000, sconto_tipo: "pct", sconto_valore: 5 });
     expect(a.prezzoACorpo).toBe(true);
-    expect(a.totali.map((t) => [t.etichetta, t.importo])).toEqual([["Prezzo concordato", 4000], ["IVA 10%", 400], ["Totale", 4400]]);
+    expect(a.totali.map((t) => [t.etichetta, t.importo])).toEqual([["Prezzo concordato", 4000], ["Sconto 5%", 200], ["Imponibile", 3800], ["IVA 10%", 380], ["Totale", 4180]]);
     expect(a.note.join(" ")).toMatch(/Prezzo scritto a mano.*€ 5\.000/);
   });
 
-  it("con un kit il prezzo a corpo non vale (lo azzera anche il salvataggio)", () => {
+  it("anche con un kit vale il prezzo scritto a mano", () => {
     const a = costruisci({ kit_bundle_id: "k1", kit_prezzo: 9800, prezzo_vendita_manuale: 4000, pannello_id: null, inverter_id: null, manodopera_righe: [], servizi_righe: [] });
-    expect(a.prezzoACorpo).toBe(false);
-    expect(a.totaleDocumento).toBe(10780);
+    expect(a.prezzoACorpo).toBe(true);
+    expect(a.totaleDocumento).toBe(4400);
   });
 
   it("l'IVA è quella scelta nel preventivo (22%) e si legge senza decimali inutili", () => {
@@ -225,9 +225,10 @@ describe("Fase impianto e totale documento", () => {
       ["listino", {}, 5000],
       ["sconto 5%", { sconto_valore: 5 }, 4750],
       ["limite aziendale", { sconto_valore: 30 }, 4500],
-      ["a corpo", { prezzo_vendita_manuale: 4123.45, sconto_valore: 5 }, 4123.45],
-      ["kit con extra", { kit_bundle_id: "k", kit_prezzo: 6000, prezzo_vendita_manuale: 42,
+      ["a corpo", { prezzo_vendita_manuale: 4123.45, sconto_valore: 5 }, 3917.28],
+      ["kit con extra", { kit_bundle_id: "k", kit_prezzo: 6000,
         prodotti_extra: [{ descrizione: "Cavo", quantita: 10, prezzo_vendita: 3, prezzo_acquisto: 1 }] }, 7430],
+      ["kit a prezzo scritto a mano", { kit_bundle_id: "k", kit_prezzo: 6000, prezzo_vendita_manuale: 7000, sconto_valore: 5 }, 6650],
     ] as const)("%s con IVA " + iva, (_, patch, netto) => {
       const dati = { ...DATI, ...patch, iva_aliquota: iva, prodotti_extra: [...("prodotti_extra" in patch ? patch.prodotti_extra : [])] };
       const { prezzo } = economiaOffertaFv(dati, OPZIONI);
