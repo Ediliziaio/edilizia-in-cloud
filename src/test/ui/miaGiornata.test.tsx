@@ -13,7 +13,7 @@ const stato = vi.hoisted(() => ({
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "io" }, effectiveCompany: { id: "a" }, role: "accountant" }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: false, solaLettura: stato.sola, isLoading: false }) }));
-vi.mock("@/hooks/useDashboardTasks", () => ({ useDashboardTasks: () => ({ data: undefined, isPending: false, isError: false, refetch: stato.refetch, ...stato.query }) }));
+vi.mock("@/hooks/useDashboardTasks", () => ({ useDashboardTasks: () => ({ data: undefined as unknown, isPending: false, isError: false, refetch: stato.refetch, ...stato.query }) }));
 vi.mock("@/hooks/useTaskStatuses", () => ({ useTaskStatuses: () => ({ statuses: DEFAULT_TASK_STATUS_DEFINITIONS }) }));
 vi.mock("@/lib/taskActivityLog", () => ({ logTaskActivity: vi.fn(), describeTaskChanges: vi.fn() }));
 vi.mock("@/components/attivita/TaskById", () => ({ TaskById: ({ id, messaggi, close }: { id: string; messaggi?: boolean; close: () => void }) => <button onClick={close}>{`Scheda ${id}${messaggi ? " messaggi" : ""}`}</button> }));

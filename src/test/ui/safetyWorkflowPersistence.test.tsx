@@ -119,6 +119,7 @@ async function move() {
 }
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear(); // la vista scelta si ricorda anche qui
   state.readonly = false;
   state.noRows = false;
   state.rows = [

@@ -340,7 +340,7 @@ function montaAnagrafica(puoModificare = true) {
   );
 }
 /** Le schede (Radix Tabs) si attivano con il mouse premuto, non con il clic. */
-const apriScheda = (nome: string) =>
+const apriScheda = (nome: string | RegExp) =>
   fireEvent.mouseDown(screen.getByRole("tab", { name: new RegExp(nome) }), {
     button: 0,
     ctrlKey: false,

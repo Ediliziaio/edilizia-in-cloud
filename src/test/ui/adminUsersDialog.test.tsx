@@ -12,7 +12,7 @@ vi.mock("@/hooks/superadmin/useAdminUserHistory", () => ({
 }));
 const esito = (data: unknown, error: unknown = null) => ({ data, error, isLoading: false, refetch: vi.fn() });
 const utente = { id: "u1", nome: "Anna Neri", email: "anna@example.test", telefono: null, azienda_id: "a1", azienda_nome: "Impresa Rossi", ruoli: [], bloccato: false, creato_il: "2026-01-01T10:00:00Z" } as unknown as AdminUserRow;
-const azienda = (extra = {}) => ({ id: "a1", status: "active", trial_ends_at: null, payment_method: "bonifico", subscription_plans: { name: "Pro", price_monthly: 99 }, company_subscriptions: [], ...extra });
+const azienda = (extra = {}) => ({ id: "a1", status: "active", trial_ends_at: null as string | null, payment_method: "bonifico", subscription_plans: { name: "Pro", price_monthly: 99 }, company_subscriptions: [] as unknown[], ...extra });
 const mostraAzienda = () => render(<MemoryRouter><UserCompany utente={utente} /></MemoryRouter>);
 const mostraStoria = (sessioni: unknown[] = []) => render(<UserHistory utente={utente} sessioni={sessioni as AdminUserSession[]} sessioniInCaricamento={false} />);
 
@@ -76,7 +76,7 @@ describe("Finestra utente: cronologia", () => {
     expect(screen.getByText("Account creato")).toBeInTheDocument();
   });
   it("mostra i primi movimenti e il resto a richiesta, dicendo che non sono tutti", () => {
-    qa.accessi = esito(Array.from({ length: 10 }, (_, i) => ({ id: String(i), riuscito: true, motivo: null, ip: null, quando: `2026-12-01T1${i}:00:00Z` })));
+    qa.accessi = esito(Array.from({ length: 10 }, (_, i) => ({ id: String(i), riuscito: true, motivo: null as string | null, ip: null as string | null, quando: `2026-12-01T1${i}:00:00Z` })));
     mostraStoria();
     expect(screen.getAllByRole("listitem")).toHaveLength(8);
     fireEvent.click(screen.getByRole("button", { name: "Mostra tutte (11)" }));

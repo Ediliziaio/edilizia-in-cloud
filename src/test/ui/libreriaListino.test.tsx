@@ -20,7 +20,7 @@ vi.mock("@/hooks/useLibreriaMarche", () => ({
   }),
 }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => vi.fn() }));
-vi.mock("@/components/admin/GlobalPhotoLibraryPicker", () => ({ GlobalPhotoLibraryPicker: () => null }));
+vi.mock("@/components/admin/GlobalPhotoLibraryPicker", () => ({ GlobalPhotoLibraryPicker: (): null => null }));
 
 import AdminArticleTemplates from "@/pages/admin/AdminArticleTemplates";
 

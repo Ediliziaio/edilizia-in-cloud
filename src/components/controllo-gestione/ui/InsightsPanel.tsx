@@ -7,6 +7,7 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertOctagon, AlertTriangle, CheckCircle2, ExternalLink, Info } from "lucide-react";
 import { Link } from "react-router-dom";
+import { cn } from "@/lib/utils";
 import type { Insight, Severity } from "@/lib/controlloGestione/interpreter";
 
 const ICONS: Record<Severity, React.ComponentType<{ className?: string }>> = {

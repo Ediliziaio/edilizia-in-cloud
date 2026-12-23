@@ -50,7 +50,7 @@ beforeEach(async () => {
   invia.mockReset().mockResolvedValue({ ok: true, status: 200, body: {} });
   avvisa.mockReset().mockResolvedValue(undefined);
   settings.mockReset().mockImplementation(async (s: string) => ({ provider: s === "marketing" ? "elastic_email" : "resend" }));
-  (globalThis as Record<string, unknown>).Deno = { env: { get: () => undefined } };
+  (globalThis as Record<string, unknown>).Deno = { env: { get: (): string | undefined => undefined } };
 });
 
 /** Il client Supabase ridotto a ciò che il controllo usa, sopra il database vero. */
@@ -62,15 +62,15 @@ const client = {
       nome === "ops_guasti_da_notificare" ? `select v from ${chiamata} v` : `select ${chiamata} v`,
       chiavi.map((k) => args[k]),
     )).rows.map((r) => r.v);
-    return { data: nome === "ops_guasti_da_notificare" ? righe : righe[0], error: null };
+    return { data: nome === "ops_guasti_da_notificare" ? righe : righe[0], error: null as unknown };
   },
   from: (tabella: string) => ({
     select: () => ({
       is: async () => ({
         data: (await db.query<{ v: unknown }>("select to_jsonb(a) v from ops_guasti_allarmi a where chiuso_il is null")).rows.map((r) => r.v),
-        error: null,
+        error: null as unknown,
       }),
-      eq: () => ({ maybeSingle: async () => ({ data: tabella === "platform_settings" ? { value: "titolare@esempio.it" } : null, error: null }) }),
+      eq: () => ({ maybeSingle: async () => ({ data: tabella === "platform_settings" ? { value: "titolare@esempio.it" } : null, error: null as unknown }) }),
     }),
   }),
 };

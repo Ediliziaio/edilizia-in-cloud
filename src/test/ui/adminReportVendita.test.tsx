@@ -19,7 +19,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc, from: (nome:
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: "super_admin" }) }));
 vi.mock("@/hooks/useAdminMarketing", () => ({ useAdminMarketing: () => ({ hasAccess: true, permLoading: false }) }));
 vi.mock("@/components/admin/PlatformCompanyProvider", () => ({ PlatformCompanyProvider: ({ children }: { children: React.ReactNode }) => children }));
-vi.mock("@/pages/azienda/ReportisticaPage", () => ({ default: () => null }));
+vi.mock("@/pages/azienda/ReportisticaPage", () => ({ default: (): null => null }));
 import AdminMarketingReportistica from "@/pages/admin/marketing/AdminMarketingReportistica";
 import type { Persona } from "@/components/admin/report-lead/dati";
 import { gruppoVideo, mediana, nomeSettimana, presenza, serieVideo, settimanaDi, tempi, type Abbonamento, type Trattativa, type Vendita, type Videochiamata } from "@/components/admin/report-vendita/dati";
@@ -188,7 +188,7 @@ it("con una ricerca «Scegli tutte» prende solo le righe trovate, e cambiarla a
 });
 
 it("se l'annulla non riesce si può riprovare, e una riga cambiata a mano resta fuori", async () => {
-  const salva = (_v: unknown, f: { id: string[] }) => ({ data: f.id.map((id) => ({ id })), error: null });
+  const salva = (_v: unknown, f: { id: string[] }) => ({ data: f.id.map((id) => ({ id })), error: null as unknown });
   aggiorna.mockImplementation(salva);
   apri("?sezione=videochiamate", { videochiamate: [video({ id: "a", nome: "Anna" }), video({ id: "b", nome: "Bruno" })] });
   fireEvent.click(within(await tabella("Videochiamate e presenze")).getByRole("button", { name: "Totale · senza esito: 2" }));
@@ -217,7 +217,7 @@ const regole = (inneschi: Record<string, unknown>[] = []) => {
   tabelle.automation_nodes = { data: inneschi.map((config_json) => ({ config_json, automation_flows: { name: "Non si è presentato" } })), error: null };
 };
 const passiVeri = [["a", "Lead Nuovo"], ["b", "Demo Fissata"], ["c", "No show"], ["d", "Perso"]].map(([id, nome], posizione) => ({ id, nome, percorso: saas, posizione }));
-const salvaTutte = (_v: unknown, f: { id: string[] }) => ({ data: f.id.map((id) => ({ id })), error: null });
+const salvaTutte = (_v: unknown, f: { id: string[] }) => ({ data: f.id.map((id) => ({ id })), error: null as unknown });
 async function apriFerme(trattative: Trattativa[]) {
   apri("", { passi: passiVeri, trattative });
   fireEvent.click(await screen.findByRole("button", { name: "Trattative ferme al primo passo: " + trattative.length }));
@@ -290,7 +290,7 @@ it("un'automazione accesa mentre l'elenco è aperto ferma tutto, anche se scritt
 
 it("se la rete cade rilegge, e se non può sapere lo dice", async () => {
   regole();
-  const cade = () => ({ data: null, error: new Error("rete") });
+  const cade = () => ({ data: null as unknown, error: new Error("rete") });
   aggiorna.mockImplementation(cade);
   tabelle.marketing_opportunities = { data: [{ id: "t1" }, { id: "t2" }], error: null };
   const { d, scelta } = await apriFerme([trattativa({ id: "t1", nel_passo_dal: fa(40) }), trattativa({ id: "t2", nel_passo_dal: fa(30) })]);

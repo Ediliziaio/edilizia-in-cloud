@@ -40,7 +40,7 @@ describe("Stati delle attività", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Nuovo stato" }), { target: { value: "Attesa cliente" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-    const salvati = (onSave.mock.calls as unknown as [TaskStatusDefinition[]][])[0][0];
+    const salvati = (vi.mocked(onSave).mock.calls as unknown as [TaskStatusDefinition[]][])[0][0];
     expect(salvati.map(s => [s.label, s.stage, s.order])).toContainEqual(["Attesa cliente", "active", 50]);
     expect(avvisi.success).toHaveBeenCalledOnce();
   });

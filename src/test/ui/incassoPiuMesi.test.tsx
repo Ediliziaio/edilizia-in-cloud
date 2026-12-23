@@ -14,7 +14,7 @@ import type { ContrattoRiga } from "@/components/admin/settings/formatoServizi";
 vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 
 const contratto: ContrattoRiga = { id: "c", contact_id: "k", company_id: null, cliente_nome: "Alfa", commerciale: null, product_line_id: "l", provvigione_pct: null, provvigione_scaglioni: null, billing_model: "retainer_fisso", ricorrenza: "mensile", importo: 400, stato: "attivo", data_inizio: "2026-10-01" };
-const cliente: ClienteRegistro<ContrattoRiga> = { id: "k", nome: "Alfa", righe: [contratto], attivi: 1, mancanti: 1, alMese: 400, ritardo: 52, promessa: null, sollecitato: null, conto: { incassatoTot: 0, daIncassare: 700, inRitardo: 700, scopertoDa: "2026-10-01", registrati: 2 } };
+const cliente: ClienteRegistro<ContrattoRiga> = { id: "k", nome: "Alfa", righe: [contratto], attivi: 1, mancanti: 1, alMese: 400, ritardo: 52, promessa: null, sollecitato: null, daSollecitare: false, eventi: [], scadenza: null, conto: { incassatoTot: 0, daIncassare: 700, inRitardo: 700, scopertoDa: "2026-10-01", registrati: 2 } };
 const mese = (id: string, periodo: string, importo_incassato: number) => ({ id, service_client_id: "c", periodo, importo_dovuto: 400, importo_incassato });
 const conQuery = (figlio: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{figlio}</QueryClientProvider>);
 const apri = (onClose = vi.fn()) => {

@@ -7,7 +7,7 @@ vi.mock("@/components/admin/company/NotaRapida", () => ({ NotaRapida: (): null =
 const persone = vi.hoisted(() => ({ righe: [] as Record<string, unknown>[] }));
 const anagrafica = vi.hoisted(() => ({ valore: {} as Record<string, unknown> }));
 vi.mock("@/hooks/superadmin/useAnagraficaCliente", () => ({ useAnagraficaCliente: () => anagrafica.valore }));
-vi.mock("@/hooks/superadmin/useAdminUsers", () => ({ useAdminUsers: () => ({ data: { rows: persone.righe, total: persone.righe.length }, isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("@/hooks/superadmin/useAdminUsers", () => ({ useAdminUsers: () => ({ data: { rows: persone.righe, total: persone.righe.length }, isLoading: false, error: null as unknown, refetch: vi.fn() }) }));
 beforeEach(() => { persone.righe = []; anagrafica.valore = { data: { phone: null, vat_number: null, pec: null, sdi_code: null, legal_city: null }, isLoading: false, error: null, refetch: vi.fn() }; });
 afterEach(cleanup);
 const mostra = (company: Record<string, unknown>) => render(<MemoryRouter><CompanyExpandedRow company={{ id: "demo", status: "active", ...company }} lista="sort=mrr" ordersAvailable={false} tags={[]} /></MemoryRouter>);

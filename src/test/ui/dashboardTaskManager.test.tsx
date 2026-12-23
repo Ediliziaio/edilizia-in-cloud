@@ -495,8 +495,7 @@ it.each([false,true])("mostra l'ambito team solo con il permesso dedicato (%s)",
   fireEvent.click(calendar);
   expect(calendar).toHaveAttribute("aria-expanded","false");
   expect(screen.queryByRole("separator",{name:"Larghezza calendario"})).toBeNull();
-  expect(localStorage.getItem("attivita:calendario:larghezza")).toBe("0");
-  localStorage.removeItem("attivita:calendario:larghezza");
+  expect(localStorage.getItem("view-choice:v1:me:company:agenda.width")).toBe("0");
   fireEvent.click(nav.getByRole("button",{name:"Progetti"}));
   const projectViews = within(screen.getByRole("group",{name:"Vista"}));
   expect(!!projectViews.queryByRole("button",{name:"Cronoprogramma"})).toBe(team);
@@ -629,17 +628,19 @@ it("ricorda la larghezza e il pannello chiuso passando da Attività a Opportunit
     </>;
   }
   render(<MemoryRouter initialEntries={["/attivita"]}><QueryClientProvider client={client}><Navigation /></QueryClientProvider></MemoryRouter>);
-  const toggle = () => within(screen.getByRole("navigation",{name:"Attività"})).getByRole("button",{name:"Calendario"});
+  // Il primo è quello dello schermo largo, il secondo apre il calendario sopra l'elenco.
+  const toggle = () => within(screen.getByRole("navigation",{name:"Attività"})).getAllByRole("button",{name:"Calendario"})[0];
+  const divisorio = () => screen.getByRole("separator",{name:"Larghezza calendario"});
   const visit = () => {
     fireEvent.click(screen.getByText("Vai alle opportunità"));
     fireEvent.click(screen.getByText("Torna alle attività"));
   };
-  fireEvent.change(screen.getByLabelText("Larghezza calendario"), {target:{value:"44"}});
+  for (let passo = 0; passo < 10; passo++) fireEvent.keyDown(divisorio(), {key:"ArrowLeft"});
   visit();
-  expect(screen.getByLabelText("Larghezza calendario")).toHaveValue("44");
+  expect(divisorio()).toHaveAttribute("aria-valuenow","44");
   fireEvent.click(toggle());
   visit();
   expect(toggle()).toHaveAttribute("aria-expanded","false");
   fireEvent.click(toggle());
-  expect(screen.getByLabelText("Larghezza calendario")).toHaveValue("44");
+  expect(divisorio()).toHaveAttribute("aria-valuenow","44");
 });

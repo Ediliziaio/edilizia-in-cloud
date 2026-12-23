@@ -177,7 +177,7 @@ it("spiega i motivi in parole semplici e unisce quelli uguali", () => {
 });
 
 it("con un modulo scelto mostra e ordina solo il suo spazio", async () => {
-  const a = (id: string, spazio: number, foto: number) => ({ id, azienda: id, quota: null, spazio, backup: 0, simili: 0, moduli: [{ nome: "Foto", byte: foto, numero: 1, simili: 0 }] });
+  const a = (id: string, spazio: number, foto: number) => ({ id, azienda: id, quota: null as number | null, spazio, backup: 0, simili: 0, moduli: [{ nome: "Foto", byte: foto, numero: 1, simili: 0 }] });
   apri({ admin_monitoraggio_spazio: {
     rilevato: new Date().toISOString(), serie: [{ giorno: "2026-12-10", db: 1, file: 1 }], aziende: [a("Grande", 900, 5), a("Piccola", 100, 50)],
     tabelle: [], mancanti: [], lente: null, senza_peso: 0, json_grandi: 0,

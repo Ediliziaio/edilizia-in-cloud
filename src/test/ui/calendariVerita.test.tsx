@@ -102,7 +102,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (tabella: string) => db.catena(tabella),
   rpc: async (nome: string, argomenti: Record<string, unknown>) => {
     db.stato.rpc.push([nome, argomenti]);
-    return { data: null, error: db.stato.erroreFasce ? { message: "Questi orari sono cambiati nel frattempo" } : null };
+    return { data: null as unknown, error: db.stato.erroreFasce ? { message: "Questi orari sono cambiati nel frattempo" } : null };
   },
 } }));
 vi.mock("@/hooks/useCalendariLavori", () => ({ registraCanaleCalendario: async (): Promise<void> => undefined }));

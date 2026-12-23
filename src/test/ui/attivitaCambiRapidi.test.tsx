@@ -32,8 +32,8 @@ vi.mock("@/integrations/supabase/client", () => {
       is: (k: string) => { filtri.push(r => r[k] == null); return q; },
       in: (k: string, v: unknown[]) => { filtri.push(r => v.includes(r[k])); return q; },
       select: () => q,
-      single: async () => { const [riga] = esegui(); return riga ? { data: riga, error: null } : { data: null, error: { code: "PGRST116", message: "nessuna riga" } }; },
-      maybeSingle: async () => ({ data: esegui()[0] ?? null, error: null }),
+      single: async () => { const [riga] = esegui(); return riga ? { data: riga, error: null as unknown } : { data: null, error: { code: "PGRST116", message: "nessuna riga" } }; },
+      maybeSingle: async () => ({ data: esegui()[0] ?? null, error: null as unknown }),
       then: (ok: (v: unknown) => void) => ok({ data: esegui(), error: null }),
     };
     return q;
@@ -43,7 +43,7 @@ vi.mock("@/integrations/supabase/client", () => {
     rpc: async (nome: string, args: Record<string, unknown>) => {
       db.rpc.push([nome, args]);
       const riga = db.tasks.get(String(args.p_id));
-      if (riga?.updated_at !== args.p_versione) return { data: null, error: { message: "cambiata" } };
+      if (riga?.updated_at !== args.p_versione) return { data: null as unknown, error: { message: "cambiata" } };
       Object.assign(riga, { status: args.p_stato, completed_at: args.p_completata_il });
       return { data: {}, error: null };
     },
