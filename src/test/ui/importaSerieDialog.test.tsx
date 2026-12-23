@@ -9,7 +9,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeEach, type Mock } from "vitest";
 
 import type { MarcaSerramenti, SerieSerramenti } from "@/hooks/useSerieSerramenti";
 import { IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
@@ -115,10 +115,11 @@ describe("ImportaSerieDialog", () => {
   });
 
   describe("i numeri scritti a mano si leggono all'italiana (23/12/2026)", () => {
-    const rpc = vi.mocked(supabase.rpc);
+    // Non vi.mocked(): sul client tipato TypeScript non arriva in fondo (TS2589).
+    const rpc = supabase.rpc as unknown as Mock;
     const campo = (id: string) => document.querySelector<HTMLInputElement>(id)!;
     const apri = async () => {
-      rpc.mockReset().mockResolvedValue({ data: { serie: "Ideal 7000", tipologie_create: 0, tipologie_aggiornate: 1 }, error: null } as never);
+      rpc.mockReset().mockResolvedValue({ data: { serie: "Ideal 7000", tipologie_create: 0, tipologie_aggiornate: 1 }, error: null });
       const finestra = render(<ImportaSerieDialog open onOpenChange={() => {}} companyId="c1" />);
       await attendiLibreria();
       await clicca("Aluplast");
