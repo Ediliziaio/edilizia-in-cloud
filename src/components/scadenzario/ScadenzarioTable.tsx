@@ -182,10 +182,11 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                 ) : <p className="break-words text-sm font-semibold leading-tight max-sm:truncate">{s.description}</p>}
                 <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
                   {dueDate ? format(dueDate, "dd/MM", { locale: dateFnsCampo() }) : tTesto("Senza data")}
-                  {refLabel ? ` · ${refLabel}` : ""}
-                  {etichettaMetodo(s.payment_method) ? ` · ${etichettaMetodo(s.payment_method)}` : ""}
+                  {/* Il ritardo subito dopo la data: in coda, con un nome di commessa lungo, veniva tagliato. */}
                   {isOverdue && <span className="font-medium text-destructive">{" · "}{tTesto("da {giorni} gg", { giorni: Math.abs(daysLeft) })}</span>}
                   {isDueToday && <span className="font-medium text-amber-600"> · {tTesto("oggi")}</span>}
+                  {refLabel ? ` · ${refLabel}` : ""}
+                  {etichettaMetodo(s.payment_method) ? ` · ${etichettaMetodo(s.payment_method)}` : ""}
                 </p>
                 {/* div e non p: il badge dentro un paragrafo è HTML non valido (React lo segnala). */}
                 {effettiRiga?.length ? <div className="mt-0.5 flex min-w-0 items-center gap-1"><BadgeEffetti effetti={effettiRiga} />{coperta && <span className="truncate text-[11px] text-sky-700 dark:text-sky-400">{tTesto("Coperta da assegno")}</span>}</div> : null}

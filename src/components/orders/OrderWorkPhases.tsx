@@ -610,7 +610,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             {canEditOrders && showWork && (
               // Da telefono, con le fasi già fatte, si viene a controllare e aggiornare:
               // l'arancione pieno resta per la commessa ancora vuota (collaudo 23/11/2026).
-              <Button size="sm" variant={telefono && phases.length > 0 ? "outline" : "default"} className={cn(telefono && phases.length > 0 ? "px-3 font-semibold max-sm:flex-1" : "px-3 font-semibold max-sm:flex-1", paginaLavorazioni ? "min-h-10" : telefono ? "tap-compact h-9" : "max-sm:min-h-11")} onClick={() => setNewPhaseOpen(true)}>
+              <Button size="sm" variant={telefono && phases.length > 0 ? "outline" : "default"} className={cn("px-3 font-semibold max-sm:flex-auto max-sm:px-2.5", paginaLavorazioni ? "min-h-10" : telefono ? "tap-compact h-9" : "max-sm:min-h-11")} onClick={() => setNewPhaseOpen(true)}>
                 <ListPlus className="h-4 w-4" aria-hidden="true" />{tr("Aggiungi fasi")}
               </Button>
             )}
@@ -641,7 +641,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
               />
             )}
             {showTeam && (canEditOrders || puoSquadre) && <>
-              <Button size="sm" variant="outline" className={cn("font-semibold", paginaLavorazioni ? "min-h-10" : "min-h-9")} onClick={setAssegnaPersona}><UsersRound className="h-4 w-4" aria-hidden="true" />{tr("Assegna")}</Button>
+              <Button size="sm" variant="outline" className={cn("font-semibold max-sm:px-2.5 max-sm:[&_svg]:hidden", paginaLavorazioni ? "min-h-10" : "min-h-9")} onClick={setAssegnaPersona}><UsersRound className="h-4 w-4" aria-hidden="true" />{tr("Assegna")}</Button>
             </>}
             {(!paginaLavorazioni || telefono) && lavoriExtra && <AperturaFaseExtra.Provider value={setFaseAperta}>{lavoriExtra}</AperturaFaseExtra.Provider>}
             {canEditOrders && <>
@@ -1216,7 +1216,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                 </p>}
               </div>
             </div>
-            {(canEditOrders || puoSquadre || telefono) && <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            {(canEditOrders || puoSquadre || telefono) && <div className="flex flex-wrap items-center gap-2 sm:justify-end max-sm:gap-1.5">
               {azioniCommessa}
               {/* Telefono (collaudo 23/11/2026): gli strumenti occasionali in un solo «Altro»
                   accanto alle due azioni, invece di una riga in più sopra le fasi. */}

@@ -450,14 +450,15 @@ export default function WarehouseManager() {
                 )}
 
                 {/* Actions */}
-                <div className="flex items-center gap-2 pt-2 border-t flex-wrap">
-                  <Button variant="outline" size="sm" onClick={() => openEdit(w)}>
+                <div className="flex items-center gap-2 pt-2 border-t flex-wrap max-sm:gap-1.5">
+                  <Button variant="outline" size="sm" className="max-sm:px-2.5 max-sm:[&_svg]:hidden" onClick={() => openEdit(w)}>
                     <Pencil className="h-3.5 w-3.5 mr-1" />
                     {t("Modifica")}
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
+                    className="max-sm:px-2.5 max-sm:[&_svg]:hidden"
                     onClick={() => setZoneTarget(w)}
                     title={t("Carica planimetria e gestisci zone operative")}
                   >
@@ -467,6 +468,7 @@ export default function WarehouseManager() {
                   <Button
                     variant="outline"
                     size="sm"
+                    className="max-sm:px-2.5 max-sm:[&_svg]:hidden"
                     onClick={() => setAssignTarget(w)}
                     title={t("Gestisci magazzinieri assegnati a questo magazzino")}
                   >

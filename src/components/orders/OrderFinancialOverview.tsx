@@ -274,22 +274,22 @@ function Cella({ label, value, aside, hint, dettaglio, tone = "text-[color:var(-
   const t = useT();
   return (
     <button type="button" role="cell" onClick={onClick} aria-label={t("Apri dettagli: {voce}", { voce: label })}
-      className="commessa-summary-card flex flex-col justify-start min-w-0 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50/70 dark:bg-white/5 px-2.5 py-1.5 text-left  transition-colors hover:bg-orange-50/60 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background max-sm:rounded-lg max-sm:px-2 max-sm:py-1.5">
-      <span className="flex w-full items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground max-sm:text-[11px] max-sm:normal-case max-sm:tracking-normal max-sm:leading-tight">
+      className="commessa-summary-card flex flex-col justify-start min-w-0 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50/70 dark:bg-white/5 px-2.5 py-1.5 text-left  transition-colors hover:bg-orange-50/60 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background max-sm:flex-row max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-2 max-sm:rounded-lg max-sm:px-2 max-sm:py-1">
+      <span className="flex w-full items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground max-sm:mr-auto max-sm:w-auto max-sm:text-[11px] max-sm:normal-case max-sm:tracking-normal max-sm:leading-tight">
         {label}{apri && <ArrowUpRight className="ml-auto h-3.5 w-3.5 max-sm:hidden" aria-hidden />}
       </span>
-      <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+      <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 max-sm:mt-0 max-sm:justify-end">
         <span className={`commessa-summary-value text-base font-bold leading-tight tabular-nums max-sm:text-[14px] break-words ${tone}`}>{value}</span>
         {aside && <span className={`text-xs font-semibold tabular-nums max-sm:text-[11px] ${tone}`}>{aside}</span>}
       </span>
-      {evidenza && <span title={evidenzaTitolo} className={`mt-1 block text-xs font-semibold tabular-nums ${evidenzaTono} ${evidenzaSempre ? "" : "max-sm:hidden"}`}>{evidenza}</span>}
+      {evidenza && <span title={evidenzaTitolo} className={`mt-1 block max-sm:mt-0 max-sm:w-full text-xs font-semibold tabular-nums ${evidenzaTono} ${evidenzaSempre ? "" : "max-sm:hidden"}`}>{evidenza}</span>}
       {progresso !== undefined && (
         <span role="progressbar" aria-label={progressoNome} aria-valuenow={Math.round(progresso)} aria-valuemin={0} aria-valuemax={100}
-          className="mt-1.5 block h-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/15">
+          className="mt-1.5 block h-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/15 max-sm:mt-1 max-sm:w-full">
           <span className={`block h-full rounded-full ${progressoColore}`} style={{ width: `${progresso}%` }} />
         </span>
       )}
-      {hint && <span className="commessa-summary-note mt-1 block text-[11px] leading-snug text-muted-foreground">{hint}</span>}
+      {hint && <span className="commessa-summary-note mt-1 block text-[11px] leading-snug text-muted-foreground max-sm:mt-0 max-sm:w-full">{hint}</span>}
       {dettaglio && <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground tabular-nums max-sm:hidden">{dettaglio}</span>}
     </button>
   );

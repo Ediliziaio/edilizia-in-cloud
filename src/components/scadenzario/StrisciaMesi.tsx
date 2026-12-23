@@ -72,24 +72,24 @@ export function StrisciaMesi({ anno, mesi, inErrore, meseScelto, annoScelto, onM
   return (
     <section aria-label={t("Scadenze per mese")} className="flex items-stretch overflow-hidden rounded-xl border bg-card">
       <div className="flex shrink-0 flex-col justify-center gap-0.5 border-r bg-muted/40 px-1.5 py-1">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between max-sm:w-16 max-sm:flex-wrap max-sm:justify-center">
           <Button type="button" variant="ghost" size="icon" className="tap-compact size-6 max-lg:size-8" aria-label={t("Anno precedente")} onClick={() => onCambiaAnno(anno - 1)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
-          <span className="text-xs font-semibold tabular-nums">{anno}</span>
+          <span className="text-xs font-semibold tabular-nums max-sm:order-first max-sm:w-full max-sm:text-center">{anno}</span>
           <Button type="button" variant="ghost" size="icon" className="tap-compact size-6 max-lg:size-8" aria-label={t("Anno successivo")} onClick={() => onCambiaAnno(anno + 1)}><ChevronRight className="h-3.5 w-3.5" /></Button>
         </div>
-        <div className="flex gap-2 px-1 text-[10px] leading-3 text-muted-foreground" title={t("Importi interi per mese di scadenza, anche già pagati, di tutta l'azienda.")}>
+        <div className="flex gap-2 px-1 text-[10px] leading-3 text-muted-foreground max-sm:hidden" title={t("Importi interi per mese di scadenza, anche già pagati, di tutta l'azienda.")}>
           <span className="flex items-center gap-0.5">{segno("+", COLORE.entrate)}{t("Entrate")}</span>
           <span className="flex items-center gap-0.5">{segno("−", COLORE.uscite)}{t("Uscite")}</span>
         </div>
       </div>
-      <div ref={scorre} role="group" aria-label={t("Scegli il mese")} className="relative flex min-w-0 flex-1 overflow-x-auto scrollbar-none">
+      <div ref={scorre} role="group" aria-label={t("Scegli il mese")} className="relative flex min-w-0 flex-1 overflow-x-auto scrollbar-none max-sm:snap-x max-sm:snap-mandatory">
         {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => {
           const m = mesi?.[n - 1];
           const scelto = meseScelto === n;
           return (
             <button key={n} type="button" data-mese={n} aria-pressed={scelto} title={titolo(`${nomeMese(anno, n, "long")} ${anno}`, m)}
               aria-label={titolo(`${nomeMese(anno, n, "long")} ${anno}`, m)} onClick={() => onMese(n)}
-              className={cn("flex min-w-[4.6rem] lg:min-w-[4.1rem] flex-1 flex-col justify-center border-r px-1.5 py-1 text-left transition-colors hover:bg-accent/50",
+              className={cn("flex min-w-[4.6rem] lg:min-w-[4.1rem] flex-1 max-sm:min-w-[25%] max-sm:flex-none max-sm:basis-1/4 max-sm:snap-start flex-col justify-center border-r px-1.5 py-1 text-left transition-colors hover:bg-accent/50",
                 n === meseOggi && !scelto && "bg-accent/40", scelto && "bg-orange-50 shadow-[inset_0_-2px_0] shadow-orange-500 dark:bg-orange-950/40")}>
               <span className={cn("text-[10px] font-semibold uppercase leading-3", scelto ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground")}>{nomeMese(anno, n, "short").slice(0, 3)}</span>
               {cifre(m)}

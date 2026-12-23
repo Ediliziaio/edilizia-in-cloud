@@ -596,8 +596,9 @@ function ThreadRowItem({
           {avatarInitial(thread.last_from_name, thread.last_from_email)}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5 leading-tight">
-            <p className={cn("truncate text-sm text-slate-950", unread ? "font-bold" : "font-semibold")}>
+          {/* Da telefono su una riga sola: si accorcia il mittente, la data non va a capo. */}
+          <div className="flex flex-wrap items-center gap-1.5 leading-tight max-sm:flex-nowrap max-sm:[&>*:not(p)]:shrink-0">
+            <p className={cn("truncate text-sm text-slate-950 max-sm:min-w-0", unread ? "font-bold" : "font-semibold")}>
               {senderLabel}
             </p>
             {category && (

@@ -99,7 +99,7 @@ export default function CompanyCosts() {
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         {/* Mobile: tre linguette affiancate da 32px, senza icone. */}
-        <TabsList className="h-auto w-full flex-wrap justify-start sm:w-auto max-sm:grid max-sm:grid-cols-2 max-sm:rounded-lg max-sm:[&_svg]:hidden">
+        <TabsList className="h-auto w-full flex-wrap justify-start sm:w-auto max-sm:grid max-sm:grid-cols-3 max-sm:rounded-lg max-sm:[&_svg]:hidden">
           <TabsTrigger value="panoramica" className="tap-compact gap-1.5 max-sm:h-8 max-sm:text-xs">
             <PieChart className="h-4 w-4" /> {t("Panoramica")}
           </TabsTrigger>

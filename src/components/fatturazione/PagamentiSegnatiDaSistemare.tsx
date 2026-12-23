@@ -345,18 +345,19 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
   const restanti = raggruppa ? gruppi.length - visibiliGruppi.length : piatte.length - visibiliPiatte.length;
 
   return (
-    <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/30">
-      <div className="flex flex-wrap items-start gap-2">
+    <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/30 max-sm:px-2.5 max-sm:py-1.5">
+      {/* Da telefono una riga sola con la freccia: la spiegazione è al computer e nella finestra. */}
+      <div className="flex flex-wrap items-start gap-2 max-sm:items-center">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <p className="font-medium text-amber-900 dark:text-amber-200">
+          <p className="font-medium text-amber-900 dark:text-amber-200 max-sm:text-xs max-sm:leading-snug">
             {fatture === 1
               ? t("Una fattura risulta pagata, ma il pagamento non è registrato")
               : t("{n} fatture risultano pagate, ma il pagamento non è registrato", { n: fatture })}
             {" · "}
             {formatCurrency(totale)}
           </p>
-          <p className="mt-0.5 text-xs text-amber-900/80 dark:text-amber-200/80">
+          <p className="mt-0.5 text-xs text-amber-900/80 dark:text-amber-200/80 max-sm:hidden">
             {abbinabiliTutte.length > 0
               ? t("Per {n} la banca ha già un movimento che combacia: si abbinano in un clic. Le altre vanno segnate pagate con il conto giusto, oppure riaperte.", { n: abbinabiliTutte.length })
               : t("Finché restano così non si possono riconciliare con il movimento della banca. Apri l'elenco: scegli quelle da sistemare, non parte niente da solo.")}
@@ -368,8 +369,9 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
             {t("Abbina {n} alla banca", { n: abbinabiliTutte.length })}
           </Button>
         )}
-        <Button size="sm" variant="outline" className="shrink-0" onClick={() => setAperto(true)}>
-          {t("Mostra l'elenco")} {t("({n})", { n: righe.length })}
+        <Button size="sm" variant="outline" className="shrink-0 max-sm:h-10 max-sm:w-10 max-sm:px-0" onClick={() => setAperto(true)}>
+          <span className="max-sm:sr-only">{t("Mostra l'elenco")} {t("({n})", { n: righe.length })}</span>
+          <ChevronRight className="h-4 w-4 sm:hidden" aria-hidden="true" />
         </Button>
       </div>
 
