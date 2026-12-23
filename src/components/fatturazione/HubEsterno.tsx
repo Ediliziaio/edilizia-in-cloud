@@ -250,9 +250,9 @@ export function RegistroIncassiImportate({ soloSeCeNe = false }: { soloSeCeNe?: 
                 <li key={d.id} className="flex items-center gap-3 px-4 py-2.5 max-sm:gap-2 max-sm:px-3">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium max-sm:text-[13px]">{d.elenco_cliente ?? "—"}</div>
-                    <div className="truncate text-xs text-muted-foreground max-sm:text-[11px]">
+                    <div className="break-words text-xs text-muted-foreground max-sm:text-[11px]">
                       {d.numero} · {formatDateShort(d.data_emissione)}
-                      {scad?.scaduta && <span className="font-medium text-destructive">{" · "}{t("scaduta da {giorni} gg", { giorni: String(scad.giorni ?? "") })}</span>}
+                      {scad?.scaduta && <>{" · "}<span className="whitespace-nowrap font-medium text-destructive">{t("scaduta da {giorni} gg", { giorni: String(scad.giorni ?? "") })}</span></>}
                       {scad && !scad.scaduta && scad.urgente && <span className="text-amber-600">{" · "}{t("scade in {giorni} gg", { giorni: String(scad.giorni ?? "") })}</span>}
                     </div>
                   </div>
