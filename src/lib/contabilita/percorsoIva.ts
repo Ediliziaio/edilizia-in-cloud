@@ -16,10 +16,23 @@ export interface PassoIva {
   titolo: string;
   stato: StatoPasso;
   dettaglio: string;
-  azione?: { etichetta: string; vai: DestinazionePasso };
+  /** `periodo`: quale liquidazione aprire (1-12 o 1-4); per il registro F24, il mese da mostrare. */
+  azione?: { etichetta: string; vai: DestinazionePasso; periodo?: number };
 }
 
-export interface LipeConfermata { dal: string; al: string; daVersare: boolean }
+export interface LipeConfermata {
+  dal: string;
+  al: string;
+  daVersare: boolean;
+  /** Nessuna IVA a debito né a credito: non ha una scrittura da fare. */
+  senzaIva?: boolean;
+}
+
+/** I codici tributo dei versamenti periodici: 6001-6012 per i mesi, 6031-6034 per i trimestri. */
+export const TRIBUTI_IVA_PERIODICI: string[] = [
+  ...Array.from({ length: 12 }, (_, i) => String(6001 + i)),
+  ...[1, 2, 3, 4].map((q) => String(6030 + q)),
+];
 
 export interface DatiPercorsoIva {
   impostazioniCompilate: boolean;
@@ -30,7 +43,8 @@ export interface DatiPercorsoIva {
   lipe: readonly LipeConfermata[] | null;
   /** Quante delle LIPE confermate hanno già il giroconto in contabilità. */
   lipeRegistrate: number;
-  f24Iva: { daPagare: number; pagati: number } | null;
+  /** I versamenti periodici nel registro F24, senza gli annullati. */
+  f24Iva: ReadonlyArray<{ codice: string; pagato: boolean }> | null;
 }
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -44,6 +58,17 @@ export function periodiFiniti(anno: number, periodicita: "mensile" | "trimestral
     : [1, 2, 3, 4].map((t) => ({ dal: `${anno}-${mm(t * 3 - 2)}-01`, al: fine(t * 3), nome: `${t}° trimestre ${anno}` }));
   return tutti.filter((p) => p.al < oggi);
 }
+
+/** Il periodo di una LIPE: mese 1-12 o trimestre 1-4, col suo codice tributo e il suo nome. */
+function periodoLipe(l: { dal: string; al: string }) {
+  const mese = Number(l.al.slice(5, 7)), mensile = l.dal.slice(0, 7) === l.al.slice(0, 7);
+  const numero = mensile ? mese : mese / 3;
+  return { numero, codice: String((mensile ? 6000 : 6030) + numero), nome: mensile ? MESI[mese - 1] : `${numero}° trimestre` };
+}
+/** Il mese in cui il registro F24 tiene quel tributo: per i trimestri è l'ultimo. */
+const meseDelTributo = (codice: string) => (Number(codice) > 6030 ? (Number(codice) - 6030) * 3 : Number(codice) - 6000);
+/** «di febbraio», «del 1° trimestre». */
+const diPeriodo = (nome: string) => `${/^\d/.test(nome) ? "del" : "di"} ${nome}`;
 
 const plurale = (n: number, uno: string, molti: string) => `${n} ${n === 1 ? uno : molti}`;
 
@@ -81,13 +106,13 @@ export function percorsoIva(d: DatiPercorsoIva, anno: number, oggi: string): Pas
     passi.push(prossimo
       ? { chiave: "lipe", titolo: "Liquidazioni periodiche (LIPE)", stato: "da_fare",
           dettaglio: `${fatte} di ${finiti.length} periodi già finiti confermati. Prossimo: ${prossimo.nome}.`,
-          azione: { etichetta: `Conferma ${prossimo.nome.replace(` ${anno}`, "")}`, vai: "lipe" } }
+          azione: { etichetta: `Conferma ${prossimo.nome.replace(` ${anno}`, "")}`, vai: "lipe", periodo: periodoLipe(prossimo).numero } }
       : { chiave: "lipe", titolo: "Liquidazioni periodiche (LIPE)", stato: "fatto",
           dettaglio: finiti.length ? `${finiti.length} di ${finiti.length} periodi già finiti confermati` : "Nessun periodo ancora finito" });
   }
 
   const nLipe = d.lipe?.length ?? 0;
-  const daRegistrare = Math.max(0, nLipe - d.lipeRegistrate);
+  const daRegistrare = Math.max(0, (d.lipe ?? []).filter((l) => !l.senzaIva).length - d.lipeRegistrate);
   passi.push(nLipe === 0
     ? { chiave: "contabilita", titolo: "Registrazione in contabilità", stato: "in_attesa", dettaglio: "Si registra la LIPE confermata" }
     : daRegistrare > 0
@@ -96,16 +121,20 @@ export function percorsoIva(d: DatiPercorsoIva, anno: number, oggi: string): Pas
           azione: { etichetta: "Registra", vai: "giroconto" } }
       : { chiave: "contabilita", titolo: "Registrazione in contabilità", stato: "fatto", dettaglio: `${plurale(nLipe, "liquidazione registrata", "liquidazioni registrate")}` });
 
-  const lipeDaVersare = (d.lipe ?? []).filter((l) => l.daVersare).length;
+  const daVersare = (d.lipe ?? []).filter((l) => l.daVersare).map(periodoLipe);
   const f24 = d.f24Iva;
-  const senzaF24 = f24 ? Math.max(0, lipeDaVersare - f24.daPagare - f24.pagati) : 0;
-  passi.push(!f24 || (lipeDaVersare === 0 && f24.daPagare === 0)
+  // Quali periodi, non solo quanti: il pulsante apre la liquidazione da cui l'F24 si crea, o il mese dov'è da pagare.
+  const senzaF24 = f24 ? daVersare.filter((l) => !f24.some((x) => x.codice === l.codice)) : [];
+  const daPagare = (f24 ?? []).filter((x) => !x.pagato);
+  passi.push(!f24 || (daVersare.length === 0 && daPagare.length === 0)
     ? { chiave: "f24", titolo: "Versamenti F24", stato: nLipe === 0 ? "in_attesa" : "fatto", dettaglio: nLipe === 0 ? "Dopo la LIPE" : "Nessun F24 IVA da pagare" }
-    : f24.daPagare + senzaF24 > 0
+    : daPagare.length + senzaF24.length > 0
       ? { chiave: "f24", titolo: "Versamenti F24", stato: "da_fare",
-          dettaglio: [f24.daPagare ? `${plurale(f24.daPagare, "F24 IVA da pagare", "F24 IVA da pagare")}` : "", senzaF24 ? `${plurale(senzaF24, "liquidazione da versare senza F24", "liquidazioni da versare senza F24")}` : ""].filter(Boolean).join(" · "),
-          azione: { etichetta: "Apri F24", vai: "f24" } }
-      : { chiave: "f24", titolo: "Versamenti F24", stato: "fatto", dettaglio: `${plurale(f24.pagati, "F24 IVA pagato", "F24 IVA pagati")}` });
+          dettaglio: [daPagare.length ? `${daPagare.length} F24 IVA da pagare` : "", senzaF24.length ? `${plurale(senzaF24.length, "liquidazione da versare senza F24", "liquidazioni da versare senza F24")}` : ""].filter(Boolean).join(" · "),
+          azione: senzaF24.length
+            ? { etichetta: `Crea l'F24 ${diPeriodo(senzaF24[0].nome)}`, vai: "lipe", periodo: senzaF24[0].numero }
+            : { etichetta: "Apri F24", vai: "f24", periodo: Math.min(...daPagare.map((x) => meseDelTributo(x.codice))) } }
+      : { chiave: "f24", titolo: "Versamenti F24", stato: "fatto", dettaglio: `${plurale(f24.length, "F24 IVA pagato", "F24 IVA pagati")}` });
   return passi;
 }
 

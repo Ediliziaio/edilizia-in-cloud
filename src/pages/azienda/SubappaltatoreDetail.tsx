@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { useSubappaltoRealtime } from "@/hooks/useSubappaltoRealtime";
 import { ScadenzeFascicoloDitta } from "@/components/subappaltatori/ScadenzeFascicoloDitta";
 import { ProposteSalDitta } from "@/components/subappaltatori/ProposteSalDitta";
@@ -34,6 +35,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CampoIndirizzo } from '@/components/shared/CampoIndirizzo';
+import { EntityCustomFieldsSection } from '@/components/shared/EntityCustomFieldsSection';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -962,6 +964,7 @@ export default function SubappaltatoreDetail() {
                 <a href={`tel:${sub.telefono}`}><Phone className="mr-1 h-3.5 w-3.5" />{t("Chiama")}</a>
               </Button>
             )}
+            <NuovaAttivitaCollegata kind="subappaltatori_sicurezza" id={id} className="tap-compact max-sm:h-7" />
             <Button variant="outline" size="sm" className="tap-compact max-sm:h-7 max-sm:px-2.5 max-sm:text-xs" onClick={openAnagraficaDialog}>
               {t("Modifica dati")}
             </Button>
@@ -1040,6 +1043,7 @@ export default function SubappaltatoreDetail() {
               </dl>
               {wa && <Button asChild size="sm" variant="outline"><a href={"https://wa.me/"+wa} target="_blank" rel="noopener noreferrer">{t("Apri WhatsApp")} <ExternalLink className="ml-1 size-4"/></a></Button>}
               <SubcontractorSupplierLink subcontractorId={id!} />
+              <EntityCustomFieldsSection entityType="subappaltatore" entityId={id!} soloSeConfigurati className="border-t pt-3" />
               {!effectiveDurc && <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                 <label className="text-sm text-muted-foreground" htmlFor="scadenza-durc-ditta">{t("Scadenza DURC")}</label>
                   <div className="flex items-center gap-2">

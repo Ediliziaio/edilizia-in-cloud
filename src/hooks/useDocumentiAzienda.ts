@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import type {
   CartaDaLeggere, DatiDocumento, DocumentoAzienda, VersioneDocumento,
 } from '@/types/documentiAzienda';
+import { dataISO, documentoCambiato, salvataggioRifiutato, serveScadenza } from '@/lib/documentiAzienda/regole';
 import { contaScadenze, type ConteggioScadenze } from '@/lib/documentiAzienda/rigaScadenze';
 
 const BUCKET = 'azienda-documenti';
@@ -162,9 +163,10 @@ async function collegaFileDocumento(
   companyId: string,
   documento: DocumentoPerAllegato,
   caricato: { path: string; name: string },
+  altro: Partial<DatiDocumento> = {},
 ) {
   const modifica = db.from('azienda_documenti')
-    .update({ file_path: caricato.path, file_name: caricato.name })
+    .update({ ...altro, file_path: caricato.path, file_name: caricato.name })
     .eq('company_id', companyId)
     .eq('id', documento.id)
     .is('archiviato_il', null)
@@ -173,12 +175,53 @@ async function collegaFileDocumento(
     ? modifica.eq('file_path', documento.file_path)
     : modifica.is('file_path', null)
   ).select('id').maybeSingle();
-  if (error) throw error;
-  if (!data) {
-    await rimuoviFileDocumento(caricato.path).catch(() => {});
-    throw new Error('Il documento è cambiato o è stato rinnovato. Ricarica la pagina e riprova.');
+  const problema = error ?? (data ? null : documentoCambiato());
+  if (problema) {
+    // Nessuna carta mostra il file appena caricato: se il no è certo si toglie, o resta lì per sempre.
+    if (salvataggioRifiutato(problema)) await rimuoviFileDocumento(caricato.path).catch(() => {});
+    throw problema;
   }
   if (documento.file_path) await rimuoviFileDocumento(documento.file_path).catch(() => {});
+}
+
+/** Scrive solo la scadenza, se la carta è ancora quella che si vedeva. */
+async function mettiScadenza(companyId: string, documento: DocumentoPerAllegato, scadenza: string) {
+  const { data, error } = await db.from('azienda_documenti')
+    .update({ data_scadenza: scadenza })
+    .eq('company_id', companyId)
+    .eq('id', documento.id)
+    .is('archiviato_il', null)
+    .eq('updated_at', documento.updated_at)
+    .select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw documentoCambiato();
+}
+
+/** Il file caricato come rinnovo diventa la versione nuova della carta, o il file che le mancava. */
+async function registraFileRinnovato(
+  companyId: string | null,
+  documentoId: string,
+  dati: Partial<DatiDocumento>,
+  file: NonNullable<LetturaConfermata['file']>,
+) {
+  if (!companyId) throw new Error('Azienda non trovata');
+  if (file.modo === 'allega') {
+    await collegaFileDocumento(companyId, { id: documentoId, file_path: file.fileAttuale, updated_at: file.vistaIl }, file);
+    return;
+  }
+  const { error } = await db.rpc('azienda_documento_rinnova', {
+    p_documento_id: documentoId,
+    p_data_documento: dati.data_documento || dataISO(new Date()),
+    p_data_scadenza: dati.data_scadenza || null,
+    p_file_path: file.path,
+    p_file_name: file.name,
+    // Vuoto = cancellato da chi ha confermato; null rimetterebbe quello di prima.
+    p_numero: dati.numero ?? null,
+  });
+  if (error) {
+    if (salvataggioRifiutato(error)) await rimuoviFileDocumento(file.path).catch(() => {});
+    throw error;
+  }
 }
 
 /** Link temporaneo (un'ora) per aprire un file. */
@@ -188,6 +231,13 @@ export async function linkFileDocumento(path: string): Promise<string | null> {
   return data?.signedUrl ?? null;
 }
 
+/** Il contenuto di un file, per metterlo in uno ZIP. */
+export async function scaricaFileDocumento(path: string): Promise<Blob> {
+  const { data, error } = await supabase.storage.from(BUCKET).download(path);
+  if (error || !data) throw error ?? new Error('File non disponibile');
+  return data;
+}
+
 // ── Scritture ────────────────────────────────────────────────────────────────
 
 export function useSalvaDocumentoAzienda() {
@@ -195,11 +245,26 @@ export function useSalvaDocumentoAzienda() {
   const { user } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, dati }: { id?: string; dati: DatiDocumento }) => {
+    mutationFn: async ({ id, dati, precedente }: {
+      id?: string;
+      dati: DatiDocumento;
+      /** La carta com'era all'apertura della finestra: se intanto è cambiata non si sovrascrive. */
+      precedente?: DocumentoPerAllegato;
+    }) => {
       const riga = pulisci(dati);
       if (id) {
-        const { error } = await db.from('azienda_documenti').update(riga).eq('id', id);
+        let modifica = db.from('azienda_documenti').update(riga)
+          .eq('company_id', companyId).eq('id', id).is('archiviato_il', null);
+        if (precedente) modifica = modifica.eq('updated_at', precedente.updated_at);
+        const { data, error } = await modifica.select('id').maybeSingle();
         if (error) throw error;
+        // Nessuna riga toccata non è un errore per il database: prima si leggeva «Documento
+        // aggiornato» anche quando un collega l'aveva appena rinnovato.
+        if (!data) throw documentoCambiato();
+        // Il file di prima non lo mostra più nessuno.
+        if (dati.file_path && precedente?.file_path && precedente.file_path !== dati.file_path) {
+          await rimuoviFileDocumento(precedente.file_path).catch(() => {});
+        }
         return id;
       }
       const { data, error } = await db
@@ -247,11 +312,16 @@ export function useAllegaFileDocumento() {
   });
 }
 
-/** Un file trascinato e la carta a cui va: una delle due, non entrambe. */
+/** Un file trascinato e la carta a cui va: una che c'è già, oppure una nuova. */
 export interface FileDaCaricare {
-  file: File;
+  /** Manca solo in «Completa le carte», dove si può scrivere la data e basta. */
+  file?: File;
+  /** La scadenza scritta a mano per `documento`, insieme al file o da sola. */
+  scadenza?: string;
   /** Il documento a cui attaccarlo. */
   documento?: DocumentoAzienda;
+  /** Il file è la versione rinnovata di `documento`: si carica, ma il rinnovo aspetta la data. */
+  rinnovo?: boolean;
   /** Oppure: un documento nuovo, da creare con questo titolo. */
   titoloNuovo?: string;
 }
@@ -259,7 +329,9 @@ export interface FileDaCaricare {
 export interface EsitoCaricamento {
   caricati: number;
   creati: number;
-  errori: Array<{ nome: string; motivo: string }>;
+  /** Le scadenze scritte a mano, con o senza file. */
+  date: number;
+  errori: Array<{ nome: string; motivo: string; documentoId?: string }>;
   /**
    * Le carte dove la scadenza manca ancora: su quelle si può leggere dal file.
    * Chi ha già una data non entra qui — quella l'ha scritta una persona.
@@ -285,15 +357,40 @@ export function useAllegaFileInBlocco() {
       onProgresso?: (fatti: number, totale: number) => void;
     }): Promise<EsitoCaricamento> => {
       if (!companyId) throw new Error('Azienda non trovata');
-      const esito: EsitoCaricamento = { caricati: 0, creati: 0, errori: [], daLeggere: [] };
+      const esito: EsitoCaricamento = { caricati: 0, creati: 0, date: 0, errori: [], daLeggere: [] };
 
       for (let i = 0; i < righe.length; i++) {
         const riga = righe[i];
         try {
+          if (!riga.file) {
+            if (riga.documento && riga.scadenza) {
+              await mettiScadenza(companyId, riga.documento, riga.scadenza);
+              esito.date++;
+            }
+            onProgresso?.(i + 1, righe.length);
+            continue;
+          }
           const caricato = await caricaFileDocumento(companyId, riga.file);
+          if (riga.documento && riga.rinnovo) {
+            const d = riga.documento;
+            esito.daLeggere.push({
+              documentoId: d.id, nomeFile: caricato.name, path: caricato.path, mime: riga.file.type || null,
+              titolo: d.titolo, ente: d.ente, categoria: d.categoria, titoloDalNome: false,
+              // Numero e data sono quelli della versione vecchia: vanno riletti sul file nuovo.
+              numero: null, data_documento: null,
+              rinnovo: {
+                scadenzaAttuale: d.data_scadenza, fileAttuale: d.file_path, vistaIl: d.updated_at,
+                numeroAttuale: d.numero, serveScadenza: serveScadenza(d),
+              },
+            });
+            // Non è ancora «caricato»: lo diventa quando qualcuno conferma la data.
+            onProgresso?.(i + 1, righe.length);
+            continue;
+          }
           if (riga.documento) {
-            await collegaFileDocumento(companyId, riga.documento, caricato);
-            if (!riga.documento.data_scadenza) {
+            await collegaFileDocumento(companyId, riga.documento, caricato, riga.scadenza ? { data_scadenza: riga.scadenza } : {});
+            if (riga.scadenza) esito.date++;
+            if (!riga.documento.data_scadenza && !riga.scadenza) {
               esito.daLeggere.push({
                 documentoId: riga.documento.id,
                 nomeFile: caricato.name,
@@ -317,7 +414,10 @@ export function useAllegaFileInBlocco() {
               file_path: caricato.path,
               file_name: caricato.name,
             }).select('id').single();
-            if (error) throw error;
+            if (error) {
+              if (salvataggioRifiutato(error)) await rimuoviFileDocumento(caricato.path).catch(() => {});
+              throw error;
+            }
             esito.creati++;
             esito.daLeggere.push({
               documentoId: (data as { id: string }).id,
@@ -335,23 +435,30 @@ export function useAllegaFileInBlocco() {
           }
           esito.caricati++;
         } catch (e) {
-          esito.errori.push({ nome: riga.file.name, motivo: messaggio(e, 'non caricato') });
+          esito.errori.push({
+            nome: riga.file?.name ?? riga.documento?.titolo ?? '',
+            motivo: messaggio(e, 'non caricato'),
+            documentoId: riga.documento?.id,
+          });
         }
         onProgresso?.(i + 1, righe.length);
       }
 
       return esito;
     },
-    onSuccess: (esito) => {
+    onSuccess: (esito, { righe }) => {
       invalidaDocumentiAzienda(qc, companyId);
       if (esito.caricati > 0) {
         const quanti = esito.caricati === 1 ? '1 file caricato' : `${esito.caricati} file caricati`;
         const nuovi = esito.creati === 1 ? '1 documento nuovo' : `${esito.creati} documenti nuovi`;
         toast.success(esito.creati > 0 ? `${quanti}, ${nuovi}` : quanti);
       }
+      if (esito.date > 0) toast.success(esito.date === 1 ? '1 scadenza messa' : `${esito.date} scadenze messe`);
       if (esito.errori.length > 0) {
         toast.error(
-          esito.errori.length === 1 ? 'Un file non è andato' : `${esito.errori.length} file non sono andati`,
+          righe.some((r) => !r.file)
+            ? (esito.errori.length === 1 ? 'Una carta non si è aggiornata' : `${esito.errori.length} carte non si sono aggiornate`)
+            : (esito.errori.length === 1 ? 'Un file non è andato' : `${esito.errori.length} file non sono andati`),
           { description: esito.errori.slice(0, 3).map((e) => `${e.nome}: ${e.motivo}`).join(' · ') },
         );
       }
@@ -364,6 +471,8 @@ export function useAllegaFileInBlocco() {
 export interface LetturaConfermata {
   documentoId: string;
   dati: Partial<DatiDocumento>;
+  /** Il file è un rinnovo: si registra la versione nuova, o si allega se era la carta di adesso. */
+  file?: { modo: 'rinnova' | 'allega'; path: string; name: string; fileAttuale: string | null; vistaIl: string };
 }
 
 /**
@@ -377,22 +486,36 @@ export function useApplicaLettureDocumenti() {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (righe: LetturaConfermata[]): Promise<{ messe: number; errori: number }> => {
+    mutationFn: async (righe: LetturaConfermata[]): Promise<{ messe: number; rinnovate: number; errori: number }> => {
       let messe = 0;
+      let rinnovate = 0;
       let errori = 0;
       for (const riga of righe) {
+        if (riga.file) {
+          try {
+            await registraFileRinnovato(companyId, riga.documentoId, riga.dati, riga.file);
+            if (riga.file.modo === 'rinnova') rinnovate++; else messe++;
+          } catch {
+            errori++;
+          }
+          continue;
+        }
         if (Object.keys(riga.dati).length === 0) continue;
-        const { error } = await db
+        const { data, error } = await db
           .from('azienda_documenti')
           .update(pulisci(riga.dati as DatiDocumento))
-          .eq('id', riga.documentoId);
-        if (error) errori++;
+          .eq('id', riga.documentoId)
+          .is('archiviato_il', null)
+          .select('id')
+          .maybeSingle();
+        if (error || !data) errori++;
         else messe++;
       }
-      return { messe, errori };
+      return { messe, rinnovate, errori };
     },
-    onSuccess: ({ messe, errori }) => {
+    onSuccess: ({ messe, rinnovate, errori }) => {
       invalidaDocumentiAzienda(qc, companyId);
+      if (rinnovate > 0) toast.success(rinnovate === 1 ? 'Rinnovo registrato' : `${rinnovate} rinnovi registrati`);
       if (messe > 0) toast.success(messe === 1 ? 'Scadenza messa' : `${messe} carte aggiornate`);
       if (errori > 0) toast.error(errori === 1 ? 'Una carta non si è aggiornata' : `${errori} carte non si sono aggiornate`);
     },
@@ -425,9 +548,11 @@ export function useEliminaDocumentoAzienda() {
       }
       if (ids.length === 0) ids.push(documento.id);
 
-      const { error } = await db.from('azienda_documenti').delete().in('id', ids);
+      const { data: tolti, error } = await db.from('azienda_documenti').delete().in('id', ids).select('id');
       if (error) throw error;
-      for (const path of files) await rimuoviFileDocumento(path);
+      // Zero righe tolte = non era permesso: i file restano dove sono.
+      if (!tolti?.length) throw new Error('Il documento non si è eliminato. Ricarica la pagina e riprova.');
+      for (const path of files) await rimuoviFileDocumento(path).catch(() => {});
     },
     onSuccess: () => {
       invalidaDocumentiAzienda(qc, companyId);
@@ -459,7 +584,9 @@ export function useRinnovaDocumentoAzienda() {
         p_data_scadenza: p.dataScadenza || null,
         p_file_path: p.filePath || null,
         p_file_name: p.fileName || null,
-        p_numero: p.numero || null,
+        // Vuoto non è null: con null il database rimette il numero di prima, e un numero
+        // cancellato apposta ricompariva sulla versione nuova.
+        p_numero: p.numero ?? null,
       });
       if (error) throw error;
       return data as string;

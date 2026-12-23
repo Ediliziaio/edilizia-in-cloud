@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FileDown, Loader2, Mail, Printer, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentGenerale as DialogContent } from "@/components/orders/generali/design/DialogGenerale";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -89,7 +89,8 @@ export function DialogLettera({ aperta, onChiusa, ...props }: PropsLettera & { a
   };
   return (
     <Dialog open={aperta} onOpenChange={(o) => { if (!o) void chiudi(true); }}>
-      <DialogContent ampiezza="spazio" className="max-w-[min(96vw,1400px)]">
+      {/* Testata e pulsanti restano fermi, scorre solo il centro: prima «Salva» e «Stampa o PDF» finivano sotto il bordo. */}
+      <DialogContent ampiezza="spazio" struttura="contenuta" className="max-w-[min(96vw,1400px)] lg:h-[92dvh]">
         {aperta && <EditorLettera {...props} chiudi={() => void chiudi(true)} onModificata={setModificata} />}
       </DialogContent>
     </Dialog>
@@ -190,8 +191,9 @@ function EditorLettera({ orderId, salId, sal, contratto, valoreContratto: valore
         </p>
       )}
 
-      <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <fieldset disabled={!puoModificare} className="min-w-0 space-y-3 lg:max-h-[70vh] lg:overflow-y-auto lg:pr-1">
+      <DialogBody className="lg:overflow-hidden">
+      <div className="grid min-h-0 gap-4 lg:h-full lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[minmax(0,1fr)]">
+        <fieldset disabled={!puoModificare} className="min-w-0 space-y-3 lg:overflow-y-auto lg:pr-2">
           <div className="grid gap-3 sm:grid-cols-2">
             <Campo etichetta={t("Luogo")}>{(id) => <Input id={id} value={lettera.luogo} onChange={(e) => cambia("luogo", e.target.value)} />}</Campo>
             <Campo etichetta={t("Data della lettera")}>{(id) => <Input id={id} type="date" value={lettera.data} onChange={(e) => cambia("data", e.target.value)} />}</Campo>
@@ -235,16 +237,17 @@ function EditorLettera({ orderId, salId, sal, contratto, valoreContratto: valore
           </div>
         </fieldset>
 
-        <div className="min-w-0">
+        <div className="flex min-h-0 min-w-0 flex-col">
           <p className="mb-1 text-xs text-muted-foreground">{t("Anteprima")}</p>
           <iframe
             title={t("Anteprima della lettera")}
             srcDoc={html}
             sandbox=""
-            className="h-[80vh] w-full rounded-md border bg-white lg:h-[70vh]"
+            className="h-[80vh] w-full rounded-md border bg-white lg:h-auto lg:min-h-0 lg:flex-1"
           />
         </div>
       </div>
+      </DialogBody>
 
       <DialogFooter className="flex-wrap gap-2 sm:justify-between">
         <div className="flex flex-wrap gap-2">

@@ -12,7 +12,10 @@ import type { PropsScheda } from "@/components/orders/generali/tipiScheda";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useDatiContratto } from "@/hooks/useGeneraleContratto";
 import { salEmesso, anticipazione, oggiIso, ritenute, scadenzeContratto, totaliSal, valoreContratto, type DatiContrattoDaiDocumenti } from "@/lib/orders/generali/contratto";
+import { accordoQuadro } from "@/lib/orders/generali/accordoQuadro";
+import { leggiImprese, quotaIt } from "@/lib/orders/generali/imprese";
 import { cn } from "@/lib/utils";
+import { BarraAccordo } from "./BarraAccordo";
 import { dataIt, euro } from "./formato";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -33,22 +36,28 @@ export function RiquadroContratto({ riepilogo, totali }: PropsScheda) {
     return { search: `?${p.toString()}` };
   };
   const valore = valoreContratto(dati.contratto, dati.atti);
+  const accordo = accordoQuadro(riepilogo, totali, dati, oggiIso());
   if (!valore) {
-    if (telefono) return null;
-    return (
+    const barra = accordo && <section aria-label={tr("Accordo quadro")} className="generale-panel overflow-hidden [&>div]:border-t-0"><BarraAccordo a={accordo} /></section>;
+    if (telefono) return barra;
+    return <>
+      {barra}
       <section aria-label={tr("Contratto")} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed bg-muted/30 px-4 py-3">
         <p className="text-sm text-muted-foreground">{tr("Dati del contratto da completare")}</p>
         <Link to={link()} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
           {tr("Vai al contratto")} <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </section>
-    );
+    </>;
   }
 
   const t = totaliSal(dati.sal);
   const r = ritenute(dati.sal);
   const ant = anticipazione(dati.contratto, dati.sal);
-  const scadenze = scadenzeContratto(dati, oggiIso()).slice(0, 3);
+  // Nell'accordo quadro la scadenza la dice la barra.
+  const scadenze = scadenzeContratto(dati, oggiIso()).filter((s) => !(accordo && s.id === "fine-lavori")).slice(0, 3);
+  const altre = leggiImprese((riepilogo.generale.dati?.appalto as Record<string, unknown> | undefined)?.altre_imprese);
+  const intero = dati.contratto?.daiDocumenti?.importoTotaleAppalto ?? null;
   const ultimo = [...dati.sal].filter((s) => s.diContratto && salEmesso(s)).sort((a, b) => b.numero - a.numero)[0];
   const quote = new Map<string | null, number>();
   for (const voce of ultimo?.voci ?? []) {
@@ -135,7 +144,12 @@ export function RiquadroContratto({ riepilogo, totali }: PropsScheda) {
         {dati.contratto.cup && <span>CUP <strong className="font-medium text-foreground">{dati.contratto.cup}</strong></span>}
         {dati.contratto.splitPayment && <span>{tr("Scissione dei pagamenti")}</span>}
       </footer>}
-      {dati.contratto?.daiDocumenti && <DaiDocumenti d={dati.contratto.daiDocumenti} />}
+      {accordo && <BarraAccordo a={accordo} />}
+      {dati.contratto?.daiDocumenti && <DaiDocumenti d={accordo ? { ...dati.contratto.daiDocumenti, tettoAccordo: null } : dati.contratto.daiDocumenti} />}
+      {altre.length > 0 && <footer className="generale-panel-footer flex-wrap !justify-start gap-x-4" aria-label={tr("Le altre imprese")}>
+        <span>{tr("Insieme a")}</span>
+        {altre.map((i) => <span key={i.nome}><strong className="font-medium text-foreground">{i.nome}</strong>{i.quota !== null && ` ${quotaIt(i.quota)}%`}{i.quota !== null && intero !== null && ` (${euro(Math.round(intero * i.quota) / 100)})`}</span>)}
+      </footer>}
       {scadenze.length > 0 && (
         <ul className="space-y-1 border-t px-4 py-2.5">
           {scadenze.map((s) => (

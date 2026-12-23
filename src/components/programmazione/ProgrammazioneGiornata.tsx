@@ -508,7 +508,7 @@ export default function ProgrammazioneGiornata() {
       const r = await dati.pubblica();
       if (!r) return;
       if(comunica) {setSchedaRiepilogo("persone"); setCondivisione({scope:scopeCondivisione,modo:"riepilogo"});}
-      const pezzi = [
+      const pezzi = giorno < oggiR ? ["Giornata passata: nessun avviso agli operai"] : [
         r.avvisati ? `${r.avvisati} ${r.avvisati === 1 ? "persona avvisata" : "persone avvisate"}` : "nessun cambio da avvisare",
         r.tolti ? `${r.tolti} ${r.tolti === 1 ? "tolta dal programma" : "tolte dal programma"}` : null,
         r.senza_app ? `${r.senza_app} senza app: avvisale tu` : null,
@@ -680,7 +680,7 @@ export default function ProgrammazioneGiornata() {
       <div className="space-y-2">
         {config&&<nav aria-label="Viste della programmazione" className="flex gap-1 rounded-xl border bg-white p-1 max-sm:overflow-x-auto sm:flex-wrap">
         {([["lavagna","Giorno"],["settimana","Settimana"],["mese","Mese"],["mappa","Mappa"],["persone","Persone"],["tutti_cantieri","Cantieri"],["riepilogo","Riepilogo"],["giorno","Orari"]] as const).map(([v,nome])=>
-        <button key={v} className="min-h-11 sm:min-h-8 shrink-0 rounded-lg px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 aria-pressed:bg-slate-800 aria-pressed:text-white sm:px-4 sm:text-sm" aria-pressed={vista===v || (v==="lavagna" && conNote)} onClick={()=>setVista(v)}>{nome}</button>)}
+        <button key={v} className="min-h-11 sm:min-h-8 shrink-0 rounded-lg px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:bg-orange-500/15 dark:aria-pressed:text-orange-300 sm:px-4 sm:text-sm" aria-pressed={vista===v || (v==="lavagna" && conNote)} onClick={()=>setVista(v)}>{nome}</button>)}
         {!rapida&&modificabile&&<><button className="min-h-11 rounded-lg bg-blue-50 text-sm text-blue-800 sm:px-4" onClick={()=>{richiediNota({tipo:"scrivi",giorno,ambito:pickerScope});setVista("note")}}>Scrivi</button>
         <button className="min-h-11 rounded-lg bg-blue-50 text-sm text-blue-800 sm:px-4" onClick={()=>{richiediNota({tipo:"detta",giorno,ambito:pickerScope});setVista("note")}}>Detta</button></>}
         {lavagnaVisibile && !mobile && comandiPannelli}
@@ -730,7 +730,7 @@ export default function ProgrammazioneGiornata() {
                 </button>
               ))}
             </div>
-            {config && <Button size="sm" variant={vista==="note"?"default":"outline"} aria-pressed={vista==="note"} onClick={()=>setVista("note")}>Scrittura libera</Button>}
+            {config && <Button size="sm" variant={vista==="note"?"scelta":"outline"} aria-pressed={vista==="note"} onClick={()=>setVista("note")}>Scrittura libera</Button>}
             <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="ghost" className="h-9 text-sm" aria-label="Altre viste"><span className={cn(["lavagna", "mappa", "tutti_cantieri"].includes(vista) && "max-sm:sr-only")}>{vista === "giorno" ? "Orari" : vista === "persone" ? "Persone" : vista === "periodo" ? "Periodo" : vista === "riepilogo" ? "Riepilogo" : "Altre viste"}</span><MoreHorizontal className="ml-1.5 h-4 w-4" aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent>
               {config && <DropdownMenuItem onSelect={()=>setVista("ibrida")}>Scrittura e schede</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => setVista("giorno")}><CalendarClock className="mr-2 h-4 w-4"/>Orari</DropdownMenuItem>
@@ -871,7 +871,7 @@ export default function ProgrammazioneGiornata() {
             </DropdownMenu>
             </div></details>
             <Button variant="outline" size="sm" aria-label="Riepilogo e messaggio" className="min-h-10 gap-2" disabled={!puoCondividere || !giornata?.interventi.length} onClick={() => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "riepilogo" }); }}><MessageCircle className="h-4 w-4" aria-hidden="true" /><span className="sm:hidden">Messaggio</span><span className="max-sm:hidden">Riepilogo e messaggio</span></Button>
-            <Button size="sm" className="h-10 gap-2 px-4 bg-orange-500 hover:bg-orange-600 max-sm:flex-1" disabled={!modificabile || dati.pubblicando} onClick={() => void pubblica()}>
+            <Button size="sm" className="h-10 gap-2 px-4 max-sm:flex-1" disabled={!modificabile || dati.pubblicando} onClick={() => void pubblica()}>
               <Send className="h-3.5 w-3.5" /> {dati.pubblicando ? "Pubblico…" : dati.server?.stato === "pubblicata" && !dati.server.modificata_dopo ? "Pubblicata" : "Pubblica"}
             </Button>
             </>}
@@ -884,7 +884,7 @@ export default function ProgrammazioneGiornata() {
         {vistaDellaGiornata && promemoria === "prepara" && (
           <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900 ring-1 ring-amber-200">
             <span>È sera e domani non è ancora preparato.</span>
-            <button type="button" onClick={() => setGiorno(domaniR)} className="rounded-md bg-amber-500 px-2.5 py-1 font-semibold text-white hover:bg-amber-600">Prepara domani</button>
+            <button type="button" onClick={() => setGiorno(domaniR)} className="rounded-md border border-amber-300 px-2.5 py-1 font-semibold text-amber-800 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-500/15">Prepara domani</button>
           </div>
         )}
         {vistaDellaGiornata && promemoria === "pubblica" && (
@@ -976,8 +976,8 @@ export default function ProgrammazioneGiornata() {
         </Suspense>}
         {vista === "riepilogo" && <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-muted-foreground">Caricamento riepilogo…</p>}>
           <div role="group" aria-label="Periodo del riepilogo" className="mb-4 flex gap-2">
-            <Button size="sm" variant={periodoRiepilogo === "settimana" ? "default" : "outline"} aria-pressed={periodoRiepilogo === "settimana"} onClick={() => setPeriodoRiepilogo("settimana")}>Settimana della data</Button>
-            <Button size="sm" variant={periodoRiepilogo === "mese" ? "default" : "outline"} aria-pressed={periodoRiepilogo === "mese"} onClick={() => setPeriodoRiepilogo("mese")}>Mese della data</Button>
+            <Button size="sm" variant={periodoRiepilogo === "settimana" ? "scelta" : "outline"} aria-pressed={periodoRiepilogo === "settimana"} onClick={() => setPeriodoRiepilogo("settimana")}>Settimana della data</Button>
+            <Button size="sm" variant={periodoRiepilogo === "mese" ? "scelta" : "outline"} aria-pressed={periodoRiepilogo === "mese"} onClick={() => setPeriodoRiepilogo("mese")}>Mese della data</Button>
           </div>
           <CruscottoProgrammazione key={companyId ?? "nessuna"} companyId={companyId} dal={inizioRiepilogo} al={fineRiepilogo} filtroAnomalia={filtroAnomalia}
             onApriGiorno={g => { setGiorno(g); setVista("lavagna",g); }} onApriCantiere={id => naviga(`/azienda/commesse/${id}`)} />
@@ -1303,7 +1303,7 @@ function StatoGiornata({ nelDatabase, salvataggio, server, erroreServer, onRicar
       )}
       {server?.stato === "pubblicata" && (
         server.modificata_dopo
-          ? <span className="font-medium text-amber-700">Cambiata dopo la pubblicazione{ora ? ` (${ora})` : ""}: ripubblica per avvisare chi è toccato</span>
+          ? <span className="font-medium text-amber-700">Cambiata dopo la pubblicazione: nell'app gli operai vedono ancora quella{ora ? ` del ${ora}` : " pubblicata"}. Ripubblica per aggiornarla.</span>
           : <span className="text-emerald-700">Pubblicata{ora ? ` il ${ora}` : ""}<span className="max-sm:hidden">: gli operai la vedono nell'app</span></span>
       )}
     </div>
@@ -1403,8 +1403,8 @@ export function Elenco({ interventi, modificabile, persone, squadre, mezzi, quan
       <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold text-slate-900">Persone e mezzi</h2>
         {onNuovaPersona && <button type="button" onClick={onNuovaPersona} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-orange-700 hover:bg-orange-50"><Plus className="h-3.5 w-3.5" aria-hidden="true" />Persona non in elenco</button>}</div>
       <div className="mb-2"><p className="sr-only">{modificabile ? "Tocca una risorsa, poi scegli l’intervento." : "Risorse previste nella giornata."}</p></div>
-      <div role="group" aria-label="Tipo di risorsa" className="mb-3 grid grid-cols-2 border-b border-slate-200">
-        {(["persone", "mezzi"] as const).map(tipo => <button key={tipo} type="button" aria-pressed={categoria === tipo} onClick={() => setCategoria(tipo)} className={cn("inline-flex min-h-10 items-center justify-center gap-2 border-b-2 px-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400", categoria === tipo ? "border-orange-500 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-900")}>
+      <div role="group" aria-label="Tipo di risorsa" className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-white/15 dark:bg-white/5">
+        {(["persone", "mezzi"] as const).map(tipo => <button key={tipo} type="button" aria-pressed={categoria === tipo} onClick={() => setCategoria(tipo)} className={cn("inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400", categoria === tipo ? "border-orange-100 bg-orange-50 font-semibold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10")}>
           {tipo === "persone" ? <Users className="h-4 w-4" aria-hidden="true" /> : <Truck className="h-4 w-4" aria-hidden="true" />}{tipo === "persone" ? "Persone" : "Mezzi"}
         </button>)}
       </div>
@@ -1609,7 +1609,7 @@ function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabase, salv
         )}
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onChiudi}>Annulla</Button>
-          <Button size="sm" className="bg-orange-500 hover:bg-orange-600" disabled={scelti.size === 0} onClick={conferma}>
+          <Button size="sm" disabled={scelti.size === 0} onClick={conferma}>
             Copia su {scelti.size} {scelti.size === 1 ? "giorno" : "giorni"}
           </Button>
         </DialogFooter>
@@ -1695,7 +1695,7 @@ function CopiaSettimana({ onChiudi, giorno, attuale, leggiGiorno, ancoraAperta, 
         )}
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onChiudi}>Annulla</Button>
-          <Button size="sm" className="bg-orange-500 hover:bg-orange-600" disabled={caricamento || inCorso || copie.length === 0} onClick={conferma}>
+          <Button size="sm" disabled={caricamento || inCorso || copie.length === 0} onClick={conferma}>
             {inCorso ? "Copio…" : copie.length === 0 ? "Niente da copiare" : `Copia ${copie.length} ${copie.length === 1 ? "giorno" : "giorni"}`}
           </Button>
         </DialogFooter>

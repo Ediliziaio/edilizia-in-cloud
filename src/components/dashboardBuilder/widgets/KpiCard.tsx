@@ -1,7 +1,7 @@
 /**
  * KpiCard — scheda numerica compatta con valore grande + delta opzionale.
  *
- * Design: gradient sottile, pill delta colorata (verde/rosso/grigio), icona
+ * Design: pannello piano, pill delta colorata (verde/rosso/grigio), icona
  * trend in alto a destra. Con `compareTo` mostra la variazione sul periodo o
  * sull'anno prima (la calcola useWidgetArricchiti), colorata secondo la
  * direzione buona della metrica: i crediti scaduti che salgono sono rossi.
@@ -99,12 +99,7 @@ export function KpiCard({ widget, resolved }: Props) {
   const fascia = esitoSoglie(value, cfg).fascia;
 
   return (
-    <Card className="h-full flex flex-col shadow-sm overflow-hidden relative">
-      {/* Accento gradient in alto – decorativo, aggiunge profondità */}
-      <div
-        aria-hidden
-        className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-primary/[0.04] to-transparent pointer-events-none"
-      />
+    <Card className="h-full flex flex-col overflow-hidden relative">
 
       <CardContent className="relative flex-1 flex flex-col justify-between p-4">
         <div className="flex items-start justify-between gap-2">

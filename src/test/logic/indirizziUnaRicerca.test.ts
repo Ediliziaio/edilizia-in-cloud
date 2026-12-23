@@ -101,7 +101,7 @@ const MODULI = [
   "src/pages/azienda/SubappaltatoreDetail.tsx",
   "src/components/suppliers/FornitoreEditor.tsx",
   "src/pages/azienda/WarehouseManager.tsx",
-  "src/components/hr/HrProfiloSheet.tsx",
+  "src/components/hr/scheda/SchedaAnagrafica.tsx",
   "src/pages/azienda/personale/tabs/TabSedi.tsx",
   "src/components/marketing/ConvertToCustomerDialog.tsx",
   "src/components/opportunities/OpportunityDetailDialog.tsx",

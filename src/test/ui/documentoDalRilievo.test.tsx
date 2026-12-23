@@ -7,6 +7,7 @@ import { bozzaComputoSchema } from "@/lib/computo/editorNativo";
 /** Dal rilievo al preventivo e al computo (piano sopralluoghi, lotto 4). */
 const s = vi.hoisted(() => ({
   insert: vi.fn(), rpc: vi.fn(), update: vi.fn(), salva: vi.fn(), navigate: vi.fn(),
+  modulo: true,
   permessi: { canEditPreventivi: true, solaLettura: false },
 }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => s.navigate }));
@@ -14,6 +15,7 @@ vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQue
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "az" }, user: { id: "u" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => s.permessi }));
+vi.mock("@/hooks/useFeatureFlags", () => ({ useFeatureFlags: () => ({ isLoading: false, isFeatureEnabled: () => s.modulo }) }));
 vi.mock("@/lib/api/surveys", () => ({ updateSurvey: async (id: string, patch: unknown) => { s.update(id, patch); } }));
 vi.mock("@/lib/computo/cloudComputo", () => ({ salvaComputoCloud: async (...a: unknown[]) => { s.salva(...a); return {}; } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
@@ -102,4 +104,17 @@ it("se il rilievo ha già un preventivo, lo si apre da qui", () => {
   render(<DocumentoDalRilievo detail={{ ...detail, survey: { ...detail.survey, estimate_id: "q-9" } }} />);
   fireEvent.click(screen.getByRole("button", { name: "Apri preventivo" }));
   expect(s.navigate).toHaveBeenCalledWith("/azienda/marketing/preventivi/q-9");
+});
+
+it("ristrutturazione: apre il preventivatore col sopralluogo; senza il modulo resta il preventivo a righe", () => {
+  const rst = { ...detail, template: { ...detail.template, category: "ristrutturazione" } } as SurveyDetail;
+  s.modulo = true;
+  render(<DocumentoDalRilievo detail={rst} />);
+  fireEvent.click(screen.getByRole("button", { name: "Crea preventivo" }));
+  expect(s.navigate).toHaveBeenCalledWith("/azienda/ristrutturazione/nuovo?sopralluogo=sop-1&contact_id=c-1&opportunity_id=o-1");
+  cleanup();
+  s.modulo = false;
+  render(<DocumentoDalRilievo detail={rst} />);
+  fireEvent.click(screen.getByRole("button", { name: "Crea preventivo" }));
+  expect(screen.getByLabelText("Descrizione riga 1")).toBeTruthy();
 });

@@ -45,3 +45,56 @@ describe("Viste senza prezzi", () => {
     expect(colpevoli).toEqual([]);
   });
 });
+
+/**
+ * Lavorazioni bloccate a chi non ha «Costi» (22/12/2026): la pagina chiedeva una colonna che la vista
+ * non aveva, e quattro viste erano tornate coi diritti di chi legge per mano di 20290801124900, che le
+ * riaccende tutte in un ciclo senza nominarle: il controllo qui sopra non poteva vederlo.
+ */
+const RIPARAZIONE = "20291231180000_viste_senza_prezzi_colonne_e_righe.sql";
+
+describe("Viste senza prezzi: righe e colonne", () => {
+  const sql = senzaCommenti(RIPARAZIONE);
+
+  it("le riporta al proprietario ripetendo le regole restrittive della tabella", () => {
+    expect(sql).toMatch(/security_barrier = true, security_invoker = false/);
+    expect(sql).toContain("private.order_items_antenato_visibile(order_items.order_id");
+    expect(sql).toContain("public.commercial_ancestor_access(null::uuid, to_jsonb(order_external_teams.*))");
+    expect(sql).toContain("public.commercial_ancestor_access(null::uuid, to_jsonb(order_employees.*))");
+    expect(sql).toContain("private.office_order_rights(order_employees.order_id)");
+    expect(sql).toContain("public.commercial_ancestor_access(x.company_id, to_jsonb(x.*))");
+  });
+
+  it("nessun ciclo successivo riaccende i diritti di chi legge su tutte le viste", () => {
+    const colpevoli = files.slice(files.indexOf(RIPARAZIONE) + 1).filter((f) =>
+      /alter\s+view\s+(public\.)?%[Is]\s+set\s*\(\s*security_invoker\s*=\s*(true|on)/i.test(senzaCommenti(f)) && !/_senza_prezzi/.test(senzaCommenti(f)));
+    expect(colpevoli).toEqual([]);
+  });
+
+  // Si confronta la tabella intera, non le letture: l'elenco dei Materiali tiene le colonne in una
+  // costante, e un censimento dei `select` scritti sul posto non lo vedeva.
+  it("ogni colonna della tabella c'è anche nella vista", () => {
+    const tipi = readFileSync(join(__dirname, "../../..", "src/integrations/supabase/types.ts"), "utf8");
+    const colonne = (nome: string) => {
+      const da = tipi.indexOf(`\n      ${nome}: {\n        Row: {`);
+      expect(da, nome).toBeGreaterThan(0);
+      return [...tipi.slice(da, tipi.indexOf("\n        }", da)).matchAll(/^ {10}(\w+):/gm)].map((m) => m[1]);
+    };
+    const mancanti = VISTE.flatMap((v) => {
+      const nellaVista = new Set(colonne(v));
+      const tabella = v.replace("_senza_prezzi", "");
+      return colonne(tabella).filter((c) => !nellaVista.has(c)).map((c) => `${tabella}.${c}`);
+    });
+    expect(mancanti).toEqual([]);
+  });
+
+  it("una colonna aggiunta dopo entra anche nella vista", () => {
+    const tabelle = VISTE.map((v) => v.replace("_senza_prezzi", ""));
+    const colpevoli = files.slice(files.indexOf(RIPARAZIONE) + 1).flatMap((f) => {
+      const testo = senzaCommenti(f);
+      return tabelle.filter((t) => new RegExp(`alter\\s+table\\s+(if\\s+exists\\s+)?(only\\s+)?(public\\.)?${t}\\s[^;]*add\\s+column`, "i").test(testo)
+        && !testo.includes(`${t}_senza_prezzi`)).map((t) => `${f}: ${t}`);
+    });
+    expect(colpevoli).toEqual([]);
+  });
+});

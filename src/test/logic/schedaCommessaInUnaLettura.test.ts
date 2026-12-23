@@ -93,7 +93,7 @@ describe("semina della scheda", () => {
     expect(qc.getQueryState(["documenti-cliente-commessa", "o1"])).toBeUndefined();
 
     seminaSchedaCommessa(qc, scheda({
-      ticket: [{ id: "k1" }],
+      ticket: [{ id: "k1", motivo_gratuito: null }],
       documenti_cliente: [{ id: "d1" }],
       economia: { canonica: { margine: 10 }, mezzi: null, dipendenti: [], squadre: [], venditori: [], errori: [{ amount: 5 }] },
     }), ids);
@@ -102,6 +102,12 @@ describe("semina della scheda", () => {
     expect(qc.getQueryData(["oes-errors", "o1"])).toEqual([{ amount: 5 }]);
     expect(qc.getQueryData(["order-tickets", "o1", "c1"])).toHaveLength(1);
     expect(qc.getQueryData(["documenti-cliente-commessa", "o1"])).toHaveLength(1);
+  });
+
+  it("senza il motivo dell'intervento gratuito la scheda Assistenza legge da sola", () => {
+    const qc = new QueryClient();
+    seminaSchedaCommessa(qc, scheda({ ticket: [{ id: "k1" }] }), ids);
+    expect(qc.getQueryState(["order-tickets", "o1", "c1"])).toBeUndefined();
   });
 });
 
@@ -123,5 +129,36 @@ describe("la migrazione e la pagina", () => {
     expect(pagina).toContain("p_con_economia: conEconomia, p_con_ticket: conTicket");
     expect(pagina).toContain("const conEconomia = permissions.canViewMargins;");
     expect(pagina).toContain("const conTicket = permissions.canViewTickets;");
+  });
+
+  // 22/12/2026: con l'elenco delle rate vuoto per una lettura fallita, «Fatture e incassi» mostrava zero
+  // incassato e «Come si paga questa commessa?»: scegliere un piano cancellava le rate vere.
+  it("con le rate non lette niente totali né un piano nuovo, e «Riprova» le rilegge", () => {
+    const pagina = leggi("src/pages/azienda/OrderDetail.tsx");
+    expect(pagina).toContain('const statoRate = rateNonLette ? "errore" : installmentsPending ? "in_caricamento" : "pronto";');
+    expect(pagina).toContain('const pianoRateAffidabile = statoRate === "pronto" && pianoRateVerifica.isSuccess');
+    expect(pagina).toMatch(/const incassiAffidabili = [^;]*&& pianoRateAffidabile;/);
+    expect(pagina).toContain("void pianoRateVerifica.refetch(); if (rateNonLette) void rileggiRate();");
+  });
+
+  // 23/12/2026: senza «Venduto e importi» né fatturazione il database rifiuta sempre quelle letture. La pagina le
+  // ripeteva ogni 15 secondi e mostrava, in testata e nella scheda, un avviso con «Riprova» che non si chiudeva mai.
+  it("chi non vede importi né fatture: niente letture rifiutate, una riga che dice chi li vede", () => {
+    const pagina = leggi("src/pages/azienda/OrderDetail.tsx");
+    expect(pagina).toContain("const incassiRiservati = !permissions.isLoading && !permissions.loadError && !permissions.canViewOrderAmounts && !permissions.canViewBilling;");
+    expect(pagina).toContain("useFattureByOrdine(schedaPronta && !incassiRiservati ? id : undefined)");
+    expect(pagina).toContain("usePianoRateVerificato(companyId, id, schedaPronta && !incassiRiservati)");
+    expect(pagina).toMatch(/const avvisoQuoteFatture = incassiRiservati \? <p role="status"/);
+    expect(pagina).toContain(": incassiRiservati ? null : !incassiAffidabili ? avvisoQuoteFatture : inAppalto ?");
+  });
+
+  // Il contratto arriva vuoto e le varianti no: «Saldo di 3.904,00 € era previsto il…» era la sola variante con l'IVA.
+  it("chi non vede gli importi: nessun contratto, nessuna rata e nessuna scadenza calcolati sulle sole varianti", () => {
+    const pagina = leggi("src/pages/azienda/OrderDetail.tsx");
+    expect(pagina).toContain("const agreedAmount = permissions.canViewOrderAmounts ? agreedContractValue(order?.total_amount ?? 0, variations.data ?? []) : 0;");
+    // Due volte: le rate con le scadenze e il piano di ripiego («Saldo 0,00 €» in «Crea fattura»).
+    expect(pagina.split("if (!order || !permissions.canViewOrderAmounts) return [];")).toHaveLength(3);
+    expect(pagina).toContain('senzaRate={order.valorizzazione === "a_misura" || interna || !permissions.canViewOrderAmounts}');
+    expect(pagina).toContain("const contestoVarianti = { currentNet: permissions.canViewOrderAmounts ? agreedAmount : undefined,");
   });
 });

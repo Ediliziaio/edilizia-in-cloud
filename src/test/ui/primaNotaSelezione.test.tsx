@@ -16,11 +16,11 @@ vi.mock("@/hooks/usePrimaNota", async (importa) => ({
   usePrimaNota: () => ({ entries: state.righe ?? righe, isLoading: false, totalCount: (state.righe ?? righe).length, totalPages: 1, saldo: { entrate: 300, uscite: 0, saldo: 300 }, isSaldoLoading: false, monthlyChart: {},
     create: { isPending: false }, remove: { isPending: false, mutate: state.singola }, removeMany: { isPending: false, mutateAsync: state.elimina }, update: { isPending: false }, updateNotes: vi.fn(), fetchAllForExport: vi.fn() }),
 }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" }, role: state.studio ? "accountant" : "company_admin" }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: state.admin, studioDelegato: state.studio }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => state.mobile }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: null as null }) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rpc: async () => ({ data: !state.studio, error: null }) } }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => state.conferma }));
 vi.mock("@/components/contabilita/DaVerificareCard", () => ({ DaVerificareCard: (): null => null }));
 vi.mock("@/components/charts/grafici/GraficoEntrateUscite", () => ({ GraficoEntrateUscite: (): null => null }));
@@ -88,10 +88,10 @@ it("la selezione include i pagamenti dei costi e conserva l'esclusione dei colle
   fireEvent.click(screen.getByRole("button", { name: "Elimina selezionate" }));
   await waitFor(() => expect(state.elimina).toHaveBeenCalledWith([costo]));
 });
-it("lo studio delegato consulta il registro senza comandi di registrazione", () => {
+it("lo studio senza delega operativa consulta il registro senza comandi di registrazione", async () => {
   state.admin = false; state.studio = true; apri();
   expect(screen.getByRole("button", { name: "Apri origine di Bonifico abbinato" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Altre azioni" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Nuova registrazione" })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Nuova registrazione" })).toBeNull());
   expect(screen.queryByRole("button", { name: "Modifica Incasso manuale" })).toBeNull();
 });

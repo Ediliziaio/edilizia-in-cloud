@@ -20,11 +20,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
-  Boxes, Plus, Search, Pencil, Copy, Trash2, Download, Loader2, Grid3x3,
+  Boxes, Check, Plus, Search, Pencil, Copy, Trash2, Download, Loader2, Grid3x3,
   Image as ImageIcon, X, Minus, ChevronDown, ChevronRight, Layers, Library, Tags, MoreHorizontal,
 } from "lucide-react";
 import { GlobalPhotoLibraryPicker } from "@/components/admin/GlobalPhotoLibraryPicker";
-import { BrandPageHeader } from "@/components/admin/BrandPageHeader";
+import { HeroAurora } from "@/components/admin/HeroAurora";
 import { LibreriaMarcheSerie } from "@/components/admin/LibreriaMarcheSerie";
 import { ImportaCatalogoProntoDialog } from "@/components/admin/listino/ImportaCatalogoProntoDialog";
 import { ModelliAreaTab } from "@/components/admin/listino/ModelliAreaTab";
@@ -52,6 +52,8 @@ import {
 import { CATALOGHI_PRONTI, preparaModelloArea, preparaVoce, type CatalogoPronto, type VocePronta } from "@/lib/listino/cataloghiPronti";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
+import { useLibreriaMarche } from "@/hooks/useLibreriaMarche";
+import { useModelliArea } from "@/hooks/useModelliArea";
 import { VERTICALI_GALLERIA } from "@/lib/verticalMapping";
 import { cn } from "@/lib/utils";
 interface GridDefault { xs: number[]; ys: number[]; m: (number | null)[][] }
@@ -115,11 +117,13 @@ export default function AdminArticleTemplates() {
   const [creatingNew, setCreatingNew] = useState(false);
   const [catalogo, setCatalogo] = useState<CatalogoPronto | null>(null);
   const modelloArea = scheda === "aree";
+  // Le stesse letture delle schede: servono ai numeri in testata e a sapere quali cataloghi sono già modelli.
+  const modelli = useModelliArea().data;
+  const marche = useLibreriaMarche().data;
 
   // Lista LEGGERA: solo colonne necessarie, niente jsonb pesanti (griglia/assi).
   const { data: templates = [], isLoading, isFetching, isError, error: listError, refetch } = useQuery({
     queryKey: ["admin-article-templates"],
-    enabled: scheda === "prodotti",
     queryFn: () => loadCatalogPages<ProdottoLibreria>((from, to) => supabase
       .from("article_family_templates")
       .select("id,nome,vertical_slug,categoria_slug,tipologia,tags,modalita_prezzo_base,image_url,is_active,sort_order")
@@ -263,41 +267,71 @@ export default function AdminArticleTemplates() {
     onError: (e: unknown) => toast.error("Copia non creata", { description: (e as Error).message }),
   });
 
+  const numeri = [
+    { l: "Modelli di area", v: modelli?.length },
+    { l: "Prodotti singoli", v: isLoading || isError ? undefined : templates.length },
+    { l: "Marche", v: marche?.marche.length },
+    { l: "Serie", v: marche?.serie.length },
+  ];
+
   return (
-    <div className="min-w-0 max-w-[1600px] space-y-4">
-      <BrandPageHeader compact icon={Library} title="Libreria listino" subtitle={SPIEGAZIONE[scheda]} />
-      <Tabs value={scheda} onValueChange={cambiaScheda} className="space-y-4">
-          <TabsList className="h-auto max-w-full flex-wrap justify-start">
+    <div className="min-w-0 max-w-[1600px] space-y-3">
+      <header className="relative overflow-hidden rounded-xl bg-eic-navy-deep text-white">
+        <HeroAurora />
+        <div className="relative z-10 flex flex-wrap items-center gap-x-7 gap-y-3 px-3 py-3 sm:px-5 sm:py-4">
+          <div className="flex items-center gap-3 max-md:sr-only">
+            <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber"><Library className="h-5 w-5" /></span>
+            <h1 className="text-lg font-semibold">Libreria listino</h1>
+          </div>
+          <dl className="flex items-baseline gap-x-7 max-sm:w-full max-sm:justify-between max-sm:gap-x-2 md:border-l md:border-white/15 md:pl-7">
+            {numeri.map((n) => (
+              <div key={n.l}>
+                <dt className="whitespace-nowrap text-[11px] leading-tight text-blue-50/75 sm:text-xs">{n.l}</dt>
+                <dd className="mt-0.5 text-base font-semibold leading-tight tabular-nums sm:text-lg">{n.v ?? "—"}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </header>
+      <Tabs value={scheda} onValueChange={cambiaScheda} className="space-y-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <TabsList className="h-auto max-w-full justify-start sm:flex-wrap">
             <TabsTrigger value="aree" className="gap-1.5">
               <Layers className="h-4 w-4" aria-hidden="true" /> Modelli di area
             </TabsTrigger>
             <TabsTrigger value="prodotti" className="gap-1.5">
               <Boxes className="h-4 w-4" aria-hidden="true" /> Prodotti singoli
-              {templates.length > 0 && <span className="text-xs text-muted-foreground">{templates.length}</span>}
             </TabsTrigger>
             <TabsTrigger value="marche" className="gap-1.5">
               <Tags className="h-4 w-4" aria-hidden="true" /> Marche e serie
             </TabsTrigger>
           </TabsList>
+          <p className="text-sm text-muted-foreground max-sm:hidden">{SPIEGAZIONE[scheda]}</p>
+        </div>
 
         <TabsContent value="aree" className="mt-0">
           <ModelliAreaTab />
-          <section className="mt-6 space-y-3" aria-labelledby="cataloghi-pronti">
-            <div>
-              <h2 id="cataloghi-pronti" className="text-base font-semibold">Cataloghi pronti per settore</h2>
-              <p className="text-sm text-muted-foreground">Scegli un catalogo di base e prepara un modello da installare nel listino aziendale.</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {CATALOGHI_PRONTI.filter((item) => item.fonte === "base").map((item) => (
-                <Button key={item.id} variant="outline" className="h-auto min-h-20 justify-between gap-3 whitespace-normal p-3 text-left" onClick={() => setCatalogo(item)}>
-                  <span className="min-w-0">
-                    <span className="block font-semibold">{item.nome}</span>
-                    <span className="mt-1 block text-xs font-normal text-muted-foreground">{item.descrizione}</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                </Button>
-              ))}
-            </div>
+          <section className="mt-5" aria-labelledby="cataloghi-pronti">
+            <h2 id="cataloghi-pronti" className="mb-2 text-sm font-semibold">Cataloghi pronti da trasformare in modello</h2>
+            <ul className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 xl:grid-cols-3">
+              {CATALOGHI_PRONTI.filter((item) => item.fonte === "base").map((item) => {
+                const pronto = modelli?.some((m) => m.nome === item.nome);
+                return (
+                  <li key={item.id} className="bg-card">
+                    <button type="button" disabled={pronto} onClick={() => setCatalogo(item)}
+                      className="flex h-full w-full items-center gap-3 px-4 py-2.5 text-left transition-colors enabled:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                      <span className="min-w-0 flex-1">
+                        <span className={cn("block text-sm font-medium", pronto && "text-muted-foreground")}>{item.nome}</span>
+                        <span className="block text-xs text-muted-foreground">{pronto ? "Già tra i modelli" : item.descrizione}</span>
+                      </span>
+                      {pronto
+                        ? <Check className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                        : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
         </TabsContent>
 
@@ -308,47 +342,47 @@ export default function AdminArticleTemplates() {
         </TabsContent>
 
         <TabsContent value="prodotti" className="mt-0 space-y-3">
-          {/* Una riga sola per cercare e agire, le pastiglie sotto: l'elenco subito. */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative sm:w-72">
+          {/* Una riga sola per cercare, restringere e agire; le pastiglie sotto: l'elenco subito. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-60">
               <Search className="pointer-events-none h-4 w-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input
-                className="pl-8"
+                className="h-9 pl-8"
                 placeholder="Cerca per nome, codice, tag…"
                 aria-label="Cerca un prodotto"
                 value={filtro.cerca}
                 onChange={(e) => cambiaFiltro({ cerca: e.target.value })}
               />
             </div>
-            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-              <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setCatalogo(CATALOGHI_PRONTI[0])}>
-                <Download className="mr-2 h-4 w-4" aria-hidden="true" /> Aggiungi un catalogo
+            {(settori.length > 1 || filtro.settore) && (
+              <Select value={filtro.settore ?? "tutti"} onValueChange={(value) => cambiaFiltro({ settore: value === "tutti" ? null : value, categoria: null })}>
+                <SelectTrigger className="h-9 min-w-0 flex-1 sm:w-44 sm:flex-none" aria-label="Settore del prodotto"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tutti">Tutti i settori</SelectItem>
+                  {settori.map((settore) => <SelectItem key={settore} value={settore}>{etichettaVerticale(settore)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+            <Select value={filtro.modalita ?? "tutte"} onValueChange={(value) => cambiaFiltro({ modalita: value === "tutte" ? null : value })}>
+              <SelectTrigger className="h-9 min-w-0 flex-1 sm:w-44 sm:flex-none" aria-label="Modalità prezzo del prodotto"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tutte">Tutti i tipi di prezzo</SelectItem>
+                {MODALITA_PREZZO.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <div className="flex items-center gap-2 max-sm:flex-1 sm:ml-auto">
+              {/* I cataloghi interi si aggiungono dal computer. */}
+              <Button variant="outline" size="sm" className="h-9 max-sm:hidden" onClick={() => setCatalogo(CATALOGHI_PRONTI[0])}>
+                <Download className="mr-1.5 h-4 w-4" aria-hidden="true" /> Aggiungi un catalogo
               </Button>
-              <Button className="flex-1 sm:flex-none" onClick={() => setCreatingNew(true)}>
-                <Plus className="h-4 w-4 mr-2" /> Nuovo prodotto
+              <Button size="sm" className="h-9 max-sm:flex-1" onClick={() => setCreatingNew(true)}>
+                <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Nuovo prodotto
               </Button>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Settore e modalità del prezzo">
-            <Select value={filtro.settore ?? "tutti"} onValueChange={(value) => cambiaFiltro({ settore: value === "tutti" ? null : value, categoria: null })}>
-              <SelectTrigger className="h-8 w-full sm:w-52" aria-label="Settore del prodotto"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="tutti">Tutti i settori</SelectItem>
-                {settori.map((settore) => <SelectItem key={settore} value={settore}>{etichettaVerticale(settore)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Select value={filtro.modalita ?? "tutte"} onValueChange={(value) => cambiaFiltro({ modalita: value === "tutte" ? null : value })}>
-              <SelectTrigger className="h-8 w-full sm:w-52" aria-label="Modalità prezzo del prodotto"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="tutte">Tutte le modalità prezzo</SelectItem>
-                {MODALITA_PREZZO.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-
           {(categorie.length > 1 || nascosti > 0 || filtro.tag) && (
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtra i prodotti">
+            <div className="flex items-center gap-1.5 max-sm:-mx-1 max-sm:overflow-x-auto max-sm:px-1 max-sm:[scrollbar-width:none] sm:flex-wrap [&>button]:shrink-0 [&>button]:rounded-full" role="group" aria-label="Filtra i prodotti">
               {categorie.length > 1 && (
                 <>
                   <Button size="sm" variant={filtro.categoria === null ? "default" : "outline"} className="h-8"
@@ -388,7 +422,7 @@ export default function AdminArticleTemplates() {
             </div>
           )}
 
-          <Card className="overflow-hidden">
+          <Card className="overflow-hidden rounded-xl">
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
               <p role="status" className="text-sm font-medium">
                 {isLoading ? "Caricamento prodotti…" : isError ? "Prodotti" : testoConteggio(filtered.length, groups.length)}
@@ -797,7 +831,7 @@ function EditDialog({ template, categorie, onClose, onSaved }: {
                 <table className="text-xs border-collapse">
                   <thead>
                     <tr>
-                      <th className="sticky left-0 top-0 z-20 bg-muted border px-1 py-1 text-muted-foreground">A\\L</th>
+                      <th className="sticky left-0 top-0 z-20 bg-muted border px-1 py-1 text-muted-foreground">A\L</th>
                       {xs.map((x, j) => (
                         <th key={j} className="sticky top-0 z-10 bg-muted border px-0.5 py-0.5">
                           <div className="flex flex-col items-center gap-0.5">

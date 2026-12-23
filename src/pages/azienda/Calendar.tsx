@@ -1994,7 +1994,7 @@ function CalendarInner() {
       {(canViewTeam || permissions.canViewOrders) && <div className="flex items-center justify-between gap-1 md:justify-start md:gap-4">
       {canViewTeam && (
         <div
-          className="flex items-center gap-1 text-xs"
+          className="flex items-center gap-1 rounded-xl border bg-card p-1 text-xs"
           aria-label={tr("Visibilità del calendario")}
         >
           {(
@@ -2015,10 +2015,10 @@ function CalendarInner() {
                 setRequestedScope(value);
               }}
               className={cn(
-                "rounded-lg px-3 py-1.5 transition-colors max-md:min-h-11 max-md:px-2.5 max-md:text-sm",
+                "rounded-[0.55rem] border px-3 py-1 transition-colors max-md:min-h-9 max-md:px-2.5 max-md:text-sm",
                 calendarData.scope === value
-                  ? "bg-primary/10 font-semibold text-primary"
-                  : "text-muted-foreground hover:bg-muted",
+                  ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white"
+                  : "border-transparent font-semibold text-muted-foreground hover:bg-muted",
               )}
             >
               <span className="md:hidden">{value === "personal" ? tr("Il mio") : tr("Team")}</span>
@@ -2028,15 +2028,15 @@ function CalendarInner() {
         </div>
       )}
       {permissions.canViewOrders && <div role="group" aria-label={tr("Vista operativa")} className="flex shrink-0 flex-wrap gap-1">
-        <Button size="sm" className={cn("h-8 px-2.5 text-xs max-md:h-11", !mostraMappa && "max-md:hidden")} variant={mostraMappa ? "ghost" : "secondary"} aria-pressed={!mostraMappa} onClick={() => impostaVistaMappa(null)}><CalendarDays className="size-4" /> {tr("Calendario")}</Button>
-        <Button size="sm" className={cn("h-8 px-2.5 text-xs max-md:h-11", mostraMappa && "max-md:hidden")} variant={mostraMappa ? "secondary" : "ghost"} aria-pressed={mostraMappa} onClick={() => impostaVistaMappa("giorno")}><MapIcon className="size-4" /> {tr("Mappa")}</Button>
+        <Button size="sm" className={cn("h-8 px-2.5 text-xs max-md:h-11", !mostraMappa && "max-md:hidden")} variant={mostraMappa ? "ghost" : "scelta"} aria-pressed={!mostraMappa} onClick={() => impostaVistaMappa(null)}><CalendarDays className="size-4" /> {tr("Calendario")}</Button>
+        <Button size="sm" className={cn("h-8 px-2.5 text-xs max-md:h-11", mostraMappa && "max-md:hidden")} variant={mostraMappa ? "scelta" : "ghost"} aria-pressed={mostraMappa} onClick={() => impostaVistaMappa("giorno")}><MapIcon className="size-4" /> {tr("Mappa")}</Button>
       </div>}
       </div>}
       {mostraMappa ? <>
         <div role="group" aria-label={tr("Periodo della mappa")} className="flex flex-wrap gap-1">
-          <Button size="sm" variant={storicoMappa ? "ghost" : "secondary"} aria-pressed={!storicoMappa}
+          <Button size="sm" variant={storicoMappa ? "ghost" : "scelta"} aria-pressed={!storicoMappa}
             onClick={() => impostaVistaMappa("giorno")}>{tr("Mappa del giorno")}</Button>
-          <Button size="sm" variant={storicoMappa ? "secondary" : "ghost"} aria-pressed={storicoMappa}
+          <Button size="sm" variant={storicoMappa ? "scelta" : "ghost"} aria-pressed={storicoMappa}
             onClick={() => impostaVistaMappa("storico")}>{tr("Cantieri conclusi")}</Button>
         </div>
         <Suspense fallback={<p role="status" className="p-3 text-sm">{tr("Caricamento mappa…")}</p>}>
@@ -2084,7 +2084,7 @@ function CalendarInner() {
           </span>
         ) : (
           <div
-            className="flex shrink-0 gap-1 rounded-lg bg-muted/60 p-1"
+            className="flex shrink-0 gap-1 rounded-xl border bg-card p-1"
             aria-label={tr("Contenuto del calendario")}
           >
             {(
@@ -2100,10 +2100,10 @@ function CalendarInner() {
                 onClick={() => selectSourceMode(value)}
                 aria-pressed={sourceMode === value}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-xs transition-colors",
+                  "rounded-[0.55rem] border px-3 py-1 text-xs transition-colors",
                   sourceMode === value
-                    ? "bg-background font-semibold shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "border-orange-200 bg-orange-50 font-semibold text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 {tr(label)}

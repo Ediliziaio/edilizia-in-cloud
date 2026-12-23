@@ -37,8 +37,7 @@ it('mantiene un solo pannello materiali dopo aperture e chiusure dell’esportaz
  render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/azienda/planimetrie/prova?sezione=dettagli']}><Scheda/></MemoryRouter></QueryClientProvider>);
  expect(screen.getByRole('button',{name:'Verifica tavola'})).toBeInTheDocument();
  for(let i=0;i<3;i++) {
-  fireEvent.keyDown(screen.getByRole('button',{name:'Altre azioni della planimetria'}),{key:'Enter'});
-  fireEvent.click(screen.getByRole('menuitem',{name:'Esporta'}));
+  fireEvent.click(screen.getByRole('button',{name:'Esporta'}));
   fireEvent.click(screen.getByRole('button',{name:'Chiudi esportazione'}));
   expect(screen.getAllByRole('region',{name:'Materiali comuni'})).toHaveLength(1);
  }

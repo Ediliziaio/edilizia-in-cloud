@@ -39,17 +39,18 @@
 .generale-tabs[role="tablist"] {
   display: flex;
   width: 100%;
-  padding: 0;
-  gap: 5px 20px;
-  background: transparent;
-  border-radius: 0;
-  border-bottom: 1px solid var(--generale-line);
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--vetro-bordo, #e2e8f0);
+  border-radius: 12px;
+  background: var(--vetro, #fff);
 }
 .generale-tabs [role="tab"] {
   position: relative;
   gap: 7px;
-  padding: 14px 2px;
-  border-radius: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   font-size: 13px;
   color: hsl(var(--muted-foreground));
   background: transparent;
@@ -61,31 +62,21 @@
   opacity: 0.8;
 }
 .generale-tabs [role="tab"][data-state="active"] {
-  background: transparent;
-  color: hsl(var(--foreground));
+  background: var(--scelta-fondo, #fff7ed); color: var(--blu, #1b3f6b); border-color: var(--scelta-bordo, #fed7aa);
   box-shadow: none;
+  font-weight: 700;
 }
-.generale-tabs [role="tab"][data-state="active"]::after {
-  content: "";
-  position: absolute;
-  height: 3px;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  background: var(--generale-orange);
-  border-radius: 2px 2px 0 0;
-}
+.dark .generale-tabs [role="tab"][data-state="active"] { color: #fff; }
 .generale-tabs [role="tab"][data-state="active"] svg {
   color: var(--generale-orange);
   opacity: 1;
 }
 .generale-hero {
   overflow: hidden;
-  color: hsl(0 0% 100%);
-  background: hsl(214 61% 24%);
-  border: 1px solid hsl(214 58% 27%);
-  border-radius: 16px;
-  box-shadow: 0 5px 15px -12px hsl(215 50% 15% / 0.6);
+  color: hsl(var(--foreground));
+  background: var(--vetro, hsl(var(--card)));
+  border: 1px solid var(--vetro-bordo, hsl(var(--border)));
+  border-radius: 12px;
 }
 .generale-hero-heading {
   display: flex;
@@ -112,8 +103,8 @@
   height: 26px;
   width: 26px;
   border-radius: 7px;
-  background: hsl(22 90% 35%);
-  color: hsl(0 0% 100%);
+  background: var(--scelta-fondo, #fff7ed);
+  color: var(--scelta-testo, #c2410c);
 }
 .generale-hero-icon svg {
   width: 16px;
@@ -125,13 +116,13 @@
   gap: 5px;
   min-height: 30px;
   padding: 4px 8px;
-  border: 1px solid hsl(0 0% 100% / 0.32);
+  border: 1px solid hsl(var(--border));
   border-radius: 6px;
-  background: hsl(0 0% 100% / 0.07);
+  background: transparent;
   font-size: 12px;
 }
-.generale-kpi-toggle:hover { background: hsl(0 0% 100% / 0.16); }
-.generale-kpi-toggle:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.generale-kpi-toggle:hover { background: hsl(var(--muted)); }
+.generale-kpi-toggle:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
 .generale-kpi-avviso {
   display: flex;
   flex-wrap: wrap;
@@ -140,9 +131,9 @@
   gap: 6px 12px;
   margin: 0 12px 10px;
   padding: 6px 8px;
-  border: 1px solid hsl(36 85% 75% / .4);
+  border: 1px solid hsl(36 85% 55% / .5);
   border-radius: 8px;
-  color: hsl(36 90% 90%);
+  color: #92400e;
   font-size: 12px;
 }
 .generale-kpi-grid {
@@ -154,24 +145,24 @@
 .generale-kpi-extra:not([hidden]) { display: contents; }
 .generale-kpi {
   min-width: 0;
-  border: 1px solid hsl(0 0% 100% / 0.14);
+  border: 1px solid hsl(var(--border));
   border-radius: 8px;
   padding: 6px 8px;
-  background: hsl(0 0% 100% / 0.065);
+  background: hsl(var(--muted) / 0.4);
 }
 .generale-kpi--positive {
-  background: hsl(160 60% 60% / 0.09);
-  border-color: hsl(160 60% 75% / 0.24);
+  background: hsl(160 60% 45% / 0.08);
+  border-color: hsl(160 60% 40% / 0.3);
 }
 .generale-kpi--negative {
-  background: hsl(0 65% 65% / 0.08);
-  border-color: hsl(0 70% 80% / 0.25);
+  background: hsl(0 65% 55% / 0.07);
+  border-color: hsl(0 70% 50% / 0.3);
 }
 .generale-kpi-label {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: hsl(214 50% 87%);
+  color: hsl(var(--muted-foreground));
   font-size: 11px;
   line-height: 1.3;
 }
@@ -186,6 +177,7 @@
   font-size: clamp(1.0625rem, 1.25vw, 1.3125rem);
   line-height: 1.15;
   font-weight: 650;
+  color: var(--blu, hsl(var(--foreground)));
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
@@ -193,34 +185,35 @@
   margin-top: 2px;
   font-size: 11px;
   line-height: 1.3;
-  color: hsl(213 45% 80%);
+  color: hsl(var(--muted-foreground));
 }
 .generale-positive {
-  color: hsl(160 70% 76%);
+  color: hsl(160 72% 28%);
 }
 .generale-negative {
-  color: hsl(0 85% 86%);
+  color: hsl(0 70% 42%);
 }
 .generale-hero-progress {
   padding: 8px 14px;
-  border-top: 1px solid hsl(0 0% 100% / 0.12);
-  background: hsl(0 0% 0% / 0.055);
+  border-top: 1px solid hsl(var(--border));
 }
 .generale-progress-label {
-  color: hsl(213 45% 83%);
+  color: hsl(var(--muted-foreground));
 }
 .generale-progress-percent {
-  color: hsl(213 45% 78%);
+  color: hsl(var(--muted-foreground));
   font-size: 10px;
 }
 .generale-progress-track {
-  background: hsl(0 0% 100% / 0.13);
+  background: hsl(var(--muted));
 }
 .generale-hero-note {
   margin-top: 6px;
   line-height: 1.35;
-  color: hsl(213 45% 78%);
+  color: hsl(var(--muted-foreground));
 }
+.dark .generale-hero .generale-positive { color: hsl(160 65% 72%); }
+.dark .generale-hero .generale-negative { color: hsl(0 75% 78%); }
 .generale-chart-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -584,7 +577,7 @@
 }
 .generale-hero button:focus-visible,
 .generale-hero a:focus-visible {
-  outline-color: hsl(35 100% 75%);
+  outline-color: hsl(var(--ring));
 }
 .dark .generale-type-badge {
   background: hsl(214 60% 70% / 0.09);
@@ -833,10 +826,10 @@ button.generale-indicator[aria-pressed="true"] {
   gap: 4px;
   height: auto;
   max-width: 100%;
-  border: 0;
-  padding: 3px 0;
-  background: transparent;
-  border-radius: 0;
+  padding: 4px;
+  border: 1px solid var(--vetro-bordo, #e2e8f0);
+  border-radius: 12px;
+  background: var(--vetro, #fff);
 }
 .generale-design .generale-subtabs [role="tab"] {
   display: inline-flex;
@@ -852,10 +845,9 @@ button.generale-indicator[aria-pressed="true"] {
   height: 14px;
 }
 .generale-design .generale-subtabs [role="tab"][data-state="active"] {
-  color: hsl(214 52% 23%);
-  background: hsl(214 45% 94%);
+  background: var(--scelta-fondo, #fff7ed); color: var(--blu, #1b3f6b); border-color: var(--scelta-bordo, #fed7aa);
   box-shadow: none;
-  font-weight: 650;
+  font-weight: 700;
 }
 .generale-subtabs [role="tab"][data-state="active"] svg {
   color: rgb(var(--brand-accent-dark, 217 94 11));
@@ -1402,7 +1394,7 @@ button.generale-indicator[aria-pressed="true"] {
 .generale-legend-row strong { font-size: 13px; }
 .generale-legend-row dd > span, .generale-legend-value > span { font-size: 12px; }
 .generale-panel-footer { font-size: 12px; }
-.dark .generale-design .generale-subtabs [role="tab"][data-state="active"] { background: hsl(215 35% 22%); color: hsl(212 45% 90%); }
+.dark .generale-design .generale-subtabs [role="tab"][data-state="active"] { color: #fff; }
 .dark .generale-design .generale-plan-table th, .dark .generale-design .generale-plan-table tfoot td { background: hsl(215 25% 16%); }
 .dark .generale-design .generale-plan-table tbody tr:hover { background: hsl(215 25% 18%); }
 .dark .generale-design .generale-plan-table input[aria-label^="A finire"] { background: hsl(25 30% 15%); }
@@ -1764,10 +1756,9 @@ button.generale-dati-salto:focus-visible {
     white-space: nowrap;
   }
   .generale-design .generale-nav-schede .commessa-main-tabs [role="tab"][data-state="active"] {
-    background: hsl(var(--primary) / 0.07);
-    border-radius: 6px 6px 0 0;
+    background: var(--scelta-fondo, #fff7ed);
+    border-radius: 9px;
   }
-  .generale-design .generale-nav-schede .commessa-main-tabs [role="tab"]::after { bottom: 0; }
   .generale-design .generale-nav-schede .commessa-main-tabs [role="tab"]:focus-visible { outline-offset: -2px; }
 
   .generale-cantiere-toolbar {
@@ -1946,3 +1937,4 @@ table.unita-griglia .unita-fissa {
 .generale-piano .generale-indicator > small { margin-top: 2px; font-size: 11px; line-height: 1.35; }
 .generale-piano .generale-indicator > p:first-child,
 .generale-piano .generale-indicator > span:first-child { font-size: 11.5px; line-height: 1.35; }
+.dark .generale-kpi-avviso { color: #fcd34d; }

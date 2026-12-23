@@ -216,7 +216,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
   const ibanValid = !ibanValue || validateIBAN(ibanValue);
 
   return (
-    <div className="rounded-lg border bg-card p-4 space-y-3 border-l-[3px] border-l-emerald-400/60 shadow-sm">
+    <div className="rounded-lg border bg-card p-4 space-y-3">
       <Label className="text-[11px] font-bold uppercase tracking-wider text-emerald-600/80 dark:text-emerald-400/80">{t("Metodo di pagamento")}</Label>
 
       {/* Metodo pagamento */}

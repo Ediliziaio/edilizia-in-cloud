@@ -5,16 +5,21 @@ import { readFileSync } from 'node:fs';
 import { startQaCluster } from './test-ciclo-passivo-pg-driver.mjs';
 
 const embedded=process.env.EIC_QA_PGLITE==='1';
-const pg=embedded?new(await import('@electric-sql/pglite')).PGlite():null;
-const cluster=embedded?{connect:()=>pg,stop:()=>{}}:startQaCluster();
-const db=cluster.connect();
 const tables=JSON.parse(readFileSync('src/test/fixtures/contoGeneraleNative.json','utf8')).columns;
-const native=JSON.parse(readFileSync('src/test/fixtures/auditContiNative.json','utf8'));
+const before092=JSON.parse(readFileSync('src/test/fixtures/auditContiNative.json','utf8'));
+// The journal command has two reviewed bodies: the fixture one and the one 20300115092000 installs, read from the migration itself.
+const revision=readFileSync('supabase/migrations/20300115092000_contabilita_scritture_a_comando.sql','utf8');
+const installed=name=>{const text=revision.match(new RegExp(`CREATE OR REPLACE FUNCTION ${name.replace('.','\\.')}\\([\\s\\S]*?\\$function\\$;`))?.[0];assert.ok(text,name);return{firma:name,definizione:text};};
+const after092=[installed('private.contabilita_origine_comandata'),...before092.map(x=>x.firma==='public.contabilita_inserisci_scrittura'?installed(x.firma):x)];
 const command=readFileSync('scripts/sql/audit-conti-rettifica-verificata.sql','utf8');
 const prior=readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8');
 const id=n=>`af131000-0000-4000-a000-${String(n).padStart(12,'0')}`;
 const C=id(1),FOREIGN=id(2),F=id(20),F2=id(21),COST=id(50),OLD=id(100),TARGET=id(101),SUPPLIER=id(102),VAT=id(103),FOREIGN_ACCOUNT=id(104);
 const tag='AUDIT-CONTI-SYNTHETIC';let passed=0;
+for(const native of[before092,after092]){
+const pg=embedded?new(await import('@electric-sql/pglite')).PGlite():null;
+const cluster=embedded?{connect:()=>pg,stop:()=>{}}:startQaCluster();
+const db=cluster.connect();
 const row=async(sql,args=[])=>(await db.query(sql,args)).rows[0];
 async function manifest(){return(await db.query(`select f.company_id,f.id,'30.03'::text target_code,$1::uuid target_id,$2::uuid old_core_id,'Verifica sintetica della classificazione documentata'::text reason,
 md5(to_jsonb(f)::text)fattura_hash,md5(coalesce(to_jsonb(cc),'null'::jsonb)::text)costo_hash,s.id journal_id,
@@ -76,5 +81,6 @@ try{
  assert.equal((await row('select count(*)::int n from public.fatture_ricevute where conto_generale_id=$1',[TARGET])).n,2);passed++;
  await repair(current);assert.equal((await row('select count(*)::int n from public.contabilita_scritture')).n,6);passed++;
  assert.equal((await row("select md5(jsonb_agg(to_jsonb(s)order by id)::text)hash from public.contabilita_scritture s where storno_di is null and id=any($1::uuid[])",[items.map(x=>x.journal_id)])).hash,before.hash);passed++;
- console.log(JSON.stringify({result:'PASS',tests:passed,mode:embedded?'PGlite':'PostgreSQL17',productionWrites:false}));
 }finally{if(pg)await pg.close();else cluster.stop();}
+}
+console.log(JSON.stringify({result:'PASS',bodies:2,tests:passed,mode:embedded?'PGlite':'PostgreSQL17',productionWrites:false}));

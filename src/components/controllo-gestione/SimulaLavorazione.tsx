@@ -10,7 +10,7 @@ export function SimulaLavorazione() {
   const [confronta, confrontaQuantita] = useState(true);
   const r = simulaLavorazione(valori, confronta);
   return (
-    <details className="space-y-3 rounded-2xl border p-4 text-sm">
+    <details className="space-y-3 rounded-xl border p-4 text-sm">
       <summary className="cursor-pointer font-medium">Simula il margine di una lavorazione</summary>
       <p>Usa importi al netto dell’IVA recuperabile e quantità senza separatori delle migliaia.
         Inserisci solo i costi interni esclusi dal subappalto. La prova non cambia i contratti.</p>

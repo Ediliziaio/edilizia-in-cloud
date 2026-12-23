@@ -1057,7 +1057,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
             aria-label={t("Vista elenco")}
             title={t("Vista elenco")}
             aria-pressed={viewMode === "list"}
-            className={cn("p-1.5 transition-colors", viewMode === "list" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
+            className={cn("p-1.5 transition-colors", viewMode === "list" ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}
           >
             <List className="h-4 w-4" />
           </button>
@@ -1066,7 +1066,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
             aria-label={t("Vista a schede")}
             title={t("Vista a schede")}
             aria-pressed={viewMode === "grid"}
-            className={cn("p-1.5 transition-colors", viewMode === "grid" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
+            className={cn("p-1.5 transition-colors", viewMode === "grid" ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}
           >
             <Grid3X3 className="h-4 w-4" />
           </button>
@@ -1184,7 +1184,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
                     <ChevronLeft className="h-3.5 w-3.5 mr-1" /> {t("Prec")}
                   </Button>
                   {pagineVisibili.map(p => (
-                    <Button key={p} variant={safePage === p ? "default" : "outline"} size="sm" className="h-7 w-7 text-xs p-0" onClick={() => setPage(p)}>
+                    <Button key={p} variant={safePage === p ? "scelta" : "outline"} size="sm" className="h-7 w-7 text-xs p-0" onClick={() => setPage(p)}>
                       {p}
                     </Button>
                   ))}

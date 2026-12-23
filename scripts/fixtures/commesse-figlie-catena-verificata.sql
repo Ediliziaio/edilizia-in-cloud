@@ -7,7 +7,9 @@ do $owner$ declare role_name name;begin
 end $owner$;
 do $reference$ declare d text;b text;begin
  select pg_get_functiondef(oid),prosrc into strict d,b from pg_proc where oid='public.commercial_ancestor_access(uuid,jsonb,text)'::regprocedure;
- if md5(b)<>'3e7ebdc969b31181341d7ebbef6e0c3b' then raise exception 'QA190 canonical migration not applied';end if;
+ -- Il secondo corpo è quello della 20300115091000: non mette il veto allo studio esterno con delega. Per i membri,
+ -- i bloccati, le altre aziende e chi non esiste le risposte devono restare quelle della versione di riferimento.
+ if md5(b) not in ('3e7ebdc969b31181341d7ebbef6e0c3b','8419c2f119e26d11e1547f9de41e4d96') then raise exception 'QA190 canonical migration not applied';end if;
  d:=replace(d,'public.commercial_ancestor_access','public.qa190_reference');
  execute replace(d,b,$old_body$
 DECLARE comp uuid;

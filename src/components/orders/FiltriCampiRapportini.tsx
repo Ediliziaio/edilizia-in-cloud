@@ -72,7 +72,7 @@ export function FiltriCampiRapportini({ campi, regole, onCambia }: Props) {
         <Button variant="outline" size="sm" className="h-8 text-xs">
           <Filter className="mr-1.5 h-3.5 w-3.5" />
           {t("Filtra per campo")}
-          {complete > 0 && <span className="ml-1.5 rounded-full bg-slate-900 px-1.5 text-[10px] font-semibold text-white tabular-nums">{complete}</span>}
+          {complete > 0 && <span className="ml-1.5 rounded-full bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 px-1.5 text-[10px] font-semibold tabular-nums">{complete}</span>}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(32rem,calc(100vw-2rem))] space-y-2">

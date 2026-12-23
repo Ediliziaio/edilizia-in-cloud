@@ -50,6 +50,8 @@ export type MailRow = {
   due_date: string | null;
   stage: string;
   unread: number;
+  new_assignment?: boolean;
+  new_request?: boolean;
   messages: number;
   files: number;
   checks: number;
@@ -165,6 +167,13 @@ export async function commitAction(
   )
     return;
   throw error;
+}
+/** Segna come lette più attività in un solo INSERT: o tutte o nessuna. */
+export async function markAllRead(company: string, ids: string[], me: string) {
+  const { error } = await client.from("task_actions").insert(ids.map((id) => ({
+    id: crypto.randomUUID(), task_id: id, company_id: company, kind: "read" as const, recipient: me,
+  })));
+  if (error) throw error;
 }
 export function summarize(rows: Action[], user: string) {
   const answers = new Map(

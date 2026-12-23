@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { quantitaOmogenea, quantitaRicevutaLegacy, formattaQuantitaPerUnita } from "@/lib/ddt/quantitaPerUnita";
 import type * as React from "react";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
@@ -627,6 +628,7 @@ function ContenutoDDTRicezioneDetail() {
               <span className="sm:hidden">{t("Verifica")}</span>
             </Button>
           )}
+          {!isEditingHeader && <NuovaAttivitaCollegata kind="ddt_ricezione" id={ddt.id} className={BOTTONE_SECONDARIO} />}
           {ddt.stato !== "non_conforme" && (
             <Button
               size="sm"

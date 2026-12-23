@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import { confrontoPrimaNota, leggiPrimaNota } from "@/lib/paghe/primaNotaConsulente";
 import type { RigaF24 } from "@/lib/paghe/riepilogoF24";
+import { AvvisoMeseEscluso } from "./AvvisoMeseEscluso";
 
 const euro=(c?:number|null)=>c==null || !Number.isFinite(c)?"Da verificare":formatCurrency(c/100);
 
@@ -72,16 +73,19 @@ function Registra({azienda,documento,hash,dati}:{
  const [righe,setRighe]=useState<Movimento[]>([]);
  const [busy,setBusy]=useState(false);
  const [errore,setErrore]=useState("");
+ const [escluso,setEscluso]=useState(false);
  const [id,setId]=useState("");
  const conferma=righe.length>0;
  async function invia(){
    if(busy||id)return;
    setBusy(true);
    setErrore("");
+   setEscluso(false);
    try {
      const {data:raw,error}=await supabase.rpc("paghe_conferma_stprim" as never,{
        p_company:azienda,p_f24:documento,p_hash:hash,p_dati:dati,p_conferma:conferma
      } as never);
+     if(error?.details==="mese_escluso"){ setEscluso(true); return; }
      if(error) throw new Error(error.code==="42501"?"Serve un amministratore con accesso alla contabilità.":error.message);
      const data:unknown=raw;
      if(!conferma && Array.isArray(data) && data.length) setRighe(data as Movimento[]);
@@ -100,6 +104,7 @@ function Registra({azienda,documento,hash,dati}:{
        <tbody>{righe.map(r=><tr key={r.conto+r.voce}><td className="text-left">{r.conto} · {r.voce}</td><td>{r.centesimi>0?euro(r.centesimi):"—"}</td><td>{r.centesimi<0?euro(-r.centesimi):"—"}</td></tr>)}</tbody>
      </table>
    </>}
+   {escluso && <AvvisoMeseEscluso anno={dati.anno} mese={dati.mese}/>}
    {errore && <p role="alert">{errore}</p>}
    <button type="button" disabled={busy} className="rounded-md bg-primary px-3 py-2 text-primary-foreground" onClick={invia}>
      {busy?"Verifica in corso…":conferma?"Conferma e contabilizza":"Anteprima scrittura contabile"}

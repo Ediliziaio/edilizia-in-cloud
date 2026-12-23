@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
-import { puoScrivereContabilita } from "@/lib/contabilita/puoScrivereContabilita";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
+import { aggiornaIva } from "@/lib/contabilita/aggiornaIva";
 
 /** Una riga di `fiscalita_impostazioni_iva`: le scelte IVA dell'azienda per un anno. */
 export interface ImpostazioniIVA {
@@ -48,7 +49,9 @@ export function useImpostazioniIVA(anno: number) {
   const company = useEffectiveCompanyId();
   const qc = useQueryClient();
   const permessi = usePermissions();
-  const puoModificare = puoScrivereContabilita(permessi);
+  // Titolare, super admin e studio con accesso operativo: la stessa regola del database.
+  const autorizzato = useContabilitaPuoScrivere(company);
+  const puoModificare = autorizzato && !permessi.solaLettura && !permessi.isLoading;
   const key = ["fiscal-impostazioni-iva", company, anno];
 
   const query = useQuery({
@@ -98,6 +101,9 @@ export function useImpostazioniIVA(anno: number) {
     onSuccess: () => {
       toast.success(`Impostazioni IVA ${anno} salvate`);
       void qc.invalidateQueries({ queryKey: key });
+      // Periodicità, pro-rata e credito iniziale cambiano i periodi e i loro calcoli.
+      void qc.invalidateQueries({ queryKey: ["fiscal-impostazioni-iva-precedente", company] });
+      void aggiornaIva(qc, company);
     },
     onError: (e) =>
       toast.error(

@@ -16,6 +16,9 @@ vi.mock("@/hooks/useSuperAdminPermissions", () => ({
   useSuperAdminPermissions: () => ({ permissions: { can_manage_companies: true }, isLoading: false }),
 }));
 vi.mock("@/lib/prezzario/queries", () => ({
+  PREZZARIO_PAGE_SIZE: 100,
+  usePrezzarioVociPagina: vi.fn(),
+  usePrezzarioCapitoli: vi.fn(),
   usePrezzarioFontiAdmin: () => ({ data: [] as unknown[], isLoading: false, error: null as Error | null }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -40,13 +43,13 @@ import PrezzariRegionali from "@/pages/admin/PrezzariRegionali";
 
 function apri() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const out = render(<QueryClientProvider client={qc}><PrezzariRegionali /></QueryClientProvider>);
+  render(<QueryClientProvider client={qc}><PrezzariRegionali /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Aggiungi prezzario" }));
   fireEvent.change(screen.getByRole("combobox", { name: "Regione" }), { target: { value: "Marche" } });
-  return out;
 }
 
-async function carica(container: HTMLElement, csv: string) {
-  const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+async function carica(csv: string) {
+  const input = document.querySelector('input[type="file"]') as HTMLInputElement;
   fireEvent.change(input, { target: { files: [new File([csv], "prezzario.csv", { type: "text/csv" })] } });
   await screen.findByText("Anteprima");
 }
@@ -72,8 +75,8 @@ afterEach(cleanup);
 
 describe("Prezzari regionali: unità di misura all'import", () => {
   it("un file senza la colonna dell'unità è fermo finché l'admin non conferma", async () => {
-    const { container } = apri();
-    await carica(container, SENZA_UNITA);
+    apri();
+    await carica(SENZA_UNITA);
     expect(screen.getByText("Manca l'unità di misura")).toBeInTheDocument();
     expect(screen.getByText(/2 voci su 2 \(100%\) non hanno l'unità di misura/)).toBeInTheDocument();
     const importa = screen.getByRole("button", { name: /Importa come bozza/ });
@@ -90,8 +93,8 @@ describe("Prezzari regionali: unità di misura all'import", () => {
   });
 
   it("con la colonna «U.M.» riconosciuta l'import parte subito, senza conferma", async () => {
-    const { container } = apri();
-    await carica(container, CON_UNITA);
+    apri();
+    await carica(CON_UNITA);
     expect(screen.queryByText("Manca l'unità di misura")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Importa come bozza/ }));
     await waitFor(() => expect(stato.invoke).toHaveBeenCalledOnce());
@@ -107,8 +110,8 @@ describe("Prezzari regionali: unità di misura all'import", () => {
         context: new Response(JSON.stringify({ error: "Import fermato: 2 voci su 2 (100%) non hanno l'unità di misura." }), { status: 422 }),
       }),
     });
-    const { container } = apri();
-    await carica(container, SENZA_UNITA);
+    apri();
+    await carica(SENZA_UNITA);
     fireEvent.click(screen.getByRole("checkbox", { name: "Importa comunque le voci senza unità di misura" }));
     fireEvent.click(screen.getByRole("button", { name: /Importa come bozza/ }));
     await waitFor(() => expect(stato.error).toHaveBeenCalledWith("Import fallito", { description: expect.stringContaining("Import fermato") }));

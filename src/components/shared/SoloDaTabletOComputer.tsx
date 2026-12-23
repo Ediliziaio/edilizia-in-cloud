@@ -22,10 +22,13 @@ export function SoloDaTabletOComputer({ titolo, dove, indietro, children }: {
   const t = useT();
   const telefono = useIsMobile(640);
   if (!telefono) return <>{children}</>;
+  // `dove` può essere un collegamento: dentro la frase tradotta si mette al posto del segnaposto, non come testo
+  // (convertito in stringa diceva «[object Object]»).
+  const [prima, dopo = ""] = t("Si usa da tablet o computer: {dove}", { dove: "\u0000" }).split("\u0000");
   return (
     <div className="space-y-3 p-4" role="region" aria-label={titolo}>
       <h1 className="flex items-center gap-2 text-[17px] font-semibold"><Monitor className="h-5 w-5" aria-hidden /> {titolo}</h1>
-      <p className="text-sm text-muted-foreground">{t("Si usa da tablet o computer: {dove}", { dove: String(dove ?? "") })}</p>
+      <p className="text-sm text-muted-foreground">{prima}{dove}{dopo}</p>
       {indietro && <Button asChild variant="outline" size="sm"><Link to={indietro.url}>{indietro.etichetta}</Link></Button>}
     </div>
   );

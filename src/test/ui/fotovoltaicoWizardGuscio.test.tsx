@@ -486,3 +486,26 @@ it("passa dai consumi direttamente a Impianto e torna ai consumi", async()=>{
   fireEvent.click(screen.getByRole("button",{name:/^Indietro/}));
   expect(tab("Consumi")).toHaveAttribute("aria-current","step");
 });
+
+it("senza indirizzo la bozza nasce lo stesso, con la posizione vuota", async () => {
+  apiInvoke.mockResolvedValue({ data: { progetto_id: "bozza-locale" }, error: null });
+  seminaBozza(2, { indirizzo: "", latitudine: null, longitudine: null });
+  monta();
+  const avanti = screen.getByRole("button", { name: /^Avanti/ });
+  expect(avanti).not.toBeDisabled();
+  fireEvent.click(avanti);
+  await waitFor(() => expect(apiInvoke).toHaveBeenCalledWith("fv-onboarding-cliente", {
+    body: expect.objectContaining({ indirizzo: "", latitudine: null, longitudine: null }),
+  }));
+});
+
+it("la resa senza indirizzo: dice cosa serve e bastano le ore scritte a mano", async () => {
+  seminaBozza(4, { indirizzo: "", latitudine: null, longitudine: null, ore_sole_annue: null, numero_pannelli_max: null });
+  monta();
+  expect(screen.getByRole("button", { name: /^Avanti/ })).toBeDisabled();
+  expect(screen.getByText(/Per la resa serve l'indirizzo/)).toBeInTheDocument();
+  expect(screen.getByText(/Impostazioni avanzate/).closest("details")).toHaveAttribute("open");
+  fireEvent.change(screen.getByLabelText("Ore equivalenti annue"), { target: { value: "1450" } });
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Avanti/ })).not.toBeDisabled());
+  expect(apiInvoke).not.toHaveBeenCalledWith("fv-pvgis-fetch", expect.anything());
+});

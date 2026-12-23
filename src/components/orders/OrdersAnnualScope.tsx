@@ -20,13 +20,13 @@ export function OrdersAnnualScope({year,annualCount,previousCount,selected,onCha
 const money = (amount: number) => amount.toLocaleString(intlCampo(), {style:"currency",currency:"EUR",maximumFractionDigits:0});
 export function OrdersCarryoverSummary({previous,reasons,showAmounts}: {previous:Economics;reasons:{work:number;support:number;payment:number};showAmounts:boolean}) {
   const t = useT();
-  return <div className="mt-2 rounded-lg border-t border-white/15 bg-white/5 px-2 py-1.5 text-blue-50">
+  return <div className="mt-2 rounded-lg border-t border-slate-200 dark:border-white/15 bg-slate-50/70 dark:bg-white/5 px-2 py-1.5 text-muted-foreground">
     <details className="min-w-0 flex-1">
     <summary className="grid cursor-pointer grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1 rounded text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
-      <span><span className="font-semibold">{t("Pregresso da gestire · {n} commesse", { n: previous.count })}</span><span className="ml-2 text-[11px] text-blue-100 underline underline-offset-2">{t("Dettagli")}</span></span>
-      {showAmounts && <span className="text-right text-[11px] text-blue-100">{t("Da incassare")} <strong className="text-white">{money(previous.pending)}</strong> · {t("IVA inclusa")}</span>}
+      <span><span className="font-semibold">{t("Pregresso da gestire · {n} commesse", { n: previous.count })}</span><span className="ml-2 text-[11px] text-muted-foreground underline underline-offset-2">{t("Dettagli")}</span></span>
+      {showAmounts && <span className="text-right text-[11px] text-muted-foreground">{t("Da incassare")} <strong className="text-foreground">{money(previous.pending)}</strong> · {t("IVA inclusa")}</span>}
     </summary>
-    <div className="mt-2 space-y-2 text-xs text-blue-100">
+    <div className="mt-2 space-y-2 text-xs text-muted-foreground">
       <p>{t("{lavori} lavori aperti · {assistenze} assistenze · {saldi} con saldo", { lavori: reasons.work, assistenze: reasons.support, saldi: reasons.payment })}</p>
       {showAmounts && <p>{t("Venduto {venduto} · Incassato {incassato} · IVA inclusa", { venduto: money(previous.sold), incassato: money(previous.collected) })}</p>}
       <p>{t("Commesse degli anni precedenti con lavori, assistenza o incassi ancora da gestire. Una commessa può avere più motivi, ma viene contata una volta sola.")}</p>

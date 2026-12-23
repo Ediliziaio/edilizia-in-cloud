@@ -24,7 +24,8 @@ perizia: «se questo fornitore chiude domani, il software resta utilizzabile?».
 
 ## Posta — cinque provider, nessuno obbligatorio
 
-Resend (trasazionale), Elastic Email (marketing), SendGrid (storico e
+Resend (solo le email di accesso), Elastic Email (tutto il resto: campagne,
+avvisi, documenti, firme; vedi `_shared/canaleEmail.ts`), SendGrid (storico e
 whitelabel), Brevo e Mailgun (alternative), più un SMTP generico come ultima
 spiaggia. **Nessuno è indispensabile**: l'architettura è a più provider con
 ripiego, e un SMTP qualsiasi copre il minimo. È la parte più sostituibile del

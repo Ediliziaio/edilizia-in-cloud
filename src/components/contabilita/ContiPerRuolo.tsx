@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { leggiContiMovimentabili } from "@/lib/contabilita/leggiConti";
 
 /** I conti del piano standard hanno per codice il loro ruolo (05.01, 30.40…): fanno già da quello. */
 const RUOLO_DAL_CODICE = /^\d{2}\.\d{2}$/;
@@ -20,12 +21,7 @@ export function useContiMovimentabili(companyId: string, enabled = true) {
   return useQuery({
     queryKey: ["contabilita-generale", companyId, "conti-movimentabili"],
     enabled,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("contabilita_conti")
-        .select("id, codice, descrizione, natura, codice_standard").eq("company_id", companyId).eq("movimentabile", true).eq("attivo", true).order("codice");
-      if (error) throw error;
-      return data ?? [];
-    },
+    queryFn: () => leggiContiMovimentabili(companyId),
   });
 }
 

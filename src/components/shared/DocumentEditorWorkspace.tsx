@@ -15,11 +15,11 @@ export function SceltaVistaDocumento({ vista, onChange, controls, className }: {
   const t = useT();
   return (
     <div role="group" aria-label={t("Vista del modello")} className={cn("flex w-fit max-w-full gap-1 rounded-lg border bg-card p-1", className)}>
-      <Button type="button" variant={vista === "modifica" ? "default" : "ghost"} aria-pressed={vista === "modifica"}
+      <Button type="button" variant={vista === "modifica" ? "scelta" : "ghost"} aria-pressed={vista === "modifica"}
         aria-controls={controls} onClick={() => onChange("modifica")} className="min-h-11 flex-1 gap-2">
         <Pencil className="h-4 w-4" aria-hidden="true" /> {t("Modifica")}
       </Button>
-      <Button type="button" variant={vista === "anteprima" ? "default" : "ghost"} aria-pressed={vista === "anteprima"}
+      <Button type="button" variant={vista === "anteprima" ? "scelta" : "ghost"} aria-pressed={vista === "anteprima"}
         aria-controls={controls} onClick={() => onChange("anteprima")} className="min-h-11 flex-1 gap-2">
         <Eye className="h-4 w-4" aria-hidden="true" /> {t("Anteprima")}
       </Button>

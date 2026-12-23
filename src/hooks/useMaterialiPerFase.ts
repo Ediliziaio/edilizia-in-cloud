@@ -5,11 +5,11 @@
  * Le azioni passano dalle funzioni del database che controllano chi può.
  */
 import { useMemo } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { loadMaterialCoverage } from "@/hooks/useMaterialProcurement";
+import { loadOrderMaterialCoverage } from "@/hooks/useMaterialProcurement";
 import { readAllOrderRows } from "@/lib/orders/listScope";
 import { coperturaPerArticolo, planMaterial } from "@/lib/orders/materialProcurement";
 import { createMaterialPurchaseOrder } from "@/lib/orders/createMaterialPurchaseOrder";
@@ -103,27 +103,30 @@ export const chiaviMateriali = {
   commessa: (orderId: string) => ["materiali-per-fase", orderId] as const,
 };
 
+/** La lettura dell'elenco: la usa la scheda e, un attimo prima, chi ci sta per entrare. */
+export const letturaMaterialiPerFase = (companyId: string | undefined, orderId: string | undefined) => queryOptions({
+  queryKey: [...chiaviMateriali.commessa(orderId ?? ""), companyId],
+  queryFn: async () => {
+    // Quattro letture insieme: gli ordini non aspettano più l'elenco degli articoli.
+    const [fasi, materiali, validazioni, copertura] = await Promise.all([
+      supabase.from("order_work_phases").select("id, name, position").eq("order_id", orderId!).order("position"),
+      // Tutte le righe della commessa: è l'elenco unico (materiali, lavorazioni, descrizioni).
+      readAllOrderRows((from, to) => supabase.from("order_items").select(COLONNE_MATERIALE)
+        .eq("order_id", orderId!).order("position").order("id").range(from, to)),
+      supabase.from("materiali_fasi_validazione").select("phase_id, stato, note_validazione, validata_il, inviata_il").eq("order_id", orderId!),
+      loadOrderMaterialCoverage(companyId!, orderId!),
+    ]);
+    if (fasi.error) throw fasi.error;
+    if (validazioni.error) throw validazioni.error;
+    const righe = materiali as unknown as Omit<MaterialeFase, "stato" | "ordinabile" | "avviso">[];
+    return { fasi: fasi.data ?? [], righe, validazioni: validazioni.data ?? [], copertura };
+  },
+});
+
 export function useMaterialiPerFase(orderId: string | undefined) {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
-  const query = useQuery({
-    queryKey: [...chiaviMateriali.commessa(orderId ?? ""), companyId],
-    enabled: !!orderId && !!companyId,
-    queryFn: async () => {
-      const [fasi, materiali, validazioni] = await Promise.all([
-        supabase.from("order_work_phases").select("id, name, position").eq("order_id", orderId!).order("position"),
-        // Tutte le righe della commessa: è l'elenco unico (materiali, lavorazioni, descrizioni).
-        readAllOrderRows((from, to) => supabase.from("order_items").select(COLONNE_MATERIALE)
-          .eq("order_id", orderId!).order("position").order("id").range(from, to)),
-        supabase.from("materiali_fasi_validazione").select("phase_id, stato, note_validazione, validata_il, inviata_il").eq("order_id", orderId!),
-      ]);
-      if (fasi.error) throw fasi.error;
-      if (validazioni.error) throw validazioni.error;
-      const righe = materiali as unknown as Omit<MaterialeFase, "stato" | "ordinabile" | "avviso">[];
-      const copertura = await loadMaterialCoverage(companyId!, righe.map((r) => r.id));
-      return { fasi: fasi.data ?? [], righe, validazioni: validazioni.data ?? [], copertura };
-    },
-  });
+  const query = useQuery({ ...letturaMaterialiPerFase(companyId, orderId), enabled: !!orderId && !!companyId });
 
   const fasi = useMemo<FaseMateriali[]>(() => {
     const d = query.data;

@@ -4,6 +4,8 @@
 // dettaglio (pesi, quantità del contratto), che la bozza non conserva: le percentuali restano quelle salvate.
 import type { SottofaseSalDraft } from "./salSottofasi";
 import type { VoceSalDraft } from "./salDaFasi";
+import { campoSal } from "./salDraft";
+import { campoQuantita } from "./salSottofasi";
 
 export interface SottofaseBozza {
   sottofase_id: string | null;
@@ -30,10 +32,10 @@ const numeroDb = (v: unknown): number | null => {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 };
-/** Il campo del modulo: «1234.5» come lo scrive chi compila (punto o virgola li legge salNumber). */
+/** Il campo del modulo: «1234,5». Con la virgola: nel campo, «150.500» sono centocinquantamila euro. */
 const campo = (v: unknown): string => {
   const n = numeroDb(v);
-  return n === null ? "" : String(Math.round(n * 100) / 100);
+  return n === null ? "" : campoSal(n);
 };
 
 /**
@@ -55,7 +57,7 @@ export function vociDaBozza(voci: ReadonlyArray<VoceBozza>, daFasi: ReadonlyArra
         peso: (s.sottofase_id && pesoPerSottofase.get(s.sottofase_id)) || 1,
         unita: s.unita ?? null,
         quantita_contratto: quantitaContratto,
-        quantita_a_oggi: quantitaContratto && quantita !== null ? String(quantita) : "",
+        quantita_a_oggi: quantitaContratto && quantita !== null ? campoQuantita(quantita) : "",
         importo_contrattuale: numeroDb(s.importo_contrattuale),
         percentuale_avanzamento: campo(s.percentuale_avanzamento),
       };

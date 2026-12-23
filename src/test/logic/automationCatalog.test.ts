@@ -238,15 +238,15 @@ describe("coerenza catalogo ↔ executor ↔ emettitori", () => {
     expect(emailSenzaOggettoOTesto("invia_email", conModello)).toBe(false);
   });
 
-  it("gli avvisi interni della piattaforma escono dal canale transazionale", () => {
-    // 23/09/2026: i «Nuovo lead» partivano da no-reply@mkt.ediliziaincloud.com
-    // (Elastic, dominio senza MX e con pochi invii al giorno) e Gmail li
-    // metteva in spam. Gli altri avvisi della piattaforma, da
-    // notifiche.ediliziaincloud.it, arrivano: gli avvisi nostri vanno di là.
-    // Per le aziende clienti non cambia niente: restano sul loro canale.
+  it("gli avvisi interni della piattaforma escono da Elastic, dal mittente condiviso", () => {
+    // 23/09/2026: i «Nuovo lead» da no-reply@mkt.ediliziaincloud.com (dominio
+    // senza MX, pochi invii) finivano in spam su Gmail. Dal 23/12/2026 da Resend
+    // escono solo le email di accesso: gli avvisi nostri tornano su Elastic, ma
+    // dal mittente condiviso (quello dell'email del mattino), non da quel dominio.
     expect(EXECUTOR).toContain("const avvisoDiPiattaforma = companyId === OPENWA_PLATFORM_COMPANY_ID");
-    expect(EXECUTOR).toContain('avvisoDiPiattaforma ? "transactional" : "marketing"');
-    expect(EXECUTOR).toContain("sendViaProviderWithFailover(canaleAvviso, provider");
+    expect(EXECUTOR).toContain("const notifSender = avvisoDiPiattaforma");
+    expect(EXECUTOR).toContain("notifSender?.from ?? (avvisoDiPiattaforma ? mittenteCondiviso : conNomeAzienda(mittenteCondiviso))");
+    expect(EXECUTOR).toContain('sendViaProviderWithFailover("marketing", provider');
   });
 
   it("le condizioni sull'opportunità non vedono le schede nel cestino", () => {

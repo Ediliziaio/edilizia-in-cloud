@@ -1,3 +1,4 @@
+import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import {AvvisoAttesaCommesse} from "@/components/orders/AvvisoAttesaCommesse";
 import {withAbortableClientTimeout} from "@/lib/query-timeout";
@@ -93,10 +94,15 @@ import { ScopriProgressBanner } from "@/components/subscription/UpgradeScopriBan
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { useAppaltatoreModuleEnabled } from "@/hooks/useAppaltatoreModule";
 import { OrderTypeChoiceDialog } from "@/components/orders/OrderTypeChoiceDialog";
+import { NuovoCondominioDialog } from "@/components/orders/generali/condominio/NuovoCondominioDialog";
+import { CommessaInternaDialog } from "@/components/orders/CommessaInternaDialog";
 import { RaggruppaDialog } from "@/components/orders/generali/RaggruppaDialog";
 import { NuovaGeneraleDialog } from "@/components/orders/generali/NuovaGeneraleDialog";
-import { leggiIdGenerali, leggiMovimentiUnita, unitaInVendita, useImpostazioniCommesseGenerali, useMappaGenerali } from "@/hooks/useCommesseGenerali";
-import type { ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { eInterna } from "@/lib/orders/commessaInterna";
+import { leggiIdFuoriDalVenduto, leggiMovimentiUnita, unitaInVendita, useImpostazioniCommesseGenerali, useMappaGenerali } from "@/hooks/useCommesseGenerali";
+import { modelliAMano, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { NuovoImpiantoWizard } from "@/components/manutenzione/NuovoImpiantoWizard";
+import { useAggiornaManutenzioniCommesse } from "@/hooks/useManutenzioniNelleCommesse";
 import { percentualeSincera } from "@/lib/formatters";
 
 // MP-CAN-001 — types/constants estratti in ./OrdersList/constants.ts
@@ -120,7 +126,7 @@ const COLONNE_COMMESSE: ColonnaTabella[] = [
   { chiave: "collected", etichetta: "Incassato" },
   { chiave: "due", etichetta: "Da incassare" },
   { chiave: "variableCosts", etichetta: "Costi variabili" },
-  { chiave: "margin", etichetta: "Margine" },
+  { chiave: "margin", etichetta: "Contratto − costi" },
   { chiave: "avanzamento", etichetta: "Avanzamento" },
   { chiave: "deposit", etichetta: "Acconti", spentaDiSerie: true },
   { chiave: "balance", etichetta: "Saldo", spentaDiSerie: true },
@@ -159,7 +165,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const appaltatoreEnabled = useAppaltatoreModuleEnabled();
   const [showOrderTypeDialog, setShowOrderTypeDialog] = useState(false);
   // Commesse generali accese da Impostazioni: il bivio «Nuova Commessa» le offre accanto alla commessa normale.
-  const { modelli: modelliGenerali, configurata: generaliConfigurate, commessaCliente } = useImpostazioniCommesseGenerali();
+  const { modelli: modelliGenerali, configurata: generaliConfigurate, commessaCliente, commessaInterna } = useImpostazioniCommesseGenerali();
   const { scelta: sceltaRiepilogo } = useRiepilogoCommesse(effectiveCompany?.id);
   const [nuovaGenerale, setNuovaGenerale] = useState<ModelloGenerale | null>(null);
   const mappaGenerali = useMappaGenerali();
@@ -224,10 +230,15 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const [tabellaSuTablet, setTabellaSuTablet] = useState(false);
   // Da telefono una generale si legge soltanto (piano §3.4): la scelta non si offre.
   const modelliCreabili = isMobile ? [] : modelliGenerali;
-  const conBivio = appaltatoreEnabled || modelliCreabili.length > 0;
+  const conBivio = appaltatoreEnabled || modelliCreabili.length > 0 || commessaInterna;
   // Commessa cliente spenta e niente da scegliere (da telefono le generali si
   // leggono soltanto): il pulsante non deve portare al flusso cliente.
   const nienteDaCreare = !commessaCliente && !conBivio;
+  const navigate = useNavigate();
+  const [nuovaManutenzione, setNuovaManutenzione] = useState(false);
+  const [nuovoCondominio, setNuovoCondominio] = useState(false);
+  const [nuovaInterna, setNuovaInterna] = useState(false);
+  const aggiornaManutenzioni = useAggiornaManutenzioniCommesse();
   const [daRaggruppare, setDaRaggruppare] = useState<string[] | null>(null);
   const rawViewMode = urlFilters.viewMode as "table" | "pipeline";
   const viewMode: "table" | "pipeline" = isMobile ? "table" : rawViewMode;
@@ -432,27 +443,30 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const listScopeIds = useMemo(() => (
     scopeGroup === "all" ? scopeOrderIds : orderScopeGroupIds(scopeOrders, scopeGroup, currentYear)
   ), [scopeGroup, scopeOrderIds, scopeOrders, currentYear]);
+  // Le commesse interne restano in elenco ma non hanno un margine: contate, sembrerebbero tutte in perdita.
+  const interne = useMemo(() => new Set(scopeOrders.filter(eInterna).map(order => order.id)), [scopeOrders]);
+  const idsConMargine = useMemo(() => scopeOrderIds.filter(id => !interne.has(id)), [scopeOrderIds, interne]);
   const {data: scopeMargins, isPending: scopeMarginsPending, isError: scopeMarginsError, refetch: retryScopeMargins} = useQuery({
-    queryKey: ["orders-margin-scope", effectiveCompany?.id, scopeOrderIds],
+    queryKey: ["orders-margin-scope", effectiveCompany?.id, idsConMargine],
     enabled: !!effectiveCompany?.id && !!gestione && (orderPerms.canViewMargins || orderPerms.canViewCosts),
-    queryFn: ({ signal }) => withAbortableClientTimeout(readSignal => leggiEconomiaCommesse<OrderMarginRow>(scopeOrderIds, {
+    queryFn: ({ signal }) => withAbortableClientTimeout(readSignal => leggiEconomiaCommesse<OrderMarginRow>(idsConMargine, {
       companyId: effectiveCompany!.id,
       colonne: COLONNE_ECONOMIA_ELENCO,
       signal: readSignal,
     }), "Margini commesse", 20_000, signal),
     staleTime: 2 * 60 * 1000,
   });
-  const marginGroups = useMemo(() => orderMarginGroups(isYearCorrente ? listScopeIds : scopeOrderIds, scopeMargins ?? []), [scopeOrderIds, listScopeIds, isYearCorrente, scopeMargins]);
+  const marginGroups = useMemo(() => orderMarginGroups(isYearCorrente ? listScopeIds.filter(id => !interne.has(id)) : idsConMargine, scopeMargins ?? []), [idsConMargine, interne, listScopeIds, isYearCorrente, scopeMargins]);
   const focusIds = useMemo(() => {
     if (controlFocus === "all") return null;
     if (!orderPerms.canViewMargins) return [];
     if (controlFocus === "missing_data") {
       const missingCosts = new Set(marginGroups.missing_costs);
-      return scopeOrders.filter(order => !order.customer_id || !order.current_status_id ||
-        (!order.expected_date && !order.work_start_date) || missingCosts.has(order.id)).map(order => order.id);
+      return scopeOrders.filter(order => !interne.has(order.id) && (!order.customer_id || !order.current_status_id ||
+        (!order.expected_date && !order.work_start_date) || missingCosts.has(order.id))).map(order => order.id);
     }
     return marginGroups[controlFocus];
-  }, [controlFocus, marginGroups, scopeOrders, orderPerms.canViewMargins]);
+  }, [controlFocus, marginGroups, scopeOrders, interne, orderPerms.canViewMargins]);
   const needsScope = isYearCorrente || statusFilter === "__assistenza__" || controlFocus !== "all" || paymentIds !== null;
   const richiedeMargini = controlFocus !== "all" && orderPerms.canViewMargins;
   const focusReady = (!needsScope || !!gestione) && (!richiedeMargini || !scopeMarginsPending);
@@ -622,7 +636,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         variazioni:ordini_variazione(status, impatto_economico, offline_signed_on, firmato_il, approval_recorded_at, richiesto_il, created_at)
       `;
       const buildComparisonQuery = (projection: string, ids?: string[]) => {
-      let query = supabase.from("orders").select(projection).eq("company_id", effectiveCompany.id).is("deleted_at", null)
+      let query = supabase.from("orders").select(projection).eq("company_id", effectiveCompany.id).neq("order_type", "interna").is("deleted_at", null)
         .gte("created_at", comparisonPeriod.previousFrom.toISOString())
         .lt("created_at", comparisonPeriod.previousTo.toISOString());
       if (ids) query = query.in("id", ids);
@@ -661,7 +675,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       const { rows } = gestione;
       const ticketIds = new Set(gestione.ticketIds);
       const [generaliIds, { incassi: incassiUnita, permute: permuteUnita, statoVendita }] = await Promise.all([
-        generaliConfigurate ? leggiIdGenerali(effectiveCompany.id) : [],
+        generaliConfigurate ? leggiIdFuoriDalVenduto(effectiveCompany.id) : [],
         generaliConfigurate ? leggiMovimentiUnita(effectiveCompany.id) : { incassi: undefined, permute: undefined, statoVendita: undefined },
       ]);
       readSignal.throwIfAborted();
@@ -1232,8 +1246,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       { key: "financing_amount", label: "Finanziamento" },
       { key: "balance_amount", label: "Saldo" },
       { key: "variable_costs", label: "Costi Diretti" },
-      { key: "gross_margin", label: "Margine Diretto" },
-      { key: "margin_percent", label: "Margine Diretto %" },
+      { key: "gross_margin", label: "Contratto − costi registrati" },
+      { key: "margin_percent", label: "Contratto − costi registrati %" },
       { key: "economic_quality", label: "Qualita Dati Economici" },
       { key: "status", label: "Stato" },
       { key: "created_at", label: "Data Contratto" },
@@ -1532,9 +1546,9 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         nota: t("residuo sulle commesse") },
       ticket_medio: { titolo: t("Valore medio commessa"), valore: euro(quanteCommesse ? (riepilogoPeriodo?.gross.sold ?? 0) / quanteCommesse : 0), icona: Coins, nota: t("su {n} commesse · IVA inclusa", { n: String(quanteCommesse ?? "") }) },
       costi: { titolo: t("Costi {periodo}", { periodo: String(periodo ?? "") }), valore: costiSostenuti == null ? "—" : euro(costiSostenuti), icona: Wallet, nota: t("senza IVA") },
-      margine: { titolo: t("Margine {periodo}", { periodo: String(periodo ?? "") }), valore: margine ? euro(margine.margine) : "—", icona: Percent,
+      margine: { titolo: t("Contratto − costi {periodo}", { periodo: String(periodo ?? "") }), valore: margine ? euro(margine.margine) : "—", icona: Percent,
         nota: !margine ? "" : margine.senzaCosti
-          ? t("{percentuale} su {conCosti} con costi · {senzaCosti} senza", { percentuale: margine.percentuale == null ? "—" : `${margine.percentuale.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`, conCosti: margine.conCosti, senzaCosti: margine.senzaCosti })
+          ? t("{percentuale} su {conCosti} valutabili · {senzaCosti} escluse", { percentuale: margine.percentuale == null ? "—" : `${margine.percentuale.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`, conCosti: margine.conCosti, senzaCosti: margine.senzaCosti })
           : t("{percentuale} su {conCosti} con costi", { percentuale: margine.percentuale == null ? "—" : `${margine.percentuale.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`, conCosti: margine.conCosti }) },
       aperte: { titolo: t("Commesse aperte"), valore: String(riepilogoPeriodo?.open ?? 0), icona: FolderOpen, nota: selectedMonthLabel ? t("del mese selezionato") : t("anche degli anni prima") },
       in_ritardo: { titolo: t("In ritardo"), valore: String(ritardo), icona: Clock, nota: t("posa prevista già passata") },
@@ -1792,7 +1806,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
               <span className="hidden lg:inline">{t("Nuova Commessa")}</span>
-              <span className="lg:hidden" aria-hidden="true">{t("Nuova")}</span>
+              <span className="max-sm:hidden lg:hidden" aria-hidden="true">{t("Nuova")}</span>
             </Button>
           ) : conBivio ? (
             <Button
@@ -1803,7 +1817,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
               <span className="hidden lg:inline">{t("Nuova Commessa")}</span>
-              <span className="lg:hidden" aria-hidden="true">{t("Nuova")}</span>
+              <span className="max-sm:hidden lg:hidden" aria-hidden="true">{t("Nuova")}</span>
             </Button>
           ) : (
             <Button
@@ -1814,7 +1828,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
               <Link to="/azienda/ordini/nuovo" aria-label={t("Nuova commessa")}>
                 <Plus className="h-3.5 w-3.5 mr-1" />
                 <span className="hidden lg:inline">{t("Nuova Commessa")}</span>
-                <span className="lg:hidden" aria-hidden="true">{t("Nuova")}</span>
+                <span className="max-sm:hidden lg:hidden" aria-hidden="true">{t("Nuova")}</span>
               </Link>
             </Button>
           )}
@@ -1872,16 +1886,16 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           </button>
         ))}
       </div>}
-      <section id="riepilogo-commesse" aria-labelledby="titolo-riepilogo-commesse" hidden={!riepilogoVisibile} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section id="riepilogo-commesse" aria-labelledby="titolo-riepilogo-commesse" hidden={!riepilogoVisibile} className="eic-riepilogo dark:bg-card overflow-hidden">
         {riepilogoVisibile && <div className={`grid gap-0 ${analisiAperta && orderPerms.canViewOrderAmounts && !isMobile ? "xl:grid-cols-2" : ""}`}>
-          <div className="flex flex-col bg-eic-navy-deep px-3 py-2 text-white">
+          <div className="flex flex-col px-3 py-2">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_8px_18px_rgba(249,115,22,0.28)]">
                   <Target className="h-4 w-4 sm:h-5 sm:w-5" />
                 </div>
                 <div className="min-w-0">
-                  <h2 id="titolo-riepilogo-commesse" className="text-base font-semibold text-white">
+                  <h2 id="titolo-riepilogo-commesse" className="text-base font-semibold text-foreground">
                     {t("Riepilogo commesse · {periodo}", { periodo: selectedMonthLabel ?? (isYearCorrente ? currentYear : selectedYear ?? t("Tutti gli anni")) })}
                   </h2>
                 </div>
@@ -1889,12 +1903,12 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
               <div className="flex shrink-0 items-center gap-1.5">
               {orderPerms.canEditSettingsOrders && !isMobile && effectiveCompany?.id && <button type="button" onClick={() => setSceltaRiepilogoAperta(true)}
                 title={t("Scegli i riquadri e il grafico per tutta l'azienda")}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/20 px-3 py-2 text-xs text-blue-50 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 dark:border-white/15 px-3 py-2 text-xs text-muted-foreground hover:bg-orange-50 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
                 <Settings2 className="h-3.5 w-3.5" /><span className={analisiAperta ? "xl:sr-only" : ""}>{t("Personalizza")}</span>
               </button>}
               {orderPerms.canViewOrderAmounts && !isMobile && <button type="button" onClick={toggleAnalisi}
                 title={analisiAperta ? t("Nascondi andamento") : t("Mostra andamento")} aria-expanded={analisiAperta} aria-controls="orders-annual-chart"
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/20 px-3 py-2 text-xs text-blue-50 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 dark:border-white/15 px-3 py-2 text-xs text-muted-foreground hover:bg-orange-50 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
                 <PieChart className="h-3.5 w-3.5" /><span className={analisiAperta ? "xl:sr-only" : ""}>{analisiAperta ? t("Nascondi andamento") : t("Mostra andamento")}</span>
                 <ChevronDown className={`h-3.5 w-3.5 ${analisiAperta ? "rotate-180" : ""}`} />
               </button>}
@@ -1903,8 +1917,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
             {/* Il margine medio sta nel cerchio dei Costi: la riga a parte serve solo se quel riquadro non c'è. */}
             {orderPerms.canViewMargins && !riquadriRiepilogo.includes("costi") && <OrdersMarginSummary average={margineMedio} completed={margineConseguito}
               loading={isEconomicStatsLoading || scopeMarginsPending} error={scopeMarginsError || isGlobalStatsError || isStatusesError} />}
-            {(isGlobalStatsError || isStatusesError) && <div role="alert" className="mt-3 rounded-lg border border-amber-300/40 p-3 text-sm text-amber-100">{t("Riepilogo non disponibile.")} <button type="button" className="underline" onClick={()=>{void retryStatuses();void queryClient.invalidateQueries({queryKey:["orders-global-stats"]});}}>{t("Riprova")}</button></div>}
-            {!isGlobalStatsError && !isStatusesError && <div className={`mt-1.5 grid grid-cols-1 gap-1.5 min-[380px]:grid-cols-2 ${analisiAperta ? "" : "xl:grid-cols-4"}`}>
+            {(isGlobalStatsError || isStatusesError) && <div role="alert" className="mt-3 rounded-lg border border-amber-300 dark:border-amber-500/40 p-3 text-sm text-amber-700 dark:text-amber-300">{t("Riepilogo non disponibile.")} <button type="button" className="underline" onClick={()=>{void retryStatuses();void queryClient.invalidateQueries({queryKey:["orders-global-stats"]});}}>{t("Riprova")}</button></div>}
+            {!isGlobalStatsError && !isStatusesError && <div className={`mt-1.5 grid grid-cols-1 gap-1.5 min-[360px]:grid-cols-2 ${analisiAperta ? "" : "xl:grid-cols-4"}`}>
               {riquadriRiepilogo.map((id) => {
                 const v = valoriRiepilogo[id];
                 const voce = CATALOGO_RIQUADRI.find(c => c.id === id);
@@ -1932,6 +1946,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                         n: String(margineAFine?.count ?? 0), margine: euro0(margineConseguito.margin), percentuale: pct1(margineConseguito.percentage) }) : "")
                   : id === "fatturato"
                     ? t("Fatture emesse da tutta l'azienda, non solo sulle commesse. Senza IVA: {importo}.", { importo: euro0(kpiFatturazione?.fatturato_ytd) })
+                  : id === "margine" ? t(TITOLO_CONTRATTO_MENO_COSTI)
                   : undefined;
                 return <OrdersSummaryCard key={id} id={id} title={v.titolo} value={v.valore}
                   // Il margine sta sul Venduto (07/12/2026): è la parte del venduto che resta, non un dato dei costi.
@@ -1942,12 +1957,12 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                       : v.nota}
                   icon={v.icona} loading={inAttesa} ring={ring}
                   info={info}>
-                  {id === "incassato" && <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da incassare")}</span><strong className="font-semibold tabular-nums text-white">{isEconomicStatsLoading ? "…" : valoriRiepilogo.da_incassare.valore}</strong></div>}
+                  {id === "incassato" && <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground"><span>{t("Da incassare")}</span><strong className="font-semibold tabular-nums text-foreground">{isEconomicStatsLoading ? "…" : valoriRiepilogo.da_incassare.valore}</strong></div>}
                   {id === "costi" && <>
-                    {fissiSulFatturato != null && <div className="mb-0.5 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100" title={t("Dal Controllo di Gestione: costi fissi dell'anno (affitti, personale d'ufficio, ammortamenti…) divisi per il fatturato senza IVA.")}><span>{t("Costi fissi")}</span><strong className="font-semibold tabular-nums text-white">{t("il {n}% del fatturato", { n: String(Math.round(fissiSulFatturato)) })}</strong></div>}
+                    {fissiSulFatturato != null && <div className="mb-0.5 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground" title={t("Dal Controllo di Gestione: costi fissi dell'anno (affitti, personale d'ufficio, ammortamenti…) divisi per il fatturato senza IVA.")}><span>{t("Costi fissi")}</span><strong className="font-semibold tabular-nums text-foreground">{t("il {n}% del fatturato", { n: String(Math.round(fissiSulFatturato)) })}</strong></div>}
                     {orderPerms.canViewOrderPayables && <>
-                    <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da pagare")}</span><strong className="font-semibold tabular-nums text-white">{costiDaPagare.isError ? "—" : costiDaPagare.isPending ? "…" : (costiDaPagare.data ?? 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div>
-                    {costiDaPagare.isError && <button type="button" onClick={() => void costiDaPagare.refetch()} className="mt-1 text-xs text-amber-200 underline">{t("Costi da pagare non disponibili · Riprova")}</button>}
+                    <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground"><span>{t("Da pagare")}</span><strong className="font-semibold tabular-nums text-foreground">{costiDaPagare.isError ? "—" : costiDaPagare.isPending ? "…" : (costiDaPagare.data ?? 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div>
+                    {costiDaPagare.isError && <button type="button" onClick={() => void costiDaPagare.refetch()} className="mt-1 text-xs text-amber-700 dark:text-amber-300 underline">{t("Costi da pagare non disponibili · Riprova")}</button>}
                     </>}
                   </>}
                 </OrdersSummaryCard>;
@@ -1959,7 +1974,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           </div>
 
           {analisiAperta && orderPerms.canViewOrderAmounts && !isMobile && (
-          <aside id="orders-annual-chart" className="flex min-w-0 border-t border-slate-200 bg-white px-3 py-2 xl:border-l xl:border-t-0">
+          <aside id="orders-annual-chart" className="flex min-w-0 border-t border-slate-200 bg-white px-3 py-2 dark:border-white/15 dark:bg-transparent xl:border-l xl:border-t-0">
             {isStatusesError || isGlobalStatsError ? <div role="alert" className="p-4 text-sm text-amber-800">{t("Andamento non disponibile.")} <Button variant="outline" size="sm" onClick={() => {
               if (isStatusesError) void retryStatuses();
               else if (errorePerimetro) void ricaricaPerimetro();
@@ -2191,18 +2206,31 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         appaltatore={appaltatoreEnabled}
         commessaCliente={commessaCliente}
         modelliGenerali={modelliCreabili}
-        onScegliGenerale={setNuovaGenerale}
+        onScegliGenerale={(m) => (m === "manutenzione" ? setNuovaManutenzione(true) : m === "condominio" ? setNuovoCondominio(true) : setNuovaGenerale(m))}
+        commessaInterna={commessaInterna}
+        onScegliInterna={() => setNuovaInterna(true)}
       />
+      {nuovoCondominio && <NuovoCondominioDialog onClose={() => setNuovoCondominio(false)} />}
+      {nuovaInterna && <CommessaInternaDialog onClose={() => setNuovaInterna(false)} onSalvata={(id) => navigate(`/azienda/ordini/${id}`)} />}
       <NuovaGeneraleDialog
         open={nuovaGenerale !== null}
         onOpenChange={(aperta) => { if (!aperta) setNuovaGenerale(null); }}
-        modelli={modelliGenerali}
+        modelli={modelliAMano(modelliGenerali)}
         iniziale={nuovaGenerale}
       />
+      {nuovaManutenzione && effectiveCompany?.id && (
+        <NuovoImpiantoWizard
+          open
+          nelleCommesse
+          companyId={effectiveCompany.id}
+          onClose={() => setNuovaManutenzione(false)}
+          onSuccess={(macroId) => { aggiornaManutenzioni(); if (macroId) navigate(`/azienda/ordini/${macroId}`); }}
+        />
+      )}
       {daRaggruppare && righeDaRaggruppare && (
         <RaggruppaDialog
           righe={righeDaRaggruppare}
-          modelli={modelliGenerali}
+          modelli={modelliAMano(modelliGenerali)}
           mappa={mappaGenerali}
           mostraImporti={orderPerms.canViewOrderAmounts}
           onClose={() => setDaRaggruppare(null)}

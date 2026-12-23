@@ -117,7 +117,7 @@ export function WorkAssignmentRow({ assignment: a, employees, externalTeams, pha
     if (puoDatiEconomici && canViewCosts && cost !== base.cost_consuntivo) patch.cost_consuntivo = cost!;
     if (puoDatiEconomici && canViewCosts && canManagePayments && draft.paid !== base.is_paid) {
       patch.is_paid = draft.paid;
-      patch.paid_date = draft.paid ? new Date().toISOString().slice(0, 10) : null;
+      patch.paid_date = draft.paid ? new Date().toLocaleDateString("en-CA") : null;
     }
     if (!Object.keys(patch).length) { setOpen(false); return; }
     setBusy(true);

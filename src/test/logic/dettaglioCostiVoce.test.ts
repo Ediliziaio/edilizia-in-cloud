@@ -87,3 +87,19 @@ it("noleggio e trasporto al singolare e riga ignota conservano la propria destin
   expect(costiDellaVoce([c],{per:"voce",voce:"noleggi"},O)[0].quota).toEqual(200);
   expect(costiDellaVoce([c],{per:"voce",voce:"cantiere"},O)[0].quota).toEqual(100);
 });
+
+describe("gli ordini d'acquisto stanno nella voce del loro fornitore (lotto 4, A12)", () => {
+  const conOrdine = (id: string, tipo: string | null): CostoDellaVoce => ({
+    id, name: id, amount: 100, category: null, order_id: "o1", allocations: null, purchase_order_id: "po-" + id,
+    order_external_team_id: null, order_work_phase_id: null, documento_riferimento: null, documento_data: null,
+    ripartizione_categorie: null, suppliers: tipo ? { name: id, tipo } : null,
+  });
+  const costi = [conOrdine("gru", "mezzi"), conOrdine("ditta", "subappalto"), conOrdine("ferro", "materiali"), conOrdine("ignoto", null)];
+  const ids = (filtro: Parameters<typeof costiDellaVoce>[1]) => costiDellaVoce(costi, filtro, "o1").map((r) => r.costo.id).sort();
+  it("riga e dettaglio dicono la stessa cosa", () => {
+    expect(ids({ per: "voce", voce: "noleggi" })).toEqual(["gru"]);
+    expect(ids({ per: "voce", voce: "materiali" })).toEqual(["ferro", "ignoto"]);
+    expect(ids({ per: "ordini", voce: "subappalti" })).toEqual(["ditta"]);
+    expect(ids({ per: "ordini" })).toHaveLength(4);
+  });
+});

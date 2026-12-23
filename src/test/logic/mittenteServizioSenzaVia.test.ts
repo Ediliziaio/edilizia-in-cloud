@@ -154,10 +154,14 @@ describe("sendEmailUnified con viaMarketingProvider", () => {
     expect(stato.invii[0].from).not.toContain("via EdiliziaInCloud");
   });
 
-  it("senza viaMarketingProvider il transazionale resta sul suo provider, col solo nome", async () => {
-    await sendEmailUnified({ ...base, adminClient: dbFinto({ company_email_preferences: PREFERENZE }) });
+  it("senza viaMarketingProvider: su Resend resta solo un'email di accesso, col solo nome", async () => {
+    const db = dbFinto({ company_email_preferences: PREFERENZE });
+    await sendEmailUnified({ ...base, adminClient: db, templateName: "customer_welcome" });
     expect(stato.invii[0].stream).toBe("transactional");
     expect(stato.invii[0].from).toBe("Innovasol srl <no-reply@notifiche.ediliziaincloud.it>");
+    await sendEmailUnified({ ...base, adminClient: db });
+    expect(stato.invii[1].stream).toBe("marketing");
+    expect(stato.invii[1].from).toBe("Innovasol srl <no-reply@mkt.eic-mail.com>");
   });
 });
 

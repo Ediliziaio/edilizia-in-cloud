@@ -85,7 +85,7 @@ export const ADMIN_SETTINGS_NAV: AdminSettingsGroup[] = [
       {
         id: "integrazioni",
         label: "Integrazioni",
-        description: "Claude e ChatGPT nell'area superadmin, Facebook e Instagram dei brand",
+        description: "Claude e ChatGPT, caselle email, WhatsApp, calendari, Facebook e Instagram, siti Google",
         icon: Plug,
         url: "/admin/impostazioni/integrazioni",
         permission: "can_manage_admins",

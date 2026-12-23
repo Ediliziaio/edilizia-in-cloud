@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { tabellePiano } from "@/lib/controlloGestione/esportaTutto";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Accordion,
@@ -9,7 +8,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   usePianoIndustriale,
   type PianoPeriodo,
@@ -42,6 +40,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { testoGrezzoErrore } from "@/lib/messaggioErrore";
+import { Card, CardContent, CardHeader, CardTitle, StrisciaNumeri, TABELLA, ToggleGroup, ToggleGroupItem, FISSA, FISSA_FORTE, FISSA_TESTATA, RIGA_FORTE, RIGA_TOTALE } from "@/components/controllo-gestione/ui/stile";
 
 interface TabPianoIndustrialeProps {
   scenarioId: string | null;
@@ -160,9 +159,9 @@ export function TabPianoIndustriale({ scenarioId, onClearScenarioFilter }: TabPi
   if (baseQuery.isLoading) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-32 w-full rounded-2xl" />
-        <Skeleton className="h-72 w-full rounded-2xl" />
-        <Skeleton className="h-48 w-full rounded-2xl" />
+        <Skeleton className="h-32 w-full rounded-xl" />
+        <Skeleton className="h-72 w-full rounded-xl" />
+        <Skeleton className="h-48 w-full rounded-xl" />
         <ChartSkeleton />
       </div>
     );
@@ -170,7 +169,7 @@ export function TabPianoIndustriale({ scenarioId, onClearScenarioFilter }: TabPi
 
   if (noScenario) {
     return (
-      <Card className="rounded-2xl">
+      <Card>
         <CardContent className="pt-6">
           <EmptyState
             title={t("Nessuno scenario configurato")}
@@ -181,7 +180,7 @@ export function TabPianoIndustriale({ scenarioId, onClearScenarioFilter }: TabPi
               bootstrapping ? (
                 <Loader2 className="h-6 w-6 animate-spin" />
               ) : (
-                <Sparkles className="h-6 w-6 text-orange-500" />
+                <Sparkles className="h-6 w-6 text-muted-foreground" />
               )
             }
           />
@@ -215,10 +214,6 @@ export function TabPianoIndustriale({ scenarioId, onClearScenarioFilter }: TabPi
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <EsportaMenu anno={annoPartenza ?? annoCorrente} sezioni={[]} titolo="Piano industriale"
-          tabelleExtra={() => tabellePiano(piano)} />
-      </div>
       <PianoHeader
         piano={piano}
         scenarioAttivo={scenarioSelezionato}
@@ -229,24 +224,28 @@ export function TabPianoIndustriale({ scenarioId, onClearScenarioFilter }: TabPi
         annoCorrente={annoCorrente}
         onChangeAnno={handleChangeAnno}
         isWhatIf={!!whatIf}
+        azioni={
+          <EsportaMenu anno={annoPartenza ?? annoCorrente} sezioni={[]} titolo="Piano industriale"
+            tabelleExtra={() => tabellePiano(piano)} />
+        }
       />
       <CETablePrev periodi={piano.periodi} stimata={!!piano.meta.base_stimata_fine_anno} />
       <SPTablePrev periodi={piano.periodi} stimata={!!piano.meta.base_stimata_fine_anno} />
       <IndiciPrev periodi={piano.periodi} />
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("Andamento grafico")}</CardTitle>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("Andamento grafico")}</CardTitle>
         </CardHeader>
         <CardContent>
           <PianoChart periodi={piano.periodi} />
         </CardContent>
       </Card>
 
-      <Card className="rounded-2xl">
-        <CardContent className="pt-4">
+      <Card>
+        <CardContent className="pt-3">
           <Accordion type="single" collapsible>
             <AccordionItem value="assumptions" className="border-0">
-              <AccordionTrigger className="text-base font-semibold hover:no-underline">
+              <AccordionTrigger className="py-1 text-sm font-semibold hover:no-underline">
                 {t("Personalizza assunzioni")}
               </AccordionTrigger>
               <AccordionContent>
@@ -281,6 +280,7 @@ function PianoHeader({
   annoCorrente,
   onChangeAnno,
   isWhatIf,
+  azioni,
 }: {
   piano: PianoResult;
   scenarioAttivo: PianoScenario;
@@ -291,6 +291,7 @@ function PianoHeader({
   annoCorrente: number;
   onChangeAnno: (a: number | null) => void;
   isWhatIf: boolean;
+  azioni?: React.ReactNode;
 }) {
   const t = useT();
   const periodi = piano.periodi;
@@ -315,18 +316,18 @@ function PianoHeader({
   const valoreAnno = annoPartenza === annoCorrente ? "corrente" : "scenario";
 
   return (
-    <Card className="rounded-2xl">
-      <CardHeader className="pb-3">
+    <Card>
+      <CardHeader>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <CardTitle className="text-base">{t("{nomeScenario} · {orizzonte} anni", { nomeScenario, orizzonte: piano.meta.orizzonte })}</CardTitle>
+            <CardTitle>{t("{nomeScenario} · {orizzonte} anni", { nomeScenario, orizzonte: piano.meta.orizzonte })}</CardTitle>
             <p className="text-xs text-muted-foreground">
               {stimata
                 ? t("Dal {da} stimato a fine anno al {a}, con le ipotesi dello scenario.", { da: piano.meta.anno_base, a: annoFinale.anno })
                 : t("Dal {da} al {a}, con le ipotesi dello scenario.", { da: piano.meta.anno_base, a: annoFinale.anno })}
             </p>
           </div>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-2 sm:justify-end">
             <ToggleGroup
               type="single"
               value={scenarioCustomNome ? "" : scenarioAttivo}
@@ -352,6 +353,7 @@ function PianoHeader({
               </ToggleGroupItem>
               <ToggleGroupItem value="corrente" variant="outline" size="sm">{t("Parti dal {annoCorrente} stimato", { annoCorrente: String(annoCorrente ?? "") })}</ToggleGroupItem>
             </ToggleGroup>
+            {azioni}
           </div>
         </div>
       </CardHeader>
@@ -366,7 +368,7 @@ function PianoHeader({
         {annoBase && annoBase.ebitda < 0 && (
           <p className="text-xs text-muted-foreground">{t("MOL {anno} negativo ({ebitda}): il piano parte da una perdita. Prova «Parti dal {annoCorrente} stimato».", { anno: String(annoBase.anno ?? ""), ebitda: formatEuroBreve(annoBase.ebitda), annoCorrente: String(annoCorrente ?? "") })}</p>
         )}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <StrisciaNumeri fuori="rounded-lg" className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
           <KpiSint
             label={t("Ricavi {anno}", { anno: String(annoFinale.anno ?? "") })}
             value={formatEuroBreve(annoFinale.ricavi)}
@@ -391,14 +393,14 @@ function PianoHeader({
             sub={annoBase ? t("{variazione} rispetto al {anno}", { variazione: variazioneLeggibile(annoFinale.mezzi_propri, annoBase.mezzi_propri) ?? "—", anno: annoBase.anno }) : undefined}
             tone={annoFinale.mezzi_propri < 0 ? "red" : annoFinale.mezzi_propri >= (annoBase?.mezzi_propri ?? 0) ? "green" : "neutral"}
           />
-          <div className={cn("rounded-xl border px-4 py-3", tone.bg)}>
+          <div className={"px-4 py-3"}>
             <div className="text-xs text-muted-foreground">{t("Rating {anno}", { anno: String(annoFinale.anno ?? "") })}</div>
-            <div className={cn("mt-0.5 text-lg font-bold", tone.text)}>{ratingClasse}</div>
+            <div className={cn("mt-0.5 text-lg font-semibold", tone.text)}>{ratingClasse}</div>
             <div className="text-xs text-muted-foreground">
               {ratingScore !== null ? t("{valore} punti su 100", { valore: Math.round(ratingScore) }) : "—"} {t("· stesse regole del Rating bancario")}
             </div>
           </div>
-        </div>
+        </StrisciaNumeri>
       </CardContent>
     </Card>
   );
@@ -415,14 +417,12 @@ function KpiSint({
   sub?: string;
   tone: "green" | "red" | "blue" | "neutral";
 }) {
-  const bg =
-    "bg-muted/30";
   const text =
     tone === "red" ? "text-amber-700" : "text-foreground";
   return (
-    <div className={cn("rounded-xl border px-4 py-3", bg)}>
+    <div className={"px-4 py-3"}>
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={cn("mt-0.5 text-lg font-bold tabular-nums", text)}>{value}</div>
+      <div className={cn("mt-0.5 text-lg font-semibold tabular-nums", text)}>{value}</div>
       {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
     </div>
   );
@@ -465,10 +465,10 @@ function AnnoHeader({ periodo, stimata }: { periodo: PianoPeriodo; stimata: bool
         <Badge
           variant="outline"
           className={cn(
-            "whitespace-nowrap text-[10px]",
+            "whitespace-nowrap border-0 p-0 text-[11px] font-normal",
             periodo.tipo === "consuntivo"
-              ? "border-muted-foreground/30 text-muted-foreground"
-              : "border-orange-300 bg-orange-50 text-orange-700",
+              ? "text-muted-foreground"
+              : "text-primary",
           )}
         >
           {t(etichetta)}
@@ -483,17 +483,17 @@ function TabellaPrev({ titolo, righe, periodi, stimata, nota }: {
 }) {
   const tr = useT();
   return (
-    <Card className="rounded-2xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">{titolo}</CardTitle>
+    <Card>
+      <CardHeader>
+        <CardTitle>{titolo}</CardTitle>
         {nota && <p className="text-xs text-muted-foreground">{nota}</p>}
       </CardHeader>
       <CardContent>
-        <div className="overflow-x-auto rounded-xl border">
+        <div className={TABELLA}>
           <table className="w-full border-collapse text-sm">
             <thead className="bg-muted/40">
               <tr>
-                <th className="sticky left-0 z-10 min-w-[170px] bg-muted px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                <th className={cn("sticky left-0 z-10 min-w-[170px] px-3 py-2 text-left text-xs font-medium text-muted-foreground", FISSA_TESTATA)}>
                   {tr("Voce")}
                 </th>
                 {periodi.map((p) => <AnnoHeader key={p.t} periodo={p} stimata={stimata} />)}
@@ -505,11 +505,11 @@ function TabellaPrev({ titolo, righe, periodi, stimata, nota }: {
                   key={riga.label}
                   className={cn(
                     "border-t",
-                    riga.livello === "subtot" && "bg-muted/50 font-semibold",
-                    riga.livello === "subtot_grasso" && "bg-primary/5 font-bold",
+                    riga.livello === "subtot" && RIGA_FORTE,
+                    riga.livello === "subtot_grasso" && RIGA_TOTALE,
                   )}
                 >
-                  <td className="sticky left-0 z-10 bg-card px-3 py-2">{tr(riga.label)}</td>
+                  <td className={cn("sticky left-0 z-10 px-3 py-2", riga.livello?.startsWith("subtot") ? FISSA_FORTE : FISSA)}>{tr(riga.label)}</td>
                   {periodi.map((p, i) => {
                     const val = riga.pick(p);
                     const varz = riga.variazione && i > 0 ? variazioneLeggibile(val, riga.pick(periodi[i - 1])) : null;
@@ -611,16 +611,16 @@ function IndiciPrev({ periodi }: { periodi: PianoPeriodo[] }) {
   );
 
   return (
-    <Card className="rounded-2xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">{tr("Indici previsionali")}</CardTitle>
+    <Card>
+      <CardHeader>
+        <CardTitle>{tr("Indici previsionali")}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="overflow-x-auto rounded-xl border">
+        <div className={TABELLA}>
           <table className="w-full border-collapse text-sm">
             <thead className="bg-muted/40">
               <tr>
-                <th className="sticky left-0 z-10 min-w-[170px] bg-muted px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                <th className={cn("sticky left-0 z-10 min-w-[170px] px-3 py-2 text-left text-xs font-medium text-muted-foreground", FISSA_TESTATA)}>
                   {tr("Indice")}
                 </th>
                 {periodi.map((p) => (

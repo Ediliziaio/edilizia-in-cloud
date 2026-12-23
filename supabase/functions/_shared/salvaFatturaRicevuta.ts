@@ -66,6 +66,16 @@ async function verificaNuovaFattura(supabase: Client, companyId: string, id: str
     }
   };
   await Promise.all([verificaRiferimentiRicevuta(supabase, companyId, id), rivalutaBanca()]);
+  // Una fattura ricevuta è un costo (22/12/2026): prima restava «non letta» finché qualcuno non la
+  // contabilizzava, e segnarla pagata non aveva effetto sul saldo. Dopo i riferimenti, così ordine e
+  // commessa trovati nell'XML ci sono già. Se non riesce, la fattura resta salvata da contabilizzare.
+  try {
+    const { data, error } = await supabase.rpc("fattura_xml_diventa_costo", { p_fattura: id });
+    if (error) throw error;
+    if (data?.esito === "a_mano") console.log("[costo da XML] da registrare a mano", id, data.motivo);
+  } catch (error) {
+    console.warn("[costo da XML] non registrato", id, error);
+  }
 }
 
 async function cercaDoppione(supabase: Client, f: FatturaDaSalvare, idSdi: string | null) {

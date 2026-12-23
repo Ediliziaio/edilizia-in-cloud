@@ -172,6 +172,12 @@ export function normalizzaModelloPdf(
       : "giorno",
   };
 }
+/**
+ * Il fondo della riga pari quando l'azienda chiede le righe alternate (22/12/2026): la tinta dei riquadri, se l'ha
+ * scelta, altrimenti un grigio che si distingue anche in stampa (quello dei riquadri è quasi bianco).
+ */
+export const fondoRigaAlternata = (modello: Pick<ModelloPdf, "coloreRiquadri">): string =>
+  modello.coloreRiquadri || "#F1F4F8";
 export function rgbModello(colore: string): [number, number, number] {
   const n = parseInt(colore.replace("#", ""), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];

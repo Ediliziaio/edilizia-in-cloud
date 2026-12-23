@@ -14,7 +14,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   erroreProviderLeggibile,
-  erroreProviderPiuFresco,
   esitoCloudflare,
   esitoEmailConProve,
   esitoPostaUscita,
@@ -88,38 +87,38 @@ describe("Cloudflare: il token è valido, e fa il suo mestiere?", () => {
 describe("Email marketing: la sonda contro le prove degli invii veri", () => {
   const sano: EsitoSalute = { status: "healthy", error: null };
   const prove = (p: Partial<ProveInvii>): ProveInvii => ({
-    ripieghi24h: 0, riuscite24h: 0, ultimoRiuscito: null, ultimoErrore: null, ultimoErroreIl: null, ...p,
+    rifiutate24h: 0, riuscite24h: 0, ultimoRiuscito: null, ultimoErrore: null, ultimoErroreIl: null, ...p,
   });
 
-  it("il caso vero: sonda verde, 37 email dal canale di riserva, zero da questo → giù", () => {
+  it("il caso vero: sonda verde, 37 email rifiutate, nessuna accettata → giù", () => {
     const esito = esitoEmailConProve(sano, prove({
-      ripieghi24h: 37,
+      rifiutate24h: 37,
       ultimoRiuscito: "2026-08-15T15:25:00Z",
       ultimoErrore: '{"Error":"Your plan expired. Renew your account\'s plan to continue sending email.","MessageID":"plan_expired_for_campaign"}',
       ultimoErroreIl: "2026-08-29T17:40:00Z",
     }));
     expect(esito.status).toBe("down");
-    expect(esito.error).toContain("37 email sono uscite dal canale di riserva");
+    expect(esito.error).toContain("ha rifiutato 37 email e non ne ha accettata nessuna");
     expect(esito.error).toContain("«Your plan expired. Renew your account's plan to continue sending email.»");
     expect(esito.error).toContain("(29/08)");
     expect(esito.error).toContain("Ultimo invio riuscito: 15/08.");
   });
 
-  it("nessun ripiego → resta quello che dice la sonda", () => {
-    expect(esitoEmailConProve(sano, prove({ ripieghi24h: 0 }))).toEqual(sano);
+  it("nessun rifiuto → resta quello che dice la sonda", () => {
+    expect(esitoEmailConProve(sano, prove({ rifiutate24h: 0 }))).toEqual(sano);
   });
 
-  it("qualche ripiego ma il canale consegna → resta sano (un rifiuto singolo non è un guasto)", () => {
-    expect(esitoEmailConProve(sano, prove({ ripieghi24h: 2, riuscite24h: 40 }))).toEqual(sano);
+  it("qualche rifiuto ma il canale consegna → resta sano (un rifiuto singolo non è un guasto)", () => {
+    expect(esitoEmailConProve(sano, prove({ rifiutate24h: 2, riuscite24h: 40 }))).toEqual(sano);
   });
 
   it("piano rinnovato: al primo invio riuscito torna verde da solo", () => {
-    expect(esitoEmailConProve(sano, prove({ ripieghi24h: 5, riuscite24h: 1 })).status).toBe("healthy");
+    expect(esitoEmailConProve(sano, prove({ rifiutate24h: 5, riuscite24h: 1 })).status).toBe("healthy");
   });
 
   it("se la sonda dice già che la chiave è rifiutata, vale la sonda", () => {
     const degradato: EsitoSalute = { status: "degraded", error: "HTTP 401" };
-    expect(esitoEmailConProve(degradato, prove({ ripieghi24h: 37 }))).toEqual(degradato);
+    expect(esitoEmailConProve(degradato, prove({ rifiutate24h: 37 }))).toEqual(degradato);
   });
 
   it("prove non leggibili → non si inventa niente", () => {
@@ -127,7 +126,7 @@ describe("Email marketing: la sonda contro le prove degli invii veri", () => {
   });
 
   it("mai stato un invio riuscito → lo dice", () => {
-    expect(esitoEmailConProve(sano, prove({ ripieghi24h: 3 })).error).toContain("Nessun invio riuscito in archivio.");
+    expect(esitoEmailConProve(sano, prove({ rifiutate24h: 3 })).error).toContain("Nessun invio riuscito in archivio.");
   });
 
   it("l'errore del provider si legge senza il JSON attorno, e non straripa", () => {
@@ -139,32 +138,22 @@ describe("Email marketing: la sonda contro le prove degli invii veri", () => {
   });
 });
 
-describe("Il motivo: la risposta più fresca del provider", () => {
-  const vecchio = { testo: 'Error: From email address: "no-reply@mkt.ediliziaincloud.com" not allowed.', il: "2026-08-29T17:40:00Z" };
-  const fresco = { testo: '{"Error":"Your plan expired."}', il: "2026-09-20T06:59:00Z" };
+describe("Da dove si leggono le prove", () => {
+  const salute = readFileSync(join(ROOT, "supabase/functions/check-api-health/index.ts"), "utf8");
 
-  it("il caso vero del 20/09: vale «Your plan expired» di oggi, non il rifiuto del 29/08", () => {
-    expect(erroreProviderPiuFresco(vecchio, fresco)).toEqual(fresco);
-    expect(erroreProviderPiuFresco(fresco, vecchio)).toEqual(fresco);
+  it("si contano i rifiuti del provider, su ogni stream, e non le email fermate da noi", () => {
+    const prove = salute.slice(salute.indexOf("const [rifiutate, riuscite"), salute.indexOf("} catch (errProve)"));
+    // Le email di servizio escono dallo stesso provider: filtrare lo stream ne nasconderebbe metà.
+    expect(prove).not.toContain('.eq("stream"');
+    // Il rifiuto è la risposta JSON del provider; «Insufficient credits: …» e le soppressioni no.
+    expect(prove.match(/\.eq\("status", "failed"\)\.like\("error_message", "\{%"\)/g)).toHaveLength(2);
   });
 
-  it("se una delle due fonti è vuota vale l'altra; se lo sono entrambe, niente", () => {
-    expect(erroreProviderPiuFresco(vecchio, { testo: null, il: null })).toEqual(vecchio);
-    expect(erroreProviderPiuFresco({ testo: null, il: "2026-09-20T06:59:00Z" }, vecchio)).toEqual(vecchio);
-    expect(erroreProviderPiuFresco({ testo: null, il: null }, { testo: null, il: null })).toEqual({ testo: null, il: null });
-  });
-
-  it("una data illeggibile perde contro una data vera", () => {
-    expect(erroreProviderPiuFresco({ testo: "boh", il: "non-una-data" }, vecchio)).toEqual(vecchio);
-  });
-
-  it("process-automation scrive il motivo accanto all'email uscita dalla riserva", () => {
+  it("la riserva su Resend non c'è più: il rifiuto resta scritto sull'email fallita", () => {
     const motore = readFileSync(join(ROOT, "supabase/functions/process-automation/index.ts"), "utf8");
+    expect(motore).not.toContain("stream_transazionale");
+    expect(motore).toContain("error_message: r.ok ? undefined : JSON.stringify(r.body)");
     expect(motore).toContain("ripiego_motivo: motivoRipiego");
-    // Il motivo che conta è l'ultimo rifiuto del canale marketing, non il primo.
-    expect(motore).toMatch(/if \(r\.ok\) ripiego = "mittente_condiviso";\s*\/\/[^\n]*\n\s*else motivoRipiego = rifiuto\(r\);/);
-    const salute = readFileSync(join(ROOT, "supabase/functions/check-api-health/index.ts"), "utf8");
-    expect(salute).toContain("motivo:metadata->>ripiego_motivo");
   });
 });
 
@@ -187,6 +176,13 @@ describe("Versioni delle API di terzi", () => {
     const funzione = readFileSync(join(ROOT, "supabase/functions/check-api-health/index.ts"), "utf8");
     expect(funzione).not.toContain("graph.facebook.com/v18.0");
     expect(funzione).toContain('Deno.env.get("META_API_VERSION") || "v21.0"');
+  });
+
+  it("una chiave che il Vault non restituisce è un guasto, non una chiave che manca", () => {
+    const funzione = readFileSync(join(ROOT, "supabase/functions/check-api-health/index.ts"), "utf8");
+    expect(funzione).toContain("await leggiImpostazioniPiattaformaEsito(settingsKeys)");
+    expect(funzione).toMatch(/nonLette\.includes\("stripe_secret_key"\);\s*results\.push\(\{ name: "stripe", status: nonLetta \? "down"/);
+    expect(funzione).toMatch(/nonLette\.includes\("google_maps_api_key"\)/);
   });
 
   it("Google Ads: nessuna versione scritta a mano nell'indirizzo (la v17 è spenta da giugno 2025)", () => {

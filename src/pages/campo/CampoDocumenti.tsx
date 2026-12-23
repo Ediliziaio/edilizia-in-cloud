@@ -19,7 +19,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsCampo } from "@/hooks/useIsCampo";
 import { useMyHrProfilo } from "@/hooks/useTimbratura";
-import { calcStato, categoriaLabel } from "@/types/hrDocumenti";
+import { categoriaLabel } from "@/types/hrDocumenti";
+import { statiDocumenti } from "@/lib/personale/statiDocumenti";
 import { cn } from "@/lib/utils";
 import { apriDocumentoDopoAttesa } from "@/lib/campo/apriDocumento";
 import SubDocumenti from "./subappaltatore/SubDocumenti";
@@ -102,8 +103,10 @@ function CampoDocumentiDipendente() {
 
   // Stessa regola dell'ufficio e del cron: la soglia è l'`alert_giorni_prima`
   // del documento, non un 30 fisso (una patente si avvisa a 60, un corso a 90).
+  // Chi è già rinnovato non è più scaduto: il corso nuovo è nella stessa lista.
+  const stati = statiDocumenti(documenti.map((d) => ({ ...d, categoria: d.tipo, titolo: d.nome_file })));
   const getScadenzaStatus = (doc: DocOperaio) => {
-    const stato = calcStato(doc.data_scadenza, doc.alert_giorni_prima);
+    const stato = stati.get(doc.id)!.stato;
     return stato === "senza_scadenza" ? "nessuna" : stato;
   };
 
@@ -269,6 +272,11 @@ function CampoDocumentiDipendente() {
                     <span className="flex items-center gap-1 text-[10px] bg-green-500/20 text-green-600 border border-green-500/20 rounded-full px-2 py-0.5 shrink-0">
                       <CheckCircle className="w-3 h-3" />
                       {t("Valido")}
+                    </span>
+                  )}
+                  {status === "sostituito" && (
+                    <span className="flex items-center gap-1 text-[10px] bg-background text-muted-foreground border border-border rounded-full px-2 py-0.5 shrink-0">
+                      {t("Già rinnovato")}
                     </span>
                   )}
                 </div>

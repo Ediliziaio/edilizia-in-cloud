@@ -2632,6 +2632,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
               companyLogoUrl={logoDelDocumento({ logoModello: form.logo_url, logoAzienda: brand?.logo_url })}
               companyLogoDarkUrl={brand?.brand_logo_dark_url ?? null}
               companyBrandColor={brand?.brand_primary_color ?? null}
+              companySecondaryColor={brand?.brand_secondary_color ?? null}
               companyIndirizzo={form.indirizzo_completo}
               activeSection={activeSection}
             />
@@ -2655,6 +2656,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
             companyLogoUrl={logoDelDocumento({ logoModello: form.logo_url, logoAzienda: brand?.logo_url })}
             companyLogoDarkUrl={brand?.brand_logo_dark_url ?? null}
             companyBrandColor={brand?.brand_primary_color ?? null}
+              companySecondaryColor={brand?.brand_secondary_color ?? null}
             companyIndirizzo={form.indirizzo_completo}
           />
         </Suspense>

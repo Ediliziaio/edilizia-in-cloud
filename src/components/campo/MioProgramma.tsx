@@ -26,6 +26,8 @@ interface MiaUscita {
   compagni: string[];
   mezzi: string[];
   visto?: boolean;
+  /** Cosa è cambiato da quando l'ha visto l'ultima volta (orario, nota…). */
+  cambiato?: string[] | null;
   faseId?: string | null;
   momento?: "prima" | "dopo" | null;
 }
@@ -97,6 +99,9 @@ export function MioProgramma() {
                 </button>
               )}
             </div>
+            {!!g.uscite[0].cambiato?.length && (
+              <p className="mb-1.5 text-xs text-slate-700">Cambiato: <strong>{g.uscite[0].cambiato.join(", ")}</strong></p>
+            )}
             <ul className="space-y-1.5">
               {g.uscite.map((u) => {
                 const corpo = (

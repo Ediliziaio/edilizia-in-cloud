@@ -27,6 +27,8 @@ export interface RataDistinta {
   via: ViaRata | null;
   motivo: string | null;
   fattura_ricevuta_id: string | null;
+  /** Già collegata in banca a questo addebito: non si sceglie più, ed è fuori dal residuo. */
+  collegata?: boolean;
 }
 
 export interface PropostaDistinta {
@@ -48,6 +50,14 @@ export const centesimi = (n: number) => Math.round(Number(n ?? 0) * 100);
 export function rateAbbinabili(p: PropostaDistinta | undefined): RataDistinta[] {
   return (p?.rate ?? []).filter((r) => r.via !== null && r.importo_proposto != null);
 }
+
+/** Finché resta qualcosa da collegare si mostrano solo le rate libere; a distinta chiusa, tutte. */
+export const rateDaMostrare = (p: PropostaDistinta | undefined) =>
+  (p?.rate ?? []).filter((r) => !r.collegata || centesimi(p!.residuo) <= 0);
+
+/** Quanto dell'addebito è già collegato (rate, o fatture collegate a mano): importo della banca meno il residuo. */
+export const giaCollegato = (p: PropostaDistinta | undefined) =>
+  p ? Math.max(0, centesimi(p.importo_banca) - centesimi(p.residuo)) / 100 : 0;
 
 /**
  * La scelta di partenza: tutte le rate abbinabili. Non è una decisione, è il

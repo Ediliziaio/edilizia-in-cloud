@@ -80,7 +80,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   const costruttore = (risposta: () => Risposta | Promise<Risposta>) => {
     const b: Record<string, unknown> = {};
-    let singola = false;
+    let singola = false, soloModuli = false;
     for (const m of [
       "select", "eq", "neq", "or", "in", "is", "not", "gte", "gt", "lte", "lt", "ilike", "like",
       "contains", "overlaps", "order", "range", "limit", "filter", "match", "textSearch", "returns",
@@ -88,8 +88,11 @@ vi.mock("@/integrations/supabase/client", () => {
     ]) {
       b[m] = () => b;
     }
+    // Nessuna riga finta è il documento di firma di un preventivatore: il database vero non la darebbe.
+    b.like = (colonna: unknown) => { if (colonna === "source") soloModuli = true; return b; };
     b.maybeSingle = b.single = () => { singola = true; return b; };
     b.then = (ok: (v: Risposta) => unknown, ko?: (e: unknown) => unknown) => Promise.resolve(risposta())
+      .then((r) => soloModuli ? { ...r, data: [] } : r)
       .then((r) => singola && Array.isArray(r.data) ? { ...r, data: r.data[0] ?? null } : r).then(ok, ko);
     return b;
   };

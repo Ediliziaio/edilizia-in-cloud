@@ -54,6 +54,86 @@ function contrattoPreventivo(q) {
   return { imponibile, aliquotaMedia, totaleIvato };
 }
 
+// supabase/functions/_shared/statoPreventivo.ts
+var MAPPA = {
+  bozza: "bozza",
+  draft: "bozza",
+  inviata: "inviata",
+  inviato: "inviata",
+  sent: "inviata",
+  sent_to_client: "inviata",
+  pending: "inviata",
+  aperto: "inviata",
+  aperta: "inviata",
+  visto: "inviata",
+  vista: "inviata",
+  viewed: "inviata",
+  visualizzata: "inviata",
+  visualizzato: "inviata",
+  accettata: "accettata",
+  accettato: "accettata",
+  accepted: "accettata",
+  firmata: "accettata",
+  firmato: "accettata",
+  signed: "accettata",
+  approvata: "accettata",
+  approvato: "accettata",
+  approved: "accettata",
+  vinta: "accettata",
+  vinto: "accettata",
+  won: "accettata",
+  rifiutata: "rifiutata",
+  rifiutato: "rifiutata",
+  rejected: "rifiutata",
+  refused: "rifiutata",
+  declined: "rifiutata",
+  persa: "rifiutata",
+  perso: "rifiutata",
+  lost: "rifiutata",
+  scaduta: "scaduta",
+  scaduto: "scaduta",
+  expired: "scaduta",
+  convertita: "convertita",
+  convertito: "convertita",
+  converted: "convertita",
+  annullata: "annullata",
+  annullato: "annullata",
+  cancelled: "annullata",
+  canceled: "annullata"
+};
+function normalizzaStatoPreventivo(stato) {
+  const chiave = (stato ?? "").trim().toLowerCase();
+  return MAPPA[chiave] ?? chiave;
+}
+
+// src/lib/preventivi/statoUnificato.ts
+function mapClassicoStato(s) {
+  switch (s) {
+    case "bozza":
+    case "draft":
+      return "bozza";
+    case "inviata":
+    case "sent":
+    case "viewed":
+    case "visualizzata":
+    case "pending":
+      return "in_corso";
+    case "accettata":
+    case "accepted":
+    case "firmata":
+    case "signed":
+    case "convertita":
+      return "vinto";
+    case "rifiutata":
+    case "rejected":
+    case "scaduta":
+    case "expired":
+      return "perso";
+    default:
+      return "altro";
+  }
+}
+
 // src/lib/orders/rateEventi.ts
 var EVENTI_RATA = [
   { value: "data_fissa", gruppo: "contratto", label: "A una data precisa", descrizione: "La data la scegli tu e resta quella." },
@@ -321,6 +401,15 @@ function righePreventivoPerCommessa(rows) {
     measure_status: r.measure_status
   }));
 }
+function preventivoAperto(stato) {
+  return ["bozza", "in_corso"].includes(mapClassicoStato(stato)) || normalizzaStatoPreventivo(stato) === "scaduta";
+}
+function diventaVintoConLaCommessa(stato, source) {
+  const origine = String(source ?? "");
+  if (origine.startsWith("modulo:") && !origine.startsWith("modulo:computo:")) return false;
+  const s = String(stato ?? "");
+  return preventivoAperto(s);
+}
 function prefillDaPreventivo(quote, rows) {
   const orderItems = righePreventivoPerCommessa(rows);
   const q = quote;
@@ -352,6 +441,8 @@ function prefillDaPreventivo(quote, rows) {
     totalAmount: contratto.imponibile,
     vatRate: contratto.aliquotaMedia,
     version: Number(q.version ?? 1),
+    diventaVinto: diventaVintoConLaCommessa(q.status, q.source),
+    stato: String(q.status ?? "bozza"),
     // Le righe di quote_items hanno almeno nome e quantità: le stesse che leggeva l'hook.
     workLines: separaVoci(rows).lavorazioni,
     fasiDalServer: String(q.source ?? "").startsWith("modulo:computo:") || separaVoci(rows).lavorazioni.length > 0,
@@ -377,7 +468,7 @@ function prefillDaPreventivo(quote, rows) {
 }
 
 // src/lib/parseDecimalIT.ts
-var PUNTO_MIGLIAIA = /^[1-9]\d{0,2}(\.\d{3})+$/;
+var PUNTO_MIGLIAIA = /^0*[1-9]\d{0,2}(\.\d{3})+$/;
 function normalizeDecimalSeparators(sRaw) {
   let s = sRaw;
   const lastComma = s.lastIndexOf(",");

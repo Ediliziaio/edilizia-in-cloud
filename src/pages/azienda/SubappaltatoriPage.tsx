@@ -36,7 +36,7 @@ import {
 import type { SubappaltatoreConDashboard } from '@/types/subappaltatori';
 import { formatCurrency } from '@/lib/formatters';
 import { BarraScorrimentoOrizzontale } from '@/components/common/BarraScorrimentoOrizzontale';
-import { OperationalKpiCard } from '@/components/orders/OperationalKpiCard';
+import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
 import { CercaConFiltri, KpiMobili, PannelloFiltri, PilloleFiltro } from '@/components/mobile/FiltriMobile';
 import { DATA_MASSIMA, dataPlausibile } from '@/lib/dataPlausibile';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -569,7 +569,7 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
       {incorporata ? (
         <div className="flex items-center justify-between gap-3">
           {/* Le ditte divise per lavoro, zona o cantiere, come gli operai nelle squadre (06/10/2026) */}
-          <div role="group" aria-label={tr("Vista")} className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
+          <div role="group" aria-label={tr("Vista")} className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none dark:border-border dark:bg-card">
             {visteDisponibili.map(({ v, etichetta }) => (
               <button
                 key={v}
@@ -578,7 +578,7 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
                 onClick={() => cambiaVista(v)}
                 className={cn(
                   'tap-compact rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:h-9 max-sm:rounded-full max-sm:border max-sm:px-3.5 max-sm:py-0',
-                  vista === v ? 'bg-orange-50 text-orange-700 max-sm:border-orange-200' : 'text-slate-600 hover:text-slate-900 max-sm:border-border max-sm:bg-background',
+                  vista === v ? 'bg-orange-50 text-orange-700 max-sm:border-orange-200 dark:bg-orange-500/10 dark:text-orange-300 dark:max-sm:border-orange-500/30' : 'text-slate-600 hover:text-slate-900 max-sm:border-border max-sm:bg-background dark:text-muted-foreground dark:hover:text-foreground',
                 )}
               >
                 {tr(etichetta)}
@@ -596,15 +596,15 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
           </Button>
         </div>
       ) : (
-      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-4 py-5 shadow-sm sm:px-6">
+      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-4 py-5 shadow-sm sm:px-6 dark:border-border">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
               <HardHat className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900 sm:text-2xl">{tr("Subappaltatori")}</h1>
-              <p className="mt-0.5 text-sm text-slate-500">{tr("Gestione contratti, SAL, DURC e ritenute operative.")}</p>
+              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900 sm:text-2xl dark:text-foreground">{tr("Subappaltatori")}</h1>
+              <p className="mt-0.5 text-sm text-slate-500 dark:text-muted-foreground">{tr("Gestione contratti, SAL, DURC e ritenute operative.")}</p>
             </div>
           </div>
           <Button
@@ -622,10 +622,10 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
 
       {/* Mobile: solo i due numeri che chiedono di fare qualcosa, e fanno da filtro. */}
       {!incorporata && (
-        <div role="group" aria-label={tr("Vista")} className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
+        <div role="group" aria-label={tr("Vista")} className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none dark:border-border dark:bg-card">
           {visteDisponibili.map(({ v, etichetta }) => (
             <button key={v} type="button" aria-pressed={vista === v} onClick={() => cambiaVista(v)}
-              className={cn('tap-compact rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:h-9 max-sm:rounded-full max-sm:border max-sm:px-3.5 max-sm:py-0', vista === v ? 'bg-orange-50 text-orange-700 max-sm:border-orange-200' : 'text-slate-600 hover:text-slate-900 max-sm:border-border max-sm:bg-background')}>
+              className={cn('tap-compact rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:h-9 max-sm:rounded-full max-sm:border max-sm:px-3.5 max-sm:py-0', vista === v ? 'bg-orange-50 text-orange-700 max-sm:border-orange-200 dark:bg-orange-500/10 dark:text-orange-300 dark:max-sm:border-orange-500/30' : 'text-slate-600 hover:text-slate-900 max-sm:border-border max-sm:bg-background dark:text-muted-foreground dark:hover:text-foreground')}>
               {tr(etichetta)}
             </button>
           ))}
@@ -637,14 +637,14 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
           {
             label: tr("Fascicolo da completare"),
             valore: String(stats.senzaDocumenti),
-            tono: stats.senzaDocumenti > 0 ? 'text-amber-600' : undefined,
+            tono: stats.senzaDocumenti > 0 ? 'text-amber-600 dark:text-amber-300' : undefined,
             onClick: () => setFiltroDoc(filtroDoc === '__senza__' ? '__all__' : '__senza__'),
             attivo: filtroDoc === '__senza__',
           },
           {
             label: tr("DURC da controllare"),
             valore: String(stats.durcScaduti),
-            tono: stats.durcScaduti > 0 ? 'text-red-600' : undefined,
+            tono: stats.durcScaduti > 0 ? 'text-red-600 dark:text-red-300' : undefined,
             onClick: () => setSoloDurcInScadenza(v => !v),
             attivo: soloDurcInScadenza,
           },
@@ -655,13 +655,13 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
       {/* I riquadri fanno da filtro, come negli operai: «Attivi» (l'app di cantiere
           accesa) non diceva niente a chi guarda le ditte, e stava quasi sempre a 0. */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 max-sm:hidden">
-        <OperationalKpiCard compact icon={Building2} label={tr("Ditte")} value={stats.ditte} hint={tr("in subappalto")} tone="blue" isLoading={isLoading}
+        <RiquadroNumero icon={Building2} label={tr("Ditte")} value={stats.ditte} hint={tr("in subappalto")} isLoading={isLoading}
           active={!soloAlLavoro && !soloDurcInScadenza && filtroDoc === '__all__'} onClick={togliFiltri} />
-        <OperationalKpiCard compact icon={HardHat} label={tr("Al lavoro")} value={stats.alLavoro} hint={tr("con un contratto in corso")} tone="green" isLoading={isLoading}
+        <RiquadroNumero icon={HardHat} label={tr("Al lavoro")} value={stats.alLavoro} hint={tr("con un contratto in corso")} isLoading={isLoading}
           active={soloAlLavoro} onClick={() => setSoloAlLavoro(v => !v)} />
-        <OperationalKpiCard compact icon={AlertTriangle} label={tr("DURC da controllare")} value={stats.durcScaduti} hint={stats.durcScaduti > 0 ? tr("scaduti, in scadenza o mancanti") : tr("tutti in regola")} tone={stats.durcScaduti > 0 ? "red" : "green"} isLoading={isLoading}
+        <RiquadroNumero icon={AlertTriangle} label={tr("DURC da controllare")} value={stats.durcScaduti} hint={stats.durcScaduti > 0 ? tr("scaduti, in scadenza o mancanti") : tr("tutti in regola")} attenzione={stats.durcScaduti > 0} isLoading={isLoading}
           active={soloDurcInScadenza} onClick={() => setSoloDurcInScadenza(v => !v)} />
-        <OperationalKpiCard compact icon={FileX2} label={tr("Fascicolo da completare")} value={stats.senzaDocumenti} hint={stats.senzaDocumenti > 0 ? tr("manca almeno un documento") : tr("tutti in regola")} tone={stats.senzaDocumenti > 0 ? "amber" : "green"} isLoading={isLoading}
+        <RiquadroNumero icon={FileX2} label={tr("Fascicolo da completare")} value={stats.senzaDocumenti} hint={stats.senzaDocumenti > 0 ? tr("manca almeno un documento") : tr("tutti in regola")} attenzione={stats.senzaDocumenti > 0} isLoading={isLoading}
           active={filtroDoc === '__senza__'} onClick={() => setFiltroDoc(filtroDoc === '__senza__' ? '__all__' : '__senza__')} />
       </div>
 
@@ -714,8 +714,8 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
 
       {/* Barra azioni in blocco */}
       {vista === 'elenco' && selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-orange-300 bg-orange-50 px-3 py-2">
-          <span className="text-sm font-semibold text-orange-800">{tr("{size} selezionati", { size: String(selected.size ?? "") })}</span>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-orange-300 bg-orange-50 px-3 py-2 dark:border-orange-500/30 dark:bg-orange-500/10">
+          <span className="text-sm font-semibold text-orange-800 dark:text-orange-200">{tr("{size} selezionati", { size: String(selected.size ?? "") })}</span>
           <div className="flex-1" />
           <Button size="sm" variant="outline" onClick={() => bulkAttivoMutation.mutate(true)} disabled={bulkAttivoMutation.isPending}>
             <CheckCircle2 className="h-4 w-4 mr-1.5" />{tr("Attiva")}
@@ -749,7 +749,7 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
                   : tr("Aggiungi il primo subappaltatore con il pulsante in alto.")}
               </p>
               {(search || filtroDoc !== '__all__' || filtroStato !== '__all__' || soloAlLavoro || soloDurcInScadenza) && (
-                <button type="button" className="mt-2 text-sm font-medium text-orange-700 hover:underline" onClick={togliFiltri}>{tr("Togli i filtri")}</button>
+                <button type="button" className="mt-2 text-sm font-medium text-orange-700 hover:underline dark:text-orange-300" onClick={togliFiltri}>{tr("Togli i filtri")}</button>
               )}
             </div>
           </CardContent>
@@ -784,7 +784,7 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
                 </TableHeader>
                 <TableBody>
                   {colonneSub.ordina(filtered).map((sub) => (
-                    <TableRow key={sub.id} className="cursor-pointer align-top hover:bg-slate-50"
+                    <TableRow key={sub.id} className="cursor-pointer align-top hover:bg-slate-50 dark:hover:bg-muted"
                       data-state={selected.has(sub.id) ? 'selected' : undefined}
                       onClick={(event) => {
                         if (event.target instanceof Element && event.target.closest('a, button, input, [data-row-control]')) return;
@@ -822,7 +822,7 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
                             <FileText className="h-3 w-3 mr-1" />{docCountFor(sub)}
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-xs text-amber-700 border-amber-200">
+                          <Badge variant="outline" className="text-xs text-amber-700 border-amber-200 dark:text-amber-300 dark:border-amber-500/30">
                             <FileX2 className="h-3 w-3 mr-1" />{tr("Nessuno")}
                           </Badge>
                         )}

@@ -59,10 +59,6 @@ const MOBILE_HIDDEN_URLS = new Set<string>([
   "/azienda/prima-nota",
   "/azienda/corsi",
   "/azienda/marketing/reportistica",
-  // 2026-09-25: il Portale formazione è la gestione dei corsi, che da
-  // telefono non si imposta; i corsi si vedono da «La mia formazione» (le
-  // due voci mostravano gli stessi corsi, con avanzamenti diversi).
-  "/azienda/personale/portale",
   // 23/11/2026 (founder): da telefono non compaiono proprio; da tablet sì. Se ci si arriva da un
   // link, la pagina dice dove trovarla (SoloDaTabletOComputer).
   "/azienda/contabilita-generale",
@@ -448,7 +444,7 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
         </div>
         <span
           className={cn(
-            "text-xs leading-tight text-center line-clamp-2 font-medium",
+            "w-full text-[11px] leading-tight text-center line-clamp-2 font-medium break-words hyphens-auto",
             isActive ? "text-foreground font-semibold" : "text-foreground",
           )}
         >

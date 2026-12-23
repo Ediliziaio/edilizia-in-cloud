@@ -37,7 +37,7 @@ it("candidate retry relies on the server link, not on stale client candidate dat
 it("a missing request RPC cannot fall back to partial balance and day updates",async()=>{
  state.rpc.mockResolvedValue({data:null,error:{code:"PGRST202",message:"Could not find the function"}});
  const hook=renderHook(()=>useUpdateRichiestaStato(),{wrapper});
- await act(async()=>{await expect(hook.result.current.mutateAsync({id:"request",stato:"approvata"})).rejects.toThrow("nessun saldo modificato");});
+ await act(async()=>{await expect(hook.result.current.mutateAsync({id:"request",stato:"approvata"})).rejects.toThrow("Nessun saldo è cambiato");});
  expect(state.from).not.toHaveBeenCalled();expect(state.success).not.toHaveBeenCalled();
 });
 it("a server failure never appears as a successful office save",async()=>{

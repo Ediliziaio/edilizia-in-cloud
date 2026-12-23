@@ -16,6 +16,9 @@ import {
   Search,
   Trash2,
   Truck,
+  Euro,
+  ShoppingCart,
+  Wallet,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -55,6 +58,7 @@ import { useAcquistiAMano } from "@/hooks/warehouse/useAcquistiAMano";
 import type { ManualPurchaseItem } from "@/lib/magazzino/acquistiAMano";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
+import { RiquadroNumero } from "@/components/manodopera/RiquadroNumero";
 import { STATUS_CONFIG } from "@/types/warehouse";
 import type { OrderItemStatus, StockItem, WarehouseItem } from "@/types/warehouse";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -161,7 +165,7 @@ const PAYMENT_TERMS = [
 const VAT_RATE_OPTIONS = [0, 10, 22];
 const PURCHASE_STATUSES: PurchaseStatus[] = ["da_ordinare", "ordinato", "in_arrivo", "in_magazzino"];
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => new Date().toLocaleDateString("en-CA");
 
 function createEmptyForm(): Omit<ManualPurchaseItem, "id" | "completed"> {
   return {
@@ -723,35 +727,11 @@ export default function WarehousePurchaseListTab({
         </div>
       ) : !candidates.isSuccess && <p role="status">{t("Verifica giacenze e ordini aperti…")}</p>}
       <div className={cn("grid gap-3", mostraCosti ? "md:grid-cols-4" : "md:grid-cols-2")}>
-        <Card className="border-l-4 border-l-slate-300">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Da acquistare")}</p>
-            <p className="mt-1 text-2xl font-bold">{totals.total}</p>
-            <p className="text-xs text-muted-foreground">{t("righe operative")}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-l-4 border-l-red-500">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Urgenti")}</p>
-            <p className="mt-1 text-2xl font-bold text-red-600">{totals.urgent}</p>
-            <p className="text-xs text-muted-foreground">{t("lavori vicini o scorta zero")}</p>
-          </CardContent>
-        </Card>
+        <RiquadroNumero icon={ShoppingCart} label={t("Da acquistare")} value={totals.total} hint={t("righe operative")} />
+        <RiquadroNumero icon={AlertTriangle} label={t("Urgenti")} value={totals.urgent} hint={t("lavori vicini o scorta zero")} attenzione={totals.urgent > 0} />
         {mostraCosti && <>
-        <Card className="border-l-4 border-l-blue-500">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Importo da acquistare")}</p>
-            <p className="mt-1 text-2xl font-bold">{manualError || manualLoading || !candidates.isSuccess || protocol.isError ? "—" : formatCurrency(totals.estimated)}</p>
-            <p className="text-xs text-muted-foreground">{t("Importo stimato")}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-l-4 border-l-amber-500">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Da pagare")} · {t("Manuale")}</p>
-            <p className="mt-1 text-2xl font-bold">{manualError || manualLoading ? "—" : formatCurrency(totals.toPay)}</p>
-            <p className="text-xs text-muted-foreground">{t("{ordered} ordinati/in arrivo · {arrived} arrivati", { ordered: String(totals.ordered ?? ""), arrived: String(totals.arrived ?? "") })}</p>
-          </CardContent>
-        </Card>
+        <RiquadroNumero icon={Euro} label={t("Importo da acquistare")} value={manualError || manualLoading || !candidates.isSuccess || protocol.isError ? "—" : formatCurrency(totals.estimated)} hint={t("Importo stimato")} />
+        <RiquadroNumero icon={Wallet} label={`${t("Da pagare")} · ${t("Manuale")}`} value={manualError || manualLoading ? "—" : formatCurrency(totals.toPay)} hint={t("{ordered} ordinati/in arrivo · {arrived} arrivati", { ordered: String(totals.ordered ?? ""), arrived: String(totals.arrived ?? "") })} />
         </>}
       </div>
 

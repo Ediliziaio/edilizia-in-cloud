@@ -1,11 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Clock } from "lucide-react";
 import type { AdminCompany } from "@/lib/admin/dashboardPayloads";
 import { accessTime, selectUsageCompanies, usageMatches } from "@/lib/admin/productUsage";
 import { ProductUsage } from "@/components/admin/dashboard/ProductUsage";
-import { CompanyFilterPresets } from "@/components/admin/company/CompanyFilterPresets";
 const now = Date.parse("2026-12-10T12:00:00Z");
 function company(id: number, patch: Partial<AdminCompany> = {}): AdminCompany {
   return { id: `c${id}`, nome: `Impresa ${String(id).padStart(2, "0")}`, stato: "active", piano: "Base", stripe: null, creata_il: null, ultimo_accesso: "2026-12-01T10:00:00Z", utenti_totali: 5, utenti_attivi_7g: 0, ordini_30g: 0, preventivi_30g: 0, salute: null, insoluto: false, mrr_listino: 0, mrr_incassato: 0, ...patch };
@@ -103,34 +101,5 @@ describe("Utilizzo: accessi distinti dai documenti", () => {
     const view = show([]); expect(screen.queryByRole("link", { name: "Crea la prima" })).not.toBeInTheDocument();
     view.rerender(<MemoryRouter><ProductUsage rows={[]} canCreate /></MemoryRouter>);
     expect(screen.getByRole("link", { name: "Crea la prima" })).toHaveAttribute("href", "/admin/aziende/nuova");
-  });
-});
-
-describe("Priorità aziende compatte", () => {
-  const presets = Array.from({ length: 7 }, (_, index) => ({ key: String(index), label: `Priorità ${index}`, description: "Filtro sintetico", icon: Clock, color: "", count: index + 1, apply: vi.fn() }));
-  it("mostra quattro priorità ed espande senza perdere i comandi", () => {
-    render(<CompanyFilterPresets activePreset={null} onClearPreset={vi.fn()} presets={presets} />);
-    expect(screen.queryByRole("button", { name: /Priorità 6/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Altre 3 priorità" }));
-    fireEvent.click(screen.getByRole("button", { name: /Priorità 6/ }));
-    expect(presets[6].apply).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Mostra meno priorità" }));
-    expect(screen.queryByRole("button", { name: /Priorità 6/ })).not.toBeInTheDocument();
-  });
-  it("mantiene visibile il filtro selezionato fuori dai primi quattro e non mostra Altre zero", () => {
-    render(<CompanyFilterPresets activePreset="4" onClearPreset={vi.fn()} presets={presets.slice(0, 5)} />);
-    expect(screen.getByRole("button", { name: /Priorità 4/ })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByRole("button", { name: /Altre 0/ })).not.toBeInTheDocument();
-  });
-  it("un filtro attivo resta rimuovibile quando il suo conteggio scende a zero", () => {
-    const clear = vi.fn();
-    render(<CompanyFilterPresets activePreset="0" onClearPreset={clear} presets={[{ ...presets[0], count: 0 }]} />);
-    expect(screen.getByRole("button", { name: /Priorità 0/ })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Rimuovi filtro" }));
-    expect(clear).toHaveBeenCalledOnce();
-  });
-  it("nessun contenitore vuoto se non ci sono priorità", () => {
-    render(<CompanyFilterPresets activePreset={null} onClearPreset={vi.fn()} presets={[]} />);
-    expect(screen.queryByRole("region", { name: "Priorità aziende" })).not.toBeInTheDocument();
   });
 });

@@ -58,7 +58,7 @@ export default function UtenzeTab() {
   const companyId = useEffectiveCompanyId();
   const permessi = usePermissions();
   const qc = useQueryClient();
-  const puoDecidere = permessi.canViewCosts && !permessi.solaLettura && !permessi.studioDelegato;
+  const puoDecidere = permessi.canViewCosts && !permessi.solaLettura && (!permessi.studioDelegato || !!permessi.studioOperativo);
   // Le date di riferimento si fissano all'apertura della scheda.
   const [annoFa] = useState(() => new Date(Date.now() - 365 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Europe/Rome" }));
 

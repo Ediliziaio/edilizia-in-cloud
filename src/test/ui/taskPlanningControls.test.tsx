@@ -9,7 +9,8 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { BulkSchedule } from "@/components/tasks/BulkSchedule";
-import { Direzione } from "@/components/attivita/Direzione";
+import { CaricoLavoro } from "@/components/attivita/CaricoLavoro";
+import { RegolePreventivo } from "@/components/attivita/RegolePreventivo";
 import { TaskPackage } from "@/components/attivita/TaskPackage";
 import { lavoroSquadra } from "@/lib/attivita/squadra";
 import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
@@ -34,7 +35,10 @@ vi.mock("@/hooks/usePermissions", () => ({
 }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({
   useT: () => (s: string) => s,
+  intlCampo: () => "it",
+  dateFnsCampo: (): undefined => undefined,
 }));
+vi.mock("@/hooks/useUffici", () => ({ useUfficiAttivi: () => ({ data: [] as never[] }) }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({
   useCompanyStaffUsers: () => ({
     data: [
@@ -80,7 +84,7 @@ it("mostra l’anteprima e salva insieme le versioni solo dopo conferma", async 
     />,
   );
   fireEvent.click(screen.getByText("Ripianifica"));
-  expect(screen.getAllByText(/2027-01-01/)).toHaveLength(2);
+  expect(screen.getAllByText(/^1 \w+ 2027$/)).toHaveLength(2);
   expect(db.move).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Applica scadenze"));
   await waitFor(() => expect(clear).toHaveBeenCalledOnce());
@@ -141,64 +145,41 @@ it("personalizza persona e intervallo di ogni fase con un solo inserimento", asy
     ]),
   );
 });
-it("crea una bozza modificabile e apre Silvio senza nomi o titoli solo al secondo clic", async () => {
-  const result = { steps: [] as never[], created: 0, pending: 0 };
-  db.rules.mockResolvedValue(result);
-  const capture = vi.fn();
+const vuote = { steps: [] as never[], created: 0, pending: 0 };
+it("il riepilogo per Silvio parte senza nomi, titoli o commesse", () => {
+  const capture = vi.fn(), chiudi = vi.fn();
   window.addEventListener("silvio:open-chat", capture);
   try {
-    const groups = lavoroSquadra(
-      [
-        {
-          id: "a",
-          title: "Riservata",
-          status: "da_fare",
-          priority: "urgente",
-          assigned_to: "me",
-          due_date: "2026-12-21",
-        } as DashboardTask,
-      ],
-      [],
-      "2026-12-21",
-    );
-    const open = vi.fn();
+    const rows = [{ id: "a", title: "Riservata", status: "da_fare", priority: "urgente", assigned_to: "me", due_date: "2026-12-21" } as DashboardTask];
     mount(
-      <Direzione
-        groups={groups}
-        hours={{ me: "5" }}
-        project={() => "Privato"}
-        person={() => "Mario"}
-        open={open}
-        admin
-        companyId="A"
-        userId="me"
-        today="2026-12-21"
-        until="2026-12-27"
-      />,
+      <CaricoLavoro companyId="A" userId="me" today="2026-12-21" until="2026-12-27" rows={rows} statuses={[]} groups={lavoroSquadra(rows, [], "2026-12-21")}
+        persona={() => "Mario"} project={() => "Privato"} ore={{ me: "5" }} setOre={vi.fn()} gestione={false} chiudi={chiudi} />,
     );
-    fireEvent.click(screen.getByText("Urgenti aperte"));
-    fireEvent.click(screen.getByText(/Riservata/));
-    expect(open).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByText("Prepara riepilogo con Silvio"));
-    expect(capture).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Apri bozza in Silvio"));
-    expect(capture.mock.calls[0][0].detail.draft).not.toMatch(
-      /Mario|Riservata|Privato/,
-    );
-    fireEvent.click(await screen.findByText(/Preventivo accettato/));
-    fireEvent.click(await screen.findByText("Aggiungi alla bozza"));
-    expect(db.rules).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByText("Salva regole"));
-    await waitFor(() =>
-      expect(db.rules).toHaveBeenCalledWith(
-        "A",
-        "save",
-        expect.arrayContaining([
-          expect.objectContaining({ owner: "me", days: 0 }),
-        ]),
-      ),
-    );
+    fireEvent.click(screen.getByText("Riepilogo con Silvio"));
+    expect(chiudi).toHaveBeenCalledOnce();
+    expect(capture.mock.calls[0][0].detail.draft).toMatch(/P1/);
+    expect(capture.mock.calls[0][0].detail.draft).not.toMatch(/Mario|Riservata|Privato/);
   } finally {
     window.removeEventListener("silvio:open-chat", capture);
   }
+});
+it("le regole del preventivo si salvano solo quando lo dici tu", async () => {
+  db.rules.mockResolvedValue(vuote);
+  mount(<RegolePreventivo company="A" user="me" />);
+  fireEvent.click(await screen.findByText("Aggiungi"));
+  expect(screen.getAllByLabelText(/^Attività/)).toHaveLength(5);
+  expect(db.rules).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText("Salva regole"));
+  await waitFor(() => expect(db.rules).toHaveBeenCalledWith("A", "save", expect.arrayContaining([expect.objectContaining({ owner: "me", days: 0 })])));
+});
+it("un passaggio senza titolo non si salva, e «Annulla» torna alle regole di prima", async () => {
+  db.rules.mockResolvedValue({ ...vuote, steps: [{ owner: "two", title: "Chiamare il cliente", days: 2 }] });
+  mount(<RegolePreventivo company="B" user="me" />);
+  const titolo = await screen.findByLabelText("Attività 1");
+  expect(titolo).toHaveValue("Chiamare il cliente");
+  expect(screen.queryByText("Salva regole")).toBeNull();
+  fireEvent.change(titolo, { target: { value: " " } });
+  expect(screen.getByText("Salva regole")).toBeDisabled();
+  fireEvent.click(screen.getByText("Annulla"));
+  expect(screen.getByLabelText("Attività 1")).toHaveValue("Chiamare il cliente");
 });

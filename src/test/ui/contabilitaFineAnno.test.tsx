@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   rpc: [] as Array<{ fn: string; args: Record<string, unknown> }>,
   precedenteAperto: null as number | null,
   mancantiTfr: [] as string[],
+  puoScrivere: true,
+  ivaANuovo: 0,
   esercizio: null as null | { anno: number; chiuso_il: string | null; stampato_fino_al: string | null; stampe: unknown[] },
 }));
 
@@ -39,6 +41,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: (t: string) => builder(t),
     rpc: async (fn: string, args: Record<string, unknown>) => {
       state.rpc.push({ fn, args });
+      if (fn === "contabilita_puo_scrivere") return { data: state.puoScrivere, error: null as { message: string } | null };
       if (fn === "contabilita_fine_anno") {
         return {
           data: {
@@ -60,13 +63,13 @@ vi.mock("@/integrations/supabase/client", () => ({
         };
       }
       if (fn === "contabilita_chiudi_esercizio") {
-        return { data: { utile: 1234.5, conti_economici: 7, conti_patrimoniali: 9, apertura_gia_presente: false, apertura_registrata: true, esercizio_precedente_aperto: state.precedenteAperto }, error: null as { message: string } | null };
+        return { data: { utile: 1234.5, conti_economici: 7, conti_patrimoniali: 9, apertura_gia_presente: false, apertura_registrata: true, esercizio_precedente_aperto: state.precedenteAperto, iva_non_liquidata: 0, iva_a_nuovo: state.ivaANuovo }, error: null as { message: string } | null };
       }
       return { data: null, error: null as { message: string } | null };
     },
   },
 }));
-const permessi = vi.hoisted(() => ({ isAdmin: true, solaLettura: false, studioOperativo: false }));
+const permessi = vi.hoisted(() => ({ isAdmin: true, solaLettura: false }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-finta" } }) }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: { ragione_sociale: "Prova srl" } }) }));
@@ -88,6 +91,8 @@ beforeEach(() => {
   state.esercizio = null;
   state.precedenteAperto = null;
   state.mancantiTfr = [];
+  state.puoScrivere = true;
+  state.ivaANuovo = 0;
 });
 afterEach(cleanup);
 
@@ -97,7 +102,7 @@ it("fine anno: anteprime di ammortamenti, TFR e chiusura; si chiude solo dopo la
   expect(screen.getByText(/1\. Ammortamenti e TFR al 31\/12\/2026/)).toBeTruthy();
   expect(await screen.findByText(/7 conti economici da chiudere/)).toBeTruthy();
   // Solo anteprime finché nessuno conferma.
-  expect(state.rpc.every((c) => c.args.p_anteprima === true)).toBe(true);
+  expect(state.rpc.filter((c) => c.args.p_anteprima !== undefined && c.args.p_anteprima !== true)).toEqual([]);
   expect((screen.getByRole("button", { name: "Registra" }) as HTMLButtonElement).disabled).toBe(false);
 
   fireEvent.click(screen.getByRole("button", { name: "Chiudi l'esercizio 2026" }));
@@ -141,15 +146,27 @@ it("esercizio chiuso: lo dice, non registra e per riaprire chiede il motivo", as
     && c.args.p_motivo === "Fattura di dicembre arrivata tardi")).toBe(true));
 });
 
-it("chi legge soltanto vede le anteprime di fine anno ma non registra né chiude", async () => {
-  permessi.isAdmin = false;
-  try {
-    apri();
-    expect(await screen.findByText("Escavatore finto")).toBeTruthy();
-    expect(await screen.findByText(/7 conti economici da chiudere/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Registra" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: "Chiudi l'esercizio 2026" })).toBeNull();
-  } finally {
-    permessi.isAdmin = true;
-  }
+// 22/12/2026: con una fattura di dicembre arrivata a gennaio la sua IVA restava sui conti e l'anno non si chiudeva mai.
+it("l'IVA che si detrae l'anno dopo non blocca la chiusura, e si dice quanta ne passa", async () => {
+  state.ivaANuovo = 220;
+  apri();
+  expect(await screen.findByText(/Restano 220,00.€ di IVA che si liquida l'anno dopo/)).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Chiudi l'esercizio 2026" }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+it("chi può solo leggere vede i numeri di fine anno senza i pulsanti", async () => {
+  state.puoScrivere = false;
+  apri();
+  expect(await screen.findByText("Escavatore finto")).toBeTruthy();
+  expect(await screen.findByText(/7 conti economici da chiudere/)).toBeTruthy();
+  expect(await screen.findByText(/Hai la sola consultazione/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Chiudi l'esercizio 2026" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Registra" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Registra ratei e risconti" })).toHaveProperty("disabled", true);
+});
+
+it("un esercizio chiuso dopo mezzanotte porta la data italiana", async () => {
+  state.esercizio = { anno: 2026, chiuso_il: "2027-02-15T23:30:00Z", stampato_fino_al: null, stampe: [] };
+  apri();
+  expect(await screen.findByText(/Esercizio 2026 chiuso il 16\/02\/2027/)).toBeTruthy();
 });

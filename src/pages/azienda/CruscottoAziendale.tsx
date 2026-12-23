@@ -105,7 +105,7 @@ function ContoPerSede() {
     <SectionErrorBoundary sectionName={tr("Analytics per Sede")}>
       <div className="space-y-3 rounded-lg border bg-card p-3 max-sm:hidden">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-eic-navy">{tr("P&L per Sede")}</h2>
+          <h2 className="text-lg font-semibold text-foreground">{tr("P&L per Sede")}</h2>
           <SedeFilterBar />
         </div>
         <SedeIncidenzaTable />
@@ -403,7 +403,7 @@ export default function CruscottoAziendale() {
 
             {isMobile ? null : (
               <Comparsa indice={2} className="min-w-0">
-              <div className="rounded-2xl border bg-card p-4 shadow-sm transition-shadow hover:shadow-md">
+              <div className="rounded-xl border bg-card p-4">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <h3 className="text-sm font-semibold text-foreground">{tr("Venduto, incassato e cassa")}</h3>
@@ -423,7 +423,7 @@ export default function CruscottoAziendale() {
                     <StatGrafico
                       etichetta={tr("Cassa netta 12 mesi")}
                       valore={`${totali12.cassa > 0 ? "+" : ""}${formatEuroRiquadro(totali12.cassa)}`}
-                      tono={totali12.cassa >= 0 ? "buono" : "cattivo"}
+                      tono={totali12.cassa > 0 ? "buono" : totali12.cassa < 0 ? "cattivo" : "neutro"}
                     />
                   </div>
                 )}
@@ -515,9 +515,9 @@ export default function CruscottoAziendale() {
         // nomi. Il Cruscotto Economico parla di soldi, una volta per numero.
         <section className="rounded-2xl border bg-card p-3 shadow-sm print:border-slate-200 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
           <Tabs value={schedaVisibile} onValueChange={handleTabChange} className="w-full">
-            <TabsList className="sticky top-0 z-10 grid h-auto w-full grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:static">
-              <TabsTrigger value="incassi" className="rounded-lg" disabled={!showFinanza}>{tr("Incassi e cassa")}</TabsTrigger>
-              <TabsTrigger value="commesse" className="rounded-lg">{tr("Commesse e margini")}</TabsTrigger>
+            <TabsList className="sticky top-0 z-10 grid h-auto w-full grid-cols-2 sm:static">
+              <TabsTrigger value="incassi" disabled={!showFinanza}>{tr("Incassi e cassa")}</TabsTrigger>
+              <TabsTrigger value="commesse">{tr("Commesse e margini")}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="incassi" className="mt-3 space-y-3">

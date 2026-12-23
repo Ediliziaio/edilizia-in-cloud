@@ -48,6 +48,7 @@ interface Props {
   companyLogoDarkUrl?: string | null;
   /** Colore del marchio (Brand & Azienda), ereditato dal PDF se il modello è al colore di fabbrica. */
   companyBrandColor?: string | null;
+  companySecondaryColor?: string | null;
   companyIndirizzo?: string | null;
 }
 
@@ -64,7 +65,7 @@ const STORAGE_KEY_PREVIEW_PROGETTO = "sr-template-preview-progetto-id";
 export function SerramentiTemplatePreviewDialog({
   moduleId,
   open, onOpenChange, template,
-  companyName, companyLogoUrl, companyLogoDarkUrl, companyBrandColor, companyIndirizzo,
+  companyName, companyLogoUrl, companyLogoDarkUrl, companyBrandColor, companySecondaryColor, companyIndirizzo,
 }: Props) {
   const t = useT();
   const [state, setState] = useState<PreviewState>({ status: "idle" });
@@ -127,7 +128,7 @@ export function SerramentiTemplatePreviewDialog({
             detail,
             template: template as SrTemplatePdfRow | null,
             company: companyName
-              ? { name: companyName, ragione_sociale: companyName, logo_url: companyLogoUrl ?? null, brand_logo_dark_url: companyLogoDarkUrl ?? null, brand_primary_color: companyBrandColor ?? null, indirizzo: companyIndirizzo ?? null }
+              ? { name: companyName, ragione_sociale: companyName, logo_url: companyLogoUrl ?? null, brand_logo_dark_url: companyLogoDarkUrl ?? null, brand_primary_color: companyBrandColor ?? null, brand_secondary_color: companySecondaryColor ?? null, indirizzo: companyIndirizzo ?? null }
               : null,
           });
         } catch (realErr) {
@@ -135,7 +136,7 @@ export function SerramentiTemplatePreviewDialog({
           // cancellato), fallback al mock con toast non bloccante.
           console.warn("[template-preview] real-data fetch failed, fallback to mock:", realErr);
           toast.warning(t("Anteprima con dati reali non disponibile · uso demo"));
-          enriched = await buildMockPdfData({ template, moduleId, companyName, companyLogoUrl, companyLogoDarkUrl, companyBrandColor, companyIndirizzo });
+          enriched = await buildMockPdfData({ template, moduleId, companyName, companyLogoUrl, companyLogoDarkUrl, companyBrandColor, companySecondaryColor, companyIndirizzo });
         }
       } else {
         enriched = await buildMockPdfData({
@@ -145,6 +146,7 @@ export function SerramentiTemplatePreviewDialog({
           companyLogoUrl,
           companyLogoDarkUrl,
           companyBrandColor,
+          companySecondaryColor,
           companyIndirizzo,
         });
       }

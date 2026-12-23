@@ -397,7 +397,7 @@ export function BankReconciliationWorkspace({
                 <Button
                   key={v}
                   size="sm"
-                  variant={filters.direction === v ? "default" : "ghost"}
+                  variant={filters.direction === v ? "scelta" : "ghost"}
                   onClick={() => change("direction", v)}
                 >
                   {v === "credit" ? (
@@ -686,7 +686,7 @@ export function BankReconciliationWorkspace({
                     <Button
                       key={v}
                       size="sm"
-                      variant={draft.mode === v ? "default" : "outline"}
+                      variant={draft.mode === v ? "scelta" : "outline"}
                       onClick={() =>
                         edit(focused, (d) => ({
                           ...d,

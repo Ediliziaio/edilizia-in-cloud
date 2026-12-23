@@ -34,6 +34,7 @@ vi.mock("@/hooks/usePermissions", () => ({
 }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({
   useT: () => (s: string) => s,
+  dateFnsCampo: (): undefined => undefined,
 }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({
   useCompanyStaffUsers: () => ({ data: [{ id: "luca", first_name: "Luca" }] }),
@@ -85,14 +86,14 @@ beforeEach(() => {
 });
 it("senza accesso ai fornitori legge solo il cliente", async () => {
   show(<TaskExternal company="A" id="t" />);
-  fireEvent.click(await screen.findByText(/Cliente · Anna/));
+  fireEvent.click(await screen.findByRole("button", { name: /Anna.*Cliente/ }));
   expect(await screen.findByText("cliente-c")).toBeVisible();
   expect(db.from).not.toHaveBeenCalledWith("purchase_orders");
 });
 it("apre il filo del fornitore separato da quello del cliente", async () => {
   db.suppliers = true;
   show(<TaskExternal company="A" id="t" />);
-  fireEvent.click(await screen.findByText(/Fornitore · Legno/));
+  fireEvent.click(await screen.findByRole("button", { name: /Legno.*Fornitore/ }));
   expect(await screen.findByText("fornitore-f")).toBeVisible();
   expect(screen.queryByText("cliente-c")).toBeNull();
 });

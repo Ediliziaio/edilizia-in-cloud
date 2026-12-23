@@ -14,6 +14,8 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle,  } 
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,6 +30,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { ODA_ORIGINI, ODA_ORIGINE_INFO, type OdaOrigine } from "@/lib/odaOrigine";
 import { formatCurrency } from "@/lib/formatters";
 import { leggiImporto } from "@/lib/fatturazione/quoteOrdini";
+import { testoDelNumero } from "@/lib/parseDecimalIT";
 import {
   chiaveVoce, erroreNuovoOda, rigaLibera, righeDaElenco, righeDagliArticoli, righeInOrdine, righePerDatabase, totaliNuovoOda,
 } from "@/lib/orders/nuovoOdaCommessa";
@@ -62,7 +65,9 @@ interface Props {
   items: ProcurementItem[];
 }
 
-const numeroTesto = (v: number) => (Number.isFinite(v) ? String(v).replace(".", ",") : "");
+/** Un campo vuoto o che non si legge tiene `NaN`, che ferma la bozza: sullo schermo è un campo senza numero. */
+const scritto = (v: number | undefined) => (Number.isFinite(v) ? v : null);
+const numeroTesto = (v: number) => testoDelNumero(scritto(v));
 
 export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode, items, initialOrigine }: Props) {
   const tr = useT();
@@ -627,15 +632,16 @@ function RigaModificabile({
   const campi = (
     <>
       {riga.sku !== undefined && <Input aria-label={tr("Codice fornitore di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-28" placeholder={tr("Codice fornitore")} value={riga.sku ?? ""} onChange={e => onCambia({sku:e.target.value || null})} />}
-      {riga.discount_percent !== undefined && <label className="text-xs">{tr("Sconto %")}<Input aria-label={tr("Sconto percentuale di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-20 text-right" value={numeroTesto(riga.discount_percent)} onChange={e=>onCambia({discount_percent:leggiImporto(e.target.value)})} /></label>}
-      {riga.discount_fixed !== undefined && <label className="text-xs">{tr("Sconto €")}<Input aria-label={tr("Sconto fisso di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-24 text-right" value={numeroTesto(riga.discount_fixed)} onChange={e=>onCambia({discount_fixed:leggiImporto(e.target.value)})} /></label>}
-      <Input
-        aria-label={tr("Quantità di {voce}", { voce: riga.description || tr("riga") })}
-        inputMode="decimal"
-        className="h-8 w-20 text-right tabular-nums"
-        value={qta}
-        onChange={(e) => { setQta(e.target.value); onCambia({ quantity: leggiImporto(e.target.value) }); }}
-      />
+      {riga.discount_percent !== undefined && <label className="w-20 text-xs">{tr("Sconto %")}<CampoDecimale aria-label={tr("Sconto percentuale di {voce}",{voce:riga.description || tr("riga")})} className="h-8 px-2 text-right" value={scritto(riga.discount_percent)} onCommit={n=>onCambia({discount_percent:n ?? NaN})} /></label>}
+      {riga.discount_fixed !== undefined && <label className="w-24 text-xs">{tr("Sconto €")}<CampoDecimale aria-label={tr("Sconto fisso di {voce}",{voce:riga.description || tr("riga")})} className="h-8 px-2 text-right" value={scritto(riga.discount_fixed)} onCommit={n=>onCambia({discount_fixed:n ?? NaN})} /></label>}
+      <div className="w-24">
+        <CampoNumeroIT
+          aria-label={tr("Quantità di {voce}", { voce: riga.description || tr("riga") })}
+          className="h-8 px-2 text-right tabular-nums"
+          testo={qta}
+          onTesto={(testo) => { setQta(testo); onCambia({ quantity: leggiImporto(testo) }); }}
+        />
+      </div>
       <Input
         aria-label={tr("Unità di {voce}", { voce: riga.description || tr("riga") })}
         className="h-8 w-16"
@@ -643,16 +649,17 @@ function RigaModificabile({
         onChange={(e) => onCambia({ unit_of_measure: e.target.value })}
       />
       <span className="text-xs text-muted-foreground">×</span>
-      <Input
-        aria-label={tr("Prezzo di {voce}", { voce: riga.description || tr("riga") })}
-        inputMode="decimal"
-        className="h-8 w-28 text-right tabular-nums"
-        value={prezzo}
-        placeholder={tr("Da confermare")}
-        onChange={(e) => { setPrezzo(e.target.value); onCambia({ unit_price: leggiImporto(e.target.value), price_pending: e.target.value.trim() === "" }); }}
-      />
+      <div className="w-28">
+        <CampoNumeroIT
+          aria-label={tr("Prezzo di {voce}", { voce: riga.description || tr("riga") })}
+          className="h-8 text-right tabular-nums"
+          testo={prezzo}
+          placeholder={tr("Da confermare")}
+          onTesto={(testo) => { setPrezzo(testo); onCambia({ unit_price: leggiImporto(testo), price_pending: testo.trim() === "" }); }}
+        />
+      </div>
       <span className="text-xs text-muted-foreground">€</span>
-      <label className="text-xs">{tr("IVA %")}<Input aria-label={tr("IVA di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-16 text-right" value={numeroTesto(riga.vat_rate)} onChange={e => onCambia({vat_rate:leggiImporto(e.target.value)})} /></label>
+      <label className="w-16 text-xs">{tr("IVA %")}<CampoDecimale aria-label={tr("IVA di {voce}",{voce:riga.description || tr("riga")})} className="h-8 text-right" value={scritto(riga.vat_rate)} onCommit={n => onCambia({vat_rate:n ?? NaN})} /></label>
       {onTogli && (
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Togli la riga")} onClick={onTogli}>
           <Trash2 className="h-3.5 w-3.5" />

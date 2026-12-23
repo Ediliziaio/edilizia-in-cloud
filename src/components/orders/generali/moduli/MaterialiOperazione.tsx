@@ -17,7 +17,7 @@ import { ETICHETTA_STATO_MATERIALE } from "@/lib/distinta/statoMateriale";
 import { acquistabile, ETICHETTA_STATO_FASE } from "@/lib/distinta/statiFase";
 import { CODE_MATERIALI, nellaCodaMateriali, prontoDaOrdinare, quoteGiacenzaMateriali, type CodaMateriali } from "@/lib/distinta/registroMaterialiOperazione";
 import { ODA_STATUS_COLORS, ODA_STATUS_LABELS } from "@/lib/odaStatus";
-import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
+import { eImmobiliare, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { cercaNellOperazione, paginaRegistro, RIGHE_REGISTRO } from "@/lib/orders/generali/registroOperazione";
 import { unitaMateriale, type ProcurementItem } from "@/lib/orders/materialProcurement";
 import { dataBreve } from "../piano/formato";
@@ -85,12 +85,12 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
   const richiestaVista = params.get("vista-materiali");
   const vista: VistaArticoli = richiestaVista === "fornitori" || richiestaVista === "magazzino" ? richiestaVista : "fasi";
   const gruppoRichiesto = params.get("gruppo-materiali");
-  const richiesta = generale.modello === "appalto" ? "" : params.get("materiali-edificio") ?? "";
+  const richiesta = eImmobiliare(generale.modello) ? params.get("materiali-edificio") ?? "" : "";
   const ricerca = (params.get("materiali-ricerca") ?? "").trim().slice(0, 100);
   const pagina = paginaRegistro(params.get("materiali-pagina"));
   const richiestaCoda = params.get("materiali-coda");
   const coda = richiestaCoda && Object.hasOwn(CODE_MATERIALI, richiestaCoda) ? richiestaCoda as CodaMateriali : "tutti";
-  const edificiQuery = useEdificiPriorita(generale.modello === "appalto" ? undefined : generale.id);
+  const edificiQuery = useEdificiPriorita(eImmobiliare(generale.modello) ? generale.id : undefined);
   const edificioDi: ReadonlyMap<string, string> = useMemo(() => new Map((edificiQuery.data ?? []).flatMap(u => u.edificio ? [[u.order_id, u.edificio] as const] : [])), [edificiQuery.data]);
   const edifici = [...new Set(edificioDi.values())].sort((a, b) => a.localeCompare(b, "it", { numeric: true }));
   const edificio = edifici.includes(richiesta) ? richiesta : "";
@@ -220,7 +220,7 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
     <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5">
       <div role="group" aria-label={t("Coda dei materiali")} className="flex flex-wrap gap-1">
         {(Object.entries(CODE_MATERIALI) as [CodaMateriali, string][]).map(([id, label]) =>
-          <Button key={id} type="button" size="sm" variant={coda === id ? "default" : "outline"} className="h-7 px-2 text-xs"
+          <Button key={id} type="button" size="sm" variant={coda === id ? "scelta" : "outline"} className="h-7 px-2 text-xs"
             aria-pressed={coda === id} onClick={() => aggiornaFiltro("materiali-coda", id === "tutti" ? "" : id)}>{t(label)}</Button>)}
         {apriProposte && <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setProposte(true)}>{t("Proposte dal computo")}</Button>}
       </div>

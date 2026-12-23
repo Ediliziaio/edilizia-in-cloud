@@ -8,7 +8,7 @@
 import type { Elemento } from "../../../shared/planimetrie/modello.ts";
 import type { ElementoProspetto, LetturaProspetto, PuntoProspetto } from "../../../shared/planimetrie/letturaProspetto.ts";
 import { PUNTI_RILIEVO } from "../../../shared/planimetrie/puntiRilievo.ts";
-import { elementoDaPunto, puntoSullaParete, type PareteLocale, type TipoPunto } from "./prospettoInterno";
+import { elementoDaPunto, puntoSullaParete, rispettoAllaParete, tipoPuntoDi, type PareteLocale, type TipoPunto } from "./prospettoInterno";
 
 export interface PropostaDaProspetto {
   elemento: Elemento;
@@ -24,6 +24,9 @@ export interface PropostaDaProspetto {
   /** Nel locale c'è già un elemento dello stesso tipo: di norma non si aggiunge due volte. */
   giaPresente: boolean;
 }
+
+/** Ciò che è già in pianta: con la posizione si riconosce anche un attacco già riportato. */
+export type ElementoEsistente = Pick<Elemento, "tipo" | "localeId"> & Partial<Pick<Elemento, "posizione" | "quotaDaPavimento" | "etichetta" | "stato">>;
 
 export interface EsitoDaProspetto {
   proposte: PropostaDaProspetto[];
@@ -58,23 +61,33 @@ const INGOMBRI: Partial<Record<ElementoProspetto["tipo"], { tipo: string; profon
  * lunghezza VERA della parete, non su quella letta dal foglio: lo spigolo è lo stesso, il mezzo
  * centimetro di differenza fra foglio e pianta no.
  */
-export function proposteDaProspetto(lettura: LetturaProspetto, parete: PareteLocale, localeId: string, esistenti: readonly Pick<Elemento, "tipo" | "localeId">[] = [], prefisso = "pr"): EsitoDaProspetto {
+export function proposteDaProspetto(lettura: LetturaProspetto, parete: PareteLocale, localeId: string, esistenti: readonly ElementoEsistente[] = [], prefisso = "pr"): EsitoDaProspetto {
   const proposte: PropostaDaProspetto[] = [], scartati: string[] = [];
   const letta = lettura.parete.larghezza_cm, daDocumento = lettura.parete.origine.larghezza === "da_documento";
-  const nelLocale = new Set(esistenti.filter(e => !e.localeId || e.localeId === localeId).map(e => e.tipo));
+  const presenti = esistenti.filter(e => e.stato !== "da_demolire" && (!e.localeId || e.localeId === localeId));
+  const nelLocale = new Set(presenti.map(e => e.tipo));
+  // Rileggere lo stesso foglio non raddoppia gli attacchi: stesso genere, stessa parete, a meno di 10 cm.
+  const famiglia = (t: TipoPunto) => t.startsWith("acqua") ? "acqua" : t;
+  const giaInPianta = (tipo: TipoPunto, uu: number, quota?: number) => presenti.some(e => {
+    const t = tipoPuntoDi(e);
+    if (!t || !e.posizione || famiglia(t) !== famiglia(tipo) || (t !== tipo && t !== "acqua" && tipo !== "acqua")) return false;
+    const { u, d } = rispettoAllaParete(parete, e.posizione);
+    return Math.abs(d) <= 45 && Math.abs(u - uu) <= 10 && (quota === undefined || e.quotaDaPavimento === undefined || Math.abs(e.quotaDaPavimento - quota) <= 10);
+  });
   let n = 0;
   const id = () => `${prefisso}-${(++n).toString(36)}`;
 
-  const uDi = (spigolo: "sinistra" | "destra", distanza: number | null, x: number | null): number | null => {
+  const uDi = (spigolo: "sinistra" | "destra", distanza: number | null, x: number | null, scritta = false): number | null => {
     if (distanza !== null) return spigolo === "destra" ? parete.lunghezza - distanza : distanza;
     if (x === null) return null;
+    if (scritta) return x; // è un numero del foglio: si usa com'è
     // Una posizione stimata dal disegno vale in proporzione, non in centimetri.
     return letta && letta > 0 && !daDocumento ? x * parete.lunghezza / letta : x;
   };
 
   for (const p of lettura.punti) {
     const nomeBase = PUNTI_RILIEVO[p.tipo].nome, dove = p.serve ? ` · ${p.serve}` : "";
-    const u = uDi(p.da_spigolo, p.distanza_cm, p.x_cm);
+    const u = uDi(p.da_spigolo, p.distanza_cm, p.x_cm, p.origine.x === "da_documento");
     if (u === null) { scartati.push(`${nomeBase}${dove}: manca la distanza dallo spigolo.`); continue; }
     if (u < 0 || u > parete.lunghezza) { scartati.push(`${nomeBase}${dove}: a ${r1(u)} cm cade fuori dalla parete, lunga ${r1(parete.lunghezza)} cm.`); continue; }
     if (p.quota_cm !== null && (p.quota_cm < 0 || p.quota_cm > parete.altezza)) {
@@ -88,7 +101,7 @@ export function proposteDaProspetto(lettura: LetturaProspetto, parete: PareteLoc
 
     const aggiungi = (tipo: TipoPunto, uu: number, nome: string) => {
       const el = elementoDaPunto({ parete: parete.indice, tipo, distanzaCm: uu, quotaCm: quota, origine }, [parete], localeId, id());
-      if (el) proposte.push({ elemento: { ...el, ...misure }, nome: `${nome}${dove}`, u: r1(uu), z: quota ?? null, stimata, nota: p.nota, giaPresente: false });
+      if (el) proposte.push({ elemento: { ...el, ...misure }, nome: `${nome}${dove}`, u: r1(uu), z: quota ?? null, stimata, nota: p.nota, giaPresente: giaInPianta(tipo, uu, quota) });
     };
 
     if (p.tipo === "punto_acqua") {
@@ -124,7 +137,7 @@ export function proposteDaProspetto(lettura: LetturaProspetto, parete: PareteLoc
       continue;
     }
     if (e.x_cm === null || e.larghezza_cm === null || e.larghezza_cm <= 0) { scartati.push(`${nome}: mancano posizione o larghezza.`); continue; }
-    const centro = uDi("sinistra", null, e.x_cm + e.larghezza_cm / 2);
+    const centro = uDi("sinistra", null, e.x_cm + e.larghezza_cm / 2, e.origine.x === "da_documento");
     if (centro === null || centro < 0 || centro > parete.lunghezza) { scartati.push(`${nome}: cade fuori dalla parete.`); continue; }
     const base = e.y_cm ?? 0, alto = e.altezza_cm ?? undefined;
     if (centro - e.larghezza_cm / 2 < 0 || centro + e.larghezza_cm / 2 > parete.lunghezza || base + (alto ?? 0) > parete.altezza) {

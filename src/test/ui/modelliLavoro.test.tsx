@@ -138,6 +138,8 @@ it("confronta il tempo con la struttura senza sommare due volte le spese", () =>
           monthlyPerActiveOrder: 1500,
           daAttribuire: { righe: 0, totale: 0 },
           giaContati: { righe: 0, totale: 0 },
+          fuoriRiparto: { righe: 0, totale: 0 },
+          storni: { righe: 0, totale: 0 },
         }}
         chiudi={() => {}}
         aggiungi={vi.fn()}

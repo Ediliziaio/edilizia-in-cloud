@@ -18,6 +18,7 @@ import {
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { TABELLA } from "@/components/controllo-gestione/ui/stile";
 
 interface Props {
   open: boolean;
@@ -67,7 +68,7 @@ export function DettaglioVoceMeseSheet({
           <SheetTitle className="text-xl">{titolo}</SheetTitle>
           <SheetDescription className="text-sm text-muted-foreground">{sottotitolo}</SheetDescription>
           {q.data?.meta.totale != null && (
-            <p className="pt-1 text-2xl font-bold tabular-nums">
+            <p className="pt-1 text-2xl font-semibold tabular-nums">
               {formatCurrency(q.data.meta.totale)}
             </p>
           )}
@@ -90,10 +91,10 @@ export function DettaglioVoceMeseSheet({
 
           {q.data && q.data.raggruppamento.length > 0 && (
             <section>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <h3 className="mb-2 text-xs font-medium text-muted-foreground">
                 {t("Riepilogo")}
               </h3>
-              <div className="overflow-x-auto rounded-xl border">
+              <div className={TABELLA}>
                 <table className="w-full text-sm">
                   <thead className="bg-muted/40">
                     <tr>
@@ -133,7 +134,7 @@ export function DettaglioVoceMeseSheet({
 
           {q.data && q.data.righe.length > 0 && (
             <section>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Movimenti ({n})", { n: q.data.righe.length })}</h3>
+              <h3 className="mb-2 text-xs font-medium text-muted-foreground">{t("Movimenti ({n})", { n: q.data.righe.length })}</h3>
               <ul className="divide-y rounded-xl border">
                 {q.data.righe.map((r, indice) => (
                   <li key={`${r.source_table}-${r.id}-${indice}`} className="p-3">

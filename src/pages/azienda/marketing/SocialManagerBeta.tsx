@@ -252,8 +252,8 @@ const PLATFORMS: SocialPlatform[] = [
     icon: "♪",
     color: "bg-[#010101]",
     textColor: "text-[#010101]",
-    borderColor: "border-slate-300",
-    bgLight: "bg-slate-50",
+    borderColor: "border-slate-300 dark:border-white/20",
+    bgLight: "bg-slate-50 dark:bg-white/5",
     gradient: "from-[#69C9D0] via-[#010101] to-[#EE1D52]",
     maxChars: 2200,
     hashtagsMax: 20,
@@ -385,9 +385,9 @@ const CONTENT_PILLARS: ContentPillar[] = [
     label: "Squadra",
     emoji: "👷",
     color: "bg-amber-500",
-    colorText: "text-amber-700",
-    colorBorder: "border-amber-300",
-    colorBg: "bg-amber-50",
+    colorText: "text-amber-700 dark:text-amber-300",
+    colorBorder: "border-amber-300 dark:border-amber-500/40",
+    colorBg: "bg-amber-50 dark:bg-amber-500/10",
     description: "La tua squadra, la vostra storia, il dietro le quinte",
     hashtags: ["#teamwork", "#artigiani", "#impresaedile", "#squadra", "#passioneedile"],
     promptHint: "Presenta il team di lavoro, racconta la storia e la passione dei tuoi collaboratori.",
@@ -399,9 +399,9 @@ const CONTENT_PILLARS: ContentPillar[] = [
     label: "Testimonianza",
     emoji: "⭐",
     color: "bg-emerald-500",
-    colorText: "text-emerald-700",
+    colorText: "text-emerald-700 dark:text-emerald-300",
     colorBorder: "border-emerald-300",
-    colorBg: "bg-emerald-50",
+    colorBg: "bg-emerald-50 dark:bg-emerald-500/10",
     description: "Clienti soddisfatti, recensioni, referenze",
     hashtags: ["#clientisoddisfatti", "#recensioni", "#lavorifiniti", "#qualita", "#fiducia"],
     promptHint: "Condividi la testimonianza di un cliente soddisfatto, i risultati ottenuti e perché ti ha scelto.",
@@ -427,9 +427,9 @@ const CONTENT_PILLARS: ContentPillar[] = [
     label: "Offerte",
     emoji: "🎯",
     color: "bg-red-500",
-    colorText: "text-red-700",
+    colorText: "text-red-700 dark:text-red-300",
     colorBorder: "border-red-300",
-    colorBg: "bg-red-50",
+    colorBg: "bg-red-50 dark:bg-red-500/10",
     description: "Offerte, promozioni stagionali, preventivi",
     hashtags: ["#offerta", "#preventivogratuito", "#promozione", "#sconto", "#chiediilpreventivo"],
     promptHint: "Promuovi un'offerta speciale o una promozione stagionale, invita a richiedere un preventivo gratuito.",
@@ -535,7 +535,7 @@ function createStoredMediaItem(input: {
 function Field({ label, children, note }: { label: string; children: React.ReactNode; note?: string }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs font-medium text-slate-700">{label}</Label>
+      <Label className="text-xs font-medium text-slate-700 dark:text-slate-200">{label}</Label>
       {children}
       {note && <p className="text-[10px] text-slate-400">{note}</p>}
     </div>
@@ -567,18 +567,18 @@ function PlatformStatusRibbon({
 }) {
   const t = useT();
   if (isLoading) {
-    return <div className="h-11 animate-pulse rounded-2xl border border-slate-100 bg-white" aria-label={t("Carico lo stato delle pagine")} />;
+    return <div className="h-11 animate-pulse rounded-2xl border border-slate-100 bg-white dark:border-white/10 dark:bg-white/5" aria-label={t("Carico lo stato delle pagine")} />;
   }
 
   if (error || !stato) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 dark:border-red-500/30 dark:bg-red-500/10">
         <span className="flex items-start gap-2 text-xs font-medium text-red-800">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           {t("Non riesco a sapere se le pagine possono pubblicare.")}{error?.message ? ` ${error.message}` : ""}
         </span>
         <Button size="sm" variant="outline" onClick={onRiprova}
-          className="h-7 shrink-0 gap-1.5 border-red-200 bg-white text-red-700 hover:bg-red-100">
+          className="h-7 shrink-0 gap-1.5 border-red-200 bg-white text-red-700 hover:bg-red-100 dark:border-red-500/30 dark:bg-white/5 dark:text-red-300">
           <RefreshCw className="h-3 w-3" /> {t("Riprova")}
         </Button>
       </div>
@@ -588,13 +588,13 @@ function PlatformStatusRibbon({
   const pagine = stato.pagine;
   if (pagine.length === 0) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50/40 px-4 py-3 shadow-sm max-sm:rounded-lg max-sm:px-3 max-sm:py-2 max-sm:shadow-none">
-        <span className="text-xs font-medium text-amber-800 max-sm:text-[13px]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 dark:bg-amber-500/10 px-4 py-3 shadow-sm max-sm:rounded-lg max-sm:px-3 max-sm:py-2 max-sm:shadow-none">
+        <span className="text-xs font-medium text-amber-800 max-sm:text-[13px] dark:text-amber-200">
           {t("Nessuna pagina collegata")}<span className="max-sm:hidden">{t(": collega Facebook e Instagram per pubblicare da qui.")}</span>
           <span className="block text-[11px] font-normal text-amber-800/80 sm:hidden">{t("si collega da computer o tablet")}</span>
         </span>
         <Button size="sm" variant="outline" onClick={onGoToSettings}
-          className="h-8 shrink-0 gap-1.5 border-amber-300 bg-white text-xs text-amber-800 hover:bg-amber-50 max-sm:hidden">
+          className="h-8 shrink-0 gap-1.5 border-amber-300 bg-white text-xs text-amber-800 hover:bg-amber-50 max-sm:hidden dark:border-amber-500/40 dark:bg-white/5 dark:text-amber-200">
           <Settings className="h-3.5 w-3.5" /> {t("Collega Meta")}
           <ArrowRight className="h-3 w-3" />
         </Button>
@@ -623,10 +623,10 @@ function PlatformStatusRibbon({
     // «Ricollega Meta» restano al computer, dove si rifà il collegamento.
     <div className={cn(
       "space-y-2 rounded-2xl border px-4 py-2.5 shadow-sm max-sm:space-y-0 max-sm:rounded-lg max-sm:px-3 max-sm:py-2 max-sm:shadow-none",
-      tutteOk ? "border-emerald-100 bg-gradient-to-r from-emerald-50 to-white" : "border-amber-200 bg-amber-50/70",
+      tutteOk ? "border-emerald-100 bg-gradient-to-r from-emerald-50 to-white" : "border-amber-200 bg-amber-50/70 dark:border-amber-500/30",
     )}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={cn("flex items-center gap-1.5 text-xs font-semibold max-sm:text-[13px]", tutteOk ? "text-emerald-700" : "text-amber-800")}>
+        <span className={cn("flex items-center gap-1.5 text-xs font-semibold max-sm:text-[13px]", tutteOk ? "text-emerald-700 dark:text-emerald-300" : "text-amber-800 dark:text-amber-200")}>
           {tutteOk ? <Check className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
           {titolo}
         </span>
@@ -642,8 +642,8 @@ function PlatformStatusRibbon({
               key={pagina.id || `${pagina.piattaforma}-${pagina.pageId}`}
               title={`${piattaforma?.name ?? pagina.piattaforma} · ${pagina.nome}: ${spiegazione.lungo}`}
               className={cn(
-                "flex max-w-full items-center gap-1.5 rounded-full border bg-white px-2.5 py-1 text-[11px] font-medium max-sm:hidden",
-                pagina.puoPubblicare ? "border-slate-100 text-slate-700 shadow-sm" : "border-amber-200 text-slate-600",
+                "flex max-w-full items-center gap-1.5 rounded-full border bg-white px-2.5 py-1 text-[11px] font-medium max-sm:hidden dark:bg-white/5",
+                pagina.puoPubblicare ? "border-slate-100 text-slate-700 shadow-sm dark:border-white/10 dark:text-slate-200" : "border-amber-200 text-slate-600 dark:border-amber-500/30 dark:text-slate-300",
               )}
             >
               <span className={cn(
@@ -657,11 +657,11 @@ function PlatformStatusRibbon({
                 ? <Check className="h-2.5 w-2.5 shrink-0 text-emerald-500" />
                 : inVerifica
                   ? <Loader2 className="h-2.5 w-2.5 shrink-0 animate-spin text-slate-400" />
-                  : <span className="shrink-0 text-[10px] text-amber-700">{spiegazione.breve}</span>}
+                  : <span className="shrink-0 text-[10px] text-amber-700 dark:text-amber-300">{spiegazione.breve}</span>}
             </span>
           );
         })}
-        <button type="button" onClick={onGoToSettings} className="ml-auto flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-700 max-sm:hidden">
+        <button type="button" onClick={onGoToSettings} className="ml-auto flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-700 max-sm:hidden dark:text-slate-400">
           <Settings className="h-3 w-3" /> {t("Gestisci")}
         </button>
       </div>
@@ -669,14 +669,14 @@ function PlatformStatusRibbon({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 max-sm:hidden">
           <div className="min-w-0 flex-1 space-y-0.5">
             {spiegazioni.map((s) => (
-              <p key={`${s.nome ?? ""}-${s.lungo}`} className="text-[11px] text-amber-800">
+              <p key={`${s.nome ?? ""}-${s.lungo}`} className="text-[11px] text-amber-800 dark:text-amber-200">
                 {s.nome && <strong className="font-semibold">{s.nome}.</strong>} {s.lungo}
               </p>
             ))}
           </div>
           {serveRicollegare && (
             <Button size="sm" variant="outline" onClick={onGoToSettings}
-              className="h-7 shrink-0 gap-1.5 border-amber-300 bg-white text-[11px] text-amber-800 hover:bg-amber-100">
+              className="h-7 shrink-0 gap-1.5 border-amber-300 bg-white text-[11px] text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-white/5 dark:text-amber-200">
               <Settings className="h-3 w-3" /> {t("Ricollega Meta")}
             </Button>
           )}
@@ -695,17 +695,17 @@ function PlatformStatusRibbon({
 // bozze stavano su domani, e sul telefono la pagina scorreva di lato.
 
 const STILE_STATO: Record<StatoCalendario, { pallino: string; voce: string; badge: string }> = {
-  bozza:            { pallino: "bg-slate-400",   voce: "border-slate-200 bg-slate-50 text-slate-700",        badge: "border-slate-200 bg-slate-50 text-slate-600" },
-  da_approvare:     { pallino: "bg-amber-400",   voce: "border-amber-200 bg-amber-50 text-amber-900",        badge: "border-amber-200 bg-amber-50 text-amber-700" },
-  programmato:      { pallino: "bg-blue-500",    voce: "border-blue-100 bg-blue-50 text-blue-900",           badge: "border-blue-200 bg-blue-50 text-blue-700" },
+  bozza:            { pallino: "bg-slate-400",   voce: "border-slate-200 bg-slate-50 text-slate-700 dark:border-white/15 dark:bg-white/5 dark:text-slate-200",        badge: "border-slate-200 bg-slate-50 text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300" },
+  da_approvare:     { pallino: "bg-amber-400",   voce: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10",        badge: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300" },
+  programmato:      { pallino: "bg-blue-500",    voce: "border-blue-100 bg-blue-50 text-blue-900 dark:bg-blue-500/10",           badge: "border-blue-200 bg-blue-50 text-blue-700 dark:bg-blue-500/10" },
   in_ritardo:       { pallino: "bg-allerta-500",  voce: "border-allerta-200 bg-allerta-50 text-allerta-900",     badge: "border-allerta-200 bg-allerta-50 text-allerta-700" },
   in_pubblicazione: { pallino: "bg-violet-500",  voce: "border-violet-100 bg-violet-50 text-violet-900",     badge: "border-violet-200 bg-violet-50 text-violet-700" },
-  pubblicato:       { pallino: "bg-emerald-500", voce: "border-emerald-100 bg-emerald-50 text-emerald-900",  badge: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  pubblicato:       { pallino: "bg-emerald-500", voce: "border-emerald-100 bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10",  badge: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300" },
   uscito_in_parte:  { pallino: "bg-allerta-500",  voce: "border-allerta-200 bg-allerta-50 text-allerta-900",     badge: "border-allerta-200 bg-allerta-50 text-allerta-700" },
-  fallito:          { pallino: "bg-red-500",     voce: "border-red-200 bg-red-50 text-red-900",              badge: "border-red-200 bg-red-50 text-red-700" },
+  fallito:          { pallino: "bg-red-500",     voce: "border-red-200 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/10",              badge: "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300" },
 };
 /** Post letti da Facebook, fatti fuori dall'app: bordo tratteggiato, non sono «nostri». */
-const STILE_ESTERNO = "border-dashed border-slate-300 bg-white text-slate-600";
+const STILE_ESTERNO = "border-dashed border-slate-300 bg-white text-slate-600 dark:border-white/20 dark:bg-white/5 dark:text-slate-300";
 
 const GRUPPI: Array<{ id: GruppoStato; etichetta: string; pallino: string }> = [
   { id: "programmati", etichetta: "Programmati", pallino: "bg-blue-500" },
@@ -802,10 +802,10 @@ function VoceEstesa({ voce, onApri, conData = false }: { voce: VoceCalendario; o
   const badge = voce.tipo === "post" ? STILE_STATO[voce.info.stato].badge : STILE_ESTERNO;
   return (
     <button type="button" onClick={() => onApri(voce)}
-      className="flex w-full min-w-0 flex-col gap-1 rounded-xl border border-slate-100 bg-white p-2.5 text-left shadow-sm transition hover:border-orange-200 hover:bg-orange-50/40">
+      className="flex w-full min-w-0 flex-col gap-1 rounded-xl border border-slate-100 bg-white p-2.5 text-left shadow-sm transition hover:border-orange-200 hover:bg-orange-50/40 dark:border-white/10 dark:bg-white/5">
       <span className="flex w-full min-w-0 items-center gap-1.5">
         <IconePiattaforme ids={piattaforme} />
-        <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-500">
+        <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">
           {voce.tipo === "post" && !haData(voce.post)
             ? t("Senza data")
             : conData
@@ -816,7 +816,7 @@ function VoceEstesa({ voce, onApri, conData = false }: { voce: VoceCalendario; o
           {voce.tipo === "post" ? voce.info.etichetta : suInstagram(voce) ? t("Su Instagram") : t("Su Facebook")}
         </span>
       </span>
-      <span className="line-clamp-2 text-[12px] text-slate-700">{testoVoce(voce)}</span>
+      <span className="line-clamp-2 text-[12px] text-slate-700 dark:text-slate-200">{testoVoce(voce)}</span>
     </button>
   );
 }
@@ -975,8 +975,8 @@ function CalendarioTab({
 
       {/* ── DA APPROVARE ─────────────────────────────────────────────── */}
       {daApprovare.length > 0 && (puoApprovare ? (
-        <div className="overflow-hidden rounded-2xl border border-amber-300 bg-amber-50">
-          <p className="border-b border-amber-200 px-4 py-2.5 text-sm font-bold text-amber-900">
+        <div className="overflow-hidden rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10">
+          <p className="border-b border-amber-200 px-4 py-2.5 text-sm font-bold text-amber-900 dark:border-amber-500/30">
             {daApprovare.length === 1 ? t("1 post da approvare") : t("{n} post da approvare", { n: daApprovare.length })}
           </p>
           <div className="divide-y divide-amber-200">
@@ -988,7 +988,7 @@ function CalendarioTab({
                 <div key={post.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
                   <button type="button" className="w-full min-w-0 space-y-1 text-left sm:w-auto sm:flex-1"
                     onClick={() => onApriVoce({ tipo: "post", id: post.id, quando: new Date(post.scheduled_at || post.created_at), post, info: statoCalendario(post, adesso) })}>
-                    <span className="flex flex-wrap items-center gap-2 text-[11px] text-amber-800">
+                    <span className="flex flex-wrap items-center gap-2 text-[11px] text-amber-800 dark:text-amber-200">
                       <IconePiattaforme ids={post.platforms} />
                       <span className="font-semibold">
                         {haData(post)
@@ -998,13 +998,13 @@ function CalendarioTab({
                       {autore && <span>{t("· di {autore}", { autore: String(autore ?? "") })}</span>}
                       {passato && <span className="font-semibold text-orange-700">{t("· l'orario è passato")}</span>}
                     </span>
-                    <span className="line-clamp-2 block text-sm text-slate-800">{post.text || t("Post senza testo")}</span>
+                    <span className="line-clamp-2 block text-sm text-slate-800 dark:text-slate-100">{post.text || t("Post senza testo")}</span>
                   </button>
                   {inRimanda ? (
                     <div className="flex w-full flex-col gap-2 sm:w-72">
                       <Textarea rows={2} value={notaRimanda} onChange={(e) => setNotaRimanda(e.target.value)}
                         placeholder={t("Cosa va cambiato? Es.: metti la foto del cantiere")}
-                        className="resize-none border-amber-200 bg-white text-xs" />
+                        className="resize-none border-amber-200 bg-white text-xs dark:border-amber-500/30 dark:bg-white/5" />
                       <div className="flex gap-2">
                         <Button size="sm" className="flex-1 bg-amber-600 text-white hover:bg-amber-700"
                           onClick={() => void onAzione(post, "rimanda", { nota: notaRimanda }).then((ok) => { if (ok) { setRimandaId(null); setNotaRimanda(""); } })}>
@@ -1019,7 +1019,7 @@ function CalendarioTab({
                         onClick={() => void onAzione(post, "approva")}>
                         <Check className="h-3.5 w-3.5" /> {passato ? t("Approva e pubblica adesso") : t("Approva")}
                       </Button>
-                      <Button size="sm" variant="outline" className="gap-1.5 border-amber-300 bg-white text-amber-800 hover:bg-amber-100"
+                      <Button size="sm" variant="outline" className="gap-1.5 border-amber-300 bg-white text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-white/5 dark:text-amber-200"
                         onClick={() => { setRimandaId(post.id); setNotaRimanda(""); }}>
                         <X className="h-3.5 w-3.5" /> {t("Rimanda")}
                       </Button>
@@ -1031,7 +1031,7 @@ function CalendarioTab({
           </div>
         </div>
       ) : (
-        <p className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
+        <p className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           {daApprovare.length === 1 ? t("1 post aspetta") : t("{n} post aspettano", { n: daApprovare.length })} {t("l'approvazione del titolare o di un amministratore.")}
         </p>
@@ -1041,17 +1041,17 @@ function CalendarioTab({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <button type="button" aria-label={t("Periodo precedente")} onClick={() => vaiA(-1)} className="rounded-xl p-2 hover:bg-slate-100"><ChevronLeft className="h-4 w-4" /></button>
-          <span className="min-w-[9.5rem] text-center text-sm font-bold text-slate-800">{titoloPeriodo}</span>
+          <span className="min-w-[9.5rem] text-center text-sm font-bold text-slate-800 dark:text-slate-100">{titoloPeriodo}</span>
           <button type="button" aria-label={t("Periodo successivo")} onClick={() => vaiA(1)} className="rounded-xl p-2 hover:bg-slate-100"><ChevronRight className="h-4 w-4" /></button>
           <button type="button" onClick={vaiAOggi}
-            className="ml-1 rounded-xl border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">
+            className="ml-1 rounded-xl border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-slate-300">
             {t("Oggi")}
           </button>
         </div>
-        <div className="flex overflow-hidden rounded-xl border border-slate-200 bg-white text-sm">
+        <div className="flex overflow-hidden rounded-xl border border-slate-200 bg-white text-sm dark:border-white/15 dark:bg-white/5">
           {(["month", "week"] as const).map((v) => (
             <button key={v} type="button" onClick={() => { setVista(v); setGiornoScelto(null); }} aria-pressed={vista === v}
-              className={cn("px-3.5 py-1.5 font-semibold transition", vista === v ? "bg-orange-500 text-white" : "text-slate-500 hover:bg-slate-50")}>
+              className={cn("px-3.5 py-1.5 font-semibold transition", vista === v ? "bg-orange-500 text-white" : "text-slate-500 hover:bg-slate-50 dark:text-slate-400")}>
               {v === "month" ? t("Mese") : t("Settimana")}
             </button>
           ))}
@@ -1062,13 +1062,13 @@ function CalendarioTab({
         <div className="flex flex-wrap items-center gap-1.5">
           <button type="button" onClick={() => setFiltroGruppo("tutti")} aria-pressed={filtroGruppo === "tutti"}
             className={cn("rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
-              filtroGruppo === "tutti" ? "border-orange-400 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
+              filtroGruppo === "tutti" ? "border-orange-400 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300")}>
             {t("Tutti")}
           </button>
           {GRUPPI.map((g) => (
             <button key={g.id} type="button" onClick={() => setFiltroGruppo(filtroGruppo === g.id ? "tutti" : g.id)} aria-pressed={filtroGruppo === g.id}
               className={cn("flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
-                filtroGruppo === g.id ? "border-orange-400 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
+                filtroGruppo === g.id ? "border-orange-400 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300")}>
               <span className={cn("h-2 w-2 rounded-full", g.pallino)} />
               {t(g.etichetta)}
               <span className="tabular-nums text-slate-400">{conti[g.id]}</span>
@@ -1077,7 +1077,7 @@ function CalendarioTab({
           {vociEsterne.length > 0 && (
             <button type="button" onClick={() => setMostraEsterni((v) => !v)} aria-pressed={mostraEsterni}
               className={cn("flex items-center gap-1.5 rounded-full border border-dashed px-2.5 py-1 text-[11px] font-semibold transition",
-                mostraEsterni ? "border-slate-400 bg-white text-slate-700" : "border-slate-200 bg-white text-slate-400")}>
+                mostraEsterni ? "border-slate-400 bg-white text-slate-700 dark:bg-white/5 dark:text-slate-200" : "border-slate-200 bg-white text-slate-400 dark:border-white/15 dark:bg-white/5")}>
               <ExternalLink className="h-3 w-3" />
               {t("Fatti su Facebook")}
               <span className="tabular-nums text-slate-400">{esterniNelPeriodo}</span>
@@ -1088,7 +1088,7 @@ function CalendarioTab({
               {piattaformeUsate.map((id) => (
                 <button key={id} type="button" onClick={() => setFiltroPiattaforma(filtroPiattaforma === id ? null : id)} aria-pressed={filtroPiattaforma === id}
                   className={cn("flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
-                    filtroPiattaforma === id ? "border-orange-400 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
+                    filtroPiattaforma === id ? "border-orange-400 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300")}>
                   <IconePiattaforme ids={[id]} size="xs" />
                   {nomePiattaforma(id)}
                 </button>
@@ -1099,7 +1099,7 @@ function CalendarioTab({
       )}
 
       {esterniQuery.data?.errori && esterniQuery.data.errori.length > 0 && (
-        <p className="text-[11px] text-slate-500">{t("Non riesco a leggere i post di {errori} da Facebook: nel calendario ci sono solo quelli fatti da qui.", { errori: String(elencoNomi(esterniQuery.data.errori) ?? "") })}</p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">{t("Non riesco a leggere i post di {errori} da Facebook: nel calendario ci sono solo quelli fatti da qui.", { errori: String(elencoNomi(esterniQuery.data.errori) ?? "") })}</p>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
@@ -1113,7 +1113,7 @@ function CalendarioTab({
                     <div key={i} className="py-1 text-center text-[11px] font-bold uppercase tracking-wide text-slate-400">{d}</div>
                   ))}
                 </div>
-                <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-slate-100 bg-slate-100">
+                <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-slate-100 bg-slate-100 dark:border-white/10 dark:bg-white/10">
                   {Array.from({ length: spostamento }).map((_, i) => (
                     <div key={`vuoto-${i}`} className="min-h-[104px] bg-slate-50/60" />
                   ))}
@@ -1132,11 +1132,11 @@ function CalendarioTab({
                         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setGiornoScelto(scelto ? null : chiave); } }}
                         className={cn(
                           "group relative flex min-h-[104px] min-w-0 cursor-pointer flex-col gap-1 p-1.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400",
-                          scelto ? "bg-orange-50 ring-2 ring-inset ring-orange-400" : passato ? "bg-slate-50/70 hover:bg-orange-50/40" : "bg-white hover:bg-orange-50/40",
+                          scelto ? "bg-orange-50 ring-2 ring-inset ring-orange-400" : passato ? "bg-slate-50/70 hover:bg-orange-50/40" : "bg-white hover:bg-orange-50/40 dark:bg-white/5",
                         )}>
                         <div className="flex items-center justify-between">
                           <span className={cn("flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold",
-                            eOggi ? "bg-orange-500 text-white" : passato ? "text-slate-400" : "text-slate-700")}>
+                            eOggi ? "bg-orange-500 text-white" : passato ? "text-slate-400" : "text-slate-700 dark:text-slate-200")}>
                             {numero}
                           </span>
                           <span className="flex items-center gap-1">
@@ -1156,7 +1156,7 @@ function CalendarioTab({
                         </div>
                         {voci.slice(0, 3).map((voce) => <VoceCompatta key={voce.id} voce={voce} onApri={onApriVoce} />)}
                         {voci.length > 3 && (
-                          <span className="rounded bg-slate-100 px-1 py-0.5 text-center text-[10px] font-semibold text-slate-500">{t("altri {n}", { n: voci.length - 3 })}</span>
+                          <span className="rounded bg-slate-100 px-1 py-0.5 text-center text-[10px] font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-400">{t("altri {n}", { n: voci.length - 3 })}</span>
                         )}
                       </div>
                     );
@@ -1180,7 +1180,7 @@ function CalendarioTab({
                         return (
                           <div key={i} className={cn("flex flex-col items-center border-r py-2 last:border-r-0", eOggi && "bg-orange-50/60")}>
                             <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{DAY_NAMES_FULL[i].slice(0, 3)}</span>
-                            <span className={cn("mt-0.5 flex h-8 w-8 items-center justify-center rounded-full text-base font-bold", eOggi ? "bg-orange-500 text-white" : "text-slate-700")}>
+                            <span className={cn("mt-0.5 flex h-8 w-8 items-center justify-center rounded-full text-base font-bold", eOggi ? "bg-orange-500 text-white" : "text-slate-700 dark:text-slate-200")}>
                               {g.getDate()}
                             </span>
                             {voci.length > 0 && (
@@ -1230,8 +1230,8 @@ function CalendarioTab({
           {/* ── TELEFONO: elenco per giorni ── */}
           <div className="space-y-3 sm:hidden">
             {agenda.length === 0 ? (
-              <div className="rounded-2xl border-2 border-dashed border-slate-200 p-5 text-center">
-                <p className="text-sm font-medium text-slate-600">
+              <div className="rounded-2xl border-2 border-dashed border-slate-200 p-5 text-center dark:border-white/15">
+                <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
                   {vista === "month" ? t("Nessun post in questo mese") : t("Nessun post in questa settimana")}
                 </p>
                 <Button size="sm" className="mt-3 gap-1.5 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white" onClick={() => onNuovoPost(null)}>
@@ -1243,7 +1243,7 @@ function CalendarioTab({
               return (
                 <div key={chiaveGiorno(giorno)} className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <p className={cn("text-xs font-bold capitalize", chiaveGiorno(giorno) === chiaveGiorno(oggi) ? "text-orange-600" : "text-slate-700")}>
+                    <p className={cn("text-xs font-bold capitalize", chiaveGiorno(giorno) === chiaveGiorno(oggi) ? "text-orange-600" : "text-slate-700 dark:text-slate-200")}>
                       {giorno.toLocaleDateString(intlCampo(), { weekday: "long", day: "numeric", month: "long" })}
                     </p>
                     {nuovo && (
@@ -1264,7 +1264,7 @@ function CalendarioTab({
           {giornoScelto && dataGiornoScelto ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-bold capitalize text-slate-800">
+                <p className="text-sm font-bold capitalize text-slate-800 dark:text-slate-100">
                   {dataGiornoScelto.toLocaleDateString(intlCampo(), { weekday: "long", day: "numeric", month: "long" })}
                 </p>
                 <button type="button" aria-label={t("Chiudi il giorno")} onClick={() => setGiornoScelto(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
@@ -1272,7 +1272,7 @@ function CalendarioTab({
                 </button>
               </div>
               {vociGiornoScelto.length === 0 && (
-                <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">{t("Nessun post in questo giorno.")}</p>
+                <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500 dark:border-white/15 dark:text-slate-400">{t("Nessun post in questo giorno.")}</p>
               )}
               {vociGiornoScelto.map((voce) => <VoceEstesa key={voce.id} voce={voce} onApri={onApriVoce} />)}
               {nuovoNelGiornoScelto && (
@@ -1283,9 +1283,9 @@ function CalendarioTab({
             </div>
           ) : nessunPost ? (
             // Telefono: lo dice già l'elenco dei giorni, con lo stesso «Crea post».
-            <div className="rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center max-sm:hidden">
+            <div className="rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center max-sm:hidden dark:border-white/15">
               <Calendar className="mx-auto mb-2 h-6 w-6 text-slate-300" />
-              <p className="text-sm font-medium text-slate-600">{t("Nessun post ancora")}</p>
+              <p className="text-sm font-medium text-slate-600 dark:text-slate-300">{t("Nessun post ancora")}</p>
               <p className="mt-1 text-xs text-slate-400">{t("Clicca un giorno del calendario o crea il primo post.")}</p>
               <Button size="sm" className="mt-3 gap-1.5 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white" onClick={() => onNuovoPost(null)}>
                 <Plus className="h-3.5 w-3.5" /> {t("Crea post")}
@@ -1295,15 +1295,15 @@ function CalendarioTab({
             <>
               {vociDaSistemare.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-sm font-bold text-red-700">{t("Da sistemare")}</p>
+                  <p className="text-sm font-bold text-red-700 dark:text-red-300">{t("Da sistemare")}</p>
                   {vociDaSistemare.slice(0, 5).map((voce) => <VoceEstesa key={voce.id} voce={voce} onApri={onApriVoce} conData />)}
-                  {vociDaSistemare.length > 5 && <p className="text-[11px] text-slate-500">{t("e altri {n}: filtra «Da sistemare».", { n: vociDaSistemare.length - 5 })}</p>}
+                  {vociDaSistemare.length > 5 && <p className="text-[11px] text-slate-500 dark:text-slate-400">{t("e altri {n}: filtra «Da sistemare».", { n: vociDaSistemare.length - 5 })}</p>}
                 </div>
               )}
               <div className="hidden space-y-2 sm:block">
-                <p className="text-sm font-bold text-slate-800">{t("Prossimi 14 giorni")}</p>
+                <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{t("Prossimi 14 giorni")}</p>
                 {vociProssime.length === 0
-                  ? <p className="text-xs text-slate-500">{t("Niente in programma.")}</p>
+                  ? <p className="text-xs text-slate-500 dark:text-slate-400">{t("Niente in programma.")}</p>
                   : vociProssime.map((voce) => <VoceEstesa key={voce.id} voce={voce} onApri={onApriVoce} conData />)}
               </div>
             </>
@@ -1311,14 +1311,14 @@ function CalendarioTab({
 
           {bozze.length > 0 && (
             <div className="space-y-2">
-              <p className="text-sm font-bold text-slate-800">
+              <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
                 {t("Bozze")} <span className="font-normal text-slate-400">{bozze.length}</span>
               </p>
               {(tutteLeBozze ? vociBozze : vociBozze.slice(0, 5)).map((voce) => (
                 <div key={voce.id} className="space-y-1">
                   <VoceEstesa voce={voce} onApri={onApriVoce} conData={voce.tipo === "post" && haData(voce.post)} />
                   {voce.tipo === "post" && voce.post.reviewNote && (
-                    <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">{t("Rimandato: {reviewNote}", { reviewNote: String(voce.post.reviewNote ?? "") })}</p>
+                    <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">{t("Rimandato: {reviewNote}", { reviewNote: String(voce.post.reviewNote ?? "") })}</p>
                   )}
                 </div>
               ))}
@@ -1444,7 +1444,7 @@ function PostSocialDialog({
               <img loading="lazy" src={esterno.immagine} alt="" className="max-h-64 w-full rounded-xl object-cover"
                 onError={(e) => { e.currentTarget.style.display = "none"; }} />
             )}
-            <p className="max-h-48 overflow-y-auto whitespace-pre-line text-sm text-slate-700">{esterno.testo || t("Post senza testo")}</p>
+            <p className="max-h-48 overflow-y-auto whitespace-pre-line text-sm text-slate-700 dark:text-slate-200">{esterno.testo || t("Post senza testo")}</p>
             {esterno.numeri && (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {[
@@ -1453,14 +1453,14 @@ function PostSocialDialog({
                   { etichetta: t("persone raggiunte"), valore: esterno.numeri.copertura },
                   { etichetta: t("salvataggi"), valore: esterno.numeri.salvataggi },
                 ].map((n) => (
-                  <div key={n.etichetta} className="rounded-xl bg-slate-50 px-2.5 py-2 text-center">
-                    <p className="text-base font-bold tabular-nums text-slate-800">{numeroIntero(n.valore)}</p>
-                    <p className="text-[10px] text-slate-500">{n.etichetta}</p>
+                  <div key={n.etichetta} className="rounded-xl bg-slate-50 px-2.5 py-2 text-center dark:bg-white/5">
+                    <p className="text-base font-bold tabular-nums text-slate-800 dark:text-slate-100">{numeroIntero(n.valore)}</p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">{n.etichetta}</p>
                   </div>
                 ))}
               </div>
             )}
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {esterno.piattaforma === "instagram"
                 ? t("È già su Instagram: si modifica solo da Instagram. I numeri si aggiornano ogni 4 ore.")
                 : t("Pubblicato direttamente su Facebook, non da qui: si modifica solo da Facebook.")}
@@ -1493,12 +1493,12 @@ function PostSocialDialog({
             {(post.media?.[0]?.url ?? post.image_url) && (post.media?.[0]?.type ?? "image") === "image" && (
               <img loading="lazy" src={post.media?.[0]?.url ?? post.image_url} alt="" className="max-h-56 w-full rounded-xl object-cover" />
             )}
-            <p className="max-h-48 overflow-y-auto whitespace-pre-line text-sm text-slate-700">{post.text || t("Post senza testo")}</p>
+            <p className="max-h-48 overflow-y-auto whitespace-pre-line text-sm text-slate-700 dark:text-slate-200">{post.text || t("Post senza testo")}</p>
             {post.hashtags.length > 0 && <p className="text-xs text-orange-600">{post.hashtags.join(" ")}</p>}
 
             {describePublishResult(post.publishResult).map((riga) => (
               <p key={riga.text} className={cn("rounded-lg px-2.5 py-1.5 text-xs",
-                riga.tone === "error" ? "bg-red-50 text-red-700" : riga.tone === "warning" ? "bg-amber-50 text-amber-800" : "bg-violet-50 text-violet-700")}>
+                riga.tone === "error" ? "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300" : riga.tone === "warning" ? "bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" : "bg-violet-50 text-violet-700")}>
                 {riga.text}
               </p>
             ))}
@@ -1508,7 +1508,7 @@ function PostSocialDialog({
               </p>
             )}
             {post.reviewNote && post.status === "draft" && (
-              <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">{t("Rimandato: {reviewNote}", { reviewNote: String(post.reviewNote ?? "") })}</p>
+              <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">{t("Rimandato: {reviewNote}", { reviewNote: String(post.reviewNote ?? "") })}</p>
             )}
             <p className="text-[11px] text-slate-400">
               {[
@@ -1523,12 +1523,12 @@ function PostSocialDialog({
               </a>
             )}
             {post.status === "review" && !puoApprovare && (
-              <p className="text-xs text-slate-500">{t("Lo approva il titolare o un amministratore: intanto puoi modificarlo o spostarlo.")}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t("Lo approva il titolare o un amministratore: intanto puoi modificarlo o spostarlo.")}</p>
             )}
 
             {/* Moduli dell'azione scelta */}
             {(aperta === "sposta" || aperta === "programma") && (
-              <div className="space-y-2 rounded-xl border border-slate-200 p-3">
+              <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-white/15">
                 <div className="grid grid-cols-2 gap-2">
                   <Field label={t("Giorno")}><Input type="date" value={data} onChange={(e) => setData(e.target.value)} /></Field>
                   <Field label={t("Ora")}><Input type="time" value={ora} onChange={(e) => setOra(e.target.value)} /></Field>
@@ -1542,8 +1542,8 @@ function PostSocialDialog({
               </div>
             )}
             {aperta === "rimanda" && (
-              <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
-                <Textarea rows={2} value={nota} onChange={(e) => setNota(e.target.value)} className="resize-none bg-white text-sm"
+              <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-500/30">
+                <Textarea rows={2} value={nota} onChange={(e) => setNota(e.target.value)} className="resize-none bg-white text-sm dark:bg-white/5"
                   placeholder={t("Cosa va cambiato? Es.: metti la foto del cantiere")} />
                 <div className="flex gap-2">
                   <Button size="sm" className="flex-1 bg-amber-600 text-white hover:bg-amber-700" disabled={inCorso}
@@ -1555,7 +1555,7 @@ function PostSocialDialog({
               </div>
             )}
             {aperta === "elimina" && (
-              <div className="space-y-2 rounded-xl border border-red-200 bg-red-50/60 p-3">
+              <div className="space-y-2 rounded-xl border border-red-200 bg-red-50/60 p-3 dark:border-red-500/30">
                 <p className="text-sm text-red-800">
                   {t("Eliminare il post?")}
                   {(post.status === "published") && ` ${t("Resta su Facebook e Instagram: da qui si toglie solo dal calendario.")}`}
@@ -1570,7 +1570,7 @@ function PostSocialDialog({
             )}
 
             {aperta === null && azioni.length > 0 && (
-              <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+              <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
                 {azioni.map((azione) => {
                   const modulo = azione === "sposta" || azione === "programma" || azione === "rimanda" || azione === "elimina";
                   return (
@@ -1581,7 +1581,7 @@ function PostSocialDialog({
                         azione === principale && (azione === "approva" || azione === "pubblica_ora"
                           ? "bg-emerald-600 text-white hover:bg-emerald-700"
                           : "bg-orange-500 text-white hover:bg-orange-600"),
-                        azione === "elimina" && "border-red-200 text-red-600 hover:bg-red-50",
+                        azione === "elimina" && "border-red-200 text-red-600 hover:bg-red-50 dark:border-red-500/30",
                       )}>
                       {inCorso && azione === principale ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
                       {etichettaAzione(azione)}
@@ -2291,7 +2291,7 @@ function ContentStudioTab({
       <div className="min-w-0 space-y-4">
 
         {inModifica && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-blue-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-blue-900 dark:bg-blue-500/10">
             <span>
               <strong className="font-semibold">{tr("Stai modificando un post")}</strong>
               {haData(inModifica)
@@ -2299,7 +2299,7 @@ function ContentStudioTab({
                 : ""}
               {tr(": salvando si aggiorna quello, non se ne crea uno nuovo.")}
             </span>
-            <Button size="sm" variant="outline" className="h-7 border-blue-200 bg-white text-xs text-blue-800 hover:bg-blue-100"
+            <Button size="sm" variant="outline" className="h-7 border-blue-200 bg-white text-xs text-blue-800 hover:bg-blue-100 dark:bg-white/5"
               onClick={() => chiudiLavoro(false)}>
               {tr("Annulla modifica")}
             </Button>
@@ -2321,13 +2321,13 @@ function ContentStudioTab({
                   className={cn(
                     "flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm font-semibold transition",
                     "tap-compact max-sm:gap-1.5 max-sm:rounded-lg max-sm:px-2 max-sm:py-1.5 max-sm:text-[13px]",
-                    isSelected ? `border-transparent text-white bg-gradient-to-r ${p.gradient}` : "border-slate-200 bg-white text-slate-600 hover:border-slate-300",
+                    isSelected ? `border-transparent text-white bg-gradient-to-r ${p.gradient}` : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300",
                   )}
                 >
                   <span className={cn("flex h-5 w-5 items-center justify-center rounded text-[9px] font-bold", isSelected ? "bg-white/20" : cn(p.color, "text-white"))}>{p.icon}</span>
                   {p.name}
                   {etichetta && (
-                    <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-medium max-md:text-[11px]", isSelected ? "bg-white/20" : "bg-slate-100 text-slate-500")}>
+                    <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-medium max-md:text-[11px]", isSelected ? "bg-white/20" : "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400")}>
                       {etichetta}
                     </span>
                   )}
@@ -2343,7 +2343,7 @@ function ContentStudioTab({
             const isIg = platformId === "instagram";
             return (
               <div key={platformId} className="flex flex-wrap items-center gap-2">
-                <Label className="text-xs font-semibold text-slate-600">
+                <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                   {isIg ? tr("Account Instagram") : tr("Pagina Facebook")}
                 </Label>
                 <Select
@@ -2367,7 +2367,7 @@ function ContentStudioTab({
 
           {selectedPlatforms.length === 0 && stato && (
             // Telefono: il «nessuna pagina può pubblicare» lo dice già la riga in alto.
-            <p className={cn("text-[11px] text-slate-500", piattaformeOk.length === 0 && "max-sm:hidden")}>
+            <p className={cn("text-[11px] text-slate-500 dark:text-slate-400", piattaformeOk.length === 0 && "max-sm:hidden")}>
               {piattaformeOk.length > 0
                 ? tr("Scegli almeno una piattaforma.")
                 : tr("Nessuna pagina può pubblicare adesso: scegli dove andrà il post e salvalo come bozza.")}
@@ -2375,16 +2375,16 @@ function ContentStudioTab({
           )}
 
           {motiviScelte.length > 0 && (
-            <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+            <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-500/30 dark:bg-amber-500/10">
               {motiviScelte.map((riga) => (
-                <p key={`${riga.nome ?? ""}-${riga.testo}`} className="flex items-start gap-2 text-[11px] text-amber-800">
+                <p key={`${riga.nome ?? ""}-${riga.testo}`} className="flex items-start gap-2 text-[11px] text-amber-800 dark:text-amber-200">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
                   <span>{riga.nome && <strong className="font-semibold">{riga.nome}.</strong>} {riga.testo}</span>
                 </p>
               ))}
               {motiviScelte.some((riga) => riga.ricollega) && (
                 <Button size="sm" variant="outline" onClick={onGoToSettings}
-                  className="h-7 gap-1.5 border-amber-300 bg-white text-[11px] text-amber-800 hover:bg-amber-100 max-sm:hidden">
+                  className="h-7 gap-1.5 border-amber-300 bg-white text-[11px] text-amber-800 hover:bg-amber-100 max-sm:hidden dark:border-amber-500/40 dark:bg-white/5 dark:text-amber-200">
                   <Settings className="h-3 w-3" /> {tr("Ricollega Meta")}
                 </Button>
               )}
@@ -2407,14 +2407,14 @@ function ContentStudioTab({
           {aiAperta && (
             <div className="space-y-3 rounded-xl border border-orange-200 bg-orange-50/50 p-3">
               <Field label={tr("Di cosa parla il post?")}>
-                <Textarea value={brief} onChange={(e) => setBrief(e.target.value)} className="min-h-16 resize-none bg-white"
+                <Textarea value={brief} onChange={(e) => setBrief(e.target.value)} className="min-h-16 resize-none bg-white dark:bg-white/5"
                   placeholder={tr("Es.: finestre in PVC posate in 30 giorni, sopralluogo gratuito, garanzia 10 anni")} />
               </Field>
               <div className="flex flex-wrap items-end gap-2">
                 <div className="w-full sm:w-44">
                   <Field label={tr("Settore")}>
                     <Select value={segment} onValueChange={setSegment}>
-                      <SelectTrigger className="h-9 bg-white"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-9 bg-white dark:bg-white/5"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {Object.entries(SEGMENT_LABELS).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
                       </SelectContent>
@@ -2428,13 +2428,13 @@ function ContentStudioTab({
                 </Button>
                 {!isVideoType && (
                   <Button size="sm" variant="outline" onClick={() => void onGenerateImage()} disabled={!brief.trim() || isGeneratingImage}
-                    className="h-9 gap-1.5 bg-white">
+                    className="h-9 gap-1.5 bg-white dark:bg-white/5">
                     {isGeneratingImage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
                     {tr("Crea la foto")}
                   </Button>
                 )}
               </div>
-              <p className="text-[10px] text-slate-500 max-md:text-[11px]">
+              <p className="text-[10px] text-slate-500 max-md:text-[11px] dark:text-slate-400">
                 {tr("Il testo arriva in 3 versioni: scegli quella che preferisci e ritoccala.")}{" "}
                 <button type="button" onClick={chiediASilvio} className="font-semibold text-orange-700 underline-offset-2 hover:underline">
                   {tr("Oppure chiedilo a Silvio")}
@@ -2445,12 +2445,12 @@ function ContentStudioTab({
 
           {copyVariants.length > 1 && (
             <div className="space-y-2">
-              <p className="text-[11px] font-semibold text-slate-600">{tr("Scegli la versione che preferisci")}</p>
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("Scegli la versione che preferisci")}</p>
               {copyVariants.map((v, i) => (
                 <button key={i} type="button" onClick={() => { setPostText(v); setCopyVariants([]); }}
                   className={cn(
-                    "w-full rounded-xl border-2 p-3 text-left text-sm text-slate-700 transition hover:border-orange-300 hover:bg-orange-50",
-                    postText === v ? "border-orange-400 bg-orange-50" : "border-slate-200 bg-white",
+                    "w-full rounded-xl border-2 p-3 text-left text-sm text-slate-700 transition hover:border-orange-300 hover:bg-orange-50 dark:text-slate-200",
+                    postText === v ? "border-orange-400 bg-orange-50" : "border-slate-200 bg-white dark:border-white/15 dark:bg-white/5",
                   )}>
                   <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-orange-400">{tr("Versione {i}", { i: i + 1 })}</span>
                   {v.slice(0, 160)}{v.length > 160 ? "…" : ""}
@@ -2473,7 +2473,7 @@ function ContentStudioTab({
                 return (
                   <div key={pid} className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                         <span className={cn("flex h-5 w-5 items-center justify-center rounded text-[9px] font-bold text-white bg-gradient-to-br", pl.gradient)}>{pl.icon}</span>
                         {pl.name}
                       </span>
@@ -2523,7 +2523,7 @@ function ContentStudioTab({
           {contentType.hashtagsAllowed && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold text-slate-600">
+                <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                   {tr("Hashtag")}
                   {selectedPlatforms.length > 0 && <span className="ml-1 font-normal text-slate-400">{tr("(massimo {maxHashtag})", { maxHashtag: String(maxHashtag ?? "") })}</span>}
                 </p>
@@ -2551,7 +2551,7 @@ function ContentStudioTab({
 
           {/* Foto o video */}
           <div className="space-y-2">
-            <p className="text-[11px] font-semibold text-slate-600">
+            <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
               {isVideoType ? tr("Video") : isCarouselType ? tr("Foto del carosello") : tr("Foto")}
               <span className="ml-1 font-normal text-slate-400">
                 {serveFile ? (selectedPlatforms.includes("instagram") && !isVideoType && !isCarouselType ? tr("(Instagram la richiede)") : tr("(obbligatorio)")) : tr("(facoltativa)")}
@@ -2573,13 +2573,13 @@ function ContentStudioTab({
                   <X className="h-3.5 w-3.5" />
                 </button>
                 {selectedLibraryMedia && (
-                  <p className="bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                  <p className="bg-slate-50 px-3 py-2 text-[11px] text-slate-500 dark:bg-white/5 dark:text-slate-400">
                     {selectedLibraryMedia.title} · {selectedLibraryMedia.format}
                   </p>
                 )}
               </div>
             ) : isGeneratingImage ? (
-              <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-amber-200 bg-amber-50 p-8 text-sm text-amber-700">
+              <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-amber-200 bg-amber-50 p-8 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
                 <Loader2 className="h-5 w-5 animate-spin" /> {tr("Sto creando la foto…")}
               </div>
             ) : isVideoType ? (
@@ -2619,7 +2619,7 @@ function ContentStudioTab({
             {extraMedia.length > 0 && (
               <div className="grid grid-cols-3 gap-2">
                 {extraMedia.map((item, index) => (
-                  <div key={item.path ?? item.url ?? index} className="relative overflow-hidden rounded-lg border bg-slate-50">
+                  <div key={item.path ?? item.url ?? index} className="relative overflow-hidden rounded-lg border bg-slate-50 dark:bg-white/5">
                     {item.type === "video"
                       ? <video src={item.url} className="h-24 w-full object-cover" muted playsInline preload="metadata" />
                       : <img loading="lazy" src={item.url} alt="" className="h-24 w-full object-cover" />}
@@ -2650,11 +2650,11 @@ function ContentStudioTab({
           </div>
 
           {/* Opzioni avanzate, chiuse: formato, argomento, testo per piattaforma, primo commento */}
-          <div className="rounded-xl border border-slate-200">
+          <div className="rounded-xl border border-slate-200 dark:border-white/15">
             <button type="button" onClick={() => setOpzioniAperte((v) => !v)} aria-expanded={opzioniAperte}
               className="flex w-full flex-wrap items-center gap-2 px-3 py-2.5 text-left">
               <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", opzioniAperte ? "rotate-180" : "")} />
-              <span className="text-xs font-semibold text-slate-700">{tr("Opzioni avanzate")}</span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{tr("Opzioni avanzate")}</span>
               {!opzioniAperte && (
                 <span className={cn("text-[11px] text-slate-400", riepilogoAvanzate.length === 0 && "max-sm:hidden")}>
                   {riepilogoAvanzate.length > 0 ? riepilogoAvanzate.join(" · ") : tr("Formato, argomento, testo per piattaforma, primo commento")}
@@ -2662,10 +2662,10 @@ function ContentStudioTab({
               )}
             </button>
             {opzioniAperte && (
-              <div className="space-y-4 border-t border-slate-100 px-3 py-3">
+              <div className="space-y-4 border-t border-slate-100 px-3 py-3 dark:border-white/10">
                 {/* Formato */}
                 <div className="space-y-2">
-                  <p className="text-[11px] font-semibold text-slate-600">{tr("Formato")}</p>
+                  <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("Formato")}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {CONTENT_TYPE_CONFIG.map((ct) => {
                       const Icon = ct.icon;
@@ -2674,7 +2674,7 @@ function ContentStudioTab({
                         <button key={ct.id} type="button" onClick={() => changeFormat(ct.id)} aria-pressed={isSelected}
                           className={cn(
                             "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-                            isSelected ? "border-orange-400 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-600 hover:border-orange-200",
+                            isSelected ? "border-orange-400 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-600 hover:border-orange-200 dark:border-white/15 dark:bg-white/5 dark:text-slate-300",
                           )}>
                           <Icon className="h-3.5 w-3.5" />
                           {tr(ct.label)}
@@ -2683,7 +2683,7 @@ function ContentStudioTab({
                       );
                     })}
                   </div>
-                  <p className="flex items-start gap-1.5 text-[11px] text-slate-500">
+                  <p className="flex items-start gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                     <Info className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" />
                     {contentType.tips}
                   </p>
@@ -2691,7 +2691,7 @@ function ContentStudioTab({
 
                 {/* Argomento */}
                 <div className="space-y-2">
-                  <p className="text-[11px] font-semibold text-slate-600">{tr("Argomento")}</p>
+                  <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("Argomento")}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {CONTENT_PILLARS.map((pillar) => {
                       const isActive = activePillarId === pillar.id;
@@ -2699,7 +2699,7 @@ function ContentStudioTab({
                         <button key={pillar.id} type="button" onClick={() => applyPillar(pillar)} aria-pressed={isActive}
                           className={cn(
                             "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-                            isActive ? `${pillar.colorBg} ${pillar.colorBorder} ${pillar.colorText}` : "border-slate-200 bg-white text-slate-600 hover:border-slate-300",
+                            isActive ? `${pillar.colorBg} ${pillar.colorBorder} ${pillar.colorText}` : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300",
                           )}>
                           <span className="leading-none">{pillar.emoji}</span>
                           {tr(pillar.label)}
@@ -2708,7 +2708,7 @@ function ContentStudioTab({
                     })}
                   </div>
                   {pillarAttivo && (
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                       <span>{tr("{description} · {weeklyFreq} a settimana.", { description: String(pillarAttivo.description ?? ""), weeklyFreq: String(pillarAttivo.weeklyFreq ?? "") })}</span>
                       {pillarAttivo.suggestedContentType !== contentTypeId && CONTENT_TYPE_CONFIG.some((c) => c.id === pillarAttivo.suggestedContentType) && (
                         <button type="button" onClick={() => changeFormat(pillarAttivo.suggestedContentType)}
@@ -2720,11 +2720,11 @@ function ContentStudioTab({
 
                 {/* Testo per piattaforma */}
                 {selectedPlatforms.length > 1 && (
-                  <label className="flex cursor-pointer items-start gap-2 text-[11px] text-slate-600">
+                  <label className="flex cursor-pointer items-start gap-2 text-[11px] text-slate-600 dark:text-slate-300">
                     <input type="checkbox" className="mt-0.5 h-3.5 w-3.5 accent-orange-500" checked={crossPlatformMode}
                       onChange={(e) => toggleCrossPlatform(e.target.checked)} />
                     <span>
-                      <strong className="font-semibold text-slate-700">{tr("Testo diverso per ogni piattaforma")}</strong>
+                      <strong className="font-semibold text-slate-700 dark:text-slate-200">{tr("Testo diverso per ogni piattaforma")}</strong>
                       <span className="block text-slate-400">{tr("Per esempio più breve su Instagram e più discorsivo su Facebook.")}</span>
                     </span>
                   </label>
@@ -2747,12 +2747,12 @@ function ContentStudioTab({
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => { setPublishNow(true); setScheduleError(null); }} aria-pressed={publishNow}
               className={cn("flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-2.5 text-[13px] font-semibold transition sm:gap-2 sm:px-3 sm:text-sm",
-                publishNow ? "border-emerald-400 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
+                publishNow ? "border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300")}>
               <Send className="h-4 w-4" /> {tr("Pubblica ora")}
             </button>
             <button type="button" onClick={() => { setPublishNow(false); setScheduleError(null); }} aria-pressed={!publishNow}
               className={cn("flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-2.5 text-[13px] font-semibold transition sm:gap-2 sm:px-3 sm:text-sm",
-                !publishNow ? "border-emerald-400 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
+                !publishNow ? "border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300")}>
               <Clock className="h-4 w-4" /> {tr("Programma")}
             </button>
           </div>
@@ -2780,7 +2780,7 @@ function ContentStudioTab({
                     {suggestedTime && scheduledTime !== suggestedTime && (
                       <button type="button" onClick={() => { setScheduledTime(suggestedTime); setScheduleError(null); }}
                         title={tr("Orario consigliato per {name}", { name: String(PLATFORMS.find((p) => p.id === selectedPlatforms[0])?.name ?? "") })}
-                        className="flex shrink-0 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100">
+                        className="flex shrink-0 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300">
                         <Zap className="h-3 w-3" />{suggestedTime}
                       </button>
                     )}
@@ -2788,7 +2788,7 @@ function ContentStudioTab({
                 </Field>
               </div>
               {selectedPlatforms.length > 0 && (
-                <p className="text-[11px] text-slate-500 max-sm:hidden">
+                <p className="text-[11px] text-slate-500 max-sm:hidden dark:text-slate-400">
                   {tr("Di solito funzionano bene:")}{" "}
                   {selectedPlatforms.map((id) => {
                     const p = PLATFORMS.find((pl) => pl.id === id);
@@ -2799,17 +2799,17 @@ function ContentStudioTab({
             </div>
           )}
 
-          {scheduleError && <p id={scheduleErrorId} role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{scheduleError}</p>}
+          {scheduleError && <p id={scheduleErrorId} role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10">{scheduleError}</p>}
           {(mostraErrori || draftValidation.warnings.length > 0) && (
             <div className="space-y-1.5">
               {mostraErrori && draftValidation.errors.slice(0, 3).map((error) => (
-                <div key={error} className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-700">
+                <div key={error} className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                   <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
                   <span>{error}</span>
                 </div>
               ))}
               {draftValidation.warnings.slice(0, 2).map((warning) => (
-                <div key={warning} className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-700">
+                <div key={warning} className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
                   <Info className="mt-0.5 h-3 w-3 shrink-0" />
                   <span>{warning}</span>
                 </div>
@@ -2819,7 +2819,7 @@ function ContentStudioTab({
 
           {soloRevisione ? (
             <div className="space-y-2">
-              <p className="text-[11px] text-amber-800">
+              <p className="text-[11px] text-amber-800 dark:text-amber-200">
                 {tr("Il post è da approvare: salvando le modifiche resta in attesa del titolare o di un amministratore.")}
               </p>
               <Button onClick={() => void salvaBozza("review")} disabled={isSubmitting}
@@ -2844,19 +2844,19 @@ function ContentStudioTab({
                     : <><Calendar className="mr-2 h-4 w-4" />{doveEsce ? tr("Programma su {doveEsce}", { doveEsce: String(doveEsce ?? "") }) : tr("Programma")}</>}
             </Button>
             <Button type="button" variant="outline" onClick={() => void salvaBozza("draft")} disabled={isSubmitting}
-              className="border-slate-200 text-slate-700 sm:w-auto max-sm:shrink-0 max-sm:px-3 max-sm:text-[13px]">
+              className="border-slate-200 text-slate-700 sm:w-auto max-sm:shrink-0 max-sm:px-3 max-sm:text-[13px] dark:border-white/15 dark:text-slate-200">
               <Pencil className="mr-2 h-4 w-4" />
               {tr("Salva bozza")}
             </Button>
           </div>
           {nessunaPronta && (
-            <p className="text-[11px] text-amber-700">
+            <p className="text-[11px] text-amber-700 dark:text-amber-300">
               {tr("Per ora puoi solo salvare la bozza.")}
             </p>
           )}
           {!publishNow && (
             <button type="button" onClick={() => void salvaBozza("review")} disabled={isSubmitting}
-              className="w-full rounded-xl border border-dashed border-amber-300 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-50 disabled:opacity-40">
+              className="w-full rounded-xl border border-dashed border-amber-300 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-50 disabled:opacity-40 dark:border-amber-500/40 dark:text-amber-300">
               {tr("Manda in approvazione prima di pubblicare")}
             </button>
           )}
@@ -2871,7 +2871,7 @@ function ContentStudioTab({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Eye className="h-4 w-4 text-slate-500" /> {tr("Anteprima")}
+                <Eye className="h-4 w-4 text-slate-500 dark:text-slate-400" /> {tr("Anteprima")}
               </CardTitle>
               <div className="flex flex-wrap items-center gap-1">
                 {selectedPlatforms.map((id) => {
@@ -2880,7 +2880,7 @@ function ContentStudioTab({
                   return (
                     <button key={id} type="button" onClick={() => setPreviewPlatform(id)}
                       className={cn("rounded-lg px-2 py-1 text-[10px] font-bold transition",
-                        piattaformaAnteprima === id ? `text-white bg-gradient-to-r ${p.gradient}` : "text-slate-500 hover:bg-slate-100")}>
+                        piattaformaAnteprima === id ? `text-white bg-gradient-to-r ${p.gradient}` : "text-slate-500 hover:bg-slate-100 dark:text-slate-400")}>
                       {p.name}
                     </button>
                   );
@@ -2928,7 +2928,7 @@ function ContentStudioTab({
                         {nomeAnteprima.trim().charAt(0) || "A"}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[10px] font-semibold text-slate-900">{nomeAnteprima}</p>
+                        <p className="truncate text-[10px] font-semibold text-slate-900 dark:text-slate-100">{nomeAnteprima}</p>
                         <p className="text-[8px] text-slate-400">
                           {publishNow ? tr("Adesso") : scheduledDate ? new Date(`${scheduledDate}T${scheduledTime}`).toLocaleString(intlCampo(), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}
                         </p>
@@ -2946,7 +2946,7 @@ function ContentStudioTab({
                       </div>
                     )}
                     <div className="p-2">
-                      <p className="text-[10px] leading-relaxed text-slate-800">
+                      <p className="text-[10px] leading-relaxed text-slate-800 dark:text-slate-100">
                         {postText ? postText.slice(0, 100) + (postText.length > 100 ? "…" : "") : <span className="italic text-slate-400">{tr("Il testo del post…")}</span>}
                       </p>
                       {hashtags.length > 0 && <p className={cn("mt-1 text-[9px] font-medium", currentPlatform.textColor)}>{hashtags.slice(0, 4).join(" ")}</p>}
@@ -3002,9 +3002,9 @@ function GalleriaTab({
   return (
     <div className="space-y-5">
       {demoMode && (
-        <Alert className="border-amber-200 bg-amber-50 py-2">
+        <Alert className="border-amber-200 bg-amber-50 py-2 dark:border-amber-500/30 dark:bg-amber-500/10">
           <Info className="h-4 w-4 text-amber-600" />
-          <AlertDescription className="text-xs text-amber-800">
+          <AlertDescription className="text-xs text-amber-800 dark:text-amber-200">
             {tr("Galleria demo: sono contenuti di esempio della Demo Azienda. Usali in un post o carica i tuoi da «Crea post».")}
           </AlertDescription>
         </Alert>
@@ -3013,8 +3013,8 @@ function GalleriaTab({
       {/* ── HEADER ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-800">{tr("Galleria contenuti")}</h2>
-          <p className="text-xs text-slate-500">{tr("{n} file · {aiGenCount} AI-generati · {totalUsed} utilizzi totali", { n: mediaItems.length, aiGenCount: String(aiGenCount ?? ""), totalUsed: String(totalUsed ?? "") })}</p>
+          <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">{tr("Galleria contenuti")}</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{tr("{n} file · {aiGenCount} AI-generati · {totalUsed} utilizzi totali", { n: mediaItems.length, aiGenCount: String(aiGenCount ?? ""), totalUsed: String(totalUsed ?? "") })}</p>
         </div>
         <Button size="sm" className="gap-1.5 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm"
           onClick={onUploadRequested}>
@@ -3025,7 +3025,7 @@ function GalleriaTab({
       {/* ── FILTERS ── */}
       <div className="flex flex-wrap gap-2 items-center">
         {/* Type filter */}
-        <div className="flex items-center gap-1 rounded-xl border bg-white p-1">
+        <div className="flex items-center gap-1 rounded-xl border bg-white p-1 dark:bg-white/5">
           {([
             { id: "all",   label: tr("Tutti")    },
             { id: "image", label: tr("Immagini") },
@@ -3034,7 +3034,7 @@ function GalleriaTab({
           ] as const).map(({ id, label }) => (
             <button key={id} type="button" onClick={() => setTypeFilter(id)}
               className={cn("rounded-lg px-3 py-1 text-xs font-semibold transition",
-                typeFilter === id ? "bg-orange-500 text-white" : "text-slate-500 hover:bg-slate-50")}>
+                typeFilter === id ? "bg-orange-500 text-white" : "text-slate-500 hover:bg-slate-50 dark:text-slate-400")}>
               {label}
             </button>
           ))}
@@ -3045,7 +3045,7 @@ function GalleriaTab({
           {(["all", "portfolio", "promo", "team", "cantiere", "prodotto"] as const).map((cat) => (
             <button key={cat} type="button" onClick={() => setCatFilter(cat)}
               className={cn("rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition",
-                catFilter === cat ? "border-orange-400 bg-orange-100 text-orange-700" : "border-slate-200 bg-white text-slate-500 hover:border-slate-300")}>
+                catFilter === cat ? "border-orange-400 bg-orange-100 text-orange-700" : "border-slate-200 bg-white text-slate-500 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-400")}>
               {cat === "all" ? tr("Tutte le categorie") : CATEGORY_LABELS[cat]}
             </button>
           ))}
@@ -3056,7 +3056,7 @@ function GalleriaTab({
           <input
             type="text" value={search} onChange={e => setSearch(e.target.value)}
             placeholder={tr("Cerca…")}
-            className="h-8 rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-orange-300"
+            className="h-8 rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-orange-300 dark:border-white/15 dark:bg-white/5"
           />
           <Sparkles className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-300" />
         </div>
@@ -3064,15 +3064,15 @@ function GalleriaTab({
 
       {/* ── GRID ── */}
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 py-16 text-center">
+        <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 py-16 text-center dark:border-white/15">
           <ImagePlus className="mb-3 h-10 w-10 text-slate-200" />
-          <p className="text-sm font-medium text-slate-500">{tr("Nessun contenuto trovato")}</p>
+          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{tr("Nessun contenuto trovato")}</p>
           <p className="text-xs text-slate-400">{tr("Prova a cambiare i filtri o carica un nuovo file")}</p>
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((item) => (
-            <div key={item.id} className="group relative overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-shadow hover:shadow-md">
+            <div key={item.id} className="group relative overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-shadow hover:shadow-md dark:border-white/10 dark:bg-white/5">
               {/* Thumbnail */}
               <div className={cn("relative flex items-center justify-center bg-gradient-to-br", item.gradient,
                 item.format === "9:16" ? "h-48" : item.format === "16:9" ? "h-28" : item.format === "4:5" ? "h-40" : "h-36"
@@ -3117,11 +3117,11 @@ function GalleriaTab({
                 {/* Hover overlay actions */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 opacity-0 transition-opacity group-hover:opacity-100">
                   <button type="button" onClick={() => onUseInPost(item)}
-                    className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-lg hover:bg-orange-50">
+                    className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-lg hover:bg-orange-50 dark:bg-white/5 dark:text-slate-100">
                     <Edit3 className="h-3.5 w-3.5 text-orange-600" /> {tr("Usa in Post")}
                   </button>
                   <button type="button" onClick={() => onUseInAds(item)}
-                    className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-lg hover:bg-blue-50">
+                    className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-lg hover:bg-blue-50 dark:bg-white/5 dark:text-slate-100">
                     <TrendingUp className="h-3.5 w-3.5 text-blue-600" /> {tr("Usa in Ads")}
                   </button>
                   <button type="button" onClick={() => toast.info(tr("Download — funzione disponibile con account collegato"))}
@@ -3133,14 +3133,14 @@ function GalleriaTab({
 
               {/* Info */}
               <div className="p-2.5">
-                <p className="text-xs font-semibold text-slate-700 line-clamp-1">{item.title}</p>
+                <p className="text-xs font-semibold text-slate-700 line-clamp-1 dark:text-slate-200">{item.title}</p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {item.tags.slice(0, 3).map(t => (
-                    <span key={t} className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] text-slate-500">#{t}</span>
+                    <span key={t} className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] text-slate-500 dark:bg-white/10 dark:text-slate-400">#{t}</span>
                   ))}
                 </div>
                 <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
-                  <span className="rounded-full border border-slate-100 px-2 py-0.5 font-medium">{tr(CATEGORY_LABELS[item.category])}</span>
+                  <span className="rounded-full border border-slate-100 px-2 py-0.5 font-medium dark:border-white/10">{tr(CATEGORY_LABELS[item.category])}</span>
                   <div className="flex items-center gap-2">
                     {item.usedInPosts > 0 && <span className="flex items-center gap-0.5"><Edit3 className="h-2.5 w-2.5" />{item.usedInPosts}</span>}
                     {item.usedInAds  > 0 && <span className="flex items-center gap-0.5 text-blue-500"><TrendingUp className="h-2.5 w-2.5" />{item.usedInAds}</span>}
@@ -3154,11 +3154,11 @@ function GalleriaTab({
           {/* Upload CTA card */}
           <button type="button"
             onClick={onUploadRequested}
-            className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 transition hover:border-orange-300 hover:bg-orange-50/40">
+            className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 transition hover:border-orange-300 hover:bg-orange-50/40 dark:border-white/15">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-100 to-pink-100">
               <ImagePlus className="h-6 w-6 text-orange-500" />
             </div>
-            <p className="text-xs font-semibold text-slate-500">{tr("Aggiungi contenuto")}</p>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr("Aggiungi contenuto")}</p>
             <p className="text-[10px] text-slate-400">{tr("Upload o genera con AI")}</p>
           </button>
         </div>
@@ -3294,7 +3294,7 @@ function CellaInstagram({
       {app?.futura && (
         <>
           <div className="pointer-events-none absolute inset-1 rounded border-2 border-dashed border-white/90" />
-          <span className="absolute left-1.5 top-1.5 max-w-[calc(100%-2.5rem)] truncate rounded-full bg-white/95 px-1.5 py-0.5 text-[9px] font-bold text-slate-800 shadow-sm">
+          <span className="absolute left-1.5 top-1.5 max-w-[calc(100%-2.5rem)] truncate rounded-full bg-white/95 px-1.5 py-0.5 text-[9px] font-bold text-slate-800 shadow-sm dark:text-slate-100">
             {app.quando ? dataBreve(app.quando) : t("Senza data")}
           </span>
           {app.info.stato !== "programmato" && (
@@ -3446,9 +3446,9 @@ function GridPlannerTab({
 
   if (!account) {
     return (
-      <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center">
-        <p className="text-sm font-semibold text-slate-800">{t("Instagram non è collegato")}</p>
-        <p className="mt-1 text-xs text-slate-500">
+      <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center dark:border-white/15 dark:bg-white/5">
+        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{t("Instagram non è collegato")}</p>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           {t("Per vedere e preparare qui il profilo Instagram, collega un account Instagram professionale alla pagina Facebook e ricollega Meta.")}
         </p>
         <Button size="sm" variant="outline" className="mt-3 gap-1.5" onClick={onGoToSettings}>
@@ -3461,9 +3461,9 @@ function GridPlannerTab({
   return (
     <div className="space-y-4">
       {demo && (
-        <Alert className="border-amber-200 bg-amber-50 py-2">
+        <Alert className="border-amber-200 bg-amber-50 py-2 dark:border-amber-500/30 dark:bg-amber-500/10">
           <Info className="h-4 w-4 text-amber-600" />
-          <AlertDescription className="text-xs text-amber-800">
+          <AlertDescription className="text-xs text-amber-800 dark:text-amber-200">
             {t("Griglia dimostrativa: il profilo e i post pubblicati sono di esempio (Demo Azienda); quelli programmati sono i tuoi.")}
           </AlertDescription>
         </Alert>
@@ -3471,11 +3471,11 @@ function GridPlannerTab({
 
       {accounts.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-slate-500">{t("Account:")}</span>
+          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{t("Account:")}</span>
           {accounts.map((a) => (
             <button key={a.pageId} type="button" onClick={() => { setPageScelta(a.pageId); setPrimoScambio(null); }} aria-pressed={a.pageId === account.pageId}
               className={cn("rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
-                a.pageId === account.pageId ? "border-orange-400 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
+                a.pageId === account.pageId ? "border-orange-400 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300")}>
               @{a.nome}
             </button>
           ))}
@@ -3484,35 +3484,35 @@ function GridPlannerTab({
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         {/* ── Il profilo, largo come un telefono ── */}
-        <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
+        <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-white/15 dark:bg-white/5">
+          <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 dark:border-white/10">
             {logoAzienda ? (
-              <img src={logoAzienda} alt="" className="h-12 w-12 shrink-0 rounded-full border border-slate-100 bg-white object-contain p-1" />
+              <img src={logoAzienda} alt="" className="h-12 w-12 shrink-0 rounded-full border border-slate-100 bg-white object-contain p-1 dark:border-white/10 dark:bg-white/5" />
             ) : (
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-lg font-bold uppercase text-white">
                 {account.nome.charAt(0) || "?"}
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-slate-900">{account.nome}</p>
-              <p className="text-[11px] text-slate-500">
+              <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{account.nome}</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {account.followers != null ? t("{followers} follower", { followers: String(numeroIntero(account.followers) ?? "") }) : demo ? t("Profilo di esempio") : t("Follower non ancora letti")}
               </p>
             </div>
             {!demo && (
               <a href={`https://www.instagram.com/${encodeURIComponent(account.nome)}/`} target="_blank" rel="noopener noreferrer"
-                className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">
+                className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-slate-300">
                 <ExternalLink className="h-3 w-3" /> {t("Apri")}
               </a>
             )}
           </div>
           {motivo && (
-            <p className="border-b border-slate-100 bg-amber-50 px-4 py-1.5 text-[11px] text-amber-800">
+            <p className="border-b border-slate-100 bg-amber-50 px-4 py-1.5 text-[11px] text-amber-800 dark:border-white/10 dark:bg-amber-500/10 dark:text-amber-200">
               {spiegaMotivo(motivo).lungo}
             </p>
           )}
           {celle.length > 0 ? (
-            <div className="grid grid-cols-3 gap-0.5 bg-white">
+            <div className="grid grid-cols-3 gap-0.5 bg-white dark:bg-white/5">
               {celle.map((cella) => (
                 <CellaInstagram
                   key={cella.id}
@@ -3535,7 +3535,7 @@ function GridPlannerTab({
               ))}
             </div>
           ) : (
-            <p className="px-4 py-8 text-center text-xs text-slate-500">
+            <p className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
               {realiQuery.isLoading ? t("Carico i post di Instagram…") : t("Ancora nessun post: né programmato qui, né letto da Instagram.")}
             </p>
           )}
@@ -3548,7 +3548,7 @@ function GridPlannerTab({
               onClick={() => onNuovoPost({ modo: "nuovo", piattaforme: ["instagram"], ...(demo ? {} : { destinazioni: { instagram: account.pageId } }) })}>
               <Plus className="h-3.5 w-3.5" /> {t("Nuovo post Instagram")}
             </Button>
-            <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600">
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:border-white/15 dark:text-slate-300">
               <input type="checkbox" className="h-3.5 w-3.5 accent-orange-500" checked={mostraBozze} onChange={(e) => setMostraBozze(e.target.checked)} />
               {t("Mostra le bozze")}
             </label>
@@ -3565,20 +3565,20 @@ function GridPlannerTab({
               {primoScambio ? t("Ora tocca il post con cui scambiarlo.") : t("Tocca un post non ancora uscito, poi quello con cui scambiare giorno e ora.")}
             </p>
           ) : qualcunoScambiabile ? (
-            <p className="text-[11px] text-slate-500">{t("Per scambiare giorno e ora di due post non ancora usciti, trascinane uno sull'altro.")}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">{t("Per scambiare giorno e ora di due post non ancora usciti, trascinane uno sull'altro.")}</p>
           ) : null}
           {senzaAccount > 0 && (
-            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
               {senzaAccount === 1 ? t("1 post Instagram non ha") : t("{senzaAccount} post Instagram non hanno", { senzaAccount: String(senzaAccount ?? "") })} {t("l'account scelto: aprili dal calendario con «Modifica» e scegli su quale account escono.")}
             </p>
           )}
           {argomentiPresenti.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-500">{t("Evidenzia argomento:")}</span>
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{t("Evidenzia argomento:")}</span>
               {argomentiPresenti.map((p) => (
                 <button key={p.id} type="button" onClick={() => setEvidenzia(evidenzia === p.id ? null : p.id)} aria-pressed={evidenzia === p.id}
                   className={cn("flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition",
-                    evidenzia === p.id ? `${p.colorBg} ${p.colorBorder} ${p.colorText}` : "border-slate-200 bg-white text-slate-500 hover:border-slate-300")}>
+                    evidenzia === p.id ? `${p.colorBg} ${p.colorBorder} ${p.colorText}` : "border-slate-200 bg-white text-slate-500 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-400")}>
                   {p.emoji} {p.label}
                 </button>
               ))}
@@ -3586,9 +3586,9 @@ function GridPlannerTab({
           )}
 
           <div className="space-y-2">
-            <p className="text-sm font-bold text-slate-800">{t("In programma su Instagram")}</p>
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{t("In programma su Instagram")}</p>
             {futuri.length === 0
-              ? <p className="text-xs text-slate-500">{t("Niente in programma per @{nome}.", { nome: String(account.nome ?? "") })}</p>
+              ? <p className="text-xs text-slate-500 dark:text-slate-400">{t("Niente in programma per @{nome}.", { nome: String(account.nome ?? "") })}</p>
               : futuri.map((cella) => (
                 <VoceEstesa key={cella.id} voce={voceDaCella(cella, `@${account.nome}`)} onApri={() => clicCella(cella)} conData />
               ))}
@@ -3596,23 +3596,23 @@ function GridPlannerTab({
 
           {!demo && (
             <div className="space-y-2">
-              <p className="text-sm font-bold text-slate-800">{t("Gli ultimi pubblicati")}</p>
+              <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{t("Gli ultimi pubblicati")}</p>
               {ultimiReali.length === 0 ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {realiQuery.isError ? t("Non riesco a leggere i post di Instagram.") : t("Nessun post letto da Instagram per questo account.")}
                 </p>
               ) : ultimiReali.map((cella) => cella.tipo === "instagram" && (
                 <button key={cella.id} type="button" onClick={() => onApriVoce(voceDaCella(cella, `@${account.nome}`))}
-                  className="flex w-full min-w-0 items-center gap-3 rounded-xl border border-slate-100 bg-white p-2 text-left shadow-sm transition hover:border-orange-200">
+                  className="flex w-full min-w-0 items-center gap-3 rounded-xl border border-slate-100 bg-white p-2 text-left shadow-sm transition hover:border-orange-200 dark:border-white/10 dark:bg-white/5">
                   {cella.immagine
                     ? <img loading="lazy" src={cella.immagine} alt="" className="h-12 w-9 shrink-0 rounded object-cover" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
                     : <span className="h-12 w-9 shrink-0 rounded bg-slate-200" />}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-semibold text-slate-500">
+                    <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                       {cella.quando.toLocaleDateString(intlCampo(), { weekday: "short", day: "numeric", month: "short" })}
                     </span>
-                    <span className="block truncate text-xs text-slate-700">{cella.reale.testo || t("Post senza testo")}</span>
-                    <span className="block text-[11px] text-slate-500">{t("{reazioni} mi piace · {commenti} commenti · {copertura} persone raggiunte", { reazioni: String(numeroIntero(cella.reale.numeri.reazioni) ?? ""), commenti: String(numeroIntero(cella.reale.numeri.commenti) ?? ""), copertura: String(numeroIntero(cella.reale.numeri.copertura) ?? "") })}</span>
+                    <span className="block truncate text-xs text-slate-700 dark:text-slate-200">{cella.reale.testo || t("Post senza testo")}</span>
+                    <span className="block text-[11px] text-slate-500 dark:text-slate-400">{t("{reazioni} mi piace · {commenti} commenti · {copertura} persone raggiunte", { reazioni: String(numeroIntero(cella.reale.numeri.reazioni) ?? ""), commenti: String(numeroIntero(cella.reale.numeri.commenti) ?? ""), copertura: String(numeroIntero(cella.reale.numeri.copertura) ?? "") })}</span>
                   </span>
                 </button>
               ))}
@@ -3662,10 +3662,10 @@ const DEMO_INBOX: InboxItem[] = [
 ];
 
 const INBOX_TYPE_CONFIG: Record<InboxItemType, { label: string; icon: string; color: string; bg: string; border: string }> = {
-  comment:  { label: "Commento", icon: "💬", color: "text-blue-700",   bg: "bg-blue-50",    border: "border-blue-200"   },
+  comment:  { label: "Commento", icon: "💬", color: "text-blue-700",   bg: "bg-blue-50 dark:bg-blue-500/10",    border: "border-blue-200"   },
   dm:       { label: "DM",       icon: "✉️",  color: "text-violet-700", bg: "bg-violet-50",  border: "border-violet-200" },
   mention:  { label: "Menzione", icon: "📣",  color: "text-orange-700", bg: "bg-orange-50",  border: "border-orange-200" },
-  review:   { label: "Recensione",icon:"⭐",  color: "text-amber-700",  bg: "bg-amber-50",   border: "border-amber-200"  },
+  review:   { label: "Recensione",icon:"⭐",  color: "text-amber-700 dark:text-amber-300",  bg: "bg-amber-50 dark:bg-amber-500/10",   border: "border-amber-200 dark:border-amber-500/30"  },
 };
 
 const SENTIMENT_CONFIG: Record<InboxItem["sentiment"], { icon: string; color: string }> = {
@@ -3730,9 +3730,9 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
   // su conversazioni demo mai esistite.
   if (!demoMode && items.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center">
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center dark:border-white/15 dark:bg-white/5">
         <MessageSquare className="mb-3 h-10 w-10 text-slate-300" />
-        <p className="text-sm font-medium text-slate-700">{t("Nessun messaggio")}</p>
+        <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{t("Nessun messaggio")}</p>
         <p className="mt-1 max-w-sm text-xs text-slate-400">
           {t("Commenti, messaggi e recensioni delle tue pagine compariranno qui quando la lettura delle conversazioni sarà attiva.")}
         </p>
@@ -3743,9 +3743,9 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
   return (
     <div className="space-y-4">
       {demoMode && (
-        <Alert className="border-amber-200 bg-amber-50 py-2">
+        <Alert className="border-amber-200 bg-amber-50 py-2 dark:border-amber-500/30 dark:bg-amber-500/10">
           <Info className="h-4 w-4 text-amber-600" />
-          <AlertDescription className="text-xs text-amber-800">
+          <AlertDescription className="text-xs text-amber-800 dark:text-amber-200">
             {t("Messaggi di prova della Demo Azienda: le risposte restano qui e non arrivano a nessuno.")}
           </AlertDescription>
         </Alert>
@@ -3756,13 +3756,13 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 max-sm:hidden">
         {[
           { label: t("Da leggere"),  value: items.filter((i) => i.status === "unread").length,   color: "text-orange-600", bg: "bg-orange-50"  },
-          { label: t("Commenti"),    value: items.filter((i) => i.type === "comment").length,     color: "text-blue-600",   bg: "bg-blue-50"    },
+          { label: t("Commenti"),    value: items.filter((i) => i.type === "comment").length,     color: "text-blue-600",   bg: "bg-blue-50 dark:bg-blue-500/10"    },
           { label: t("Messaggi"),    value: items.filter((i) => i.type === "dm").length,          color: "text-violet-600", bg: "bg-violet-50"  },
-          { label: t("Recensioni"),  value: items.filter((i) => i.type === "review").length,      color: "text-amber-600",  bg: "bg-amber-50"   },
+          { label: t("Recensioni"),  value: items.filter((i) => i.type === "review").length,      color: "text-amber-600",  bg: "bg-amber-50 dark:bg-amber-500/10"   },
         ].map(({ label, value, color, bg }) => (
-          <div key={label} className={cn("flex items-center gap-3 rounded-2xl border border-slate-100 p-3", bg)}>
+          <div key={label} className={cn("flex items-center gap-3 rounded-2xl border border-slate-100 p-3 dark:border-white/10", bg)}>
             <p className={cn("text-2xl font-bold tabular-nums", color)}>{value}</p>
-            <p className="text-[11px] leading-tight text-slate-500">{label}</p>
+            <p className="text-[11px] leading-tight text-slate-500 dark:text-slate-400">{label}</p>
           </div>
         ))}
       </div>
@@ -3771,7 +3771,7 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
       {/* Telefono: resta solo lo stato (Tutti, Da leggere, Risposti, Archivio). */}
       <div className="flex flex-wrap items-center gap-2">
         {/* Type */}
-        <div className="flex items-center gap-1 rounded-xl border bg-white p-1 max-sm:hidden">
+        <div className="flex items-center gap-1 rounded-xl border bg-white p-1 max-sm:hidden dark:bg-white/5">
           {([
             { id: "all",      label: t("Tutti")     },
             { id: "comment",  label: t("💬 Comm.")  },
@@ -3781,14 +3781,14 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
           ] as const).map(({ id, label }) => (
             <button key={id} type="button" onClick={() => setFilterType(id)}
               className={cn("rounded-lg px-2.5 py-1 text-xs font-semibold transition",
-                filterType === id ? "bg-orange-500 text-white" : "text-slate-500 hover:bg-slate-50")}>
+                filterType === id ? "bg-orange-500 text-white" : "text-slate-500 hover:bg-slate-50 dark:text-slate-400")}>
               {label}
             </button>
           ))}
         </div>
 
         {/* Status */}
-        <div className="flex items-center gap-1 rounded-xl border bg-white p-1 max-sm:w-full">
+        <div className="flex items-center gap-1 rounded-xl border bg-white p-1 max-sm:w-full dark:bg-white/5">
           {([
             { id: "all",      label: t("Tutti")      },
             { id: "unread",   label: t("Da leggere") },
@@ -3797,7 +3797,7 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
           ] as const).map(({ id, label }) => (
             <button key={id} type="button" onClick={() => setFilterStatus(id)}
               className={cn("rounded-lg px-2.5 py-1 text-xs font-semibold transition max-sm:flex-1 max-sm:px-1 max-sm:text-[13px]",
-                filterStatus === id ? "bg-slate-700 text-white" : "text-slate-500 hover:bg-slate-50")}>
+                filterStatus === id ? "bg-slate-700 text-white" : "text-slate-500 hover:bg-slate-50 dark:text-slate-400")}>
               {label}
             </button>
           ))}
@@ -3809,7 +3809,7 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
             className={cn("flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition max-sm:hidden",
               filterPlatform === p.id
                 ? `border-transparent text-white bg-gradient-to-r ${p.gradient}`
-                : "border-slate-200 bg-white text-slate-500 hover:border-slate-300")}>
+                : "border-slate-200 bg-white text-slate-500 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-400")}>
             <span className="text-[10px]">{t(p.icon)}</span>{p.shortName}
           </button>
         ))}
@@ -3851,8 +3851,8 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
                     isSelected
                       ? "border-orange-300 bg-orange-50 shadow-sm"
                       : isUnread
-                        ? "border-orange-100 bg-white shadow-sm ring-2 ring-orange-100"
-                        : "border-slate-100 bg-white hover:border-slate-200"
+                        ? "border-orange-100 bg-white shadow-sm ring-2 ring-orange-100 dark:bg-white/5"
+                        : "border-slate-100 bg-white hover:border-slate-200 dark:border-white/10 dark:bg-white/5"
                   )}
                 >
                   <div className="flex items-start gap-3">
@@ -3864,7 +3864,7 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
                     {/* Content */}
                     <div className="min-w-0 flex-1">
                       <div className="mb-1 flex items-center gap-2">
-                        <span className="truncate text-sm font-semibold text-slate-800">{item.authorName}</span>
+                        <span className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{item.authorName}</span>
                         <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-bold", tc.bg, tc.border, tc.color)}>
                           {tc.icon} {tc.label}
                         </span>
@@ -3880,11 +3880,11 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
                         <p className="mb-0.5 truncate text-[10px] text-slate-400 italic">↩ {item.postPreview}</p>
                       )}
 
-                      <p className="line-clamp-2 text-xs text-slate-600">{item.message}</p>
+                      <p className="line-clamp-2 text-xs text-slate-600 dark:text-slate-300">{item.message}</p>
 
                       <div className="mt-1.5 flex items-center gap-2">
                         <span className={cn("text-sm", sc.color)}>{sc.icon}</span>
-                        {item.status === "replied" && <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">{t("✓ Risposto")}</span>}
+                        {item.status === "replied" && <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-300">{t("✓ Risposto")}</span>}
                         {item.status === "unread" && <span className="h-2 w-2 rounded-full bg-orange-500" />}
                         {item.starred && <span className="text-amber-400 text-xs">★</span>}
                       </div>
@@ -3903,10 +3903,10 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
           const platform = PLATFORMS.find((p) => p.id === selectedItem.platform);
 
           return (
-            <div className="w-80 shrink-0 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm max-sm:w-full max-sm:rounded-xl max-sm:p-3 max-sm:shadow-none">
+            <div className="w-80 shrink-0 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm max-sm:w-full max-sm:rounded-xl max-sm:p-3 max-sm:shadow-none dark:border-white/15 dark:bg-white/5">
               {/* Close */}
               <div className="flex items-center justify-between">
-                <p className="text-sm font-bold text-slate-800">{t("Dettaglio")}</p>
+                <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{t("Dettaglio")}</p>
                 <button type="button" onClick={() => setSelectedId(null)} className="rounded-full p-1 text-slate-400 hover:bg-slate-100">
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -3918,7 +3918,7 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
                   {selectedItem.authorAvatar}
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-slate-800">{selectedItem.authorName}</p>
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{selectedItem.authorName}</p>
                   <div className="flex items-center gap-1.5">
                     {platform && <span className="text-xs">{platform.icon} {platform.name}</span>}
                     <span className={cn("text-[9px]", tc.color)}>{tc.icon} {tc.label}</span>
@@ -3927,7 +3927,7 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
               </div>
 
               {/* Message */}
-              <div className={cn("rounded-xl border p-3 text-sm text-slate-700", tc.bg, tc.border)}>
+              <div className={cn("rounded-xl border p-3 text-sm text-slate-700 dark:text-slate-200", tc.bg, tc.border)}>
                 {selectedItem.postPreview && (
                   <p className="mb-1.5 text-[10px] italic text-slate-400">{t("In risposta a: {postPreview}", { postPreview: String(selectedItem.postPreview ?? "") })}</p>
                 )}
@@ -3944,11 +3944,11 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
               <div className="flex gap-2">
                 <button type="button" onClick={() => toggleStar(selectedItem.id)}
                   className={cn("flex-1 rounded-xl border py-1.5 text-xs font-semibold transition",
-                    selectedItem.starred ? "border-amber-300 bg-amber-50 text-amber-700" : "border-slate-200 text-slate-500 hover:bg-slate-50")}>
+                    selectedItem.starred ? "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300" : "border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-white/15 dark:text-slate-400")}>
                   {selectedItem.starred ? t("★ Salvato") : t("☆ Salva")}
                 </button>
                 <button type="button" onClick={() => { archive(selectedItem.id); setSelectedId(null); }}
-                  className="flex-1 rounded-xl border border-slate-200 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-50">
+                  className="flex-1 rounded-xl border border-slate-200 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-50 dark:border-white/15 dark:text-slate-400">
                   {t("📁 Archivia")}
                 </button>
               </div>
@@ -4052,12 +4052,12 @@ function BulkScheduleModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-2xl overflow-hidden rounded-3xl bg-white shadow-2xl">
+      <div className="w-full max-w-2xl overflow-hidden rounded-3xl bg-white shadow-2xl dark:bg-white/5">
         {/* Header */}
         <div className="flex items-center justify-between border-b px-6 py-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">{t("Importa post da CSV")}</h2>
-            <p className="text-xs text-slate-500">{t("Carica fino a 30 post programmati in una volta sola")}</p>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{t("Importa post da CSV")}</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t("Carica fino a 30 post programmati in una volta sola")}</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
             <X className="h-5 w-5" />
@@ -4071,7 +4071,7 @@ function BulkScheduleModal({
               {/* Format guide */}
               <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 space-y-2">
                 <p className="text-xs font-bold text-orange-700">{t("📋 Formato CSV richiesto")}</p>
-                <p className="text-[11px] text-slate-600">{t("Colonne (separatore virgola, valori con spazi tra virgolette):")}</p>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">{t("Colonne (separatore virgola, valori con spazi tra virgolette):")}</p>
                 <div className="overflow-x-auto rounded-lg bg-slate-900 px-3 py-2">
                   <code className="whitespace-pre font-mono text-[10px] text-emerald-400">{`piattaforme,testo,hashtag,data_ora,immagine_url
 
@@ -4086,16 +4086,16 @@ function BulkScheduleModal({
               {/* Paste / upload area */}
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-700">{t("Incolla il contenuto CSV o carica file:")}</label>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">{t("Incolla il contenuto CSV o carica file:")}</label>
                   <div className="flex gap-2">
                     <button type="button"
                       onClick={() => setCsvText(CSV_EXAMPLE)}
-                      className="rounded-lg border border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-50">
+                      className="rounded-lg border border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-50 dark:border-white/15 dark:text-slate-400">
                       {t("Carica esempio")}
                     </button>
                     <button type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-50">
+                      className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-50 dark:border-white/15 dark:text-slate-400">
                       <Upload className="h-3 w-3" /> {t(".csv")}
                     </button>
                     <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden"
@@ -4119,17 +4119,17 @@ function BulkScheduleModal({
           {step === "preview" && (
             <>
               {parsed.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 rounded-xl border border-red-200 bg-red-50 py-6 text-center">
+                <div className="flex flex-col items-center gap-2 rounded-xl border border-red-200 bg-red-50 py-6 text-center dark:border-red-500/30 dark:bg-red-500/10">
                   <span className="text-2xl">⚠️</span>
-                  <p className="text-sm font-semibold text-red-700">{t("Nessuna riga trovata nel CSV")}</p>
-                  <p className="text-xs text-slate-500">{t("Controlla che il file abbia l'intestazione corretta e almeno una riga di dati.")}</p>
+                  <p className="text-sm font-semibold text-red-700 dark:text-red-300">{t("Nessuna riga trovata nel CSV")}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{t("Controlla che il file abbia l'intestazione corretta e almeno una riga di dati.")}</p>
                 </div>
               ) : (
               <div className={cn("flex items-center gap-3 rounded-xl border px-3 py-2",
-                errCount === 0 ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50")}>
+                errCount === 0 ? "border-emerald-200 bg-emerald-50 dark:bg-emerald-500/10" : "border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10")}>
                 <span className="text-lg">{errCount === 0 ? "✅" : "⚠️"}</span>
                 <div className="text-sm">
-                  <span className="font-bold text-emerald-700">{t("{okCount} post validi", { okCount: String(okCount ?? "") })}</span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-300">{t("{okCount} post validi", { okCount: String(okCount ?? "") })}</span>
                   {errCount > 0 && <span className="ml-2 font-bold text-red-600">{t("{errCount} con errori (verranno saltati)", { errCount: String(errCount ?? "") })}</span>}
                 </div>
               </div>
@@ -4138,7 +4138,7 @@ function BulkScheduleModal({
               <div className="space-y-2 max-h-64 overflow-y-auto">
                 {parsed.map((p) => (
                   <div key={p.row} className={cn("flex items-start gap-3 rounded-xl border p-3 text-xs",
-                    p.status === "ok" ? "border-slate-100 bg-white" : "border-red-200 bg-red-50")}>
+                    p.status === "ok" ? "border-slate-100 bg-white dark:border-white/10 dark:bg-white/5" : "border-red-200 bg-red-50 dark:border-red-500/30 dark:bg-red-500/10")}>
                     <span className={cn("shrink-0 font-bold", p.status === "ok" ? "text-emerald-500" : "text-red-500")}>
                       {p.status === "ok" ? "✓" : "✗"} R{p.row}
                     </span>
@@ -4158,7 +4158,7 @@ function BulkScheduleModal({
                       </div>
                       {p.status === "error"
                         ? <p className="text-red-600 font-semibold">⚠ {p.errorMsg}</p>
-                        : <p className="line-clamp-1 text-slate-700">{p.text}</p>
+                        : <p className="line-clamp-1 text-slate-700 dark:text-slate-200">{p.text}</p>
                       }
                     </div>
                   </div>
@@ -4171,8 +4171,8 @@ function BulkScheduleModal({
             <div className="flex flex-col items-center gap-4 py-8 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl">✅</div>
               <div>
-                <p className="text-lg font-bold text-slate-800">{t("{okCount} post importati!", { okCount: String(okCount ?? "") })}</p>
-                <p className="text-sm text-slate-500">{t("Puoi vederli nel Calendario e modificarli singolarmente.")}</p>
+                <p className="text-lg font-bold text-slate-800 dark:text-slate-100">{t("{okCount} post importati!", { okCount: String(okCount ?? "") })}</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{t("Puoi vederli nel Calendario e modificarli singolarmente.")}</p>
               </div>
             </div>
           )}
@@ -4182,7 +4182,7 @@ function BulkScheduleModal({
         {/* Footer */}
         <div className="flex items-center justify-between border-t px-6 py-4">
           <button type="button" onClick={onClose}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-500 transition hover:bg-slate-50">
+            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-500 transition hover:bg-slate-50 dark:border-white/15 dark:text-slate-400">
             {step === "done" ? t("Chiudi") : t("Annulla")}
           </button>
 
@@ -4195,7 +4195,7 @@ function BulkScheduleModal({
           {step === "preview" && (
             <div className="flex gap-2">
               <button type="button" onClick={() => setStep("input")}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50">
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50 dark:border-white/15 dark:text-slate-400">
                 {t("← Modifica")}
               </button>
               <button type="button" onClick={handleImport} disabled={okCount === 0 || importing}
@@ -4226,7 +4226,7 @@ export default function SocialManagerBeta() {
   // con i dati demo (media, messaggi, griglia finti) e poi li sostituiva.
   if (!companyId) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center gap-2 p-6 text-sm text-slate-500">
+      <div className="flex min-h-[50vh] items-center justify-center gap-2 p-6 text-sm text-slate-500 dark:text-slate-400">
         {authInCaricamento
           ? <><Loader2 className="h-4 w-4 animate-spin" /> {t("Carico i dati dell'azienda…")}</>
           : t("Nessuna azienda selezionata.")}
@@ -4560,7 +4560,7 @@ function GestioneSocial({
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50/50">
+    <div className="min-h-screen">
       {/* Da 640 niente p-6 né colonna da 1280px centrata: il margine lo dà il
           layout (la pagina partiva 24px più in là delle altre). */}
       <div className="space-y-5 max-sm:space-y-3">
@@ -4571,7 +4571,7 @@ function GestioneSocial({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold text-slate-900 max-sm:text-lg">{t("Gestione social")}</h1>
+              <h1 className="text-xl font-bold text-foreground max-sm:text-lg">{t("Gestione social")}</h1>
               <Badge className="border-0 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white max-sm:px-1.5 max-sm:py-0 max-sm:text-[11px]">Beta</Badge>
             </div>
           </div>
@@ -4633,13 +4633,13 @@ function GestioneSocial({
 
         {/* Un errore vero si dice: prima la pagina mostrava i dati rimasti nel browser. */}
         {erroreDati && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 dark:border-red-500/30 dark:bg-red-500/10">
             <span className="flex items-start gap-2 text-xs font-medium text-red-800">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {t("Non riesco a caricare post e file social.")} {erroreDati.message}
             </span>
             <Button size="sm" variant="outline" onClick={riprovaDati}
-              className="h-7 shrink-0 gap-1.5 border-red-200 bg-white text-red-700 hover:bg-red-100">
+              className="h-7 shrink-0 gap-1.5 border-red-200 bg-white text-red-700 hover:bg-red-100 dark:border-red-500/30 dark:bg-white/5 dark:text-red-300">
               <RefreshCw className="h-3 w-3" /> {t("Riprova")}
             </Button>
           </div>
@@ -4647,31 +4647,31 @@ function GestioneSocial({
 
         {/* ─── TABS ────────────────────────────────────────────────────── */}
         {/* Telefono: schede a filo pagina, tre su tre terzi, senza icone. */}
-        <div className="rounded-2xl border bg-white shadow-sm max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
-          <div className="flex overflow-x-auto border-b scrollbar-none">
+        <div className="space-y-3 max-sm:space-y-0">
+          <div className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1 scrollbar-none max-sm:w-full">
             {tabs.map(({ id, label, icon: Icon, badge, badgeBreve }) => (
               <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={activeTab === id}
                 // Icone e spaziatura larga da 1280: a 1024 le linguette uscivano
                 // dalla riga (814px in 686).
-                className={cn("flex h-8 shrink-0 items-center gap-1.5 border-b-2 px-4 text-xs font-semibold transition-colors xl:px-5",
+                className={cn("flex h-8 shrink-0 items-center gap-1.5 rounded-[0.55rem] border px-3 text-xs font-semibold transition-colors xl:px-4",
                   "max-sm:h-auto max-sm:flex-1 max-sm:justify-center max-sm:gap-1 max-sm:px-1 max-sm:py-2.5 max-sm:text-[13px]",
                   !SCHEDE_TELEFONO.includes(id) && "max-sm:hidden",
-                  activeTab === id ? "border-orange-500 text-orange-700" : "border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-700")}>
+                  activeTab === id ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground")}>
                 <Icon className="h-3.5 w-3.5 max-xl:hidden" />
                 {label}
                 {badge != null && (
                   <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-bold",
                     typeof badge === "string" && "max-sm:hidden",
-                    activeTab === id ? "bg-orange-100 text-orange-700" : "bg-slate-100 text-slate-600")}>{badge}</span>
+                    activeTab === id ? "bg-orange-100 text-orange-700" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300")}>{badge}</span>
                 )}
                 {typeof badge === "string" && badgeBreve != null && (
                   <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-bold sm:hidden",
-                    activeTab === id ? "bg-orange-100 text-orange-700" : "bg-slate-100 text-slate-600")}>{badgeBreve}</span>
+                    activeTab === id ? "bg-orange-100 text-orange-700" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300")}>{badgeBreve}</span>
                 )}
               </button>
             ))}
           </div>
-          <div className="p-3 sm:p-4 md:p-6 max-sm:px-0 max-sm:pb-0">
+          <div className="rounded-xl border bg-card p-3 sm:p-4 md:p-6 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:pb-0">
             {activeTab === "crea-post" && (
               <ContentStudioTab
                 key={versioneComposer}

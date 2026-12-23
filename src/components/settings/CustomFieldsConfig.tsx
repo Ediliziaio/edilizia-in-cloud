@@ -1,5 +1,5 @@
 import { compatibili, regole, type Regole } from "@/lib/custom-fields/anagrafica";
-import { useState, useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,10 +10,12 @@ import { AvvisoSolaLettura } from "@/components/common/AvvisoSolaLettura";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
-  Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -36,7 +38,7 @@ import { RegistroCampiModuli } from "@/components/settings/RegistroCampiModuli";
 import { useRegistroCampi } from "@/hooks/useRegistroCampi";
 import { OGGETTI_MODULO, nomiDoppiAltroImpianto } from "@/lib/custom-fields/registroCampi";
 import { readDefinitionPages } from "@/lib/custom-fields/federatedCatalogue";
-import { fieldObjectType, customFieldKey, customFieldCapabilities, GROUP_OPTIONS, OBJECT_NAME_MAP, isObjectRendered, toSnakeCase } from "@/lib/custom-fields/objects";
+import { fieldObjectType, customFieldKey, haVariabile, nomeOggetto, usoDelCampo, GROUP_OPTIONS, OBJECT_NAME_MAP, isObjectRendered, toSnakeCase } from "@/lib/custom-fields/objects";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 export { GROUP_OPTIONS, OBJECT_NAME_MAP, RENDERED_OBJECT_TYPES, isObjectRendered, toSnakeCase } from "@/lib/custom-fields/objects";
 
@@ -66,6 +68,7 @@ interface MarketingCustomFieldRow {
   created_at: string;
   field_type: string;
   options: string[] | null;
+  key_aliases?: string[] | null;
   deleted_at: string | null;
 }
 
@@ -1382,10 +1385,18 @@ function sezioneDiPartenza(objectType: string): string {
 }
 
 
-/** Il menu «Dove compare»: prima gli oggetti che mostrano il campo, poi quelli che ancora no. */
-const OGGETTI_SCELTA = GROUP_OPTIONS.filter((g) => g.value !== "all");
-const OGGETTI_CON_SCHEDA = OGGETTI_SCELTA.filter((g) => isObjectRendered(g.value));
-const OGGETTI_SENZA_SCHEDA = OGGETTI_SCELTA.filter((g) => !isObjectRendered(g.value));
+/** Il menu «Dove compare»: solo le schede in cui il campo si può davvero compilare. */
+const OGGETTI_CON_SCHEDA = GROUP_OPTIONS.filter((g) => isObjectRendered(g.value));
+
+/** Una spunta con la sua etichetta, nella finestra del campo. */
+function Spunta({ id, testo, checked, disabled, onChange }: { id: string; testo: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-center gap-2 max-md:min-h-9">
+      <Checkbox id={id} checked={checked} disabled={disabled} onCheckedChange={(v) => onChange(v === true)} />
+      <Label htmlFor={id} className="font-normal">{testo}</Label>
+    </div>
+  );
+}
 
 /* ───── component ───── */
 export function CustomFieldsConfig() {
@@ -1478,7 +1489,7 @@ export function CustomFieldsConfig() {
 
   const allFields = useMemo<UnifiedField[]>(() => {
     const custom: UnifiedField[] = customFields.map((f) => {
-      const objectName = OBJECT_NAME_MAP[f.object_type] ?? f.object_type;
+      const objectName = nomeOggetto(f.object_type);
       return {
         id: f.id,
         name: f.name,
@@ -1517,8 +1528,15 @@ export function CustomFieldsConfig() {
     return result;
   }, [allFields, search, groupBy, activeTab]);
 
-  // Campi su schede che non li mostrano: il valore si salva e si usa nei testi e nelle automazioni,
-  // ma nessuna scheda lo compila. Sorgente di verità: RENDERED_OBJECT_TYPES.
+  // Nei campi dell'azienda si filtra solo tra le schede che ne hanno almeno uno.
+  const gruppiFiltro = useMemo(() => {
+    if (activeTab === "system") return GROUP_OPTIONS;
+    const presenti = new Set(customFields.map((f) => f.object_type));
+    return GROUP_OPTIONS.filter((g) => g.value === "all" || presenti.has(g.value));
+  }, [activeTab, customFields]);
+
+  // Campi creati in passato su schede che non li mostrano: nessuno li può compilare.
+  // Sorgente di verità: RENDERED_OBJECT_TYPES.
   const fuoriDalleSchedeCount = useMemo(
     () => customFields.filter((f) => !isObjectRendered(f.object_type)).length,
     [customFields],
@@ -1533,13 +1551,25 @@ export function CustomFieldsConfig() {
     setEditTarget(null);
   };
 
+  // Le finestre si aprono da stato, non da un trigger: senza questo, chiudendole il fuoco finiva a inizio pagina.
+  const apertaDa = useRef<HTMLElement | null>(null);
+  const aggiungiRef = useRef<HTMLButtonElement>(null);
+  const ricordaFuoco = () => { apertaDa.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; };
+  const riportaFuoco = (e: Event) => {
+    e.preventDefault();
+    const da = apertaDa.current;
+    (da?.isConnected && da !== document.body ? da : aggiungiRef.current)?.focus({ preventScroll: true });
+  };
+
   const openCreateDialog = () => {
+    ricordaFuoco();
     resetForm();
     setFieldBaseline(JSON.stringify(["", "text", "contact", "", {}, "", false, ""]));
     setDialogOpen(true);
   };
 
   const openEditDialog = (field: UnifiedField) => {
+    ricordaFuoco();
     if (!field.objectType) return;
     setEditTarget(field);
     setCriteri(field.criteri ?? {}); setAiuto(field.aiuto ?? ""); setRequired(!!field.required); setOrdine(String(field.position ?? ""));
@@ -1567,21 +1597,20 @@ export function CustomFieldsConfig() {
   const needsOptions = OPTION_FIELD_TYPES.has(fieldType);
   const normalizedOptions = needsOptions ? normalizeOptions(optionsInput) : [];
   const normalizedName = normalizeName(name);
-  const previewKey = objectType ? `{{ ${objectType}.${toSnakeCase(normalizedName || "nome_campo")} }}` : "";
 
   const validateForm = () => {
     if (!puoModificare || isLoading || isError) throw new ErroreCampo(tr("Modifica non consentita: controlla i permessi e riprova quando i campi sono caricati."));
     if (!companyId) throw new ErroreCampo(tr("Azienda non disponibile"));
-    if (ordine && (!Number.isSafeInteger(Number(ordine)) || Number(ordine) < 0 || Number(ordine) > 2147483647)) throw new ErroreCampo("Indica una posizione intera positiva o zero.");
+    if (ordine && (!Number.isSafeInteger(Number(ordine)) || Number(ordine) < 0 || Number(ordine) > 2147483647)) throw new ErroreCampo(tr("La posizione è un numero intero, da zero in su."));
     if (objectType === "contact" && criteri.destinazione) {
       const destinazione = customFields.find(c => c.id === criteri.destinazione && c.object_type === "customer");
       if (!destinazione || !compatibili({id:"", name, field_type:fieldType, options:normalizedOptions}, destinazione))
-        throw new ErroreCampo("Scegli una destinazione attiva e compatibile.");
+        throw new ErroreCampo(tr("Il campo del cliente scelto non esiste più o è di un altro tipo: scegline un altro."));
       if (customFields.some(c => c.id !== editTarget?.id && regole(c).destinazione === criteri.destinazione))
-        throw new ErroreCampo("Un altro campo viene già copiato in questa destinazione.");
+        throw new ErroreCampo(tr("Un altro campo viene già copiato lì: scegli un altro campo del cliente."));
     }
     if (!normalizedName) throw new ErroreCampo(tr("Inserisci il nome del campo"));
-    if (fieldType === "file" && !editTarget) throw new ErroreCampo(tr("Gli allegati si gestiscono nell’area Documenti. Non viene creato un campo File privo di caricamento protetto."));
+    if (fieldType === "file" && !editTarget) throw new ErroreCampo(tr("Gli allegati si gestiscono nell’area Documenti: scegli un altro tipo."));
     if (normalizedName.length > 100) throw new ErroreCampo(tr("Il nome del campo deve restare sotto i 100 caratteri"));
     if (needsOptions && normalizedOptions.length === 0) {
       throw new ErroreCampo(tr("Inserisci almeno un'opzione per questo tipo di campo"));
@@ -1593,8 +1622,16 @@ export function CustomFieldsConfig() {
         (normalizeName(field.name).toLowerCase() === normalizedName.toLowerCase() || toSnakeCase(field.name) === toSnakeCase(normalizedName))
     );
     if (duplicate) {
-      throw new ErroreCampo(tr("Esiste già un campo «{nome}» su «{oggetto}»: scegli un altro nome.", { nome: normalizedName, oggetto: tr(OBJECT_NAME_MAP[objectType] ?? objectType) }));
+      throw new ErroreCampo(tr("Esiste già un campo «{nome}» su «{oggetto}»: scegli un altro nome.", { nome: normalizedName, oggetto: tr(nomeOggetto(objectType)) }));
     }
+    // Il nome di prima resta riservato al campo rinominato: il database rifiuterebbe il doppione senza spiegare dov'è.
+    const occupato = customFields.find((field) => field.id !== editTarget?.id && field.object_type === objectType && (field.key_aliases ?? []).includes(toSnakeCase(normalizedName)));
+    if (occupato) throw new ErroreCampo(tr("Questo era il nome di prima del campo «{nome}»: scegline un altro.", { nome: occupato.name }));
+    // I campi dell'opportunità che compaiono «solo se…» cercano l'altro campo per nome esatto.
+    const dipendente = editTarget?.objectType === "opportunity" && (normalizedName !== normalizeName(editTarget.name) || objectType !== "opportunity")
+      ? customFields.find((field) => field.object_type === "opportunity" && (field.anagrafica as { dipendeDa?: string } | null)?.dipendeDa === editTarget.name)
+      : undefined;
+    if (dipendente) throw new ErroreCampo(tr("Il campo «{nome}» compare in base a questo: togli prima quella regola dal modello dell’opportunità.", { nome: dipendente.name }));
     if (!toSnakeCase(normalizedName)) throw new ErroreCampo(tr("Il nome deve contenere almeno una lettera o un numero."));
     if (!editTarget && BUILTIN_FIELDS.some((field) => field.uniqueKey === `{{ ${objectType}.${toSnakeCase(normalizedName)} }}`)) {
       throw new ErroreCampo(tr("Questo nome corrisponde a una variabile di sistema. Scegli un nome diverso per non creare ambiguità nei testi."));
@@ -1611,11 +1648,11 @@ export function CustomFieldsConfig() {
   };
 
   const datiAnagrafica = () => {
-    if (!anagrafica && !["contact", "customer"].includes(editTarget?.objectType ?? "")) return {};
     const precedente = editTarget?.criteri ?? {};
-    const nuovi = anagrafica ? criteri : {};
-    const testo = anagrafica ? aiuto.trim() : "";
-    const obbligo = anagrafica && required;
+    // Sulle altre schede `anagrafica` contiene regole decise altrove (es. il modello dell'opportunità): non si tocca.
+    const nuovi = anagrafica ? criteri : ["contact", "customer"].includes(editTarget?.objectType ?? "") ? {} : precedente;
+    const testo = aiuto.trim();
+    const obbligo = fieldType !== "file" && required;
     return {
       ...(obbligo !== !!editTarget?.required ? { is_required: obbligo } : {}),
       ...(testo !== (editTarget?.aiuto ?? "") ? { help_text: testo || null } : {}),
@@ -1653,8 +1690,9 @@ export function CustomFieldsConfig() {
 
       const usage = await getCustomFieldUsageCounts(editTarget.id, editTarget.objectType, companyId);
       const isUsed = usage.contacts > 0 || usage.opportunities > 0 || usage.entities > 0;
-      if (toSnakeCase(normalizedName) !== toSnakeCase(editTarget.name)) {
-        throw new ErroreCampo(tr("Cambiare questo nome modifica la variabile legacy nei testi. Gli alias storici sono salvati nel database, ma la rinomina resta protetta finché tutti i servizi di invio non sono aggiornati."));
+      // Solo i testi dei contatti leggono ancora il campo per nome: gli altri usano l'id, e il nome è libero.
+      if (editTarget.objectType === "contact" && toSnakeCase(normalizedName) !== toSnakeCase(editTarget.name)) {
+        throw new ErroreCampo(tr("Il nome di un campo del contatto non si può cambiare: email e automazioni già scritte lo cercano con quel nome. Puoi correggere maiuscole e spazi."));
       }
       const typeChanged = fieldType !== editTarget.fieldType;
       const objectChanged = objectType !== editTarget.objectType;
@@ -1775,41 +1813,41 @@ export function CustomFieldsConfig() {
     <div className="min-w-0 space-y-0 max-md:[&_table]:block max-md:[&_thead]:hidden max-md:[&_tbody]:block max-md:[&_tr]:grid max-md:[&_tr]:grid-cols-2 max-md:[&_tr]:gap-x-2 max-md:[&_tr]:p-2 max-md:[&_td]:block max-md:[&_td]:min-w-0 max-md:[&_td]:break-words max-md:[&_td]:p-1">
       {/* Campi aziendali, variabili di sistema, eliminati e modelli restano separati.
           flex-wrap: a 375 px il pulsante «Aggiungi campo» andava in overflow. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 mb-0">
-        <Tabs value={activeTab} onValueChange={(tab) => { if (!busy) { setActiveTab(tab); setCurrentPage(1); } }} className="min-w-0 max-w-full">
-          <TabsList className="bg-transparent h-auto p-0 gap-0 overflow-x-auto max-w-full">
-            <TabsTrigger value="custom" className="rounded-none border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none data-[state=active]:bg-transparent px-3 sm:px-4 pb-2.5 pt-1 shrink-0 max-md:min-h-11">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-0">
+        <Tabs value={activeTab} onValueChange={(tab) => { if (!busy) { setActiveTab(tab); setGroupBy("all"); setCurrentPage(1); } }} className="min-w-0 max-w-full">
+          <TabsList className="h-auto max-w-full justify-start overflow-x-auto max-md:!flex-nowrap max-md:[scrollbar-width:none] max-md:[&>button]:!min-h-9 max-md:[&>button]:shrink-0 max-md:[&>button]:!whitespace-nowrap max-md:[&>button]:!rounded-full max-md:[&>button]:![border-bottom-color:hsl(var(--border))] max-md:[&>button[data-state=active]]:![border-bottom-color:#fdba74] max-md:bg-transparent max-md:p-0">
+            <TabsTrigger value="custom">
               {tr("Campi dell’azienda")}
             </TabsTrigger>
-            <TabsTrigger value="system" className="px-3 sm:px-4">{tr("Variabili di sistema")}</TabsTrigger>
-            <TabsTrigger value="deleted" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:shadow-none data-[state=active]:bg-transparent px-3 sm:px-4 pb-2.5 pt-1 shrink-0 max-md:min-h-11">
+            <TabsTrigger value="system">{tr("Variabili di sistema")}</TabsTrigger>
+            <TabsTrigger value="deleted">
               {tr("Campi eliminati")}
               {deletedFields.length > 0 && (
-                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium">
+                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground/75">
                   {deletedFields.length}
                 </span>
               )}
             </TabsTrigger>
             {/* Lo stesso registro, dal lato del cantiere: i campi dei moduli di rapportino e verbale. */}
-            <TabsTrigger value="moduli" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:shadow-none data-[state=active]:bg-transparent px-3 sm:px-4 pb-2.5 pt-1 shrink-0 max-md:min-h-11">
+            <TabsTrigger value="moduli">
               {tr("Rapportini e verbali")}
               {campiModuliCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium">
+                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground/75">
                   {campiModuliCount}
                 </span>
               )}
             </TabsTrigger>
-            <TabsTrigger value="models" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-2.5 pt-1 shrink-0 max-md:min-h-11">{tr("Modelli e schede tecniche")}</TabsTrigger>
+            <TabsTrigger value="models">{tr("Modelli e schede tecniche")}</TabsTrigger>
           </TabsList>
         </Tabs>
 
-        <div className="flex items-center gap-2 pb-1 shrink-0 w-full sm:w-auto">
-          {puoModificare && activeTab === "custom" && (
-            <Button size="sm" onClick={openCreateDialog} disabled={!companyId || isLoading || isError || busy} className="w-full sm:w-auto max-md:h-11">
+        {puoModificare && activeTab === "custom" && (
+          <div className="flex shrink-0 items-center gap-2 pb-1">
+            <Button ref={aggiungiRef} size="sm" onClick={openCreateDialog} disabled={!companyId || isLoading || isError || busy} className="max-md:h-10">
               <Plus className="h-4 w-4 mr-1.5" /> {tr("Aggiungi campo")}
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {activeTab === "models" && <FederatedFieldCatalogue key={companyId} />}
@@ -1823,16 +1861,15 @@ export function CustomFieldsConfig() {
         </div>
       )}
 
-      {activeTab === "custom" && <p className="pt-3 text-sm text-muted-foreground">{tr("I campi aggiunti dalla tua azienda. Le variabili già disponibili sono nella scheda «Variabili di sistema».")}</p>}
       {/* ── Cosa c'è in questa tabella, la ricerca e il filtro per oggetto (solo nelle due schede dei campi) ── */}
       {activeTab === "system" && (
         <p className="pt-3 text-sm text-muted-foreground">
           {tr("Le variabili di sistema si usano dentro email, SMS e messaggi: al loro posto compare il dato del contatto (per esempio")} <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{"{{ contact.first_name }}"}</code> {tr("diventa «Mario»).")}
         </p>
       )}
-      {mostraCampi && (
-      <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:flex-1 sm:max-w-sm">
+      {mostraCampi && !(activeTab === "custom" && customFields.length === 0) && (
+      <div className="flex items-center gap-2 py-3 sm:justify-between">
+        <div className="relative min-w-0 flex-1 sm:max-w-sm">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder={tr("Cerca")}
@@ -1842,15 +1879,15 @@ export function CustomFieldsConfig() {
             className="pl-8 h-9 max-md:h-11"
           />
         </div>
-        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <span>{tr("Oggetto:")}</span>
+        <div className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
+          <span className="max-sm:hidden">{tr("Scheda:")}</span>
           <Select value={groupBy} onValueChange={(group) => { setGroupBy(group); setCurrentPage(1); }}>
-            <SelectTrigger className="h-8 w-[160px] text-sm max-md:h-11" aria-label={tr("Mostra solo un oggetto")}>
+            <SelectTrigger className="h-9 w-[130px] text-sm sm:w-[180px] max-md:h-11" aria-label={tr("Mostra solo una scheda")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {GROUP_OPTIONS.map((g) => (
-                <SelectItem key={g.value} value={g.value}>{tr(g.label)}</SelectItem>
+              {gruppiFiltro.map((g) => (
+                <SelectItem key={g.value} value={g.value}>{tr(g.value === "all" ? g.label : nomeOggetto(g.value))}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -1860,8 +1897,8 @@ export function CustomFieldsConfig() {
 
       {/* ── Nessun campo dell'azienda ancora ── */}
       {activeTab === "custom" && !isLoading && !isError && customFields.length === 0 && (
-        <p className="mb-3 rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
-          {tr("Non hai ancora campi tuoi.")}{puoModificare ? ` ${tr("Aggiungine uno, per esempio «Tipo di caldaia» sul contatto.")}` : ""}
+        <p className="my-3 rounded-md border border-dashed px-3 py-3 text-sm text-muted-foreground">
+          {tr("Non hai ancora campi tuoi.")}{puoModificare ? ` ${tr("Aggiungine uno, per esempio «Tipo di caldaia» sul contatto: comparirà in tutte le schede di quel tipo.")}` : ""}
         </p>
       )}
 
@@ -1873,7 +1910,7 @@ export function CustomFieldsConfig() {
             {fuoriDalleSchedeCount === 1
               ? tr("1 campo è su una scheda che ancora non lo mostra")
               : tr("{fuoriDalleSchedeCount} campi sono su schede che ancora non li mostrano", { fuoriDalleSchedeCount: String(fuoriDalleSchedeCount ?? "") })}
-            {tr(". La definizione è salvata; compilazione e uso nei testi dipendono dall’integrazione del relativo modulo.")}
+            {tr(": non si possono compilare. Modificali e scegli un’altra scheda, oppure eliminali.")}
           </span>
         </div>
       )}
@@ -1884,7 +1921,7 @@ export function CustomFieldsConfig() {
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>{tr("Campi personalizzati non disponibili")}</AlertTitle>
           <AlertDescription className="space-y-3">
-            <p>{userErrorMessage(error, "Non è stato possibile caricare i campi personalizzati dell'azienda.")}</p>
+            <p>{userErrorMessage(error, tr("Non è stato possibile caricare i campi personalizzati dell'azienda."))}</p>
             <Button type="button" variant="outline" size="sm" onClick={() => refetch()} className="max-md:h-11">
               {tr("Riprova")}
             </Button>
@@ -1897,12 +1934,12 @@ export function CustomFieldsConfig() {
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40">
-                <TableHead className="w-10 px-3"><span className="sr-only">{tr("Campo di sistema")}</span></TableHead>
-                <TableHead className="text-xs uppercase tracking-wider font-semibold">{tr("Nome del campo")}</TableHead>
-                <TableHead className="text-xs uppercase tracking-wider font-semibold">{tr("Dove compare")}</TableHead>
-                <TableHead className="text-xs uppercase tracking-wider font-semibold">{tr("Si scrive così nei testi")}</TableHead>
+                {activeTab === "system" && <TableHead className="w-10 px-3"><span className="sr-only">{tr("Campo di sistema")}</span></TableHead>}
+                <TableHead className="text-xs uppercase tracking-wider font-semibold text-foreground/75">{tr("Nome del campo")}</TableHead>
+                <TableHead className="text-xs uppercase tracking-wider font-semibold text-foreground/75">{tr("Dove compare")}</TableHead>
+                <TableHead className="text-xs uppercase tracking-wider font-semibold text-foreground/75">{activeTab === "system" ? tr("Si scrive così nei testi") : tr("Nei testi")}</TableHead>
                 {/* «Creato il» da 1280: a 1024 la tabella sbordava di 76px. */}
-                <TableHead className="text-xs uppercase tracking-wider font-semibold md:max-xl:hidden">{tr("Creato il")}</TableHead>
+                <TableHead className="text-xs uppercase tracking-wider font-semibold text-foreground/75 md:max-xl:hidden">{tr("Creato il")}</TableHead>
                 <TableHead className="w-10"><span className="sr-only">{tr("Azioni")}</span></TableHead>
               </TableRow>
             </TableHeader>
@@ -1916,13 +1953,11 @@ export function CustomFieldsConfig() {
               ) : (
                 visibleFields.map((f) => (
                   <TableRow key={f.id} className="group">
-                    <TableCell className="max-md:!hidden px-3 md:table-cell">
-                      {f.isSystem ? (
+                    {f.isSystem && (
+                      <TableCell className="max-md:!hidden px-3 md:table-cell">
                         <Lock className="h-3.5 w-3.5 text-muted-foreground/50" aria-label={tr("Campo di sistema: non si modifica")} />
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
+                      </TableCell>
+                    )}
                     <TableCell className="col-span-2 font-medium text-sm">
                       {f.isSystem ? tr(f.name) : f.name}
                       {!f.isSystem && f.fieldType && (
@@ -1930,15 +1965,16 @@ export function CustomFieldsConfig() {
                           {tr(FIELD_TYPES.find((t) => t.value === f.fieldType)?.label ?? f.fieldType)}
                         </span>
                       )}
-                      {!f.isSystem && <details className="mt-1 text-xs font-normal text-muted-foreground"><summary className="cursor-pointer">{tr("Dove si può usare")}</summary><dl className="mt-2 space-y-1">{Object.entries(customFieldCapabilities(f.objectType ?? "")).map(([key, description]) => <div key={key}><dt className="font-medium">{tr(({editor:"Compilazione",email:"Testi",automation:"Automazioni",pdf:"PDF",ai:"AI"} as Record<string,string>)[key] ?? key)}</dt><dd>{tr(description)}</dd></div>)}</dl></details>}
+                      {!f.isSystem && f.required && <span className="block text-xs font-normal text-muted-foreground">{tr("Obbligatorio")}</span>}
                     </TableCell>
-                    <TableCell className="max-md:col-span-2 text-sm text-muted-foreground">
+                    <TableCell className={`text-sm text-muted-foreground ${f.uniqueKey ? "max-md:col-span-2" : "max-md:self-center"}`}>
                       <span className="inline-flex flex-wrap items-center gap-1.5">
                         {tr(f.object)}
-                        {f.objectType && !isObjectRendered(f.objectType) && (
+                        {!f.isSystem && f.objectType && usoDelCampo(f.objectType) && <span className="basis-full text-xs max-md:hidden">{tr(usoDelCampo(f.objectType))}</span>}
+                        {!f.isSystem && f.objectType && !isObjectRendered(f.objectType) && (
                           <Badge
                             variant="outline"
-                            title={tr("La definizione è salvata, ma questa scheda non permette ancora di compilare il valore. L’uso nei testi dipende dal relativo motore.")}
+                            title={tr("Questa scheda non mostra i campi dell’azienda: il valore non si può compilare.")}
                             className="border-amber-300 px-1.5 py-0 text-[10px] font-normal text-amber-700 dark:border-amber-900/50 dark:text-amber-300"
                           >
                             {tr("Non compare nelle schede")}
@@ -1946,7 +1982,12 @@ export function CustomFieldsConfig() {
                         )}
                       </span>
                     </TableCell>
-                    <TableCell className="col-span-2">
+                    <TableCell className={!f.uniqueKey ? "max-md:!hidden" : f.isSystem ? "col-span-2" : ""}>
+                      {!f.isSystem ? (f.uniqueKey ? (
+                        <Button type="button" variant="outline" size="sm" className="h-8 max-md:h-11" title={f.uniqueKey} onClick={() => copyKey(f.uniqueKey)} aria-label={tr("Copia per i testi: {name}", { name: String(f.name ?? "") })}>
+                          <Copy className="mr-1.5 h-3.5 w-3.5" /> {tr("Copia per i testi")}
+                        </Button>
+                      ) : <span className="text-sm text-muted-foreground">—</span>) : (
                       <div className="flex min-w-0 items-center gap-1.5">
                         <code className="min-w-0 break-all text-xs bg-muted px-1.5 py-0.5 rounded font-mono">{f.uniqueKey}</code>
                         <button
@@ -1958,12 +1999,13 @@ export function CustomFieldsConfig() {
                           <Copy className="h-3.5 w-3.5" />
                         </button>
                       </div>
+                      )}
                     </TableCell>
                     <TableCell className="max-md:!hidden text-sm text-muted-foreground md:max-xl:hidden">
                       {/* Le variabili di sistema hanno una data finta (1/1/2024): meglio un trattino. */}
                       {f.isSystem ? "—" : formatSafeDate(f.createdAt)}
                     </TableCell>
-                    <TableCell className={f.isSystem ? "max-md:!hidden" : "col-span-2"}>
+                    <TableCell className={f.isSystem ? "max-md:!hidden" : ""}>
                       {!f.isSystem && puoModificare && (
                         <div className="flex items-center justify-end gap-1">
                           <Button
@@ -1980,7 +2022,7 @@ export function CustomFieldsConfig() {
                             size="icon"
                             variant="ghost"
                             className="h-8 w-8 text-destructive max-md:h-11 max-md:w-11"
-                            onClick={() => { setDeleteTarget(f); setDeleteOpen(true); }}
+                            onClick={() => { ricordaFuoco(); setDeleteTarget(f); setDeleteOpen(true); }}
                             disabled={deleteMutation.isPending}
                             aria-label={tr("Elimina il campo «{name}»", { name: String(f.name ?? "") })}
                           >
@@ -2026,11 +2068,11 @@ export function CustomFieldsConfig() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/40">
-                    <TableHead className="text-xs uppercase tracking-wider font-semibold">{tr("Nome del campo")}</TableHead>
-                    <TableHead className="text-xs uppercase tracking-wider font-semibold">{tr("Dove compare")}</TableHead>
-                    <TableHead className="text-xs uppercase tracking-wider font-semibold">{tr("Tipo")}</TableHead>
-                    <TableHead className="text-xs uppercase tracking-wider font-semibold">{tr("Eliminato il")}</TableHead>
-                    <TableHead className="text-right text-xs uppercase tracking-wider font-semibold">{tr("Azioni")}</TableHead>
+                    <TableHead className="text-xs uppercase tracking-wider font-semibold text-foreground/75">{tr("Nome del campo")}</TableHead>
+                    <TableHead className="text-xs uppercase tracking-wider font-semibold text-foreground/75">{tr("Dove compare")}</TableHead>
+                    <TableHead className="text-xs uppercase tracking-wider font-semibold text-foreground/75">{tr("Tipo")}</TableHead>
+                    <TableHead className="text-xs uppercase tracking-wider font-semibold text-foreground/75">{tr("Eliminato il")}</TableHead>
+                    <TableHead className="text-right text-xs uppercase tracking-wider font-semibold text-foreground/75">{tr("Azioni")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -2038,7 +2080,7 @@ export function CustomFieldsConfig() {
                     <TableRow key={f.id} className="group">
                       <TableCell className="font-medium text-sm">{f.name}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {tr(OBJECT_NAME_MAP[f.object_type] ?? f.object_type)}
+                        {tr(nomeOggetto(f.object_type))}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {tr(FIELD_TYPES.find((t) => t.value === f.field_type)?.label ?? f.field_type)}
@@ -2064,7 +2106,7 @@ export function CustomFieldsConfig() {
                               size="sm"
                               variant="ghost"
                               className="h-8 text-xs gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10 max-md:h-11"
-                              onClick={() => { setPurgeTarget(f); setPurgeOpen(true); }}
+                              onClick={() => { ricordaFuoco(); setPurgeTarget(f); setPurgeOpen(true); }}
                               disabled={purgeMutation.isPending}
                               aria-label={tr("Elimina definitivamente il campo «{name}»", { name: String(f.name ?? "") })}
                             >
@@ -2085,12 +2127,12 @@ export function CustomFieldsConfig() {
 
       {/* Eliminare un campo: va tra gli eliminati, i valori restano */}
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={riportaFuoco}>
           <AlertDialogHeader>
             <AlertDialogTitle>{tr("Eliminare il campo «{name}»?", { name: String(deleteTarget?.name ?? "") })}</AlertDialogTitle>
             <AlertDialogDescription>
               {tr("Il campo sparisce dalle schede e va in «Campi eliminati», da dove lo puoi ripristinare. I valori già scritti non si perdono.")}
-              {valoriDelCampo > 0 && ` Ha ${valoriDelCampo} ${valoriDelCampo === 1 ? "valore scritto" : "valori scritti"}.`}
+              {valoriDelCampo > 0 && ` ${valoriDelCampo === 1 ? tr("Ha 1 valore scritto.") : tr("Ha {n} valori scritti.", { n: valoriDelCampo })}`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -2107,7 +2149,7 @@ export function CustomFieldsConfig() {
 
       {/* Eliminare per sempre un campo già tra gli eliminati */}
       <AlertDialog open={purgeOpen} onOpenChange={setPurgeOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={riportaFuoco}>
           <AlertDialogHeader>
             <AlertDialogTitle>{tr("Eliminare definitivamente il campo «{name}»?", { name: String(purgeTarget?.name ?? "") })}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -2132,7 +2174,7 @@ export function CustomFieldsConfig() {
         open={dialogOpen}
         onOpenChange={chiudiCampo}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto" onCloseAutoFocus={riportaFuoco}>
           <DialogHeader>
             <DialogTitle>{editTarget ? tr("Modifica campo") : tr("Nuovo campo")}</DialogTitle>
             <DialogDescription>
@@ -2142,29 +2184,21 @@ export function CustomFieldsConfig() {
           <fieldset disabled={busy} className="m-0 min-w-0 space-y-4 border-0 p-0">
             <div className="space-y-1.5">
               <Label htmlFor="cf-object">{tr("Dove compare *")}</Label>
-              <Select value={objectType} onValueChange={v => { setObjectType(v); setCriteri({}); }}>
+              <Select value={objectType} onValueChange={v => { setObjectType(v); setCriteri(v === editTarget?.objectType ? editTarget.criteri ?? {} : {}); }}>
                 <SelectTrigger id="cf-object" className="max-md:h-11"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectGroup>
-                    <SelectLabel>{tr("Compare nelle schede")}</SelectLabel>
-                    {OGGETTI_CON_SCHEDA.map((g) => (
-                      <SelectItem key={g.value} value={g.value}>{tr(g.label)}</SelectItem>
-                    ))}
-                  </SelectGroup>
-                  <SelectGroup>
-                    <SelectLabel>{tr("Non compare ancora nelle schede")}</SelectLabel>
-                    {OGGETTI_SENZA_SCHEDA.map((g) => (
-                      <SelectItem key={g.value} value={g.value}>{tr(g.label)}</SelectItem>
-                    ))}
-                  </SelectGroup>
+                  {OGGETTI_CON_SCHEDA.map((g) => (
+                    <SelectItem key={g.value} value={g.value}>{tr(nomeOggetto(g.value))}</SelectItem>
+                  ))}
+                  {/* Un campo creato in passato su una scheda che non lo mostra: si vede dov'è, per spostarlo. */}
+                  {!isObjectRendered(objectType) && <SelectItem value={objectType}>{tr(nomeOggetto(objectType))}</SelectItem>}
                 </SelectContent>
               </Select>
-              {/* Onestà: un campo su un oggetto che nessuna scheda mostra si salva, ma non lo vede nessuno. */}
               {!isObjectRendered(objectType) && (
                 <Alert className="mt-2">
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription className="text-xs">
-                    <strong>{tr("Non compare nelle schede.")}</strong> {tr("La definizione si salva, ma il valore non è ancora compilabile in questa scheda. La disponibilità in testi e automazioni va verificata nel relativo modulo.")}
+                    <strong>{tr("Non compare nelle schede.")}</strong> {tr("Scegli un’altra scheda per poterlo compilare.")}
                   </AlertDescription>
                 </Alert>
               )}
@@ -2205,41 +2239,6 @@ export function CustomFieldsConfig() {
               </Select>
               {fieldType === "file" && <p className="text-xs text-muted-foreground">{tr("Il riferimento esistente si conserva; il caricamento dei file resta nell’area Documenti.")}</p>}
             </div>
-            {anagrafica && <div className="space-y-3 rounded-lg border p-3 text-sm">
-              <label className="block">Istruzioni per chi compila<Input value={aiuto} maxLength={300} onChange={e => setAiuto(e.target.value)} /></label>
-              <div className="grid grid-cols-2 gap-2">
-                <label>Gruppo<Input value={criteri.gruppo ?? ""} maxLength={60} onChange={e => setCriteri({...criteri, gruppo: e.target.value})} /></label>
-                <label>Posizione<Input type="number" min={0} step={1} placeholder={String(customFields.length)} value={ordine} onChange={e => setOrdine(e.target.value)} /></label>
-              </div>
-              <label className="block">Quando è richiesto
-                <select className="block w-full rounded-md border bg-background p-2" value={required ? "sempre" : criteri.conversione ? "conversione" : "mai"}
-                  onChange={e => { setRequired(e.target.value === "sempre"); setCriteri({...criteri, conversione: e.target.value === "conversione"}); }}>
-                  <option value="mai">Facoltativo</option>
-                  {criteri.ambito !== "committente" && <option value="conversione">Alla conversione da contatto</option>}
-                  <option value="sempre">{objectType === "contact" ? "Creazione rapida, conversione e modifica del valore" : "Conversione e modifica del valore"}</option>
-                </select>
-              </label>
-              {objectType === "customer" ? <>
-                <label className="block">Visibile su
-                  <select className="block w-full rounded-md border bg-background p-2" value={criteri.ambito ?? "entrambi"} onChange={e => setCriteri({...criteri, ambito: e.target.value as Regole["ambito"], conversione: e.target.value !== "committente" && !!criteri.conversione})}>
-                    <option value="entrambi">Clienti e committenti</option><option value="cliente">Clienti</option><option value="committente">Committenti</option>
-                  </select>
-                </label>
-                <label className="block"><input type="checkbox" checked={!!criteri.soloAdmin} onChange={e => setCriteri({...criteri, soloAdmin: e.target.checked})} /> Riservato agli amministratori</label>
-              </> : <>
-                <label className="block"><input type="checkbox" disabled={required} checked={required || criteri.rapido !== false} onChange={e => setCriteri({...criteri, rapido: e.target.checked})} /> Mostra nella creazione rapida</label>
-                <label className="block"><input type="checkbox" checked={criteri.filtra !== false} onChange={e => setCriteri({...criteri, filtra: e.target.checked})} /> Proponi nei filtri contatti</label>
-                <label className="block"><input type="checkbox" checked={criteri.esporta !== false} onChange={e => setCriteri({...criteri, esporta: e.target.checked})} /> Includi nell’esportazione contatti</label>
-                <label className="block">Sul profilo cliente
-                  <select className="block w-full rounded-md border bg-background p-2" value={criteri.destinazione || (criteri.mostraCRM ? "leggi" : "")}
-                    onChange={e => setCriteri({...criteri, mostraCRM: e.target.value === "leggi", destinazione: e.target.value === "leggi" ? "" : e.target.value})}>
-                    <option value="">Resta nel CRM</option><option value="leggi">Sola lettura con accesso CRM</option>
-                    {customFields.filter(c => c.object_type === "customer" && compatibili({id:"", name, field_type: fieldType, options: normalizedOptions}, c)).map(c => <option key={c.id} value={c.id}>Copia alla conversione in {c.name}</option>)}
-                  </select>
-                </label>
-                {!!criteri.destinazione && <p>La copia sarà visibile a chi può leggere il campo di destinazione.</p>}
-              </>}
-            </div>}
             {needsOptions && (
               <div className="space-y-1.5">
                 <Label htmlFor="cf-options">{tr("Opzioni")}</Label>
@@ -2259,12 +2258,62 @@ export function CustomFieldsConfig() {
                 )}
               </div>
             )}
-            <p className="text-xs text-muted-foreground">
-              {tr("Nei testi si scrive:")} <code className="rounded bg-muted px-1 py-0.5 font-mono">{previewKey}</code>
-            </p>
+            {fieldType !== "file" && <details className="rounded-lg border p-3 text-sm">
+              <summary className="cursor-pointer font-medium">{tr("Altre impostazioni")}</summary>
+              <div className="mt-3 space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="cf-aiuto">{tr("Istruzioni per chi compila")}</Label>
+                <Input id="cf-aiuto" value={aiuto} maxLength={300} onChange={e => setAiuto(e.target.value)} className="max-md:h-11" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {anagrafica && <div className="space-y-1.5">
+                  <Label htmlFor="cf-gruppo">{tr("Gruppo")}</Label>
+                  <Input id="cf-gruppo" value={criteri.gruppo ?? ""} maxLength={60} onChange={e => setCriteri({...criteri, gruppo: e.target.value})} className="max-md:h-11" />
+                </div>}
+                <div className="space-y-1.5">
+                  <Label htmlFor="cf-posizione">{tr("Posizione")}</Label>
+                  <Input id="cf-posizione" type="number" min={0} step={1} placeholder={String(customFields.length)} value={ordine} onChange={e => setOrdine(e.target.value)} className="max-md:h-11" />
+                </div>
+              </div>
+              {!anagrafica && <Spunta id="cf-obbligo" testo={tr("Obbligatorio: chi compila non può lasciarlo vuoto")} checked={required} onChange={setRequired} />}
+              {anagrafica && <div className="space-y-1.5">
+                <Label htmlFor="cf-quando">{tr("Quando è richiesto")}</Label>
+                <UniformSelect id="cf-quando" className="flex h-10 w-full rounded-md border bg-background px-3 text-sm max-md:h-11" value={required ? "sempre" : criteri.conversione ? "conversione" : "mai"}
+                  onChange={e => { setRequired(e.target.value === "sempre"); setCriteri({...criteri, conversione: e.target.value === "conversione"}); }}>
+                  <option value="mai">{tr("Facoltativo")}</option>
+                  {criteri.ambito !== "committente" && <option value="conversione">{tr("Quando il contatto diventa cliente")}</option>}
+                  <option value="sempre">{tr("Sempre")}</option>
+                </UniformSelect>
+              </div>}
+              {objectType === "customer" && <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cf-ambito">{tr("Visibile su")}</Label>
+                  <UniformSelect id="cf-ambito" className="flex h-10 w-full rounded-md border bg-background px-3 text-sm max-md:h-11" value={criteri.ambito ?? "entrambi"} onChange={e => setCriteri({...criteri, ambito: e.target.value as Regole["ambito"], conversione: e.target.value !== "committente" && !!criteri.conversione})}>
+                    <option value="entrambi">{tr("Clienti e committenti")}</option><option value="cliente">{tr("Clienti")}</option><option value="committente">{tr("Committenti")}</option>
+                  </UniformSelect>
+                </div>
+                <Spunta id="cf-admin" testo={tr("Riservato agli amministratori")} checked={!!criteri.soloAdmin} onChange={v => setCriteri({...criteri, soloAdmin: v})} />
+              </>}
+              {objectType === "contact" && <>
+                <Spunta id="cf-rapido" testo={tr("Mostra nella creazione rapida")} disabled={required} checked={required || criteri.rapido !== false} onChange={v => setCriteri({...criteri, rapido: v})} />
+                <Spunta id="cf-filtra" testo={tr("Proponi nei filtri contatti")} checked={criteri.filtra !== false} onChange={v => setCriteri({...criteri, filtra: v})} />
+                <Spunta id="cf-esporta" testo={tr("Includi nell’esportazione contatti")} checked={criteri.esporta !== false} onChange={v => setCriteri({...criteri, esporta: v})} />
+                <div className="space-y-1.5">
+                  <Label htmlFor="cf-destinazione">{tr("Quando il contatto diventa cliente")}</Label>
+                  <UniformSelect id="cf-destinazione" className="flex h-10 w-full rounded-md border bg-background px-3 text-sm max-md:h-11" value={criteri.destinazione || (criteri.mostraCRM ? "leggi" : "")}
+                    onChange={e => setCriteri({...criteri, mostraCRM: e.target.value === "leggi", destinazione: e.target.value === "leggi" ? "" : e.target.value})}>
+                    <option value="">{tr("Resta solo sul contatto")}</option><option value="leggi">{tr("Si legge anche dal cliente")}</option>
+                    {customFields.filter(c => c.object_type === "customer" && compatibili({id:"", name, field_type: fieldType, options: normalizedOptions}, c)).map(c => <option key={c.id} value={c.id}>{tr("Si copia in «{nome}» del cliente", { nome: c.name })}</option>)}
+                  </UniformSelect>
+                  {!!criteri.destinazione && <p className="text-xs text-muted-foreground">{tr("La copia la vede chi può leggere quel campo del cliente.")}</p>}
+                </div>
+              </>}
+              </div>
+            </details>}
+            {!editTarget && haVariabile(objectType) && <p className="text-xs text-muted-foreground">{tr(objectType === "contact" ? "Dopo il salvataggio, dall’elenco lo copi nelle email e nelle automazioni." : "Dopo il salvataggio, dall’elenco lo copi nei testi delle automazioni.")}</p>}
             {editTarget && (
               <p className="text-xs text-amber-700 dark:text-amber-400">
-                {tr("Se il campo ha già dei valori scritti, il tipo, dove compare e le opzioni non si possono cambiare. Anche un nome che cambia la variabile esistente resta protetto. Per i contatti, la chiave stabile per ID è disponibile nell’elenco dopo il salvataggio.")}
+                {tr("Se il campo ha già dei valori scritti, il tipo, dove compare e le opzioni non si possono cambiare.")}
               </p>
             )}
           </fieldset>

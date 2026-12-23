@@ -273,8 +273,8 @@ function TavoleCommessa({ orderId, open, onOpenChange, onGenera }: PropsTavole) 
         {dati.isError && <p role="alert" className="text-sm text-destructive">{tr("Non riesco a caricare tavole e conteggi.")} <Button variant="link" onClick={() => void dati.refetch()}>{tr("Riprova")}</Button></p>}
 
         <div className="flex flex-wrap gap-1 text-sm" role="tablist" aria-label={tr("Tipo di tavola")}>
-          <Button size="sm" role="tab" aria-selected={vista === "pdf"} variant={vista === "pdf" ? "default" : "outline"} className="h-8" onClick={() => setVista("pdf")}>{tr("Tavole PDF")}</Button>
-          <Button size="sm" role="tab" aria-selected={vista === "cad"} variant={vista === "cad" ? "default" : "outline"} className="h-8" onClick={() => setVista("cad")}>{tr("Disegno CAD (DWG / DXF)")}</Button>
+          <Button size="sm" role="tab" aria-selected={vista === "pdf"} variant={vista === "pdf" ? "scelta" : "outline"} className="h-8" onClick={() => setVista("pdf")}>{tr("Tavole PDF")}</Button>
+          <Button size="sm" role="tab" aria-selected={vista === "cad"} variant={vista === "cad" ? "scelta" : "outline"} className="h-8" onClick={() => setVista("cad")}>{tr("Disegno CAD (DWG / DXF)")}</Button>
         </div>
 
         {canEditOrders && <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{tr("Nuovi disegni visibili a")}<select aria-label={tr("Visibilità dei nuovi disegni")} className="h-8 rounded-md border bg-background px-2" value={scopeDocumento} onChange={e => setScopeDocumento(e.target.value as "operativo" | "riservato")}><option value="operativo">{tr("Uffici con accesso alla commessa")}</option><option value="riservato">{tr("Solo amministratori")}</option></select><span>{tr("I documenti già caricati conservano la loro riservatezza.")}</span></label>}

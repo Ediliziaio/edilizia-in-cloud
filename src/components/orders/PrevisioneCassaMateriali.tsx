@@ -77,7 +77,7 @@ export function PrevisioneCassaMateriali({ incassato, materiali, saldoResiduo, r
   if (senzaCard) return <div className="space-y-2">{verdetto}{corpo}</div>;
 
   return (
-    <Card className={cn(!copre && "border-l-4 border-l-red-500")}>
+    <Card className={cn(!copre && "border-red-300 dark:border-red-500/50")}>
       <CardHeader className="pb-2 max-sm:p-3 max-sm:pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
           <PackageOpen className={cn("h-4 w-4", copre ? "text-emerald-600" : "text-red-600")} aria-hidden="true" />

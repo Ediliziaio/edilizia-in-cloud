@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
@@ -70,6 +70,7 @@ import { AdminNotificationCenter } from "@/components/admin/header/AdminNotifica
 import { AdminQuickActions } from "@/components/admin/header/AdminQuickActions";
 import { AdminBottomNav } from "@/components/admin/AdminBottomNav";
 import { AdminFirstRunTour } from "@/components/admin/AdminFirstRunTour";
+import { paginaPrimaDelleImpostazioni, useRicordaPrimaDelleImpostazioni } from "@/hooks/usePrimaDelleImpostazioni";
 import { AdminMobileSettingsNav } from "@/components/admin/AdminMobileSettingsNav";
 // AdminSilvioFAB sostituito con SilvioFAB mode="admin" — stesso UX della
 // chat aziendale (audio recording, attachments, markdown, model selector,
@@ -214,7 +215,6 @@ const adminMarketingNavItems: AdminNavItem[] = [
   { title: "Simulatore ROI", url: "/admin/marketing/simulatore-roi", icon: Calculator, permission: "can_manage_marketing", subcategory: "sa_mkt_crm" },
   // pagine che esistevano ma non si raggiungevano da nessuna parte
   { title: "Report", url: "/admin/marketing/reportistica", icon: BarChart3, permission: "can_manage_marketing", subcategory: "sa_mkt_crm" },
-  { title: "Moduli lead Meta", url: "/admin/marketing/lead-forms", icon: FileText, permission: "can_manage_marketing", subcategory: "sa_mkt_crm" },
   { title: "Email Marketing", url: "/admin/marketing/email", icon: Mail, permission: "can_manage_marketing", subcategory: "sa_mkt_comunicazione" },
   { title: "SMS Marketing", url: "/admin/marketing/sms", icon: MessageSquare, permission: "can_manage_marketing", subcategory: "sa_mkt_comunicazione" },
   // due WhatsApp diversi: quello ufficiale di Meta e quello dal telefono (gateway locale)
@@ -232,19 +232,6 @@ const TUTTE_LE_VOCI_NAV: string[] = [...allNavItems, ...adminMarketingNavItems].
 const accountItems = [
   { title: "Impostazioni", url: "/admin/impostazioni", icon: Settings },
 ];
-
-// «Torna indietro» dalle impostazioni riporta alla pagina da cui si è entrati,
-// non sempre alla dashboard. La ricorda AdminLayout a ogni pagina fuori dalle
-// impostazioni (sessionStorage: può non esserci, allora si torna a /admin).
-const CHIAVE_PRIMA_DELLE_IMPOSTAZIONI = "admin:prima-delle-impostazioni";
-function paginaPrimaDelleImpostazioni(): string {
-  try {
-    const p = sessionStorage.getItem(CHIAVE_PRIMA_DELLE_IMPOSTAZIONI);
-    return p && p.startsWith("/admin") && !p.startsWith("/admin/impostazioni") ? p : "/admin";
-  } catch {
-    return "/admin";
-  }
-}
 
 function AdminSettingsSidebar() {
   const t = useT();
@@ -757,10 +744,7 @@ export function AdminLayout() {
   const soloCrm = role === "platform_callcenter";
   const soloSuperAdmin = role === "super_admin";
   const isSettingsRoute = location.pathname.startsWith("/admin/impostazioni");
-  useEffect(() => {
-    if (isSettingsRoute) return;
-    try { sessionStorage.setItem(CHIAVE_PRIMA_DELLE_IMPOSTAZIONI, location.pathname + location.search); } catch { /* senza storage si torna a /admin */ }
-  }, [isSettingsRoute, location.pathname, location.search]);
+  useRicordaPrimaDelleImpostazioni();
 
   // Mobile: no sidebar at all — bottom nav replaces it
   if (isMobile) {

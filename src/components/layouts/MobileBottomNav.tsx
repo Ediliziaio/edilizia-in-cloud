@@ -340,9 +340,10 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
         // Scrollando GIÙ la barra NON sparisce (richiesta utente): si attenua
         // e si COMPRIME di più stile Instagram (scala ~80% ancorata in basso +
         // leggero scorrimento verso il basso, icone incluse), restando visibile
-        // e cliccabile; torna piena scrollando su o vicino al top.
-        "pointer-events-auto relative isolate flex h-16 origin-bottom items-stretch rounded-[28px] border border-border/40 bg-background/70 shadow-lg shadow-black/10 backdrop-blur-xl backdrop-saturate-150 transition-[opacity,transform] duration-300 ease-out",
-        navHidden && !appGridOpen && "scale-[0.9] opacity-80 translate-y-1 focus-within:scale-100 focus-within:opacity-100 focus-within:translate-y-0",
+        // e cliccabile; si attenuano le voci, non il fondo: i numeri sotto
+        // non devono leggersi attraverso. Torna piena scrollando su o vicino al top.
+        "pointer-events-auto relative isolate flex h-16 origin-bottom items-stretch rounded-[28px] border border-border/40 bg-background shadow-lg shadow-black/10 transition-[opacity,transform] duration-300 ease-out",
+        navHidden && !appGridOpen && "scale-[0.9] translate-y-1 [&>a]:opacity-80 [&>button]:opacity-80 focus-within:scale-100 focus-within:translate-y-0 focus-within:[&>a]:opacity-100 focus-within:[&>button]:opacity-100",
         "motion-reduce:transition-none",
       )}>
         <div

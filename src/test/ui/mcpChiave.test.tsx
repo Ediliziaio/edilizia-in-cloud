@@ -21,7 +21,7 @@ const insert = vi.hoisted(() => vi.fn(async () => ({ error: null })));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ effectiveCompany: { id: "demo", name: "Demo 2" }, role: stato.role, user: { id: "admin" } }),
 }));
-vi.mock("@/components/integrations/AssistenteAiDipendenti", () => ({ InterruttoreDipendenti: (): null => null }));
+vi.mock("@/components/integrations/AssistenteAiDipendenti", () => ({ InterruttoreDipendenti: (): null => null, AssistenteAiPersonale: (): null => null, usePermessoAssistente: () => ({ ammesso: true, negato: false }) }));
 vi.mock("@/hooks/useOAuthGrants", () => ({ useOAuthGrants: () => stato, useRevokeOAuthGrant: () => ({ mutateAsync: stato.revoke }) }));
 vi.mock("@/lib/apiKeyUtils", () => ({
   generateApiKey: () => "fake", hashApiKey: async () => "hash", getKeyPrefix: () => "fake", computeExpiresAt: (): null => null,

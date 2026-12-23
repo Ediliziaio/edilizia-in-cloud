@@ -200,10 +200,10 @@ export function DettagliRenderStanza({ pianta, vista, localeId, dimensioni, tele
   return <section aria-label={t("Dettagli e misure della stanza")} className="grid gap-4 rounded-xl border bg-card p-3 sm:p-4 lg:grid-cols-[minmax(12rem,15rem)_minmax(0,1fr)]">
     <div className="min-w-0 space-y-2">
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Elementi della stanza")}>
-        {!!aperture.length && <Button size="sm" variant={filtro === "apertura" ? "default" : "outline"} aria-pressed={filtro === "apertura"} onClick={() => setFiltro("apertura")}>
+        {!!aperture.length && <Button size="sm" variant={filtro === "apertura" ? "scelta" : "outline"} aria-pressed={filtro === "apertura"} onClick={() => setFiltro("apertura")}>
           <DoorOpen className="size-4" aria-hidden="true" /> {t("Aperture {n}", { n: aperture.length })}
         </Button>}
-        {!!arredi.length && <Button size="sm" variant={filtro === "arredo" ? "default" : "outline"} aria-pressed={filtro === "arredo"} onClick={() => setFiltro("arredo")}>
+        {!!arredi.length && <Button size="sm" variant={filtro === "arredo" ? "scelta" : "outline"} aria-pressed={filtro === "arredo"} onClick={() => setFiltro("arredo")}>
           <Armchair className="size-4" aria-hidden="true" /> {t("Arredi {n}", { n: arredi.length })}
         </Button>}
       </div>

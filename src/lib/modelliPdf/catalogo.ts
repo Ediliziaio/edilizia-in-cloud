@@ -4,6 +4,7 @@ export {
   TIPI_MODELLI_PDF,
   NOMI_MODELLI_PDF,
   RAGGRUPPAMENTI_PERIODO,
+  fondoRigaAlternata,
   modelloPdfStandard,
   normalizzaModelloPdf,
 } from "../../../supabase/functions/_shared/modelliPdfOperativi";

@@ -52,12 +52,14 @@ export function ComposizioneConto({ tipo, periodo, p, riparto, spese, intervallo
     : margine
       ? "Dal ricavo al margine"
       : "Spese aziendali attribuite alla commessa";
-  const riga = (nome: string, valore: number | null, segno: string) => (
+  // A finale aperto valgono i limiti già certi: una perdita certa non è un dato da verificare.
+  const limite = (segno: string, valore: number | null) => (oggi || valore == null ? undefined : segno + " " + euro(valore));
+  const riga = (nome: string, valore: number | null, segno: string, limitato?: string) => (
     <div className={"flex justify-between gap-3 py-1.5 " + (segno === "=" ? "border-t font-semibold" : "")}>
       <dt>
         {segno} {nome}
       </dt>
-      <dd className="shrink-0">{euro(valore)}</dd>
+      <dd className="shrink-0">{valore == null && limitato ? limitato : euro(valore)}</dd>
     </div>
   );
   return (
@@ -114,12 +116,12 @@ export function ComposizioneConto({ tipo, periodo, p, riparto, spese, intervallo
         {margine && (
           <dl className="max-w-3xl self-start">
             {riga("Ricavi", p.ricavi[periodo], "")}
-            {riga("Costi diretti", totale, "−")}
-            {riga("Margine diretto", p.margineDiretto[periodo], "=")}
+            {riga("Costi diretti", totale, "−", limite("≥", p.costiFinaliNoti))}
+            {riga("Margine diretto", p.margineDiretto[periodo], "=", limite("≤", p.margineDirettoMassimo))}
             {struttura && (
               <>
                 {riga("Quota struttura", p.struttura[periodo], "−")}
-                {riga("Margine dopo struttura", p.margineDopoStruttura[periodo], "=")}
+                {riga("Margine dopo struttura", p.margineDopoStruttura[periodo], "=", limite("≤", p.margineDopoStrutturaMassimo))}
               </>
             )}
           </dl>

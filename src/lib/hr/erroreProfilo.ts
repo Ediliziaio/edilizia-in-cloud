@@ -1,4 +1,5 @@
-import { testoTecnico, userErrorMessage } from "@/lib/userErrorMessage";
+import { messaggioErrore } from "@/lib/messaggioErrore";
+import { testoTecnico } from "@/lib/userErrorMessage";
 
 /**
  * Il database ha un solo vincolo unico sui profili HR: il Badge ID, unico per
@@ -18,5 +19,6 @@ export function messaggioErroreProfilo(errore: unknown): string {
   if (tecnico.includes("idx_hr_profili_badge_id") || (codice === "23505" && tecnico.includes("badge"))) {
     return "Questo Badge ID è già assegnato a un'altra persona dell'azienda: scegline uno diverso, oppure lascialo vuoto.";
   }
-  return userErrorMessage(errore);
+  // Un rifiuto scritto in italiano dal database («… li cambia un amministratore.») passa com'è.
+  return messaggioErrore(errore);
 }

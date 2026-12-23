@@ -29,18 +29,21 @@ export function saldoAssenza(ctx:ContestoAssenza,tipo:'ferie'|'permesso',giorno:
   return {attuale,dopo:attuale==null||consumo==null?null:attuale+restituito-consumo,unita,consumo};
 }
 /** Frozen minutes win; never interpret an absence as hours actually worked. */
+/** Assenze che tolgono ore alla giornata senza scalare un saldo. Senza ore indicate valgono la giornata intera. */
+export const ASSENZE_SENZA_SALDO:readonly string[]=['legge_104','sciopero','congedo_studio'];
+
 export function oreAssenzaGiorno(richieste:AssenzaPresenze[],giorno:string,previste:number|null):number|null {
   let total=0;
   for(const r of richieste) {
-    if(r.stato!=='approvata'||r.data_inizio>giorno||r.data_fine<giorno||!['ferie','permesso','rol'].includes(r.tipo))continue;
+    if(r.stato!=='approvata'||r.data_inizio>giorno||r.data_fine<giorno||!['ferie','permesso','rol',...ASSENZE_SENZA_SALDO].includes(r.tipo))continue;
     if(r.consumo_calendario?.length&&!r.consumo_calendario.includes(giorno))continue;
     const frozen=r.consumo_minuti?.find(d=>d.data===giorno);
     if(frozen)total+=frozen.minuti/60;
     else if(r.data_inizio===r.data_fine&&r.ore_richieste!=null)total+=Number(r.ore_richieste);
-    else if(r.tipo==='ferie'&&previste!=null)total+=previste;
+    else if((r.tipo==='ferie'||(ASSENZE_SENZA_SALDO.includes(r.tipo)&&r.ore_richieste==null))&&previste!=null)total+=previste;
     else if(r.consumo_calendario?.length&&previste!=null) {
       const idx=r.consumo_calendario.indexOf(giorno);
-      total+=Math.min(previste,Math.max(0,Number(r.consumo_permessi??r.ore_richieste??0)-idx*previste));
+      total+=Math.min(previste,Math.max(0,Number((ASSENZE_SENZA_SALDO.includes(r.tipo)?null:r.consumo_permessi)??r.ore_richieste??0)-idx*previste));
     } else return null;
   }
   return total;

@@ -1,3 +1,4 @@
+import "./cost-workspace.css";
 import "./sal-records.css";
 import "./sal-draft-dialog.css";
 import { type ModalitaCostoFinanziaria, costoDaSottrarreAlSaldo, costoTrattenuto } from "@/lib/finanziamenti/costoFinanziaria";
@@ -13,12 +14,12 @@ import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger,
 } from "@/components/ui/dialog";
-import { Plus, FileBarChart2, ChevronRight, Loader2, Download, Trash2, Wand2, Banknote, Check, Clock, ListChecks, Receipt, Search, X, Mail, Pencil } from "lucide-react";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { Plus, FileBarChart2, Loader2, Download, Trash2, Wand2, Banknote, Check, CircleHelp, Clock, ListChecks, Receipt, X, Mail, Pencil, PenLine } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { downloadQuotePdf } from "@/lib/preventivi/quotePdfDownload";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
@@ -29,30 +30,35 @@ import type { Installment } from "@/lib/orderUtils";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSalMatura } from "@/hooks/useSalMatura";
 import { useSostituisciRate } from "@/hooks/usePianoPagamenti";
-import { rataPerServer } from "@/lib/orders/modelliPagamento";
+import { rataPerServer, saldoDaAllineare } from "@/lib/orders/modelliPagamento";
 import { salMaturato } from "@/lib/orders/salMaturazione";
 import { numeroNuovoSal, prossimoStatoSal, rataDaAllineareAlSal, rataDaSal, rateSalDaEmettere } from "@/lib/orders/salRate";
 import {usePermissions} from "@/hooks/usePermissions";
-import {prepareSalLines,salNumber,salLineAmount,salListIssues,salEmissionIssue} from "@/lib/orders/salDraft";
+import {campoSal,nomeVoceSal,prepareSalLines,salNumber,salLineAmount,salListIssues,salEmissionIssue} from "@/lib/orders/salDraft";
 import { leggiPeriodoDaiMovimenti } from "@/lib/orders/salPeriodoDaiMovimenti";
 import {saveSalDraft,SalSaveError} from "@/lib/orders/saveSalDraft";
 import {SalPlanInfo} from "./SalPlanInfo";
 import { FORMATI_VERBALE_SAL, type FormatoVerbaleSal } from "@/lib/orders/formatiVerbaleSal";
 import { VerbaleSalDialog } from "./VerbaleSalDialog";
 import { InviaLinkFirmaSal, type RichiestaFirmaSal } from "./InviaLinkFirmaSal";
+import { riepilogoSalPerFirma } from "@/lib/orders/salEmail";
 import { LetteraSalCommessa } from "./LetteraSalCommessa";
 import {CertificatoSal} from "./CertificatoSal";
-import {anticipazioneDalPiano,lordoCertificato,nettoCertificato,certificatoDelSal,certificatoBloccato, certificatoPrecedente, leggiImportoItaliano, percentualeRitenutaContratto} from "@/lib/orders/salCertificato";
+import {anticipazioneDalPiano,certificatoProposto,certificatoDelSal,motivoCertificatoBloccato, certificatoPrecedente, leggiImportoItaliano, percentualeRitenutaContratto, RITENUTA_MASSIMA} from "@/lib/orders/salCertificato";
 import {giornoLocale} from "@/lib/orders/cronoprogramma";
 import {leggiFasiPerSal} from "@/lib/orders/leggiFasiPerSal";
-import {arrotondamentoAbituale, certificatoNelModulo, detrazioniDelPeriodo, rataProposta, rataSaldoPerSalFinale, vociCheCambiano, type Arrotondamento} from "@/lib/orders/salNuovoVerbale";
+import {arrotondamentoAbituale, campiDelCertificatoSalvato, certificatoNelModulo, detrazioniDelPeriodo, rataProposta, rataSaldoPerSalFinale, vociCheCambiano, type Arrotondamento} from "@/lib/orders/salNuovoVerbale";
 import { SalDraftPhases } from "./SalDraftPhases";
 import { SalRecordPhases } from "./SalRecordPhases";
+import { SalScheda } from "./SalScheda";
+import { RiquadroCommessa } from "./TabellaCommessa";
+import { NumeriCosti } from "./VisteCosti";
+import { useFraseOltreContratto } from "./oltreContratto";
 import type { SalVoce } from "@/lib/orders/salPeriodo";
 import { OfficeSelect } from "./OfficeSelect";
 import { ApriComputoCommessa } from "@/components/computo/commessa/ApriComputoCommessa";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-import {conPercentuale, conQuantita, percentualeFaseDaSottofasi, preparaSottofasi, type SottofaseSalDraft} from "@/lib/orders/salSottofasi";
+import {conPercentuale, conQuantita, percentualeFaseDaSottofasi, preparaSottofasi, quantitaOltreContratto, type SottofaseSalDraft} from "@/lib/orders/salSottofasi";
 import { vociDaBozza, type VoceBozza } from "@/lib/orders/salBozzaModifica";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
@@ -76,12 +82,7 @@ const STATO_LABELS: Record<string, string> = {
   firmato: "Firmato dal cliente",
 };
 
-const STATO_COLORS: Record<string, string> = {
-  bozza: "secondary",
-  emesso: "default",
-  approvato: "outline",
-  firmato: "default",
-};
+const virgola = (v: string | number) => String(v).replace(".", ",");
 
 function fmtDate(d: string): string {
   const [y, m, day] = d.split("-");
@@ -95,12 +96,19 @@ interface SalTabProps {
   /** Piano rate della commessa: se presente mostra l'avanzamento incassi in
       cima alla sezione (stesso riepilogo impostato in creazione/modifica). */
   installments?: Installment[];
+  /** Com'è andata la lettura delle rate: non lette non vuol dire che non ci sono, e senza l'acconto da recuperare risulterebbe zero. */
+  statoRate?: "pronto" | "in_caricamento" | "errore";
+  onRiprovaRate?: () => void;
   vatRate?: number;
   /** Costo finanziaria già "gated" dal chiamante (0 se non financing). */
   financingCost?: number;
   financingCostMode?: ModalitaCostoFinanziaria | null;
   showPaymentProgress?: boolean;
   onApriBozzaFattura?: (id: string) => void;
+  /** «Crea fattura» dal SAL maturato: apre la finestra già su quel verbale e sulla sua rata. */
+  onCreaFattura?: (da: { salId: string; rataId: string | null }) => void;
+  /** Dove si mette in regola il lavoro fatto oltre il contratto. */
+  onApriVarianti?: () => void;
 }
 
 interface VoceForm {
@@ -120,6 +128,12 @@ const fasiSenzaCambi = (voci: ReadonlyArray<VoceForm>, prec: ReturnType<typeof p
   return new Set(voci.flatMap((v, i) => (!cambia[i] && v.fase_id ? [v.fase_id] : [])));
 };
 
+/** Le sottofasi del verbale misurate oltre la quantità del contratto: il di più non è nel SAL, e va detto. */
+const oltreDelVerbale = (sal: SalRecord, conImporti: boolean) => (sal.sal_voci ?? []).flatMap((v) => (v.sal_voci_sottofasi ?? []).flatMap((d) => {
+  if (["corpo", "a corpo"].includes((d.unita ?? "").trim().toLocaleLowerCase("it"))) return [];
+  const o = quantitaOltreContratto({ quantita_contratto: d.quantita_contratto, unita: d.unita, quantita_a_oggi: d.quantita_a_oggi, importo_contrattuale: conImporti ? d.importo_contrattuale : null });
+  return o ? [{ nome: d.descrizione, o }] : [];
+}));
 
 const emptyVoce = (): VoceForm => ({
   descrizione: "",
@@ -128,8 +142,9 @@ const emptyVoce = (): VoceForm => ({
   note: "",
 });
 
-export function SalTab({ orderId, companyId, orderTotalAmount, installments, vatRate = 22, financingCost = 0, financingCostMode, showPaymentProgress = true, onApriBozzaFattura }: SalTabProps) {
+export function SalTab({ orderId, companyId, orderTotalAmount, installments, statoRate = "pronto", onRiprovaRate, vatRate = 22, financingCost = 0, financingCostMode, showPaymentProgress = true, onApriBozzaFattura, onCreaFattura, onApriVarianti }: SalTabProps) {
   const tr = useT();
+  const fraseOltre = useFraseOltreContratto();
   const queryClient = useQueryClient();
   const permissions = usePermissions();
   // I SAL sono di chi ha «Venduto e importi» (15/11/2026): gli altri li vedono, senza importi, e non li fanno.
@@ -146,6 +161,8 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const [saveBlocked,setSaveBlocked]=useState(false);
   const saving=useRef(false);
   const draftRevision=useRef(0);
+  /** La revisione con cui il modulo si è aperto (o compilato dalle fasi): da lì in poi c'è qualcosa da perdere. */
+  const revisioneIntatta=useRef(0);
   // Il modello: le rate nascono dal contratto, ogni SAL certifica la sua rata.
   const [rataCollegata, setRataCollegata] = useState<string>("");
   // La bozza riaperta nel modulo (07/12/2026): il salvataggio la aggiorna invece di crearne un'altra.
@@ -164,6 +181,13 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const [certNota, setCertNota] = useState("");
   // null = come il certificato prima (chi arrotonda a 100 € lo fa ogni volta).
   const [certArrotonda, setCertArrotonda] = useState<Arrotondamento | null>(null);
+  // Quanto dei lavori è variante, se nella bozza riaperta era stato diviso a mano: non ha un campo qui, ma non si perde.
+  const [certVarianti, setCertVarianti] = useState<number | null>(null);
+  /** Il corpo del modulo che scorre: a ogni passo si riparte dall'alto, dove stanno errori e avvisi. */
+  const corpoModulo = useRef<HTMLDivElement>(null);
+  const inCima = () => { if (corpoModulo.current) corpoModulo.current.scrollTop = 0; };
+  // Il SAL di cui è aperto il modulo del certificato, dal menu della sua scheda.
+  const [certificatoDi, setCertificatoDi] = useState<string | null>(null);
 
   const [isExporting, setIsExporting] = useState(false);
   const [printHtml, setPrintHtml] = useState<string | null>(null);
@@ -269,6 +293,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
     enabled: !!orderId && !!companyId && permissions.isAdmin,
   });
   const registraRitenuta = useMutation({
+    meta: { silent: true },
     mutationFn: async (salId: string) => {
       const { data, error } = await supabase.rpc("sal_ritenuta_nel_registro", { p_sal: salId });
       if (error) throw new Error(error.message);
@@ -293,12 +318,13 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
 
   // AI: suggerisce % avanzamento dalle voci ordine + storico SAL + rapportini
   const aiSuggestMutation = useMutation({
+    meta: { silent: true },
     mutationFn: async () => {
       if(!puoFareSal || !dialogOpen)throw new Error(tr("Non hai il permesso di compilare il SAL."));
       const revision=draftRevision.current;
-      const nextNumero = numeroNuovoSal((installments??[]).find(i=>i.id===rataCollegata)??null,salList);
+      // Su una bozza riaperta il numero è il suo, non quello del verbale dopo.
       const { data, error } = await supabase.functions.invoke("suggerisci-sal-ai", {
-        body: { order_id: orderId, company_id: companyId, numero_sal: nextNumero },
+        body: { order_id: orderId, company_id: companyId, numero_sal: numeroNuovo },
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error ?? tr("Suggerimento fallito"));
@@ -316,11 +342,12 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
         return;
       }
       // Le voci dell'AI sono nuove: si mostrano tutte.
+      draftRevision.current++;
       setFasiInvariate(new Set());
       setVoci(collegaVociAFasi(voci_suggerite.map((v) => ({
         descrizione: v.descrizione ?? "",
-        importo_contrattuale: String(v.importo_contrattuale ?? 0),
-        percentuale_avanzamento: String(v.perc_suggerita ?? 0),
+        importo_contrattuale: campoSal(Number(v.importo_contrattuale) || 0),
+        percentuale_avanzamento: campoSal(Number(v.perc_suggerita) || 0),
         note: "",
       })), fasiSal));
       const noteDraft = data?.suggerimenti?.note_sal_draft;
@@ -335,6 +362,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   });
 
   const createSalMutation = useMutation({
+    meta: { silent: true },
     mutationFn: async ({emetti}:{emetti:boolean}) => {
       if(!puoFareSal || !review || blocked || saveBlocked)throw new Error(tr("Controlla lo storico e il riepilogo prima di salvare."));
       if(vociInDiscesa.length>0 && !rettifica)throw new Error(tr("Alcune voci scendono sotto il SAL precedente: conferma che è una rettifica o correggi le percentuali."));
@@ -349,7 +377,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
         // Bozza riaperta: voci, note e rata si sostituiscono in un colpo solo (sal_bozza_aggiorna).
         const prepared=prepareSalLines(voci,orderTotalAmount);
         const righe=prepared.rows.map((r,i)=>({...r,fase_id:r.fase_id ?? null,
-          sottofasi:voci[i]?.sottofasi?.length ? preparaSottofasi(voci[i].sottofasi!,`Voce ${i+1}`) : []}));
+          sottofasi:voci[i]?.sottofasi?.length ? preparaSottofasi(voci[i].sottofasi!,nomeVoceSal(voci[i].descrizione,i)) : []}));
         const {error}=await supabase.rpc("sal_bozza_aggiorna",{p_sal_id:inModifica.id,p_note:note,p_installment_id:(rataCollegata||null) as unknown as string,p_voci:righe as unknown as Json});
         if(error)throw new SalSaveError(tr("Bozza non aggiornata: {errore}", { errore: error.message }));
         id=inModifica.id;
@@ -381,9 +409,9 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
       if(avvisi.length)avvisi.forEach(a=>toast.warning(a,{duration:9000}));
       else toast.success(emesso ? tr("SAL emesso. Nessuna fattura o email generata.") : modificata ? tr("Bozza SAL aggiornata.") : tr("Bozza SAL salvata. Nessuna fattura o email generata."));
       refreshSal();setDialogOpen(false);setInModifica(null);setNote("");setRataCollegata("");setVoci([emptyVoce()]);setReview(false);setRettifica(false);
-      // Subito la lettera che accompagna il verbale al committente: testo, oggetto e firma da sistemare.
-      // Dopo una modifica no: la lettera c'è già, si riapre dal SAL se serve.
-      if(vedeImporti && !modificata)setLetteraDi(id);
+      // La lettera accompagna un verbale emesso (22/12/2026): prima si apriva già sulla bozza, da mandare
+      // al committente quando il verbale poteva ancora cambiare.
+      if(vedeImporti && emesso)setLetteraDi(id);
     },
     onError: (error:Error) => {
       setReview(false);
@@ -393,6 +421,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
     onSettled:()=>{saving.current=false;},
   });
   const deleteSalMutation = useMutation({
+    meta: { silent: true },
     mutationFn: async (salId:string) => {
       const row=salList.find(s=>s.id===salId);
       if(!puoFareSal || blocked || row?.stato!=="bozza")throw new Error(tr("Si può eliminare solo una bozza SAL."));
@@ -403,18 +432,24 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
     onError:(error:Error)=>{toast.error(error.message);refreshSal();},
   });
   const cambiaStato = useMutation({
+    meta: { silent: true },
     mutationFn: async ({id,stato:next}:{id:string;stato:"emesso"|"approvato"}) => {
       const row=salList.find(s=>s.id===id);
       if(!puoFareSal || blocked || !salMatura || !row || prossimoStatoSal(row.stato)?.stato!==next)throw new Error(tr("Passaggio non consentito o regola SAL non verificata."));
       const sequenceIssue=salEmissionIssue(row,salList);
       if(sequenceIssue)throw new Error(sequenceIssue);
-      const prepared=prepareSalLines((row.sal_voci??[]).map(v=>({descrizione:v.descrizione,importo_contrattuale:String(v.importo_contrattuale),percentuale_avanzamento:String(v.percentuale_avanzamento),note:v.note??""})),orderTotalAmount);
+      // Il tetto del contratto vale quando si emette. Un'approvazione registra quello che il cliente ha detto:
+      // se nel frattempo una variante ha abbassato il contratto, il verbale emesso resta quello.
+      const prepared=prepareSalLines((row.sal_voci??[]).map(v=>({descrizione:v.descrizione,importo_contrattuale:campoSal(Number(v.importo_contrattuale)),percentuale_avanzamento:campoSal(Number(v.percentuale_avanzamento)),note:v.note??""})),next==="emesso" ? orderTotalAmount : undefined);
       if(Math.abs(prepared.total-Number(row.importo_totale))>0.01)throw new Error(tr("Totale SAL diverso dalle voci: verifica la bozza prima di emetterla."));
       const patch=next==="emesso" ? {stato:next,data_emissione:giornoLocale(new Date().toISOString())} : {stato:next};
       const {data,error}=await supabase.from("sal_records").update(patch).eq("id",id).eq("order_id",orderId).eq("company_id",companyId).eq("stato",row.stato).select("id,stato");
       if(error || data?.length!==1 || data[0].stato!==next)throw new Error(tr("Passaggio non confermato: aggiorna lo storico SAL."));
     },
-    onSuccess:(_data,{stato:next})=>{toast.success(next==="emesso"?tr("SAL emesso, non incassato"):tr("Approvazione registrata, non firma del cliente"));refreshSal();},
+    onSuccess:(_data,{id,stato:next})=>{
+      toast.success(next==="emesso"?tr("SAL emesso, non incassato"):tr("Approvazione registrata, non firma del cliente"));refreshSal();
+      if(next==="emesso" && vedeImporti)setLetteraDi(id);
+    },
     onError:(error:Error)=>{toast.error(error.message);refreshSal();},
   });
 
@@ -438,7 +473,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
       setPrintHtml(data.html);
       setVerbaleDi(null);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : tr("Errore nell'esportazione"));
+      toast.error(err instanceof Error ? tr(err.message) : tr("Errore nell'esportazione"));
     } finally {
       setIsExporting(false);
     }
@@ -460,7 +495,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
       if (i !== index || !v.sottofasi) return v;
       const sottofasi = v.sottofasi.map((d, k) => (k !== j ? d : campo === "quantita" ? conQuantita(d, valore) : conPercentuale(d, valore)));
       const media = percentualeFaseDaSottofasi(sottofasi);
-      return { ...v, sottofasi, percentuale_avanzamento: media != null ? String(media) : v.percentuale_avanzamento };
+      return { ...v, sottofasi, percentuale_avanzamento: media != null ? campoSal(media) : v.percentuale_avanzamento };
     }));
   };
 
@@ -489,6 +524,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const periodoDaiGiorni = useQuery({
     queryKey: ["sal-periodo-dai-movimenti", orderId, salPrimaDiQuesto?.data_emissione ?? null],
     queryFn: () => leggiPeriodoDaiMovimenti(orderId, salPrimaDiQuesto?.data_emissione ?? null, null),
+    enabled: dialogOpen,
   });
   const vociInDiscesa = vociSottoIlPrecedente(voci, precedentiVoci);
   // Il certificato nello stesso modulo: ritenuta del certificato prima, acconti = già maturato.
@@ -497,15 +533,24 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const ritenutaScritta = certRitenuta.trim() ? leggiImportoItaliano(certRitenuta) : null;
   const altreScritte = certAltre.trim() ? leggiImportoItaliano(certAltre) : null;
   const recuperoScritto = certRecupero.trim() ? leggiImportoItaliano(certRecupero) : null;
-  const certificatoValido = (ritenutaScritta === null || (Number.isFinite(ritenutaScritta) && ritenutaScritta >= 0 && ritenutaScritta <= 100))
+  const certificatoValido = (ritenutaScritta === null || (Number.isFinite(ritenutaScritta) && ritenutaScritta >= 0 && ritenutaScritta <= RITENUTA_MASSIMA))
     && (altreScritte === null || (Number.isFinite(altreScritte) && altreScritte >= 0))
     && (recuperoScritto === null || (Number.isFinite(recuperoScritto) && recuperoScritto >= 0));
   const certificatoCalcolato = certificatoValido
-    ? certificatoNelModulo({ cumulativo: totalDialogImporto, precedente: certificatoPrima, giaMaturato: precedenteNuovo, ritenutaPct: ritenutaScritta, altreDetrazioni: altreScritte, recupero: recuperoScritto, nota: certNota, arrotonda: arrotondamento, anticipazione, contratto: orderTotalAmount, ritenutaContratto })
+    ? certificatoNelModulo({ cumulativo: totalDialogImporto, precedente: certificatoPrima, giaMaturato: precedenteNuovo, ritenutaPct: ritenutaScritta, altreDetrazioni: altreScritte, recupero: recuperoScritto, varianti: certVarianti, nota: certNota, arrotonda: arrotondamento, anticipazione, contratto: orderTotalAmount, ritenutaContratto })
     : null;
+  // Un recupero scritto a mano resta quello anche se i lavori cambiano: si mostra quanto direbbe il calcolo, per rimetterlo.
+  const recuperoDalCalcolo = certificatoProposto(totalDialogImporto, certificatoPrima, precedenteNuovo, { anticipazione, contratto: orderTotalAmount, ritenutaContratto }).recupero_anticipazione;
+  const recuperoFuoriCalcolo = recuperoScritto !== null && Number.isFinite(recuperoScritto) && Math.abs(recuperoScritto - recuperoDalCalcolo) > 0.005;
   // Un netto negativo non è un certificato da pagare: il verbale abbassa il già certificato (rettifica).
   const certificatoNegativo = !!certificatoCalcolato && certificatoCalcolato.netto < 0;
-  const certificatoNuovo = certificatoNegativo ? null : certificatoCalcolato;
+  // Oltre il 20% il database rifiuta il certificato, e il verbale sarebbe già salvato senza.
+  const ritenutaTroppoAlta = (ritenutaScritta !== null && ritenutaScritta > RITENUTA_MASSIMA) || (!!certificatoCalcolato && certificatoCalcolato.ritenuta_pct > RITENUTA_MASSIMA);
+  const certificatoNuovo = certificatoNegativo || ritenutaTroppoAlta ? null : certificatoCalcolato;
+  const motivoCertificato = !conCertificato || certificatoNuovo ? "" : certificatoNegativo && !ritenutaTroppoAlta
+    ? tr("Il netto del certificato viene {importo}: ritenuta, detrazioni e acconti superano i lavori di questo verbale. Controlla le voci e le detrazioni, oppure togli il certificato se è una rettifica.", { importo: formatCurrency(certificatoCalcolato!.netto) })
+    : tr("Ritenuta tra 0 e {max}%, detrazioni non negative.", { max: RITENUTA_MASSIMA });
+  const togliCertificato = <Button type="button" variant="outline" size="sm" onClick={() => {draftRevision.current++;setConCertificato(false);}}>{tr("Togli il certificato")}</Button>;
   const nuoviLavori = nettoSal(totalDialogImporto, precedenteNuovo).daFatturare;
   const daPagare = conCertificato ? certificatoNuovo?.netto ?? null : nuoviLavori;
   const salPrecedente = salList.find(s => s.numero_sal === precedentiVoci.numero);
@@ -520,11 +565,21 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
     const numero = inModifica ? inModifica.numero : numeroNuovoSal((installments ?? []).find(r => r.id === id) ?? null, salList);
     setFasiInvariate(fasiSenzaCambi(voci, percentualiPrecedenti(numero, salList)));
   };
+  /** Le fasi ferme dal SAL prima si nascondono; se sono ferme tutte no: resterebbe una tabella vuota. */
+  const nascondiInvariate = (nuove: VoceForm[], prec: ReturnType<typeof percentualiPrecedenti>) => {
+    const invariate = fasiSenzaCambi(nuove, prec);
+    setFasiInvariate(invariate);
+    setMostraTutte(nuove.every((v) => !!v.fase_id && invariate.has(v.fase_id)));
+  };
   const vociNascoste = mostraTutte ? 0 : voci.filter((v) => v.fase_id && fasiInvariate.has(v.fase_id)).length;
+  const tutteInvariate = precedentiVoci.numero !== null && voci.every((v) => !!v.fase_id && fasiInvariate.has(v.fase_id));
+  /** Il verbale, diverso da quello aperto, che certifica già la rata. */
+  const salDellaRata = (id: string | undefined) => (id ? salList.find((s) => s.installment_id === id && s.id !== inModifica?.id) : undefined);
   const contrattualeVoci = voci.reduce((c, v) => c + Math.round((salNumber(v.importo_contrattuale) ?? 0) * 100), 0) / 100;
 
   const listIssues=salListIssues(salList);
-  const blocked=isLoading || isError || isFetching || listIssues.length>0;
+  const ratePronte=statoRate==="pronto";
+  const blocked=isLoading || isError || isFetching || listIssues.length>0 || !ratePronte;
   const refreshSal=()=>{
     void queryClient.invalidateQueries({queryKey:["sal-records",orderId]});
     void queryClient.invalidateQueries({queryKey:["sal-presenza",orderId]});
@@ -533,15 +588,24 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
     void queryClient.invalidateQueries({queryKey:["sal-ritenute-registro",orderId]});
     void queryClient.invalidateQueries({queryKey:queryKeys.orders.installments(orderId)});
     void queryClient.invalidateQueries({queryKey:["order-installments",orderId]});
+    void queryClient.invalidateQueries({queryKey:["order-sal-for-invoice",orderId]});
   };
+  // Una bozza alla volta (lo pretende il database). Se dopo la bozza c'è già un SAL emesso, quella bozza è da eliminare.
+  const bozzaAperta=salList.find(s=>s.stato==="bozza") ?? null;
+  const bozzaVecchia=!!bozzaAperta && salList.some(s=>s.numero_sal>bozzaAperta.numero_sal && s.stato!=="bozza");
   const openComposer=(installmentId="")=>{
     if(!puoFareSal || blocked)return;
     if(saveBlocked){toast.error(tr("Un salvataggio precedente resta da verificare: ricarica lo storico prima di creare un altro SAL."));return;}
+    if(bozzaAperta){
+      // «Prepara SAL» su una rata senza numero, con una bozza già aperta: si continua quella, su quella rata.
+      if(!bozzaVecchia)apriModifica(bozzaAperta,installmentId);
+      return;
+    }
     const rata = installmentId;
     // Il certificato si propone da sé quando c'è da togliere qualcosa: acconto da recuperare o ritenuta del contratto.
     const haCertificati=salList.some(s=>certificatoDelSal(s.sal_certificati)) || anticipazione>0 || (ritenutaContratto ?? 0)>0;
-    draftRevision.current++;const apertura=draftRevision.current;setInModifica(null);setNote("");setVoci([emptyVoce()]);setRataCollegata(rata);setReview(false);setRettifica(false);setFormError("");
-    setFasiInvariate(new Set());setMostraTutte(false);setConCertificato(haCertificati);setCertRitenuta("");setCertAltre("");setCertRecupero("");setCertNota("");setCertArrotonda(null);setDialogOpen(true);
+    draftRevision.current++;const apertura=draftRevision.current;revisioneIntatta.current=apertura;setInModifica(null);setNote("");setVoci([emptyVoce()]);setRataCollegata(rata);setReview(false);setRettifica(false);setFormError("");
+    setFasiInvariate(new Set());setMostraTutte(false);setConCertificato(haCertificati);setCertRitenuta("");setCertAltre("");setCertRecupero("");setCertNota("");setCertArrotonda(null);setCertVarianti(null);setDialogOpen(true);
     // Il verbale nasce dalle fasi della commessa: appena arrivano, la bozza ancora
     // intatta si compila (nome, venduto, % dal cantiere ma mai sotto il SAL
     // precedente). Se nel frattempo l'ufficio ha scritto qualcosa, non si tocca.
@@ -551,22 +615,22 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
       const prec=percentualiPrecedenti(numero,salList);
       const daFasi=vociSalDaFasi(fasi,prec);
       if(!daFasi.length)return;
-      draftRevision.current++;setVoci(daFasi);setFasiInvariate(fasiSenzaCambi(daFasi,prec));
-
+      draftRevision.current++;revisioneIntatta.current=draftRevision.current;setVoci(daFasi);nascondiInvariate(daFasi,prec);
     }).catch(()=>{/* fasi non disponibili: il modulo lo dice e si compila a mano */});
   };
   /** Riapre una bozza nel modulo, con le voci, la rata, le note e il certificato salvati. */
-  const apriModifica=(sal:SalRecord)=>{
+  const apriModifica=(sal:SalRecord,rataProposta="")=>{
     if(!puoFareSal || blocked || sal.stato!=="bozza")return;
     const cert=certificatoDelSal(sal.sal_certificati);
     const testo=(n:unknown)=>n==null || !Number.isFinite(Number(n)) ? "" : String(Number(n)).replace(".",",");
+    const campi=cert && campiDelCertificatoSalvato(cert,{precedente:certificatoPrecedente(sal,salList),giaMaturato:maturatoPrecedente(sal,salList),anticipazione,contratto:orderTotalAmount,ritenutaContratto});
     const salvate=(sal.sal_voci??[]) as unknown as VoceBozza[];
-    draftRevision.current++;const apertura=draftRevision.current;
+    draftRevision.current++;const apertura=draftRevision.current;revisioneIntatta.current=apertura;
     setInModifica({id:sal.id,numero:sal.numero_sal,haCertificato:!!cert});
-    setNote(sal.note??"");setRataCollegata(sal.installment_id??"");setVoci(vociDaBozza(salvate));
+    setNote(sal.note??"");setRataCollegata(sal.installment_id??rataProposta);setVoci(vociDaBozza(salvate));
     setReview(false);setRettifica(false);setFormError("");setFasiInvariate(new Set());setMostraTutte(true);
-    setConCertificato(!!cert);setCertRitenuta(cert ? testo(cert.ritenuta_pct) : "");setCertAltre(cert && Number(cert.altre_detrazioni)>0 ? testo(cert.altre_detrazioni) : "");
-    setCertRecupero(cert && Number(cert.recupero_anticipazione)>0 ? testo(cert.recupero_anticipazione) : "");setCertNota(cert?.altre_detrazioni_nota ?? "");setCertArrotonda(null);
+    setConCertificato(!!cert);setCertRitenuta(cert ? testo(cert.ritenuta_pct) : "");setCertAltre(testo(campi?.altreDetrazioni));
+    setCertRecupero(testo(campi?.recupero));setCertNota(cert?.altre_detrazioni_nota ?? "");setCertArrotonda(campi ? campi.arrotonda : null);setCertVarianti(campi?.varianti ?? null);
     setDialogOpen(true);
     // Le fasi danno solo i pesi delle sottofasi, che la bozza non conserva: le percentuali restano quelle salvate.
     void queryClient.fetchQuery({queryKey:chiaveFasi,queryFn:leggiFasi}).then(fasi=>{
@@ -574,9 +638,65 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
       setVoci(vociDaBozza(salvate,vociSalDaFasi(fasi,percentualiPrecedenti(sal.numero_sal,salList))));
     }).catch(()=>{/* senza fasi i pesi restano 1: le percentuali salvate non cambiano */});
   };
+  /** X, Esc e «Annulla»: senza niente da perdere si esce, altrimenti si chiede. Un clic fuori non chiude. */
+  const chiudiModulo=async()=>{
+    if(saving.current || createSalMutation.isPending)return;
+    if(draftRevision.current!==revisioneIntatta.current && !(await confirm({
+      title:tr("Uscire senza salvare?"),description:tr("Le modifiche al verbale non salvate si perdono."),
+      confirmLabel:tr("Esci senza salvare"),cancelLabel:tr("Continua a scrivere"),
+    })))return;
+    draftRevision.current++;setDialogOpen(false);
+  };
   const reviewDraft=()=>{
-    try{prepareSalLines(voci,orderTotalAmount);setFormError("");setReview(true);}
-    catch(e){setFormError(e instanceof Error ? e.message : tr("Controlla le voci del SAL."));setMostraTutte(true);}
+    try{
+      prepareSalLines(voci,orderTotalAmount);
+      // Anche il dettaglio: una quantità che non si legge passava al riepilogo con la % di prima, e fermava solo il salvataggio.
+      voci.forEach((v,i)=>{if(v.sottofasi?.length)preparaSottofasi(v.sottofasi,nomeVoceSal(v.descrizione,i));});
+      setFormError("");setReview(true);
+    }catch(e){setFormError(e instanceof Error ? e.message : tr("Controlla le voci del SAL."));setMostraTutte(true);}
+    inCima();
+  };
+
+  // ── Le azioni sul verbale, sempre dopo una conferma ─────────────────
+  const avanzaStato=async(sal:SalRecord)=>{
+    const prossimo=prossimoStatoSal(sal.stato);
+    if(!prossimo)return;
+    const emette=prossimo.stato==="emesso";
+    if(await confirm({
+      title:emette ? tr("Emettere il SAL #{n}?", { n: sal.numero_sal }) : tr("Registrare l'approvazione del SAL #{n}?", { n: sal.numero_sal }),
+      description:emette ? tr("Il verbale esce dalla bozza. La rata può maturare secondo la regola aziendale, ma non viene creata una fattura, inviata un'email o registrato un incasso.") : tr("Registra solo un'approvazione realmente ottenuta. Questo comando non appone la firma del cliente e può far maturare la rata collegata."),
+      confirmLabel:tr(prossimo.etichetta),
+    }))cambiaStato.mutate({id:sal.id,stato:prossimo.stato});
+  };
+  const eliminaSal=async(sal:SalRecord)=>{
+    if(await confirm({
+      title:tr("Eliminare il SAL #{n}?", { n: sal.numero_sal }),
+      description:tr("Lo stato avanzamento lavori verrà rimosso definitivamente. L'operazione non può essere annullata."),
+      confirmLabel:tr("Elimina"),variant:"destructive",
+    }))deleteSalMutation.mutate(sal.id);
+  };
+  const mandaInFirma=(sal:SalRecord)=>{
+    // Gli stessi numeri della riga: questo SAL, non il cumulativo del certificato.
+    const prima=salList.find((x)=>x.numero_sal<sal.numero_sal && x.stato!=="bozza");
+    setSignatureUrl({salId:sal.id,numeroSal:sal.numero_sal,riepilogo:riepilogoSalPerFirma({
+      totale:sal.importo_totale,precedente:maturatoPrecedente(sal,salList),certificato:certificatoDelSal(sal.sal_certificati),
+      certificatoPrima:certificatoDelSal(prima?.sal_certificati),haPrima:!!prima,
+    })});
+  };
+  /** La rata prende il valore del SAL e il saldo la differenza: senza, il piano non torna più al totale del contratto. */
+  const allineaRata=async(rata:Installment,proposta:number)=>{
+    const nuove=(installments ?? []).map((r)=>(r.id===rata.id ? {...r,amount:proposta,importo_da_misurare:false} : r));
+    const saldo=saldoDaAllineare(nuove,Math.round(totalWithVat*100)/100,costoDaSottrarreAlSaldo(financingCost,financingCostMode));
+    const daCambiare=saldo && !nuove.find((r)=>r.id===saldo.id)?.documento_fiscale_id ? saldo : null;
+    if(!(await confirm({
+      title:tr("Portare la rata a {importo}?", { importo: formatCurrency(proposta) }),
+      description:[
+        tr("La quota nuova di questo SAL vale {importo} con l'IVA. Verifica separatamente approvazione, acconti e fatture già emesse. Le provvigioni sulla rata si ricalcolano sul nuovo importo.", { importo: formatCurrency(proposta) }),
+        daCambiare ? tr("Il saldo «{rata}» passa da {prima} a {dopo}: così il piano torna al totale del contratto.", { rata: daCambiare.label, prima: formatCurrency(daCambiare.salvato), dopo: formatCurrency(daCambiare.calcolato) }) : "",
+      ].filter(Boolean).join(" "),
+      confirmLabel:tr("Cambia la rata"),
+    })))return;
+    sostituisciRate.mutate(nuove.map((r)=>rataPerServer(daCambiare && r.id===daCambiare.id ? {...r,amount:daCambiare.calcolato} : r)));
   };
 
   // ── Avanzamento incassi (piano rate della commessa) ─────────────────
@@ -625,62 +745,59 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
     return (salStatus === "tutti" || salStatus === sal.stato) && (!searchSal || text.includes(searchSal));
   });
 
+  // ── I numeri del riquadro ────────────────────────────────────────────
+  const ultimo = salList.find((x) => x.stato !== "bozza");
+  // Il contratto è quello della commessa con le varianti approvate; le voci del verbale servono solo se manca.
+  const contratto = Number(orderTotalAmount) > 0 ? Number(orderTotalAmount) : (ultimo?.sal_voci ?? []).reduce((t, v) => t + Number(v.importo_contrattuale), 0);
+  const eseguito = Number(ultimo?.importo_totale) || 0;
+  const certificatiEmessi = salList.filter((s) => s.stato !== "bozza").map((s) => certificatoDelSal(s.sal_certificati)).filter(Boolean);
+  const nettoCertificati = certificatiEmessi.reduce((c, x) => c + Math.round(Number(x.netto) * 100), 0) / 100;
+  const ritenutaAOggi = Number(certificatiEmessi[0]?.ritenuta) || 0;
+  const rateAttese = ratePronte ? rateSalDaEmettere(installments ?? [], salList) : [];
+
   return (
-    <div className="sal-workspace space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <FileBarChart2 className="h-5 w-5 text-primary" aria-hidden="true" />
-          <h3 className="font-semibold">{tr("Verbali SAL (documenti)")}</h3>
-          {salList.length > 0 && (
-            <Badge variant="secondary">{salList.length}</Badge>
-          )}
-        </div>
-        {/* Con la lista vuota il CTA vive nell'empty state qui sotto:
-            due bottoni identici nella stessa card erano solo rumore. */}
-        {puoFareSal && salList.length > 0 && (
-          <Button size="sm" disabled={blocked} onClick={() => openComposer()}>
-            <Plus className="h-4 w-4 mr-1" aria-hidden="true" /> {tr("Nuovo verbale")}
-          </Button>
-        )}
-      </div>
-
-      {(() => {
-        const ultimo = salList.find((x) => x.stato !== "bozza");
-        if (!ultimo || !vedeImporti) return null;
-        const contrattuale = (ultimo.sal_voci ?? []).reduce((t, v) => t + Number(v.importo_contrattuale), 0);
-        const eseguito = Number(ultimo.importo_totale);
-        const numero = (titolo: string, valore: string, nota?: string) => (
-          <div><dt className="text-xs text-muted-foreground">{titolo}</dt><dd className="mt-0.5 text-sm font-semibold tabular-nums">{valore}</dd>{nota && <dd className="text-[11px] text-muted-foreground">{nota}</dd>}</div>
-        );
-        return (
-          <dl aria-label={tr("Riepilogo dei SAL")} className="sal-workspace-overview grid grid-cols-2 gap-3 rounded-md border bg-muted/20 p-3 sm:grid-cols-4">
-            {numero(tr("Voci del contratto"), formatCurrency(contrattuale))}
-            {numero(tr("Eseguito a tutto l'ultimo SAL"), formatCurrency(eseguito), tr("verbale {n}", { n: ultimo.numero_sal }))}
-            {numero(tr("Avanzamento"), contrattuale > 0 ? `${Math.round((eseguito / contrattuale) * 1000) / 10}%` : "—")}
-            {numero(tr("Resta da eseguire"), formatCurrency(Math.max(0, contrattuale - eseguito)))}
-          </dl>
-        );
-      })()}
-
+    <div className="commessa-cost-workspace commessa-sal">
+      <RiquadroCommessa icona={<FileBarChart2 className="h-4 w-4 shrink-0" aria-hidden="true" />} titolo={tr("SAL al cliente")} conteggio={salList.length}
+        azioni={<>
+          {/* La spiegazione serve la prima volta: sta dietro un pulsante, non in mezzo alla pagina. */}
+          <Dialog>
+            <DialogTrigger asChild><Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" title={tr("Come funziona il SAL e quando matura la rata")}><CircleHelp className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{tr("Come funziona")}</Button></DialogTrigger>
+            <DialogContent className="max-w-xl">
+              <DialogHeader><DialogTitle>{tr("Come funziona il SAL e quando matura la rata")}</DialogTitle><DialogDescription className="sr-only">{tr("Il SAL certifica il lavoro eseguito fino a oggi. Non è una fattura né un incasso.")}</DialogDescription></DialogHeader>
+              <SalPlanInfo companyId={companyId} installments={installments ?? []} senzaTitolo />
+            </DialogContent>
+          </Dialog>
+          {/* Una bozza alla volta, lo pretende il database: se c'è già, il pulsante la riapre invece di farne un'altra e fallire. */}
+          {puoFareSal && (bozzaAperta && !bozzaVecchia
+            ? <Button size="sm" disabled={blocked || dialogOpen} onClick={() => apriModifica(bozzaAperta)}><Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{tr("Continua la bozza n. {n}", { n: bozzaAperta.numero_sal })}</Button>
+            : <Button size="sm" disabled={blocked || bozzaVecchia} title={bozzaVecchia ? tr("Elimina prima la bozza del SAL n. {n}", { n: bozzaAperta?.numero_sal ?? "" }) : undefined} onClick={() => openComposer()}><Plus className="mr-1 h-4 w-4" aria-hidden="true" />{salList.length === 0 ? tr("Crea verbale") : tr("Nuovo verbale")}</Button>)}
+        </>}
+        numeri={ultimo && vedeImporti ? <NumeriCosti etichetta={tr("Riepilogo dei SAL")} voci={[
+          { titolo: tr("Contratto con le varianti"), valore: contratto, nota: tr("IVA esclusa") },
+          { titolo: tr("Eseguito a tutto l'ultimo SAL"), valore: eseguito, nota: contratto > 0 ? tr("{pct}% · verbale {n}", { pct: campoSal((eseguito / contratto) * 100, 1), n: ultimo.numero_sal }) : tr("verbale {n}", { n: ultimo.numero_sal }) },
+          ...(certificatiEmessi.length > 0 ? [{ titolo: tr("Netto dei certificati"), valore: nettoCertificati, nota: ritenutaAOggi > 0 ? tr("ritenuta a oggi {importo}", { importo: formatCurrency(ritenutaAOggi) }) : undefined }] : []),
+          { titolo: tr("Resta da eseguire"), valore: Math.max(0, Math.round((contratto - eseguito) * 100) / 100) },
+        ]} /> : undefined}>
+        <div className="space-y-3">
       {lavoroPubblico && (
-        <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+        <div role="note" className="sal-avviso">
           <span>{tr("Lavoro pubblico: libretto delle misure, SAL e certificati di pagamento si fanno nella contabilità del computo.")}</span>
           <ApriComputoCommessa orderId={orderId} />
         </div>
       )}
 
       {!vedeImporti && (
-        <p role="note" className="rounded-md border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+        <p role="note" className="sal-avviso">
           {tr("I SAL li prepara ed emette chi ha il permesso «Venduto e importi»: qui li vedi con le percentuali, senza importi.")}
         </p>
       )}
 
-      {/* Il punto che vale tutto il capitolo: il SAL è una misura del lavoro
-          eseguito, non una scadenza sul calendario. */}
-      <details className="rounded-lg border bg-muted/20">
-        <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-muted-foreground">{tr("Come funziona il SAL e quando matura la rata")}</summary>
-        <div className="px-3 pb-3"><SalPlanInfo companyId={companyId} installments={installments ?? []}/></div>
-      </details>
+      {statoRate === "errore" && vedeImporti && (
+        <div role="alert" className="sal-avviso">
+          <span>{tr("Le rate non si sono caricate. Finché mancano, SAL e fatture restano fermi: l'acconto da recuperare risulterebbe zero.")}</span>
+          {onRiprovaRate && <Button type="button" variant="outline" size="sm" onClick={onRiprovaRate}>{tr("Riprova")}</Button>}
+        </div>
+      )}
 
       {/* Avanzamento incassi: riporta qui il piano rate della commessa (lo
           stesso Riepilogo Finanziario di creazione/modifica) così lo stato
@@ -770,271 +887,162 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
         </Card>
       )}
 
-      {/* SAL = rata: il piano rate aspetta questi verbali. «Emetti» apre il verbale già legato alla sua rata. */}
-      {(() => {
-        const attesi = rateSalDaEmettere(installments ?? [], salList);
-        if (attesi.length === 0) return null;
-        return (
-          <Card className="border-dashed">
-            <CardHeader className="pb-2 max-sm:p-3 max-sm:pb-1">
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <FileBarChart2 className="h-4 w-4 text-primary" aria-hidden="true" />
-                {tr("Rate previste al SAL")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-1.5 max-sm:p-3 max-sm:pt-0">
-              {attesi.map((inst) => (
-                <div key={inst.id} className="flex items-center justify-between gap-2 text-sm">
-                  <span className="min-w-0 truncate">
-                    {inst.trigger_numero ? tr("SAL n. {n}", { n: inst.trigger_numero }) : "SAL"} <span className="text-muted-foreground">· {inst.label}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-2">
-                    <span className="font-medium">{euro(inst.amount)}</span>
-                    {puoFareSal && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={blocked} onClick={() => openComposer(inst.id ?? "")}>
-                      {tr("Prepara SAL")}
-                    </Button>}
-                  </span>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        );
-      })()}
+      {/* SAL = rata: il piano rate aspetta questi verbali. «Prepara SAL» apre il verbale già legato alla sua rata. */}
+      {rateAttese.length > 0 && (
+        <section className="sal-attesi" aria-label={tr("Rate previste al SAL")}>
+          <h4>{tr("Rate previste al SAL")}</h4>
+          {rateAttese.map((inst) => (
+            <div key={inst.id} className="sal-scheda-riga">
+              <span>
+                {inst.trigger_numero ? tr("SAL n. {n}", { n: inst.trigger_numero }) : "SAL"} <span className="text-muted-foreground">· {inst.label}</span>
+              </span>
+              <span className="sal-scheda-riga-azioni">
+                <strong>{euro(inst.amount)}</strong>
+                {/* Con una bozza aperta si finisce prima quella: il pulsante non apriva il SAL della riga. */}
+                {puoFareSal && (bozzaAperta && (bozzaVecchia || inst.trigger_numero != null || !!bozzaAperta.installment_id)
+                  ? <span className="sal-scheda-perche">{bozzaVecchia ? tr("Elimina prima la bozza del SAL n. {n}", { n: bozzaAperta.numero_sal }) : tr("dopo la bozza n. {n}", { n: bozzaAperta.numero_sal })}</span>
+                  : <Button type="button" size="sm" variant="outline" disabled={blocked} onClick={() => openComposer(inst.id ?? "")}>{tr("Prepara SAL")}</Button>)}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
 
       {salList.length === 0 ? (
-        /* Empty state compatto: per gli incassi c'è già la card qui sopra.
-           I verbali servono solo a bonus edilizi, banche e appalti — una riga
-           informativa basta, senza rubare spazio alla pagina. */
-        <Card>
-          <CardContent className="py-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground flex items-center gap-2 min-w-0">
-              <FileBarChart2 className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
-              <span>{puoFareSal ? tr("Nessun verbale. Crea una bozza dalle fasi oppure compila le voci a mano.") : tr("Nessun verbale SAL su questa commessa.")}</span>
-            </p>
-            {puoFareSal && <Button size="sm" variant="outline" disabled={blocked} onClick={() => openComposer()}>
-              <Plus className="h-4 w-4 mr-1" aria-hidden="true" /> {tr("Crea verbale")}
-            </Button>}
-          </CardContent>
-        </Card>
+        <p className="commessa-empty">{puoFareSal ? tr("Nessun verbale. Crea una bozza dalle fasi oppure compila le voci a mano.") : tr("Nessun verbale SAL su questa commessa.")}</p>
       ) : (
-        <div className="space-y-3">
-          <div className="sal-records-toolbar">
-            <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" aria-hidden="true" /><Input aria-label={tr("Cerca verbale SAL")} value={salSearch} onChange={e => setSalSearch(e.target.value)} placeholder={tr("Cerca numero, data, rata o lavorazione…")} className="pl-9 pr-9" />{salSearch && <button type="button" aria-label={tr("Cancella ricerca SAL")} className="absolute right-2 top-2 rounded p-1 hover:bg-muted" onClick={() => setSalSearch("")}><X className="h-4 w-4" aria-hidden="true" /></button>}</div>
-            <OfficeSelect label={tr("Stato dei verbali SAL")} value={salStatus} onValueChange={setSalStatus} className="sal-status-filter" options={[
-              { value: "tutti", label: tr("Tutti gli stati ({n})", { n: salList.length }) },
-              ...Object.entries(STATO_LABELS).map(([value, label]) => ({ value, label: `${tr(label)} (${salList.filter(s => s.stato === value).length})` })),
-            ]} />
-            <p role="status" className="sal-records-count">{tr("{visibili} di {totale} verbali · più recenti prima", { visibili: visibleSal.length, totale: salList.length })}{vedeImporti ? ` · ${tr("importi netti, IVA esclusa")}` : ` · ${tr("importi riservati")}`}</p>
-          </div>
-          {visibleSal.length === 0 && <div className="rounded-lg border border-dashed p-5 text-center text-sm"><p className="font-medium">{tr("Nessun verbale corrisponde ai filtri.")}</p><Button variant="link" size="sm" onClick={() => { setSalSearch(""); setSalStatus("tutti"); }}>{tr("Mostra tutti i verbali")}</Button></div>}
-          {visibleSal.map((sal) => {
-            const precedente = maturatoPrecedente(sal, salList);
-            const certificato = certificatoDelSal(sal.sal_certificati);
-            const quotaNuova = nettoSal(sal.importo_totale, precedente).daFatturare;
-            const rata = sal.installment_id ? installments?.find((i) => i.id === sal.installment_id) : undefined;
-            const fatturaId = rata?.documento_fiscale_id;
-            return (
-            <Card key={sal.id} role="article" aria-label={`SAL #${sal.numero_sal}`} className="sal-record" data-stato={sal.stato}>
-              <CardHeader className="sal-record-header pb-2">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      SAL #{sal.numero_sal}
-                      <Badge className="sal-record-status" variant={STATO_COLORS[sal.stato] as "secondary" | "default" | "outline" | "destructive"}>
-                        {tr(STATO_LABELS[sal.stato])}
-                      </Badge>
-                    </CardTitle>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {sal.stato==="bozza" ? tr("Bozza del {data}", { data: fmtDate(sal.data_emissione) }) : tr("Emesso il {data}", { data: fmtDate(sal.data_emissione) })} · {tr((sal.sal_voci?.length ?? 0) === 1 ? "{n} voce" : "{n} voci", { n: sal.sal_voci?.length ?? 0 })}
-                    </p>
-                    {firmeSal[sal.id] && (
-                      <p className="text-xs text-emerald-700 mt-0.5">
-                        {firmeSal[sal.id].nome
-                          ? tr("Firmato da {nome} il {data}", { nome: firmeSal[sal.id].nome ?? "", data: fmtDate(giornoLocale(firmeSal[sal.id].il)) })
-                          : tr("Firmato dal committente il {data}", { data: fmtDate(giornoLocale(firmeSal[sal.id].il)) })}
-                      </p>
-                    )}
-                    {salEmissionIssue(sal,salList) && <p className="text-xs text-amber-700 mt-1 max-w-xl">{salEmissionIssue(sal,salList)}</p>}
-                  </div>
-                  <div className="sal-record-actions flex flex-wrap items-center gap-1">
-                    {puoFareSal && sal.stato === "bozza" && (
-                      <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" disabled={blocked || dialogOpen}
-                        onClick={() => apriModifica(sal)} title={tr("Riapre la bozza nel modulo: voci, percentuali, note, rata e certificato")}>
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        {tr("Modifica")}
-                      </Button>
-                    )}
-                    {(() => {
-                      const prossimo = prossimoStatoSal(sal.stato);
-                      if (!prossimo || !puoFareSal) return null;
-                      return (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 text-xs"
-                          disabled={cambiaStato.isPending || blocked || !salMatura || !sal.sal_voci?.length || !!salEmissionIssue(sal,salList)}
-                          onClick={async () => {
-                            const ok=await confirm({title:prossimo.stato==="emesso" ? tr("Emettere il SAL #{n}?", { n: sal.numero_sal }) : tr("Registrare l'approvazione del SAL #{n}?", { n: sal.numero_sal }),description:prossimo.stato==="emesso" ? tr("Il verbale esce dalla bozza. La rata può maturare secondo la regola aziendale, ma non viene creata una fattura, inviata un'email o registrato un incasso.") : tr("Registra solo un'approvazione realmente ottenuta. Questo comando non appone la firma del cliente e può far maturare la rata collegata."),confirmLabel:tr(prossimo.etichetta)});
-                            if(ok)cambiaStato.mutate({id:sal.id,stato:prossimo.stato});
-                          }}
-                        >
-                          {tr(prossimo.etichetta)}
-                        </Button>
-                      );
-                    })()}
-                    {permissions.canViewBilling && vedeImporti && fatturaId && (onApriBozzaFattura && rata?.fattura?.stato === "bozza" ? (
-                      <Button type="button" variant="outline" size="sm" onClick={() => onApriBozzaFattura(fatturaId)}>
-                        <Receipt className="h-3.5 w-3.5" aria-hidden />
-                        {tr("Apri fattura")}
-                      </Button>
-                    ) : (
-                      <Button asChild variant="outline" size="sm">
-                        <Link to={`/azienda/documenti/${fatturaId}/dettaglio`}>
-                          <Receipt className="h-3.5 w-3.5" aria-hidden />
-                          {tr("Apri fattura")}
-                        </Link>
-                      </Button>
-                    ))}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 gap-1 text-xs"
-                      onClick={() => setVerbaleDi(sal)}
-                      aria-label={tr("Anteprima e stampa SAL")}
-                      disabled={!vedeImporti || isExporting}
-                      title={!vedeImporti ? tr("Il verbale contiene importi: serve il permesso Venduto e importi.") : tr("Apri le opzioni e l’anteprima del verbale")}
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      {tr("Verbale PDF")}
-                    </Button>
-                    {vedeImporti && <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 gap-1 text-xs"
-                      onClick={() => setLetteraDi(sal.id)}
-                      title={tr("La lettera che accompagna il verbale al committente: testo, oggetto e firma")}
-                    >
-                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                      {tr("Lettera di trasmissione")}
-                    </Button>}
-                    {puoFareSal && sal.stato === "bozza" && <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 w-7 p-0 text-destructive hover:text-destructive"
-                      onClick={async () => {
-                        if (
-                          await confirm({
-                            title: tr("Eliminare il SAL #{n}?", { n: sal.numero_sal }),
-                            description:
-                              tr("Lo stato avanzamento lavori verrà rimosso definitivamente. L'operazione non può essere annullata."),
-                            confirmLabel: tr("Elimina"),
-                            variant: "destructive",
-                          })
-                        ) {
-                          deleteSalMutation.mutate(sal.id);
-                        }
-                      }}
-                      disabled={deleteSalMutation.isPending}
-                      aria-label={tr("Elimina SAL")}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>}
-                    {puoFareSal && ["emesso","approvato"].includes(sal.stato) && <Button variant="outline" size="sm" disabled={blocked} onClick={()=>{
-                      const cert=certificatoDelSal((sal as {sal_certificati?:unknown}).sal_certificati);
-                      setSignatureUrl({salId:sal.id,numeroSal:sal.numero_sal,riepilogo:{
-                        aTuttoIlSal:Number(sal.importo_totale),
-                        ...(cert?{lavoriDelSal:lordoCertificato(cert),ritenuta:Number(cert.ritenuta)||0,ritenutaPct:Number(cert.ritenuta_pct)||null,anticipazione:Number(cert.recupero_anticipazione)||0,netto:nettoCertificato(cert)}:{}),
-                      }});
-                    }}>{tr("Manda in firma")}</Button>}
-                  </div>
-                </div>
-              </CardHeader>
-              {vedeImporti && <dl className="sal-record-amounts" aria-label={tr("Importi SAL {n}", { n: sal.numero_sal })}>
-                <div><dt>{tr("Avanzamento cumulativo netto")}</dt><dd>{formatCurrency(sal.importo_totale)}</dd></div>
-                <div><dt>{tr("Già riconosciuto nei SAL precedenti")}</dt><dd>{formatCurrency(precedente)}</dd></div>
-                <div data-rettifica={quotaNuova < 0}><dt>{quotaNuova < 0 ? tr("Rettifica da verificare") : tr("Quota nuova del SAL")}</dt><dd>{formatCurrency(quotaNuova)}</dd>{certificato && <small>{tr("Prima delle detrazioni del certificato")}</small>}</div>
-              </dl>}
-              {vedeImporti && <div className="sal-record-support">
-                    <CertificatoSal salId={sal.id} orderId={orderId} companyId={companyId} numero={sal.numero_sal} cumulativo={sal.importo_totale}
-                      certificato={certificatoDelSal(sal.sal_certificati)}
-                      precedente={certificatoPrecedente(sal,salList)}
-                      giaMaturato={maturatoPrecedente(sal,salList)}
-                      bloccato={certificatoBloccato(sal,salList,installments ?? [])}
-                      opzioni={{anticipazione,contratto:orderTotalAmount,ritenutaContratto}}
-                      puoModificare={puoFareSal && !blocked}/>
-                    {(() => {
-                      const cert = certificatoDelSal(sal.sal_certificati);
-                      if (!cert || sal.stato === "bozza" || !(Number(cert.ritenuta) > 0) || !permissions.isAdmin || !salNelRegistro) return null;
-                      if (salNelRegistro.has(sal.id)) return <p className="mt-0.5 text-xs text-muted-foreground">{tr("Ritenuta nel registro «Ritenute a garanzia»: torna allo svincolo.")}</p>;
-                      return (
-                        <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-amber-700">
-                          {tr("La ritenuta di questo SAL non è nel registro delle ritenute: senza, nessuno ricorda di farsela restituire.")}
-                          <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[11px]" disabled={registraRitenuta.isPending} onClick={() => registraRitenuta.mutate(sal.id)}>{tr("Registra la ritenuta")}</Button>
-                        </p>
-                      );
-                    })()}
-                    {(() => {
-                      // La rata certificata da questo verbale (SAL = rata): quando matura è da incassare; se vale
-                      // altro del SAL (con l'IVA), si propone di allinearla.
-                      if (!rata) return null;
-                      const mostrato = recapRows.find((r) => r.inst.id === rata.id)?.amount ?? rata.amount;
-                      const proposta = rataDaAllineareAlSal({
-                        rata,
-                        saldoFinale: isSaldoFinale(rata),
-                        importoMostrato: mostrato,
-                        nettoDaFatturare: certificatoDelSal(sal.sal_certificati) ? Number(certificatoDelSal(sal.sal_certificati)!.netto) : nettoSal(sal.importo_totale, maturatoPrecedente(sal, salList)).daFatturare,
-                        aliquotaIva: vatRate,
-                      });
-                      return (
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                          <span>
-                            {tr("Rata «{rata}»: {importo} · IVA inclusa", { rata: rata.label, importo: formatCurrency(mostrato) })}
-                            {rata.is_paid ? ` · ${tr("incassata")}` : salMaturato(salMatura, sal.stato) ? ` · ${tr("da incassare")}` : ""}
-                          </span>
-                          {puoFareSal && proposta !== null && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="h-6 px-2 text-[11px]"
-                              disabled={sostituisciRate.isPending}
-                              onClick={async () => {
-                                const ok = await confirm({
-                                  title: tr("Portare la rata a {importo}?", { importo: formatCurrency(proposta) }),
-                                  description: tr("La quota nuova di questo SAL vale {importo} con l'IVA. Verifica separatamente approvazione, acconti e fatture già emesse. Le provvigioni sulla rata si ricalcolano sul nuovo importo.", { importo: formatCurrency(proposta) }),
-                                  confirmLabel: tr("Cambia la rata"),
-                                });
-                                if (ok) {
-                                  sostituisciRate.mutate((installments ?? []).map((r) => rataPerServer(r.id === rata.id ? { ...r, amount: proposta, importo_da_misurare: false } : r)));
-                                }
-                              }}
-                            >
-                              {tr("Imposta la rata a {importo}", { importo: formatCurrency(proposta) })}
-                            </Button>
-                          )}
-                        </div>
-                      );
-                    })()}
+        <>
+          {(salList.length > 1 || !!salSearch || salStatus !== "tutti") && (
+            <div className="commessa-barra">
+              <div className="sal-cerca">
+                <input type="text" className="commessa-cerca" aria-label={tr("Cerca verbale SAL")} value={salSearch} onChange={e => setSalSearch(e.target.value)} placeholder={tr("Cerca numero, data, rata o lavorazione…")} />
+                {salSearch && <button type="button" aria-label={tr("Cancella ricerca SAL")} onClick={() => setSalSearch("")}><X className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+              </div>
+              <OfficeSelect label={tr("Stato dei verbali SAL")} value={salStatus} onValueChange={setSalStatus} className="sal-stato-filtro" options={[
+                { value: "tutti", label: tr("Tutti gli stati ({n})", { n: salList.length }) },
+                ...Object.entries(STATO_LABELS).map(([value, label]) => ({ value, label: `${tr(label)} (${salList.filter(s => s.stato === value).length})` })),
+              ]} />
+              <p role="status" className="sal-conteggio">{tr("{visibili} di {totale} verbali · più recenti prima", { visibili: visibleSal.length, totale: salList.length })}{vedeImporti ? ` · ${tr("importi netti, IVA esclusa")}` : ` · ${tr("importi riservati")}`}</p>
+            </div>
+          )}
+          {visibleSal.length === 0 && <p className="commessa-empty">{tr("Nessun verbale corrisponde ai filtri.")} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => { setSalSearch(""); setSalStatus("tutti"); }}>{tr("Mostra tutti i verbali")}</Button></p>}
+          <div className="sal-lista">
+            {visibleSal.map((sal) => {
+              const precedente = maturatoPrecedente(sal, salList);
+              const certificato = certificatoDelSal(sal.sal_certificati);
+              const quota = nettoSal(sal.importo_totale, precedente).daFatturare;
+              // Quello che il cliente deve pagare per questo SAL: il netto del certificato, se c'è.
+              const daPagareOra = certificato ? Number(certificato.netto) : quota;
+              const salPrima = salList.find((x) => x.numero_sal < sal.numero_sal && x.stato !== "bozza");
+              const nVoci = sal.sal_voci?.length ?? 0;
+              const problema = salEmissionIssue(sal, salList);
+              const bozzaDaButtare = sal.stato === "bozza" && bozzaVecchia;
+              const prossimo = prossimoStatoSal(sal.stato);
+              const maturato = salMaturato(salMatura, sal.stato);
+              const firma = firmeSal[sal.id];
+              const motivoBlocco = motivoCertificatoBloccato(sal, salList, installments ?? []);
 
-              </div>}
-              {sal.sal_voci?.length > 0 && (
-                <CardContent className="sal-record-details pt-0">
-                  <Button type="button" variant="ghost" size="sm" aria-haspopup="dialog"
-                    className="w-full justify-between rounded-none border-t px-2 text-muted-foreground"
-                    onClick={(event) => {
-                      pulsanteDettaglioSal.current = event.currentTarget;
-                      setDettaglioSalId(sal.id);
-                    }}>
-                    <span>{tr("Voci del verbale ({n})", { n: sal.sal_voci.length })}</span>
-                    <ChevronRight className="h-4 w-4" aria-hidden />
-                  </Button>
-                </CardContent>
-              )}
-            </Card>
-          );})}
-        </div>
+              const rata = sal.installment_id ? installments?.find((i) => i.id === sal.installment_id) : undefined;
+              const importoRata = rata ? recapRows.find((r) => r.inst.id === rata.id)?.amount ?? rata.amount : 0;
+              const fatturaId = rata?.documento_fiscale_id ?? rata?.fattura?.id;
+              const fatturaBozza = rata?.fattura?.stato === "bozza";
+              const daSal = rataDaSal(daPagareOra, vatRate);
+              const proposta = rata && sal.stato !== "bozza" ? rataDaAllineareAlSal({
+                rata, saldoFinale: isSaldoFinale(rata), importoMostrato: importoRata, nettoDaFatturare: daPagareOra, aliquotaIva: vatRate,
+              }) : null;
+              const fatturaDiversa = !!fatturaId && !fatturaBozza && sal.stato !== "bozza" && Math.abs(importoRata - daSal) > 1;
+              const daFatturare = ratePronte && permissions.canViewBilling && !!onCreaFattura && maturato && !fatturaId && !rata?.invoice_id && daPagareOra > 0;
+              const statiRata = rata ? [
+                fatturaId ? fatturaBozza ? tr("fattura in bozza") : rata.fattura?.numero ? tr("fatturata n. {numero}", { numero: rata.fattura.numero }) : tr("fatturata") : "",
+                rata.is_paid ? tr("incassata") : maturato ? tr("da incassare") : "",
+              ].filter(Boolean) : [];
+
+              const ritenutaDaRegistrare = !!certificato && sal.stato !== "bozza" && Number(certificato.ritenuta) > 0 && permissions.isAdmin && !!salNelRegistro;
+              // I metri oltre il contratto si dicono una volta, sul verbale più recente: è cumulativo.
+              const oltre = sal.id === salList[0].id ? oltreDelVerbale(sal, vedeImporti) : [];
+
+              return (
+                <SalScheda key={sal.id} numero={sal.numero_sal} stato={sal.stato} etichettaStato={tr(STATO_LABELS[sal.stato])}
+                  // «Bozza» ed «Emesso» li dice già lo stato: la parola serve solo quando lo stato è andato oltre.
+                  data={sal.stato === "bozza" || sal.stato === "emesso" ? fmtDate(sal.data_emissione) : tr("Emesso il {data}", { data: fmtDate(sal.data_emissione) })}
+                  dataEstesa={sal.stato === "bozza" ? tr("Bozza del {data}", { data: fmtDate(sal.data_emissione) }) : tr("Emesso il {data}", { data: fmtDate(sal.data_emissione) })}
+                  firma={firma ? firma.nome
+                    ? tr("Firmato da {nome} il {data}", { nome: firma.nome, data: fmtDate(giornoLocale(firma.il)) })
+                    : tr("Firmato dal committente il {data}", { data: fmtDate(giornoLocale(firma.il)) }) : null}
+                  nVoci={nVoci}
+                  onVoci={(pulsante) => { pulsanteDettaglioSal.current = pulsante; setDettaglioSalId(sal.id); }}
+                  importi={vedeImporti ? { cumulativo: sal.importo_totale, precedente, quota } : null}
+                  azioni={<>
+                    {puoFareSal && sal.stato === "bozza" && !bozzaDaButtare && <Button type="button" variant="outline" size="sm" disabled={blocked || dialogOpen}
+                      onClick={() => apriModifica(sal)} title={tr("Riapre la bozza nel modulo: voci, percentuali, note, rata e certificato")}>
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />{tr("Modifica")}</Button>}
+                    {puoFareSal && prossimo && <Button type="button" variant="outline" size="sm"
+                      disabled={cambiaStato.isPending || blocked || !salMatura || !nVoci || !!problema} onClick={() => void avanzaStato(sal)}>{tr(prossimo.etichetta)}</Button>}
+                    {puoFareSal && sal.stato === "emesso" && <Button type="button" variant="outline" size="sm" disabled={blocked} onClick={() => mandaInFirma(sal)}>
+                      <PenLine className="h-3.5 w-3.5" aria-hidden="true" />{tr("Manda in firma")}</Button>}
+                    <Button type="button" variant="outline" size="sm" onClick={() => setVerbaleDi(sal)} aria-label={tr("Anteprima e stampa SAL")} disabled={!vedeImporti || isExporting}
+                      title={!vedeImporti ? tr("Il verbale contiene importi: serve il permesso Venduto e importi.") : tr("Apri le opzioni e l’anteprima del verbale")}>
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />{tr("Verbale PDF")}</Button>
+                  </>}
+                  menu={vedeImporti ? <>
+                    {puoFareSal && sal.stato === "approvato" && <DropdownMenuItem disabled={blocked} onSelect={() => mandaInFirma(sal)}><PenLine className="mr-2 h-3.5 w-3.5" aria-hidden="true" />{tr("Manda in firma")}</DropdownMenuItem>}
+                    <DropdownMenuItem onSelect={() => setLetteraDi(sal.id)}><Mail className="mr-2 h-3.5 w-3.5" aria-hidden="true" />{tr("Lettera di trasmissione")}</DropdownMenuItem>
+                    {/* Quando non si può più cambiare, il perché si legge qui: è il posto dove lo si cerca. */}
+                    {puoFareSal && certificato && <DropdownMenuItem className="data-[disabled]:opacity-100 data-[disabled]:text-muted-foreground" disabled={blocked || !!motivoBlocco} onSelect={() => setCertificatoDi(sal.id)}>
+                      <Banknote className="mr-2 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>{tr("Modifica certificato")}{motivoBlocco && <small className="sal-menu-perche">{tr(motivoBlocco.chiave, motivoBlocco.valori)}</small>}</span>
+                    </DropdownMenuItem>}
+                    {daFatturare && !rata && <DropdownMenuItem onSelect={() => onCreaFattura?.({ salId: sal.id, rataId: null })}><Receipt className="mr-2 h-3.5 w-3.5" aria-hidden="true" />{tr("Crea fattura")}</DropdownMenuItem>}
+                    {puoFareSal && sal.stato === "bozza" && <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={deleteSalMutation.isPending} onSelect={() => void eliminaSal(sal)}><Trash2 className="mr-2 h-3.5 w-3.5" aria-hidden="true" />{tr("Elimina SAL")}</DropdownMenuItem>
+                    </>}
+                  </> : undefined}>
+                  {problema && <div className="sal-scheda-riga sal-scheda-avviso">
+                    <span>{tr(problema)}</span>
+                    {puoFareSal && bozzaDaButtare && <span className="sal-scheda-riga-azioni"><Button type="button" variant="outline" size="sm" disabled={deleteSalMutation.isPending} onClick={() => void eliminaSal(sal)}>{tr("Elimina SAL")}</Button></span>}
+                  </div>}
+                  {vedeImporti && <CertificatoSal salId={sal.id} orderId={orderId} companyId={companyId} numero={sal.numero_sal} cumulativo={sal.importo_totale}
+                    certificato={certificato}
+                    precedente={certificatoPrecedente(sal, salList)}
+                    giaMaturato={precedente}
+                    bloccato={!!motivoBlocco}
+                    inModifica={certificatoDi === sal.id} onModifica={(aperto) => setCertificatoDi(aperto ? sal.id : null)}
+                    avvisoSenza={anticipazione > 0 && quota > 0 ? tr("C'è un acconto di {importo} senza IVA già fatturato o incassato: senza certificato questo SAL lo fattura una seconda volta.", { importo: formatCurrency(anticipazione) }) : null}
+                    opzioni={{ anticipazione, contratto: orderTotalAmount, ritenutaContratto }}
+                    periodo={{ quota, certificatoPrima: certificatoDelSal(salPrima?.sal_certificati), haPrima: !!salPrima }}
+                    aliquotaIva={vatRate}
+                    notaRitenuta={ritenutaDaRegistrare && salNelRegistro?.has(sal.id) ? tr("Ritenuta nel registro «Ritenute a garanzia»: torna allo svincolo.") : undefined}
+                    puoModificare={puoFareSal && !blocked} />}
+                  {ritenutaDaRegistrare && !salNelRegistro?.has(sal.id) && <div className="sal-scheda-riga sal-scheda-avviso">
+                    <span>{tr("La ritenuta di questo SAL non è nel registro delle ritenute: senza, nessuno ricorda di farsela restituire.")}</span>
+                    <span className="sal-scheda-riga-azioni"><Button type="button" size="sm" variant="outline" disabled={registraRitenuta.isPending} onClick={() => registraRitenuta.mutate(sal.id)}>{tr("Registra la ritenuta")}</Button></span>
+                  </div>}
+                  {/* La rata certificata da questo verbale (SAL = rata): a che punto è, e cosa resta da fare. */}
+                  {vedeImporti && rata && <div className="sal-scheda-riga">
+                    <span>{[tr("Rata «{rata}»: {importo} · IVA inclusa", { rata: rata.label, importo: formatCurrency(importoRata) }), ...statiRata].join(" · ")}</span>
+                    {fatturaDiversa && <span className="sal-scheda-perche">{tr("La fattura è di {fattura}; il SAL con l'IVA vale {sal}: differenza {differenza}.", { fattura: formatCurrency(importoRata), sal: formatCurrency(daSal), differenza: formatCurrency(Math.abs(importoRata - daSal)) })}</span>}
+                    <span className="sal-scheda-riga-azioni">
+                      {puoFareSal && proposta !== null && <Button type="button" variant="outline" size="sm" disabled={sostituisciRate.isPending} onClick={() => void allineaRata(rata, proposta)}>
+                        {tr("Imposta la rata a {importo}", { importo: formatCurrency(proposta) })}</Button>}
+                      {permissions.canViewBilling && fatturaId && (onApriBozzaFattura && fatturaBozza
+                        ? <Button type="button" variant="outline" size="sm" onClick={() => onApriBozzaFattura(fatturaId)}><Receipt className="h-3.5 w-3.5" aria-hidden="true" />{tr("Apri fattura")}</Button>
+                        : <Button asChild variant="outline" size="sm"><Link to={`/azienda/documenti/${fatturaId}/dettaglio`}><Receipt className="h-3.5 w-3.5" aria-hidden="true" />{tr("Apri fattura")}</Link></Button>)}
+                      {daFatturare && <Button type="button" variant="outline" size="sm" onClick={() => onCreaFattura?.({ salId: sal.id, rataId: rata.id ?? null })}><Receipt className="h-3.5 w-3.5" aria-hidden="true" />{tr("Crea fattura")}</Button>}
+                    </span>
+                  </div>}
+                  {oltre.length > 0 && <div className="sal-scheda-riga sal-scheda-avviso">
+                    <span>{oltre.slice(0, 3).map(({ nome, o }) => <span key={nome} className="block">{`${nome}: ${fraseOltre(o)}`}</span>)}</span>
+                    {onApriVarianti && <span className="sal-scheda-riga-azioni"><Button type="button" variant="outline" size="sm" onClick={onApriVarianti}>{tr("Vai alle varianti")}</Button></span>}
+                  </div>}
+                </SalScheda>
+              );
+            })}
+          </div>
+        </>
       )}
+        </div>
+      </RiquadroCommessa>
 
       {dettaglioSal && (
         <Dialog open onOpenChange={(aperto) => { if (!aperto) setDettaglioSalId(null); }}>
@@ -1065,38 +1073,44 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
       <LetteraSalCommessa orderId={orderId} salId={letteraDi} verbali={salList} valoreContratto={orderTotalAmount ?? null}
         puoModificare={puoFareSal} onChiusa={() => setLetteraDi(null)} />
 
-      {/* Create SAL Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={open=>{if(saving.current||createSalMutation.isPending)return;setDialogOpen(open);if(!open)draftRevision.current++;}}>
-        <DialogContent ampiezza="modulo" className="sal-draft-dialog max-h-[90dvh] flex flex-col overflow-hidden p-0">
-          <DialogHeader className="shrink-0 border-b p-4 pr-10">
-            <DialogTitle className="flex items-center gap-2">
-              <FileBarChart2 className="h-5 w-5" aria-hidden="true" />
+      {/* Il modulo del verbale: testata, i tre numeri sempre in vista, le lavorazioni e il pagamento. */}
+      <Dialog open={dialogOpen} onOpenChange={open=>{if(!open)void chiudiModulo();}}>
+        {/* Il fuoco parte dalla finestra: cadeva su «Suggerisci AI», e un Invio di troppo la faceva partire. */}
+        <DialogContent ampiezza="modulo" className="sal-draft-dialog max-h-[90dvh] flex flex-col overflow-hidden p-0" onInteractOutside={(e) => e.preventDefault()}
+          onOpenAutoFocus={(e) => { e.preventDefault(); (e.target as HTMLElement | null)?.focus({ preventScroll: true }); }}>
+          <DialogHeader className="shrink-0 flex-row flex-wrap items-center gap-x-5 gap-y-1 space-y-0 border-b px-4 py-3 pr-11 text-left">
+            <DialogTitle className="text-base">
               {review ? tr("Controlla il SAL") : inModifica ? tr("Modifica la bozza del SAL n. {n}", { n: inModifica.numero }) : tr("Nuova bozza SAL")}
             </DialogTitle>
-            <DialogDescription>{tr("Compila i lavori eseguiti fino a oggi, poi controlla e salva il verbale.")}</DialogDescription>
+            <DialogDescription className="sr-only">{tr("Compila i lavori eseguiti fino a oggi, poi controlla e salva il verbale.")}</DialogDescription>
             <ol aria-label={tr("Passaggi del verbale SAL")} className="sal-draft-steps">
               <li aria-current={!review ? 'step' : undefined}><span>1</span> {tr("Lavorazioni")}</li>
               <li aria-current={review ? 'step' : undefined}><span>2</span> {tr("Riepilogo e salvataggio")}</li>
             </ol>
           </DialogHeader>
 
-          <div className="min-h-0 overflow-y-auto p-4 space-y-4">
-          {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
-          {review && <Button variant="outline" size="sm" disabled={createSalMutation.isPending} onClick={()=>{setReview(false);setRettifica(false);}}>{tr("Modifica bozza")}</Button>}
-            <div className="sal-draft-overview" aria-label={tr("Riepilogo economico del verbale")}>
-              <div><span>{tr("Già riconosciuto")}</span><strong>{formatCurrency(precedenteNuovo)}</strong><small>{tr("Nei SAL precedenti")}</small></div>
-              <div data-rettifica={nuoviLavori < 0}><span>{tr("Nuovi lavori")}</span><strong>{formatCurrency(nuoviLavori)}</strong><small>{tr("{importo} eseguiti a oggi", { importo: formatCurrency(totalDialogImporto) })}</small></div>
-              <div data-rettifica={daPagare !== null && daPagare < 0}><span>{daPagare !== null && daPagare < 0 ? tr("Rettifica") : tr("Da pagare per questo SAL")}</span><strong>{daPagare === null ? tr("Da verificare") : formatCurrency(daPagare)}</strong><small>{tr("IVA esclusa")}</small></div>
-            </div>
+          <div role="group" className="sal-draft-overview" aria-label={tr("Riepilogo economico del verbale")}>
+            <div><span>{tr("Già riconosciuto")}</span><strong>{formatCurrency(precedenteNuovo)}</strong><small>{tr("Nei SAL precedenti")}</small></div>
+            <div data-rettifica={nuoviLavori < 0}><span>{tr("Nuovi lavori")}</span><strong>{formatCurrency(nuoviLavori)}</strong><small>{tr("{importo} eseguiti a oggi", { importo: formatCurrency(totalDialogImporto) })}</small></div>
+            <div data-rettifica={daPagare !== null && daPagare < 0}><span>{daPagare !== null && daPagare < 0 ? tr("Rettifica") : tr("Da pagare per questo SAL")}</span><strong>{daPagare === null ? tr("Da verificare") : formatCurrency(daPagare)}</strong><small>{tr("IVA esclusa")}</small></div>
+          </div>
+
+          {/* Fuori dalla parte che scorre: in fondo al modulo non si vedeva, e il pulsante sembrava non fare niente. */}
+          {formError && <p role="alert" className="sal-draft-errore">{formError}</p>}
+          <div ref={corpoModulo} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4 pt-3">
           <fieldset hidden={review} className="space-y-4 min-w-0" disabled={review || createSalMutation.isPending || !puoFareSal}>
 
             {Math.round(totalDialogImporto * 100) > Math.round(orderTotalAmount * 100) && orderTotalAmount > 0 && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">{tr("Le voci riconoscono {differenza} in più rispetto al contratto netto di {contratto}. Verifica gli importi delle fasi e le eventuali varianti prima di emettere il SAL.", { differenza: formatCurrency(totalDialogImporto - orderTotalAmount), contratto: formatCurrency(orderTotalAmount) })}</p>}
 
             {orderTotalAmount > 0 && contrattualeVoci < orderTotalAmount - .01 && <p className="sal-contract-gap" role="note">{tr("{importo} del contratto netto ancora da ripartire nelle lavorazioni. Verifica gli importi prima dell’emissione.", { importo: formatCurrency(orderTotalAmount - contrattualeVoci) })}</p>}
+            {/* Le voci valgono più del contratto ma i lavori riconosciuti ancora no: prima lo si scopriva solo al salvataggio. */}
+            {orderTotalAmount > 0 && contrattualeVoci > orderTotalAmount + .01 && Math.round(totalDialogImporto * 100) <= Math.round(orderTotalAmount * 100) && <p className="sal-contract-gap" data-avviso role="note">{tr("Le voci valgono {differenza} in più del contratto con le varianti approvate ({contratto}): correggi gli importi, altrimenti il verbale non si salva.", { differenza: formatCurrency(contrattualeVoci - orderTotalAmount), contratto: formatCurrency(orderTotalAmount) })}</p>}
             {/* Voci */}
             <div className="space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <div><h3 className="text-sm font-semibold">{tr("Lavorazioni da certificare")}</h3><p className="text-xs text-muted-foreground">{tr("Aggiorna le quantità o le percentuali. Gli importi sono al netto dell’IVA.")}</p></div>
+                <div><h3 className="text-sm font-semibold">{tr("Lavorazioni da certificare")}</h3><p className="text-xs text-muted-foreground">{tutteInvariate
+                  ? tr("Niente è cambiato dal SAL n. {numero}: aggiorna qui sotto le quantità o le percentuali di oggi.", { numero: precedentiVoci.numero ?? "" })
+                  : tr("Aggiorna le quantità o le percentuali. Gli importi sono al netto dell’IVA.")}</p></div>
                 <div className="flex items-center gap-1 flex-wrap">
                   <Button
                     type="button"
@@ -1105,7 +1119,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                     onClick={async () => { const v=vociSalDaFasi(fasiSal,precedentiVoci);if(!v.length)return;
                       const hasInput=voci.some(v=>v.descrizione.trim() || v.importo_contrattuale.trim());
                       if(hasInput && !(await confirm({title:tr("Sostituire le voci della bozza?"),description:tr("I dati già scritti saranno sostituiti dalle lavorazioni della commessa."),confirmLabel:tr("Usa le fasi")})))return;
-                      draftRevision.current++;setVoci(v);setFasiInvariate(fasiSenzaCambi(v,precedentiVoci)); }}
+                      draftRevision.current++;setVoci(v);nascondiInvariate(v,precedentiVoci); }}
                     disabled={fasiSal.length === 0}
                     className="gap-1"
                     title={tr("Compila le voci dalle fasi di lavorazione: descrizione e % di avanzamento dichiarate in cantiere")}
@@ -1119,7 +1133,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                     size="sm"
                     onClick={() => aiSuggestMutation.mutate()}
                     disabled={aiSuggestMutation.isPending}
-                    className="gap-1 border-violet-300 text-violet-700 hover:bg-violet-50"
+                    className="gap-1"
                     title={tr("Suggerisci voci e % avanzamento dall'AI")}
                   >
                     {aiSuggestMutation.isPending ? (
@@ -1136,11 +1150,9 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
               </div>
               {fasiError && <p role="alert" className="text-xs text-destructive">{tr("Fasi non disponibili: compila a mano o")} <button type="button" className="underline" onClick={()=>void refetchFasi()}>{tr("riprova le fasi")}</button>.</p>}
 
-
-              {vociNascoste > 0 && (
-                <p className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-                  {vociNascoste === 1 ? tr("1 voce è uguale al SAL n. {numero}: restano nel verbale con gli stessi importi. Puoi aprirle dalla colonna delle fasi.", { numero: precedentiVoci.numero ?? "" }) : tr("{n} voci sono uguali al SAL n. {numero}: restano nel verbale con gli stessi importi. Puoi aprirle dalla colonna delle fasi.", { n: vociNascoste, numero: precedentiVoci.numero ?? "" })}{" "}
-
+              {!tutteInvariate && vociNascoste > 0 && (
+                <p className="sal-contract-gap">
+                  {vociNascoste === 1 ? tr("1 voce è uguale al SAL n. {numero}: restano nel verbale con gli stessi importi. Puoi aprirle dalla colonna delle fasi.", { numero: precedentiVoci.numero ?? "" }) : tr("{n} voci sono uguali al SAL n. {numero}: restano nel verbale con gli stessi importi. Puoi aprirle dalla colonna delle fasi.", { n: vociNascoste, numero: precedentiVoci.numero ?? "" })}
                 </p>
               )}
               <SalDraftPhases key={`${formError ? "errore" : "bozza"}-${voci.length}`} lines={voci} previous={precedentiVoci} unchanged={fasiInvariate} showAll={mostraTutte}
@@ -1148,49 +1160,42 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                 periodo={periodoDaiGiorni.data} />
             </div>
 
-            <details className="sal-payment-settings">
-              <summary><span>{tr("Pagamento, ritenute e note")} <small>{tr("Facoltativo · scegli la rata e controlla il netto")}</small></span><span className="text-primary">{conCertificato && certificatoNuovo ? formatCurrency(certificatoNuovo.netto) : tr("Imposta")}</span></summary>
-              <div className="space-y-4 border-t p-3">
+            {/* Sempre aperta (22/12/2026): chiusa dietro una freccia nascondeva il motivo per cui il SAL non si salvava. */}
+            <section className="sal-payment-settings" aria-labelledby="sal-pagamento-titolo">
+              <h3 id="sal-pagamento-titolo">{tr("Pagamento, ritenute e note")}</h3>
             {/* Rata certificata: il piano rate nasce dagli importi del
                 contratto, e ogni verbale SAL matura la sua rata. Facoltativo
                 per non bloccare chi usa i SAL come soli documenti. */}
             {(installments ?? []).length > 0 && (
-              <div className="space-y-2">
-                <Label>{tr("Rata collegata")} <span className="font-normal text-muted-foreground">· {tr("facoltativa")}</span></Label>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    aria-pressed={rataCollegata === ""}
-                    onClick={() => impostaRata("")}
-                    className={`px-3 py-1.5 rounded-lg border text-sm transition-colors ${
-                      rataCollegata === ""
-                        ? "border-primary bg-primary/10 text-primary font-medium"
-                        : "border-border hover:bg-muted"
-                    }`}
-                  >
-                    {tr("Nessuna")}
-                  </button>
-                  {recapRows.map(({ inst, amount }) => (
-                    <button
-                      key={inst.position}
-                      type="button"
-                      aria-pressed={rataCollegata === inst.id}
-                      title={!inst.id ? tr("Salva prima il piano rate.") : salList.some(s => s.installment_id === inst.id) ? tr("Già collegata al SAL n. {n}", { n: salList.find(s => s.installment_id === inst.id)?.numero_sal ?? "" }) : tr("Collega questa rata al verbale")}
-                      disabled={!inst.id || salList.some(s=>s.installment_id===inst.id)}
-                      onClick={() => { if (inst.id) impostaRata(inst.id); }}
-                      className={`px-3 py-1.5 rounded-lg border text-sm transition-colors disabled:opacity-50 ${
-                        rataCollegata === inst.id
-                          ? "border-primary bg-primary/10 text-primary font-medium"
-                          : "border-border hover:bg-muted"
-                      }`}
-                    >
-                      {inst.label} · {formatCurrency(amount)}
-                      {rataSuggerita && rataSuggerita === inst.id && <span className="ml-1 text-xs text-muted-foreground">· {tr("suggerita dal piano")}</span>}
-                      {salList.some(s => s.installment_id === inst.id) && <span className="ml-1 text-xs">· {tr("SAL n. {n}", { n: salList.find(s => s.installment_id === inst.id)?.numero_sal ?? "" })}</span>}
-                    </button>
-                  ))}
+              <div className="space-y-1.5">
+                <Label className="text-xs">{tr("Rata collegata")} <span className="font-normal text-muted-foreground">· {tr("facoltativa")}</span></Label>
+                <div className="sal-rate">
+                  <button type="button" aria-pressed={rataCollegata === ""} onClick={() => impostaRata("")} className={rataCollegata === "" ? "sal-rata font-medium" : "sal-rata"}>{tr("Nessuna")}</button>
+                  {recapRows.map(({ inst, amount }) => {
+                    const altroSal = salDellaRata(inst.id);
+                    const scelta = !!inst.id && rataCollegata === inst.id;
+                    // Una rata già incassata o fatturata si può collegare, ma chi compila lo deve vedere.
+                    const segni = [
+                      rataSuggerita && rataSuggerita === inst.id ? tr("suggerita dal piano") : "",
+                      altroSal ? tr("SAL n. {n}", { n: altroSal.numero_sal }) : "",
+                      inst.is_paid ? tr("incassata") : inst.documento_fiscale_id ? tr("fatturata") : "",
+                    ].filter(Boolean);
+                    return (
+                      <button
+                        key={inst.position}
+                        type="button"
+                        aria-pressed={scelta}
+                        title={!inst.id ? tr("Salva prima il piano rate.") : altroSal ? tr("Già collegata al SAL n. {n}", { n: altroSal.numero_sal }) : tr("Collega questa rata al verbale")}
+                        disabled={!inst.id || !!altroSal}
+                        onClick={() => { if (inst.id) impostaRata(inst.id); }}
+                        className={scelta ? "sal-rata font-medium" : "sal-rata"}
+                      >
+                        {inst.label} · {formatCurrency(amount)}{segni.map((s) => <span key={s}> · {s}</span>)}
+                      </button>
+                    );
+                  })}
                 </div>
-                <p className="text-xs text-muted-foreground">{recapRows.every(({ inst }) => !inst.id || salList.some(s => s.installment_id === inst.id)) ? tr("Le rate sono già collegate ai verbali o non ancora salvate. Puoi proseguire senza rata.") : tr("Puoi collegare una rata del piano anche quando il verbale nasce dalle lavorazioni.")}</p>
+                <p className="text-xs text-muted-foreground">{recapRows.every(({ inst }) => !inst.id || !!salDellaRata(inst.id)) ? tr("Le rate sono già collegate ai verbali o non ancora salvate. Puoi proseguire senza rata.") : tr("Puoi collegare una rata del piano anche quando il verbale nasce dalle lavorazioni.")}</p>
               </div>
             )}
 
@@ -1199,7 +1204,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
             </p>}
 
             {/* Certificato di pagamento: nello stesso modulo, non più un passaggio a parte (lotto C). */}
-            <div className="space-y-2 rounded-lg border p-3">
+            <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm font-medium">
                 <input type="checkbox" checked={conCertificato} onChange={(e) => {draftRevision.current++;setConCertificato(e.target.checked);}} />
                 {tr("Certificato di pagamento")}
@@ -1211,20 +1216,21 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <Label htmlFor="cert-nuovo-ritenuta" className="text-xs">{tr("Ritenuta di garanzia %")}</Label>
-                      <Input id="cert-nuovo-ritenuta" inputMode="decimal" className="h-8 text-sm" value={certRitenuta}
-                        placeholder={String(certificatoNuovo?.ritenuta_pct ?? certificatoPrima?.ritenuta_pct ?? ritenutaContratto ?? 0)}
+                      <Input id="cert-nuovo-ritenuta" inputMode="decimal" className="h-8 text-sm" value={certRitenuta} aria-invalid={ritenutaTroppoAlta || undefined}
+                        placeholder={campoSal(Number(certificatoCalcolato?.ritenuta_pct ?? certificatoPrima?.ritenuta_pct ?? ritenutaContratto ?? 0))}
                         onChange={(e) => {draftRevision.current++;setCertRitenuta(e.target.value);}} />
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="cert-nuovo-recupero" className="text-xs">{tr("Recupero acconto (totale a oggi)")}</Label>
                       <Input id="cert-nuovo-recupero" inputMode="decimal" className="h-8 text-sm" value={certRecupero}
-                        placeholder={String(certificatoNuovo?.recupero_anticipazione ?? 0)}
+                        placeholder={campoSal(Number(certificatoCalcolato?.recupero_anticipazione ?? 0))}
                         onChange={(e) => {draftRevision.current++;setCertRecupero(e.target.value);}} />
+                      {recuperoFuoriCalcolo && <button type="button" className="sal-usa-calcolo" onClick={() => {draftRevision.current++;setCertRecupero("");}}>{tr("Usa il calcolo: {importo}", { importo: formatCurrency(recuperoDalCalcolo) })}</button>}
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="cert-nuovo-altre" className="text-xs">{tr("Altre detrazioni (totale a oggi)")}</Label>
                       <Input id="cert-nuovo-altre" inputMode="decimal" className="h-8 text-sm" value={certAltre}
-                        placeholder={String(certificatoPrima?.altre_detrazioni ?? 0)}
+                        placeholder={campoSal(Number(certificatoPrima?.altre_detrazioni ?? 0))}
                         onChange={(e) => {draftRevision.current++;setCertAltre(e.target.value);}} />
                     </div>
                     <div className="space-y-1">
@@ -1257,11 +1263,9 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                         <div key={t} className="flex justify-between text-muted-foreground"><dt>{t}</dt><dd className="tabular-nums">{formatCurrency(v)}</dd></div>
                       ))}
                       <div className="flex justify-between font-semibold"><dt>{tr("Netto del certificato")}</dt><dd className="tabular-nums">{formatCurrency(certificatoNuovo.netto)}</dd></div>
-                      <div className="flex justify-between text-muted-foreground"><dt>{tr("Con l'IVA {pct}%", { pct: vatRate })}</dt><dd className="tabular-nums">{formatCurrency(rataDaSal(certificatoNuovo.netto, vatRate))}</dd></div>
+                      <div className="flex justify-between text-muted-foreground"><dt>{tr("Con l'IVA {pct}%", { pct: campoSal(vatRate) })}</dt><dd className="tabular-nums">{formatCurrency(rataDaSal(certificatoNuovo.netto, vatRate))}</dd></div>
                     </dl>
-                  ) : <p role="alert" className="text-xs text-destructive">{certificatoNegativo
-                    ? tr("Il netto del certificato viene {importo}: ritenuta, detrazioni e acconti superano i lavori di questo verbale. Controlla le voci e le detrazioni, oppure togli il certificato se è una rettifica.", { importo: formatCurrency(certificatoCalcolato!.netto) })
-                    : tr("Ritenuta tra 0 e 100%, detrazioni non negative.")}</p>}
+                  ) : !review && <div role="alert" className="space-y-2 text-xs text-destructive"><p>{motivoCertificato}</p>{togliCertificato}</div>}
                   </div></div>
                   {anticipazione > 0 && <p className="text-[11px] text-muted-foreground">{tr("Acconto già fatturato o incassato: {importo} senza IVA. Si recupera in proporzione ai lavori, così all'ultimo SAL è tolto tutto.", { importo: formatCurrency(anticipazione) })}</p>}
                   {!certificatoPrima && !(ritenutaContratto ?? 0) && !ritenutaScritta && <p className="text-[11px] text-muted-foreground">{tr("Il contratto non dice una ritenuta di garanzia: scrivila se l'avete concordata.")}</p>}
@@ -1271,8 +1275,8 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
             </div>
 
             {/* Note */}
-            <div className="space-y-2">
-              <Label htmlFor="sal-notes">{tr("Note SAL · visibili al cliente")}</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="sal-notes" className="text-xs">{tr("Note SAL · visibili al cliente")}</Label>
               <Textarea
                 id="sal-notes"
                 value={note}
@@ -1282,50 +1286,53 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                 className="resize-none"
               />
             </div>
-              </div>
-            </details>
+            </section>
           </fieldset>
           {review && <section aria-label={tr("Controllo del verbale SAL")} className="space-y-3">
-            <h3 className="text-sm font-semibold">{tr("SAL n. {numero} · Verifica prima di salvare", { numero: numeroNuovo })}</h3>
-            <div className="sal-review-payment rounded-lg border p-3 text-sm">
-              <dl aria-label={tr("Calcolo del pagamento del periodo")}>
-                <div><dt>{tr("Nuovi lavori")}</dt><dd>{formatCurrency(nuoviLavori)}</dd></div>
-                {detrazioni.map(({ label, amount }) => <div key={label}><dt>{label}</dt><dd>{amount > 0 ? "+" : "−"} {formatCurrency(Math.abs(amount))}</dd></div>)}
-                <div className="font-semibold text-primary"><dt>{daPagare !== null && daPagare < 0 ? tr("Importo della rettifica") : tr("Da pagare per questo SAL")}</dt><dd>{daPagare === null ? tr("Da verificare") : formatCurrency(daPagare)}</dd></div>
-                {daPagare !== null && daPagare >= 0 && <div><dt>{tr("Con IVA {pct}%", { pct: vatRate })}</dt><dd>{formatCurrency(rataDaSal(daPagare, vatRate))}</dd></div>}
-              </dl>
-              {conCertificato && !certificatoNuovo && <p className="text-destructive mt-2">{tr("Il certificato va corretto. Torna alla bozza e controlla le detrazioni.")}</p>}
-              <p className="mt-2"><strong>{tr("Rata collegata:")}</strong> {rataScelta ? `${rataScelta.label} · ${tr("{importo} IVA inclusa", { importo: formatCurrency(recapRows.find(r => r.inst.id === rataScelta.id)?.amount ?? rataScelta.amount) })}` : tr("Nessuna")}</p>
-              {note && <p className="mt-2 whitespace-pre-wrap">{note}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">{tr("SAL n. {numero} · Verifica prima di salvare", { numero: numeroNuovo })}</h3>
+              <Button type="button" variant="outline" size="sm" disabled={createSalMutation.isPending} onClick={()=>{setReview(false);setRettifica(false);inCima();}}>{tr("Modifica bozza")}</Button>
+            </div>
+            {/* Prima di tutto quello che tiene spenti i pulsanti: in fondo alla tabella non lo si vedeva. */}
+            {vociInDiscesa.length > 0 && (
+              <div role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                <p className="font-medium">{tr("Queste voci scendono sotto il SAL n. {numero}:", { numero: precedentiVoci.numero ?? "" })}</p>
+                <ul className="list-disc pl-5 text-xs">
+                  {vociInDiscesa.map((d, i) => <li key={i}>{tr("{voce}: dal {prima}% al {dopo}%", { voce: d.descrizione, prima: virgola(d.precedente), dopo: virgola(d.attuale) })}</li>)}
+                </ul>
+                <p className="text-xs">{tr("Il verbale è cumulativo: abbassare una voce riduce il già certificato. Salvalo solo se è una rettifica.")}</p>
+                <label className="flex items-center gap-2 text-xs font-medium">
+                  <input type="checkbox" checked={rettifica} onChange={(e) => setRettifica(e.target.checked)} disabled={createSalMutation.isPending} />
+                  {tr("È una rettifica: le percentuali più basse sono corrette")}
+                </label>
+              </div>
+            )}
+            <div className="sal-review-payment">
+              {/* Il motivo per intero, non «torna indietro e controlla»: qui i pulsanti di salvataggio sono spenti per questo. */}
+              {motivoCertificato && <div className="space-y-2 text-destructive"><p>{motivoCertificato}</p>{togliCertificato}</div>}
+              {/* Lavori e netto stanno già nei tre numeri in alto: qui solo che cosa c'è in mezzo. */}
+              {(detrazioni.length > 0 || (daPagare !== null && daPagare >= 0)) && <dl className="sal-conto" aria-label={tr("Calcolo del pagamento del periodo")}>
+                {detrazioni.map(({ chiave, valori, amount }) => <div key={chiave}><dt>{tr(chiave, valori)}</dt><dd>{amount > 0 ? "+" : "−"} {formatCurrency(Math.abs(amount))}</dd></div>)}
+                {daPagare !== null && daPagare >= 0 && <div className="sal-conto-netto"><dt>{tr("Con IVA {pct}%", { pct: campoSal(vatRate) })}</dt><dd>{formatCurrency(rataDaSal(daPagare, vatRate))}</dd></div>}
+              </dl>}
+              <p><strong>{tr("Rata collegata:")}</strong> {rataScelta ? `${rataScelta.label} · ${tr("{importo} IVA inclusa", { importo: formatCurrency(recapRows.find(r => r.inst.id === rataScelta.id)?.amount ?? rataScelta.amount) })}` : tr("Nessuna")}</p>
+              {note && <p className="whitespace-pre-wrap">{note}</p>}
             </div>
             <div className="sal-phase-table-scroll"><table className="sal-phase-table sal-review-table"><thead><tr><th>{tr("Lavorazione")}</th><th>{tr("SAL precedente")}</th><th>{tr("A oggi")}</th><th>{tr("Eseguito netto")}</th></tr></thead>
               <tbody>{voci.map((v, i) => {
                 const prima = percentualePrecedenteVoce(v, precedentiVoci);
-                return <tr key={i}><td>{v.descrizione}{!!v.sottofasi?.length && <small className="block text-muted-foreground">{tr(v.sottofasi.length === 1 ? "{n} voce nel verbale" : "{n} voci nel verbale", { n: v.sottofasi.length })}</small>}</td><td>{prima === null ? "—" : `${prima}%`}</td><td>{v.percentuale_avanzamento}%</td><td>{formatCurrency(computedImporto(v))}</td></tr>;
+                return <tr key={i}><td>{v.descrizione}{!!v.sottofasi?.length && <small className="block text-muted-foreground">{tr(v.sottofasi.length === 1 ? "{n} voce nel verbale" : "{n} voci nel verbale", { n: v.sottofasi.length })}</small>}</td><td data-etichetta={tr("SAL precedente")}>{prima === null ? "—" : `${virgola(prima)}%`}</td><td data-etichetta={tr("A oggi")}>{virgola(v.percentuale_avanzamento)}%</td><td data-etichetta={tr("Eseguito netto")}>{formatCurrency(computedImporto(v))}</td></tr>;
               })}</tbody>
             </table></div>
             <p className="text-xs text-muted-foreground">{tr("Salva una bozza per il controllo interno, oppure emetti il verbale per fissare il contratto e le varianti approvate a oggi.")}</p>
           </section>}
-          {review && vociInDiscesa.length > 0 && (
-            <div role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-              <p className="font-medium">{tr("Queste voci scendono sotto il SAL n. {numero}:", { numero: precedentiVoci.numero ?? "" })}</p>
-              <ul className="list-disc pl-5 text-xs">
-                {vociInDiscesa.map((d, i) => <li key={i}>{tr("{voce}: dal {prima}% al {dopo}%", { voce: d.descrizione, prima: d.precedente, dopo: d.attuale })}</li>)}
-              </ul>
-              <p className="text-xs">{tr("Il verbale è cumulativo: abbassare una voce riduce il già certificato. Salvalo solo se è una rettifica.")}</p>
-              <label className="flex items-center gap-2 text-xs font-medium">
-                <input type="checkbox" checked={rettifica} onChange={(e) => setRettifica(e.target.checked)} disabled={createSalMutation.isPending} />
-                {tr("È una rettifica: le percentuali più basse sono corrette")}
-              </label>
-            </div>
-          )}
-          <p className="text-xs text-muted-foreground">{tr("Il salvataggio del verbale non crea fatture o incassi.")}</p>
           </div>
 
-          <DialogFooter className="shrink-0 border-t p-4 gap-2">
-            <Button className="h-auto min-h-11 whitespace-normal" variant="outline" disabled={createSalMutation.isPending} onClick={() => {draftRevision.current++;setDialogOpen(false);}}>{tr("Annulla")}</Button>
+          <div className="sal-draft-piede">
+            <p>{tr("Il salvataggio del verbale non crea fatture o incassi.")}</p>
+            <Button className="h-auto whitespace-normal max-sm:min-h-11 max-sm:flex-1" variant="outline" disabled={createSalMutation.isPending} onClick={() => void chiudiModulo()}>{tr("Annulla")}</Button>
             <Button
-              className="h-auto min-h-11 whitespace-normal"
+              className="h-auto whitespace-normal max-sm:min-h-11 max-sm:flex-1"
               variant={review ? "outline" : "default"}
               onClick={() => {if(!review){reviewDraft();return;}if(saving.current)return;saving.current=true;createSalMutation.mutate({emetti:false});}}
               disabled={createSalMutation.isPending || aiSuggestMutation.isPending || blocked || saveBlocked || !puoFareSal || (review && vociInDiscesa.length > 0 && !rettifica) || (review && conCertificato && !certificatoNuovo)}
@@ -1338,7 +1345,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
             </Button>
             {review && (
               <Button
-                className="h-auto min-h-11 whitespace-normal"
+                className="h-auto whitespace-normal max-sm:min-h-11 max-sm:flex-1"
                 onClick={async () => {
                   if (saving.current) return;
                   const ok = await confirm({ title: tr("Emettere il SAL n. {n}?", { n: numeroNuovo }), description: tr("Il verbale conserva il contratto e le varianti approvate al momento dell’emissione. L’eventuale rata segue il piano pagamenti della commessa."), confirmLabel: tr("Emetti") });
@@ -1350,7 +1357,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                 {tr("Salva ed emetti")}
               </Button>
             )}
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
       <InviaLinkFirmaSal richiesta={signatureUrl} onClose={()=>setSignatureUrl(null)} orderId={orderId} companyId={companyId}/>

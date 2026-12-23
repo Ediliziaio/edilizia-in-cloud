@@ -275,7 +275,7 @@ it('aggiorna quantità, percentuale pesata e netto insieme, conservando il detta
   fireEvent.change(qty, {target:{value:'10'}});
   expect(screen.getByRole('textbox', {name:'Avanzamento di Posa massetto'})).toHaveValue('50');
   expect(screen.getByRole('textbox', {name:'Avanzamento di Posa massetto'})).toHaveAttribute('readonly');
-  expect(screen.getByLabelText('Avanzamento cumulativo (%)', {selector:'#sal-pct-1'})).toHaveValue('33.33');
+  expect(screen.getByLabelText('Avanzamento cumulativo (%)', {selector:'#sal-pct-1'})).toHaveValue('33,33'); // con la virgola, come si scrive in Italia
   // 4.000 demolizioni + 33,33% di 6.000 massetti. Arrotondamento per fase identico al DB.
   expect(screen.getByLabelText('Riepilogo economico del verbale')).toHaveTextContent('5.999,80');
   fireEvent.click(screen.getByRole('button', {name:'Controlla riepilogo'}));
@@ -298,7 +298,7 @@ it('per una voce a corpo si compila solo la percentuale, senza un secondo campo 
   fireEvent.click(screen.getByRole('button', {name:'Controlla riepilogo'}));
   fireEvent.click(screen.getByRole('button', {name:'Salva bozza SAL'}));
   await waitFor(() => expect(stato.save).toHaveBeenCalledTimes(1));
-  expect(stato.save.mock.calls[0][1].lines[1].sottofasi[0]).toMatchObject({quantita_a_oggi:'0.5',percentuale_avanzamento:'50'});
+  expect(stato.save.mock.calls[0][1].lines[1].sottofasi[0]).toMatchObject({quantita_a_oggi:'0,5',percentuale_avanzamento:'50'});
 });
 
 it('aggiungere una voce da una fase filtrata rende subito visibile la nuova riga', async () => {

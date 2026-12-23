@@ -335,8 +335,8 @@ export default function ImpostazioniFatturazione() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Il titolo lo mette la pagina (Fatturazione): qui solo il pulsante, a destra, e gli avvisi sullo stato della scheda. */}
+    <div className="space-y-4">
+      {/* Il titolo lo mette la pagina (Fatturazione): qui solo gli avvisi sullo stato della scheda. */}
       {isError && (
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
@@ -360,28 +360,29 @@ export default function ImpostazioniFatturazione() {
           <AlertDescription>{t("La scheda è nata con la prima fattura, con valori provvisori al posto di: {provvisori}. Compila i campi vuoti e salva: finché non lo fai, l'invio allo SDI non si può attivare.", { provvisori: provvisori.join(", ") })}</AlertDescription>
         </Alert>
       )}
-      <div className="flex justify-end">
-        <Button onClick={handleSave} disabled={saving || isError || (!isDirty && !senzaScheda)} className="gap-1.5">
+      {senzaScheda && !isDirty && (
+        <Button onClick={handleSave} disabled={saving || isError} size="sm" className="gap-1.5">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          {senzaScheda ? t("Crea la scheda e salva") : t("Salva modifiche")}
+          {t("Crea la scheda e salva")}
         </Button>
-      </div>
+      )}
 
       {/* Modifiche non salvate: si vedono da qualunque scheda, con il pulsante accanto.
           Fabio (Renova) aveva scritto l'IBAN in Pagamenti e non l'aveva salvato perché il
-          pulsante «Salva modifiche» sta in alto e non lo si nota. */}
+          pulsante «Salva modifiche» stava in alto e non lo si notava. Dal 22/12/2026 è l'unico:
+          quello fisso in alto era quasi sempre spento e occupava una riga vuota. */}
       {isDirty && (
         <div className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 shadow-sm dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200" role="status">
           <span className="flex items-center gap-2 font-medium"><AlertTriangle className="h-4 w-4 shrink-0" /> {t("Hai modifiche non salvate.")}</span>
-          <Button size="sm" onClick={handleSave} disabled={saving} className="gap-1.5">
+          <Button size="sm" onClick={handleSave} disabled={saving || isError} className="gap-1.5">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            {t("Salva ora")}
+            {senzaScheda ? t("Crea la scheda e salva") : t("Salva modifiche")}
           </Button>
         </div>
       )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="flex flex-wrap h-auto gap-1 p-1 w-full justify-start bg-muted/50">
+        <TabsList className="flex flex-wrap h-auto w-full justify-start">
           <TabsTrigger value="azienda" className="gap-1.5 text-xs"><Building2 className="h-3.5 w-3.5" />{t("Azienda")}</TabsTrigger>
           <TabsTrigger value="fiscale" className="gap-1.5 text-xs"><Receipt className="h-3.5 w-3.5" />{t("Dati fiscali")}</TabsTrigger>
           <TabsTrigger value="elettronica" className="gap-1.5 text-xs"><Globe className="h-3.5 w-3.5" />{t("Fattura elettronica")}</TabsTrigger>

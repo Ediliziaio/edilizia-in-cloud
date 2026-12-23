@@ -2,7 +2,7 @@
  * SurveyTemplateEditor — editor a campi del modello di sopralluogo
  *
  * Modifica:
- *  - Info generali (nome, descrizione, categoria, nome dell'area e dell'elemento)
+ *  - Info generali (nome, descrizione, categoria)
  *  - Dati iniziali (aggiungi/rinomina/togli sezioni + campi per sezione)
  *  - Definizione dell'area (nome al singolare e al plurale, suggerimenti, campi)
  *  - Tipologie elementi (aggiungi/rinomina/togli + sezioni + campi + foto richieste)
@@ -21,7 +21,7 @@ import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import type {
   TemplateSchema, FieldSection, FieldDefinition, ElementTypeDefinition,
-  AreaDefinition, PhotoChecklistItem, FieldType, SurveyCategory,
+  AreaDefinition, PhotoChecklistItem, FieldType, SurveyCategory, SelectOption,
 } from "@/types/surveys";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -33,7 +33,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -41,12 +40,11 @@ import {
   Card, CardContent,
 } from "@/components/ui/card";
 import {
-  Plus, Trash2, ChevronDown, ChevronRight, ChevronUp, Save, Loader2,
-  Settings, FormInput, MapPin, Boxes, Camera, GripVertical, Pencil, X,
+  Plus, Trash2, ChevronDown, ChevronRight, ChevronUp, Save, Loader2, Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  campoComanda, leggiMostraSe, limitiNumero, operatorePer, rigaDiPartenza, scriviMostraSe, segnapostoSconosciuti,
+  campiDelTipo, campoComanda, leggiMostraSe, leggiScelte, limitiNumero, operatorePer, rigaDiPartenza, righeScritte, scriviMostraSe, segnapostoSconosciuti,
 } from "@/lib/surveys/editorModello";
 import type { EstimateLineMapping } from "@/types/surveys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -112,19 +110,18 @@ export function SurveyTemplateEditor({
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription ?? "");
   const [category, setCategory] = useState<SurveyCategory>(initialCategory);
-  const [areaLabel, setAreaLabel] = useState(initialAreaLabel);
-  const [areaLabelPlural, setAreaLabelPlural] = useState(initialAreaLabelPlural);
-  const [elementLabel, setElementLabel] = useState(initialElementLabel);
 
   // Schema components
   const [headerSchema, setHeaderSchema] = useState<FieldSection[]>(
     initialSchema?.header_schema ?? [],
   );
-  const [areaDefinition, setAreaDefinition] = useState<AreaDefinition>(
-    initialSchema?.area_definition ?? {
-      label: "Area", label_plural: "Aree", fields: [],
-    },
-  );
+  // Il nome che si vede compilando è quello del modello (`area_label`), non quello dentro lo schema: prima si
+  // scrivevano in due schede diverse e potevano non essere uguali. Si parte da quello che si vede.
+  const [areaDefinition, setAreaDefinition] = useState<AreaDefinition>(() => ({
+    ...(initialSchema?.area_definition ?? { fields: [] }),
+    label: initialAreaLabel || initialSchema?.area_definition?.label || "Area",
+    label_plural: initialAreaLabelPlural || initialSchema?.area_definition?.label_plural || "Aree",
+  }));
   const [elementTypes, setElementTypes] = useState<ElementTypeDefinition[]>(
     initialSchema?.element_types ?? [],
   );
@@ -155,9 +152,10 @@ export function SurveyTemplateEditor({
         name: name.trim(),
         description: description.trim() || null,
         category,
-        area_label: areaLabel.trim() || "Area",
-        area_label_plural: areaLabelPlural.trim() || "Aree",
-        element_label: elementLabel.trim() || "Elemento",
+        // Il nome dell'area si scrive una volta sola (scheda «Aree») e vale dappertutto.
+        area_label: areaDefinition.label?.trim() || "Area",
+        area_label_plural: areaDefinition.label_plural?.trim() || "Aree",
+        element_label: initialElementLabel?.trim() || "Elemento",
         schema,
       });
     },
@@ -173,7 +171,7 @@ export function SurveyTemplateEditor({
 
   // Bozza protetta: «cambiato» = lo stato modificabile è diverso da quello con cui si è aperto l'editor.
   const istantanea = JSON.stringify([
-    name, description, category, areaLabel, areaLabelPlural, elementLabel,
+    name, description, category,
     headerSchema, areaDefinition, elementTypes, generalPhotos, righePreventivo,
   ]);
   const [istantaneaIniziale] = useState(istantanea);
@@ -195,24 +193,24 @@ export function SurveyTemplateEditor({
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) chiudi(); }}>
-      <DialogContent className="max-w-5xl max-h-[92vh] flex flex-col p-0">
+      <DialogContent className="max-w-4xl max-h-[92dvh] flex flex-col gap-0 p-0">
         <DialogHeader className="px-5 pt-4 pb-3 border-b">
           <DialogTitle className="flex items-center gap-2 text-base">
-            <Pencil className="h-4 w-4 text-orange-600" />
+            <Pencil className="h-4 w-4 text-primary" aria-hidden="true" />
             {t("Modifica modello")}
           </DialogTitle>
         </DialogHeader>
 
-        <Tabs defaultValue="general" className="flex-1 flex flex-col overflow-hidden">
-          <TabsList className="w-full justify-start rounded-none border-b bg-muted/30 px-3">
-            <TabsTrigger value="general" className="gap-1.5"><Settings className="h-3.5 w-3.5" /> {t("Generale")}</TabsTrigger>
-            <TabsTrigger value="header" className="gap-1.5"><FormInput className="h-3.5 w-3.5" /> {t("Dati iniziali ({n})", { n: headerSchema.length })}</TabsTrigger>
-            <TabsTrigger value="area" className="gap-1.5"><MapPin className="h-3.5 w-3.5" /> {t("Aree")}</TabsTrigger>
-            <TabsTrigger value="elements" className="gap-1.5"><Boxes className="h-3.5 w-3.5" /> {t("Elementi ({n})", { n: elementTypes.length })}</TabsTrigger>
-            <TabsTrigger value="photos" className="gap-1.5"><Camera className="h-3.5 w-3.5" /> {t("Foto generali ({n})", { n: generalPhotos.length })}</TabsTrigger>
+        <Tabs defaultValue="general" className="flex min-h-0 flex-1 flex-col">
+          <TabsList className="mx-3 my-2 w-fit max-w-[calc(100%-1.5rem)] shrink-0 justify-start overflow-x-auto">
+            <TabsTrigger value="general">{t("Generale")}</TabsTrigger>
+            <TabsTrigger value="header">{t("Dati iniziali ({n})", { n: headerSchema.length })}</TabsTrigger>
+            <TabsTrigger value="area">{t("Aree")}</TabsTrigger>
+            <TabsTrigger value="elements">{t("Elementi ({n})", { n: elementTypes.length })}</TabsTrigger>
+            <TabsTrigger value="photos">{t("Foto generali ({n})", { n: generalPhotos.length })}</TabsTrigger>
           </TabsList>
 
-          <ScrollArea className="flex-1">
+          <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="p-4 space-y-4">
               <TabsContent value="general" className="mt-0 space-y-3">
                 <div className="grid grid-cols-12 gap-3">
@@ -243,18 +241,6 @@ export function SurveyTemplateEditor({
                       placeholder={t("Quando usare questo modello e a chi è rivolto")}
                     />
                   </div>
-                  <div className="col-span-12 md:col-span-4">
-                    <Label htmlFor="modello-area-singolare" className="text-xs">{t("Nome dell'area al singolare")}</Label>
-                    <Input id="modello-area-singolare" value={areaLabel} onChange={(e) => setAreaLabel(e.target.value)} placeholder={t("Stanza, Falda, Facciata")} />
-                  </div>
-                  <div className="col-span-12 md:col-span-4">
-                    <Label htmlFor="modello-area-plurale" className="text-xs">{t("Nome dell'area al plurale")}</Label>
-                    <Input id="modello-area-plurale" value={areaLabelPlural} onChange={(e) => setAreaLabelPlural(e.target.value)} placeholder={t("Stanze, Falde, Facciate")} />
-                  </div>
-                  <div className="col-span-12 md:col-span-4">
-                    <Label htmlFor="modello-elemento" className="text-xs">{t("Nome dell'elemento")}</Label>
-                    <Input id="modello-elemento" value={elementLabel} onChange={(e) => setElementLabel(e.target.value)} placeholder={t("Infisso, Sanitario, Pannello")} />
-                  </div>
                 </div>
               </TabsContent>
 
@@ -282,13 +268,10 @@ export function SurveyTemplateEditor({
                   </div>
                   <div className="col-span-12">
                     <Label htmlFor="area-suggerimenti" className="text-xs">{t("Suggerimenti nomi (uno per riga)")}</Label>
-                    <Textarea
+                    <TestoARighe
                       id="area-suggerimenti"
-                      value={(areaDefinition.name_suggestions ?? []).join("\n")}
-                      onChange={(e) => setAreaDefinition({
-                        ...areaDefinition,
-                        name_suggestions: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean),
-                      })}
+                      iniziale={(areaDefinition.name_suggestions ?? []).join("\n")}
+                      onTesto={(testo) => setAreaDefinition((prima) => ({ ...prima, name_suggestions: righeScritte(testo) }))}
                       placeholder={t("Soggiorno\nCucina\nBagno")}
                       rows={4}
                     />
@@ -318,7 +301,7 @@ export function SurveyTemplateEditor({
                 <PhotosEditor photos={generalPhotos} onChange={setGeneralPhotos} />
               </TabsContent>
             </div>
-          </ScrollArea>
+          </div>
         </Tabs>
 
         <DialogFooter className="px-5 py-3 border-t">
@@ -334,6 +317,35 @@ export function SurveyTemplateEditor({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Un testo «uno per riga». Quello che si scrive resta com'è mentre si scrive: ricostruirlo dalle righe già
+ * ripulite cancellava l'a capo appena battuto, e non si riusciva ad aggiungere una seconda riga.
+ */
+function TestoARighe({ id, iniziale, onTesto, rows, placeholder, etichetta }: {
+  id?: string; iniziale: string; onTesto: (testo: string) => void; rows: number; placeholder?: string; etichetta?: string;
+}) {
+  const [testo, setTesto] = useState(iniziale);
+  return (
+    <Textarea id={id} aria-label={etichetta} value={testo} rows={rows} placeholder={placeholder} className="text-sm"
+      onChange={(e) => { setTesto(e.target.value); onTesto(e.target.value); }} />
+  );
+}
+
+function SceltePossibili({ nomeCampo, scelte, onChange }: {
+  nomeCampo: string; scelte: SelectOption[]; onChange: (scelte: SelectOption[]) => void;
+}) {
+  const tr = useT();
+  // Le scelte com'erano all'apertura: chi corregge un nome non cambia le risposte dei sopralluoghi già fatti.
+  const [partenza] = useState(scelte);
+  return (
+    <>
+      <Label className="text-xs" aria-hidden="true">{tr("Scelte possibili (una per riga)")}</Label>
+      <TestoARighe iniziale={partenza.map((o) => o.label).join("\n")} rows={3} placeholder={tr("PVC\nLegno\nAlluminio")}
+        etichetta={tr("Scelte possibili di {campo}", { campo: nomeCampo })} onTesto={(testo) => onChange(leggiScelte(testo, partenza))} />
+    </>
   );
 }
 
@@ -383,9 +395,6 @@ function SectionListEditor({
         return (
           <Card key={sec.key} className="overflow-hidden">
             <div className="flex items-center gap-2 p-2 bg-muted/30">
-              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 cursor-grab" disabled>
-                <GripVertical className="h-3.5 w-3.5 text-muted-foreground" />
-              </Button>
               <button
                 type="button"
                 onClick={() => setExpanded(open ? null : sec.key)}
@@ -396,15 +405,15 @@ function SectionListEditor({
                 <Badge variant="outline" className="text-[10px] ml-1">
                   {t("{n} campi", { n: sec.fields?.length ?? 0 })}
                 </Badge>
-                {sec.solo_tecnico && <Badge variant="outline" className="ml-1 border-orange-200 bg-orange-50 text-[10px] text-orange-700">Solo tecnico</Badge>}
+                {sec.solo_tecnico && <Badge variant="outline" className="ml-1 text-xs">{t("Solo tecnico")}</Badge>}
               </button>
-              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => move(idx, -1)} disabled={idx === 0}>
+              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" aria-label={t("Sposta su {nome}", { nome: sec.label })} onClick={() => move(idx, -1)} disabled={idx === 0}>
                 <ChevronUp className="h-3.5 w-3.5" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => move(idx, 1)} disabled={idx === sections.length - 1}>
+              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" aria-label={t("Sposta giù {nome}", { nome: sec.label })} onClick={() => move(idx, 1)} disabled={idx === sections.length - 1}>
                 <ChevronDown className="h-3.5 w-3.5" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 text-rose-600" onClick={() => removeSection(idx)}>
+              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 text-destructive" aria-label={t("Togli {nome}", { nome: sec.label })} onClick={() => removeSection(idx)}>
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </div>
@@ -425,8 +434,8 @@ function SectionListEditor({
                   />
                 </div>
                 <label className="flex min-h-9 items-center gap-2 text-sm">
-                  <Switch checked={!!sec.solo_tecnico} onCheckedChange={(v) => updateSection(idx, { solo_tecnico: v || undefined })} aria-label={`Sezione solo nel sopralluogo tecnico: ${sec.label}`} />
-                  Solo nel sopralluogo tecnico (il commerciale non vede la sezione)
+                  <Switch checked={!!sec.solo_tecnico} onCheckedChange={(v) => updateSection(idx, { solo_tecnico: v || undefined })} aria-label={t("Sezione solo nel sopralluogo tecnico: {nome}", { nome: sec.label })} />
+                  {t("Solo nel sopralluogo tecnico (il commerciale non vede la sezione)")}
                 </label>
                 <FieldsEditor
                   fields={sec.fields ?? []}
@@ -488,16 +497,16 @@ function FieldsEditor({
       {fields.map((f, idx) => (
         <div key={f.key} className="rounded-md border bg-muted/10 p-2 space-y-2">
           <div className="grid grid-cols-12 gap-2 items-end">
-            <div className="col-span-12 md:col-span-5">
-              <Label className="text-[10px]">{tr("Nome")}</Label>
+            <div className="col-span-12 md:col-span-6">
+              <Label className="text-xs">{tr("Nome")}</Label>
               <Input
                 value={f.label}
                 onChange={(e) => updateField(idx, { label: e.target.value })}
                 className="h-8 text-xs"
               />
             </div>
-            <div className="col-span-6 md:col-span-3">
-              <Label className="text-[10px]">{tr("Tipo")}</Label>
+            <div className="col-span-7 md:col-span-4">
+              <Label className="text-xs">{tr("Tipo")}</Label>
               <Select value={f.type} onValueChange={(v) => updateField(idx, { type: v as FieldType })}>
                 <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -507,8 +516,8 @@ function FieldsEditor({
                 </SelectContent>
               </Select>
             </div>
-            <div className="col-span-3 md:col-span-2">
-              <Label className="text-[10px]">{tr("Larghezza")}</Label>
+            <div className="col-span-5 md:col-span-2">
+              <Label className="text-xs">{tr("Larghezza")}</Label>
               <Select
                 value={String(f.width ?? 12)}
                 onValueChange={(v) => updateField(idx, { width: Number(v) as 3 | 4 | 6 | 8 | 12 })}
@@ -523,24 +532,19 @@ function FieldsEditor({
                 </SelectContent>
               </Select>
             </div>
-            <div className="col-span-3 md:col-span-1 flex items-end pb-1">
-              <div className="flex flex-col items-center gap-0.5">
-                <Switch
-                  checked={!!f.required}
-                  onCheckedChange={(v) => updateField(idx, { required: v })}
-                />
-                <span className="text-[8px] text-muted-foreground">{tr("Obb.")}</span>
-              </div>
-            </div>
-            <div className="col-span-12 md:col-span-1 flex gap-0.5">
-              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => move(idx, -1)} disabled={idx === 0} title={tr("Su")}>
+            <label className="col-span-7 flex min-h-9 items-center gap-2 text-xs md:col-span-8">
+              <Switch checked={!!f.required} aria-label={tr("Obbligatorio: {nome}", { nome: f.label })} onCheckedChange={(v) => updateField(idx, { required: v })} />
+              {tr("Obbligatorio")}
+            </label>
+            <div className="col-span-5 flex justify-end gap-0.5 md:col-span-4">
+              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" aria-label={tr("Sposta su {nome}", { nome: f.label })} onClick={() => move(idx, -1)} disabled={idx === 0}>
                 <ChevronUp className="h-3 w-3" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => move(idx, 1)} disabled={idx === fields.length - 1} title={tr("Giù")}>
+              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" aria-label={tr("Sposta giù {nome}", { nome: f.label })} onClick={() => move(idx, 1)} disabled={idx === fields.length - 1}>
                 <ChevronDown className="h-3 w-3" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 text-rose-600" onClick={() => removeField(idx)}>
-                <X className="h-3 w-3" />
+              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 text-destructive" aria-label={tr("Togli {nome}", { nome: f.label })} onClick={() => removeField(idx)}>
+                <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </div>
           </div>
@@ -548,26 +552,14 @@ function FieldsEditor({
           {/* Opzioni select/multiselect */}
           {(f.type === "select" || f.type === "multiselect" || f.type === "wall_points") && (
             <div>
-              <Label className="text-[10px]">{tr("Scelte possibili (una per riga, nel formato codice|nome da mostrare)")}</Label>
-              <Textarea
-                value={(f.options ?? []).map((o) => `${o.value}|${o.label}`).join("\n")}
-                onChange={(e) => updateField(idx, {
-                  options: e.target.value.split("\n").filter(Boolean).map((line) => {
-                    const [value, label] = line.split("|");
-                    return { value: (value ?? "").trim(), label: (label ?? value ?? "").trim() };
-                  }),
-                })}
-                rows={3}
-                className="text-[11px] font-mono"
-                placeholder="pvc|PVC&#10;legno|Legno&#10;alluminio|Alluminio"
-              />
+              <SceltePossibili nomeCampo={f.label} scelte={f.options ?? []} onChange={(options) => updateField(idx, { options })} />
             </div>
           )}
 
           {/* Unità per dimension */}
           {f.type === "dimension" && (
             <div>
-              <Label className="text-[10px]">{tr("Unità di misura")}</Label>
+              <Label className="text-xs">{tr("Unità di misura")}</Label>
               <Select
                 value={f.unit ?? "cm"}
                 onValueChange={(v) => updateField(idx, { unit: v as FieldDefinition["unit"] })}
@@ -586,38 +578,43 @@ function FieldsEditor({
             <summary className="cursor-pointer text-muted-foreground">{tr("Altre opzioni")}</summary>
             <div className="grid grid-cols-12 gap-2 mt-2">
               <div className="col-span-12">
-                <Label className="text-[10px]">{tr("Testo aiuto (sotto il campo)")}</Label>
+                <Label className="text-xs">{tr("Testo aiuto (sotto il campo)")}</Label>
                 <Input
                   value={f.help ?? ""}
                   onChange={(e) => updateField(idx, { help: e.target.value })}
-                  className="h-7 text-xs"
+                  className="h-8 text-xs"
                 />
               </div>
               <label className="col-span-12 flex min-h-9 items-center gap-2 text-xs">
-                <Switch checked={!!f.solo_tecnico} onCheckedChange={(v) => updateField(idx, { solo_tecnico: v || undefined })} aria-label={`Solo nel sopralluogo tecnico: ${f.label}`} />
-                Solo nel sopralluogo tecnico (il commerciale non lo vede)
+                <Switch checked={!!f.solo_tecnico} onCheckedChange={(v) => updateField(idx, { solo_tecnico: v || undefined })} aria-label={tr("Solo nel sopralluogo tecnico: {nome}", { nome: f.label })} />
+                {tr("Solo nel sopralluogo tecnico (il commerciale non lo vede)")}
               </label>
               {(f.type === "number" || f.type === "dimension" || f.type === "currency") && (
                 <LimitiCampo campo={f} onChange={(patch) => updateField(idx, patch)} />
               )}
               <MostraSeEditor campo={f} comandanti={comandanti.filter((c) => c.key !== f.key)} onChange={(r) => updateField(idx, { show_if: r })} />
               <div className="col-span-12">
-                <Label className="text-[10px]">{tr("Testo di esempio nel campo")}</Label>
+                <Label className="text-xs">{tr("Testo di esempio nel campo")}</Label>
                 <Input
                   value={f.placeholder ?? ""}
                   onChange={(e) => updateField(idx, { placeholder: e.target.value })}
-                  className="h-7 text-xs"
+                  className="h-8 text-xs"
                 />
               </div>
               {/* La chiave serve ai tecnici (preventivo automatico, esportazioni): chiusa di base, ma c'è. */}
               <details className="col-span-12">
                 <summary className="cursor-pointer text-muted-foreground">{tr("Per i tecnici")}</summary>
                 <div className="mt-2">
-                  <Label className="text-[10px]">{tr("Chiave tecnica (snake_case, no spazi)")}</Label>
+                  <Label className="text-xs">{tr("Chiave tecnica (snake_case, no spazi)")}</Label>
+                  {/* Si conferma uscendo dal campo: la chiave è anche l'identità della riga, e cambiarla a ogni tasto la chiudeva. */}
                   <Input
-                    value={f.key}
-                    onChange={(e) => updateField(idx, { key: e.target.value.replace(/[^a-z0-9_]/gi, "_").toLowerCase() })}
-                    className="h-7 text-xs font-mono"
+                    defaultValue={f.key}
+                    onBlur={(e) => {
+                      const key = e.target.value.trim().replace(/[^a-z0-9_]/gi, "_").toLowerCase();
+                      if (!key || (key !== f.key && fields.some((x) => x.key === key))) { e.target.value = f.key; return; }
+                      if (key !== f.key) updateField(idx, { key });
+                    }}
+                    className="h-8 text-xs font-mono"
                   />
                 </div>
               </details>
@@ -657,25 +654,27 @@ function PhotosEditor({
       )}
       {photos.map((p, idx) => (
         <div key={p.key} className="rounded-md border bg-muted/10 p-2 grid grid-cols-12 gap-2 items-end">
-          <div className="col-span-12 md:col-span-5">
-            <Label className="text-[10px]">{t("Nome")}</Label>
+          <div className="col-span-12 md:col-span-6">
+            <Label className="text-xs">{t("Nome")}</Label>
             <Input value={p.label} onChange={(e) => updatePhoto(idx, { label: e.target.value })} className="h-8 text-xs" />
           </div>
-          <div className="col-span-12 md:col-span-5">
-            <Label className="text-[10px]">{t("Istruzione tecnico (opz.)")}</Label>
+          <div className="col-span-12 md:col-span-6">
+            <Label className="text-xs">{t("Istruzione tecnico (opz.)")}</Label>
             <Input value={p.hint ?? ""} onChange={(e) => updatePhoto(idx, { hint: e.target.value })} className="h-8 text-xs" placeholder={t("Es. Frontale interna con metro")} />
           </div>
-          <div className="col-span-4 md:col-span-1 flex flex-col items-center gap-0.5">
-            <Switch checked={!!p.required} onCheckedChange={(v) => updatePhoto(idx, { required: v })} />
-            <span className="text-[8px] text-muted-foreground">{t("Obb.")}</span>
+          <div className="col-span-10 flex flex-wrap items-center gap-x-4">
+            <label className="flex min-h-9 items-center gap-2 text-xs">
+              <Switch checked={!!p.required} aria-label={t("Obbligatoria: {nome}", { nome: p.label })} onCheckedChange={(v) => updatePhoto(idx, { required: v })} />
+              {t("Obbligatoria")}
+            </label>
+            <label className="flex min-h-9 items-center gap-2 text-xs">
+              <Switch checked={!!p.multiple} aria-label={t("Più foto: {nome}", { nome: p.label })} onCheckedChange={(v) => updatePhoto(idx, { multiple: v })} />
+              {t("Più foto")}
+            </label>
           </div>
-          <div className="col-span-4 md:col-span-1 flex flex-col items-center gap-0.5">
-            <Switch checked={!!p.multiple} onCheckedChange={(v) => updatePhoto(idx, { multiple: v })} />
-            <span className="text-[8px] text-muted-foreground">{t("Multi")}</span>
-          </div>
-          <div className="col-span-4 md:col-span-0 flex">
-            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 text-rose-600" onClick={() => onChange(photos.filter((_, i) => i !== idx))}>
-              <X className="h-3 w-3" />
+          <div className="col-span-2 flex justify-end">
+            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 text-destructive" aria-label={t("Togli {nome}", { nome: p.label })} onClick={() => onChange(photos.filter((_, i) => i !== idx))}>
+              <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>
         </div>
@@ -741,7 +740,7 @@ function ElementTypesEditor({
                   {t("{sezioni} sezioni · {campi} campi · {foto} foto", { sezioni: et.sections?.length ?? 0, campi: totalFields, foto: et.required_photos?.length ?? 0 })}
                 </Badge>
               </button>
-              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 text-rose-600" onClick={() => onChange(elementTypes.filter((_, i) => i !== idx))}>
+              <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 text-destructive" aria-label={t("Togli {nome}", { nome: et.label })} onClick={() => onChange(elementTypes.filter((_, i) => i !== idx))}>
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </div>
@@ -808,16 +807,16 @@ function LimitiCampo({ campo, onChange }: { campo: FieldDefinition; onChange: (p
   return (
     <div className="col-span-12 grid grid-cols-2 gap-2">
       <div>
-        <Label className="text-[10px]">{tr("Minimo (vuoto = nessuno)")}</Label>
-        <Input value={min} inputMode="decimal" className="h-7 text-xs" aria-label={tr("Minimo di {campo}", { campo: campo.label })}
+        <Label className="text-xs">{tr("Minimo (vuoto = nessuno)")}</Label>
+        <Input value={min} inputMode="decimal" className="h-8 text-xs" aria-label={tr("Minimo di {campo}", { campo: campo.label })}
           onChange={(e) => { setMin(e.target.value); scrivi(e.target.value, max); }} />
       </div>
       <div>
-        <Label className="text-[10px]">{tr("Massimo (vuoto = nessuno)")}</Label>
-        <Input value={max} inputMode="decimal" className="h-7 text-xs" aria-label={tr("Massimo di {campo}", { campo: campo.label })}
+        <Label className="text-xs">{tr("Massimo (vuoto = nessuno)")}</Label>
+        <Input value={max} inputMode="decimal" className="h-8 text-xs" aria-label={tr("Massimo di {campo}", { campo: campo.label })}
           onChange={(e) => { setMax(e.target.value); scrivi(min, e.target.value); }} />
       </div>
-      {esito.errore && <p role="alert" className="col-span-2 text-[11px] text-rose-700">{tr("{errore}: il limite non è salvato.", { errore: esito.errore })}</p>}
+      {esito.errore && <p role="alert" className="col-span-2 text-[11px] text-rose-700">{tr("{errore}: il limite non è salvato.", { errore: tr(esito.errore) })}</p>}
     </div>
   );
 }
@@ -841,7 +840,7 @@ function MostraSeEditor({ campo, comandanti, onChange }: {
   const comanda = comandanti.find((c) => c.key === attuale?.campo);
   return (
     <div className="col-span-12 space-y-1">
-      <Label className="text-[10px]">{tr("Mostra solo se")}</Label>
+      <Label className="text-xs">{tr("Mostra solo se")}</Label>
       <div className="flex flex-wrap gap-2">
         <Select
           value={attuale?.campo ?? NESSUNO}
@@ -891,28 +890,34 @@ function RigaPreventivoEditor({ tipo, riga, onChange }: {
       <div className="flex items-center justify-between gap-2">
         <Label className="text-xs">{tr("Riga nel preventivo")}</Label>
         {riga
-          ? <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => onChange(undefined)}>{tr("Togli")}</Button>
-          : <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => onChange(rigaDiPartenza(tipo))}>{tr("Imposta")}</Button>}
+          ? <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => onChange(undefined)}>{tr("Togli")}</Button>
+          : <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => onChange(rigaDiPartenza(tipo))}>{tr("Imposta")}</Button>}
       </div>
       {!riga && <p className="text-[11px] text-muted-foreground">{tr("Senza, nel preventivo dal rilievo la riga ha solo il nome dell'elemento.")}</p>}
       {riga && (
         <>
           <div>
-            <Label className="text-[10px]">{tr("Descrizione (i campi tra graffe si riempiono: {esempio})", { esempio: "{larghezza_foro}" })}</Label>
+            <Label className="text-xs">{tr("Descrizione (i campi tra graffe si riempiono: {esempio})", { esempio: "{larghezza_foro}" })}</Label>
             <Input value={riga.description_template} className="h-8 font-mono text-xs" aria-label={tr("Descrizione nel preventivo di {tipo}", { tipo: tipo.label })}
               onChange={(e) => onChange({ ...riga, description_template: e.target.value })} />
+            {campiDelTipo(tipo).length > 0 && (
+              <Select value="" onValueChange={(k) => onChange({ ...riga, description_template: `${riga.description_template.trimEnd()} {${k}}`.trimStart() })}>
+                <SelectTrigger className="mt-1 h-8 w-full text-xs sm:w-56" aria-label={tr("Aggiungi un campo alla descrizione di {tipo}", { tipo: tipo.label })}><SelectValue placeholder={tr("Aggiungi un campo…")} /></SelectTrigger>
+                <SelectContent>{campiDelTipo(tipo).map((f) => <SelectItem key={f.key} value={f.key}>{f.label || f.key}</SelectItem>)}</SelectContent>
+              </Select>
+            )}
             {sconosciuti.length > 0 && <p className="mt-0.5 text-[11px] text-amber-700">{tr("Non sono campi di questo elemento: {elenco}", { elenco: sconosciuti.map((k) => `{${k}}`).join(", ") })}</p>}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label className="text-[10px]">{tr("Unità")}</Label>
+              <Label className="text-xs">{tr("Unità")}</Label>
               <Select value={riga.unit} onValueChange={(v) => onChange({ ...riga, unit: v })}>
                 <SelectTrigger className="h-8 text-xs" aria-label={tr("Unità nel preventivo di {tipo}", { tipo: tipo.label })}><SelectValue /></SelectTrigger>
                 <SelectContent>{UNITA_RIGA.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div>
-              <Label className="text-[10px]">{tr("Quantità da")}</Label>
+              <Label className="text-xs">{tr("Quantità da")}</Label>
               <Select value={riga.quantity_field ?? "quantity"} onValueChange={(v) => onChange({ ...riga, quantity_field: v })}>
                 <SelectTrigger className="h-8 text-xs" aria-label={tr("Quantità nel preventivo di {tipo}", { tipo: tipo.label })}><SelectValue /></SelectTrigger>
                 <SelectContent>

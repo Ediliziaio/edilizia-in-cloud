@@ -23,7 +23,25 @@ export const TASK_FIELD_LABELS: Record<string, string> = {
   completed_at: "completamento",
   is_completed: "stato completamento",
   checklist_item_id: "voce della checklist",
+  internal_project_id: "progetto",
+  planned_start: "inizio",
+  actual_hours: "ore effettive",
+  ufficio_id: "area",
+  linked_documents: "documenti collegati",
+  activity_scope: "visibilità",
+  office_stage: "fase dell'ufficio",
+  parent_task_id: "attività principale",
+  bloccata_da_task_id: "dipendenza",
+  attende_fase_id: "fase da attendere",
+  chiudi_su_evento: "chiusura automatica",
+  sort_order: "ordine",
+  callback_at: "orario del richiamo",
 };
+
+/** Le righe già registrate contengono nomi tecnici («internal_project_id»): a schermo si leggono in italiano. */
+export function readableTaskActivity(text: string) {
+  return text.replace(/\b[a-z]+(?:_[a-z]+)+\b/g, (key) => TASK_FIELD_LABELS[key] ?? key).replace(/l'attivita\b/g, "l'attività");
+}
 
 type ActivityData = { [key: string]: Json | undefined };
 

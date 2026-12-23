@@ -8,13 +8,13 @@ import { AudioNote, FilePreview } from "./AudioNote";
  * `task_attachments`; ogni download verifica la sessione e i permessi correnti.
  */
 import { useRef, useState } from "react";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   FileText,
   Image as ImageIcon,
   Loader2,
-  Paperclip,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -22,7 +22,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { SezioneCard } from "@/components/attivita/SezioneCard";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -39,6 +38,7 @@ interface Allegato {
 }
 
 interface Props {
+  visible?: boolean;
   delegate?: (text: string) => void;
   taskId: string;
   companyId: string;
@@ -62,8 +62,9 @@ function nomeSicuro(nome: string): string {
   );
 }
 
-export function TaskAllegati({ taskId, companyId, readOnly, delegate }: Props) {
+export function TaskAllegati({ taskId, companyId, readOnly, delegate, visible }: Props) {
   const t = useT();
+  const confirm = useConfirm();
   const { user } = useAuth();
   const solaLettura = usePermissions().solaLettura || readOnly;
   const queryClient = useQueryClient();
@@ -168,7 +169,7 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate }: Props) {
       }
       return caricati > 0;
     } catch {
-      toast.error("Caricamento interrotto");
+      toast.error(t("Caricamento interrotto"));
       return false;
     } finally {
       setCaricamento(false);
@@ -193,7 +194,7 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate }: Props) {
     window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
   };
 
-  const elimina = useMutation({
+  const elimina = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async (a: Allegato) => {
       const { error } = await supabase
         .from("task_attachments")
@@ -215,19 +216,15 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate }: Props) {
   if (isError)
     return (
       <Button type="button" variant="outline" onClick={() => void refetch()}>
-        Allegati non disponibili · Riprova
+        {t("Allegati non disponibili")} · {t("Riprova")}
       </Button>
     );
   return (
-    <SezioneCard
-      titolo={
-        allegati.length
-          ? t("Allegati ({n})", { n: allegati.length })
-          : t("Allegati")
-      }
-      icon={Paperclip}
-      tono="arancio"
-      azione={
+    <section className="space-y-3">
+      {allegati.length > 0 && <div className="flex items-center gap-2">
+        <span className="flex-1 text-sm text-muted-foreground">
+          {t("Allegati ({n})", { n: allegati.length })}
+        </span>
         <Button
           size="sm"
           variant="outline"
@@ -242,8 +239,7 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate }: Props) {
           )}
           {t("Carica")}
         </Button>
-      }
-    >
+      </div>}
       <input
         ref={inputRef}
         type="file"
@@ -261,11 +257,13 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate }: Props) {
           key={taskId}
           upload={carica}
           busy={caricamento}
+          visible={visible}
         />
       )}
       {!solaLettura && (
         <button
           type="button"
+          data-primo=""
           className="mb-3 flex w-full flex-col items-center gap-1 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-2 py-4 text-xs font-medium text-primary hover:bg-primary/10"
           disabled={caricamento}
           onDragOver={(e) => e.preventDefault()}
@@ -329,20 +327,22 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate }: Props) {
             return (
               <li key={a.id} className="flex flex-wrap items-center gap-2 py-2">
                 <Icona className="h-4 w-4 shrink-0 text-orange-600" />
-                {!solaLettura &&
-                  /^image\/(jpeg|png|webp)$/i.test(a.mime_type ?? "") && (
-                    <TaskPhoto path={a.storage_path} upload={carica} />
-                  )}
-                <FilePreview
-                  delegate={delegate}
-                  canTranscribe={!solaLettura}
-                  key={a.storage_path}
-                  path={a.storage_path}
-                  mime={a.mime_type ?? ""}
-                />
+                <div className="order-last flex basis-full flex-wrap items-center gap-3 ps-6 empty:hidden">
+                  {!solaLettura &&
+                    /^image\/(jpeg|png|webp)$/i.test(a.mime_type ?? "") && (
+                      <TaskPhoto path={a.storage_path} upload={carica} />
+                    )}
+                  <FilePreview
+                    delegate={delegate}
+                    canTranscribe={!solaLettura}
+                    key={a.storage_path}
+                    path={a.storage_path}
+                    mime={a.mime_type ?? ""}
+                  />
+                </div>
                 <button
                   type="button"
-                  className="order-first min-w-0 basis-full text-start text-sm font-medium hover:underline [overflow-wrap:anywhere]"
+                  className="min-w-0 flex-1 text-start text-sm font-medium hover:underline [overflow-wrap:anywhere]"
                   onClick={() => {
                     void apri(a);
                   }}
@@ -350,7 +350,7 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate }: Props) {
                 >
                   {a.file_name}
                 </button>
-                <span className="ms-auto shrink-0 text-xs tabular-nums text-muted-foreground">
+                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                   {formatoDimensione(a.size_bytes)}
                 </span>
                 <Button
@@ -358,7 +358,10 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate }: Props) {
                   variant="ghost"
                   className="size-9 shrink-0 text-muted-foreground hover:text-destructive"
                   aria-label={t("Elimina {nome}", { nome: a.file_name })}
-                  onClick={() => elimina.mutate(a)}
+                  onClick={async () => {
+                    if (await confirm({ title: t("Elimina {nome}", { nome: a.file_name }) + "?", confirmLabel: t("Elimina"), variant: "destructive" }))
+                      elimina.mutate(a);
+                  }}
                   disabled={elimina.isPending || solaLettura}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -368,6 +371,6 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate }: Props) {
           })}
         </ul>
       )}
-    </SezioneCard>
+    </section>
   );
 }

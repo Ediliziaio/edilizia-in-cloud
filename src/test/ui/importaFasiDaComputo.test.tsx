@@ -9,8 +9,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { voceVuota } from "@/lib/computo/editorNativo";
 
-const m = vi.hoisted(() => ({ rpc: vi.fn(), ok: vi.fn(), err: vi.fn(), from: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { success: m.ok, error: m.err } }));
+const m = vi.hoisted(() => ({ rpc: vi.fn(), ok: vi.fn(), err: vi.fn(), warn: vi.fn(), info: vi.fn(), from: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: m.ok, error: m.err, warning: m.warn, info: m.info } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: m.rpc, from: m.from } }));
 vi.mock("@/lib/computo/cloudComputo", () => ({
   elencaComputiCloud: async () => [{ id: "k1", titolo: "Computo villa Rossi", committente: "Rossi", numeroVoci: 2, updatedAt: "2026-11-10T10:00:00Z", totale: 5000 }],
@@ -21,7 +21,10 @@ vi.mock("@/lib/computo/cloudComputo", () => ({
 }));
 
 import { DocumentiDelGestionale } from "@/components/computo/DocumentiDelGestionale";
-import { importaFasiNelDatabase } from "@/components/orders/ImportaFasiDaComputo";
+import { avvisaEsitoImport, importaFasiNelDatabase } from "@/components/orders/ImportaFasiDaComputo";
+import { useVendutoOltreContratto } from "@/components/orders/VendutoOltreContratto";
+import { messaggioErrore } from "@/lib/messaggioErrore";
+import { limiteDaErrore } from "@/lib/orders/limiteVenduto";
 import { filtraDocumenti, vociDaPreventivo, type DocumentoGestionale } from "@/lib/orders/fasiDaComputo";
 
 function catena(risultato: unknown) {
@@ -81,7 +84,7 @@ describe("Computi e preventivi in un elenco solo", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Importa da computo Computo villa Rossi" }));
     await waitFor(() => expect(onScelto).toHaveBeenCalled());
     const [voci, fonte] = onScelto.mock.calls[0];
-    expect(fonte).toEqual({ nome: "Computo villa Rossi", tipo: "computo" });
+    expect(fonte).toEqual({ nome: "Computo villa Rossi", tipo: "computo", id: "k1" });
     expect(voci.map((v: { descrizione: string }) => v.descrizione)).toEqual(["Demolizione tramezze", "Tramezza"]);
   });
 
@@ -90,7 +93,7 @@ describe("Computi e preventivi in un elenco solo", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Importa da preventivo Bagno Bianchi" }));
     await waitFor(() => expect(onScelto).toHaveBeenCalled());
     const [voci, fonte] = onScelto.mock.calls[0];
-    expect(fonte).toEqual({ nome: "Preventivo P-12", tipo: "preventivo" });
+    expect(fonte).toEqual({ nome: "Preventivo P-12", tipo: "preventivo", id: "q1" });
     expect(voci).toHaveLength(1);
     expect(voci[0]).toMatchObject({ capitolo: "Bagno Bianchi", descrizione: "Piastrelle", unita: "mq", quantita: "20", prezzo: "50" });
   });
@@ -109,22 +112,80 @@ describe("Voci di un preventivo", () => {
 });
 
 describe("Scrittura nel database", () => {
+  const tr = (testo: string, v: Record<string, string | number> = {}) => testo.replace(/\{(\w+)\}/g, (_, k) => String(v[k]));
   const fasi = (importo: number) => [{ nome: "Fase", voci: [{ descrizione: "Lavoro", unita: "pz", quantita: 1, importo }] }];
-  it.each([28034.84, 133529.09])("ferma il riparto della 052 prima della scrittura per %s", async importo => {
-    m.rpc.mockClear().mockResolvedValueOnce({ data: { valore_commessa: 20396 } });
-    await expect(importaFasiNelDatabase("o", fasi(importo), "computo", null, 0)).rejects.toThrow("Importazione sospesa");
+  const oltre = { code: "EC001", message: "Il venduto delle fasi (161.563,93 €) supera contratto e varianti approvate (20.396,00 €) di 141.167,93 €.", details: '{"limite": 20396.00, "venduto": 161563.93, "eccedenza": 141167.93}' };
+
+  it("il limite lo decide il database: una chiamata sola, e il suo rifiuto arriva com'è", async () => {
+    m.rpc.mockResolvedValueOnce({ data: null, error: oltre });
+    await expect(importaFasiNelDatabase("o", fasi(161563.93), "computo", null, tr)).rejects.toEqual(oltre);
     expect(m.rpc).toHaveBeenCalledTimes(1);
-    expect(m.rpc).toHaveBeenCalledWith("commessa_iva", { p_order_id: "o" });
-  });
-  it("considera le fasi presenti e accetta esattamente il residuo", async () => {
-    m.rpc.mockClear().mockResolvedValueOnce({data:{valore_commessa:100}})
-      .mockResolvedValueOnce({data:{valore_commessa:100}}).mockResolvedValueOnce({data:{aggiunte:1}});
-    await expect(importaFasiNelDatabase("o", fasi(10.01), "preventivo", null, 90)).rejects.toThrow("Importazione sospesa");
-    await expect(importaFasiNelDatabase("o", fasi(10), "preventivo", null, 90)).resolves.toMatchObject({aggiunte:1});
+    expect(m.rpc.mock.calls[0][0]).toBe("commessa_importa_fasi");
+    // Il messaggio leggibile non si porta dietro il JSON coi numeri.
+    expect(messaggioErrore(oltre)).toBe(oltre.message);
+    expect(limiteDaErrore(oltre)).toEqual({ limite: 20396, venduto: 161563.93, eccedenza: 141167.93 });
   });
   it("col database di prima dice che non è ancora attivo", async () => {
     m.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "not found" } });
-    await expect(importaFasiNelDatabase("o1", [{ nome: "Murature", voci: [] }], "computo", null, 0)).rejects.toThrow(/non è ancora attivo/);
+    await expect(importaFasiNelDatabase("o1", fasi(1), "computo", null, tr)).rejects.toThrow(/non è ancora attivo/);
+  });
+  it("chi non vede gli importi riceve un avviso, non un «fatto»", () => {
+    avvisaEsitoImport({ aggiunte: 1, saltate: 0, voci: 2, con_importi: false, importi_omessi: true }, tr);
+    expect(m.ok).not.toHaveBeenCalled();
+    expect(m.warn).toHaveBeenCalledWith("Importate solo le quantità, senza importi", expect.objectContaining({ description: expect.stringContaining("Venduto e importi") }));
+  });
+  it("stesso computo di nuovo: dice che non c'è niente di nuovo; se ne entra una parte dice quante c'erano", () => {
+    avvisaEsitoImport({ aggiunte: 0, saltate: 1, voci: 0, con_importi: true, righe_presenti: 4 }, tr);
+    expect(m.info).toHaveBeenCalledWith("Niente di nuovo da importare", expect.anything());
+    avvisaEsitoImport({ aggiunte: 1, saltate: 0, voci: 1, con_importi: true, righe_presenti: 3 }, tr);
+    expect(m.ok).toHaveBeenCalledWith("Fasi aggiunte: 1 · righe: 1 · righe già presenti: 3");
+  });
+});
+
+describe("Venduto a mano oltre il contratto", () => {
+  const oltre = { code: "EC001", message: "x", details: '{"limite": 100, "venduto": 150, "eccedenza": 50}' };
+  function Prova({ scrivi, esito }: { scrivi: () => Promise<unknown>; esito: (v: boolean) => void }) {
+    const v = useVendutoOltreContratto({ orderId: "o", companyId: "c", scrivi, nomeFase: () => "Murature" });
+    return <><button onClick={() => void v.salva("f1", 150).then(esito)}>Salva</button>{v.finestra}</>;
+  }
+  const monta = (scrivi: () => Promise<unknown>) => {
+    const esito = vi.fn();
+    render(<QueryClientProvider client={new QueryClient()}><Prova scrivi={scrivi} esito={esito} /></QueryClientProvider>);
+    fireEvent.click(screen.getByText("Salva"));
+    return esito;
+  };
+
+  it("entro il limite salva senza chiedere niente", async () => {
+    const esito = monta(async () => undefined);
+    await waitFor(() => expect(esito).toHaveBeenCalledWith(true));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+  it("oltre il limite mostra le cifre e vuole un motivo prima di scrivere", async () => {
+    const esito = monta(() => Promise.reject(oltre));
+    const finestra = await screen.findByRole("alertdialog");
+    expect(finestra).toHaveTextContent(/50,00/);
+    const conferma = screen.getByRole("button", { name: "Conferma e salva" });
+    expect(conferma).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Motivo del superamento"), { target: { value: " Ordinati a voce " } });
+    m.rpc.mockResolvedValueOnce({ data: { eccedenza: 50 }, error: null });
+    fireEvent.click(conferma);
+    await waitFor(() => expect(esito).toHaveBeenCalledWith(true));
+    expect(m.rpc).toHaveBeenCalledWith("fase_venduto_oltre_contratto", { p_fase_id: "f1", p_importo: 150, p_motivo: "Ordinati a voce" });
+  });
+  it("annullata, non scrive; se il database rifiuta, il motivo resta e l'errore si legge", async () => {
+    const esito = monta(() => Promise.reject(oltre));
+    fireEvent.change(await screen.findByLabelText("Motivo del superamento"), { target: { value: "Prova" } });
+    m.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "Il venduto oltre contratto lo conferma solo chi ha i permessi." } });
+    fireEvent.click(screen.getByRole("button", { name: "Conferma e salva" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("lo conferma solo chi ha i permessi");
+    expect(screen.getByLabelText("Motivo del superamento")).toHaveValue("Prova");
+    fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    await waitFor(() => expect(esito).toHaveBeenCalledWith(false));
+  });
+  it("un altro errore non apre la finestra", async () => {
+    const esito = monta(() => Promise.reject({ code: "42501", message: "no" }));
+    await waitFor(() => expect(esito).toHaveBeenCalledWith(false));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 import type {SupabaseClient} from "@supabase/supabase-js";
 import type {Database} from "@/integrations/supabase/types";
-import {prepareSalLines,type SalDraftLine} from "./salDraft";
+import {nomeVoceSal,prepareSalLines,type SalDraftLine} from "./salDraft";
 import {preparaSottofasi} from "./salSottofasi";
 export class SalSaveError extends Error {
   constructor(message:string,readonly uncertain:boolean=false){super(message);this.name="SalSaveError";}
@@ -12,7 +12,7 @@ export async function saveSalDraft(client:SupabaseClient<Database>,input:{orderI
   const prepared=prepareSalLines(input.lines,input.contractNet);
   // Il dettaglio per sottofase (10/11/2026): si controlla prima di scrivere, e non entra nei totali.
   const voceIds=prepared.rows.map(()=>crypto.randomUUID());
-  const dettaglio=input.lines.flatMap((line,i)=>line.sottofasi?.length ? preparaSottofasi(line.sottofasi,`Voce ${i+1}`).map(d=>({...d,voce_id:voceIds[i]})) : []);
+  const dettaglio=input.lines.flatMap((line,i)=>line.sottofasi?.length ? preparaSottofasi(line.sottofasi,nomeVoceSal(line.descrizione,i)).map(d=>({...d,voce_id:voceIds[i]})) : []);
   const id=crypto.randomUUID();
   try{
   const {data,error}=await client.from("sal_records").insert({id,company_id:input.companyId,order_id:input.orderId,numero_sal:input.number,data_emissione:input.date,stato:"bozza",importo_totale:prepared.total,note:input.note.trim()||null,installment_id:input.installmentId}).select("id,company_id,order_id,stato").single();

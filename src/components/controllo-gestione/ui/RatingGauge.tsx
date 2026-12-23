@@ -10,8 +10,8 @@ interface RatingGaugeProps {
 
 const CX = 150;
 const CY = 150;
-const R = 120;
-const STROKE = 28;
+const R = 114;
+const STROKE = 16;
 
 function polar(cx: number, cy: number, r: number, angleDeg: number) {
   const a = (angleDeg * Math.PI) / 180;
@@ -40,7 +40,7 @@ export function RatingGauge({ score, classe, provvisorio = false }: RatingGaugeP
   return (
     <div className="flex flex-col items-center gap-3">
       <svg
-        viewBox="0 0 300 180"
+        viewBox="0 6 300 156"
         className={provvisorio ? "w-full max-w-[300px] opacity-60 grayscale" : "w-full max-w-[300px]"}
         role="img"
         aria-label={t("Classe {classe}, punteggio {valore} su 100", { classe: String(classe ?? ""), valore: Math.round(clamped) })}
@@ -58,7 +58,7 @@ export function RatingGauge({ score, classe, provvisorio = false }: RatingGaugeP
         <line x1={CX} y1={CY} x2={needle.x} y2={needle.y} stroke="hsl(var(--foreground))" strokeWidth={3} strokeLinecap="round" />
         <circle cx={CX} cy={CY} r={6} fill="hsl(var(--foreground))" />
         {FASCE_RATING.map((f) => {
-          const p = polar(CX, CY, R + 16, angoloLancetta((f.da + f.a) / 2));
+          const p = polar(CX, CY, R + 20, angoloLancetta((f.da + f.a) / 2));
           return (
             <text
               key={f.classe}
@@ -76,7 +76,7 @@ export function RatingGauge({ score, classe, provvisorio = false }: RatingGaugeP
         })}
       </svg>
       <div className="text-center">
-        <p className="text-3xl font-bold tabular-nums" style={{ color: provvisorio ? undefined : meta?.colore }}>
+        <p className="text-3xl font-semibold tabular-nums" style={{ color: provvisorio ? undefined : meta?.colore }}>
           {classe}
         </p>
         <p className="text-sm text-muted-foreground">

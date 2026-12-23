@@ -1,7 +1,12 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { dataSalute, prestazioniKey } from "./data";
+import { Tabella } from "./Tabella";
 
 const etichette: Record<string, string> = {
   cg_get_ce_safe: "Conto economico",
@@ -35,9 +40,20 @@ const schema = z.object({
   pagine: z.array(z.object({ sezione: z.string(), campioni: z.number(), mediana: z.number(), p95: z.number() })),
 });
 const ms = (n: number) => n.toLocaleString("it-IT") + " ms";
+const secondi = (n: number) => (n / 1000).toLocaleString("it-IT", { maximumFractionDigits: 1 }) + " s";
+const PRIME = 10;
+/** Con pochi caricamenti una sola pagina lenta decide il giudizio: sotto questa soglia non lo diamo. */
+const CAMPIONI_MINIMI = 10;
 
+/** Soglie Google per il contenuto principale: entro 2,5 secondi buono, oltre 4 lento. */
+function giudizio(campioni: number, p95: number) {
+  if (campioni < CAMPIONI_MINIMI) return { testo: "Pochi dati", variante: "outline" as const };
+  if (p95 <= 2500) return { testo: "Veloce", variante: "secondary" as const };
+  return p95 <= 4000 ? { testo: "Da migliorare", variante: "outline" as const } : { testo: "Lenta", variante: "destructive" as const };
+}
 
 export function Prestazioni() {
+  const [tutte, mostraTutte] = useState(false);
   const { data, isError, isLoading } = useQuery({
     queryKey: prestazioniKey, retry: false, staleTime: 60_000, refetchOnWindowFocus: false,
     queryFn: async () => {
@@ -46,33 +62,45 @@ export function Prestazioni() {
       return schema.parse(data);
     },
   });
-  if (isLoading) return <p role="status">Lettura delle prestazioni…</p>;
-  return <div className="space-y-4 text-sm">
-    {isError && <p role="alert">Lettura non riuscita. Usa Aggiorna per riprovare.{data && " Restano visibili gli ultimi dati disponibili."}</p>}
+  if (isLoading) return <div role="status" aria-label="Lettura della velocità" className="space-y-3"><Skeleton className="h-32 w-full" /><Skeleton className="h-48 w-full" /></div>;
+  const letture = data?.letture ?? [];
+  return <div className="space-y-3 text-sm">
+    {isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-card p-3">Lettura non riuscita. Usa Aggiorna per riprovare.{data && " Restano visibili gli ultimi dati disponibili."}</p>}
     {data && <>
-      <section className="space-y-3 rounded-xl border bg-card p-4">
-        <h2 className="font-semibold">Tempi del database · tutte le aziende</h2>
-        <p className="text-muted-foreground">Richieste di utenti autenticati, ordinate per tempo cumulato.
-          {data.dal && " Statistiche azzerate il " + dataSalute(data.dal) + "."} I tempi escludono rete e interfaccia.</p>
-        {!data.letture?.length ? <p>Statistiche SQL non disponibili.</p> :
-          <div className="overflow-x-auto"><table className="w-full whitespace-nowrap text-right tabular-nums [&_td]:p-2 [&_th]:p-2">
-            <thead><tr className="text-muted-foreground"><th className="text-left">Operazione</th><th>Chiamate</th><th>Media</th><th>Massimo</th><th>Tempo totale</th></tr></thead>
-            <tbody>{data.letture.map(r => <tr key={r.operazione} className="border-t">
-              <th scope="row" className="text-left font-medium">{etichette[r.operazione] ?? r.operazione}</th>
-              <td>{r.chiamate.toLocaleString("it-IT")}</td>
-              <td className={r.media >= 2000 ? "font-bold text-destructive" : ""}>{r.media >= 2000 && "Lenta · "}{ms(r.media)}</td>
-              <td>{ms(r.picco)}</td><td>{r.secondi.toLocaleString("it-IT")} s</td>
-            </tr>)}</tbody>
-          </table></div>}
+      <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
+        <div className="border-b px-4 py-3 sm:px-5">
+          <h2 className="text-lg font-semibold tracking-tight">Quanto aspettano gli utenti</h2>
+          <p className="mt-1 text-muted-foreground">Tempo per vedere la pagina, ultime 24 ore. «Quasi tutti entro» è il tempo che copre 95 caricamenti su 100.</p>
+        </div>
+        {!data.pagine.length && <p className="px-4 py-4 text-muted-foreground sm:px-5">Nessuna pagina misurata nelle ultime 24 ore.</p>}
+        {data.pagine.length > 0 && <Tabella
+          titolo="Quanto aspettano gli utenti"
+          colonne={[{ titolo: "Pagina" }, { titolo: "Giudizio", largo: 125 }, { titolo: "Di solito", largo: 90, da: 440, numero: true }, { titolo: "Quasi tutti entro", largo: 130, da: 440, numero: true }, { titolo: "Misure", largo: 75, da: 620, numero: true }]}
+          righe={data.pagine.map((r) => {
+            const esito = giudizio(r.campioni, r.p95);
+            const nome = r.sezione.charAt(0).toUpperCase() + r.sezione.slice(1).replaceAll("-", " ");
+            return { chiave: r.sezione, nome, celle: [nome, <Badge key="g" variant={esito.variante}>{esito.testo}</Badge>, secondi(r.mediana), secondi(r.p95), r.campioni.toLocaleString("it-IT")] };
+          })}
+        />}
       </section>
-      <section className="space-y-2 rounded-xl border bg-card p-4">
-        <h2 className="font-semibold">Caricamento nel browser · ultime 24 ore</h2>
-        <p className="text-muted-foreground">Tempo fino alla visualizzazione del contenuto principale (LCP), per sezione. Il cambio di scheda interno non genera necessariamente un nuovo campione.</p>
-        {!data.pagine.length && <p>Nessun campione disponibile.</p>}
-        {data.pagine.map(r => <div key={r.sezione} className="flex flex-wrap justify-between gap-2 border-t py-2">
-          <strong className="capitalize">{r.sezione.replaceAll("-", " ")}</strong>
-          <span>{r.campioni} misure · mediana {ms(r.mediana)} · 95° percentile {ms(r.p95)}</span>
-        </div>)}
+      <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
+        <div className="border-b px-4 py-3 sm:px-5">
+          <h2 className="text-lg font-semibold tracking-tight">Che cosa pesa sul database</h2>
+          <p className="mt-1 text-muted-foreground">Le letture principali di tutte le aziende, da quella che occupa più tempo in totale.{data.dal && " Conteggi dal " + dataSalute(data.dal) + "."}</p>
+        </div>
+        {!letture.length ? <p className="px-4 py-4 text-muted-foreground sm:px-5">Statistiche del database non disponibili.</p> : <>
+          <Tabella
+            titolo="Che cosa pesa sul database"
+            colonne={[{ titolo: "Lettura" }, { titolo: "Media", largo: 130, numero: true }, { titolo: "Tempo totale", largo: 110, da: 440, numero: true }, { titolo: "Chiamate", largo: 90, da: 560, numero: true }, { titolo: "Massimo", largo: 100, da: 620, numero: true }]}
+            righe={letture.slice(0, tutte ? undefined : PRIME).map((r) => ({
+              chiave: r.operazione,
+              nome: etichette[r.operazione] ?? r.operazione,
+              celle: [etichette[r.operazione] ?? r.operazione, r.media >= 2000 ? <strong key="m" className="font-semibold text-destructive">Lenta · {ms(r.media)}</strong> : ms(r.media),
+                r.secondi.toLocaleString("it-IT") + " s", r.chiamate.toLocaleString("it-IT"), ms(r.picco)],
+            }))}
+          />
+          {letture.length > PRIME && <div className="border-t px-4 py-2 sm:px-5"><Button type="button" variant="ghost" size="sm" onClick={() => mostraTutte(!tutte)}>{tutte ? "Mostra meno" : "Mostra tutte (" + letture.length + ")"}</Button></div>}
+        </>}
       </section>
     </>}
   </div>;

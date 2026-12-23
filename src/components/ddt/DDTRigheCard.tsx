@@ -23,6 +23,7 @@ import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -42,6 +43,7 @@ import { ArrivoPosizioniPanel } from "@/components/ddt/ArrivoPosizioniPanel";
 import { avvisoQuantitaTestata } from "@/lib/ddt/collegamentiBolla";
 import { importoRiga } from "@/lib/ddt/letturaAI";
 import { rigaNonMerce } from "@/lib/ddt/propostaConferma";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -53,7 +55,6 @@ const numero = (v: number | null | undefined, max = 3) =>
 
 /** Il testo è quello che si digita; vuoto vuol dire «non si sa», cioè NULL. */
 const testo = (v: string) => (v.trim() === "" ? null : v.trim());
-const cifra = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
 
 type Bozza = {
   codice_articolo: string;
@@ -67,9 +68,12 @@ const bozzaDa = (r: DDTRiga): Bozza => ({
   codice_articolo: r.codice_articolo ?? "",
   descrizione: r.descrizione,
   unita_misura: r.unita_misura ?? "",
-  quantita: r.quantita != null ? String(r.quantita) : "",
-  prezzo_unitario: r.prezzo_unitario != null ? String(r.prezzo_unitario) : "",
+  // Con la virgola: scritto «1.025» un peso di 1,025 t diventerebbe 1025 al primo ritocco.
+  quantita: testoDelNumero(r.quantita),
+  prezzo_unitario: testoDelNumero(r.prezzo_unitario),
 });
+
+const illeggibile = (b: Bozza) => [b.quantita, b.prezzo_unitario].some((v) => Number.isNaN(numeroScritto(v)));
 
 const BOZZA_VUOTA: Bozza = {
   codice_articolo: "",
@@ -224,8 +228,8 @@ export function DDTRigheCard({
         codice_articolo: testo(bozza.codice_articolo),
         descrizione: bozza.descrizione,
         unita_misura: testo(bozza.unita_misura),
-        quantita: cifra(bozza.quantita),
-        prezzo_unitario: cifra(bozza.prezzo_unitario),
+        quantita: numeroScritto(bozza.quantita),
+        prezzo_unitario: numeroScritto(bozza.prezzo_unitario),
         // Toccata a mano: l'importo del documento non vale più e si ricalcola,
         // e la riga smette di essere «letta dall'AI». `ai_originale` resta.
         importo: null,
@@ -242,8 +246,8 @@ export function DDTRigheCard({
       codice_articolo: testo(nuova.codice_articolo),
       descrizione: nuova.descrizione.trim(),
       unita_misura: testo(nuova.unita_misura),
-      quantita: cifra(nuova.quantita),
-      prezzo_unitario: cifra(nuova.prezzo_unitario),
+      quantita: numeroScritto(nuova.quantita),
+      prezzo_unitario: numeroScritto(nuova.prezzo_unitario),
       importo: null,
       iva_percentuale: null,
       order_item_id: null,
@@ -345,7 +349,7 @@ export function DDTRigheCard({
               <tbody className="divide-y">
                 {righe.map((r) =>
                   inModifica === r.id ? (
-                    <tr key={r.id} className="bg-primary/5 [&>td]:px-1.5 [&>td]:py-1.5">
+                    <tr key={r.id} className={cn("bg-primary/5 [&>td]:px-1.5 [&>td]:py-1.5", illeggibile(bozza) && "[&>td]:align-top")}>
                       <td>
                         <Input
                           value={bozza.codice_articolo}
@@ -365,12 +369,8 @@ export function DDTRigheCard({
                         />
                       </td>
                       <td>
-                        <Input
-                          value={bozza.quantita}
-                          onChange={(e) => setBozza({ ...bozza, quantita: e.target.value })}
-                          inputMode="decimal"
-                          className="h-7 text-xs text-right"
-                        />
+                        <CampoNumeroIT testo={bozza.quantita} onTesto={(quantita) => setBozza({ ...bozza, quantita })}
+                          className="h-7 min-w-[4.5rem] px-2 text-right text-xs md:text-xs" />
                       </td>
                       <td>
                         <Input
@@ -380,18 +380,14 @@ export function DDTRigheCard({
                         />
                       </td>
                       <td>
-                        <Input
-                          value={bozza.prezzo_unitario}
-                          onChange={(e) => setBozza({ ...bozza, prezzo_unitario: e.target.value })}
-                          inputMode="decimal"
-                          className="h-7 text-xs text-right"
-                        />
+                        <CampoNumeroIT testo={bozza.prezzo_unitario} onTesto={(prezzo_unitario) => setBozza({ ...bozza, prezzo_unitario })}
+                          className="h-7 min-w-[5.5rem] px-2 text-right text-xs md:text-xs" />
                       </td>
                       <td className="text-right text-muted-foreground">
-                        {cifra(bozza.quantita) != null && cifra(bozza.prezzo_unitario) != null
+                        {numeroScritto(bozza.quantita) != null && numeroScritto(bozza.prezzo_unitario) != null && !illeggibile(bozza)
                           ? euro(
                               Math.round(
-                                cifra(bozza.quantita)! * cifra(bozza.prezzo_unitario)! * 100,
+                                numeroScritto(bozza.quantita)! * numeroScritto(bozza.prezzo_unitario)! * 100,
                               ) / 100,
                             )
                           : "—"}
@@ -402,7 +398,7 @@ export function DDTRigheCard({
                             size="icon"
                             className="h-6 w-6"
                             onClick={salva}
-                            disabled={inCorso || bozza.descrizione.trim() === ""}
+                            disabled={inCorso || bozza.descrizione.trim() === "" || illeggibile(bozza)}
                           >
                             {inCorso ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
@@ -498,7 +494,7 @@ export function DDTRigheCard({
                 )}
 
                 {nuova && (
-                  <tr className="bg-emerald-50/60 [&>td]:px-1.5 [&>td]:py-1.5">
+                  <tr className={cn("bg-emerald-50/60 [&>td]:px-1.5 [&>td]:py-1.5", illeggibile(nuova) && "[&>td]:align-top")}>
                     <td>
                       <Input
                         value={nuova.codice_articolo}
@@ -518,12 +514,8 @@ export function DDTRigheCard({
                       />
                     </td>
                     <td>
-                      <Input
-                        value={nuova.quantita}
-                        onChange={(e) => setNuova({ ...nuova, quantita: e.target.value })}
-                        inputMode="decimal"
-                        className="h-7 text-xs text-right"
-                      />
+                      <CampoNumeroIT testo={nuova.quantita} onTesto={(quantita) => setNuova({ ...nuova, quantita })}
+                        className="h-7 min-w-[4.5rem] px-2 text-right text-xs md:text-xs" />
                     </td>
                     <td>
                       <Input
@@ -534,12 +526,8 @@ export function DDTRigheCard({
                       />
                     </td>
                     <td>
-                      <Input
-                        value={nuova.prezzo_unitario}
-                        onChange={(e) => setNuova({ ...nuova, prezzo_unitario: e.target.value })}
-                        inputMode="decimal"
-                        className="h-7 text-xs text-right"
-                      />
+                      <CampoNumeroIT testo={nuova.prezzo_unitario} onTesto={(prezzo_unitario) => setNuova({ ...nuova, prezzo_unitario })}
+                        className="h-7 min-w-[5.5rem] px-2 text-right text-xs md:text-xs" />
                     </td>
                     <td className="text-right text-muted-foreground">—</td>
                     <td>
@@ -548,7 +536,7 @@ export function DDTRigheCard({
                           size="icon"
                           className="h-6 w-6"
                           onClick={salvaNuova}
-                          disabled={inCorso || nuova.descrizione.trim() === ""}
+                          disabled={inCorso || nuova.descrizione.trim() === "" || illeggibile(nuova)}
                         >
                           {inCorso ? (
                             <Loader2 className="h-3 w-3 animate-spin" />

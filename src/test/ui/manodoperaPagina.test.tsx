@@ -198,7 +198,7 @@ describe("Manodopera e servizi: i numeri e l'avviso delle basi in una riga", () 
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi operatore / qualifica" }));
     await waitFor(() => expect(formOptions().getByRole("option", { name: /Marco Calcolato.*22,97.*calcolato/ })).toBeInTheDocument());
     changeFormControl(screen.getByRole("combobox", { name: "Dipendente per operatore 1" }), { target: { value: "e1" } });
-    expect(screen.getByRole("spinbutton", { name: "Costo orario operatore 1" })).toHaveValue(22.97);
+    expect(screen.getByRole("textbox", { name: "Costo orario operatore 1" })).toHaveValue("22,97");
     expect(screen.getByText(/Costo copiato: Operaio: lordo × 12 mensilità/)).toBeInTheDocument();
   });
   it("il margine medio esclude le voci archiviate", async () => {

@@ -29,6 +29,7 @@ import { payloadTariffaRegionale } from "@/lib/prezzario/adozioneTariffe";
 import { oggettoCampi } from "@/lib/tariffe/costoLavorazione";
 import { supabase } from "@/integrations/supabase/client";
 import { testoErrore } from "@/lib/impostazioni/testoErrore";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import type { Tariffa } from "./types";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -59,10 +60,8 @@ export function ImportaPrezzarioRegionaleDialog({
   const capitoli = usePrezzarioCapitoli(fonteId);
   const fonti = usePrezzarioFonti();
   const fonte = fonti.data?.find((f) => f.id === fonteId);
-  const ricaricoNum = ricarico.trim()
-    ? Number(ricarico.replace(",", "."))
-    : Number.NaN;
-  const ricaricoValido = Number.isFinite(ricaricoNum) && ricaricoNum >= 0;
+  const ricaricoNum = numeroScritto(ricarico) ?? Number.NaN;
+  const ricaricoValido = !Number.isNaN(ricaricoNum);
   const selezionate = Object.values(selezione);
   const giaImportate = useMemo(
     () =>

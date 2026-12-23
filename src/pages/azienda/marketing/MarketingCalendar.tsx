@@ -1,3 +1,5 @@
+import { useViewPreference } from "@/hooks/useViewPreference";
+import { useMarketingSelection } from "@/hooks/useMarketingSelection";
 import { AgendaRichiami } from "@/components/opportunities/AgendaRichiami";
 import { calendarSummary } from "@/lib/marketing/calendarSummary";
 import type { PropostaAppuntamentoMappa, TipoCandidato } from "@/components/calendar/mappa/servizio";
@@ -87,7 +89,7 @@ export default function MarketingCalendar() {
   const tr = useT();
   const navigate = useNavigate();
   const isAdminContext = useIsAdminMarketing();
-  const { effectiveCompany, user } = useAuth();
+  const { effectiveCompany, user, viewAsUserId } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
   const permissions = usePermissions();
@@ -196,20 +198,20 @@ export default function MarketingCalendar() {
 
   const [searchParams] = useSearchParams();
   const [wide, setWide] = useState(false);
-  const [hideFilters, setHideFilters] = useState(false);
+  const [hideFilters, setHideFilters] = useViewPreference<boolean>("calendar.hideFilters", false);
   useEffect(() => {
     if (!wide) return;
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setWide(false); };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
   }, [wide]);
-  const [activeTab, setActiveTab] = useState<TabKey>(() => searchParams.get("mappa") === "giorno" ? "map" : "calendar");
+  const [activeTab, setActiveTab] = useViewPreference<TabKey>("calendar.tab", "calendar", ["calendar","list","map","team","stats"], searchParams.get("mappa") === "giorno" ? "map" : undefined);
   // 2026-05-27: ripristinato lo switcher Day/Week/Month dopo bug in cui mancava
   // il setter — la vista era hardcoded "month" e i tasti non facevano nulla.
   // Da telefono si apre sul giorno: il commerciale cerca gli appuntamenti di oggi, che sotto
   // la griglia del mese finivano fuori schermo (collaudo 23/11/2026). Da computer il mese.
-  const [calendarView, setCalendarView] = useState<CalendarView>(() =>
-    typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? "day" : "month");
+  const [calendarView, setCalendarView] = useViewPreference<CalendarView>("calendar.period",
+    typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? "day" : "month", ["day","week","month"]);
   const [currentDate, setCurrentDate] = useDataMappaCalendario(companyId, user?.id, "vendite");
   const statoMappa = useMappaCalendario(companyId, user?.id, permissions.onlyAssigned ? "vendite:personale" : "vendite:team");
   const [datePickerOpen, setDatePickerOpen] = useState(false);
@@ -223,9 +225,6 @@ export default function MarketingCalendar() {
   const [busySlotDetail, setBusySlotDetail] = useState<BusySlotDetail | null>(null);
 
   // Filter state
-  const [selectedCalendarIds, setSelectedCalendarIds] = useState<string[]>([]);
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const previousFilters = useRef<{scope: string; calendars: string[]; users: string[]}>({scope: "", calendars: [], users: []});
 
   const weekStart = useMemo(
     () => startOfWeek(currentDate, { weekStartsOn: 1 }),
@@ -317,24 +316,11 @@ export default function MarketingCalendar() {
     [rawStaffUsers]
   );
 
-  // Quando l'azienda cambia o si aggiunge un calendario, conserva le selezioni
-  // manuali e aggiorna automaticamente la scelta "tutti".
-  useEffect(() => {
-    const scope = JSON.stringify([companyId, user?.id, permissions.onlyAssigned]);
-    const prev = previousFilters.current;
-    const ids = calendars.map(c => c.id);
-    const staff = users.map(u => u.id);
-    const reconcile = (old: string[], next: string[], selected: string[]) => {
-      if (scope === prev.scope && old.length === next.length && old.every((id,i) => id === next[i])) return selected;
-      return scope !== prev.scope || old.every(id => selected.includes(id))
-        ? next : selected.filter(id => next.includes(id));
-    };
-    if (scope !== prev.scope || ids.join() !== prev.calendars.join())
-      setSelectedCalendarIds(selected => reconcile(prev.calendars, ids, selected));
-    if (scope !== prev.scope || staff.join() !== prev.users.join())
-      setSelectedUserIds(selected => reconcile(prev.users, staff, selected));
-    previousFilters.current = {scope, calendars: ids, users: staff};
-  }, [calendars, users, companyId, user?.id, permissions.onlyAssigned]);
+  const scope = companyId && user?.id
+    ? JSON.stringify(["agenda-auto-v1", companyId, user.id, permissions.onlyAssigned, viewAsUserId])
+    : null;
+  const [selectedCalendarIds, setSelectedCalendarIds] = useMarketingSelection(scope && scope + ":calendars", calendars);
+  const [selectedUserIds, setSelectedUserIds] = useMarketingSelection(scope && scope + ":users", users);
 
   // 2026-05-26: Realtime bidirezionale.
   //
@@ -791,13 +777,13 @@ export default function MarketingCalendar() {
     setSelectedCalendarIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
-  }, []);
+  }, [setSelectedCalendarIds]);
 
   const handleToggleUser = useCallback((id: string) => {
     setSelectedUserIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
-  }, []);
+  }, [setSelectedUserIds]);
 
   const goToday = () => setCurrentDate(new Date());
   const goPrev = () => {
@@ -957,6 +943,33 @@ export default function MarketingCalendar() {
     });
     setDialogOpen(true);
   };
+
+  // Rispetta gli stessi filtri e permessi della griglia. Un aggiornamento non riapre il dialogo.
+  const linkedId = searchParams.get("appuntamento");
+  const linkedDay = searchParams.get("giorno");
+  const openedLink = useRef("");
+  const positionedLink = useRef("");
+  useEffect(() => {
+    if (!linkedId || !linkedDay || !/^\d{4}-\d{2}-\d{2}$/.test(linkedDay)) return;
+    const day = parseISO(linkedDay);
+    if (positionedLink.current === linkedId + linkedDay || Number.isNaN(day.getTime())) return;
+    positionedLink.current = linkedId + linkedDay;
+    setCurrentDate(day);
+  }, [linkedDay, linkedId, setCurrentDate]);
+  useEffect(() => {
+    if (!linkedId) { openedLink.current = ""; return; }
+    if (!companyId || dialogOpen || appuntamentiInCaricamento || appointmentsError) return;
+    const key = companyId + ":" + linkedId;
+    if (openedLink.current === key) return;
+    const item = filteredAppointments.find(a => a.id === linkedId);
+    if (!item) return;
+    // Aspetta il montaggio della griglia per restituire il focus alla chiusura.
+    const frame = window.requestAnimationFrame(() => {
+      openedLink.current = key;
+      openEditDialog(item);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [companyId, linkedId, dialogOpen, appuntamentiInCaricamento, appointmentsError, filteredAppointments, openEditDialog]);
 
   const apriSchedaMappa = async (id: string, proposta?: PropostaAppuntamentoMappa) => {
     const { data, error } = await supabase.from("appointments").select("*")
@@ -1500,10 +1513,10 @@ export default function MarketingCalendar() {
                 setActiveTab(t.key);
               }}
               className={cn(
-                "inline-flex h-8 items-center gap-1.5 border-b-2 px-3 text-xs font-medium transition-colors whitespace-nowrap max-sm:min-h-11 max-sm:px-2",
+                "inline-flex h-8 items-center gap-1.5 rounded-[0.55rem] border px-3 text-xs font-semibold transition-colors whitespace-nowrap max-sm:min-h-9 max-sm:px-2",
                 activeTab === t.key
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
+                  ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white"
+                  : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
               <t.icon className="h-3.5 w-3.5" />
@@ -1706,7 +1719,7 @@ export default function MarketingCalendar() {
                   className={cn(
                     "inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 transition-colors",
                     calendarView === "day"
-                      ? "bg-primary text-primary-foreground shadow-sm"
+                      ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   )}
                   aria-pressed={calendarView === "day"}
@@ -1721,7 +1734,7 @@ export default function MarketingCalendar() {
                   className={cn(
                     "inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 transition-colors",
                     calendarView === "week"
-                      ? "bg-primary text-primary-foreground shadow-sm"
+                      ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   )}
                   aria-pressed={calendarView === "week"}
@@ -1736,7 +1749,7 @@ export default function MarketingCalendar() {
                   className={cn(
                     "inline-flex h-[26px] items-center gap-1.5 rounded-sm px-2.5 transition-colors",
                     calendarView === "month"
-                      ? "bg-primary text-primary-foreground shadow-sm"
+                      ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   )}
                   aria-pressed={calendarView === "month"}

@@ -20,11 +20,11 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+import { erroreProviderLeggibile } from "../_shared/saluteIntegrazioni.ts";
+import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { serveConMetriche } from "../_shared/withMetrics.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
-const FROM_EMAIL = Deno.env.get("SILVIO_FROM_EMAIL") ?? "silvio@ediliziaincloud.it";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -47,9 +47,6 @@ interface ActionRow {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function executeSendEmail(payload: Record<string, any>, actionId: string): Promise<{ ok: boolean; result?: unknown; error?: string; retryable?: boolean }> {
-  if (!RESEND_API_KEY) {
-    return { ok: false, error: "RESEND_API_KEY non configurata" };
-  }
   const to = payload.to;
   const subject = payload.subject;
   const html = payload.html ?? payload.body_md ?? payload.body ?? "";
@@ -59,35 +56,29 @@ async function executeSendEmail(payload: Record<string, any>, actionId: string):
     return { ok: false, error: "Payload incompleto: to, subject, html/text obbligatori" };
   }
 
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      signal: AbortSignal.timeout(30_000),
-      headers: {
-        "Authorization": `Bearer ${RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-        // Provider deduplicates retries for 24h; not an unlimited exactly-once guarantee.
-        // https://resend.com/docs/dashboard/emails/idempotency-keys
-        "Idempotency-Key": `silvio-action/${actionId}`,
-      },
-      body: JSON.stringify({
-        from: payload.from ?? FROM_EMAIL,
-        to: Array.isArray(to) ? to : [to],
-        subject,
-        html: html || undefined,
-        text: text || undefined,
-        reply_to: replyTo || undefined,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      return { ok: false, error: data?.message ?? `HTTP ${res.status}`,
-        retryable: res.status === 429 || res.status >= 500 };
-    }
-    return { ok: true, result: { provider_message_id: data.id, provider: "resend" } };
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e), retryable: true };
+  // Dal mittente comune, quindi da Elastic (23/12/2026). Elastic non riconosce
+  // un doppione dalla chiave come faceva Resend: si riprova solo se ha detto
+  // «troppe richieste», mai se non si sa com'è andata.
+  const res = await sendEmailUnified({
+    companyId: null,
+    stream: "transactional",
+    to,
+    subject,
+    html: html || text,
+    text: text || undefined,
+    replyTo: replyTo || undefined,
+    templateName: "silvio_azione",
+    idempotencyKey: `silvio-action/${actionId}`,
+    metadata: { action_id: actionId },
+  });
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: erroreProviderLeggibile(res.body ? JSON.stringify(res.body) : null, 300) ?? `HTTP ${res.status}`,
+      retryable: res.status === 429,
+    };
   }
+  return { ok: true, result: { provider_message_id: res.providerMessageId ?? null, provider: res.providerUsed ?? null } };
 }
 
 async function dispatch(action: ActionRow): Promise<{ ok: boolean; result?: unknown; error?: string; retryable?: boolean }> {
@@ -118,8 +109,8 @@ serveConMetriche("silvio-action-runner", async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 
   // 2026-05-27 SECURITY FIX: prima auth-zero → chiunque poteva triggerare
-  // lo svuotamento della queue → invio email Resend a massa (FROM
-  // silvio@ediliziaincloud.it) → consumo crediti / spam catapulta.
+  // lo svuotamento della queue → invio email a massa → consumo crediti / spam
+  // catapulta.
   // Ora richiede Bearer service-role oppure CRON_SECRET (per pg_cron).
   const authHeader = req.headers.get("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
@@ -190,7 +181,7 @@ serveConMetriche("silvio-action-runner", async (req) => {
           result: result.result ?? {},
           ok: true,
           initiated_by: action.initiated_by,
-          cost_provider: action.action_type.startsWith("send_email") ? "resend" : null,
+          cost_provider: (result.result as { provider?: string } | undefined)?.provider ?? null,
         });
 
         // Workflow advance (se action era step di workflow)

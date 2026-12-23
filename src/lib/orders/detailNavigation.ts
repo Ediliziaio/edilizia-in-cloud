@@ -46,7 +46,9 @@ export const COSTI_VIEWS = [
 ] as const;
 export type CostiView = typeof COSTI_VIEWS[number]["value"];
 export function resolveEconomiaView(search: string, section?: string): EconomiaView {
-  if (section === "section-pagamenti" || section === "section-ritenute" || section === "section-iva-commessa") return "pagamenti";
+  if (section === "section-pagamenti") return "pagamenti";
+  // IVA e ritenute di garanzia: riepilogo e dettaglio stanno insieme in Margini e costi (22/12/2026).
+  if (section === "section-ritenute" || section === "section-iva-commessa") return "margini";
   // «Chi finanzia il cantiere» sta in Margini e costi dal 01/11/2026.
   if (section === "esposizione-commessa") return "margini";
   if (section === "section-rendiconto") return "rendiconto";

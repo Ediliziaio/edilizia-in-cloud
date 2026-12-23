@@ -328,7 +328,7 @@ export default function OffertaCheckout() {
 
             <Button type="submit" className="w-full h-11 text-base bg-eic-orange hover:bg-eic-orange/90 text-white shadow-sm" disabled={loading}>
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
-              Vai al pagamento · {fmtEur(config.priceMonthly)}/mese
+              Vai al pagamento · {fmtEur(config.priceMonthly)} + IVA/mese
             </Button>
 
             <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">

@@ -1,5 +1,6 @@
 import type { RigaStudio } from "./studioImmobiliare";
 import { totaleRighe, type RigaProposta } from "./preventivoDaPianta";
+import { fonteDaConfermare } from "./prezziProposti";
 
 export type Perimetro = { livelloId?: string; localeId?: string };
 const unita = { "m²": "mq", "m³": "mc", cad: "pz", m: "ml", "a corpo": "a corpo", kg: "kg", l: "l" } as const;
@@ -36,10 +37,10 @@ export function offertaVariante(voci: RigaStudio[], filtro: Perimetro, nomi: Map
       chiave, stanza: [v.piano, stanza || v.gruppo].filter(Boolean).join(" · "),
       nome: v.descrizione, quantita: Math.round(q*100)/100, unita: unita[v.unita],
       genere: v.pavimento?.tipo ?? (v.id.startsWith("pacchetto-") && v.id.endsWith("-fornitura") ? "fornitura" : "lavorazione"), prezzo: Math.round(prezzo*100)/100,
-      inclusa: Math.round(prezzo*100)>0, fase: v.fase, stimata:v.stimata,
+      inclusa: Math.round(prezzo*100)>0, fase: v.fase, stimata:v.stimata, ...(prezzo > 0 && v.prezzo ? { fonte: v.prezzo.fonte } : {}),
     });
   }
   const totale = totaleRighe(righe);
   const arrotondamento = (Math.round(totale*100)-centesimiOrigine)/100;
-  return { righe, escluse, fuori, mancanti:righe.filter(r=>!r.inclusa).length, totale, arrotondamento };
+  return { righe, escluse, fuori, mancanti:righe.filter(r=>!r.inclusa).length, daConfermare:righe.filter(r=>fonteDaConfermare(r.fonte)).length, totale, arrotondamento };
 }

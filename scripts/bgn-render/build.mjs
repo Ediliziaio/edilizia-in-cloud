@@ -10,7 +10,7 @@
 // Rigenerare dopo aver toccato DocumentoEdilePDF/BagniPDF/enrichBagniPdf:
 //   node scripts/bgn-render/build.mjs   (serve node/bun con esbuild in node_modules)
 
-import * as esbuild from "esbuild";
+import { build } from "../pacchetti-generati.mjs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -33,7 +33,7 @@ const nodePrefix = {
 };
 
 const chat = process.argv.includes("--mcp");
-await esbuild.build({
+await build({
   entryPoints: [path.join(here, chat ? "chat.tsx" : "entry.tsx")],
   bundle: true,
   define: chat ? { "import.meta.env": "{}" } : {},

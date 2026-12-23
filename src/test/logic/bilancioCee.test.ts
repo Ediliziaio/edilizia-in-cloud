@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bilancioCee, bilancioDiVerifica, htmlBilancioCee, saldiPerConto } from "@/lib/contabilita/bilancioCee";
+import { bilancioCee, bilancioDiVerifica, htmlBilancioCee, saldiPerConto, vociDiDettaglio } from "@/lib/contabilita/bilancioCee";
 import type { ContoContabile, Scrittura } from "@/lib/contabilita/libroGiornale";
 
 const c = (id: string, codice: string, natura: ContoContabile["natura"], sezione: "SPA" | "SPP" | "CE", voce: string): ContoContabile => ({
@@ -75,6 +75,100 @@ describe("bilancio dalle scritture", () => {
     expect(b.contoEconomico.find((r) => r.codice === "ANTE")?.valore).toBe(5250);
     // Si dice quale conto, non solo «?» (24/11/2026: a Scavolo il messaggio era «C.E. ?.»).
     expect(b.vociNonIndicate).toEqual(expect.arrayContaining([expect.stringMatching(/^C\.E\. senza voce \(30\.99 /), "C.E. voce B7 (30.98 strano)"]));
+  });
+});
+
+describe("saldi di segno contrario: i compensi fra partite sono vietati (art. 2423-ter)", () => {
+  const altri = [
+    ...conti,
+    c("cassa", "06.02", "attivo", "SPA", "C.IV.3"),
+    c("acconti", "13.03", "passivo", "SPP", "D.6"),
+    c("erario", "13.11", "passivo", "SPP", "D.12"),
+    { ...c("mutuo", "2590", "passivo", "SPP", "D.4"), codice_standard: "13.02" },
+    c("scoperto", "13.01", "passivo", "SPP", "D.4"),
+  ];
+  const valore = (righe: Array<{ codice: string; valore: number; livello: string }>, codice: string) =>
+    righe.find((r) => r.codice === codice && r.livello === "voce")?.valore;
+  // Capitale 10.000 in banca, poi 14.000 pagati a un fornitore a cui se ne dovevano 5.000.
+  const movimenti = [
+    s([["banca", 10000, 0], ["capitale", 0, 10000]]),
+    s([["materiali", 5000, 0], ["fornitori", 0, 5000]]),
+    s([["fornitori", 14000, 0], ["banca", 0, 14000]]),
+  ];
+
+  it("la banca in rosso è un debito verso la banca, il fornitore pagato di più è un credito", () => {
+    const b = bilancioCee(saldiPerConto(movimenti, altri));
+    expect(valore(b.attivo, "C.IV.1")).toBeUndefined();
+    expect(valore(b.passivo, "D.4")).toBe(4000);
+    expect(valore(b.passivo, "D.7")).toBeUndefined();
+    expect(valore(b.attivo, "C.II.5-quater")).toBe(9000);
+    // Attivo e passivo crescono insieme: il pareggio e l'utile non cambiano.
+    expect(b.totaleAttivo).toBe(9000);
+    expect(b.totalePassivo).toBe(9000);
+    expect(b.utile).toBe(-5000);
+  });
+
+  it("clienti, erario, acconti e finanziamenti passano alla voce corrispondente dell'altro lato", () => {
+    const b = bilancioCee(saldiPerConto([
+      s([["banca", 100, 0], ["clienti", 0, 100]]),
+      s([["erario", 20, 0], ["banca", 0, 20]]),
+      s([["acconti", 30, 0], ["banca", 0, 30]]),
+      s([["mutuo", 40, 0], ["banca", 0, 40]]),
+      s([["scoperto", 5, 0], ["banca", 0, 5]]),
+    ], altri));
+    expect(valore(b.passivo, "D.6")).toBe(100);
+    expect(valore(b.attivo, "C.II.5-bis")).toBe(20);
+    expect(valore(b.attivo, "C.II.1")).toBe(30);
+    // Un finanziamento restituito di troppo non è denaro in banca; lo scoperto rientrato sì.
+    expect(valore(b.attivo, "C.II.5-quater")).toBe(40);
+    expect(valore(b.attivo, "C.IV.1")).toBe(5 + 5);
+    expect(b.totaleAttivo).toBe(b.totalePassivo);
+  });
+
+  it("fondi ammortamento, perdite nel netto e cassa sotto zero restano dove sono", () => {
+    const b = bilancioCee(saldiPerConto([
+      s([["attrezzature", 100, 0], ["cassa", 0, 100]]),
+      s([["ammortamento", 300, 0], ["fondo", 0, 300]]),
+      s([["capitale", 50, 0], ["cassa", 0, 50]]),
+    ], altri));
+    expect(valore(b.attivo, "B.II.3")).toBe(-200);
+    expect(valore(b.attivo, "C.IV.3")).toBe(-150);
+    expect(valore(b.passivo, "A.I")).toBe(-50);
+    expect(valore(b.passivo, "D.4")).toBeUndefined();
+    expect(b.totaleAttivo).toBe(b.totalePassivo);
+  });
+});
+
+describe("voce generica", () => {
+  const generico = [...conti, c("debito", "13.99", "passivo", "SPP", "D"), c("onere", "40.99", "costo", "CE", "C"), c("tfr", "12.01", "passivo", "SPP", "C")];
+  const b = bilancioCee(saldiPerConto([
+    s([["banca", 700, 0], ["debito", 0, 700]]),
+    s([["onere", 30, 0], ["banca", 0, 30]]),
+    s([["materiali", 80, 0], ["tfr", 0, 80]]),
+  ], generico));
+
+  it("l'importo ha una sua riga e si dice quale conto sistemare", () => {
+    expect(b.passivo.filter((r) => r.codice === "D")).toEqual([
+      { codice: "D", etichetta: "D) Debiti", valore: 700, livello: "sezione" },
+      { codice: "D", etichetta: "senza voce di dettaglio", valore: 700, livello: "voce" },
+    ]);
+    expect(b.vociNonIndicate).toEqual(expect.arrayContaining(["Passivo voce D senza dettaglio (13.99 debito)", "C.E. voce C senza dettaglio (40.99 onere)"]));
+    // Il TFR è una voce intera: niente avviso.
+    expect(b.vociNonIndicate.join()).not.toContain("tfr");
+  });
+
+  it("nel conto economico non conta due volte", () => {
+    expect(b.contoEconomico.filter((r) => r.codice === "C")).toEqual([expect.objectContaining({ livello: "sezione", valore: 0 })]);
+    expect(b.contoEconomico.find((r) => r.codice === "?")?.valore).toBe(-30);
+    expect(b.utile).toBe(-110);
+    expect(b.totaleAttivo).toBe(b.totalePassivo);
+  });
+
+  it("le voci fra cui scegliere sono quelle in cui si divide la voce del mastro", () => {
+    expect(vociDiDettaglio("SPP", "D").map((v) => v.codice)).toContain("D.12");
+    expect(vociDiDettaglio("CE", "C").map((v) => v.codice)).toEqual(["C.16", "C.17"]);
+    expect(vociDiDettaglio("SPP", "C")).toEqual([]);
+    expect(vociDiDettaglio("CE", null)).toEqual([]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { FornitoreEditor } from "@/components/suppliers/FornitoreEditor";
 import { SchedaFornitore } from "@/components/suppliers/SchedaFornitore";
 import { AccordoPagamentoFornitore } from "@/components/suppliers/AccordiPagamento";
@@ -11,23 +12,38 @@ import {
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useState, useMemo, useRef, useEffect } from "react";
 import {
+  Link,
   useNavigate,
   useParams,
   type NavigateFunction,
 } from "react-router-dom";
-import { format, isPast, isToday, subMonths } from "date-fns";
+import { format, subMonths } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  CLASSI_TABELLA,
+  DueRighe,
+  euro,
+  useRicordato,
+  type MemoriaElenco,
+  ElencoVuoto,
+  PannelloElenco,
+  RigaNumeri,
+  StatoFornitore,
+  suRiga,
+} from "@/components/suppliers/ElencoFornitoriPezzi";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { ListinoFornitoreTab } from "@/components/suppliers/ListinoFornitoreTab";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Truck,
-  Search,
   Star,
   ArrowLeft,
+  ArrowUpDown,
   CreditCard,
   Package,
   CalendarClock,
@@ -37,7 +53,13 @@ import {
   CheckCircle2,
   Pencil,
   ExternalLink,
+  FileSignature,
+  IdCard,
+  Receipt,
+  Tags,
 } from "lucide-react";
+import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import {
   useOperationalSuppliers,
   useSupplierDetail,
@@ -52,8 +74,8 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
-import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
-import { categorieFornitore } from "@/lib/fornitori/categorieFornitore";
+import { formatCurrency } from "@/lib/formatters";
+import { categorieFornitore, fornitoreInCategoria } from "@/lib/fornitori/categorieFornitore";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 type DatiDettaglioFornitore = ReturnType<typeof useSupplierDetail>;
@@ -62,8 +84,7 @@ type ScadenzaRiga = DatiDettaglioFornitore["scadenze"][number];
 type PrimaNotaRiga = DatiDettaglioFornitore["primaNota"][number];
 
 function RatingStars({ rating }: { rating: number | null }) {
-  if (!rating)
-    return <span className="text-xs text-muted-foreground">N/A</span>;
+  if (!rating) return null;
   return (
     <div className="flex gap-0.5">
       {[1, 2, 3, 4, 5].map((i) => (
@@ -80,29 +101,67 @@ function RatingStars({ rating }: { rating: number | null }) {
 function SuppliersList({
   onSelectSupplier,
   incorporato = false,
+  memoria,
 }: {
+  memoria?: MemoriaElenco;
   onSelectSupplier?: (id: string) => void;
   incorporato?: boolean;
 }) {
   const t = useT();
   const navigate = useNavigate();
   const { suppliers, isLoading, isError, refetch } = useOperationalSuppliers();
-  const [search, setSearch] = useState("");
-  const [showInactive, setShowInactive] = useState(false);
+  const [search, setSearch] = useRicordato(memoria, "cerca", "");
+  const [stato, setStato] = useRicordato(memoria, "stato", "active");
+  const [categoria, setCategoria] = useRicordato(memoria, "categoria", "all");
+  const [ordine, setOrdine] = useRicordato(memoria, "ordine", "name");
+  const [solo, setSolo] = useRicordato<"aperte" | "scadute" | null>(memoria, "solo", null);
+  // Un debito va visto anche se il fornitore non è più attivo: premendo il numero si aprono tutti,
+  // e le righe sommate danno proprio quel numero.
+  const premi = (quale: "aperte" | "scadute") => {
+    const acceso = solo !== quale;
+    setSolo(acceso ? quale : null);
+    setStato(acceso ? "all" : "active");
+  };
+  const apri = (id: string) =>
+    onSelectSupplier
+      ? onSelectSupplier(id)
+      : navigate(`/azienda/impostazioni/fornitori?tab=operativo&fornitore=${encodeURIComponent(id)}`);
+  const categorie = useMemo(
+    () => [...new Set(suppliers.flatMap(categorieFornitore))].sort((a, b) => a.localeCompare(b, "it")),
+    [suppliers],
+  );
 
   const filtered = useMemo(() => {
-    let list = suppliers;
-    if (!showInactive) list = list.filter((s) => s.is_active);
-    if (search.trim()) {
-      list = list.filter((s) => ricercaFornitore(s, search));
-    }
-    return list;
-  }, [suppliers, search, showInactive]);
+    const list = suppliers.filter(
+      (s) =>
+        (stato === "all" || (stato === "active") === s.is_active) &&
+        (categoria === "all" || fornitoreInCategoria(s, categoria)) &&
+        (solo !== "aperte" || (s.scadenze_aperte ?? 0) > 0) &&
+        (solo !== "scadute" || (s.scaduto_importo ?? 0) > 0) &&
+        (!search.trim() || ricercaFornitore(s, search)),
+    );
+    const valore = (s: SupplierWithStats) =>
+      ordine === "ordini" ? s.oda_total ?? 0
+        : ordine === "residuo" ? s.scadenze_importo ?? 0
+          : ordine === "scaduto" ? s.scaduto_importo ?? 0 : 0;
+    return list.sort((a, b) => valore(b) - valore(a) || a.name.localeCompare(b.name, "it"));
+  }, [suppliers, search, stato, categoria, solo, ordine]);
 
-  const totalDebt = filtered.reduce((s, f) => s + (f.scadenze_importo || 0), 0);
-  const overdueCount = filtered.filter(
-    (f) => (f.scadenze_importo || 0) > 0,
-  ).length;
+  // I numeri in alto parlano di tutti i fornitori: non cambiano mentre si cerca o si filtra.
+  const somma = (campo: "oda_total" | "scadenze_importo" | "scaduto_importo") =>
+    suppliers.reduce((s, f) => s + (f[campo] || 0), 0);
+  const residuo = somma("scadenze_importo");
+  const scaduto = somma("scaduto_importo");
+  const conScadenze = suppliers.filter((f) => (f.scadenze_aperte ?? 0) > 0).length;
+  const inattivi = suppliers.filter((f) => !f.is_active).length;
+  const filtriAttivi = !!search.trim() || stato !== "active" || categoria !== "all" || !!solo;
+  const togliFiltri = () => {
+    setSearch("");
+    setStato("active");
+    setCategoria("all");
+    setSolo(null);
+  };
+  const attesa = (v: string | number) => (isLoading ? "…" : v);
 
   if (isError)
     return (
@@ -123,7 +182,7 @@ function SuppliersList({
     );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Dentro le impostazioni il titolo «Fornitori» c'è già (uno solo per pagina): qui niente titolo né contatore. */}
       {!incorporato && (
         <div className="flex items-center justify-between">
@@ -137,162 +196,194 @@ function SuppliersList({
         </div>
       )}
 
-      {/* Summary KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card>
-          <CardContent className="pt-3 pb-2">
-            <p className="text-xs text-muted-foreground">{t("Fornitori attivi")}</p>
-            <p className="text-xl font-bold">
-              {suppliers.filter((s) => s.is_active).length}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-3 pb-2">
-            <p className="text-xs text-muted-foreground">{t("Totale OdA")}</p>
-            <p className="text-xl font-bold">
-              {formatCurrency(
-                suppliers.reduce((s, f) => s + (f.oda_total || 0), 0),
+      <RigaNumeri
+        numeri={[
+          { icon: Truck, valore: attesa(suppliers.filter((s) => s.is_active).length), etichetta: t("Fornitori attivi") },
+          { icon: Package, valore: attesa(euro(somma("oda_total"))), etichetta: t("Totale OdA") },
+          {
+            icon: CreditCard, valore: attesa(euro(residuo)), etichetta: "Da pagare",
+            nota: conScadenze ? `${conScadenze} ${conScadenze === 1 ? "fornitore" : "fornitori"}` : undefined,
+            premuto: solo === "aperte", onClick: () => premi("aperte"),
+          },
+          {
+            icon: AlertTriangle, etichetta: "Già scaduto",
+            valore: scaduto > 0 && !isLoading ? <span className="text-red-700">{euro(scaduto)}</span> : attesa(euro(scaduto)),
+            premuto: solo === "scadute", onClick: () => premi("scadute"),
+          },
+        ]}
+      />
+
+      <PannelloElenco
+        titolo="Ordini e pagamenti per fornitore"
+        ricerca={{
+          valore: search,
+          onCambia: setSearch,
+          segnaposto: "Cerca nome, referente, P.IVA…",
+          etichetta: t("Cerca un fornitore"),
+        }}
+        filtri={
+          <>
+            <Select value={stato} onValueChange={setStato}>
+              <SelectTrigger className="max-md:hidden" aria-label={t("Filtra per stato")}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="active">{t("Solo attivi")}</SelectItem>
+                <SelectItem value="inactive">{t("Solo inattivi")}</SelectItem>
+                <SelectItem value="all">{t("Tutti gli stati")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={categoria} onValueChange={setCategoria}>
+              <SelectTrigger aria-label={t("Filtra per categoria")}>
+                <SelectValue>{categoria === "all" ? t("Categoria") : categoria}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("Tutte le categorie")}</SelectItem>
+                {categorie.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={ordine} onValueChange={setOrdine}>
+              <SelectTrigger aria-label={t("Ordina i fornitori")}>
+                <ArrowUpDown className="mr-2 h-4 w-4 shrink-0" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="name">{t("Nome")}</SelectItem>
+                <SelectItem value="ordini">Più ordinato</SelectItem>
+                <SelectItem value="residuo">Più da pagare</SelectItem>
+                <SelectItem value="scaduto">Più scaduto</SelectItem>
+              </SelectContent>
+            </Select>
+          </>
+        }
+        conto={
+          isLoading ? "Leggo ordini e pagamenti…" : (
+            <>
+              <strong className="text-foreground">{filtered.length}</strong>
+              {filtered.length === suppliers.length ? (suppliers.length === 1 ? " fornitore" : " fornitori") : ` di ${suppliers.length} fornitori`}
+              {filtriAttivi && (
+                <button type="button" className="ml-2 underline underline-offset-2 hover:text-foreground" onClick={togliFiltri}>
+                  Togli i filtri
+                </button>
               )}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-3 pb-2">
-            <p className="text-xs text-muted-foreground">{t("Residuo scadenzario")}</p>
-            <p
-              className={`text-xl font-bold ${totalDebt > 0 ? "text-destructive" : ""}`}
-            >
-              {formatCurrency(totalDebt)}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-3 pb-2">
-            <p className="text-xs text-muted-foreground">{t("Con scadenze aperte")}</p>
-            <p className="text-xl font-bold">{overdueCount}</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder={t("Cerca fornitore...")}
-            aria-label={t("Cerca un fornitore")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-8"
+              {stato === "active" && inattivi > 0 && (
+                <button type="button" className="ml-2 underline underline-offset-2 hover:text-foreground" onClick={() => setStato("all")}>
+                  {inattivi === 1 ? "Mostra anche l’inattivo" : `Mostra anche i ${inattivi} inattivi`}
+                </button>
+              )}
+            </>
+          )
+        }
+        azioni={
+          <Button variant="ghost" size="sm" onClick={() => navigate("/azienda/scadenzario")}>
+            <CalendarClock className="h-4 w-4 sm:mr-1.5" /> <span className="max-sm:sr-only">{t("Vai a Scadenzario")}</span>
+          </Button>
+        }
+      >
+        {isLoading ? (
+          <div className="space-y-2 p-3">
+            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-full" />)}
+          </div>
+        ) : filtered.length === 0 ? (
+          <ElencoVuoto
+            titolo={t("Nessun fornitore trovato.")}
+            testo={suppliers.length ? "Nessun fornitore corrisponde a questi filtri." : undefined}
+            azione={filtriAttivi && <Button variant="outline" size="sm" onClick={togliFiltri}>Togli i filtri</Button>}
           />
-        </div>
-        <Button
-          variant={showInactive ? "secondary" : "outline"}
-          size="sm"
-          onClick={() => setShowInactive(!showInactive)}
-        >
-          {showInactive ? t("Solo attivi") : t("Includi inattivi")}
-        </Button>
-      </div>
-
-      {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Card key={i}>
-              <CardContent className="pt-4 pb-3 space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1.5">
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-4 w-20 rounded-full" />
-                  </div>
-                  <Skeleton className="h-4 w-16" />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Skeleton className="h-8 w-full" />
-                  <Skeleton className="h-8 w-full" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          {t("Nessun fornitore trovato.")}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((s) => (
-            <Card
-              key={s.id}
-              role="button"
-              tabIndex={0}
-              aria-label={t("Apri {name}", { name: String(s.name ?? "") })}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  if (onSelectSupplier) onSelectSupplier(s.id);
-                  else
-                    navigate(
-                      `/azienda/impostazioni/fornitori?tab=operativo&fornitore=${encodeURIComponent(s.id)}`,
-                    );
-                }
-              }}
-              className={`min-w-0 cursor-pointer hover:shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${!s.is_active ? "opacity-60" : ""}`}
-              onClick={() =>
-                onSelectSupplier
-                  ? onSelectSupplier(s.id)
-                  : navigate(
-                      `/azienda/impostazioni/fornitori?tab=operativo&fornitore=${encodeURIComponent(s.id)}`,
-                    )
-              }
-            >
-              <CardContent className="pt-4 pb-3 space-y-2">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="break-words font-semibold">{s.name}</p>
-                    <p className="mt-1 break-words text-xs text-muted-foreground">
-                      {s.contact_name || t("Referente da aggiungere")}
-                      {s.contact_role ? ` · ${s.contact_role}` : ""}
-                    </p>
-                    {categorieFornitore(s).length > 0 && (
-                      <Badge variant="outline" className="text-xs mt-0.5">
-                        {categorieFornitore(s).join(" · ")}
-                      </Badge>
-                    )}
-                  </div>
-                  <RatingStars rating={s.rating} />
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <p className="text-muted-foreground">{t("OdA")}</p>
-                    <p className="font-medium">
-                      {s.oda_count || 0} · {formatCurrency(s.oda_total || 0)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">{t("Residuo scadenzario")}</p>
-                    <p
-                      className={`font-medium ${(s.scadenze_importo || 0) > 0 ? "text-destructive" : ""}`}
-                    >
-                      {formatCurrency(s.scadenze_importo || 0)}
-                    </p>
-                  </div>
-                </div>
-
-                {!s.is_active && (
-                  <Badge variant="secondary" className="text-xs">
-                    {t("Inattivo")}
-                  </Badge>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+        ) : (
+          <TabellaMovimenti fornitori={filtered} onApri={apri} />
+        )}
+      </PannelloElenco>
     </div>
   );
 }
+
+const dataBreve = (iso: string) => iso.split("-").reverse().join("/");
+
+/** Un fornitore per riga: quanto si è ordinato, quanto resta da pagare e quando. */
+function TabellaMovimenti({ fornitori, onApri }: { fornitori: SupplierWithStats[]; onApri: (id: string) => void }) {
+  const t = useT();
+  const mobile = useIsMobile();
+  const nome = (s: SupplierWithStats) => (
+    <button
+      type="button"
+      className="min-w-0 max-w-full truncate text-left font-semibold text-primary hover:underline"
+      title={s.name}
+      onClick={() => onApri(s.id)}
+    >
+      {s.name}
+    </button>
+  );
+  const referente = (s: SupplierWithStats) =>
+    s.contact_name ? `${s.contact_name}${s.contact_role ? ` · ${s.contact_role}` : ""}` : t("Referente da aggiungere");
+  const ordini = (s: SupplierWithStats) =>
+    s.oda_count ? `${s.oda_count} ${s.oda_count === 1 ? "ordine" : "ordini"}` : undefined;
+  const rate = (s: SupplierWithStats) =>
+    s.scadenze_aperte ? `${s.scadenze_aperte} ${s.scadenze_aperte === 1 ? "scadenza" : "scadenze"}` : undefined;
+  const scaduto = (s: SupplierWithStats) =>
+    (s.scaduto_importo ?? 0) > 0 ? <strong className="text-red-700">{formatCurrency(s.scaduto_importo ?? 0)}</strong> : "—";
+
+  if (mobile)
+    return (
+      <div className="divide-y">
+        {fornitori.map((s) => (
+          <article key={s.id} className="space-y-1 px-3 py-2" onClick={suRiga(() => onApri(s.id))}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">{nome(s)}</div>
+              {!s.is_active && <StatoFornitore attivo={false} testo={t("Inattivo")} />}
+            </div>
+            <dl className="grid grid-cols-3 gap-2 text-xs tabular-nums">
+              <div><dt className="text-muted-foreground">Ordinato</dt><dd className="font-medium">{s.oda_count ? formatCurrency(s.oda_total ?? 0) : "—"}</dd></div>
+              <div><dt className="text-muted-foreground">Da pagare</dt><dd className="font-medium">{s.scadenze_aperte ? formatCurrency(s.scadenze_importo ?? 0) : "—"}</dd></div>
+              <div><dt className="text-muted-foreground">Scaduto</dt><dd>{scaduto(s)}</dd></div>
+            </dl>
+          </article>
+        ))}
+      </div>
+    );
+
+  return (
+    <Table className={CLASSI_TABELLA}>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-[25%] max-lg:w-[36%]">{t("Nome del fornitore")}</TableHead>
+          <TableHead className="max-lg:hidden">{t("Categoria")}</TableHead>
+          <TableHead className="w-[13%] text-right max-lg:w-[22%]">Ordinato</TableHead>
+          <TableHead className="w-[13%] text-right max-lg:w-[22%]">Da pagare</TableHead>
+          <TableHead className="w-[12%] text-right max-lg:w-[20%]">Scaduto</TableHead>
+          <TableHead className="w-[13%] text-right max-xl:hidden">Prossima scadenza</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {fornitori.map((s) => (
+          <TableRow key={s.id} className="cursor-pointer" onClick={suRiga(() => onApri(s.id))}>
+            <TableCell>
+              <DueRighe
+                sopra={
+                  <span className="flex min-w-0 items-center gap-2">
+                    {nome(s)}
+                    {!s.is_active && <StatoFornitore attivo={false} testo={t("Inattivo")} />}
+                  </span>
+                }
+                sotto={referente(s)}
+              />
+            </TableCell>
+            <TableCell className="max-lg:hidden">
+              <span className="line-clamp-2 text-xs">{categorieFornitore(s).join(" · ") || "—"}</span>
+              <RatingStars rating={s.rating} />
+            </TableCell>
+            <TableCell><DueRighe destra sopra={s.oda_count ? formatCurrency(s.oda_total ?? 0) : "—"} sotto={ordini(s)} /></TableCell>
+            <TableCell><DueRighe destra sopra={s.scadenze_aperte ? <strong>{formatCurrency(s.scadenze_importo ?? 0)}</strong> : "—"} sotto={rate(s)} /></TableCell>
+            <TableCell className="text-right tabular-nums">{scaduto(s)}</TableCell>
+            <TableCell className="text-right text-xs tabular-nums max-xl:hidden">{s.prossima_scadenza ? dataBreve(s.prossima_scadenza) : "—"}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+/** Ancora da pagare e con la data prima di oggi: la stessa regola dell'elenco (oggi non è scaduta). */
+const scadenzaPassata = (s: { due_date: string; status: string }) =>
+  (s.status === "da_pagare" || s.status === "parziale") && s.due_date.slice(0, 10) < format(new Date(), "yyyy-MM-dd");
 
 // ========== DETAIL VIEW ==========
 function SupplierDetail({
@@ -402,35 +493,36 @@ function SupplierDetail({
     isOdaLoading || isScadenzeLoading || isPrimaNotaLoading;
 
   // Stats computation
-  const totalOda = oda.reduce((s, o) => s + Number(o.total || 0), 0);
+  // Come nell'elenco: un ordine annullato si vede nella sua scheda, ma non fa somma.
+  const ordiniValidi = oda.filter((o) => o.status !== "annullato");
+  const totalOda = ordiniValidi.reduce((s, o) => s + Number(o.total || 0), 0);
   const totalPagato = primaNota
     .filter((e) => e.direction === "uscita")
     .reduce((s: number, e) => s + Number(e.amount), 0);
-  const scaduteCount = scadenze.filter(
-    (s) => isPast(new Date(s.due_date)) && s.status !== "pagata",
-  ).length;
+  const scaduteCount = scadenze.filter(scadenzaPassata).length;
   const openScadenze = scadenze.filter(
     (s) => s.status !== "pagata" && s.status !== "annullata",
   );
 
   return (
-    <div ref={dettaglioRef} className="scroll-mt-4 space-y-6">
+    <div ref={dettaglioRef} className="scroll-mt-60 space-y-3">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="inline-flex"
-          onClick={() => (onBack ? onBack() : navigate("/azienda/fornitori"))}
-        >
-          <ArrowLeft className="h-4 w-4 mr-1" /> {t("Fornitori")}
-        </Button>
-      </div>
-
-      <div className="flex items-start justify-between">
-        <div>
-          <Titolo className="text-2xl font-bold">{supplier.name}</Titolo>
-          <div className="flex items-center gap-3 mt-1">
+      <div className="flex items-start justify-between gap-3 max-sm:gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0"
+            onClick={() => {
+              if (!confermaNavigazioneImpostazioni()) return;
+              if (onBack) onBack();
+              else navigate("/azienda/fornitori");
+            }}
+          >
+            <ArrowLeft className="h-4 w-4 sm:mr-1" /> <span className="max-sm:sr-only">{t("Fornitori")}</span>
+          </Button>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <Titolo className="min-w-0 break-words text-xl font-bold">{supplier.name}</Titolo>
             {categorieFornitore(supplier).length > 0 && (
               <Badge variant="outline">{categorieFornitore(supplier).join(" · ")}</Badge>
             )}
@@ -439,11 +531,12 @@ function SupplierDetail({
             {supplier.is_foreign && <Badge variant="outline">{t("Estero")}</Badge>}
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <NuovaAttivitaCollegata kind="suppliers" id={supplier.is_active === false ? null : supplierId} />
           {puoModificare && (
             <Button variant="outline" size="sm" onClick={startEdit}>
-              <Pencil className="h-4 w-4 mr-1" />
-              {t("Modifica")}
+              <Pencil className="h-4 w-4 sm:mr-1" />
+              <span className="max-sm:sr-only">{t("Modifica")}</span>
             </Button>
           )}
         </div>
@@ -473,71 +566,47 @@ function SupplierDetail({
           {t("Caricamento ordini e pagamenti…")}
         </p>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Card>
-            <CardContent className="pt-3 pb-2">
-              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                <Package className="h-3 w-3" /> {t("Totale OdA")}
-              </p>
-              <p className="text-xl font-bold">{formatCurrency(totalOda)}</p>
-              <p className="text-xs text-muted-foreground">{t("{n} ordini", { n: oda.length })}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-3 pb-2">
-              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                <CreditCard className="h-3 w-3" /> {t("Totale pagato")}
-              </p>
-              <p className="text-xl font-bold">{formatCurrency(totalPagato)}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-3 pb-2">
-              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                <CalendarClock className="h-3 w-3" /> {t("Scadenze aperte")}
-              </p>
-              <p className="text-xl font-bold">{openScadenze.length}</p>
-              <p className="text-xs text-muted-foreground">{t("{valore} residuo", { valore: formatCurrency(supplier.scadenze_importo || 0) })}</p>
-            </CardContent>
-          </Card>
-          <Card className={scaduteCount > 0 ? "border-destructive" : ""}>
-            <CardContent className="pt-3 pb-2">
-              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                <AlertTriangle className="h-3 w-3" /> {t("Scadute")}
-              </p>
-              <p
-                className={`text-xl font-bold ${scaduteCount > 0 ? "text-destructive" : ""}`}
-              >
-                {scaduteCount}
-              </p>
-            </CardContent>
-          </Card>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4 max-lg:[&_.eic-numero-nota]:hidden md:[&_.eic-numero-testo>span]:truncate">
+          <div className="eic-numero"><ContenutoNumero icon={Package} valore={euro(totalOda)} etichetta={t("Totale OdA")} nota={ordiniValidi.length === 1 ? "1 ordine" : t("{n} ordini", { n: ordiniValidi.length })} /></div>
+          <div className="eic-numero"><ContenutoNumero icon={CreditCard} valore={euro(totalPagato)} etichetta={t("Totale pagato")} /></div>
+          <div className="eic-numero"><ContenutoNumero icon={CalendarClock} valore={euro(supplier.scadenze_importo || 0)} etichetta="Da pagare" nota={`${openScadenze.length} ${openScadenze.length === 1 ? "scadenza" : "scadenze"}`} /></div>
+          <div className="eic-numero"><ContenutoNumero icon={AlertTriangle} valore={scaduteCount > 0 ? <span className="text-red-700">{scaduteCount}</span> : scaduteCount} etichetta={t("Scadute")} /></div>
         </div>
       )}
 
-      <p className="text-sm text-muted-foreground">
-        {t("I contatori delle scadenze includono solo le voci presenti nello scadenzario. Uno zero non esclude fatture ancora da pagare: consulta anche «Fatture e debiti».")}
-      </p>
+      {/* Serve solo quando lo scadenzario è vuoto: è lì che uno zero può trarre in inganno. */}
+      {!movimentiErrore && !movimentiCaricamento && openScadenze.length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          Nessuna scadenza aperta nello scadenzario: le fatture ancora da pagare si vedono in «Fatture e debiti».
+        </p>
+      )}
 
       {/* Tabs */}
       <Tabs
         value={detailTab}
+        activationMode="manual"
         onValueChange={(value) => {
           if (confermaNavigazioneImpostazioni()) setDetailTab(value);
         }}
       >
-        <TabsList className="h-auto max-w-full justify-start overflow-x-auto [&>button]:shrink-0">
-          <TabsTrigger value="anagrafica">{t("Anagrafica")}</TabsTrigger>
-          <TabsTrigger value="fatture">{t("Fatture e debiti")}</TabsTrigger>
-          <TabsTrigger value="contratti">{t("Contratti e ruoli")}</TabsTrigger>
-          <TabsTrigger value="oda">{t("OdA ({n})", { n: oda.length })}</TabsTrigger>
-          <TabsTrigger value="listino">{t("Listino")}</TabsTrigger>
-          <TabsTrigger value="scadenze">{t("Scadenze ({n})", { n: scadenze.length })}</TabsTrigger>
-          <TabsTrigger value="prima-nota">{t("Prima Nota ({n})", { n: primaNota.length })}</TabsTrigger>
-          <TabsTrigger value="stats">{t("Statistiche")}</TabsTrigger>
-        </TabsList>
+        <div className="eic-barra-fissa eic-barra-fitta">
+          <WorkspaceTabs
+            label={t("Fornitori")}
+            selected={detailTab}
+            items={[
+              { id: "anagrafica", label: t("Anagrafica"), icon: IdCard },
+              { id: "fatture", label: t("Fatture e debiti"), icon: Receipt },
+              { id: "contratti", label: t("Contratti e ruoli"), icon: FileSignature },
+              { id: "oda", label: ordiniValidi.length > 0 ? t("OdA ({n})", { n: ordiniValidi.length }) : "OdA", icon: Package },
+              { id: "listino", label: t("Listino"), icon: Tags },
+              { id: "scadenze", label: scadenze.length > 0 ? t("Scadenze ({n})", { n: scadenze.length }) : t("Scadenze"), icon: CalendarClock },
+              { id: "prima-nota", label: primaNota.length > 0 ? t("Prima Nota ({n})", { n: primaNota.length }) : t("Prima Nota"), icon: BookOpen },
+              { id: "stats", label: t("Statistiche"), icon: BarChart3 },
+            ]}
+          />
+        </div>
 
-        <TabsContent value="anagrafica" className="mt-4 space-y-4">
+        <TabsContent value="anagrafica" className="mt-3 space-y-3">
           {/* L'accordo di pagamento sta sopra la scheda solo quando c'è
               qualcosa da fare: manca, o ci sono rate aperte senza scadenza. */}
           <AccordoPagamentoFornitore
@@ -551,15 +620,15 @@ function SupplierDetail({
           />
         </TabsContent>
 
-        <TabsContent value="fatture" className="mt-4">
+        <TabsContent value="fatture" className="mt-3">
           <FattureDebitiFornitore supplierId={supplierId} partitaIva={supplier.vat_number ?? null} />
         </TabsContent>
 
-        <TabsContent value="contratti" className="mt-4">
+        <TabsContent value="contratti" className="mt-3">
           <SupplierWorkspacePanel supplierId={supplierId} />
         </TabsContent>
 
-        <TabsContent value="oda" className="mt-4">
+        <TabsContent value="oda" className="mt-3">
           {isOdaError ? (
             <p role="alert">
               {t("Non riesco a leggere gli ordini. Usa «Riprova movimenti».")}
@@ -569,11 +638,11 @@ function SupplierDetail({
           )}
         </TabsContent>
 
-        <TabsContent value="listino" className="mt-4">
+        <TabsContent value="listino" className="mt-3">
           <ListinoFornitoreTab supplierId={supplierId} />
         </TabsContent>
 
-        <TabsContent value="scadenze" className="mt-4">
+        <TabsContent value="scadenze" className="mt-3">
           {isScadenzeError ? (
             <p role="alert">
               {t("Non riesco a leggere le scadenze. Usa «Riprova movimenti».")}
@@ -587,7 +656,7 @@ function SupplierDetail({
           )}
         </TabsContent>
 
-        <TabsContent value="prima-nota" className="mt-4">
+        <TabsContent value="prima-nota" className="mt-3">
           {isPrimaNotaError ? (
             <p role="alert">
               {t("Non riesco a leggere la prima nota. Usa «Riprova movimenti».")}
@@ -601,14 +670,9 @@ function SupplierDetail({
           )}
         </TabsContent>
 
-        <TabsContent value="stats" className="mt-4">
+        <TabsContent value="stats" className="mt-3">
           {!movimentiErrore && !movimentiCaricamento && (
-            <StatsTab
-              supplier={supplier}
-              oda={oda}
-              scadenze={scadenze}
-              primaNota={primaNota}
-            />
+            <StatsTab primaNota={primaNota} />
           )}
         </TabsContent>
       </Tabs>
@@ -665,20 +729,19 @@ function OdaTab({
     );
 
   const STATUS_COLORS: Record<string, string> = {
-    bozza: "bg-muted text-muted-foreground",
-    inviato: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
-    confermato:
-      "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
-    parziale:
-      "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
-    ricevuto:
-      "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
-    annullato: "bg-destructive/10 text-destructive",
+    bozza: "bg-muted text-foreground",
+    inviato: "bg-muted text-foreground",
+    confermato: "bg-emerald-50 text-emerald-700",
+    parziale: "bg-amber-50 text-amber-800",
+    ricevuto: "bg-emerald-50 text-emerald-700",
+    annullato: "bg-red-50 text-red-700",
   };
+  /** «parzialmente_ricevuto» → «Parzialmente ricevuto». */
+  const statoOrdine = (s: string) => (s.charAt(0).toUpperCase() + s.slice(1)).replace(/_/g, " ");
 
   return (
     <>
-      <div className="sm:hidden divide-y border rounded-lg">
+      <div className="sm:hidden divide-y overflow-hidden rounded-xl border bg-card">
         {oda.map((o) => (
           <div
             key={o.id}
@@ -687,11 +750,11 @@ function OdaTab({
           >
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-medium">
+                <Link to={`/azienda/ordini-acquisto/${o.id}`} className="font-mono text-xs font-medium" onClick={(e) => e.stopPropagation()}>
                   {o.oda_number}
-                </span>
-                <Badge className={`text-xs ${STATUS_COLORS[o.status] || ""}`}>
-                  {o.status}
+                </Link>
+                <Badge variant="outline" className={`border-transparent text-xs font-normal ${STATUS_COLORS[o.status] || "bg-muted text-foreground"}`}>
+                  {statoOrdine(o.status)}
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -707,16 +770,16 @@ function OdaTab({
           </div>
         ))}
       </div>
-      <div className="hidden sm:block rounded-lg border overflow-x-auto">
+      <div className="hidden sm:block overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b bg-muted/50">
-              <th className="text-left p-3 font-medium">{t("N° OdA")}</th>
-              <th className="text-left p-3 font-medium">{t("Data")}</th>
-              <th className="text-left p-3 font-medium">{t("Stato")}</th>
-              <th className="text-right p-3 font-medium">{t("Totale")}</th>
-              <th className="text-left p-3 font-medium">{t("Consegna prevista")}</th>
-              <th className="text-left p-3 font-medium w-10"></th>
+            <tr className="border-b">
+              <th className="h-10 px-3 text-left text-xs font-medium text-muted-foreground">{t("N° OdA")}</th>
+              <th className="h-10 px-3 text-left text-xs font-medium text-muted-foreground">{t("Data")}</th>
+              <th className="h-10 px-3 text-left text-xs font-medium text-muted-foreground">{t("Stato")}</th>
+              <th className="h-10 px-3 text-right text-xs font-medium text-muted-foreground">{t("Totale")}</th>
+              <th className="h-10 px-3 text-left text-xs font-medium text-muted-foreground">{t("Consegna prevista")}</th>
+              <th className="h-10 px-3 text-left text-xs font-medium text-muted-foreground w-10"></th>
             </tr>
           </thead>
           <tbody>
@@ -726,26 +789,26 @@ function OdaTab({
                 className="border-b hover:bg-muted/30 cursor-pointer"
                 onClick={() => navigate(`/azienda/ordini-acquisto/${o.id}`)}
               >
-                <td className="p-3 font-mono text-xs">{o.oda_number}</td>
-                <td className="p-3">
+                <td className="px-3 py-2.5 font-mono text-xs"><Link to={`/azienda/ordini-acquisto/${o.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{o.oda_number}</Link></td>
+                <td className="px-3 py-2.5">
                   {format(new Date(o.issue_date), "dd/MM/yyyy", { locale: dateFnsCampo() })}
                 </td>
-                <td className="p-3">
-                  <Badge className={`text-xs ${STATUS_COLORS[o.status] || ""}`}>
-                    {o.status}
+                <td className="px-3 py-2.5">
+                  <Badge variant="outline" className={`border-transparent text-xs font-normal ${STATUS_COLORS[o.status] || "bg-muted text-foreground"}`}>
+                    {statoOrdine(o.status)}
                   </Badge>
                 </td>
-                <td className="p-3 text-right font-medium">
+                <td className="px-3 py-2.5 text-right font-medium">
                   {formatCurrency(Number(o.total))}
                 </td>
-                <td className="p-3 text-sm text-muted-foreground">
+                <td className="px-3 py-2.5 text-sm text-muted-foreground">
                   {o.expected_delivery_date
                     ? format(new Date(o.expected_delivery_date), "dd/MM/yyyy", {
                         locale: dateFnsCampo(),
                       })
                     : "—"}
                 </td>
-                <td className="p-3">
+                <td className="px-3 py-2.5">
                   <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                 </td>
               </tr>
@@ -785,23 +848,12 @@ function ScadenzeTab({
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => navigate("/azienda/scadenzario")}
-        >
-          <CalendarClock className="h-4 w-4 mr-1" /> {t("Vai a Scadenzario")}
-        </Button>
-      </div>
       <>
-        <div className="sm:hidden divide-y border rounded-lg">
+        <div className="sm:hidden divide-y overflow-hidden rounded-xl border bg-card">
           {scadenze.map((s) => {
             const remaining = Number(s.amount) - Number(s.paid_amount);
             const isOverdue =
-              isPast(new Date(s.due_date)) &&
-              !isToday(new Date(s.due_date)) &&
-              s.status !== "pagata";
+              scadenzaPassata(s);
             return (
               <div
                 key={s.id}
@@ -816,7 +868,7 @@ function ScadenzeTab({
                       <CheckCircle2 className="h-3.5 w-3.5 text-green-600 shrink-0" />
                     )}
                     <span
-                      className={`text-sm font-medium ${isOverdue ? "text-destructive" : ""}`}
+                      className={`text-sm font-medium ${isOverdue ? "text-red-700" : ""}`}
                     >
                       {format(new Date(s.due_date), "dd/MM/yyyy", {
                         locale: dateFnsCampo(),
@@ -831,7 +883,9 @@ function ScadenzeTab({
                   <span className="font-semibold text-sm">
                     {formatCurrency(Number(s.amount))}
                   </span>
-                  {s.status !== "pagata" && (
+                  {s.status === "annullata" ? (
+                    <p className="text-xs text-muted-foreground">Annullata</p>
+                  ) : s.status !== "pagata" && (
                     <p className="text-xs text-muted-foreground">{t("{remaining} res.", { remaining: formatCurrency(remaining) })}</p>
                   )}
                 </div>
@@ -839,30 +893,28 @@ function ScadenzeTab({
             );
           })}
         </div>
-        <div className="hidden sm:block rounded-lg border overflow-x-auto">
+        <div className="hidden sm:block overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b bg-muted/50">
-                <th className="text-left p-3 font-medium">{t("Scadenza")}</th>
-                <th className="text-left p-3 font-medium">{t("Descrizione")}</th>
-                <th className="text-right p-3 font-medium">{t("Importo")}</th>
-                <th className="text-right p-3 font-medium">{t("Residuo")}</th>
-                <th className="text-left p-3 font-medium">{t("Stato")}</th>
+              <tr className="border-b">
+                <th className="h-10 px-3 text-left text-xs font-medium text-muted-foreground">{t("Scadenza")}</th>
+                <th className="h-10 px-3 text-left text-xs font-medium text-muted-foreground">{t("Descrizione")}</th>
+                <th className="h-10 px-3 text-right text-xs font-medium text-muted-foreground">{t("Importo")}</th>
+                <th className="h-10 px-3 text-right text-xs font-medium text-muted-foreground">{t("Residuo")}</th>
+                <th className="h-10 px-3 text-left text-xs font-medium text-muted-foreground">{t("Stato")}</th>
               </tr>
             </thead>
             <tbody>
               {scadenze.map((s) => {
                 const remaining = Number(s.amount) - Number(s.paid_amount);
                 const isOverdue =
-                  isPast(new Date(s.due_date)) &&
-                  !isToday(new Date(s.due_date)) &&
-                  s.status !== "pagata";
+                  scadenzaPassata(s);
                 return (
                   <tr
                     key={s.id}
                     className={`border-b ${isOverdue ? "bg-destructive/5" : ""}`}
                   >
-                    <td className="p-3">
+                    <td className="px-3 py-2.5">
                       <div className="flex items-center gap-1.5">
                         {isOverdue && (
                           <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
@@ -875,37 +927,33 @@ function ScadenzeTab({
                         })}
                       </div>
                     </td>
-                    <td className="p-3 truncate max-w-[200px]">
+                    <td className="px-3 py-2.5 truncate max-w-[200px]">
                       {s.description}
                     </td>
-                    <td className="p-3 text-right">
+                    <td className="px-3 py-2.5 text-right">
                       {formatCurrency(Number(s.amount))}
                     </td>
-                    <td className="p-3 text-right font-medium">
+                    <td className="px-3 py-2.5 text-right font-medium">
                       {s.status === "pagata" ? (
                         <Badge
                           variant="secondary"
-                          className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
+                          className="border-transparent bg-emerald-50 font-normal text-emerald-700"
                         >
                           {t("Saldato")}
                         </Badge>
-                      ) : (
+                      ) : s.status === "annullata" ? "—" : (
                         formatCurrency(remaining)
                       )}
                     </td>
-                    <td className="p-3">
+                    <td className="px-3 py-2.5">
                       <Badge
-                        variant={
-                          isOverdue
-                            ? "destructive"
-                            : s.status === "pagata"
-                              ? "default"
-                              : "outline"
-                        }
-                        className="text-xs"
+                        variant="outline"
+                        className={`text-xs font-normal ${isOverdue ? "border-transparent bg-red-50 text-red-700" : s.status === "pagata" ? "border-transparent bg-emerald-50 text-emerald-700" : ""}`}
                       >
                         {s.status === "pagata"
                           ? t("Pagata")
+                          : s.status === "annullata"
+                            ? "Annullata"
                           : isOverdue
                             ? t("Scaduta")
                             : s.status === "parziale"
@@ -920,6 +968,15 @@ function ScadenzeTab({
           </table>
         </div>
       </>
+      <div className="flex justify-end">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => navigate("/azienda/scadenzario")}
+        >
+          <CalendarClock className="h-4 w-4 mr-1" /> {t("Vai a Scadenzario")}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -952,17 +1009,8 @@ function PrimaNotaTab({
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => navigate("/azienda/prima-nota")}
-        >
-          <BookOpen className="h-4 w-4 mr-1" /> {t("Vai a Prima Nota")}
-        </Button>
-      </div>
       <>
-        <div className="sm:hidden divide-y border rounded-lg">
+        <div className="sm:hidden divide-y overflow-hidden rounded-xl border bg-card">
           {entries.map((e) => (
             <div
               key={e.id}
@@ -976,7 +1024,7 @@ function PrimaNotaTab({
                 </p>
               </div>
               <span
-                className={`font-semibold text-sm shrink-0 font-mono ${e.direction === "entrata" ? "text-green-700 dark:text-green-400" : "text-destructive"}`}
+                className={`font-semibold text-sm shrink-0 tabular-nums ${e.direction === "entrata" ? "text-green-700 dark:text-green-400" : "text-red-700"}`}
               >
                 {e.direction === "uscita" ? "-" : "+"}
                 {formatCurrency(Number(e.amount))}
@@ -984,44 +1032,44 @@ function PrimaNotaTab({
             </div>
           ))}
         </div>
-        <div className="hidden sm:block rounded-lg border overflow-x-auto">
+        <div className="hidden sm:block overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b bg-muted/50">
-                <th className="text-left p-3 font-medium">{t("Data")}</th>
-                <th className="text-left p-3 font-medium">{t("Descrizione")}</th>
-                <th className="text-left p-3 font-medium">{t("Conto")}</th>
-                <th className="text-right p-3 font-medium">{t("Importo")}</th>
-                <th className="text-left p-3 font-medium">{t("Metodo")}</th>
+              <tr className="border-b">
+                <th className="h-10 px-3 text-left text-xs font-medium text-muted-foreground">{t("Data")}</th>
+                <th className="h-10 px-3 text-left text-xs font-medium text-muted-foreground">{t("Descrizione")}</th>
+                <th className="h-10 px-3 text-left text-xs font-medium text-muted-foreground">{t("Conto")}</th>
+                <th className="h-10 px-3 text-right text-xs font-medium text-muted-foreground">{t("Importo")}</th>
+                <th className="h-10 px-3 text-left text-xs font-medium text-muted-foreground">{t("Metodo")}</th>
               </tr>
             </thead>
             <tbody>
               {entries.map((e) => (
                 <tr key={e.id} className="border-b">
-                  <td className="p-3">
+                  <td className="px-3 py-2.5">
                     {format(new Date(e.entry_date), "dd/MM/yyyy", {
                       locale: dateFnsCampo(),
                     })}
                   </td>
-                  <td className="p-3 truncate max-w-[250px]">
+                  <td className="px-3 py-2.5 truncate max-w-[250px]">
                     {e.description}
                   </td>
-                  <td className="p-3 text-xs text-muted-foreground capitalize">
+                  <td className="px-3 py-2.5 text-xs text-muted-foreground capitalize">
                     {e.account_label || "—"}
                   </td>
-                  <td className="p-3 text-right font-mono">
+                  <td className="px-3 py-2.5 text-right font-medium tabular-nums">
                     <span
                       className={
                         e.direction === "entrata"
                           ? "text-green-700 dark:text-green-400"
-                          : "text-destructive"
+                          : "text-red-700"
                       }
                     >
                       {e.direction === "uscita" ? "-" : "+"}
                       {formatCurrency(Number(e.amount))}
                     </span>
                   </td>
-                  <td className="p-3 text-xs text-muted-foreground capitalize">
+                  <td className="px-3 py-2.5 text-xs text-muted-foreground capitalize">
                     {e.payment_method || "—"}
                   </td>
                 </tr>
@@ -1030,31 +1078,22 @@ function PrimaNotaTab({
           </table>
         </div>
       </>
+      <div className="flex justify-end">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => navigate("/azienda/prima-nota")}
+        >
+          <BookOpen className="h-4 w-4 mr-1" /> {t("Vai a Prima Nota")}
+        </Button>
+      </div>
     </div>
   );
 }
 
 // ========== STATS TAB (with chart) ==========
-function StatsTab({
-  supplier,
-  oda,
-  scadenze,
-  primaNota,
-}: {
-  supplier: SupplierWithStats;
-  oda: OdaRiga[];
-  scadenze: ScadenzaRiga[];
-  primaNota: PrimaNotaRiga[];
-}) {
+function StatsTab({ primaNota }: { primaNota: PrimaNotaRiga[] }) {
   const t = useT();
-  const totalOda = oda.reduce((s, o) => s + Number(o.total || 0), 0);
-  const totalPagato = primaNota
-    .filter((e) => e.direction === "uscita")
-    .reduce((s: number, e) => s + Number(e.amount), 0);
-  const scaduteCount = scadenze.filter(
-    (s) => isPast(new Date(s.due_date)) && s.status !== "pagata",
-  ).length;
-
   // Monthly spending chart (last 6 months)
   const monthlyData = useMemo(() => {
     const now = new Date();
@@ -1076,53 +1115,18 @@ function StatsTab({
   const hasChartData = monthlyData.some((m) => m.totale > 0);
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="pt-4 pb-3">
-            <p className="text-xs text-muted-foreground">{t("Totale OdA")}</p>
-            <p className="text-xl font-bold">{formatCurrency(totalOda)}</p>
-            <p className="text-xs text-muted-foreground">{t("{n} ordini", { n: oda.length })}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4 pb-3">
-            <p className="text-xs text-muted-foreground">{t("Totale pagato")}</p>
-            <p className="text-xl font-bold">{formatCurrency(totalPagato)}</p>
-            <p className="text-xs text-muted-foreground">{t("{n} movimenti", { n: primaNota.filter((e) => e.direction === "uscita").length })}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4 pb-3">
-            <p className="text-xs text-muted-foreground">{t("Scadenze aperte")}</p>
-            <p className="text-xl font-bold">
-              {
-                scadenze.filter(
-                  (s) => s.status !== "pagata" && s.status !== "annullata",
-                ).length
-              }
-            </p>
-            <p className="text-xs text-muted-foreground">{t("{valore} residuo", { valore: formatCurrency(supplier.scadenze_importo || 0) })}</p>
-          </CardContent>
-        </Card>
-        <Card className={scaduteCount > 0 ? "border-destructive" : ""}>
-          <CardContent className="pt-4 pb-3">
-            <p className="text-xs text-muted-foreground">{t("Scadute")}</p>
-            <p
-              className={`text-xl font-bold ${scaduteCount > 0 ? "text-destructive" : ""}`}
-            >
-              {scaduteCount}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
+    <div className="space-y-3">
       {/* Monthly spending chart */}
+      {!hasChartData && (
+        <p className="rounded-xl border bg-card px-3 py-8 text-center text-sm text-muted-foreground">
+          Nessun pagamento a questo fornitore negli ultimi 6 mesi.
+        </p>
+      )}
       {hasChartData && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-              <BarChart3 className="h-4 w-4" /> {t("Spesa mensile (ultimi 6 mesi)")}
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[color:var(--blu)]">
+              <BarChart3 className="h-4 w-4 text-orange-600 dark:text-orange-400" strokeWidth={1.75} aria-hidden="true" /> {t("Spesa mensile (ultimi 6 mesi)")}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -1140,7 +1144,8 @@ function StatsTab({
                   />
                   <YAxis
                     tick={{ fontSize: 11 }}
-                    tickFormatter={formatCurrencyCompact}
+                    tickFormatter={(v: number) => `${v.toLocaleString("it-IT", { useGrouping: true })} €`}
+                    width={64}
                     className="fill-muted-foreground"
                   />
                   <Tooltip
@@ -1152,6 +1157,7 @@ function StatsTab({
                   />
                   <Bar
                     dataKey="totale"
+                    isAnimationActive={false}
                     fill="hsl(var(--primary))"
                     radius={[4, 4, 0, 0]}
                   />
@@ -1171,7 +1177,10 @@ export function SuppliersOperational({
   incorporato = false,
   fornitoreId,
   onSeleziona,
+  memoria,
 }: {
+  /** Dove la pagina ricorda ricerca e filtri mentre si guarda un fornitore. */
+  memoria?: MemoriaElenco;
   fornitoreId?: string | null;
   onSeleziona?: (id: string | null) => void;
   /** Senza il permesso la scheda del fornitore si legge soltanto. */
@@ -1196,6 +1205,7 @@ export function SuppliersOperational({
   return (
     <SuppliersList
       onSelectSupplier={(id) => setSelectedId(id)}
+      memoria={memoria}
       incorporato={incorporato}
     />
   );

@@ -47,7 +47,7 @@ interface Riga {
 
 function Scheda({ titolo, children, className }: { titolo: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={`min-w-0 rounded-2xl border bg-card p-4 shadow-sm ${className ?? ""}`}>
+    <div className={`min-w-0 rounded-xl border bg-card p-4 ${className ?? ""}`}>
       <h3 className="mb-2 text-sm font-semibold text-foreground">{titolo}</h3>
       {children}
     </div>
@@ -128,7 +128,7 @@ export function GraficiCassa({ r, onApriMese }: { r: RendicontoCassa; onApriMese
       <Scheda titolo={t("Saldo di cassa mese per mese · {anno}", { anno: String(r.anno ?? "") })}>
         {conSaldo ? (
           <>
-            <div className="mb-2 grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+            <div className="mb-3 grid grid-cols-3 gap-3 [&_p]:normal-case [&_p]:tracking-normal">
               <StatGrafico etichetta={t("Mesi in crescita")} valore={String(mesiSu)} tono="buono" />
               <StatGrafico etichetta={t("Mesi in calo")} valore={String(mesiGiu)} tono={mesiGiu > 0 ? "cattivo" : "neutro"} />
               <StatGrafico etichetta={t("Saldo a fine {anno}", { anno: String(r.anno ?? "") })} valore={eur(r.saldoFine[11])} />
@@ -175,7 +175,7 @@ export function GraficiCassa({ r, onApriMese }: { r: RendicontoCassa; onApriMese
       </Scheda>
 
       <Scheda titolo={t("Incassi e uscite della gestione · {anno}", { anno: String(r.anno ?? "") })}>
-        <div className="mb-2 grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+        <div className="mb-3 grid grid-cols-3 gap-3 [&_p]:normal-case [&_p]:tracking-normal">
           <StatGrafico etichetta={t("Incassi")} valore={eur(totIncassi)} tono="buono" />
           <StatGrafico etichetta={t("Uscite")} valore={eur(-totUscite)} tono="cattivo" />
           <StatGrafico etichetta={t("Flusso operativo")} valore={eur(r.kpi.flussoOperativoAnno)} tono={r.kpi.flussoOperativoAnno >= 0 ? "buono" : "cattivo"} />

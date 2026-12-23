@@ -5,7 +5,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ElencoRubrica, leggiRubrica, RigaPersonaWhatsApp, type PersonaWhatsApp } from "@/components/hr/LinkWhatsAppPersonale";
 import { VerificaWhatsApp } from "@/components/hr/WhatsAppPersonale";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -66,15 +66,15 @@ export function PannelloWhatsApp({ azienda, aperto, onAperto, profilo, persona, 
   const vaiAllaScheda = (p: HrProfilo) => { onAperto(false); apriScheda(p); };
   const nome = profilo ? `${profilo.nome} ${profilo.cognome}` : "";
   return (
-    <Sheet open={aperto} onOpenChange={onAperto}>
-      <SheetContent className="w-full overflow-y-auto p-4 sm:max-w-2xl">
-        <SheetHeader className="space-y-1 pr-8 text-left">
-          <SheetTitle className="text-base">{profilo ? t("WhatsApp operativo · {nome}", { nome }) : t("WhatsApp operativo")}</SheetTitle>
-          <SheetDescription className="text-xs">
+    <Dialog open={aperto} onOpenChange={onAperto}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader className="space-y-1 pr-8 text-left">
+          <DialogTitle className="text-base">{profilo ? t("WhatsApp operativo · {nome}", { nome }) : t("WhatsApp operativo")}</DialogTitle>
+          <DialogDescription className="text-xs">
             {t("Chi può mandare a Silvio foto, bolle e rapportini, e con quali permessi. Vale anche per chi non ha un account.")}
-          </SheetDescription>
-        </SheetHeader>
-        <div className="mt-3 space-y-4 text-sm">
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 text-sm">
           {profilo && persona ? (
             <>
               <RigaPersonaWhatsApp key={[persona.chiave, persona.modo, persona.telefono, persona.stato].join("-")} r={persona} azienda={azienda} senzaScheda />
@@ -90,7 +90,7 @@ export function PannelloWhatsApp({ azienda, aperto, onAperto, profilo, persona, 
             </>
           )}
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1202,7 +1202,7 @@ function nomeCommittenti(cliente: FvPdfTemplateData["cliente"]): string {
 function renderCoverSubtitle(d: FvPdfTemplateData, fallback: string): string {
   const template = plainText(d.template?.pdf_cover_subhero_template);
   const staticText = plainText(d.template?.pdf_cover_subhero);
-  const value = template || staticText || fallback;
+  let value = template || staticText || fallback;
   const replacements: Record<string, string> = {
     cliente_nome: nomeCommittenti(d.cliente),
     potenza_kwp: `${fmtNum(d.progetto.potenza_kwp, 1)} kWp`,
@@ -1211,6 +1211,10 @@ function renderCoverSubtitle(d: FvPdfTemplateData, fallback: string): string {
     comune: d.cliente.comune ?? "",
     numero_pannelli: String(d.progetto.numero_pannelli),
   };
+  // L'indirizzo è facoltativo: senza, «… per {indirizzo}.» finirebbe con un «per» appeso.
+  for (const luogo of ["indirizzo", "comune"]) {
+    if (!replacements[luogo]) value = value.replace(new RegExp(`[\\s,·–-]*(?:(?<![\\p{L}])(?:per|in|a|presso|di)\\s+)?\\{${luogo}\\}`, "giu"), "");
+  }
   // «{potenza_kwp} {accumulo_kwh}» (il testo di serie dell'editor) usciva «6,0 kWp 5,0 kWh»:
   // la batteria si dice, a meno che il testo non la nomini già («accumulo da {accumulo_kwh}»).
   return value.replace(/\{([a-z_]+)\}/gi, (_match, key: string, pos: number) => {
@@ -1295,7 +1299,7 @@ function pageCover(d: FvPdfTemplateData): string {
     ${showClientCard ? `<div class="cover-client">
       <div class="client-label">Preparato per</div>
       <div class="client-name">${escHtml(cliente)}</div>
-      <div class="client-meta">${escHtml(indirizzoCliente)} · ${escHtml(tipologia)}</div>
+      <div class="client-meta">${[indirizzoCliente, tipologia].filter(Boolean).map(escHtml).join(" · ")}</div>
     </div>` : ""}
     <div class="cover-footer">
       <div class="doc-meta">Preventivo <strong>${escHtml(d.progetto.numero)}</strong><br/>${escHtml(fmtData(d.progetto.creato_il))} · ${d.simulazione_azienda?"Simulazione non impegnativa":`valido ${d.progetto.valido_giorni} giorni`}</div>
@@ -1501,7 +1505,7 @@ function pagePianoTetto(d: FvPdfTemplateData, pageN: number, total: number): str
     ${header(d)}
     <div class="content"><div class="eyebrow">Il tuo tetto · disegno dalla mappa</div>
       <h1 class="page-title">Il tetto e i pannelli,<br/>come li hai disegnati.</h1>
-      <p class="page-subtitle">${escHtml(indirizzoCompleto(d.cliente))} · ${tetto.falde.length} ${tetto.falde.length === 1 ? "falda" : "falde"} · ${commerciale!.pannelli.length} moduli · ${fmtNum(d.progetto.potenza_kwp, 2)} kWp.</p>
+      <p class="page-subtitle">${indirizzoCompleto(d.cliente) ? `${escHtml(indirizzoCompleto(d.cliente))} · ` : ""}${tetto.falde.length} ${tetto.falde.length === 1 ? "falda" : "falde"} · ${commerciale!.pannelli.length} moduli · ${fmtNum(d.progetto.potenza_kwp, 2)} kWp.</p>
       ${tavolaConFoto(d, commerciale!, svgTettoDocumento(tetto, "pianta"), "125mm")}
       <div style="display:flex;gap:5mm;font-size:9pt;color:#475569;margin:3mm 0"><span><b style="color:#182f43">■</b> Moduli</span><span><b style="color:#9aaeb9">■</b> Falde</span><span><b style="color:#c18643">■</b> Ostacoli inseriti</span></div>
       <div class="callout callout-info"><span class="callout-icon">i</span><div><strong>Il contorno salvato nel progetto.</strong>Posizione e orientamento delle falde provengono dal disegno sulla mappa. Le quote di questa vista sono in pianta. Misure e posa da confermare nel sopralluogo; questa tavola non costituisce un progetto tecnico dell’impianto.</div></div>
@@ -1510,7 +1514,7 @@ function pagePianoTetto(d: FvPdfTemplateData, pageN: number, total: number): str
     ${header(d)}
     <div class="content"><div class="eyebrow">Il tuo impianto, in pianta</div>
       <h1 class="page-title">Disposizione proposta<br/>dei pannelli.</h1>
-      <p class="page-subtitle">Schema del tetto in ${escHtml(indirizzoCompleto(d.cliente))}. ${commerciale.pannelli.length} moduli · ${fmtNum(d.progetto.potenza_kwp, 2)} kWp.</p>
+      <p class="page-subtitle">Schema del tetto${indirizzoCompleto(d.cliente) ? ` in ${escHtml(indirizzoCompleto(d.cliente))}` : ""}. ${commerciale.pannelli.length} moduli · ${fmtNum(d.progetto.potenza_kwp, 2)} kWp.</p>
       <style>.fv-commercial-plan{border:1px solid #DCE5EB;border-radius:12px;overflow:hidden;margin:4mm 0;height:150mm}.fv-commercial-plan svg{display:block;width:100%;height:100%!important}</style><div class="fv-commercial-plan">${svgDisegnoCommerciale(commerciale)}</div>
       <div class="callout callout-info"><span class="callout-icon">i</span><div><strong>Disposizione commerciale indicativa.</strong>Quantità collegate alla composizione della fornitura. Misure, posa e condizioni del tetto saranno confermate nel sopralluogo. Questa tavola non costituisce un progetto tecnico dell’impianto.</div></div>
     </div>${footer(d, pageN, total)}</div>`;
@@ -1601,7 +1605,7 @@ function pageSatelliteTetto(d: FvPdfTemplateData, pageN: number, total: number) 
   const foto: SatelliteDocumentoFv = d.satellite_tetto ?? { ...inquadraturaSatellitePdf(piano)!, provider: "google" };
   return `<div class="page">${header(d)}<div class="content">
     <div class="eyebrow">Il tuo tetto · vista satellitare</div><h1 class="page-title">I pannelli,<br/>sul tuo tetto.</h1>
-    <p class="page-subtitle">${escHtml(indirizzoCompleto(d.cliente))} · ${piano.pannelli.length} moduli · ${fmtNum(d.progetto.potenza_kwp,2)} kWp.</p>
+    <p class="page-subtitle">${indirizzoCompleto(d.cliente) ? `${escHtml(indirizzoCompleto(d.cliente))} · ` : ""}${piano.pannelli.length} moduli · ${fmtNum(d.progetto.potenza_kwp,2)} kWp.</p>
     <div style="margin:3mm 0">${corniceTetto(piano,foto,"130mm")}</div>
     <p style="font-size:8pt;color:#64748b">${foto.solar ? `Foto Google Solar del ${escHtml(foto.solar.data)} · ${fmtNum(foto.solar.risoluzione*100,0)} cm/pixel. Source: Includes solar data from Google.` : "Vista satellitare Google Maps."} Contorni e pannelli nella posizione geografica salvata nel progetto.</p>
     <div class="callout callout-info"><span class="callout-icon">i</span><div><strong>La disposizione salvata sulla mappa.</strong>Foto e disegno condividono coordinate, orientamento e scala. Le immagini aeree possono essere precedenti allo stato attuale: misure, ostacoli e posa si confermano nel sopralluogo.</div></div>

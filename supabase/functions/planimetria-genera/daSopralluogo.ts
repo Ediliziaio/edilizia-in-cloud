@@ -41,6 +41,9 @@ export interface ElementoSopralluogo { area_id: string; element_type: string; va
 
 const cm = (v: unknown): number | null => { const n = numero(v ?? null); return n !== null && n > 0 ? n : null; };
 
+/** Il davanzale può essere zero (una finestra a tutta altezza): è una misura, non un campo vuoto. */
+const davanzale = (v: unknown): number | null => { const n = numero(v ?? null); return n !== null && n >= 0 ? n : null; };
+
 /** Dai valori dell'elemento «rilievo_locale»; null se non è un rettangolo con A e B misurate. */
 export function rilievoDaElementi(elementi: ElementoSopralluogo[]): RilievoLocale | null {
   const v = elementi.find((e) => e.element_type === "rilievo_locale")?.values ?? null;
@@ -57,7 +60,7 @@ export function rilievoDaElementi(elementi: ElementoSopralluogo[]): RilievoLocal
   return {
     a_cm: a, b_cm: b,
     ...(lp ? { porta: { larghezza_cm: lp, altezza_cm: cm(v.porta_altezza), distanza_cm: numero(v.porta_distanza_spigolo ?? null), verso: typeof v.porta_verso === "string" ? v.porta_verso : null, cerniere: typeof v.porta_cerniere === "string" ? v.porta_cerniere : null } } : {}),
-    ...(lf && v.finestra_presente !== false ? { finestra: { parete, larghezza_cm: lf, altezza_cm: cm(v.fin_altezza), davanzale_cm: cm(v.fin_altezza_davanzale), distanza_cm: numero(v.fin_distanza_spigolo ?? null), apertura: typeof v.fin_apertura === "string" ? v.fin_apertura : null } } : {}),
+    ...(lf && v.finestra_presente !== false ? { finestra: { parete, larghezza_cm: lf, altezza_cm: cm(v.fin_altezza), davanzale_cm: davanzale(v.fin_altezza_davanzale), distanza_cm: numero(v.fin_distanza_spigolo ?? null), apertura: typeof v.fin_apertura === "string" ? v.fin_apertura : null } } : {}),
     altezza_rivestimento_cm: rivestimento,
   };
 }
@@ -172,7 +175,7 @@ export function planimetriaDaSopralluogo(stanze: StanzaSopralluogo[], sorgente: 
       const f = r.finestra, t = tratto("finestra", f.parete, f.larghezza_cm, f.distanza_cm);
       const sistema = f.apertura === "vasistas" ? "vasistas" : f.apertura === "anta_ribalta" ? "anta_ribalta" : f.apertura === "scorrevole" ? "scorrevole" : f.apertura === "fissa" || f.apertura === "fisso" ? "fisso" as const : f.apertura?.startsWith("battente") || f.apertura === "due_ante" ? "battente" as const : undefined;
       risposta.aperture.push({
-        tipo: "finestra", ...t, altezza_m: f.altezza_cm ? f.altezza_cm / 100 : null, davanzale_m: f.davanzale_cm ? f.davanzale_cm / 100 : null,
+        tipo: "finestra", ...t, altezza_m: f.altezza_cm ? f.altezza_cm / 100 : null, davanzale_m: f.davanzale_cm !== null ? f.davanzale_cm / 100 : null,
         ...(f.apertura === "due_ante" ? { ante: 2 } : {}), ...(sistema ? { sistema } : {}),
       });
     }

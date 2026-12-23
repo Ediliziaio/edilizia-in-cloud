@@ -25,14 +25,14 @@ export function TaskRowAssignee({ company, current, name, title, onAssign }: Pro
     id: p.id, label: [p.first_name, p.last_name].filter(Boolean).join(" ") || t("Utente"),
   })).filter(p => matchesTask(search, p.label));
   const label = t("Cambia assegnatario") + " · " + title;
-  return <Popover open={open} onOpenChange={v => { setOpen(v); setSearch(""); }}>
+  return <Popover modal open={open} onOpenChange={v => { setOpen(v); setSearch(""); }}>
     <PopoverTrigger asChild>
       <button type="button" disabled={pending} aria-busy={pending} aria-label={label} aria-description={name}
-        className="flex min-h-9 w-full items-center gap-1.5 rounded-md px-1 text-start text-sm hover:bg-muted focus-visible:ring-2 disabled:opacity-50">
+        className="flex min-h-9 w-full items-center gap-1.5 rounded-md px-1 text-start text-xs hover:bg-muted focus-visible:ring-2 disabled:opacity-50">
         {name ? <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
           {name.split(/\s+/).slice(0,2).map(s => s[0]).join("").toUpperCase()}
         </span> : <UserRoundPlus size={16} className="shrink-0"/>}
-        <span className="truncate">{name || t("Da assegnare")}</span><ChevronDown size={13} className="ms-auto shrink-0"/>
+        <span className="truncate">{name || t("Da assegnare")}</span><ChevronDown size={12} className="ms-auto shrink-0 opacity-0 group-focus-within:opacity-60 group-hover:opacity-60"/>
       </button>
     </PopoverTrigger>
     <PopoverContent align="start" aria-label={label} className="w-64 max-w-[calc(100vw-24px)] space-y-1 p-2">

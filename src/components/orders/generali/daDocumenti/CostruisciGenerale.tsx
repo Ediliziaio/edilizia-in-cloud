@@ -147,10 +147,10 @@ export function CostruisciGenerale({ lettura, pagine, onIndietro, onChiudi, onCr
       {/* Sul computer la testata sta ferma sopra le colonne; sul telefono scorre con la proposta. */}
       <div className="hidden lg:block"><IntestazioneCostruisci dove="alto" tipo={tipo} bozza={bozza} setBozza={setBozza} campi={campi} accordo={accordo} setAccordo={setAccordo} /></div>
       {/* Telefono: una colonna per volta. */}
-      <div className="flex border-b bg-white lg:hidden" role="tablist">
+      <div className="flex gap-1 border-b bg-white p-1 lg:hidden" role="tablist">
         {(["proposta", "documento", "fonti"] as Vista[]).map((v) => (
           <button key={v} role="tab" aria-selected={vista === v} onClick={() => setVista(v)}
-            className={cn("flex-1 px-3 py-2 text-sm", vista === v ? "border-b-2 border-primary font-semibold" : "text-muted-foreground")}>
+            className={cn("flex-1 rounded-lg border px-3 py-2 text-sm", vista === v ? "border-orange-100 bg-orange-50 font-semibold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-muted-foreground")}>
             {v === "proposta" ? tr("Proposta") : v === "documento" ? tr("Documento") : tr("Fonti")}
           </button>
         ))}
@@ -464,7 +464,7 @@ function Fonti({ lettura, pagine, attiva, onApri }: { lettura: RigaLettura; pagi
               <li key={p.numero}>
                 <button type="button" onClick={() => onApri({ fileId: f.id, fileNome: f.nome, pagina: p.numero })} title={`${t("Pag. {n}", { n: p.numero })}${p.classe ? ` · ${p.classe}` : ""}`}
                   className={cn("h-7 min-w-7 rounded border px-1 text-[10px] tabular-nums",
-                    attiva?.fileId === f.id && attiva.pagina === p.numero ? "border-primary bg-primary text-white"
+                    attiva?.fileId === f.id && attiva.pagina === p.numero ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                       : p.stato === "esclusa" || p.stato === "bianca" ? "text-muted-foreground opacity-50" : p.stato === "illeggibile" ? "border-red-300 bg-red-50" : "bg-white hover:border-primary")}>
                   {f.strutturato ? t("file") : p.numero}
                 </button>

@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import EditorPlanimetria from "@/components/planimetrie/editor/EditorPlanimetria";
 import { aPlanimetria, piantaVuota } from "@/components/planimetrie/editor/adattatore";
 import { aggiungiApertura, aggiungiParete } from "@/components/planimetrie/editor/comandi";
+import { piantaCollaudo } from "@/test/fixtures/piantaCollaudo";
 import type { Planimetria } from "../../../shared/planimetrie/modello";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: null as { id: string } | null }) }));
@@ -47,7 +48,8 @@ it("conferma la superficie del nuovo locale prima di scrivere la parete nel docu
     render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
       <EditorPlanimetria piantaIniziale={aPlanimetria(pianta)} onChange={onChange} />
     </QueryClientProvider></MemoryRouter>);
-    fireEvent.click(screen.getByRole("button", { name: "Coordinate X/Y" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ritocca pareti" }));
+    fireEvent.click(screen.getByRole("button", { name: "Posizione precisa" }));
     for (const y of ["4", "0"]) {
       fireEvent.change(screen.getByLabelText("X (m)"), { target: { value: "0" } });
       fireEvent.change(screen.getByLabelText("Y (m)"), { target: { value: y } });
@@ -57,6 +59,31 @@ it("conferma la superficie del nuovo locale prima di scrivere la parete nel docu
     expect(onChange.mock.lastCall![0].livelli[0].fatto.locali).toHaveLength(0);
     fireEvent.click(within(dialogo).getByRole("button", {name: "Conferma parete e locali"}));
     expect(onChange.mock.lastCall![0].livelli[0].fatto.locali).toHaveLength(1);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("dice quale stanza si rimpicciolisce prima di confermare la parete che la divide", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  try {
+    const onChange = vi.fn<(doc: Planimetria) => void>();
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+      <EditorPlanimetria piantaIniziale={piantaCollaudo()} onChange={onChange} />
+    </QueryClientProvider></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Ritocca pareti" }));
+    fireEvent.click(screen.getByRole("button", { name: "Posizione precisa" }));
+    // Un tramezzo a 3 metri: il soggiorno da 5 × 4 lascia due metri scarsi alla stanza nuova.
+    for (const y of ["-0.15", "4.05"]) {
+      fireEvent.change(screen.getByLabelText("X (m)"), { target: { value: "3" } });
+      fireEvent.change(screen.getByLabelText("Y (m)"), { target: { value: y } });
+      fireEvent.click(screen.getByRole("button", { name: "Posa punto" }));
+    }
+    const dialogo = await screen.findByRole("dialog", { name: "Conferma i locali chiusi dalla parete" });
+    const righe = within(dialogo).getAllByRole("listitem").map(r => r.textContent);
+    expect(righe).toEqual(["Stanza 6 · 7,80 mq", "Soggiorno passa da 20,00 mq a 11,80 mq"]);
+    const nomi = () => onChange.mock.lastCall?.[0].livelli[0].fatto.locali.map(l => l.nome) ?? [];
+    expect(nomi()).not.toContain("Stanza 6");
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Conferma parete e locali" }));
+    expect(nomi()).toContain("Stanza 6");
   } finally { vi.unstubAllGlobals(); }
 });
 
@@ -74,6 +101,7 @@ it.each([false, true])("segna col pennello soltanto il tratto toccato, vano a ca
     const { container } = render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
       <EditorPlanimetria piantaIniziale={doc} onChange={onChange} />
     </QueryClientProvider></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Ritocca pareti" }));
     fireEvent.click(screen.getByRole("button", { name: "Segna demolizioni" }));
     const svg = container.querySelector('svg[data-tipo="sfondo"]')!;
     const transform = svg.querySelector("g[transform]")!.getAttribute("transform")!;

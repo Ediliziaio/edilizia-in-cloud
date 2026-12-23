@@ -48,8 +48,9 @@ const PACKAGES: Record<WalletType, PackageDef[]> = {
     { amount: 25, popular: true, label: "Più scelto" },
     { amount: 50 },
     { amount: 100 },
-    { amount: 250, label: "Risparmia 5%" },
-    { amount: 500, label: "Risparmia 10%" },
+    // Niente «Risparmia 5%/10%»: si accredita quello che si paga (stripe-webhook, email_credits).
+    { amount: 250 },
+    { amount: 500 },
   ],
   ai:       [
     { amount: 10 },
@@ -94,6 +95,8 @@ const META: Record<WalletType, { label: string; icon: React.ReactNode; color: st
   render:   { label: "crediti Render AI",   icon: <ImageIcon className="h-5 w-5" />,      color: "text-amber-600",   checkoutType: "render_credits" },
 };
 
+const PREZZO_EMAIL_AUTOMAZIONI = 0.003;
+
 export function RechargeDialog({ open, onOpenChange, walletType }: Props) {
   const t = useT();
   const { effectiveCompany } = useAuth();
@@ -102,20 +105,19 @@ export function RechargeDialog({ open, onOpenChange, walletType }: Props) {
   const [customAmount, setCustomAmount] = useState("");
   const [loadingAmount, setLoadingAmount] = useState<number | null>(null);
 
-  // Stima email/SMS per importo
-  const { data: pricePerUnit } = useQuery({
-    queryKey: ["wallet-unit-price", walletType],
+  // Quante email ci stanno, almeno. Le email costano prezzi diversi: quelle delle automazioni 0,003 €, quelle di
+  // servizio il prezzo del piano (get_company_email_quota). Si conta col più alto dei due, così non si promette troppo.
+  const { data: quota } = useQuery({
+    queryKey: ["company-email-quota", companyId],
     queryFn: async () => {
-      if (walletType !== "email") return null;
-      const { data } = await supabase
-        .from("platform_settings")
-        .select("value")
-        .eq("key", "credits_email_price_per_email")
-        .maybeSingle();
-      return parseFloat(data?.value || "0.003");
+      const { data, error } = await supabase.rpc("get_company_email_quota" as never, { p_company_id: companyId } as never);
+      if (error) throw error;
+      return data as { effective_price_eur?: number } | null;
     },
-    enabled: walletType === "email",
+    enabled: walletType === "email" && open && !!companyId,
+    staleTime: 30_000,
   });
+  const pricePerUnit = Math.max(PREZZO_EMAIL_AUTOMAZIONI, Number(quota?.effective_price_eur) || 0);
 
   // Pacchetti Render dinamici dal DB (gestiti via super-admin).
   // Se la query fallisce o non torna righe, fallback su array hardcoded.
@@ -216,14 +218,14 @@ export function RechargeDialog({ open, onOpenChange, walletType }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <span className={meta.color}>{meta.icon}</span>
             {t("Ricarica {cosa}", { cosa: t(meta.label) })}
           </DialogTitle>
           <DialogDescription>
-            {t("Pagamento sicuro via Stripe (carta o SEPA). I crediti vengono accreditati immediatamente dopo il pagamento.")}
+            {t("Paghi con carta sulla pagina sicura di Stripe. I crediti arrivano pochi secondi dopo e non scadono.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -231,7 +233,7 @@ export function RechargeDialog({ open, onOpenChange, walletType }: Props) {
           {/* RENDER: pacchetti speciali a quantita fissa */}
           {isRender && (
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="mb-2 text-xs font-semibold text-muted-foreground">
                 {t("Pacchetti Render")}
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -254,8 +256,8 @@ export function RechargeDialog({ open, onOpenChange, walletType }: Props) {
                         {pkg.popular && (
                           <Badge className="text-[10px]">{t("Più scelto")}</Badge>
                         )}
-                        <p className="text-3xl font-extrabold text-primary tabular-nums">
-                          €{pkg.priceEur}
+                        <p className="text-xl font-semibold text-primary tabular-nums">
+                          {pkg.priceEur} €
                         </p>
                         <p className="text-base font-semibold">{t("{qty} render", { qty: String(pkg.qty ?? "") })}</p>
                         <p className="text-[11px] text-muted-foreground">{t("€{pricePerRender} / render", { pricePerRender: String(pricePerRender ?? "") })}</p>
@@ -285,7 +287,7 @@ export function RechargeDialog({ open, onOpenChange, walletType }: Props) {
           {/* Pacchetti EUR (email/AI/whatsapp) */}
           {!isRender && (
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">
               {t("Pacchetti consigliati")}
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -310,11 +312,11 @@ export function RechargeDialog({ open, onOpenChange, walletType }: Props) {
                           {t(pkg.label)}
                         </Badge>
                       )}
-                      <p className="text-2xl font-extrabold text-primary tabular-nums">
-                        €{pkg.amount}
+                      <p className="text-xl font-semibold text-primary tabular-nums">
+                        {pkg.amount} €
                       </p>
                       {walletType === "email" && estimatedEmails > 0 && (
-                        <p className="text-[10px] text-muted-foreground">{t("~{estimatedEmails} email", { estimatedEmails: estimatedEmails.toLocaleString(intlCampo()) })}</p>
+                        <p className="text-[10px] text-muted-foreground">{t("almeno {n} email", { n: estimatedEmails.toLocaleString(intlCampo(), { useGrouping: "always" } as Intl.NumberFormatOptions) })}</p>
                       )}
                       <Button
                         size="sm"
@@ -341,12 +343,13 @@ export function RechargeDialog({ open, onOpenChange, walletType }: Props) {
           {/* Custom amount — non disponibile per render (qty fissa) */}
           {!isRender && (
           <div className="rounded-xl border bg-muted/20 p-3">
-            <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <Label htmlFor="ricarica-importo" className="text-xs font-semibold text-muted-foreground">
               {t("Importo personalizzato")}
             </Label>
             <div className="mt-2 flex items-end gap-2">
               <div className="flex-1">
                 <Input
+                  id="ricarica-importo"
                   type="number"
                   min="5"
                   max="1000"
@@ -356,10 +359,10 @@ export function RechargeDialog({ open, onOpenChange, walletType }: Props) {
                   onChange={(e) => setCustomAmount(e.target.value)}
                   className="text-lg font-semibold"
                 />
-                <p className="mt-1 text-[10px] text-muted-foreground">{t("Min €5 · Max €1.000")}</p>
+                <p className="mt-1 text-[10px] text-muted-foreground">{t("Da 5 a 1.000 €")}</p>
               </div>
               <Button
-                onClick={() => purchase(Math.floor(Number(customAmount)))}
+                onClick={() => purchase(Math.round(Number(customAmount) * 100) / 100)}
                 disabled={
                   !customAmount ||
                   Number.isNaN(Number(customAmount)) ||
@@ -373,7 +376,7 @@ export function RechargeDialog({ open, onOpenChange, walletType }: Props) {
                 ) : (
                   <CreditCard className="mr-1.5 h-4 w-4" />
                 )}
-                {t("Paga €{importo}", { importo: customAmount || "—" })}
+                {Number(customAmount) > 0 ? t("Paga {importo}", { importo: `${Number(customAmount).toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} €` }) : t("Paga")}
               </Button>
             </div>
           </div>
@@ -381,7 +384,7 @@ export function RechargeDialog({ open, onOpenChange, walletType }: Props) {
         </div>
 
         <DialogFooter className="text-xs text-muted-foreground">
-          {t("🔒 Pagamenti gestiti da Stripe · Conformi PCI-DSS · Ricevuta via email")}
+          {t("Pagamenti gestiti da Stripe. Non vediamo i dati della tua carta.")}
         </DialogFooter>
       </DialogContent>
     </Dialog>

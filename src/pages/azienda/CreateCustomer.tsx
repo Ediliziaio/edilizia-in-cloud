@@ -442,7 +442,7 @@ export default function CreateCustomer() {
           {/* Colonna principale */}
           <div className="lg:col-span-8 space-y-6">
             {/* Dati anagrafici */}
-            <Card className="border-l-4 border-l-primary">
+            <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   <FileText className="h-4 w-4 text-primary" />
@@ -650,7 +650,7 @@ export default function CreateCustomer() {
             </Card>
 
             {/* Documenti personali del cliente */}
-            <Card className="border-l-4 border-l-emerald-500">
+            <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   <FileCheck2 className="h-4 w-4 text-emerald-500" />
@@ -667,7 +667,7 @@ export default function CreateCustomer() {
             </Card>
 
             {/* Indirizzi */}
-            <Card className="border-l-4 border-l-blue-500">
+            <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   <MapPin className="h-4 w-4 text-blue-500" />
@@ -685,7 +685,7 @@ export default function CreateCustomer() {
             </Card>
 
             {/* Note */}
-            <Card className="border-l-4 border-l-amber-500">
+            <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   <FileText className="h-4 w-4 text-amber-500" />
@@ -711,7 +711,7 @@ export default function CreateCustomer() {
           {/* Colonna laterale — Portale / Riepilogo (sticky su desktop) */}
           <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-6 lg:self-start">
             {/* Riepilogo live */}
-            <Card className="border-l-4 border-l-primary/60">
+            <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <FileText className="h-4 w-4 text-primary" />
@@ -769,7 +769,7 @@ export default function CreateCustomer() {
               </CardContent>
             </Card>
 
-            <Card className={`border-l-4 ${createPortalAccount && companyPortalEnabled ? "border-l-emerald-500" : "border-l-muted"}`}>
+            <Card className={createPortalAccount && companyPortalEnabled ? "border-emerald-200 dark:border-emerald-500/40" : undefined}>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   {createPortalAccount && companyPortalEnabled ? (

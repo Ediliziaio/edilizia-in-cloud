@@ -503,12 +503,12 @@ export default function CreaConSilvioDialog(props: CreaConSilvioDialogProps) {
         )}
 
         {/* ── Schede del telefono ───────────────────────────────── */}
-        <div role="tablist" aria-label={tr("Sezioni")} className={cn("grid grid-cols-3 border-b bg-white lg:hidden", (controlla || esito || tastiera) && "hidden")}>
+        <div role="tablist" aria-label={tr("Sezioni")} className={cn("grid grid-cols-3 gap-1 border-b bg-white p-1 lg:hidden", (controlla || esito || tastiera) && "hidden")}>
           {schede.map((s) => (
             <button key={s.id} type="button" role="tab" id={`scheda-${s.id}`} aria-controls={`pannello-${s.id}`} aria-selected={scheda === s.id}
               onClick={() => setScheda(s.id)} aria-label={s.etichetta}
-              className={cn("flex h-12 items-center justify-center gap-1.5 border-b-2 text-[15px]",
-                scheda === s.id ? "border-orange-600 font-semibold text-slate-900" : "border-transparent text-slate-500")}>
+              className={cn("flex h-12 items-center justify-center gap-1.5 rounded-lg border text-[15px]",
+                scheda === s.id ? "border-orange-100 bg-orange-50 font-semibold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-slate-500")}>
               {tr(s.nome)}
               {s.conta && <span className={cn("min-w-5 rounded-full px-1.5 text-xs font-semibold", s.avviso ? "bg-amber-500 text-white" : "bg-slate-100 text-slate-600")}>{s.conta}</span>}
             </button>
@@ -654,7 +654,7 @@ export default function CreaConSilvioDialog(props: CreaConSilvioDialogProps) {
                   onClick={() => setControlla(!controlla)}>
                   <ClipboardCheck className="h-4 w-4" aria-hidden />{tr("Controlla")}
                 </Button>
-                <Button type="button" className="h-11 gap-1 bg-orange-700 hover:bg-orange-800 max-sm:flex-1 lg:h-10"
+                <Button type="button" className="h-11 gap-1 max-sm:flex-1 lg:h-10"
                   disabled={creando || motivi.length > 0} aria-describedby={motivi.length ? "silvio-crea-motivi" : undefined}
                   onClick={() => void crea()}>
                   {creando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}

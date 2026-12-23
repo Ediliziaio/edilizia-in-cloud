@@ -458,7 +458,7 @@ function EditorSession({initialName, initialVersion, initialBlocks}: {initialNam
             ]).map(({ mode, icon: Icon }) => (
               <Button
                 key={mode}
-                variant={previewMode === mode ? "default" : "ghost"}
+                variant={previewMode === mode ? "scelta" : "ghost"}
                 size="icon"
                 className="h-8 w-8 rounded-none first:rounded-l-md last:rounded-r-md"
                 onClick={() => setPreviewMode(mode)}

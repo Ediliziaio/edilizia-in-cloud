@@ -22,6 +22,7 @@ import { TicketCostiCard } from "@/components/tickets/TicketCostiCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
+import { EntityCustomFieldsSection } from "@/components/shared/EntityCustomFieldsSection";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,6 +55,7 @@ import { applyPlaybookToTicket } from "@/lib/ticketPlaybook";
 import { TicketAttachments } from "@/components/tickets/TicketAttachments";
 import { RapportiniIntervento } from "@/components/tickets/RapportiniIntervento";
 import type { TicketDetail as TicketDetailType } from "@/types/tickets";
+import { chiudeUnaVisita, proponiVisitaFatta } from "@/lib/manutenzione/visitaDaSegnare";
 import { useTicketMessages } from "@/hooks/useTicketMessages";
 import { SUPPORT_PRIORITIES, TICKET_STATI, TICKET_FASI } from "@/types/tickets";
 import { calcolaFermo, CLASSI_FERMO } from "@/lib/assistenzaSla";
@@ -377,7 +379,8 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
         .from("tickets")
         .update({
           status: "risolto" as const,
-          data_intervento_effettiva: new Date().toISOString(),
+          // Se il giorno della visita c'è già, chiudere dopo non lo cambia.
+          data_intervento_effettiva: ticket?.data_intervento_effettiva ?? new Date().toISOString(),
           updated_at: new Date().toISOString(),
         })
         .eq("id", id)
@@ -386,6 +389,9 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
     },
     onSuccess: () => {
       toast.success(tr("Intervento chiuso"));
+      if (id && effectiveCompany?.id && chiudeUnaVisita(ticket?.status, "risolto")) {
+        void proponiVisitaFatta({ companyId: effectiveCompany.id, ids: [id], t: tr, queryClient });
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
       aggiornaElenchi();
       queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
@@ -412,6 +418,9 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
         setBozzaNote((corrente) => corrente === (updates.internal_notes ?? "") ? undefined : corrente);
       }
       toast.success(tr("Ticket aggiornato con successo."));
+      if (id && effectiveCompany?.id && chiudeUnaVisita(ticket?.status, updates.status)) {
+        void proponiVisitaFatta({ companyId: effectiveCompany.id, ids: [id], t: tr, queryClient });
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
       aggiornaElenchi();
       queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
@@ -611,15 +620,15 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
         </div>
       </div>
 
-      {canViewCosts && <section aria-label={tr("L'intervento in numeri")} className="rounded-xl bg-[#17365f] p-4 text-white shadow-sm sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{tr("L'intervento in numeri")}</h2><button type="button" onClick={() => vaiASezione("economia")} className="text-xs text-blue-100 underline-offset-2 hover:underline">{tr("Apri economia")} →</button></div>
+      {canViewCosts && <section aria-label={tr("L'intervento in numeri")} className="eic-riepilogo p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{tr("L'intervento in numeri")}</h2><button type="button" onClick={() => vaiASezione("economia")} className="text-xs text-primary underline-offset-2 hover:underline">{tr("Apri economia")} →</button></div>
         <div className="grid gap-2 sm:grid-cols-3">
-          <button type="button" onClick={()=>vaiASezione("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15"><span className="block text-xs uppercase tracking-wide text-blue-100">{tr("Corrispettivo")}</span><span className="mt-1 block text-base font-semibold">{ticket.a_pagamento ? (ticket.importo_finale != null || ticket.importo_preventivato != null ? Number(ticket.importo_finale ?? ticket.importo_preventivato).toLocaleString(intlCampo(), { style: "currency", currency: "EUR" }) : tr("Da definire")) : ticket.a_pagamento === false ? tr("Non a pagamento") : tr("Da definire")}</span><span className="mt-1 block text-xs text-blue-100">{ticket.a_pagamento ? (ticket.importo_finale != null ? tr("Importo finale indicato") : ticket.importo_preventivato != null ? tr("Importo preventivato") : tr("Nessun importo indicato")) : tr("Verifica le condizioni dell'intervento")}</span></button>
-          <button type="button" onClick={()=>vaiASezione("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15"><span className="block text-xs uppercase tracking-wide text-blue-100">{tr("Pagamento")}</span><span className="mt-1 block text-base font-semibold">{ticket.a_pagamento ? (ticket.pagato ? tr("Segnato come pagato") : tr("Non segnato come pagato")) : ticket.a_pagamento === false ? tr("Non previsto") : tr("Da definire")}</span><span className="mt-1 block text-xs text-blue-100">{tr("Stato registrato sull'intervento")}</span></button>
-          <button type="button" onClick={() => vaiASezione("costi")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15"><span className="block text-xs uppercase tracking-wide text-blue-100">{tr("Costi")}</span><span className="mt-1 block text-base font-semibold">{tr("Apri il dettaglio")} →</span><span className="mt-1 block text-xs text-blue-100">{tr("Manodopera, trasferta e materiali")}</span></button>
+          <button type="button" onClick={()=>vaiASezione("economia")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase tracking-wide text-muted-foreground">{tr("Corrispettivo")}</span><span className="mt-1 block text-base font-semibold text-[color:var(--blu)]">{ticket.a_pagamento ? (ticket.importo_finale != null || ticket.importo_preventivato != null ? Number(ticket.importo_finale ?? ticket.importo_preventivato).toLocaleString(intlCampo(), { style: "currency", currency: "EUR" }) : tr("Da definire")) : ticket.a_pagamento === false ? tr("Non a pagamento") : tr("Da definire")}</span><span className="mt-1 block text-xs text-muted-foreground">{ticket.a_pagamento ? (ticket.importo_finale != null ? tr("Importo finale indicato") : ticket.importo_preventivato != null ? tr("Importo preventivato") : tr("Nessun importo indicato")) : tr("Verifica le condizioni dell'intervento")}</span></button>
+          <button type="button" onClick={()=>vaiASezione("economia")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase tracking-wide text-muted-foreground">{tr("Pagamento")}</span><span className="mt-1 block text-base font-semibold text-[color:var(--blu)]">{ticket.a_pagamento ? (ticket.pagato ? tr("Segnato come pagato") : tr("Non segnato come pagato")) : ticket.a_pagamento === false ? tr("Non previsto") : tr("Da definire")}</span><span className="mt-1 block text-xs text-muted-foreground">{tr("Stato registrato sull'intervento")}</span></button>
+          <button type="button" onClick={() => vaiASezione("costi")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase tracking-wide text-muted-foreground">{tr("Costi")}</span><span className="mt-1 block text-base font-semibold text-[color:var(--blu)]">{tr("Apri il dettaglio")} →</span><span className="mt-1 block text-xs text-muted-foreground">{tr("Manodopera, trasferta e materiali")}</span></button>
         </div>
       </section>}
-      <section aria-label={tr("Riepilogo intervento")} className="grid overflow-hidden rounded-xl border border-slate-200 border-t-orange-500 bg-white shadow-sm sm:grid-cols-3">
+      <section aria-label={tr("Riepilogo intervento")} className="grid overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-3 dark:border-white/15 dark:bg-white/5">
           <button type="button" onClick={() => apriLavoro("lavorazioni")} className="min-w-0 border-b p-3 text-left sm:border-b-0 sm:border-r hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500">{tr("Lavorazioni")} →</span><span className="mt-1 block font-semibold">{fasiAssistenza.isError ? tr("Dati non disponibili") : fasiAssistenza.isLoading ? tr("Caricamento…") : fasiAssistenza.data?.length ? tr("{n} fasi e sottofasi", { n: String(fasiAssistenza.data.length) }) : tr("Nessuna fase")}</span><span className="mt-1 block text-xs text-muted-foreground">{tr("Apri fasi e assegnazioni")}</span></button>
           <button type="button" onClick={() => {
             vaiASezione("panoramica");
@@ -925,6 +934,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
             </CardContent>
           </Card>
 
+          <EntityCustomFieldsSection entityType="ticket" entityId={ticket.id} disabled={isClosed || !puoModificare} soloSeConfigurati className="rounded-lg border bg-card p-4" />
           </div>
           <div hidden={sezione !== "costi"} className="space-y-4">
             <OrderWorkspaceNav label="Viste di fatture e costi" views={COSTI_VIEWS.filter((v) => v.value !== "fornitori" || (!!canManagePurchasing && !!canViewBilling)).map((v) => ({ ...v, description: v.value === "tutte" ? "Costi e documenti collegati a questo intervento." : v.value === "manodopera" ? "Ore e costo manuale dell'intervento." : v.description }))} value={vistaCosti} onChange={(v) => vaiAVisteEconomiche("costi", v)} />

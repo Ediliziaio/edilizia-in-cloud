@@ -53,7 +53,7 @@ export function SedeIncidenzaTable() {
   return (
     <div className="overflow-x-auto rounded-lg border">
       <table className="w-full text-sm">
-        <thead className="bg-eic-navy text-white">
+        <thead className="bg-muted text-foreground">
           <tr>
             <th className="p-3 text-left">{t("Sede")}</th>
             <th className="p-3 text-right">{t("Ricavi")}</th>

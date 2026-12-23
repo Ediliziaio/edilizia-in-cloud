@@ -29,6 +29,8 @@ it("per l'azienda non cambia niente", () => {
 it("i costi: lo studio legge, l'azienda e il suo staff scrivono come prima", () => {
   const base = { isAdmin: false, canViewCosts: true, solaLettura: false };
   expect(puoModificareCosti({ ...base, studioDelegato: true })).toBe(false);
+  // Con la delega operativa il database glieli lascia scrivere (20300115091000).
+  expect(puoModificareCosti({ ...base, studioDelegato: true, studioOperativo: true })).toBe(true);
   expect(puoModificareCosti(base)).toBe(true);
   expect(puoModificareCosti({ ...base, isAdmin: true, canViewCosts: false })).toBe(true);
 });

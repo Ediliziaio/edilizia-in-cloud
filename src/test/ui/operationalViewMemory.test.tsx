@@ -46,6 +46,7 @@ function open(url = "/?tab=offerte", restoreView = true) {
   );
 }
 beforeEach(() => {
+  localStorage.clear();
   sessionStorage.clear();
   auth.company = "co";
   auth.user = "u";
@@ -114,4 +115,22 @@ it("non ripristina la vecchia pipeline quando l'ingresso deve partire dall'elenc
   await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("rdo_cerca=rame"));
   expect(screen.getByTestId("url")).not.toHaveTextContent("rdo_vista");
   expect(screen.getByTestId("url")).toHaveTextContent("rdo_ambito=history");
+});
+
+it("ricorda la vista dopo la chiusura del browser senza conservare il testo cercato", () => {
+  open("/?rdo_vista=elenco&rdo_cerca=privato").unmount();
+  sessionStorage.clear();
+  open();
+  expect(screen.getByTestId("url")).toHaveTextContent("rdo_vista=elenco");
+  expect(screen.getByTestId("url")).not.toHaveTextContent("privato");
+});
+
+it("mantiene la disposizione ma lascia scadere il mese scelto alla chiusura", () => {
+  function Periodo(): null {
+    useOperationalViewMemory("rapportini", ["rap_vista", "rap_mese", "rap_periodo"]);
+    return null;
+  }
+  render(<MemoryRouter initialEntries={["/?rap_vista=elenco&rap_mese=2026-10&rap_periodo=mese"]}><Periodo /></MemoryRouter>);
+  expect(localStorage.getItem("operational-view:u:co:rapportini")).toBe("rap_vista=elenco");
+  expect(sessionStorage.getItem("operational-view:u:co:rapportini")).toContain("rap_mese=2026-10");
 });

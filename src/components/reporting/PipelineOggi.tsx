@@ -5,6 +5,7 @@ import { enrichCommercialOpportunities } from "@/lib/commercial/api";
 import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { usePercorsoArea } from "@/hooks/useAreaNavigate";
 import { differenceInCalendarDays, parseISO, format, subDays } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -51,6 +52,11 @@ export function usePipelineOggi(companyId?: string | null, pipelineId?: string |
   return { silvio:permessi.canViewMarketingAiAgent, chiamate, azienda: permessi.canViewMarketingContacts ? companyId : undefined, enabled, dati, team: !!team && !agentId, retry: query.refetch, error: query.isError, contatti: permessi.canViewMarketingContacts };
 }
 
+function LinkContatto({ id, nome }: { id: string; nome: string }) {
+  const percorso = usePercorsoArea();
+  return <Link className="break-words underline" to={percorso("/azienda/marketing/contatti/"+id)}>{nome}</Link>;
+}
+
 export function PipelineOggi({ stato }: { stato: ReturnType<typeof usePipelineOggi> }) {
   const t = useT();
   const [apri, scheda] = useState("");
@@ -73,7 +79,7 @@ export function PipelineOggi({ stato }: { stato: ReturnType<typeof usePipelineOg
   function filtro(k: string) {
     return <button key={k} type="button" aria-pressed={k === selezione}
       onClick={() => { scegli(k === selezione ? "" : k); cerca(""); mostra(10); }}
-      className="rounded-md border px-2 py-1.5 text-left hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10">
+      className="rounded-md border px-2 py-1.5 text-left hover:bg-muted aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-primary/10">
       {t(k)} <strong className="tabular-nums">{liste[k].length}</strong>
     </button>;
   }
@@ -118,7 +124,7 @@ export function PipelineOggi({ stato }: { stato: ReturnType<typeof usePipelineOg
       </div>
       <p className="my-2 text-xs text-muted-foreground">{stato.chiamate ? t("In ordine di data e ora") : t("Prima le azioni scadute e quelle di oggi, poi le chiusure scadute. A parità di urgenza, prima il valore maggiore.")}</p>
       {elenco.slice(0,limite).map(r => <div key={r.id} className="grid gap-1 border-b py-2 sm:grid-cols-[1fr_1fr_auto_auto] items-center gap-x-3">
-        {r.contact_id && stato.contatti ? <Link className="break-words underline" to={"/azienda/marketing/contatti/"+r.contact_id}>{r.name}</Link> : <span>{r.name}</span>}
+        {r.contact_id && stato.contatti ? <LinkContatto id={r.contact_id} nome={r.name} /> : <span>{r.name}</span>}
         <span className="break-words text-muted-foreground">{r.next_action || "—"} {r.next_action_date?.slice(0,10).split("-").reverse().join("/")}</span>
         <span>{r.value_visible === false ? "—" : euro.format(r.value)}</span>
         {stato.azienda && <button className="rounded-md border px-3 py-2 text-primary hover:bg-muted" onClick={()=>scheda(r.id)}>{t("Apri trattativa")}</button>}</div>)}

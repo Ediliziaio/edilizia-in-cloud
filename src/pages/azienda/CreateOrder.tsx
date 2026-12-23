@@ -22,6 +22,7 @@ import { rigaConQuantitaIntera } from "@/lib/orders/quantitaIntera";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuotePrefill } from "@/hooks/useQuotePrefill";
+import { annullaVintoConLaCommessa, clienteSceltoPerLaCommessa, ricordaClientePerLaCommessa, segnaVintoConLaCommessa } from "@/lib/orders/vintoConLaCommessa";
 import { ImportFromQuotePicker } from "@/components/orders/ImportFromQuotePicker";
 import { codiceNormalizzato, indirizzoCantiereDalContratto, trovaClienteDaContratto, type ClienteAnagrafica } from "@/lib/clienti/clienteDaContratto";
 import { ContractImportDialog } from "@/components/orders/ContractImportDialog";
@@ -503,7 +504,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       setValue("has_building_bonus", true);
     }
     // Contatto del preventivo → apri il dialog "Nuovo cliente" già precompilato (una volta).
-    if (quotePrefill.client.name.trim()) setShowCreateCustomer(true);
+    const giaScelto = clienteSceltoPerLaCommessa(selectedQuoteId);
+    if (giaScelto) setValue("customer_id", giaScelto, { shouldValidate: true });
+    else if (quotePrefill.client.name.trim()) setShowCreateCustomer(true);
     // Preventivo con computo: le voci ci sono già, i materiali da ordinare li propone l'AI appena creata.
     if (quotePrefill.computoDraftId && !materialiAITolti.current) {
       setComputoDaCollegare({ id: null, nome: quotePrefill.quoteNumber ? t("computo del preventivo {numero}", { numero: quotePrefill.quoteNumber }) : t("computo del preventivo"), dalPreventivo: true });
@@ -1332,6 +1335,14 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         termine_fine_mese: i.termine_fine_mese ?? false,
       }));
 
+      // Il preventivo ancora aperto passa a «Vinto» adesso che la commessa nasce. Se poi la creazione
+      // viene rifiutata, qui sotto torna com'era.
+      let versionePreventivo = quotePrefill?.version;
+      if (selectedQuoteId && quotePrefill?.diventaVinto) {
+        versionePreventivo = await segnaVintoConLaCommessa(effectiveCompany.id, selectedQuoteId, quotePrefill.version);
+        queryClient.setQueryData(["quote-prefill", selectedQuoteId], { ...quotePrefill, diventaVinto: false, version: versionePreventivo });
+      }
+
       const createOrderAtomic = supabase.rpc.bind(supabase) as unknown as (
         fn: "create_order_atomic" | "crea_commessa_preventivo_atomic",
         args: Record<string, unknown>
@@ -1340,11 +1351,18 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         p_order_data: orderData,
         p_items: itemsPayload,
         p_salesperson: salespersonPayload,
-        ...(selectedQuoteId ? { p_quote_id: selectedQuoteId, p_quote_version: quotePrefill?.version } : { p_user_id: user!.id }),
+        ...(selectedQuoteId ? { p_quote_id: selectedQuoteId, p_quote_version: versionePreventivo } : { p_user_id: user!.id }),
         p_installments: installmentsPayload,
       });
 
-      if (error) throw error;
+      if (error) {
+        // Commessa rifiutata: niente vinto falso, il preventivo torna com'era.
+        if (selectedQuoteId && quotePrefill?.diventaVinto && versionePreventivo !== undefined) {
+          const versione = await annullaVintoConLaCommessa(effectiveCompany.id, selectedQuoteId, versionePreventivo, quotePrefill.stato);
+          if (versione !== null) queryClient.setQueryData(["quote-prefill", selectedQuoteId], { ...quotePrefill, version: versione });
+        }
+        throw error;
+      }
       const result = data as unknown as { id: string; success: boolean; originaleInCommessa?: StoredContractFile | null };
       if (!result || !result.id) {
         throw new Error("Risposta inattesa dalla funzione atomica");
@@ -1372,6 +1390,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           quoteNumber: quotePrefill?.quoteNumber ?? null,
           customerId: values.customer_id || null,
         });
+        ricordaClientePerLaCommessa(selectedQuoteId, null);
+        // Stato e «Apri commessa» nel preventivo e negli elenchi.
+        void queryClient.invalidateQueries({ predicate: (q) => ["module-quote", "hub-commessa", "quote-prefill"].includes(String(q.queryKey[0])) || String(q.queryKey[0]).startsWith("unified-prev") });
         if (!collegata) {
           toast.warning(t("La commessa è stata creata, ma non risulta collegata al preventivo"), {
             description: t("Dal preventivo potresti rivedere «Crea commessa»: controlla di non farne una seconda."),
@@ -1784,6 +1805,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       );
     }
     setValue("customer_id", newCustomerId, { shouldValidate: true });
+    ricordaClientePerLaCommessa(selectedQuoteId, newCustomerId);
   };
 
   // v8.6.84 — Wall di blocco creazione ordini esteso a TUTTI i piani limitati
@@ -1799,7 +1821,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         {isScopriPlan ? (
           <UpgradeScopriWall type="max_orders" inline />
         ) : (
-          <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 p-6 text-center space-y-4">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center space-y-4">
             <div className="text-4xl">🏗️</div>
             <div>
               <h3 className="font-semibold text-base text-gray-900 mb-1">
@@ -1817,7 +1839,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
               {/* Dal telefono l'abbonamento non si gestisce (regola dell'utente, 25/09/2026). */}
               <Button
                 onClick={() => navigate("/azienda/impostazioni/abbonamento")}
-                className="gap-2 bg-[#E8521A] hover:bg-[#d44714] text-white max-md:hidden"
+                className="gap-2 max-md:hidden"
               >
                 <Sparkles className="h-4 w-4" />
                 {t("Gestisci abbonamento")}
@@ -1849,7 +1871,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       <QuotePageHeader
         icon={<ClipboardList className="h-5 w-5" />}
         title={t("Nuova Commessa")}
-        subtitle={selectedQuoteId ? t("Dal preventivo: rivedi righe e misure qui sotto.") : undefined}
+        subtitle={!selectedQuoteId ? undefined : quotePrefill?.diventaVinto && !createdOrderId ? t("Quando salvi, il preventivo passa a Vinto.") : t("Dal preventivo: rivedi righe e misure qui sotto.")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {/* Le due partenze più usate stanno in testa, non in un riquadro con la spiegazione (14/11/2026). */}
@@ -1913,7 +1935,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
 
       {/* Draft restored banner */}
       {draftRestored && !createdOrderId && (
-        <Alert className="border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50">
+        <Alert className="border-amber-300 bg-amber-50">
           <AlertTriangle className="h-4 w-4 text-amber-600" />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-amber-900 font-medium">
@@ -2309,7 +2331,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           open
           onOpenChange={(o) => { setShowCreateCustomer(o); if (!o) setNuovoDaRicerca(undefined); }}
           onCustomerCreated={handleCustomerCreated}
-          onClienteEsistente={(c) => setValue("customer_id", c.id, { shouldValidate: true })}
+          onClienteEsistente={(c) => { setValue("customer_id", c.id, { shouldValidate: true }); ricordaClientePerLaCommessa(selectedQuoteId, c.id); }}
           initialValues={aiCustomerInitial ?? nuovoDaRicerca ?? quoteCustomerInitial}
           defaultCreatePortalAccount={(aiCustomerInitial ?? quoteCustomerInitial) ? false : undefined}
         />

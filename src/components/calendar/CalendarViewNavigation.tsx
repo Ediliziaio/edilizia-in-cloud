@@ -40,7 +40,7 @@ export function CalendarViewNavigation({
       {!isMobile && (
         <nav
           aria-label={t("Strumenti del calendario")}
-          className="flex flex-wrap gap-1 rounded-lg bg-muted/60 p-0.5"
+          className="flex flex-wrap gap-1 rounded-xl border bg-card p-1"
         >
           {(
             [
@@ -80,10 +80,10 @@ export function CalendarViewNavigation({
               aria-pressed={item.active}
               onClick={() => onViewChange(item.view as CalendarViewType)}
               className={cn(
-                "flex min-h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors max-md:min-h-9",
+                "flex min-h-7 items-center gap-1.5 rounded-[0.55rem] border px-2.5 text-xs transition-colors max-md:min-h-9",
                 item.active
-                  ? "bg-background font-semibold text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white"
+                  : "border-transparent font-semibold text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               <item.icon className="h-3.5 w-3.5" />

@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { StatoSaldoDocumento } from "@/components/fatturazione/StatoSaldoDocumento";
 import { proiezioneSaldoDocumento, importataSaldoDaVerificare } from "@/lib/fatturazione/saldoDocumento";
 import { useIdDocumento, useNavigaDocumento } from "@/lib/orders/documentoPopup";
@@ -234,6 +235,7 @@ export default function DettaglioFatturaImportata() {
             </Button>
           </>
         )}
+        <NuovaAttivitaCollegata kind="invoices" id={f.id} />
         {!soloConsultazione && importataPagabile(doc) && (
           <Button variant="outline" size="sm" onClick={() => setIncasso(doc)} className="gap-1.5">
             <CreditCard className="h-4 w-4" /> {t("Segna pagata")}

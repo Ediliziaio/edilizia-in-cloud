@@ -74,7 +74,7 @@ export function EmailStudio({campaignId,read,restore,selected,insert}:Props) {
             setOpen(false);
           }}><strong className="text-sm">{t(sector)}</strong><p className="text-xs text-muted-foreground">{title}</p></button>)}</div>
       </details>}
-      {insert&&<div className="flex gap-2">{[false,true].map(value=><Button key={String(value)} size="sm" variant={value===section?"default":"outline"} disabled={action.isPending} onClick={()=>setSection(value)}>{value?t("Sezioni"):t("Versioni")}</Button>)}</div>}
+      {insert&&<div className="flex gap-2">{[false,true].map(value=><Button key={String(value)} size="sm" variant={value===section?"scelta":"outline"} disabled={action.isPending} onClick={()=>setSection(value)}>{value?t("Sezioni"):t("Versioni")}</Button>)}</div>}
       <div className="flex gap-2"><Input aria-label={t("Nome")} placeholder={t("Nome")} value={name} onChange={e=>setName(e.target.value)} maxLength={150}/>
         <Button disabled={!name.trim()||action.isPending||(section&&!selected)} onClick={()=>action.mutate({})}>{t("Salva")}</Button></div>
       {section&&!selected&&<p className="text-xs text-muted-foreground">{t("Seleziona un blocco")}</p>}

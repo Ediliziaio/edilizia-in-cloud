@@ -55,7 +55,9 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import { percentualeDaQuantita } from "@/lib/orders/sottofasi";
-import { userErrorMessage } from "@/lib/userErrorMessage";
+import { messaggioErrore as messaggioLeggibile } from "@/lib/messaggioErrore";
+import { EccezioneVenduto, useVendutoOltreContratto } from "@/components/orders/VendutoOltreContratto";
+import { oltreContratto, salvaVoceConVenduto, VendutoNonConfermato, vendutoFaseConVoce, type CambioVenduto } from "@/lib/orders/limiteVenduto";
 import { differenceInCalendarDays, format, isValid, parseISO } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -287,7 +289,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     externalTeams,
     addPhase,
     applyTemplate,
-    updatePhase, spostaDate, piano:condiviso,
+    updatePhase, scriviVenduto, spostaDate, piano:condiviso,
     riordinaFasi,
     deletePhase, deletePhases,
     addAssignment,
@@ -467,7 +469,21 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     const c={id:f.id,nome:f.name,prima:f.start_date,fine:f.end_date,dal,al};
     return spostaDate.mutateAsync([{...c,sotto:spostaSottofasi(c,voci,lav)}]);
   }
-  function modificaFase(patch:Parameters<typeof updatePhase.mutate>[0]) {
+  const venduto = useVendutoOltreContratto({
+    orderId, companyId: effectiveCompany?.id,
+    scrivi: scriviVenduto,
+    nomeFase: (id) => phases.find((p) => p.id === id)?.name ?? "",
+  });
+  /** Il venduto della fase quando cambia l'importo di una voce. Un importo di fase personalizzato non segue la somma: `null`. */
+  function vendutoConVoce(riga: { faseId: string; venduto: number | null }, importo: number | null | undefined) {
+    if (importo === undefined || !canEditOrders || !canViewOrderAmounts) return null;
+    const fase = phases.find((p) => p.id === riga.faseId);
+    return fase ? vendutoFaseConVoce(fase.importo_venduto, (vociPreviste ?? []).filter((v) => v.phase_id === riga.faseId).map((v) => v.importo), riga.venduto, importo) : null;
+  }
+  const salvaConVenduto = (faseId: string, cambio: CambioVenduto, rifiuto: unknown, salvaRiga: () => Promise<unknown>) =>
+    salvaVoceConVenduto({ cambio, rifiuto, salvaFase: (v) => venduto.salva(faseId, v), ripristinaFase: (v) => scriviVenduto(faseId, v), salvaVoce: salvaRiga });
+  function modificaFase(patch:Parameters<typeof updatePhase.mutate>[0]): void | Promise<boolean> {
+    if(patch.importo_venduto!==undefined && Object.keys(patch).length===2) return venduto.salva(patch.id,patch.importo_venduto);
     if(!("start_date" in patch)&&!("end_date" in patch)) return updatePhase.mutate(patch);
     try { void pianificaFase(patch).catch(()=>toast.error("Date non salvate. Verifica il piano aggiornato.")); }
     catch(e){toast.error((e as Error).message);}
@@ -594,7 +610,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             {canEditOrders && showWork && (
               // Da telefono, con le fasi già fatte, si viene a controllare e aggiornare:
               // l'arancione pieno resta per la commessa ancora vuota (collaudo 23/11/2026).
-              <Button size="sm" variant={telefono && phases.length > 0 ? "outline" : "default"} className={cn(telefono && phases.length > 0 ? "px-3 font-semibold max-sm:flex-1" : "bg-orange-700 px-3 font-semibold text-white hover:bg-orange-800 max-sm:flex-1", paginaLavorazioni ? "min-h-10" : telefono ? "tap-compact h-9" : "max-sm:min-h-11")} onClick={() => setNewPhaseOpen(true)}>
+              <Button size="sm" variant={telefono && phases.length > 0 ? "outline" : "default"} className={cn("px-3 font-semibold max-sm:flex-auto max-sm:px-2.5", paginaLavorazioni ? "min-h-10" : telefono ? "tap-compact h-9" : "max-sm:min-h-11")} onClick={() => setNewPhaseOpen(true)}>
                 <ListPlus className="h-4 w-4" aria-hidden="true" />{tr("Aggiungi fasi")}
               </Button>
             )}
@@ -610,13 +626,13 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                 notaDestinazione={tr("Ogni capitolo diventa una fase, ogni voce una lavorazione. Le fasi che ci sono già si saltano.")}
                 etichettaConferma={(n) => tr(n === 1 ? "Importa {n} voce nelle fasi" : "Importa {n} voci nelle fasi", { n })}
                 onAggiungi={(voci, esito, _letti, fonte) => {
-                  const fasi = fasiDaRighe(righeDaVociComputo(voci), phases.map((p) => p.name));
+                  const fasi = fasiDaRighe(righeDaVociComputo(voci, fonte), phases.map((p) => p.name));
                   const daMandare = fasiPerIlDatabase(fasi, new Set(fasi.map((f) => f.nome)));
                   return importaFasiNelDatabase(orderId, daMandare, fonte?.tipo === "preventivo" ? "preventivo" : "computo",
                     fonte?.nome ?? esito?.intestazione?.titolo ?? voci[0]?.origine ?? null,
-                    canViewOrderAmounts ? economia.totaleFasi.venduto : null)
-                    .then((r) => { avvisaEsitoImport(r); void refetch(); })
-                    .catch((e: unknown) => { throw new Error(userErrorMessage(e, e instanceof Error ? e.message : tr("Riprova."))); });
+                    tr)
+                    .then((r) => { avvisaEsitoImport(r, tr); void refetch(); })
+                    .catch((e: unknown) => { throw new Error(messaggioLeggibile(e, tr("Riprova."))); });
                 }}
                 archivioSeparato
                 altreFonti={(carica) => (
@@ -625,7 +641,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
               />
             )}
             {showTeam && (canEditOrders || puoSquadre) && <>
-              <Button size="sm" variant="outline" className={cn("font-semibold", paginaLavorazioni ? "min-h-10" : "min-h-9")} onClick={setAssegnaPersona}><UsersRound className="h-4 w-4" aria-hidden="true" />{tr("Assegna")}</Button>
+              <Button size="sm" variant="outline" className={cn("font-semibold max-sm:px-2.5 max-sm:[&_svg]:hidden", paginaLavorazioni ? "min-h-10" : "min-h-9")} onClick={setAssegnaPersona}><UsersRound className="h-4 w-4" aria-hidden="true" />{tr("Assegna")}</Button>
             </>}
             {(!paginaLavorazioni || telefono) && lavoriExtra && <AperturaFaseExtra.Provider value={setFaseAperta}>{lavoriExtra}</AperturaFaseExtra.Provider>}
             {canEditOrders && <>
@@ -637,7 +653,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                 </DialogHeader>
 
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-2" aria-label={tr("Come aggiungere le fasi")}><Button variant={phaseCreationMode === "manuale" ? "default" : "outline"} aria-pressed={phaseCreationMode === "manuale"} onClick={() => setPhaseCreationMode("manuale")}>{tr("Scrivi una fase")}</Button><Button variant={phaseCreationMode === "modello" ? "default" : "outline"} aria-pressed={phaseCreationMode === "modello"} onClick={() => setPhaseCreationMode("modello")}>{tr("Usa un modello")}</Button></div>
+                  <div className="grid grid-cols-2 gap-2" aria-label={tr("Come aggiungere le fasi")}><Button variant={phaseCreationMode === "manuale" ? "scelta" : "outline"} aria-pressed={phaseCreationMode === "manuale"} onClick={() => setPhaseCreationMode("manuale")}>{tr("Scrivi una fase")}</Button><Button variant={phaseCreationMode === "modello" ? "scelta" : "outline"} aria-pressed={phaseCreationMode === "modello"} onClick={() => setPhaseCreationMode("modello")}>{tr("Usa un modello")}</Button></div>
                   {/* Modelli di fasi: quelli dell'azienda (con le sottofasi); finché non sono suoi, gli stessi di sempre */}
                   {phaseCreationMode === "modello" && <ModelliFasiPicker
                     inCorso={applyTemplate.isPending}
@@ -1101,9 +1117,21 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       onAggiungi={(phaseId, nome) => aggiungiSottofase.mutate({ phaseId, nome })}
       onAggiungiTante={(phaseId, nomi) => aggiungiSottofasi.mutate({ phaseId, nomi })}
       onAvanzaTante={(passi) => avanzaSottofasi.mutate(passi)}
-      onScheda={(r,dati)=>salvaScheda.mutateAsync({r,dati})}
+      onScheda={async (r, dati) => {
+        try {
+          await salvaScheda.mutateAsync({ r, dati });
+        } catch (e) {
+          // La scheda scrive voce e fase insieme: oltre il contratto si chiede la conferma e si riprova.
+          const cambio = oltreContratto(e) ? vendutoConVoce(r, (dati.economia as { importo?: number } | undefined)?.importo) : null;
+          if (!cambio) throw e;
+          await salvaConVenduto(r.faseId, cambio, new VendutoNonConfermato(), () => salvaScheda.mutateAsync({ r, dati }));
+        }
+      }}
       onSalvaVoce={!canViewCosts || !vociPreviste ? undefined : async (riga, dati) => {
-        await salvaVoce.mutateAsync({ riga, dati });
+        const cambio = vendutoConVoce(riga, dati.importo);
+        const scriviVoce = () => salvaVoce.mutateAsync({ riga, dati });
+        if (cambio) await salvaConVenduto(riga.faseId, cambio, new VendutoNonConfermato(), scriviVoce);
+        else await scriviVoce();
         const aggiornamenti: Promise<unknown>[] = [];
         // Solo una misura esplicita e coerente va conservata. Un avanzamento
         // dichiarato in percentuale continua a seguire la quantità prevista.
@@ -1112,17 +1140,6 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
           const percentuale = percentualeDaQuantita(riga.quantitaFatta, dati.quantita);
           if (percentuale != null && percentuale !== riga.percentuale) {
             aggiornamenti.push(avanzaSottofase.mutateAsync({ id: riga.sottofaseId, percentuale, quantita_fatta: riga.quantitaFatta }));
-          }
-        }
-        // Un importo di fase personalizzato non deve essere sostituito dalla somma.
-        if (dati.importo !== undefined && canEditOrders && canViewOrderAmounts) {
-          const delleVoci = (vociPreviste ?? []).filter((v) => v.phase_id === riga.faseId);
-          const prima = delleVoci.reduce((t, v) => t + (Number(v.importo) || 0), 0);
-          const dopo = prima - (Number(riga.venduto) || 0) + (Number(dati.importo) || 0);
-          const fase = phases.find((p) => p.id === riga.faseId);
-          const scritto = fase?.importo_venduto == null ? null : Number(fase.importo_venduto);
-          if (fase && (scritto === null || Math.abs(scritto - prima) < 0.01)) {
-            aggiornamenti.push(updatePhase.mutateAsync({ id: riga.faseId, importo_venduto: dopo > 0 ? Math.round(dopo * 100) / 100 : null }));
           }
         }
         const esiti = await Promise.allSettled(aggiornamenti);
@@ -1199,7 +1216,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                 </p>}
               </div>
             </div>
-            {(canEditOrders || puoSquadre || telefono) && <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            {(canEditOrders || puoSquadre || telefono) && <div className="flex flex-wrap items-center gap-2 sm:justify-end max-sm:gap-1.5">
               {azioniCommessa}
               {/* Telefono (collaudo 23/11/2026): gli strumenti occasionali in un solo «Altro»
                   accanto alle due azioni, invece di una riga in più sopra le fasi. */}
@@ -1321,6 +1338,8 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
         <Dialog open={turniOrdine === orderId} onOpenChange={open => setTurniOrdine(open ? orderId : null)}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>{canEditOrders ? tr("Pianifica turni di lavoro") : tr("Turni di lavoro")}</DialogTitle><DialogDescription>{tr("Organizza i giorni di presenza. Le ore lavorate arrivano dai rapportini.")}</DialogDescription></DialogHeader>{turniOrdine === orderId && <InternalTeamShifts key={orderId} orderId={orderId} teams={externalTeams} phases={phaseOptions} canPlan={canEditOrders} />}</DialogContent></Dialog>
 
         {showWork && !isLoading && !isError && unassigned.some(a => a.source === "employee") && <HrOreFase general name={tr("Ore generali della commessa")} assignments={unassigned} />}
+        {canViewOrderAmounts && !isLoading && !isError && phases.length > 0 && <EccezioneVenduto orderId={orderId} contratto={importoContratto} fasi={phases} />}
+        {venduto.finestra}
         {/* Economia delle lavorazioni (06/10/2026): venduto, costo previsto e
             consuntivo fase per fase, al posto del riepilogo della sola
             manodopera. Solo in Lavorazioni e quando c'è qualcosa da sommare. */}
@@ -1332,7 +1351,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             vedeVenduto={canViewOrderAmounts}
             vedeCosti={canViewCosts}
             vedeMargini={canViewMargins}
-            onSalvaVenduto={canEditOrders && canViewOrderAmounts ? (id, importo) => updatePhase.mutate({ id, importo_venduto: importo }) : undefined}
+            onSalvaVenduto={canEditOrders && canViewOrderAmounts ? venduto.salva : undefined}
           />
         )}
         {/* Alert scostamento SAL: avanzamento dichiarato vs costi consumati.
@@ -1561,7 +1580,7 @@ interface PhaseCardProps {
     iniziata_il?: string | null;
     percentuale?: number;
     importo_venduto?: number | null;
-  }) => void;
+  }) => void | Promise<boolean>;
   onDeletePhase: () => void;
   onApriAssegnazione: () => void;
   onUpdateAssignment: (id: string, source: AssignmentSource, patch: AssignmentPatch) => Promise<unknown>;

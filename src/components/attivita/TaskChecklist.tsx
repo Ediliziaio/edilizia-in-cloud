@@ -8,7 +8,8 @@ import { taskToday } from "@/lib/attivita/workspace";
  * è ora una piccola sottoattività, senza però moltiplicare le righe nella
  * Regia: restano dentro l'attività madre.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -29,11 +30,9 @@ import {
 import {
   Plus,
   Trash2,
-  ListChecks,
   CalendarClock,
   UserRound,
 } from "lucide-react";
-import { ChipIcona } from "./SezioneCard";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { logTaskActivity } from "@/lib/taskActivityLog";
@@ -56,6 +55,16 @@ interface VoceChecklist {
   due_date: string | null;
 }
 
+/** L'anno si scrive una cifra alla volta: si salva quando la data è completa, non a ogni tasto. */
+function DataVoce({ value, save, label }: { value: string; save: (v: string | null) => void; label: string }) {
+  const [draft, setDraft] = useState(value);
+  return <Input type="date" aria-label={label} className="h-8 text-sm" value={draft} onChange={(e) => {
+    const next = e.target.value;
+    setDraft(next);
+    if (next >= "2000" && next !== value) save(next);
+  }} />;
+}
+
 type View = "all" | "todo" | "mine" | "done";
 
 function dataBreve(iso: string): string {
@@ -70,6 +79,7 @@ export function TaskChecklist({
   taskTitle,
 }: TaskChecklistProps) {
   const t = useT();
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [view, setView] = useState<View>("all");
@@ -114,7 +124,14 @@ export function TaskChecklist({
     });
   };
 
-  const addMutation = useMutation({
+  // Due Invio di seguito non devono creare la stessa voce due volte.
+  const adding = useRef(false);
+  const aggiungi = () => {
+    if (adding.current || !newItem.trim()) return;
+    adding.current = true;
+    addMutation.mutate(newItem.trim(), { onSettled: () => { adding.current = false; } });
+  };
+  const addMutation = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async (title: string) => {
       const { error } = await supabase.from("task_checklist_items").insert({
         task_id: taskId,
@@ -141,7 +158,7 @@ export function TaskChecklist({
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const toggleMutation = useMutation({
+  const toggleMutation = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async ({
       id,
       is_completed,
@@ -174,7 +191,7 @@ export function TaskChecklist({
   });
 
   /** Responsabile o scadenza della singola voce. */
-  const dettaglioMutation = useMutation({
+  const dettaglioMutation = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async ({
       id,
       patch,
@@ -193,7 +210,7 @@ export function TaskChecklist({
       toast.error(t("Modifica non salvata"), { description: e.message }),
   });
 
-  const deleteMutation = useMutation({
+  const deleteMutation = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async (id: string) => {
       const { error } = await supabase
         .from("task_checklist_items")
@@ -237,13 +254,10 @@ export function TaskChecklist({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <ChipIcona icon={ListChecks} tono="blu" />
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-          {t("Checklist")}
-        </span>
+      <div className="flex items-center gap-2 empty:hidden">
+        {/* Il titolo sta già in cima al pannello. */}
         {total > 0 && (
-          <span className="ml-auto text-[10px] text-muted-foreground">
+          <span className="text-xs tabular-nums text-muted-foreground">
             {completed}/{total}
           </span>
         )}
@@ -352,7 +366,7 @@ export function TaskChecklist({
                   <PopoverTrigger asChild>
                     <button
                       type="button"
-                      className={`inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-muted ${inRitardo ? "font-semibold text-red-600" : item.due_date ? "text-slate-700 dark:text-slate-300" : "text-muted-foreground"}`}
+                      className={`inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-muted ${inRitardo ? "font-semibold text-destructive" : item.due_date ? "text-slate-700 dark:text-slate-300" : "text-muted-foreground"}`}
                       aria-label={t("Scadenza di {voce}", { voce: item.title })}
                     >
                       <CalendarClock className="h-3 w-3" />
@@ -360,14 +374,14 @@ export function TaskChecklist({
                     </button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-2" align="end">
-                    <Input
-                      type="date"
-                      className="h-8 text-sm"
+                    <DataVoce
+                      key={item.due_date ? "si" : "no"}
+                      label={t("Scadenza")}
                       value={item.due_date ?? ""}
-                      onChange={(e) =>
+                      save={(due_date) =>
                         dettaglioMutation.mutate({
                           id: item.id,
-                          patch: { due_date: e.target.value || null },
+                          patch: { due_date },
                         })
                       }
                     />
@@ -393,7 +407,10 @@ export function TaskChecklist({
                   disabled={
                     deleteMutation.isPending || toggleMutation.isPending
                   }
-                  onClick={() => deleteMutation.mutate(item.id)}
+                  onClick={async () => {
+                    if (await confirm({ title: t("Elimina {voce}", { voce: item.title }) + "?", confirmLabel: t("Elimina"), variant: "destructive" }))
+                      deleteMutation.mutate(item.id);
+                  }}
                   type="button"
                   className="ms-auto grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                   aria-label={t("Elimina {voce}", { voce: item.title })}
@@ -408,14 +425,15 @@ export function TaskChecklist({
 
       <div className="flex gap-2">
         <Input
-          disabled={addMutation.isPending}
+          data-primo=""
+          aria-label={t("Aggiungi elemento alla checklist")}
+          readOnly={addMutation.isPending}
           value={newItem}
           onChange={(e) => setNewItem(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              if (newItem.trim() && !addMutation.isPending)
-                addMutation.mutate(newItem.trim());
+              aggiungi();
             }
           }}
           placeholder={t("Aggiungi elemento...")}
@@ -426,7 +444,7 @@ export function TaskChecklist({
           size="sm"
           variant="ghost"
           className="h-10 px-3"
-          onClick={() => newItem.trim() && addMutation.mutate(newItem.trim())}
+          onClick={aggiungi}
           disabled={!newItem.trim() || addMutation.isPending}
           aria-label={t("Aggiungi elemento alla checklist")}
         >

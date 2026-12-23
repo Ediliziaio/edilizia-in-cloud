@@ -467,12 +467,11 @@ export function CustomerActivityTimeline({
           return (
           <Button
             key={opt.key}
-            variant={filter === opt.key ? "default" : "ghost"}
+            variant={filter === opt.key ? "scelta" : "ghost"}
             size="sm"
             className={cn(
               "h-7 text-xs shrink-0",
               soloIcona ? "px-1.5 gap-1" : "px-2.5 gap-1.5",
-              filter === opt.key && opt.key === "all" && "bg-blue-600 text-white hover:bg-blue-700",
             )}
             title={soloIcona ? tr(opt.label) : undefined}
             aria-label={soloIcona ? `${tr(opt.label)} (${counts[opt.key] ?? 0})` : undefined}

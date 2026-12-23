@@ -333,14 +333,14 @@ function VariantiScopeEditor({ tipologia, area, inCorso, onChiudi, onSalva, scop
                       className={cn(
                         "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         selezionata
-                          ? "border-primary bg-primary text-primary-foreground"
+                          ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                           : "bg-background hover:border-primary/50 hover:bg-muted",
                       )}
                     >
                       {a.nome}
                       {dati && (
                         <span
-                          className={cn("h-1.5 w-1.5 rounded-full", selezionata ? "bg-primary-foreground" : "bg-primary")}
+                          className={cn("h-1.5 w-1.5 rounded-full", selezionata ? "bg-orange-600 dark:bg-orange-300" : "bg-primary")}
                           aria-label={tr("da salvare")}
                         />
                       )}

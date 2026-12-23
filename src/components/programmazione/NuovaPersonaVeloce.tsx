@@ -98,7 +98,7 @@ export function NuovaPersonaVeloce({ aperto, onChiudi, persone, interventi, inte
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onChiudi}>Annulla</Button>
-          <Button disabled={!pronto} onClick={() => void crea()} className="bg-orange-500 hover:bg-orange-600">{salva.isPending ? "Creo…" : simili.length ? "Crea comunque" : "Crea e metti nel cantiere"}</Button>
+          <Button disabled={!pronto} onClick={() => void crea()}>{salva.isPending ? "Creo…" : simili.length ? "Crea comunque" : "Crea e metti nel cantiere"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

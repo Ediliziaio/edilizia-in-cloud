@@ -25,25 +25,25 @@ export function ComputoSubappaltoAnteprima({ dati, richiesta }: { dati: Anteprim
   const [pdf, setPdf] = useState<import("@/lib/documentiOperativi/modello").DocumentoOperativo>();
 
   return <section className="overflow-hidden rounded-xl border border-slate-200" aria-label={t("Computo per la ditta")}>
-    <header className="space-y-1 bg-[#17395f] px-4 py-3 text-white">
+    <header className="space-y-1 border-b bg-slate-50/70 px-4 py-3 text-foreground dark:bg-white/5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
-          {richiesta && azienda?.logo_url && <div className="rounded-md bg-white px-2 py-1"><img className="max-h-9 max-w-28 object-contain" src={azienda.logo_url} alt="" /></div>}
+          {richiesta && azienda?.logo_url && <div className="rounded-md border border-slate-200 bg-white px-2 py-1"><img className="max-h-9 max-w-28 object-contain" src={azienda.logo_url} alt="" /></div>}
           <div className="min-w-0">
             <h3 className="font-semibold">{contratto ? t("Computo del contratto") : t("Richiesta d’offerta")}</h3>
-            {richiesta && <p className="text-sm text-blue-100">{azienda?.business_name || azienda?.name}</p>}
+            {richiesta && <p className="text-sm text-muted-foreground">{azienda?.business_name || azienda?.name}</p>}
           </div>
         </div>
         {richiesta && <Button size="sm" variant="secondary" onClick={() => setPdf(documentoRichiestaSubappalto(richiesta))}>{t("Vedi PDF impaginato")}</Button>}
       </div>
-      <p className="text-sm text-blue-100">{ditta}{commessa ? ` · ${t("Commessa {codice}", { codice: commessa })}` : ""}</p>
-      {richiesta?.luogo && <p className="text-sm text-blue-100">{richiesta.luogo}</p>}
-      {richiesta?.scadenza && <p className="text-sm text-blue-100">{t("Rispondere entro · {data}", { data: dataIt(richiesta.scadenza) })}</p>}
-      {periodo.dal && periodo.al && <p className="text-sm text-blue-100">{t("Periodo previsto · {dal} – {al}", { dal: dataIt(periodo.dal), al: dataIt(periodo.al) })}</p>}
+      <p className="text-sm text-muted-foreground">{ditta}{commessa ? ` · ${t("Commessa {codice}", { codice: commessa })}` : ""}</p>
+      {richiesta?.luogo && <p className="text-sm text-muted-foreground">{richiesta.luogo}</p>}
+      {richiesta?.scadenza && <p className="text-sm text-muted-foreground">{t("Rispondere entro · {data}", { data: dataIt(richiesta.scadenza) })}</p>}
+      {periodo.dal && periodo.al && <p className="text-sm text-muted-foreground">{t("Periodo previsto · {dal} – {al}", { dal: dataIt(periodo.dal), al: dataIt(periodo.al) })}</p>}
     </header>
     <div className="overflow-x-auto">
       <table className="w-full min-w-[32rem] text-sm">
-        <thead className="bg-slate-50 text-left text-xs text-slate-600">
+        <thead className="bg-slate-50 text-left text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
           <tr><th className="px-3 py-2 text-right">{t("N.")}</th><th className="px-3 py-2">{t("Lavorazione")}</th><th className="px-3 py-2">{t("U.M.")}</th><th className="px-3 py-2 text-right">{t("Quantità")}</th>
             <th className="px-3 py-2 text-right">{t("Prezzo unitario")}</th><th className="px-4 py-2 text-right">{t("Importo")}</th></tr>
         </thead>
@@ -62,7 +62,7 @@ export function ComputoSubappaltoAnteprima({ dati, richiesta }: { dati: Anteprim
       </table>
     </div>
     {richiesta?.istruzioni && <div className="border-t px-4 py-3 text-sm"><h4 className="font-medium">{t("Istruzioni alla ditta")}</h4><p className="whitespace-pre-wrap">{richiesta.istruzioni}</p></div>}
-    <footer className="border-t bg-slate-50 px-4 py-3 text-sm">
+    <footer className="border-t bg-slate-50 dark:bg-white/5 px-4 py-3 text-sm">
       {contratto ? <div className="flex flex-wrap justify-end gap-x-4 gap-y-1">
         <span>{t("Totale lavori {importo}", { importo: formatCurrency(contratto.imponibile) })}</span>
         {contratto.oneri > 0 && <span>{t("Oneri sicurezza {importo}", { importo: formatCurrency(contratto.oneri) })}</span>}

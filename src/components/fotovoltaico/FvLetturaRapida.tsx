@@ -1,3 +1,4 @@
+import { caricaPdfJsBrowser } from "@/lib/pdfjsBrowser";
 import { useState } from "react";
 import { leggiBollettaDeterministica } from "../../../supabase/functions/_shared/fvBollette";
 import { Button } from "@/components/ui/button";
@@ -19,10 +20,7 @@ export function FvLetturaRapida({ onUsa }: { onUsa: (n: number) => void }) {
     }
     setBusy(true);
     try {
-      const pdf = await import("pdfjs-dist");
-      pdf.GlobalWorkerOptions.workerSrc = (
-        await import("pdfjs-dist/build/pdf.worker.min.mjs?url")
-      ).default;
+      const pdf = await caricaPdfJsBrowser();
       const task = pdf.getDocument({ data: await file.arrayBuffer() });
       try {
         const doc = await task.promise;

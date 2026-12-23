@@ -17,9 +17,9 @@ it('UX-82: distingue incasso e pagamento senza registrare movimenti', () => {
  const confirm=vi.fn(); const props={open:true,onOpenChange:vi.fn(),onConfirm:confirm,isPending:false};
  const {rerender}=render(<MarkPaidDialog {...props} scadenza={base}/>,{wrapper:wrap});
  expect(screen.getByRole('heading',{name:'Registra incasso'})).toBeInTheDocument();
- expect(screen.getByLabelText('Importo incassato')).toHaveValue(10);
+ expect(screen.getByLabelText('Importo incassato')).toHaveValue("10");
  rerender(<MarkPaidDialog {...props} scadenza={{...base,id:'uscita',direction:'uscita',tipo:'pagamento_fornitore'}}/>);
  expect(screen.getByRole('heading',{name:'Registra pagamento'})).toBeInTheDocument();
- expect(screen.getByLabelText('Importo pagato')).toHaveValue(10);
+ expect(screen.getByLabelText('Importo pagato')).toHaveValue("10");
  expect(confirm).not.toHaveBeenCalled(); cleanup();
 });

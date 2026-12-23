@@ -7,10 +7,9 @@
 
 export type AccessMode = "read_only" | "operational" | "approval_required";
 
-// Cosa fa ogni livello DAVVERO dentro l'azienda (usePermissions.ts, puoScrivereContabilita,
-// le guardie di companyRoutes e Warehouse): «Operativo» registra in contabilità e IVA,
-// riconcilia la banca e modifica clienti e ticket; commesse e magazzino restano da consultare
-// (le rotte di creazione e modifica rimandano indietro in modalità studio).
+// Cosa fa ogni livello DAVVERO, misurato sulle regole del database (20300115091000): «Operativo»
+// scrive contabilità generale, IVA, F24, prima nota, scadenze, costi e ticket. Commesse, magazzino e
+// clienti no: nessuna regola lo lascia scrivere lì, anche se qui era promesso.
 export const ACCESS_MODE_OPTIONS: Array<{ value: AccessMode; label: string; description: string }> = [
   {
     value: "read_only",
@@ -20,7 +19,7 @@ export const ACCESS_MODE_OPTIONS: Array<{ value: AccessMode; label: string; desc
   {
     value: "operational",
     label: "Operativo",
-    description: "Registra in contabilità e IVA, riconcilia la banca, modifica clienti e ticket. Commesse e magazzino restano da consultare.",
+    description: "Può registrare in contabilità, IVA e F24, gestire prima nota, scadenze e costi, e modificare i ticket.",
   },
   {
     value: "approval_required",
@@ -51,7 +50,7 @@ export type FacoltaStudio = "Sì" | "Propone" | "No";
 
 /**
  * Cosa può fare lo studio con ogni livello, detto per quello che il codice concede davvero
- * (usePermissions, puoScrivereContabilita, le guardie di rotta e le regole del database: vedi
+ * (usePermissions, useContabilitaPuoScrivere, le guardie di rotta e le regole del database: vedi
  * docs/area-commercialista-audit-deleghe.md). L'ultima riga vale per ogni livello: nessuna delega
  * dà la gestione degli utenti, dell'abbonamento, dei pagamenti, delle firme o degli invii.
  */
@@ -61,8 +60,8 @@ export const FACOLTA_STUDIO: ReadonlyArray<{ chiave: string; voce: string; per: 
   { chiave: "contabilita", voce: "Registrare in contabilità generale e IVA", per: { read_only: "No", approval_required: "No", operational: "Sì" } },
   { chiave: "primanota", voce: "Registrare e correggere prima nota, scadenze e costi", per: { read_only: "No", approval_required: "No", operational: "Sì" } },
   { chiave: "banca", voce: "Riconciliare i movimenti bancari", per: { read_only: "No", approval_required: "No", operational: "Sì" } },
-  { chiave: "clienti", voce: "Modificare clienti e ticket", per: { read_only: "No", approval_required: "No", operational: "Sì" } },
-  { chiave: "commesse", voce: "Modificare commesse e magazzino", per: { read_only: "No", approval_required: "No", operational: "No" } },
+  { chiave: "ticket", voce: "Modificare i ticket di assistenza", per: { read_only: "No", approval_required: "No", operational: "Sì" } },
+  { chiave: "commesse", voce: "Modificare commesse, magazzino e clienti", per: { read_only: "No", approval_required: "No", operational: "No" } },
   { chiave: "riservato", voce: "Gestire utenti, abbonamento, pagamenti, firme e invii", per: { read_only: "No", approval_required: "No", operational: "No" } },
 ];
 

@@ -1,9 +1,9 @@
-.uv-direzione{padding:20px;border-radius:16px;background:#102e48;color:white;display:grid;gap:16px}
+.uv-direzione{padding:20px;border-radius:12px;background:var(--vetro,hsl(var(--card)));border:1px solid var(--vetro-bordo,hsl(var(--border)));color:hsl(var(--foreground));display:grid;gap:16px}
 .uv-direzione header,.uv-direzione footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.uv-direzione small{color:#c6d9e8;font-size:13px}
-.uv-direzione a{background:#a4f3dc;color:#083b40;padding:8px 14px;border-radius:8px;font-weight:600}
+.uv-direzione small{color:hsl(var(--muted-foreground));font-size:13px}
+.uv-direzione a{background:transparent;border:1px solid hsl(var(--border));color:hsl(var(--foreground));padding:8px 14px;border-radius:8px;font-weight:600}
 .uv-valori{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
-.uv-valori>div{background:#ffffff0d;border:1px solid #ffffff20;border-radius:10px;padding:14px;display:grid;gap:6px}
-.uv-valori strong{font-size:clamp(18px,2vw,26px);font-variant-numeric:tabular-nums;line-height:1.2}
-.uv-direzione input{color:#102e48;background:white;border-radius:7px;padding:7px;width:140px;margin-left:10px}
-.uv-direzione table :is(th,td){color:#fff!important;background:transparent!important;padding:8px 12px;border-bottom:1px solid #ffffff24}.uv-direzione table th{text-transform:none;font-size:13px}.uv-direzione table tr:hover{background:#ffffff10!important}
+.uv-valori>div{background:hsl(var(--muted)/.4);border:1px solid hsl(var(--border));border-radius:10px;padding:14px;display:grid;gap:6px}
+.uv-valori strong{color:var(--blu,hsl(var(--foreground)));font-size:clamp(18px,2vw,26px);font-variant-numeric:tabular-nums;line-height:1.2}
+.uv-direzione input{color:hsl(var(--foreground));background:hsl(var(--background));border:1px solid hsl(var(--input));border-radius:7px;padding:7px;width:140px;margin-left:10px}
+.uv-direzione table :is(th,td){padding:8px 12px;border-bottom:1px solid hsl(var(--border))}.uv-direzione table th{text-transform:none;font-size:13px}.uv-direzione table tr:hover{background:hsl(var(--muted)/.5)}

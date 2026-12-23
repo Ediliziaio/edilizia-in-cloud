@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { areeCommercialista, voceCommercialistaAccesa } from "@/lib/commercialista/menuAzienda";
 import { AREE_STUDIO, doveSonoStudio, VOCI_IN_ALTO } from "@/lib/commercialista/menuStudio";
+import { COMMERCIALISTA_ALLOWED_URLS } from "@/lib/commercialistaPagine";
 import { macroAreas } from "@/lib/sidebarConfig";
 
-const permessi = readFileSync("src/components/layouts/CompanyLayout.tsx", "utf8").match(/COMMERCIALISTA_ALLOWED_URLS = new Set\(\[([\s\S]*?)\]\)/)![1].match(/"\/azienda[^"]*"/g)!.map((x) => x.slice(1, -1));
+const permessi = [...COMMERCIALISTA_ALLOWED_URLS];
 
 describe("menu del commercialista dentro l'azienda", () => {
   it.each([true, false])("non perde nessuna voce che il menu del gestionale gli dava (contabilità in casa: %s)", (generale) => {

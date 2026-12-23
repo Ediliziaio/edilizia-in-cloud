@@ -433,8 +433,9 @@ export interface FvFinancialScenario {
   npv_25_anni: number;
   irr_pct: number | null;
   risparmio_totale_25_anni: number;
-  capienza_irpef_ok: boolean;
-  capienza_irpef_recuperabile_pct: number;
+  /** null: la detrazione casa non spetta, niente da verificare. */
+  capienza_irpef_ok: boolean | null;
+  capienza_irpef_recuperabile_pct: number | null;
   capienza_irpef_warning: string | null;
   // sensitivity
   sensitivity_minus15: { payback_anni: number | null; npv: number };

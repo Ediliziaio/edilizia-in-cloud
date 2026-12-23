@@ -53,6 +53,7 @@ import {
   type PassoFlusso,
 } from "@/lib/flussoLavoro";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useRitornoFuoco } from "@/components/attivita/useRitornoFuoco";
 
 interface PlaybookEditorDialogProps {
   open: boolean;
@@ -404,6 +405,7 @@ export function PlaybookEditorDialog({
     }
   };
 
+  const ritorno = useRitornoFuoco(open);
   return (
     <Dialog
       open={open}
@@ -411,7 +413,7 @@ export function PlaybookEditorDialog({
         if (!saving) onOpenChange(value);
       }}
     >
-      <DialogContent className="flex max-h-[92dvh] max-w-4xl flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:rounded-3xl">
+      <DialogContent {...ritorno} className="flex max-h-[92dvh] max-w-4xl flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:rounded-3xl">
         <DialogHeader className="shrink-0 border-b px-6 pb-5 pt-6 pr-12">
           <div className="mb-2 flex items-center gap-2 text-xs font-medium text-blue-600">
             <GitBranch className="h-4 w-4" /> {t("Modello aziendale · {flusso}", { flusso: etichettaFlusso })}

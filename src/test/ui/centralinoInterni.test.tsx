@@ -1,6 +1,7 @@
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { it, expect, vi, afterEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { DisponibilitaOperatore } from "@/components/telephony/DisponibilitaOperatore";
 import { CentralinoInterni } from "@/components/telephony/CentralinoInterni";
 const state = vi.hoisted(() => ({
   call: vi.fn(),
@@ -91,7 +92,7 @@ it("filtra e richiede conferma per una nuova chiamata", () => {
   expect(state.call).toHaveBeenCalledWith("+390211111111", { name: "Ada" });
 });
 it("registra il numero senza attivare la disponibilità", () => {
-  show();
+  render(<DisponibilitaOperatore />);
   fireEvent.change(screen.getByLabelText("Il tuo numero"), {
     target: { value: "+39 02 11111111" },
   });
@@ -141,7 +142,7 @@ it("diagnostica su richiesta con istruzioni ed errore senza vecchi risultati", a
 import { PianoPbx } from "@/components/telephony/PianoPbx";
 it("visualizza i tasti del menu e impedisce di esportare una bozza incompleta", async () => {
   render(<PianoPbx />);
-  fireEvent.click(screen.getByText("Menu e code per Asterisk 20"));
+  fireEvent.click(screen.getByText("File per il tecnico del centralino"));
   fireEvent.click(screen.getByText("Aggiungi reparto"));
   expect(screen.getByText("Tasto 2")).toBeVisible();
   fireEvent.click(screen.getByText("Scarica bozza ZIP"));

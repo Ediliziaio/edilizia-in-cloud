@@ -300,6 +300,7 @@ const ManodoperaPage = lazy(() => import("@/pages/azienda/manodopera/ManodoperaP
 const OperaioDetail = lazy(() => import("@/pages/azienda/manodopera/OperaioDetail"));
 const MezzoDetail = lazy(() => import("@/pages/azienda/MezzoDetail"));
 const MezziInventario = lazy(() => import("@/pages/azienda/MezziInventario"));
+const MezziPedaggi = lazy(() => import("@/pages/azienda/MezziPedaggi"));
 const CompanyCosts = lazy(() => import("@/pages/azienda/CompanyCosts"));
 const AnalisiAcquisti = lazy(() => import("@/pages/azienda/AnalisiAcquisti"));
 const FabbisognoMateriali = lazy(() => import("@/pages/azienda/FabbisognoMateriali"));
@@ -320,7 +321,7 @@ function AttivitaRouter() {
   const { role, isImpersonating, effectiveCompany } = useAuth();
   const [params] = useSearchParams();
   const STAFF_ROLES = ["company_admin", "company_staff", "salesperson", "call_center", "employee", "subcontractor"] as const;
-  if (params.get("tab") === "richiami") {
+  if (params.get("tab") === "richiami" || (!params.get("tab") && params.has("richiamo"))) {
     return <Navigate to={centralinoCallbackHref(params.get("richiamo") ?? undefined)} replace />;
   }
   if (role === "super_admin" && isImpersonating && effectiveCompany?.id) return <AttivitaStaff />;
@@ -336,7 +337,7 @@ const Centralino = lazy(() => import("@/pages/azienda/Centralino"));
 
 function CentralinoRouter() {
   const [params] = useSearchParams();
-  if (params.get("tab") === "richiami") {
+  if (params.get("tab") === "richiami" || (!params.get("tab") && params.has("richiamo"))) {
     return withCompanyPermission("canViewOrders", <Centralino />, permissions => permissions.isAdmin || permissions.canViewOrders);
   }
   return withCompanyPermission("canViewMarketingAiAgent", <FeatureRoute featureKey="ai_agents"><Centralino /></FeatureRoute>);
@@ -413,7 +414,6 @@ const FirmaCliente = lazy(() => import("@/pages/azienda/sopralluoghi/FirmaClient
 const SettingsSopralluoghi = lazy(() => import("@/pages/azienda/impostazioni/SettingsSopralluoghi"));
 // 🆕 GAP 7b: callback OAuth Gmail/Outlook
 const EmailOAuthCallbackPage = lazy(() => import("@/pages/azienda/settings/EmailOAuthCallbackPage"));
-const CalendarOAuthCallbackPage = lazy(() => import("@/pages/azienda/settings/CalendarOAuthCallbackPage"));
 // 2026-05-27: pagine callback per OAuth GBP e Google Ads — necessarie perché
 // il gateway Supabase forza CSP sandbox su edge functions verify_jwt=false
 // (script postMessage bloccato). Stesso pattern di calendar-callback.
@@ -454,7 +454,7 @@ const ReportFatturazione = lazy(() => import("@/pages/azienda/fatturazione/Repor
 const PrimaNota = lazy(() => import("@/pages/azienda/PrimaNota"));
 const ContabilitaGeneralePagina = lazy(() => import("@/pages/azienda/ContabilitaGeneralePagina"));
 const PersonalePage = lazy(() => import("@/pages/azienda/personale/PersonalePage"));
-const PortalePage = lazy(() => import("@/pages/azienda/personale/PortalePage"));
+const CreaCorsiPage = lazy(() => import("@/pages/azienda/formazione/CreaCorsiPage"));
 const FormazioneDipendente = lazy(() => import("@/pages/azienda/formazione/FormazioneDipendente"));
 const TimbraturaKiosk = lazy(() => import("@/pages/azienda/personale/TimbraturaKiosk"));
 // PurchaseOrdersList now rendered as tab inside OrdersList — lazy import removed
@@ -720,6 +720,7 @@ export default function CompanyRoutesContainer() {
         {/* Inventario con lo scanner (05/10): rotte fisse prima di «mezzi/:id». */}
         <Route path="mezzi/inventario" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nell'inventario"><MezziInventario /></ErrorBoundary>)} />
         <Route path="mezzi/inventario/:id" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nell'inventario"><MezziInventario /></ErrorBoundary>)} />
+        <Route path="mezzi/pedaggi" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nei pedaggi"><MezziPedaggi /></ErrorBoundary>)} />
         <Route path="mezzi/:id" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nella scheda del mezzo"><MezzoDetail /></ErrorBoundary>)} />
         <Route path="calendario" element={withCompanyPermission("canViewCalendar", <CalendarioUnico />, (p) => p.canViewCalendar || p.canViewMarketingAppointments)} />
         <Route path="clienti" element={withCompanyPermission("canViewCustomers", <ErrorBoundary title="Errore nel caricamento clienti"><CustomersList /></ErrorBoundary>)} />
@@ -804,11 +805,7 @@ export default function CompanyRoutesContainer() {
         <Route path="impostazioni/serramenti" element={<Navigate to="/azienda/impostazioni/template-preventivi?tab=moduli-vendita&modulo=serramenti" replace />} />
         {/* 🆕 GAP 7b: callback OAuth Gmail/Outlook */}
         <Route path="impostazioni/integrazioni/email-callback" element={<EmailOAuthCallbackPage />} />
-        {/* 2026-05-26: callback OAuth Google Calendar — sostituisce HTML inline
-            dell'edge function che era bloccato dal CSP del gateway Supabase. */}
-        <Route path="impostazioni/integrazioni/calendar-callback" element={<CalendarOAuthCallbackPage />} />
-        {/* 2026-05-27: callback OAuth GBP + Google Ads — stesso motivo di
-            calendar-callback (CSP sandbox sul gateway edge function). */}
+        {/* 2026-05-27: callback OAuth GBP + Google Ads — il ritorno di Google Calendar è in App.tsx (CSP sandbox sul gateway edge function). */}
         <Route path="impostazioni/integrazioni/gbp-callback" element={<GbpOAuthCallbackPage />} />
         <Route path="impostazioni/integrazioni/google-ads-callback" element={<GoogleAdsOAuthCallbackPage />} />
         {/* Callback OAuth Fatture in Cloud (fatturazione esterna). */}
@@ -819,17 +816,11 @@ export default function CompanyRoutesContainer() {
         <Route path="profilo" element={<Navigate to="/azienda/impostazioni/mio-profilo" replace />} />
         {/* HR & Personale — gated: hr_personale (addon pro/enterprise) */}
         <Route path="personale" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><PersonalePage /></FeatureRoute>)} />
-        {/* key distinta per route: PortalePage è lo stesso componente in due
-            modalità; senza key React riuserebbe l'istanza e activeTab
-            sopravvivrebbe al cambio route (tab non valido → area vuota). */}
-        <Route path="personale/portale" element={withCompanyPermission("canManagePortal", <FeatureRoute featureKey="hr_personale"><PortalePage key="portale-library" mode="library" /></FeatureRoute>)} />
-        {/* Crea corsi — builder/authoring. Gated dal permesso azienda dedicato
-            canCreateCourses (separato dalla gestione Portale). Stesso componente
-            PortalePage in modalità "builder" (solo Corsi + Builder + Anteprima). */}
-        <Route path="corsi" element={withCompanyPermission("canCreateCourses", <FeatureRoute featureKey="hr_personale"><PortalePage key="portale-builder" mode="builder" /></FeatureRoute>)} />
-        {/* Formazione lato DIPENDENTE — gated canViewFormazione (default ON per tutti
-            gli staff, ma revocabile dall'admin): corsi pubblicati + avanzamento reale
-            salvato su portal_course_enrollments. */}
+        {/* Il vecchio «Portale» mostrava gli stessi corsi di «La mia formazione»: un posto solo, i collegamenti salvati ci arrivano. */}
+        <Route path="personale/portale" element={<Navigate to="/azienda/formazione" replace />} />
+        {/* Crea corsi: l'elenco dei corsi dell'azienda, ognuno con la sua finestra. */}
+        <Route path="corsi" element={withCompanyPermission("canCreateCourses", <FeatureRoute featureKey="hr_personale"><CreaCorsiPage /></FeatureRoute>)} />
+        {/* I corsi da seguire, per tutti: canViewFormazione è acceso per lo staff e lo toglie l'amministratore. */}
         <Route path="formazione" element={withCompanyPermission("canViewFormazione", <FormazioneDipendente />)} />
         <Route path="personale/timbratura" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><TimbraturaKiosk /></FeatureRoute>)} />
         {/* Tesoreria — gated: tesoreria (core, default abilitato su tutti i piani) */}

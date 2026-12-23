@@ -71,13 +71,12 @@ it("non assegna due volte le stesse ore e non propone chi ha arretrati o stime m
   const plan = capacityPlan(
     groups,
     { a: "4", b: "3", c: "9", d: "30", e: "20" },
-    day(2),
     day(8),
   );
   expect(plan.proposals.map((p) => p.target.group.id)).toEqual(["c", "c"]);
   expect(plan.proposals.reduce((n, r) => n + r.amount, 0)).toEqual(8);
   expect(planningDraft(plan, "oggi")).not.toContain("Riservato");
-  expect(capacityPlan(groups, {}, day(2), day(8)).proposals).toHaveLength(0);
+  expect(capacityPlan(groups, {}, day(8)).proposals).toHaveLength(0);
 });
 it("genera procedure con responsabile e scadenze relative alla conferma", () => {
   const rules = procedureRules("Serramenti", "u", 3);

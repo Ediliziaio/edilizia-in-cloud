@@ -37,6 +37,7 @@ import { RicorrentiDialog } from "@/components/costi/RicorrentiDialog";
 import { NavyStatCard } from "@/components/costi/KpiCard";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { formatCurrency } from "@/lib/formatters";
+import { testoDelNumero } from "@/lib/parseDecimalIT";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { puoModificareCosti } from "@/lib/permessi/modificaSegueVisibilita";
@@ -476,7 +477,7 @@ export default function CompanyCostsManager({
       ...condizioni,
       name: cost.name,
       cost_type: cost.cost_type,
-      amount: String(cost.amount),
+      amount: testoDelNumero(cost.amount),
       category: cost.category || "",
       recurrence: cost.recurrence,
       due_date: cost.due_date,
@@ -526,7 +527,7 @@ export default function CompanyCostsManager({
     setFormData({
       name: cost.name,
       cost_type: cost.cost_type,
-      amount: String(cost.amount),
+      amount: testoDelNumero(cost.amount),
       category: cost.category || "",
       recurrence: cost.recurrence,
       due_date: getDuplicatedDueDate(cost.due_date),
@@ -779,15 +780,15 @@ export default function CompanyCostsManager({
       {/* Mobile: senza la scheda intorno, due numeri (il secondo filtra gli
           scaduti) al posto della testata blu con quattro numeri e spiegazioni. */}
       <Card className="overflow-hidden rounded-2xl border-border shadow-sm max-sm:overflow-visible max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
-        {/* Testata NAVY in stile "Riepilogo commesse": il blu scuro fa da
-            contrasto e le card bordate portano i numeri che contano. Ogni
+        {/* Riepilogo chiaro: le card bordate portano i numeri che contano. Ogni
             card cliccabile filtra (anello arancio quando attiva). Le azioni
             vivono nella riga dei filtri, sotto. */}
-        <div className="bg-eic-navy-deep p-4 text-white sm:p-5 max-sm:hidden">
+        <div className="eic-riepilogo m-3 mb-0 p-3 max-sm:hidden">
           {/* Senza il titoletto con lo slogan («La struttura: li paghi
               comunque»): la linguetta aperta dice già quali spese sono. */}
           <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
             <NavyStatCard
+              chiaro
               label={t("Totale")}
               value={eur0(sommaVoci(vociTipo))}
               sub={`${vociTipo.length} voci · senza IVA`}
@@ -795,6 +796,7 @@ export default function CompanyCostsManager({
               tone="text-orange-100"
             />
             <NavyStatCard
+              chiaro
               label={t("Scaduti")}
               value={scadutiTipo.length > 0 ? eur0(sommaVoci(scadutiTipo)) : "0"}
               sub={scadutiTipo.length > 0 ? `${scadutiTipo.length} da gestire` : "nessuno in ritardo"}
@@ -805,8 +807,9 @@ export default function CompanyCostsManager({
             />
             {typeLock === "fixed" ? (
               <NavyStatCard
+              chiaro
                 label={t("Ricorrenti aziendali")}
-                value={ricorrentiSintesi.isError || !ricorrentiSintesi.data ? "—" : <>{eur0(ricorrentiSintesi.data.mensile)}<span className="text-sm font-normal text-blue-50/70">/mese</span></>}
+                value={ricorrentiSintesi.isError || !ricorrentiSintesi.data ? "—" : <>{eur0(ricorrentiSintesi.data.mensile)}<span className="text-sm font-normal text-muted-foreground">/mese</span></>}
                 // 15/11/2026: le voci senza generazione automatica non creano i mesi in Costi
                 sub={ricorrentiSintesi.isError ? "Dati non disponibili" : !ricorrentiSintesi.data ? "Caricamento…" : `${ricorrentiSintesi.data.attive} voci${ricorrentiSintesi.data?.senzaAuto ? ` · ${ricorrentiSintesi.data.senzaAuto} non si generano` : ""}${soloLettura ? "" : " · gestisci"}`}
                 icon={Repeat}
@@ -814,6 +817,7 @@ export default function CompanyCostsManager({
               />
             ) : (
               <NavyStatCard
+              chiaro
                 label={t("Da moduli")}
                 value={String(daModuliTipo.length)}
                 sub="ordini, team, provvigioni"
@@ -824,6 +828,7 @@ export default function CompanyCostsManager({
             )}
             {typeLock === "fixed" ? (
               <NavyStatCard
+              chiaro
                 label={t("Pagato")}
                 value={eur0(sommaVoci(perTipo(data.statusTabLists.sostenuti) as { amount?: number | string | null }[]))}
                 sub={t("Escluse le stime del personale")}
@@ -834,6 +839,7 @@ export default function CompanyCostsManager({
               />
             ) : (
               <NavyStatCard
+              chiaro
                 label={t("Senza fornitore")}
                 value={String(senzaFornitoreTipo.length)}
                 sub={senzaFornitoreTipo.length > 0 ? "da completare" : "tutti assegnati"}
@@ -1015,7 +1021,7 @@ export default function CompanyCostsManager({
                 </DropdownMenuContent>
               </DropdownMenu>
               {!soloLettura && (
-                <Button size="sm" onClick={() => openCreate(typeLock)} className="h-9 gap-1 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm hover:from-orange-600 hover:to-amber-600">
+                <Button size="sm" onClick={() => openCreate(typeLock)} className="h-9 gap-1">
                   <Plus className="h-4 w-4" /> {typeLock === "fixed" ? t("Nuovo costo fisso") : t("Nuovo costo variabile")}
                 </Button>
               )}
@@ -1051,7 +1057,7 @@ export default function CompanyCostsManager({
                 size="icon"
                 onClick={() => openCreate(typeLock)}
                 aria-label={typeLock === "fixed" ? t("Nuovo costo fisso") : t("Nuovo costo variabile")}
-                className="tap-compact h-9 w-9 shrink-0 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white hover:from-orange-600 hover:to-amber-600"
+                className="tap-compact h-9 w-9 shrink-0"
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -1086,7 +1092,7 @@ export default function CompanyCostsManager({
             };
             return (
               // Mobile no: grafico a doppio asse illeggibile a 375px.
-              <div className="rounded-xl border border-border bg-gradient-to-br from-card to-orange-50/40 p-3 sm:p-4 max-sm:hidden">
+              <div className="rounded-xl border border-border bg-card p-3 sm:p-4 max-sm:hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold uppercase text-muted-foreground">{t("Andamento 12 mesi")}</p>
@@ -1101,7 +1107,7 @@ export default function CompanyCostsManager({
                     <span className="text-muted-foreground">{t("clicca un mese per filtrarlo")}</span>
                   </div>
                 </div>
-                <div className="mt-3 h-[220px] rounded-xl border border-border/60 bg-card p-3 shadow-sm">
+                <div className="mt-3 h-[220px] rounded-xl border border-border/60 bg-card p-3">
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={serie} margin={{ top: 8, right: 2, left: -10, bottom: 0 }}>
                       <defs>
@@ -1198,7 +1204,7 @@ export default function CompanyCostsManager({
             ]).filter(tab => tab.count > 0 || tab.value === "all" || tab.value === statusTabFilter).map(tab => (
               <Button
                 key={tab.value}
-                variant={statusTabFilter === tab.value ? "default" : "outline"}
+                variant={statusTabFilter === tab.value ? "scelta" : "outline"}
                 size="sm"
                 className={cn(
                   "text-xs gap-1",

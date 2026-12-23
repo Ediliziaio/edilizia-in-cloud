@@ -4,7 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import { BarraControlliCommessa } from "@/components/orders/BarraControlliCommessa";
 import { OrdiniTardivi } from "@/components/orders/OrdiniTardivi";
 import { RiepilogoAcquisti } from "@/components/orders/DettagliOperativi";
-vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string) => s }));
+const m = vi.hoisted(() => ({ t: (s: string, _p?: Record<string, unknown>) => s }));
+vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string, p?: Record<string, unknown>) => m.t(s, p) }));
 vi.mock("@/hooks/useAffidabilitaConto", () => ({
   useAffidabilitaConto: () => ({ visibile: true, esito: { completo: true, daSistemare: 0, nonControllati: [] as string[] } }),
 }));
@@ -12,6 +13,7 @@ vi.mock("@/hooks/useCostiDirettiFasi", () => ({}));
 vi.mock("@/hooks/useCostiMaterialiFasi", () => ({
   useCostiMaterialiFasi: () => ({ data: {
     acquisti: [{ order_item_id: "r", quantity: 100, line_total: 5543 }],
+    righeOda: [{ order_item_id: "r", purchase_order_id: "1" }],
     movimenti: [{ order_item_id: "r", quantity: 10, movement_type: "carico", rientro_commessa: true }],
   } }),
 }));
@@ -69,4 +71,29 @@ it("esclude la scheda ordini quando non è disponibile", () => {
   fireEvent.click(screen.getByRole("button", {name:/Operativi/}));
   expect(screen.getByRole("dialog")).toHaveTextContent("Attività di prova");
   expect(screen.queryByText(/Ordini dopo fine lavori/)).toBeNull();
+});
+
+it("mostra lo scaduto del cliente e quanto pesano gli ordini, e non dà il verde ai controlli operativi", async () => {
+  const { container } = render(<MemoryRouter>
+    <BarraControlliCommessa orderId="048" totale={7} superati={7} attesa={false} errore={false}
+      scaduto={{ importo: 64090.49, a: "/incassi" }} importoOrdini={5459.9}
+      avvisi={[{ testo: "Fattura annullata", nota: "Reso o rifatta", azione: "Apri ordine", a: "/oda/1" }]}
+      operativi={<span>Attività</span>} numeroOrdini={1} ordini={<span>elenco</span>} />
+  </MemoryRouter>);
+  const link = screen.getByRole("link", { name: /Scaduto da incassare/ });
+  expect(link).toHaveAttribute("href", "/incassi");
+  expect(link).toHaveTextContent("64.090,49");
+  expect(screen.getByRole("button", { name: /dopo fine lavori/ })).toHaveTextContent("5.459,90");
+  expect(container.querySelector(".text-emerald-600")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Verifiche aperte/ }));
+  expect(await screen.findByRole("link", { name: "Apri ordine" })).toHaveAttribute("href", "/oda/1");
+});
+it("dice quanto gli ordini tardivi tolgono al margine, al netto dei resi", () => {
+  const frasi: string[] = [];
+  m.t = (s, p) => { frasi.push(s + JSON.stringify(p ?? {})); return s; };
+  render(<OrdiniTardivi fine="2026-03-03" link={false} orderId="o" margine={-1579.76}
+    ordini={[{ id: "1", oda_number: "ODA-1", issue_date: "2026-03-04", ordinato: 5197, registrato: 5459.9, impegno: 0 }]} />);
+  expect(screen.getByText(/al netto dei resi/)).toBeVisible();
+  expect(frasi.join()).toMatch(/4\.905,60/);
+  expect(frasi.join()).toMatch(/3\.325,84/);
 });

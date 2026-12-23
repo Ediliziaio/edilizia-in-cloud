@@ -177,7 +177,7 @@ export function RegistroEventiSicurezza({ companyId, puoScrivere }: { companyId:
         <h2 id="titolo-registro-eventi" className="text-base font-semibold">{t("Infortuni e quasi-incidenti")}</h2>
         <span className="text-sm text-muted-foreground">{aperte === 1 ? t("1 da gestire") : t("{n} da gestire", { n: String(aperte ?? "") })}</span>
         <div className="ms-auto flex gap-1 rounded-lg border p-1">
-          <Button size="sm" variant={soloAperte ? "default" : "ghost"} onClick={() => setSoloAperte(true)}>{t("Da gestire")}</Button>
+          <Button size="sm" variant={soloAperte ? "scelta" : "ghost"} onClick={() => setSoloAperte(true)}>{t("Da gestire")}</Button>
           <Button size="sm" variant={soloAperte ? "ghost" : "default"} onClick={() => setSoloAperte(false)}>{t("Tutte")}</Button>
         </div>
       </div>

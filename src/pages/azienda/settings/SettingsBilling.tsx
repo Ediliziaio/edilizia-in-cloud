@@ -306,7 +306,7 @@ export default function SettingsBilling() {
   const altriProvider = integrations.filter((i: any) => i.provider !== "itala");
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-4">
       {/* La scelta «Come fatturi?» sta in cima alla pagina (ComeFatturi). Qui il programma collegato: se oggi si
           fattura con Edilizia in Cloud il collegamento resta, e continua a portare le fatture. */}
       {isNative && (

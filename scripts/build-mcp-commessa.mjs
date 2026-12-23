@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./pacchetti-generati.mjs";
 import { resolve } from "node:path";
 await build({
   stdin: {

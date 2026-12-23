@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ALTEZZA_RIVESTIMENTO_DI_SERIE_M, campiAreaDallaPianta, campiElementiDallaPianta, valoriElementiDallaPianta, collegamentoArea, datiBagnoDalRilievo, differenzeLocale,
   indicazioniRenderDalPreventivo, leggiCollegamentoBagno, misureDelLocale, mqRivestimento, percorsoNuovoBagno,
-  piantaDellArea, quantitaDalLocale, riempiBagnoVuoto, valoriAreaDallaPianta, type MisureBagno,
+  piantaDellArea, riempiBagnoVuoto, valoriAreaDallaPianta, type MisureBagno,
 } from "@/lib/bagni/catenaSopralluogo";
 import { ambientiDaAppunti, ambientiDaAreeSalvate, bozzaDaAmbienti, pianteLetteDelleAree } from "@/lib/planimetrie/avvioGuidato";
 import { percorsoRenderDalPreventivo, preventivoDelRender, giaTraIMedia, nomeMediaCollegato } from "@/lib/bagni/collegamentoBagno";
@@ -38,7 +38,7 @@ const UUID_B = "22222222-2222-4222-8222-222222222222";
 describe("Rivestimento del bagno", () => {
   it("perimetro × altezza, meno porte e finestre sotto l'altezza del rivestimento", () => {
     // 9 m × 2,10 = 18,9; porta 0,80 × 2,10 = 1,68; finestra da 1,20 a 2,20 → sotto 2,10 restano 0,90 × 0,60 = 0,54
-    expect(mqRivestimento(9, 2.1, misure().aperture)).toEqual({ lordoMq: 18.9, detrazioniMq: 2.2, nettoMq: 16.7 });
+    expect(mqRivestimento(9, 2.1, misure().aperture)).toEqual({ lordoMq: 18.9, detrazioniMq: 2.22, nettoMq: 16.68 });
   });
   it("una finestra col davanzale sopra il rivestimento non toglie niente", () => {
     expect(mqRivestimento(9, 1.2, [{ larghezzaCm: 60, altezzaCm: 100, davanzaleCm: 120 }])).toEqual({ lordoMq: 10.8, detrazioniMq: 0, nettoMq: 10.8 });
@@ -105,7 +105,7 @@ describe("Sopralluogo / pianta → preventivo bagno", () => {
   const survey = { code: "SOP-1", address: "Via Roma", address_number: "12", city: "Torino", province: "TO", zip: "10100", notes: "Scarico a parete", contact_id: UUID_A, opportunity_id: UUID_B };
   it("prende i numeri dalla pianta e il resto dal sopralluogo", () => {
     expect(datiBagnoDalRilievo({ survey, area: { name: "Bagno", notes: "Piastrelle da togliere", area_data: { mq: 4.8 } }, numeroAree: 2, campi: CAMPI }, misure())).toEqual({
-      immobile_superficie_mq: 5.04, perimetro_ml: 9, altezza_rivestimento_m: ALTEZZA_RIVESTIMENTO_DI_SERIE_M, numero_bagni: 2,
+      immobile_superficie_mq: 5.04, perimetro_ml: 9, altezza_rivestimento_m: ALTEZZA_RIVESTIMENTO_DI_SERIE_M, altezza_di_serie: true, numero_bagni: 2,
       note: "Piastrelle da togliere\nScarico a parete", cantiere_indirizzo: "Via Roma 12", cantiere_citta: "Torino", cantiere_provincia: "TO", cantiere_cap: "10100",
       cliente_id: UUID_A, opportunita_id: UUID_B,
     });
@@ -198,9 +198,9 @@ describe("Modello nuovo del sopralluogo bagno: le misure stanno negli elementi",
       "rilievo_locale.fin_distanza_spigolo": 50,
       "rivestimenti.pavimento_mq": 3.87,
       // 7,98 × 2,81 = 22,42 meno porta (0,835 × 2,10) e finestra (0,725 × 0,95)
-      "rivestimenti.pareti_mq_totali": 20,
+      "rivestimenti.pareti_mq_totali": 19.98,
       // 7,98 × 2,20 = 17,56 meno porta e la parte di finestra sotto i 2,20 (0,725 × 0,73)
-      "rivestimenti.pareti_mq_rivestire": 15.3,
+      "rivestimenti.pareti_mq_rivestire": 15.27,
       "opere_murarie.rivestimento_altezza_attuale": 220,
     });
     // Nei campi dell'ambiente il modello nuovo ha solo superficie, altezza e finestra.
@@ -237,7 +237,7 @@ describe("Modello nuovo del sopralluogo bagno: le misure stanno negli elementi",
     expect(Object.keys(rilievo.patch)).not.toEqual(expect.arrayContaining(["parete_a_lunghezza", "parete_b_lunghezza", "note_rilievo"]));
     expect(r.compilati).not.toHaveProperty(["rilievo_locale.parete_a_lunghezza"]);
     expect(r.compilati).not.toHaveProperty(["rilievo_locale.parete_b_lunghezza"]);
-    expect(r.scritture.find((s) => s.elemento === "rivestimenti")).toMatchObject({ elementoId: "e2", patch: { pavimento_mq: 3.87, pareti_mq_rivestire: 15.3 } });
+    expect(r.scritture.find((s) => s.elemento === "rivestimenti")).toMatchObject({ elementoId: "e2", patch: { pavimento_mq: 3.87, pareti_mq_rivestire: 15.27 } });
   });
 
   it("«Tieni il mio» e «Usa la pianta» valgono anche per gli elementi; una rilettura aggiorna solo ciò che aveva scritto lei", () => {
@@ -310,33 +310,6 @@ describe("Modello nuovo del sopralluogo bagno: le misure stanno negli elementi",
     expect(con({ forma_locale: "irregolare", parete_a_lunghezza: 167, parete_b_lunghezza: 232 })).toMatchObject({ immobile_superficie_mq: null, perimetro_ml: null });
     // I metri quadri scritti nei «Rivestimenti» vincono sul conto A × B.
     expect(con({ forma_locale: "rettangolare", ...quattro }, [{ element_type: "rivestimenti", values: { pavimento_mq: "3,9" } }]).immobile_superficie_mq).toBe(3.9);
-  });
-});
-
-describe("Locale → quantità del computo", () => {
-  const voce = (id: string, descrizione: string, extra: Record<string, unknown> = {}) => ({ id, descrizione, capitolo_nome: "Opere", unita_misura: "mq", quantita: 0, ...extra });
-  it("riempie pavimento e rivestimento solo dove la quantità manca", () => {
-    const voci = [
-      voce("a", "Posa pavimento in gres 60×60"),
-      voce("b", "Posa rivestimento pareti in gres", { quantita: null }),
-      voce("c", "Demolizione rivestimento esistente", { quantita: 12 }),
-      voce("d", "Massetto autolivellante"),
-      voce("e", "Fornitura piastrelle", { capitolo_nome: "Rivestimenti" }),
-    ];
-    expect(quantitaDalLocale(voci, { pavimentoMq: 5.04, rivestimentoMq: 16.7 })).toEqual([
-      { id: "a", tipo: "pavimento", quantita: 5.04 }, { id: "b", tipo: "rivestimento", quantita: 16.7 },
-      { id: "d", tipo: "pavimento", quantita: 5.04 }, { id: "e", tipo: "rivestimento", quantita: 16.7 },
-    ]);
-  });
-  it("non tocca le voci ambigue, quelle non a m² e quelle di cui non sa niente", () => {
-    const voci = [
-      voce("a", "Posa pavimento e rivestimento"),
-      voce("b", "Battiscopa a pavimento", { unita_misura: "ml" }),
-      voce("c", "Tinteggiatura soffitto"),
-      voce("d", "Posa pavimento"),
-    ];
-    expect(quantitaDalLocale(voci, { pavimentoMq: null, rivestimentoMq: 16.7 })).toEqual([]);
-    expect(quantitaDalLocale(voci, { pavimentoMq: 5 }).map((q) => q.id)).toEqual(["d"]);
   });
 });
 

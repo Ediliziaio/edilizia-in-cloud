@@ -30,7 +30,7 @@ function SchedaOperativa({ fatturaId, companyId, onClose, onApriFattura }: {
   const [azione, setAzione] = useState<"ordini" | "contabilizza" | "nota" | null>(null);
   const dettaglio = useQuery({ queryKey: riepilogoQueryKey(fatturaId, companyId), queryFn: () => leggiDettaglio(fatturaId, companyId) });
   const f = dettaglio.data?.fattura;
-  const puoModificare = !!permessi.canViewCosts && !permessi.solaLettura && !permessi.studioDelegato;
+  const puoModificare = !!permessi.canViewCosts && !permessi.solaLettura && (!permessi.studioDelegato || !!permessi.studioOperativo);
   const contabilizza = useContabilizzaPerPagare();
   const collega = useMutation({
     mutationFn: async (quote: QuotaOrdine[]) => {

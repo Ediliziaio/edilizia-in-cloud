@@ -9,6 +9,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
 import { nomiAmbienti } from "@/lib/planimetrie/nomiAmbienti";
 import { importiLavorazioni, studioVariante } from "@/lib/planimetrie/studioImmobiliare";
+import { proponiPrezzo, type FontiPrezzi } from "@/lib/planimetrie/prezziProposti";
 import { eAmbienteInterno, type Planimetria, type Proposta } from "../../../../shared/planimetrie/modello";
 import { codiciLocale, lavoriLocale, pacchetti, type CodiceLocale, type PacchettiLocali } from "../../../../shared/planimetrie/pacchettiLocali";
 import type { Pianta } from "./adattatore";
@@ -17,8 +18,10 @@ function useStudioLocale(anteprima:Planimetria,variante:string){
   return useMemo(()=>studioVariante(anteprima,variante),[anteprima,variante]);
 }
 
-export function LavoriStanza({documento,livello,variante,iniziale,costi,applica,chiudi,finitura}:{
+export function LavoriStanza({documento,livello,variante,iniziale,costi,fonti,applica,chiudi,finitura}:{
   documento:Planimetria; livello:string; variante:string; iniziale?:string; costi:boolean;
+  /** Le voci senza prezzo nascono quotate, come nel riepilogo del progetto. Il prezzo scritto qui vince sempre. */
+  fonti?:FontiPrezzi;
   applica:(modifica:Pick<Pianta,"pacchettiLocali"|"prezziProgetto"|"riscontriLocali">)=>void;
   chiudi:()=>void; finitura?:(id:string)=>void;
 }) {
@@ -70,7 +73,10 @@ export function LavoriStanza({documento,livello,variante,iniziale,costi,applica,
     else if(!prezzoValido(valore))delete prezzi[r.id];
     else prezzi[r.id]={importo:Number(valore.replace(",",".")),unita:r.unita,fonte:"Prezzo manuale di progetto",tariffa:""};
     return {...r,prezzo:prezzi[r.id]};
-  }).filter(r=>tutti||r.riferimento?.id===id);
+  }).filter(r=>tutti||r.riferimento?.id===id).map(r=>{
+    const proposto=costi && fonti && !r.prezzo ? proponiPrezzo(r,fonti) : null;
+    return proposto ? {...r,prezzo:proposto,proposto:true} : {...r,proposto:false};
+  });
   const riepilogo=importiLavorazioni(righe);
   const visibili=righe.filter(r=>filtro==="tutte" || (filtro==="misure"
     ? r.quantita===null : r.prezzo?.unita!==r.unita || r.id===inModifica));
@@ -168,12 +174,14 @@ export function LavoriStanza({documento,livello,variante,iniziale,costi,applica,
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <strong>{r.quantita===null?t("Da verificare"):(r.stimata?"≈ ":"")+r.quantita.toLocaleString("it-IT")+" "+r.unita}</strong>
                   {costi && <label className="flex items-center gap-1">€/{r.unita}
-                    <Input className="h-8 w-24" aria-label={t("Prezzo unitario")+" "+r.descrizione} inputMode="decimal" placeholder="—"
+                    <Input className="h-8 w-24" aria-label={t("Prezzo unitario")+" "+r.descrizione} inputMode="decimal"
+                      placeholder={r.proposto?r.prezzo!.importo.toString().replace(".",","):"—"}
                       onFocus={()=>attiva(r.id)} onBlur={()=>attiva(undefined)}
-                      value={tariffe[r.id]??r.prezzo?.importo.toString().replace(".",",")??""}
+                      value={tariffe[r.id]??(r.proposto?"":r.prezzo?.importo.toString().replace(".",","))??""}
                       onChange={e=>{scrivi({...tariffe,[r.id]:e.target.value});modifica(true);}}/>
                   </label>}
                 </div>
+                {r.proposto && <p className="text-muted-foreground">{r.prezzo!.fonte}</p>}
                 {costi && r.quantita!==null && r.prezzo?.unita===r.unita &&
                   <p className="text-right font-semibold text-blue-800">{t("Importo")} · {formatCurrency(importiLavorazioni([r]).importo!)}</p>}
                 {costi && r.id.startsWith("pacchetto-") && <button type="button" className="mt-1 text-left font-medium text-blue-700 underline"

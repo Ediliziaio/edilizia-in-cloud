@@ -206,3 +206,11 @@ it("il cambio di azienda azzera la selezione precedente anche con gli stessi ris
   vista.rerender(<MemoryRouter><WarehouseStockTab /></MemoryRouter>);
   expect(screen.queryByText(/selezionati in questa pagina/)).toBeNull();
 });
+
+it("il collegamento da attività isola un solo articolo e permette di tornare alle giacenze",()=>{
+  render(<MemoryRouter initialEntries={["/azienda/magazzino?articolo=item-50"]}><WarehouseStockTab/></MemoryRouter>);
+  expect(screen.getByRole("button",{name:"Apri dettaglio Articolo 50"})).toBeVisible();
+  expect(screen.queryByRole("button",{name:"Apri dettaglio Articolo 0"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:/Articolo.*Rimuovi filtri/}));
+  expect(screen.getByRole("button",{name:"Apri dettaglio Articolo 0"})).toBeVisible();
+});

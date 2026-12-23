@@ -1,3 +1,5 @@
+// 23/12/2026: il costo scritto sulle voci resta nella bozza (il pacchetto era fermo al 10/11). Bundle rigenerato.
+// 22/12/2026: «Elimina bozza» — delete_draft: una bozza mai diventata PDF si toglie del tutto; dal PDF in poi si annulla e resta.
 // 29/11/2026: «Accettalo tu» — approve_interno: il lavoro extra entra nel contratto senza documento e senza firma.
 // 10/11/2026: la variante con lo stile unico dei documenti (stileDocumenti.ts: testata col logo su bianco, riquadri, tabelle). Bundle rigenerato.
 // 09/11/2026: il generatore della variante stampa la veste propria dell'azienda (logo). Bundle rigenerato.
@@ -8,7 +10,7 @@ import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { leggiAziendaDocumento } from "../_shared/aziendaDocumento.ts";
 import { formatoImmagine } from "../_shared/logoAzienda.ts";
-import { prepareVariation, validateVariationWorkspace, variationDocumentParts, variationDraftPublicTerms, variationProposalPdf, variationPdfFilename } from "./_render.mjs";
+import { conCostiSalvati, prepareVariation, senzaCosti, validateVariationWorkspace, variationDocumentParts, variationDraftPublicTerms, variationProposalPdf, variationPdfFilename } from "./_render.mjs";
 
 const bucket = "order-variation-documents";
 const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v);
@@ -72,7 +74,7 @@ Deno.serve(async req => {
     }
 
     const {userId,supabaseAdmin:admin} = await requireAuth(req,cors);
-    const actions=["save","load","document","open","publish","upload_evidence","approve_offline","approve_interno","cancel"];
+    const actions=["save","load","document","open","publish","upload_evidence","approve_offline","approve_interno","cancel","delete_draft"];
     if (!actions.includes(body.action) || !uuid(body.order_id) || !uuid(body.id) || (body.revision!==undefined && (!Number.isSafeInteger(body.revision)||body.revision<0))) return errorResponse("Richiesta non valida",400,cors);
     const caller=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:req.headers.get("Authorization")!}},auth:{persistSession:false}});
     // orders_visibili, non orders (14/11/2026): la regola office_financial_select nasconde la lettura diretta a chi non
@@ -92,15 +94,24 @@ Deno.serve(async req => {
       const {data:allowed,error} = await caller.rpc("has_permission_for_company",{_user_id:userId,_permission:"can_approve_variations",_company_id:order.company_id});
       if (error || allowed!==true) return errorResponse("Non hai il permesso di registrare approvazioni",403,cors);
     }
+    // I costi della bozza li vede chi ha «Costi» o gestisce gli acquisti: la stessa regola della ricerca nel listino, da cui
+    // arrivano, e della finestra. La bozza invece la apre chiunque modifichi la commessa (23/12/2026).
+    const ha=async(permesso:string)=>{
+      const {data,error}=await caller.rpc("has_permission_for_company",{_user_id:userId,_permission:permesso,_company_id:order.company_id});
+      if(error)throw errorResponse("Permessi non verificabili",403,cors);
+      return data===true;
+    };
+    const vedeCosti=canEdit===true&&(await ha("can_view_costs")||await ha("can_manage_purchasing"));
     const scope={company:order.company_id,order:order.id,id:body.id};
     const getVariation=async()=>{
       const {data,error}=await admin.from("ordini_variazione").select("*").eq("id",scope.id).eq("order_id",scope.order).eq("company_id",scope.company).maybeSingle();
       if(error)throw new Error("Variante non disponibile");return data;
     };
-    const getWorkspace=async()=>{
+    const bozzaIntera=async()=>{
       const {data,error}=await admin.from("order_variation_workspaces").select("*").eq("variation_id",scope.id).eq("order_id",scope.order).eq("company_id",scope.company).maybeSingle();
       if(error)throw new Error("Bozza non disponibile");return data;
     };
+    const getWorkspace=async()=>vedeCosti?await bozzaIntera():senzaCosti(await bozzaIntera());
     const getDocument=async(documentId:string|null)=>{
       if(!documentId)return null;
       const {data,error}=await admin.from("order_variation_documents").select("*").eq("id",documentId).eq("variation_id",scope.id).eq("order_id",scope.order).eq("company_id",scope.company).maybeSingle();
@@ -110,19 +121,30 @@ Deno.serve(async req => {
       const {data,error}=await admin.rpc("variation_workflow_commit",{p_action:action,p_actor:userId,p_order:scope.order,p_id:scope.id,p_revision:revision,p_payload:payload});
       if(error||!data?.variation?.id)throw new Error(error?.message??"Esito non confermato: riapri la variante prima di riprovare");
       if(data.variation.id!==scope.id||data.variation.company_id!==scope.company||data.variation.order_id!==scope.order)throw new Error("Ambito della risposta non verificabile");
-      return data;
+      return vedeCosti?data:{...data,workspace:senzaCosti(data.workspace??null)};
     };
     const evidenceList=async()=>{
       const {data,error}=await admin.from("order_variation_evidence").select("id,document_id,file_name,file_size,created_at").eq("variation_id",scope.id).eq("company_id",scope.company).eq("order_id",scope.order).order("created_at",{ascending:false}).limit(30);
       if(error)throw new Error("Copie caricate non disponibili");return data??[];
     };
-    const response=async(variation:unknown,workspace:unknown,document:unknown)=>jsonResponse({success:true,variation,workspace:canEdit===true?workspace:null,document,evidence:await evidenceList()},200,cors);
+    // Una bozza si elimina solo se non è mai diventata un PDF: i documenti (e le copie firmate, che ne
+    // richiedono uno) restano a prova di quello che si è mostrato al cliente. Nel dubbio non si elimina.
+    const bozzaSenzaPdf=async(row:{status?:string;current_document_id?:string|null}|null)=>{
+      if(canEdit!==true||row?.status!=="bozza"||row.current_document_id)return false;
+      const {count,error}=await admin.from("order_variation_documents").select("id",{count:"exact",head:true}).eq("variation_id",scope.id).eq("company_id",scope.company);
+      return !error&&count===0;
+    };
+    const response=async(variation:unknown,workspace:unknown,document:unknown)=>jsonResponse({success:true,variation,workspace:canEdit===true?workspace:null,document,evidence:await evidenceList(),eliminabile:await bozzaSenzaPdf(variation as {status?:string;current_document_id?:string|null}|null)},200,cors);
 
     if(body.action==="save"){
       const valid=validateVariationWorkspace(body.content,body.context);
+      if(!vedeCosti)valid.content=conCostiSalvati(valid.content,(await bozzaIntera())?.content);
       const {data:approved,error}=await admin.from("ordini_variazione").select("impatto_economico").eq("order_id",order.id).eq("company_id",order.company_id).eq("status","approvato");
       if(error||(approved??[]).length>=1000)throw new Error("Valore del contratto non verificabile");
-      valid.context.currentNet=Number(order.total_amount)+(approved??[]).reduce((sum:number,row:{impatto_economico:number})=>sum+Number(row.impatto_economico),0);
+      // Chi non ha «Venduto e importi» legge il contratto vuoto: Number(null) fa zero, e il documento da firmare diceva
+      // «Valore concordato prima della proposta 0,00 €». Un contratto che non si legge non si scrive (23/12/2026).
+      if(order.total_amount==null)delete valid.context.currentNet;
+      else valid.context.currentNet=Number(order.total_amount)+(approved??[]).reduce((sum:number,row:{impatto_economico:number})=>sum+Number(row.impatto_economico),0);
       valid.context.vatRate=order.vat_rate??undefined;valid.context.orderCode=order.order_code??order.id;
       const data=await invoke("save",{...valid,terms:variationDraftPublicTerms(valid.content)});
       return await response(data.variation,data.workspace,null);
@@ -148,6 +170,17 @@ Deno.serve(async req => {
       const {data:url,error:urlError}=await admin.storage.from(bucket).createSignedUrl(path,300,{download:safeFileName(name)});
       if(urlError||!url?.signedUrl)throw new Error("Download non disponibile");
       return jsonResponse({success:true,url:url.signedUrl,name:safeFileName(name),hash:expected,document},200,cors);
+    }
+    if(body.action==="delete_draft"){
+      if(variation.status!=="bozza")return errorResponse("Si eliminano solo le bozze: questa variante puoi annullarla",409,cors);
+      if(!await bozzaSenzaPdf(variation))return errorResponse("Di questa bozza c'è già un PDF nei Documenti della commessa: puoi annullarla, non eliminarla",409,cors);
+      // Lo stato e il PDF si ricontrollano nella cancellazione: se nel frattempo è stata preparata o mandata, non si tocca.
+      const {data:tolte,error}=await admin.from("ordini_variazione").delete().eq("id",scope.id).eq("order_id",scope.order).eq("company_id",scope.company).eq("status","bozza").is("current_document_id",null).select("id");
+      if(error)throw new Error("Bozza non eliminata. Riprova");
+      if((tolte??[]).length!==1)return errorResponse("La bozza è cambiata nel frattempo. Riaprila",409,cors);
+      const {error:registro}=await admin.from("user_action_log").insert({company_id:scope.company,user_id:userId,azione:"delete",tabella:"ordini_variazione",record_id:scope.id,etichetta:`Variante #${variation.numero_odv} · bozza eliminata`,campi_modificati:["delete_draft"]});
+      if(registro)console.error("variante-commessa: eliminazione non registrata",registro.message);
+      return jsonResponse({success:true,variation,workspace:null,document:null,evidence:[]},200,cors);
     }
     if(body.action==="cancel")return jsonResponse({success:true,...await invoke("cancel",{})},200,cors);
     if(body.action==="publish"){

@@ -53,7 +53,7 @@ export function FontiSchedaTecnicaPos({
   const aggiornato = selezionato && { ...selezionato, confermata: true };
   const errori = erroriFontiTecniche(f, tipo, orderId, faseId, dal, al);
   return (
-    <div className="space-y-2 rounded-md border bg-slate-50 p-3">
+    <div className="space-y-2 rounded-md border bg-slate-50 p-3 dark:bg-white/5">
       <Label htmlFor={`${id}-modo`}>{t("Fonte {tipo}: documenti o dichiarazione", { tipo: String(tipo ?? "") })}</Label>
       <UniformSelect
         id={`${id}-modo`}
@@ -100,7 +100,7 @@ export function FontiSchedaTecnicaPos({
       {f.documenti.map((d, i) => (
         <div
           key={d.id}
-          className="space-y-2 rounded border bg-white p-2 text-xs"
+          className="space-y-2 rounded border bg-white p-2 text-xs dark:bg-white/5"
         >
           <p className="font-medium">
             {d.titolo} {t("· rev.")} {d.revisione || t("non indicata")} ·{" "}

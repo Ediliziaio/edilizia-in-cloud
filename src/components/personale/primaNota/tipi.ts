@@ -1,4 +1,5 @@
 import type { NotaPaghe } from "@/lib/paghe/modelloPrimaNota";
+import type { SezioneF24 } from "@/lib/paghe/riepilogoF24";
 import { formatCurrency } from "@/lib/formatters";
 
 export type Nota = NotaPaghe;
@@ -23,6 +24,17 @@ export type Preview = {
   coerente: boolean;
   tributi: Importi | null;
   attesi: Importi;
+  /** Le righe dell'F24 che non riguardano le buste del mese: si registrano quando l'F24 si paga. */
+  altri?: {
+    sezione: SezioneF24;
+    codice: string;
+    causale: string | null;
+    mese: number | null;
+    anno: number | null;
+    cent: number;
+  }[];
+  /** I tributi del personale con un importo diverso fra prospetto e F24. */
+  diverse?: string[];
 };
 
 /** Risposta di `paghe_mese(…, 'prova')`: la conferma vera eseguita e annullata dal server. */

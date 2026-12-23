@@ -7,7 +7,7 @@ import type { SrStatoProgetto } from "@/types/serramenti";
 
 export const STATI_LABEL: Record<SrStatoProgetto, { label: string; className: string }> = {
   bozza:           { label: "Bozza",          className: "bg-slate-100 text-slate-700 border-slate-200" },
-  da_consegnare:   { label: "Da consegnare",  className: "bg-amber-100 text-amber-800 border-amber-200" },
+  da_consegnare:   { label: "Pronto da inviare", className: "bg-amber-100 text-amber-800 border-amber-200" },
   consegnato:      { label: "Consegnato",     className: "bg-sky-100 text-sky-800 border-sky-200" },
   in_valutazione:  { label: "In valutazione", className: "bg-blue-50 text-eic-navy-deep border-blue-200" },
   accettato:       { label: "Accettato",      className: "bg-orange-100 text-orange-700 border-orange-200" },
@@ -28,7 +28,7 @@ export const STATI_PERSI: SrStatoProgetto[] = ["rifiutato", "scaduto"];
 export const TRANSIZIONI_STATO: Record<SrStatoProgetto, Array<{ next: SrStatoProgetto; label: string }>> = {
   bozza: [
     { next: "consegnato",     label: "Marca come Consegnato al cliente" },
-    { next: "da_consegnare",  label: "Pronto da consegnare" },
+    { next: "da_consegnare",  label: "Pronto da inviare" },
   ],
   da_consegnare: [
     { next: "consegnato",     label: "Marca come Consegnato al cliente" },

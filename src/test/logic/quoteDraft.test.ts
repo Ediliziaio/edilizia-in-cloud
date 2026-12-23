@@ -30,6 +30,7 @@ describe("bozza completa preventivo classico", () => {
     pdfSchedeTecniche: true, pdfFirma: false, pdfMisure: false, pdfAttributi: false,
     pdfNoteCliente: false, pdfCondizioni: false, pdfWatermarkText: "BOZZA", pdfCopiaDestinatario: "cliente",
     condizioniTesto: null,
+    condizioniOrigine: { modello_id: "m1", versione: 3 },
   };
 
   it("mantiene TUTTI i campi, compresi false, zero e null", () => {

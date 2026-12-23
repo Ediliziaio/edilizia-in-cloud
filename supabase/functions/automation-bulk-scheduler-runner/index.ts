@@ -426,6 +426,7 @@ async function resolveVariables(supabase: any, companyId: string, user: Recipien
       .from("orders")
       .select("id", { count: "exact", head: true })
       .eq("company_id", companyId)
+      .neq("order_type", "interna")
       .eq("balance_paid", false);
     vars.numero_cantieri_aperti = String(count ?? 0);
   } catch { vars.numero_cantieri_aperti = "n.d."; }
@@ -484,7 +485,7 @@ async function resolveVariables(supabase: any, companyId: string, user: Recipien
     void count; // placeholder — la subquery sopra ritorna sempre vuoto
     // Approccio corretto: query separata.
     const { data: companyOrders } = await supabase
-      .from("orders").select("id").eq("company_id", companyId).eq("balance_paid", false).limit(500);
+      .from("orders").select("id").eq("company_id", companyId).neq("order_type", "interna").eq("balance_paid", false).limit(500);
     if (Array.isArray(companyOrders) && companyOrders.length > 0) {
       const orderIds = companyOrders.map((o) => o.id);
       const { count: assigned } = await supabase

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
-import { leggiModelliPdf, salvaModelloPdf } from "@/lib/modelliPdf/repository";
-import type { ModelloPdf, TipoModelloPdf } from "@/lib/modelliPdf/catalogo";
+import { applicaAspettoATutti, leggiModelliPdf, salvaModelloPdf } from "@/lib/modelliPdf/repository";
+import { aspettoDelModello, type ModelloPdf, type TipoModelloPdf } from "@/lib/modelliPdf/catalogo";
 export function useDocumentPdfTemplates() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -25,5 +25,13 @@ export function useDocumentPdfTemplates() {
     });
     return saved;
   };
-  return { ...query, save };
+  const applicaATutti = async (origine: TipoModelloPdf, modello: ModelloPdf) => {
+    if (!companyId) throw new Error("Azienda non disponibile");
+    try {
+      return await applicaAspettoATutti(companyId, origine, aspettoDelModello(modello));
+    } finally {
+      await qc.invalidateQueries({ queryKey: ["modelli-pdf-documenti", companyId] });
+    }
+  };
+  return { ...query, save, applicaATutti };
 }

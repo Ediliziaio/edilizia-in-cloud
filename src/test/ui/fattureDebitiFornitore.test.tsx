@@ -38,7 +38,8 @@ describe("scheda fornitore: Fatture e debiti", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText("Scaduta")).toBeTruthy();
-    expect(screen.getAllByText("Da registrare")).toHaveLength(2); // il totale e la fattura 102
+    expect(screen.getAllByText("Da registrare")).toHaveLength(1); // la fattura 102: il totale lo dice l'avviso
+    expect(screen.getByText(/di fatture da registrare/)).toBeInTheDocument();
     expect(screen.getByText("Rate e RiBa da pagare")).toBeTruthy();
     fireEvent.click(screen.getByText("Estratto conto"));
     expect(screen.getByText("Pagamento Fattura 101 · rata 1")).toBeTruthy();

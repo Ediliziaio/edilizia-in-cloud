@@ -134,7 +134,7 @@ export function FishNumberConnectionRequest({
       aria-label={t("Collegamento del numero aziendale")}
     >
       <div className="flex items-center gap-2">
-        <div className="shrink-0 rounded-md bg-sky-50 p-1.5 text-sky-700 dark:bg-sky-950 dark:text-sky-200">
+        <div className="shrink-0 rounded-md bg-slate-100 p-1.5 text-[color:var(--blu)] dark:bg-slate-900 dark:text-slate-200">
           <Phone aria-hidden="true" className="size-4" />
         </div>
         <h2 className="text-base font-semibold">{t("Collega il numero aziendale")}</h2>
@@ -256,7 +256,7 @@ export function FishNumberConnectionRequest({
             ).map(([value, title]) => (
               <label
                 key={value}
-                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium sm:text-sm ${mode === value ? "border-sky-600 bg-sky-50 dark:bg-sky-950/45" : "bg-background"}`}
+                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium sm:text-sm ${mode === value ? "border-orange-700 bg-orange-50 dark:bg-orange-950/45" : "bg-background"}`}
               >
                 <input
                   type="radio"
@@ -264,7 +264,7 @@ export function FishNumberConnectionRequest({
                   value={value}
                   checked={mode === value}
                   onChange={() => setMode(value)}
-                  className="shrink-0 accent-sky-700"
+                  className="shrink-0 accent-orange-700"
                 />
                 {t(title)}
               </label>

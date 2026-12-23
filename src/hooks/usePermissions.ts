@@ -105,13 +105,10 @@ export interface Permissions {
   canEditPersone: boolean;
   /** Fruizione area Formazione (/azienda/formazione) */
   canViewFormazione: boolean;
-  /** Gestione Portale corsi (/azienda/personale/portale) */
+  /** Gestisce i corsi: li crea, li assegna e vede a che punto sono (/azienda/corsi) */
   canManagePortal: boolean;
-  /** Creazione/editing corsi nel builder (/azienda/corsi). Distinto da
-   *  canManagePortal: si può gestire il Portale (libreria + assegnazioni)
-   *  senza poter creare/modificare corsi. Transitorio: finché la colonna DB
-   *  `can_create_courses` non è applicata è derivato da canManagePortal
-   *  (vedi mapDbRowToPermissions). */
+  /** Crea e modifica i corsi (/azienda/corsi). Finché la colonna `can_create_courses`
+   *  non c'è, segue canManagePortal (vedi mapDbRowToPermissions). */
   canCreateCourses: boolean;
   // Granular marketing permissions
   canViewMarketingDashboard: boolean;
@@ -180,8 +177,8 @@ export interface Permissions {
    *  Serve anche dove non c'è una colonna di modifica: appuntamenti, attività,
    *  sopralluoghi (in DB policy RESTRICTIVE con utente_sola_lettura). */
   solaLettura: boolean;
-  /** Studio commercialista che guarda un'azienda cliente, con qualunque delega. Prima nota e
-   *  fatture importate le legge soltanto: lì il server non accetta le sue scritture. */
+  /** Studio commercialista che guarda un'azienda cliente, con qualunque delega. Le fatture
+   *  importate le legge soltanto; costi, scadenze e prima nota li scrive solo con la delega operativa. */
   studioDelegato?: boolean;
   /** Studio commercialista con delega operativa su questa azienda: registra contabilità e IVA
    *  (il server lo ricontrolla con contabilita_puo_scrivere). Non è un amministratore. */
@@ -608,8 +605,8 @@ export function mapDbRowToPermissions(row: Record<string, unknown> | null | unde
     canManagePortal:    g("can_manage_portal"),
     // La colonna `can_create_courses` non c'è in staff_permissions (verificato il
     // 09/10/2026: la migrazione 20271230000000 che la prevede risulta nel registro
-    // ma la colonna manca). Finché non c'è, la creazione dei corsi segue chi
-    // gestisce il Portale. Con la colonna diventerà `g("can_create_courses")` puro:
+    // ma la colonna manca). Finché non c'è, la creazione dei corsi segue
+    // «Crea corsi» (can_manage_portal). Con la colonna diventerà `g("can_create_courses")` puro:
     // i passi sono scritti in testa a quella migrazione.
     canCreateCourses:   g("can_create_courses") || g("can_manage_portal"),
     canViewMarketingDashboard:     g("can_view_marketing_dashboard"),
@@ -727,15 +724,16 @@ function usePermessiGrezzi(): Permissions {
   const queryClient = useQueryClient();
   const effectiveCompanyId = effectiveCompany?.id ?? selectedMultiCompanyId ?? impersonatedCompanyId ?? null;
 
-  // Per commercialista in commercialistaMode: leggi access_mode dalla URL +
-  // fetch a accountant_company_access. Determina se sbloccare canEdit*.
-  // Lettura DOM-safe via window.location (no router hook in questo file).
+  // Per il commercialista: access_mode della delega (accountant_company_access), che decide se
+  // sbloccare canEdit*. L'azienda è quella dell'indirizzo; un collegamento interno il parametro non
+  // lo porta, e allora vale l'azienda aperta: prima la delega operativa diventava «sola lettura»
+  // cambiando pagina. Lettura DOM-safe via window.location (no router hook in questo file).
   const commercialistaCompanyIdFromUrl =
     typeof window !== "undefined"
       ? new URLSearchParams(window.location.search).get("commercialistaCompany") ?? null
       : null;
   const { data: commercialistaAccessMode } = useCurrentCommercialistaAccessMode(
-    role === "accountant" ? commercialistaCompanyIdFromUrl : null,
+    role === "accountant" ? commercialistaCompanyIdFromUrl ?? effectiveCompanyId : null,
   );
 
   // Team di piattaforma: i permessi sul CRM della piattaforma stanno in staff_permissions come per ogni staff

@@ -2,6 +2,7 @@ import type { FamilyWithAxes } from "@/types/articleFamily";
 import type { Bundle } from "@/hooks/useBundles";
 import type { ListinoMacrocategoria } from "@/hooks/useListinoMacrocategorie";
 import type { ListinoCategoria } from "@/hooks/useListinoCategorie";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { areaDiVerticale, nomeArea } from "./areeStandard";
 
 export type TariffaListino = {
@@ -85,7 +86,7 @@ export function legamiListino({
 }
 export function modificaLegame(azione: string, valore: string, q: string) {
   if (azione === "posa") {
-    const quantita = Number(q.replace(",", "."));
+    const quantita = numeroScritto(q) ?? Number.NaN;
     if (!valore || !Number.isFinite(quantita) || quantita <= 0) return null;
     return {
       manodopera_modalita: "tariffa" as const,

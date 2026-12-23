@@ -20,6 +20,12 @@ vi.mock("@/components/orders/AccettazioneRendiconto", () => ({
   SegnaAccettatoDialog: () => <div>popup accettato</div>,
   MandaFirmaDialog: () => <div>popup firma</div>,
 }));
+vi.mock("@/components/orders/AggiungiGiornate", () => ({ AggiungiGiornateDialog: () => <div>popup giornate</div> }));
+vi.mock("@/components/orders/RiportaInBozza", () => ({
+  useRiapertureRendiconti: () => new Map(),
+  NotaRiapertura: (): null => null,
+  RiportaInBozzaDialog: () => <div>popup riporta in bozza</div>,
+}));
 vi.mock("react-router-dom", () => ({
   useNavigate: () => m.naviga,
   Link: ({to, children}: {to: string; children: unknown}) => <a href={to}>{children as never}</a>,
@@ -63,14 +69,44 @@ const draw = (p: Partial<Parameters<typeof SalAppalto>[0]> = {}) => render(
 it("una bozza si può mandare e annullare; un approvato no", () => {
   draw();
   expect(screen.getByRole("button", {name: /Mandato al committente/})).toBeVisible();
-  expect(screen.getByRole("button", {name: /Annulla/})).toBeVisible();
+  expect(screen.getByRole("button", {name: "Annulla"})).toBeVisible();
 
   cleanup();
   m.sal = [doc({stato: "approvato"})];
   draw();
   expect(screen.queryByRole("button", {name: /Mandato al committente/})).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", {name: /Annulla/})).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", {name: "Annulla"})).not.toBeInTheDocument();
   expect(screen.getByRole("button", {name: /Prepara la fattura/})).toBeVisible();
+});
+
+it("solo un rendiconto mandato e non ancora accettato si riporta in bozza", () => {
+  m.sal = [doc({stato: "inviato"})];
+  draw();
+  fireEvent.click(screen.getByRole("button", {name: "Riporta in bozza"}));
+  expect(screen.getByText("popup riporta in bozza")).toBeVisible();
+  for (const stato of ["bozza", "approvato", "fatturato"]) {
+    cleanup();
+    m.sal = [doc({stato})];
+    draw();
+    expect(screen.queryByRole("button", {name: "Riporta in bozza"})).not.toBeInTheDocument();
+  }
+});
+
+it("le giornate si aggiungono solo in bozza; l'accettazione si annulla solo se segnata a mano", () => {
+  draw();
+  expect(screen.getByRole("button", {name: "Aggiungi giornate"})).toBeVisible();
+  for (const [sal, visibile] of [
+    [doc({stato: "approvato", accettato_come: "voce"}), true],
+    [doc({stato: "approvato", accettato_come: "firma_elettronica"}), false],
+    [doc({stato: "approvato", accettato_come: "voce", documento_fiscale_id: "f"}), false],
+    [doc({stato: "fatturato", accettato_come: "voce"}), false],
+  ] as const) {
+    cleanup();
+    m.sal = [sal];
+    draw();
+    expect(screen.queryAllByRole("button", {name: "Annulla accettazione"})).toHaveLength(visibile ? 1 : 0);
+    expect(screen.queryByRole("button", {name: "Aggiungi giornate"})).not.toBeInTheDocument();
+  }
 });
 
 it("un rendiconto fatturato non si fattura di nuovo, ma si stampa sempre", () => {

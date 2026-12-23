@@ -62,7 +62,7 @@ export const AUTO_STATUS_OPTIONS = [
   {
     value: "open",
     label: "Aperta",
-    hint: "Trattativa viva, resta nel forecast.",
+    hint: "Trattativa viva, resta nella previsione delle vendite.",
   },
   {
     value: "won",

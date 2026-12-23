@@ -23,6 +23,12 @@ export interface ClausolaDelDocumento {
 }
 
 let registro: string[][] | null = null;
+let nonValidi: Set<string> | null = null;
+
+/** Lo chiama chi compone le condizioni: i campi {{contratto.…}} scritti male. */
+export function segnaCampiNonValidi(etichette: readonly string[]): void {
+  for (const e of etichette) nonValidi?.add(e);
+}
 
 /** Lo chiama il documento quando si disegna: le voci del riquadro «Approvazione specifica» ([] se non c'è). */
 export function segnaClausoleDelDocumento(voci: readonly string[]): void {
@@ -31,15 +37,19 @@ export function segnaClausoleDelDocumento(voci: readonly string[]): void {
 }
 
 /** Esegue `genera` (il PDF per la firma) e restituisce anche le clausole che quel PDF stampa. */
-export async function conClausoleDelDocumento<T>(genera: () => Promise<T>): Promise<{ risultato: T; clausole: ClausolaDelDocumento[] | null }> {
+export async function conClausoleDelDocumento<T>(genera: () => Promise<T>): Promise<{ risultato: T; clausole: ClausolaDelDocumento[] | null; campiNonValidi: string[] }> {
   const precedente = registro;
   const mio: string[][] = [];
   registro = mio;
+  const nonValidiPrima = nonValidi;
+  const miei = new Set<string>();
+  nonValidi = miei;
   try {
     const risultato = await genera();
-    return { risultato, clausole: clausoleDaRegistro(mio) };
+    return { risultato, clausole: clausoleDaRegistro(mio), campiNonValidi: [...miei] };
   } finally {
     registro = precedente;
+    nonValidi = nonValidiPrima;
   }
 }
 

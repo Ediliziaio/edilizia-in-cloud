@@ -16,8 +16,8 @@ describe("bolle da collegare prima del pagamento (23/11/2026)", () => {
     expect(screen.queryByText(/2026-DT05-3 · da collegare/)).toBeNull();
   });
   it("poche bolle: una per riga, come prima", () => {
-    mostra([{ numero: "A1", candidati: 0 }, { numero: "A2", candidati: 0 }]);
-    expect(screen.getByText(/DDT A1.*da collegare/)).toBeInTheDocument();
+    mostra([{ numero: "A1", candidati: 0 }, { numero: "A2", candidati: 1 }]);
+    expect(screen.getByText(/DDT A1.*da reperire/)).toBeInTheDocument();
     expect(screen.getByText(/DDT A2.*da collegare/)).toBeInTheDocument();
   });
 });
@@ -28,12 +28,12 @@ describe("righe da verificare (11/12/2026)", () => {
   it("righe con stessa descrizione e unità diventano una voce che si apre, con i totali", () => {
     render2([quantita(3, "SPESE IMBALLO", 38), quantita(5, "SPESE IMBALLO", 34), quantita(13, "SPESE IMBALLO", 8), quantita(2, "BLOCCO", 2280)]);
     expect(screen.getByText(/SPESE IMBALLO ×3/)).toBeInTheDocument();
-    expect(screen.getByText(/80 in fattura, 0 ricevuti, 80 da verificare pz/)).toBeInTheDocument();
+    expect(screen.getByText(/80 in fattura, 0 ricevuti, 80 pz da verificare/)).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Apri DDT" })).toHaveLength(4);
   });
   it("una riga sola resta com'era", () => {
     render2([quantita(2, "BLOCCO", 2280)]);
     expect(screen.queryByText(/×/)).toBeNull();
-    expect(screen.getByText(/2280 in fattura, 0 ricevuti, 2280 da verificare pz/)).toBeInTheDocument();
+    expect(screen.getByText(/2280 in fattura, 0 ricevuti, 2280 pz da verificare/)).toBeInTheDocument();
   });
 });

@@ -507,12 +507,12 @@ export function FishLiveVoice({
     >
       <div className="flex min-w-0 items-center gap-2.5 rounded-lg border bg-muted/20 p-2.5">
         <div
-          className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-100 via-blue-100 to-blue-200 dark:from-sky-950 dark:via-blue-950 dark:to-blue-900`}
+          className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-100 via-slate-100 to-slate-200 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900`}
         >
           {live && mode === "speaking" ? (
             <VoiceActivity />
           ) : (
-            <AudioLines className="size-5 text-sky-700 dark:text-blue-300" />
+            <AudioLines className="size-5 text-[color:var(--blu)] dark:text-slate-200" />
           )}
         </div>
         <div>
@@ -695,7 +695,7 @@ export function FishLiveVoice({
             segments.map((item) => (
               <div
                 key={item.segmentId}
-                className={`max-w-[94%] break-words rounded-lg border px-2.5 py-2 text-sm leading-5 ${item.role === "user" ? "ml-auto border-sky-100 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/30" : "bg-background"}`}
+                className={`max-w-[94%] break-words rounded-lg border px-2.5 py-2 text-sm leading-5 ${item.role === "user" ? "ml-auto border-orange-100 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/30" : "bg-background"}`}
               >
                 <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                   {item.role === "user" ? t("Tu") : t("Agente")}

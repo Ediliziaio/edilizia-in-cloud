@@ -21,7 +21,6 @@ import { getCorsHeaders, jsonResponse, errorResponse } from "../_shared/headers.
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
 import { fetchWithTimeout, isTimeoutError } from "../_shared/fetchWithTimeout.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
-import { resolveSender } from "../_shared/resolveSender.ts";
 
 import { serveConMetriche } from "../_shared/withMetrics.ts";
 import { isInternalRequest } from "../_shared/auth.ts";
@@ -179,14 +178,6 @@ serveConMetriche("auto-topup-trigger", async (req) => {
     // insieme partivano tre email identiche a distanza di un secondo.
     const gia_avvisate = new Set<string>();
 
-    // Mittente: la PIATTAFORMA, non l'azienda. resolveSender, se gli passi il
-// companyId, sceglie l'identita' del cliente: il sollecito di pagamento
-// arrivava cosi' dall'azienda cliente all'azienda cliente stessa, con il
-// Reply-To sul suo stesso indirizzo.
-// companyId resta valorizzato per il log e l'associazione, ma il From lo
-// forziamo su quello di piattaforma.
-    const mittente = await resolveSender(null, "transactional", supabase);
-
     for (const config of configs as Array<Record<string, unknown>>) {
       const walletType = String(config.wallet_type);
       const wallet = WALLETS.find((w) => w.type === walletType);
@@ -321,12 +312,9 @@ serveConMetriche("auto-topup-trigger", async (req) => {
             await sendEmailUnified({
               companyId,
               stream: "transactional",
-              senderOverride: {
-                from: mittente.from,
-                replyTo: mittente.replyTo,
-                usingCustomDomain: false,
-                source: "platform_default",
-              },
+              // Scrive la PIATTAFORMA, non l'azienda: col solo companyId l'avviso
+              // arrivava all'azienda cliente da se stessa.
+              platformSender: true,
               to: [destinatario],
               subject: esaurito
                 ? "Ricarica automatica sospesa — aggiorna il metodo di pagamento"

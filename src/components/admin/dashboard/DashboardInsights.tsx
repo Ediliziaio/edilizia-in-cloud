@@ -84,7 +84,7 @@ export function SystemPanel({userId}:{userId:string}) {
     const report=data as unknown as Salute;
     if (!report?.riepilogo || !Array.isArray(report.job) || !Array.isArray(report.job_falliti)) throw Error("Monitoraggio incompleto");
     const past=new Map(report.job_falliti.map(j=>[j.job,j]));
-    return {...report.riepilogo, failures:report.job.filter(j=>statoJob(j,past.get(j.job))==="guasti").length};
+    return {...report.riepilogo, failures:report.job.filter(j=>["guasti","fermi"].includes(statoJob(j,past.get(j.job),report.calcolato_il))).length};
   }});
   const h=health.data;
   return <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -4,6 +4,8 @@ import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type GruppoMetodo } from "@/lib/finance/metodoScadenza";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { queryKeys } from "@/lib/queryKeys";
@@ -33,6 +35,8 @@ export interface Scadenza {
   cost_id: string | null;
   /** La fattura ricevuta da cui viene la riga, quando non è ancora registrata a costo (auto_source = fonte_fattura). */
   fattura_ricevuta_id?: string | null;
+  /** Quale rata del piano della fattura, per le righe fonte_fattura. */
+  rata_numero?: number | null;
   contact_id: string | null;
   order_item_id: string | null;
   prima_nota_entry_id: string | null;
@@ -326,6 +330,18 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
     onError: (e) => toast.error("Incasso non annullato", { description: (e as { message?: string }).message ?? String(e) }),
   });
 
+  const togliPagamentoMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.rpc("togli_pagamento_scadenza" as never, { p_scadenza_id: id } as never);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      refreshFinancialQueries(queryClient);
+      toast.success("Pagamento tolto: la scadenza è di nuovo da pagare");
+    },
+    onError: (e) => toast.error("Pagamento non tolto", { description: (e as { message?: string }).message ?? String(e) }),
+  });
+
   const totalCount = scadenzeQuery.data?.totalCount ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
@@ -335,14 +351,15 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
     mutationFn: async ({ id, notes }: { id: string; notes: string | null }) => {
       const riga = scadenzeQuery.data?.data.find(s => s.id === id);
       if (riga && scadenzaDaFonte(riga)) throw new Error("Modifica la nota dalla fonte di questa scadenza.");
-      const { error } = await supabase.from("scadenze").update({ notes }).eq("id", id);
+      const { data, error } = await supabase.from("scadenze").update({ notes }).eq("id", id).select("id");
       if (error) throw error;
+      pretendiRigheToccate(data);
     },
     onSuccess: () => {
       toast.success("Nota salvata");
       queryClient.invalidateQueries({ queryKey: queryKeys.scadenzario.all });
     },
-    onError: (e) => toast.error("Nota non salvata", { description: String(e) }),
+    onError: (e) => toast.error("Nota non salvata", { description: messaggioErrore(e) }),
   });
 
   return {
@@ -366,5 +383,6 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
     update: updateMutation,
     cancelMany: cancelManyMutation,
     annullaIncasso: annullaIncassoMutation,
+    togliPagamento: togliPagamentoMutation,
   };
 }

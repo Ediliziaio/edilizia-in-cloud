@@ -612,11 +612,12 @@ export function ComputoUploadModal({ open, onOpenChange, onComplete, initialComp
               {applyRicarico && (
                 <div className="flex items-center gap-2">
                   <Label className="text-sm min-w-fit">{tr("Ricarico %")}</Label>
-                  <CampoDecimale
-                    value={ricarico}
-                    onCommit={(n) => setRicarico(Math.max(0, Math.min(100, n ?? 0)))}
-                    className="w-24"
-                  />
+                  <span className="grid w-24 grid-cols-1">
+                    <CampoDecimale
+                      value={ricarico}
+                      onCommit={(n) => setRicarico(Math.max(0, Math.min(100, n ?? 0)))}
+                    />
+                  </span>
                 </div>
               )}
             </div>
@@ -625,7 +626,16 @@ export function ComputoUploadModal({ open, onOpenChange, onComplete, initialComp
               <Button variant="outline" onClick={() => setStep(1)}>
                 <ArrowLeft className="h-4 w-4 mr-1" /> {tr("Indietro")}
               </Button>
-              <Button onClick={handleStartProcessing} disabled={isUploading}>
+              <Button
+                disabled={isUploading}
+                onClick={(e) => {
+                  // Un margine o un ricarico che non si legge varrebbe 0: ci si ferma su quello.
+                  const illeggibile = e.currentTarget.closest('[role="dialog"]')
+                    ?.querySelector<HTMLElement>('[aria-invalid="true"]');
+                  if (illeggibile) illeggibile.focus();
+                  else handleStartProcessing();
+                }}
+              >
                 {isUploading ? (
                   <Loader2 className="h-4 w-4 mr-1 animate-spin" />
                 ) : (

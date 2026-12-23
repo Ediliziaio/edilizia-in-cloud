@@ -27,6 +27,7 @@ import { useMezzi } from "@/hooks/useMezzi";
 import { PulsantePdfRendiconto } from "@/components/orders/PulsantePdfRendiconto";
 import { CercaVoceRendiconto } from "@/components/orders/CercaVoceRendiconto";
 import { AvanzamentoDelGiorno } from "@/components/orders/AvanzamentoDelGiorno";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { leggiLavorazioniDelGiorno } from "@/lib/rendiconti/avanzamentoDelGiorno";
 import { siMisuraSulComputo } from "@/lib/orders/modalitaLavoro";
 import { avvisoUnita } from "@/components/orders/CercaNelListino";
@@ -36,6 +37,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { leggiDestinatarioRapporto } from "@/lib/documentiOperativi/destinatarioRapporto";
 import { formatCurrency } from "@/lib/formatters";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { VoceListino } from "@/lib/campo/prezzoVoceRapportino";
 import {
@@ -43,31 +45,20 @@ import {
   prezzoDaComputo, puoCopiare, rendicontoCopia, rendicontoDelGiorno, riapriRendiconto, salvaPrezzoPerCommittente, salvaRendiconto, senzaPrezzo,
   mezzoCollegaVoce, vociSuggeriteMezzo, leggiIvaRendiconto, salvaIvaRendiconto, totaleConIva,
   vociListinoSimili, commessaVoceManodopera, avvisoUnitaVoce, type VoceSimile,
-  type CategoriaRiga, type RigaRendiconto, type StatoRendiconto, type ViaggioRendiconto, type VoceListinoCommittente,
+  type CampoNumericoRiga, type CategoriaRiga, type RigaRendiconto, type StatoRendiconto, type ViaggioRendiconto, type VoceListinoCommittente,
 } from "@/lib/rendiconti/rendicontiGiornalieri";
 
 const oggi = () => new Date().toLocaleDateString("en-CA");
 
-/** Campo numero che si scrive con la virgola: tiene il testo, comunica il numero quando è valido. */
-function Numero({ valore, onCambia, etichetta, className, disabled }: {
-  valore: number | null; onCambia: (n: number) => void; etichetta: string; className?: string; disabled?: boolean;
-}) {
-  const [testo, setTesto] = useState(valore == null ? "" : String(valore).replace(".", ","));
-  // Il valore cambia da fuori (rilettura dal database): il testo lo segue, salvo che dica già lo stesso numero.
-  const [precedente, setPrecedente] = useState(valore);
-  if (valore !== precedente) {
-    setPrecedente(valore);
-    if (valore != null && Number(testo.replace(",", ".")) !== valore) setTesto(String(valore).replace(".", ","));
-  }
-  return (
-    <Input aria-label={etichetta} inputMode="decimal" disabled={disabled} className={className} value={testo}
-      onChange={(e) => {
-        setTesto(e.target.value);
-        const n = Number(e.target.value.replace(",", "."));
-        if (e.target.value.trim() !== "" && Number.isFinite(n) && n >= 0) onCambia(n);
-      }} />
-  );
-}
+/** Cosa diventa la riga col numero scritto nel campo; `null` è un campo vuoto. */
+const RIGA_DAL_NUMERO: Record<CampoNumericoRiga, (n: number | null) => Partial<RigaRendiconto>> = {
+  quantita: (n) => ({ quantita: n ?? 0 }),
+  // Vuoto non è zero: il prezzo a mano non c'è più, e al salvataggio torna quello del listino o resta da definire.
+  prezzo_unitario: (n) => n == null
+    ? { prezzo_unitario: null, prezzo_a_mano: false, prezzo_fonte: null }
+    : { prezzo_unitario: n, prezzo_a_mano: true, prezzo_fonte: "manuale" },
+  maggiorazione_pct: (n) => ({ maggiorazione_pct: n ?? 0 }),
+};
 
 /** La riga di un viaggio appena aggiunto: prezzo da scrivere, i campi del viaggio pronti. */
 function rigaViaggioNuova(descrizione: string): RigaRendiconto {
@@ -265,7 +256,21 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     && tariffa?.unita && Number(tariffa.prezzo) > 0 && !avvisoUnitaVoce(r.unita, tariffa.unita));
 
   const aggiorna = (chiave: string, patch: Partial<RigaRendiconto>) =>
-    setRighe((rs) => rs.map((r) => (r.chiave === chiave ? { ...r, ...("prezzo_unitario" in patch ? {note: senzaNotaSconto(r.note)} : {}), ...patch } : r)));
+    setRighe((rs) => rs.map((r) => (r.chiave === chiave ? { ...r, ...("prezzo_unitario" in patch ? {note: senzaNotaSconto(r.note)} : {}),
+      // Un numero che arriva da fuori (listino, tariffa, sconto) prende il posto di quello battuto nel campo.
+      testi: Object.fromEntries(Object.entries(r.testi ?? {}).filter(([campo]) => !(campo in patch))), ...patch } : r)));
+  // La riga tiene il testo com'è stato battuto e il numero che se ne legge: se non si legge non ne resta
+  // uno vecchio in silenzio, e il salvataggio si ferma (`rigaIllegibile`).
+  const scriviNumero = (r: RigaRendiconto, campo: CampoNumericoRiga, testo: string) => {
+    const n = numeroScritto(testo);
+    aggiorna(r.chiave, { ...RIGA_DAL_NUMERO[campo](Number.isNaN(n) ? null : n), testi: { ...r.testi, [campo]: testo } });
+  };
+  const campoNumero = (r: RigaRendiconto, campo: CampoNumericoRiga, etichetta: string, larghezza: string) => (
+    <span className={`grid grid-cols-1 ${larghezza}`}>
+      <CampoNumeroIT aria-label={etichetta} className="h-7 text-right" disabled={!modificabile}
+        testo={r.testi?.[campo] ?? testoDelNumero(r[campo])} onTesto={(testo) => scriviNumero(r, campo, testo)} />
+    </span>
+  );
   const aggiungi = (r: Partial<RigaRendiconto> & { categoria: CategoriaRiga }) => {
     const cat = CATEGORIE.find((c) => c.valore === r.categoria)!;
     setRighe((rs) => [...rs, {
@@ -295,7 +300,12 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
       prezzo_fonte: v.prezzo == null ? "mancante" : v.fonte === "cantiere" ? "cantiere" : "committente",
     });
 
-  const bozza = () => ({ id, righe_viste: viste.current, ...(!id ? { richiesta_id: richiestaId } : {}), order_id: orderId, data, descrizione_lavori: lavori, note, righe });
+  const rigaIllegibile = righe.find((r) => Object.values(r.testi ?? {}).some((testo) => Number.isNaN(numeroScritto(testo))));
+  /** Quello che si salva, da qualunque pulsante: con un numero che non si legge non si salva niente. */
+  const bozza = () => {
+    if (rigaIllegibile) throw new Error(`${rigaIllegibile.descrizione || tr("senza nome")} · ${tr("Numero non valido")}`);
+    return { id, righe_viste: viste.current, ...(!id ? { richiesta_id: richiestaId } : {}), order_id: orderId, data, descrizione_lavori: lavori, note, righe };
+  };
   const [daRileggere, setDaRileggere] = useState<string | null>(null);
   const dopo = async (idSalvato: string) => {
     if (conPrelievi.current || righe.some(r => r.consumo_id)) {
@@ -340,9 +350,10 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     : undefined;
   const salvaBozza = () => {
       if (commessa.isError || commessa.isLoading) throw new Error(tr("Verifica la modalità della commessa prima di salvare."));
+      const daSalvare = bozza(); // prima della quantità 0: un testo che non si legge non è uno zero
       if (senzaQuantita) throw new Error(tr("La riga «{nome}» ha quantità 0: scrivila o toglila", { nome: senzaQuantita.descrizione || tr("senza nome") }));
       if (voceMuta) throw new Error(tr("La riga «{nome}»: di' se è una voce del computo o un lavoro extra", { nome: voceMuta.descrizione || tr("senza nome") }));
-      return salvaRendiconto(bozza());
+      return salvaRendiconto(daSalvare);
   };
   const salva = useMutation({
     mutationFn: salvaBozza,
@@ -405,8 +416,9 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   });
   const collegaMezzo = useMutation({
     mutationFn: async ({ mezzo, voce }: { mezzo: string; voce: string }) => {
+      const daSalvare = id ? bozza() : null; // prima di collegare: se si ferma, si ferma tutto
       await mezzoCollegaVoce(mezzo, voce);
-      if (id) await salvaRendiconto(bozza());
+      if (daSalvare) await salvaRendiconto(daSalvare);
       return id;
     },
     onSuccess: async () => {
@@ -606,7 +618,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                         const contratto = voce ? prezzoDaComputo(voce, r.unita) : null;
                         const mancante = senzaPrezzo(r);
                         const conVoce = !!(r.listino_voce_id || r.appalto_tariffa_id);
-                        const mostraStraord = c.valore === "manodopera" && (r.maggiorazione_pct > 0 || conStraord.has(r.chiave));
+                        const mostraStraord = c.valore === "manodopera" && (r.maggiorazione_pct > 0 || conStraord.has(r.chiave) || r.testi?.maggiorazione_pct != null);
                         const salvabile = puoSalvarePrezzo && modificabile && r.prezzo_a_mano && !!r.listino_voce_id && !r.appalto_tariffa_id && (r.prezzo_unitario ?? 0) > 0;
                         return (
                           <li key={r.chiave} data-senza-prezzo={mancante ? "true" : undefined}
@@ -631,20 +643,17 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                 </button>
                               )}
                             </div>
-                            <Numero etichetta={tr("Quantità")} className="h-7 w-20 text-right" disabled={!modificabile} valore={r.quantita}
-                              onCambia={(n) => aggiorna(r.chiave, { quantita: n })} />
+                            {campoNumero(r, "quantita", tr("Quantità"), "w-20")}
                             {legata || conVoce
                               ? <span className="w-10 text-xs text-muted-foreground">{r.unita}</span>
                               : <Input aria-label={tr("Unità")} className="h-7 w-12 text-xs" value={r.unita} disabled={!modificabile}
                                   onChange={(e) => aggiorna(r.chiave, { unita: e.target.value })} />}
                             {mostraStraord && (
                               <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                                <Numero etichetta={tr("Maggiorazione straordinario %")} className="h-7 w-14 text-right" disabled={!modificabile} valore={r.maggiorazione_pct}
-                                  onCambia={(n) => aggiorna(r.chiave, { maggiorazione_pct: n })} />{tr("% straord.")}
+                                {campoNumero(r, "maggiorazione_pct", tr("Maggiorazione straordinario %"), "w-14")}{tr("% straord.")}
                               </span>
                             )}
-                            <Numero etichetta={tr("Prezzo")} className="h-7 w-20 text-right" disabled={!modificabile} valore={r.prezzo_unitario}
-                              onCambia={(n) => aggiorna(r.chiave, { prezzo_unitario: n, prezzo_a_mano: true, prezzo_fonte: "manuale" })} />
+                            {campoNumero(r, "prezzo_unitario", tr("Prezzo"), "w-20")}
                             <span className="w-20 text-right text-sm font-medium tabular-nums">{r.prezzo_unitario == null ? "—" : formatCurrency(importoRiga(r))}</span>
                             {modificabile && !occupato && r.prezzo_unitario != null && r.prezzo_unitario > 0 && (
                               <ScontoRigaRendiconto key={r.prezzo_unitario} prezzo={r.prezzo_unitario}

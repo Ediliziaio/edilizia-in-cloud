@@ -21,10 +21,13 @@ import { getCorsHeaders } from "../_shared/headers.ts";
 import { oraDiRoma, rapportoClientiMarketing, ricordaPriorita } from "./clienti-marketing.ts";
 import { statoPiattaforma } from "./stato.ts";
 import { controllaCreditoAI, provaAvvisoCreditoAI } from "./creditoAI.ts";
+import { controllaGuasti } from "./guasti.ts";
 import { controllaBackupMancanti, provaAvvisoBackup } from "./backupMancanti.ts";
 import { controllaAllegatiMancanti, provaAvvisoAllegati } from "./allegatiMancanti.ts";
 import { controllaQuadratura, type EsitoQuadratura, provaAvvisoQuadratura } from "./quadratura.ts";
 import { appuntamentiDiOggi, giornoLungo } from "./appuntamenti.ts";
+import { type CorpoAvviso, spedisciAvvisoDatabase } from "./avvisoDatabase.ts";
+import { sendViaProvider } from "../_shared/emailProvider.ts";
 import { componiMattino, rigaSegnale } from "../_shared/mattino.ts";
 import { componiRiepilogo } from "../_shared/outreachRiepilogo.ts";
 import { raccogliRiepilogoOutreach } from "../_shared/outreachRiepilogoDati.ts";
@@ -87,8 +90,10 @@ serveConMetricheRapida("ops-canarino", async (req) => {
   // priorità né segnare il giro (regola del founder: prima di attivare un
   // invio automatico, un test vero).
   let prova = false;
+  let avviso: CorpoAvviso = {};
   try {
     const corpo = await req.json();
+    avviso = corpo ?? {};
     modo = String(corpo?.modo ?? "");
     oraRoma = corpo?.ora_roma == null ? null : Number(corpo.ora_roma);
     anteprima = corpo?.anteprima === true;
@@ -96,6 +101,14 @@ serveConMetricheRapida("ops-canarino", async (req) => {
   } catch {
     // corpo vuoto: rapporto di piattaforma
   }
+  // Gli avvisi scritti dal database («Edilizia in Cloud non risponde», guasti delle
+  // integrazioni). Primo della fila, e senza letture: vedi avvisoDatabase.ts.
+  if (modo === "avviso") {
+    const { stato, esito } = await spedisciAvvisoDatabase(avviso, Deno.env.get("EMAIL_MARKETING_API_KEY") ?? "", sendViaProvider);
+    if (!esito.ok) console.error("[ops-canarino avviso]", esito.error);
+    return new Response(JSON.stringify(esito), { status: stato, headers: corsH });
+  }
+
   // Il credito AI (05/10/2026): ogni 5 minuti, e a ogni primo errore di credito
   // che una funzione vede. Sonda a OpenRouter, saldo, apertura e chiusura degli
   // allarmi, email con il MOTIVO. Il perché e le regole stanno in creditoAI.ts.
@@ -111,6 +124,20 @@ serveConMetricheRapida("ops-canarino", async (req) => {
       return new Response(JSON.stringify({ ok: true, ...esito }), { headers: corsH });
     } catch (err) {
       console.error("[ops-canarino credito-ai]", err);
+      return new Response(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }), { status: 500, headers: corsH });
+    }
+  }
+
+  // Email ferme e funzioni ferme (22/12/2026): ogni 15 minuti. Il piano Elastic
+  // scaduto per un mese non l'ha detto nessuno, perché il rapporto partiva da lì.
+  // Le regole stanno in guastiRegole.ts. `anteprima` non registra e non spedisce.
+  if (modo === "guasti") {
+    try {
+      // `prova` non esiste per questo modo: non deve diventare un giro vero.
+      const esito = await controllaGuasti(supabase, { anteprima: anteprima || prova, riservaDestinatari: destinatariRapporto });
+      return new Response(JSON.stringify({ ok: true, ...esito }), { headers: corsH });
+    } catch (err) {
+      console.error("[ops-canarino guasti]", err);
       return new Response(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }), { status: 500, headers: corsH });
     }
   }
@@ -182,7 +209,7 @@ serveConMetricheRapida("ops-canarino", async (req) => {
     }
     const avvio = new Date();
     const base = Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com";
-    const urlMarketing = `${base}/admin/marketing/clienti-servizio`;
+    const urlMarketing = `${base}/admin/marketing/clienti-servizio?vista=marketing`;
     const urlOutreach = `${base}/admin/marketing?tab=posta`;
     const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e));
     try {
@@ -227,14 +254,16 @@ serveConMetricheRapida("ops-canarino", async (req) => {
       if (!destinatari.length) {
         return new Response(JSON.stringify({ ok: false, reason: "nessun super_admin con email" }), { headers: corsH });
       }
+      // Senza riserva su Resend (deciso dal titolare il 23/12/2026): se Elastic si
+      // ferma lo dice il modo «guasti», con campanella e push.
       const sendResult = await sendEmailUnified({
         companyId: null,
         stream: "transactional",
+        skipCredits: true,
         to: destinatari,
         subject,
         html,
         templateName: prova ? "mattino_prova" : "mattino",
-        skipCredits: true,
         adminClient: supabase,
         // 08/11/2026, deciso dal founder: le email del mattino partono dal provider del
         // marketing (Elastic Email, mittente sul dominio marketing), non da Resend.
@@ -297,7 +326,7 @@ serveConMetricheRapida("ops-canarino", async (req) => {
     // quello che cade davvero all'ora di Roma chiesta (06:00).
     if (anteprima) {
       try {
-        const urlAnteprima = `${Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com"}/admin/marketing/clienti-servizio`;
+        const urlAnteprima = `${Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com"}/admin/marketing/clienti-servizio?vista=marketing`;
         const r = await rapportoClientiMarketing(supabase, urlAnteprima);
         return new Response(JSON.stringify({ ok: true, anteprima: true, subject: r.subject, html: r.html, priorita: r.priorita }), { headers: corsH });
       } catch (err) {
@@ -312,7 +341,7 @@ serveConMetricheRapida("ops-canarino", async (req) => {
       if (!destinatari.length) {
         return new Response(JSON.stringify({ ok: false, reason: "nessun super_admin con email" }), { headers: corsH });
       }
-      const urlConsole = `${Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com"}/admin/marketing/clienti-servizio`;
+      const urlConsole = `${Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com"}/admin/marketing/clienti-servizio?vista=marketing`;
       const r = await rapportoClientiMarketing(supabase, urlConsole);
       const sendResult = await sendEmailUnified({
         companyId: null,

@@ -416,14 +416,14 @@ export default function BroadcastCreatePage() {
                 <div className="flex gap-2">
                   <Button
                     type="button"
-                    variant={scheduleMode === "now" ? "default" : "outline"}
+                    variant={scheduleMode === "now" ? "scelta" : "outline"}
                     onClick={() => setScheduleMode("now")}
                   >
                     {tr("Subito")}
                   </Button>
                   <Button
                     type="button"
-                    variant={scheduleMode === "later" ? "default" : "outline"}
+                    variant={scheduleMode === "later" ? "scelta" : "outline"}
                     onClick={() => setScheduleMode("later")}
                   >
                     {tr("Programma")}

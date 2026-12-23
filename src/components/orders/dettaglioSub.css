@@ -34,22 +34,22 @@
   display: flex;
   justify-content: flex-start;
   height: auto;
-  padding: 0 var(--spazio);
-  gap: 24px;
-  background: transparent;
-  border-radius: 0;
-  border-bottom: 1px solid hsl(var(--border));
+  gap: 4px;
+  margin: 0 var(--spazio);
+  padding: 4px;
+  border: 1px solid var(--vetro-bordo, #e2e8f0);
+  border-radius: 12px;
+  background: var(--vetro, #fff);
 }
 .ce-drawer .ce-scelta button {
   background: transparent;
   color: hsl(var(--muted-foreground));
-  padding: 10px 2px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   box-shadow: none;
 }
-.ce-drawer .ce-scelta button[data-state="active"] { color: hsl(var(--primary)); border-bottom-color: currentColor; }
+.ce-drawer .ce-scelta button[data-state="active"] { background: var(--scelta-fondo, #fff7ed); color: var(--blu, #1b3f6b); border-color: var(--scelta-bordo, #fed7aa); font-weight: 700; }
 .ce-drawer .ce-corpo {
   min-height: 0;
   overflow: auto;

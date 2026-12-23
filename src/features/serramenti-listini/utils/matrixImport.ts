@@ -22,6 +22,7 @@
  * Sicurezza: max 10MB file, max 100×100 celle (10k → warning e troncato).
  * Testabile senza browser (fornisci stringa CSV direttamente).
  */
+import { normalizeDecimalSeparators } from "@/lib/parseDecimalIT";
 
 export interface MatrixParseCell {
   valore_x: number;
@@ -50,38 +51,16 @@ export const MATRIX_IMPORT_LIMITS = {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-/** Parse numero tollerante: supporta `1.234,56` (IT) e `1,234.56` (EN). */
+/**
+ * Parse numero tollerante: `1.234,56` e `1.250` (IT), `1,234.56` (EN), anche con l'unità dietro
+ * (`1.200 mm`, `12,50 €/pz`). I separatori li decide `normalizeDecimalSeparators`, come nei campi.
+ */
 export function parseLooseNumber(raw: unknown): number | null {
   if (raw == null) return null;
   if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
-  const s = String(raw).trim();
-  if (!s) return null;
-  // Rimuove spazi e simboli valuta comuni
-  const cleaned = s.replace(/[€$£\s]/g, "");
-  // Caso italiano: migliaia con "." e decimali con ","
-  // Se c'è almeno una virgola E almeno un punto, assumiamo IT (punto=migliaia).
-  // Se c'è solo virgola → IT decimal.
-  // Se c'è solo punto → EN decimal.
-  let normalized: string;
-  const hasComma = cleaned.includes(",");
-  const hasDot = cleaned.includes(".");
-  if (hasComma && hasDot) {
-    // Distinguiamo per posizione: l'ultimo simbolo è il decimal.
-    const lastComma = cleaned.lastIndexOf(",");
-    const lastDot = cleaned.lastIndexOf(".");
-    if (lastComma > lastDot) {
-      // IT: . migliaia, , decimale
-      normalized = cleaned.replace(/\./g, "").replace(",", ".");
-    } else {
-      // EN: , migliaia, . decimale
-      normalized = cleaned.replace(/,/g, "");
-    }
-  } else if (hasComma) {
-    normalized = cleaned.replace(",", ".");
-  } else {
-    normalized = cleaned;
-  }
-  const n = Number.parseFloat(normalized);
+  const [, segno, cifre, resto] = /^([+-]?)([\d.,]*\d)(.*)$/.exec(String(raw).replace(/[€$£\s]/g, "")) ?? [];
+  if (!cifre) return null;
+  const n = Number.parseFloat(segno + normalizeDecimalSeparators(cifre) + resto);
   return Number.isFinite(n) ? n : null;
 }
 

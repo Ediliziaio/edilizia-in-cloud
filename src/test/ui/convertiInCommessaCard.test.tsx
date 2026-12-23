@@ -34,8 +34,10 @@ describe('riepilogo prima della conversione',()=>{
  it('blocco iniziale impedisce anche anteprima',async()=>{wrap(<ConvertiInCommessaCard modulo="rst" progettoId="p1" bloccoMotivo="Completa i dati"/>);await screen.findByText('Contratto firmato');expect(screen.getByRole('button',{name:/Controlla e crea/})).toBeDisabled();});
 });
 describe('il preventivo firmato è il contratto',()=>{
- it('senza firma niente commessa: si offre «Firmato su carta»',async()=>{stato.contratto.mockResolvedValue({...firmato,firmato:false,modo:null});wrap(<ConvertiInCommessaCard modulo="sr" progettoId="p9" codice="SF-1"/>);
-  await screen.findByText(/Serve il preventivo firmato/);expect(screen.getByRole('button',{name:/Controlla e crea/})).toBeDisabled();
+ it('vinto senza firma: la commessa si crea, il contratto su carta resta facoltativo',async()=>{stato.contratto.mockResolvedValue({...firmato,firmato:false,vinto:true,modo:null});wrap(<ConvertiInCommessaCard modulo="sr" progettoId="p8" codice="SF-2"/>);
+  await screen.findByText('Crea la commessa');expect(screen.getByRole('button',{name:/Controlla e crea/})).toBeEnabled();expect(screen.getByRole('button',{name:/Firmato su carta/})).toBeInTheDocument();});
+ it('né firma né vinto: niente commessa: si offre «Firmato su carta»',async()=>{stato.contratto.mockResolvedValue({...firmato,firmato:false,modo:null});wrap(<ConvertiInCommessaCard modulo="sr" progettoId="p9" codice="SF-1"/>);
+  await screen.findByText(/non è ancora vinto/);expect(screen.getByRole('button',{name:/Controlla e crea/})).toBeDisabled();
   fireEvent.click(screen.getByRole('button',{name:/Firmato su carta/}));expect(await screen.findByRole('dialog')).toHaveTextContent('Firma su carta sr p9');expect(stato.preview).not.toHaveBeenCalled();});
  it('una copia di un preventivo già commessa è una variante',async()=>{stato.contratto.mockResolvedValue({...firmato,famiglia:{order_id:'o7',order_code:'C-7',preventivo:'RST-2'}});wrap(<ConvertiInCommessaCard modulo="rst" progettoId="p2"/>);
   await screen.findByText(/RST-2 è già la commessa C-7/);expect(screen.getByRole('button',{name:/Controlla e crea/})).toBeDisabled();expect(screen.queryByRole('button',{name:/Firmato su carta/})).toBeNull();});

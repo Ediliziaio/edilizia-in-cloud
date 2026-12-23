@@ -423,12 +423,12 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
                 onClick={() => setStatoFilter(f.k)}
                 className={cn(
                   "tap-compact rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors max-md:h-8 max-md:px-3 max-md:text-xs",
-                  statoFilter === f.k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70",
+                  statoFilter === f.k ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-muted text-muted-foreground hover:bg-muted/70",
                 )}
               >
                 {f.label}
                 {f.k === "non_lette" && nonLetteTot > 0 && (
-                  <span className="ml-1 rounded-full bg-background/20 px-1 tabular-nums">{nonLetteTot}</span>
+                  <span className="ml-1 rounded-full bg-orange-500/15 px-1 tabular-nums">{nonLetteTot}</span>
                 )}
               </button>
             ))}
@@ -446,7 +446,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
             {(Object.keys(CANALE_META) as CanaleConversazione[]).map((ch) => {
               const M = CANALE_META[ch];
               const active = canaleFilter === ch;
-              if(ch==='whatsapp'&&localAccess.canRead)return <DropdownMenu key={ch}><DropdownMenuTrigger asChild><button type="button" aria-label={t("Filtra {cosa}",{cosa:t(M.label)})} title={t(M.label)} aria-pressed={active} className={cn("flex items-center gap-0.5 rounded-full p-1 transition-colors max-md:h-8 max-md:px-2",active?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-muted")}><M.Icon className="size-3.5"/><ChevronDown className="size-2.5"/></button></DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onSelect={()=>selectProvider('meta')}>WhatsApp Meta</DropdownMenuItem><DropdownMenuItem onSelect={()=>selectProvider('openwa')}>WhatsApp Locale aziendale</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
+              if(ch==='whatsapp'&&localAccess.canRead)return <DropdownMenu key={ch}><DropdownMenuTrigger asChild><button type="button" aria-label={t("Filtra {cosa}",{cosa:t(M.label)})} title={t(M.label)} aria-pressed={active} className={cn("flex items-center gap-0.5 rounded-full p-1 transition-colors max-md:h-8 max-md:px-2",active?"border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300":"text-muted-foreground hover:bg-muted")}><M.Icon className="size-3.5"/><ChevronDown className="size-2.5"/></button></DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onSelect={()=>selectProvider('meta')}>WhatsApp Meta</DropdownMenuItem><DropdownMenuItem onSelect={()=>selectProvider('openwa')}>WhatsApp Locale aziendale</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
               return (
                 <button
                   key={ch}
@@ -455,7 +455,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
                   title={t(M.label)}
                   aria-pressed={active}
                   onClick={() => {selectProvider(active?'other':ch==='whatsapp'?'meta':'other');if(!active&&ch!=='whatsapp')setCanaleFilter(ch);}}
-                  className={cn("rounded-full p-1 transition-colors max-md:h-8 max-md:w-8", active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
+                  className={cn("rounded-full p-1 transition-colors max-md:h-8 max-md:w-8", active ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}
                 >
                   <M.Icon className="h-3.5 w-3.5" />
                 </button>
@@ -692,8 +692,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
                       "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition-colors",
                       canaleFilo === f.chiave
                         ? f.chiave === "whatsapp" ? "bg-green-600 text-white"
-                          : f.chiave === "email" ? "bg-blue-600 text-white"
-                          : "bg-foreground text-background"
+                          : "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
                         : "text-muted-foreground hover:bg-muted",
                     )}
                   >

@@ -103,9 +103,16 @@ export function useMetaIntegration(integration: Integration | null) {
         }
       );
 
-      const result = await res.json();
+      const result = await res.json().catch(() => ({}));
       if (result.error) {
         toast.error(result.error);
+        return null;
+      }
+      // Senza indirizzo non si apre niente: prima il pulsante restava lì, senza dire perché.
+      if (!result.oauth_url) {
+        toast.error(res.status === 501
+          ? "Facebook non si può collegare da questa copia di prova: funziona solo sul sito pubblicato."
+          : "Facebook non risponde: riprova tra poco.");
         return null;
       }
 

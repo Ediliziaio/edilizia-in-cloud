@@ -195,7 +195,7 @@ export function SALContabilita({
             const n=sal.filter(x=>x.stato===v).length;
             if(!n)return null;
             return <button type="button" key={v} aria-pressed={stato===v}
-              className="rounded-md border px-2.5 py-1.5 font-medium text-foreground hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
+              className="rounded-md border px-2.5 py-1.5 font-medium text-foreground hover:bg-muted aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-primary/10 aria-pressed:text-primary"
               onClick={()=>{setStato(stato===v?"tutti":v);setRicerca("")}}>
               {t(label)} · {n}
             </button>

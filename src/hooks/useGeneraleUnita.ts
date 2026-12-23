@@ -10,6 +10,7 @@ import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { caricaVarianti } from "@/hooks/useGeneraleVarianti";
 import { conVarianti } from "@/lib/orders/generali/varianti";
 import { leggiElencoUnita, type DatiCambioStato, type ElencoUnita, type StatoVendita, type TipoMovimento } from "@/lib/orders/generali/unita";
+import { conAffitti, leggiAffitti, type AffittoUnita } from "@/lib/orders/generali/affitti";
 import type { ParteCalcolata } from "@/lib/orders/generali/unitaConti";
 import type { UnitaDaCreare } from "@/lib/orders/generali/unitaSerie";
 
@@ -35,8 +36,36 @@ export function useUnitaGenerale(generaleId: string | undefined) {
       if (error) throw error;
       const e = leggiElencoUnita(data);
       if (!e) throw new Error("Unità non trovate.");
-      return conVarianti(await conPosizioni(e), varianti);
+      const [ordinate, affitti] = await Promise.all([conPosizioni(e), caricaAffitti({ p_generale: generaleId })]);
+      if (affitti) {
+        ordinate.affitti = true;
+        ordinate.unita = conAffitti(ordinate.unita, affitti);
+      }
+      return conVarianti(ordinate, varianti);
     },
+  });
+}
+
+/**
+ * Le unità in affitto; null = la funzione non c'è ancora sul database, e allora non si propone niente.
+ * Un errore vero si vede: un'unità affittata non deve passare per libera, o salvandola si perdono inquilino e date.
+ */
+export async function caricaAffitti(chiave: { p_generale?: string; p_azienda?: string }): Promise<Map<string, AffittoUnita> | null> {
+  const { data, error } = await db.rpc("unita_affitti_leggi", chiave);
+  if (error?.code === "PGRST202" || error?.code === "42883") return null;
+  if (error) throw error;
+  return leggiAffitti(data);
+}
+
+/** Mette un'unità in affitto, ne cambia i dati o la toglie (canone null). */
+export function useSalvaAffitto(generaleId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { orderId: string; canone: number | null; inquilino: string; dal: string | null; scadenza: string | null }) => {
+      const { error } = await db.rpc("unita_affitto_salva", { p_order_id: v.orderId, p_canone: v.canone, p_inquilino: v.inquilino.trim() || null, p_dal: v.dal, p_scadenza: v.scadenza });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: chiaviUnita.elenco(generaleId) }),
   });
 }
 

@@ -197,7 +197,7 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
               <FileText className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900">{t("Cassetto SDI")}</h1>
+              <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground">{t("Cassetto SDI")}</h1>
               <p className="mt-0.5 text-sm text-slate-500">{t("Monitoraggio trasmissioni, ricevute e scarti dal Sistema di Interscambio.")}</p>
             </div>
           </div>

@@ -26,7 +26,7 @@ const COLONNE =
   "data_entrata_funzione,data_ultimazione,costo_unitario,imposta_acquisto,imposta_detratta," +
   "percentuale_detrazione_origine,coefficiente_ammortamento,pro_rata_applicabile," +
   "opzione_sotto_soglia,anno_inizio_sorveglianza,anni_sorveglianza,anno_fine_sorveglianza," +
-  "stato,data_uscita,motivo_uscita,note";
+  "stato,data_uscita,motivo_uscita,cessione_imponibile,imposta_cessione,note";
 
 interface RigaDb {
   id: string;
@@ -50,6 +50,8 @@ interface RigaDb {
   stato: StatoBene;
   data_uscita: string | null;
   motivo_uscita: string | null;
+  cessione_imponibile: boolean | null;
+  imposta_cessione: number | string | null;
   note: string | null;
 }
 
@@ -84,6 +86,8 @@ function daDb(r: RigaDb): BeneInRegistro {
     opzioneSottoSoglia: r.opzione_sotto_soglia,
     stato: r.stato,
     dataUscita: r.data_uscita,
+    cessioneImponibile: r.cessione_imponibile ?? null,
+    impostaCessione: r.imposta_cessione === null || r.imposta_cessione === undefined ? null : numero(r.imposta_cessione),
     fatturaRicevutaId: r.fattura_ricevuta_id,
     documentoRiferimento: r.documento_riferimento,
     motivoUscita: r.motivo_uscita,
@@ -110,6 +114,18 @@ export interface DatiBene {
   note: string | null;
 }
 
+/** L'uscita di un bene dalla sorveglianza, come la registra `iva_bene_sorvegliato_esci`. */
+export interface UscitaBene {
+  id: string;
+  stato: StatoBene;
+  data: string;
+  motivo: string;
+  /** Solo per la vendita: è soggetta a IVA? */
+  cessioneImponibile: boolean | null;
+  /** Solo per la vendita: l'IVA in fattura, tetto dell'aumento di detrazione. */
+  impostaCessione: number | null;
+}
+
 export function useBeniSorvegliati(anno: number) {
   const company = useEffectiveCompanyId();
   const qc = useQueryClient();
@@ -131,14 +147,33 @@ export function useBeniSorvegliati(anno: number) {
     },
   });
 
-  // La percentuale di detrazione dell'anno. Oggi è il pro-rata aziendale impostato a mano:
-  // se non c'è, il prospetto elenca i beni e non calcola, invece di dare zero per buono.
-  const percentualeAnno = impostazioni.impostazioni?.pro_rata_percentuale ?? null;
+  // I pro-rata definitivi degli altri anni: servono ai beni entrati in funzione dopo l'anno d'acquisto.
+  const definitive = useQuery({
+    queryKey: ["iva-pro-rata-definitivi", company],
+    enabled: !!company,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .from("fiscalita_impostazioni_iva" as never)
+        .select("anno,pro_rata_definitivo_percentuale")
+        .eq("company_id", company!)
+        .abortSignal(signal);
+      if (error) throw error;
+      return ((data ?? []) as unknown as { anno: number; pro_rata_definitivo_percentuale: number | string | null }[])
+        .filter((r) => r.pro_rata_definitivo_percentuale !== null)
+        .map((r) => [r.anno, numero(r.pro_rata_definitivo_percentuale)] as const);
+    },
+  });
 
-  const prospetto = useMemo(
-    () => prospettoRettificheAnno(registro.data ?? [], anno, percentualeAnno),
-    [registro.data, anno, percentualeAnno],
-  );
+  // La percentuale di detrazione dell'anno è il pro-rata DEFINITIVO, quello della dichiarazione. Finché non
+  // c'è si usa il provvisorio, e lo si dice: è una stima. Se non c'è nemmeno quello il prospetto elenca i
+  // beni e non calcola, invece di dare zero per buono.
+  const definitiva = impostazioni.impostazioni?.pro_rata_definitivo_percentuale ?? null;
+  const percentualeAnno = definitiva ?? impostazioni.impostazioni?.pro_rata_percentuale ?? null;
+
+  const prospetto = useMemo(() => {
+    const perAnno = new Map(definitive.data ?? []);
+    return prospettoRettificheAnno(registro.data ?? [], anno, percentualeAnno, (a) => perAnno.get(a) ?? null);
+  }, [registro.data, definitive.data, anno, percentualeAnno]);
 
   const salva = useMutation({
     mutationFn: async (d: DatiBene) => {
@@ -172,12 +207,14 @@ export function useBeniSorvegliati(anno: number) {
   });
 
   const esci = useMutation({
-    mutationFn: async (v: { id: string; stato: StatoBene; data: string; motivo: string }) => {
+    mutationFn: async (v: UscitaBene) => {
       const { error } = await supabase.rpc("iva_bene_sorvegliato_esci" as never, {
         p_id: v.id,
         p_stato: v.stato,
         p_data_uscita: v.data,
         p_motivo: v.motivo,
+        p_cessione_imponibile: v.stato === "ceduto" ? v.cessioneImponibile : null,
+        p_imposta_cessione: v.stato === "ceduto" && v.cessioneImponibile ? v.impostaCessione : null,
       } as never);
       if (error) throw error;
     },
@@ -206,9 +243,11 @@ export function useBeniSorvegliati(anno: number) {
     beni: registro.data ?? [],
     prospetto,
     percentualeAnno,
-    isLoading: registro.isLoading || impostazioni.isLoading,
-    isError: registro.isError,
-    refetch: registro.refetch,
+    /** La percentuale dell'anno è ancora quella provvisoria: gli importi sono una stima. */
+    provvisoria: percentualeAnno !== null && definitiva === null,
+    isLoading: registro.isLoading || impostazioni.isLoading || definitive.isLoading,
+    isError: registro.isError || definitive.isError,
+    refetch: () => Promise.all([registro.refetch(), definitive.refetch()]),
     salva,
     esci,
     riapri,

@@ -33,6 +33,8 @@ type ScadenzaExport = Omit<Scadenza, "commesse"> & {
   commesse?: Array<{ id: string; codice: string; nome?: string | null }>;
   /** Numero della fattura ricevuta collegata al costo, aggiunto da chi carica le righe. */
   numero_fattura_ricevuta?: string | null;
+  /** Il fornitore scritto nella fattura non ancora registrata, quando non è in anagrafica. */
+  fornitore_fattura?: string | null;
   /** Note della scadenza, del costo e delle fatture ricevute (`noteFattureScadenze`), aggiunte da chi carica le righe. */
   note_export?: string | null;
   /** Assegni/effetti in attesa della riga, già in testo (`testoEffettiExport`), aggiunti da chi carica le righe. */
@@ -80,6 +82,8 @@ export interface MetaExport {
   filtri: string[];
   ordine: OrdineExport;
   dataStampa?: Date;
+  /** Un elenco di soli pagamenti (le Ri.Ba. fornitori): importi positivi e un totale solo, senza incassi e saldo a zero. */
+  soloPagamenti?: boolean;
 }
 
 const arrotonda = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
@@ -117,7 +121,7 @@ export function costruisciRighe(scadenze: Scadenza[], oggi = oggiIso()): RigaExp
       id: s.id,
       data: s.due_date ?? "",
       numero: pulito(numero),
-      controparte: pulito(controparteScadenza(s as unknown as Scadenza)),
+      controparte: pulito(controparteScadenza(s as unknown as Scadenza) || s.fornitore_fattura),
       cantiere: pulito(cantieri),
       lavorazione: pulito(costo?.name || s.description),
       modalita: etichettaMetodo(s.payment_method) ?? "",
@@ -352,12 +356,13 @@ export async function generaXlsx(righe: RigaExport[], meta: MetaExport, colonneS
   const colonne = [{ c: nImporto, k: "importo" as const }, { c: nResiduo, k: "residuo" as const }].filter((x) => x.c > 0).map((x) => ({ ...x, l: lettera(x.c) }));
   const condizionale = (c: string, tipo: Tipo) =>
     `SUMPRODUCT(SUBTOTAL(109,OFFSET(${c}$${primo},ROW(${c}$${primo}:${c}$${ultimo})-ROW(${c}$${primo}),0,1)),--(${lTipo}$${primo}:${lTipo}$${ultimo}="${tipo}"))`;
-  const blocchi: Array<{ etichetta: string; formula: (c: string) => string; valore: (k: "importo" | "residuo") => number }> = [
+  const tuttiBlocchi: Array<{ etichetta: string; formula: (c: string) => string; valore: (k: "importo" | "residuo") => number }> = [
     // Niente «totale» unico: incassi e pagamenti sommati insieme non dicono niente (revisione 28/11/2026).
     // Gli importi restano positivi come nel foglio Ri.Ba. del titolare; il verso sta nella colonna Tipo.
     { etichetta: "Totale incassi (righe visibili)", formula: (c) => condizionale(c, "Incasso"), valore: (k) => (k === "importo" ? t.incassi : t.incassiResiduo) },
     { etichetta: "Totale pagamenti (righe visibili)", formula: (c) => condizionale(c, "Pagamento"), valore: (k) => (k === "importo" ? t.pagamenti : t.pagamentiResiduo) },
   ];
+  const blocchi = meta.soloPagamenti ? tuttiBlocchi.slice(1) : tuttiBlocchi;
   if (ordinate.length && conTotali) {
     blocchi.forEach((b, i) => {
       const row = ws.getRow(sepIniziale + i);
@@ -372,6 +377,7 @@ export async function generaXlsx(righe: RigaExport[], meta: MetaExport, colonneS
         cell.border = i === 0 ? { top: { style: "thin" } } : undefined;
       }
     });
+    if (!meta.soloPagamenti) {
     const rs = sepIniziale + blocchi.length;
     const row = ws.getRow(rs);
     row.getCell(nEtichetta).value = "Saldo (incassi − pagamenti)";
@@ -383,6 +389,7 @@ export async function generaXlsx(righe: RigaExport[], meta: MetaExport, colonneS
       cell.numFmt = FORMATO_EURO;
       cell.font = { bold: true };
       cell.border = { top: { style: "double" } };
+    }
     }
   }
 
@@ -424,6 +431,7 @@ export async function generaPdf(righe: RigaExport[], meta: MetaExport, colonneSc
   const iPrimoImporto = [iImporto, iResiduo].filter((i) => i >= 0).sort((a, b) => a - b)[0] ?? -1;
   const conTotali = iPrimoImporto >= 0;
   const LINEA = 3.3;
+  const verso = meta.soloPagamenti ? -1 : 1; // gli importi dei pagamenti nascono negativi
   let y = 0;
   const nero = (n = 0) => doc.setTextColor(n, n, n);
 
@@ -469,8 +477,8 @@ export async function generaPdf(righe: RigaExport[], meta: MetaExport, colonneSc
     if (forte) { doc.setFillColor(230, 236, 245); doc.rect(M, y, xFine - M, sopra ? 11.2 : 5.6, "F"); }
     if (sopra) { doc.text(etichetta, M + 1.5, y + 4); y += 5.6; }
     else doc.text(etichetta, xs[iPrimoImporto] - 2, y + 4, { align: "right" });
-    if (iImporto >= 0) doc.text(eur(imp), xs[iImporto] + cols[iImporto].pdf - 1.5, y + 4, { align: "right" });
-    if (iResiduo >= 0) doc.text(eur(res), xs[iResiduo] + cols[iResiduo].pdf - 1.5, y + 4, { align: "right" });
+    if (iImporto >= 0) doc.text(eur(verso * imp), xs[iImporto] + cols[iImporto].pdf - 1.5, y + 4, { align: "right" });
+    if (iResiduo >= 0) doc.text(eur(verso * res), xs[iResiduo] + cols[iResiduo].pdf - 1.5, y + 4, { align: "right" });
     y += 5.6;
   };
 
@@ -484,7 +492,7 @@ export async function generaPdf(righe: RigaExport[], meta: MetaExport, colonneSc
     const celleDi = (r: RigaExport) => {
       doc.setFont("helvetica", "normal"); doc.setFontSize(7.5);
       const celle: string[][] = cols.map((c) => {
-        const v = c.key === "data" ? dataIt(r.data) : c.key === "importo" ? eur(r.tipo === "Pagamento" ? -r.importo : r.importo) : c.key === "residuo" ? eur(r.tipo === "Pagamento" ? -r.residuo : r.residuo) : valoreTesto(r, c.key);
+        const v = c.key === "data" ? dataIt(r.data) : c.key === "importo" ? eur(r.tipo === "Pagamento" ? -verso * r.importo : r.importo) : c.key === "residuo" ? eur(r.tipo === "Pagamento" ? -verso * r.residuo : r.residuo) : valoreTesto(r, c.key);
         return doc.splitTextToSize(v, c.pdf - 3, { fontSize: 7.5 }) as string[];
       });
       return { celle, h: Math.max(1, ...celle.map((c) => c.length)) * LINEA + 1.6 };
@@ -520,7 +528,7 @@ export async function generaPdf(righe: RigaExport[], meta: MetaExport, colonneSc
   if (conTotali) {
     serve(34);
     y += 2;
-    for (const [et, a, b] of vociTotale(t, "Totale", true)) rigaTotale(et, a, b, true);
+    for (const [et, a, b] of vociTotale(t, "Totale", !meta.soloPagamenti)) rigaTotale(et, a, b, true);
   }
 
   const n = doc.getNumberOfPages();

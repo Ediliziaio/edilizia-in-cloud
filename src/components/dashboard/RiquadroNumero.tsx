@@ -10,7 +10,7 @@
  * cattiva notizia.
  *
  * Qui il colore dice solo lo stato — verde va bene, ambra attenzione, rosso
- * problema, grigio nessun giudizio — sul filo a sinistra e sulla cifra.
+ * problema, blu nessun giudizio — sulla cifra.
  * Sotto la cifra: il periodo a cui si riferisce (sempre scritto), una riga di
  * contesto e, se ci sono i dati, la tendenza degli ultimi mesi.
  */
@@ -23,14 +23,13 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export type TonoNumero = "neutro" | "buono" | "attenzione" | "male";
 
-// 14/11/2026: colori del tema (anche scuro) e un velo del colore dello stato
-// in alto a destra; la linea della tendenza ha l'area sfumata e si disegna
-// all'apertura (ferma con «meno movimento»).
-const STILE: Record<TonoNumero, { valore: string; filo: string; linea: string; velo: string }> = {
-  neutro: { valore: "text-foreground", filo: "bg-slate-300 dark:bg-slate-600", linea: "#94a3b8", velo: "from-slate-400/0" },
-  buono: { valore: "text-emerald-700 dark:text-emerald-400", filo: "bg-gradient-to-b from-emerald-400 to-emerald-600", linea: "#10b981", velo: "from-emerald-500/[0.07]" },
-  attenzione: { valore: "text-amber-700 dark:text-amber-400", filo: "bg-gradient-to-b from-amber-300 to-amber-500", linea: "#f59e0b", velo: "from-amber-500/[0.07]" },
-  male: { valore: "text-red-700 dark:text-red-400", filo: "bg-gradient-to-b from-red-400 to-red-600", linea: "#ef4444", velo: "from-red-500/[0.07]" },
+// 22/12/2026: pannello piano come nel resto dell'area (niente filo, velo, ombra). Lo stato sta
+// sulla cifra e sulla linea della tendenza.
+const STILE: Record<TonoNumero, { valore: string; linea: string }> = {
+  neutro: { valore: "text-[color:var(--blu)]", linea: "#94a3b8" },
+  buono: { valore: "text-emerald-700 dark:text-emerald-400", linea: "#10b981" },
+  attenzione: { valore: "text-amber-700 dark:text-amber-400", linea: "#f59e0b" },
+  male: { valore: "text-red-700 dark:text-red-400", linea: "#ef4444" },
 };
 
 /**
@@ -90,11 +89,10 @@ export function RiquadroNumero({
   variazione?: { pct: number | null; piuEMeglio?: boolean; nota?: string };
 }) {
   const t = useT();
-  const stile = STILE[tono];
+  // Uno zero non è né verde né rosso.
+  const stile = STILE[/^\D*0([.,]0+)?\D*$/.test(valore) ? "neutro" : tono];
   const corpo = (
     <>
-      <span className={cn("absolute inset-y-0 left-0 w-1", stile.filo)} aria-hidden />
-      <span className={cn("pointer-events-none absolute inset-0 bg-gradient-to-bl via-transparent to-transparent", stile.velo)} aria-hidden />
       <div className="relative min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
           {/* L'etichetta va a capo invece di troncarsi: a 375px «Scaduto da
@@ -122,8 +120,8 @@ export function RiquadroNumero({
       </div>
     </>
   );
-  const classi = "group relative flex min-w-0 overflow-hidden rounded-xl border bg-card py-3 pl-4 pr-3 shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-500 motion-safe:fill-mode-both";
-  const attivo = "transition hover:border-primary/30 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+  const classi = "group relative flex min-w-0 overflow-hidden rounded-xl border bg-card px-3 py-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-500 motion-safe:fill-mode-both";
+  const attivo = "transition-colors hover:border-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
   if (onClick && !to) {
     return <button type="button" onClick={onClick} className={cn(classi, attivo, "w-full text-left")}>{corpo}</button>;
   }

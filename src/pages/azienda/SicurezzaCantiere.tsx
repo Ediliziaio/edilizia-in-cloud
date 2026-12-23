@@ -948,7 +948,7 @@ export default function SicurezzaCantiere() {
             key={stat.tab}
             label={stat.label}
             // La nota accanto alla cifra, non sotto: la fascia resta bassa come in DDT e Acquisti.
-            value={<>{stat.value}<span className={cn("ml-2 text-[11px] font-normal leading-none tracking-normal", stat.tone === "red" ? "text-amber-300" : "text-blue-100/80")}>{stat.helper}</span></>}
+            value={<>{stat.value}<span className={cn("ml-2 text-[11px] font-normal leading-none tracking-normal", stat.tone === "red" ? "text-red-700 dark:text-red-300" : "text-muted-foreground")}>{stat.helper}</span></>}
             tone={stat.tone === "red" ? "red" : undefined}
             active={schedaAttiva === stat.tab}
             onClick={() =>
@@ -985,7 +985,7 @@ export default function SicurezzaCantiere() {
       >
         {/* Da 640 le schede stanno a sinistra, larghe quanto servono: su tutta
             la riga restavano sei voci centrate in una fascia grigia. */}
-        <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border bg-white p-1 shadow-sm">
+        <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto">
           <TabsTrigger value="pos" className="h-8 shrink-0 gap-1.5 px-3 text-[13px]">
             <HardHat className="h-3.5 w-3.5" /> POS
           </TabsTrigger>

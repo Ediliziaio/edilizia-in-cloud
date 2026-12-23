@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRating } from "@/hooks/controlloGestione/useStatoPatrimoniale";
 import { RatingGauge } from "@/components/controllo-gestione/ui/RatingGauge";
@@ -15,6 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AlertTriangle } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 interface TabRatingBancarioProps {
   anno: number;
@@ -36,10 +36,10 @@ export function TabRatingBancario({ anno }: TabRatingBancarioProps) {
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Skeleton className="h-[400px] rounded-2xl lg:col-span-1" />
+        <Skeleton className="h-[400px] rounded-xl lg:col-span-1" />
         <div className="space-y-3 lg:col-span-2">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-2xl" />
+            <Skeleton key={i} className="h-24 rounded-xl" />
           ))}
         </div>
       </div>
@@ -54,12 +54,12 @@ export function TabRatingBancario({ anno }: TabRatingBancarioProps) {
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <div className="flex justify-end lg:col-span-3">
-        <EsportaMenu anno={anno} sezioni={["rating"]} titolo="Rating bancario" />
-      </div>
-      <Card className="rounded-2xl lg:col-span-1">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("Rating bancario {anno}", { anno: String(data.anno ?? "") })}</CardTitle>
+      <Card className="lg:col-span-1">
+        <CardHeader>
+          <div className="flex items-start justify-between gap-2">
+            <CardTitle className="py-1.5">{t("Rating bancario {anno}", { anno: String(data.anno ?? "") })}</CardTitle>
+            <EsportaMenu anno={anno} sezioni={["rating"]} titolo="Rating bancario" />
+          </div>
           <p className="text-xs text-muted-foreground">
             {t("Una stima interna di come una banca giudica l'azienda: 4 indicatori da 0 a 25 punti, per un totale su 100. Non è il rating ufficiale della banca né della Centrale Rischi.")}
           </p>
@@ -70,7 +70,7 @@ export function TabRatingBancario({ anno }: TabRatingBancarioProps) {
           {attendibile ? (
             <RatingGauge score={data.score} classe={data.classe} />
           ) : (
-            <div role="alert" className="w-full rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <div role="alert" className="w-full rounded-lg border bg-muted/40 p-3 text-sm [&_svg]:text-amber-600">
               <p className="flex items-center gap-1.5 font-semibold">
                 <AlertTriangle className="h-4 w-4" /> {t("Valutazione provvisoria · Non validato")}
               </p>
@@ -92,14 +92,15 @@ export function TabRatingBancario({ anno }: TabRatingBancarioProps) {
       </Card>
 
       <div className="space-y-3 lg:col-span-2">
+        <Card className="divide-y">
         {data.indicatori.map((ind) => {
           const meta = INDICATORI_RATING[ind.codice as CodiceIndicatoreRating];
           const calcolabile = indicatoreCalcolabile(ind);
           const tone =
-            ind.punteggio >= 18 ? "text-emerald-600" : ind.punteggio >= 12 ? "text-amber-600" : "text-destructive";
+            ind.punteggio >= 18 ? "text-emerald-700 dark:text-emerald-400" : ind.punteggio >= 12 ? "text-amber-700 dark:text-amber-400" : "text-destructive";
           return (
-            <Card key={ind.codice} className="rounded-2xl">
-              <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+            <div key={ind.codice}>
+              <CardContent className="flex flex-col gap-3 py-3 pt-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex-1 space-y-1">
                   <p className="text-sm font-semibold">{meta?.nome ?? ind.label}</p>
                   <p className="text-xs text-muted-foreground">{meta?.formula ?? ind.label}</p>
@@ -109,18 +110,19 @@ export function TabRatingBancario({ anno }: TabRatingBancarioProps) {
                 <div className="grid shrink-0 grid-cols-2 gap-4 sm:gap-6">
                   <div className="text-right">
                     <p className="text-[11px] text-muted-foreground">{t("Valore")}</p>
-                    <p className="text-base font-bold tabular-nums">{formatValoreIndicatore(ind)}</p>
+                    <p className="text-base font-semibold tabular-nums">{formatValoreIndicatore(ind)}</p>
                     {!calcolabile && <p className="text-[10px] text-muted-foreground">{t("mancano i dati")}</p>}
                   </div>
                   <div className="text-right">
                     <p className="text-[11px] text-muted-foreground">{t("Punti")}</p>
-                    <p className={cn("text-base font-bold tabular-nums", tone)}>{t("{punteggio} su 25", { punteggio: String(ind.punteggio ?? "") })}</p>
+                    <p className={cn("text-base font-semibold tabular-nums", tone)}>{t("{punteggio} su 25", { punteggio: String(ind.punteggio ?? "") })}</p>
                   </div>
                 </div>
               </CardContent>
-            </Card>
+            </div>
           );
         })}
+        </Card>
         <p className="px-1 text-xs text-muted-foreground">
           {t("Classi: AAA da 90 punti, AA da 80, A da 70, BBB da 55, BB da 40, B da 20, CCC sotto 20. Il Piano industriale proietta lo stesso rating sugli anni futuri.")}
         </p>

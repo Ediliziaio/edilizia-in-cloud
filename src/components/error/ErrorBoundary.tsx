@@ -102,7 +102,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   /**
    * Invia ticket assistenza al super-admin (Florin) tramite edge function.
-   * La function invia anche email a flo.andriciuc@gmail.com via Resend.
+   * La function invia anche email a flo.andriciuc@gmail.com (mittente comune, da Elastic Email).
    */
   handleSendTicket = async () => {
     if (this.state.ticketState === "submitting") return;

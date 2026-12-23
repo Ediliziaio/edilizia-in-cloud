@@ -565,7 +565,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
                   aria-pressed={destTipo === key}
                   className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2.5 text-xs font-medium transition-colors sm:h-9 sm:flex-row sm:gap-2 sm:py-0 ${
                     destTipo === key
-                      ? "border-eic-navy-deep bg-eic-navy-deep text-white"
+                      ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                       : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                   }`}
                 >
@@ -746,7 +746,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
                         aria-pressed={vettoreTipo === t}
                         className={`rounded-lg border px-1 py-2 text-xs font-medium transition-colors sm:h-8 sm:py-0 ${
                           vettoreTipo === t
-                            ? "border-eic-navy-deep bg-eic-navy-deep text-white"
+                            ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                             : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                         }`}
                       >

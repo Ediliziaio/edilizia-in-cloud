@@ -258,7 +258,7 @@ export function MaterialiProposti({
           .map((f) => (
             <button key={f} type="button" onClick={() => setFiltro(f)} aria-pressed={filtro === f}
               className={cn("rounded-full border px-2 py-0.5 text-[11px] tabular-nums transition-colors",
-                filtro === f ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300",
+                filtro === f ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300",
                 f === "da_controllare" && filtro !== f && "border-amber-200 bg-amber-50 text-amber-900")}>
               {t(ETICHETTE_FILTRO[f])} {conteggi[f]}
             </button>

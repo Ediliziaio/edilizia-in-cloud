@@ -5,6 +5,9 @@ const accountingAreas = [
   'attivita','email','chat','cruscotto','documenti','fatturazione','tesoreria',
   'scadenzario','prima-nota','contabilita-generale','costi','previsionale','controllo-gestione',
   'analisi-acquisti','clienti','contenuti-multimediali',
+  // I tre indirizzi vecchi della Fiscalità: ci portano ancora le righe del Previsionale, e da qui
+  // rimandano a Fatture → Fiscalità o a Contabilità generale → IVA.
+  'contabilita-fiscale','ritenute-garanzia','archivio-sostitutivo',
 ];
 const accountingSettings = new Set([
   'mio-profilo','profilo','sedi','documenti-azienda','branding','abbonamento',

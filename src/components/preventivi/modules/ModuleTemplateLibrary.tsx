@@ -590,7 +590,7 @@ export default function ModuleTemplateLibrary({
       </div>
       <div className="flex flex-wrap gap-2">
         {["Tutti","Preferiti","Recenti","Personalizzati",...(!area?["Consigliati","Contratti","Ricorrenti"]:[])].map(label=><button type="button" key={label} aria-pressed={filtro===label} onClick={()=>setFiltro(label)}
-          className="rounded-full border bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:border-slate-500 aria-pressed:border-slate-900 aria-pressed:bg-slate-900 aria-pressed:text-white">{t(label)}</button>)}
+          className="rounded-full border bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:border-slate-500 aria-pressed:border-orange-200 aria-pressed:bg-orange-50 aria-pressed:font-semibold aria-pressed:text-orange-700">{t(label)}</button>)}
       </div>
       {!area && !query.trim() && filtro==="Tutti" ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">

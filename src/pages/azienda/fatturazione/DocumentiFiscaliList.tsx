@@ -186,13 +186,13 @@ function LinguetteSezioni({ activeTab, onChange, className }: { activeTab: Billi
     <>
       {/* Da computer (25/11/2026): cinque linguette da 32px su una riga, non cinque schede da 53px.
           La descrizione di ogni sezione resta nel titolo della linguetta. */}
-      <nav aria-label={t("Sezioni documenti")} className={cn("hidden min-h-0 flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm lg:flex", className)}>
+      <nav aria-label={t("Sezioni documenti")} className={cn("hidden min-h-0 flex-wrap gap-1 rounded-xl border border-border bg-card p-1 lg:flex", className)}>
         {schede.map(({ id, icon: Icon, label, description }) => {
           const attiva = activeTab === id;
           return (
             <button key={id} type="button" aria-current={attiva ? "page" : undefined} onClick={() => onChange(id)} title={t(description)}
               className={cn("flex h-8 min-w-0 items-center gap-1.5 rounded-lg px-3 text-left text-sm",
-                attiva ? "bg-slate-950 font-semibold text-white shadow-sm" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950")}>
+                attiva ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40 font-semibold" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white")}>
               <Icon aria-hidden="true" className="size-4 shrink-0" />
               <span className="truncate">{t(label)}</span>
             </button>
@@ -743,7 +743,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
               <FileText className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900">{tr("Fatturazione")}</h1>
+              <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground">{tr("Fatturazione")}</h1>
               <p className="mt-0.5 text-sm text-slate-500">{tr("Gestisci documenti fiscali, SDI, incassi e scadenze operative.")}</p>
             </div>
           </div>
@@ -861,7 +861,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
 
       {/* ── Tabs ───────────────────────────────────────── */}
       {/* Mobile: il tipo di documento sta nel pannello dei filtri. */}
-      <div role="group" aria-label={tr("Filtra per tipo di documento")} className={cn("flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm", soloTabella)}>
+      <div role="group" aria-label={tr("Filtra per tipo di documento")} className={cn("flex flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1", soloTabella)}>
         {TIPO_TABS.map((tab) => {
           const count = counts?.[tab.countKey as keyof typeof counts] ?? 0;
           const isActive = activeTab === tab.id;
@@ -875,8 +875,8 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                 "flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm transition-all whitespace-nowrap",
                 "shrink-0",
                 isActive
-                  ? "bg-orange-50 text-orange-700 font-medium shadow-sm ring-1 ring-orange-100"
-                  : "text-muted-foreground hover:bg-slate-50 hover:text-slate-900",
+                  ? "bg-orange-50 text-orange-700 font-medium ring-1 ring-orange-100 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 tab.tabColor && !isActive && tab.tabColor
               )}
             >
@@ -942,7 +942,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
         filtriAttivi={(activeTab !== "fattura" ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + nFiltriEmesse}
         onApriFiltri={() => setFiltriMobileAperti(true)}
       />
-      <div className={cn("flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm", soloTabella)}>
+      <div className={cn("flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-1.5", soloTabella)}>
         {!isTrash && (
           <Select value={statoFilter} onValueChange={(v) => { setStatoFilter(v); clearSelection(); }}>
             <SelectTrigger aria-label={tr("Filtra per stato")} className="h-8 w-[160px] text-xs 2xl:w-[190px]">
@@ -1050,7 +1050,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
 
       {/* ── Table ──────────────────────────────────────── */}
       {isError ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14">
+        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-card dark:border-border px-6 py-14">
           <p className="text-sm text-muted-foreground">{tr("Errore nel caricamento dei documenti. Riprova.")}</p>
           <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
             {isFetching ? (
@@ -1062,7 +1062,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
           </Button>
         </div>
       ) : isLoading ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-card dark:border-border px-6 py-14 text-center">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           <div>
             <p className="text-sm font-medium text-slate-700">{tr("Caricamento documenti...")}</p>
@@ -1085,7 +1085,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
         </div>
       ) : docs.length === 0 ? (
         // Mobile: una riga di testo, senza riquadro tratteggiato né icona grande.
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-20 text-center max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:py-6">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-card dark:border-border px-6 py-20 text-center max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:py-6">
           <currentTab.icon className="h-16 w-16 text-muted-foreground/30 mb-4 max-sm:hidden" />
           <p className="text-lg font-medium max-sm:text-sm">{soloBozzeFatture ? tr("Nessuna fattura in bozza") : tr(currentTab.emptyTitle)}</p>
           <p className="text-sm text-muted-foreground mt-1 max-sm:hidden">
@@ -1115,9 +1115,9 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13px] font-semibold leading-tight">{doc.cliente_snapshot?.ragione_sociale || "—"}</div>
-                  <div className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
+                  <div className="mt-0.5 break-words text-[11px] leading-tight text-muted-foreground">
                     {doc.numero} · {formatDateShort(doc.data_emissione)}
-                    {scadenza?.scaduta && <span className="font-medium text-destructive">{" · "}{tr("scaduta da {giorni} gg", { giorni: String(scadenza.giorni ?? "") })}</span>}
+                    {scadenza?.scaduta && <>{" · "}<span className="whitespace-nowrap font-medium text-destructive">{tr("scaduta da {giorni} gg", { giorni: String(scadenza.giorni ?? "") })}</span></>}
                     {scadenza && !scadenza.scaduta && scadenza.urgente && <span className="text-amber-600">{" · "}{tr("scade in {giorni} gg", { giorni: String(scadenza.giorni ?? "") })}</span>}
                   </div>
                 </div>

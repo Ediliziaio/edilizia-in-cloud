@@ -45,10 +45,10 @@ function BarcodeScannerSession({ open, onOpenChange, onScan }: BarcodeScannerPro
   const submit = (event: FormEvent) => { event.preventDefault(); acceptCode(manualCode); };
 
   return <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="bottom" className="h-[100dvh] max-h-[100dvh] sm:h-[90dvh] sm:max-h-[90dvh] flex flex-col gap-0 overflow-hidden p-0 [&>div[aria-hidden=true]]:hidden [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:top-1 [&>button]:right-1 [&>button]:text-white">
-      <SheetHeader className="bg-[#193b64] text-white pl-4 pr-14 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-left shrink-0">
-        <SheetTitle className="text-white flex items-center gap-2 text-base"><ScanLine className="h-5 w-5 text-amber-400" />{t("Scansiona codice")}</SheetTitle>
-        <SheetDescription className="text-blue-100 text-xs">{t("Inquadra un codice a barre o QR. Puoi anche digitarlo.")}</SheetDescription>
+    <SheetContent side="bottom" className="h-[100dvh] max-h-[100dvh] sm:h-[90dvh] sm:max-h-[90dvh] flex flex-col gap-0 overflow-hidden p-0 [&>div[aria-hidden=true]]:hidden [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:top-1 [&>button]:right-1">
+      <SheetHeader className="border-b bg-background pl-4 pr-14 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-left shrink-0">
+        <SheetTitle className="flex items-center gap-2 text-base"><ScanLine className="h-5 w-5 text-orange-600 dark:text-orange-300" />{t("Scansiona codice")}</SheetTitle>
+        <SheetDescription className="text-xs">{t("Inquadra un codice a barre o QR. Puoi anche digitarlo.")}</SheetDescription>
       </SheetHeader>
       {manualMode ? <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <form onSubmit={submit} className="space-y-4" aria-label={t("Inserimento codice scanner")}>

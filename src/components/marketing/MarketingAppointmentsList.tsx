@@ -174,7 +174,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
   return (
     <div className="space-y-4 max-sm:space-y-3">
       {/* Sub-tabs con count badge — telefono: scorrimento orizzontale, più strette. */}
-      <div className="flex items-center gap-1 overflow-x-auto border-b max-sm:gap-0">
+      <div className="flex items-center w-fit max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1 max-sm:w-full max-sm:gap-0">
         {subTabs.map((t) => {
           const active = subTab === t.key;
           return (
@@ -185,10 +185,10 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                 setPage(0);
               }}
               className={cn(
-                "tap-compact inline-flex items-center gap-1.5 pb-2 pt-1 px-3 text-sm font-medium border-b-2 transition-colors max-sm:flex-1 max-sm:justify-center max-sm:gap-1 max-sm:whitespace-nowrap max-sm:px-1 max-sm:text-xs",
+                "tap-compact inline-flex items-center gap-1.5 rounded-[0.55rem] border py-1.5 px-3 text-sm font-semibold transition-colors max-sm:flex-1 max-sm:justify-center max-sm:gap-1 max-sm:whitespace-nowrap max-sm:px-1 max-sm:text-xs",
                 active
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
+                  ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white"
+                  : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
               {t.label}

@@ -35,7 +35,7 @@ export function RiepilogoEconomicoFasi({
   vedeVenduto: boolean;
   vedeCosti: boolean;
   vedeMargini: boolean;
-  onSalvaVenduto?: (faseId: string, importo: number | null) => void;
+  onSalvaVenduto?: (faseId: string, importo: number | null) => void | Promise<boolean>;
 }) {
   const tr = useT();
   const colMargine = vedeVenduto && vedeMargini;

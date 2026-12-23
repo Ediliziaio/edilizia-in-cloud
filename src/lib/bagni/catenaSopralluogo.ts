@@ -11,6 +11,7 @@
  */
 import type { ElementTypeDefinition, FieldDefinition } from "@/types/surveys";
 import { prospettiDelLocale } from "@/lib/planimetrie/prospettoInterno";
+import { ALTEZZA_RIVESTIMENTO_DI_SERIE_M, mqRivestimento } from "./calcoli";
 import type { Apertura, Elemento, Locale, Planimetria, StatoPianta } from "../../../shared/planimetrie/modello.ts";
 import { apertureDelLocale, areaPoligono, perimetroPoligono, puntoNelPoligono } from "../../../shared/planimetrie/geometria.ts";
 
@@ -31,6 +32,8 @@ export interface AperturaBagno {
 /** Una parete del locale, con la lettera del rilievo: A è quella con la porta, le altre seguono in senso orario. */
 export interface PareteBagno { lettera: string; lunghezzaCm: number; obliqua: boolean }
 
+export interface ZonaRivestitaBagno { larghezzaCm: number; daCm: number; aCm: number; vani: Array<{ larghezzaCm: number; daCm: number; aCm: number }> }
+
 export interface ElementoBagno { tipo: string; etichetta: string; larghezzaCm: number; profonditaCm: number }
 
 export interface MisureBagno {
@@ -49,6 +52,8 @@ export interface MisureBagno {
   pareti?: PareteBagno[];
   /** Altezza del rivestimento scritta sulla pianta (`finiture.rivestimento.altezza`), se c'è. */
   rivestimentoAltezzaCm?: number | null;
+  /** Zone rivestite con una loro altezza (la doccia a 240 sopra una fascia a 120), coi vani che cadono dentro. */
+  zoneRivestimento?: ZonaRivestitaBagno[];
   /** Le misure che la lettura ha stimato e nessuno ha ancora confermato. */
   stimate: { contorno: boolean; altezza: boolean; rivestimento?: boolean };
 }
@@ -126,6 +131,10 @@ export function misureDelLocale(doc: Planimetria, preferito?: { livelloId?: stri
     };
   });
   const rivestimento = locale.finiture?.rivestimento;
+  const zone = prospetti.flatMap((p) => p.rivestimento.filter((r) => r.id !== "fascia").map((r): ZonaRivestitaBagno => ({
+    larghezzaCm: uno(r.u2 - r.u1), daCm: uno(r.z1), aCm: uno(r.z2),
+    vani: p.aperture.flatMap((a) => { const l = Math.min(a.u2, r.u2) - Math.max(a.u1, r.u1); return l > 0 ? [{ larghezzaCm: uno(l), daCm: uno(a.z1), aCm: uno(a.z2) }] : []; }),
+  })));
   const elementi = stato.elementi
     .filter((e) => e.stato !== "da_demolire" && (e.localeId ? e.localeId === locale.id : puntoNelPoligono(e.posizione, locale.contorno)))
     .map((e): ElementoBagno => ({ tipo: e.tipo, etichetta: etichettaElemento(e), larghezzaCm: Math.round(e.larghezza), profonditaCm: Math.round(e.profondita) }));
@@ -138,30 +147,13 @@ export function misureDelLocale(doc: Planimetria, preferito?: { livelloId?: stri
     profonditaM: due((Math.max(...ys) - Math.min(...ys)) / 100),
     aperture, elementi,
     ...(prospetti.length ? { pareti: prospetti.map((p): PareteBagno => ({ lettera: p.parete.lettera, lunghezzaCm: uno(p.parete.lunghezza), obliqua: p.parete.obliqua })) } : {}),
+    ...(zone.length ? { zoneRivestimento: zone } : {}),
     rivestimentoAltezzaCm: rivestimento && rivestimento.altezza > 0 ? uno(rivestimento.altezza) : null,
     stimate: { contorno: stimata(locale, "contorno"), altezza: stimata(locale, "altezza"), ...(rivestimento?.origine === "stimata" ? { rivestimento: true } : {}) },
   };
 }
 
-export interface RivestimentoBagno { lordoMq: number; detrazioniMq: number; nettoMq: number }
-
-/**
- * Metri quadri di rivestimento: perimetro × altezza del rivestimento, meno la parte di porte
- * e finestre che cade sotto quell'altezza. Una finestra col davanzale sopra il rivestimento
- * non toglie niente; una porta toglie la sua larghezza fino all'altezza del rivestimento.
- */
-export function mqRivestimento(perimetroMl: number, altezzaRivestimentoM: number, aperture: ReadonlyArray<Pick<AperturaBagno, "larghezzaCm" | "altezzaCm" | "davanzaleCm">> = []): RivestimentoBagno {
-  const perimetro = Number.isFinite(perimetroMl) ? Math.max(0, perimetroMl) : 0;
-  const h = Number.isFinite(altezzaRivestimentoM) ? Math.max(0, altezzaRivestimentoM) : 0;
-  const lordo = perimetro * h;
-  const detrazioni = aperture.reduce((tot, a) => {
-    const basso = Math.max(0, a.davanzaleCm) / 100;
-    const alto = Math.min(h, (Math.max(0, a.davanzaleCm) + Math.max(0, a.altezzaCm)) / 100);
-    return tot + Math.max(0, alto - basso) * Math.max(0, a.larghezzaCm) / 100;
-  }, 0);
-  const tolte = Math.min(lordo, detrazioni);
-  return { lordoMq: uno(lordo), detrazioniMq: uno(tolte), nettoMq: uno(lordo - tolte) };
-}
+export { ALTEZZA_RIVESTIMENTO_DI_SERIE_M, mqRivestimento, type RivestimentoBagno } from "./calcoli";
 
 // ─── Pianta → campi dell'area ────────────────────────────────────────────────
 
@@ -363,7 +355,7 @@ export function valoriElementiDallaPianta(misure: MisureBagno, tipi: ReadonlyArr
   metti(ELEMENTO_RIVESTIMENTI, "pareti_mq_totali", () => mqRivestimento(misure.perimetroMl, misure.altezzaM, misure.aperture).nettoMq, contorno || misure.stimate.altezza);
   if (hRivestimento) {
     // Senza un'altezza scritta sulla pianta i metri quadri da rivestire non si inventano: restano al tecnico.
-    metti(ELEMENTO_RIVESTIMENTI, "pareti_mq_rivestire", () => mqRivestimento(misure.perimetroMl, Math.min(hRivestimento / 100, misure.altezzaM), misure.aperture).nettoMq, rivStimato);
+    metti(ELEMENTO_RIVESTIMENTI, "pareti_mq_rivestire", () => mqRivestimento(misure.perimetroMl, Math.min(hRivestimento / 100, misure.altezzaM), misure.aperture, misure.zoneRivestimento).nettoMq, rivStimato);
     const chiave = CHIAVI_RIVESTIMENTO_ELEMENTO.find((k) => trova(k, ELEMENTO_OPERE));
     if (chiave) metti(ELEMENTO_OPERE, chiave, (c) => nellUnitaFine(hRivestimento, c), !!misure.stimate.rivestimento);
   }
@@ -422,6 +414,10 @@ export function campiElementiDallaPianta(
   if (!misure.rivestimentoAltezzaCm) {
     for (const key of [...CHIAVI_RIVESTIMENTO_ELEMENTO, "pareti_mq_rivestire"]) spariti.add(key);
   }
+  // Da L a rettangolo: le pareti che non ci sono più non restano scritte accanto alle nuove.
+  const nPareti = misure.pareti?.length ?? 0;
+  if (nPareti >= 3 && nPareti <= 4) spariti.add("altre_pareti");
+  if (nPareti === 3) spariti.add("parete_d_lunghezza");
   for (const tipo of tipi) {
     const elemento = elementi.find(e => e.element_type === tipo.key);
     if (!elemento) continue;
@@ -472,12 +468,12 @@ export function collegamentoArea(planimetriaId: string, misure: MisureBagno, com
 
 // ─── Sopralluogo / pianta → preventivatore bagni ─────────────────────────────
 
-export const ALTEZZA_RIVESTIMENTO_DI_SERIE_M = 2.1;
-
 export interface DatiBagnoDalRilievo {
   immobile_superficie_mq: number | null;
   perimetro_ml: number | null;
   altezza_rivestimento_m: number | null;
+  /** Nessuno ha scritto l'altezza: quella sopra è il valore di serie. Riempie un campo vuoto, non corregge quello scritto a mano. */
+  altezza_di_serie?: boolean;
   numero_bagni: number | null;
   note: string | null;
   cantiere_indirizzo: string | null;
@@ -543,6 +539,8 @@ export function datiBagnoDalRilievo(rilievo: RilievoPerBagno, misure: MisureBagn
   const valoreElemento = (key: string) => scrittoNegliElementi(key)?.values?.[key];
   const scritto = (concetto: Concetto) => CHIAVI[concetto].map((k) => numeroDa(dati[k])).find((n) => n !== null) ?? null;
   // «H piastrelle»: nell'ambiente (modelli di prima) o in un elemento (modello nuovo: «Altezza rivestimento», cm).
+  const legame = piantaDellArea(dati);
+  const scelta = legame && misure && (!rilievo.planimetriaId || legame.id === rilievo.planimetriaId) && legame.localeId === misure.localeId && legame.livelloId === misure.livelloId ? legame : null;
   const chiaveRivestimento = ["altezza_rivestimento", "altezza_piastrelle", "h_piastrelle", "rivestimento_altezza"].find((k) => numeroDa(dati[k]) !== null);
   const chiaveRivestimentoElemento = CHIAVI_RIVESTIMENTO_ELEMENTO.find((k) => numeroDa(valoreElemento(k)) !== null);
   const rivestimento = chiaveRivestimento
@@ -551,10 +549,26 @@ export function datiBagnoDalRilievo(rilievo: RilievoPerBagno, misure: MisureBagn
       ? altezzaInMetri(numeroDa(valoreElemento(chiaveRivestimentoElemento))!, campiElemento(scrittoNegliElementi(chiaveRivestimentoElemento)!.element_type).find((c) => c.key === chiaveRivestimentoElemento)?.unit)
       : null;
   const daPianta = misure?.rivestimentoAltezzaCm && misure.rivestimentoAltezzaCm > 0 ? due(Math.min(misure.rivestimentoAltezzaCm / 100, misure.altezzaM)) : null;
-  const pareti = localeDalleParetiScritte(valoreElemento);
+  // Se il numero nel sopralluogo l'aveva messo la pianta e nessuno l'ha toccato, vale la pianta di oggi (220 diventato 240).
+  const messoDallaPianta = chiaveRivestimento
+    ? uguali(dati[chiaveRivestimento], scelta?.compilati[chiaveRivestimento]) && !(chiaveRivestimento in (scelta?.tenuti ?? {}))
+    : !!chiaveRivestimentoElemento && (() => {
+      const chiave = chiaveElemento(scrittoNegliElementi(chiaveRivestimentoElemento)!.element_type, chiaveRivestimentoElemento);
+      return uguali(valoreElemento(chiaveRivestimentoElemento), scelta?.compilatiElementi?.[chiave]) && !(chiave in (scelta?.tenutiElementi ?? {}));
+    })();
+  const altezzaScritta = messoDallaPianta ? daPianta ?? rivestimento : rivestimento ?? daPianta;
+  // «Tieni il mio» su una parete: superficie e perimetro si rifanno con quella. La parete di fronte, se
+  // il numero viene dalla pianta, non smentisce la mano: in un rettangolo vale quanto la sua opposta.
+  const tenuta = (key: string) => `${ELEMENTO_RILIEVO}.${key}` in (scelta?.tenutiElementi ?? {});
+  const PARETI = ["a", "b", "c", "d"].map((l) => `parete_${l}_lunghezza`);
+  const mano = PARETI.some(tenuta);
+  const valoreParete = (key: string) => {
+    const i = PARETI.indexOf(key), opposta = PARETI[(i + 2) % 4];
+    const v = valoreElemento(key);
+    return mano && i >= 0 && valoreElemento("forma_locale") === "rettangolare" && !tenuta(key) && tenuta(opposta) ? valoreElemento(opposta) : v;
+  };
+  const pareti = localeDalleParetiScritte(valoreParete);
   // tenuti memorizza il valore rifiutato, non quello da usare.
-  const legame = piantaDellArea(dati);
-  const scelta = legame && misure && (!rilievo.planimetriaId || legame.id === rilievo.planimetriaId) && legame.localeId === misure.localeId && legame.livelloId === misure.livelloId ? legame : null;
   const tenuto = (concetto: "superficie" | "perimetro") => CHIAVI[concetto]
     .filter(k => Object.prototype.hasOwnProperty.call(scelta?.tenuti ?? {}, k))
     .map(k => numeroDa(dati[k])).find(n => n !== null);
@@ -563,9 +577,10 @@ export function datiBagnoDalRilievo(rilievo: RilievoPerBagno, misure: MisureBagn
   const via = [rilievo.survey.address, rilievo.survey.address_number].map((s) => s?.trim()).filter(Boolean).join(" ");
   const note = [rilievo.area?.notes, rilievo.survey.notes].map((s) => s?.trim()).filter(Boolean).join("\n");
   return {
-    immobile_superficie_mq: tenuto("superficie") ?? pavimentoTenuto ?? misure?.superficieMq ?? scritto("superficie") ?? numeroDa(valoreElemento("pavimento_mq")) ?? pareti.superficieMq,
-    perimetro_ml: tenuto("perimetro") ?? misure?.perimetroMl ?? scritto("perimetro") ?? pareti.perimetroMl,
-    altezza_rivestimento_m: rivestimento ?? daPianta ?? (misure ? Math.min(ALTEZZA_RIVESTIMENTO_DI_SERIE_M, misure.altezzaM) : null),
+    immobile_superficie_mq: tenuto("superficie") ?? pavimentoTenuto ?? (mano ? pareti.superficieMq : null) ?? misure?.superficieMq ?? scritto("superficie") ?? numeroDa(valoreElemento("pavimento_mq")) ?? pareti.superficieMq,
+    perimetro_ml: tenuto("perimetro") ?? (mano ? pareti.perimetroMl : null) ?? misure?.perimetroMl ?? scritto("perimetro") ?? pareti.perimetroMl,
+    ...(altezzaScritta === null && misure ? { altezza_di_serie: true } : {}),
+    altezza_rivestimento_m: altezzaScritta ?? (misure ? Math.min(ALTEZZA_RIVESTIMENTO_DI_SERIE_M, misure.altezzaM) : null),
     numero_bagni: Math.max(1, rilievo.numeroAree ?? 1),
     note: note ? note.slice(0, 4000) : null,
     cantiere_indirizzo: via || null,
@@ -580,7 +595,7 @@ export function datiBagnoDalRilievo(rilievo: RilievoPerBagno, misure: MisureBagn
 /** Riempie solo quello che nel preventivo è ancora vuoto: un dato già scritto resta com'è. */
 export function riempiBagnoVuoto<T extends object>(form: T, dati: Partial<DatiBagnoDalRilievo>): T {
   const out = { ...form } as Record<string, unknown>;
-  for (const [k, v] of Object.entries(dati)) if (v !== null && v !== undefined && vuoto(out[k])) out[k] = v;
+  for (const [k, v] of Object.entries(dati)) if (k !== "altezza_di_serie" && v !== null && v !== undefined && vuoto(out[k])) out[k] = v;
   return out as T;
 }
 
@@ -590,6 +605,7 @@ export const CAMPI_LOCALE_BAGNO = ["immobile_superficie_mq", "perimetro_ml", "al
 export function differenzeLocale(form: Partial<Record<(typeof CAMPI_LOCALE_BAGNO)[number], number | null>>, dati: DatiBagnoDalRilievo) {
   return CAMPI_LOCALE_BAGNO.flatMap((campo) => {
     const rilievo = dati[campo];
+    if (campo === "altezza_rivestimento_m" && dati.altezza_di_serie && !vuoto(form[campo])) return [];
     return rilievo !== null && !uguali(form[campo], rilievo) ? [{ campo, nelPreventivo: form[campo] ?? null, nelRilievo: rilievo }] : [];
   });
 }
@@ -616,36 +632,6 @@ export function indicazioniRenderDalPreventivo(voci: ReadonlyArray<{ capitolo_no
     out += (out ? "\n" : "") + riga;
   }
   return out;
-}
-
-// ─── Locale → quantità del computo ───────────────────────────────────────────
-
-export interface QuantitaDalLocale { id: string; tipo: "pavimento" | "rivestimento"; quantita: number }
-
-const E_PAVIMENTO = /paviment|massett/i;
-const E_RIVESTIMENTO = /rivestiment|\bparet[ei]\b/i;
-
-/**
- * Le voci a m² del computo che il locale sa riempire: pavimento e rivestimento. Solo quelle
- * ancora SENZA quantità — una quantità già scritta non si tocca — e solo se la voce parla
- * chiaramente dell'uno o dell'altro: «pavimento e rivestimento» insieme resta a chi scrive.
- */
-export function quantitaDalLocale(
-  voci: ReadonlyArray<{ id: string; descrizione?: string | null; capitolo_nome?: string | null; unita_misura?: string | null; quantita?: number | null }>,
-  locale: { pavimentoMq?: number | null; rivestimentoMq?: number | null },
-): QuantitaDalLocale[] {
-  return voci.flatMap((v): QuantitaDalLocale[] => {
-    if (v.unita_misura !== "mq" || (v.quantita ?? 0) > 0) return [];
-    // Prima la descrizione; il capitolo decide solo se la descrizione non dice niente.
-    const tipoDi = (testo: string) => {
-      const pav = E_PAVIMENTO.test(testo), riv = E_RIVESTIMENTO.test(testo);
-      return pav === riv ? (pav ? "ambigua" as const : null) : pav ? "pavimento" as const : "rivestimento" as const;
-    };
-    const tipo = tipoDi(v.descrizione ?? "") ?? tipoDi(v.capitolo_nome ?? "");
-    if (!tipo || tipo === "ambigua") return [];
-    const quantita = tipo === "pavimento" ? locale.pavimentoMq : locale.rivestimentoMq;
-    return quantita && quantita > 0 ? [{ id: v.id, tipo, quantita }] : [];
-  });
 }
 
 // ─── Collegamento del preventivo bagno ───────────────────────────────────────

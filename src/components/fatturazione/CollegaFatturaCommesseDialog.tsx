@@ -20,11 +20,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
-import { Input } from "@/components/ui/input";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { OrderSelectCombobox } from "@/components/warehouse/OrderSelectCombobox";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import { leggiImporto } from "@/lib/fatturazione/quoteOrdini";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { leggiXmlRicevuta } from "@/lib/fatturazione/originaleRicevuta";
 import { leggiRiferimentiFattura } from "../../../shared/acquisti/riferimentiFattura";
 import { avvisoMerceVoce, vociMerce, type AvvisoMerce, type MerceVoce } from "@/lib/fatturazione/ripartizioneFattura";
@@ -54,7 +55,8 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
   const queryClient = useQueryClient();
   const imponibile = Math.abs(Number(fattura.imponibile ?? fattura.totale ?? 0));
   const [percentuali, setPercentuali] = useState(false);
-  const [percentualeEditata, setPercentualeEditata] = useState<{ chiave: number; testo: string } | null>(null);
+  /** Mentre si scrive una percentuale resta il testo battuto; quella che non si legge resta anche uscendo. */
+  const [percentualiScritte, setPercentualiScritte] = useState<Record<number, string>>({});
   const suOrdine = !!fattura.purchaseOrderId || !!fattura.suOrdini;
   const { data, isLoading, isError } = useQuery({
     queryKey: ["fattura-collega-commesse", companyId, fattura.id, fattura.companyCostId],
@@ -198,6 +200,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
   // il NaN si propagherebbe negli importi delle commesse e le svuoterebbe.
   const scrittoAMagazzino = leggiImporto(magazzino);
   const magazzinoLordo = Number.isFinite(scrittoAMagazzino) && scrittoAMagazzino > 0 ? scrittoAMagazzino : 0;
+  const magazzinoIlleggibile = Number.isNaN(numeroScritto(magazzino));
   // Voce per voce la quota a magazzino è la somma delle voci mandate lì; dividendo per
   // importi è la casella «A magazzino», che si scrive col lordo come tutte le altre.
   const magazzinoNetto = perVoci ? magazzinoDaVoci(voci, scelte) : magazzinoInNetto(magazzinoLordo, totale, baseQuote);
@@ -211,7 +214,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
   const residuo = perVoci
     ? residuoDaAssegnare(dasalvare, baseQuote, magazzinoNetto) * (baseQuote ? totale / baseQuote : 1)
     : residuoDaAssegnare(lorde, totale, magazzinoLordo);
-  const mostraImporti = righe.length > 1 || soloUnaParte || magazzinoLordo > 0;
+  const mostraImporti = righe.length > 1 || soloUnaParte || magazzinoLordo > 0 || magazzinoIlleggibile;
   // B16: merce mandata a magazzino senza una bolla che la porti. Il costo va dove dici, ma in
   // giacenza non entra niente finché non c'è una bolla confermata: la si crea dalla fattura.
   const vociMerceSenzaBolla = voci.filter((v) => merce.get(v.numero)?.stato === "senza_bolla");
@@ -280,6 +283,18 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
     const resto = totale - magazzinoLordo - leggiImporto(testo);
     return dopo.map((x) => (x.chiave === chiave || resto < 0 ? x : { ...x, importo: testoImporto(resto) }));
   });
+  const inPercento = (importo: string) => {
+    const n = leggiImporto(importo);
+    return baseQuote && Number.isFinite(n) ? testoImporto(n * 100 / baseQuote) : "";
+  };
+  const cambiaPercentuale = (chiave: number, testo: string) => {
+    // In due, l'altra prende il resto: quello che c'era scritto lì non vale più.
+    setPercentualiScritte((prima) => ({ ...(righe.length > 2 ? prima : {}), [chiave]: testo }));
+    const pct = leggiImporto(testo);
+    cambiaImporto(chiave, Number.isFinite(pct) && pct >= 0 && pct <= 100 ? testoImporto(baseQuote * pct / 100) : "");
+  };
+  const lasciaPercentuale = (chiave: number) => setPercentualiScritte(({ [chiave]: testo, ...altre }) =>
+    Number.isNaN(numeroScritto(testo ?? "")) ? { ...altre, [chiave]: testo } : altre);
   const aggiungi = () => setRighe((prima) => {
     const chiave = Math.max(...prima.map((x) => x.chiave)) + 1;
     if (prima.length === 1) {
@@ -514,7 +529,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
               {(["Importi", "Percentuali"] as const).map((label) => <Button key={label} type="button" size="sm"
                 variant={percentuali === (label === "Percentuali") ? "secondary" : "ghost"}
                 aria-pressed={percentuali === (label === "Percentuali")} onClick={() => {
-                  setPercentuali(label === "Percentuali"); setSoloUnaParte(true); setPercentualeEditata(null);
+                  setPercentuali(label === "Percentuali"); setSoloUnaParte(true); setPercentualiScritte({});
                 }}>{t(label)}</Button>)}
             </div>}
             {generali.length > 0 && righe.length === 1 && !righe[0].order_id && (
@@ -542,18 +557,11 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
                 </div>
                 {mostraImporti && (
                   <div className="relative w-28 shrink-0">
-                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{percentuali ? "%" : "€"}</span>
-                    <Input aria-label={percentuali ? t("Percentuale della commessa {i}", { i: i + 1 }) : t("Importo della commessa {i}", { i: i + 1 })} inputMode="decimal" className="pl-6 text-right" value={percentuali
-                    ? percentualeEditata?.chiave === r.chiave ? percentualeEditata.testo : baseQuote && r.importo ? testoImporto(leggiImporto(r.importo) * 100 / baseQuote) : ""
-                      : r.importo}
-                      onBlur={() => setPercentualeEditata(null)}
-                      onChange={(e) => {
-                        const testo = e.target.value;
-                        if (!percentuali) return cambiaImporto(r.chiave, testo);
-                        setPercentualeEditata({ chiave: r.chiave, testo });
-                        const pct = leggiImporto(testo);
-                        cambiaImporto(r.chiave, Number.isFinite(pct) && pct >= 0 && pct <= 100 ? testoImporto(baseQuote * pct / 100) : "");
-                      }} />
+                    <span className="pointer-events-none absolute left-2.5 top-5 -translate-y-1/2 text-sm text-muted-foreground">{percentuali ? "%" : "€"}</span>
+                    <CampoNumeroIT aria-label={percentuali ? t("Percentuale della commessa {i}", { i: i + 1 }) : t("Importo della commessa {i}", { i: i + 1 })} className="pl-6 text-right"
+                      testo={percentuali ? percentualiScritte[r.chiave] ?? inPercento(r.importo) : r.importo}
+                      onTesto={(testo) => (percentuali ? cambiaPercentuale : cambiaImporto)(r.chiave, testo)}
+                      onBlur={() => lasciaPercentuale(r.chiave)} />
                   </div>
                 )}
                 {righe.length > 1 && (
@@ -585,8 +593,8 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
                   <span className="min-w-0 truncate">{t("A magazzino")}</span>
                 </div>
                 <div className="relative w-28 shrink-0">
-                  <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">€</span>
-                  <Input aria-label={t("Importo che resta a magazzino")} inputMode="decimal" className="pl-6 text-right" value={magazzino} onChange={(e) => setMagazzino(e.target.value)} />
+                  <span className="pointer-events-none absolute left-2.5 top-5 -translate-y-1/2 text-sm text-muted-foreground">€</span>
+                  <CampoNumeroIT aria-label={t("Importo che resta a magazzino")} className="pl-6 text-right" testo={magazzino} onTesto={setMagazzino} />
                 </div>
                 <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={t("Togli la quota a magazzino")} onClick={() => setMagazzino("")}><X className="h-4 w-4" /></Button>
               </div>
@@ -643,7 +651,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
             {!suOrdine && !data?.condiviso && (salvate.length > 0 || quotaMagazzinoDelCosto(data?.costo) > 0) && <button type="button" className={linkDiscreto} disabled={salvataggio} onClick={() => void salva([], 0)}>{t("Scollega")}</button>}
           </div>
           {!suOrdine && !data?.condiviso && (
-            <Button type="button" disabled={salvataggio || isLoading || isError || !!problema || residuo < 0 || (dasalvare.length === 0 && magazzinoNetto === 0)} onClick={() => void salva(dasalvare, magazzinoNetto)}>
+            <Button type="button" disabled={salvataggio || isLoading || isError || !!problema || (!perVoci && magazzinoIlleggibile) || residuo < 0 || (dasalvare.length === 0 && magazzinoNetto === 0)} onClick={() => void salva(dasalvare, magazzinoNetto)}>
               {salvataggio && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{t("Salva")}
             </Button>
           )}

@@ -5,12 +5,14 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { FiscalQueryState } from "@/components/fatturazione/FiscalQueryState";
 import { usePermissions } from "@/hooks/usePermissions";
-import { puoScrivereContabilita } from "@/lib/contabilita/puoScrivereContabilita";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
 import {
   useBeniSorvegliati,
   useCandidatiBeniSorvegliati,
   type BeneInRegistro,
   type DatiBene,
+  type UscitaBene,
 } from "@/hooks/useBeniSorvegliati";
 import {
   anniResidui,
@@ -72,7 +74,9 @@ function verso(variazione: number | null): string {
 export function BeniSorvegliati({ anno }: { anno: number }) {
   const r = useBeniSorvegliati(anno);
   const permessi = usePermissions();
-  const puoScrivere = puoScrivereContabilita(permessi);
+  // Il registro lo scrive chi registra in contabilità: con la sola consultazione i pulsanti rispondevano «vietato».
+  const autorizzato = useContabilitaPuoScrivere(useEffectiveCompanyId());
+  const puoScrivere = autorizzato && !permessi.solaLettura;
   const [modulo, setModulo] = useState<DatiBene | null>(null);
   const [mostraCandidati, setMostraCandidati] = useState(false);
 
@@ -84,7 +88,8 @@ export function BeniSorvegliati({ anno }: { anno: number }) {
   if (r.isLoading || r.isError)
     return <FiscalQueryState loading={r.isLoading} error={r.isError} onRetry={() => void r.refetch()} />;
 
-  const dovute = r.prospetto.righe.filter((x) => x.dovuta);
+  // Una vendita con IVA di un bene detratto al 100% si guarda, ma non dà importo: non è una rettifica da fare.
+  const dovute = r.prospetto.righe.filter((x) => x.dovuta && x.variazioneDetrazione !== 0);
 
   return (
     <div className="space-y-4">
@@ -98,7 +103,7 @@ export function BeniSorvegliati({ anno }: { anno: number }) {
         <Riquadro
           titolo="Percentuale di detrazione dell'anno"
           valore={r.percentualeAnno === null ? "non impostata" : `${r.percentualeAnno}%`}
-          nota={r.percentualeAnno === null ? "Impostazioni IVA → pro-rata" : "pro-rata dell'anno"}
+          nota={r.percentualeAnno === null ? "Impostazioni IVA → pro-rata" : r.provvisoria ? "pro-rata provvisorio: importi stimati" : "pro-rata definitivo"}
           allarme={r.percentualeAnno === null}
         />
         <Riquadro
@@ -126,7 +131,13 @@ export function BeniSorvegliati({ anno }: { anno: number }) {
       {r.percentualeAnno === null && (
         <p className="rounded-xl border border-amber-300 bg-amber-100 p-3 text-sm">
           La percentuale di detrazione del {anno} non è impostata: i beni sono elencati, ma la
-          rettifica non si calcola. Niente zero dato per buono.
+          rettifica non si calcola. Si imposta in Impostazioni IVA, alla voce pro-rata.
+        </p>
+      )}
+      {r.provvisoria && r.prospetto.righe.length > 0 && (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
+          La rettifica si fa col pro-rata <strong>definitivo</strong> del {anno}, che si conosce con la
+          dichiarazione annuale: finché non è nelle Impostazioni IVA, questi importi sono una stima.
         </p>
       )}
 
@@ -579,10 +590,10 @@ function Tabella({
   righePerBene: Map<string, RettificaAnnuale>;
   puoScrivere: boolean;
   onModifica: (b: BeneInRegistro) => void;
-  onEsci: (v: { id: string; stato: StatoBene; data: string; motivo: string }) => void;
+  onEsci: (v: UscitaBene) => void;
   onRiapri: (id: string) => void;
 }) {
-  const [uscita, setUscita] = useState<{ id: string; stato: StatoBene; data: string; motivo: string } | null>(null);
+  const [uscita, setUscita] = useState<UscitaBene | null>(null);
   if (beni.length === 0)
     return (
       <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
@@ -684,7 +695,7 @@ function Tabella({
                         size="sm"
                         variant="ghost"
                         onClick={() =>
-                          setUscita({ id: b.id, stato: "ceduto", data: "", motivo: "" })
+                          setUscita({ id: b.id, stato: "ceduto", data: "", motivo: "", cessioneImponibile: null, impostaCessione: null })
                         }
                       >
                         Esce
@@ -739,12 +750,55 @@ function Tabella({
                 placeholder="Venduto a…, destinato a…"
               />
             </div>
+            {uscita.stato === "ceduto" && (
+              <div>
+                <Label htmlFor="bs-uscita-iva">La vendita è soggetta a IVA?</Label>
+                <select
+                  id="bs-uscita-iva"
+                  className={selectClass}
+                  value={uscita.cessioneImponibile === null ? "" : uscita.cessioneImponibile ? "si" : "no"}
+                  onChange={(e) =>
+                    setUscita({
+                      ...uscita,
+                      cessioneImponibile: e.target.value === "" ? null : e.target.value === "si",
+                      impostaCessione: e.target.value === "si" ? uscita.impostaCessione : null,
+                    })
+                  }
+                >
+                  <option value="">Scegli…</option>
+                  <option value="si">Sì, con IVA</option>
+                  <option value="no">No, esente o fuori campo</option>
+                </select>
+              </div>
+            )}
+            {uscita.stato === "ceduto" && uscita.cessioneImponibile && (
+              <div>
+                <Label htmlFor="bs-uscita-imposta">IVA sulla vendita</Label>
+                <Input
+                  id="bs-uscita-imposta"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  value={uscita.impostaCessione ?? ""}
+                  onChange={(e) =>
+                    setUscita({ ...uscita, impostaCessione: e.target.value === "" ? null : Math.max(0, Number.parseFloat(e.target.value) || 0) })
+                  }
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  È il massimo che si può recuperare con la rettifica.
+                </p>
+              </div>
+            )}
           </div>
           <StimaCessione beni={beni} uscita={uscita} anno={anno} />
           <div className="flex gap-2">
             <Button
               size="sm"
-              disabled={!uscita.data || !uscita.motivo.trim()}
+              disabled={
+                !uscita.data || !uscita.motivo.trim() ||
+                (uscita.stato === "ceduto" &&
+                  (uscita.cessioneImponibile === null || (uscita.cessioneImponibile && uscita.impostaCessione === null)))
+              }
               onClick={() => {
                 onEsci(uscita);
                 setUscita(null);
@@ -763,9 +817,8 @@ function Tabella({
 }
 
 /**
- * La rettifica in unica soluzione per cessione (art. 59 c. 5), mostrata come stima prima di
- * registrare l'uscita. Si calcola sull'ipotesi di cessione imponibile, senza il tetto
- * dell'imposta sulla cessione, che qui non si conosce: lo dice.
+ * La rettifica in unica soluzione per cessione (art. 59 c. 5), mostrata prima di registrare
+ * l'uscita. È lo stesso calcolo che poi entra nel prospetto dell'anno della vendita.
  */
 function StimaCessione({
   beni,
@@ -773,21 +826,20 @@ function StimaCessione({
   anno,
 }: {
   beni: BeneInRegistro[];
-  uscita: { id: string; stato: StatoBene; data: string };
+  uscita: UscitaBene;
   anno: number;
 }) {
-  if (uscita.stato !== "ceduto" || !uscita.data) return null;
+  if (uscita.stato !== "ceduto" || !uscita.data || uscita.cessioneImponibile === null) return null;
   const bene = beni.find((b) => b.id === uscita.id);
   if (!bene) return null;
   const annoCessione = Number.parseInt(uscita.data.slice(0, 4), 10) || anno;
-  const stima = calcolaRettificaCessione(bene, annoCessione, true, null);
-  if (!stima) return null;
+  const stima = calcolaRettificaCessione(bene, annoCessione, uscita.cessioneImponibile, uscita.impostaCessione);
+  if (!stima || stima.variazioneDetrazione === null) return null;
   return (
     <p className="rounded-lg bg-background p-3 text-sm">
-      <strong>Stima della rettifica da cessione:</strong>{" "}
-      <span className="tabular-nums">{formatCurrency(stima.variazioneDetrazione ?? 0)}</span>{" "}
-      {verso(stima.variazioneDetrazione)} · {stima.motivo}. Da verificare col commercialista:
-      il numero dipende dall'imposta sulla cessione, che va confrontata col tetto di legge.
+      <strong>Rettifica per la vendita, nella dichiarazione del {annoCessione}:</strong>{" "}
+      <span className="tabular-nums">{formatCurrency(stima.variazioneDetrazione)}</span>{" "}
+      {verso(stima.variazioneDetrazione)} · {stima.motivo}.
     </p>
   );
 }

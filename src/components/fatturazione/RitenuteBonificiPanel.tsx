@@ -93,8 +93,12 @@ export default function RitenuteBonificiPanel() {
       <p className="rounded-xl border border-blue-100 bg-blue-50/50 p-3 text-sm">
         {t("Il cliente salda il lordo, in banca entra il netto. Nessun F24 1039 a carico dell’impresa e nessuna compensazione automatica. Il riepilogo va verificato dal commercialista con le certificazioni bancarie.")}
       </p>
-      {q.isLoading ? (
+      {q.isPending ? (
         <p role="status">{t("Caricamento registro…")}</p>
+      ) : (q.error as { code?: string } | null)?.code === "42501" ? (
+        <p role="alert" className="rounded-xl border p-4 text-sm text-muted-foreground">
+          {t("Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.")}
+        </p>
       ) : q.isError ? (
         <div
           role="alert"
@@ -156,7 +160,7 @@ export default function RitenuteBonificiPanel() {
             ].map(([key, label]) => (
               <Button
                 key={key}
-                variant={filter === key ? "default" : "outline"}
+                variant={filter === key ? "scelta" : "outline"}
                 onClick={() => {
                   setFilter(key);
                   setPage(0);

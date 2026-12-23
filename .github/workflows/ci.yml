@@ -729,6 +729,13 @@ jobs:
         if: matrix.group == 'core'
         run: node --test scripts/tests/ultimoDeployRiuscito.test.mjs
 
+      # 23/12/2026: le funzioni usano pacchetti compilati da src/ che non si aggiornano da soli (pochi secondi).
+      - name: Verify generated edge bundles match their sources
+        if: matrix.group == 'core'
+        run: |
+          node scripts/pacchetti-generati.mjs --controlla
+          node --test scripts/tests/pacchettiGenerati.test.mjs
+
       - name: Install XML schema validator for cumulative DDT invoices
         if: matrix.group == 'economics' || matrix.group == 'invoices'
         run: command -v xmllint || (sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils)
@@ -1103,6 +1110,7 @@ jobs:
           src/test/ui/contractCosts.test.tsx
           src/test/ui/contractCostsQueries.test.tsx
           src/test/ui/linkedTasksLoading.test.tsx
+          src/test/logic/ricercaNegliElenchiJson.test.ts
           src/test/ui/modelliFasiPicker.test.tsx
           src/test/logic/creaCommessaFasi.test.ts
           src/test/logic/creaCommessaPagamenti.test.ts
@@ -1596,6 +1604,8 @@ jobs:
           src/test/ui/contrattiSubappaltoCommessa.test.tsx
           src/test/ui/dettaglioSubappaltoCommessa.test.tsx
           src/test/ui/varianteVociDialog.test.tsx
+          src/test/security/varianteCostiRiservati.test.ts
+          src/test/security/varianteBozzeSoloChiVedeCosti.test.ts
           src/test/ui/affidaVociDialog.test.tsx
           src/test/ui/lavoriMisureSubDialog.test.tsx
           src/test/ui/contabilitaSubappalto.test.tsx

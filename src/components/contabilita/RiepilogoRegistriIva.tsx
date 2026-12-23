@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { FiscalQueryState } from "@/components/fatturazione/FiscalQueryState";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -114,7 +115,8 @@ export function RiepilogoRegistriIva({ company, anno, periodo }: { company: stri
   const daChiedere = useMemo(() => r?.documenti?.reverse_charge_da_chiedere ?? [], [r?.documenti]);
 
   if (query.isPending) return <p className="text-xs text-muted-foreground">{t("Riepilogo per registri…")}</p>;
-  if (query.isError) return null;
+  // Se la lettura fallisce si dice: sparendo sembrava un periodo senza registri.
+  if (query.isError) return <FiscalQueryState loading={false} error onRetry={() => void query.refetch()} />;
   // Un periodo che non si può certificare non sparisce: i numeri restano in
   // vista e il motivo è scritto (P0-1 e P0-2 dell'audit del 30/11/2026).
   // Senza registri non c'è niente da mostrare: lì sì, il blocco non c'è.

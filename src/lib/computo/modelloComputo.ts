@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { BozzaComputo } from "./editorNativo";
 import { testoPiano, type Clausola } from "@/lib/condizioni/archivio";
 import { condizioniStandard } from "@/lib/condizioniStandard";
+import { stiliInTesto } from "./testoContratto";
 import { FONT_DOCUMENTO_IDS } from "./fontDocumento";
 import { STILI_COPERTINA_COMPUTO } from "./copertineComputo";
 
@@ -149,7 +150,7 @@ export function conCondizioniDellArchivio(m: ModelloComputo, modelliArchivio: Re
   if (!scelto || !clausole.length) return { ...m, contrattoOrigine: null, condizioniContrattuali: m.condizioniContrattuali.trim() || condizioniStandard("generico") };
   const righe = clausole.map((c) => {
     const titolo = (c.titolo ?? "").trim();
-    const corpo = testoPiano((c.testo ?? "").replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, livello: string, testo: string) => `\n${"#".repeat(Math.min(3, Number(livello)))} ${testoPiano(testo)}\n`));
+    const corpo = testoPiano(stiliInTesto(c.testo ?? "").replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, livello: string, testo: string) => `\n${"#".repeat(Math.min(3, Number(livello)))} ${testoPiano(testo)}\n`));
     // Un contratto intero importato si apre già col suo titolo: non se ne aggiunge un altro.
     const apreColTitolo = /^#{1,6}\s/.test(corpo);
     return [titolo && !(clausole.length === 1 && apreColTitolo) ? `# ${titolo}` : "", corpo].filter(Boolean).join("\n");
@@ -170,7 +171,7 @@ export function bozzaDalModello(bozza: BozzaComputo, m: ModelloComputo): BozzaCo
     riferimentoPrezzi: m.riferimentoPrezzi, ivaModalita: m.ivaModalita, ivaAliquota: m.ivaAliquota,
     condizioniContrattuali: m.condizioniContrattuali,
     contrattoOrigine: m.contrattoOrigine,
-    sezioniPdf: { ...m.sezioni, firme: m.sezioni.firme && m.mostraFirma },
+    sezioniPdf: { ...bozza.sezioniPdf, ...m.sezioni, firme: m.sezioni.firme && m.mostraFirma },
   };
 }
 

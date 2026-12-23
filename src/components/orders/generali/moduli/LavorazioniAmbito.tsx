@@ -57,7 +57,7 @@ export function LavorazioniAmbito({ orderId, orderCode, importo, fase, figlia, o
         <IncarichiCantiere companyId={companyId} orderId={orderId} compact />
       </ErrorBoundary> : undefined}
       lavoriExtra={companyId && puoVedereExtra && ordine ? <LavoriExtraPopup orderId={orderId} companyId={companyId}
-        className="h-9 border-transparent bg-transparent px-2.5 font-medium hover:bg-accent"
+        className="h-9 border-transparent bg-transparent px-2.5 font-medium hover:bg-accent max-sm:px-2 max-sm:[&_svg]:hidden"
         context={{ currentNet: importo ?? undefined, vatRate: ordine.vat_rate ?? undefined,
           customerName: [ordine.customer?.first_name, ordine.customer?.last_name].filter(Boolean).join(" ") || ordine.client_name || undefined,
           customerEmail: ordine.customer?.email ?? undefined, customerAddress: ordine.customer?.address ?? undefined,

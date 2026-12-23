@@ -171,6 +171,17 @@ describe("Il mio profilo: Calendari dice la verità", () => {
     expect(screen.queryByText(/sync/i)).toBeNull();
   });
 
+  it("scollegare chiede conferma; un collegamento scaduto offre «Ricollega» senza errori tecnici", async () => {
+    apri("/azienda/impostazioni/mio-profilo?tab=calendari");
+    fireEvent.click(await screen.findByRole("button", { name: "Scollega" }));
+    expect(within(await screen.findByRole("alertdialog")).getByText("Scollegare Google Calendar?")).toBeInTheDocument();
+    cleanup();
+    stato.connessioneGoogle = { ...stato.connessioneGoogle, status: "token_expired", last_error: "Refresh token failed" };
+    apri("/azienda/impostazioni/mio-profilo?tab=calendari");
+    expect(await screen.findByRole("button", { name: "Ricollega" })).toBeInTheDocument();
+    expect(screen.queryByText(/token/i)).toBeNull();
+  });
+
   it("abilita Solo occupato dal profilo e spegne l'importazione completa",async()=>{
     stato.impostazioniGoogle = {...stato.impostazioniGoogle,event_privacy:"full"};
     apri("/azienda/impostazioni/mio-profilo?tab=calendari");
@@ -199,6 +210,33 @@ describe("Il mio profilo: Calendari dice la verità", () => {
 });
 
 describe("Il mio profilo: dati personali", () => {
+  it("gli assistenti AI non stanno nel profilo: si collegano solo da Integrazioni", async () => {
+    apri("/azienda/impostazioni/mio-profilo");
+    await screen.findByLabelText("Nome");
+    expect(document.body.textContent).not.toMatch(/Claude|ChatGPT|assistenti AI|https?:\/\//i);
+  });
+
+  it("«Salva modifiche» compare solo quando c'è qualcosa da salvare, e «Annulla» rimette com'era", async () => {
+    apri("/azienda/impostazioni/mio-profilo");
+    const nome = await screen.findByLabelText("Nome");
+    expect(screen.queryByRole("button", { name: "Salva modifiche" })).toBeNull();
+    fireEvent.change(nome, { target: { value: "Marco" } });
+    expect(screen.getByRole("button", { name: "Salva modifiche" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    expect(nome).toHaveValue("Mario");
+    expect(screen.queryByRole("button", { name: "Salva modifiche" })).toBeNull();
+  });
+
+  it("all'amministratore dà la strada per cambiare l'email; al dipendente dice a chi chiederlo", async () => {
+    apri("/azienda/impostazioni/mio-profilo");
+    expect(await screen.findByRole("link", { name: "Cambia l'email di accesso" })).toHaveAttribute("href", "/azienda/impostazioni/utenti/u1");
+    cleanup();
+    stato.ruolo = "company_staff";
+    apri("/azienda/impostazioni/mio-profilo");
+    expect(await screen.findByText(/contatta l'amministratore/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Cambia l'email di accesso" })).toBeNull();
+  });
+
   it("modificare il nome protegge dall'uscita; il pulsante della foto ha un nome", async () => {
     const conferma = vi.spyOn(window, "confirm").mockReturnValue(false);
     try {

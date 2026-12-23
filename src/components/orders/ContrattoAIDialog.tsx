@@ -10,6 +10,8 @@
  * server). Gli altri possono sistemare parti, oggetto e importi, ma non le condizioni.
  */
 
+import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
+import { soloCampiCompilati } from "@/lib/condizioni/campi";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -199,7 +201,7 @@ export function ContrattoAIDialog({ orderId, companyId, triggerLabel }: Props) {
   const updateMutation = useMutation({
     mutationFn: async () => {
       if (!contrattoId) throw new Error(t("Nessun contratto attivo"));
-      if (!puoRiscrivere && condizioniDelContratto(previewMd) !== condizioniOriginali) {
+      if (!puoRiscrivere && !soloCampiCompilati(condizioniOriginali, condizioniDelContratto(previewMd))) {
         throw new Error(t("le condizioni dell'azienda non si cambiano qui senza il permesso «Riscrivere le condizioni su un documento». Puoi modificare il resto del contratto."));
       }
       const { error } = await supabase
@@ -469,6 +471,7 @@ export function ContrattoAIDialog({ orderId, companyId, triggerLabel }: Props) {
                     {t("Puoi correggere parti, oggetto e importi. La sezione «Condizioni generali dell'impresa» resta quella dell'azienda.")}
                   </p>
                 )}
+                <CompilaCampiNelTesto testo={previewMd} onTesto={setPreviewMd} />
                 {modificaTesto ? (
                   <Textarea
                   value={previewMd}

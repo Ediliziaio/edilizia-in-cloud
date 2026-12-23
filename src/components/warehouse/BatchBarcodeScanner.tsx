@@ -706,12 +706,12 @@ function BatchBarcodeScannerSession({
     <Sheet open={open} onOpenChange={onOpenChange}>
       {/* v8.6.118 — Sheet full-screen su mobile (h-[100svh]) per dare massimo
           spazio alla camera. Su desktop resta 90svh come prima. */}
-      <SheetContent side="bottom" className="h-[100dvh] max-h-[100dvh] sm:h-[90dvh] sm:max-h-[90dvh] flex flex-col gap-0 overflow-hidden p-0 [&>div[aria-hidden=true]]:hidden [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:top-1 [&>button]:right-1 [&>button]:text-white">
+      <SheetContent side="bottom" className="h-[100dvh] max-h-[100dvh] sm:h-[90dvh] sm:max-h-[90dvh] flex flex-col gap-0 overflow-hidden p-0 [&>div[aria-hidden=true]]:hidden [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:top-1 [&>button]:right-1">
         {/* Header compatto: padding ridotto su mobile per piu spazio camera */}
-        <SheetHeader className="bg-[#193b64] text-white pl-4 pr-14 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b shrink-0 text-left">
+        <SheetHeader className="bg-background pl-4 pr-14 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b shrink-0 text-left">
           <div className="flex items-center justify-between gap-2">
-            <SheetTitle className="text-white text-sm sm:text-base flex items-center gap-2 min-w-0">
-              <ScanLine className="h-4 w-4 sm:h-5 sm:w-5 text-amber-400 shrink-0" />
+            <SheetTitle className="text-sm sm:text-base flex items-center gap-2 min-w-0">
+              <ScanLine className="h-4 w-4 sm:h-5 sm:w-5 text-orange-600 dark:text-orange-300 shrink-0" />
               <span className="truncate">
                 {mode === "lookup"
                   ? tr("Cerca articolo")
@@ -728,13 +728,13 @@ function BatchBarcodeScannerSession({
                 </Badge>
               )}
               {mode !== "lookup" && (
-                <Badge variant="outline" className="border-white/30 text-white text-xs">
+                <Badge variant="outline" className="text-xs">
                   {entries.length} {entries.length === 1 ? tr("riga") : tr("righe")}
                 </Badge>
               )}
             </div>
           </div>
-          <SheetDescription className="text-xs text-blue-100 break-words">{contextLabel || tr("Inquadra il codice e controlla l’articolo prima di continuare.")}</SheetDescription>
+          <SheetDescription className="text-xs break-words">{contextLabel || tr("Inquadra il codice e controlla l’articolo prima di continuare.")}</SheetDescription>
         </SheetHeader>
 
         {/* v8.6.119 — Camera area FULL-VIEWPORT su mobile (flex-1) per

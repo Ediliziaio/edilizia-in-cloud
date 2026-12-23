@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronDown, Paperclip, Pencil, Plus, Loader2, Sparkles, Upload, Wallet, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { useAuth } from "@/contexts/AuthContext";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
@@ -40,6 +41,7 @@ import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
 import { DialogBody as CorpoDialogOperativo, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { SupplierSelect } from "./SupplierSelect";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -210,8 +212,8 @@ export function OrderCostiCommessaCard({ orderId, puoModificare, colonneExtra }:
       const errore = controllaRicevuta(file);
       if (errore) throw new Error(errore);
       const path = await caricaRicevuta(orderId, file, companyId!);
-      const { error } = await db.from("company_costs").update({ allegato_path: path, allegato_nome: file.name }).eq("id", costId);
-      if (error) { await supabase.storage.from(BUCKET).remove([path]); throw error; }
+      const { data, error } = await db.from("company_costs").update({ allegato_path: path, allegato_nome: file.name }).eq("id", costId).select("id");
+      if (error || !data?.length) { await supabase.storage.from(BUCKET).remove([path]); throw error ?? new Error(tr("Non puoi modificare questo costo.")); }
     },
     onSuccess: () => { toast.success(tr("Ricevuta allegata")); aggiorna(); },
     onError: (e) => toast.error(userErrorMessage(e, tr("Ricevuta non allegata."))),
@@ -228,8 +230,10 @@ export function OrderCostiCommessaCard({ orderId, puoModificare, colonneExtra }:
   });
   const elimina = useMutation({
     mutationFn: async (c: CostoCommessa) => {
-      const { error } = await db.from("company_costs").delete().eq("id", c.id);
+      const { data, error } = await db.from("company_costs").delete().eq("id", c.id).select("id");
       if (error) throw error;
+      // Se il costo è rimasto, la sua ricevuta non si tocca.
+      pretendiRigheToccate(data);
       if (c.allegato_path) await supabase.storage.from(BUCKET).remove([c.allegato_path]);
     },
     onSuccess: () => { toast.success(tr("Costo eliminato")); aggiorna(); },
@@ -644,11 +648,11 @@ export function NuovoCostoDialog({ orderId, companyId, fasi, iniziale, costo, on
                 <div className="flex rounded-md border text-[11px]" role="group" aria-label={tr("L'importo comprende l'IVA?")}>
                   {([[true, "IVA incl."], [false, "IVA escl."]] as const).map(([v, t]) => (
                     <button key={t} type="button" aria-pressed={ivaInclusa === v} onClick={() => setIvaInclusa(v)}
-                      className={`px-1.5 py-0.5 ${ivaInclusa === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{tr(t)}</button>
+                      className={`px-1.5 py-0.5 ${ivaInclusa === v ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground"}`}>{tr(t)}</button>
                   ))}
                 </div>
               </div>
-              <Input id="costo-importo" inputMode="decimal" value={form.importo} onChange={(e) => set("importo", e.target.value)} placeholder="350,00" />
+              <CampoNumeroIT id="costo-importo" testo={form.importo} onTesto={(testo) => set("importo", testo)} placeholder="350,00" />
             </div>
             <div>
               <Label htmlFor="costo-iva">IVA</Label>

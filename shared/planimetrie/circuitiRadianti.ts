@@ -1,11 +1,14 @@
 import { distanza, puntoNelPoligono, segmentiSiIncrociano } from "./geometria.ts";
-import { attraversamentiImpianto, type AttraversamentoImpianto } from "./impianti.ts";
-import type { Punto, StatoPianta } from "./modello.ts";
+import { attraversamentiImpianto, pareti, type AttraversamentoImpianto } from "./impianti.ts";
+import { instradatore, PESO_PERTINENZA, type Instrada } from "./instradamento.ts";
+import { eAmbienteInterno, type Punto, type StatoPianta } from "./modello.ts";
 import { fasceRadianti, zoneRadianti } from "./pavimentoRadiante.ts";
 
 export const COLORI_CIRCUITO = { mandata: "#b94014", ritorno: "#135bb4" } as const;
 const SCARTO_BARRE_CM = 12;
 const MASSIMO_CIRCUITI_PER_LOCALE = 32;
+/** Il tubo corre nel massetto: per non bucare un muro conviene passare dalla porta, anche girando di qualche metro. */
+const GIRO_PER_NON_BUCARE_CM = 400;
 
 export interface CircuitoRadiante {
   localeId: string;
@@ -116,32 +119,13 @@ function dividiSerpentina(punti: Punto[], sviluppo: number): [Punto[], Punto[]] 
   return [punti, []];
 }
 
-function centriPorte(stato: Pick<StatoPianta, "muri" | "aperture">) {
-  const muri = new Map(stato.muri.filter(m => m.stato !== "da_demolire").map(m => [m.id, m]));
-  return stato.aperture.flatMap(a => {
-    const m = muri.get(a.muroId);
-    if (!m || a.stato === "da_demolire" || (a.tipo !== "porta" && a.tipo !== "varco")) return [];
-    const l = distanza(m.p1, m.p2);
-    if (!l) return [];
-    const t = (a.offset + a.larghezza / 2) / l;
-    return [{ x: m.p1.x + (m.p2.x - m.p1.x) * t, y: m.p1.y + (m.p2.y - m.p1.y) * t }];
-  });
-}
-
-function collegamento(da: Punto, a: Punto, porte: Punto[], stato: Pick<StatoPianta, "muri" | "aperture">) {
-  const candidati = [[da, { x: a.x, y: da.y }, a], [da, { x: da.x, y: a.y }, a]];
-  if (porte.length) {
-    // Limita la ricerca ai passaggi più vicini alla tratta.
-    const vicine = [...porte].sort((p, q) => distanza(da, p) + distanza(p, a) - distanza(da, q) - distanza(q, a)).slice(0, 8);
-    for (const p of vicine) candidati.push([da, p, a]);
-  }
-  return candidati.map(punti => {
-    const metri = sviluppoCm(punti) / 100;
-    const attraversamenti = attraversamentiImpianto({
-      linea: "riscaldamento", daId: "", aId: "", da, a, vertici: punti.slice(1, -1), lunghezzaCm: metri * 100,
-    }, stato).filter(v => !v.aperturaId);
-    return { punti, metri, attraversamenti };
-  }).sort((p, q) => p.attraversamenti.length - q.attraversamenti.length || p.metri - q.metri)[0];
+/** Dal collettore al circuito: a squadra e dentro casa, dalle porte quando ce n'è una vicina. */
+function collegamento(da: Punto, a: Punto, instrada: Instrada, stato: Pick<StatoPianta, "muri" | "aperture">) {
+  const vertici = instrada(da, a), punti = [da, ...vertici, a], cm = sviluppoCm(punti);
+  const attraversamenti = attraversamentiImpianto({
+    linea: "riscaldamento", daId: "", aId: "", da, a, vertici, lunghezzaCm: cm,
+  }, stato).filter(v => !v.aperturaId);
+  return { punti, metri: cm / 100, attraversamenti };
 }
 
 /** Stima separata per circuito. La proiezione attiva è schematica, i raccordi sono misurati in pianta. */
@@ -150,15 +134,16 @@ export function circuitiRadianti(stato: Pick<StatoPianta, "locali" | "muri" | "a
   if (!collettore) return [];
   const { posizione, limiteCircuitoM } = collettore;
   const quote = quoteCollettoreRadiante(collettore.quotaCm);
-  const porte = centriPorte(stato);
+  const instrada = instradatore({ muri: pareti(stato), stanze: stato.locali.map(l => ({ contorno: l.contorno,
+    peso: eAmbienteInterno(l) ? 0 : PESO_PERTINENZA })) }, GIRO_PER_NON_BUCARE_CM);
   return zoneRadianti(stato).flatMap(({ locale, zona, tuboM, ostacoli }) => {
     const tracce = serpentine(locale.contorno, zona.passoCm, ostacoli);
     const sviluppo = tracce.reduce((totale, p) => totale + sviluppoCm(p), 0);
     if (!(sviluppo > 0)) return [];
     const risultati: CircuitoRadiante[] = [];
     const stimaCircuito = (serpentina: Punto[]): CircuitoRadiante => {
-      const m = collegamento(posizione, serpentina[0], porte, stato);
-      const r = collegamento(serpentina[serpentina.length - 1], posizione, porte, stato);
+      const m = collegamento(posizione, serpentina[0], instrada, stato);
+      const r = collegamento(serpentina[serpentina.length - 1], posizione, instrada, stato);
       const mandataM = metriAlCentimetro(m.metri + quote.mandata / 100);
       const ritornoM = metriAlCentimetro(r.metri + quote.ritorno / 100);
       const tuboAttivoM = metriAlCentimetro(tuboM * sviluppoCm(serpentina) / sviluppo);

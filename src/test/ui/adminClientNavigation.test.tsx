@@ -37,9 +37,31 @@ describe("Navigazione clienti unica", () => {
   });
   it("non presenta filtri personalizzati come Tutti", () => {
     const onChange = vi.fn();
-    render(<ClientListViews params={new URLSearchParams("status=suspended")} onChange={onChange} />);
+    render(<ClientListViews params={new URLSearchParams("status=suspended&health=critical")} onChange={onChange} />);
     expect(screen.getByText("Vista personalizzata")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Trial" })); expect(onChange).toHaveBeenCalledWith("trial");
+    fireEvent.click(screen.getByRole("button", { name: "In prova" })); expect(onChange).toHaveBeenCalledWith("trial");
+  });
+  it("le scorciatoie sono viste: si riconoscono dall'indirizzo e tornando a Tutti non resta niente", () => {
+    const partenza = new URLSearchParams("q=Alfa&plan=base");
+    for (const vista of ["follow", "trial", "trial_expiring", "no_payment", "stripe_issue", "inactive", "paying", "complimentary", "free_plan", "suspended", "expired"] as const) {
+      const dentro = changeClientView(partenza, vista);
+      expect(clientView(dentro)).toBe(vista);
+      expect(changeClientView(dentro, "all").toString()).toBe(partenza.toString());
+    }
+    expect(changeClientView(new URLSearchParams("sort=name&dir=desc"), "inactive").get("sort")).toBe("name");
+    expect(clientView(new URLSearchParams("status=trial&noPayment=1"))).toBeNull();
+  });
+  it("mostra i numeri certi e nasconde le scorciatoie vuote", () => {
+    render(<ClientListViews params={new URLSearchParams()} onChange={vi.fn()} conteggi={{ all: 42, trial: 0, no_payment: 9, stripe_issue: 0 }} />);
+    expect(screen.getByRole("button", { name: "Tutti 42" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Senza pagamento 9" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Da seguire" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Stripe/ })).not.toBeInTheDocument();
+  });
+  it("una vista del menu «Altre» si vede scelta anche a menu chiuso", () => {
+    render(<ClientListViews params={new URLSearchParams("revenue=paying")} onChange={vi.fn()} conteggi={{ paying: 10 }} />);
+    expect(screen.getByRole("button", { name: "Altre viste, scelta: Pagano" })).toHaveTextContent("Pagano10");
+    expect(screen.queryByText("Vista personalizzata")).not.toBeInTheDocument();
   });
   it("conserva il contesto dell'elenco nella scheda senza consentire destinazioni esterne", () => {
     const search = "q=Alfa+%26+Beta&status=trial&sort=name";

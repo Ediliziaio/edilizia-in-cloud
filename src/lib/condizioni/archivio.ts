@@ -45,8 +45,8 @@ export const DOVE_SI_USA: Record<AmbitoCondizioni, string> = {
   lavoro: "Nelle lettere di assunzione e nei contratti del personale",
 };
 
-/** I tipi che i documenti leggono davvero. Gli altri li si può già scrivere, ma non escono ancora su niente. */
-export const AMBITI_COLLEGATI: ReadonlySet<AmbitoCondizioni> = new Set(["preventivo", "appalto", "commessa", "subappalto", "fattura"]);
+/** I tipi che i documenti leggono davvero: dal 22/12/2026 tutti. Un ambito nuovo resta fuori finché un documento non lo legge. */
+export const AMBITI_COLLEGATI: ReadonlySet<AmbitoCondizioni> = new Set(["preventivo", "appalto", "commessa", "subappalto", "fattura", "acquisto", "manutenzione", "lavoro"]);
 
 /** A chi va il documento: serve a raggruppare gli ambiti nella schermata. */
 export const CONTROPARTE: Record<AmbitoCondizioni, "cliente" | "fornitore" | "subappaltatore" | "dipendente"> = {
@@ -71,6 +71,7 @@ export interface ModelloCondizioni {
   attivo: boolean;
   versione: number;
   clausole: Clausola[];
+  note?: string | null;
 }
 
 /** Da dove vengono le condizioni di un documento: si scrive sul documento, non sul modello. */

@@ -25,6 +25,8 @@ import { useBranding } from "@/hooks/useBranding";
 import { useBrandSettings } from "@/hooks/useBrandSettings";
 import { applyBrandTheme, clearBrandTheme } from "@/lib/brandTheme";
 import { applyBrandFavicon } from "@/lib/brandFavicon";
+import "@/styles/area-azienda.css";
+import "@/styles/area-azienda-scuro.css";
 import { useCustomCSS } from "@/hooks/useCustomCSS";
 import { useBreadcrumb } from "@/hooks/useBreadcrumb";
 import { PoweredByBadge } from "@/components/shared/PoweredByBadge";
@@ -75,7 +77,7 @@ import { buildSettingsGroups, type SettingsNavGroup } from "@/lib/impostazioni/n
 import { filtraGruppiDelMenu } from "@/lib/impostazioni/indiceImpostazioni";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { Suspense, useMemo, useState, useEffect, useRef, useCallback, memo } from "react";
+import { Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, useCallback, memo } from "react";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useUnreadSupportCount } from "@/hooks/useUnreadSupportCount";
 import { Badge } from "@/components/ui/badge";
@@ -123,6 +125,7 @@ import { useAuditAccountantPageView } from "@/hooks/accountant/useAccountantAudi
 import { useAccountantRevocationWatch } from "@/hooks/accountant/useAccountantRevocationWatch";
 import { COMPANY_APP_HOME } from "@/lib/auth/appHome";
 import { accountingHome, isCompanyPathAvailable } from "@/lib/companyManagementMode";
+import { COMMERCIALISTA_ALLOWED_URLS, paginaApertaAlCommercialista } from "@/lib/commercialistaPagine";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Voci del menu laterale (25/11/2026): righe da 28px, testo 11,5px, icone 14px, per
@@ -217,7 +220,8 @@ const CompanyBrandHeader = memo(function CompanyBrandHeader({
             src={logoSrc}
             alt={logoAlt}
             className={cn(
-              "object-contain",
+              // Tema scuro: il logo ha scritte blu, su una targhetta chiara resta leggibile.
+              "object-contain dark:rounded-md dark:bg-white dark:px-1.5 dark:py-1",
               isCollapsed ? "max-h-8 max-w-8" : "h-9 max-w-[190px]",
             )}
           />
@@ -352,44 +356,6 @@ const SCOPRI_LOCKED_ROUTES = [
   "/azienda/automazioni",
 ];
 
-// Indirizzi permessi in vista commercialista: tutto tranne Marketing, Automazioni e Contenuti
-// (richiesta utente — il commercialista vede ciò che serve allo studio, non gli strumenti di vendita).
-// L'ordine e i gruppi del suo menu stanno in lib/commercialista/menuAzienda.
-const COMMERCIALISTA_ALLOWED_URLS = new Set([
-  // Cruscotto
-  "/azienda",
-  "/azienda/cruscotto",
-  // Controllo gestione
-  "/azienda/controllo-gestione",
-  // Cantieri & Lavori
-  "/azienda/ordini",
-  "/azienda/magazzino",
-  "/azienda/clienti",
-  "/azienda/subappaltatori",
-  // Manodopera e Mezzi: al commercialista resta la sola scheda Subappaltatori
-  // (operai e mezzi sono spenti nei suoi permessi).
-  "/azienda/manodopera",
-  // "/azienda/firma-elettronica" rimosso — richiede ora canViewFirmaElettronica (non per il commercialista).
-  "/azienda/assistenza",
-  "/azienda/manutenzione",
-  "/azienda/calendario",
-  "/azienda/sicurezza-cantiere",
-  "/azienda/giornale-lavori",
-  // Finanza
-  "/azienda/documenti",
-  "/azienda/fatturazione",
-  "/azienda/scadenzario",
-  "/azienda/prima-nota",
-  "/azienda/contabilita-generale",
-  "/azienda/tesoreria",
-  "/azienda/costi",
-  "/azienda/previsionale",
-  // Persone & HR
-  "/azienda/personale",
-  // NB: "/azienda/personale/portale" rimosso — la gestione Portale corsi richiede
-  // ora canManagePortal (il commercialista esterno non deve gestirla).
-]);
-
 /* Dal 30/11/2026 il giornale dei lavori non ha più una voce sua: sta dentro
    Commesse → Rapportini, terza pillola accanto a Rendiconti. Anche il commercialista ci
    arriva da lì (`/azienda/ordini` è fra i suoi percorsi). L'indirizzo
@@ -402,11 +368,8 @@ function appendSearchToAziendaUrl(url: string, search: string) {
   return `${url}${separator}${normalizedSearch}`;
 }
 
-// Tutti gli URL di navigazione (config statica completa), usati per la logica
-// "esiste una voce più specifica?" in isActive. Va valutata CROSS-AREA, non solo
-// dentro l'area corrente: es. "Portale" (/azienda/personale/portale) vive in
-// "Formazione" ma è annidato sotto l'URL di "Personale & HR" (/azienda/personale).
-// Senza questo, su /azienda/personale/portale si accendeva ANCHE Personale & HR.
+// Tutti gli URL di navigazione, per sapere in isActive se esiste una voce più specifica. Si guarda in tutte le aree, non solo
+// in quella corrente: una voce può stare in un'area e avere l'indirizzo annidato sotto quello di un'altra.
 const ALL_NAV_URLS: string[] = macroAreas.flatMap(a => a.items.map(i => i.url));
 
 function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange, isScopriPlan = false, isFeaturePreview, isModuleDemo, toHref = (url) => url, urlAccesa }: {
@@ -1057,6 +1020,12 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       : findActiveAreaId(location.pathname),
   );
 
+  // L'aspetto comune dell'area azienda (styles/area-azienda.css). Sul body: vale anche per finestre e menu.
+  useLayoutEffect(() => {
+    document.body.classList.add("eic-azienda");
+    return () => document.body.classList.remove("eic-azienda");
+  }, []);
+
   // Applica i colori brand al design system (--primary, --accent, sidebar)
   useEffect(() => {
     const restoreFavicon = applyBrandFavicon(effectiveBrand.isWhiteLabel ? effectiveBrand.faviconUrl : null);
@@ -1562,16 +1531,7 @@ function useCompanyLayoutTenantSetup(){
   useEffect(() => {
     if (!isCommercialistaMode) return;
     const path = location.pathname;
-    // Match esatto sull'URL principale (ignora query string + sotto-segmenti
-    // appartenenti alla stessa pagina)
-    const baseUrl = path.split("?")[0];
-    const isAllowed =
-      COMMERCIALISTA_ALLOWED_URLS.has(baseUrl) ||
-      // Sotto-pagine consentite (es. /azienda/ordini/123 → ok perché /azienda/ordini è in lista)
-      Array.from(COMMERCIALISTA_ALLOWED_URLS).some(
-        (allowed) => baseUrl.startsWith(allowed + "/") && allowed !== "/azienda",
-      );
-    if (!isAllowed) {
+    if (!paginaApertaAlCommercialista(path)) {
       // commercialistaSearch è ricalcolato via useMemo: usiamo il valore
       // corrente leggendo da location.search direttamente per evitare
       // false-positive double-fire del useEffect.
@@ -1849,7 +1809,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             <ViewAsDropdown />
             {/* Timbra: entrata/uscita/pausa da ovunque, con le ore di oggi e i
                 menu personale. Le azioni richiedono un profilo HR attivo. */}
-            {effectiveCompany?.id&&<RelatedTasks company={effectiveCompany.id} path={location.pathname}/>}
+            {effectiveCompany?.id&&<RelatedTasks company={effectiveCompany.id} path={location.pathname} search={location.search}/>}
             <TimbraHeaderButton />
             {/* v8.6.72 — Search Command Palette nascosta su mobile: spazio header limitato,
                 la ricerca dentro l'App grid + le ricerche per-pagina coprono i casi mobile. */}

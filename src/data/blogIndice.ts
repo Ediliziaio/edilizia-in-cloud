@@ -49,6 +49,69 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261223-preventivo-scaduto",
+    "slug": "preventivo-edile-scaduto-verifica-costi-margine",
+    "title": "Preventivo edile scaduto: cosa ricontrollare prima di riattivarlo",
+    "excerpt": "Verifica lo stato della trattativa, aggiorna costi, squadre e incassi e confronta il margine prima di inviare una nuova offerta per un lavoro edile.",
+    "category": "Commerciale",
+    "tags": [
+      "guida generale",
+      "preventivo edile scaduto",
+      "validità preventivo",
+      "margine commessa"
+    ],
+    "publishedAt": "2026-12-23",
+    "readTime": 12,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/preventivo-edile-scaduto-verifica-costi-margine.jpg"
+  },
+  {
+    "id": "eic-20261222-ordine-fornitore-riduzione-conferma",
+    "slug": "modificare-ordine-fornitore-quantita-conferma",
+    "title": "Ordine al fornitore: cosa controllare prima di ridurre le quantità",
+    "excerpt": "Il cantiere richiede 42 pezzi, ma ne risultano ancora 60 ordinati? Distingui la variante, la modifica inviata e le quantità confermate dal fornitore.",
+    "category": "Gestione Cantieri",
+    "tags": [
+      "guida generale",
+      "ordine fornitore edilizia",
+      "modifica ordine fornitore",
+      "conferma quantità"
+    ],
+    "publishedAt": "2026-12-22",
+    "readTime": 12,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/modificare-ordine-fornitore-quantita-conferma.jpg"
+  },
+  {
+    "id": "eic-20261221-scelte-cliente-finiture",
+    "slug": "scadenze-scelte-cliente-finiture-ordine-cantiere",
+    "title": "Scelte del cliente in cantiere: quando confermare le finiture",
+    "excerpt": "Calcola a ritroso la data utile per approvare una finitura: dalla posa al controllo della consegna e all’ordine, con un esempio in giorni di lavoro.",
+    "category": "Gestione Cantieri",
+    "tags": [
+      "guida generale",
+      "scelte del cliente",
+      "finiture cantiere",
+      "pianificazione commessa"
+    ],
+    "publishedAt": "2026-12-22",
+    "readTime": 11,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/scadenze-scelte-cliente-finiture-ordine-cantiere.jpg"
+  },
+  {
     "id": "eic-20261220-fatture-rate-xml",
     "slug": "fatture-rate-scadenze-importazione-xml-gestionale-edile",
     "publishedAt": "2026-12-20",

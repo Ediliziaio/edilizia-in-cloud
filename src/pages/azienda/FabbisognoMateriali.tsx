@@ -301,7 +301,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
             <div className="flex flex-wrap gap-2">
               {(["aperte", "concluse"] as const).map(stato => (
                 <Button key={stato} size="sm" aria-pressed={ambito === stato}
-                  aria-label={stato === "aperte" ? t("In corso") + " " + (verifiche.length - concluse) : t("Consegnati o installati") + " " + concluse} variant={ambito === stato ? "default" : "outline"}
+                  aria-label={stato === "aperte" ? t("In corso") + " " + (verifiche.length - concluse) : t("Consegnati o installati") + " " + concluse} variant={ambito === stato ? "scelta" : "outline"}
                   onClick={() => { cambiaFiltro(); setAmbito(ambito === stato ? null : stato); }}>
                   {stato === "aperte" ? t("In corso") : t("Consegnati o installati")}
                   <span className="ml-2 tabular-nums">{stato === "aperte" ? verifiche.length - concluse : concluse}</span>
@@ -312,7 +312,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
               {(Object.keys(cause) as Array<keyof typeof cause>).map(k => {
                 const n = perStato.filter(r => motivoVerifica(r) === k).length;
                 return n > 0 && <button key={k} type="button" aria-pressed={motivo === k}
-                  className="rounded-full border px-3 py-1.5 text-xs font-medium hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                  className="rounded-full border px-3 py-1.5 text-xs font-medium hover:bg-muted aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-orange-50 dark:aria-pressed:bg-orange-500/15 aria-pressed:text-orange-700 dark:aria-pressed:text-orange-300"
                   onClick={() => { setMotivo(motivo === k ? null : k); setScelti(new Set()); setLimiti({}); }}>
                   {cause[k]} <strong className="ml-1 tabular-nums">{n}</strong>
                 </button>;

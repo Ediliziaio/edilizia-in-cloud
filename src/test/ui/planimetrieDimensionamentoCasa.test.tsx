@@ -42,6 +42,16 @@ it("segnala valori invalidi e richiede un riesame se la geometria è cambiata",(
   fireEvent.click(screen.getByRole("button",{name:"Salva dati di calcolo"}));
   expect(salva).not.toHaveBeenCalled();expect(screen.getAllByText(/Valore non valido · Superficie climatizzata/).length).toBeGreaterThan(0);
 });
+it("i numeri presi dal disegno e quelli già salvati si leggono con la virgola",async()=>{
+  const salva=vi.fn().mockResolvedValue(undefined);
+  render(<DimensionamentoCasaDialog geometria={{superficieMq:60.28}} dati={{schema:1,fonte:"Rilievo",aggiornatoIl:"2026-11-28",termico:{metodo:"specifico",caricoSpecificoWmq:52.5}}} onChiudi={()=>{}} onSalva={salva}/>);
+  expect(screen.getByLabelText("Carico specifico dichiarato (W/m²)")).toHaveValue("52,5");
+  fireEvent.click(screen.getByRole("button",{name:/Usa superficie del disegno/}));
+  expect(screen.getByLabelText("Superficie climatizzata (m²)")).toHaveValue("60,28");
+  fireEvent.click(screen.getByRole("button",{name:"Salva dati di calcolo"}));
+  await waitFor(()=>expect(salva).toHaveBeenCalledOnce());
+  expect(salva.mock.calls[0][0].termico).toMatchObject({superficieMq:60.28,caricoSpecificoWmq:52.5});
+});
 it("la sola lettura conserva i risultati e non permette salvataggi o variazioni",()=>{
   render(<DimensionamentoCasaDialog solaLettura dati={{schema:1,fonte:"Rilievo",aggiornatoIl:"2026-11-28",termico:{metodo:"specifico",superficieMq:80,caricoSpecificoWmq:50}}} onChiudi={()=>{}} onSalva={vi.fn()}/>);
   expect(screen.queryByRole("button",{name:"Salva dati di calcolo"})).not.toBeInTheDocument();

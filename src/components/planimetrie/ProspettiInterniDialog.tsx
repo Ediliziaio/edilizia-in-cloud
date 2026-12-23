@@ -57,6 +57,17 @@ const mezzo = (v: number) => Math.round(v * 2) / 2;
 const numero = (v: number) => (Math.round(v * 10) / 10).toString().replace(".", ",");
 const leggiNumero = (s: string) => { const v = Number(s.replace(",", ".").trim()); return s.trim() && Number.isFinite(v) ? v : null; };
 
+const NOMI_APERTURA: Record<string, string> = { porta: "Porta", finestra: "Finestra", portafinestra: "Porta-finestra" };
+/** Che cosa si vede su una parete, con parole di tutti i giorni: «Porta», «Doccia e Vasca». */
+const cosaCe = (x: ProspettoParete): string[] => [...new Set([
+  ...x.aperture.map(a => NOMI_APERTURA[a.tipo] ?? "Apertura"),
+  ...x.elementi.filter(e => !e.diProfilo).map(e => e.nome.split(" · ")[0]),
+  ...(x.punti.length && !x.aperture.length && !x.elementi.some(e => !e.diProfilo) ? ["Impianti"] : []),
+])];
+/** Spallette e rientranze senza niente sopra: si tengono da parte per non coprire le pareti vere. */
+const CORTA = 40;
+const trattoCorto = (x: ProspettoParete) => x.parete.lunghezza < CORTA && cosaCe(x).length === 0;
+
 function scarica(nome: string, dati: Uint8Array) {
   const url = URL.createObjectURL(new Blob([new Uint8Array(dati).buffer as ArrayBuffer], { type: "application/pdf" }));
   const a = document.createElement("a"); a.href = url; a.download = nome;
@@ -88,7 +99,7 @@ function CampoCmInterno({ massimo, valore, stimato, etichetta, disabled, onConfe
   };
   return (
     <Input aria-label={etichetta} inputMode="decimal" disabled={disabled} value={testo}
-      className={`h-9 w-[4.25rem] px-2 text-right tabular-nums ${stimato ? "border-dashed text-muted-foreground" : ""}`}
+      className={`h-9 w-full px-2 text-right tabular-nums ${stimato ? "border-dashed text-muted-foreground" : ""}`}
       onChange={e => { setTesto(e.target.value); setToccato(true); }} onBlur={conferma}
       onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
   );
@@ -106,6 +117,8 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
   const [lettera, setLettera] = useState("A");
   const [hRivNuova, setHRivNuova] = useState("");
   const p: ProspettoParete | undefined = prospetti.find(x => x.parete.lettera === lettera) ?? prospetti[0];
+  const [mostraCorte, setMostraCorte] = useState(false);
+  const corte = prospetti.filter(trattoCorto);
   const [daAggiungere, setDaAggiungere] = useState<TipoPunto | null>(null);
   const [trascina, setTrascina] = useState<{ id: string; u: number; z: number; soloU: boolean } | null>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -272,8 +285,8 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
     <Dialog open={aperto} onOpenChange={v => { if (!v) onChiudi(); }}>
       <DialogContent className="flex h-[94dvh] max-w-[min(1180px,98vw)] flex-col gap-2 overflow-hidden p-3 sm:p-4">
         <DialogHeader className="space-y-0.5 pr-8 text-left">
-          <DialogTitle className="text-base">{t("Prospetti delle pareti")} · {locale.nome || t("Locale")}</DialogTitle>
-          <DialogDescription className="sr-only text-xs lg:not-sr-only">{t("Ogni parete vista da dentro. A è la parete della porta, le altre seguono in senso orario. Le distanze partono dallo spigolo sinistro.")}</DialogDescription>
+          <DialogTitle className="text-base">{t("Le pareti una per una")} · {locale.nome || t("Locale")}</DialogTitle>
+          <DialogDescription className="text-xs">{t("Scegli una parete: la vedi come se ci fossi davanti, con le misure in centimetri.")}</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -284,32 +297,40 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
             </Select>
           )}
           <div className="flex min-w-0 max-w-full gap-1 overflow-x-auto lg:flex-wrap" role="tablist" aria-label={t("Parete")}>
-            {prospetti.map(x => {
-              const attiva = x.parete.lettera === p.parete.lettera, piena = x.punti.length + x.elementi.filter(e => !e.diProfilo).length + x.aperture.length > 0;
+            {prospetti.filter(x => mostraCorte || !trattoCorto(x) || x === p).map(x => {
+              const attiva = x === p, nomi = cosaCe(x).map(n => t(n));
+              const nome = nomi.length ? nomi.slice(0, 2).join(" + ") + (nomi.length > 2 ? " …" : "") : t("Vuota");
               return (
-                <Button key={x.parete.lettera} role="tab" aria-selected={attiva} size="sm" variant={attiva ? "default" : "outline"}
-                  className={`h-11 min-w-11 shrink-0 flex-col gap-0 px-2 leading-none ${x.parete.lunghezza < 30 ? "opacity-70" : ""}`}
-                  title={`${t("Parete")} ${x.parete.lettera} · ${numero(x.parete.lunghezza)} cm`} aria-label={`${t("Parete")} ${x.parete.lettera}, ${numero(x.parete.lunghezza)} cm`}
+                <Button key={x.parete.lettera} role="tab" aria-selected={attiva} size="sm" variant={attiva ? "scelta" : "outline"}
+                  className="h-11 max-w-44 shrink-0 gap-2 px-2.5" aria-label={`${t("Parete")} ${x.parete.lettera}, ${nome}, ${numero(x.parete.lunghezza)} cm`}
                   onClick={() => { setLettera(x.parete.lettera); setDaAggiungere(null); }}>
-                  <span className="font-semibold">{x.parete.lettera}{piena && <span className={`ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle ${attiva ? "bg-background" : "bg-primary"}`} />}</span>
-                  <span className="text-[10px] font-normal tabular-nums opacity-80">{numero(x.parete.lunghezza)}</span>
+                  <span className="text-base font-semibold">{x.parete.lettera}</span>
+                  <span className="flex min-w-0 flex-col items-start leading-tight">
+                    <span className="max-w-full truncate text-xs">{nome}</span>
+                    <span className="text-[11px] font-normal tabular-nums opacity-80">{numero(x.parete.lunghezza)} cm</span>
+                  </span>
                 </Button>
               );
             })}
           </div>
+          {corte.length > 0 && (
+            <Button size="sm" variant="ghost" className="h-11 text-xs" aria-expanded={mostraCorte} onClick={() => setMostraCorte(v => !v)}>
+              {mostraCorte ? t("Nascondi i tratti corti") : `${t("Tratti corti")} (${corte.length})`}
+            </Button>
+          )}
           <Select value={vistaMestiere} onValueChange={v => setVistaMestiere(v as Mestiere | "generale")}>
-            <SelectTrigger className="h-10 w-40" aria-label={t("Vista del disegno")}><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-10 w-auto min-w-40 gap-1" aria-label={t("Vista del disegno")}><span className="text-muted-foreground">{t("Mostra")}:</span><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="generale">{t("Vista generale")}</SelectItem>
+              <SelectItem value="generale">{t("Tutto")}</SelectItem>
               {MESTIERI.map(m => <SelectItem key={m} value={m}>{t(NOMI_MESTIERE[m])}</SelectItem>)}
             </SelectContent>
           </Select>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {numero(p.parete.lunghezza)} × {numero(p.parete.altezza)} cm{p.parete.obliqua ? ` · ${t("obliqua")}` : ""}{p.altezzaRivestimento ? ` · ${t("rivestimento")} H ${numero(p.altezzaRivestimento)}` : ""}
+          <span className="text-sm tabular-nums">
+            {t("Parete {l}: larga {a} cm, alta {b} cm", { l: p.parete.lettera, a: numero(p.parete.lunghezza), b: numero(p.parete.altezza) })}{p.altezzaRivestimento ? ` · ${t("piastrelle fino a {h} cm", { h: numero(p.altezzaRivestimento) })}` : ""}{p.parete.obliqua ? ` · ${t("obliqua")}` : ""}
           </span>
           {!p.altezzaRivestimento && onRivestimento && !solaLettura && (
             <form className="flex items-center gap-1" onSubmit={e => { e.preventDefault(); const n = Number(hRivNuova.replace(",", ".")); if (n > 0 && n <= p.parete.altezza) { onRivestimento(locale.id, n); setHRivNuova(""); } else toast.error(`${t("Numero non valido")} (0 < H ≤ ${numero(p.parete.altezza)} cm)`); }}>
-              <Input aria-label={t("Altezza del rivestimento (cm)")} placeholder={t("Rivestimento H cm")} inputMode="decimal" value={hRivNuova} onChange={e => setHRivNuova(e.target.value)} className="h-8 w-32 text-xs" />
+              <Input aria-label={t("Altezza delle piastrelle (cm)")} placeholder={t("Altezza piastrelle")} inputMode="decimal" value={hRivNuova} onChange={e => setHRivNuova(e.target.value)} className="h-8 w-32 text-xs" />
               <Button type="submit" size="sm" variant="outline" className="h-8 text-xs" disabled={!hRivNuova.trim()}>{t("Imposta")}</Button>
             </form>
           )}
@@ -318,7 +339,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
         <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_21rem] lg:overflow-hidden">
           <div className="relative min-h-[46dvh] rounded-md border bg-white lg:min-h-0">
             <svg ref={svg} viewBox={`0 0 ${resa.larghezza.toFixed(2)} ${resa.altezza.toFixed(2)}`} preserveAspectRatio="xMidYMid meet"
-              className={`absolute inset-0 h-full w-full touch-none select-none ${daAggiungere ? "cursor-crosshair" : ""}`}
+              className={`absolute inset-0 h-full w-full touch-pan-y select-none ${daAggiungere ? "cursor-crosshair" : ""}`}
               onPointerDown={toccaDisegno} role="img" aria-label={`${t("Parete")} ${p.parete.lettera}`}>
               <g dangerouslySetInnerHTML={{ __html: resa.interno }} />
               {scrive && !daAggiungere && elementiVisti.map(e => {
@@ -326,7 +347,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
                 return (
                   <rect key={e.id} x={X(e.u1 + du)} y={Y(e.z2)} width={e.u2 - e.u1} height={Math.max(e.z2 - e.z1, 4)}
                     fill={preso ? "#7c3aed" : "transparent"} fillOpacity={0.18} stroke={preso ? "#7c3aed" : "none"} strokeWidth={0.6}
-                    className="cursor-ew-resize" onPointerDown={ev => prendi(ev, e.id, e.u, e.z1, true)} onPointerMove={muovi} onPointerUp={() => lascia({ u: e.u, z: e.z1 })} onPointerCancel={() => setTrascina(null)}>
+                    className="cursor-ew-resize touch-none" onPointerDown={ev => prendi(ev, e.id, e.u, e.z1, true)} onPointerMove={muovi} onPointerUp={() => lascia({ u: e.u, z: e.z1 })} onPointerCancel={() => setTrascina(null)}>
                     <title>{e.nome}</title>
                   </rect>
                 );
@@ -342,7 +363,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
                       <text x={X(u)} y={Y(z) - presa} textAnchor="middle" fontSize={presa * 0.8} fontWeight={700} fill={colore} fontFamily="Helvetica, Arial, sans-serif">{numero(u)} · H {numero(z)}</text>
                     </>}
                     <circle cx={X(u)} cy={Y(z)} r={presa} fill={colore} fillOpacity={preso ? 0.15 : 0} stroke={preso ? colore : "none"} strokeWidth={0.4}
-                      className="cursor-move" onPointerDown={ev => prendi(ev, x.id, x.u, x.z, false)} onPointerMove={muovi} onPointerUp={() => lascia({ u: x.u, z: x.z })} onPointerCancel={() => setTrascina(null)}>
+                      className="cursor-move touch-none" onPointerDown={ev => prendi(ev, x.id, x.u, x.z, false)} onPointerMove={muovi} onPointerUp={() => lascia({ u: x.u, z: x.z })} onPointerCancel={() => setTrascina(null)}>
                       <title>{x.nome}</title>
                     </circle>
                   </g>
@@ -368,9 +389,10 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
 
           <div className="flex min-h-0 flex-col gap-2 lg:overflow-y-auto lg:pr-1">
             {scrive && onAggiungi && (
-              <div className="flex flex-wrap gap-1" aria-label={t("Aggiungi un punto")}>
+              <div className="flex flex-wrap gap-1" role="group" aria-label={t("Aggiungi un punto")}>
+                <p className="w-full text-xs text-muted-foreground"><span className="font-medium text-foreground">{t("Aggiungi un punto")}</span> · {t("scegli cosa, poi tocca il disegno")}</p>
                 {RAPIDI.map(tipo => (
-                  <Button key={tipo} size="sm" variant={daAggiungere === tipo ? "default" : "outline"} className="h-9 gap-1.5 px-2 text-xs"
+                  <Button key={tipo} size="sm" variant={daAggiungere === tipo ? "scelta" : "outline"} className="h-9 gap-1.5 px-2 text-xs"
                     onClick={() => setDaAggiungere(daAggiungere === tipo ? null : tipo)}>
                     <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-bold text-white" style={{ background: COLORI_MESTIERE[mestiereDelPunto(tipo)] }}>{siglaPunto(tipo)}</span>
                     {t(NOMI_PUNTO[tipo])}
@@ -398,22 +420,22 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
 
             {p.punti.length > 0 && (
               <section>
-                <div className="mb-1 grid grid-cols-[minmax(0,1fr)_4.25rem_4.25rem_2.25rem] items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  <span>{t("Punti impianto")}</span><span className="text-right">{t("da sx")}</span><span className="text-right">H</span><span />
+                <div className="mb-1 grid grid-cols-[minmax(0,1fr)_4.75rem_4.25rem_2.25rem] items-center gap-1 text-xs font-medium text-muted-foreground">
+                  <span>{t("Acqua, scarichi e corrente")}</span><span className="text-right">{t("Da sinistra")}</span><span className="text-right">{t("Da terra")}</span><span />
                 </div>
                 <ul className="space-y-1">
                   {p.punti.map(x => {
                     const colore = COLORI_MESTIERE[mestiereDelPunto(x.tipo)], esplicito = !x.dedottoDa;
                     return (
-                      <li key={x.id} className="grid grid-cols-[minmax(0,1fr)_4.25rem_4.25rem_2.25rem] items-center gap-1">
+                      <li key={x.id} className="grid grid-cols-[minmax(0,1fr)_4.75rem_4.25rem_2.25rem] items-center gap-1">
                         <span className="flex min-w-0 items-center gap-1.5 text-sm">
                           <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border px-0.5 text-[10px] font-bold"
                             style={esplicito ? { background: colore, borderColor: colore, color: "#fff" } : { borderColor: colore, color: colore, borderStyle: "dashed" }}>{siglaPunto(x.tipo)}</span>
                           <span className="truncate">{t(NOMI_PUNTO[x.tipo])}{x.servizio && !NOMI_PUNTO[x.tipo].toLowerCase().includes(x.servizio.toLowerCase()) ? ` ${x.servizio}` : ""}</span>
                         </span>
                         {esplicito ? <>
-                          <CampoCm massimo={p.parete.lunghezza} etichetta={`${t(NOMI_PUNTO[x.tipo])}: ${t("da sx")}`} valore={x.u} stimato={x.uStimata} disabled={!scrive} onConferma={u => sposta(x.id, { u })} />
-                          <CampoCm massimo={p.parete.altezza} etichetta={`${t(NOMI_PUNTO[x.tipo])}: H`} valore={x.z} stimato={x.zStimata} disabled={!scrive} onConferma={z => sposta(x.id, { z })} />
+                          <CampoCm massimo={p.parete.lunghezza} etichetta={`${t(NOMI_PUNTO[x.tipo])}: ${t("Da sinistra")}`} valore={x.u} stimato={x.uStimata} disabled={!scrive} onConferma={u => sposta(x.id, { u })} />
+                          <CampoCm massimo={p.parete.altezza} etichetta={`${t(NOMI_PUNTO[x.tipo])}: ${t("Da terra")}`} valore={x.z} stimato={x.zStimata} disabled={!scrive} onConferma={z => sposta(x.id, { z })} />
                           {scrive && onElimina ? <Button size="icon" variant="ghost" className="h-9 w-9" aria-label={t("Togli il punto")} onClick={() => onElimina(x.id)}><Trash2 className="h-4 w-4" /></Button> : <span />}
                         </> : <>
                           <span className="pr-2 text-right text-sm tabular-nums text-muted-foreground">~{numero(x.u)}</span>
@@ -429,15 +451,15 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
 
             {elementiVisti.length > 0 && (
               <section>
-                <div className="mb-1 grid grid-cols-[minmax(0,1fr)_4.25rem_4.25rem_2.25rem] items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  <span>{t("Elementi")}</span><span className="text-right">{t("asse da sx")}</span><span className="text-right">{t("base H")}</span><span />
+                <div className="mb-1 grid grid-cols-[minmax(0,1fr)_4.75rem_4.25rem_2.25rem] items-center gap-1 text-xs font-medium text-muted-foreground">
+                  <span>{t("Cosa c'è su questa parete")}</span><span className="text-right">{t("Centro da sinistra")}</span><span className="text-right">{t("Da terra")}</span><span />
                 </div>
                 <ul className="space-y-1">
                   {elementiVisti.map(e => (
-                    <li key={e.id} className="grid grid-cols-[minmax(0,1fr)_4.25rem_4.25rem_2.25rem] items-center gap-1">
+                    <li key={e.id} className="grid grid-cols-[minmax(0,1fr)_4.75rem_4.25rem_2.25rem] items-center gap-1">
                       <span className="truncate text-sm">{e.nome} <span className="text-xs text-muted-foreground tabular-nums">{numero(e.u2 - e.u1)}×{numero(e.z2 - e.z1)}</span></span>
-                      <CampoCm massimo={p.parete.lunghezza} etichetta={`${e.nome}: ${t("asse da sx")}`} valore={e.u} stimato={e.posizioneStimata} disabled={!scrive} onConferma={u => sposta(e.id, { u })} />
-                      <CampoCm massimo={p.parete.altezza} etichetta={`${e.nome}: ${t("base H")}`} valore={e.z1} stimato={e.quotaStimata} disabled={!scrive} onConferma={z => sposta(e.id, { z })} />
+                      <CampoCm massimo={p.parete.lunghezza} etichetta={`${e.nome}: ${t("Centro da sinistra")}`} valore={e.u} stimato={e.posizioneStimata} disabled={!scrive} onConferma={u => sposta(e.id, { u })} />
+                      <CampoCm massimo={p.parete.altezza} etichetta={`${e.nome}: ${t("Da terra")}`} valore={e.z1} stimato={e.quotaStimata} disabled={!scrive} onConferma={z => sposta(e.id, { z })} />
                       <span />
                     </li>
                   ))}
@@ -445,12 +467,12 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
               </section>
             )}
 
-            {p.punti.length + elementiVisti.length === 0 && <p className="text-sm text-muted-foreground">{t("Su questa parete non c'è ancora niente.")}</p>}
-            {stimate && <p className="text-xs text-muted-foreground">{t("Tratteggiato e con la tilde: misura stimata con un'altezza standard, da verificare in cantiere. Scrivila o trascina il punto per confermarla.")}</p>}
+            {cosaCe(p).length === 0 && <p className="text-sm text-muted-foreground">{t("Su questa parete non c'è ancora niente.")}</p>}
+            {stimate && <p className="text-xs text-muted-foreground">{t("Le misure tratteggiate o con «~» sono stimate: controllale in cantiere e scrivi quella giusta.")}</p>}
 
             <section className="mt-auto space-y-1.5 border-t pt-2">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("Note per")}</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("Note per")}</span>
                 <Select value={mestiereNote} onValueChange={v => setMestiereNote(v as Mestiere)}>
                   <SelectTrigger className="h-9 flex-1" aria-label={t("Mestiere")}><SelectValue /></SelectTrigger>
                   <SelectContent>{MESTIERI.map(m => <SelectItem key={m} value={m}>{t(NOMI_MESTIERE[m])}{note[m]?.trim() ? " •" : ""}</SelectItem>)}</SelectContent>
@@ -458,10 +480,13 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
               </div>
               <Textarea rows={2} value={note[mestiereNote] ?? ""} onChange={e => scriviNota(e.target.value)} className="min-h-[3.25rem] text-sm"
                 placeholder={t("Finisce nel riquadro note delle sue schede")} aria-label={`${t("Note per")} ${t(NOMI_MESTIERE[mestiereNote])}`} />
+              <details className="text-xs">
+                <summary className="flex min-h-9 cursor-pointer items-center font-medium">▸ {t("Opzioni del PDF")}</summary>
+                <div className="space-y-1.5 pb-1">
               <div className="flex items-center gap-2 text-xs">
-                {t("Raggruppa")}
+                {t("Sulla stessa scheda")}
                 <Select value={insieme} onValueChange={v => setInsieme(v as typeof insieme)}>
-                  <SelectTrigger aria-label={t("Raggruppa")} className="h-9 min-w-0 flex-1 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label={t("Sulla stessa scheda")} className="h-9 min-w-0 flex-1 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="nessuno">{t("Nessuno")}</SelectItem>
                     <SelectItem value="elettricista">{t("Idraulico")} + {t("Elettricista")}</SelectItem>
@@ -469,7 +494,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
                   </SelectContent>
                 </Select>
               </div>
-              <label className="flex items-center gap-2 text-xs"><Switch checked={tutte} onCheckedChange={setTutte} />{t("Tutte le pareti")}</label>
+              <label className="flex items-center gap-2 text-xs"><Switch checked={tutte} onCheckedChange={setTutte} />{t("Stampa anche le pareti vuote")}</label>
               <label className="block text-xs">{t("Copertina")} · 4 JPG / PNG max
                 <input type="file" accept="image/jpeg,image/png" multiple disabled={stampa}
                   className="block w-full text-xs" onChange={ev => { aggiungiFile(Array.from(ev.target.files ?? []), true); ev.target.value = ""; }} />
@@ -478,6 +503,8 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
                 <input key={chiaveNote} type="file" accept="application/pdf,.pdf" multiple disabled={stampa}
                   className="block w-full text-xs" onChange={ev => { aggiungiFile(Array.from(ev.target.files ?? []), false); ev.target.value = ""; }} />
               </label>
+                </div>
+              </details>
               {erroreFile && <p role="alert" className="text-xs text-destructive">{erroreFile}</p>}
               {files.map((file, i) => <div key={i} className="flex gap-2 text-xs">
                 <span className="min-w-0 flex-1 truncate">{file.name}</span>
@@ -488,7 +515,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
         </div>
         <div className="shrink-0 self-stretch lg:self-end lg:min-w-80">
           <Button size="sm" className="h-10 w-full" onClick={() => void esporta()} disabled={stampa}>
-            {stampa ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <FileText className="mr-1.5 h-4 w-4" />}{t("Schede per mestiere (PDF)")}
+            {stampa ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <FileText className="mr-1.5 h-4 w-4" />}{t("Scarica le schede per la squadra (PDF)")}
           </Button>
         </div>
       </DialogContent>

@@ -7,6 +7,7 @@ import { righeSocietarie, type DatiSocietari } from "../../../supabase/functions
 import { TITOLO_CONDIZIONI_CONTRATTO, TITOLO_CLAUSOLE_1341 } from "../../../supabase/functions/_shared/condizioniArchivio";
 import { righeDelContratto } from "@/lib/orders/contrattoCommittentePdf";
 import { euroContratto, type RigaElencoLavori } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
+import { conRigheVuote } from "@/lib/condizioni/campi";
 import { SEZIONI_LISTINO, sezioneDelTipo } from "@/lib/appalto/sezioniListino";
 
 export interface ArticoloCliente { titolo: string; paragrafi: string[]; fascia?: boolean }
@@ -17,6 +18,8 @@ export interface DatiContrattoCliente {
   numero: string | null;
   sottotitolo: string;
   etichettaImpresa: string;
+  /** Come si chiama l'altra parte. Assente = «Committente». */
+  etichettaControparte?: string;
   impresa: { ragioneSociale: string; partitaIva: string; codiceFiscale?: string; sede: string; pec?: string };
   committente: { nome: string; partitaIva?: string; codiceFiscale?: string; indirizzo: string; email?: string; telefono?: string; rappresentante?: string };
   cantiere: Array<[string, string]>;
@@ -83,11 +86,11 @@ type Riga = Record<string, any>;
 const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const testo = (v: unknown): string => String(v ?? "").trim();
 
-function impresaDa(d: DatiSocietari | null): DatiContrattoCliente["impresa"] {
+export function impresaDa(d: DatiSocietari | null): DatiContrattoCliente["impresa"] {
   return { ragioneSociale: d?.ragioneSociale ?? "", partitaIva: d?.partitaIva ?? "", codiceFiscale: d?.codiceFiscale ?? undefined, sede: d?.sede ?? "", pec: d?.pec ?? undefined };
 }
 
-function committenteDa(p: Riga | null | undefined, ripiego: Riga = {}): DatiContrattoCliente["committente"] {
+export function committenteDa(p: Riga | null | undefined, ripiego: Riga = {}): DatiContrattoCliente["committente"] {
   const persona = [testo(p?.first_name), testo(p?.last_name)].filter(Boolean).join(" ");
   const luogo = [[testo(p?.postal_code), testo(p?.city)].filter(Boolean).join(" "), testo(p?.province) ? `(${testo(p?.province)})` : ""].filter(Boolean).join(" ");
   return {
@@ -101,7 +104,7 @@ function committenteDa(p: Riga | null | undefined, ripiego: Riga = {}): DatiCont
 /** Il contratto di una commessa: il testo dell'AI, i dati della commessa e le sue voci in Allegato A. */
 export function datiDaCommessa(a: { contratto: Riga; md: string; ordine: Riga; voci: Riga[]; societari: DatiSocietari | null; companyId?: string | null }): DatiContrattoCliente {
   const { ordine: o, contratto: c } = a;
-  const { articoli, daApprovare } = articoliDalContratto(a.md);
+  const { articoli, daApprovare } = articoliDalContratto(conRigheVuote(a.md));
   const imponibile = num(o.total_amount);
   const ivaPct = num(o.vat_rate);
   const iva = Math.round(imponibile * ivaPct) / 100;
@@ -140,7 +143,8 @@ export function datiDaAccordo(a: {
   vessatorie?: string[];
 }): DatiContrattoCliente {
   const c = a.accordo;
-  const paragrafi = testo(c.condizioni).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  // Un campo lasciato vuoto esce come riga da riempire: l'accordo salvato lo tiene aperto, da compilare dopo.
+  const paragrafi = conRigheVuote(testo(c.condizioni)).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const articoli: ArticoloCliente[] = [];
   let corrente: ArticoloCliente | null = null;
   for (const blocco of paragrafi) {

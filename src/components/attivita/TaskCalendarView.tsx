@@ -1,211 +1,116 @@
-import { useState, useMemo } from "react";
-import {
-  format,
-  startOfMonth,
-  endOfMonth,
-  startOfWeek,
-  endOfWeek,
-  addDays,
-  addMonths,
-  subMonths,
-  isSameMonth,
-  isToday,
-} from "date-fns";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useState, type ReactNode } from "react";
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
+import { addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth, parseISO, startOfMonth, startOfWeek } from "date-fns";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/contexts/AuthContext";
-import { useTaskStatuses } from "@/hooks/useTaskStatuses";
-import { isTaskDoneStatus } from "@/lib/taskStatuses";
-import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
+import { taskToday } from "@/lib/attivita/workspace";
+import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { isTaskBlockedStatus, isTaskDoneStatus } from "@/lib/taskStatuses";
+import { cn } from "@/lib/utils";
+import { PRIORITY_DOT } from "./CampoRapido";
+import { FinestraLavoro } from "./FinestraLavoro";
+import { RigaAttivita, TestataAttivita, type RigaLavoro } from "./RigaAttivita";
 
-// ─── Priority colors ──────────────────────────────────────────────────────────
-const PRIORITY_DOT: Record<string, string> = {
-  urgente: "bg-destructive",
-  alta: "bg-warning",
-  normale: "bg-primary",
-  bassa: "bg-muted-foreground",
-};
+const SETTIMANA = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+/** Oltre queste, la cella dice quante ne restano e apre l'elenco del giorno. */
+const IN_CELLA = 4;
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-interface TaskCalendarViewProps {
-  tasks: any[];
-  currentMonth: Date;
-  setCurrentMonth: (date: Date) => void;
-  readOnly: boolean;
-  onTaskSelect: (task: any) => void;
-  onNewTaskForDate: (date: Date) => void;
+function Giorno({ id, className, children }: { id: string; className: string; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id });
+  return <div ref={setNodeRef} role="gridcell" className={cn(className, isOver && "bg-primary/10 ring-2 ring-inset ring-primary/40")}>{children}</div>;
+}
+function Voce({ id, ferma, children }: { id: string; ferma: boolean; children: ReactNode }) {
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id, disabled: ferma });
+  return <div ref={setNodeRef} {...listeners} className={cn("min-w-0", isDragging && "opacity-40")}>{children}</div>;
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
-export function TaskCalendarView({ currentMonth, setCurrentMonth, readOnly, tasks, onTaskSelect, onNewTaskForDate }: TaskCalendarViewProps) {
-  const tr = useT();
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const { effectiveCompany } = useAuth();
-  const observedStatuses = useMemo(() => Array.from(new Set(tasks.map((task) => task.status).filter(Boolean))), [tasks]);
-  const { statuses: statusOptions } = useTaskStatuses(effectiveCompany?.id, observedStatuses);
-
-  // Raggruppa tasks per due_date (chiave: 'yyyy-MM-dd')
-  const tasksByDate = useMemo(() => {
-    const map = new Map<string, any[]>();
-    for (const t of tasks) {
-      if (t.due_date) {
-        const key = t.due_date.slice(0, 10); // normalizza anche timestamp
-        if (!map.has(key)) map.set(key, []);
-        map.get(key)!.push(t);
-      }
-    }
-    return map;
-  }, [tasks]);
-
-  // Genera le celle del calendario (sempre da lunedì a domenica, 6 settimane max)
-  const calendarDays = useMemo(() => {
-    const monthStart = startOfMonth(currentMonth);
-    const monthEnd = endOfMonth(currentMonth);
-    const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 });
-    const gridEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
-
-    const days: Date[] = [];
-    let day = gridStart;
-    while (day <= gridEnd) {
-      days.push(day);
-      day = addDays(day, 1);
-    }
-    return days;
-  }, [currentMonth]);
-
-  const WEEK_DAYS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
-
-  return (
-    <div className="space-y-3">
-      {/* Header navigazione */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold capitalize">
-          {format(currentMonth, "MMMM yyyy", { locale: dateFnsCampo() })}
-        </h2>
-        <div className="flex items-center gap-1">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCurrentMonth(new Date())}
-            className="text-xs h-8 px-2"
-          >
-            {tr("Oggi")}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
-            aria-label={tr("Mese precedente")}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
-            aria-label={tr("Mese successivo")}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-
-      {/* Griglia */}
-      <div className="border rounded-lg overflow-hidden">
-        {/* Intestazioni giorni */}
-        <div className="grid grid-cols-7 bg-muted/50">
-          {WEEK_DAYS.map((d) => (
-            <div key={d} className="text-center text-xs font-medium text-muted-foreground py-2">
-              {tr(d)}
-            </div>
-          ))}
-        </div>
-
-        {/* Celle giorni */}
-        <div className="grid grid-cols-7 divide-x divide-y border-t">
-          {calendarDays.map((day) => {
-            const key = format(day, "yyyy-MM-dd");
-            const dayTasks = tasksByDate.get(key) || [];
-            const isCurrentMonth = isSameMonth(day, currentMonth);
-            const isCurrentDay = isToday(day);
-            const MAX_VISIBLE = expanded === format(day, "yyyy-MM-dd") ? dayTasks.length : 3;
-
-            return (
-              <div
-                key={key}
-                className={cn(
-                  "min-h-[90px] p-1 cursor-pointer transition-colors hover:bg-muted/30 group",
-                  !isCurrentMonth && "bg-muted/10",
-                )}
-                onClick={() => !readOnly && onNewTaskForDate(day)}
-              >
-                {/* Numero giorno */}
-                <div
-                  className={cn(
-                    "text-xs font-medium w-6 h-6 flex items-center justify-center rounded-full mb-1",
-                    isCurrentDay
-                      ? "bg-primary text-primary-foreground"
-                      : isCurrentMonth
-                      ? "text-foreground"
-                      : "text-muted-foreground/50",
-                  )}
-                >
-                  {format(day, "d")}
-                </div>
-
-                {/* Task del giorno */}
-                <div className="space-y-0.5">
-                  {dayTasks.slice(0, MAX_VISIBLE).map((task) => (
-                    <button
-                      key={task.id}
-                      className={cn(
-                        "w-full text-left text-[10px] leading-tight px-1 py-0.5 rounded truncate flex items-center gap-1",
-                        "hover:opacity-80 transition-opacity",
-                        isTaskDoneStatus(task.status, statusOptions)
-                          ? "line-through text-muted-foreground bg-muted/40"
-                          : "bg-primary/10 text-primary",
-                      )}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onTaskSelect(task);
-                      }}
-                      title={task.title}
-                    >
-                      <span
-                        className={cn(
-                          "shrink-0 w-1.5 h-1.5 rounded-full",
-                          isTaskDoneStatus(task.status, statusOptions)
-                            ? "bg-muted-foreground/40"
-                            : (PRIORITY_DOT[task.priority] ?? "bg-primary"),
-                        )}
-                      />
-                      <span dir="auto" className="truncate">{task.title}</span>
-                    </button>
-                  ))}
-                  {dayTasks.length > MAX_VISIBLE && (
-                    <button type="button" className="text-xs underline" onClick={e => { e.stopPropagation(); setExpanded(format(day, "yyyy-MM-dd")); }}>
-                      {tr("+{n} altri", { n: dayTasks.length - MAX_VISIBLE })}
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Legenda priorità */}
-      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground pt-1">
-        {Object.entries(PRIORITY_DOT).map(([p, cls]) => (
-          <span key={p} className="flex items-center gap-1">
-            <span className={cn("w-2 h-2 rounded-full", cls)} />
-            {tr(p.charAt(0).toUpperCase() + p.slice(1))}
-          </span>
-        ))}
-      </div>
-    </div>
+/** Il mese del team: ogni attività nel giorno in cui scade. Trascinandola su un altro giorno cambia la scadenza. */
+export function TaskCalendarView({ mese, cambiaMese, righe, riga, commessa, aggiungi }: {
+  mese: Date; cambiaMese: (mese: Date) => void; righe: DashboardTask[]; riga: RigaLavoro;
+  commessa: (row: DashboardTask) => string;
+  /** Manca a chi può solo leggere. */
+  aggiungi?: (giorno: string) => void;
+}) {
+  const t = useT();
+  const oggi = taskToday(), locale = dateFnsCampo();
+  const [aperto, setAperto] = useState("");
+  const [presa, setPresa] = useState("");
+  const sensori = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 230, tolerance: 7 } }),
   );
+  const perGiorno = new Map<string, DashboardTask[]>();
+  for (const row of righe) if (row.due_date) perGiorno.set(row.due_date.slice(0, 10), [...(perGiorno.get(row.due_date.slice(0, 10)) ?? []), row]);
+  const inizio = startOfWeek(startOfMonth(mese), { weekStartsOn: 1 }), fine = endOfWeek(endOfMonth(mese), { weekStartsOn: 1 });
+  const settimane: Date[][] = [];
+  for (let lunedi = inizio; lunedi <= fine; lunedi = addDays(lunedi, 7)) settimane.push(Array.from({ length: 7 }, (_, i) => addDays(lunedi, i)));
+  const trascinata = righe.find(row => row.id === presa);
+  const spostabile = (row: DashboardTask) => riga.gestibile(row) && riga.dataModificabile(row) && !isTaskDoneStatus(row.status, riga.statuses);
+  const delGiorno = perGiorno.get(aperto) ?? [];
+  const nelMese = righe.filter(row => row.due_date && isSameMonth(parseISO(row.due_date), mese)).length;
+  return <section aria-label={t("Calendario")} className="space-y-2">
+    <div className="flex items-center gap-1">
+      <h3 className="min-w-0 flex-1 truncate text-sm font-semibold first-letter:uppercase" aria-live="polite">{format(mese, "MMMM yyyy", { locale })}
+        <span className="ms-2 text-xs font-normal text-muted-foreground">{t("{n} attività", { n: nelMese })}</span></h3>
+      <Button size="icon" variant="ghost" className="size-8" aria-label={t("Mese precedente")} onClick={() => cambiaMese(addMonths(mese, -1))}><ChevronLeft className="size-4 rtl:rotate-180" /></Button>
+      <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => cambiaMese(new Date())}>{t("Oggi")}</Button>
+      <Button size="icon" variant="ghost" className="size-8" aria-label={t("Mese successivo")} onClick={() => cambiaMese(addMonths(mese, 1))}><ChevronRight className="size-4 rtl:rotate-180" /></Button>
+    </div>
+    <DndContext sensors={sensori} collisionDetection={pointerWithin} onDragStart={({ active }) => setPresa(String(active.id))} onDragCancel={() => setPresa("")}
+      onDragEnd={({ active, over }) => {
+        setPresa("");
+        const row = righe.find(r => r.id === active.id);
+        if (row && over && spostabile(row) && row.due_date?.slice(0, 10) !== over.id) riga.cambia(row, "due_date", String(over.id));
+      }}>
+      <div role="grid" aria-label={format(mese, "MMMM yyyy", { locale })} className="overflow-hidden rounded-xl border bg-card">
+        <div role="row" className="grid grid-cols-7 border-b bg-muted">
+          {SETTIMANA.map(giorno => <span key={giorno} role="columnheader" className="py-2 text-center text-xs font-medium text-muted-foreground">{t(giorno)}</span>)}
+        </div>
+        {settimane.map(giorni => <div key={giorni[0].getTime()} role="row" className="grid grid-cols-7 divide-x border-b last:border-b-0 rtl:divide-x-reverse">
+          {giorni.map(data => {
+            const giorno = format(data, "yyyy-MM-dd"), tutte = perGiorno.get(giorno) ?? [];
+            const visibili = tutte.length > IN_CELLA ? tutte.slice(0, IN_CELLA - 1) : tutte;
+            const nome = format(data, "EEEE d MMMM", { locale });
+            return <Giorno key={giorno} id={giorno} className={cn("group flex min-h-28 min-w-0 flex-col gap-0.5 p-1", data.getDay() % 6 === 0 && "bg-muted/30", !isSameMonth(data, mese) && "bg-muted/50")}>
+              <div className="flex h-6 items-center">
+                <span aria-label={nome} aria-current={giorno === oggi ? "date" : undefined} className={cn("grid size-6 place-items-center rounded-full text-xs font-medium tabular-nums",
+                  giorno === oggi ? "bg-primary text-primary-foreground" : !isSameMonth(data, mese) && "text-muted-foreground")}>{format(data, "d")}</span>
+                {/* Col mouse compare passando sul giorno; senza mouse si vede sempre. */}
+                {aggiungi && <button type="button" onClick={() => aggiungi(giorno)} aria-label={t("Nuova attività") + " · " + nome} title={t("Nuova attività")}
+                  className="tap-compact ms-auto grid size-6 !min-h-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 [@media(hover:hover)]:opacity-0"><Plus aria-hidden className="size-3.5" /></button>}
+              </div>
+              {visibili.map(row => {
+                const fatta = isTaskDoneStatus(row.status, riga.statuses);
+                const scaduta = giorno < oggi && !fatta && !isTaskBlockedStatus(row.status, riga.statuses);
+                const chi = riga.persona(row);
+                return <Voce key={row.id} id={row.id} ferma={!spostabile(row)}>
+                  <button type="button" onClick={() => riga.apri(row)} title={[row.title, chi].filter(Boolean).join(" · ")}
+                    className={cn("tap-compact flex h-6 !min-h-0 w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-start text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      fatta ? "text-muted-foreground line-through" : scaduta && "text-destructive")}>
+                    <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", PRIORITY_DOT[row.priority ?? "normale"] ?? PRIORITY_DOT.normale, fatta && "opacity-40")} />
+                    <span dir="auto" className="truncate">{row.title}</span>
+                    {chi && <span className="sr-only"> · {chi}</span>}
+                  </button>
+                </Voce>;
+              })}
+              {tutte.length > visibili.length && <button type="button" onClick={() => setAperto(giorno)} aria-label={t("+{n} altre", { n: tutte.length - visibili.length }) + " · " + nome}
+                className="tap-compact h-6 !min-h-0 rounded-md px-1.5 text-start text-xs font-medium text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("+{n} altre", { n: tutte.length - visibili.length })}</button>}
+            </Giorno>;
+          })}
+        </div>)}
+      </div>
+      <DragOverlay dropAnimation={null}>
+        {trascinata && <div className="truncate rounded-md border border-primary/50 bg-card px-2 py-1 text-xs font-medium shadow-lg">{trascinata.title}</div>}
+      </DragOverlay>
+    </DndContext>
+    {aperto && <FinestraLavoro stretta titolo={format(parseISO(aperto), "EEEE d MMMM yyyy", { locale }).replace(/^./, c => c.toUpperCase()) + " · " + delGiorno.length} chiudi={() => setAperto("")}
+      comandi={aggiungi && <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => { setAperto(""); aggiungi(aperto); }}><Plus aria-hidden className="size-3.5" />{t("Nuova attività")}</Button>}>
+      <div className="task-rows">
+        <TestataAttivita conCommessa />
+        <div className="divide-y">{delGiorno.map(row => <RigaAttivita key={row.id} row={row} riga={riga} conCommessa commessa={commessa(row)} />)}</div>
+        {!delGiorno.length && <p className="p-4 text-sm text-muted-foreground">{t("Nessuna attività")}</p>}
+      </div>
+    </FinestraLavoro>}
+  </section>;
 }

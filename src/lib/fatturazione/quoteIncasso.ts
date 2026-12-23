@@ -1,3 +1,5 @@
+import { numeroScritto } from "@/lib/parseDecimalIT";
+
 export interface CommessaIncasso {
   ordine_id: string;
   nome: string;
@@ -40,14 +42,18 @@ export function leggiDisponibilitaQuoteIncasso(dati: unknown): DisponibilitaQuot
   return { richiedeQuote: true, daVerificare: risposta.da_verificare, commesse };
 }
 
-/** Parse a user-entered euro amount without rounding fractional cents. */
+/** Parse a user-entered euro amount («1.250», «1.250,50») without rounding fractional cents. */
 export function leggiCentesimiIncasso(testo: string): number | null {
-  const normalizzato = testo.trim().replace(",", ".");
-  if (!/^\d+(?:\.\d{0,2})?$/.test(normalizzato)) return null;
-  const [interi, decimali = ""] = normalizzato.split(".");
+  const scritto = String(numeroScritto(testo));
+  if (!/^\d+(?:\.\d{1,2})?$/.test(scritto)) return null;
+  const [interi, decimali = ""] = scritto.split(".");
   const valore = Number(interi) * 100 + Number(decimali.padEnd(2, "0"));
   return Number.isSafeInteger(valore) ? valore : null;
 }
+
+/** The same amount for its field: `null` when empty, `NaN` when it is not an amount in euros and cents. */
+export const leggiCampoIncasso = (testo: string): number | null =>
+  testo.trim() ? leggiCentesimiIncasso(testo) ?? Number.NaN : null;
 
 export function verificaQuoteIncasso(
   commesse: CommessaIncasso[],

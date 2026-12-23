@@ -10,6 +10,7 @@ import { Languages } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Label } from "@/components/ui/label";
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { LINGUE, linguaDa } from "@/lib/campo/lingua/lingue";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -44,18 +45,18 @@ export function LinguaAppDipendente({ userId }: { userId: string }) {
   const valore = linguaDa(attuale.data ?? undefined)?.codice ?? "it";
 
   return (
-    <div className="col-span-2 rounded-md border px-3 py-2 max-sm:order-last">
+    <div className="rounded-lg border px-3 py-2.5">
       <Label htmlFor={`lingua-app-${userId}`} className="flex items-center gap-1.5">
         <Languages className="size-4 text-primary" aria-hidden="true" />{t("Lingua dell'app")}
       </Label>
       <p className="text-xs text-muted-foreground max-sm:hidden">
         {t("La lingua in cui vede l'app degli operai. Può cambiarla anche lui da Impostazioni › Lingua.")}
       </p>
-      <select id={`lingua-app-${userId}`} value={valore} disabled={!puoModificare || attuale.isLoading || salva.isPending}
+      <UniformSelect id={`lingua-app-${userId}`} value={valore} disabled={!puoModificare || attuale.isLoading || salva.isPending}
         onChange={e => salva.mutate(e.target.value)}
         className="mt-1.5 h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-70">
         {LINGUE.map(l => <option key={l.codice} value={l.codice}>{l.codice === "it" ? l.nome : `${l.nome} · ${l.nomeItaliano}`}</option>)}
-      </select>
+      </UniformSelect>
     </div>
   );
 }

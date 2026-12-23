@@ -993,20 +993,13 @@ function KpiCard({
   hint?: string;
   accent: "primary" | "emerald" | "amber" | "rose" | "blue";
 }) {
-  const accentMap = {
-    primary: "border-l-primary",
-    emerald: "border-l-emerald-500",
-    amber: "border-l-amber-500",
-    rose: "border-l-rose-500",
-    blue: "border-l-blue-500",
-  };
   return (
-    <div className={`rounded-lg border-l-4 ${accentMap[accent]} bg-card p-3`}>
+    <div className="rounded-xl border bg-card p-3" data-accento={accent}>
       <div className="flex items-center justify-between">
         <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
         <Icon className="h-4 w-4 text-muted-foreground" />
       </div>
-      <p className="text-xl font-bold mt-1">{value}</p>
+      <p className="text-xl font-bold mt-1 text-[color:var(--blu)]">{value}</p>
       {hint ? <p className="text-[11px] text-muted-foreground mt-0.5">{hint}</p> : null}
     </div>
   );

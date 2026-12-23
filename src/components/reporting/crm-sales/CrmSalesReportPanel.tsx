@@ -6,7 +6,8 @@ import { useReportPeriod } from "../ReportPeriod";
 import { simulaObiettivo, percorsoLead, gruppiVolumi, gruppiPercorso } from "@/lib/reporting/commercialAnalytics";
 import type { ComponentType, ReactNode } from "react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useAreaNavigate } from "@/hooks/useAreaNavigate";
 import {
   AlertTriangle,
   Calendar,
@@ -102,7 +103,7 @@ export function CrmSalesReportPanel({
 
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
 
   const initialPeriodKey = [30, 90, 180].includes(initialDaysBack) ? `${initialDaysBack}g` : "90g";
   const [periodKey, setPeriodKey] = useState(initialPeriodKey);
@@ -1162,19 +1163,19 @@ function ObiettivoMese({ vintoCents, obiettivoCents }: { vintoCents: number; obi
   const manca = Math.max(0, obiettivoCents - vintoCents);
   const raggiunto = pct >= 100;
   return (
-    <div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 px-3 py-2.5 text-slate-50 shadow-sm dark:border-slate-700">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">{t("Obiettivo del mese")}</p>
+    <div className="eic-riepilogo px-3 py-2.5">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Obiettivo del mese")}</p>
       <div className="mt-1.5 flex items-baseline gap-2">
         <span className="text-lg font-bold tabular-nums tracking-tight">{Math.round(pct)}%</span>
-        <span className="text-xs text-muted-foreground/80">{raggiunto ? t("raggiunto") : t("{giorniRimasti} giorni alla fine del mese", { giorniRimasti: String(giorniRimasti ?? "") })}</span>
+        <span className="text-xs text-muted-foreground">{raggiunto ? t("raggiunto") : t("{giorniRimasti} giorni alla fine del mese", { giorniRimasti: String(giorniRimasti ?? "") })}</span>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(pct, 100))} aria-label={t("Obiettivo del mese")}>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(pct, 100))} aria-label={t("Obiettivo del mese")}>
         <div className={cn("cg-barra-cresce h-full rounded-full bg-gradient-to-r", raggiunto ? "from-emerald-400 to-teal-300" : "from-orange-400 to-amber-300")} style={{ width: `${Math.max(2, Math.min(pct, 100))}%` }} />
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
-        <div><dt className="text-muted-foreground/80">{t("Venduto")}</dt><dd className="font-semibold tabular-nums">{formatMoneyShort(vintoCents)}</dd></div>
-        <div><dt className="text-muted-foreground/80">{t("Obiettivo")}</dt><dd className="font-semibold tabular-nums">{formatMoneyShort(obiettivoCents)}</dd></div>
-        <div><dt className="text-muted-foreground/80">{t("Manca")}</dt><dd className={cn("font-semibold tabular-nums", manca === 0 && "text-emerald-300")}>{manca === 0 ? t("niente") : formatMoneyShort(manca)}</dd></div>
+        <div><dt className="text-muted-foreground">{t("Venduto")}</dt><dd className="font-semibold tabular-nums">{formatMoneyShort(vintoCents)}</dd></div>
+        <div><dt className="text-muted-foreground">{t("Obiettivo")}</dt><dd className="font-semibold tabular-nums">{formatMoneyShort(obiettivoCents)}</dd></div>
+        <div><dt className="text-muted-foreground">{t("Manca")}</dt><dd className={cn("font-semibold tabular-nums", manca === 0 && "text-emerald-700 dark:text-emerald-300")}>{manca === 0 ? t("niente") : formatMoneyShort(manca)}</dd></div>
       </dl>
     </div>
   );

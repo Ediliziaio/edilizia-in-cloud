@@ -1,3 +1,4 @@
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { proiezioneSaldoDocumento } from "@/lib/fatturazione/saldoDocumento";
 import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -287,6 +288,7 @@ export default function DocumentoDetail() {
           doc.ddt_fattura_id ? <Button asChild size="sm" variant="outline"><Link to={`/azienda/documenti/${doc.ddt_fattura_id}/dettaglio`}>Apri fattura collegata</Link></Button> :
           <Button size="sm" variant="outline" onClick={() => setFatturaDdtAperta(true)}>Genera fattura da DDT</Button>
         )}
+        {!doc.deleted_at && <NuovaAttivitaCollegata kind="documenti_fiscali" id={doc.id} />}
         {/* Emetti: la bozza fiscale prende il numero definitivo e diventa «Da inviare allo SDI». */}
         {canEmettere && (
           <AlertDialog>

@@ -1,11 +1,25 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
+import { descrizioneRiga } from "@/lib/paghe/riepilogoF24";
 import type { PassoPrimaNota } from "@/lib/paghe/spiegaBlocchi";
 import { ScartoPaghe } from "../BusteSospese";
 import { RettificaF24 } from "../RettificaF24";
 import { MessaggioServer } from "./MessaggioServer";
 import { euro, type Doc, type Preview, type Riga } from "./tipi";
+
+/** Lo stato del pagamento a parole, come nella scheda degli F24. */
+const STATO_F24: Record<string, string> = { da_pagare: "Da pagare", parziale: "Pagato in parte", pagata: "Pagato", annullata: "Annullato" };
+
+/** «6009 · IVA mensile · 2026»: codice, nome come sul modello e periodo. */
+const nomeAltro = (r: NonNullable<Preview["altri"]>[number]) =>
+  [
+    r.sezione === "inps" ? "INPS " + (r.causale ?? "") : r.sezione !== "inail" && r.codice,
+    descrizioneRiga({ ...r, id: "", ente: null, mese: null, anno: null, debito: Math.max(r.cent, 0), credito: Math.max(-r.cent, 0) }),
+    r.mese && r.anno ? String(r.mese).padStart(2, "0") + "/" + r.anno : r.anno,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 /**
  * Passo 2: le voci lette dal PDF, una riga ciascuna, con il PDF a fianco su schermo largo. Qui si
@@ -79,14 +93,13 @@ export function PassoVoci({
     }
   }
   const pagamento = p.pagamento
-    ? t("F24 · {stato} · {importo}", {
-        stato: p.pagamento.stato,
-        importo: formatCurrency(p.pagamento.pagato ?? 0),
-      }) +
-      " · " +
-      (p.pagamento.collegato
-        ? t("prima nota collegata")
-        : t("collegamento da verificare"))
+    ? [
+        t(STATO_F24[p.pagamento.stato] ?? p.pagamento.stato),
+        p.pagamento.pagato > 0 && formatCurrency(p.pagamento.pagato),
+        p.pagamento.collegato ? t("prima nota collegata") : t("collegamento da verificare"),
+      ]
+        .filter(Boolean)
+        .join(" · ")
     : t("Scadenza F24 non collegata");
   return (
     <section aria-label={t("Controlla le voci")} className="space-y-3">
@@ -229,7 +242,10 @@ export function PassoVoci({
                     ...Object.keys(p.tributi ?? {}),
                   ]),
                 ).map((k) => (
-                  <tr className="border-t" key={k}>
+                  <tr
+                    className={"border-t" + (p.diverse?.includes(k) ? " font-medium text-amber-800" : "")}
+                    key={k}
+                  >
                     <td className="text-left">{k}</td>
                     <td>{euro(p.attesi?.[k] ?? 0)}</td>
                     <td>
@@ -240,6 +256,26 @@ export function PassoVoci({
               </tbody>
             </table>
           </div>
+          {!!p.altri?.length && (
+            <div className="rounded-lg border px-2 py-1.5 text-xs">
+              <p>
+                <strong>{t("Altri tributi di questo F24")}</strong>{" "}
+                <span className="text-muted-foreground">
+                  {t("Non riguardano le buste del mese: si registrano quando paghi l’F24.")}
+                </span>
+              </p>
+              <ul className="mt-1 tabular-nums">
+                {p.altri.map((r, i) => (
+                  <li key={i} className="flex gap-2 py-0.5">
+                    <span className="min-w-0 flex-1 truncate">
+                      {nomeAltro(r)}
+                    </span>
+                    <span>{euro(r.cent)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <p className="text-xs text-muted-foreground">
             {t(
               "Verifica a parte ratei ({ratei}) e INAIL ({inail}): non sono voci della scrittura. Il debito collaboratori include {quota} di INAIL. Arrotondamento CXX {arrotondamento}.",

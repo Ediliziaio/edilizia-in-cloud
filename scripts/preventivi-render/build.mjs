@@ -10,7 +10,7 @@
 // Rigenerare dopo aver toccato il documento comune o gli adattatori:
 //   npm run build:preventivi
 
-import * as esbuild from "esbuild";
+import { build } from "../pacchetti-generati.mjs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -31,7 +31,7 @@ const nodePrefix = {
   },
 };
 
-await esbuild.build({
+await build({
   entryPoints: [path.join(here, "entry.tsx")],
   bundle: true,
   minify: true,

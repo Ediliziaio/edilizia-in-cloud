@@ -7,6 +7,7 @@ import {MemoryRouter} from "react-router-dom";
 import type {DocumentoOperativo} from "@/lib/documentiOperativi/modello";
 const m=vi.hoisted(()=>({status:"da_inviare",updateSupplier:vi.fn(),updateRfq:vi.fn()}));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({effectiveCompany:{id:"c",name:"Impresa"}})}));
+vi.mock("@/components/attivita/NuovaAttivitaCollegata", () => ({ NuovaAttivitaCollegata: (): null => null }));
 vi.mock("@tanstack/react-query",()=>({useQuery:()=>({data:[{id:"s",name:"Fornitore",email:"generale@example.invalid",email_ordini:"ordini@example.invalid"}],isFetching:false,isError:false,refetch:vi.fn()})}));
 vi.mock("@/hooks/useOperationalSuppliers",()=>({useOperationalSuppliers:()=>({suppliers:[] as unknown[]})}));
 vi.mock("@/hooks/useSupplierRfqs",()=>({CANALE_RICHIESTA_LABELS:{app:"App",email:"Email"},totaleRigaOfferta:(): null=>null,useSupplierRfqDetail:()=>({

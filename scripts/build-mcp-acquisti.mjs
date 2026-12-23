@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build } from "./pacchetti-generati.mjs";
 
 // Stesse funzioni di createMaterialPurchaseOrder e useAcquistiDaOrdinare.
 await build({
