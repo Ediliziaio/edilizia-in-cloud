@@ -256,7 +256,7 @@ describe("Unità e IVA si scelgono, non si scrivono (09/11/2026)", () => {
 it("in lettura l'unità sta accanto alla quantità e la colonna dello sconto c'è solo se serve", () => {
   const celle = (conSconti: boolean) => {
     const { container, unmount } = render(<table><tbody>
-      <PurchaseOrderItemRow item={{ ...item, quantity: 48.5, unit_of_measure: "m" }} isEditable={false} conSconti={conSconti}
+      <PurchaseOrderItemRow item={{ ...item, quantity: 48.5, unit_of_measure: "m" }} isEditable={false} conSconti={conSconti} showReceived={false}
         onUpdate={vi.fn()} onDelete={() => {}} />
     </tbody></table>);
     const testi = [...container.querySelectorAll("td")].map((c) => c.textContent?.trim());
