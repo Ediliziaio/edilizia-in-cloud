@@ -134,13 +134,13 @@ export function AnteprimaAssistenza({ticket:r, economia=false, elenco=[], staff,
       </div>}
       {(merce || r.merce_mancante || !!r.richiami_count) && <div className="flex flex-wrap gap-2 text-sm">
         {(merce||r.merce_mancante) && <span className="rounded-lg bg-muted px-3 py-2">{t("Materiali")} · {merce && t(merce.label)} {r.merce_mancante}</span>}
-        {!!r.richiami_count && <span className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">{t("Richiami")} · {r.richiami_count} {r.ultimo_richiamo_at && " · "+dataBreve(r.ultimo_richiamo_at)}</span>}
+        {!!r.richiami_count && <span className="rounded-lg bg-allerta-50 px-3 py-2 text-allerta-800 dark:bg-allerta-950/50 dark:text-allerta-300">{t("Richiami")} · {r.richiami_count} {r.ultimo_richiamo_at && " · "+dataBreve(r.ultimo_richiamo_at)}</span>}
       </div>}
       {editabile && <div className="grid gap-3 text-sm font-medium sm:grid-cols-2 [&>label]:min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
           <h3 className="flex items-center gap-2 font-semibold"><CalendarDays className="size-4 text-orange-600"/>{t("Pianificazione")}</h3>
           {iniziale && Date.parse(r.data_intervento_prevista!)<oraControllo && quando===iniziale &&
-            <span className="rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-900">{t("Data prevista superata")}</span>}
+            <span className="rounded-full bg-allerta-50 px-2 py-1 text-xs text-allerta-800 dark:bg-allerta-950/50 dark:text-allerta-300">{t("Data prevista superata")}</span>}
         </div>
         <div className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
         <label className="min-w-0">{t("Tecnico")}
@@ -173,7 +173,7 @@ export function AnteprimaAssistenza({ticket:r, economia=false, elenco=[], staff,
           </select>
         </label>
         {fine && !errore && <p className="text-sm text-muted-foreground sm:col-span-2">{t("Fine prevista")} · {dataBreve(fine.toISOString())} · {ora.format(fine)}</p>}
-        {conflitto && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-900 sm:col-span-2">{t("Possibile sovrapposizione con un intervento del tecnico")} · {conflitto.subject}</p>}
+        {conflitto && <p role="alert" className="rounded-lg bg-allerta-50 p-3 text-allerta-800 sm:col-span-2 dark:bg-allerta-950/50 dark:text-allerta-300">{t("Possibile sovrapposizione con un intervento del tecnico")} · {conflitto.subject}</p>}
         {errore && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{errore}</p>}
       </div>}
       {(dettagli.length>0 || r.note_tecnico) && <details className="rounded-xl border px-4 text-sm">

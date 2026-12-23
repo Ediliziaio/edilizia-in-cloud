@@ -104,7 +104,7 @@ const TIPO_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
 
 const TIPO_COLORS: Record<string, string> = {
   supporto: "bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-500/40",
-  intervento: "bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-500/40",
+  intervento: "bg-allerta-50 text-allerta-800 border-allerta-200 dark:bg-allerta-950/50 dark:text-allerta-300 dark:border-allerta-500/40",
   emergenza: "bg-red-100 text-red-800 border-red-300 dark:bg-red-950/50 dark:text-red-300 dark:border-red-500/40",
 };
 
@@ -866,7 +866,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
                 <Checkbox checked={soloFerme} onCheckedChange={() => setSoloFerme((v) => !v)} />
               </label>
               <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
-                <span>{tr("Solo chi richiama")} {metricheMerce.solleciti > 0 && <span className="font-semibold text-orange-800 dark:text-orange-300">({metricheMerce.solleciti})</span>}</span>
+                <span>{tr("Solo chi richiama")} {metricheMerce.solleciti > 0 && <span className="font-semibold text-allerta-800 dark:text-allerta-300">({metricheMerce.solleciti})</span>}</span>
                 <Checkbox checked={soloRichiami} onCheckedChange={() => setSoloRichiami((v) => !v)} />
               </label>
             </PopoverContent>
@@ -1132,7 +1132,7 @@ function ScadenzaCell({ iso, chiuso = false }: { iso: string | null | undefined;
   const styles: Record<ScadenzaBucket, string> = {
     scaduto: "bg-red-100 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-300",
     oggi: "bg-allerta-100 text-allerta-800 border-allerta-300 dark:bg-allerta-950 dark:text-allerta-300",
-    settimana: "bg-transparent text-orange-800 border-orange-300 dark:text-orange-300 dark:border-orange-500/40",
+    settimana: "bg-transparent text-allerta-800 border-allerta-300 dark:text-allerta-300 dark:border-allerta-500/40",
     futuro: "bg-muted text-muted-foreground border-transparent",
     nessuna: "",
   };
@@ -1206,7 +1206,7 @@ function BadgeMerceRichiami({ ticket }: { ticket: Record<string, unknown> }) {
       )}
       {richiami > 0 && (
         <Badge
-          className={`text-[10px] px-1.5 py-0 border ${richiami >= 3 ? "bg-transparent text-orange-800 border-orange-300 dark:text-orange-300 dark:border-orange-500/40" : "bg-muted text-muted-foreground border-transparent"}`}
+          className={`text-[10px] px-1.5 py-0 border ${richiami >= 3 ? "bg-transparent text-allerta-800 border-allerta-300 dark:text-allerta-300 dark:border-allerta-500/40" : "bg-muted text-muted-foreground border-transparent"}`}
           title={t("Volte che il cliente ha sollecitato")}
         >{t("{richiami}× richiamo", { richiami: String(richiami ?? "") })}</Badge>
       )}
@@ -1320,7 +1320,7 @@ function DesktopTicketRow({
       <TableCell>
         <div className="flex items-center gap-2">
           <span className="max-w-80 truncate font-medium" title={ticket.subject}>{ticket.subject}</span>
-          {ticket.fonte === "campo" && <span className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("Campo")}</span>}
+          {ticket.fonte === "campo" && <span className="text-xs font-medium text-allerta-800 dark:text-allerta-300">{t("Campo")}</span>}
           {unreadCount !== undefined && unreadCount > 0 && (
             <span className="inline-flex items-center justify-center h-5 min-w-5 px-1.5 rounded-full bg-primary text-primary-foreground text-xs font-bold shrink-0">
               {unreadCount}
