@@ -287,12 +287,12 @@ describe("l'elenco dei calendari", () => {
     expect(tabella.className).toContain("whitespace-nowrap");
     expect(tabella.parentElement?.className).toContain("overflow-auto");
     const titoli = within(tabella).getAllByRole("columnheader");
-    expect(titoli.map(h => h.textContent)).toEqual(["Nome","Responsabile","Durata","Tipo","Stato","Configurazione","Link di prenotazione","Calendario esterno","Account","Sede base","Appuntamenti","Aggiornato","Azioni"]);
+    expect(titoli.map(h => h.textContent)).toEqual(["Nome","Configurazione","Stato","Responsabile","Durata","Tipo","Link di prenotazione","Calendario esterno","Sede base","Appuntamenti","Aggiornato","Azioni"]);
     const celle = within(nome.closest("tr")!).getAllByRole("cell");
     expect(celle).toHaveLength(titoli.length);
     expect(celle[0]).toHaveTextContent(/^Sopralluogo Milano$/);
-    expect(celle[2]).toHaveTextContent("60 min");
-    expect(celle[3]).toHaveTextContent("Commerciale");
+    expect(celle[4]).toHaveTextContent("60 min");
+    expect(celle[5]).toHaveTextContent("Commerciale");
     expect(celle.every(c=>!c.classList.contains("hidden"))).toBe(true);
     // L'interruttore è alto 24 px: la zona che risponde al dito si allarga a 44 senza spostare niente.
     const interruttore = screen.getByRole("switch", { name: "Attivo: Sopralluogo Milano" });

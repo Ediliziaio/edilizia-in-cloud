@@ -7,21 +7,18 @@
  * platform-mcp/permessiStrumenti.ts) e non manda mai invii reali.
  *
  * - InterruttoreDipendenti: nel connettore AI di Integrazioni, per l'amministratore.
- * - AssistenteAiPersonale: nel profilo del dipendente (istruzioni, i suoi collegamenti, revoca).
- *
+ * - AssistenteAiPersonale: nello stesso connettore, per chi non amministra (permesso mancante, revoca dei suoi).
 
  */
-import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Loader2, Sparkles, Unlink, Users } from "lucide-react";
+import { Loader2, Unlink, Users } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { MCP_ENDPOINT, assistenteDelClient } from "@/lib/aiConnector";
+import { assistenteDelClient, type AssistenteAi } from "@/lib/aiConnector";
 
 // Colonna e funzioni nuove: non ancora nei tipi generati.
 type ClientLibero = {
@@ -62,6 +59,13 @@ function useDipendentiAmmessi(companyId: string | undefined) {
   });
 }
 
+/** Chi non amministra può collegare un assistente? Finché non si sa (caricamento, errore) non si dice di no. */
+export function usePermessoAssistente() {
+  const { companyId, amministratore, dipendente } = useAziendaCorrente();
+  const { data } = useDipendentiAmmessi(!amministratore && dipendente ? companyId : undefined);
+  return { ammesso: amministratore || data === true, negato: !amministratore && (!dipendente || data === false) };
+}
+
 /** Per l'amministratore: permettere ai dipendenti di collegare il proprio assistente. */
 export function InterruttoreDipendenti() {
   const t = useT();
@@ -90,6 +94,9 @@ export function InterruttoreDipendenti() {
         <p className="text-xs text-muted-foreground">
           {t("Valgono i permessi personali. Gli invii sono bloccati. Se disattivi, i collegamenti vengono revocati.")}
         </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t("Ognuno collega il suo da qui: gli serve il permesso «Integrazioni & Canali».")}
+        </p>
       </div>
       <Switch
         checked={attivo}
@@ -103,15 +110,17 @@ export function InterruttoreDipendenti() {
 
 interface MioCollegamento { id: string; client_id: string; client_name: string | null; livello: string; last_used_at: string | null }
 
-/** Nel profilo: il dipendente collega il suo Claude/ChatGPT e vede/revoca i suoi collegamenti. */
-export function AssistenteAiPersonale() {
+/**
+ * In Integrazioni, per chi non amministra: se l'azienda non ha abilitato gli assistenti lo dice, e i suoi
+ * collegamenti li può revocare da sé (l'amministratore ha «Accessi aziendali e dipendenti»). Fino al 22/12/2026
+ * stava nel profilo, con l'indirizzo tecnico in vista: ora i collegamenti AI stanno solo in Integrazioni.
+ */
+export function AssistenteAiPersonale({ assistente }: { assistente: AssistenteAi }) {
   const t = useT();
   const { companyId, amministratore, dipendente, userId } = useAziendaCorrente();
   const qc = useQueryClient();
-  const [copiato, setCopiato] = useState(false);
-  const { data: abilitati = false } = useDipendentiAmmessi(dipendente ? companyId : undefined);
-  const ammessi = amministratore || abilitati;
-  const { data: miei = [] } = useQuery({
+  const { negato } = usePermessoAssistente();
+  const { data: tutti = [] } = useQuery({
     queryKey: ["miei-collegamenti-ai", userId, companyId],
     enabled: !!userId && !!companyId && (amministratore || dipendente),
     queryFn: async () => {
@@ -142,60 +151,35 @@ export function AssistenteAiPersonale() {
     onError: (e: Error) => toast.error(t("Revoca non riuscita"), { description: e.message }),
   });
 
-  if ((!amministratore && !dipendente) || !companyId) return null;
+  // Un collegamento dal nome sconosciuto si vede in entrambe le schede: altrimenti non si potrebbe revocare.
+  const miei = tutti.filter((g) => (assistenteDelClient(g.client_name) ?? assistente) === assistente);
+  if ((!amministratore && !dipendente) || !companyId || (!negato && miei.length === 0)) return null;
 
   return (
-    <Card>
-      <CardContent className="space-y-3 p-4">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-primary" />
-          <p className="text-sm font-semibold">{t("I tuoi assistenti AI")} · Claude / ChatGPT</p>
-        </div>
-        {!ammessi ? (
-          <p className="text-xs text-muted-foreground">
-            {t("Chiedi all’amministratore di abilitare gli assistenti nelle integrazioni.")}
-          </p>
-        ) : (
-          <>
-            <p className="text-xs text-muted-foreground">
-              {t("Aggiungi questo indirizzo ai connettori di Claude o ChatGPT e accedi con il tuo account. Puoi revocarli separatamente.")}
-            </p>
-            <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-2 py-1.5">
-              <code className="min-w-0 flex-1 truncate font-mono text-xs">{MCP_ENDPOINT}</code>
-              <Button
-                size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(MCP_ENDPOINT);
-                  setCopiato(true);
-                  setTimeout(() => setCopiato(false), 1500);
-                }}
-              >
-                {copiato ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copiato ? t("Copiato") : t("Copia")}
-              </Button>
-            </div>
-          </>
-        )}
-        {miei.length > 0 && (
-          <ul className="divide-y rounded-md border">
-            {miei.map((g) => (
-              <li key={g.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-                <span className="font-medium">{g.client_name ?? (assistenteDelClient(g.client_name) ?? t("Assistente"))}</span>
-                <span className="text-xs text-muted-foreground">
+    <section className="space-y-3 py-3">
+      {negato && (
+        <p className="text-sm text-muted-foreground">
+          {t("Chiedi all’amministratore di abilitare gli assistenti nelle integrazioni.")}
+        </p>
+      )}
+      {miei.length > 0 && (
+        <ul className="divide-y rounded-md border">
+          {miei.map((g) => (
+            <li key={g.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+              <div className="min-w-0">
+                <p className="font-medium">{g.client_name ?? t("Assistente")}</p>
+                <p className="text-xs text-muted-foreground">
                   {g.livello === "operativo" ? t("Operativo") : g.livello === "proponi" ? t("Proponi") : t("Consulente")} ·{" "}
                   {g.last_used_at ? t("Usato il {data}", { data: new Date(g.last_used_at).toLocaleDateString(intlCampo()) }) : t("mai usato")}
-                </span>
-                <Button
-                  size="sm" variant="ghost" className="ml-auto h-7 gap-1 px-2 text-xs text-destructive hover:text-destructive"
-                  disabled={revoca.isPending}
-                  onClick={() => revoca.mutate(g)}
-                >
-                  {revoca.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Unlink className="h-3.5 w-3.5" />} {t("Revoca")}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+                </p>
+              </div>
+              <Button size="sm" variant="ghost" className="ml-auto gap-1.5" disabled={revoca.isPending} onClick={() => revoca.mutate(g)}>
+                {revoca.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Unlink className="h-3.5 w-3.5" />} {t("Revoca")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

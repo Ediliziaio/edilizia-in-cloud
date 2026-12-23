@@ -4,7 +4,7 @@ export type HrDocumentoCategoria =
   | "contratto" | "visita_medica" | "corso_sicurezza" | "idoneita" | "patente"
   | "durc" | "documento_identita" | "permesso_soggiorno" | "unilav" | "altro";
 
-export type HrDocumentoStato = "valido" | "in_scadenza" | "scaduto" | "senza_scadenza" | "da_verificare";
+export type HrDocumentoStato = "valido" | "in_scadenza" | "scaduto" | "senza_scadenza" | "da_verificare" | "sostituito";
 
 export interface HrDocumento {
   leggibilita_file?: "leggibile"|"protetto"|"da_verificare";
@@ -98,5 +98,6 @@ export const STATO_BADGE: Record<HrDocumentoStato, { label: string; cls: string 
   scaduto: { label: "Scaduto", cls: "bg-red-100 text-red-700 border-red-200" },
   in_scadenza: { label: "In scadenza", cls: "bg-amber-100 text-amber-700 border-amber-200" },
   valido: { label: "Scadenza nei termini", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" },
+  sostituito: { label: "Sostituito", cls: "bg-muted text-muted-foreground border-transparent" },
   senza_scadenza: { label: "Senza scadenza", cls: "bg-muted text-muted-foreground border-transparent" },
 };

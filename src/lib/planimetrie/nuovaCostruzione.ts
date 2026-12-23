@@ -66,6 +66,8 @@ export function capitoloRigaStudio(r: Pick<RigaStudio, "id" | "fase">): string |
   if (r.fase === "Intonaci" || r.fase === "Tinteggiature") return "09 Intonaci e tinteggiature";
   if (r.fase === "Finiture") return "10 Massetti, pavimenti e rivestimenti";
   if (/^Impianti/.test(r.fase)) return "08 Impianti";
+  if (r.fase === "Strutture") return "05 Solai, scale e coperture";
+  if (r.fase === "Esterni") return "12 Sistemazioni esterne";
   return null;
 }
 

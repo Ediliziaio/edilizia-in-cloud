@@ -55,6 +55,7 @@ import { calcolaQuantita, type MappaQuantita } from "../../../../shared/planimet
 import { controllaPlanimetria, type Problema } from "../../../../shared/planimetrie/controllo.ts";
 import { unisciLocaliDopoDemolizione } from "../../../../shared/planimetrie/demolizioni.ts";
 import { rinominaRiferimentiQuota, seguiQuota } from "../../../../shared/planimetrie/quote.ts";
+import { abitanti, areaComune, ingombroParete, restaAperta, ripartisci, ritaglia, spaziAbitabili, spazioDi, type Residente } from "../../../../shared/planimetrie/ripartizione.ts";
 import { dividiContornoSulTramezzo } from "@/lib/planimetrie/frazionamento";
 import type { SuperficieFinituraProgetto } from "../../../../shared/planimetrie/superficiFiniture.ts";
 import type { InterventoEdilizio } from "../../../../shared/planimetrie/interventiEdilizi.ts";
@@ -108,7 +109,7 @@ export interface Apertura {
   altezzaCassonetto?: number;
   motore?: boolean;
   zanzariera?: TipoZanzariera;
-  /** Da che parte sta la cerniera e verso quale lato (sullo schermo) si apre. */
+  /** Da che parte sta la cerniera e da che lato si apre, guardando da p1 verso p2: come nel documento. */
   verso: { cerniera: "inizio" | "fine"; lato: "sinistra" | "destra" };
   /** Il documento lascia il verso nullo: il segno convenzionale non va mostrato come letto. */
   versoDaVerificare?: boolean;
@@ -319,8 +320,10 @@ export function contornoInterno(pianta: Pick<Pianta, "muri">, locale: Pick<Local
     return { a: { x: a.x + nx * off, y: a.y + ny * off }, u: { x: ux, y: uy } };
   });
   return rette.map((r, i) => {
-    const prec = rette[(i - 1 + n) % n];
-    return intersezioneRette(prec.a, prec.u, r.a, r.u) ?? r.a;
+    const prec = rette[(i - 1 + n) % n], incontro = intersezioneRette(prec.a, prec.u, r.a, r.u);
+    // Due lati quasi allineati si incontrano lontano dal vertice: lì non c'è una punta, il vertice resta al suo posto.
+    const lontano = incontro && prec.u.x * r.u.x + prec.u.y * r.u.y > 0 && lunghezza(incontro, p[i]) > 70;
+    return incontro && !lontano ? incontro : r.a;
   });
 }
 
@@ -430,10 +433,11 @@ function aperturaDaModello(a: AperturaModello): Apertura {
     ...(a.altezzaCassonetto ? { altezzaCassonetto: a.altezzaCassonetto } : {}),
     ...(a.motore ? { motore: true } : {}),
     ...(a.zanzariera ? { zanzariera: a.zanzariera } : {}),
-    // capovolgendo y la sinistra del documento diventa la destra dello schermo
+    // La sinistra di chi va da p1 a p2 è la stessa nel documento e sullo schermo: `simboloPorta` tiene già conto
+    // della y capovolta. Scambiarla qui disegnava ogni porta al contrario di scheda, PDF e planimetria letta.
     verso: a.verso
-      ? { cerniera: a.verso.cardine === "p1" ? "inizio" : "fine", lato: a.verso.lato === "sinistra" ? "destra" : "sinistra" }
-      : { cerniera: "inizio", lato: "destra" },
+      ? { cerniera: a.verso.cardine === "p1" ? "inizio" : "fine", lato: a.verso.lato }
+      : { cerniera: "inizio", lato: "sinistra" },
     ...(a.manovra === "battente" && a.verso === null ? { versoDaVerificare: true } : {}),
     stato: a.stato,
     origine: origineDi(a),
@@ -478,14 +482,23 @@ export function contornoSullAsse(contorno: Punto[], muri: MuroModello[]): Punto[
   });
 }
 
-function contornoDiLavoro(locale: LocaleModello, muriModello: MuroModello[], muri: Muro[]): Pick<Locale, "contorno" | "aperto" | "alFiloInterno"> {
+export function contornoDiLavoro(locale: Pick<LocaleModello, "contorno" | "aperto">, muriModello: MuroModello[], muri: Muro[]): Pick<Locale, "contorno" | "aperto" | "alFiloInterno"> {
   if (locale.aperto) return { contorno: locale.contorno.map(capovolgi), aperto: true };
   const contorno = contornoSullAsse(locale.contorno, muriModello).map(capovolgi);
-  if (contornoIncrociato(contorno) || contornoIncrociato(contornoInterno({ muri }, { contorno }).map(capovolgi))) {
-    return { contorno: locale.contorno.map(capovolgi), alFiloInterno: true };
-  }
+  const interno = contornoInterno({ muri }, { contorno }).map(capovolgi), giro = locale.contorno.reduce((s, p, i, c) => s + lunghezza(p, c[(i + 1) % c.length]), 0);
+  // Dall'asse si deve ritrovare lo stesso pavimento, a meno di un centimetro lungo il bordo. Una parete non proprio dritta lo spostava di mezzo muro.
+  const diverso = areaPoligono(interno) + areaPoligono(locale.contorno) - 2 * areaComune(interno, locale.contorno) > giro;
+  // Dove il muro finisce e la stanza continua nell'altra, il bordo fa uno scalino di mezzo muro: sull'asse sparirebbe.
+  const scalinoPerso = locale.contorno.some((p, i, c) => lunghezza(p, c[(i + 1) % c.length]) >= 1 && lunghezza(contorno[i], contorno[(i + 1) % c.length]) < 1);
+  if (diverso || scalinoPerso || contornoIncrociato(contorno) || contornoIncrociato(interno)) return { contorno: locale.contorno.map(capovolgi), alFiloInterno: true };
   return { contorno };
 }
+
+/** Porta ancora il nome che le ha dato l'app: nessuno ha detto che stanza è. */
+export const stanzaSenzaNome = (l: Pick<LocaleModello, "nome" | "destinazione">) => l.destinazione === "altro" && /^Stanza( \d+)?$/.test(l.nome);
+
+/** Una stanza aggiunta a mano (misure, rettangolo, contorno, chat): vedi `aggiungiStanza`. Le altre nascono dai muri. */
+const stanzaDisegnata = (id: string) => id.startsWith("locale-");
 
 /**
  * Dal documento alla pianta di lavoro (un livello: il primo, o quello indicato).
@@ -534,8 +547,23 @@ export function daPlanimetria(doc: Planimetria, livelloId?: string, propostaId: 
   // sono le sole che ci sono: si caricano nell'editor. Prima restavano solo come nomi sopra il
   // disegno e alla prima stanza aggiunta il salvataggio le perdeva (Callimaco, piano terra, 24/11/2026).
   const soloNelProgetto = !fatto.locali.length;
+  const muriProposta = proposta?.muri.filter(m => m.stato !== "da_demolire") ?? [];
   for (const l of proposta?.locali ?? []) {
-    if ((!parti.has(l.id) && !proposta?.distribuzioneBilocali && !soloNelProgetto) || locali.some(x => x.id === l.id)) continue;
+    if (locali.some(x => x.id === l.id)) continue;
+    if (!parti.has(l.id) && !proposta?.distribuzioneBilocali && !soloNelProgetto) {
+      // Le stanze disegnate nel progetto restano stanze anche riaprendo la pianta: si misurano, si arredano e si eliminano.
+      // Prima tornavano solo come nome sul disegno, coi lati bloccati, e una stanza senza pareti intorno spariva alla prima
+      // modifica. Quelle nate da un tramezzo nuovo («progetto-1») si ricavano dai muri e non si caricano.
+      if (!stanzaDisegnata(l.id)) continue;
+      const diLavoro = contornoDiLavoro(l, muriProposta, muri);
+      if (diLavoro.alFiloInterno) continue;
+      locali.push({
+        id: l.id, nome: l.nome, destinazione: l.destinazione, altezza: l.altezza, stato: "nuovo", origine: origineDi(l), ...diLavoro,
+        ...(l.finiture ? { finiture: l.finiture } : {}),
+        ...(l.unita ? { unita: l.unita } : {}),
+      });
+      continue;
+    }
     const contorno = proposta?.distribuzioneBilocali && !l.aperto
       ? contornoSullAsse(l.contorno, proposta.muri.filter(m => m.stato !== "da_demolire")) : l.contorno;
     locali.push({
@@ -733,7 +761,7 @@ function muroAModello(m: Muro, stato: StatoLavori, prima?: MuroModello): MuroMod
 function aperturaAModello(a: Apertura, stato: StatoLavori, prima?: AperturaModello): AperturaModello {
   const battente = a.manovra === "battente" && a.tipo !== "varco";
   const versoImplicitoConservato = prima && prima.verso === undefined && prima.manovra === a.manovra && prima.tipo === a.tipo &&
-    a.verso.cerniera === "inizio" && a.verso.lato === "destra";
+    a.verso.cerniera === "inizio" && a.verso.lato === "sinistra";
   const stessoSerramento = prima && a.tipo === prima.tipo && a.larghezza === prima.larghezza && a.altezza === prima.altezza
     && a.sistema === prima.sistema && a.manovra === prima.manovra && a.ante === prima.ante;
   return {
@@ -757,7 +785,7 @@ function aperturaAModello(a: Apertura, stato: StatoLavori, prima?: AperturaModel
     ...(a.motore ? { motore: true } : {}),
     ...(a.zanzariera ? { zanzariera: a.zanzariera } : {}),
     ...(battente && a.versoDaVerificare ? { verso: null } : battente && !versoImplicitoConservato
-      ? { verso: { cardine: a.verso.cerniera === "inizio" ? "p1" : "p2", lato: a.verso.lato === "sinistra" ? "destra" : "sinistra" } as const }
+      ? { verso: { cardine: a.verso.cerniera === "inizio" ? "p1" : "p2", lato: a.verso.lato } as const }
       : {}),
     stato,
     ...origineVerso(a.origine, prima),
@@ -958,7 +986,7 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
         .filter((a) => pianta.muri.some((m) => m.id === a.muroId))
         .map((a) => aperturaAModello(aperturaNellaVista(pianta, a, "progetto"), a.stato, trova(propostaBase?.aperture, a.id) ?? trova(fattoBase.aperture, a.id))),
       locali: conservaLocali
-        ? propostaBase?.locali ?? localiOggi : localiDelProgetto(pianta, muri, propostaBase, fattoBase, daCad ? localiOggi : null,
+        ? propostaBase?.locali ?? localiOggi : localiDelProgetto(pianta, muri, propostaBase, fattoBase, fatto, daCad ? localiOggi : null,
             precedente ?? daPlanimetria({ ...base, livelli: [{ ...livelloBase, proposte: propostaBase ? [propostaBase] : [] }] }, livelloBase.id, propostaId)),
       ...(pianta.elementi
         ? {
@@ -991,17 +1019,19 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
     }
     proposte = propostaBase ? proposte.map((p) => (p.id === propostaId ? proposta : p)) : [proposta, ...proposte];
   }
-  const altezzeCorrette = new Map(muriOggi.flatMap(m => {
+  // L'altezza rilevata e la funzione riscontrata sono della parete di oggi: valgono in tutte le proposte, tratti compresi.
+  const riscontri = new Map(muriOggi.flatMap(m => {
     const prima = trova(fattoBase.muri, m.id);
-    return m.origineAltezza === "rilevata" && prima && (m.altezza !== prima.altezza || origineMisura(prima, "altezza") !== "rilevata")
-      ? [[m.id, m.altezza] as const] : [];
+    if (!prima) return [];
+    const altezza = m.origineAltezza === "rilevata" && (m.altezza !== prima.altezza || origineMisura(prima, "altezza") !== "rilevata");
+    const funzione = m.tipo !== prima.tipo || m.funzioneDaVerificare !== prima.funzioneDaVerificare;
+    return altezza || funzione ? [[m.id, (p: MuroModello): MuroModello => ({ ...p,
+      ...(altezza ? { altezza: m.altezza, origineMisure: { ...p.origineMisure, altezza: "rilevata" } } : {}),
+      ...(funzione ? { tipo: m.tipo, funzioneDaVerificare: m.funzioneDaVerificare } : {}),
+    })] as const] : [];
   }));
-  if (altezzeCorrette.size) proposte = proposte.map(p => p.id === propostaId ? p : {
-    ...p, muri: p.muri.map(m => {
-      const altezza = altezzeCorrette.get(m.id);
-      return altezza === undefined || m.stato === "nuovo"
-        ? m : { ...m, altezza, origineMisure: { ...m.origineMisure, altezza: "rilevata" } };
-    }),
+  if (riscontri.size) proposte = proposte.map(p => p.id === propostaId ? p : {
+    ...p, muri: p.muri.map(m => (m.stato === "nuovo" ? undefined : riscontri.get(m.muroDiFattoId ?? m.id))?.(m) ?? m),
   });
 
   const livello: Livello = { ...livelloBase, fatto, proposte };
@@ -1014,9 +1044,11 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
  * I locali dopo i lavori: si richiudono dalle pareti del progetto (senza le demolite).
  * Ogni locale tiene l'id del locale del progetto che conteneva (così le chiavi del
  * computo non cambiano), altrimenti quello della stanza di oggi più grande che ci
- * sta dentro (abbattendo un tramezzo, il soggiorno si prende la cucina).
+ * sta dentro (abbattendo un tramezzo, il soggiorno si prende la cucina). Tagliata da
+ * una parete, la stanza resta il pezzo più grande. Due stanze nello stesso spazio, senza
+ * una parete in mezzo, restano due: vedi `ripartizione.ts`.
  */
-function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Proposta | undefined, fattoBase: StatoPianta,
+function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Proposta | undefined, fattoBase: StatoPianta, fatto: StatoPianta,
   localiCad: LocaleModello[] | null, precedente: Pianta): LocaleModello[] {
   const daCad = localiCad !== null;
   const soloDisegnate = !fattoBase.locali.length;
@@ -1132,7 +1164,10 @@ function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Pr
   const partiDisegnate = stanze.filter(s => disegnati.has(s.id));
   const contorniCad = daCad ? [...stanze, ...(propostaBase?.locali ?? [])].filter(s => !s.aperto) : [];
   const nuoviMuri = daCad ? new Set(muri.filter(m => m.stato === "nuovo").map(m => m.id)) : undefined;
-  const facce = ricostruisciLocali(muri).filter(f =>
+  // Le tavole CAD e le distribuzioni pronte hanno contorni propri: per loro vale la regola di sempre.
+  const daiMuri = !daCad && !propostaBase?.distribuzioneBilocali;
+  const spazi = daiMuri ? spaziAbitabili : ricostruisciLocali;
+  const facce = spazi(muri).filter(f =>
     !partiDisegnate.some(s => dentro(f.contorno)(s) || dentro(s.contorno)(f)));
   // Il punto del locale originario può cadere nello spessore del nuovo muro.
   const contieneParte = (s: { aperto?: boolean; contorno: Punto[] }, parte: Punto[]) =>
@@ -1145,7 +1180,7 @@ function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Pr
     return candidati.sort((a, b) => areaPoligono(b.contorno) - areaPoligono(a.contorno))[0];
   };
 
-  const faccePrima = riferimento.locali.length ? ricostruisciLocali(riferimento.muri) : [];
+  const faccePrima = riferimento.locali.length ? spazi(riferimento.muri) : [];
   const localiRiferimento = new Map(riferimento.locali.map(l => [l.id, l]));
   const cambiaVicino = (contorno: Punto[]) => muriCambiati.some(m =>
     puntoNelPoligono(m.p1, contorno) || puntoNelPoligono(m.p2, contorno) ||
@@ -1174,10 +1209,109 @@ function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Pr
     if (stessiMuri && !cambiaVicino(prima.contorno) && !cambiaVicino(faccia.contorno)) return aggiornaDati(locale);
   };
 
+  // Chi vive in ogni faccia.
+  const facceOggi = daiMuri ? spaziAbitabili(fatto.muri).map(f => f.contorno) : [];
+  const stanzeOggi = new Map(fatto.locali.map(l => [l.id, l]));
+  const schede = new Map<string, LocaleModello>();
+  const residente = (l: LocaleModello, altro: Partial<Residente> = {}): Residente => {
+    schede.set(l.id, l);
+    return { id: l.id, prima: l.contorno, oggi: stanzeOggi.get(l.id)?.contorno, provvisoria: stanzaSenzaNome(l), ...altro };
+  };
+  const senza = (l: LocaleModello, via: Punto[][]): LocaleModello => {
+    const contorno = ritaglia(l.contorno, via);
+    return contorno === l.contorno ? l : { ...l, contorno, superficieDichiarataMq: undefined };
+  };
+  // Una stanza nata dopo l'ultimo salvataggio ha già preso il suo pezzo di quelle che c'erano, e la sua parete il proprio.
+  const nate = !daiMuri ? [] : stanze.filter(s => s.nuova && !localiRiferimento.has(s.id) && !disegnati.has(s.id)).map(s => s.contorno);
+  if (nate.length) nate.push(...muriCambiati.filter(m => muriDopo.get(m.id) === m).map(m => ingombroParete(m)));
+  // Il pavimento che passa a chi resta: le stanze tolte dalla pianta insieme alla parete che le chiudeva e i pezzi persi in un taglio.
+  const liberato = !daiMuri ? [] : riferimento.locali.filter(l => !disegnati.has(l.id) && localiPrima.has(l.id) && !localiDopo.has(l.id)).map(l => l.contorno);
+  const delProgetto = !daiMuri ? [] : riferimento.locali
+    .filter(l => !disegnati.has(l.id) && !sostituiti.has(l.id) && (!localiPrima.has(l.id) || localiDopo.has(l.id)))
+    .map(l => {
+      const ora = contornoModificato(l.id) ? l : senza(l, nate);
+      if (ora !== l) liberato.push(l.contorno);
+      return ora;
+    });
+  const vive = delProgetto.map(l => {
+      const ora = stanze.find(s => s.id === l.id), prima = localiPrima.get(l.id);
+      return residente(aggiornaDati(l), ora && prima && contornoModificato(l.id)
+        ? { ritocco: { da: contornoInterno(precedente, prima).map(capovolgi), a: ora.contorno } } : {});
+    });
+  const assenti: Residente[] = [];
+  if (daiMuri) for (const { nuova: _nuova, ...l } of stanze) {
+    if (localiRiferimento.has(l.id) || disegnati.has(l.id)) continue;
+    if (localiPrima.has(l.id)) assenti.push(residente(aggiornaDati(l)));
+    else vive.push(residente(aggiornaDati(l), { nuova: true }));
+  }
+  const contorniFacce = facce.map(f => f.contorno);
+  const inFaccia = daiMuri ? abitanti({ facce: contorniFacce, faccePrima: faccePrima.map(f => f.contorno), facceOggi }, vive, assenti) : [];
+  const conCasa = new Set(inFaccia.flat().map(r => r.id));
+  const nuovoLocale = (id: string, fonte: LocaleModello | undefined, contorno: Punto[], muriIds: string[], altreOrigini: Origine[] = []): LocaleModello => {
+    const nomi = pianta.nomiProgetto?.[id];
+    // Se la ricostruzione ha ritrovato gli stessi lati interni dichiarati,
+    // uno spessore stimato non rende stimata anche la superficie misurata.
+    const stessoContorno = fonte?.origineMisure?.contorno === "rilevata" &&
+      (contornoCiclicoUguale(fonte.contorno, contorno) || contornoCiclicoUguale(fonte.contorno, [...contorno].reverse()));
+    const origini = muriIds.map((mid) => muri.find((m) => m.id === mid)).filter((m): m is MuroModello => !!m).map(origineDi);
+    return {
+      id,
+      nome: nomi?.nome ?? fonte?.nome ?? "Stanza",
+      destinazione: nomi?.destinazione ?? fonte?.destinazione ?? "altro",
+      contorno: contorno.map((p) => ({ x: arrotonda2(p.x), y: arrotonda2(p.y) })),
+      altezza: fonte?.altezza ?? ALTEZZA_PIANO,
+      ...(fonte?.aperto ? { aperto: true } : {}),
+      ...((nomi?.finiture ?? fonte?.finiture) ? { finiture: nomi?.finiture ?? fonte?.finiture } : {}),
+      unita: nomi?.unita === undefined ? fonte?.unita : nomi.unita ?? undefined,
+      origine: originePeggiore(...origini, ...altreOrigini),
+      ...(stessoContorno ? { origineMisure: { contorno: "rilevata" as const, altezza: origineMisura(fonte, "altezza") } } : {}),
+    };
+  };
+  /** Lo spazio è quello di oggi, con le stanze di oggi: anche i contorni sono quelli di oggi, al centimetro. */
+  const comeOggi = (f: typeof facce[number], qui: Residente[]): LocaleModello[] | null => {
+    const quale = facceOggi.findIndex(c => contornoCiclicoUguale(c, f.contorno));
+    if (quale < 0 || !qui.length) return null;
+    const sue = fatto.locali.filter(l => spazioDi(l.contorno, facceOggi) === quale);
+    if (sue.length !== qui.length || !qui.every(r => sue.some(l => l.id === r.id))) return null;
+    // Una stanza di oggi può uscire dal suo spazio: una parete aggiunta senza richiudere le stanze l'ha tagliata.
+    if (sue.some(l => areaPoligono(l.contorno) - areaComune(l.contorno, f.contorno) > 1000)) return null;
+    return qui.map(r => {
+      const { origineMisure: _misure, superficieDichiarataMq: _mq, ...scheda } = schede.get(r.id)!, oggi = stanzeOggi.get(r.id)!;
+      const misure = oggi.origineMisure && (scheda.altezza === oggi.altezza ? oggi.origineMisure
+        : { ...oggi.origineMisure, altezza: origineMisura(schede.get(r.id)!, "altezza") });
+      return { ...scheda, contorno: oggi.contorno, origine: oggi.origine, ...(misure ? { origineMisure: misure } : {}),
+        ...(oggi.superficieDichiarataMq !== undefined ? { superficieDichiarataMq: oggi.superficieDichiarataMq } : {}) };
+    });
+  };
+  /** Soggiorno e cucina senza una parete in mezzo: ognuna tiene la sua parte della faccia. */
+  const conviventi = (f: typeof facce[number], qui: Residente[]): LocaleModello[] | null => {
+    const altre = vive.filter(r => !qui.includes(r) && areaComune(r.prima, f.contorno) > 1);
+    // Una «Stanza 6» nata da un taglio non è di nessuno: il suo pavimento si divide fra le vicine, tirando dritta la linea.
+    const sparite = altre.filter(r => !conCasa.has(r.id) && !r.provvisoria && !restaAperta(r.prima, contorniFacce));
+    const esito = ripartisci(f.contorno, qui, {
+      sparite: sparite.map(r => r.prima), altre: [...altre.filter(r => !sparite.includes(r)).map(r => r.prima), ...liberato], pareti: muri,
+      scoperto: p => faccePrima.some(x => puntoNelPoligono(p, x.contorno)),
+    });
+    if (!esito || [...esito.contorni.values()].some(contornoIncrociato)) return null;
+    return qui.map(r => {
+      const contorno = esito.contorni.get(r.id)!, sua = schede.get(r.id)!;
+      if (contorno === sua.contorno) return sua;
+      // Come fra due stanze sole: abbattuta la parete resta la più grande.
+      const [prima] = [r, ...sparite.filter((_, i) => esito.presaDa[i] === r.id)]
+        .sort((a, b) => Number(!!a.provvisoria) - Number(!!b.provvisoria) || areaPoligono(b.prima) - areaPoligono(a.prima));
+      const fonte = schede.get(prima.id)!;
+      const suoi = f.muriIds.filter(id => muri.some(m => m.id === id && contorno.some((p, i) => {
+        const q = contorno[(i + 1) % contorno.length];
+        return distanzaPuntoSegmento({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, m.p1, m.p2) <= m.spessore / 2 + 2;
+      })));
+      return nuovoLocale(fonte.id, fonte, contorno, suoi, [origineDi(fonte)]);
+    });
+  };
+
   const out: LocaleModello[] = [];
   let progressivo = 1;
-  for (const f of facce) {
-    if (soloDisegnate && !conDemolizioni && stanze.filter(dentro(f.contorno)).length > 1) {
+  for (const [indice, f] of facce.entries()) {
+    if (soloDisegnate && !daiMuri && !conDemolizioni && stanze.filter(dentro(f.contorno)).length > 1) {
       for (const s of stanze.filter(dentro(f.contorno))) disegnati.add(s.id);
       continue;
     }
@@ -1185,47 +1319,73 @@ function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Pr
     const contorniSovrapposti = contorniCad.filter(s => interniSovrapposti(s.contorno, f.contorno));
     if (nuoviMuri && (!contorniSovrapposti.length || conservaContorniCad) && !f.muriIds.every(id => nuoviMuri.has(id))) continue;
     if (daCad && contornoIncrociato(f.contorno)) continue;
-    const fonte: LocaleModello | undefined =
-      (propostaBase && scegli(propostaBase.locali, f.contorno)) ||
-      scegli(stanze.filter((s) => s.nuova), f.contorno) ||
-      scegli(stanze, f.contorno);
+    const qui = inFaccia[indice] ?? [];
+    const ferme = qui.map(r => localeDaConservare(r.id, f));
+    const gruppo = qui.length && ferme.every(l => !!l) ? ferme as LocaleModello[]
+      : comeOggi(f, qui) ?? (qui.length > 1 ? conviventi(f, qui) : null);
+    if (gruppo) {
+      for (const l of gruppo) { usati.add(l.id); out.push(l); }
+      continue;
+    }
+    const fonte: LocaleModello | undefined = daiMuri
+      ? qui.map(r => schede.get(r.id)!).sort((a, b) => areaPoligono(b.contorno) - areaPoligono(a.contorno))[0]
+      : (propostaBase && scegli(propostaBase.locali, f.contorno)) ||
+        scegli(stanze.filter((s) => s.nuova), f.contorno) ||
+        scegli(stanze, f.contorno);
     if (!fonte && !daCad && !f.muriIds.some(id => muri.some(m => m.id === id && m.stato === "nuovo"))
       && !stanze.some(s => interniSovrapposti(s.contorno, f.contorno))) continue;
     let id = fonte?.id;
     if (!id) {
-      while (usati.has(`progetto-${progressivo}`) || pianta.locali.some((l) => l.id === `progetto-${progressivo}`)) progressivo++;
+      while (usati.has(`progetto-${progressivo}`) || localiRiferimento.has(`progetto-${progressivo}`) || pianta.locali.some((l) => l.id === `progetto-${progressivo}`)) progressivo++;
       id = `progetto-${progressivo}`;
     }
     usati.add(id);
     const conservato = localeDaConservare(id, f);
     if (conservato) {
       out.push(conservato);
+      // Una faccia non toccata tiene tutte le stanze che aveva. Un progetto può averne due nello stesso spazio (soggiorno e
+      // cucina, col tramezzo segnato da demolire): prima ne restava una sola, e aggiungendo una stanza altrove l'altra spariva.
+      for (const altra of riferimento.locali) {
+        if (usati.has(altra.id) || !dentro(f.contorno)(altra)) continue;
+        const tenuta = localeDaConservare(altra.id, f);
+        if (tenuta) { usati.add(altra.id); out.push(tenuta); }
+      }
       continue;
     }
-    const nomi = pianta.nomiProgetto?.[id];
-    // Se la ricostruzione ha ritrovato gli stessi lati interni dichiarati,
-    // uno spessore stimato non rende stimata anche la superficie misurata.
-    const stessoContorno = fonte?.origineMisure?.contorno === "rilevata" &&
-      (contornoCiclicoUguale(fonte.contorno, f.contorno) || contornoCiclicoUguale(fonte.contorno, [...f.contorno].reverse()));
-    const origini = f.muriIds.map((mid) => muri.find((m) => m.id === mid)).filter((m): m is MuroModello => !!m).map(origineDi);
-    out.push({
-      id,
-      nome: nomi?.nome ?? fonte?.nome ?? "Stanza",
-      destinazione: nomi?.destinazione ?? fonte?.destinazione ?? "altro",
-      contorno: f.contorno.map((p) => ({ x: arrotonda2(p.x), y: arrotonda2(p.y) })),
-      altezza: fonte?.altezza ?? ALTEZZA_PIANO,
-      ...(fonte?.aperto ? { aperto: true } : {}),
-      ...((nomi?.finiture ?? fonte?.finiture) ? { finiture: nomi?.finiture ?? fonte?.finiture } : {}),
-      unita: nomi?.unita === undefined ? fonte?.unita : nomi.unita ?? undefined,
-      origine: originePeggiore(...origini, ...contorniSovrapposti.map(s => origineMisura(s, "contorno"))),
-      ...(stessoContorno ? { origineMisure: { contorno: "rilevata" as const, altezza: origineMisura(fonte, "altezza") } } : {}),
-    });
+    out.push(nuovoLocale(id, fonte, f.contorno, f.muriIds, contorniSovrapposti.map(s => origineMisura(s, "contorno"))));
   }
   // Stanze senza pareti intorno (disegnate solo come contorno): restano come sono.
-  for (const s of stanze) {
-    if (usati.has(s.id) || (!disegnati.has(s.id) && facce.some(f => dentro(f.contorno)(s) || contieneParte(s, f.contorno)))) continue;
+  const chiusa = (s: { aperto?: boolean; contorno: Punto[] }) => daiMuri ? !restaAperta(s.contorno, contorniFacce) : facce.some(f => dentro(f.contorno)(s) || contieneParte(s, f.contorno));
+  // Le stanze disegnate o corrette adesso: una rimasta senza una parete intorno cede loro il posto, e quello della parete spostata.
+  const corrette = !daiMuri ? [] : stanze.filter(s => !disegnati.has(s.id) && contornoModificato(s.id));
+  const spostati = !corrette.length ? [] : muriCambiati.filter(m => muriDopo.get(m.id) === m).map(m => ingombroParete(m));
+  /** Una stanza a cui manca una parete intorno, senza il pezzo che adesso è chiuso ed è di altri. */
+  const senzaIlChiuso = (l: LocaleModello): LocaleModello => {
+    const suoi = facce.filter(f => areaComune(l.contorno, f.contorno) > 100);
+    if (!suoi.length) return l;
+    const pareti = muri.filter(m => m.stato !== "da_demolire" && suoi.some(f => f.muriIds.includes(m.id)));
+    return senza(l, [...suoi.map(f => f.contorno), ...pareti.map(m => ingombroParete(m))]);
+  };
+  // Tolta una parete esterna lo spazio non è più chiuso: le stanze del progetto restano com'erano nel progetto, non come sono oggi.
+  for (const l of delProgetto) {
+    if (usati.has(l.id) || chiusa(l) || contornoModificato(l.id)) continue;
+    usati.add(l.id);
+    // Se si accavallavano già, è una zona disegnata dentro la stanza: resta com'è.
+    const via = corrette.filter(s => areaComune(l.contorno, s.contorno) > 100 && areaComune(l.contorno, localiRiferimento.get(s.id)?.contorno ?? []) <= 100);
+    out.push(senza(senzaIlChiuso(aggiornaDati(l)), via.length ? [...via.map(s => s.contorno), ...spostati] : []));
+  }
+  // Nel progetto non c'era più: torna per ultima, e solo se il suo posto è rimasto libero.
+  const torna = (s: { id: string }) => daiMuri && localiPrima.has(s.id) && !disegnati.has(s.id) && !contornoModificato(s.id);
+  for (const s of [...stanze.filter(x => !torna(x)), ...stanze.filter(torna)]) {
+    if (usati.has(s.id) || (!disegnati.has(s.id) && chiusa(s))) continue;
+    const { nuova: _nuova, ...intera } = s;
+    let locale: LocaleModello = intera;
+    if (torna(s)) {
+      if (localiRiferimento.has(s.id)) continue;
+      locale = senzaIlChiuso(intera);
+      if (out.reduce((somma, l) => somma + areaComune(locale.contorno, l.contorno), 0) > areaPoligono(locale.contorno) / 100) continue;
+    }
     usati.add(s.id);
-    const { nuova: _nuova, ...locale } = s;
     const nomi = pianta.nomiProgetto?.[s.id];
     out.push(nomi ? { ...locale, ...nomi, unita: nomi.unita === undefined ? locale.unita : nomi.unita ?? undefined } : locale);
   }
@@ -1243,6 +1403,8 @@ export interface LocaleVista {
   contorno: Punto[];
   /** Filo interno esatto della fonte, per la rettifica esplicita senza quantizzare gli altri vertici. */
   contornoPavimento?: Punto[];
+  /** Dal pavimento al soffitto, in cm. */
+  altezza?: number;
   mq: number;
   superficieDichiarataMq?: number;
   aperto?: boolean;
@@ -1306,6 +1468,7 @@ export function datiVista(pianta: Pianta, documento: Planimetria, vista: "fatto"
       contornoPavimento: ambito !== "fatto" && pianta.correzioniContornoProgetto?.[l.id]
         || l.contorno.map(p => ({ x: p.x, y: 0 - p.y })),
       finiture: l.finiture,
+      altezza: l.altezza,
       mq: pavimento?.valore ?? areaPoligono(l.contorno) / 10_000,
       superficieDichiarataMq: l.superficieDichiarataMq,
       aperto: l.aperto,

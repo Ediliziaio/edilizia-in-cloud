@@ -6,8 +6,6 @@
  */
 
 import { useMemo, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +19,7 @@ import { formatEuro, parseImportoIt } from "@/lib/controlloGestione/indiciBanca"
 import { formatDateIt } from "@/lib/formatters";
 import { PiggyBank, Plus, Undo2 } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 const NESSUNO = "__nessuno__";
 
@@ -100,9 +99,9 @@ export function TfrEditor() {
   const fuoriAzienda = (destinazioni.data ?? []).filter((d) => d.destinazione !== "azienda");
 
   return (
-    <Card id="tfr" className="scroll-mt-24 rounded-2xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+    <Card id="tfr" className="scroll-mt-24">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
           <PiggyBank className="h-4 w-4" /> {tr("Fondo TFR: liquidazioni e fondi pensione")}
         </CardTitle>
         <p className="text-xs text-muted-foreground">

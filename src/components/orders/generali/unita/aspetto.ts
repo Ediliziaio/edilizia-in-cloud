@@ -4,6 +4,7 @@
 // compromesso, rosso rogitata (venduta).
 import { leggiImporto } from "@/lib/controlloGestione/formatCG";
 import { formattaEuro } from "@/lib/orders/commesseGenerali";
+import { inAffitto } from "@/lib/orders/generali/affitti";
 import type { StatoVendita } from "@/lib/orders/generali/unita";
 
 /** Nelle celle modificabili i centesimi salvati devono restare visibili. */
@@ -35,6 +36,14 @@ export const STILE_STATO: Record<StatoVendita, { casella: string; punto: string;
     scelto: "border-rose-500 bg-rose-500 text-white",
   },
 };
+
+/** In affitto invece che in vendita (affitti.ts). */
+export const STILE_AFFITTO: (typeof STILE_STATO)["libera"] = {
+  casella: "border-sky-300 bg-sky-50 text-sky-950 hover:bg-sky-100 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-50 dark:hover:bg-sky-500/20",
+  punto: "bg-sky-500",
+  scelto: "border-sky-500 bg-sky-500 text-white",
+};
+export const stileUnita = (u: Parameters<typeof inAffitto>[0]) => (inAffitto(u) ? STILE_AFFITTO : STILE_STATO[u.stato]);
 
 /** Stessa tavolozza dei badge e del tabellone, per gli spicchi SVG. */
 export const COLORE_STATO: Record<StatoVendita, string> = {

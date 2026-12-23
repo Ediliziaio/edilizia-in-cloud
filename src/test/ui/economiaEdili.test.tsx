@@ -29,6 +29,7 @@ vi.mock("@/hooks/useTabelleFinanziamento", () => ({
   useTabellaFinanziamentoRighe: () => ({ data: [] as unknown[], isLoading: false }),
 }));
 vi.mock("@/hooks/usePrezzoFinaleAMano", () => ({ usePrezzoFinaleAMano: () => ({ data: false, isLoading: false, isError: false }) }));
+vi.mock("@/hooks/useBonusFiscaliFlags", () => ({ useBonusFiscaliFlags: () => ({ bonusMultipli: false, bloccaPrezzo: true }) }));
 vi.mock("@/hooks/useDiscountRules", () => ({
   useDiscountRules: () => ({
     data: [{

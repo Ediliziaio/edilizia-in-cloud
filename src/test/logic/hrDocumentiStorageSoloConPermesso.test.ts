@@ -34,7 +34,13 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const RADICE = resolve(__dirname, "../../..");
-const leggi = (p: string) => readFileSync(resolve(RADICE, p), "utf8");
+// Ogni file si legge una volta sola: sono migliaia, e rileggerli a ogni controllo faceva scadere la prova.
+const letti = new Map<string, string>();
+const leggi = (p: string) => {
+  let testo = letti.get(p);
+  if (testo === undefined) letti.set(p, (testo = readFileSync(resolve(RADICE, p), "utf8")));
+  return testo;
+};
 
 // Le istruzioni, senza i commenti (che raccontano anche com'era prima).
 const senzaCommenti = (s: string) => s.replace(/--.*$/gm, "");
@@ -155,7 +161,7 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
     testo.split("\n").filter((riga) => !/^\s*(\/\/|\/\*|\*)/.test(riga)).join("\n");
   const chiNomina = (cartella: string) =>
     elenca(cartella)
-      .filter((p) => senzaCommenti(leggi(p)).includes("hr-documenti"))
+      .filter((p) => leggi(p).includes("hr-documenti") && senzaCommenti(leggi(p)).includes("hr-documenti"))
       .sort();
 
   it("dal browser sono otto file soli, ciascuno con la sua porta", () => {
@@ -198,11 +204,16 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
     expect(usano).toEqual([
       "src/components/hr/HrAssenzeSection.tsx",
       "src/components/hr/HrDocumentiSection.tsx",
+      "src/components/hr/scheda/FotoPersona.tsx", // foto in testa alla scheda: solo chi modifica il Personale
       "src/pages/azienda/personale/tabs/ImportaContrattiDialog.tsx",
       "src/pages/azienda/personale/tabs/TabCandidati.tsx",
     ]);
     // L'importatore dei contratti si apre solo a chi può modificare le persone, e il database lo chiede comunque.
-    expect(leggi("src/pages/azienda/personale/tabs/TabProfili.tsx")).toMatch(/canEdit && permissions\.isAdmin && companyId/);
+    const profili = leggi("src/pages/azienda/personale/tabs/TabProfili.tsx");
+    expect(profili).toMatch(/const importa = canEdit && permissions\.isAdmin && !!companyId;/);
+    // L'unico comando che lo apre sta dietro quella condizione.
+    expect(profili.match(/setContrattiOpen\(true\)/g)).toHaveLength(1);
+    expect(profili).toMatch(/\{importa && <DropdownMenuItem onSelect=\{\(\) => setContrattiOpen\(true\)\}>/);
     // Le due sezioni vivono dentro la scheda profilo o la scheda Documenti del Personale.
     const montano = (nome: string) =>
       elenca("src")

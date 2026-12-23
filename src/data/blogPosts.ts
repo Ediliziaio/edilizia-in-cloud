@@ -53,6 +53,180 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261222-ordine-fornitore-riduzione-conferma",
+  "slug": "modificare-ordine-fornitore-quantita-conferma",
+  "title": "Ordine al fornitore: cosa controllare prima di ridurre le quantità",
+  "excerpt": "Il cantiere richiede 42 pezzi, ma ne risultano ancora 60 ordinati? Distingui la variante, la modifica inviata e le quantità confermate dal fornitore.",
+  "category": "Gestione Cantieri",
+  "tags": [
+    "guida generale",
+    "ordine fornitore edilizia",
+    "modifica ordine fornitore",
+    "conferma quantità"
+  ],
+  "publishedAt": "2026-12-22",
+  "readTime": 12,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/modificare-ordine-fornitore-quantita-conferma.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo di questa guida generato con intelligenza artificiale. Le quantità, i prezzi e le risposte del fornitore nell’esempio sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "Quando una variante riduce il fabbisogno dopo l’invio di un ordine al fornitore, il primo numero da aggiornare è la quantità necessaria al cantiere. Non è automaticamente la quantità che il fornitore consegnerà. Prima di ordinare il materiale sostitutivo, separa ciò che il cliente ha approvato da ciò che il venditore ha confermato, individua le righe dell’ordine già impegnate, chiedi una modifica riferita al documento originario e conserva entrambe le situazioni fino alla risposta. Questo evita di programmare una consegna immaginaria o di perdere traccia di una fornitura ancora aperta."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/modificare-ordine-fornitore-quantita-conferma.jpg",
+      "alt": "Documenti di acquisto, metro e campioni di finitura su un tavolo di lavoro.",
+      "caption": "Illustrazione originale generata con IA. Non raffigura un ordine reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "In una ristrutturazione può capitare che il cliente rinunci a una finitura in due locali quando l’ufficio acquisti ha già ordinato il rivestimento per l’intero intervento. Il preventivo aggiornato descrive meno materiale e il tecnico prepara il nuovo computo. Queste operazioni possono essere del tutto corrette, ma non dicono se il fornitore abbia ricevuto o possa accettare la richiesta di riduzione. Il dato commerciale della commessa e il dato dell’acquisto seguono due percorsi distinti. Confonderli è particolarmente facile se entrambi vengono letti dallo stesso gestionale.",
+      "heading": "Un preventivo firmato non risponde al fornitore"
+    },
+    {
+      "type": "section",
+      "body": "La differenza diventa importante non appena un materiale è in preparazione. A parità di quantità richiesta, un articolo ordinario disponibile a magazzino e una fornitura configurata appositamente possono avere condizioni di modifica molto diverse. Dal nome del materiale non si ricava la possibilità di annullare una riga. Servono i riferimenti dell’offerta del venditore, il documento inviato, le condizioni applicabili e una comunicazione che permetta di ricostruire il riscontro. Questa è una guida organizzativa: non stabilisce diritti di recesso, penali o effetti contrattuali per il singolo caso."
+    },
+    {
+      "type": "section",
+      "body": "Il controllo si distingue da quello previsto dal [registro varianti di cantiere](/blog/registro-varianti-cantiere-versioni-costi/), che ricostruisce richiesta, valutazione ed esito della modifica relativa al lavoro. Qui il passaggio da esaminare è quello successivo: il materiale non serve più nella stessa quantità, ma l’ordine originario potrebbe ancora produrre una consegna. L’ufficio acquisti deve evitare che una pratica internamente conclusa faccia scomparire un impegno esterno ancora da chiarire."
+    },
+    {
+      "type": "section",
+      "body": "Cerca il riferimento dell’ordine effettivamente trasmesso, non quello del file più recente creato sul computer. Annota l’identificativo, la versione, il destinatario, le righe interessate, il riferimento commerciale usato dal venditore e la data della trasmissione. Se la proposta era soltanto una bozza non comunicata, il problema si esaurisce nella revisione interna, una volta verificate eventuali altre comunicazioni. Se è stata trasmessa, verifica quali risposte hai ricevuto e non trattare il semplice aggiornamento del file come una sostituzione compiuta.",
+      "heading": "Individua il punto in cui si trova l’ordine"
+    },
+    {
+      "type": "section",
+      "body": "Distingui una ricevuta di consegna del messaggio da una conferma commerciale. Un sistema può registrare l’avvenuta trasmissione senza sapere se una persona abbia esaminato la richiesta; una risposta automatica può attestare la ricezione senza descrivere quantità e date. Anche una conversazione telefonica che segnala la possibilità di una riduzione non contiene necessariamente il riscontro definitivo che l’ufficio si aspetta. Conserva le informazioni disponibili e chiedi di precisare la riga, la quantità e le condizioni interessate."
+    },
+    {
+      "type": "section",
+      "body": "I sistemi di acquisto strutturati rendono esplicita questa distinzione. La documentazione [Peppol BIS Advanced Ordering](https://docs.peppol.eu/poacc/upgrade-3/profiles/65-advanced-ordering/) illustra, fra gli altri, uno scenario in cui il compratore propone di cambiare le righe di un ordine confermato e il venditore risponde accettando o rifiutando il cambiamento. Lo standard utilizza messaggi differenti per ordine iniziale, modifica e risposta. L’esempio è utile come principio di organizzazione, non come regola giuridica generale o obbligo di adottare Peppol per gli acquisti di cantiere."
+    },
+    {
+      "type": "section",
+      "body": "La modifica dovrebbe identificare esattamente il documento a cui si riferisce e la sua portata. Immagina di aver ordinato sessanta profili di una determinata lunghezza e di aver scoperto che ne servono soltanto quarantadue. La richiesta non dovrebbe descrivere genericamente un acquisto nuovo di quarantadue profili. Deve chiedere di verificare la riduzione di diciotto pezzi sulla riga originaria, specificando che le eventuali altre righe restano immutate. È bene indicare in modo esplicito la quantità totale desiderata dopo la modifica, oltre alla differenza.",
+      "heading": "Scrivi una differenza leggibile da entrambe le parti"
+    },
+    {
+      "type": "section",
+      "body": "Conserva i riferimenti tecnici del pezzo: codice del produttore o del fornitore, unità di vendita, lunghezza o altra configurazione rilevante e destinazione. Una quantità modificata in metri può essere scambiata per un numero di pezzi; nel caso di una confezione multipla, l’informazione commerciale potrebbe richiedere un confronto differente. La guida sull’[importazione del listino fornitori](/blog/importare-listino-fornitori-gestionale-edile-unita-misura/) spiega come riconoscere queste differenze. Prima di inviare la richiesta, accertati che il termine con cui esprimi la variazione significhi la stessa cosa per entrambi."
+    },
+    {
+      "type": "section",
+      "body": "Se il venditore propone un’alternativa, conserva tale risposta come proposta, con il riferimento alle condizioni originarie. Una consegna in una giornata diversa, un articolo equivalente o un prezzo modificato possono coinvolgere altri responsabili dell’impresa. Il tecnico dovrebbe poter convalidare l’equivalenza richiesta mentre chi cura gli acquisti verifica il prezzo e la disponibilità. Il dato che arriva alla squadra non deve essere un riassunto ambiguo: occorre distinguere chiaramente ciò che può già organizzare da ciò che aspetta un esito."
+    },
+    {
+      "type": "section",
+      "body": "Supponiamo che l’ordine riguardi soltanto sessanta elementi a diciotto euro l’uno, con lo stesso prezzo unitario applicabile anche alla quantità ridotta, più altre righe non interessate dal cambiamento. Per semplicità consideriamo soltanto questa riga, senza IVA e senza altre componenti. L’ordine originale vale milleottanta euro e il fornitore ne ha confermato la consegna. Prima di qualsiasi ricevimento, una nuova scelta del committente riduce il fabbisogno a quarantadue elementi. Il materiale richiesto ora dalla commessa vale settecentocinquantasei euro; la differenza è di diciotto pezzi, pari a trecentoventiquattro euro.",
+      "heading": "Esempio: 60 pezzi ordinati, 42 ancora necessari"
+    },
+    {
+      "type": "section",
+      "body": "Prima di inviare la richiesta di riduzione, registra i due numeri in colonne separate: sessanta come quantità dell’ordine originario confermato e quarantadue come fabbisogno aggiornato del cantiere. La differenza di diciotto è un punto aperto verso il venditore. Non rappresenta ancora una cancellazione avvenuta e non dovrebbe scomparire dal controllo degli acquisti. Se il programma ordini mostra soltanto il fabbisogno, l’ufficio può avere l’illusione di aver liberato trecentoventiquattro euro che rimangono invece da verificare."
+    },
+    {
+      "type": "section",
+      "body": "Nel caso ipotetico in cui il venditore accetti integralmente la riduzione alle medesime condizioni, la quantità confermata diventa quarantadue e il valore della riga settecentocinquantasei euro. I diciotto elementi in meno cessano di far parte del nuovo impegno concordato nell’esempio. La registrazione conserva il riferimento originario, la richiesta e il riscontro: la seconda situazione non cancella la storia della prima. Si aggiorna poi l’attesa di consegna a quarantadue elementi e si controlla che il documento destinato al ricevimento riporti il riferimento corretto."
+    },
+    {
+      "type": "section",
+      "body": "Consideriamo invece una risposta intermedia. Il fornitore è disposto a ridurre l’ordine di soli dodici pezzi perché dodici dei diciotto elementi in eccesso non sono ancora stati impegnati nella sua preparazione. Supponendo che l’impresa accetti per iscritto quella soluzione e che non cambino prezzo e altre condizioni, i pezzi concordati diventano quarantotto: quarantadue per il fabbisogno e sei da destinare. Il valore della riga è ottocentosessantaquattro euro. La riduzione rispetto all’origine è duecentosedici euro, mentre il valore dei sei elementi eccedenti è centotto euro. Sono importi ipotetici, non condizioni di mercato."
+    },
+    {
+      "type": "section",
+      "body": "Infine, se la riduzione venisse rifiutata e rimanessero ferme le condizioni originarie, nell’esempio i sessanta elementi resterebbero da gestire. Il preventivo aggiornato potrebbe non includere alcun importo per quei diciotto pezzi, ma l’ufficio non dovrebbe dedurre che la fornitura sia cessata. Il punto diventa una decisione sulla destinazione dei materiali e sull’impatto economico, eventualmente accompagnata da verifiche contrattuali. Prima di trattarlo come un costo definitivamente perduto, verifica l’effettiva possibilità di riutilizzare i pezzi o di concordare condizioni differenti, senza attribuire un valore alla scorta per il semplice fatto che esiste una riga nel magazzino."
+    },
+    {
+      "type": "section",
+      "body": "Un errore particolarmente costoso consiste nell’inviare al venditore un secondo documento che contiene le quantità corrette ma non dice se debba sostituire oppure integrare il primo. Riprendendo il caso, due ordini indipendenti di sessanta e quarantadue pezzi potrebbero essere letti come centodue elementi. Alle condizioni ipotetiche indicate, il loro valore complessivo sarebbe milleottocentotrentasei euro. Non sosteniamo che il venditore li produrrebbe necessariamente entrambi: questo è il massimo della domanda documentale in quello scenario se entrambi i documenti vengono trattati come ordini distinti.",
+      "heading": "Il rischio di inoltrare un secondo ordine"
+    },
+    {
+      "type": "section",
+      "body": "Prima che un collaboratore trasmetta una seconda richiesta, fagli trovare la copia già inviata e l’eventuale risposta del fornitore. Se occorre cambiare il documento, definisci la procedura concordata per presentare una revisione dello stesso ordine. Alcuni sistemi consentono di registrare una richiesta di modifica che mantiene visibile l’impegno corrente. È la logica illustrata, per esempio, nel [ciclo di revisione degli ordini descritto da Oracle Procurement](https://docs.oracle.com/en/cloud/saas/procurement/25c/oaprc/change-order-life-cycle.html). Il software e le modalità di comunicazione possono essere differenti; il controllo consiste nel non scambiare la preparazione, l’invio e l’esito di una revisione."
+    },
+    {
+      "type": "section",
+      "body": "Se il primo documento è stato inviato alla persona sbagliata, verifica anche se il destinatario corretto o altri interlocutori lo abbiano già acquisito. Non cancellare dalla memoria della pratica un messaggio semplicemente perché la rubrica veniva corretta. Al contrario, se due fornitori diversi devono quotare lo stesso articolo, separa queste richieste di prezzo dagli ordini effettivi. Chi subentra nel pomeriggio deve poter riconoscere i contatti attivi senza dover interpretare l’intera cronologia delle chat aziendali."
+    },
+    {
+      "type": "section",
+      "body": "Durante l’attesa di una risposta, la previsione deve permettere di leggere la differenza senza sommare due volte le stesse quantità. Nel caso dei sessanta pezzi, il costo di acquisto originariamente confermato è milleottanta euro. Il costo dei quarantadue che ora servono è compreso in quei milleottanta euro: non va aggiunto per formare una previsione di milleottocentotrentasei euro, se non è stato effettivamente creato un secondo impegno. La cifra da recuperare attraverso una possibile modifica è al momento una condizione aperta, non un risparmio acquisito.",
+      "heading": "Cosa riportare nella previsione dei costi della commessa"
+    },
+    {
+      "type": "section",
+      "body": "Si possono quindi conservare tre grandezze: impegno originario ancora documentato, valore del fabbisogno attuale e quota oggetto di confronto. Un quarto campo può mostrare la nuova quantità concordata quando c’è il riscontro pertinente. Il responsabile che legge la previsione non deve interpretare questi importi come quattro costi da sommare. La distinzione serve a decidere quale scenario utilizzare per le prossime consegne e quale incertezza segnalare mentre prepara il controllo dei costi."
+    },
+    {
+      "type": "section",
+      "body": "Alla risposta intermedia dell’esempio, il nuovo valore concordato è ottocentosessantaquattro euro, di cui settecentocinquantasei per i pezzi richiesti dal cantiere e centotto per i sei ulteriori. Decidere in quale modo attribuire la parte eccedente richiede i riferimenti sulla destinazione effettiva del materiale e le regole aziendali. La guida non definisce il valore contabile della scorta o la competenza delle fatture. Per mantenere leggibili costo di acquisto, valore utilizzato ed eventuali effetti sul risultato del lavoro si può partire dal percorso sulla [contabilità di cantiere](/blog/contabilita-di-cantiere-guida/)."
+    },
+    {
+      "type": "section",
+      "body": "Il magazziniere o il caposquadra può ricevere la consegna mentre l’ufficio attende ancora la conferma della riduzione. Non deve modificare il documento di ricevimento sulla base di quanto sente raccontare sulla variante. Chiedigli di segnalare la discrepanza indicando riferimento del documento di trasporto, quantità effettiva e condizioni osservate, prima di procedere secondo le istruzioni aziendali. Una consegna di sessanta pezzi non dimostra da sola quali condizioni siano applicabili all’acquisto, così come la richiesta di riduzione non dimostra ciò che sia fisicamente arrivato.",
+      "heading": "Quando il materiale arriva prima della risposta"
+    },
+    {
+      "type": "section",
+      "body": "Se il materiale è già stato consegnato, il percorso è diverso dalla modifica preventiva dell’ordine. Entra in gioco la verifica di eventuali restituzioni, quantità ricevute e riscontri del venditore; per quella fase è utile il caso di [reso parziale al fornitore](/blog/reso-materiale-fornitore-commessa-gestionale-edile/). Non usare lo stesso stato per indicare contemporaneamente una riduzione attesa, una restituzione richiesta e una restituzione già avvenuta. Anche il programma della squadra deve distinguere i pezzi che potrà davvero utilizzare da quelli soltanto presenti nella previsione."
+    },
+    {
+      "type": "section",
+      "body": "In una piccola impresa una stessa persona può controllare preventivi, fornitori e consegne. Ciò non elimina la necessità di sapere a quale passaggio si riferisca ogni informazione. Prepara una vista semplice delle richieste di modifica aperte, con l’ultima quantità confermata, la quantità desiderata, la data della richiesta, il riferimento al riscontro e il nome di chi ne segue la soluzione. Tenere traccia di un ordine in sospeso è più utile che riaprire indiscriminatamente tutta la pratica di acquisto.",
+      "heading": "Organizza le risposte prima dell’inoltro alla squadra"
+    },
+    {
+      "type": "section",
+      "body": "Se il fornitore ha risposto su due righe ma non sulla terza, non chiudere automaticamente tutte le modifiche della commessa. Nella documentazione Microsoft dedicata alla [collaborazione con i venditori](https://learn.microsoft.com/en-us/dynamics365/supply-chain/procurement/vendor-collaboration-work-external-vendors) si trovano esempi di risposte relative anche alle singole righe, tra cui quantità, date e suddivisioni di consegna. È un riferimento metodologico: nella tua impresa la stessa chiarezza può essere ottenuta anche usando un prospetto concordato, a condizione di non attribuire effetti che la risposta non esprime."
+    },
+    {
+      "type": "section",
+      "body": "Chi pianifica l’avvio della posa ha bisogno di sapere soprattutto quale quantità sia prevista e quando. Chi si occupa dei materiali deve controllare i documenti originari e successivi. Chi segue il cliente deve evitare di promettere una data aggiornata prima di conoscere le condizioni necessarie alla consegna. Questa divisione non richiede per forza tre persone separate, ma richiede che nessun passaggio venga considerato compiuto soltanto perché un altro reparto ha aggiornato il proprio documento."
+    },
+    {
+      "type": "section",
+      "body": "Se vuoi capire come uno strumento digitale gestisce il percorso, prova questo caso con dati di fantasia in un ambiente dimostrativo isolato. Parti dall’ordine di sessanta pezzi confermati e introduci il fabbisogno di quarantadue. Prima di simulare la risposta del venditore, verifica se riesci a riconoscere la quantità precedente, la proposta di riduzione e le righe non interessate dalla modifica. Non usare ordini reali, non inviare richieste al fornitore e non correggere quantità di magazzino durante una prova commerciale.",
+      "heading": "Una prova pratica da preparare prima di scegliere un gestionale"
+    },
+    {
+      "type": "section",
+      "body": "Poi registra nel percorso di prova una risposta che riduce la fornitura a quarantotto elementi. Controlla se è possibile ricostruire l’ordine corrente, l’eccedenza di sei pezzi e la situazione precedente alla risposta. Il modo in cui ottieni queste evidenze dipende dai percorsi effettivamente disponibili: non presupporre che esista una funzione automatica di revisione solo perché il programma ha una schermata degli ordini. Se una parte richiede un controllo esterno documentato, includila nella procedura che valuti anziché attribuire al software una capacità non verificata."
+    },
+    {
+      "type": "section",
+      "body": "In una [demo di Edilizia in Cloud](/demo/) porta l’esempio e chiedi di distinguere l’ordine originale, il fabbisogno della commessa, gli stati disponibili e i documenti che consentono di verificare il riscontro. L’obiettivo non è trovare un campo con un certo nome, ma capire quali numeri restano leggibili quando una scelta cambia. Il risultato atteso del metodo è una decisione di acquisto che tiene conto dell’impegno ancora aperto: se il venditore non ha confermato la riduzione, il cantiere sa che cosa gli serve ma l’ufficio deve ancora chiudere il confronto."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Come modificare le quantità di un ordine già inviato al fornitore?",
+      "a": "Identifica il documento precedente e le righe interessate, indica quantità originaria, riduzione richiesta e nuovo totale desiderato. Mantieni l’ultima situazione confermata separata dalla richiesta e registra il riscontro del fornitore prima di usarlo come dato certo."
+    },
+    {
+      "q": "Se il cliente approva una variante, posso già annullare una parte dell’ordine al fornitore?",
+      "a": "La scelta del committente non dimostra l’esito della modifica verso il venditore. Verifica le condizioni dell’acquisto, la quantità già confermata e la risposta relativa alla riduzione."
+    },
+    {
+      "q": "Come evitare un ordine doppio quando cambia una quantità?",
+      "a": "Prima di trasmettere un nuovo documento, controlla il riferimento della versione inviata e concorda come richiedere la modifica dell’ordine esistente. Rendi inequivocabile se il documento propone una sostituzione o un’integrazione."
+    }
+  ]
+},
+{
   "id": "eic-20261221-scelte-cliente-finiture",
   "slug": "scadenze-scelte-cliente-finiture-ordine-cantiere",
   "title": "Scelte del cliente in cantiere: quando confermare le finiture",

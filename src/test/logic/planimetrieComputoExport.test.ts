@@ -47,7 +47,11 @@ describe("computo esportabile della proposta", () => {
     variante.aperture = [];
     variante.elementi = variante.elementi.filter(e => e.tipo === "split");
     const c = preparaComputoPlanimetria(doc, opzioni);
-    expect(c.capitoli.some(g => g.nome === "Demolizioni")).toBe(false);
+    // Una parete o un'apertura sparita senza essere segnata «da demolire» non diventa una demolizione.
+    // Gli apparecchi di oggi che il progetto non ha più si smontano: è così che l'editor li toglie.
+    const demolizioni = c.capitoli.filter(g => g.nome === "Demolizioni").flatMap(g => g.righe);
+    expect(demolizioni.length).toBeGreaterThan(0);
+    expect(demolizioni.filter(r => !r.id.startsWith("rimozione-"))).toEqual([]);
     expect(c.avvisi.join(" ")).toMatch(/unità esterna clima/);
     expect(() => preparaComputoPlanimetria(doc, { ...opzioni, varianteId: "assente" })).toThrow(/proposta/);
   });

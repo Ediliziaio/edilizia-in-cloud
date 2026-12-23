@@ -59,12 +59,12 @@ export default function RenderPlanimetriaModifica() {
       key={JSON.stringify([id, params.get("livello"), params.get("ambito"), params.get("muro"), idVerifica])}
       companyId={effectiveCompany.id}
       titoloPagina={data.riga.titolo}
-      indietro={percorsiPlanimetrie.pianta(id, livello, propostaIniziale ? ambito : undefined)}
+      indietro={(piano, disegno) => percorsiPlanimetrie.pianta(id, piano, disegno)}
       iniziale={data.versione.documento}
       impiantiIniziali={!verifica && params.get("impianti")==="1"}
       livelloIniziale={livello}
       propostaIniziale={propostaIniziale}
-      vistaIniziale={ambito === "fatto" ? "fatto" : propostaIniziale ? "progetto" : undefined}
+      vistaIniziale={ambito === "fatto" ? "fatto" : propostaIniziale || ambito === "progetto" ? "progetto" : undefined}
       verificaIniziale={verifica?.id}
       muroIniziale={muroIniziale}
       planimetriaId={id}

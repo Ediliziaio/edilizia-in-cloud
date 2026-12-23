@@ -25,7 +25,10 @@
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
-create or replace function private.commercial_raw_rpc_1151778(
+do $migr$ begin
+  -- Il numero è l'OID della funzione pubblica: cambia da database a database, quindi si calcola.
+  execute replace($def$
+create or replace function private.commercial_raw_rpc_@ID@(
   p_order_id uuid, p_righe jsonb, p_azione text,
   p_supplier_id uuid default null, p_numero text default null, p_data date default null)
 returns uuid language plpgsql security definer set search_path to '' as $fn$
@@ -77,9 +80,14 @@ begin
   end loop;
   return v_ddt;
 end;
-$fn$;
+$fn$
+$def$, '@ID@', ('public.materiali_regolarizza(uuid,jsonb,text,uuid,text,date)'::regprocedure::oid)::text);
+end $migr$;
 
-create or replace function private.commercial_rls_rpc_1151778(
+do $migr$ begin
+  -- Il numero è l'OID della funzione pubblica: cambia da database a database, quindi si calcola.
+  execute replace($def$
+create or replace function private.commercial_rls_rpc_@ID@(
   p_order_id uuid, p_righe jsonb, p_azione text,
   p_supplier_id uuid default null, p_numero text default null, p_data date default null)
 returns uuid language plpgsql set search_path to '' as $fn$
@@ -130,4 +138,6 @@ begin
   end loop;
   return v_ddt;
 end;
-$fn$;
+$fn$
+$def$, '@ID@', ('public.materiali_regolarizza(uuid,jsonb,text,uuid,text,date)'::regprocedure::oid)::text);
+end $migr$;

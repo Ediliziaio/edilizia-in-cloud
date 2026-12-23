@@ -2,7 +2,8 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AmbitoImpostazione, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
+import { ScelteNonLette } from "@/components/impostazioni/ScelteNonLette";
+import { AmbitoImpostazione, RigaImpostazione, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
 import { useImpostazioniAvvio } from "@/hooks/useImpostazioniAvvio";
 import { useModelliFasi } from "@/hooks/useModelliFasi";
 import { CONTROLLI_AVVIO, CONTROLLI_DI_PARTENZA, type ControlloAvvio } from "@/lib/orders/nuovaCommessa";
@@ -40,35 +41,38 @@ export default function NuovaCommessaConfig({ puoModificare, evidenziata = false
     <SezioneImpostazione
       id="nuova-commessa"
       titolo={t("Quando apri una commessa")}
-      descrizione={t("Con quali fasi parte una commessa nuova e cosa ti ricorda il riquadro «Cantiere da organizzare». Sono scelte facoltative.")}
       ambito={<AmbitoImpostazione>{t("Commesse nuove")}</AmbitoImpostazione>}
       azione={erroreLettura
-        ? <button type="button" className="underline" onClick={() => void riprovaLettura()}>{t("Riprova")}</button>
+        ? undefined
         : <span role="status" aria-live="polite">{salva.isPending ? t("Salvataggio…") : inLettura ? t("Caricamento…") : t("Si salva subito")}</span>}
       evidenziata={evidenziata}
     >
-      <div className="space-y-2 px-4 py-4">
-        <Label htmlFor="fasi-di-partenza" className="text-sm font-medium">{t("Fasi di partenza")}</Label>
-        <Select
-          value={modelloFasi ?? NESSUNO}
-          onValueChange={(v) => salva.mutate({ modelloFasi: v === NESSUNO ? null : v })}
-          disabled={bloccato}
-        >
-          <SelectTrigger id="fasi-di-partenza" className="max-w-sm" aria-label={t("Fasi di partenza")} aria-describedby="fasi-di-partenza-descrizione">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NESSUNO}>{t("Nessuna: le scelgo io, commessa per commessa")}</SelectItem>
-            {propri.map((m) => (
-              <SelectItem key={m.id} value={m.id}>{m.nome}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <p id="fasi-di-partenza-descrizione" className="text-xs text-muted-foreground">
-          {t("Una commessa che nasce senza fasi le riceve da questo modello (si può cambiare o togliere nel modulo di nuova commessa). Le commesse che hai già non cambiano.")}
-        </p>
+      {erroreLettura ? <ScelteNonLette onRiprova={() => void riprovaLettura()} /> : (<>
+      <RigaImpostazione
+        impilata
+        htmlFor="fasi-di-partenza"
+        titolo={t("Fasi di partenza")}
+        descrizione={t("Una commessa che nasce senza fasi le prende da questo modello. Quelle che hai già non cambiano.")}
+        comando={
+          <Select
+            value={modelloFasi ?? NESSUNO}
+            onValueChange={(v) => salva.mutate({ modelloFasi: v === NESSUNO ? null : v })}
+            disabled={bloccato}
+          >
+            <SelectTrigger id="fasi-di-partenza" className="h-9 w-full sm:w-80 lg:w-96" aria-label={t("Fasi di partenza")} aria-describedby="fasi-di-partenza-descrizione">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NESSUNO}>{t("Nessuna: le scelgo io, commessa per commessa")}</SelectItem>
+              {propri.map((m) => (
+                <SelectItem key={m.id} value={m.id}>{m.nome}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      >
         {senzaModelliPropri && (
-          <p role="note" className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+          <p role="note" className="mt-1 text-xs text-muted-foreground">
             {puoModificare ? (
               <>
                 {t("Non hai ancora modelli tuoi. Importa quelli standard o creane uno nella sezione")}{" "}
@@ -90,30 +94,31 @@ export default function NuovaCommessaConfig({ puoModificare, evidenziata = false
             )}
           </p>
         )}
-      </div>
+      </RigaImpostazione>
 
       {/* Il fieldset sta dentro un blocco: il suo «legend» non deve cadere sulla riga di separazione fra i blocchi. */}
-      <div className="px-4 py-4">
-        <fieldset className="m-0 min-w-0 space-y-2 border-0 p-0" disabled={bloccato}>
-          <legend className="mb-2 text-sm font-medium">{t("Cosa ti ricorda «Cantiere da organizzare»")}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
+      <div className="px-4 py-3">
+        <fieldset className="m-0 min-w-0 border-0 p-0" disabled={bloccato}>
+          <legend className="text-sm font-medium">{t("Cosa ti ricorda «Cantiere da organizzare»")}</legend>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {t("Il riquadro compare nella commessa solo se manca qualcosa di quello che spunti qui.")}
+          </p>
+          <div className="-mx-2 mt-1 grid grid-cols-1 gap-x-2 sm:grid-cols-2 xl:grid-cols-5">
             {CONTROLLI_AVVIO.map((c) => (
-              <div key={c.chiave} className="flex items-center gap-3 rounded-lg border p-3">
+              <div key={c.chiave} className="flex min-w-0 items-center gap-2.5 rounded-md px-2 transition-colors hover:bg-muted/50">
                 <Checkbox
                   id={`controllo-${c.chiave}`}
                   checked={controlli.includes(c.chiave)}
                   onCheckedChange={(v) => cambiaControllo(c.chiave, v === true)}
                   disabled={bloccato}
                 />
-                <Label htmlFor={`controllo-${c.chiave}`} className="cursor-pointer text-sm font-normal">{c.etichetta}</Label>
+                <Label htmlFor={`controllo-${c.chiave}`} className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center text-sm font-normal leading-tight">{t(c.etichetta)}</Label>
               </div>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">
-            {t("Il riquadro compare nella panoramica di una commessa solo se manca qualcosa di quello che spunti qui. Togli quello che non usi.")}
-          </p>
         </fieldset>
       </div>
+      </>)}
     </SezioneImpostazione>
   );
 }

@@ -20,6 +20,10 @@ export interface CondizioniDelPreventivo {
   condizioni_nel_pdf?: boolean | null;
   /** Le condizioni riscritte per questo preventivo. Vuoto = quelle del modello. */
   condizioni_testo?: string | null;
+  /** La versione dell'archivio fissata su questo preventivo quando è partito. */
+  condizioni_origine?: unknown;
+  /** I valori dei campi {{contratto.…}}: penali, date, millesimi… cambiano da un appartamento all'altro. */
+  contratto_valori?: unknown;
 }
 
 /** Un testo che, tolti i tag, ha davvero delle parole: «<p> </p>» non è un testo. */

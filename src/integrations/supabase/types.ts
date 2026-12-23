@@ -18904,6 +18904,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -18972,6 +18973,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -19040,6 +19042,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -27163,6 +27166,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -27231,6 +27235,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -27299,6 +27304,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -35599,6 +35605,7 @@ export type Database = {
       }
       condizioni_modelli_versioni: {
         Row: {
+          ambito: string | null
           clausole: Json
           creata_da: string | null
           creata_il: string
@@ -35607,6 +35614,7 @@ export type Database = {
           versione: number
         }
         Insert: {
+          ambito?: string | null
           clausole: Json
           creata_da?: string | null
           creata_il?: string
@@ -35615,6 +35623,7 @@ export type Database = {
           versione: number
         }
         Update: {
+          ambito?: string | null
           clausole?: Json
           creata_da?: string | null
           creata_il?: string
@@ -44672,6 +44681,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -44740,6 +44750,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -44808,6 +44819,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -55242,6 +55254,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           consumo_annuo_kwh: number | null
           contratto_firmato: Json | null
           costo_kwh_attuale: number | null
@@ -55363,6 +55376,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           consumo_annuo_kwh?: number | null
           contratto_firmato?: Json | null
           costo_kwh_attuale?: number | null
@@ -55484,6 +55498,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           consumo_annuo_kwh?: number | null
           contratto_firmato?: Json | null
           costo_kwh_attuale?: number | null
@@ -69200,6 +69215,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           conto_termico: Json | null
           copia_di: string | null
           created_at: string
@@ -69270,6 +69286,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           conto_termico?: Json | null
           copia_di?: string | null
           created_at?: string
@@ -69340,6 +69357,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           conto_termico?: Json | null
           copia_di?: string | null
           created_at?: string
@@ -96493,6 +96511,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -96561,6 +96580,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -96629,6 +96649,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -98058,6 +98079,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -98126,6 +98148,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -98194,6 +98217,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -113862,6 +113886,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -113932,6 +113957,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -114002,6 +114028,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -128571,6 +128598,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           consulente_id: string | null
           consulenza_at: string | null
           consulenza_luogo: string | null
@@ -128680,6 +128708,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           consulente_id?: string | null
           consulenza_at?: string | null
           consulenza_luogo?: string | null
@@ -128789,6 +128818,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           consulente_id?: string | null
           consulenza_at?: string | null
           consulenza_luogo?: string | null
@@ -138343,6 +138373,7 @@ export type Database = {
           condizioni_nel_pdf: boolean | null
           condizioni_origine: Json | null
           condizioni_testo: string | null
+          contratto_valori: Json | null
           copia_di: string | null
           created_at: string
           created_by: string | null
@@ -138410,6 +138441,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null
@@ -138477,6 +138509,7 @@ export type Database = {
           condizioni_nel_pdf?: boolean | null
           condizioni_origine?: Json | null
           condizioni_testo?: string | null
+          contratto_valori?: Json | null
           copia_di?: string | null
           created_at?: string
           created_by?: string | null

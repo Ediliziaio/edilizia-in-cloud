@@ -17,10 +17,14 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AUTO_STATUS_OPTIONS } from "@/types/opportunities";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { AvvisoSolaLettura } from "@/components/common/AvvisoSolaLettura";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { cn } from "@/lib/utils";
+import { ScelteNonLette } from "@/components/impostazioni/ScelteNonLette";
+import { motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
+import { ancoraCollegata, calendariCheUsano, vedeTutteLeOpportunita } from "@/lib/impostazioni/pipelineInUso";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Stage {
@@ -49,10 +53,6 @@ type StageUpdatePayload = {
   win_probability: number | null;
   stalled_threshold_days: number | null;
 };
-
-function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Operazione non riuscita";
-}
 
 function normalizeName(value: string) {
   return value.trim().replace(/\s+/g, " ");
@@ -107,8 +107,9 @@ const SENZA_FRECCETTE =
   "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 
 const SPIEGAZIONE_FERMA = "Dopo quanti giorni nella fase una trattativa risulta ferma.";
+// Vale quando l'opportunità non ha una probabilità sua (forecastProbability, commercialPerformanceReport.ts).
 const SPIEGAZIONE_PROBABILITA =
-  "«Prob. vittoria %» si salva, ma oggi non entra nelle statistiche: il valore «ponderato» di Opportunità usa la probabilità di ogni singola opportunità.";
+  "Quanto è probabile chiudere da questa fase: serve alla previsione delle vendite. Se un'opportunità ha una probabilità sua, vale quella.";
 
 function SortableStage({ stage, indice, totale, modificabile, evidenziata, onUpdate, onDelete, canDelete, onAutoStatusChange, onSalesOSChange, onSposta }: {
   stage: Stage;
@@ -129,7 +130,7 @@ function SortableStage({ stage, indice, totale, modificabile, evidenziata, onUpd
   const style = { transform: CSS.Transform.toString(transform), transition };
   const numero = indice + 1;
   const nome = normalizeName(stage.name);
-  const quale = nome ? `«${nome}»` : `la fase ${numero}`;
+  const quale = nome ? `«${nome}»` : t("la fase {numero}", { numero });
   const valoreEsito = stage.auto_status || "none";
   const esito = AUTO_STATUS_OPTIONS.find((o) => o.value === valoreEsito);
   const ids = idsFase(stage.id);
@@ -201,7 +202,7 @@ function SortableStage({ stage, indice, totale, modificabile, evidenziata, onUpd
           <SelectTrigger
             aria-label={t("Esito della fase {numero}", { numero: String(numero ?? "") })}
             aria-describedby={ids.aiutoEsito}
-            title={esito?.hint}
+            title={esito ? t(esito.hint) : undefined}
             className="h-8 min-w-0 flex-1 px-2 text-xs max-md:h-11 lg:w-[8.5rem] lg:flex-none"
           >
             {/* Figli propri: shadcn copierebbe nel campo chiuso tutto il testo della voce, spiegazione compresa.
@@ -209,19 +210,19 @@ function SortableStage({ stage, indice, totale, modificabile, evidenziata, onUpd
             <SelectValue>
               <PallinoEsito valore={valoreEsito} />
               <span className="text-muted-foreground lg:hidden">{t("Esito:")} </span>
-              <span className={cn(valoreEsito === "none" && "text-muted-foreground")}>{esito?.label ?? valoreEsito}</span>
+              <span className={cn(valoreEsito === "none" && "text-muted-foreground")}>{esito ? t(esito.label) : valoreEsito}</span>
             </SelectValue>
           </SelectTrigger>
           <SelectContent className="w-72">
             {AUTO_STATUS_OPTIONS.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value} textValue={opt.label} className="items-start">
-                <span className="block font-medium"><PallinoEsito valore={opt.value} />{opt.label}</span>
-                <span className="mt-0.5 block whitespace-normal text-xs text-muted-foreground">{opt.hint}</span>
+              <SelectItem key={opt.value} value={opt.value} textValue={t(opt.label)} className="items-start">
+                <span className="block font-medium"><PallinoEsito valore={opt.value} />{t(opt.label)}</span>
+                <span className="mt-0.5 block whitespace-normal text-xs text-muted-foreground">{t(opt.hint)}</span>
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <span id={ids.aiutoEsito} className="sr-only">{esito?.hint}</span>
+        <span id={ids.aiutoEsito} className="sr-only">{esito ? t(esito.hint) : null}</span>
         <div className="relative w-16 shrink-0">
           <Input
             type="number"
@@ -281,6 +282,7 @@ export function PipelineStagesConfig({ pipelineId, pipelineName }: { pipelineId:
   const t = useT();
   const { effectiveCompany } = useAuth();
   const permissions = usePermissions();
+  const accessiAvanzati = useFeatureFlags().isFeatureEnabled("crm_advanced_access");
   const puoModificare = !permissions.isLoading && permissions.canEditSettingsCustomization;
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
@@ -290,7 +292,7 @@ export function PipelineStagesConfig({ pipelineId, pipelineName }: { pipelineId:
   const [guidaAperta, setGuidaAperta] = useState(false);
   const idGuida = `guida-fasi-${pipelineId}`;
 
-  const { data: queryData, isLoading, isError, error, refetch } = useQuery({
+  const { data: queryData, isLoading, isError, refetch } = useQuery({
     queryKey: chiaveFasi,
     queryFn: async () => {
       if (!companyId) return [];
@@ -418,6 +420,20 @@ export function PipelineStagesConfig({ pipelineId, pipelineName }: { pipelineId:
         toast.error(t("Impossibile rimuovere: {count} opportunità collegate a questa fase. Spostale prima.", { count: String(count ?? "") }));
         return;
       }
+      if (!vedeTutteLeOpportunita(permissions, accessiAvanzati)) {
+        toast.error(t("Non vedi tutte le opportunità dell'azienda: potrebbero essercene in questa fase. Falla eliminare a un amministratore."));
+        return;
+      }
+      try {
+        const calendari = await calendariCheUsano(companyId, "booking_stage_id", id);
+        if (calendari.length > 0) {
+          toast.error(t("Le prenotazioni di «{nomi}» arrivano in questa fase: scegline un'altra nel calendario, poi riprova.", { nomi: calendari.join("», «") }));
+          return;
+        }
+      } catch {
+        toast.error(t("Non riesco a controllare se la fase è usata dai calendari di prenotazione. Riprova."));
+        return;
+      }
     }
 
     modifica((prev) => prev.filter((s) => s.id !== id).map((s, idx) => ({ ...s, position: idx })));
@@ -429,8 +445,9 @@ export function PipelineStagesConfig({ pipelineId, pipelineName }: { pipelineId:
     modifica((prev) => {
       // «Nuova fase», poi «Nuova fase 2»…: due fasi con lo stesso nome non si potrebbero salvare.
       const nomi = new Set(prev.map((s) => normalizeName(s.name).toLowerCase()));
-      let name = "Nuova fase";
-      for (let n = 2; nomi.has(name.toLowerCase()); n++) name = `Nuova fase ${n}`;
+      const base = t("Nuova fase");
+      let name = base;
+      for (let n = 2; nomi.has(name.toLowerCase()); n++) name = `${base} ${n}`;
       return [...prev, {
         id,
         name,
@@ -541,7 +558,9 @@ export function PipelineStagesConfig({ pipelineId, pipelineName }: { pipelineId:
       queryClient.invalidateQueries({ queryKey: ["bulk-opp-stages", pipelineId] });
       toast.success(t("Fasi salvate"));
     } catch (e: unknown) {
-      toast.error(t(getErrorMessage(e)));
+      toast.error(ancoraCollegata(e)
+        ? t("Qualcosa usa ancora la fase che stai eliminando, per esempio un calendario di prenotazione: scollegala lì e riprova.")
+        : t(motivoDelRifiuto(e, t("Operazione non riuscita. Riprova."))));
       if (scritte > 0) {
         // Il salvataggio è fatto di più scritture una dopo l'altra: se una fallisce, quelle prima sono già nel database.
         // Si rilegge l'elenco (la bozza resta com'è) così «Salva le fasi» riparte da come sono le fasi adesso.
@@ -559,27 +578,14 @@ export function PipelineStagesConfig({ pipelineId, pipelineName }: { pipelineId:
     return <div className="flex items-center justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
   }
 
-  if (isError) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("Fasi non disponibili")}</CardTitle>
-          <CardDescription>{t(getErrorMessage(error))}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button variant="outline" onClick={() => refetch()} className="max-md:h-11">
-            {t("Riprova")}
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
+  if (isError && !queryData) return <ScelteNonLette onRiprova={() => void refetch()} />;
 
   return (
-    <Card className="max-w-3xl">
+    <Card>
+      {isError && <ScelteNonLette bozzaTenuta onRiprova={() => void refetch()} />}
       {/* I pulsanti vanno sotto il titolo quando la scheda è stretta (telefono, tablet con la barra laterale), non lo schiacciano. */}
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
-        <div className="min-w-0 flex-1 basis-64 space-y-1.5">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b px-4 py-3">
+        <div className="min-w-0 flex-1 basis-64 space-y-0.5">
           <CardTitle>{t("Fasi di «{pipelineName}»", { pipelineName: String(pipelineName ?? "") })}</CardTitle>
           <CardDescription>{t("La prima fase è dove entrano i nuovi contatti dei moduli.")}</CardDescription>
         </div>
@@ -605,14 +611,16 @@ export function PipelineStagesConfig({ pipelineId, pipelineName }: { pipelineId:
           )}
         </div>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="p-0">
         {!puoModificare && (
-          <AvvisoSolaLettura>
-            {t("Sola lettura: per modificare le fasi serve il permesso «Modifica» su Personalizzazione.")}
-          </AvvisoSolaLettura>
+          <div className="px-4 py-3">
+            <AvvisoSolaLettura>
+              {t("Sola lettura: per modificare le fasi serve il permesso «Modifica» su Personalizzazione.")}
+            </AvvisoSolaLettura>
+          </div>
         )}
         {/* Le spiegazioni stanno qui, una volta sola, e non sotto ogni fase. */}
-        <div id={idGuida} hidden={!guidaAperta} className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+        <div id={idGuida} hidden={!guidaAperta} className="border-b px-4 py-3 text-xs text-muted-foreground">
           <dl className="grid gap-x-3 gap-y-2 sm:grid-cols-[5.5rem_minmax(0,1fr)]">
             <dt className="font-medium text-foreground">{t("Esito")}</dt>
             <dd>
@@ -621,7 +629,7 @@ export function PipelineStagesConfig({ pipelineId, pipelineName }: { pipelineId:
                 {AUTO_STATUS_OPTIONS.map((opt) => (
                   <li key={opt.value}>
                     <PallinoEsito valore={opt.value} />
-                    <span className="font-medium text-foreground">{opt.label}</span>: {opt.hint}
+                    <span className="font-medium text-foreground">{t(opt.label)}</span>: {t(opt.hint)}
                   </li>
                 ))}
               </ul>
@@ -633,13 +641,13 @@ export function PipelineStagesConfig({ pipelineId, pipelineName }: { pipelineId:
             <dd>{t(SPIEGAZIONE_FERMA)}</dd>
           </dl>
         </div>
-        <div className="rounded-lg border">
+        <div className="px-2.5">
           {stages.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">{t("Nessuna fase. Aggiungi la prima fase della pipeline.")}</p>
           ) : (
             <>
               {/* Intestazione delle colonne, solo dove la fase sta su una riga: stesse larghezze delle righe. */}
-              <div aria-hidden="true" className="hidden items-center gap-1.5 rounded-t-lg border-b bg-muted/40 px-1.5 py-1 text-xs font-medium text-muted-foreground lg:flex">
+              <div aria-hidden="true" className="hidden items-center gap-1.5 border-b px-1.5 py-1 text-xs font-medium text-muted-foreground lg:flex">
                 {puoModificare && <span className="w-20 shrink-0" />}
                 <span className="flex-1 px-2">{t("Fase")}</span>
                 <span className="w-[8.5rem] shrink-0 px-2" title={t("Lo stato che prende la trattativa quando arriva nella fase")}>{t("Esito")}</span>
@@ -691,7 +699,7 @@ export function PipelineStagesConfig({ pipelineId, pipelineName }: { pipelineId:
         <p role="status" className="sr-only">{annuncio}</p>
         {/* La barra del salvataggio resta in vista: con una decina di fasi il pulsante in cima usciva dallo schermo. */}
         {puoModificare && (hasChanges || isSaving) && (
-          <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-2 rounded-b-lg border-t bg-card px-6 py-3">
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-b-lg border-t bg-card px-4 py-3">
             <span role="status" className="text-sm text-muted-foreground">{t("Modifiche non salvate")}</span>
             <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => { setBozza(null); aggiungiFaseRef.current?.focus(); }} disabled={isSaving} className="max-md:h-11">

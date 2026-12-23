@@ -129,35 +129,22 @@ export function FinanceAutomationSettings() {
   }
 
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="space-y-4">
       {!canEdit && (
         <AvvisoSolaLettura>
           {t("Sola lettura: qui serve il permesso «Costi», e chi ce l'ha in «Sola lettura» non può scrivere.")}
         </AvvisoSolaLettura>
       )}
-      <Alert>
-        <p className="mb-1 text-sm font-semibold">{t("Invio automatico email non disponibile")}</p>
-        <AlertDescription>{t("Puoi preparare le preferenze, ma non vengono ancora inviate email. I promemoria in campanella continuano a funzionare indipendentemente da queste scelte.")}</AlertDescription>
-      </Alert>
-      <div className="settings-save-bar">
-        <StatoSalvataggio modificato={hasChanges} inCorso={saveMutation.isPending} />
-        <Button
-          onClick={salva}
-          disabled={!canEdit || !hasChanges || saveMutation.isPending}
-        >
-          {saveMutation.isPending ? (
-            <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> {t("Salvataggio...")}</>
-          ) : (
-            t("Salva impostazioni")
-          )}
-        </Button>
-      </div>
       <fieldset disabled={!canEdit || saveMutation.isPending} className="m-0 min-w-0 border-0 p-0">
         <SezioneImpostazione
           id="avvisi-scadenze"
           titolo={t("Avvisi sulle scadenze")}
           descrizione={t("I promemoria dei pagamenti in uscita arrivano già in campanella ogni mattina, a chi amministra l'azienda: non dipendono da questa pagina.")}
         >
+          {/* Una volta sola, e prima dei comandi: qui si prepara soltanto, non parte niente. */}
+          <p className="bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+            {t("L'invio di queste email non parte ancora da solo: la scelta resta salvata e varrà quando lo attiveremo.")}
+          </p>
           <RigaInterruttore
             id="finance-alert-enabled"
             titolo={t("Prepara gli avvisi email")}
@@ -175,10 +162,15 @@ export function FinanceAutomationSettings() {
               placeholder="admin@azienda.it"
             />
           </RigaImpostazione>
-          <div className="space-y-3 px-4 py-3">
-            <p className="text-xs text-muted-foreground">
-              {t("L'invio di queste email non parte ancora da solo: la scelta resta salvata e varrà quando lo attiveremo.")}
-            </p>
+          <div className="flex flex-wrap items-center justify-end gap-3 px-4 py-3">
+            <StatoSalvataggio modificato={hasChanges} inCorso={saveMutation.isPending} />
+            <Button size="sm" onClick={salva} disabled={!canEdit || !hasChanges || saveMutation.isPending}>
+              {saveMutation.isPending ? (
+                <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> {t("Salvataggio...")}</>
+              ) : (
+                t("Salva impostazioni")
+              )}
+            </Button>
           </div>
         </SezioneImpostazione>
       </fieldset>

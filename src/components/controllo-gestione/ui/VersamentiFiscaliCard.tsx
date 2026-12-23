@@ -3,9 +3,7 @@
  * Lo Stato patrimoniale considera versato tutto alla scadenza: qui si vede se è vero.
  */
 import { Fragment, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Landmark, ChevronDown, ChevronRight } from "lucide-react";
@@ -15,6 +13,7 @@ import {
 import { formatEuro } from "@/lib/controlloGestione/indiciBanca";
 import { formatDateIt } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 const STATO: Record<StatoVersamento, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   pagato: { label: "Pagato", variant: "secondary" },
@@ -30,9 +29,9 @@ export function VersamentiFiscaliCard({ anno }: { anno: number }) {
   const [aperta, setAperta] = useState<string | null>(null);
 
   return (
-    <Card id="versamenti" className="scroll-mt-24 rounded-2xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+    <Card id="versamenti" className="scroll-mt-24">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
           <Landmark className="h-4 w-4" /> {t("Versamenti F24 {anno}: dovuti e usciti dalla banca", { anno })}
         </CardTitle>
         <p className="text-xs text-muted-foreground">

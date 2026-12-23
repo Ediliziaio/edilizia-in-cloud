@@ -13,7 +13,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Plus, Loader2, Search, ChevronDown, ChevronLeft, ChevronRight, CalendarClock, BarChart3 } from "lucide-react";
+import { Plus, Loader2, Search, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { readAllPages } from "@/lib/personale/readAllPages";
@@ -23,14 +23,16 @@ import { completaCommesseScadenze, completaPerEsportazione, noteFattureScadenze 
 import { useScadenzario, type ScadenzarioFilters } from "@/hooks/useScadenzario";
 import { invalidaFattureImportate } from "@/components/fatturazione/GestionaleEsterno";
 import { AnnullaIncassoDialog } from "@/components/scadenzario/AnnullaIncassoDialog";
-import { NavigatoreMese, leggiMese, presetMese } from "@/components/scadenzario/NavigatoreMese";
+import { ScegliPeriodo, leggiMese, presetMese } from "@/components/scadenzario/NavigatoreMese";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
+import { StrisciaMesi } from "@/components/scadenzario/StrisciaMesi";
 import { RiepilogoPeriodo, type RiquadroPeriodo } from "@/components/scadenzario/RiepilogoPeriodo";
 import { DaPagare } from "@/components/scadenzario/DaPagare";
 import { QuadraturaScadenzario } from "@/components/scadenzario/QuadraturaScadenzario";
 import { giornoPrima, useRiepilogoPeriodo } from "@/lib/finance/riepilogoPeriodoScadenzario";
 import { useSettimanaScadenzario } from "@/lib/finance/settimanaScadenzario";
+import { domenicaDi } from "@/lib/finance/incassiSettimanali";
 import { DistintePagamenti } from "@/components/scadenzario/DistintePagamenti";
 import ScadenzarioTable from "@/components/scadenzario/ScadenzarioTable";
 import { DEF_SCADENZE } from "@/lib/scadenzario/colonneScadenzario";
@@ -63,7 +65,7 @@ import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/
 import { ModificaScadenzaDialog } from "@/components/scadenzario/ModificaScadenzaDialog";
 import { percheScadenzaNonModificabile } from "@/lib/finance/modificaScadenza";
 import { formatCurrency } from "@/lib/formatters";
-import { CampiAltriFiltriScadenzario, DateDelPeriodo, FiltriScadenzario, FiltriScadenzarioAttivi, importoDaTesto, nFiltriSoloElenco, type AltriFiltriScadenzario, type ValoriFiltriScadenzario } from "@/components/scadenzario/FiltriScadenzario";
+import { CampiAltriFiltriScadenzario, FiltriScadenzario, FiltriScadenzarioAttivi, importoDaTesto, nFiltriSoloElenco, type AltriFiltriScadenzario, type ValoriFiltriScadenzario } from "@/components/scadenzario/FiltriScadenzario";
 import { SceltaEntitaInline, type OpzioneEntita } from "@/components/scadenzario/SceltaEntitaScadenzario";
 import { InviiEmailFatture } from "@/components/fatturazione/StoricoEmailDocumento";
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
@@ -79,9 +81,12 @@ const MESI_BREVI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set
 // Periodi rapidi: pochi, quelli che servono a fine mese. «Scadute» è una linguetta; le date dal/al
 // compaiono accanto al periodo quando si sceglie «Personalizzato».
 const DATE_PRESETS = [
+  { label: "Questa settimana", value: "settimana" },
   { label: "Prossimi 30 gg", value: "30gg" },
   { label: "Personalizzato", value: "custom" },
 ];
+
+const PERIODI_RAPIDI = DATE_PRESETS.map((p) => p.value);
 
 // Si apre sul mese corrente, su «Tutte» (28/11/2026): le scelte restano nell'indirizzo, così un ricarico o un
 // link tornano alla stessa vista. I valori di partenza non si scrivono.
@@ -95,7 +100,8 @@ function getDateRange(preset: string, today = new Date()): { from: string; to: s
     case "oggi":
       return { from: f(today), to: f(today) };
     case "settimana":
-      return { from: f(startOfWeek(today, { weekStartsOn: 1 })), to: f(endOfWeek(today, { weekStartsOn: 1 })) };
+      // Da oggi a domenica, come il numero «Questa settimana»: lo scaduto dei giorni prima è arretrato.
+      return { from: f(today), to: domenicaDi(f(today)) };
     case "settimana_prossima": {
       const d = addDays(today, 7);
       return { from: f(startOfWeek(d, { weekStartsOn: 1 })), to: f(endOfWeek(d, { weekStartsOn: 1 })) };
@@ -135,7 +141,7 @@ function ritornoDaUrl(p: URLSearchParams): RitornoPeriodo | null {
   if (p.get("arretrato") !== "1") return null;
   const rp = p.get("rp") ?? "", ra = p.get("ra"), rd = p.get("rd") ?? "", rl = p.get("rl") ?? "";
   const preset = rp === "anno" ? "" : rp;
-  if (preset && !leggiMese(preset) && preset !== "30gg" && preset !== "custom") return null;
+  if (preset && !leggiMese(preset) && !PERIODI_RAPIDI.includes(preset)) return null;
   if ((rd && !isoValida(rd)) || (rl && !isoValida(rl))) return null;
   const anno = annoValido(ra) ? ra : String(new Date().getFullYear());
   const r = rangeDelPeriodo(preset, anno, rd, rl);
@@ -228,7 +234,7 @@ function ScadenzarioContenuto() {
   // nell'indirizzo, ma non nella memoria: è una deviazione di passaggio, non una scelta.
   const ritornoPeriodo: RitornoPeriodo | null = useMemo(() => ritornoDaUrl(params), [params]);
   const periodoScelto = filtriUrl.valori.periodo;
-  const datePreset = leggiMese(periodoScelto) || periodoScelto === "30gg" || periodoScelto === "custom"
+  const datePreset = leggiMese(periodoScelto) || PERIODI_RAPIDI.includes(periodoScelto)
     ? periodoScelto
     : periodoScelto === "anno" ? "" : presetMeseCorrente();
   const customFrom = isoValida(filtriUrl.valori.dal) ? filtriUrl.valori.dal : "";
@@ -327,6 +333,11 @@ function ScadenzarioContenuto() {
   // Da incassare e da pagare per mese di scadenza dell'anno scelto (16/11/2026): il grafico
   // sopra l'elenco. Solo da tablet in su e con un anno scelto; le annullate non contano.
   const annoDelGrafico = leggiMese(datePreset)?.anno ?? (yearFilter !== "all" ? Number(yearFilter) : null);
+  // La striscia dei mesi c'è sempre (22/12/2026), anche dove il grafico no: con «Tutti gli anni» mostra
+  // quello in corso, in «Arretrato» resta sull'anno da cui si è partiti.
+  const annoStriscia = (ritornoPeriodo && (leggiMese(ritornoPeriodo.preset)?.anno ?? (Number(ritornoPeriodo.anno) || null)))
+    ?? (datePreset === "custom" && (customFrom || customTo) ? Number((customFrom || customTo).slice(0, 4)) : null)
+    ?? annoDelGrafico ?? currentYear;
   const conGraficoMesi = !vistaCompatta && annoDelGrafico !== null && tab !== "senza_data" && tab !== "annullate";
 
   // Assegni, Ri.Ba. e RID in attesa (28/11/2026): badge sulla riga, quota coperta nei riquadri, colonna «Effetti» dell'esportazione.
@@ -366,10 +377,10 @@ function ScadenzarioContenuto() {
     metodo: filterMetodo && filterMetodo !== "all" ? (filterMetodo as GruppoMetodo) : null,
     // L'anno del grafico viaggia coi totali: i dodici mesi arrivano insieme al
     // riepilogo, da una sola costruzione dello scadenzario (23/11/2026).
-    annoGrafico: conGraficoMesi ? annoDelGrafico : null,
-  }), [tabDirection, tabStatus, serverDateRange, searchServer, tab, filterMetodo, filterFornitore, filterCommessa, filterAltri, datePreset, conGraficoMesi, annoDelGrafico, escludiCoperti]);
+    annoGrafico: annoStriscia,
+  }), [tabDirection, tabStatus, serverDateRange, searchServer, tab, filterMetodo, filterFornitore, filterCommessa, filterAltri, datePreset, annoStriscia, escludiCoperti]);
 
-  const { scadenze, isLoading, isError, refetch, totalCount, totalPages, summary, mesiScadenze: mesiDalServer, markPaid, create, cancel, cancelMany, update, annullaIncasso, updateNotes } = useScadenzario(page, pageSize, serverFilters);
+  const { scadenze, isLoading, isError, refetch, totalCount, totalPages, summary, mesiScadenze: mesiDalServer, isSummaryError, markPaid, create, cancel, cancelMany, update, annullaIncasso, updateNotes } = useScadenzario(page, pageSize, serverFilters);
   const [daAnnullare, setDaAnnullare] = useState<Scadenza | null>(null);
   const [daModificare, setDaModificare] = useState<Scadenza | null>(null);
   const [erroriAnnullamento, setErroriAnnullamento] = useState<Array<{ nome: string; motivo: string }>>([]);
@@ -526,8 +537,17 @@ function ScadenzarioContenuto() {
     setPage(1);
   };
   const riquadroAttivo: RiquadroPeriodo | null = inArretrato ? "arretrato"
-    : tab === "tutte" ? "scade" : tab === "pagate" ? "pagato" : tab === "aperte" ? "aperto" : null;
+    : tab === "aperte" ? (datePreset === "settimana" ? "settimana" : "saldo")
+    : tab === "da_incassare" ? "incassare" : tab === "da_pagare" ? "pagare" : null;
   const scegliRiquadro = (r: RiquadroPeriodo) => {
+    // Un secondo clic sul numero acceso toglie il filtro.
+    if (r === riquadroAttivo) {
+      if (r === "arretrato") { tornaAlMese(); return; }
+      if (r === "settimana") cambiaPeriodo(presetMeseCorrente(), String(currentYear));
+      setTab("tutte"); setPage(1);
+      return;
+    }
+    if (r === "settimana") { cambiaPeriodo("settimana"); setTab("aperte"); return; }
     if (r === "arretrato") {
       const inizio = periodoRange?.from;
       if (!inizio || inArretrato) return;
@@ -540,7 +560,7 @@ function ScadenzarioContenuto() {
       setPage(1);
       return;
     }
-    const vista = r === "scade" ? "tutte" : r === "pagato" ? "pagate" : "aperte";
+    const vista = r === "incassare" ? "da_incassare" : r === "pagare" ? "da_pagare" : "aperte";
     if (inArretrato && ritornoPeriodo) {
       filtriUrl.impostaPiu({
         periodo: ritornoPeriodo.preset || "anno", anno: ritornoPeriodo.anno,
@@ -552,6 +572,13 @@ function ScadenzarioContenuto() {
     }
     setPage(1);
   };
+  const meseStriscia = tab === "senza_data" ? null : leggiMese(inArretrato && ritornoPeriodo ? ritornoPeriodo.preset : datePreset);
+  // Da «Senza data» un mese non filtrerebbe niente: si torna su «Tutte».
+  const apriPeriodo = (preset: string, anno: number) => {
+    cambiaPeriodo(preset, String(anno));
+    if (tab === "senza_data" || inArretrato) setTab("tutte");
+  };
+  const annoInteroScelto = !inArretrato && tab !== "senza_data" && !datePreset && yearFilter === String(annoStriscia);
   const anni = Array.from({ length: 6 }, (_, i) => String(currentYear - i));
   const meseAttuale = leggiMese(datePreset);
   const periodiRapidi = DATE_PRESETS.map((p) => ({ ...p, label: tr(p.label) }));
@@ -581,68 +608,57 @@ function ScadenzarioContenuto() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold max-sm:text-lg">{tr("Scadenzario")}</h1>
-        </div>
-        {/* Il navigatore del mese sta sempre qui, da telefono su una riga sua. */}
-        <div className="flex min-w-0 items-center gap-2 max-lg:order-last max-lg:w-full max-lg:flex-wrap">
-          <NavigatoreMese className="max-lg:flex-1" etichettaFissa={inArretrato && ritornoPeriodo ? tr("Arretrato al {data}", { data: ritornoPeriodo.fine.split("-").reverse().join("/") }) : undefined} preset={datePreset} anno={yearFilter}
-            onMese={(a, m) => cambiaPeriodo(presetMese(a, m), String(a))}
-            onAnno={(a) => cambiaPeriodo("", a)}
-            onProssimi30={() => cambiaPeriodo("30gg")}
-            onPersonalizzato={() => { cambiaPeriodo("custom"); }} />
-          {/* Le date del periodo si vedono e si cambiano qui: prima stavano sotto il nome del mese, e poi nella riga dei filtri. */}
-          {!inArretrato && tab !== "senza_data" && <DateDelPeriodo dal={valoriFiltri.dal} al={valoriFiltri.al} className={datePreset === "custom" ? undefined : "max-lg:hidden"}
-            cambia={(dal, al) => cambiaFiltri({ periodo: "custom", dal, al })} />}
-          {companyId && <DaPagare key={companyId} companyId={companyId} azienda={effectiveCompany?.name ?? undefined}
-            carica={caricaPerEsportazione} onApri={(s) => void apriDocumentoScadenza(s)}
-            puoPagare={!permessi.solaLettura && permessi.canViewCosts} vedeBanca={permessi.canViewTesoreria || permessi.canManagePayments || permessi.isAdmin} />}
-          {inArretrato && ritornoPeriodo && (
-            <Button size="sm" variant="secondary" className="h-8 shrink-0 gap-1 px-2.5 text-xs max-lg:h-10" onClick={tornaAlMese}>
-              <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />{tr("Torna al mese")}
+      {/* Una riga: che periodo guardo e cosa posso fare. I mesi si scelgono dalla striscia qui sotto,
+          il bottone serve per tutto il resto (22/12/2026: mese, date e striscia dicevano la stessa cosa). */}
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-1 text-xl font-bold max-lg:order-1 max-sm:text-lg">{tr("Scadenzario")}</h1>
+        <ScegliPeriodo className="max-lg:order-4 max-lg:shrink-0 max-lg:grow" preset={datePreset} anno={yearFilter} annoVista={annoStriscia}
+          etichettaFissa={tab === "senza_data" ? tr("Senza data") : inArretrato && ritornoPeriodo ? tr("Arretrato al {data}", { data: ritornoPeriodo.fine.split("-").reverse().join("/") }) : undefined}
+          dal={valoriFiltri.dal} al={valoriFiltri.al}
+          onPeriodo={(preset, anno) => { cambiaPeriodo(preset, anno); if (tab === "senza_data" || inArretrato) setTab("tutte"); }}
+          onDate={(dal, al) => { cambiaFiltri({ periodo: "custom", dal, al }); if (tab === "senza_data") setTab("tutte"); }} />
+        {inArretrato && ritornoPeriodo && (
+          <Button size="sm" variant="secondary" className="h-8 shrink-0 gap-1 px-2.5 text-xs max-lg:order-6 max-lg:h-10" onClick={tornaAlMese}>
+            <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />{tr("Torna al mese")}
+          </Button>
+        )}
+        <div className="flex items-center gap-2 empty:hidden max-lg:order-6">
+          {tab === "senza_data" && (
+            <Button size="sm" variant="secondary" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-lg:h-10")} onClick={() => { setTab("aperte"); setPage(1); }}>
+              <ChevronLeft aria-hidden="true" />{tr("Torna alle aperte")}
             </Button>
           )}
+          <QuadraturaScadenzario companyId={companyId} senzaData={nSenzaData} onSenzaData={() => { clearFilters(); setTab("senza_data"); }} />
         </div>
-        <div className="flex items-center gap-2">
-          {companyId && conDistinte && vistaCompatta && <div className="lg:hidden"><DistintePagamenti key={companyId} companyId={companyId} /></div>}
+        <span aria-hidden="true" className="w-full max-lg:order-3 lg:hidden" />
+        <div className="flex items-center gap-2 max-lg:contents lg:ml-auto max-lg:[&>*]:order-5">
+          {companyId && <DaPagare key={companyId} companyId={companyId} azienda={effectiveCompany?.name ?? undefined}
+            carica={caricaPerEsportazione} onApri={(s) => void apriDocumentoScadenza(s)}
+            onModifica={!permessi.solaLettura ? setDaModificare : undefined}
+            puoPagare={!permessi.solaLettura && permessi.canViewCosts} vedeBanca={permessi.canViewTesoreria || permessi.canManagePayments || permessi.isAdmin} />}
+          {companyId && conDistinte && <DistintePagamenti key={`distinte-${companyId}`} companyId={companyId} />}
+        </div>
+        <div className="flex items-center gap-2 max-lg:order-2 max-lg:ml-auto">
           <div className="lg:hidden">
             <EsportaScadenzario colonneTabella={chiaviColonneTabella} carica={caricaPerEsportazione} azienda={effectiveCompany?.name ?? undefined}
               periodo={periodoEsportazione} descrizioneFiltri={filtriEsportazione} nomeFile={nomeFileEsportazione}
               disabilitato={exportDisabilitato} />
           </div>
           <Button size="sm" onClick={() => setNewOpen(true)} className={cn(BOTTONE_NUOVO, "max-lg:min-h-11 max-sm:px-3 max-sm:text-sm")}>
-            <Plus className="h-3.5 w-3.5" /> <span className="max-sm:hidden">{tr("Nuova Scadenza")}</span><span className="sm:hidden">{tr("Nuova")}</span>
+            <Plus className="h-3.5 w-3.5" /> <span className="max-sm:hidden lg:max-xl:hidden">{tr("Nuova Scadenza")}</span><span className="sm:max-lg:hidden xl:hidden">{tr("Nuova")}</span>
           </Button>
         </div>
       </div>
 
-      {nSenzaData > 0 && vistaCompatta && (
-        // Da computer è un bottone nella riga delle viste (25/11/2026): la fascia occupava 58px.
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border text-sm lg:hidden">
-          <span className="max-lg:hidden">{tr("{nSenzaData} importi aperti senza data. Completa la data nella commessa o nel costo.", { nSenzaData: String(nSenzaData ?? "") })}</span>
-          {tab === "senza_data" ? (
-            <Button size="sm" variant="ghost" className="lg:h-8 lg:px-2.5 lg:text-xs max-lg:min-h-11 max-lg:w-full max-lg:justify-start"
-              onClick={() => { setTab("aperte"); setPage(1); }}>
-              <ChevronLeft aria-hidden="true" className="mr-1.5 size-4 lg:hidden" />
-              {tr("Torna alle aperte")}
-            </Button>
-          ) : (
-            <Button size="sm" variant="outline" className="lg:h-8 lg:px-2.5 lg:text-xs max-lg:min-h-11 max-lg:w-full max-lg:justify-between max-lg:border-0"
-              onClick={() => { clearFilters(); setTab("senza_data"); }}>
-              <span className="hidden lg:inline">{tr("Mostra senza data")}</span>
-              <span className="flex items-center gap-2 lg:hidden">
-                <CalendarClock aria-hidden="true" className="size-4 text-muted-foreground" />
-                {tr("{n} senza data", { n: nSenzaData })}{filterCommessa && " in azienda"}
-              </span>
-              <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground lg:hidden" />
-            </Button>
-          )}
-        </div>
-      )}
+      {/* I dodici mesi con entrate e uscite (22/12/2026), poi una riga di numeri: prima erano quattro
+          riquadri, due pillole e una fascia gialla, e l'elenco cominciava a metà schermo. */}
+      <StrisciaMesi anno={annoStriscia} mesi={mesiDalServer?.map((m) => ({ entrate: Number(m.entrate), uscite: Number(m.uscite) }))} inErrore={isSummaryError || (!!summary && !mesiDalServer)}
+        meseScelto={meseStriscia?.anno === annoStriscia ? meseStriscia.mese : null} annoScelto={annoInteroScelto} senzaData={nSenzaData} conFiltri={nAltriFiltri > 0 || !!searchServer}
+        onMese={(m) => { if (!inArretrato && meseStriscia?.mese === m) apriPeriodo("", annoStriscia); else apriPeriodo(presetMese(annoStriscia, m), annoStriscia); }}
+        onAnno={() => apriPeriodo("", annoStriscia)}
+        onCambiaAnno={(a) => apriPeriodo(meseStriscia ? presetMese(a, meseStriscia.mese) : "", a)} />
 
-      {/* Riepilogo del periodo (28/11/2026): sostituisce i quattro riquadri dell'anno, che dicevano cifre
-          diverse dalle linguette per la stessa domanda. Ogni riquadro è un filtro dell'elenco. */}
+      {/* Riepilogo del periodo (28/11/2026): ogni numero è un filtro dell'elenco. */}
       <RiepilogoPeriodo riepilogo={riepilogo} inErrore={riepilogoQuery.isError} attivo={riquadroAttivo}
         inAggiornamento={!!riepilogo && riepilogoQuery.isPlaceholderData} inAttesaDate={senzaDatePersonalizzato}
         settimana={ricercaInAttesa || dateInvertite ? undefined : settimanaQuery.data}
@@ -662,10 +678,6 @@ function ScadenzarioContenuto() {
       )}
 
 
-      {/* La quadratura (30/11/2026): i numeri che devono stare a zero, e il confronto
-          con le distinte Ri.Ba. che la banca ha addebitato. Se tornano, non si vede. */}
-      <QuadraturaScadenzario companyId={companyId} />
-
       {/* Fatture passive caricate in chat (Silvio) da confermare */}
       <FattureDaRegistrareCard companyId={companyId} />
 
@@ -679,66 +691,47 @@ function ScadenzarioContenuto() {
         onApriFiltri={() => setFiltriMobileAperti(true)}
       />
 
+      {/* Una riga sola per l'elenco: cosa guardare, cercare, filtrare, portare via. «Da incassare» e
+          «Da pagare» non sono più linguette: sono i due numeri qui sopra. */}
       <div className="space-y-2 max-lg:hidden">
-        <div className="flex min-w-0 items-center gap-2">
-          <Tabs className="min-w-0 flex-1 overflow-x-auto" value={tab} onValueChange={v => { setTab(v); setPage(1); }}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Tabs className="shrink-0" value={tab} onValueChange={v => { setTab(v); setPage(1); }}>
             <TabsList className="inline-flex h-8 w-max justify-start gap-0.5 p-0.5 [&>button]:px-2.5 [&>button]:text-xs">
               <TabsTrigger value="tutte">{tr("Tutte")}<span className="hidden 2xl:inline">{conta(nLinguetta("tutte"))}</span></TabsTrigger>
               <TabsTrigger value="aperte">{tr("Aperte")}<span className="hidden 2xl:inline">{conta(nLinguetta("aperte"))}</span></TabsTrigger>
-              <TabsTrigger value="da_incassare">{tr("Da Incassare")}<span className="hidden 2xl:inline">{conta(nLinguetta("da_incassare"))}</span></TabsTrigger>
-              <TabsTrigger value="da_pagare">{tr("Da Pagare")}<span className="hidden 2xl:inline">{conta(nLinguetta("da_pagare"))}</span></TabsTrigger>
               <TabsTrigger value="scadute">{tr("Scadute")}{(nLinguetta("scadute") ?? 0) > 0 && <span className="ml-1 font-semibold text-destructive">({nLinguetta("scadute")})</span>}</TabsTrigger>
               <TabsTrigger value="pagate">{tr("Pagate")}<span className="hidden 2xl:inline">{conta(nLinguetta("pagate"))}</span></TabsTrigger>
             </TabsList>
           </Tabs>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant={tab === "annullate" ? "secondary" : "outline"} size="sm" className="h-8 shrink-0 gap-1.5 px-2.5 text-xs" aria-label={tr("Altre viste dello scadenzario")}>
-              {tab === "annullate" ? tr("Annullate") : tr("Altre viste")}<ChevronDown className="h-3.5 w-3.5" />
-            </Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => { setTab("annullate"); setPage(1); }}>{tr("Annullate")}</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setStrumento("settimane")}>{tr("Per settimana")}</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setStrumento("effetti")}>{tr("Assegni ed effetti")}</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setStrumento("adempimenti")}>{tr("Adempimenti fiscali")}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {nSenzaData > 0 && !vistaCompatta && (tab === "senza_data" ? (
-            <Button size="sm" variant="ghost" className={cn(BOTTONE_SECONDARIO, "shrink-0")} onClick={() => { setTab("aperte"); setPage(1); }}>
-              <ChevronLeft aria-hidden="true" />{tr("Torna alle aperte")}
-            </Button>
-          ) : (
-            <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "shrink-0")}
-              title={tr("{nSenzaData} importi aperti senza data. Completa la data nella commessa o nel costo.", { nSenzaData: String(nSenzaData ?? "") })}
-              onClick={() => { clearFilters(); setTab("senza_data"); }}>
-              <CalendarClock aria-hidden="true" className="text-amber-600" />{tr("{n} senza data", { n: nSenzaData })}{filterCommessa && " in azienda"}
-            </Button>
-          ))}
-          {conGraficoMesi && conDatiMesi && (
-            <Button size="sm" variant={graficoAperto ? "secondary" : "outline"} className={cn(BOTTONE_SECONDARIO, "shrink-0")}
-              aria-expanded={graficoAperto} title={tr("Andamento nei mesi")} onClick={alternaGrafico}>
-              <BarChart3 aria-hidden="true" />{tr("Grafico")}
-            </Button>
-          )}
-          {companyId && conDistinte && !vistaCompatta && <DistintePagamenti key={companyId} companyId={companyId} />}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
+          <div className={cn(RICERCA_BARRA, "min-w-[9rem] flex-1")}>
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input aria-label={tr("Cerca nello scadenzario")} placeholder={tr("Numero fattura, cliente, fornitore o descrizione…")} value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1); }} className="h-8 pl-8 text-xs" />
+            <Input aria-label={tr("Cerca nello scadenzario")} title={tr("Numero fattura, cliente, fornitore o descrizione…")} placeholder={tr("Numero fattura, cliente, fornitore o descrizione…")} value={search}
+              onChange={e => { setSearch(e.target.value); setPage(1); }} className="h-8 text-ellipsis pl-8 text-xs" />
           </div>
           {vistaElenco && <>
-            {companyId && <FiltriScadenzario valore={valoriFiltri} anno={yearFilter} companyId={companyId} periodi={periodiRapidi} senzaPeriodo senzaDate
-              cambia={cambiaFiltri} azzera={clearFilters} />}
-            {/* Solo da computer: sotto i 1024px lo scadenzario è una riga per scadenza, senza colonne. */}
-            <span className="hidden lg:inline-flex"><SceltaColonne colonne={colonneScadenze} /></span>
+            {companyId && <FiltriScadenzario valore={valoriFiltri} companyId={companyId} cambia={cambiaFiltri} />}
+            <SceltaColonne compatto colonne={colonneScadenze} />
             <EsportaScadenzario compatto colonneTabella={chiaviColonneTabella} carica={caricaPerEsportazione} azienda={effectiveCompany?.name ?? undefined}
               periodo={periodoEsportazione} descrizioneFiltri={filtriEsportazione} nomeFile={nomeFileEsportazione}
               disabilitato={exportDisabilitato} />
           </>}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant={tab === "annullate" ? "secondary" : "outline"} size="sm" className="h-8 shrink-0 gap-1.5 px-2.5 text-xs" aria-label={tr("Altre viste dello scadenzario")}>
+              {tab === "annullate" ? tr("Annullate") : tr("Altro")}<ChevronDown className="h-3.5 w-3.5" />
+            </Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {conGraficoMesi && conDatiMesi && <DropdownMenuItem onSelect={alternaGrafico}>
+                {graficoAperto ? tr("Nascondi il grafico") : tr("Grafico dei mesi")}
+              </DropdownMenuItem>}
+              <DropdownMenuItem onSelect={() => setStrumento("settimane")}>{tr("Per settimana")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setStrumento("effetti")}>{tr("Assegni ed effetti")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setStrumento("adempimenti")}>{tr("Adempimenti fiscali")}</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => { setTab("annullate"); setPage(1); }}>{tr("Annullate")}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-        {vistaElenco && <FiltriScadenzarioAttivi valore={valoriFiltri} cambia={cambiaFiltri} azzera={clearFilters} />}
+        {vistaElenco && <FiltriScadenzarioAttivi valore={{ ...valoriFiltri, periodo: "" }} cambia={cambiaFiltri} azzera={clearFilters} />}
         {/* L'errore del cantiere lo dice una volta sola, al posto dell'elenco (con «Riprova»). */}
         {vistaElenco && nAltriFiltri > 0 && !isLoading && !ricercaInAttesa && <p className="text-xs text-muted-foreground">
           {tr("{n} scadenze trovate. Riquadri e linguette seguono gli stessi filtri dell'elenco.", { n: totalCount })}

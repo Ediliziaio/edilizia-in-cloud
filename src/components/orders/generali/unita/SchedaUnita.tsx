@@ -32,9 +32,10 @@ import { RiordinaUnita } from "@/components/orders/generali/unita/RiordinaUnita"
 import { UnitaDialog } from "@/components/orders/generali/unita/UnitaDialog";
 import { IncassiUnita } from "@/components/orders/generali/unita/IncassiUnita";
 import { BottoneListino } from "@/components/orders/generali/vendita/BottoneListino";
-import { STILE_STATO, dataBreve, euro } from "@/components/orders/generali/unita/aspetto";
+import { STILE_AFFITTO, STILE_STATO, dataBreve, euro } from "@/components/orders/generali/unita/aspetto";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUnitaGenerale } from "@/hooks/useGeneraleUnita";
+import { inAffitto } from "@/lib/orders/generali/affitti";
 import { NOMI_STATO, STATI_VENDITA, confrontaSigle, ordineTabella, etichettaPiano, raggruppaTabellone, unitaVive } from "@/lib/orders/generali/unita";
 import { cantiereInAmbito, cercaNellOperazione, paginaRegistro } from "@/lib/orders/generali/registroOperazione";
 import { useCriterioRipartizione } from "@/hooks/useCommesseGenerali";
@@ -59,7 +60,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const t = useT();
   const [parametri, setParametri] = useSearchParams();
   const richiesto = parametri.get("stato-vendita");
-  const filtroStato = STATI_VENDITA.find(s => s === richiesto) ?? null;
+  const filtroStato = richiesto === "affitto" ? "affitto" as const : STATI_VENDITA.find(s => s === richiesto) ?? null;
   const cerca = parametri.get("cerca-unita") ?? "";
   const edificio = parametri.get("edificio-unita") ?? "";
   const piano = parametri.get("piano-unita") ?? "";
@@ -159,7 +160,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const edifici = [...new Set(vive.map(u => u.edificio).filter((v): v is string => !!v))].sort(confrontaSigle);
   const piani = [...new Set(vive.map(u => u.piano).filter((v): v is string => !!v))].sort(confrontaSigle);
   const filtrate = vive.filter(u =>
-    (!filtroStato || u.stato === filtroStato) && (!edificio || u.edificio === edificio) && (!piano || u.piano === piano) &&
+    (!filtroStato || (filtroStato === "affitto" ? inAffitto(u) : u.stato === filtroStato && !inAffitto(u))) && (!edificio || u.edificio === edificio) && (!piano || u.piano === piano) &&
     (!cerca.trim() || cercaNellOperazione(cerca, [u.sigla, u.codice, u.nome, u.edificio, u.tipologia, u.acquirente, u.piano && etichettaPiano(u.piano)])),
   );
   // Prima le unità abitative e commerciali, poi box, posti moto e cantine (07/12/2026).
@@ -235,6 +236,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
           onChange={e => aggiornaFiltro({ "stato-vendita": e.target.value })}>
           <option value="">{telefono ? t("Stati") : t("Tutti gli stati")}</option>
           {STATI_VENDITA.map(s => <option value={s} key={s}>{t(NOMI_STATO[s].tante)}</option>)}
+          {(vendite.affittate > 0 || filtroStato === "affitto") && <option value="affitto">{t("In affitto")}</option>}
         </UniformSelect>
         {conFiltri && <div className="generale-esito-filtri-unita flex min-w-0 flex-wrap items-center justify-between gap-x-2">
           <span role="status" className="text-xs tabular-nums text-muted-foreground">{t("{n} di {unita} unità", { n: ordinate.length, unita: String(vendite.unita ?? "") })}</span>
@@ -253,6 +255,12 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
                 <span className="font-medium tabular-nums">{vendite.conteggi[s]}</span>
               </li>
             ))}
+            {vendite.affittate > 0 && <li className="inline-flex items-center gap-1.5">
+              <span className={cn("h-2.5 w-2.5 rounded-sm", STILE_AFFITTO.punto)} aria-hidden="true" />
+              <span className="text-muted-foreground">{t("In affitto")}</span>
+              <span className="font-medium tabular-nums">{vendite.affittate}</span>
+              {!!vendite.canoni && <span className="tabular-nums text-muted-foreground">{t("{importo} al mese", { importo: euro(vendite.canoni) })}</span>}
+            </li>}
           </ul>
           {!telefono && e.permessi.importi && (() => {
             // Il valore, non solo i conteggi (07/12/2026): quanto vale tutto a listino e quanto è venduto.

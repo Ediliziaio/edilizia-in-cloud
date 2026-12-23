@@ -94,10 +94,15 @@ import { ScopriProgressBanner } from "@/components/subscription/UpgradeScopriBan
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { useAppaltatoreModuleEnabled } from "@/hooks/useAppaltatoreModule";
 import { OrderTypeChoiceDialog } from "@/components/orders/OrderTypeChoiceDialog";
+import { NuovoCondominioDialog } from "@/components/orders/generali/condominio/NuovoCondominioDialog";
+import { CommessaInternaDialog } from "@/components/orders/CommessaInternaDialog";
 import { RaggruppaDialog } from "@/components/orders/generali/RaggruppaDialog";
 import { NuovaGeneraleDialog } from "@/components/orders/generali/NuovaGeneraleDialog";
-import { leggiIdGenerali, leggiMovimentiUnita, unitaInVendita, useImpostazioniCommesseGenerali, useMappaGenerali } from "@/hooks/useCommesseGenerali";
-import type { ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { eInterna } from "@/lib/orders/commessaInterna";
+import { leggiIdFuoriDalVenduto, leggiMovimentiUnita, unitaInVendita, useImpostazioniCommesseGenerali, useMappaGenerali } from "@/hooks/useCommesseGenerali";
+import { modelliAMano, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { NuovoImpiantoWizard } from "@/components/manutenzione/NuovoImpiantoWizard";
+import { useAggiornaManutenzioniCommesse } from "@/hooks/useManutenzioniNelleCommesse";
 import { percentualeSincera } from "@/lib/formatters";
 
 // MP-CAN-001 — types/constants estratti in ./OrdersList/constants.ts
@@ -160,7 +165,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const appaltatoreEnabled = useAppaltatoreModuleEnabled();
   const [showOrderTypeDialog, setShowOrderTypeDialog] = useState(false);
   // Commesse generali accese da Impostazioni: il bivio «Nuova Commessa» le offre accanto alla commessa normale.
-  const { modelli: modelliGenerali, configurata: generaliConfigurate, commessaCliente } = useImpostazioniCommesseGenerali();
+  const { modelli: modelliGenerali, configurata: generaliConfigurate, commessaCliente, commessaInterna } = useImpostazioniCommesseGenerali();
   const { scelta: sceltaRiepilogo } = useRiepilogoCommesse(effectiveCompany?.id);
   const [nuovaGenerale, setNuovaGenerale] = useState<ModelloGenerale | null>(null);
   const mappaGenerali = useMappaGenerali();
@@ -225,10 +230,15 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const [tabellaSuTablet, setTabellaSuTablet] = useState(false);
   // Da telefono una generale si legge soltanto (piano §3.4): la scelta non si offre.
   const modelliCreabili = isMobile ? [] : modelliGenerali;
-  const conBivio = appaltatoreEnabled || modelliCreabili.length > 0;
+  const conBivio = appaltatoreEnabled || modelliCreabili.length > 0 || commessaInterna;
   // Commessa cliente spenta e niente da scegliere (da telefono le generali si
   // leggono soltanto): il pulsante non deve portare al flusso cliente.
   const nienteDaCreare = !commessaCliente && !conBivio;
+  const navigate = useNavigate();
+  const [nuovaManutenzione, setNuovaManutenzione] = useState(false);
+  const [nuovoCondominio, setNuovoCondominio] = useState(false);
+  const [nuovaInterna, setNuovaInterna] = useState(false);
+  const aggiornaManutenzioni = useAggiornaManutenzioniCommesse();
   const [daRaggruppare, setDaRaggruppare] = useState<string[] | null>(null);
   const rawViewMode = urlFilters.viewMode as "table" | "pipeline";
   const viewMode: "table" | "pipeline" = isMobile ? "table" : rawViewMode;
@@ -433,27 +443,30 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const listScopeIds = useMemo(() => (
     scopeGroup === "all" ? scopeOrderIds : orderScopeGroupIds(scopeOrders, scopeGroup, currentYear)
   ), [scopeGroup, scopeOrderIds, scopeOrders, currentYear]);
+  // Le commesse interne restano in elenco ma non hanno un margine: contate, sembrerebbero tutte in perdita.
+  const interne = useMemo(() => new Set(scopeOrders.filter(eInterna).map(order => order.id)), [scopeOrders]);
+  const idsConMargine = useMemo(() => scopeOrderIds.filter(id => !interne.has(id)), [scopeOrderIds, interne]);
   const {data: scopeMargins, isPending: scopeMarginsPending, isError: scopeMarginsError, refetch: retryScopeMargins} = useQuery({
-    queryKey: ["orders-margin-scope", effectiveCompany?.id, scopeOrderIds],
+    queryKey: ["orders-margin-scope", effectiveCompany?.id, idsConMargine],
     enabled: !!effectiveCompany?.id && !!gestione && (orderPerms.canViewMargins || orderPerms.canViewCosts),
-    queryFn: ({ signal }) => withAbortableClientTimeout(readSignal => leggiEconomiaCommesse<OrderMarginRow>(scopeOrderIds, {
+    queryFn: ({ signal }) => withAbortableClientTimeout(readSignal => leggiEconomiaCommesse<OrderMarginRow>(idsConMargine, {
       companyId: effectiveCompany!.id,
       colonne: COLONNE_ECONOMIA_ELENCO,
       signal: readSignal,
     }), "Margini commesse", 20_000, signal),
     staleTime: 2 * 60 * 1000,
   });
-  const marginGroups = useMemo(() => orderMarginGroups(isYearCorrente ? listScopeIds : scopeOrderIds, scopeMargins ?? []), [scopeOrderIds, listScopeIds, isYearCorrente, scopeMargins]);
+  const marginGroups = useMemo(() => orderMarginGroups(isYearCorrente ? listScopeIds.filter(id => !interne.has(id)) : idsConMargine, scopeMargins ?? []), [idsConMargine, interne, listScopeIds, isYearCorrente, scopeMargins]);
   const focusIds = useMemo(() => {
     if (controlFocus === "all") return null;
     if (!orderPerms.canViewMargins) return [];
     if (controlFocus === "missing_data") {
       const missingCosts = new Set(marginGroups.missing_costs);
-      return scopeOrders.filter(order => !order.customer_id || !order.current_status_id ||
-        (!order.expected_date && !order.work_start_date) || missingCosts.has(order.id)).map(order => order.id);
+      return scopeOrders.filter(order => !interne.has(order.id) && (!order.customer_id || !order.current_status_id ||
+        (!order.expected_date && !order.work_start_date) || missingCosts.has(order.id))).map(order => order.id);
     }
     return marginGroups[controlFocus];
-  }, [controlFocus, marginGroups, scopeOrders, orderPerms.canViewMargins]);
+  }, [controlFocus, marginGroups, scopeOrders, interne, orderPerms.canViewMargins]);
   const needsScope = isYearCorrente || statusFilter === "__assistenza__" || controlFocus !== "all" || paymentIds !== null;
   const richiedeMargini = controlFocus !== "all" && orderPerms.canViewMargins;
   const focusReady = (!needsScope || !!gestione) && (!richiedeMargini || !scopeMarginsPending);
@@ -623,7 +636,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         variazioni:ordini_variazione(status, impatto_economico, offline_signed_on, firmato_il, approval_recorded_at, richiesto_il, created_at)
       `;
       const buildComparisonQuery = (projection: string, ids?: string[]) => {
-      let query = supabase.from("orders").select(projection).eq("company_id", effectiveCompany.id).is("deleted_at", null)
+      let query = supabase.from("orders").select(projection).eq("company_id", effectiveCompany.id).neq("order_type", "interna").is("deleted_at", null)
         .gte("created_at", comparisonPeriod.previousFrom.toISOString())
         .lt("created_at", comparisonPeriod.previousTo.toISOString());
       if (ids) query = query.in("id", ids);
@@ -662,7 +675,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       const { rows } = gestione;
       const ticketIds = new Set(gestione.ticketIds);
       const [generaliIds, { incassi: incassiUnita, permute: permuteUnita, statoVendita }] = await Promise.all([
-        generaliConfigurate ? leggiIdGenerali(effectiveCompany.id) : [],
+        generaliConfigurate ? leggiIdFuoriDalVenduto(effectiveCompany.id) : [],
         generaliConfigurate ? leggiMovimentiUnita(effectiveCompany.id) : { incassi: undefined, permute: undefined, statoVendita: undefined },
       ]);
       readSignal.throwIfAborted();
@@ -2193,18 +2206,31 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         appaltatore={appaltatoreEnabled}
         commessaCliente={commessaCliente}
         modelliGenerali={modelliCreabili}
-        onScegliGenerale={setNuovaGenerale}
+        onScegliGenerale={(m) => (m === "manutenzione" ? setNuovaManutenzione(true) : m === "condominio" ? setNuovoCondominio(true) : setNuovaGenerale(m))}
+        commessaInterna={commessaInterna}
+        onScegliInterna={() => setNuovaInterna(true)}
       />
+      {nuovoCondominio && <NuovoCondominioDialog onClose={() => setNuovoCondominio(false)} />}
+      {nuovaInterna && <CommessaInternaDialog onClose={() => setNuovaInterna(false)} onSalvata={(id) => navigate(`/azienda/ordini/${id}`)} />}
       <NuovaGeneraleDialog
         open={nuovaGenerale !== null}
         onOpenChange={(aperta) => { if (!aperta) setNuovaGenerale(null); }}
-        modelli={modelliGenerali}
+        modelli={modelliAMano(modelliGenerali)}
         iniziale={nuovaGenerale}
       />
+      {nuovaManutenzione && effectiveCompany?.id && (
+        <NuovoImpiantoWizard
+          open
+          nelleCommesse
+          companyId={effectiveCompany.id}
+          onClose={() => setNuovaManutenzione(false)}
+          onSuccess={(macroId) => { aggiornaManutenzioni(); if (macroId) navigate(`/azienda/ordini/${macroId}`); }}
+        />
+      )}
       {daRaggruppare && righeDaRaggruppare && (
         <RaggruppaDialog
           righe={righeDaRaggruppare}
-          modelli={modelliGenerali}
+          modelli={modelliAMano(modelliGenerali)}
           mappa={mappaGenerali}
           mostraImporti={orderPerms.canViewOrderAmounts}
           onClose={() => setDaRaggruppare(null)}

@@ -329,7 +329,7 @@ describe("manage-email-domain e la pagina usano il mittente vero", () => {
     expect(pagina).not.toContain("${domain.from_email}");
     expect(pagina).toContain('provenienzaCanale(domain, "marketing", mittenti?.marketing)');
     expect(pagina).not.toContain('provenienzaCanale(domain, "transactional"');
-    expect(pagina).toContain("{campagneDaQui && (");
+    expect(pagina).toContain('provenienzaCampagne === "dal_dominio"');
   });
 
   it("il modulo non chiede più nome e parte locale che add_domain buttava via", () => {

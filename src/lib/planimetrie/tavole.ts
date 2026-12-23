@@ -1,4 +1,4 @@
-import { RETI_ENERGIA , COLORI_RETI_ENERGIA } from "../../../shared/planimetrie/energiaVilla";
+import { RETI_ENERGIA } from "../../../shared/planimetrie/energiaVilla";
 /**
  * Tavole (fase 8): al PDF della pianta si accodano i fogli dei prospetti e della sezione, in scala
  * vera e vettoriali, con titolo, scala e numero del foglio. Stampati al 100% si misurano col righello.
@@ -7,9 +7,10 @@ import { RETI_ENERGIA , COLORI_RETI_ENERGIA } from "../../../shared/planimetrie/
  */
 import { STILE_DISEGNO, type Disegno2D } from "./prospetti";
 import type { Punto, StatoPianta } from "../../../shared/planimetrie/modello.ts";
-import { metriConSfrido, percorsiImpianti, puntiPercorso } from "../../../shared/planimetrie/impianti.ts";
+import { COLORI_LINEE, metriConSfrido, percorsiImpianti, PEZZI_PARTENZA, puntiPercorso, type LineaImpianto } from "../../../shared/planimetrie/impianti.ts";
 import { COLORE_RADIANTE, fasceRadianti, zoneRadianti } from "../../../shared/planimetrie/pavimentoRadiante.ts";
 import { circuitiRadianti, COLORI_CIRCUITO, metriPosaZonaRadiante, quoteCollettoreRadiante } from "../../../shared/planimetrie/circuitiRadianti.ts";
+import { posizioneEtichetta } from "./esporta/geometria";
 import { STILE_TAVOLE } from "./esporta/stileTavole";
 
 export type Foglio = "A4" | "A3";
@@ -205,37 +206,36 @@ export async function accodaTavole(pdf: Uint8Array | null, disegni: Disegno2D[],
 
 /** Sigle dei punti impianto sul foglio (come negli schemi a mano). */
 export const SIGLE_IMPIANTI: Record<string, { sigla: string; nome: string; colore: string }> = {
-  vmc:{sigla:"VMC",nome:"Ventilazione con recupero",colore:"#157a62"},
-  termostato:{sigla:"TZ",nome:"Termostato di zona",colore:"#ea580c"},
-  bocchetta_vmc_mandata:{sigla:"VN",nome:"Aria nuova VMC",colore:"#157a62"},
-  bocchetta_vmc_estrazione:{sigla:"VE",nome:"Estrazione VMC",colore:"#9560a0"},
-  presa_aria_esterna:{sigla:"PA",nome:"Presa aria esterna",colore:"#166897"},
-  espulsione_aria:{sigla:"EA",nome:"Espulsione aria",colore:"#a65d26"},
-  campo_fotovoltaico:{sigla:"FV",nome:"Raccolta campo FV",colore:"#d2770b"},
-  unita_canalizzata:{sigla:"UC",nome:"Unità canalizzata",colore:"#1677a3"}, bocchetta_mandata:{sigla:"MA",nome:"Mandata",colore:"#1677a3"},
-  bocchetta_ripresa:{sigla:"RA",nome:"Ripresa",colore:"#ab556f"}, terminale_fumi:{sigla:"CF",nome:"Terminale fumi",colore:"#62564e"},
-  camino_legna:{sigla:"CL",nome:"Camino a legna",colore:"#62564e"},camino_gas:{sigla:"CG",nome:"Camino a gas",colore:"#62564e"},
-  camino_pellet:{sigla:"CP",nome:"Stufa a pellet",colore:"#62564e"},camino_elettrico:{sigla:"CE",nome:"Camino elettrico",colore:"#aa3348"},
-  quadro_elettrico: { sigla: "Q", nome: "Quadro elettrico", colore: "#dc2626" },
-  presa: { sigla: "P", nome: "Presa", colore: "#dc2626" },
-  interruttore: { sigla: "I", nome: "Interruttore", colore: "#dc2626" },
-  punto_luce: { sigla: "L", nome: "Punto luce", colore: "#dc2626" },
-  collettore: { sigla: "C", nome: "Collettore acqua", colore: "#2563eb" },
-  punto_acqua: { sigla: "A", nome: "Punto acqua", colore: "#2563eb" },
-  scarico: { sigla: "S", nome: "Scarico", colore: "#92400e" },
-  colonna_scarico: { sigla: "K", nome: "Colonna di scarico", colore: "#92400e" },
-  split: { sigla: "SP", nome: "Split clima", colore: "#0891b2" },
-  unita_esterna: { sigla: "UE", nome: "Unità esterna", colore: "#0891b2" },
-  termosifone: { sigla: "T", nome: "Termosifone", colore: "#ea580c" },
-  caldaia: { sigla: "CA", nome: "Caldaia", colore: "#ea580c" },
-  pompa_calore: { sigla: "PdC", nome: "Pompa di calore", colore: "#ea580c" },
-  bollitore: { sigla: "B", nome: "Bollitore", colore: "#2563eb" },
+  vmc:{sigla:"VMC",nome:"Ventilazione con recupero",colore: COLORI_LINEE.vmc_mandata},
+  termostato:{sigla:"TZ",nome:"Termostato di zona",colore: COLORI_LINEE.riscaldamento},
+  bocchetta_vmc_mandata:{sigla:"VN",nome:"Aria nuova VMC",colore: COLORI_LINEE.vmc_mandata},
+  bocchetta_vmc_estrazione:{sigla:"VE",nome:"Estrazione VMC",colore: COLORI_LINEE.vmc_estrazione},
+  presa_aria_esterna:{sigla:"PA",nome:"Presa aria esterna",colore: COLORI_LINEE.vmc_presa_aria},
+  espulsione_aria:{sigla:"EA",nome:"Espulsione aria",colore: COLORI_LINEE.vmc_espulsione},
+  campo_fotovoltaico:{sigla:"FV",nome:"Raccolta campo FV",colore: COLORI_LINEE.fotovoltaica_dc},
+  unita_canalizzata:{sigla:"UC",nome:"Unità canalizzata",colore: COLORI_LINEE.aria_mandata}, bocchetta_mandata:{sigla:"MA",nome:"Mandata",colore: COLORI_LINEE.aria_mandata},
+  bocchetta_ripresa:{sigla:"RA",nome:"Ripresa",colore: COLORI_LINEE.aria_ripresa}, terminale_fumi:{sigla:"CF",nome:"Terminale fumi",colore: COLORI_LINEE.fumi},
+  camino_legna:{sigla:"CL",nome:"Camino a legna",colore: COLORI_LINEE.fumi},camino_gas:{sigla:"CG",nome:"Camino a gas",colore: COLORI_LINEE.fumi},
+  camino_pellet:{sigla:"CP",nome:"Stufa a pellet",colore: COLORI_LINEE.fumi},camino_elettrico:{sigla:"CE",nome:"Camino elettrico",colore: COLORI_LINEE.alimentazione_ac},
+  quadro_elettrico: { sigla: "Q", nome: "Quadro elettrico", colore: COLORI_LINEE.elettrica },
+  presa: { sigla: "P", nome: "Presa", colore: COLORI_LINEE.elettrica },
+  interruttore: { sigla: "I", nome: "Interruttore", colore: COLORI_LINEE.elettrica },
+  punto_luce: { sigla: "L", nome: "Punto luce", colore: COLORI_LINEE.elettrica },
+  collettore: { sigla: "C", nome: "Collettore acqua", colore: COLORI_LINEE.acqua },
+  punto_acqua: { sigla: "A", nome: "Punto acqua", colore: COLORI_LINEE.acqua },
+  scarico: { sigla: "S", nome: "Scarico", colore: COLORI_LINEE.scarico },
+  colonna_scarico: { sigla: "K", nome: "Colonna di scarico", colore: COLORI_LINEE.scarico },
+  split: { sigla: "SP", nome: "Split clima", colore: COLORI_LINEE.frigorifera },
+  unita_esterna: { sigla: "UE", nome: "Unità esterna", colore: COLORI_LINEE.frigorifera },
+  termosifone: { sigla: "T", nome: "Termosifone", colore: COLORI_LINEE.riscaldamento },
+  caldaia: { sigla: "CA", nome: "Caldaia", colore: COLORI_LINEE.riscaldamento },
+  pompa_calore: { sigla: "PdC", nome: "Pompa di calore", colore: COLORI_LINEE.riscaldamento },
+  bollitore: { sigla: "B", nome: "Bollitore", colore: COLORI_LINEE.acqua },
   inverter: { sigla: "INV", nome: "Inverter fotovoltaico", colore: "#16a34a" },
   batteria_accumulo: { sigla: "BAT", nome: "Batteria di accumulo", colore: "#16a34a" },
   wallbox: { sigla: "W", nome: "Wallbox", colore: "#16a34a" },
 };
 
-const COLORE_LINEA: Record<string, string> = { ...COLORI_RETI_ENERGIA, elettrica: "#dc2626", acqua: "#2563eb", scarico: "#92400e", frigorifera: "#0891b2", condensa: "#65a30d", riscaldamento: "#ea580c" };
 const NOME_LINEA: Record<string, string> = { ...RETI_ENERGIA, elettrica: "Linee elettriche", acqua: "Acqua fredda e calda", scarico: "Scarichi", frigorifera: "Rame clima", condensa: "Condensa", riscaldamento: "Riscaldamento" };
 
 // Le utenze fanno parte del disegno arredato. Sulla tavola dedicata alle reti
@@ -275,7 +275,7 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
   const p = doc.addPage([W * PT, H * PT]);
   const LEGENDA = 85; // mm a destra
   const area = { x: MARGINE, y: MARGINE + TESTATA, w: W - 2 * MARGINE - LEGENDA - 5, h: H - 2 * MARGINE - TESTATA - PIEDE };
-  const vertici = percorsi.flatMap(r => [r.da, r.a, ...(r.vertici ?? [])]);
+  const vertici = percorsi.flatMap(puntiPercorso);
   const haTracciati = percorsi.some(r => r.vertici !== undefined);
   const titoloImpianti = o.ambito ? TAVOLE_IMPIANTI[o.ambito] : !punti.length ? "Impianti - pavimento radiante" : haTracciati ? "Impianti - punti e percorsi" : "Impianti - punti e linee stimate";
 
@@ -297,21 +297,47 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
 
   for (const m of stato.muri) {
     if (m.stato === "da_demolire") continue;
-    p.drawLine({ start: { x: X(m.p1.x), y: Y(m.p1.y) }, end: { x: X(m.p2.x), y: Y(m.p2.y) }, thickness: Math.max(0.6, m.spessore * k * PT), color: col("#cbd5e1") });
+    const spessore = Math.max(0.6, m.spessore * k * PT);
+    p.drawLine({ start: { x: X(m.p1.x), y: Y(m.p1.y) }, end: { x: X(m.p2.x), y: Y(m.p2.y) }, thickness: spessore, color: col("#cbd5e1") });
+    // Porte e finestre: il vano si apre nella parete, le finestre con la riga del vetro.
+    const l = Math.hypot(m.p2.x - m.p1.x, m.p2.y - m.p1.y) || 1;
+    const lungo = (cm: number) => ({ x: X(m.p1.x + (m.p2.x - m.p1.x) * cm / l), y: Y(m.p1.y + (m.p2.y - m.p1.y) * cm / l) });
+    for (const a of stato.aperture) {
+      if (a.muroId !== m.id || a.stato === "da_demolire") continue;
+      const vano = { start: lungo(a.offset), end: lungo(a.offset + a.larghezza) };
+      p.drawLine({ ...vano, thickness: spessore + 0.4, color: lib.rgb(1, 1, 1) });
+      if (a.tipo === "finestra") p.drawLine({ ...vano, thickness: 0.5, color: col("#94a3b8") });
+    }
   }
-  const coloreRadiante = col(COLORE_RADIANTE);
+  const linea = (tratti: Punto[], colore: string, spessore: number, tratteggio?: number[], opacita?: number) => {
+    for (let i = 1; i < tratti.length; i++) {
+      const a = tratti[i - 1], b = tratti[i];
+      if (a.x !== b.x || a.y !== b.y) p.drawLine({ start: { x: X(a.x), y: Y(a.y) }, end: { x: X(b.x), y: Y(b.y) },
+        thickness: spessore, color: col(colore), dashArray: tratteggio, opacity: opacita });
+    }
+  };
+  // Le serpentine stanno sotto a tutto: riempiono la stanza e non devono coprire simboli e altre reti.
   for (const { locale, zona, ostacoli } of radianti) {
     if (circuiti.some(c => c.localeId === locale.id)) continue;
     for (const [a, b] of fasceRadianti(locale.contorno, zona.passoCm, ostacoli)) {
-      p.drawLine({ start: { x: X(a.x), y: Y(a.y) }, end: { x: X(b.x), y: Y(b.y) }, thickness: 0.55, color: coloreRadiante });
+      linea([a, b], COLORE_RADIANTE, 0.4, undefined, 0.6);
     }
   }
-  for (const r of percorsi) {
-    const c = col(COLORE_LINEA[r.linea] ?? "#64748b");
-    const vertici = puntiPercorso(r).map(p => ({ x: X(p.x), y: Y(p.y) }));
-    for (let i = 1; i < vertici.length; i++) p.drawLine({
-      start: vertici[i - 1], end: vertici[i], thickness: r.vertici ? 1 : 0.6, color: c, dashArray: r.vertici ? undefined : [3, 2],
-    });
+  for (const c of circuiti) linea(c.serpentina, COLORE_RADIANTE, 0.4, undefined, 0.6);
+  for (const c of circuiti) linea(c.mandata, COLORI_CIRCUITO.mandata, 0.85);
+  for (const c of circuiti) {
+    linea(c.ritorno, COLORI_CIRCUITO.ritorno, 0.85, [2, 2]);
+    for (const { punto } of c.attraversamenti) p.drawCircle({ x: X(punto.x), y: Y(punto.y), size: 1.8,
+      color: col("#fef3c7"), borderColor: col("#92400e"), borderWidth: .6 });
+  }
+  for (const r of percorsi) linea(puntiPercorso(r), COLORI_LINEE[r.linea], r.vertici ? 1 : 0.6, r.vertici ? undefined : [3, 2]);
+  for (const l of stato.locali) {
+    const nome = ansi(l.nome), larga = grassetto.widthOfTextAtSize(nome, 7) + 4;
+    const inCm = (pt: number) => pt / PT / k;
+    const { punto } = posizioneEtichetta(l.contorno, { larghezza: inCm(larga), altezza: inCm(10),
+      ostacoli: punti.map(e => ({ minX: e.posizione.x - inCm(6), maxX: e.posizione.x + inCm(6), minY: e.posizione.y - inCm(6), maxY: e.posizione.y + inCm(6) })) });
+    p.drawRectangle({ x: X(punto.x) - larga / 2, y: Y(punto.y) - 5, width: larga, height: 10, color: lib.rgb(1, 1, 1), opacity: 0.85 });
+    p.drawText(nome, { x: X(punto.x) - larga / 2 + 2, y: Y(punto.y) - 2.5, size: 7, font: grassetto, color: col("#475569") });
   }
   for (const e of punti) {
     const s = simboli[e.tipo];
@@ -322,20 +348,6 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
     p.drawCircle({ x: cx, y: cy, size: 5.5, color: lib.rgb(1, 1, 1), borderColor: col(s.colore), borderWidth: 0.8 });
     const w = grassetto.widthOfTextAtSize(s.sigla, 5);
     p.drawText(s.sigla, { x: cx - w / 2, y: cy - 1.8, size: 5, font: grassetto, color: col(s.colore) });
-  }
-  const lineaRadiante = (tratti: Punto[], colore: string, tratteggio?: number[]) => {
-    for (let i = 1; i < tratti.length; i++) {
-      const a = tratti[i - 1], b = tratti[i];
-      if (a.x !== b.x || a.y !== b.y) p.drawLine({ start: { x: X(a.x), y: Y(a.y) }, end: { x: X(b.x), y: Y(b.y) },
-        thickness: .85, color: col(colore), dashArray: tratteggio });
-    }
-  };
-  for (const c of circuiti) lineaRadiante(c.serpentina, COLORE_RADIANTE);
-  for (const c of circuiti) lineaRadiante(c.mandata, COLORI_CIRCUITO.mandata);
-  for (const c of circuiti) {
-    lineaRadiante(c.ritorno, COLORI_CIRCUITO.ritorno, [2, 2]);
-    for (const { punto } of c.attraversamenti) p.drawCircle({ x: X(punto.x), y: Y(punto.y), size: 1.8,
-      color: col("#fef3c7"), borderColor: col("#92400e"), borderWidth: .6 });
   }
   if (collettore) p.drawCircle({ x: X(collettore.posizione.x), y: Y(collettore.posizione.y), size: 4,
     color: col("#ffffff"), borderColor: col("#334155"), borderWidth: 1.1 });
@@ -377,10 +389,10 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
     y -= 3;
     riga(haTracciati ? "Metri con 10% di sfrido" : "Linee stimate (con 10% di sfrido)", STILE_TAVOLE.navy, grassetto, 8);
   }
-  const tot = new Map<string, number>();
+  const tot = new Map<LineaImpianto, number>();
   for (const r of percorsi) tot.set(r.linea, (tot.get(r.linea) ?? 0) + r.lunghezzaCm);
-  for (const [l, cm] of tot) riga(`${NOME_LINEA[l] ?? l}: ${metriConSfrido(cm).toLocaleString("it-IT")} m`, COLORE_LINEA[l]);
-  if (mancano.length) { y -= 2; riga("Mancano le partenze: " + mancano.map((m) => SIGLE_IMPIANTI[m]?.nome ?? m).join(", "), "#b45309"); }
+  for (const [l, cm] of tot) riga(`${NOME_LINEA[l] ?? l}: ${metriConSfrido(cm).toLocaleString("it-IT")} m`, COLORI_LINEE[l]);
+  if (mancano.length) { y -= 2; riga("Mancano le partenze: " + mancano.map(m => PEZZI_PARTENZA[m].map(tipo => SIGLE_IMPIANTI[tipo]?.nome ?? tipo).join(" o ")).join(", "), "#b45309"); }
   if (percorsi.length) {
     y -= 3;
     riga(haTracciati ? "Linea continua: disegnata. Tratteggio: stimata." : "Percorsi indicativi a squadra lungo le pareti,", "#64748b");
@@ -390,7 +402,7 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
     const area = radianti.reduce((totale, z) => totale + z.superficieMq, 0);
     const tubo = radianti.reduce((totale, z) => totale + metriPosaZonaRadiante(z.tuboM, circuiti.filter(c => c.localeId === z.locale.id)), 0);
     y -= 3;
-    riga("Pavimento radiante", COLORE_RADIANTE, grassetto, 8);
+    riga("Pavimento radiante", COLORI_LINEE.riscaldamento, grassetto, 8);
     riga(`Area riscaldata ${numero(area)} m² / tubo stimato ${numero(tubo)} m`);
     if (circuiti.length) {
       riga(`Collettore · ${circuiti.length} circuiti (vedi tabella)`);

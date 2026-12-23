@@ -1,11 +1,15 @@
 import { supabase } from "@/integrations/supabase/client";
 import { CATEGORIE, importoRiga, leggiIvaRendiconto, leggiRendiconto, viaggioInParole, type DettaglioRendiconto, type RigaRendiconto } from "@/lib/rendiconti/rendicontiGiornalieri";
 import { leggiDestinatarioRapporto } from "./destinatarioRapporto";
-import type { DocumentoOperativo } from "./modello";
+import { dataIt, type DocumentoOperativo } from "./modello";
 
 /** La maggiorazione sta nella descrizione («+25% straord.»); l'importo la include già (importoRiga). */
 export const descrizioneRiga = (r: Pick<RigaRendiconto, "descrizione" | "maggiorazione_pct">) =>
   r.maggiorazione_pct > 0 ? `${r.descrizione} (+${String(r.maggiorazione_pct).replace(".", ",")}% straord.)` : r.descrizione;
+
+/** Senza prezzo l'importo non c'è: il documento scrive «Da definire». Con 0 il committente leggeva «0,00» (22/12/2026). */
+export const importoStampato = (r: Pick<RigaRendiconto, "quantita" | "prezzo_unitario" | "maggiorazione_pct">) =>
+  r.prezzo_unitario == null ? undefined : importoRiga(r);
 
 /**
  * Un rendiconto di soli trasporti usa il modello PDF dei trasporti (28/11/2026): data, carico →
@@ -33,7 +37,8 @@ export const rigaTrasporto = (r: RigaRendiconto, data: string) => ({
   unita: r.unita,
   quantita: r.quantita,
   prezzo: r.prezzo_unitario,
-  importo: importoRiga(r),
+  importo: importoStampato(r),
+  ...(r.prezzo_unitario != null && r.maggiorazione_pct > 0 ? { maggiorazione: r.maggiorazione_pct } : {}),
   data,
   carico: r.viaggio?.carico ?? undefined,
   scarico: r.viaggio?.scarico ?? undefined,
@@ -60,7 +65,7 @@ export function documentoDaRendiconto(
       unita: r.unita,
       quantita: r.quantita,
       prezzo: r.prezzo_unitario,
-      importo: importoRiga(r),
+      importo: importoStampato(r),
       gruppo: c.titolo,
       categoriaRendiconto: r.categoria,
       data: testata.data,
@@ -78,7 +83,7 @@ export function documentoDaRendiconto(
       data: testata.data,
       destinatario,
       commessa,
-      periodo: testata.data,
+      periodo: dataIt(testata.data),
       note,
       righe: d.righe.map((r) => rigaTrasporto(r, testata.data)),
       ...(testata.stato === "bozza" ? { bozza: true } : {}),
@@ -94,7 +99,7 @@ export function documentoDaRendiconto(
     data: testata.data,
     destinatario,
     commessa,
-    periodo: testata.data,
+    periodo: dataIt(testata.data),
     note,
     righe,
     ...(testata.stato === "bozza" ? { bozza: true } : {}),

@@ -9,8 +9,8 @@ import { battiscopaEffettivo, MATERIALI_BATTISCOPA } from "../../../shared/plani
 import { facceBattiscopa, misuraPosaBattiscopa, posaResiduaParete } from "../../../shared/planimetrie/misureBattiscopa.ts";
 import { materialiDelProgetto, statoConMateriali } from "../../../shared/planimetrie/materialiProgetto.ts";
 import { areaPoligono, assiDelMuro, interniSovrapposti, lunghezzaMuro, puntoNelPoligono } from "../../../shared/planimetrie/geometria.ts";
-import { eAmbienteInterno, funzionePareteDaVerificare, origineMisura, scalaModelloDaVerificare, type Livello, type Locale, type MisuraLavorazione, type Muro, type Planimetria, type PrezzoVocePlanimetria, type Proposta } from "../../../shared/planimetrie/modello.ts";
-import { calcolaQuantita, NOMI_ACCESSORI, OPZIONI_QUANTITA_PREDEFINITE, type MappaQuantita } from "../../../shared/planimetrie/quantita.ts";
+import { eAmbienteInterno, funzionePareteDaVerificare, NOMI_AREA, origineMisura, scalaModelloDaVerificare, type Livello, type Locale, type MisuraLavorazione, type Muro, type Planimetria, type PrezzoVocePlanimetria, type Proposta, type TipoArea } from "../../../shared/planimetrie/modello.ts";
+import { calcolaQuantita, NOMI_ACCESSORI, nomeElemento, OPZIONI_QUANTITA_PREDEFINITE, type MappaQuantita } from "../../../shared/planimetrie/quantita.ts";
 import { RETI_ENERGETICHE_COMPUTO } from "../../../shared/planimetrie/retiEnergeticheComputo.ts";
 import { metriConSfrido, percorsiImpianti, type LineaImpianto } from "../../../shared/planimetrie/impianti.ts";
 import { zoneRadianti } from "../../../shared/planimetrie/pavimentoRadiante.ts";
@@ -21,6 +21,8 @@ import { unitaDellEdificio } from "./unita";
 import { NOMI_SANITARI, sanitariNelLocale } from "./spostamentoBagno";
 import { percorsiPlanimetrie } from "./render/percorsi";
 import { capitoloRigaStudio, eNuovaCostruzione, righeNuovaCostruzione } from "./nuovaCostruzione";
+import { CAMPI } from "./campiSport";
+import { LISTINO_IMPIANTI } from "./listinoImpianti";
 import { eVoceDellaSicurezza, RICARICO_PREZZARIO, vociDellaSicurezza } from "./sicurezzaComputo";
 
 const COMUNI = "Parti comuni";
@@ -116,7 +118,67 @@ const VOCI_IMPIANTI = [
   { chiave: "elementi:nuovo:split.numero", descrizione: "Unità interna split", unita: "cad", fase: "Impianti di climatizzazione" },
   { chiave: "elementi:nuovo:unita_esterna.numero", descrizione: "Unità esterna climatizzatore", unita: "cad", fase: "Impianti di climatizzazione" },
   { chiave: "elementi:nuovo:colonna_scarico.numero", descrizione: "Colonna di scarico proposta", unita: "cad", fase: "Impianti idrico-sanitari" },
+  // Strutture e opere esterne disegnate: senza queste righe una scala o un cancello nuovi non entravano in nessun conto.
+  ...([["scala", "Scala"], ["scala_u", "Scala a U"], ["scala_chiocciola", "Scala a chiocciola"], ["ascensore", "Ascensore"], ["pilastro", "Pilastro"],
+    ["trave", "Trave"], ["solaio", "Solaio"], ["muro_contenimento", "Muro di contenimento"]] as const)
+    .map(([tipo, descrizione]) => ({ chiave: `elementi:nuovo:${tipo}.numero`, descrizione, unita: "cad" as const, fase: "Strutture" })),
+  { chiave: "elementi:nuovo:lucernario.numero", descrizione: "Finestra per tetti", unita: "cad", fase: "Aperture" },
+  ...([["piscina", "Piscina"], ["idromassaggio", "Minipiscina idromassaggio"], ["pergola", "Pergola"], ["cancello_pedonale", "Cancello pedonale"],
+    ["cancello_carrabile", "Cancello carrabile"], ["lampione", "Lampione da giardino"], ["faretto_giardino", "Faretto o segnapasso da esterno"],
+    ["irrigatore", "Irrigatore"], ["pozzetto", "Pozzetto"], ["barbecue", "Barbecue in muratura"]] as const)
+    .map(([tipo, descrizione]) => ({ chiave: `elementi:nuovo:${tipo}.numero`, descrizione, unita: "cad" as const, fase: "Esterni" })),
+  ...CAMPI.map(c => ({ chiave: `elementi:nuovo:${c.tipo}.numero`, descrizione: c.nome, unita: "cad" as const, fase: "Esterni" })),
 ] as const;
+
+/** In una nuova costruzione scale, telaio, piscina, pergola e idromassaggio hanno già la loro riga in nuovaCostruzione.ts. */
+const GIA_NELLA_COSTRUZIONE = /:nuovo:(scala|scala_u|scala_chiocciola|pilastro|trave|solaio|piscina|idromassaggio|pergola)\./;
+
+/** Cosa si smonta per davvero: apparecchi, terminali e impianti. Gli arredi si spostano, non sono un lavoro. */
+export const eDaRimuovere = (tipo: string) => ["wc", "bidet", "lavabo", "doccia", "vasca", "cucina", "caldaia"].includes(tipo)
+  || LISTINO_IMPIANTI.some(v => v.id === `elementi:${tipo}.numero` && v.capitolo !== "Sport");
+
+/** I sanitari di un bagno che si sposta: la loro rimozione è nella voce dello spostamento. */
+export function sanitariDaSpostare(piano: Livello, origineId: string) {
+  const origine = piano.fatto.locali.find(l => l.id === origineId);
+  return origine ? sanitariNelLocale(piano.fatto.elementi, origine) : [];
+}
+
+/** Gli apparecchi di oggi che nel progetto non ci sono più. Quelli di un bagno o di una cucina che si sposta hanno già la loro voce. */
+function rimozioniNelComputo(piano: Livello, p: Proposta): RigaStudio[] {
+  const nelProgetto = new Set(p.elementi.filter(e => e.stato !== "da_demolire").map(e => e.id));
+  const spostati = new Set<string>();
+  for (const s of p.spostamentiBagno ?? []) for (const e of sanitariDaSpostare(piano, s.origineId)) spostati.add(e.id);
+  for (const s of p.spostamentiCucina ?? []) {
+    const origine = piano.fatto.locali.find(l => l.id === s.origineId);
+    if (origine) for (const e of piano.fatto.elementi) if (e.tipo === "cucina" && puntoNelPoligono(e.posizione, origine.contorno)) spostati.add(e.id);
+  }
+  const perTipo = new Map<string, number>();
+  for (const e of piano.fatto.elementi) {
+    if (nelProgetto.has(e.id) || spostati.has(e.id) || !eDaRimuovere(e.tipo)) continue;
+    perTipo.set(e.tipo, (perTipo.get(e.tipo) ?? 0) + 1);
+  }
+  return [...perTipo].map(([tipo, quanti]): RigaStudio => ({
+    id: `rimozione-${piano.id}-${tipo}`, livelloId: piano.id, piano: piano.nome, fase: "Demolizioni", gruppo: "Rimozioni del piano",
+    descrizione: `Rimozione apparecchio · ${nomeElemento(tipo)}`, unita: "cad", quantita: quanti, stimata: false,
+    criterio: "Presenti nello stato di fatto e assenti nel progetto. Verifica smontaggio e chiusura degli attacchi.",
+  }));
+}
+
+/** Prati, vialetti e pavimentazioni nuovi di una ristrutturazione. In una nuova costruzione li conta nuovaCostruzione.ts. */
+function areeEsterneNelComputo(piano: Livello, p: Proposta, scalaIncerta: boolean): RigaStudio[] {
+  const oggi = new Set((piano.fatto.aree ?? []).map(a => a.id));
+  const perTipo = new Map<TipoArea, number>();
+  for (const a of p.aree ?? []) {
+    if (a.tipo === "lotto" || a.stato === "da_demolire" || a.contorno.length < 3 || oggi.has(a.id) && a.stato !== "nuovo") continue;
+    perTipo.set(a.tipo, (perTipo.get(a.tipo) ?? 0) + areaPoligono(a.contorno) / 10_000);
+  }
+  return [...perTipo].map(([tipo, mq]): RigaStudio => ({
+    id: `impianto-${piano.id}-esterni:${tipo}.superficie_mq`, livelloId: piano.id, piano: piano.nome, fase: "Esterni", gruppo: "Esterni",
+    descrizione: NOMI_AREA[tipo], unita: "m²", quantita: scalaIncerta ? null : arrotonda(mq),
+    ...(scalaIncerta ? { quantitaIndicativa: arrotonda(mq) } : {}),
+    criterio: scalaIncerta ? SCALA_DA_RISCONTRARE : "Superficie delle aree nuove disegnate all’esterno", stimata: true, quantificazioneSospesa: scalaIncerta,
+  }));
+}
 
 /** Solo dotazioni aggiunte come oggetti autonomi. I collegamenti di una cappa restano opere impiantistiche. */
 function accessoriNelComputo(piano: Livello, p: Proposta): RigaStudio[] {
@@ -156,7 +218,9 @@ function impiantiNelComputo(doc: Planimetria, piano: Livello, proposta: Proposta
   if (proposta.tracciatiImpianti?.length) for (const p of percorsi.percorsi) {
     if (p.vertici) disegnati.set(p.linea, (disegnati.get(p.linea) ?? 0) + 1);
   }
+  const costruzione = eNuovaCostruzione(doc);
   const righe = VOCI_IMPIANTI.flatMap<RigaStudio>(voce => {
+    if (costruzione && GIA_NELLA_COSTRUZIONE.test(voce.chiave)) return [];
     const dopoNuovo = mappa[`${ambito}:${voce.chiave}`]?.valore ?? 0;
     const conservati = voce.unita === "cad" && modo === "rifacimento"
       ? mappa[`${ambito}:${voce.chiave.replace(":nuovo:", ":esistente:")}`]?.valore ?? 0 : 0;
@@ -170,7 +234,7 @@ function impiantiNelComputo(doc: Planimetria, piano: Livello, proposta: Proposta
     const quanti = "linea" in voce ? disegnati.get(voce.linea) ?? 0 : 0;
     return [{
       id: `impianto-${piano.id}-${voce.chiave}`, livelloId: piano.id, piano: piano.nome, fase: voce.fase,
-      descrizione: voce.descrizione, gruppo: "Impianti del piano", unita: voce.unita,
+      descrizione: voce.descrizione, gruppo: voce.fase === "Esterni" || voce.fase === "Strutture" ? voce.fase : "Impianti del piano", unita: voce.unita,
       quantita: sospesa ? null : arrotonda(dopo - prima),
       ...(sospesa ? { quantitaIndicativa: arrotonda(dopo - prima) } : {}),
       criterio: sospesa ? SCALA_DA_RISCONTRARE : voce.unita === "m"
@@ -624,7 +688,7 @@ export function studioVariante(doc: Planimetria, variante: string | null, modoIm
         criterio: [r.criterio, r.formula, ...r.fonti, ...r.controlli, ...(scalaNonCalibrata ? [SCALA_DA_RISCONTRARE] : [])].join(" · "),
         stimata: r.stimata, quantificazioneSospesa: sospesa });
     }
-    righe.push(...indotte, ...accessoriNelComputo(piano, p), ...impiantiNelComputo(doc, piano, p, scalaNonCalibrata, mappa, modoImpianti, spostamenti.misureBagni), ...radianteNelComputo(piano, p, scalaNonCalibrata, modoImpianti),
+    righe.push(...indotte, ...rimozioniNelComputo(piano, p), ...accessoriNelComputo(piano, p), ...(progetto ? [] : areeEsterneNelComputo(piano, p, scalaNonCalibrata)), ...impiantiNelComputo(doc, piano, p, scalaNonCalibrata, mappa, modoImpianti, spostamenti.misureBagni), ...radianteNelComputo(piano, p, scalaNonCalibrata, modoImpianti),
       ...verificheBilocaliNelComputo(piano, p));
     if (p.pacchettiLocali) {
       const nomi = nomiAmbienti(ambienti);
@@ -705,6 +769,9 @@ export function riscontriPavimenti(doc: Planimetria, ambito: string) {
   }
   return misure;
 }
+
+/** Le voci che entrano nel totale: le opere «a parte» (gli esterni di una sopraelevazione) hanno il loro importo. */
+export const vociNelTotale = <T extends Pick<RigaStudio, "aParte">>(righe: readonly T[]) => righe.filter(r => !r.aParte);
 
 export function importiLavorazioni(righe: RigaStudio[]) {
   const valorizzate = righe.filter(r => r.quantita !== null && r.prezzo?.unita === r.unita);
@@ -848,9 +915,10 @@ export function computoStudioRevisionato(nuovo: BozzaComputo, precedente: BozzaC
         || calcolaVoce(p).quantita !== calcolaVoce(base).quantita);
       const nota = quantitaManuale ? NOTA_QUANTITA_RIPRESA : "";
       if (v.noteMisure === "Materiale cambiato. Riconfermare i prezzi.") return v;
-      const prezzoNuovo = !!v.prezzo && (v.prezzo !== base.prezzo || v.fonte !== base.fonte || v.tariffa !== base.tariffa);
+      // Un prezzo lasciato vuoto nella bozza di prima si riempie con quello di oggi; uno scritto a mano resta.
+      const prezzoNuovo = !!v.prezzo && (!p.prezzo.trim() || v.prezzo !== base.prezzo || v.fonte !== base.fonte || v.tariffa !== base.tariffa);
       // Il costo della bozza di prima vale se qualcuno l'ha scritto a mano; se no resta quello stimato ora.
-      return {...v, ...(prezzoNuovo ? {} : { prezzo:p.prezzo, fonte:p.fonte, tariffa:p.tariffa }), costo:p.costo !== base.costo ? p.costo : v.costo, sicurezza:p.sicurezza,
+      return {...v, ...(prezzoNuovo ? {} : { prezzo:p.prezzo, fonte:p.fonte, tariffa:p.tariffa }), costo:p.costo !== base.costo && (p.costo.trim() || p.prezzo.trim()) ? p.costo : v.costo, sicurezza:p.sicurezza,
         detrazione:p.detrazione, corpo:p.corpo, opzionale:p.opzionale, descrizione:p.descrizione===base.descrizione ? v.descrizione : p.descrizione,
         capitolo:p.capitolo===base.capitolo ? v.capitolo : p.capitolo, categoria:p.categoria===base.categoria ? v.categoria : p.categoria,
         ...(quantitaManuale ? {unita:p.unita,quantita:p.quantita,misure:p.misure,daQuantificare:p.daQuantificare} : {}),

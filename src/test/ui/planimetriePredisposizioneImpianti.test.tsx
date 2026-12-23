@@ -37,8 +37,9 @@ it("dall’editor mostra l’anteprima, salva solo la proposta e annulla l’int
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Strumenti del disegno" }));
-    fireEvent.click(screen.getByRole("button", { name: "Tracciati impianti" }));
-    const panel = within(screen.getByRole("complementary", { name: "Tracciati impianti" }));
+    fireEvent.click(screen.getByRole("button", { name: "Impianti" }));
+    fireEvent.click(screen.getByRole("button", { name: "Percorsi impianti" }));
+    const panel = within(screen.getByRole("complementary", { name: "Percorsi impianti" }));
     fireEvent.click(panel.getByRole("button", { name: "Predisponi impianti" }));
     const scelta = panel.getByText("Generatore di riscaldamento").closest("label")!.querySelector("select")!;
     expect(scelta.value).toBe("pompa_calore");

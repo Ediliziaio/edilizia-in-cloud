@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { condizioniDellOrdine } from "@/lib/condizioni/perDocumento";
 import { leggiModelloPdf } from "@/lib/modelliPdf/repository";
 import { applicaModelloAlDocumento, tipoModelloDocumento, corpoDocumento, erroriDocumento, nomeFileDocumento, titoloDocumento, type DocumentoOperativo, type AziendaDocumento } from "./modello";
 import type { ComposeContext, ComposeAttachment } from "@/pages/azienda/email/components/EmailComposeDialog";
@@ -15,7 +16,9 @@ export async function preparaEmailDocumento({documento:d,azienda,context,modo,us
   try {
     const modello=await leggiModelloPdf(azienda.id,tipoModelloDocumento(d));
     signal?.throwIfAborted();
-    const documento=applicaModelloAlDocumento(d,modello);
+    const conModello=applicaModelloAlDocumento(d,modello);
+    const documento={...conModello,condizioniContratto:conModello.condizioniContratto!==undefined?conModello.condizioniContratto:await condizioniDellOrdine(d,azienda)};
+    signal?.throwIfAborted();
     const allegati:ComposeAttachment[]=[];
     if(modo === "pdf") {
       if(!userId) throw new Error("Accedi di nuovo per preparare l’allegato.");

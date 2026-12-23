@@ -91,6 +91,7 @@ it("Taglia dalla barra divide il muro selezionato solo all’incrocio", async ()
     const { container } = render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
       <EditorPlanimetria piantaIniziale={f.doc} propostaIniziale="A" onChange={cambia} />
     </QueryClientProvider></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Ritocca pareti" }));
     fireEvent.click(screen.getByRole("button", { name: "Taglia" }));
     for (const id of [riferimento.id, f.muro.id]) {
       const asse = container.querySelector('[data-tipo="muro"][data-id="' + id + '"]')!;

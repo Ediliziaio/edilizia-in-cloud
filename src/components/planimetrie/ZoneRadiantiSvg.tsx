@@ -21,12 +21,12 @@ export function ZoneRadiantiSvg({ stato }: { stato: StatoPianta }) {
     {zone.map(({ locale, sagoma, fasce }) => <g key={locale.id}>
       <title>{t("{nome} · pavimento radiante", { nome: String(locale.nome ?? "") })}</title>
       <polygon points={sagoma} fill={COLORE_RADIANTE} fillOpacity={0.1} />
-      {!disegnati.has(locale.id) && <path d={fasce} fill="none" stroke={COLORE_RADIANTE} strokeOpacity={0.76} strokeWidth="1.1" vectorEffect="non-scaling-stroke" />}
+      {!disegnati.has(locale.id) && <path d={fasce} fill="none" stroke={COLORE_RADIANTE} strokeOpacity={0.6} strokeWidth="1" vectorEffect="non-scaling-stroke" />}
     </g>)}
-    <g fill="none" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
+    <g fill="none" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
       {circuiti.map(c => <g key={`${c.localeId}-${c.numero}`}>
         <title>{nomeCircuito(c)}</title>
-        <polyline points={coordinate(c.serpentina)} stroke={COLORE_RADIANTE} vectorEffect="non-scaling-stroke" />
+        <polyline points={coordinate(c.serpentina)} stroke={COLORE_RADIANTE} strokeOpacity={0.6} strokeWidth="1" vectorEffect="non-scaling-stroke" />
         <polyline points={coordinate(c.mandata)} stroke={COLORI_CIRCUITO.mandata} vectorEffect="non-scaling-stroke" />
         <polyline points={coordinate(c.ritorno)} stroke={COLORI_CIRCUITO.ritorno} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
         {c.attraversamenti.map(({ punto }, i) => <circle key={i} cx={punto.x} cy={-punto.y} r={5}

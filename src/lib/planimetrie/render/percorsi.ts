@@ -55,7 +55,9 @@ export function percorsoPlanimetriaAttuale(pathname: string, search = "", hash =
 function contestoPianta(livello?: string, ambito?: string, muro?: string) {
   const q = new URLSearchParams();
   if (livello) q.set("livello", livello);
-  if (ambito?.startsWith("progetto:")) q.set("ambito", ambito);
+  // «fatto» si scrive: senza, la scheda e l'editor ripartono dal disegno su cui si lavorava l'ultima volta.
+  // «progetto» senza variante apre il progetto anche dove non ce n'è ancora uno: nasce alla prima modifica.
+  if (ambito === "fatto" || ambito === "progetto" || ambito?.startsWith("progetto:")) q.set("ambito", ambito);
   if (muro) q.set("muro", muro);
   return q.size ? `?${q}` : "";
 }

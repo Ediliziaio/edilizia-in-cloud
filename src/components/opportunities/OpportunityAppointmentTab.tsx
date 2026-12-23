@@ -777,7 +777,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
             <CheckCircle2 className="h-4 w-4" /> {tr("Appuntamento prenotato — vuoi confermarlo al cliente?")}
           </div>
-          <p className="whitespace-pre-wrap rounded-md bg-white/80 p-2 text-xs text-emerald-950">{conferma.testo}</p>
+          <p className="whitespace-pre-wrap rounded-md bg-white/80 p-2 text-xs text-emerald-950 [overflow-wrap:anywhere]">{conferma.testo}</p>
           <div className="flex flex-wrap gap-2">
             {conferma.link && (
               <Button asChild size="sm" className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700">
@@ -811,7 +811,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
               onClick={() => {if(!solaLettura)handleOpenAppointmentDialog(appt)}}
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="text-sm space-y-0.5 min-w-0">
+                <div className="text-sm space-y-0.5 min-w-0 [overflow-wrap:anywhere]">
                   <p className="font-semibold truncate">{appt.title}</p>
                   <p className="text-muted-foreground">
                     {format(new Date(`${appt.appointment_date}T00:00:00`), "EEEE d MMMM yyyy", { locale: dateFnsCampo() })}

@@ -3,13 +3,14 @@
  * L'indirizzo dei lavori (via, città, CAP, provincia) sta nel passo Cliente.
  *
  * Campi: tipo immobile, superficie
- * (specchio d'acqua) mq, anno e piani, tipo intervento, tipo piscina (interrata /
+ * (specchio d'acqua), profondità media (in cm, nella colonna `immobile_piani`), tipo intervento, tipo piscina (interrata /
  * fuori terra / skimmer / sfioro) e tipo costruzione (cemento / vetroresina /
  * pannelli / liner). Tutti controllati, salvano sul progetto via `onChange`.
  *
  * NB: la tabella `pis_progetti` non ha una colonna dedicata "vincoli": usiamo
  * il campo generale `note` del progetto per annotare vincoli edilizi/condominiali.
  */
+import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CampoDecimale } from "@/components/ui/campo-decimale";
@@ -24,6 +25,8 @@ import type { PisProgetto } from "@/types/piscine";
 import type { PisFormPatch } from "./types";
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
 import { InterventoScelto } from "@/components/moduli/InterventoScelto";
+import { CampiAnnoPiani } from "@/components/moduli/CampiAnnoPiani";
+import { chiedeAnnoEPiani } from "@/lib/moduli/passoDati";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -105,6 +108,8 @@ export default function StepImmobile({ form, onChange, model }: Props) {
           </div>
         </div>
 
+        <PassoFacoltativo />
+
         {/* Tipo intervento + tipo piscina */}
         <div className="grid grid-cols-12 gap-3">
           <div className="col-span-12 sm:col-span-6">
@@ -144,7 +149,7 @@ export default function StepImmobile({ form, onChange, model }: Props) {
         {/* Immobile + piscina */}
         <div className="grid grid-cols-12 gap-3">
           <div className="col-span-12 sm:col-span-6">
-            <Label className="text-xs">{tr("Contesto")}</Label>
+            <Label className="text-xs">{tr("Tipo immobile")}</Label>
             <Select
               value={form.immobile_tipo ?? ""}
               onValueChange={(v) => onChange("immobile_tipo", v)}
@@ -185,30 +190,25 @@ export default function StepImmobile({ form, onChange, model }: Props) {
             />
           </div>
           <div className="col-span-6 sm:col-span-3">
-            <Label className="text-xs">{tr("Anno immobile")}</Label>
-            <Input
-              type="number"
-              step={1}
-              inputMode="numeric"
-              value={form.immobile_anno ?? ""}
-              onChange={(e) => onChange("immobile_anno", toInt(e.target.value))}
-              placeholder="2010"
-              className="h-9 tabular-nums"
-            />
-          </div>
-          <div className="col-span-12 sm:col-span-6">
             <Label htmlFor="piscina-profondita-media" className="text-xs">{tr("Profondità media (cm)")}</Label>
             <Input
               id="piscina-profondita-media"
               value={form.immobile_piani != null ? String(form.immobile_piani) : ""}
-              onChange={(e) => onChange("immobile_piani", toInt(e.target.value))}
-              placeholder={tr("Profondità media in cm")}
+              onChange={(e) => { const v = toInt(e.target.value); onChange("immobile_piani", v == null ? null : Math.max(0, v)); }}
+              placeholder="150"
               type="number"
+              min={0}
               step={1}
               inputMode="numeric"
               className="h-9 tabular-nums"
             />
           </div>
+          {/* L'anno della casa non serve a una piscina: resta solo dove è già scritto. */}
+          <CampiAnnoPiani
+            chiede={chiedeAnnoEPiani("piscine", model?.id)}
+            anno={form.immobile_anno} onAnno={(v) => onChange("immobile_anno", v)}
+            piani={null} onPiani={() => undefined}
+          />
         </div>
 
         {/* Vincoli / note */}

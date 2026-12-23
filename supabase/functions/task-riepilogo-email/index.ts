@@ -228,6 +228,7 @@ Deno.serve(async (req: Request) => {
       const invio = await sendEmailUnified({
         companyId: profilo.company_id,
         stream: "transactional",
+        viaMarketingProvider: true, // avviso dell'azienda ai suoi: Elastic, non Resend (22/12/2026)
         to: [profilo.email],
         subject: titoloEmail,
         html,

@@ -70,6 +70,8 @@ export const ETICHETTA_REGOLA: Record<string, string> = {
   oda_importo_fornitore: "Ordine dello stesso fornitore con lo stesso importo (la fattura non cita l'ordine)",
   oda_numero_importo_fornitore: "Ordine citato nella fattura, stesso fornitore e stesso importo",
   oda_importo_fornitore_storico: "Agganciata all'ordine prima del 15/11 senza conferma: da ricontrollare",
+  "tesoreria:R-DOC": "Incasso riconosciuto dalla banca: cliente, numero e importo tornano",
+  "tesoreria:R-GIRO": "Giroconto fra due conti dell'azienda",
   registrazione_automatica: "Fattura registrata da sola: fornitore, conto e destinazione erano tutti determinati",
 };
 
@@ -127,3 +129,25 @@ export function schedaDi(stato: StatoCollegamento): Scheda {
   if (stato === "rifiutato" || stato === "annullato") return "annullati";
   return "collegati";
 }
+
+/**
+ * Come si torna indietro da un'operazione automatica. Cambiare lo stato della traccia riporta indietro
+ * le cose solo per bolle, ordini e commesse (`acquisti_collegamento_cambia_stato`). Un incasso di banca
+ * resterebbe registrato con la traccia «annullata»: si annulla in Tesoreria. `null` = da qui non si può.
+ */
+export function comeSiAnnulla(r: Pick<RigaCollegamento, "regola" | "da_tipo" | "a_tipo" | "stato">): "annulla" | "disfa" | "tesoreria" | null {
+  if (r.regola === "registrazione_automatica") return "disfa";
+  if (r.da_tipo === "movimento_banca") return "tesoreria";
+  if (r.da_tipo === "fattura_ricevuta" && ["ddt", "ordine", "commessa"].includes(r.a_tipo) && azioniPossibili(r.stato).some((a) => a.verso === "annullato")) return "annulla";
+  return null;
+}
+
+export const ETICHETTA_STATO: Record<StatoCollegamento, string> = {
+  proposto: "Da confermare",
+  collegato: "Collegato",
+  verificato: "Verificato",
+  approvato_pagamento: "Approvato per il pagamento",
+  pagato: "Pagato",
+  rifiutato: "Rifiutato",
+  annullato: "Annullato",
+};

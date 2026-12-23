@@ -46,10 +46,10 @@ export function TesserinoQrUfficio({ profiloId, nome, puoModificare }: { profilo
   }
 
   return (
-    <section aria-labelledby={`tesserino-${profiloId}`} className="mb-4 rounded-xl border bg-white p-3 dark:bg-background">
-      <h4 id={`tesserino-${profiloId}`} className="flex items-center gap-2 text-sm font-semibold">
+    <section aria-labelledby={`tesserino-${profiloId}`} className="mb-4 rounded-lg border p-3">
+      <h3 id={`tesserino-${profiloId}`} className="flex items-center gap-2 text-sm font-semibold text-foreground">
         <QrCode className="size-4 text-orange-700" aria-hidden="true" /> {t("Tesserino di cantiere")}
-      </h4>
+      </h3>
       <p className="mt-1 text-xs text-muted-foreground">
         {t("Il QR mostra lo stato della scheda e dei documenti caricati. Non sostituisce la verifica dei requisiti della mansione e del cantiere.")}
       </p>

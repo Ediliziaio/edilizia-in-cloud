@@ -28,6 +28,14 @@ export function isCoordinataItalia(lat: number | null, lng: number | null): bool
 }
 
 /**
+ * Il profilo di un privato segue la risposta «prima o seconda casa» del passo Immobile. I conti guardano solo
+ * quella (`prima_casa`): il profilo distingue soltanto privato e azienda, quindi tenerli pari non cambia un numero.
+ */
+export function profiloPrivato(primaCasa: boolean): "privato_prima" | "privato_seconda" {
+  return primaCasa ? "privato_prima" : "privato_seconda";
+}
+
+/**
  * Valida che ISEE sia coerente con il reddito annuo dichiarato.
  * Una ISEE molto più alta del reddito è statisticamente impossibile (ISEE
  * include patrimonio e composizione famiglia, ma raramente è > 3× reddito).
@@ -53,7 +61,7 @@ export function calcolaCapienzaWarning(
 ): string | null {
   if (archetipo !== "privato_prima" && archetipo !== "privato_seconda") return null;
   if (reddito != null && reddito < 8500) {
-    return "Reddito sotto la No Tax Area (8.500 €). La detrazione 50% IRPEF non sarà recuperabile in 10 anni — valuta cessione del credito o sconto in fattura con il commercialista.";
+    return "Reddito sotto la No Tax Area (8.500 €). La detrazione IRPEF non sarà recuperabile in 10 anni: verificalo con il commercialista.";
   }
   return null;
 }
@@ -263,6 +271,9 @@ const CAMPI_STRUTTURATI: Partial<Record<keyof WizardData, (candidate: unknown) =
   manodopera_righe: sanitizzaManodopera,
   servizi_righe: sanitizzaServizi,
   modalita_pagamento: sanitizzaModalitaPagamento,
+  // I dati del contratto e la versione fissata delle condizioni: oggetti, o niente.
+  contratto_valori: (v) => (isRecord(v) ? v : null),
+  condizioni_origine: (v) => (isRecord(v) ? v : null),
   layout_tetto: (v) => (v === null ? null : sanitizzaLayoutTetto(v)),
   layout_overlay: (v) => (v === null ? null : sanitizzaLayoutOverlay(v) ?? null),
 };

@@ -18,7 +18,7 @@ it("offre contatto e spostamento, chiedendo conferma prima di salvare", async ()
   fireEvent.pointerDown(screen.getByRole("button", { name: "Sposta SF-1" }), { button: 0, ctrlKey: false });
   fireEvent.click(await screen.findByRole("menuitem", { name: "In corso" }));
   const dialog = within(await screen.findByRole("alertdialog"));
-  expect(dialog.getByText("Pronto da consegnare")).toBeInTheDocument();
+  expect(dialog.getByText("Pronto da inviare")).toBeInTheDocument();
   expect(sposta).not.toHaveBeenCalled();
   fireEvent.click(dialog.getByRole("button", { name: "Conferma" }));
   await waitFor(() => expect(sposta).toHaveBeenCalledWith(riga, "in_corso"));

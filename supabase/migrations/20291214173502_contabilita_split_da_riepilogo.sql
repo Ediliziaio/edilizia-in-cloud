@@ -50,8 +50,8 @@ DECLARE
           END IF;
         END;$d$;
 BEGIN
-  FOREACH firma IN ARRAY ARRAY['private.commercial_rls_rpc_1159044(uuid,integer,uuid)',
-    'private.commercial_raw_rpc_1159044(uuid,integer,uuid)','private.fattura_conto_generale_genera(uuid,integer,uuid)',
+  FOREACH firma IN ARRAY ARRAY[format('private.commercial_rls_rpc_%s(uuid,integer,uuid)', to_regprocedure('public.contabilita_genera_da_documenti(uuid,integer,uuid)')::oid),
+    format('private.commercial_raw_rpc_%s(uuid,integer,uuid)', to_regprocedure('public.contabilita_genera_da_documenti(uuid,integer,uuid)')::oid),'private.fattura_conto_generale_genera(uuid,integer,uuid)',
     'public.contabilita_genera_da_documenti(uuid,integer,uuid)'] LOOP
     IF to_regprocedure(firma) IS NULL THEN CONTINUE; END IF;
     definizione := pg_get_functiondef(to_regprocedure(firma));

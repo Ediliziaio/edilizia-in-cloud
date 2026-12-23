@@ -107,10 +107,15 @@ o spento, ultimo controllo o esito. Niente interruttori sparsi in altre pagine. 
    `UltimoEsito | null` con `quando` (ISO), `testo` (una frase), `tono` (`neutro`, `ok`,
    `attenzione`, `errore`). Esempio: `src/hooks/useUltimoCollegamento.ts` (proposte in attesa,
    poi ultimo collegamento). Per un lavoro a giri, l'ultimo giro con il suo esito.
+   Si costruisce con `esito(...)` (`esito.ts`): la frase va in `FRASI_ESITO` e negli 8 dizionari;
+   `attesa` è quante cose aspettano una persona, e va aggiunta a `vociDaFare`.
 3. **Un elemento** in `AUTOMATISMI` (`src/components/settings/automazioni/registroAutomatismi.ts`):
    `{ id, area, titolo, cosaFa, daSpento, useStato, useUltimoEsito, Azione? }`. Chi segue
    l'interruttore comune usa `useStato: useStatoCollegamento` (esportato dallo stesso file):
-   l'interruttore resta uno solo. `Azione` (facoltativa) è un componente `{ companyId,
+   l'interruttore resta uno solo, e mette `segue: "collegamento-documenti"`: la riga sta sotto quella
+   voce, senza un interruttore suo (cinque interruttori sulla stessa impostazione sembravano cinque
+   scelte). Chi ha un interruttore proprio mette `inBreve`, la frase sempre visibile. `dove`
+   (facoltativo) è il collegamento alla pagina dove si fa il lavoro che aspetta. `Azione` (facoltativa) è un componente `{ companyId,
    puoModificare }` mostrato sotto l'ultimo esito; per il collegamento è il popup di verifica. `id` in minuscolo col
    trattino (diventa l'ancora `#id`); `cosaFa` e `daSpento` in una o due frasi da cantiere.
 4. **Test**: aggiungi i tuoi casi in `src/test/ui/impostazioniAutomazioni.test.tsx` (lì c'è già
@@ -293,10 +298,24 @@ alla scheda del fornitore della fattura (`suppliers.subappaltatore_id`): il cont
 subappaltatore resta escluso. Il 15/11: 165 contratti con numero, 519 fatture che citano un contratto.
 
 **Lotto 16 — il lavoro da fare si vede** (Impostazioni → Automazioni, riquadro «Da fare»,
-`acquisti_da_fare`, migrazione `20290404307000`): proposte da confermare, fatture agganciate per
+`acquisti_da_fare`, migrazione `20290404307000`): fatture agganciate per
 solo importo da ricontrollare, fornitori senza tipo, fatture senza fornitore divise fra «c'è un
 identificativo ma non si è potuto creare» e «senza P.IVA né codice fiscale». Un numero per cosa,
-col link alla pagina dove si fa; gli zeri non si mostrano.
+col link alla pagina dove si fa; gli zeri non si mostrano. Dal 22/12/2026 «Da fare» è in cima alla
+pagina e raccoglie tutto, anche proposte, movimenti di banca e bollette; le voci sotto dicono solo
+«è in Da fare». Ogni riga si apre: proposte e ricontrolli nella finestra «Verifica collegamenti» già
+filtrata (`FiltroVerifica`), le fatture senza P.IVA né codice fiscale in «Abbina per fornitore».
+
+**Lotto 17 — abbina per fornitore, motivi, cosa ha fatto da sola** (22/12/2026, nessuna migrazione):
+- `AbbinaPerFornitoreDialog`: una riga per nome del cedente. Con un solo omonimo attivo in rubrica è
+  proposto, ma niente è selezionato da solo: il nome non identifica un'azienda, decide la persona.
+  Scrive `collega_fornitore_ricevute` a lotti di 50; un doppione (23505) si isola dividendo il lotto.
+  Assegnare il fornitore a mano NON fa registrare la fattura da sola: il giudizio vuole P.IVA o CF.
+- `motiviRegistrazione.ts`: i motivi di `fattura_registrazione_giudizio` in breve, riconosciuti
+  dall'inizio della frase. Se il database cambia una frase va aggiornato, sennò si vede per esteso.
+- `CosaHaFatto`: ultime 20 operazioni automatiche. `comeSiAnnulla` decide la strada: cambio di stato
+  solo per bolle, ordini e commesse; `fattura_registrazione_disfa` per i costi; la banca si annulla
+  in Tesoreria, perché qui resterebbe l'incasso con la traccia annullata.
 
 **Revisione finale del 15/11** (migrazione `20290404309000`, catena e righe):
 - fattura già contabilizzata e ordine col costo della merce arrivata: non si collegano né da soli né

@@ -369,7 +369,8 @@ describe("senza la scheda dell'azienda", () => {
     vai();
     expect(screen.getByText("Non riesco a leggere i dati dell'azienda")).toBeInTheDocument();
     expect(screen.queryByText("La scheda dell'azienda non è ancora stata creata")).toBeNull();
-    expect(screen.getByRole("button", { name: "Salva modifiche" })).toBeDisabled();
+    // niente da salvare: il pulsante non c'è proprio
+    expect(screen.queryByRole("button", { name: /Salva modifiche|Crea la scheda e salva/ })).toBeNull();
   });
 });
 

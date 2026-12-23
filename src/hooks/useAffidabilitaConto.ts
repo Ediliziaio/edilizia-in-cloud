@@ -42,10 +42,11 @@ async function righe<T>(richiesta: PromiseLike<{ data: T[] | null; error: unknow
 
 const blocchi = <T,>(tutti: T[]) => Array.from({ length: Math.ceil(tutti.length / BLOCCO) }, (_, i) => tutti.slice(i * BLOCCO, (i + 1) * BLOCCO));
 
-async function leggiCosti(orderId: string): Promise<Lettura<CostoAffidabilita>> {
+/** L'azienda si filtra sempre: la RLS fa vedere le righe di tutte le aziende a cui l'utente ha accesso. */
+async function leggiCosti(companyId: string, orderId: string): Promise<Lettura<CostoAffidabilita>> {
   const [diretti, ripartiti] = await Promise.all([
-    righe<CostoAffidabilita>(db.from("company_costs").select(COSTO).eq("order_id", orderId).order("id").limit(LIMITE_RIGHE)),
-    righe<CostoAffidabilita>(db.from("company_costs").select(COSTO)
+    righe<CostoAffidabilita>(db.from("company_costs").select(COSTO).eq("company_id", companyId).eq("order_id", orderId).order("id").limit(LIMITE_RIGHE)),
+    righe<CostoAffidabilita>(db.from("company_costs").select(COSTO).eq("company_id", companyId)
       .contains("allocations", JSON.stringify([{ order_id: orderId }])).order("id").limit(LIMITE_RIGHE)),
   ]);
   return {
@@ -155,7 +156,7 @@ export function useAffidabilitaConto(orderId: string | undefined) {
     staleTime: 60_000,
     queryFn: async () => {
       const [costi, ordini, ore] = await Promise.all([
-        prova("costi", () => leggiCosti(orderId!)),
+        prova("costi", () => leggiCosti(companyId!, orderId!)),
         prova("ordini d'acquisto", () => leggiOrdini(orderId!)),
         prova("ore", () => leggiOre(orderId!)),
       ]);

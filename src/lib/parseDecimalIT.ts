@@ -137,3 +137,18 @@ export function formatDecimalIT(
     useGrouping: true,
   });
 }
+
+/**
+ * Il numero di un campo in cui si scrive una quantità, una percentuale o un prezzo.
+ *
+ * `null` quando il campo è vuoto; `NaN` quando c'è scritto qualcosa che non si legge, o un numero
+ * negativo, che in quei campi non ha senso: chi salva deve fermarsi, non ignorarlo.
+ */
+export function numeroScritto(testo: string): number | null {
+  if (!testo.trim()) return null;
+  const n = parseDecimalITStrict(testo);
+  return n < 0 ? Number.NaN : n;
+}
+
+/** Come si presenta un numero in quel campo: la virgola per i decimali, le migliaia attaccate. */
+export const testoDelNumero = (n: number | null | undefined): string => (n == null ? "" : String(n).replace(".", ","));

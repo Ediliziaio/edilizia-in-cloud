@@ -9,9 +9,7 @@
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { useCEriclassificato, useBEP, useCEMensile } from "@/hooks/controlloGestione/useCEriclassificato";
@@ -25,11 +23,9 @@ import { formatEuroRiquadro, formatImportiNelTesto, formatNumero, formatPct } fr
 import { CogestEmptyState } from "@/components/controllo-gestione/CogestEmptyState";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
-import {
-  Activity, AlertTriangle, ArrowRight,
+import { AlertTriangle, ArrowRight,
   Banknote, BarChart3, Bot, Building, Briefcase, CheckCircle2,
-  ChevronDown, ChevronUp, ClipboardList, Send, Shield,
-  Sparkles, Target, TrendingDown, TrendingUp, Wallet,
+  ChevronDown, ChevronUp, ClipboardList, Send, Target,
 } from "lucide-react";
 import { GraficoAndamento } from "@/components/charts/grafici/GraficoAndamento";
 import { GraficoRicaviCosti } from "@/components/charts/grafici/GraficoRicaviCosti";
@@ -38,6 +34,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useGraficiRicordati } from "@/hooks/useGraficiRicordati";
 import { BottoneGrafici } from "@/components/shared/BottoneGrafici";
 import { useT, sostituisci } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle, StrisciaNumeri } from "@/components/controllo-gestione/ui/stile";
 // Nei testi il mese per intero: «la cassa di ottobre», non «di Ott».
 const MESI_INTERI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 
@@ -103,9 +100,9 @@ const ACTION_PRIORITY_ORDER: Record<ActionPriority, number> = {
 };
 
 const ACTION_PRIORITY_STYLES: Record<ActionPriority, string> = {
-  alta: "border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200",
-  media: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200",
-  bassa: "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200",
+  alta: "text-red-700 dark:text-red-400",
+  media: "text-amber-700 dark:text-amber-400",
+  bassa: "text-muted-foreground",
 };
 
 const AZIONI_GIA_NEGLI_AVVISI = new Set(["cassa-negativa", "commesse-in-perdita", "budget-ricavi"]);
@@ -537,8 +534,8 @@ export function TabDashboard({ anno }: Props) {
   const cardCassa = (
     <Comparsa indice={6} className="min-w-0">
     <Card className={CARD_CG}>
-      <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 p-3 pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold sm:text-base">
+      <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 p-4 pb-3">
+        <CardTitle className="flex items-center gap-2 text-sm">
           <IconaTitolo><Banknote className="h-3.5 w-3.5" /></IconaTitolo>
           {t("Cassa prevista da oggi a fine {anno}", { anno })}
         </CardTitle>
@@ -546,7 +543,7 @@ export function TabDashboard({ anno }: Props) {
           {t("Cash flow →")}
         </Link>
       </CardHeader>
-      <CardContent className="p-3 pt-0">
+      <CardContent>
         {(cf.isLoading || (!annoChiuso && !dettagli)) && !cf.data ? (
           <div className="flex h-56 items-center justify-center rounded-xl border border-dashed text-sm text-muted-foreground">
             {t("Dati cassa in aggiornamento...")}
@@ -560,7 +557,7 @@ export function TabDashboard({ anno }: Props) {
         ) : isMobile ? (
           // Telefono: niente grafico (illeggibile a 375px e pesante da
           // montare), i tre numeri che contano.
-          <div className="grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+          <div className="grid grid-cols-3 gap-3 [&_p]:normal-case [&_p]:tracking-normal">
             <StatGrafico etichetta={t("Oggi")} valore={formatEuroRiquadro(datiCassa[0].valore)} />
             <StatGrafico
               etichetta={t("Più bassa")}
@@ -601,8 +598,8 @@ export function TabDashboard({ anno }: Props) {
   const cardRicaviCosti = (
     <Comparsa indice={9} className="min-w-0">
     <Card className={CARD_CG}>
-      <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 p-3 pb-2">
-        <CardTitle className="flex items-center gap-2 text-base font-semibold">
+      <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 p-4 pb-3">
+        <CardTitle className="flex items-center gap-2">
           <IconaTitolo><BarChart3 className="h-3.5 w-3.5" /></IconaTitolo>
           {t("Ricavi e costi mese per mese")}
         </CardTitle>
@@ -610,7 +607,7 @@ export function TabDashboard({ anno }: Props) {
           {t("Conto economico →")}
         </Link>
       </CardHeader>
-      <CardContent className="p-3 pt-0">
+      <CardContent>
         {mensile.isLoading && !mensile.data ? (
           <div className="flex h-56 items-center justify-center rounded-xl border border-dashed text-sm text-muted-foreground">
             {t("Dati mensili in aggiornamento...")}
@@ -626,39 +623,35 @@ export function TabDashboard({ anno }: Props) {
   );
   const cardAvvisi = (
     <Comparsa indice={10} className="min-w-0">
-    <Card className={cn(CARD_CG, "h-full")}>
-      <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 p-3 pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold sm:text-base">
-          <IconaTitolo tono="amber"><AlertTriangle className="h-3.5 w-3.5" /></IconaTitolo>
+    <Card className={CARD_CG}>
+      <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 p-4 pb-3">
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <IconaTitolo><AlertTriangle className="h-3.5 w-3.5" /></IconaTitolo>
           {t("Alert e segnalazioni")}
         </CardTitle>
         <Badge variant="outline" className="shrink-0 tabular-nums">{alerts.filter((a) => a.severity !== "verde").length}</Badge>
       </CardHeader>
-      <CardContent className="p-3 pt-0">
-        {/* Da 1280 su due colonne: con i grafici chiusi il riquadro è largo. */}
-        <ul className="space-y-2 xl:grid xl:grid-cols-2 xl:gap-2 xl:space-y-0">
+      <CardContent>
+        <ul className="divide-y">
           {alerts.map((a, i) => (
             <li
               key={i}
               className={cn(
-                "flex items-start gap-2.5 rounded-xl border p-2.5 text-[13px] leading-snug",
-                a.severity === "rosso"  && "border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200",
-                a.severity === "giallo" && "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200",
-                a.severity === "verde"  && "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200",
+                "flex items-start gap-2.5 py-2.5 text-[13px] leading-snug first:pt-0 last:pb-0",
               )}
             >
               <span
                 className={cn(
-                  "mt-1 inline-block h-2 w-2 shrink-0 rounded-full",
-                  a.severity === "rosso"  && "bg-rose-500",
+                  "mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full",
+                  a.severity === "rosso"  && "bg-red-600",
                   a.severity === "giallo" && "bg-amber-500",
                   a.severity === "verde"  && "bg-emerald-500",
                 )}
               />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 sm:flex sm:items-start sm:justify-between sm:gap-4">
                 <p>{a.testo}</p>
                 {a.href && (!isMobile || /cash-flow|commesse/.test(a.href)) && (
-                  <Link to={a.href} className="mt-0.5 inline-block text-xs font-medium underline underline-offset-2">
+                  <Link to={a.href} className="mt-0.5 inline-block shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline sm:mt-0">
                     {t("Approfondisci →")}
                   </Link>
                 )}
@@ -671,11 +664,32 @@ export function TabDashboard({ anno }: Props) {
     </Comparsa>
   );
 
+  const regia = (parte: "tutto" | "regia" | "assistente") => (
+        <DashboardActionCenter
+          parte={parte}
+          pronto={!isPreparingDashboard && !hasPartialDataError}
+          // 14/11/2026: cassa sotto zero, commesse in perdita e budget stanno già negli
+          // avvisi, con il loro link: qui non si ripetono (l'assistente li riceve lo stesso).
+          actions={recommendedActions.filter((a) => !AZIONI_GIA_NEGLI_AVVISI.has(a.id))}
+          cfoQuestion={cfoQuestion}
+          cfoAnswer={cfoAnswer}
+          onQuestionChange={setCfoQuestion}
+          onAsk={handleCfoQuestion}
+        />
+  );
+  const comandi = (
+    <>
+      {!isMobile && <BottoneGrafici aperti={graficiAperti} onCambia={setGraficiAperti} />}
+      <EsportaMenu anno={anno} sezioni={["ce", "sp", "pfn", "indici", "rating", "bep", "commesse"]} titolo="Riepilogo del controllo di gestione" />
+    </>
+  );
+
   return (
     <div className="space-y-3 sm:flex sm:flex-col sm:gap-3 sm:space-y-0">
-      <div className="flex items-start gap-2 rounded-xl border bg-card px-3 py-2 sm:order-first">
+      <div className="flex items-start gap-2 sm:order-first">
+      <div className="flex min-w-0 flex-1 items-start gap-2 rounded-md border bg-card px-3">
         <details className="min-w-0 flex-1 text-sm">
-          <summary className="cursor-pointer py-1 font-medium">
+          <summary className="cursor-pointer py-2 text-xs font-medium leading-4">
             {t("Fonti e aggiornamenti")} · <span role="status" className={parziale || daVerificare ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}>{statoFonti}</span>
           </summary>
           <div className="mt-2 grid gap-x-6 text-xs md:grid-cols-2">
@@ -693,15 +707,17 @@ export function TabDashboard({ anno }: Props) {
             ))}
           </div>
         </details>
-        <button type="button" className="rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
+        <button type="button" className="py-1.5 text-xs font-medium text-primary hover:underline disabled:opacity-50"
           disabled={inCorso} onClick={() => {
             setCfoAnswer(null);
             for (const { q } of fonti) void q.refetch({ cancelRefetch: false });
           }}>{t("Aggiorna")}</button>
       </div>
+      {!isMobile && <div className="flex shrink-0 items-center gap-2">{comandi}</div>}
+      </div>
       {/* 25/11/2026: «Scarica» sulla stessa riga degli avvisi, non su una riga sua (44px in meno). */}
       {/* Telefono: «Scarica» resta sopra, da solo, come prima. */}
-      <div className="flex flex-col-reverse gap-3 sm:order-1 sm:flex-row sm:items-start">
+      <div className="flex flex-col-reverse gap-3 empty:hidden sm:order-1 sm:flex-row sm:items-start sm:has-[>div:only-child:empty]:hidden">
         <div className="min-w-0 flex-1 space-y-2 empty:hidden">
           {hasPartialDataError && (
             <PartialDataWarning
@@ -716,39 +732,24 @@ export function TabDashboard({ anno }: Props) {
             />
           )}
           {rt.data && rt.data.attendibile !== true && (
-            <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <div role="alert" className="rounded-xl border bg-card px-3 py-2 text-sm">
               <strong>{t("Dati da riconciliare.")}</strong> {t("Il rating è provvisorio.")} {(rt.data.motivi ?? []).map(formatImportiNelTesto).join(" · ")}{" "}
               <Link className="underline" to="/azienda/controllo-gestione/health">{t("Apri controlli dei dati")}</Link>
             </div>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2 self-end sm:ml-auto sm:self-start">
-          {!isMobile && <BottoneGrafici aperti={graficiAperti} onCambia={setGraficiAperti} />}
-          <EsportaMenu anno={anno} sezioni={["ce", "sp", "pfn", "indici", "rating", "bep", "commesse"]} titolo="Riepilogo del controllo di gestione" />
-        </div>
+        {isMobile && <div className="flex shrink-0 items-center gap-2 self-end">{comandi}</div>}
       </div>
-      <div className="sm:order-5">
-        <DashboardActionCenter
-          pronto={!isPreparingDashboard && !hasPartialDataError}
-          // 14/11/2026: cassa sotto zero, commesse in perdita e budget stanno già negli
-          // avvisi, con il loro link: qui non si ripetono (l'assistente li riceve lo stesso).
-          actions={recommendedActions.filter((a) => !AZIONI_GIA_NEGLI_AVVISI.has(a.id))}
-          cfoQuestion={cfoQuestion}
-          cfoAnswer={cfoAnswer}
-          onQuestionChange={setCfoQuestion}
-          onAsk={handleCfoQuestion}
-        />
-      </div>
+      <div className="empty:hidden sm:order-5">{isMobile && regia("tutto")}</div>
 
       {/* Top: 6 KPI macro (tre per riga da 768, sei da 1280) con la variazione */}
-      <div className="grid grid-cols-2 gap-2.5 sm:order-2 md:grid-cols-3 xl:grid-cols-6">
+      <StrisciaNumeri fuori="shrink-0 sm:order-2" className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
         <Comparsa indice={0}>
         <KPIMacro
           label={t("Ricavi")}
           value={ce.data ? ricavi : null}
           sub={t("Fatturato {anno}, IVA esclusa", { anno: anno })}
           spiegazione={t("Fatture emesse nell'anno, senza IVA.")}
-          icon={<TrendingUp className="h-3.5 w-3.5" />}
           tone="blue"
           href="/azienda/controllo-gestione/ce"
           variazione={varPct(ricavi, valorePrec("01"))}
@@ -761,7 +762,6 @@ export function TabDashboard({ anno }: Props) {
           value={ce.data ? ebitda : null}
           sub={ce.data && pil > 0 ? t("Margine {valore}", { valore: formatPct((ebitda / pil) * 100) }) : "—"}
           spiegazione={t("EBITDA (MOL): quanto resta dei ricavi dopo materiali, lavorazioni, personale e spese generali, prima di ammortamenti, interessi e tasse.")}
-          icon={<Activity className="h-3.5 w-3.5" />}
           tone={ebitda >= 0 ? "green" : "red"}
           href="/azienda/controllo-gestione/ce"
           variazione={annoChiuso ? varPct(ebitda, valorePrec("E")) : null}
@@ -774,7 +774,6 @@ export function TabDashboard({ anno }: Props) {
           value={ce.data ? utile : null}
           sub={ce.data && pil > 0 ? t("Margine {valore}", { valore: formatPct((utile / pil) * 100) }) : "—"}
           spiegazione={t("Utile dopo ammortamenti, interessi e imposte stimate. Per l'anno in corso comprende i costi già programmati.")}
-          icon={<Wallet className="h-3.5 w-3.5" />}
           tone={utile >= 0 ? "green" : "red"}
           href="/azienda/controllo-gestione/ce"
           variazione={annoChiuso ? varPct(utile, valorePrec("L")) : null}
@@ -787,7 +786,6 @@ export function TabDashboard({ anno }: Props) {
           value={cf.data ? cf.data.meta.saldo_chiusura : null}
           sub={cf.data ? t("Oggi {saldo_apertura}", { saldo_apertura: formatEuroRiquadro(cf.data.meta.saldo_apertura) }) : anno < new Date().getFullYear() ? t("Per gli anni chiusi vedi Cash Flow") : "—"}
           spiegazione={t("Saldo dei conti a fine anno: saldo di oggi più incassi attesi meno pagamenti in scadenza.")}
-          icon={<Banknote className="h-3.5 w-3.5" />}
           tone={!cf.data ? "neutral" : cf.data.meta.saldo_chiusura >= 0 ? "green" : "red"}
           href="/azienda/controllo-gestione/cash-flow"
           variazione={pctCassa}
@@ -800,7 +798,6 @@ export function TabDashboard({ anno }: Props) {
           value={pfn.data ? pfn.data.pfn : null}
           sub={pfn.data ? (pfn.data.pfn > 0 ? t("Più debiti che liquidità") : t("Più liquidità che debiti")) : "—"}
           spiegazione={t("PFN (posizione finanziaria netta): mutui e scoperti meno soldi in banca. Sotto zero vuol dire che la liquidità copre i debiti.")}
-          icon={pfn.data && pfn.data.pfn > 0 ? <TrendingDown className="h-3.5 w-3.5" /> : <TrendingUp className="h-3.5 w-3.5" />}
           tone={!pfn.data ? "neutral" : pfn.data.pfn > 0 ? "amber" : "green"}
           href="/azienda/controllo-gestione/pfn-debiti"
         />
@@ -811,7 +808,6 @@ export function TabDashboard({ anno }: Props) {
           value={rt.data ? rt.data.attendibile === true ? rt.data.classe : t("Provvisorio") : "—"}
           sub={rt.data ? rt.data.attendibile === true ? t("Punteggio {score} · stima interna", { score: formatNumero(rt.data.score, 1) }) : t("Stima {classe}, dati da riconciliare", { classe: rt.data.classe }) : "—"}
           spiegazione={t("Stima interna di come una banca giudica l'azienda, da AAA (ottimo) a CCC. Non è il rating ufficiale della banca.")}
-          icon={<Shield className="h-3.5 w-3.5" />}
           tone={!rt.data ? "neutral" : rt.data.attendibile !== true ? "amber"
                 : (rt.data.classe === "AAA" || rt.data.classe === "AA" || rt.data.classe === "A") ? "green"
                 : (rt.data.classe === "BBB" || rt.data.classe === "BB") ? "blue"
@@ -819,7 +815,7 @@ export function TabDashboard({ anno }: Props) {
           href="/azienda/controllo-gestione/rating"
         />
         </Comparsa>
-      </div>
+      </StrisciaNumeri>
 
       {isMobile ? (
         <>
@@ -837,7 +833,11 @@ export function TabDashboard({ anno }: Props) {
           {/* 25/11/2026: da tablet gli avvisi salgono subito sotto i numeri, accanto a
               obiettivo e cantieri; i due grafici si aprono col bottone «Grafici». */}
           <div className="grid grid-cols-1 gap-3 sm:order-3 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px]">
-            {cardAvvisi}
+            <div className="grid content-start gap-3">
+              {cardAvvisi}
+              {regia("regia")}
+              {regia("assistente")}
+            </div>
             {colonnaLato}
           </div>
           {graficiAperti && (
@@ -853,16 +853,13 @@ export function TabDashboard({ anno }: Props) {
 }
 
 /** Cornice comune dei riquadri della dashboard. */
-const CARD_CG = "rounded-2xl border bg-card shadow-sm transition-shadow hover:shadow-md";
+const CARD_CG = "rounded-xl border bg-card";
 
-function IconaTitolo({ children, tono = "blue" }: { children: React.ReactNode; tono?: "blue" | "amber" | "green" }) {
+function IconaTitolo({ children }: { children: React.ReactNode }) {
   return (
     <span
       className={cn(
-        "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg",
-        tono === "blue" && "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-        tono === "amber" && "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-        tono === "green" && "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+        "flex shrink-0 items-center justify-center text-muted-foreground",
       )}
     >
       {children}
@@ -880,23 +877,23 @@ interface Obiettivo {
 }
 
 /**
- * Riquadro scuro dell'obiettivo: il budget dei ricavi se c'è, altrimenti il
+ * Riquadro dell'obiettivo: il budget dei ricavi se c'è, altrimenti il
  * fatturato che serve per andare in pari (BEP). Barra che cresce all'apertura.
  */
 function CardObiettivo({ obiettivo, anno, caricamento }: { obiettivo: Obiettivo | null; anno: number; caricamento: boolean }) {
   const t = useT();
-  const scura = "rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 p-3 text-slate-50 shadow-sm dark:border-slate-700";
+  const scura = cn(CARD_CG, "p-4");
   if (!obiettivo) {
     return (
       <div className={scura}>
-        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+        <p className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-muted-foreground">
           <Target className="h-3.5 w-3.5" /> {t("Obiettivo {anno}", { anno })}
         </p>
-        <p className="mt-2 text-sm text-slate-300">
+        <p className="mt-2 text-sm text-muted-foreground">
           {caricamento ? t("Sto calcolando l'obiettivo…") : t("Nessun budget dei ricavi e nessun punto di pareggio calcolabile.")}
         </p>
         {!caricamento && (
-          <Link to="/azienda/controllo-gestione/budget" className="mt-3 inline-block text-xs font-medium text-sky-300 underline-offset-2 hover:underline">
+          <Link to="/azienda/controllo-gestione/budget" className="mt-3 inline-block text-xs font-medium text-primary underline-offset-2 hover:underline">
             {t("Imposta il budget →")}
           </Link>
         )}
@@ -909,19 +906,19 @@ function CardObiettivo({ obiettivo, anno, caricamento }: { obiettivo: Obiettivo 
   return (
     <div className={scura}>
       <div className="flex items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+        <p className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-muted-foreground">
           <Target className="h-3.5 w-3.5" /> {obiettivo.titolo}
         </p>
-        <Link to={obiettivo.href} className="shrink-0 text-[11px] font-medium text-sky-300 underline-offset-2 hover:underline">
+        <Link to={obiettivo.href} className="shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline">
           {obiettivo.cta} →
         </Link>
       </div>
       <div className="mt-2 flex items-baseline gap-2">
-        <span className="text-lg font-bold tabular-nums tracking-tight">{formatNumero(Math.min(pct, 999), 0)}%</span>
-        <span className="text-xs text-slate-400">{raggiunto ? t("raggiunto") : t("fatto")}</span>
+        <span className="text-2xl font-semibold tabular-nums tracking-tight">{formatNumero(Math.min(pct, 999), 0)}%</span>
+        <span className="text-xs text-muted-foreground">{raggiunto ? t("raggiunto") : t("fatto")}</span>
       </div>
       <div
-        className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"
+        className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
@@ -930,18 +927,18 @@ function CardObiettivo({ obiettivo, anno, caricamento }: { obiettivo: Obiettivo 
       >
         <div
           className={cn(
-            "cg-barra-cresce h-full rounded-full bg-gradient-to-r",
-            raggiunto ? "from-emerald-400 to-teal-300" : "from-sky-400 to-blue-500",
+            "cg-barra-cresce h-full rounded-full",
+            raggiunto ? "bg-emerald-600" : "bg-primary",
           )}
           style={{ width: `${Math.max(2, Math.min(pct, 100))}%` }}
         />
       </div>
       <dl className="mt-2 grid grid-cols-3 gap-2 text-[11px]">
-        <div><dt className="text-slate-400">{t("Fatto")}</dt><dd className="font-semibold tabular-nums" title={formatCurrency(obiettivo.fatto)}>{formatEuroRiquadro(obiettivo.fatto)}</dd></div>
-        <div><dt className="text-slate-400">{t("Obiettivo")}</dt><dd className="font-semibold tabular-nums" title={formatCurrency(obiettivo.meta)}>{formatEuroRiquadro(obiettivo.meta)}</dd></div>
-        <div><dt className="text-slate-400">{t("Manca")}</dt><dd className={cn("font-semibold tabular-nums", manca === 0 && "text-emerald-300")}>{manca === 0 ? t("niente") : formatEuroRiquadro(manca)}</dd></div>
+        <div><dt className="text-muted-foreground">{t("Fatto")}</dt><dd className="font-semibold tabular-nums" title={formatCurrency(obiettivo.fatto)}>{formatEuroRiquadro(obiettivo.fatto)}</dd></div>
+        <div><dt className="text-muted-foreground">{t("Obiettivo")}</dt><dd className="font-semibold tabular-nums" title={formatCurrency(obiettivo.meta)}>{formatEuroRiquadro(obiettivo.meta)}</dd></div>
+        <div><dt className="text-muted-foreground">{t("Manca")}</dt><dd className={cn("font-semibold tabular-nums", manca === 0 && "text-emerald-700 dark:text-emerald-400")}>{manca === 0 ? t("niente") : formatEuroRiquadro(manca)}</dd></div>
       </dl>
-      <p className="mt-2 border-t border-white/10 pt-2 text-[11px] text-slate-300">{obiettivo.nota}</p>
+      <p className="mt-2 border-t pt-2 text-[11px] text-muted-foreground">{obiettivo.nota}</p>
     </div>
   );
 }
@@ -952,10 +949,10 @@ function CardCantieri({ com }: { com: ReturnType<typeof useMarginalitaCommesse> 
   const k = com.data?.kpi;
   const totale = k ? k.n_in_corso + k.n_completate : 0;
   return (
-    <div className={cn(CARD_CG, "p-3")}>
+    <div className={cn(CARD_CG, "p-4")}>
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-sm font-semibold">
-          <IconaTitolo tono="green"><Building className="h-3.5 w-3.5" /></IconaTitolo>
+          <IconaTitolo><Building className="h-3.5 w-3.5" /></IconaTitolo>
           {t("Cantieri attivi")}
         </p>
         <Link to="/azienda/controllo-gestione/commesse" className="shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline">
@@ -969,23 +966,23 @@ function CardCantieri({ com }: { com: ReturnType<typeof useMarginalitaCommesse> 
       ) : k ? (
         <>
           {totale > 0 && (
-            <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-              <div className="cg-barra-cresce bg-blue-500" style={{ width: `${(k.n_in_corso / totale) * 100}%` }} />
-              <div className="cg-barra-cresce bg-emerald-500" style={{ width: `${(k.n_completate / totale) * 100}%` }} />
+            <div className="mt-3 flex h-1.5 gap-px overflow-hidden rounded-full bg-muted" aria-hidden>
+              <div className="cg-barra-cresce bg-primary" style={{ width: `${(k.n_in_corso / totale) * 100}%` }} />
+              <div className="cg-barra-cresce bg-muted-foreground/40" style={{ width: `${(k.n_completate / totale) * 100}%` }} />
             </div>
           )}
-          <ul className="mt-2 grid grid-cols-3 gap-2 text-center">
-            <li className="rounded-xl bg-blue-500/10 px-1 py-1.5">
-              <p className="text-lg font-bold tabular-nums leading-none text-blue-700 dark:text-blue-300">{k.n_in_corso}</p>
-              <p className="mt-1 text-[10px] text-muted-foreground">{t("Da completare")}</p>
+          <ul className="mt-3 grid grid-cols-3 gap-2">
+            <li>
+              <p className="text-lg font-semibold tabular-nums leading-none">{k.n_in_corso}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">{t("Da completare")}</p>
             </li>
-            <li className="rounded-xl bg-emerald-500/10 px-1 py-1.5">
-              <p className="text-lg font-bold tabular-nums leading-none text-emerald-700 dark:text-emerald-300">{k.n_completate}</p>
-              <p className="mt-1 text-[10px] text-muted-foreground">{t("Completate")}</p>
+            <li>
+              <p className="text-lg font-semibold tabular-nums leading-none text-emerald-700 dark:text-emerald-700 dark:text-emerald-400">{k.n_completate}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">{t("Completate")}</p>
             </li>
-            <li className="rounded-xl bg-rose-500/10 px-1 py-1.5">
-              <p className="text-lg font-bold tabular-nums leading-none text-rose-700 dark:text-rose-300">{k.n_in_perdita}</p>
-              <p className="mt-1 text-[10px] text-muted-foreground">{t("In perdita")}</p>
+            <li>
+              <p className={cn("text-lg font-semibold tabular-nums leading-none", k.n_in_perdita > 0 && "text-red-700 dark:text-red-400")}>{k.n_in_perdita}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">{t("In perdita")}</p>
             </li>
           </ul>
           <p className="mt-2 flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
@@ -1005,14 +1002,14 @@ function CardCantieri({ com }: { com: ReturnType<typeof useMarginalitaCommesse> 
 function PartialDataWarning({ onRetry }: { onRetry: () => void }) {
   const t = useT();
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-2 rounded-xl border bg-card px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-2">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
         <div>
           <p className="font-medium">{t("Alcuni indicatori non sono aggiornati")}</p>
         </div>
       </div>
-      <Button type="button" variant="outline" size="sm" className="bg-white dark:bg-background" onClick={onRetry}>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
         {t("Riprova indicatori")}
       </Button>
     </div>
@@ -1020,6 +1017,7 @@ function PartialDataWarning({ onRetry }: { onRetry: () => void }) {
 }
 
 function DashboardActionCenter({
+  parte = "tutto",
   pronto,
   actions,
   cfoQuestion,
@@ -1027,6 +1025,8 @@ function DashboardActionCenter({
   onQuestionChange,
   onAsk,
 }: {
+  /** Da computer la regia sta sotto gli avvisi e l'assistente in fondo, a tutta larghezza. */
+  parte?: "tutto" | "regia" | "assistente";
   actions: RecommendedAction[];
   pronto: boolean;
   cfoQuestion: string;
@@ -1050,13 +1050,14 @@ function DashboardActionCenter({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)]">
-      <Card className="rounded-2xl border shadow-sm">
-        <CardHeader className="pb-3 max-sm:p-3 max-sm:pb-2">
+    <div className={parte === "tutto" ? "grid grid-cols-1 gap-3" : undefined}>
+      {parte !== "assistente" && (
+      <Card className="border">
+        <CardHeader className="max-sm:p-3 max-sm:pb-2">
           <div className="flex items-start justify-between gap-3 max-sm:items-center">
             <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <ClipboardList className="h-4 w-4 text-primary" />
+              <CardTitle className="flex items-center gap-2">
+                <ClipboardList className="h-4 w-4" />
                 {t("Regia operativa")}
               </CardTitle>
             </div>
@@ -1065,7 +1066,7 @@ function DashboardActionCenter({
             </Badge>
           </div>
         </CardHeader>
-        <CardContent className="space-y-3 max-sm:space-y-2 max-sm:p-3 max-sm:pt-0">
+        <CardContent className="divide-y">
           {actions.length === 0 && (
             <p className="text-sm text-muted-foreground">{t("Le priorità sono in «Alert e segnalazioni».")}</p>
           )}
@@ -1080,14 +1081,15 @@ function DashboardActionCenter({
           ))}
         </CardContent>
       </Card>
+      )}
 
       {/* Assistente CFO (textarea + prompt): strumento da scrivania,
           ingombrante su mobile → solo da tablet in su. */}
-      {!isMobile && pronto && (
-      <Card className="rounded-2xl border-blue-200 bg-gradient-to-br from-blue-50 via-white to-emerald-50 shadow-sm dark:border-blue-500/30 dark:from-blue-500/10 dark:via-card dark:to-emerald-500/10">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Bot className="h-4 w-4 text-blue-700 dark:text-blue-400" />
+      {!isMobile && pronto && parte !== "regia" && (
+      <Card >
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Bot className="h-4 w-4" />
             {t("Assistente CFO")}
           </CardTitle>
         </CardHeader>
@@ -1099,10 +1101,8 @@ function DashboardActionCenter({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-full bg-white/80 px-3 text-xs dark:bg-background/60"
                 onClick={() => onAsk(prompt)}
               >
-                <Sparkles className="h-3.5 w-3.5" />
                 {t(prompt)}
               </Button>
             ))}
@@ -1118,7 +1118,7 @@ function DashboardActionCenter({
                   onAsk();
                 }
               }}
-              className="min-h-[86px] resize-none bg-white/85 dark:bg-background/60"
+              className="min-h-[64px] resize-none"
               placeholder={t("Es. spiegami cosa fare nei prossimi 7 giorni per migliorare cassa e rating")}
             />
             {/* Senza le frasi di spiegazione: i suggerimenti e il campo bastano. */}
@@ -1156,14 +1156,14 @@ function RecommendedActionRow({
 }) {
   const t = useT();
   return (
-    <div className="rounded-xl border bg-card p-3 transition hover:border-primary/30 hover:shadow-sm max-sm:px-2.5 max-sm:py-2">
+    <div className="py-2.5 first:pt-0 last:pb-0">
       {/* Mobile: tutta la riga apre il dettaglio, non solo la freccina. */}
       <div
-        className="flex items-start gap-3 max-sm:items-center max-sm:gap-2 max-sm:cursor-pointer"
+        className="flex items-center gap-3 max-sm:gap-2 max-sm:cursor-pointer"
         onClick={(e) => { if (window.matchMedia("(max-width: 639px)").matches && !(e.target as HTMLElement).closest("button,a")) onToggle(); }}
       >
         <div className={cn(
-          "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold max-sm:mt-0 max-sm:h-6 max-sm:w-6 max-sm:text-[11px]",
+          "mt-0.5 w-4 shrink-0 text-sm font-semibold tabular-nums max-sm:mt-0",
           ACTION_PRIORITY_STYLES[action.priority],
         )}>
           {index + 1}
@@ -1171,12 +1171,12 @@ function RecommendedActionRow({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             {/* Mobile 14px: a 16-17px in grassetto ogni azione prendeva tre righe. */}
-            <p className="font-semibold leading-tight max-sm:text-sm">{action.title}</p>
+            <p className="text-sm font-medium leading-snug">{action.title}</p>
             {/* Mobile no: la priorità la dice già il colore del numero, e il
                 badge andava su una riga sua. */}
             <Badge
               variant="outline"
-              className={cn("h-5 rounded-full px-2 text-[10px] max-sm:hidden", ACTION_PRIORITY_STYLES[action.priority])}
+              className={cn("h-5 border-0 px-0 text-xs font-medium max-sm:hidden", ACTION_PRIORITY_STYLES[action.priority])}
             >
               {action.priority}
             </Badge>
@@ -1204,7 +1204,7 @@ function RecommendedActionRow({
       </div>
 
       {isOpen && (
-        <div className="mt-3 border-t pt-3 text-sm text-muted-foreground sm:ml-10">
+        <div className="mt-3 border-t pt-3 text-sm text-muted-foreground sm:ml-7">
           <p>{action.reason}</p>
           <p className="mt-2 flex items-start gap-1.5 text-xs">
             <Target className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -1241,11 +1241,8 @@ function CfoAnswerPanel({ answer }: { answer: CfoAnswer | null }) {
   if (!answer) return null;
 
   return (
-    <div className="rounded-xl border bg-white/85 p-3 dark:bg-background/60">
+    <div className="rounded-lg border p-3">
       <div className="flex items-start gap-2">
-        <div className="mt-0.5 rounded-full bg-blue-100 p-1 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
-          <Sparkles className="h-3.5 w-3.5" />
-        </div>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{answer.title}</p>
           <p className="mt-1 text-sm text-muted-foreground">{answer.summary}</p>
@@ -1254,26 +1251,26 @@ function CfoAnswerPanel({ answer }: { answer: CfoAnswer | null }) {
 
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="mb-1 text-xs font-medium text-muted-foreground">
             {t("Lettura CFO")}
           </p>
           <ul className="space-y-1.5 text-sm">
             {answer.focus.map((item) => (
               <li key={item} className="flex gap-2">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
         </div>
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="mb-1 text-xs font-medium text-muted-foreground">
             {t("Prossime mosse")}
           </p>
           <ul className="space-y-1.5 text-sm">
             {answer.nextActions.map((item) => (
               <li key={item} className="flex gap-2">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                 <span>{item}</span>
               </li>
             ))}
@@ -1284,7 +1281,7 @@ function CfoAnswerPanel({ answer }: { answer: CfoAnswer | null }) {
       {answer.links.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {answer.links.map((link) => (
-            <Button key={link.href} asChild variant="outline" size="sm" className="h-8 bg-white dark:bg-background">
+            <Button key={link.href} asChild variant="outline" size="sm" className="h-8">
               <Link to={link.href}>
                 {link.label}
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -1298,14 +1295,13 @@ function CfoAnswerPanel({ answer }: { answer: CfoAnswer | null }) {
 }
 
 function KPIMacro({
-  label, value, sub, icon, tone, href, spiegazione, variazione, notaVariazione,
+  label, value, sub, tone, href, spiegazione, variazione, notaVariazione,
 }: {
   label: string;
   /** Numero in euro (mostrato compatto, pieno nel tooltip) o testo già pronto. */
   value: number | string | null;
   sub: string;
   spiegazione?: string;
-  icon: React.ReactNode;
   tone: "blue" | "green" | "red" | "amber" | "neutral";
   href?: string;
   /** Variazione percentuale da mostrare nella pillola (null = niente pillola). */
@@ -1316,46 +1312,28 @@ function KPIMacro({
   // telefono mostra (cassa, commesse): le altre riaprivano il riepilogo.
   const isMobile = useIsMobile();
   const linkAttivo = href && (!isMobile || /cash-flow|commesse/.test(href)) ? href : undefined;
-  // Filo colorato in alto e icona tinta: il colore dice lo stato senza
-  // riempire tutto il riquadro.
-  const filo = {
-    blue: "from-blue-500 to-sky-400",
-    green: "from-emerald-500 to-teal-400",
-    red: "from-rose-500 to-orange-400",
-    amber: "from-amber-500 to-yellow-400",
-    neutral: "from-slate-300 to-slate-200 dark:from-slate-600 dark:to-slate-700",
-  } as const;
-  const chip = {
-    blue: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-    green: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-    red: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
-    amber: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    neutral: "bg-muted text-muted-foreground",
-  } as const;
 
   const inner = (
-    <Card className="relative h-full overflow-hidden rounded-2xl border bg-card shadow-sm transition-all duration-200 hover:shadow-md motion-safe:hover:-translate-y-0.5">
-      <span className={cn("absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r", filo[tone])} aria-hidden />
-      <CardContent className="min-w-0 p-2.5 sm:px-3 sm:py-2.5">
+    <Card className={cn("h-full rounded-none border-0 bg-transparent", linkAttivo && "transition-colors hover:bg-muted/40")}>
+      <CardContent className="min-w-0 px-3 py-3 sm:px-4 max-sm:py-2.5">
         <div className="flex items-center justify-between gap-2">
           {/* A capo e non troncata: «Cassa fine anno previs…» a sei per riga. */}
-          <p className="line-clamp-2 text-[10px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-[11px]" title={spiegazione}>{label}</p>
-          <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md", chip[tone])}>{icon}</span>
+          <p className="line-clamp-2 text-xs leading-tight text-muted-foreground" title={spiegazione}>{label}</p>
         </div>
         {/* Niente truncate sul numero: «4.655.616,...» non diceva nulla. Sopra il
             milione «4,66 Mln €», l'importo pieno nel tooltip. */}
         <p
           className={cn(
-            "mt-0.5 break-words text-base font-bold leading-tight tracking-tight tabular-nums sm:text-lg",
+            "mt-0.5 break-words text-base font-semibold leading-tight tracking-tight tabular-nums sm:text-xl",
             tone === "red" && "text-rose-600 dark:text-rose-400",
           )}
           title={typeof value === "number" ? formatCurrency(value) : undefined}
         >
           {typeof value === "number" ? formatEuroRiquadro(value) : value ?? "—"}
         </p>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <PillolaVariazione pct={variazione ?? null} titolo={notaVariazione} />
-          <p className="hidden text-[10px] leading-snug text-muted-foreground sm:block sm:text-[11px]">{sub}</p>
+          <p className="hidden text-[11px] leading-snug text-muted-foreground sm:block">{sub}</p>
         </div>
       </CardContent>
     </Card>

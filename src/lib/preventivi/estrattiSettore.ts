@@ -138,6 +138,8 @@ export function estrattoFotovoltaico(html: string, formato: FormatoFv) {
   const incluse = pagine.filter((p) => scelta.has(id(p)));
   for (const p of pagine) if (!incluse.includes(p)) p.remove();
   doc.querySelectorAll("script,.pdf-action-bar").forEach((e) => e.remove());
+  // La tecnica va al posatore: la fornitura si legge, il suo totale no.
+  if (formato === "tecnica") doc.querySelectorAll(".forn-tot").forEach((e) => e.remove());
   incluse.forEach((p, i) => {
     const etichetta =
       p.querySelector<HTMLElement>(".pnum") ??

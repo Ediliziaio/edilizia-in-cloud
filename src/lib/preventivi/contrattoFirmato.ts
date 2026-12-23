@@ -56,6 +56,14 @@ export function modoFirma(q: { firma_modo?: string | null; signed_at?: string | 
   return q.signed_by_ip ? "online" : null;
 }
 
+/**
+ * I due nomi di un preventivo vinto (founder, 22/12/2026). Conta solo la firma fatta nel sistema: un contratto
+ * firmato su carta e caricato resta «senza firma digitale», col suo documento salvato.
+ */
+export const NOME_VINTA = { digitale: "Vinta con Firma digitale", senza: "Vinta (Senza Firma digitale)" } as const;
+export const conFirmaDigitale = (q: { firma_modo?: string | null; signed_at?: string | null } | null | undefined): boolean =>
+  !!q?.signed_at && q.firma_modo !== "carta" && q.firma_modo !== "importato";
+
 /** Il documento firmato registrato sul preventivo, se è leggibile. */
 export function documentoFirmato(v: unknown): ContrattoFirmato | null {
   if (!v || typeof v !== "object") return null;

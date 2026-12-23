@@ -13,8 +13,6 @@
  */
 
 import { useMemo, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +43,7 @@ import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { cn } from "@/lib/utils";
 import { categoriaLeggibile } from "@/lib/controlloGestione/formatCG";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 interface TabConfigurazioneProps {
   anno?: number;
@@ -79,7 +78,7 @@ export function TabConfigurazione({ anno }: TabConfigurazioneProps = {}) {
 
   if (list.isLoading) {
     return (
-      <Card className="rounded-2xl">
+      <Card>
         <CardContent className="space-y-2 p-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-10 w-full" />
@@ -113,9 +112,9 @@ export function TabConfigurazione({ anno }: TabConfigurazioneProps = {}) {
       {/* Prima quello che manca, poi l'elenco completo: è l'ordine in cui
           serve, non quello in cui è nato. */}
       <VociDaSistemare anno={annoCurrent} />
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("Come si leggono i costi nel conto economico")}</CardTitle>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("Come si leggono i costi nel conto economico")}</CardTitle>
           <p className="text-sm text-muted-foreground">
             {t("Ogni categoria di spesa va in una voce del conto economico. Il tipo dice se è un costo fisso (c'è anche senza lavoro), variabile (cresce con i cantieri) o straordinario: serve al calcolo del punto di pareggio.")}
           </p>

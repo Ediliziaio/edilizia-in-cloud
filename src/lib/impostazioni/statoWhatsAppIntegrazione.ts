@@ -43,3 +43,27 @@ export function statoWhatsAppDaiNumeri(numeri: NumeroPerStato[]): StatoWhatsAppI
   );
   return { status: inAttesa ? "pending" : "warning", detail };
 }
+
+/** Un numero Locale che si è staccato dal telefono e va ricollegato. */
+export function numeroLocaleDaRicollegare(state: string): boolean {
+  return state === "disconnected" || state === "banned" || state === "error";
+}
+
+/** Stato della scheda «WhatsApp Locale»: i numeri collegati con il QR. */
+export function statoWhatsAppLocale(
+  sessioni: Array<{ state: string; phone: string | null }>,
+): StatoWhatsAppIntegrazione {
+  const collegati = sessioni.filter((s) => s.state === "connected");
+  const detail =
+    collegati.length > 1
+      ? `${collegati.length} numeri collegati`
+      : collegati[0]?.phone
+        ? `Numero: +${collegati[0].phone}`
+        : collegati.length === 1
+          ? "1 numero collegato"
+          : null;
+  if (sessioni.some((s) => numeroLocaleDaRicollegare(s.state))) return { status: "warning", detail: detail ?? "Da ricollegare" };
+  if (collegati.length > 0) return { status: "connected", detail };
+  if (sessioni.some((s) => s.state === "connecting" || s.state === "creating")) return { status: "pending", detail: null };
+  return { status: "disconnected", detail: null };
+}

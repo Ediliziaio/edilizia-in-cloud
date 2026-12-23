@@ -4,16 +4,15 @@ import { RETI_ENERGIA } from "../../../../shared/planimetrie/energiaVilla";
  *
  * Usa le STESSE stime del disegno 2D e del computo (shared/planimetrie/impianti.ts): dal quadro a ogni
  * presa, dal collettore a ogni punto acqua, dai sanitari alla colonna di scarico, dagli split all'unità
- * esterna. Il tratto orizzontale corre a segmenti ortogonali (instradamento: meno muri bucati, vicino ai muri), ogni linea alla sua altezza per non
+ * esterna. Il tratto orizzontale è lo stesso del 2D (shared/planimetrie/instradamento.ts), ogni linea alla sua altezza per non
  * sovrapporsi; le calate in verticale arrivano alla quota del simbolo (presa a 30 cm, quadro a 1,60 m…).
  * Sono percorsi STIMATI, non un progetto: servono a vedere dove passeranno e a quantificare i metri.
  */
 import { ID_COLLETTORE_RADIANTE } from "../../../../shared/planimetrie/modello.ts";
-import { DATI_CIRCUITO, metriConSfrido, percorsiDaElementi, puntiPercorso, quotaPunto, type LineaImpianto, type PartenzaMancante } from "../../../../shared/planimetrie/impianti.ts";
+import { DATI_CIRCUITO, FRASE_MANCA, metriConSfrido, percorsiDaElementi, puntiPercorso, quotaPunto, type LineaImpianto } from "../../../../shared/planimetrie/impianti.ts";
 import { COLORE_RADIANTE, fasceRadianti, zoneRadianti } from "../../../../shared/planimetrie/pavimentoRadiante.ts";
 import { metriPosaZonaRadiante, quoteCollettoreRadiante } from "../../../../shared/planimetrie/circuitiRadianti.ts";
 import { CostruttoreMesh } from "./costruttore";
-import { instradaTubo } from "./instradamento";
 import { MATERIALI } from "./materiali";
 import type { Mesh3D, PiantaPer3D, Punto2, Scena3D, V3 } from "./tipi";
 
@@ -76,17 +75,6 @@ export const NOMI_LINEE_3D: Record<LineaImpianto, string> = { ...RETI_ENERGIA,
   riscaldamento: "Riscaldamento",
 };
 
-export const FRASE_MANCA: Record<PartenzaMancante, string> = {
-  vmc:"l’unità VMC",presa_aria_esterna:"il terminale di presa aria esterna",espulsione_aria:"il terminale di espulsione aria",
-  inverter:"l’inverter", unita_canalizzata:"l’unità interna canalizzata", terminale_fumi:"il terminale fumario da verificare",
-  quadro_elettrico: "il quadro elettrico",
-  collettore: "il collettore (o la caldaia)",
-  colonna_scarico: "la colonna di scarico",
-  unita_esterna: "l'unità esterna del clima",
-  recapito_condensa: "un recapito per la condensa da verificare",
-  generatore: "la caldaia o la pompa di calore",
-};
-
 export interface Impianti3D {
   mesh: Mesh3D[];
   impianti: NonNullable<Scena3D["impianti"]>;
@@ -111,7 +99,11 @@ export function meshCanaliAria(canali: NonNullable<PiantaPer3D["canaliAria"]>): 
 
 export function meshImpianti(pianta: PiantaPer3D): Impianti3D {
   const elementi = pianta.elementi.map((e) => ({ id: e.id, tipo: e.tipo, modello: e.modello, altezza: e.altezza, posizione: e.centro }));
-  const { percorsi, mancano } = percorsiDaElementi(elementi, pianta.locali, pianta.tracciatiImpianti, pianta.reteRadiante?.collettore);
+  // stesse pareti e stessi vani del 2D: la linea passa dove la mostrano editor e tavole
+  const muri = pianta.muri.filter(m => m.stato !== "demolire").map(m => ({ p1: m.a, p2: m.b, spessore: m.spessore,
+    vani: pianta.aperture.filter(a => a.muroId === m.id && a.tipo !== "finestra" && a.stato !== "demolire")
+      .map(a => [a.posizione - a.larghezza / 2, a.posizione + a.larghezza / 2] as const) }));
+  const { percorsi, mancano } = percorsiDaElementi(elementi, pianta.locali, pianta.tracciatiImpianti, pianta.reteRadiante?.collettore, muri);
   const quotePerId = new Map(elementi.map(e => [e.id, quotaPunto(e.tipo, e.altezza)]));
   const costruttori = new Map<LineaImpianto, CostruttoreMesh>();
   const cm = new Map<LineaImpianto, number>();
@@ -124,8 +116,7 @@ export function meshImpianti(pianta: PiantaPer3D): Impianti3D {
     cm.set(p.linea, (cm.get(p.linea) ?? 0) + p.lunghezzaCm);
     const x0 = p.da.x * CM, z0 = p.da.y * CM, x1 = p.a.x * CM, z1 = p.a.y * CM;
     const base = quota - t / 2;
-    // orizzontale a segmenti ortogonali, scelti per bucare meno muri e stare vicino ai muri
-    const punti = p.vertici || dislivello ? puntiPercorso(p) : instradaTubo(p.da, p.a, pianta.muri.filter((m) => m.stato !== "demolire"));
+    const punti = puntiPercorso(p);
     if (p.linea === "fumi") {
       const asse: V3[] = [[x0, (quotePerId.get(p.daId) ?? 0) * CM, z0],
         ...punti.map(v => [v.x * CM, quota, v.y * CM] as V3)];

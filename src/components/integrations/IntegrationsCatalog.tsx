@@ -23,6 +23,13 @@ import {
   CalendariLogo,
   CartaLogo,
   ChatGptLogo,
+  GeminiLogo,
+  CarburanteLogo,
+  FattureLogo,
+  GoogleDriveLogo,
+  GpsLogo,
+  ScontriniLogo,
+  TelepassLogo,
   ClaudeLogo,
   GoogleAdsLogo,
   GoogleBusinessProfileLogo,
@@ -31,33 +38,18 @@ import {
   EmailLogo,
 } from "./brand-logos";
 
-export type IntegrationCategory =
-  | "ai"
-  | "comunicazione"
-  | "calendari"
-  | "marketing"
-  | "reputazione"
-  | "pagamenti";
+/** Quattro gruppi: con uno per tipo di servizio metà dei filtri conteneva una scheda sola (22/12/2026). */
+export type IntegrationCategory = "ai" | "messaggi" | "marketing" | "gestione";
 
 export const CATEGORY_LABELS: Record<IntegrationCategory | "tutte", string> = {
   tutte: "Tutte",
   ai: "Assistenti AI",
-  comunicazione: "Comunicazione",
-  calendari: "Calendari",
+  messaggi: "Messaggi e calendari",
   marketing: "Pubblicità e social",
-  reputazione: "Reputazione",
-  pagamenti: "Banca e incassi",
+  gestione: "Gestione aziendale",
 };
 
-export const CATEGORY_ORDER: Array<IntegrationCategory | "tutte"> = [
-  "tutte",
-  "ai",
-  "comunicazione",
-  "calendari",
-  "marketing",
-  "reputazione",
-  "pagamenti",
-];
+export const CATEGORY_ORDER: Array<IntegrationCategory | "tutte"> = ["tutte", "ai", "messaggi", "marketing", "gestione"];
 
 export type IntegrationGestisciMode = "popup" | "navigate" | "external-wizard";
 
@@ -101,6 +93,8 @@ export type IntegrationItem = {
    * dal profilo di ognuno): una voce che si limita a portare in un'altra pagina non va chiamata «Disconnetti».
    */
   senzaDisconnetti?: boolean;
+  /** Si apre anche a chi non può modificare le integrazioni: il popup ha già la sua sola lettura. */
+  apribileInLettura?: boolean;
   /** Nascondi dalla griglia il pulsante "Gestisci" se non è connesso (raro) */
   hideManageWhenDisconnected?: boolean;
   /** Override label CTA quando non connesso (default: "Collega") */
@@ -150,7 +144,7 @@ export const INTEGRATIONS_CATALOG: IntegrationItem[] = [
     id: "claude",
     name: "Claude",
     description:
-      "Chiedi a Claude i dati del gestionale e fagli creare contatti e attività. Anche da Claude Code.",
+      "Chiedi a Claude i dati del gestionale e fagli creare contatti e attività.",
     category: "ai",
     Logo: ClaudeLogo,
     gestisciMode: "popup",
@@ -164,7 +158,7 @@ export const INTEGRATIONS_CATALOG: IntegrationItem[] = [
     id: "chatgpt",
     name: "ChatGPT",
     description:
-      "Chiedi a ChatGPT i dati del gestionale e fagli creare contatti e attività. Collegalo da Plugin con OAuth.",
+      "Chiedi a ChatGPT i dati del gestionale e fagli creare contatti e attività.",
     category: "ai",
     Logo: ChatGptLogo,
     gestisciMode: "popup",
@@ -175,14 +169,27 @@ export const INTEGRATIONS_CATALOG: IntegrationItem[] = [
     manageCtaLabel: "Gestisci",
   },
   {
+    // Visibile solo quando serve: vedi GEMINI_APERTO_IN_ITALIA in lib/aiConnector.
+    id: "gemini",
+    name: "Gemini",
+    description:
+      "I dati del gestionale in Gemini. Per ora Google lo apre solo negli Stati Uniti.",
+    category: "ai",
+    Logo: GeminiLogo,
+    gestisciMode: "popup",
+    senzaDisconnetti: true, // si scollega dal popup: «Revoca» su ogni collegamento
+    connectCtaLabel: "Collega",
+    manageCtaLabel: "Gestisci",
+  },
+  {
     // Prima «Email Provider»: la scheda guardava solo le caselle di chi
     // apriva la pagina, mentre sopra c'era il pannello di tutto il team.
     // Ora è una sola scheda: caselle del team + controllo del dominio.
     id: "email",
     name: "Caselle email",
     description:
-      "Gmail, Outlook e IMAP del team: la posta arriva in Conversazioni. Con il controllo del dominio.",
-    category: "comunicazione",
+      "Gmail, Outlook e le altre caselle del team dentro Conversazioni.",
+    category: "messaggi",
     Logo: EmailLogo,
     gestisciMode: "popup",
     popupLargo: true,
@@ -196,8 +203,8 @@ export const INTEGRATIONS_CATALOG: IntegrationItem[] = [
     id: "whatsapp",
     name: "WhatsApp Business",
     description:
-      "Messaggi ai clienti e Bot AI di cantiere per rapportini, DDT, foto e presenze: un solo collegamento.",
-    category: "comunicazione",
+      "Messaggi ai clienti e assistente di cantiere per rapportini, foto e presenze.",
+    category: "messaggi",
     Logo: WhatsAppLogo,
     gestisciMode: "navigate",
     senzaDisconnetti: true, // i numeri si tolgono da WhatsApp: «Rimuovi numero»
@@ -207,11 +214,27 @@ export const INTEGRATIONS_CATALOG: IntegrationItem[] = [
     manageCtaLabel: "Apri",
   },
   {
+    // Fino al 22/12/2026 era un pannello aperto sopra la griglia, alto mezza pagina.
+    // La scheda c'è solo per le aziende a cui il servizio è abilitato (SettingsIntegrations).
+    id: "whatsapp-locale",
+    name: "WhatsApp Locale",
+    description:
+      "Il WhatsApp dei tuoi telefoni, collegato inquadrando un codice.",
+    category: "messaggi",
+    Logo: WhatsAppLogo,
+    gestisciMode: "popup",
+    senzaDisconnetti: true, // ogni numero si scollega nel popup
+    pageHref: "/azienda/whatsapp-locale",
+    pageLabel: "Apri WhatsApp Locale",
+    connectCtaLabel: "Collega",
+    manageCtaLabel: "Apri",
+  },
+  {
     id: "calendari",
     name: "Calendari",
     description:
-      "Google, Apple e Outlook: gli appuntamenti del gestionale finiscono nei calendari di chi li ha collegati.",
-    category: "calendari",
+      "Gli appuntamenti del gestionale su Google, Apple e Outlook.",
+    category: "messaggi",
     Logo: CalendariLogo,
     gestisciMode: "popup",
     popupLargo: true,
@@ -225,7 +248,7 @@ export const INTEGRATIONS_CATALOG: IntegrationItem[] = [
     id: "meta",
     name: "Facebook e Instagram",
     description:
-      "Pagina Facebook, Instagram, recensioni e moduli dei tuoi annunci: un solo collegamento.",
+      "Pagine, recensioni e contatti che arrivano dai tuoi annunci.",
     category: "marketing",
     Logo: MetaAssetLogo,
     gestisciMode: "external-wizard",
@@ -238,7 +261,7 @@ export const INTEGRATIONS_CATALOG: IntegrationItem[] = [
     id: "google-ads",
     name: "Google Ads",
     description:
-      "Le campagne su Google. Vendite e appuntamenti del CRM tornano a Google, così le campagne imparano cosa funziona.",
+      "Le campagne su Google imparano da vendite e appuntamenti veri.",
     category: "marketing",
     Logo: GoogleAdsLogo,
     gestisciMode: "popup",
@@ -250,8 +273,8 @@ export const INTEGRATIONS_CATALOG: IntegrationItem[] = [
     id: "google-business",
     name: "Google Business Profile",
     description:
-      "La scheda Google dell'azienda: recensioni nel CRM e risposte automatiche per la reputazione in zona.",
-    category: "reputazione",
+      "Le recensioni della tua scheda Google, con risposte automatiche.",
+    category: "marketing",
     Logo: GoogleBusinessProfileLogo,
     gestisciMode: "popup",
     senzaDisconnetti: true, // si scollega dal popup: «Scollega»
@@ -265,7 +288,7 @@ export const INTEGRATIONS_CATALOG: IntegrationItem[] = [
     name: "Conti bancari",
     description:
       "Il conto dell'azienda in sola lettura: i movimenti arrivano da soli e si abbinano a fatture e costi.",
-    category: "pagamenti",
+    category: "gestione",
     Logo: BancaLogo,
     gestisciMode: "popup",
     senzaDisconnetti: true,
@@ -275,15 +298,84 @@ export const INTEGRATIONS_CATALOG: IntegrationItem[] = [
     manageCtaLabel: "Gestisci",
   },
   {
+    id: "google-drive",
+    name: "Google Drive",
+    description:
+      "Una copia dei documenti di ogni commessa, in cartelle già ordinate.",
+    category: "gestione",
+    Logo: GoogleDriveLogo,
+    gestisciMode: "popup",
+    senzaDisconnetti: true,
+  },
+  {
     id: "stripe",
     name: "Pagamenti con carta",
     description:
-      "Incassa con carta e link di pagamento dalle fatture. La verifica (IBAN, dati dell'azienda) si fa su Stripe.",
-    category: "pagamenti",
+      "Incassa con carta e manda il link di pagamento dalle fatture.",
+    category: "gestione",
     Logo: CartaLogo,
     gestisciMode: "popup",
     senzaDisconnetti: true,
     connectCtaLabel: "Attiva",
     manageCtaLabel: "Gestisci",
+  },
+  {
+    id: "telepass",
+    name: "Telepass",
+    description:
+      "Carichi il file e ogni pedaggio trova furgone e commessa.",
+    category: "gestione",
+    Logo: TelepassLogo,
+    gestisciMode: "navigate",
+    pageHref: "/azienda/mezzi/pedaggi",
+    senzaDisconnetti: true,
+    connectCtaLabel: "Apri",
+    manageCtaLabel: "Apri",
+  },
+  {
+    id: "carburante",
+    name: "Carte carburante",
+    description:
+      "Carichi il file e ogni rifornimento trova furgone e commessa.",
+    category: "gestione",
+    Logo: CarburanteLogo,
+    gestisciMode: "navigate",
+    pageHref: "/azienda/mezzi/pedaggi?tipo=carburante",
+    senzaDisconnetti: true,
+    connectCtaLabel: "Apri",
+    manageCtaLabel: "Apri",
+  },
+  {
+    id: "gps",
+    name: "GPS dei furgoni",
+    description:
+      "Dice in quale cantiere si è fermato ogni furgone. Con Geotab o Webfleet.",
+    category: "gestione",
+    Logo: GpsLogo,
+    gestisciMode: "popup",
+    senzaDisconnetti: true,
+  },
+  {
+    id: "fatture",
+    name: "Programma di fatturazione",
+    description:
+      "Le fatture fatte con Fatture in Cloud, Aruba o Fattura24 arrivano qui.",
+    category: "gestione",
+    Logo: FattureLogo,
+    gestisciMode: "navigate",
+    pageHref: "/azienda/impostazioni/fatturazione",
+    senzaDisconnetti: true,
+    connectCtaLabel: "Apri",
+    manageCtaLabel: "Apri",
+  },
+  {
+    id: "cassa-in-cloud",
+    name: "Cassa in Cloud",
+    description: "Gli scontrini del negozio arrivano qui, accanto alle fatture.",
+    category: "gestione",
+    Logo: ScontriniLogo,
+    apribileInLettura: true,
+    gestisciMode: "popup",
+    senzaDisconnetti: true,
   },
 ];

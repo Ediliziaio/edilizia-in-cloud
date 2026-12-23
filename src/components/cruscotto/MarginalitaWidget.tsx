@@ -6,7 +6,7 @@ import { loadArchivedOrderIds } from "@/lib/orders/archivedOrderScope";
 import { leggiEconomiaCommesse } from "@/lib/economiaCommesse";
 import { Ciambella } from "@/components/charts/grafici/Ciambella";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import { leggiIdGenerali } from "@/hooks/useCommesseGenerali";
+import { leggiIdFuoriDalVenduto } from "@/hooks/useCommesseGenerali";
 import { formatCurrency } from "@/lib/formatters";
 import {
   computeScostamenti,
@@ -45,7 +45,7 @@ export function MarginalitaWidget() {
     queryFn: async () => {
       // Fuori anche le commesse generali: sono contenitori a importo zero, i loro
       // costi comuni le farebbero sembrare un cantiere in perdita.
-      const [archivedIds, generali] = await Promise.all([loadArchivedOrderIds(companyId!), leggiIdGenerali(companyId!)]);
+      const [archivedIds, generali] = await Promise.all([loadArchivedOrderIds(companyId!), leggiIdFuoriDalVenduto(companyId!)]);
       // 14/11/2026: non più la vista v_ordine_marginalita (ricalcola tutte le commesse,
       // oltre 3 s): le ultime commesse da orders, poi l'economia solo di quelle.
       const fuori = new Set([...archivedIds, ...generali]);

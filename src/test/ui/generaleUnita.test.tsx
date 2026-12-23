@@ -37,6 +37,7 @@ vi.mock("@/hooks/useGeneraleUnita", () => {
     useCreaUnitaInSerie: () => ({ mutate: m.serie, isPending: false }),
     useDividiUnita: () => ({ mutate: m.dividi, isPending: false }),
     useOrdinaUnita: () => ({ mutate: m.salva, isPending: false }),
+    useSalvaAffitto: () => ({ mutate: vi.fn(), isPending: false }),
     useSalvaUnita: () => ({ mutate: m.salva, isPending: false }),
     useAggiungiMovimento: () => ({ mutate: m.aggiungi, isPending: false }),
     useEliminaMovimento: () => ({ mutate: m.storna, isPending: false }),
