@@ -17,7 +17,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const published = id => api("runs/"+id+"/jobs?per_page=100").jobs.some(job =>
     job.name === "Deploy verified frontend artifact" && job.steps?.some(step =>
       step.name === "Publish prebuilt assets and same-commit Pages Functions" && step.conclusion === "success"));
-  const runs = api("workflows/ci.yml/runs?branch=main&status=completed&per_page=100").workflow_runs;
+  // Senza filtro «status»: il 23/12/2026 l'elenco filtrato di GitHub ometteva una corsa riuscita e
+  // pubblicata, e il sito non si aggiornava più. L'esito lo controlla già precedente().
+  const runs = api("workflows/ci.yml/runs?branch=main&per_page=100").workflow_runs;
   const prev = precedente(runs,process.env.GITHUB_RUN_ID,repo,published);
   if (!prev) throw Error("Build precedente non verificabile. Pubblicazione interrotta.");
   console.log("run="+prev.id+"\nsha="+prev.head_sha);

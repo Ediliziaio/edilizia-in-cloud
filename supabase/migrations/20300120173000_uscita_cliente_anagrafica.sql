@@ -1,8 +1,6 @@
 -- Uscita merce verso un cliente: `customer_id` è l'anagrafica, dalla registrazione al DDT (23/12/2026)
 -- ────────────────────────────────────────────────────────────────────────────────────────────────
--- DA APPLICARE, non ancora in produzione: quando c'è il consenso si applica con `apply_migration`
--- (nome: uscita_cliente_anagrafica), si riallinea la versione e il file si sposta in
--- supabase/migrations/20300120173000_uscita_cliente_anagrafica.sql. Si può rilanciare.
+-- Applicata in produzione il 23/12/2026. Si può rilanciare.
 --
 -- Il difetto. Desktop manda come `customer_id` l'id di `anagrafiche_native`, ma la registrazione lo
 -- cercava in `profiles` (20290704400000 aveva messo `profiles` al posto di una `customers` mai

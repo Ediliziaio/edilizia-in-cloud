@@ -15,9 +15,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
  */
 const MIGRAZIONI = "supabase/migrations";
 const leggi = (percorso: string) => readFileSync(percorso, "utf8");
-const applicata = readdirSync(MIGRAZIONI).find((f) => f.endsWith("_uscita_cliente_anagrafica.sql"));
-// Finché non c'è il consenso ad applicarla, la correzione sta fuori dalla cartella delle migrazioni.
-const CORREZIONE = applicata ? `${MIGRAZIONI}/${applicata}` : "docs/sql-proposte/uscita-cliente-anagrafica.sql";
+const NOME = "20300120173000_uscita_cliente_anagrafica.sql";
+const CORREZIONE = `${MIGRAZIONI}/${NOME}`;
 
 function estrai(sql: string, inizio: string, fine: string): string {
   const da = sql.indexOf(inizio);
@@ -226,7 +225,7 @@ describe("uscita di magazzino verso un cliente", () => {
 });
 
 it("nessuna migrazione successiva riporta il cliente dell'uscita su profiles", () => {
-  const dopo = readdirSync(MIGRAZIONI).filter((f) => f > "20300119113000_~" && f.endsWith(".sql") && f !== applicata);
+  const dopo = readdirSync(MIGRAZIONI).filter((f) => f > "20300119113000_~" && f.endsWith(".sql") && f !== NOME);
   const sbagliate = dopo.filter((f) => /target_customer\s+FROM\s+public\.(?:profiles|customers)\b|public\.(?:profiles|customers)\s+c\s+WHERE\s+c\.id\s*=\s*v_customer_id/i.test(leggi(`${MIGRAZIONI}/${f}`)));
   expect(sbagliate).toEqual([]);
   expect(existsSync(CORREZIONE)).toBe(true);

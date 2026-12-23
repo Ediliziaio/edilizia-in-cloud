@@ -259,6 +259,7 @@ jobs:
           src/test/logic/financialRefreshLane.test.ts
           src/test/logic/financialLiveOrderReaders.test.ts
           src/test/ui/financialLive.test.tsx
+          src/test/ui/financialLiveToken.test.tsx
           src/test/ui/primaNotaEliminaVersione.test.tsx
           src/test/logic/operazioniPerRiga.test.ts
           src/test/ui/scadenzarioFiltriAperti.test.tsx
