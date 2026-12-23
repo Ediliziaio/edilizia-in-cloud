@@ -758,6 +758,7 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
   // Arredi, sanitari e pilastri letti dal disegno: riquadro → centro, misure e verso.
   const ROT_LATO = { alto: 0, destra: 90, basso: 180, sinistra: 270 } as const;
   const elementi: Elemento[] = [];
+  const sigle: NonNullable<InfoGenerazione["sigle_da_chiarire"]> = [];
   for (const e of r.elementi ?? []) {
     const daTavola = opz.ingresso === "documento" && r.sistema === "immagine";
     if (daTavola && e.letturaSimbolo === "incerto" && !e.trattiSimbolo) {
@@ -824,8 +825,10 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
       avvisi.push(`Ingombro parziale di ${e.tipo.replace(/_/g, " ")} da verificare sulla tavola.`);
       continue;
     }
+    const id = `e${elementi.length + 1}`;
+    if (e.sigla) sigle.push({ id, ...e.sigla });
     elementi.push({
-      id: `e${elementi.length + 1}`,
+      id,
       tipo: e.tipo,
       posizione: centro,
       // il modello ha gli angoli antiorari, lo schermo orari
@@ -935,6 +938,7 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
   const generazione: InfoGenerazione = {
     ...(["documento", "schizzo"].includes(opz.ingresso) ? { aperture_sorgente: vani.map((v, i) => ({ id: `a${i + 1}`, tipo: v.tipo, da: v.sorgente.da, a: v.sorgente.a, sistema: r.sistema, ...(v.sorgente.quotaScritta ? { larghezzaScrittaCm: v.sorgente.quotaScritta.larghezza } : {}) })) } : {}),
     ...(daRivedere ? { aperture_da_rivedere: daRivedere } : {}),
+    ...(sigle.length ? { sigle_da_chiarire: sigle } : {}),
     ingresso: opz.ingresso,
     scala,
     avvisi,
@@ -1027,12 +1031,14 @@ export function costruisciPiani(r: RispostaAI, opz: OpzioniCostruzione): PiantaG
   generate.forEach((g, i) => {
     for (const [k, v] of Object.entries(g.generazione.superfici_scritte)) superfici[(i === 0 ? "" : `p${i + 1}-`) + k] = v;
   });
+  const sigle = generate.flatMap((g, i) => (g.generazione.sigle_da_chiarire ?? []).map((s) => ({ ...s, id: (i === 0 ? "" : `p${i + 1}-`) + s.id })));
   const avvisi = [...new Set(generate.flatMap((g) => g.generazione.avvisi))];
   avvisi.push(`Sul foglio c'erano ${piani.length} piani: li trovi come piani separati (${piani.map((p, i) => p || `Piano ${i + 1}`).join(", ")}). Controlla la quota di ognuno.`);
   return {
     planimetria: { ...generate[0].planimetria, livelli: [...livelli].sort((a, b) => a.quota - b.quota) },
     generazione: { ...generate[0].generazione,
       aperture_sorgente: generate.flatMap((g, i) => (g.generazione.aperture_sorgente ?? []).map((a) => ({ ...a, id: (i === 0 ? "" : `p${i + 1}-`) + a.id }))),
+      sigle_da_chiarire: sigle.length ? sigle : undefined,
       aperture_da_rivedere: generate.reduce((n, g) => n + (g.generazione.aperture_da_rivedere ?? 0), 0), avvisi, superfici_scritte: superfici },
   };
 }

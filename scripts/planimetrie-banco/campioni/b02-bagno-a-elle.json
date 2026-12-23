@@ -101,7 +101,8 @@
     160,
     260
    ],
-   "lato_muro": "basso"
+   "lato_muro": "basso",
+   "scritta": "Vasca 70x160"
   },
   {
    "tipo": "wc",
@@ -111,7 +112,8 @@
     233,
     55
    ],
-   "lato_muro": "alto"
+   "lato_muro": "alto",
+   "scritta": "WC"
   },
   {
    "tipo": "bidet",
@@ -121,7 +123,8 @@
     233,
     150
    ],
-   "lato_muro": "basso"
+   "lato_muro": "basso",
+   "scritta": "B"
   }
  ],
  "misura_utente": null

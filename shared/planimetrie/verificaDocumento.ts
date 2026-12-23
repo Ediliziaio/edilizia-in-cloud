@@ -54,7 +54,8 @@ export function firmaVerifica(doc: Planimetria, v: VerificaLettura): string {
   const l = r ? doc.livelli.find((p) => p.id === r.livelloId) : undefined;
   const oggetto = r?.tipo === "locale" ? l?.fatto.locali.find((c) => c.id === r.oggettoId) : l?.fatto.aperture.find((a) => a.id === r?.oggettoId);
   const muro = l?.fatto.muri.find((m) => m.id === (oggetto && "muroId" in oggetto ? oggetto.muroId : ""));
-  const dati = r && oggetto ? r.tipo === "locale"
+  // La risposta a «cosa c'è qui?» riguarda la scritta del foglio: spostare una parete non la annulla.
+  const dati = v.sigla ? { scritta: v.sigla.scritta } : r && oggetto ? r.tipo === "locale"
     ? { id: oggetto.id, contorno: "contorno" in oggetto ? oggetto.contorno : undefined, altezza: oggetto.altezza }
     : { ...oggetto, origine: undefined, origineMisure: undefined, muro: muro ? [muro.id, muro.p1, muro.p2, muro.spessore, muro.altezza, muro.stato] : null }
     : geometria(doc, v.tipo);
@@ -92,6 +93,8 @@ export function confermaVerifica(doc: Planimetria, id: string, dati: { nota?: st
   const verifiche = verificheDelDocumento(doc);
   const v = verifiche.find((x) => x.id === id);
   if (!v) throw new Error("Controllo non trovato.");
+  // Un «Conferma» generico non dice cosa c'è nel riquadro: la risposta passa da chiarisciSigla.
+  if (v.sigla && !dati.nota?.trim()) throw new Error("Scegli cosa c'è in quel riquadro.");
   if (v.riferimento?.tipo === "apertura" && v.riferimento.campo === "verso") {
     const a = doc.livelli.find((l) => l.id === v.riferimento!.livelloId)?.fatto.aperture.find((x) => x.id === v.riferimento!.oggettoId);
     if (a && !a.verso) throw new Error("Imposta il verso dell'apertura sul disegno dopo averlo verificato.");

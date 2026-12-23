@@ -1,5 +1,7 @@
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
 import type { VerificaLettura } from "../../../shared/planimetrie/letturaTipi.ts";
+import { oggettoDellaSigla } from "../../../shared/planimetrie/sigleDaChiarire.ts";
+import { verificaConfermata } from "../../../shared/planimetrie/verificaDocumento.ts";
 
 type Traduci = (testo: string, valori?: Record<string, string | number>) => string;
 
@@ -15,6 +17,11 @@ function soggetto(descrizione: string): string {
  */
 export function domandaVerifica(doc: Planimetria, v: VerificaLettura, t: Traduci): { titolo: string; dettaglio?: string } {
   const con = (titolo: string) => ({ titolo, ...(titolo !== v.descrizione ? { dettaglio: v.descrizione } : {}) });
+  if (v.sigla) return {
+    titolo: v.sigla.scritta ? t("Sul foglio c’è scritto solo «{sigla}»: cosa c’è qui?", { sigla: v.sigla.scritta }) : t("La lettura vede una doccia accanto alla vasca: cosa c’è davvero?"),
+    // Risposto o già disegnato, sulla pianta il tratteggio non c'è più.
+    ...(!verificaConfermata(doc, v) && !oggettoDellaSigla(doc, v) ? { dettaglio: t("Riquadro di {larghezza} × {profondita} cm, tratteggiato sulla pianta. Si disegna solo quando scegli.", { larghezza: Math.round(v.sigla.larghezza), profondita: Math.round(v.sigla.profondita) }) } : {}),
+  };
   if (v.id === "confronto-muri") return con(t("Stanze e misure sono giuste?"));
   if (v.id === "confronto-aperture") return con(t("Porte e finestre ci sono tutte e sono al posto giusto?"));
   if (v.id === "confronto-elementi") return con(t("Sanitari e arredi sono giusti?"));

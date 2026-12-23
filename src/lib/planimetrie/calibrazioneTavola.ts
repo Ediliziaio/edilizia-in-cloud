@@ -46,8 +46,12 @@ function scalaLivello(documento: Planimetria, livelloId: string, origine: Punto,
     tracciatiImpianti: s.tracciatiImpianti?.map(t => ({ ...t, vertici: t.vertici.map(punto) })),
     collettoreRadiante: s.collettoreRadiante && { ...s.collettoreRadiante, posizione: punto(s.collettoreRadiante.posizione) },
   });
+  const lettura = documento.letturaDocumento;
   const nuovo: Planimetria = {
     ...documento,
+    // I riquadri che aspettano una risposta non sono ancora oggetti, ma stanno sullo stesso foglio.
+    ...(lettura?.verifiche?.some(v => v.sigla) ? { letturaDocumento: { ...lettura, verifiche: lettura.verifiche.map(v => v.sigla?.livelloId !== livelloId ? v
+      : { ...v, sigla: { ...v.sigla, posizione: punto(v.sigla.posizione), larghezza: v.sigla.larghezza * k, profondita: v.sigla.profondita * k } }) } } : {}),
     livelli: documento.livelli.map(l => l.id !== livelloId ? l : {
       ...l, ...(ricalco ? { ricalco } : {}), riscontroScala,
       fatto: scala(l.fatto), proposte: l.proposte.map(p => ({ ...p, ...scala(p) })),

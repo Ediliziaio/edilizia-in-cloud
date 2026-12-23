@@ -14,6 +14,7 @@ import { DimensionamentoCasaDialog } from "../DimensionamentoCasaDialog";
 import { contestoCalcoliCasa, salvaCalcoliCasa } from "@/lib/planimetrie/dimensionamentoCasa";
 import { RilievoGuidatoDialog } from "./RilievoGuidatoDialog";
 import { controlloPrimaDellUso, verificaConfermata, verificheDelDocumento } from "../../../../shared/planimetrie/verificaDocumento";
+import { oggettoDellaSigla } from "../../../../shared/planimetrie/sigleDaChiarire";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Editor delle planimetrie, pensato per il titolare d'impresa: stanze, pareti,
@@ -431,7 +432,8 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
   const [unione, setUnione] = useState<string | null>(null);
   const [demolizione, setDemolizione] = useState<{ base: Pianta; id: string; indicato: number | null } | null>(null);
   const [selezione, aggiornaSelezione] = useState<Selezione | null>(() => {
-    const r = verificaIniziale && verificheDelDocumento(documento).find(v => v.id === verificaIniziale)?.riferimento;
+    const v = verificaIniziale && verificheDelDocumento(documento).find(v => v.id === verificaIniziale);
+    const r = v && !v.sigla && v.riferimento;
     if (r && r.livelloId === (livelloId ?? documento.livelli[0]?.id)) return { tipo: r.tipo, id: r.oggettoId };
     return muroIniziale ? { tipo: "muro", id: muroIniziale } : null;
   });
@@ -449,6 +451,9 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
     if (!sue.length || sue.some(v => v.id === evidenzaId)) return evidenzaId;
     return (sue.find(v => verificheAperte.includes(v)) ?? sue[0]).id;
   }, [evidenzaId, selezione, verifiche, verificheAperte]);
+  // I riquadri del foglio che portano una lettera sola: tratteggiati finché qualcuno non dice cosa sono.
+  const riquadriInAttesa = useMemo(() => verificheAperte.filter(v => v.sigla?.livelloId === (livelloId ?? documento.livelli[0]?.id) && !oggettoDellaSigla(documento, v)),
+    [verificheAperte, livelloId, documento]);
   // Schermo medio con la foto accanto: i dettagli coprirebbero la pianta, li apre «Stanze».
   const dettagliDaSoli = !(confrontoAperto && compatto && !telefono);
   const setSelezione = useCallback((oggetto: Selezione | null) => {
@@ -1241,6 +1246,17 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
     return true;
   };
 
+  /** Un tocco sul riquadro tratteggiato apre la sua domanda, accanto alla foto. */
+  const apriRiquadro = (id: string) => {
+    setChatAperta(false); // con una proposta della chat in sospeso i tocchi non arrivano fin qui
+    chiudiTracciati();
+    setPiantaRipiegata(false);
+    setVista("fatto");
+    aggiornaSelezione(null); // la scheda della stanza, sul telefono, coprirebbe la pianta
+    setEvidenzaId(id);
+    setConfrontoAperto(true);
+  };
+
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (e.button === 2) return;
     if (e.pointerType === "pen") penne.current.add(e.pointerId);
@@ -1402,6 +1418,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
       apriMisura(b);
       return;
     }
+    if (b.tipo === "sigla" && b.id) return apriRiquadro(b.id);
     if (b.tipo === "maniglia" && b.id && b.estremo) {
       const m = pi.muri.find((x) => x.id === b.id);
       if (!m) return;
@@ -1645,6 +1662,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
       if (!g.mosso && sola && g.bersaglio) {
         const b = g.bersaglio;
         if (b.tipo === "lato" || b.tipo === "quota-muro") apriMisura(b);
+        else if (b.tipo === "sigla" && b.id) apriRiquadro(b.id);
         else if ((b.tipo === "muro" || b.tipo === "locale" || b.tipo === "apertura" || b.tipo === "elemento" || b.tipo === "quota" || b.tipo === "testo") && b.id) setSelezione({ tipo: b.tipo, id: b.id });
         else setSelezione(null);
       }
@@ -3024,7 +3042,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
             setBaseDisegno({ documento: d, pianta: piantaVerificata });
             if (!stessiLivelli) applica(piantaVerificata);
           }}
-          onSeleziona={(v, aggiornato) => { setEvidenzaId(v.id); const r = v.riferimento; if (!r) { setSelezione(null); return; } if (r.livelloId !== (livelloId ?? documento.livelli[0]?.id)) vaiAlPiano(r.livelloId, aggiornato); setVista("fatto"); setSelezione({ tipo: r.tipo, id: r.oggettoId }); }} />}
+          onSeleziona={(v, aggiornato) => { setEvidenzaId(v.id); const r = v.riferimento, piano = v.sigla?.livelloId ?? r?.livelloId; if (!piano) { setSelezione(null); return; } if (piano !== (livelloId ?? documento.livelli[0]?.id)) vaiAlPiano(piano, aggiornato); setVista("fatto"); setSelezione(v.sigla || !r ? null : { tipo: r.tipo, id: r.oggettoId }); }} />}
         <div className={cn("flex min-h-0 min-w-0 flex-1", pannelloTracciati && "max-lg:min-h-[180px]", anteprimaAffiancata && "pl-editor-viste")}>
         <div className={cn("flex min-h-0 min-w-0 flex-1", anteprimaAffiancata && "pl-editor-viste-con-3d")}
           data-pianta-nascosta={piantaNascosta || undefined}
@@ -3049,7 +3067,8 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
             confrontoChat={vistaDifferenzeChat && !animazioneChat ? primaChat : null}
             confrontoTramezzo={vistaDifferenzeChat ? propostaChat?.confrontoTramezzo : undefined}
             trattiDaScegliere={pareteDaDemolire ? { muroId: pareteDaDemolire.id, tratti: trattiDaDemolire, indicato: demolizione!.indicato } : null}
-            verificaEvidenziata={vista === "fatto" && !vistaPrimaChat && evidenzaAttiva && (confrontoAperto || chatAperta) ? verifiche.find((v) => v.id === evidenzaAttiva && v.riferimento?.livelloId === (livelloId ?? documento.livelli[0]?.id) && v.riferimento?.oggettoId === selezione?.id) : undefined}
+            verificaEvidenziata={vista === "fatto" && !vistaPrimaChat && evidenzaAttiva && (confrontoAperto || chatAperta) ? verifiche.find((v) => v.id === evidenzaAttiva && (v.sigla ?? v.riferimento)?.livelloId === (livelloId ?? documento.livelli[0]?.id) && (v.sigla || v.riferimento?.oggettoId === selezione?.id)) : undefined}
+            riquadriInAttesa={vistaPrimaChat ? undefined : riquadriInAttesa}
             gruppo={gruppo}
             lineeImpianti={vistaPrimaChat ? impiantiPrimaChat?.linee : mostraLinee ? lineeVisibili : undefined}
             statoBattiscopa={!vistaPrimaChat && mostraBattiscopa ? statoImpianti : undefined}

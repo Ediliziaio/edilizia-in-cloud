@@ -12,6 +12,7 @@ import { domandaVerifica } from "@/lib/planimetrie/domandaVerifica";
 import { ScalaPrimoPasso } from "./ScalaPrimoPasso";
 import { VerificaSuperficie } from "./VerificaSuperficie";
 import { FotoDocumentoVerifica } from "./FotoDocumentoVerifica";
+import { RispostaSigla } from "./RispostaSigla";
 import { daPlanimetria } from "./editor/adattatore";
 import { impostaZoneFoto } from "@/lib/planimetrie/zoneFotoDocumento";
 import { StatoVerificaDocumento } from "./ControlloPrimaDellUso";
@@ -134,6 +135,7 @@ function VoceVerifica({ verifica: v, documento, onAggiorna, onConferma, onSelezi
     {domanda.dettaglio && <p className="text-xs text-muted-foreground">{domanda.dettaglio}</p>}
     {superficie && (conLegenda ? superficie : <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">{t("Superficie e scala della stanza")}</summary>{superficie}</details>)}
     {confermata ? <><p className="text-xs text-emerald-800">{t("Verificata")}{v.conferma?.valoreCm !== undefined ? `: ${num(v.conferma.valoreCm)} cm` : ""}{v.conferma?.nota ? ` · ${v.conferma.nota}` : ""}</p>{!solaLettura && <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => onAggiorna(revocaVerifica(documento, v.id))}><RotateCcw className="mr-1 h-3 w-3" />{t("Riapri controllo")}</Button>}</> : <>
+      {v.sigla && <RispostaSigla verifica={v} documento={documento} disabilitata={solaLettura} onRisposta={d => onConferma(d, v.id)} />}
       {v.conferma && <p className="text-xs text-amber-800">{t("Il disegno è cambiato: verifica di nuovo questa voce.")}</p>}
       {attuale !== null && <p className="text-xs text-muted-foreground">{t("Sul disegno ora: {attuale} cm", { attuale: num(attuale) })}</p>}
       {!!v.valoriLettiCm?.length && <div className="flex flex-wrap gap-1">{v.valoriLettiCm.map((n) => attuale === null ? <Button type="button" size="sm" key={n} aria-pressed={nota === t("Misura giusta: {n} cm", { n: num(n) })} variant={nota === t("Misura giusta: {n} cm", { n: num(n) }) ? "secondary" : "outline"} disabled={solaLettura} className="h-8 px-2 text-xs" onClick={() => setNota(t("Misura giusta: {n} cm", { n: num(n) }))}>{num(n)} cm</Button> : <Button type="button" size="sm" aria-pressed={valore === String(n).replace(".", ",")} variant={valore === String(n).replace(".", ",") ? "secondary" : "outline"} disabled={solaLettura} className="h-7 px-2 text-xs" key={n} onClick={() => setValore(String(n).replace(".", ","))}>{num(n)} cm</Button>)}</div>}
@@ -141,7 +143,7 @@ function VoceVerifica({ verifica: v, documento, onAggiorna, onConferma, onSelezi
       {v.tipo === "quota" && attuale !== null && <Input aria-label={t("Quota verificata in cm: {descrizione}", { descrizione: String(v.descrizione ?? "") })} value={valore} onChange={(e) => setValore(e.target.value)} inputMode="decimal" placeholder={t("Misura verificata (cm)")} disabled={solaLettura} className="h-8 text-xs" />}
       {(v.tipo === "nota" || (v.tipo === "quota" && attuale === null)) && <Input aria-label={t("Nota di verifica: {descrizione}", { descrizione: String(v.descrizione ?? "") })} value={nota} onChange={(e) => setNota(e.target.value)} maxLength={1000} placeholder={t("Cosa hai verificato o corretto?")} disabled={solaLettura} className="h-8 text-xs" />}
       {(v.tipo === "nota" || (v.tipo === "quota" && attuale === null)) && !solaLettura && <div className="flex flex-wrap gap-1">{(["Uguale al foglio", "Misurato in cantiere", "Corretto sul disegno"] as const).map(f => <Button key={f} type="button" size="sm" variant={nota === t(f) ? "secondary" : "ghost"} className="h-6 px-2 text-[11px]" onClick={() => setNota(t(f))}>{t(f)}</Button>)}</div>}
-      <div className="flex flex-wrap gap-1">{onSeleziona && <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" aria-pressed={!!evidenziata} onClick={() => onSeleziona(v)}>{conFoto ? t("Evidenzia foto e pianta") : t("Mostra sulla pianta")}</Button>}{!solaLettura && <Button type="button" size="sm" className="h-8 text-xs" onClick={conferma}>{v.tipo === "quota" && attuale !== null ? t("Usa questa misura") : t("Conferma")}</Button>}</div>
+      <div className="flex flex-wrap gap-1">{onSeleziona && <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" aria-pressed={!!evidenziata} onClick={() => onSeleziona(v)}>{conFoto ? t("Evidenzia foto e pianta") : t("Mostra sulla pianta")}</Button>}{!solaLettura && !v.sigla && <Button type="button" size="sm" className="h-8 text-xs" onClick={conferma}>{v.tipo === "quota" && attuale !== null ? t("Usa questa misura") : t("Conferma")}</Button>}</div>
       {errore && <p role="alert" className="text-xs text-red-700">{errore}</p>}
     </>}
   </section>;

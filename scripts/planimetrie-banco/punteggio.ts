@@ -48,8 +48,8 @@ export interface PunteggioBagno {
   rivestimento: Voce | null;
   /** Punti impianto: giusto = tipo, parete e posizione (± 12 cm) e quota da terra se scritta. */
   impianti: (Voce & { in_piu: number }) | null;
-  /** Sanitari per tipo. */
-  sanitari: (Voce & { in_piu: number }) | null;
+  /** Sanitari per tipo. `da_chiarire` = giusti solo come domanda aperta («D.»: cosa c'è qui?), da chiudere con un tocco. */
+  sanitari: (Voce & { in_piu: number; da_chiarire: number }) | null;
   /** Foto piccola: l'avviso c'è quando serve e non c'è quando non serve. */
   avviso_foto_piccola: boolean | null;
   /** Mosse per sistemare ciò che riguarda il bagno. */
@@ -156,12 +156,15 @@ export function punteggioBagno(v: VeritaBagno, p: Planimetria, avvisi: string[] 
   let sanitari: PunteggioBagno["sanitari"] = null;
   if (v.sanitari) {
     const gen = elementi.filter((e) => SANITARI.includes(e.tipo)).map((e) => e.tipo);
-    let giusti = 0;
+    const domande = (p.letturaDocumento?.verifiche ?? []).filter((q) => q.sigla && !q.conferma).map((q) => q.sigla!.possibili);
+    let giusti = 0, daChiarire = 0;
     for (const s of v.sanitari) {
       const i = gen.indexOf(s.tipo);
-      if (i >= 0) { gen.splice(i, 1); giusti++; }
+      if (i >= 0) { gen.splice(i, 1); giusti++; continue; }
+      const j = domande.findIndex((possibili) => possibili.includes(s.tipo));
+      if (j >= 0) { domande.splice(j, 1); giusti++; daChiarire++; }
     }
-    sanitari = { veri: v.sanitari.length, giusti, in_piu: gen.length };
+    sanitari = { veri: v.sanitari.length, giusti, in_piu: gen.length + domande.length, da_chiarire: daChiarire };
   }
   const avvisata = avvisi.some((a) => a.startsWith("Foto troppo piccola"));
   const avviso_foto_piccola = v.foto_piccola === undefined ? null : avvisata === v.foto_piccola;

@@ -91,7 +91,8 @@
     55,
     78
    ],
-   "lato_muro": "sinistra"
+   "lato_muro": "sinistra",
+   "scritta": "WC"
   },
   {
    "tipo": "bidet",
@@ -101,7 +102,8 @@
     55,
     148
    ],
-   "lato_muro": "sinistra"
+   "lato_muro": "sinistra",
+   "scritta": "B"
   }
  ],
  "misura_utente": null

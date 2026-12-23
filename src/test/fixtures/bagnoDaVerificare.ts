@@ -30,3 +30,15 @@ export function bagnoVerificatoSintetico() {
   for (const v of verificheDelDocumento(d)) d = confermaVerifica(d, v.id, { ...(v.conferma?.valoreCm !== undefined ? { valoreCm: v.conferma.valoreCm } : {}), nota: "Verifica con rilievo sintetico del test" });
   return d;
 }
+
+/** Bagno a L con la vasca scritta per esteso e un riquadro in cui sul foglio c'è solo «D.». Misure inventate. */
+export function bagnoConSigla() {
+  const r = leggiRispostaAI({ sistema: "metri", leggibile: true, altezza_m: 2.7,
+    locali: [{ nome: "Bagno", destinazione: "bagno", contorno: [[0,0],[1.6,0],[1.6,2.6],[1,2.6],[1,3.6],[0,3.6]], misure_lette: true }],
+    aperture: [{ tipo: "porta", da: [0.15,3.6], a: [0.9,3.6] }, { tipo: "finestra", da: [0.9,0], a: [1.5,0], davanzale_m: 1 }],
+    elementi: [{ tipo: "vasca", riquadro: [0,1,0.7,2.5], lato_muro: "sinistra", scritta: "Vasca 150×70" }, { tipo: "doccia", riquadro: [0,0,0.8,0.95], lato_muro: "alto", scritta: "D." }],
+  }, "metri");
+  const g = collegaControlliDocumento(costruisciPiani(r, { ingresso: "schizzo" }), r);
+  g.planimetria.letturaDocumento!.protocolloVerifica = 1;
+  return g.planimetria;
+}

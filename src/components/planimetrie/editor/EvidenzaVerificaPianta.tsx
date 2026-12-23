@@ -1,15 +1,16 @@
 import type { Pianta, Punto } from "./adattatore";
 import type { VerificaLettura } from "../../../../shared/planimetrie/letturaTipi.ts";
-import { punti, vanoApertura } from "./disegno";
+import { punti, riquadroSigla, vanoApertura } from "./disegno";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Evidenza di confronto, senza modificare o confermare la geometria. */
 export function EvidenzaVerificaPianta({ pianta, verifica, scala = 1 }: { pianta: Pianta; verifica?: VerificaLettura; scala?: number }) {
   const t = useT();
   const r = verifica?.riferimento;
-  if (!r) return null;
+  if (!r && !verifica?.sigla) return null;
   let contorno: Punto[] | undefined;
-  if (r.tipo === "locale") contorno = pianta.locali.find((l) => l.id === r.oggettoId)?.contorno;
+  if (verifica.sigla) contorno = riquadroSigla(verifica.sigla).angoli;
+  else if (r.tipo === "locale") contorno = pianta.locali.find((l) => l.id === r.oggettoId)?.contorno;
   else {
     const a = pianta.aperture.find((a) => a.id === r.oggettoId);
     const m = pianta.muri.find((m) => m.id === a?.muroId);
@@ -19,7 +20,7 @@ export function EvidenzaVerificaPianta({ pianta, verifica, scala = 1 }: { pianta
   const minX = Math.min(...contorno.map((p) => p.x)), maxX = Math.max(...contorno.map((p) => p.x));
   const minY = Math.min(...contorno.map((p) => p.y)), maxY = Math.max(...contorno.map((p) => p.y));
   const distanza = 18 / scala;
-  const linea = r.tipo === "locale" && ["larghezza", "profondita"].includes(r.campo)
+  const linea = r?.tipo === "locale" && ["larghezza", "profondita"].includes(r.campo)
     ? r.campo === "profondita" ? { x1: maxX + distanza, y1: minY, x2: maxX + distanza, y2: maxY }
       : { x1: minX, y1: minY - distanza, x2: maxX, y2: minY - distanza }
     : null;
