@@ -27,7 +27,7 @@ import { useMezzi } from "@/hooks/useMezzi";
 import { PulsantePdfRendiconto } from "@/components/orders/PulsantePdfRendiconto";
 import { CercaVoceRendiconto } from "@/components/orders/CercaVoceRendiconto";
 import { AvanzamentoDelGiorno } from "@/components/orders/AvanzamentoDelGiorno";
-import { CampoNumeroIT } from "@/components/orders/CampoNumeroIT";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { leggiLavorazioniDelGiorno } from "@/lib/rendiconti/avanzamentoDelGiorno";
 import { siMisuraSulComputo } from "@/lib/orders/modalitaLavoro";
 import { avvisoUnita } from "@/components/orders/CercaNelListino";
@@ -266,8 +266,8 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     aggiorna(r.chiave, { ...RIGA_DAL_NUMERO[campo](Number.isNaN(n) ? null : n), testi: { ...r.testi, [campo]: testo } });
   };
   const campoNumero = (r: RigaRendiconto, campo: CampoNumericoRiga, etichetta: string, larghezza: string) => (
-    <span className={`grid grid-cols-1 gap-1 ${larghezza}`}>
-      <CampoNumeroIT etichetta={etichetta} className="h-7 text-right" disabled={!modificabile}
+    <span className={`grid grid-cols-1 ${larghezza}`}>
+      <CampoNumeroIT aria-label={etichetta} className="h-7 text-right" disabled={!modificabile}
         testo={r.testi?.[campo] ?? testoDelNumero(r[campo])} onTesto={(testo) => scriviNumero(r, campo, testo)} />
     </span>
   );

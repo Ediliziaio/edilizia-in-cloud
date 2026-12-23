@@ -14,6 +14,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type K
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, Copy, HardHat, Package, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -59,30 +60,6 @@ const MAX_VOCI = 5000;
 const MAX_CAPITOLI = 200;
 const ETICHETTA_CAMPO = "mb-1 block text-xs font-medium text-slate-600 lg:hidden";
 const CAMPO_VOCE = "h-10 w-full min-w-0 bg-white px-2 text-base shadow-none focus:border-blue-400 lg:h-7 lg:border-transparent lg:bg-transparent lg:px-1.5 lg:text-[13px] lg:hover:border-slate-200 lg:focus:bg-white";
-
-const parseNumero = (raw: string): number | null => {
-  const s = raw.trim();
-  if (!s) return null;
-  const n = Number(s.replace(",", "."));
-  return Number.isFinite(n) ? n : null;
-};
-
-/**
- * Input numerico con virgola decimale italiana. Un campo controllato che tenesse solo il
- * valore numerico perderebbe la virgola appena digitata: "12," viene interpretato come 12,
- * il campo si rimette a mostrare "12" e il tasto successivo si attacca diventando "125"
- * invece di "12,5". Qui il testo digitato resta quello dell'utente finché il valore esterno
- * non cambia per un motivo diverso dalla digitazione (annulla, «Usa come quantità», ecc.).
- */
-function CampoDecimale({ valore, onValore, className, ...props }: { valore: number | null; onValore: (v: number | null) => void } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "inputMode">) {
-  const [testo, setTesto] = useState(() => (valore == null ? "" : String(valore).replace(".", ",")));
-  const [valorePrecedente, setValorePrecedente] = useState(valore);
-  if (valore !== valorePrecedente) {
-    setValorePrecedente(valore);
-    if (parseNumero(testo) !== valore) setTesto(valore == null ? "" : String(valore).replace(".", ","));
-  }
-  return <Input {...props} inputMode="decimal" className={className} value={testo} onChange={(e) => { setTesto(e.target.value); onValore(parseNumero(e.target.value)); }} />;
-}
 
 interface Props {
   value: TetComputoVoce[];
@@ -405,12 +382,12 @@ export default function ComputoCapitoliTetti({ value, onChange, emptyCapitoli, o
                                                   <label className="flex items-center gap-1.5 text-[11px]">
                                                     <Package className="h-3 w-3 text-sky-500" />
                                                     <span className="text-muted-foreground">{t("Materiali")}</span>
-                                                    <CampoDecimale className="h-6 w-full px-1.5 text-right text-[11px] tabular-nums" valore={voce.costo_materiali ?? null} onValore={(v) => updateVoce(voce.id, { costo_materiali: v ?? 0 })} />
+                                                    <span className="grid w-full min-w-0 grid-cols-1"><CampoDecimale className="h-6 w-full px-1.5 text-right text-[11px] tabular-nums" value={voce.costo_materiali ?? null} onCommit={(v) => updateVoce(voce.id, { costo_materiali: v ?? 0 })} /></span>
                                                   </label>
                                                   <label className="flex items-center gap-1.5 text-[11px]">
                                                     <HardHat className="h-3 w-3 text-violet-500" />
                                                     <span className="text-muted-foreground">{t("Manodopera")}</span>
-                                                    <CampoDecimale className="h-6 w-full px-1.5 text-right text-[11px] tabular-nums" valore={voce.costo_manodopera ?? null} onValore={(v) => updateVoce(voce.id, { costo_manodopera: v ?? 0 })} />
+                                                    <span className="grid w-full min-w-0 grid-cols-1"><CampoDecimale className="h-6 w-full px-1.5 text-right text-[11px] tabular-nums" value={voce.costo_manodopera ?? null} onCommit={(v) => updateVoce(voce.id, { costo_manodopera: v ?? 0 })} /></span>
                                                   </label>
                                                 </div>
                                               </div>
@@ -427,8 +404,8 @@ export default function ComputoCapitoliTetti({ value, onChange, emptyCapitoli, o
                                       <SelectContent>{UM_OPTIONS.map((u) => <SelectItem key={u} value={u} className="text-xs">{u === "corpo" || u === "a corpo" ? t(u) : u}</SelectItem>)}</SelectContent>
                                     </Select>
                                   </td>
-                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Quantità")}</span><CampoDecimale className={`${CAMPO_VOCE} text-right`} placeholder="—" data-progress-input="quantita" aria-label={t("Quantità {descrizione}", { descrizione: voce.descrizione ?? "" })} valore={voce.quantita} onValore={(v) => updateVoce(voce.id, { quantita: v })} /></td>
-                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Prezzo €")}</span><CampoDecimale data-prezzo-voce data-progress-input="vendita" aria-label={t("Prezzo {descrizione}", { descrizione: voce.descrizione ?? "" })} className={`${CAMPO_VOCE} text-right tabular-nums`} placeholder="—" onKeyDown={prezzoSotto} valore={voce.prezzo_unitario ?? null} onValore={(v) => updateVoce(voce.id, { prezzo_unitario: v })} /></td>
+                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Quantità")}</span><CampoDecimale className={`${CAMPO_VOCE} text-right`} placeholder="—" data-progress-input="quantita" aria-label={t("Quantità {descrizione}", { descrizione: voce.descrizione ?? "" })} value={voce.quantita} onCommit={(v) => updateVoce(voce.id, { quantita: v })} /></td>
+                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Prezzo €")}</span><CampoDecimale data-prezzo-voce data-progress-input="vendita" aria-label={t("Prezzo {descrizione}", { descrizione: voce.descrizione ?? "" })} className={`${CAMPO_VOCE} text-right tabular-nums`} placeholder="—" onKeyDown={prezzoSotto} value={voce.prezzo_unitario ?? null} onCommit={(v) => updateVoce(voce.id, { prezzo_unitario: v })} /></td>
                                   <td className="text-right align-middle tabular-nums lg:px-2 lg:py-1">
                                     <div className="flex flex-col items-end gap-0.5">
                                       {conCosti && showMargine && margine.hasCosto && (
