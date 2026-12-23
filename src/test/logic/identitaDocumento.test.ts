@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
-import { sceltaCoerente, separaPdfDuplicati, profiloUnivoco } from "@/lib/paghe/identitaDocumento";
+import { nomeEstraneo, sceltaCoerente, separaPdfDuplicati, profiloUnivoco } from "@/lib/paghe/identitaDocumento";
 import { carattereControlloCF } from "../../../supabase/functions/_shared/italianFiscalValidation";
 
 const cf = "TSTNNA90A41H501" + carattereControlloCF("TSTNNA90A41H501");
@@ -22,4 +22,14 @@ it("riconosce copie rinominate e distingue file diversi di uguale dimensione e n
   expect(r.daLeggere).toEqual([a, b]);
   expect(r.doppi).toHaveLength(1);
   expect((await separaPdfDuplicati([b], r.firme)).daLeggere).toEqual([]);
+});
+it("avvisa solo se il nome sulla busta non ha niente in comune con la persona scelta", () => {
+  const anna = { nome: "Anna", cognome: "D'Errico Niccolò" };
+  expect(nomeEstraneo("ROSSI MARIO", anna)).toBe(true);
+  // Ordine, accenti, apostrofi e nomi incompleti non sono un'altra persona.
+  for (const letto of ["DERRICO NICCOLO ANNA", "d'errico anna", "ANNA MARIA NICCOLÒ"]) expect(nomeEstraneo(letto, anna)).toBe(false);
+  // Senza un nome intero da una delle due parti non si può dire niente.
+  for (const letto of [null, "", "ROSSI", "DI LA"]) expect(nomeEstraneo(letto, anna)).toBe(false);
+  expect(nomeEstraneo("ROSSI MARIO", undefined)).toBe(false);
+  expect(nomeEstraneo("ROSSI MARIO", { nome: null, cognome: null })).toBe(false);
 });

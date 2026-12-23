@@ -34,3 +34,12 @@ export async function separaPdfDuplicati<T extends { byte: Uint8Array }>(files: 
   }
   return { daLeggere, doppi, firme: [...firme] };
 }
+
+const parole = (s: string | null | undefined) =>
+  (s ?? "").normalize("NFD").replace(/[\u0300-\u036f'’]/g, "").toUpperCase().split(/[^A-Z]+/).filter((p) => p.length > 2);
+
+/** Il nome stampato sulla busta non ha niente in comune con la persona scelta: il codice fiscale sulla sua scheda può essere di un'altra. */
+export function nomeEstraneo(letto: string | null | undefined, persona: { nome: string | null; cognome: string | null } | undefined) {
+  const scritte = parole(letto), sue = parole(`${persona?.nome ?? ""} ${persona?.cognome ?? ""}`);
+  return scritte.length > 1 && sue.length > 0 && !scritte.some((p) => sue.includes(p));
+}

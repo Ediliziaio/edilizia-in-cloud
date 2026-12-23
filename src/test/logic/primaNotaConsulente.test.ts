@@ -33,6 +33,15 @@ describe("Prospetto generale paghe",()=>{
    expect(()=>leggi([...p,"Totale da versare Cassa edile | 51,00"])).toThrow();
    expect(leggi([...p,"Totale da versare Cassa edile | 50,00"]).cassa).toBe(5000);
  });
+ it("IVA, professionisti e ravvedimenti nello stesso F24 non fermano il confronto",()=>{
+   const altra=(codice:string,extra:Partial<RigaF24>={}):RigaF24=>({id:"x"+codice,codice,sezione:"erario",causale:null,mese:9,anno:2026,ente:null,debito:77,credito:0,...extra});
+   const r=[...righe,altra("6009",{mese:null}),altra("1040"),altra("1001",{mese:8})];
+   expect(confrontoPrimaNota(leggi(),r)).toEqual(confrontoPrimaNota(leggi(),righe));
+ });
+ it("un tributo del personale che il prospetto non ha resta una differenza",()=>{
+   const r=[...righe,{...righe[2],id:"y",codice:"4731"}];
+   expect(confrontoPrimaNota(leggi(),r).filter(v=>!v.ok).map(v=>v.codice)).toEqual(["4731"]);
+ });
  it("evidenzia una riga F24 mancante",()=>{
    expect(confrontoPrimaNota(leggi(),righe.slice(1)).find(r=>r.codice==="DM10")?.ok).toBe(false);
  });
