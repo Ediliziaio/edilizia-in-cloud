@@ -391,7 +391,7 @@ export default function QuoteDetail() {
                 return fetchQuotePdf(pdf?.signed_url);
               },
             }} compact />
-            <Button variant="outline" onClick={handleGeneratePdf} disabled={generating} className="h-9 px-3 max-lg:hidden" aria-label={t("Genera PDF")}>
+            <Button variant="outline" onClick={handleGeneratePdf} disabled={generating} className="h-9 px-3 max-2xl:hidden" aria-label={t("Genera PDF")}>
               {generating ? <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" /> : <FileDown className="h-4 w-4 sm:mr-2" />}
               <span className="hidden sm:inline">{generating ? "Generando..." : "Genera PDF"}</span>
             </Button>
@@ -404,7 +404,7 @@ export default function QuoteDetail() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="max-lg:[&_[role=menuitem]]:min-h-11">
-                <DropdownMenuItem className="lg:hidden" disabled={generating} onSelect={() => void handleGeneratePdf()}>
+                <DropdownMenuItem className="2xl:hidden" disabled={generating} onSelect={() => void handleGeneratePdf()}>
                   <FileDown className="mr-2 h-4 w-4" />{t("Genera PDF")}
                 </DropdownMenuItem>
                 {puoModificare && (
@@ -413,7 +413,7 @@ export default function QuoteDetail() {
                   </DropdownMenuItem>
                 )}
                 {puoFirmareSuCarta(quote.status, quote.source) && puoInviare && (
-                  <DropdownMenuItem className="lg:hidden" onSelect={() => setFirmaCartaOpen(true)}>
+                  <DropdownMenuItem className="2xl:hidden" onSelect={() => setFirmaCartaOpen(true)}>
                     <FileSignature className="mr-2 size-4" />{t("Firmato su carta")}
                   </DropdownMenuItem>
                 )}
@@ -512,7 +512,7 @@ export default function QuoteDetail() {
 
             {/* Firmato su carta: con la scansione il preventivo diventa il contratto, come con la firma digitale. */}
             {puoFirmareSuCarta(quote.status, quote.source) && puoInviare && (
-              <Button variant="outline" className="h-9 max-lg:hidden" onClick={() => setFirmaCartaOpen(true)}>
+              <Button variant="outline" className="h-9 max-2xl:hidden" onClick={() => setFirmaCartaOpen(true)}>
                 <FileSignature className="mr-2 h-4 w-4" aria-hidden />{t("Firmato su carta")}
               </Button>
             )}

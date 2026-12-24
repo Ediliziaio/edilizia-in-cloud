@@ -149,28 +149,28 @@ function CantieriPerAzienda({ onProgramma, apriAssegnazione = 0, giornoDaPrepara
   };
 
   return <section aria-label="Tutti i cantieri" className="space-y-3">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="text-base font-semibold">Incarichi continuativi</h2><p className="mt-1 text-sm text-muted-foreground">Chi segue ogni cantiere nel tempo. Per organizzare il lavoro di un giorno, usa Giornata.</p></div>
-      <Button size="sm" disabled={!modificabile || !vista} onClick={apri}><Users className="mr-2 h-4 w-4" />Assegna personale</Button>
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 pl-1"><h2 className="text-sm font-semibold">Incarichi continuativi</h2><p className="text-xs text-muted-foreground">Chi segue ogni cantiere nel tempo. Per organizzare il lavoro di un giorno, usa Giornata.</p></div>
+      <Button size="sm" className="h-8 shrink-0 gap-1.5 px-3 text-xs font-semibold" aria-label="Assegna personale" disabled={!modificabile || !vista} onClick={apri}><Users className="h-3.5 w-3.5 max-sm:hidden" aria-hidden="true" /><span>Assegna<span className="max-sm:hidden"> personale</span></span></Button>
     </div>
-    {elenco.isError ? <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><p>{erroreIncarichi(elenco.error)}</p><Button variant="outline" size="sm" className="mt-2" onClick={() => void elenco.refetch()}>Riprova</Button></div> : null}
-    {vista && <div role="group" aria-label="Situazione dei cantieri aperti" className="flex flex-wrap gap-2">
+    {elenco.isError ? <div role="alert" className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950 dark:bg-orange-500/15 dark:text-orange-100"><p>{erroreIncarichi(elenco.error)}</p><Button variant="outline" size="sm" className="mt-2" onClick={() => void elenco.refetch()}>Riprova</Button></div> : null}
+    {vista && <div role="group" aria-label="Situazione dei cantieri aperti" className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] sm:flex-wrap">
       {([
         ["aperti", "Cantieri aperti", ""], ["senza_personale", "Senza personale", "senza_personale"],
         ["senza_responsabile", "Senza responsabile", "senza_responsabile"], ["senza_programmazione", "Senza attività future", "senza_programmazione"],
       ] as const).map(([id, titolo, filtro]) => <button key={id} type="button" onClick={() => cambiaFiltro({ stato: "aperte", solo: filtro })} aria-pressed={filtri.stato === "aperte" && filtri.solo === filtro}
-        className={cn("inline-flex min-h-9 items-center gap-2 rounded-full border bg-white px-3 py-1.5 text-left text-xs hover:border-orange-300", filtri.solo === filtro && filtri.stato === "aperte" && "border-orange-300 bg-orange-50/60 text-orange-950")}>
-        <span>{titolo}</span><strong className="rounded-full bg-slate-100 px-1.5 py-0.5 tabular-nums">{vista.indicatori[id]}</strong>
+        className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-white px-2.5 text-left text-xs font-medium text-slate-600 hover:border-orange-300", filtri.solo === filtro && filtri.stato === "aperte" && "border-orange-300 bg-orange-50 text-orange-800 dark:bg-orange-500/15 dark:text-orange-200")}>
+        <span>{titolo}</span><strong className="tabular-nums">{vista.indicatori[id]}</strong>
       </button>)}
     </div>}
     <div className="rounded-xl border bg-white">
-      <div className="flex flex-wrap gap-2 border-b p-3">
-        <label className="relative w-full min-w-0 flex-1 sm:min-w-[15rem]"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" /><Input className="h-9 pl-8" aria-label="Cerca cantieri" placeholder="Cliente, codice, indirizzo…" value={ricerca} onChange={e => setRicerca(e.target.value)} /></label>
+      <div className="flex flex-wrap items-center gap-2 border-b p-2">
+        <label className="relative min-w-0 flex-1 max-sm:basis-full sm:min-w-[13rem]"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" /><Input className="h-9 pl-8" aria-label="Cerca cantieri" placeholder="Cliente, codice, indirizzo…" value={ricerca} onChange={e => setRicerca(e.target.value)} /></label>
         <select className={selectClass} aria-label="Stato cantieri" value={filtri.stato} onChange={e => cambiaFiltro({ stato: e.target.value })}>
           <option value="aperte">Cantieri aperti</option><option value="in_corso">In corso</option><option value="da_iniziare">Da iniziare</option><option value="sospese">Sospesi</option><option value="tutte">Anche conclusi e annullati</option>
         </select>
-        <details className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-          <summary className="cursor-pointer text-muted-foreground">Altri filtri{(filtri.solo || filtri.persona_id) ? " · attivi" : ""}</summary>
+        <details className="text-xs open:w-full">
+          <summary className="cursor-pointer rounded-lg px-2 py-2 font-medium text-slate-600 hover:bg-muted">Altri filtri{(filtri.solo || filtri.persona_id) ? " · attivi" : ""}</summary>
           <div className="mt-2 flex flex-wrap gap-2">
         <select className={selectClass} aria-label="Criticità cantieri" value={filtri.solo} onChange={e => cambiaFiltro({ solo: e.target.value })}>
           <option value="">Tutte le situazioni</option><option value="senza_personale">Senza personale</option><option value="senza_responsabile">Senza responsabile</option><option value="senza_programmazione">Senza attività future</option><option value="in_ritardo">In ritardo</option>
@@ -181,7 +181,7 @@ function CantieriPerAzienda({ onProgramma, apriAssegnazione = 0, giornoDaPrepara
           </div>
         </details>
       </div>
-      <div className="flex min-h-12 flex-wrap items-center gap-3 border-b px-3 py-2 text-xs">
+      <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1 text-xs">
         <label className="inline-flex items-center gap-2"><Checkbox checked={visibiliScelti} onCheckedChange={scegliVisibili} disabled={!vista?.cantieri.length} />Seleziona pagina</label>
         <span className="text-muted-foreground">{vista?.totale ?? "…"} cantieri</span>
         {vista && selezionati.size > 0 && <><strong>{selezionati.size} selezionati</strong><Button size="sm" variant="outline" onClick={apri} disabled={!modificabile}>Gestisci incarichi</Button><button type="button" className="underline" onClick={() => { raccolta.current++; setRaccogliendo(false); setSelezionati(new Map()); }}>Deseleziona</button></>}
@@ -193,7 +193,7 @@ function CantieriPerAzienda({ onProgramma, apriAssegnazione = 0, giornoDaPrepara
           <td className="p-3"><Checkbox aria-label={`Seleziona ${c.codice || etichetta(c)}`} checked={selezionati.has(c.id)} onCheckedChange={() => scegli(c)} /></td>
           <td className="max-w-[22rem] p-3"><Link className="font-medium text-slate-900 hover:underline" to={`/azienda/commesse/${c.id}`}>{etichetta(c)}</Link><p className="mt-0.5 text-xs text-muted-foreground">{c.codice ? `${c.codice} · ` : ""}{c.indirizzo || "Indirizzo non indicato"}</p>{c.responsabile && <p className="mt-1 text-xs text-muted-foreground">Responsabile: {c.responsabile}</p>}</td>
           <td className="p-3"><span className="rounded-md bg-slate-100 px-2 py-1 text-xs">{c.stato?.replaceAll("_", " ") || "Stato non indicato"}</span><p className="mt-2 text-xs text-muted-foreground">{c.avanzamento !== null ? `${c.avanzamento}% · ` : ""}Fine: {dataIt(c.fine_prevista)}</p></td>
-          <td className="max-w-[20rem] p-3">{c.incarichi.length ? <ul className="space-y-2">{c.incarichi.slice(0, 3).map(a => <li key={a.id} className="text-xs"><span className="font-medium">{a.nome}</span><span className="text-muted-foreground"> · {vista.ruoli.find(r => r.id === a.ruolo)?.nome || a.ruolo}</span><span className={cn("block text-[11px]", a.dal && a.dal > oggiRoma() ? "text-amber-700" : "text-muted-foreground")}>{a.dal && a.dal > oggiRoma() ? `Futuro · dal ${dataIt(a.dal)}` : a.dal ? `Dal ${dataIt(a.dal)}` : "Già assegnato"}{a.al ? ` · fino al ${dataIt(a.al)}` : a.fino_chiusura ? " · fino a fine lavori" : " · senza scadenza"}</span></li>)}{c.incarichi.length > 3 && <li className="text-xs text-muted-foreground">+{c.incarichi.length - 3} incarichi</li>}</ul> : <span className="inline-flex items-center gap-1 text-xs text-amber-700"><AlertTriangle className="h-3 w-3" />Da assegnare</span>}</td>
+          <td className="max-w-[20rem] p-3">{c.incarichi.length ? <ul className="space-y-2">{c.incarichi.slice(0, 3).map(a => <li key={a.id} className="text-xs"><span className="font-medium">{a.nome}</span><span className="text-muted-foreground"> · {vista.ruoli.find(r => r.id === a.ruolo)?.nome || a.ruolo}</span><span className={cn("block text-[11px]", a.dal && a.dal > oggiRoma() ? "text-orange-700" : "text-muted-foreground")}>{a.dal && a.dal > oggiRoma() ? `Futuro · dal ${dataIt(a.dal)}` : a.dal ? `Dal ${dataIt(a.dal)}` : "Già assegnato"}{a.al ? ` · fino al ${dataIt(a.al)}` : a.fino_chiusura ? " · fino a fine lavori" : " · senza scadenza"}</span></li>)}{c.incarichi.length > 3 && <li className="text-xs text-muted-foreground">+{c.incarichi.length - 3} incarichi</li>}</ul> : <span className="inline-flex items-center gap-1 text-xs text-orange-700"><AlertTriangle className="h-3 w-3" />Da assegnare</span>}</td>
           <td className="p-3 text-xs">{c.prossima_attivita ? dataIt(c.prossima_attivita) : <span className="text-muted-foreground">Nessuna attività futura</span>}<p className="mt-2 text-[11px] text-muted-foreground">Ultimo rapportino: {c.ultimo_rapportino ? dataIt(c.ultimo_rapportino) : "non disponibile"}</p></td>
         </tr>)}</tbody>
       </table></div>}

@@ -95,6 +95,8 @@ function setup(indirizzo = "/") {
   );
 }
 beforeEach(() => {
+  // Le tendine Radix portano in vista la voce scelta: jsdom non ha scrollIntoView.
+  Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
   // Ogni prova parte in una nuova scheda, senza i filtri della prova precedente.
   sessionStorage.clear();
   localStorage.clear();
@@ -126,7 +128,7 @@ describe("Scadenzario: viste aperte e recupero errori", () => {
   it("apre un pannello compatto e mostra date e filtri avanzati su richiesta", async () => {
     setup();
     await screen.findByText("Incasso aperto");
-    fireEvent.click(screen.getByRole("button", { name: "Filtri" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Filtri" })[0]);
     const pannello = within(screen.getByRole("dialog", { name: "Filtri" }));
     // 28/11/2026: la pagina si apre su «Tutte» e sul mese corrente (prima «Aperte» e l'anno).
     expect(pannello.getByRole("combobox", { name: "Vista" })).toHaveValue("tutte");
@@ -167,7 +169,9 @@ describe("Scadenzario: viste aperte e recupero errori", () => {
     // Si apre su «Tutte» (28/11/2026): il saldato c'è; con «Aperte» sparisce.
     await screen.findByText("Incasso aperto");
     await screen.findByText("Incasso già saldato");
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /^Aperte/ }), { button: 0, ctrlKey: false });
+    // Lo stato è una tendina della barra (24/12/2026), non più una fila di pillole.
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Stato" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: /^Aperte/ }));
     await waitFor(() => expect(screen.queryByText("Incasso già saldato")).toBeNull());
     fireEvent.click(numero(/^Da incassare/));
     await screen.findByText("Incasso aperto");
@@ -209,7 +213,7 @@ describe("Scadenzario: viste aperte e recupero errori", () => {
   it("segnala l’intervallo invertito prima dell’esportazione", async () => {
     setup();
     await screen.findByText("Incasso aperto");
-    fireEvent.click(screen.getByRole("button", { name: "Filtri" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Filtri" })[0]);
     const pannello = within(screen.getByRole("dialog", { name: "Filtri" }));
     fireEvent.change(pannello.getByRole("combobox", { name: "Periodo" }), { target: { value: "custom" } });
     fireEvent.change(pannello.getByLabelText("Da", { exact: true }), { target: { value: "2026-11-30" } });

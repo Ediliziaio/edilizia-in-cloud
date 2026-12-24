@@ -125,8 +125,8 @@
 .commessa-subnav-sticky {
   position: sticky;
   top: 60px;
-  /* Sopra le testate ferme dei riquadri (z-10, per esempio la colonna «Fasi»), sotto la barra principale (z-20). */
-  z-index: 15;
+  /* Sopra le testate ferme dei riquadri e la barra di trascinamento delle tabelle (z-25/30), sotto la barra principale. */
+  z-index: 34;
 }
 /* Cambiando scheda da metà pagina il contenuto riparte da qui: sotto la barra ferma, con 8px di stacco.
    Sotto i 768px a scorrere è <main>, che ha 12px di rientro in alto: la barra si ferma lì. */

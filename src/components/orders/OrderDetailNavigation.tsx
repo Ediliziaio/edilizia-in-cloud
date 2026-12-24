@@ -28,7 +28,7 @@ export function OrderDetailNavigation({selected,operational=false,conCosti=true,
       ref={barra}
       id="order-detail-sections"
       data-order-navigation
-      className="eic-workspace commessa-fascia-ferma sticky top-0 z-20 scroll-mt-4"
+      className="eic-workspace commessa-fascia-ferma sticky top-0 z-[35] scroll-mt-4"
     >
       <TabsList
         aria-label={t("Aree della commessa")}

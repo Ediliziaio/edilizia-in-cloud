@@ -643,7 +643,7 @@ function ContenutoDDTRicezioneDetail() {
               size="sm"
               variant="outline"
               onClick={markNonConforme}
-              className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}
+              className={cn(BOTTONE_SECONDARIO, "max-lg:hidden")}
               disabled={updateDDT.isPending}
             >
               <AlertTriangle className="h-4 w-4" />
@@ -652,7 +652,7 @@ function ContenutoDDTRicezioneDetail() {
           )}
           {!isEditingHeader ? (
             <>
-              <Button variant="outline" size="sm" onClick={startEditHeader} className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}>
+              <Button variant="outline" size="sm" onClick={startEditHeader} className={cn(BOTTONE_SECONDARIO, "max-lg:hidden")}>
                 <Edit3 className="h-4 w-4" />
                 <span className="hidden sm:inline">{t("Modifica")}</span>
               </Button>
@@ -662,7 +662,7 @@ function ContenutoDDTRicezioneDetail() {
                 onClick={handleDelete}
                 aria-label={t("Elimina il DDT")}
                 title={t("Elimina il DDT")}
-                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive max-sm:hidden"
+                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive max-lg:hidden"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
@@ -670,7 +670,7 @@ function ContenutoDDTRicezioneDetail() {
                   bottoni in fila con il cestino rosso a portata di pollice. */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-8 w-8 sm:hidden" aria-label={t("Altre azioni sul DDT")}>
+                  <Button variant="outline" size="icon" className="h-8 w-8 lg:hidden" aria-label={t("Altre azioni sul DDT")}>
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>

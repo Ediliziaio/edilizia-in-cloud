@@ -1275,7 +1275,7 @@ function Bilancio({ companyId, anno, conti, puoScrivere }: { companyId: string; 
       >
         <Label htmlFor="bilancio-al" className="text-xs">{t("Bilancio al")}</Label>
         <Input id="bilancio-al" type="date" className="h-8 w-36 text-xs" min={`${anno}-01-01`} max={`${anno}-12-31`} value={dataBilancio} onChange={e => { if (e.target.value) setFinoAl(e.target.value); }} />
-        <label className="flex h-8 items-center gap-2 text-xs"><Checkbox checked={dettaglioPartitari} onCheckedChange={v => setDettaglioPartitari(v === true)} />{t("Dettaglio clienti e fornitori")}</label>
+        <label className="flex h-8 min-w-0 items-center gap-2 text-xs sm:max-lg:max-w-24 sm:max-lg:leading-tight"><Checkbox checked={dettaglioPartitari} onCheckedChange={v => setDettaglioPartitari(v === true)} />{t("Dettaglio clienti e fornitori")}</label>
       </BarraElenco>
       {!isMobile && (sezioni.attivo.totale > 0 || sezioni.passivo.totale > 0 || mesi.some(m => m.ricavi !== 0 || m.costi !== 0)) && <details className="rounded-xl border bg-card p-3">
         <summary className="cursor-pointer text-sm font-medium">{t("Grafici di bilancio")}</summary><div className="mt-3 space-y-3">

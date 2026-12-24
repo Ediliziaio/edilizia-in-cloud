@@ -123,6 +123,7 @@ export function QuoteTemplatePreview({
   return (
     <DraftContext.Provider value={documentData ? { ...documentData, blocks: documentData.blocks?.map(block => ({ ...block, title: draftText!(block.title), text: draftText!(block.text) })) } : undefined}><div data-template-layout={layout} style={{ width: sheetW * scale, ...(documentData ? { zoom: scale, width: sheetW } : { height: sheetH * scale, overflow: 'hidden' }) }}>
       <div
+        className="foglio-bianco"
         style={{
           width: sheetW,
           ...(documentData ? { minHeight: sheetH } : { height: sheetH }),

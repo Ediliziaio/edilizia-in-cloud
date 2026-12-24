@@ -7,7 +7,13 @@
   #main-content .task-rows:has(.riga-attivita) { container-type: normal; overflow-x: auto; }
   #main-content .riga-attivita { min-width: max-content; }
 }
-.riga-attivita-titolo { width: 16rem; flex: 1 1 auto; }
+/* Sul tablet le colonne si stringono quanto basta perché la riga intera, menu compreso, ci stia. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  #main-content .riga-attivita { gap: 0.5rem; }
+  #main-content .riga-attivita .riga-attivita-titolo { width: 14rem; }
+  #main-content .riga-attivita .task-col-priority { width: 4rem; }
+}
+.riga-attivita-titolo { width: 15rem; flex: 1 1 auto; }
 .task-rows :is(.task-under-order, .task-under-person, .task-under-status) { display: none; }
 @container righe-attivita (max-width: 859px) {
   .task-rows .task-col-order { display: none; }

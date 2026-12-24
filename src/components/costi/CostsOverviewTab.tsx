@@ -48,6 +48,7 @@ import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { VisteElenco } from "@/components/orders/BarraElenco";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { KpiMobili } from "@/components/mobile/FiltriMobile";
 import { COLORI_GRAFICO, PillolaVariazione, StatGrafico, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, idSvg } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
@@ -235,6 +236,7 @@ export function CostsOverviewTab({
 }) {
   const tr = useT();
   const telefono = useIsMobile(640);
+  const stretto = useIsMobile(1280);
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const data = useCompanyCostsData(companyId, NEUTRAL_FILTERS);
@@ -326,7 +328,10 @@ export function CostsOverviewTab({
           />
         </>
       ) : (
-        <OperationalSummary compatto fascia label={tr("Panoramica")} title={tr("Riepilogo")} icon={Wallet} destra={periodo}>
+        <>
+        {/* Fino a 1280: il periodo sta accanto al titolo, così i numeri tengono tutta la larghezza. */}
+        {stretto && <ComandiPagina azioni={periodo} />}
+        <OperationalSummary compatto fascia label={tr("Panoramica")} title={tr("Riepilogo")} icon={Wallet} destra={stretto ? undefined : periodo}>
           <OperationalSummaryMetric
             label={tr("Totale {labelPeriodo}", { labelPeriodo })}
             value={<>{formatEuroRiquadro(totalePeriodo)}{totalePrec > 0 && <PillolaVariazione pct={((totalePeriodo - totalePrec) / totalePrec) * 100} piuEMeglio={false} titolo={tr("Rispetto al periodo prima")} className="ml-1.5 align-middle" />}</>}
@@ -352,6 +357,7 @@ export function CostsOverviewTab({
             />
           )}
         </OperationalSummary>
+        </>
       )}
       {oltreOrizzonte && (
         <p className="text-xs text-muted-foreground max-sm:hidden">{tr("Stipendi proiettati fino a {EMPLOYEE_PROJECTION_MONTHS} mesi da oggi.", { EMPLOYEE_PROJECTION_MONTHS: String(EMPLOYEE_PROJECTION_MONTHS ?? "") })}</p>

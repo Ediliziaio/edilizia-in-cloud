@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -83,6 +85,7 @@ export default function MezzoDetail() {
   const [etichetta, setEtichetta] = useState(false);
   // Finché non si sceglie un tab, si apre sulle segnalazioni se ce n'è una da
   // vedere (ci si arriva dalla campanella), anche se arrivano dopo la scheda.
+  const telefono = useIsMobile();
   const [tabScelto, setTabScelto] = useState<string | null>(null);
 
   const allarmi = useMemo(
@@ -161,6 +164,8 @@ export default function MezzoDetail() {
 
   const cella = "flex items-center gap-2 rounded-lg bg-white/70 px-3 py-2 max-sm:border max-sm:bg-card max-sm:px-2.5 max-sm:py-1.5";
 
+  const schedaAperta = tabScelto ?? (searchParams.get("tab") === "viaggi" && haViaggi ? "viaggi" : searchParams.get("tab") === "fatture" && perms.canViewCosts ? "fatture" : tabIniziale);
+
   return (
     <div className="space-y-3 sm:space-y-4">
       {/* Mobile no: la freccia indietro è già nella barra in alto. */}
@@ -211,7 +216,7 @@ export default function MezzoDetail() {
             )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-bold leading-tight tracking-tight text-foreground sm:text-2xl">{mezzo.nome}</h1>
+                <h1 className="text-lg font-bold leading-tight tracking-tight text-foreground sm:text-xl">{mezzo.nome}</h1>
                 {mezzo.targa && <span className="rounded border bg-white px-1.5 font-mono text-xs text-slate-700 dark:bg-card dark:text-muted-foreground">{mezzo.targa}</span>}
                 {mezzo.codice && (
                   <span className="rounded border bg-white px-1.5 font-mono text-xs text-slate-500 dark:bg-card dark:text-muted-foreground" title={t("Codice dell'etichetta QR")}>{mezzo.codice}</span>
@@ -372,23 +377,20 @@ export default function MezzoDetail() {
         )}
       </div>
 
-      <Tabs value={tabScelto ?? (searchParams.get("tab") === "viaggi" && haViaggi ? "viaggi" : searchParams.get("tab") === "fatture" && perms.canViewCosts ? "fatture" : tabIniziale)} onValueChange={setTabScelto}>
-        {/* Documenti e manutenzioni restano raggiungibili anche da telefono. */}
-        <div className="-mx-1 overflow-x-auto px-1 max-sm:mx-0 max-sm:px-0">
-          <TabsList className="inline-flex w-max">
-            {aQuantita && <TabsTrigger value="montaggi">{t("Montaggi")}</TabsTrigger>}
-            <TabsTrigger value="scadenze">{attrezzo ? t("Documenti") : t("Scadenze")}</TabsTrigger>
-            {haViaggi && <TabsTrigger value="viaggi">{t("Viaggi e tratte")}</TabsTrigger>}
-            <TabsTrigger value="manutenzioni">{attrezzo ? t("Manutenzioni") : t("Tagliandi")}</TabsTrigger>
-            {perms.canViewCosts && <TabsTrigger value="fatture">{t("Fatture")}</TabsTrigger>}
-            <TabsTrigger value="foto">{t("Foto")}</TabsTrigger>
-            {!aQuantita && <TabsTrigger value="uso" className="max-sm:hidden">{attrezzo ? t("Cantieri") : t("Cantieri e km")}</TabsTrigger>}
-            <TabsTrigger value="storico" className="max-sm:hidden">{t("Assegnazioni e QR")}</TabsTrigger>
-            <TabsTrigger value="segnalazioni" className="gap-1.5">
-              {t("Segnalazioni")}
-              {aperte > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-semibold text-white">{aperte}</span>}
-            </TabsTrigger>
-          </TabsList>
+      <Tabs value={schedaAperta} onValueChange={setTabScelto} className="eic-workspace">
+        {/* La stessa barra delle altre pagine; documenti e manutenzioni restano raggiungibili anche da telefono. */}
+        <div className="eic-barra-fitta">
+        <WorkspaceTabs label={t("Sezioni della scheda")} selected={schedaAperta} items={[
+          ...(aQuantita ? [{ id: "montaggi", label: t("Montaggi") }] : []),
+          { id: "scadenze", label: attrezzo ? t("Documenti") : t("Scadenze") },
+          ...(haViaggi ? [{ id: "viaggi", label: t("Viaggi e tratte") }] : []),
+          { id: "manutenzioni", label: attrezzo ? t("Manutenzioni") : t("Tagliandi") },
+          ...(perms.canViewCosts ? [{ id: "fatture", label: t("Fatture") }] : []),
+          { id: "foto", label: t("Foto") },
+          ...(!aQuantita && !telefono ? [{ id: "uso", label: attrezzo ? t("Cantieri") : t("Cantieri e km") }] : []),
+          ...(!telefono ? [{ id: "storico", label: t("Assegnazioni e QR") }] : []),
+          { id: "segnalazioni", label: t("Segnalazioni"), badge: aperte > 0 ? aperte : undefined },
+        ]} />
         </div>
         {aQuantita && (
           <TabsContent value="montaggi" className="mt-3">

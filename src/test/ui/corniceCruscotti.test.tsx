@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
-import { TINTA_SCHEDA } from "@/lib/cruscotto/tinte";
 
 const permessi = vi.hoisted(() => ({ valore: {} as Record<string, boolean> }));
 const schermo = vi.hoisted(() => ({ telefono: false }));
@@ -75,10 +74,9 @@ describe("la cornice comune delle quattro dashboard", () => {
     expect(screen.getByText("pagina marketing")).toBeTruthy();
   });
 
-  it("ogni scheda si riconosce dal colore della sua area, accesa o spenta", () => {
+  it("nella barra ci sono solo i nomi, senza icone (grafica del 24/12/2026)", () => {
     apri("/azienda/marketing");
-    const colori = screen.getAllByRole("tab").map((s) => s.querySelector("svg")!.style.color);
-    expect(colori).toEqual([TINTA_SCHEDA.economico, TINTA_SCHEDA.operativo, TINTA_SCHEDA.marketing, TINTA_SCHEDA["call-center"]].map((x) => `var(--tinta-${x})`));
+    expect(screen.getAllByRole("tab").every((s) => !s.querySelector("svg"))).toBe(true);
   });
 
   it("chi ha solo alcuni permessi vede solo le sue schede", () => {
@@ -158,13 +156,12 @@ describe("la cornice comune delle quattro dashboard", () => {
     expect(nomiSchede()).toEqual([]);
   });
 
-  it("quelle create stanno nella stessa barra, col loro colore; oltre cinque vanno nel menu", async () => {
+  it("quelle create stanno nella stessa barra; oltre cinque vanno nel menu", async () => {
     create.elenco = ["Soldi", "Uno", "Due", "Tre", "Quattro", "Cinque"].map((name, i) => ({ id: `c${i}`, name, icon: i === 0 ? "tinta:oro" : null as string | null }));
     apri("/azienda/cruscotto?d=c0");
     expect(nomiSchede().slice(4)).toEqual(["Soldi", "Uno", "Due", "Tre", "Quattro"]);
     const accesa = screen.getByRole("tab", { selected: true });
     expect(accesa.textContent).toBe("Soldi");
-    expect(accesa.querySelector("svg")!.style.color).toBe("var(--tinta-oro)");
     fireEvent.keyDown(screen.getByRole("button", { name: "Altro" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Cinque" }));
     expect(screen.getByText("aperta ?d=c5")).toBeTruthy();

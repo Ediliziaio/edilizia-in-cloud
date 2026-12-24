@@ -10,6 +10,7 @@ import { preparaCopiaDocumento, siPuoDuplicare } from "@/lib/fatturazione/duplic
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBillingMode } from "@/contexts/BillingModeContext";
+import { cn } from "@/lib/utils";
 import { PreviewFattura } from "@/components/fatturazione/PreviewFattura";
 import { creaNotaCredito } from "@/lib/fatturazione/noteCredito";
 import { convertiProformaInFattura } from "@/lib/fatturazione/proforma";
@@ -240,7 +241,7 @@ export default function DocumentoDetail() {
   };
 
   return (
-    <div className="space-y-6 p-6 max-w-7xl mx-auto max-sm:space-y-3 max-sm:p-0">
+    <div className={cn("mx-auto max-w-7xl space-y-3", inPopup && "sm:p-6")}>
       {/* Proforma banner */}
       {isProforma && (
         <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3 flex items-center gap-2 max-sm:p-2 max-sm:text-xs">
@@ -249,13 +250,13 @@ export default function DocumentoDetail() {
         </div>
       )}
 
-      {/* Titolo e ritorno ai documenti. */}
-      <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
-        {!inPopup && <Button variant="outline" size="sm" className="w-fit gap-1.5 max-sm:hidden" onClick={() => navigate("/azienda/documenti")}>
-          <ArrowLeft className="h-4 w-4" /> {t("Torna ai documenti")}
+      {/* Titolo e ritorno ai documenti: a sinistra, come nelle altre schede. */}
+      <div className="testata-pagina flex min-w-0 items-center gap-2.5">
+        {!inPopup && <Button variant="outline" size="icon" className="h-8 w-8 shrink-0 max-sm:hidden" aria-label={t("Torna ai documenti")} title={t("Torna ai documenti")} onClick={() => navigate("/azienda/documenti")}>
+          <ArrowLeft className="h-4 w-4" />
         </Button>}
-        <div className="sm:text-right">
-          <div className="flex items-center gap-2 sm:justify-end max-sm:flex-wrap max-sm:gap-1.5">
+        <div className="min-w-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1">
+          <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:gap-1.5">
             <h1 className="text-xl font-semibold max-sm:text-lg max-sm:leading-tight">{t("{tipoLabel} numero {numero}", { tipoLabel: String(tipoLabel ?? ""), numero: String(doc.numero ?? "") })}</h1>
             {(!fase || ["pagata", "parzialmente_pagata", "scaduta", "stornata"].includes(doc.stato)) && (
               <Badge variant={stato.variant}>{t(stato.label)}</Badge>
@@ -272,7 +273,7 @@ export default function DocumentoDetail() {
 
       {fatturazioneEsterna && <p role="status" className="mx-auto w-full max-w-4xl rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("L'azienda usa la fatturazione esterna. Puoi consultare e scaricare questo documento; per completare le bozze nell'editor verifica la")} <Link className="font-medium underline" to="/azienda/impostazioni/fatturazione">{t("modalità di fatturazione")}</Link>.</p>}
       {/* Le azioni sul documento, tutte in fila e con il loro nome. */}
-      <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-center gap-2 max-sm:gap-1.5 max-sm:[&_a]:h-8 max-sm:[&_a]:text-xs max-sm:[&_button]:h-8 max-sm:[&_button]:px-2.5 max-sm:[&_button]:text-xs">
+      <div className="flex w-full flex-wrap items-center gap-1.5 [&_a]:h-8 [&_a]:px-2.5 [&_a]:text-xs [&_button]:h-8 [&_button]:px-2.5 [&_button]:text-xs [&_svg]:!size-3.5">
         {/* Modifica: finché non è uscita — bozza, scartata dallo SDI, oppure emessa e mai trasmessa. */}
         {!isPreventivo && !isProforma || doc.stato === "bozza" ? (
           modificabile && !fatturazioneEsterna ? (
@@ -319,12 +320,12 @@ export default function DocumentoDetail() {
             </AlertDialogContent>
           </AlertDialog>
         )}
-        {!fatturazioneEsterna && siPuoDuplicare(doc.tipo) && <Button size="sm" variant="secondary" className="gap-1.5 max-md:hidden" onClick={handleDuplica}><Copy className="h-4 w-4" />{t("Duplica")}</Button>}
-        <Button size="sm" variant="secondary" className="gap-1.5" disabled={pdfBusy} onClick={() => void handleApriPdf()}><FileText className="h-4 w-4" />{t("Apri PDF")}</Button>
-        <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(true)}><Save className="h-4 w-4" />{t("Salva PDF")}</Button>
-        <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(false)}><Printer className="h-4 w-4" />{t("Stampa")}</Button>
+        {!fatturazioneEsterna && siPuoDuplicare(doc.tipo) && <Button size="sm" variant="outline" className="gap-1.5 max-md:hidden" onClick={handleDuplica} aria-label={t("Duplica")} title={t("Duplica")}><Copy className="h-4 w-4" /><span className="max-lg:hidden">{t("Duplica")}</span></Button>}
+        <Button size="sm" variant="outline" className="gap-1.5" disabled={pdfBusy} onClick={() => void handleApriPdf()}><FileText className="h-4 w-4" />{t("Apri PDF")}</Button>
+        <Button size="sm" variant="outline" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(true)}><Save className="h-4 w-4" />{t("Salva PDF")}</Button>
+        <Button size="sm" variant="outline" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(false)} aria-label={t("Stampa")} title={t("Stampa")}><Printer className="h-4 w-4" /><span className="max-lg:hidden">{t("Stampa")}</span></Button>
         {doc.stato !== "bozza" && (
-          <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => setEmailAperta(true)}><Mail className="h-4 w-4" />{t("Invia per e-mail")}</Button>
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEmailAperta(true)}><Mail className="h-4 w-4" />{t("Invia per e-mail")}</Button>
         )}
 
         {!fatturazioneEsterna && (isProforma || isPreventivo) && doc.stato !== "annullata" && (
@@ -480,7 +481,7 @@ export default function DocumentoDetail() {
           <AnteprimaPdfDocumento
             documentoId={doc.id}
             versione={doc.updated_at}
-            riserva={<PreviewFattura documento={doc} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} marchio={effectiveCompany} scale={0.9} />}
+            riserva={<PreviewFattura documento={doc} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} marchio={effectiveCompany} scale={1} />}
           />
         </div>
         <p className="mx-auto mt-2 max-w-4xl text-center text-xs text-muted-foreground">

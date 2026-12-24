@@ -136,7 +136,7 @@ export default function AgentiAIPage() {
         </div>
       </header>
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <div className="eic-barra-fissa mb-3">
+        <div className="eic-barra-fissa eic-barra-fitta mb-3">
           <WorkspaceTabs label={tr("Sezioni di Agenti AI")} selected={activeTab}
             items={TABS.filter(({ key }) => !isMobile || TAB_TELEFONO.includes(key))
               .map(({ key, label, labelBreve, icon }) => ({ id: key, label: tr(label), shortLabel: labelBreve ? tr(labelBreve) : undefined, icon }))} />

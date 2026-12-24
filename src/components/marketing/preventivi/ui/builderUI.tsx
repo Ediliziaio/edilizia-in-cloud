@@ -105,7 +105,7 @@ export function QuotePageHeader({
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className={cn("text-lg sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight", compatta && "text-base sm:text-lg", pagina && "text-lg sm:text-xl", azioniSottoTitolo ? "whitespace-normal break-words" : "truncate")}>
+            <h1 className={cn("text-lg sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight", compatta && "text-base sm:text-lg", pagina && "text-lg sm:text-xl", azioniSottoTitolo ? "whitespace-normal break-words" : compatta ? "break-words line-clamp-2" : "truncate")}>
               {title}
             </h1>
             {compatta && (conDettagli || subtitle) && <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">{dettagli}{subtitle && <span className="min-w-0 max-w-full">{subtitle}</span>}</div>}

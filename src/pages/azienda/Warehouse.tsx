@@ -1121,7 +1121,7 @@ function WarehousePage() {
         </Select>
         {viewMode === "list" && (
           <Select value={groupBy} onValueChange={(v) => setGroupBy(v as GroupBy)}>
-            <SelectTrigger className="h-8 w-[150px] shrink-0 text-xs max-sm:hidden" aria-label={t("Raggruppa per")}>
+            <SelectTrigger className="h-8 w-[150px] shrink-0 text-xs max-lg:hidden" aria-label={t("Raggruppa per")}>
               <SelectValue placeholder={t("Raggruppa per")} />
             </SelectTrigger>
             <SelectContent>
@@ -1137,9 +1137,9 @@ function WarehousePage() {
           <span className="hidden sm:inline">{t("Filtri")}</span>
           {filtriAvanzati > 0 && <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filtriAvanzati}</Badge>}
         </Button>
-        <Button variant="outline" onClick={() => setSerialsSheetOpen(true)} className={cn(BOTTONE_SECONDARIO, "shrink-0 max-sm:hidden")} title={t("Cerca tra tutti i seriali del magazzino")}>
+        <Button variant="outline" onClick={() => setSerialsSheetOpen(true)} className={cn(BOTTONE_SECONDARIO, "shrink-0 max-sm:hidden max-lg:w-8 max-lg:px-0")} title={t("Cerca tra tutti i seriali del magazzino")}>
           <Package aria-hidden="true" />
-          {t("Seriali")}
+          <span className="max-lg:sr-only">{t("Seriali")}</span>
         </Button>
       </BarraElenco>}
 
@@ -1157,6 +1157,21 @@ function WarehousePage() {
           </SheetHeader>
 
           <div className="flex-1 overflow-y-auto space-y-4 py-4">
+            {/* Da telefono e tablet non sta nella barra. */}
+            {viewMode === "list" && <div className="space-y-2 lg:hidden">
+              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {t("Raggruppa per")}
+              </label>
+              <Select value={groupBy} onValueChange={(v) => setGroupBy(v as GroupBy)}>
+                <SelectTrigger aria-label={t("Raggruppa per")}><SelectValue placeholder={t("Raggruppa per")} /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="order">{t("Per commessa")}</SelectItem>
+                  <SelectItem value="date">{t("Per data lavori")}</SelectItem>
+                  <SelectItem value="status">{t("Per stato")}</SelectItem>
+                  <SelectItem value="supplier">{t("Per fornitore")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>}
             <div className="space-y-2">
               <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {t("Stato")}

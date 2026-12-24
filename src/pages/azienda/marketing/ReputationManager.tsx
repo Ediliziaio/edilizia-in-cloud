@@ -40,7 +40,8 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { RigaMobile } from "@/components/mobile/FiltriMobile";
 import { Textarea } from "@/components/ui/textarea";
@@ -1268,37 +1269,22 @@ export default function ReputationManager() {
   ];
 
   return (
-    <div className="space-y-5 max-sm:space-y-3">
-      {/* Titolo e azioni su una riga, senza riquadro, icona, bollino «Presidio
-          attivo» né spiegazione: come sul telefono e nelle altre pagine. */}
-      <div>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-2">
-          <div className="flex items-start gap-3">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold text-slate-950 max-sm:text-lg">{tr("Reputazione")}</h1>
-                {isHydrating && (
-                  <Badge variant="outline" className="gap-1.5 border-blue-200 bg-blue-50 text-blue-700">
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                    {tr("Sincronizzazione…")}
-                  </Badge>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button variant="outline" size="sm" onClick={() => navigate("/azienda/impostazioni/integrazioni")} className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}>
-              <Settings />
-              {tr("Integrazioni")}
-            </Button>
-            <Button size="sm" onClick={() => handleTabChange("richieste")} className={cn(BOTTONE_NUOVO, "max-sm:h-9 max-sm:px-3 max-sm:text-[13px]")}>
-              <Send />
-              {tr("Chiedi recensioni")}
-            </Button>
-          </div>
-        </div>
-      </div>
-
+    <PaginaAzienda titolo={tr("Reputazione")} icona={Star}
+      azioni={<>
+        {isHydrating && (
+          <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />{tr("Sincronizzazione…")}</span>
+        )}
+        <Button variant="outline" size="sm" onClick={() => navigate("/azienda/impostazioni/integrazioni")} className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}>
+          <Settings />
+          {tr("Integrazioni")}
+        </Button>
+      </>}
+      nuovo={<Button size="sm" onClick={() => handleTabChange("richieste")} className={BOTTONE_NUOVO}>
+        <Send />
+        {tr("Chiedi recensioni")}
+      </Button>}
+      schede={{ label: tr("Reputazione"), scelta: schedaVisibile, onCambia: handleTabChange,
+        voci: tabs.filter((s) => !isMobile || !s.soloComputer).map((s) => ({ id: s.value, label: tr(s.label), icon: s.icon })) }}>
       {/* 26/11/2026: titolo e spiegazione sulla stessa riga, come gli avvisi delle altre pagine. */}
       <Alert className="border-amber-200 bg-amber-50 py-2.5 max-sm:px-3 max-sm:py-2 max-sm:[&>svg~*]:pl-0 sm:[&>svg]:top-3">
         <ShieldCheck className="h-4 w-4 text-amber-700 max-sm:hidden" />
@@ -1358,26 +1344,6 @@ export default function ReputationManager() {
           </CardContent>
         </Card>
       </div>
-
-      <Tabs value={schedaVisibile} onValueChange={handleTabChange} className="space-y-4 max-sm:space-y-3">
-        <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <TabsTrigger
-                key={tab.value}
-                value={tab.value}
-                className={cn(
-                  "h-7 shrink-0 gap-1.5 text-xs max-sm:flex-1 max-sm:text-[13px]",
-                  tab.soloComputer && "max-sm:hidden",
-                )}
-              >
-                <Icon className="h-3.5 w-3.5 max-sm:hidden" />
-                {tr(tab.label)}
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
 
         <TabsContent value="dashboard" className="space-y-4">
           <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr] max-sm:grid-cols-1 max-sm:gap-3">
@@ -1984,7 +1950,6 @@ export default function ReputationManager() {
             </CardContent>
           </Card>
         </TabsContent>
-      </Tabs>
-    </div>
+    </PaginaAzienda>
   );
 }

@@ -183,6 +183,11 @@ span.striscia-commessa-riga { height: 1rem; overflow: hidden; }
   .eic-azienda .azioni-sezione :is(button, a).w-9 { padding-inline: 0; }
   .eic-azienda .azioni-sezione > :is(button, a) > svg:first-child, .eic-azienda .azioni-sezione > .contents > :is(button, a) > svg:first-child { margin-right: 0; }
 }
+/* Tablet: gli stessi pulsanti delle testate di pagina, così le azioni di una sezione stanno su una riga. */
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .eic-azienda .azioni-sezione > :is(button, a), .eic-azienda .azioni-sezione > :is(.contents, div) > :is(button, a) { height: 2rem; min-height: 2rem; padding-inline: 0.625rem; font-size: 0.75rem; }
+  .eic-azienda .azioni-sezione { gap: 0.375rem; }
+}
 
 /* L'icona di una sezione: chi la passa può darle un colore o una misura, qui sono uguali per tutte. */
 .commessa-card-icon > svg { width: 1rem; height: 1rem; color: inherit; }

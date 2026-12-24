@@ -327,11 +327,12 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <Select
                       disabled={readOnly}
-                      value={apt.status}
+                      // Uno stato che non è fra i nostri (importato da fuori) lascia scritto «Stato», non un riquadro vuoto.
+                      value={MARKETING_APPOINTMENT_STATUS_OPTIONS.some((o) => o.value === apt.status) ? apt.status : ""}
                       onValueChange={(v) => handleStatusChange(apt.id, v)}
                     >
-                      <SelectTrigger className="h-7 text-xs w-32">
-                        <SelectValue />
+                      <SelectTrigger className="h-7 text-xs w-32" aria-label={tr("Stato")}>
+                        <SelectValue placeholder={tr("Stato")} />
                       </SelectTrigger>
                       <SelectContent>
                         {MARKETING_APPOINTMENT_STATUS_OPTIONS.map((option) => (

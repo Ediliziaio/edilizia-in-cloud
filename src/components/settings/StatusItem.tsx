@@ -55,7 +55,7 @@ export function StatusItem({ status, onUpdate, onDelete, canDelete, disabled = f
         // Da computer tutto su una riga (25/11/2026): il cestino andava a capo e ogni fase occupava due righe.
         "flex flex-wrap items-center gap-x-1 gap-y-2 rounded-lg border bg-card p-3 sm:flex-nowrap sm:gap-x-2 sm:px-2.5 sm:py-2",
         isDragging && "shadow-lg opacity-90 z-50",
-        isSupportPhase && "border-amber-400/60 bg-amber-50/50 dark:bg-amber-950/20"
+        isSupportPhase && "border-orange-200 bg-orange-50/40 dark:border-orange-500/40 dark:bg-orange-500/10"
       )}
     >
       {/* Drag handle */}
@@ -102,7 +102,7 @@ export function StatusItem({ status, onUpdate, onDelete, canDelete, disabled = f
             <TooltipTrigger asChild>
               <Badge
                 variant="outline"
-                className="gap-1 border-amber-400 bg-amber-100/80 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
+                className="shrink-0 gap-1 whitespace-nowrap border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
               >
                 <LifeBuoy className="h-3 w-3" />
                 {t("Stato Assistenza")}

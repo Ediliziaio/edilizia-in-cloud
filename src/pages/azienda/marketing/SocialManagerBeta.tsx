@@ -5,6 +5,7 @@
  * Le connessioni OAuth sono gestite in Impostazioni → Integrazioni → Piattaforme Social.
  */
 
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useState, useCallback, useRef, useEffect, useMemo, useId } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,7 +33,6 @@ import {
   Library,
   Loader2,
   MessageSquare,
-  MoreHorizontal,
   Pencil,
   Play,
   Plus,
@@ -46,15 +46,14 @@ import {
   Wand2,
   X,
   Zap,
+  Share2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -4560,46 +4559,17 @@ function GestioneSocial({
   ];
 
   return (
-    <div className="min-h-screen">
-      {/* Da 640 niente p-6 né colonna da 1280px centrata: il margine lo dà il
-          layout (la pagina partiva 24px più in là delle altre). */}
-      <div className="space-y-5 max-sm:space-y-3">
-
-        {/* ─── PAGE HEADER ─────────────────────────────────────────────── */}
-        {/* Telefono: solo il titolo. Collegamenti e import CSV restano al computer;
-            «Crea post» è già la prima scheda. */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold text-foreground max-sm:text-lg">{t("Gestione social")}</h1>
-              <Badge className="border-0 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white max-sm:px-1.5 max-sm:py-0 max-sm:text-[11px]">Beta</Badge>
-            </div>
-          </div>
-          {/* Senza sottotitolo; Collegamenti e Importa da CSV in un menu «⋯»
-              accanto a «Crea post» (a 1024 i tre bottoni andavano a capo). */}
-          <div className="flex flex-wrap gap-2 max-sm:hidden">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="h-8 w-8" aria-label={t("Altre azioni")} title={t("Altre azioni")}>
-                  <MoreHorizontal className="h-3.5 w-3.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem className="gap-2" onSelect={goToIntegrations}>
-                  <Settings className="h-4 w-4" /> {t("Collegamenti")}
-                </DropdownMenuItem>
-                <DropdownMenuItem className="gap-2" onSelect={() => setBulkModalOpen(true)}>
-                  <Upload className="h-4 w-4" /> {t("Importa da CSV")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Button size="sm" className={BOTTONE_NUOVO}
-              onClick={() => setTab("crea-post")}>
-              <Plus /> {t("Crea post")}
-            </Button>
-          </div>
-        </div>
-
+    <PaginaAzienda icona={Share2}
+      titolo={<span className="flex items-center gap-2">{t("Gestione social")}<Badge variant="outline" className="border-orange-200 bg-orange-50 px-1.5 py-0 text-[11px] text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300">Beta</Badge></span>}
+      // Telefono: solo il titolo. Collegamenti e import CSV restano al computer; «Crea post» è già la prima scheda.
+      altre={isMobile ? undefined : [
+        { etichetta: t("Collegamenti"), icona: Settings, onSelect: goToIntegrations },
+        { etichetta: t("Importa da CSV"), icona: Upload, onSelect: () => setBulkModalOpen(true) },
+      ]}
+      nuovo={isMobile ? undefined : { etichetta: t("Crea post"), onClick: () => setTab("crea-post") }}
+      schede={{ label: t("Gestione social"), scelta: activeTab, onCambia: (id) => setTab(id as typeof activeTab),
+        voci: tabs.filter((s) => !isMobile || SCHEDE_TELEFONO.includes(s.id)).map(({ id, label, icon, badge, badgeBreve }) => ({ id, label, icon,
+          badge: badge == null ? undefined : <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{isMobile && badgeBreve != null ? badgeBreve : badge}</span> })) }}>
         {/* ─── IL POST APERTO DAL CALENDARIO ─────────────────────────── */}
         <PostSocialDialog
           key={voceAperta?.id ?? "nessuno"}
@@ -4645,90 +4615,61 @@ function GestioneSocial({
           </div>
         )}
 
-        {/* ─── TABS ────────────────────────────────────────────────────── */}
-        {/* Telefono: schede a filo pagina, tre su tre terzi, senza icone. */}
-        <div className="space-y-3 max-sm:space-y-0">
-          <div className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1 scrollbar-none max-sm:w-full">
-            {tabs.map(({ id, label, icon: Icon, badge, badgeBreve }) => (
-              <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={activeTab === id}
-                // Icone e spaziatura larga da 1280: a 1024 le linguette uscivano
-                // dalla riga (814px in 686).
-                className={cn("flex h-8 shrink-0 items-center gap-1.5 rounded-[0.55rem] border px-3 text-xs font-semibold transition-colors xl:px-4",
-                  "max-sm:h-auto max-sm:flex-1 max-sm:justify-center max-sm:gap-1 max-sm:px-1 max-sm:py-2.5 max-sm:text-[13px]",
-                  !SCHEDE_TELEFONO.includes(id) && "max-sm:hidden",
-                  activeTab === id ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground")}>
-                <Icon className="h-3.5 w-3.5 max-xl:hidden" />
-                {label}
-                {badge != null && (
-                  <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-bold",
-                    typeof badge === "string" && "max-sm:hidden",
-                    activeTab === id ? "bg-orange-100 text-orange-700" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300")}>{badge}</span>
-                )}
-                {typeof badge === "string" && badgeBreve != null && (
-                  <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-bold sm:hidden",
-                    activeTab === id ? "bg-orange-100 text-orange-700" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300")}>{badgeBreve}</span>
-                )}
-              </button>
-            ))}
-          </div>
-          <div className="rounded-xl border bg-card p-3 sm:p-4 md:p-6 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:pb-0">
-            {activeTab === "crea-post" && (
-              <ContentStudioTab
-                key={versioneComposer}
-                companyId={companyId}
-                nomeAzienda={nomeAzienda}
-                settoreAzienda={settoreAzienda}
-                stato={statoPubblicazione.stato}
-                verificaNonRiuscita={statoPubblicazione.verificaNonRiuscita}
-                puoApprovare={puoApprovare}
-                iniziale={iniziale}
-                selectedMedia={selectedMediaForComposer}
-                onSelectedMediaConsumed={() => setSelectedMediaForComposer(null)}
-                onPostScheduled={handlePostScheduled}
-                onFineModifica={fineLavoroComposer}
-                onMediaStored={addMedia}
-                onGoToSettings={goToIntegrations}
-              />
-            )}
-            {activeTab === "calendario" && (
-              <CalendarioTab
-                companyId={companyId}
-                posts={posts}
-                stato={statoPubblicazione.stato}
-                puoApprovare={puoApprovare}
-                nomeUtente={nomeUtente}
-                onApriVoce={setVoceAperta}
-                onNuovoPost={(quando) => apriComposer(quando ? { modo: "nuovo", data: quando.data, ora: quando.ora } : null)}
-                onAzione={eseguiAzione}
-              />
-            )}
-            {activeTab === "grid" && (
-              <GridPlannerTab
-                companyId={companyId}
-                posts={posts}
-                stato={statoPubblicazione.stato}
-                accountSocial={connectedAccounts}
-                logoAzienda={logoAzienda}
-                demoMode={isDemoCompany}
-                onApriVoce={setVoceAperta}
-                onNuovoPost={apriComposer}
-                onScambia={scambiaOrari}
-                onGoToSettings={goToIntegrations}
-              />
-            )}
-            {activeTab === "inbox" && (
-              <InboxTab onUnreadChange={setInboxUnread} demoMode={isDemoCompany} />
-            )}
-            {activeTab === "analitiche" && (
-              <StatistichePagineSocial companyId={companyId} connectedAccounts={connectedAccounts} onGoToSettings={goToIntegrations} />
-            )}
-            {activeTab === "galleria" && (
-              <GalleriaTab mediaItems={mediaItems} onUseInPost={handleUseInPost} onUseInAds={handleUseInAds} onUploadRequested={handleUploadRequested} demoMode={isDemoCompany} />
-            )}
-          </div>
+        <div className="rounded-xl border bg-card p-3 sm:p-4 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:pb-0 max-sm:pt-0">
+          {activeTab === "crea-post" && (
+            <ContentStudioTab
+              key={versioneComposer}
+              companyId={companyId}
+              nomeAzienda={nomeAzienda}
+              settoreAzienda={settoreAzienda}
+              stato={statoPubblicazione.stato}
+              verificaNonRiuscita={statoPubblicazione.verificaNonRiuscita}
+              puoApprovare={puoApprovare}
+              iniziale={iniziale}
+              selectedMedia={selectedMediaForComposer}
+              onSelectedMediaConsumed={() => setSelectedMediaForComposer(null)}
+              onPostScheduled={handlePostScheduled}
+              onFineModifica={fineLavoroComposer}
+              onMediaStored={addMedia}
+              onGoToSettings={goToIntegrations}
+            />
+          )}
+          {activeTab === "calendario" && (
+            <CalendarioTab
+              companyId={companyId}
+              posts={posts}
+              stato={statoPubblicazione.stato}
+              puoApprovare={puoApprovare}
+              nomeUtente={nomeUtente}
+              onApriVoce={setVoceAperta}
+              onNuovoPost={(quando) => apriComposer(quando ? { modo: "nuovo", data: quando.data, ora: quando.ora } : null)}
+              onAzione={eseguiAzione}
+            />
+          )}
+          {activeTab === "grid" && (
+            <GridPlannerTab
+              companyId={companyId}
+              posts={posts}
+              stato={statoPubblicazione.stato}
+              accountSocial={connectedAccounts}
+              logoAzienda={logoAzienda}
+              demoMode={isDemoCompany}
+              onApriVoce={setVoceAperta}
+              onNuovoPost={apriComposer}
+              onScambia={scambiaOrari}
+              onGoToSettings={goToIntegrations}
+            />
+          )}
+          {activeTab === "inbox" && (
+            <InboxTab onUnreadChange={setInboxUnread} demoMode={isDemoCompany} />
+          )}
+          {activeTab === "analitiche" && (
+            <StatistichePagineSocial companyId={companyId} connectedAccounts={connectedAccounts} onGoToSettings={goToIntegrations} />
+          )}
+          {activeTab === "galleria" && (
+            <GalleriaTab mediaItems={mediaItems} onUseInPost={handleUseInPost} onUseInAds={handleUseInAds} onUploadRequested={handleUploadRequested} demoMode={isDemoCompany} />
+          )}
         </div>
-
-      </div>
-    </div>
+    </PaginaAzienda>
   );
 }

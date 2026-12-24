@@ -222,8 +222,8 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter, sott
                     <TableHead className="max-sm:px-2">{t("Articolo")}</TableHead>
                     <TableHead className="text-right max-sm:px-2">{t("Qtà")}</TableHead>
                     {conLotti && <TableHead className="hidden md:table-cell">{t("Lotto")}</TableHead>}
-                    <TableHead className="hidden lg:table-cell">{t("Commessa")}</TableHead>
-                    <TableHead className="hidden lg:table-cell">{t("Operatore")}</TableHead>
+                    <TableHead className="hidden md:table-cell">{t("Commessa")}</TableHead>
+                    <TableHead className="hidden md:table-cell">{t("Operatore")}</TableHead>
                     <TableHead className="hidden sm:table-cell">{t("Note")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -250,7 +250,7 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter, sott
                       </TableCell>
                       <TableCell className="max-w-[260px] text-sm font-medium max-sm:px-2">
                         <div className="break-words sm:truncate" title={m.itemName}>{m.itemName}</div>
-                        <div className="flex flex-wrap items-center gap-x-2 text-xs font-normal text-muted-foreground lg:hidden">
+                        <div className="flex flex-wrap items-center gap-x-2 text-xs font-normal text-muted-foreground md:hidden">
                           {m.order_id && m.orderCode && (
                             <Link to={`/azienda/ordini/${m.order_id}`} className="inline-flex items-center break-words font-medium text-primary hover:underline">{m.orderCode}</Link>
                           )}
@@ -261,12 +261,12 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter, sott
                         {m.movement_type === "carico" ? "+" : "−"}{formattaQuantitaMovimento(Number(m.quantity))}{m.unit ? ` ${m.unit}` : ""}
                       </TableCell>
                       {conLotti && <TableCell className="hidden md:table-cell text-sm text-muted-foreground">{m.lot_number || "—"}</TableCell>}
-                      <TableCell className="hidden lg:table-cell text-sm">
+                      <TableCell className="hidden md:table-cell text-sm">
                         {m.order_id && m.orderCode ? (
                           <Link to={`/azienda/ordini/${m.order_id}`} className="font-medium text-primary hover:underline">{m.orderCode}</Link>
                         ) : "—"}
                       </TableCell>
-                      <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">{m.performerName || "—"}</TableCell>
+                      <TableCell className="hidden md:table-cell text-sm text-muted-foreground">{m.performerName || "—"}</TableCell>
                       <TableCell className="hidden w-full min-w-40 max-w-0 truncate text-sm text-muted-foreground sm:table-cell" title={m.notes ? senzaSiglaDoppia(m.notes) : undefined}>{m.notes ? senzaSiglaDoppia(m.notes) : "—"}</TableCell>
                     </TableRow>
                   ))}

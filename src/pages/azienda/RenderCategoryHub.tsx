@@ -1,3 +1,4 @@
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useRenderHistory } from "@/lib/render/renderHistory";
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -256,22 +257,18 @@ export default function RenderCategoryHub() {
 
   if (isScopriPlan) return <UpgradeScopriWall type="render_ai" inline />;
 
-  return <div className="mx-auto max-w-[96rem] space-y-6 sm:space-y-7">
-    <header className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold tracking-tight">{t("Render AI")}</h1>
-        <div className="flex flex-wrap items-center gap-1 sm:gap-3">
-          {(permessi.isAdmin || permessi.canViewSettingsCustomization) && (
-            <Button asChild variant="ghost" size="sm" className={BOTTONE_SECONDARIO}>
-              <Link to="/azienda/impostazioni/catalogo-render" aria-label={t("Catalogo render")} title={t("Catalogo render")}>
-                <Image aria-hidden="true" />
-                <span className="hidden sm:inline">{t("Catalogo render")}</span>
-              </Link>
-            </Button>
-          )}
-          <RenderCreditsWidget />
-        </div>
-      </div>
+  return <PaginaAzienda titolo={t("Render AI")} icona={Image}
+    azioni={<>
+      <RenderCreditsWidget />
+      {(permessi.isAdmin || permessi.canViewSettingsCustomization) && (
+        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+          <Link to="/azienda/impostazioni/catalogo-render" aria-label={t("Catalogo render")} title={t("Catalogo render")}>
+            <Image aria-hidden="true" />
+            <span className="hidden sm:inline">{t("Catalogo render")}</span>
+          </Link>
+        </Button>
+      )}
+    </>}>
       <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
         <button
           type="button"
@@ -303,7 +300,6 @@ export default function RenderCategoryHub() {
           <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
         </Link>
       </div>
-    </header>
     <RecentRendersPanel key={companyId} title={t("Archivio render")} items={recentRenders} modules={categories} isLoading={history.isLoading} isFetching={history.isFetching} error={history.isError && !history.items.length ? history.error : null} onRefresh={() => { void history.refetch(); }} companyId={companyId} total={history.total} hasMore={history.hasNextPage} loadingMore={history.isFetchingNextPage} moreError={history.isFetchNextPageError} scanning={history.scanAll} onLoadMore={() => { void history.fetchNextPage(); }} onExpandHistory={history.expandHistory} onNewRender={openModulePicker} />
     <Dialog open={modulePicker} onOpenChange={setModulePicker}>
       <DialogContent className="max-h-[85dvh] max-w-4xl overflow-y-auto">
@@ -325,5 +321,5 @@ export default function RenderCategoryHub() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground"><span>{t("Vuoi partire dal disegno di una casa?")}</span><Button variant="link" size="sm" asChild><Link to={percorsiPlanimetrie.elenco} onClick={() => setModulePicker(false)}>{t("Apri Planimetrie e progetti")}<ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link></Button></div>
       </DialogContent>
     </Dialog>
-  </div>;
+  </PaginaAzienda>;
 }

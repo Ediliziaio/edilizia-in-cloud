@@ -291,14 +291,15 @@ const COLONNA_PX = 224;
 /**
  * Dove mettere l'etichetta di ogni traguardo: centrata sul rombo, ma tutta
  * dentro il grafico vicino ai bordi, e su una seconda riga se il traguardo
- * prima è troppo vicino (contratto e inizio lavori a pochi giorni).
+ * prima è troppo vicino (contratto e inizio lavori a pochi giorni): `vicini`, in
+ * percento del grafico, è quanto occupa un'etichetta.
  */
-function posizioniTraguardi(traguardi: ReadonlyArray<Traguardo>, asse: Asse) {
+function posizioniTraguardi(traguardi: ReadonlyArray<Traguardo>, asse: Asse, vicini: number) {
   let precedente: { centro: number; riga: 0 | 1 } | null = null;
   return traguardi.map((t) => {
     const pos = barra(t.data, t.data, asse);
     const centro = pos.left + pos.width / 2;
-    const riga: 0 | 1 = precedente && precedente.riga === 0 && centro - precedente.centro < 12 ? 1 : 0;
+    const riga: 0 | 1 = precedente && precedente.riga === 0 && centro - precedente.centro < vicini ? 1 : 0;
     precedente = { centro, riga };
     const lato = centro < 10 ? "sinistra" : centro > 90 ? "destra" : "centro";
     return { t, centro, riga, lato } as const;
@@ -344,6 +345,7 @@ export function CronoprogrammaCommessa({
     !(standard.chiusure?.has(iso)??false),[settimana,standard.chiusure]);
   const calendario = {...standard,lavorativo};
   const isMobile = useIsMobile();
+  const stretto = useIsMobile(1024);
   const [periodoScelto, setPeriodo] = useState<"previsto" | "confronto" | null>(null);
   const [scala, setScala] = useState<"adatta" | "mesi" | "settimane">("adatta");
   const [vista, setVista] = useState<"grafico" | "tabella">("grafico");
@@ -438,7 +440,7 @@ export function CronoprogrammaCommessa({
     return tutti.filter((_, index) => index % passo === 0);
   }, [asse, scala, isMobile]);
   // Nel grafico niente «Consegna»: ripeterebbe la fine lavori (resta nell'elenco dei traguardi).
-  const etichetteTraguardi = posizioniTraguardi(traguardi.filter(t => t.tipo !== "consegna" && t.data >= asse.da && t.data <= asse.a), asse);
+  const etichetteTraguardi = posizioniTraguardi(traguardi.filter(t => t.tipo !== "consegna" && t.data >= asse.da && t.data <= asse.a), asse, stretto ? 32 : 22);
   const avanzamento = avanzamentoDellaCommessa(avanzamentoComplessivo(fasi));
   const riepilogo = riepilogoCronoprogramma(fasi);
   const sullaFine = riepilogo.aperteInRitardo.map(ritardoFase).filter((r) => r?.su === "fine");
@@ -570,7 +572,7 @@ export function CronoprogrammaCommessa({
                   }}
                 >
                   <span aria-hidden="true" className={cn("h-2.5 w-2.5 rotate-45", t.tipo === "contratto" || t.tipo === "apertura" ? "bg-blue-800" : "bg-slate-500")} />
-                  <span className={cn("whitespace-nowrap text-[10px] text-slate-600", riga === 1 ? "mt-3" : "mt-0.5")}>{tr(TRAGUARDO_BREVE[t.tipo])} {breve(t.data)}</span>
+                  <span className={cn("whitespace-nowrap text-[10px] leading-3 text-slate-600", riga === 1 ? "mt-[0.9375rem]" : "mt-0.5")}>{tr(TRAGUARDO_BREVE[t.tipo])} {breve(t.data)}</span>
                 </span>
               ))}
             </div>

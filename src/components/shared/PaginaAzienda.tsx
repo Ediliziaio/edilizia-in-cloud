@@ -14,7 +14,7 @@ import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { TestataConSezioni, TestataScheda, type VoceAltre } from "@/components/orders/TestataScheda";
 import { Tabs } from "@/components/ui/tabs";
-import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { WorkspaceTabs, type MenuSchede } from "@/components/ui/workspace-tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { fermaAltezza, ripartiSottoLaBarra } from "@/lib/ui/paginaFerma";
@@ -28,11 +28,13 @@ type Comandi = {
 export interface SchedePagina {
   /** Nome della barra per i lettori di schermo. */
   label: string;
-  voci: readonly { id: string; label: string; shortLabel?: string; icon: LucideIcon; disabled?: boolean; title?: string }[];
+  voci: readonly { id: string; label: string; shortLabel?: string; icon: LucideIcon; disabled?: boolean; title?: string; badge?: ReactNode }[];
   scelta: string;
   onCambia: (id: string) => void;
   /** Tante voci: sul tablet perde le icone e resta su una riga. */
   fitta?: boolean;
+  /** Le schede che non ci stanno, dietro «Altro» in fondo alla barra. */
+  menu?: MenuSchede;
 }
 
 /** I pulsanti della scheda aperta, portati in alto a destra accanto al titolo. */
@@ -72,9 +74,10 @@ export function PaginaAzienda({ titolo, icona, accanto, schede, azioni, altre, n
   const [nodoAccanto, setNodoAccanto] = useState<HTMLElement | null>(null);
   const [quantiAccanto, setQuantiAccanto] = useState(0);
   const posto = useMemo(() => ({ nodo: nodoAccanto, conta: (n: 1 | -1) => setQuantiAccanto((q) => q + n) }), [nodoAccanto]);
-  // Da telefono le sotto-sezioni di una scheda stanno SOTTO la barra: sopra la spingerebbero giù a ogni cambio.
-  const telefono = useIsMobile(640);
-  const sottoLaBarra = telefono && !accanto && (schede?.voci.length ?? 0) > 1;
+  // Da telefono e tablet le sotto-sezioni di una scheda stanno SOTTO la barra: accanto al titolo manderebbero a capo
+  // i comandi e spingerebbero giù la barra a ogni cambio di scheda.
+  const stretto = useIsMobile(1024);
+  const sottoLaBarra = stretto && !accanto && (schede?.voci.length ?? 0) > 1;
   const scelta = schede?.scelta;
   const prima = useRef(scelta);
   useEffect(() => (pagina.current ? fermaAltezza(pagina.current) : undefined), []);
@@ -94,7 +97,7 @@ export function PaginaAzienda({ titolo, icona, accanto, schede, azioni, altre, n
           <Tabs value={schede.scelta} onValueChange={schede.onCambia} className="space-y-3">
             {schede.voci.length > 1 && (
               <div className={cn("eic-barra-fissa print:hidden", schede.fitta && "eic-barra-fitta")}>
-                <WorkspaceTabs label={schede.label} items={schede.voci} selected={schede.scelta} />
+                <WorkspaceTabs label={schede.label} items={schede.voci} selected={schede.scelta} menu={schede.menu} />
               </div>
             )}
             {sottoLaBarra && quantiAccanto > 0 && <div ref={setNodoAccanto} className={ACCANTO} />}

@@ -5,7 +5,7 @@ import { StatoSaldoDocumento } from "@/components/fatturazione/StatoSaldoDocumen
 import { importataSaldoDaVerificare } from "@/lib/fatturazione/saldoDocumento";
 import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog";
 import { BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
-import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BarraElenco, RICERCA_ELENCO, FiltriTablet } from "@/components/orders/BarraElenco";
 import { AccantoPagina, ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { TabsContent } from "@/components/ui/tabs";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
@@ -221,10 +221,9 @@ function DocumentiFiscaliHub() {
 function DocumentiFiscaliListInner() {
   const tr = useT();
   const isMobile = useIsMobile();
-  const schermoStretto = useIsMobile(1024);
-  const [tabellaSuTablet, setTabellaSuTablet] = useState(false);
-  const soloVistaCompatta = tabellaSuTablet ? "sm:hidden" : "lg:hidden";
-  const soloTabella = tabellaSuTablet ? "max-sm:hidden" : "max-lg:hidden";
+  // Le schede solo da telefono: dal tablet in su c'è la tabella con le sue colonne (24/12/2026).
+  const soloVistaCompatta = "md:hidden";
+  const soloTabella = "max-md:hidden";
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTipo = searchParams.get("tipo");
@@ -696,7 +695,7 @@ function DocumentiFiscaliListInner() {
   return (
     <>
     {/* Il tipo di documento: una sotto-sezione, accanto al titolo. Sotto i 1024px sta nel pannello dei filtri. */}
-    {(!schermoStretto || tabellaSuTablet) && (
+    {!isMobile && (
       <AccantoPagina>
         <div role="group" aria-label={tr("Filtra per tipo di documento")} className="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg bg-muted/50 p-0.5">
           {TIPO_TABS.map((tab) => {
@@ -711,7 +710,7 @@ function DocumentiFiscaliListInner() {
                     : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",
                 )}>
                 {tr(tab.label)}{" "}
-                {count > 0 && <span className="tabular-nums text-muted-foreground">{count}</span>}
+                {count > 0 && <span className="tabular-nums text-muted-foreground max-xl:hidden">{count}</span>}
               </button>
             );
           })}
@@ -721,7 +720,7 @@ function DocumentiFiscaliListInner() {
       <ComandiPagina azioni={<>
             {elencoEmesse && !esterna && (
               <Button type="button" variant={soloBozzeFatture ? "secondary" : "outline"} size="sm" aria-pressed={soloBozzeFatture}
-                className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => {
+                className={cn(BOTTONE_SECONDARIO, "max-sm:hidden md:max-xl:hidden")} onClick={() => {
                   // Una scrittura sola: lo stato e l'azzeramento insieme, se no la seconda
                   // navigazione cancella la prima e il filtro non si accende.
                   azzeraFiltriElenco({ stato: soloBozzeFatture ? "" : "bozza" });
@@ -906,6 +905,7 @@ function DocumentiFiscaliListInner() {
         )}
 
         {elencoEmesse && <FiltriFattureEmesse valore={filtriEmesse} cambia={cambiaFiltriEmesse} />}
+        {elencoEmesse && <FiltriTablet attivi={nFiltriEmesse} onApri={() => setFiltriMobileAperti(true)} />}
         {hasFilters && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="gap-1 text-xs">
             <X className="h-3 w-3" /> {tr("Azzera filtri")}
@@ -918,12 +918,6 @@ function DocumentiFiscaliListInner() {
       ) : !isTrash && !esterna && activeTab === "nota_credito" && (
         <p className="text-xs text-muted-foreground">{tr("Ordine per anno e numero decrescente. Puoi trovare le bozze con il filtro Bozza.")}</p>
       )}
-
-      <div className="hidden justify-end sm:flex lg:hidden">
-        <Button type="button" variant="outline" className="h-11" onClick={() => setTabellaSuTablet(v => !v)}>
-          {tabellaSuTablet ? tr("Vista compatta") : tr("Vista tabella")}
-        </Button>
-      </div>
 
       {/* ── Bulk Actions Bar ───────────────────────────── */}
       {/* Mobile no: niente selezione multipla. */}
@@ -1444,10 +1438,10 @@ function DocumentiFiscaliListInner() {
         <div className="flex items-center justify-between">
           <p className="text-sm text-muted-foreground max-sm:text-xs">{tr("Pagina {page} di {totalPages}", { page: page + 1, totalPages: String(totalPages ?? "") })}</p>
           <div className="flex items-center gap-2">
-            <Button aria-label={tr("Pagina precedente")} variant="outline" size="sm" className="max-lg:size-11" disabled={page === 0} onClick={() => { vaiAPagina(page - 1); clearSelection(); }}>
+            <Button aria-label={tr("Pagina precedente")} variant="outline" size="sm" className="max-md:size-11" disabled={page === 0} onClick={() => { vaiAPagina(page - 1); clearSelection(); }}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Button aria-label={tr("Pagina successiva")} variant="outline" size="sm" className="max-lg:size-11" disabled={page >= totalPages - 1} onClick={() => { vaiAPagina(page + 1); clearSelection(); }}>
+            <Button aria-label={tr("Pagina successiva")} variant="outline" size="sm" className="max-md:size-11" disabled={page >= totalPages - 1} onClick={() => { vaiAPagina(page + 1); clearSelection(); }}>
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>

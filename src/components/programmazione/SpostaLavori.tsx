@@ -81,12 +81,12 @@ export function SpostaLavori(p:{
          {!notte&&i.inizio&&<p>{i.inizio} {i.fine?"– "+i.fine:""}</p>}
        </div>):elenco.map(i=><label key={i.id} className="flex items-center gap-3 rounded-lg border p-3 text-sm has-[:checked]:border-orange-300 has-[:checked]:bg-orange-50">
          <input type={notte?"radio":"checkbox"} name="schede" className="accent-orange-600" checked={ids.includes(i.id)} onChange={e=>{seleziona(notte?[i.id]:e.target.checked?[...ids,i.id]:ids.filter(k=>k!==i.id));segnala("")}}/>
-         <span className="min-w-0 break-words"><b>{i.titolo}</b>{p.previsioni?.has(i.id)&&<span className="ml-2 text-amber-800">{p.previsioni.get(i.id)}</span>}<br/>{notte?(p.nuova?"Nuova scheda":"Sostituisci fascia "+(i.inizio||"giornaliera")+(i.fine?" – "+i.fine:"")):(i.inizio||"Giornata")+(i.fine?" – "+i.fine:"")} · Persone {i.persone.length} · Mezzi {i.mezzi.length}</span>
+         <span className="min-w-0 break-words"><b>{i.titolo}</b>{p.previsioni?.has(i.id)&&<span className="ml-2 text-orange-800">{p.previsioni.get(i.id)}</span>}<br/>{notte?(p.nuova?"Nuova scheda":"Sostituisci fascia "+(i.inizio||"giornaliera")+(i.fine?" – "+i.fine:"")):(i.inizio||"Giornata")+(i.fine?" – "+i.fine:"")} · Persone {i.persone.length} · Mezzi {i.mezzi.length}</span>
        </label>)}
      </fieldset>
      {bozza&&<div className="rounded-lg bg-slate-50 p-3 text-sm">
        {bozza.giorni.map(g=><p key={g.giorno}>{g.giorno.split("-").reverse().join("/")} · Lavori in bozza <strong>{g.interventi.length}</strong></p>)}
-       {bozza.avvisi.map((a,k)=><p key={k} className="text-amber-800">{a}</p>)}
+       {bozza.avvisi.map((a,k)=><p key={k} className="text-orange-800">{a}</p>)}
        <p className="mt-2">Controlla e pubblica separatamente le giornate modificate.</p>
      </div>}
      {errore&&<p role="alert" className="text-sm text-red-700">{errore}</p>}

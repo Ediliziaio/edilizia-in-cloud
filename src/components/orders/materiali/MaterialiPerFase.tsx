@@ -1047,14 +1047,14 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                 <Sparkles className="h-4 w-4" aria-hidden /> {t("Genera dal computo")}
               </Button>
             )}
-            <Button size="sm" variant="outline" className="tap-compact max-md:hidden" onClick={() => setTavole(true)}>
-              <Layers className="h-4 w-4" aria-hidden /> {t("Tavole")}
+            <Button size="sm" variant="outline" className="tap-compact max-md:hidden md:max-lg:px-2.5" title={t("Tavole")} onClick={() => setTavole(true)}>
+              <Layers className="h-4 w-4" aria-hidden /><span className="md:max-lg:sr-only">{t("Tavole")}</span>
             </Button>
             {/* Cosa ordinare ed entro quando, solo di questa commessa (17/11/2026). */}
             {/* Telefono: solo l'icona, così le tre azioni stanno su una riga (collaudo 23/11/2026). */}
             {/* Dal telefono no (decisione del founder, 23/11/2026): il fabbisogno si usa da tablet e computer. */}
             <Button size="sm" variant="outline" className="tap-compact max-sm:hidden" onClick={() => setFabbisogno(true)} aria-label={t("Fabbisogno: cosa ordinare ed entro quando")} title={t("Fabbisogno")}>
-              <CalendarClock className="h-4 w-4" aria-hidden /><span className="max-md:sr-only">{t("Fabbisogno")}</span>
+              <CalendarClock className="h-4 w-4" aria-hidden /><span className="max-lg:sr-only">{t("Fabbisogno")}</span>
             </Button>
             <Suggerimento testo={t("Scomposizioni: da una voce di computo ai suoi materiali")}>
               <Button size="icon" variant="outline" className="tap-compact h-9 w-9 max-md:hidden" asChild>

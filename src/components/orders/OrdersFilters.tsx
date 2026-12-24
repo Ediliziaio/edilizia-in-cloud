@@ -86,6 +86,38 @@ function FilterField({panel, title, children}: {panel: boolean; title: string; c
   return panel ? <div className="grid min-w-0 gap-1.5"><span className="text-xs font-medium text-muted-foreground">{title}</span>{children}</div> : <>{children}</>;
 }
 
+/** La tendina «Tutti gli stati»: la stessa nella barra del computer e in quella del tablet. */
+export function SceltaStato({ panel = false, valore, onScegli, statuses }: { panel?: boolean; valore: string; onScegli: (stato: string) => void; statuses: OrdersFiltersProps["statuses"] }) {
+  const t = useT();
+  return (
+    <Select value={valore} onValueChange={onScegli}>
+      <SelectTrigger
+        aria-label={t("Stato commessa")}
+        className={panel ? "h-9 w-full bg-background text-sm" : cn("h-10 w-full border-slate-200 bg-white shadow-none sm:px-2", "sm:h-8 sm:w-[180px] sm:shrink-0 sm:text-xs md:max-lg:w-36 lg:w-auto lg:min-w-[84px] lg:max-w-[132px] 2xl:w-[180px] 2xl:max-w-none")}
+      >
+        <SelectValue placeholder={t("Stato")} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">{t("Tutti gli stati")}</SelectItem>
+        <SelectItem value="__da_completare__">{t("Da completare")}</SelectItem>
+        <SelectItem value="__completati__">{t("Completati")}</SelectItem>
+        <SelectItem value="__assistenza__">{t("In assistenza")}</SelectItem>
+        {statuses.map((status) => (
+          <SelectItem key={status.id} value={status.id}>
+            <div className="flex items-center gap-2">
+              <div
+                className="w-2 h-2 rounded-full"
+                style={{ backgroundColor: status.color }}
+              />
+              {status.name}
+            </div>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function OrdersFilters({
   panel = false,
   trailingControls,
@@ -120,31 +152,7 @@ export function OrdersFilters({
       <div className={panel ? "grid grid-cols-2 items-end gap-3" : "grid min-w-0 flex-1 grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:gap-1.5 lg:flex-nowrap lg:gap-1 2xl:gap-1.5 lg:[&>[role=combobox]]:min-w-0 lg:[&>[role=combobox]]:shrink"}>
         {!panel && <OrderSearch value={searchQuery} onChange={onSearchChange} />}
 
-        <FilterField panel={panel} title={t("Stato commessa")}><Select value={statusFilter} onValueChange={onStatusFilterChange}>
-          <SelectTrigger
-            aria-label={t("Stato commessa")}
-            className={panel ? "h-9 w-full bg-background text-sm" : cn("h-10 w-full border-slate-200 bg-white shadow-none sm:px-2", "sm:h-8 sm:w-[180px] sm:shrink-0 sm:text-xs lg:w-auto lg:min-w-[84px] lg:max-w-[132px] 2xl:w-[180px] 2xl:max-w-none")}
-          >
-            <SelectValue placeholder={t("Stato")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("Tutti gli stati")}</SelectItem>
-            <SelectItem value="__da_completare__">{t("Da completare")}</SelectItem>
-            <SelectItem value="__completati__">{t("Completati")}</SelectItem>
-            <SelectItem value="__assistenza__">{t("In assistenza")}</SelectItem>
-            {statuses.map((status) => (
-              <SelectItem key={status.id} value={status.id}>
-                <div className="flex items-center gap-2">
-                  <div
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: status.color }}
-                  />
-                  {status.name}
-                </div>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select></FilterField>
+        <FilterField panel={panel} title={t("Stato commessa")}><SceltaStato panel={panel} valore={statusFilter} onScegli={onStatusFilterChange} statuses={statuses} /></FilterField>
         <FilterField panel={panel} title={t("Pagamento")}><Select
           value={paymentFilter}
           onValueChange={(val) =>
@@ -274,6 +282,8 @@ type FiltriCommesseCompattiProps = Pick<OrdersFiltersProps,
 > & {
   altriAttivi: number;
   onAvanzati: () => void;
+  /** Da telefono la pipeline si sceglie qui: compare solo se ce n'è più di una. */
+  pipeline?: { valore: string; onScegli: (id: string) => void; scelte: { value: string; label: string }[] };
   children?: ReactNode;
 };
 
@@ -282,11 +292,12 @@ export function FiltriCommesseCompatti({
   yearFilter, onYearFilterChange, availableYears,
   paymentFilter, onPaymentFilterChange, monthFilter, onMonthFilterChange,
   generaliFilter, onGeneraliFilterChange, hideCompleted, onHideCompletedChange,
-  altriAttivi, onAvanzati, children,
+  altriAttivi, onAvanzati, pipeline, children,
 }: FiltriCommesseCompattiProps) {
   const t = useT();
   return (
     <GruppoFiltri>
+      {pipeline && <SceltaFiltro titolo={t("Pipeline")} valore={pipeline.valore} onScegli={pipeline.onScegli} scelte={pipeline.scelte} />}
       <SceltaFiltro titolo={t("Stato")} valore={statusFilter} onScegli={onStatusFilterChange} scelte={[
         { value: "all", label: hideCompleted ? t("Senza completate") : t("Tutti gli stati") },
         { value: "__da_completare__", label: t("Da completare") },

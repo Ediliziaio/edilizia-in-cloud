@@ -1,12 +1,13 @@
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useMemo, useState } from "react";
-import { MoreHorizontal, Plus, Search } from "lucide-react";
+import { MoreHorizontal, Search, SquarePen } from "lucide-react";
 import { toast } from "sonner";
 import { CorsoDialog, type SchedaCorso } from "@/components/formazione/corsi/CorsoDialog";
 import { EliminaCorsoDialog } from "@/components/formazione/corsi/EliminaCorsoDialog";
 import { NuovoCorsoDialog } from "@/components/formazione/corsi/NuovoCorsoDialog";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { AvvisoSoloDaComputer } from "@/components/mobile/SoloDaComputer";
-import { BOTTONE_NUOVO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -72,10 +73,8 @@ function ElencoCorsi({ companyId, userId }: { companyId: string; userId: string 
     return <>{t("Finito da {finiti} su {tutti}", { finiti: m.finiti, tutti: m.assegnati })}{m.inRitardo > 0 && <span className="block text-xs text-destructive">{t("{n} in ritardo", { n: m.inRitardo })}</span>}</>;
   };
 
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-center gap-2">
-      <h1 className="mr-auto text-xl font-bold">{t("Crea corsi")}</h1>
-      {corsi.length > 0 && <>
+  return <PaginaAzienda titolo={t("Crea corsi")} icona={SquarePen}
+    azioni={corsi.length > 0 && <>
         <div className={RICERCA_BARRA}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input value={testo} onChange={(e) => setTesto(e.target.value)} placeholder={t("Cerca un corso")} aria-label={t("Cerca un corso")} className="h-8 pl-8 text-xs" />
@@ -89,8 +88,7 @@ function ElencoCorsi({ companyId, userId }: { companyId: string; userId: string 
           <SelectContent><SelectItem value="tutte">{t("Tutte le aree")}</SelectItem>{(Object.keys(AREE) as PortalArea[]).map((a) => <SelectItem key={a} value={a}>{t(AREE[a])}</SelectItem>)}</SelectContent>
         </Select>
       </>}
-      <Button size="sm" className={BOTTONE_NUOVO} disabled={!query.isSuccess} onClick={() => setFinestra({ tipo: "nuovo" })}><Plus className="h-3.5 w-3.5" />{t("Nuovo corso")}</Button>
-    </div>
+    nuovo={{ etichetta: t("Nuovo corso"), disabled: !query.isSuccess, onClick: () => setFinestra({ tipo: "nuovo" }) }}>
 
     {query.isError && !query.data ? <HrQueryError label={t("Corsi non disponibili")} onRetry={query.refetch} />
       : query.isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
@@ -134,5 +132,5 @@ function ElencoCorsi({ companyId, userId }: { companyId: string; userId: string 
       onClose={() => { void salva(inFinestra.id); chiudi(); }} />}
     {finestra?.tipo === "elimina" && inFinestra && <EliminaCorsoDialog corso={inFinestra} assegnati={metrics?.get(inFinestra.id)?.assegnati ?? null} onClose={chiudi} onElimina={() => elimina(inFinestra.id)}
       onBozza={() => { modifica(inFinestra.id, (c) => ({ ...c, status: "bozza" })); chiudi(); toast.success(t("Corso di nuovo in bozza: non lo vede più nessuno")); }} />}
-  </div>;
+  </PaginaAzienda>;
 }

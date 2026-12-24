@@ -1,7 +1,7 @@
 import { oraRomaHM } from "@/lib/oraLocaleCalendario";
 import { AnteprimaAssistenza } from "@/components/tickets/AgendaAssistenza";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
-import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco, FiltriTablet } from "@/components/orders/BarraElenco";
 import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { KpiMobili } from "@/components/mobile/FiltriMobile";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
@@ -321,6 +321,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
   const nFiltriMobile = [
     tipoFilter !== "all", statusFilter !== "all", priorityFilter !== "all",
     scadenzaFilter !== "tutte", assegnatoFilter !== "tutti",
+    fonteFilter !== "tutti", pagamentoFilter !== "tutti", merceFilter !== "tutte", soloFerme, soloRichiami,
   ].filter(Boolean).length;
   const isMobile = useIsMobile();
   const telefono = useIsMobile(640);
@@ -703,7 +704,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
           «Altri filtri». Sotto (telefono e tablet) ricerca e «Filtri», che apre il pannello. */}
       <BarraElenco
         label={tr("Assistenza")}
-        destra={<div className="flex items-center gap-2 max-lg:hidden">
+        destra={<div className="flex items-center gap-2 max-md:hidden">
           {vista === "tabella" && sortedTickets.length > 0 && <SceltaColonne colonne={colonneTicket} compatto />}
           <VisteElenco label={tr("Vista")} valore={vista} onCambia={cambiaVista} viste={[
             { id: "tabella", nome: tr("Elenco"), icona: LayoutList },
@@ -744,7 +745,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
           type="button"
           variant="outline"
           size="icon"
-          className="tap-compact relative h-8 w-8 shrink-0 bg-white lg:hidden"
+          className="tap-compact relative h-8 w-8 shrink-0 bg-white md:hidden"
           onClick={() => setFiltriMobileAperti(true)}
           aria-label={tr("Filtri")}
         >
@@ -755,16 +756,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
             </span>
           )}
         </Button>
-        <div className="contents max-lg:hidden">
-          <Select value={tipoFilter} onValueChange={setTipoFilter}>
-            <SelectTrigger aria-label={tr("Tipo")} className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs"><SelectValue placeholder={tr("Tipo")} /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{tr("Tutti i tipi")}</SelectItem>
-              <SelectItem value="supporto">{tr("Supporto")}</SelectItem>
-              <SelectItem value="intervento">{tr("Interventi")}</SelectItem>
-              <SelectItem value="emergenza">{tr("Emergenze")}</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="contents max-md:hidden">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger aria-label={tr("Filtra assistenze per stato")} className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs"><SelectValue placeholder={tr("Stato")} /></SelectTrigger>
             <SelectContent className="max-h-[380px]">
@@ -787,6 +779,18 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
                   </SelectGroup>
                 );
               })}
+            </SelectContent>
+          </Select>
+        </div>
+        <FiltriTablet attivi={nFiltriMobile} onApri={() => setFiltriMobileAperti(true)} />
+        <div className="contents max-lg:hidden">
+          <Select value={tipoFilter} onValueChange={setTipoFilter}>
+            <SelectTrigger aria-label={tr("Tipo")} className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs"><SelectValue placeholder={tr("Tipo")} /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{tr("Tutti i tipi")}</SelectItem>
+              <SelectItem value="supporto">{tr("Supporto")}</SelectItem>
+              <SelectItem value="intervento">{tr("Interventi")}</SelectItem>
+              <SelectItem value="emergenza">{tr("Emergenze")}</SelectItem>
             </SelectContent>
           </Select>
           <Select value={priorityFilter} onValueChange={setPriorityFilter}>
@@ -815,9 +819,9 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
               numero di quelli attivi sul bottone. */}
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs">
+              <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" title={tr("Altri filtri")}>
                 <Filter className="h-3.5 w-3.5" />
-                {tr("Altri filtri")}
+                <span className="lg:max-xl:sr-only">{tr("Altri filtri")}</span>
                 {nAltriFiltri > 0 && (
                   <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">{nAltriFiltri}</span>
                 )}
@@ -876,7 +880,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
 
       {/* Pipeline: stessa lista filtrata, disposta per fase */}
       {vista === "pipeline" ? (
-        <div className="hidden lg:block">
+        <div className="hidden md:block">
           <AssistenzaPipeline tickets={sortedTickets as never} onStatusChange={updateTicketStatus} />
           {sortedTickets.length === 0 && (
             <p className="py-8 text-center text-sm text-muted-foreground">
@@ -887,7 +891,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
       ) : null}
 
       {/* Tabella (sempre su mobile) */}
-      <div className={vista === "pipeline" ? "lg:hidden" : undefined}>
+      <div className={vista === "pipeline" ? "md:hidden" : undefined}>
       {sortedTickets.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
@@ -904,7 +908,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
         <Card>
           {/* Righe da telefono e da tablet (fino a 1024): a 768 la tabella scorreva di lato
               e l'oggetto restava tagliato (collaudo tablet 23/11/2026). */}
-          <div className="lg:hidden divide-y">
+          <div className="md:hidden divide-y">
             {sortedTickets.map((ticket) => (
               <MobileTicketRow apri={apri}
                 key={ticket.id}
@@ -918,7 +922,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
               da 1536, celle più strette sotto: con le tendine di stato e
               assegnato a larghezza fissa la tabella usciva dalla pagina anche
               a 1440 e l'oggetto restava di 70px. */}
-          <div className="hidden lg:block">
+          <div className="hidden md:block">
             <BarraScorrimentoOrizzontale contenitore={tabella} className="mx-3" />
             <Table wrapperRef={setTabella} className="whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3">
               <TableHeader>
@@ -963,8 +967,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
       </div>
 
       {/* Mobile: i filtri in un pannello dal basso. Tipo, priorità e scadenza a
-          pillole; stato e assegnatario a menu. Fonte, pagamento e merce restano
-          al desktop (la merce ha la sua pillola col conteggio). */}
+          pillole; stato e assegnatario a menu. Lo stesso pannello serve al tablet, quindi ci sono tutti (24/12/2026). */}
       <Sheet open={filtriMobileAperti} onOpenChange={setFiltriMobileAperti}>
         <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl px-4 pb-6">
           <SheetHeader className="text-left">
@@ -1002,9 +1005,37 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
                 { value: "tutte", label: tr("Tutte") },
                 { value: "scaduto_oggi", label: tr("Scaduti / oggi") },
                 { value: "settimana", label: tr("Entro 7 giorni") },
+                { value: "futuro", label: tr("Oltre 7 giorni") },
                 { value: "senza", label: tr("Senza scadenza") },
               ]}
             />
+            <PilloleFiltro titolo={tr("Fonte")} valore={fonteFilter} onScegli={setFonteFilter} scelte={[
+              { value: "tutti", label: tr("Tutte") },
+              { value: "ufficio", label: tr("Da ufficio") },
+              { value: "campo", label: tr("📍 Da campo") },
+              { value: "cliente", label: tr("Da cliente") },
+            ]} />
+            <PilloleFiltro titolo={tr("Pagamento")} valore={pagamentoFilter} onScegli={(v) => setPagamentoFilter(v as typeof pagamentoFilter)} scelte={[
+              { value: "tutti", label: tr("Tutti") },
+              { value: "pagamento", label: tr("Solo a pagamento") },
+              { value: "gratis", label: tr("Solo gratuite") },
+            ]} />
+            <PilloleFiltro titolo={tr("Merce")} valore={merceFilter} onScegli={(v) => setMerceFilter(v as typeof merceFilter)} scelte={[
+              { value: "tutte", label: tr("Tutte") },
+              { value: "in_arrivo", label: tr("Merce da arrivare") },
+              { value: "incompleta", label: tr("Bolla incompleta") },
+              { value: "arrivata", label: tr("Merce arrivata") },
+            ]} />
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-md border px-3 text-xs">
+                <span>{tr("Solo ferme troppo")} {metrics.ferme > 0 && <span className="font-semibold text-red-600">({metrics.ferme})</span>}</span>
+                <Checkbox checked={soloFerme} onCheckedChange={() => setSoloFerme((v) => !v)} />
+              </label>
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-md border px-3 text-xs">
+                <span>{tr("Solo chi richiama")} {metricheMerce.solleciti > 0 && <span className="font-semibold text-allerta-800 dark:text-allerta-300">({metricheMerce.solleciti})</span>}</span>
+                <Checkbox checked={soloRichiami} onCheckedChange={() => setSoloRichiami((v) => !v)} />
+              </label>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{tr("Stato")}</p>
@@ -1046,6 +1077,11 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
                   setPriorityFilter("all");
                   setScadenzaFilter("tutte");
                   setAssegnatoFilter("tutti");
+                  setFonteFilter("tutti");
+                  setPagamentoFilter("tutti");
+                  setMerceFilter("tutte");
+                  setSoloFerme(false);
+                  setSoloRichiami(false);
                 }}
               >
                 {tr("Azzera")}

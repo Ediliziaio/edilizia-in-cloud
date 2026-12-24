@@ -1,4 +1,4 @@
-import { filtroScelto, segmento, taskViewButton } from "@/components/attivita/taskViewStyles";
+import { filtroScelto, gruppoViste, segmento, taskViewButton } from "@/components/attivita/taskViewStyles";
 import {useTaskRefresh} from "@/hooks/useTaskRefresh";
 import "@/components/tasks/task-editor-dialog.css";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
@@ -632,7 +632,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
     <Tabs
       value={activeTab}
       onValueChange={(v) => setActiveTab(v as "myday" | "all")}
-      className={embedded ? "space-y-4" : "space-y-4"}
+      className="space-y-3"
     >
       {/* Su mobile niente riquadro: le linguette stanno da sole in cima. Da
           tablet nemmeno: era un riquadro con titolo, etichetta, descrizione
@@ -681,7 +681,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
           </>}
           {!crmIndex && activeTab === "all" && (
             hasTeamView ? (
-              <div role="group" aria-label={tr("Vista")} className="flex w-full items-center overflow-x-auto scrollbar-hide max-sm:justify-between max-sm:border-b sm:w-auto sm:max-w-full sm:flex-wrap sm:gap-1 max-sm:[&>button]:px-2 max-sm:[&>button>svg]:hidden">
+              <div role="group" aria-label={tr("Vista")} className={cn(gruppoViste, "overflow-x-auto scrollbar-hide max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2 max-sm:[&>button>svg]:hidden")}>
                 {VIEW_MODES.filter(m => m.value !== "stats" && m.value !== "agenda").map(m => {
                   const mode = isMobile && m.value === "calendar" ? "agenda" : m.value;
                   return <button type="button" key={m.value} className={taskViewButton}

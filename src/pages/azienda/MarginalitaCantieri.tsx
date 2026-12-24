@@ -1059,32 +1059,22 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             className="h-8 border-slate-200 pl-8 text-xs shadow-none"
           />
         </div>
-        {/* Stato del margine: un gruppo compatto, alto come gli altri comandi (erano sei chip sciolti). */}
-        <div className="flex h-8 shrink-0 items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 p-0.5" role="group" aria-label={t("Stato del margine")}>
-          {[
-            { key: "tutti", label: t("Tutti") },
-            { key: "perdita", label: t("In perdita") },
-            { key: "sotto_target", label: t("Sotto target") },
-            { key: "da_monitorare", label: t("Da monitorare") },
-            { key: "sano", label: t("Sani") },
-            { key: "incompleto", label: t("Dati incompleti") },
-          ].map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              aria-pressed={healthFilter === item.key}
-              onClick={() => setHealthFilter(item.key as typeof healthFilter)}
-              className={cn(
-                "h-7 shrink-0 whitespace-nowrap rounded-md px-1.5 text-xs transition-colors",
-                healthFilter === item.key ? "bg-orange-50 font-semibold text-slate-950 ring-1 ring-orange-100" : "text-muted-foreground hover:bg-slate-50 hover:text-slate-900",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        {/* Lo stato del margine sta in una tendina, come nelle altre pagine: niente pillole sopra la tabella (24/12/2026). */}
+        <Select value={healthFilter} onValueChange={(v) => setHealthFilter(v as typeof healthFilter)}>
+          <SelectTrigger aria-label={t("Stato del margine")} className={cn("h-8 w-auto shrink-0 gap-1 text-xs max-sm:flex-1", healthFilter !== "tutti" && "border-orange-200 bg-orange-50 text-[color:var(--blu)] dark:text-white")}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {[
+              { key: "tutti", label: t("Tutti gli stati") },
+              { key: "perdita", label: t("In perdita") },
+              { key: "sotto_target", label: t("Sotto target") },
+              { key: "da_monitorare", label: t("Da monitorare") },
+              { key: "sano", label: t("Sani") },
+              { key: "incompleto", label: t("Dati incompleti") },
+            ].map((item) => <SelectItem key={item.key} value={item.key}>{item.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
         <Select value={annoFilter} onValueChange={setAnnoFilter}>
-          <SelectTrigger aria-label={t("Anno di creazione")} className="h-8 w-full text-xs sm:w-[120px]"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label={t("Anno di creazione")} className="h-8 w-auto shrink-0 gap-1 text-xs max-sm:flex-1"><SelectValue /></SelectTrigger>
           <SelectContent>
             {anniDisponibili.map((anno) => <SelectItem key={anno} value={anno}>{anno === "tutti" ? t("Tutti gli anni") : anno}</SelectItem>)}
           </SelectContent>

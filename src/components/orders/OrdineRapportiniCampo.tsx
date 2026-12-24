@@ -304,8 +304,8 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
   type RigaRapportino = (typeof rapportini)[number];
   const ORDINE_STATO: Record<RapportinoStato, number> = { inviato: 0, bozza: 1, rifiutato: 2, approvato: 3 };
   const tab = useTabellaAScelta<RigaRapportino>("commessa_rapportini", [
-    { chiave: "giorno", titolo: t("Giorno"), prima: true, classe: "w-28 px-3", valore: (r) => r.data_lavoro },
-    { chiave: "chi", titolo: t("Chi"), classe: "w-40", valore: (r) => [r.autore?.first_name, r.autore?.last_name].filter(Boolean).join(" ") || null },
+    { chiave: "giorno", titolo: t("Giorno"), prima: true, classe: "w-32 px-3", valore: (r) => r.data_lavoro },
+    { chiave: "chi", titolo: t("Chi"), classe: "w-40 sm:w-56", valore: (r) => [r.autore?.first_name, r.autore?.last_name].filter(Boolean).join(" ") || null },
     { chiave: "lavori", titolo: t("Lavori"), valore: (r) => r.descrizione_lavori?.trim() || null },
     { chiave: "ore", titolo: t("Ore"), destra: true, classe: "w-20", valore: (r) => (haPresenze(r) ? orePersoneRapportino(r) : r.ore_lavorate ?? null) },
     { chiave: "avanzamento", titolo: t("Avanzamento"), classe: "w-28 max-lg:hidden", valore: (r) => (r.percentuale_avanzamento == null ? null : Number(r.percentuale_avanzamento)) },
@@ -441,7 +441,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                     rapportino, colonne fisse, così in una schermata ce ne stanno il triplo e si
                     scorre l'elenco invece di leggere schede. Il dettaglio resta il popup. */}
                 <div className="overflow-x-auto rounded-lg border bg-card">
-                <table className="w-full table-fixed border-collapse text-sm">
+                <table className="w-full table-fixed border-collapse text-sm sm:min-w-[54rem]">
                   <caption className="sr-only">{t("Rapportini del cantiere")}</caption>
                   <thead>
                     <tr className="border-b bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">{tab.teste("px-2 py-1.5 font-medium")}</tr>

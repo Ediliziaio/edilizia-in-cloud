@@ -118,7 +118,7 @@ export function ControlloPubblicazione(p: {
             </li>)}
           </ol>)}
         </details>}
-        {!!p.materiali?.length && <details className="rounded-lg border border-amber-200 p-3 text-sm"><summary className="cursor-pointer">Materiali da verificare · {p.materiali.length}</summary>
+        {!!p.materiali?.length && <details className="rounded-lg border border-orange-200 p-3 text-sm"><summary className="cursor-pointer">Materiali da verificare · {p.materiali.length}</summary>
           {p.materiali.map(i=><button type="button" className="block py-1 underline" key={i.id} onClick={()=>p.apri(i.id)}>{i.titolo}</button>)}
         </details>}
         {!!p.letture?.length && <details className="rounded-lg border p-3 text-sm">
@@ -182,7 +182,7 @@ export function ControlloPubblicazione(p: {
                   className="flex items-center justify-between gap-2 py-2"
                 >
                   <span
-                    className={x.blocco ? "text-destructive" : "text-amber-800"}
+                    className={x.blocco ? "text-destructive" : "text-orange-800"}
                   >
                     <strong>{x.blocco ? "Bloccante" : "Da verificare"}</strong>{" "}
                     · {x.testo}

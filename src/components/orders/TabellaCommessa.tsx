@@ -100,7 +100,7 @@ function TabellaAScelta<T>({ nome, ordinamentoIniziale, colonne, righe, barra, v
     <div>
       <div className={cn("mb-1.5 flex justify-end", barra ? "commessa-barra" : "max-sm:hidden")}>
         {barra}
-        <div className="commessa-barra-colonne max-sm:hidden"><SceltaColonne colonne={scelta} /></div>
+        <div className="commessa-barra-colonne max-sm:hidden"><SceltaColonne colonne={scelta} compatto /></div>
       </div>
       {vuoto != null && !righe.length ? vuoto : <TabellaFissa {...resto} colonne={visibili} righe={ordinate}
         testa={(c) => <TestaOrdinabile chiave={chiaveDi(c)} etichetta={c.intestazione ?? c.titolo} destra={c.destra}

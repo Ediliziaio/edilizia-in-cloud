@@ -2,18 +2,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { DocumentiInPopup } from "@/components/orders/DocumentiInPopup";
 import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, FiltriTablet, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { cn } from "@/lib/utils";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LINGUETTE_CON_CONTEGGIO, type LinguettaConConteggio } from "@/lib/finance/riepilogoPeriodoTipi";
 import { filtraScadenzario, queryFontiScadenzario, linkFonteScadenza } from "@/lib/finance/fontiScadenzario";
 import { lazy, Suspense, useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { withAbortableClientTimeout } from "@/lib/query-timeout";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Plus, Loader2, Search, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarClock, Plus, Loader2, Search, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { readAllPages } from "@/lib/personale/readAllPages";
@@ -91,6 +92,7 @@ const PERIODI_RAPIDI = DATE_PRESETS.map((p) => p.value);
 
 // Si apre sul mese corrente, su «Tutte» (28/11/2026): le scelte restano nell'indirizzo, così un ricarico o un
 // link tornano alla stessa vista. I valori di partenza non si scrivono.
+const STATI_ELENCO = [{ id: "tutte", nome: "Tutti gli stati" }, { id: "aperte", nome: "Aperte" }, { id: "scadute", nome: "Scadute" }, { id: "pagate", nome: "Pagate" }] as const;
 const VISTE_ELENCO = ["aperte", "tutte", "da_incassare", "da_pagare", "scadute", "pagate", "annullate", "senza_data"];
 const presetMeseCorrente = () => { const d = new Date(); return presetMese(d.getFullYear(), d.getMonth() + 1); };
 const fineMese = (anno: number, mese: number) => format(endOfMonth(new Date(anno, mese - 1, 1)), "yyyy-MM-dd");
@@ -167,7 +169,7 @@ function ScadenzarioContenuto() {
   const soloLettura = permessi.solaLettura || studio;
   const { effectiveCompany, role } = useAuth();
   const companyId = effectiveCompany?.id;
-  const vistaCompatta = useIsMobile(1024);
+  const vistaCompatta = useIsMobile();
   const [params] = useSearchParams();
   /**
    * I filtri stanno nell'indirizzo e si ricordano (01/12/2026). Prima vivevano in `useState`
@@ -615,42 +617,43 @@ function ScadenzarioContenuto() {
       {/* Una riga: che periodo guardo e cosa posso fare. I mesi si scelgono dalla striscia qui sotto,
           il bottone serve per tutto il resto (22/12/2026: mese, date e striscia dicevano la stessa cosa). */}
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-1 text-xl font-bold max-lg:order-1 max-sm:text-lg">{tr("Scadenzario")}</h1>
-        <ScegliPeriodo className="max-lg:order-4 max-lg:shrink-0 max-lg:grow max-sm:px-2 max-sm:[&>svg:first-child]:hidden" preset={datePreset} anno={yearFilter} annoVista={annoStriscia}
+        <span className="eic-workspace-icon eic-icona-pagina max-md:hidden"><CalendarClock aria-hidden="true" className="size-5" /></span>
+        <h1 className="mr-1 text-xl font-bold leading-tight tracking-tight max-md:order-1 max-sm:text-lg">{tr("Scadenzario")}</h1>
+        <ScegliPeriodo className="max-md:order-4 max-md:shrink-0 max-md:grow max-sm:px-2 max-sm:[&>svg:first-child]:hidden" preset={datePreset} anno={yearFilter} annoVista={annoStriscia}
           etichettaFissa={tab === "senza_data" ? tr("Senza data") : inArretrato && ritornoPeriodo ? tr("Arretrato al {data}", { data: ritornoPeriodo.fine.split("-").reverse().join("/") }) : undefined}
           dal={valoriFiltri.dal} al={valoriFiltri.al}
           onPeriodo={(preset, anno) => { cambiaPeriodo(preset, anno); if (tab === "senza_data" || inArretrato) setTab("tutte"); }}
           onDate={(dal, al) => { cambiaFiltri({ periodo: "custom", dal, al }); if (tab === "senza_data") setTab("tutte"); }} />
         {inArretrato && ritornoPeriodo && (
-          <Button size="sm" variant="secondary" className="h-8 shrink-0 gap-1 px-2.5 text-xs max-lg:order-6 max-lg:h-10" onClick={tornaAlMese}>
+          <Button size="sm" variant="secondary" className="h-8 shrink-0 gap-1 px-2.5 text-xs max-md:order-6 max-md:h-10" onClick={tornaAlMese}>
             <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />{tr("Torna al mese")}
           </Button>
         )}
-        <div className={cn("flex items-center gap-2 empty:hidden max-lg:order-6", tab !== "senza_data" && "max-sm:order-1")}>
+        <div className={cn("flex items-center gap-2 empty:hidden max-md:order-6", tab !== "senza_data" && "max-sm:order-1")}>
           {tab === "senza_data" && (
-            <Button size="sm" variant="secondary" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-lg:h-10")} onClick={() => { setTab("aperte"); setPage(1); }}>
+            <Button size="sm" variant="secondary" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-md:h-10")} onClick={() => { setTab("aperte"); setPage(1); }}>
               <ChevronLeft aria-hidden="true" />{tr("Torna alle aperte")}
             </Button>
           )}
           <QuadraturaScadenzario companyId={companyId} senzaData={nSenzaData} onSenzaData={() => { clearFilters(); setTab("senza_data"); }} />
         </div>
-        <span aria-hidden="true" className="w-full max-lg:order-3 lg:hidden" />
-        <div className="flex items-center gap-2 max-lg:contents lg:ml-auto max-lg:[&>*]:order-5 max-lg:[&_button]:h-10 max-sm:[&_button>svg]:hidden">
+        <span aria-hidden="true" className="w-full max-md:order-3 md:hidden" />
+        <div className="flex items-center gap-2 max-md:contents md:ml-auto md:max-lg:[&_button>svg]:hidden max-md:[&>*]:order-5 max-md:[&_button]:h-10 max-sm:[&_button>svg]:hidden">
           {companyId && <DaPagare key={companyId} companyId={companyId} azienda={effectiveCompany?.name ?? undefined}
             carica={caricaPerEsportazione} onApri={(s) => void apriDocumentoScadenza(s)}
             onModifica={!permessi.solaLettura ? setDaModificare : undefined}
             puoPagare={!permessi.solaLettura && permessi.canViewCosts} vedeBanca={permessi.canViewTesoreria || permessi.canManagePayments || permessi.isAdmin} />}
           {companyId && conDistinte && <DistintePagamenti key={`distinte-${companyId}`} companyId={companyId} />}
         </div>
-        <div className="flex items-center gap-2 max-lg:order-2 max-lg:ml-auto">
+        <div className="flex items-center gap-2 max-md:order-2 max-md:ml-auto">
           {/* Da telefono basta l'icona: il nome resta per chi usa il lettore di schermo. */}
-          <div className="lg:hidden max-sm:[&_button]:gap-0 max-sm:[&_button]:px-3 max-sm:[&_button]:text-[0px]">
+          <div className="md:hidden max-sm:[&_button]:gap-0 max-sm:[&_button]:px-3 max-sm:[&_button]:text-[0px]">
             <EsportaScadenzario colonneTabella={chiaviColonneTabella} carica={caricaPerEsportazione} azienda={effectiveCompany?.name ?? undefined}
               periodo={periodoEsportazione} descrizioneFiltri={filtriEsportazione} nomeFile={nomeFileEsportazione}
               disabilitato={exportDisabilitato} />
           </div>
-          {!studio && <Button size="sm" onClick={() => setNewOpen(true)} className={cn(BOTTONE_NUOVO, "max-lg:min-h-11 max-sm:px-3 max-sm:text-sm")}>
-            <Plus className="h-3.5 w-3.5" /> <span className="max-sm:hidden lg:max-xl:hidden">{tr("Nuova Scadenza")}</span><span className="sm:max-lg:hidden xl:hidden">{tr("Nuova")}</span>
+          {!studio && <Button size="sm" onClick={() => setNewOpen(true)} className={cn(BOTTONE_NUOVO, "max-md:min-h-11 max-sm:px-3 max-sm:text-sm")}>
+            <Plus className="h-3.5 w-3.5" /> <span className="max-xl:hidden">{tr("Nuova Scadenza")}</span><span className="max-sm:sr-only xl:hidden">{tr("Nuova")}</span>
           </Button>}
         </div>
       </div>
@@ -690,7 +693,7 @@ function ScadenzarioContenuto() {
 
       {/* Mobile: ricerca e bottone dei filtri (linguette, periodo e tipo nel pannello). */}
       <CercaConFiltri
-        className="lg:hidden"
+        className="md:hidden"
         segnaposto={tr("Numero fattura o descrizione")}
         valore={search}
         onCambia={(v) => { setSearch(v); setPage(1); }}
@@ -700,23 +703,9 @@ function ScadenzarioContenuto() {
 
       {/* Una riga sola per l'elenco: cosa guardare, cercare, filtrare, portare via. «Da incassare» e
           «Da pagare» non sono più linguette: sono i due numeri qui sopra. */}
-      <div className="space-y-2 max-lg:hidden">
-        <div className="flex flex-wrap items-center gap-2">
-          <Tabs className="shrink-0" value={tab} onValueChange={v => { setTab(v); setPage(1); }}>
-            <TabsList className="inline-flex h-8 w-max justify-start gap-0.5 p-0.5 [&>button]:px-2.5 [&>button]:text-xs">
-              <TabsTrigger value="tutte">{tr("Tutte")}<span className="hidden 2xl:inline">{conta(nLinguetta("tutte"))}</span></TabsTrigger>
-              <TabsTrigger value="aperte">{tr("Aperte")}<span className="hidden 2xl:inline">{conta(nLinguetta("aperte"))}</span></TabsTrigger>
-              <TabsTrigger value="scadute">{tr("Scadute")}{(nLinguetta("scadute") ?? 0) > 0 && <span className="ml-1 font-semibold text-destructive">({nLinguetta("scadute")})</span>}</TabsTrigger>
-              <TabsTrigger value="pagate">{tr("Pagate")}<span className="hidden 2xl:inline">{conta(nLinguetta("pagate"))}</span></TabsTrigger>
-            </TabsList>
-          </Tabs>
-          <div className={cn(RICERCA_BARRA, "min-w-[9rem] flex-1")}>
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input aria-label={tr("Cerca nello scadenzario")} title={tr("Numero fattura, cliente, fornitore o descrizione…")} placeholder={tr("Numero fattura, cliente, fornitore o descrizione…")} value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1); }} className="h-8 text-ellipsis pl-8 text-xs" />
-          </div>
+      <div className="space-y-2 max-md:hidden">
+        <BarraElenco label={tr("Filtri")} destra={<>
           {vistaElenco && <>
-            {companyId && <FiltriScadenzario valore={valoriFiltri} companyId={companyId} cambia={cambiaFiltri} />}
             <SceltaColonne compatto colonne={colonneScadenze} />
             <EsportaScadenzario compatto colonneTabella={chiaviColonneTabella} carica={caricaPerEsportazione} azienda={effectiveCompany?.name ?? undefined}
               periodo={periodoEsportazione} descrizioneFiltri={filtriEsportazione} nomeFile={nomeFileEsportazione}
@@ -737,7 +726,22 @@ function ScadenzarioContenuto() {
               <DropdownMenuItem onSelect={() => { setTab("annullate"); setPage(1); }}>{tr("Annullate")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
+        </>}>
+          <div className={RICERCA_ELENCO}>
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input aria-label={tr("Cerca nello scadenzario")} title={tr("Numero fattura, cliente, fornitore o descrizione…")} placeholder={tr("Numero fattura, cliente, fornitore o descrizione…")} value={search}
+              onChange={e => { setSearch(e.target.value); setPage(1); }} className="h-8 text-ellipsis pl-8 text-xs" />
+          </div>
+          {/* Lo stato sta in una tendina, come nelle altre pagine: niente pillole sopra la tabella (24/12/2026). */}
+          <Select value={STATI_ELENCO.some(s => s.id === tab) ? tab : ""} onValueChange={v => { setTab(v); setPage(1); }}>
+            <SelectTrigger aria-label={tr("Stato")} className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs"><SelectValue placeholder={tab === "annullate" ? tr("Annullate") : tr("Stato")} /></SelectTrigger>
+            <SelectContent>
+              {STATI_ELENCO.map(s => <SelectItem key={s.id} value={s.id}>{tr(s.nome)}{conta(nLinguetta(s.id))}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {vistaElenco && companyId && <div className="contents max-lg:hidden"><FiltriScadenzario valore={valoriFiltri} companyId={companyId} cambia={cambiaFiltri} /></div>}
+          {vistaElenco && <FiltriTablet attivi={nFiltriMobile} onApri={() => setFiltriMobileAperti(true)} />}
+        </BarraElenco>
         {vistaElenco && <FiltriScadenzarioAttivi valore={{ ...valoriFiltri, periodo: "" }} cambia={cambiaFiltri} azzera={clearFilters} />}
         {/* L'errore del cantiere lo dice una volta sola, al posto dell'elenco (con «Riprova»). */}
         {vistaElenco && nAltriFiltri > 0 && !isLoading && !ricercaInAttesa && <p className="text-xs text-muted-foreground">
@@ -797,7 +801,7 @@ function ScadenzarioContenuto() {
                 contenitore c'è solo quando la paginazione compare, per non
                 lasciare un margine vuoto sul desktop. */}
             {totalCount > 25 && (
-              <div className="max-lg:hidden">
+              <div className="max-md:hidden">
                 <TablePagination
                   currentPage={page}
                   totalPages={totalPages}
@@ -809,7 +813,7 @@ function ScadenzarioContenuto() {
               </div>
             )}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between lg:hidden">
+              <div className="flex items-center justify-between md:hidden">
                 <Button variant="outline" size="icon" className="size-11" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label={tr("Pagina precedente")}>
                   <ChevronLeft className="h-4 w-4" />
                 </Button>

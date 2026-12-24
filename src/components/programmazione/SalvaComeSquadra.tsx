@@ -54,12 +54,12 @@ export default function SalvaComeSquadra({ intervento, personaDi, squadraDellaPe
           {persone.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-2">
               <span>{p.nome} {p.cognome}{p.id === responsabile && <span className="ml-1 text-orange-600">· responsabile</span>}</span>
-              {squadraDellaPersona.get(p.id) && <span className="text-[10px] text-amber-700">lascia «{squadraDellaPersona.get(p.id)!.nome}»</span>}
+              {squadraDellaPersona.get(p.id) && <span className="text-[10px] text-orange-700">lascia «{squadraDellaPersona.get(p.id)!.nome}»</span>}
             </li>
           ))}
         </ul>
         {lasciano.length > 0 && (
-          <p className="rounded-md bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">
+          <p className="rounded-md bg-orange-50 px-2 py-1.5 text-[11px] text-orange-800">
             Un operaio sta in una squadra sola: {lasciano.length === 1 ? "una persona lascia" : `${lasciano.length} persone lasciano`} la squadra di adesso, e con essa gli accessi ai cantieri dati dalla squadra.
           </p>
         )}

@@ -28,7 +28,7 @@ export function GestioneSezionaliIva({ company, registri }: { company: string; r
     onSuccess: async () => { setCodice(""); setNome(""); await registri.ricarica(); toast.success(t("Sezionale creato")); },
     onError: e => toast.error(t("Sezionale non creato"), { description: errore(e) }),
   });
-  return <><Button size="sm" variant="outline" onClick={() => setAperto(true)}>{t("Gestisci sezionali IVA")}</Button><Dialog open={aperto} onOpenChange={v => { if (!crea.isPending) setAperto(v); }}><DialogContent>
+  return <><Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" onClick={() => setAperto(true)}>{t("Gestisci sezionali IVA")}</Button><Dialog open={aperto} onOpenChange={v => { if (!crea.isPending) setAperto(v); }}><DialogContent>
     <DialogHeader><DialogTitle>{t("Sezionali IVA")}</DialogTitle><DialogDescription>{t("Ogni sezionale ha una numerazione distinta per anno. Puoi separare, ad esempio, vendite ordinarie, reverse charge, pubblica amministrazione e autofatture estere.")}</DialogDescription></DialogHeader>
     <ul className="max-h-48 space-y-2 overflow-y-auto text-sm">{(registri.sezionali.data ?? []).map(s => <li key={s.id}>{s.lato === "vendite" ? t("Vendite") : t("Acquisti")} · {s.codice} · {s.nome}</li>)}</ul>
     {registri.puoScrivere && <fieldset disabled={crea.isPending} className="space-y-3 border-t pt-3">
@@ -83,7 +83,7 @@ export function AssegnaProtocolliIva({ righe, registri, lato, singolo = false }:
   const p = singolo ? presenti[0] : undefined;
   const s = p ? registri.perSezionale.get(p.sezionale_id) : undefined;
   if (singolo && !p && !registri.puoScrivere) return <span className="text-xs text-muted-foreground">{t("Non assegnato")}</span>;
-  return <><Button size="sm" variant={singolo ? "ghost" : "outline"} className={singolo ? "h-7 px-2" : undefined} onClick={() => { setSezionale(sezionali.length === 1 ? sezionali[0].id : ""); setData(singolo ? documenti[0]?.periodDate ?? "" : ""); setAperto(true); }}>{singolo ? p ? `${s?.codice ?? ""} · ${p.numero}/${p.anno}` : t("Assegna protocollo") : t("Protocolla documenti filtrati")}</Button>
+  return <><Button size="sm" variant={singolo ? "ghost" : "outline"} className={singolo ? "h-7 px-2" : "h-8 px-2.5 text-xs"} onClick={() => { setSezionale(sezionali.length === 1 ? sezionali[0].id : ""); setData(singolo ? documenti[0]?.periodDate ?? "" : ""); setAperto(true); }}>{singolo ? p ? `${s?.codice ?? ""} · ${p.numero}/${p.anno}` : t("Assegna protocollo") : t("Protocolla documenti filtrati")}</Button>
     <Dialog open={aperto} onOpenChange={v => { if (!assegna.isPending && !annulla.isPending) setAperto(v); }}><DialogContent>
       <DialogHeader><DialogTitle>{p ? t("Protocollo {numero}/{anno}", { numero: String(p.numero ?? ""), anno: String(p.anno ?? "") }) : t("Assegna protocolli IVA")}</DialogTitle><DialogDescription>{p ? t("{sezionale} · registrazione {data}", { sezionale: s?.nome ?? t("Sezionale"), data: p.data_registrazione.split("-").reverse().join("/") }) : mancanti.length === 1
           ? t("Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.", { n2: presenti.length })

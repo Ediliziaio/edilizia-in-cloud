@@ -22,7 +22,7 @@ export function BottoneGrafici({ aperti, onCambia, className }: { aperti: boolea
       )}
     >
       <BarChart3 />
-      {t("Grafici")}
+      <span className="md:max-lg:sr-only">{t("Grafici")}</span>
     </Button>
   );
 }

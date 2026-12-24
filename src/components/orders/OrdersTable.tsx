@@ -65,7 +65,6 @@ export interface OrderCosts {
 const pct = (n: number) => `${Math.round(n)}%`;
 
 interface OrdersTableProps {
-  tabellaSuTablet?: boolean;
   mostraImporti?: boolean;
   riferimentiPipeline?: Map<string,string>;
   pipelineFallback?: string;
@@ -148,7 +147,6 @@ function Quota({ perc, titolo, barra, forte }: { perc: number; titolo: string; b
 }
 
 export const OrdersTable = React.memo(function OrdersTable({
-  tabellaSuTablet = false,
   mostraImporti = true,
   canDelete = true,
   riferimentiPipeline, pipelineFallback = "Principale",
@@ -321,7 +319,8 @@ export const OrdersTable = React.memo(function OrdersTable({
 
   return (
     <Card>
-      <div className={tabellaSuTablet ? "divide-y sm:hidden" : "divide-y lg:hidden"}>
+      {/* Le schede solo da telefono: dal tablet in su c'è la tabella con le sue colonne (24/12/2026). */}
+      <div className="divide-y md:hidden">
         {righe.map((riga) => {
           const order = riga.order;
           const { generale, totalIvato, collected, due, unitaInVendita: libera, listinoInVendita } = numeriRiga(riga);
@@ -393,7 +392,7 @@ export const OrdersTable = React.memo(function OrdersTable({
         })}
       </div>
 
-      <div className={tabellaSuTablet ? "hidden sm:block" : "hidden lg:block"}>
+      <div className="hidden md:block">
       {/* Bulk Actions Bar */}
       {selectedIds.size > 0 && (
         <div className="sticky top-0 z-10 flex items-center gap-3 px-4 py-3 bg-primary/10 border-b rounded-t-lg flex-wrap">

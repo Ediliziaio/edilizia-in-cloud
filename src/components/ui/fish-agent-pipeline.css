@@ -410,10 +410,18 @@ button .eic-voice-bars { color: inherit; }
   --vetro: #fff; --vetro-filo: #e1e6ed;
   --luce-arancio: var(--brand-accent, 249 115 22); --luce-blu: var(--brand-navy, 27 63 107);
   --luce-angoli: linear-gradient(125deg, rgb(var(--luce-arancio) / 0.5), rgb(var(--luce-arancio) / 0) min(6rem, 40%), rgb(var(--luce-blu) / 0) calc(100% - min(6rem, 40%)), rgb(var(--luce-blu) / 0.4));
-  --luce-mouse: none;
 }
+/* La posizione del mouse vale solo per il riquadro su cui è scritta (lib/luceVetro.ts): se la ereditassero le celle di
+   una tabella, ogni movimento le ricalcolerebbe tutte. */
+@property --luce-x { syntax: "<length>"; inherits: false; initial-value: -9999px; }
+@property --luce-y { syntax: "<length>"; inherits: false; initial-value: -9999px; }
+@property --luce-mouse { syntax: "*"; inherits: false; }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .eic-workspace { --luce-mouse: radial-gradient(13rem circle at var(--luce-x, -99rem) var(--luce-y, -99rem), rgb(var(--luce-arancio)), rgb(var(--luce-arancio) / 0)); }
+  .eic-workspace :is(.bg-card, .eic-numero, .centralino-righe, .centralino-vetro, .eic-workspace-header, .eic-workspace-tabs, .eic-barra-vetro),
+  .eic-workspace :is(.eic-workspace-tabs, .eic-barra-vetro)::after {
+    --luce-mouse: radial-gradient(13rem circle at var(--luce-x, -99rem) var(--luce-y, -99rem), rgb(var(--luce-arancio)), rgb(var(--luce-arancio) / 0));
+  }
+  .eic-workspace :is(.eic-workspace-tabs, .eic-barra-vetro)::after { --luce-x: inherit; --luce-y: inherit; }
 }
 .dark .eic-workspace { --vetro: #202226; --vetro-filo: #383b41; --luce-blu: 150 180 220; }
 .eic-workspace :is(.bg-card, .eic-numero, .centralino-righe, .centralino-vetro, .eic-workspace-header):not([aria-pressed="true"], [class*="border-l-"], [class*="border-orange"]) {
@@ -421,7 +429,7 @@ button .eic-voice-bars { color: inherit; }
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
   background:
     linear-gradient(var(--vetro), var(--vetro)) padding-box,
-    var(--luce-mouse) border-box fixed,
+    var(--luce-mouse, none) border-box fixed,
     var(--luce-angoli) border-box,
     linear-gradient(var(--vetro-filo), var(--vetro-filo)) border-box;
 }
@@ -478,7 +486,9 @@ button .eic-voice-bars { color: inherit; }
 .dark .eic-workspace-tab:not([data-state="active"]) { color: #b4c0d0; }
 .eic-workspace-tab:not([data-state="active"]) > svg { color: #8493a8; }
 .eic-workspace-tabs .eic-workspace-tab { font-weight: 600; }
-.eic-workspace-tabs .eic-workspace-tab[data-state="active"] { font-weight: 800; }
+.eic-workspace-tabs .eic-workspace-tab[data-state="active"], .eic-workspace-tabs .eic-scheda-altro[data-state-scheda="active"] { font-weight: 800; }
+html .eic-workspace .eic-scheda-altro[data-state-scheda="active"] { color: var(--blu); }
+.dark .eic-workspace .eic-scheda-altro[data-state-scheda="active"] { color: #fff; }
 /* La voce occupa sempre lo spazio del suo grassetto: scegliendola, le altre non si spostano. */
 .eic-scheda-testo { display: inline-grid; text-align: center; }
 .eic-scheda-testo::after { content: attr(data-testo); height: 0; overflow: hidden; visibility: hidden; font-weight: 800; }
@@ -498,7 +508,9 @@ button .eic-voice-bars { color: inherit; }
 @media (max-width: 639.98px) { .eic-workspace-tab-marker { display: none; } }
 
 /* Barra delle schede: resta in alto mentre si scorre, trasparente come un vetro. */
-.eic-barra-fissa { position: sticky; top: 0.5rem; z-index: 20; min-width: 0; }
+/* 35: sopra le testate, le colonne ferme e la barra di trascinamento delle tabelle (fino a 30), sotto menu e finestre (50). */
+.eic-barra-fissa { position: sticky; top: 0.5rem; z-index: 35; min-width: 0; }
+@media print { .eic-barra-fissa { display: none; } }
 /* Con un avviso di accesso in cima alla pagina la barra si ferma sotto. */
 body:has([data-impersonation-banner]) .eic-barra-fissa { top: 3.25rem; }
 @media (min-width: 640px) {
@@ -515,7 +527,7 @@ body:has([data-impersonation-banner]) .eic-barra-fissa { top: 3.25rem; }
   /* Il filo di luce della barra: quando si apre la pagina una luce la percorre una volta sola. */
   .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro)::after {
     content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
-    background: linear-gradient(90deg, transparent, rgb(var(--luce-arancio)), transparent) no-repeat 140% 0 / 30% 100%, var(--luce-mouse) fixed, var(--luce-angoli), linear-gradient(var(--vetro-filo), var(--vetro-filo));
+    background: linear-gradient(90deg, transparent, rgb(var(--luce-arancio)), transparent) no-repeat 140% 0 / 30% 100%, var(--luce-mouse, none) fixed, var(--luce-angoli), linear-gradient(var(--vetro-filo), var(--vetro-filo));
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   }
@@ -538,6 +550,18 @@ body:has([data-impersonation-banner]) .eic-barra-fissa { top: 3.25rem; }
 .eic-pagina :is(p, div, section, aside, details, li):is([class~="bg-amber-50"], [class~="bg-amber-50/40"], [class~="bg-amber-50/50"], [class~="bg-amber-50/60"], [class~="bg-amber-50/70"], [class~="bg-amber-50/80"], [class~="bg-yellow-50"]):is([class*="rounded-md"], [class*="rounded-lg"], [class*="rounded-xl"]) {
   background: hsl(var(--card)); border: 1px solid var(--scelta-bordo); color: hsl(var(--foreground));
 }
+
+/* Senza vetro si torna a un fondo pieno, altrimenti le righe che scorrono sotto si leggono attraverso la barra: chi ha
+   chiesto meno trasparenza al computer, e i browser che non sanno sfocare. */
+@media (prefers-reduced-transparency: reduce) {
+  .eic-barra-fissa, .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro), .eic-workspace .eic-barra-fissa::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro) { background: hsl(var(--card)); }
+  .eic-workspace .eic-barra-fissa::before { background: var(--fondo-pagina, hsl(var(--background))); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro) { background: hsl(var(--card)); }
+}
+@media (max-width: 639.98px) and (prefers-reduced-transparency: reduce) { .eic-barra-fissa { background: hsl(var(--background)); } }
 
 /* Barra con molte voci: sul tablet perde le icone e resta su una riga sola. */
 @media (min-width: 640px) and (max-width: 939.98px) {

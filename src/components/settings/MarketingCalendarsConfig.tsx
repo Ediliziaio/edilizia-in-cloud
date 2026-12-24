@@ -852,9 +852,9 @@ export default function MarketingCalendarsConfig() {
         <TabsContent value="calendars" className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             {calendars.length > 1 && (
-              <div className="relative w-52 shrink-0 md:!w-52 max-md:w-full">
+              <div className="relative w-52 shrink-0 md:!w-44 lg:!w-52 max-md:w-full">
                 <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input placeholder={t("Cerca calendario…")} aria-label={t("Cerca un calendario")} value={search} onChange={e => setSearch(e.target.value)} className="h-9 w-full pl-9 max-md:h-11" />
+                <Input placeholder={t("Cerca calendario…")} aria-label={t("Cerca un calendario")} value={search} onChange={e => setSearch(e.target.value)} className="h-9 w-full pl-9 max-md:h-11 md:h-8 md:text-xs" />
               </div>
             )}
             {calendars.length > 1 && FILTRI.map(f => {
@@ -885,9 +885,9 @@ export default function MarketingCalendarsConfig() {
               {t("Disponibilità non verificate · Riprova")}
             </Button>}
             <div className="ml-auto flex flex-wrap gap-2 max-md:ml-0 max-md:w-full">
-            {advancedBooking&&<Button variant="outline" disabled={!canManageCalendars} onClick={()=>{setWizardCreate(true);setEditingCalendar(null);setDialogOpen(true);}} className="h-9 max-md:h-11 max-md:flex-1">{t("Configura showroom")}</Button>}
-            <Button onClick={() => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className="h-9 gap-2 max-md:h-11 max-md:flex-1">
-              <Plus className="h-4 w-4" /> {t("Nuovo calendario")}
+            {advancedBooking&&<Button variant="outline" disabled={!canManageCalendars} onClick={()=>{setWizardCreate(true);setEditingCalendar(null);setDialogOpen(true);}} className="h-8 px-2.5 text-xs max-md:h-11 max-md:flex-1">{t("Configura showroom")}</Button>}
+            <Button onClick={() => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className="h-8 gap-1.5 px-2.5 text-xs max-md:h-11 max-md:flex-1">
+              <Plus className="h-3.5 w-3.5" /> {t("Nuovo calendario")}
             </Button>
             </div>
           </div>

@@ -389,7 +389,8 @@ describe("Pianifica: giorni a sinistra, lavagna dei cantieri, risorse a destra",
  it("cambia giorno dalla colonna di sinistra",()=>{
   render(<Shell view="lavagna"/>);
   fireEvent.click(within(screen.getByRole("navigation",{name:"Giorni"})).getByRole("button",{name:/^Lunedì 7 dicembre/}));
-  expect(screen.getByRole("heading",{level:2,name:"Lunedì 7 dicembre"})).toBeVisible();
+  expect(screen.getByRole("heading",{level:2,name:"Lunedì 7 dicembre: Lavori"})).toBeVisible();
+  expect(screen.getByLabelText("Scegli il giorno")).toHaveValue("2026-12-07");
  });
  it("mostra persone, mezzi e attrezzature sulla carta e li toglie con la x",()=>{
   mocks.people=[luca];mocks.vehicles=[furgone,betoniera];mocks.local=[{...intervention(),persone:["p"],mezzi:["m","b"]}];
@@ -457,8 +458,7 @@ it("apre la vista scelta dall’azienda e permette di passare alle schede senza 
   fireEvent.click(screen.getByText("Organizza"));
   expect(screen.getByDisplayValue("Appunti per la squadra")).toBeVisible();
   expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
-  fireEvent.click(screen.getByText("Altre viste, calendario e strumenti"));
-  fireEvent.click(screen.getByRole("tab",{name:"Pianifica"}));
+  fireEvent.click(within(screen.getByRole("navigation",{name:"Viste della programmazione"})).getByRole("button",{name:"Giorno"}));
   expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
   expect(mocks.change).not.toHaveBeenCalled();
   expect(mocks.vistaAzienda).toBe("note");

@@ -140,13 +140,13 @@ export default function CorniceCruscotti() {
               <div ref={setPostoFiltri} className="contents" />
               {seguonoIlPeriodo(blocchi) && <SceltaPeriodo />}
               {puoModificare && (
-                <Button variant="outline" size="sm" className="h-8" onClick={() => setIndirizzo((x) => { x.set("modifica", "1"); return x; })}>
-                  <Pencil aria-hidden="true" className="h-4 w-4" />{t("Modifica")}
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" aria-label={t("Modifica")} title={t("Modifica")} onClick={() => setIndirizzo((x) => { x.set("modifica", "1"); return x; })}>
+                  <Pencil aria-hidden="true" className="h-3.5 w-3.5" /><span className="max-lg:hidden">{t("Modifica")}</span>
                 </Button>
               )}
               {puoCreare && scrivania && (
-                <Button variant="outline" size="sm" className="h-8" onClick={() => setNuova(true)}>
-                  <Plus aria-hidden="true" className="h-4 w-4" />{t("Nuova")}
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" onClick={() => setNuova(true)}>
+                  <Plus aria-hidden="true" className="h-3.5 w-3.5" />{t("Nuova")}
                 </Button>
               )}
               <DropdownMenu>

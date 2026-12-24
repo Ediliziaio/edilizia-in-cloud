@@ -3,9 +3,10 @@ import "./task-select.css";
 // Una scelta a tendina: la forma e la freccia sono le stesse in tutte le pagine delle Attività.
 export const tendina = "task-select focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
 
-// Stessi spazi e indicatore attivo nelle viste personali e di Gestione Team.
+// Il selettore delle viste, lo stesso delle altre pagine (`VisteElenco`): scelta arancione chiaro, testo blu del marchio.
+export const gruppoViste = "inline-flex max-w-full gap-0.5 rounded-lg bg-muted/50 p-0.5";
 export const taskViewButton =
-  "tap-compact inline-flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted aria-pressed:border-primary aria-pressed:text-primary";
+  "tap-compact inline-flex h-7 !min-h-0 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium text-slate-500 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-orange-500 max-sm:h-8 dark:text-slate-400 dark:hover:text-slate-100 [&>svg]:size-3.5 aria-pressed:bg-orange-50 aria-pressed:font-semibold aria-pressed:text-[color:var(--blu)] aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-orange-100 dark:aria-pressed:bg-orange-500/15 dark:aria-pressed:text-white [&[aria-pressed=true]>svg]:text-orange-600";
 
 // Campi e tendine nelle barre in alto: alti quanto i pulsanti accanto, da telefono un po' di più e sempre a 14px.
 export const campoBarra = "h-9 min-w-0 rounded-md border bg-background text-sm sm:h-8 md:text-xs";
