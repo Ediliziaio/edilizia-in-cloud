@@ -749,8 +749,8 @@ export default function ProgrammazioneGiornata() {
   const passo = vista === "settimana" || vista === "mese" ? vista : "giorno";
   const conStato = !["tutti_cantieri", "periodo", "riepilogo", "settimana", "mese"].includes(vista);
   // «Salvata» e «Pubblicata» stanno accanto al titolo; quando c'è da fare qualcosa il messaggio prende una riga sua.
-  const statoInTestata = dati.nelDatabase && !dati.erroreServer && dati.salvataggio !== "conflitto" && dati.salvataggio !== "errore"
-    && !(dati.server?.stato === "pubblicata" && dati.server.modificata_dopo);
+  const statoInTestata = dati.caricamento || (dati.nelDatabase && !dati.erroreServer && dati.salvataggio !== "conflitto" && dati.salvataggio !== "errore"
+    && !(dati.server?.stato === "pubblicata" && dati.server.modificata_dopo));
   const stato = (breve: boolean) => <StatoGiornata breve={breve} dati={dati} onTieniLaMia={() => void dati.tieniLaMia().then(() => toast.success("La tua versione è salvata"), (e: unknown) => toast.error("Non riesco a salvare la tua versione", { description: (e as { message?: string })?.message }))} />;
   const etichettaPubblica = dati.pubblicando ? "Pubblico…" : dati.server?.stato === "pubblicata" && !dati.server.modificata_dopo ? "Pubblicata" : config ? <><span className="max-lg:hidden">Controlla e pubblica</span><span className="lg:hidden">Pubblica</span></> : "Pubblica";
   const strumenti = <>
