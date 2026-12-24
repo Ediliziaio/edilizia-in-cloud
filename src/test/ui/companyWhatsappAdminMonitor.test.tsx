@@ -56,9 +56,8 @@ vi.mock(
   "@/hooks/useCompanyWhatsappLocale",
   () => ({ companyWaInvoke: api.invoke }),
 );
-import CompanyWhatsappLocaleAdmin, {
-  CompanyWhatsappLocaleMonitor,
-} from "@/components/whatsapp-locale/CompanyWhatsappLocaleAdmin";
+import CompanyWhatsappLocaleAdmin from "@/components/whatsapp-locale/CompanyWhatsappLocaleAdmin";
+import { CompanyWhatsappLocaleMonitor } from "@/components/admin/whatsapp-locale/MonitorAziende";
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <QueryClientProvider
     client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -113,19 +112,19 @@ describe("Company WhatsApp administration and monitoring", () => {
   });
   it("shows readable company names and does not invent VPN or resource health", async () => {
     render(<CompanyWhatsappLocaleMonitor />, { wrapper });
-    expect(await screen.findByText("Azienda di prova", { selector: "p" }))
+    expect(await screen.findByRole("cell", { name: "Azienda di prova" }))
       .toBeInTheDocument();
     expect(screen.getByText("Non rilevata")).toBeInTheDocument();
-    expect(screen.getByText("RAM: Non rilevato")).toBeInTheDocument();
-    expect(screen.getByText("Elaborati: 10")).toBeInTheDocument();
-    expect(screen.getByText("In coda: 2")).toBeInTheDocument();
+    expect(screen.getByText("RAM").parentElement).toHaveTextContent("RAMNon rilevato");
+    expect(screen.getByText("Messaggi elaborati").parentElement).toHaveTextContent("10");
+    expect(screen.getByText("In coda").parentElement).toHaveTextContent("2");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Una sessione richiede attenzione",
     );
   });
   it("sends company and state filters to the authorized backend", async () => {
     render(<CompanyWhatsappLocaleMonitor />, { wrapper });
-    await screen.findByText("Elaborati: 10");
+    await screen.findByRole("cell", { name: "Azienda di prova" });
     fireEvent.change(screen.getByLabelText("Filtra azienda"), {
       target: { value: "a" },
     });

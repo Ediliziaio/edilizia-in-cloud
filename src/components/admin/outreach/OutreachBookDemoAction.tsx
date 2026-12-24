@@ -96,7 +96,7 @@ export function OutreachBookDemoAction({
         {/* Hint discreto: se Google Calendar non è collegato la prenotazione
             interna funziona comunque, ma niente sync. Link alle Impostazioni. */}
         {!googleConnected && (
-          <p className="flex items-start gap-1 text-[10px] leading-snug text-muted-foreground">
+          <p className="flex items-start gap-1 text-[11px] leading-snug text-muted-foreground">
             <Info className="mt-px h-3 w-3 shrink-0" />
             <span>
               Per sincronizzare con Google Calendar{" "}

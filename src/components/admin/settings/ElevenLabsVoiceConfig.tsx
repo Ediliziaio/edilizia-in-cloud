@@ -1,30 +1,28 @@
+/** Le voci italiane di ElevenLabs con cui parlano gli assistenti: quali si usano, per cosa e quale è la predefinita. */
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Card, CardContent, CardDescription, CardHeader, CardTitle,
-} from "@/components/ui/card";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Switch } from "@/components/ui/switch";
-import { Input } from "@/components/ui/input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Label } from "@/components/ui/label";
-import {
-  AlertCircle, RefreshCw, Mic, Star, Volume2, Search, Square, ToggleLeft, ToggleRight,
-} from "lucide-react";
+import { Download, RefreshCw, Square, ToggleLeft, ToggleRight, Volume2 } from "lucide-react";
 import {
   useElevenLabsVoicesDB, useElevenLabsVoicesAPI, useSyncVoicesToDB,
   useToggleVoiceActive, useSetDefaultVoice, useUpdateVoiceUseCase,
-  type ElevenLabsVoiceDB,
 } from "@/hooks/useAdminElevenLabsVoices";
 import { toast } from "sonner";
 
 const USE_CASE_LABELS: Record<string, string> = {
-  agent: "Agente AI",
+  agent: "Assistenti",
   narration: "Narrazione",
   general: "Generale",
 };
@@ -35,12 +33,7 @@ const GENDER_LABELS: Record<string, string> = {
   neutral: "Neutro",
 };
 
-/**
- * Audio singleton: una sola anteprima può essere in riproduzione alla volta.
- * FIX: prima ogni VoiceRow creava `new Audio()` ad ogni click; se l'utente
- * spam-cliccava più righe, audio sovrapposti. Ora c'è un Map module-level di
- * listener che spegne eventuali riproduzioni in corso.
- */
+/** Si ascolta una voce alla volta: aprirne un'altra ferma quella in corso. */
 type PreviewSubscriber = (playingId: string | null) => void;
 const subscribers = new Set<PreviewSubscriber>();
 let currentAudio: HTMLAudioElement | null = null;
@@ -103,122 +96,8 @@ function usePlayingPreview(): string | null {
   return id;
 }
 
-// ─── VoiceRow ────────────────────────────────────────────
-
-function VoiceRow({
-  voice,
-  isDefault,
-  onToggleActive,
-  onSetDefault,
-  onChangeUseCase,
-  isTogglingId,
-  isSettingDefault,
-}: {
-  voice: ElevenLabsVoiceDB;
-  isDefault: boolean;
-  onToggleActive: (id: string, val: boolean) => void;
-  onSetDefault: (id: string) => void;
-  onChangeUseCase: (
-    id: string,
-    uc: "agent" | "narration" | "general" | null,
-  ) => void;
-  isTogglingId: string | null;
-  isSettingDefault: boolean;
-}) {
-  const playingId = usePlayingPreview();
-  const isPlaying = playingId === voice.id;
-
-  const handlePreview = () => {
-    if (!voice.preview_url) return;
-    if (isPlaying) {
-      stopPreview();
-    } else {
-      playPreview(voice.id, voice.preview_url);
-    }
-  };
-
-  return (
-    <div className="flex items-center gap-3 py-3 px-4 rounded-lg border bg-card hover:bg-accent/30 transition-colors">
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-medium text-sm">{voice.name}</span>
-          {isDefault && (
-            <Badge className="gap-1 text-xs">
-              <Star className="h-3 w-3" /> Default
-            </Badge>
-          )}
-          {voice.gender && (
-            <Badge variant="outline" className="text-xs">
-              {GENDER_LABELS[voice.gender] ?? voice.gender}
-            </Badge>
-          )}
-          <Badge variant="secondary" className="text-xs">
-            {voice.language.toUpperCase()}
-          </Badge>
-        </div>
-        <p className="text-xs text-muted-foreground font-mono mt-0.5 truncate">
-          {voice.voice_id}
-        </p>
-      </div>
-
-      <div className="flex items-center gap-2">
-        <Select
-          value={voice.use_case ?? "general"}
-          onValueChange={(v) =>
-            onChangeUseCase(voice.id, v as "agent" | "narration" | "general")
-          }
-        >
-          <SelectTrigger className="h-7 text-xs w-28">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="agent">Agente AI</SelectItem>
-            <SelectItem value="narration">Narrazione</SelectItem>
-            <SelectItem value="general">Generale</SelectItem>
-          </SelectContent>
-        </Select>
-
-        {voice.preview_url && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 w-7 p-0"
-            onClick={handlePreview}
-            title={isPlaying ? "Interrompi" : "Ascolta anteprima"}
-          >
-            {isPlaying ? (
-              <Square className="h-4 w-4 text-primary" />
-            ) : (
-              <Volume2 className="h-4 w-4" />
-            )}
-          </Button>
-        )}
-
-        <Button
-          variant={isDefault ? "default" : "outline"}
-          size="sm"
-          className="h-7 text-xs"
-          onClick={() => onSetDefault(voice.id)}
-          disabled={isDefault || isSettingDefault}
-        >
-          <Star className="h-3 w-3 mr-1" />
-          {isDefault ? "Default" : "Imposta"}
-        </Button>
-
-        <Switch
-          checked={voice.is_active}
-          onCheckedChange={(v) => onToggleActive(voice.id, v)}
-          disabled={isTogglingId === voice.id}
-        />
-      </div>
-    </div>
-  );
-}
-
-// ─── Main ────────────────────────────────────────────────
-
 export function ElevenLabsVoiceConfig() {
-  const { data: dbVoices = [], isLoading: dbLoading } = useElevenLabsVoicesDB();
+  const { data: dbVoices = [], isLoading: dbLoading, error: dbError } = useElevenLabsVoicesDB();
   const {
     data: apiVoices = [],
     isLoading: apiLoading,
@@ -235,7 +114,7 @@ export function ElevenLabsVoiceConfig() {
   const [filterUseCase, setFilterUseCase] = useState<string>("all");
   const [search, setSearch] = useState("");
 
-  // Stop preview quando si smonta la pagina
+  // Uscendo dalla pagina l'ascolto si ferma.
   const stopRef = useRef(stopPreview);
   useEffect(() => stopRef.current, []);
 
@@ -267,13 +146,12 @@ export function ElevenLabsVoiceConfig() {
 
   const activeCount = filteredVoices.filter((v) => v.is_active).length;
   const allActive = filteredVoices.length > 0 && activeCount === filteredVoices.length;
-  const someActive = activeCount > 0 && !allActive;
+  const inAscolto = usePlayingPreview();
 
   const bulkToggle = async (activate: boolean) => {
-    // Agisce su tutte le voci filtrate (rispetto all'attuale vista)
+    // Solo le voci in elenco: quelle nascoste dai filtri non si toccano.
     const targets = filteredVoices.filter((v) => v.is_active !== activate);
     if (targets.length === 0) return;
-    // Esegui le mutazioni in parallelo
     for (const v of targets) {
       toggleActiveMutation.mutate({ id: v.id, is_active: activate });
     }
@@ -285,187 +163,87 @@ export function ElevenLabsVoiceConfig() {
   const apiKeyMissing = apiError && apiVoices.length === 0;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Mic className="h-4 w-4" />
-              Voci ElevenLabs (Italiano)
-            </CardTitle>
-            <CardDescription className="mt-1">
-              Gestisci le voci italiane disponibili per gli agenti vocali AI
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void refetchAPI()}
-              disabled={apiLoading}
-            >
-              <RefreshCw
-                className={`h-4 w-4 mr-2 ${apiLoading ? "animate-spin" : ""}`}
-              />
-              Ricarica da API
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleSync}
-              disabled={syncMutation.isPending || apiVoices.length === 0}
-            >
-              <RefreshCw
-                className={`h-4 w-4 mr-2 ${
-                  syncMutation.isPending ? "animate-spin" : ""
-                }`}
-              />
-              Sincronizza voci ({apiVoices.length})
-            </Button>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {apiKeyMissing && (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>
-              <strong>ELEVENLABS_API_KEY non configurata.</strong> Configura la variabile
-              d'ambiente nei segreti Supabase per sincronizzare le voci.
-            </AlertDescription>
-          </Alert>
-        )}
+    <>
+      <ComandiPagina
+        azioni={
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={handleSync} disabled={syncMutation.isPending || apiVoices.length === 0}>
+            <Download aria-hidden="true" />{syncMutation.isPending ? "Importo…" : `Importa le voci (${apiVoices.length})`}
+          </Button>
+        }
+        altre={[
+          { etichetta: "Rileggi da ElevenLabs", icona: RefreshCw, onSelect: () => void refetchAPI(), disabled: apiLoading },
+          { etichetta: "Attiva le voci in elenco", icona: ToggleRight, onSelect: () => void bulkToggle(true), disabled: !filteredVoices.length || allActive || toggleActiveMutation.isPending },
+          { etichetta: "Spegni le voci in elenco", icona: ToggleLeft, onSelect: () => void bulkToggle(false), disabled: activeCount === 0 || toggleActiveMutation.isPending },
+        ]}
+      />
+      {apiKeyMissing && <Avviso critico>Non riesco a leggere le voci da ElevenLabs: di solito manca la chiave ELEVENLABS_API_KEY tra i segreti di Supabase.</Avviso>}
+      {dbError && <Avviso critico>Non riesco a leggere le voci salvate: {(dbError as Error).message}</Avviso>}
 
-        {apiVoices.length > 0 && (
-          <Alert>
-            <AlertDescription>
-              {apiVoices.length} voci italiane disponibili da ElevenLabs API.{" "}
-              {dbVoices.length > 0
-                ? `${dbVoices.length} sincronizzate nel DB.`
-                : "Nessuna voce sincronizzata nel DB — clicca 'Sincronizza voci'."}
-            </AlertDescription>
-          </Alert>
-        )}
+      <NumeriPagina inAttesa={dbLoading} numeri={[
+        { nome: "Voci salvate", valore: dbVoices.length },
+        { nome: "Attive", valore: dbVoices.filter((v) => v.is_active).length },
+        { nome: "Su ElevenLabs", valore: apiLoading ? "…" : apiError ? "—" : apiVoices.length, spiega: "Le voci italiane del nostro conto ElevenLabs" },
+        { nome: "Predefinita", valore: dbVoices.find((v) => v.is_default)?.name ?? "—" },
+      ]} />
 
-        {/* Toolbar: search + filter + bulk actions */}
-        {dbVoices.length > 0 && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="relative flex-1 min-w-[200px] max-w-[320px]">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                placeholder="Cerca voce..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-8 h-8 text-sm"
-              />
+      {dbVoices.length > 0 && (
+        <BarraElenco label="Filtra le voci" destra={<p className="flex h-8 items-center text-xs text-muted-foreground">{activeCount} attive su {filteredVoices.length}</p>}>
+          <CampoRicerca etichetta="Cerca una voce" placeholder="Nome, codice, lingua…" valore={search} onCambia={setSearch} />
+          <Select value={filterUseCase} onValueChange={setFilterUseCase}>
+            <SelectTrigger aria-label="Uso" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tutti gli usi</SelectItem>
+              {Object.entries(USE_CASE_LABELS).map(([k, nome]) => <SelectItem key={k} value={k}>{nome} ({dbVoices.filter((v) => v.use_case === k).length})</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </BarraElenco>
+      )}
+
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {dbLoading ? (
+            <div className="space-y-2 p-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
+          ) : filteredVoices.length === 0 ? (
+            <div className="p-6 text-center text-sm text-muted-foreground">
+              <p>{dbError ? "Elenco non disponibile." : dbVoices.length === 0 ? "Nessuna voce salvata: importale da ElevenLabs." : "Nessuna voce con questi filtri."}</p>
+              {dbVoices.length > 0 && (search || filterUseCase !== "all") && (
+                <Button variant="link" size="sm" className="text-xs" onClick={() => { setSearch(""); setFilterUseCase("all"); }}>Togli i filtri</Button>
+              )}
             </div>
-
-            <span className="text-sm text-muted-foreground">Filtra:</span>
-            <RadioGroup
-              value={filterUseCase}
-              onValueChange={setFilterUseCase}
-              className="flex gap-3"
-            >
-              {[
-                { value: "all", label: "Tutte" },
-                ...Object.entries(USE_CASE_LABELS).map(([k, v]) => ({
-                  value: k,
-                  label: v,
-                })),
-              ].map((opt) => (
-                <div key={opt.value} className="flex items-center gap-1.5">
-                  <RadioGroupItem value={opt.value} id={`uc-${opt.value}`} />
-                  <Label htmlFor={`uc-${opt.value}`} className="text-sm cursor-pointer">
-                    {opt.label}
-                  </Label>
-                </div>
-              ))}
-            </RadioGroup>
-
-            {filteredVoices.length > 0 && (
-              <div className="ml-auto flex items-center gap-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 text-xs"
-                  onClick={() => void bulkToggle(true)}
-                  disabled={allActive || toggleActiveMutation.isPending}
-                  title="Attiva tutte le voci filtrate"
-                >
-                  <ToggleRight className="h-3.5 w-3.5 mr-1" />
-                  Attiva tutte
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 text-xs"
-                  onClick={() => void bulkToggle(false)}
-                  disabled={(!someActive && !allActive) || toggleActiveMutation.isPending}
-                  title="Disattiva tutte le voci filtrate"
-                >
-                  <ToggleLeft className="h-3.5 w-3.5 mr-1" />
-                  Disattiva tutte
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Voice list */}
-        {dbLoading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-14 w-full" />
-            ))}
-          </div>
-        ) : filteredVoices.length === 0 ? (
-          <div className="py-10 text-center text-muted-foreground">
-            <Mic className="h-10 w-10 mx-auto mb-3 opacity-30" />
-            <p className="text-sm">
-              {dbVoices.length === 0
-                ? "Nessuna voce nel database. Sincronizza da ElevenLabs."
-                : search || filterUseCase !== "all"
-                ? "Nessuna voce per i filtri selezionati."
-                : "Nessuna voce disponibile."}
-            </p>
-            {(search || filterUseCase !== "all") && dbVoices.length > 0 && (
-              <Button
-                variant="link"
-                size="sm"
-                onClick={() => {
-                  setSearch("");
-                  setFilterUseCase("all");
-                }}
-                className="text-xs"
-              >
-                Reset filtri
-              </Button>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {filteredVoices.map((voice) => (
-              <VoiceRow
-                key={voice.id}
-                voice={voice}
-                isDefault={voice.id === defaultVoiceId}
-                onToggleActive={handleToggleActive}
-                onSetDefault={(id) => setDefaultMutation.mutate(id)}
-                onChangeUseCase={(id, uc) =>
-                  updateUseCaseMutation.mutate({ id, use_case: uc })
-                }
-                isTogglingId={togglingId}
-                isSettingDefault={setDefaultMutation.isPending}
-              />
-            ))}
-          </div>
-        )}
-
-        {filteredVoices.length > 0 && (
-          <p className="text-xs text-muted-foreground text-right">
-            {activeCount}/{filteredVoices.length} voci attive
-          </p>
-        )}
-      </CardContent>
-    </Card>
+          ) : (
+            <ElencoTabella
+              nome="Voci"
+              righe={filteredVoices}
+              chiave={(v) => v.id}
+              classeRiga={(v) => !v.is_active && "text-muted-foreground"}
+              colonne={[
+                { titolo: "Voce", cella: (v) => v.name },
+                { titolo: "Predefinita", telefono: "destra", cella: (v) => v.id === defaultVoiceId ? <Stato tono="buono">Predefinita</Stato> : (
+                  <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setDefaultMutation.mutate(v.id)} disabled={setDefaultMutation.isPending}>Usa questa</Button>
+                ) },
+                { titolo: "Tipo", cella: (v) => v.gender ? GENDER_LABELS[v.gender] ?? v.gender : "—" },
+                { titolo: "Lingua", cella: (v) => v.language.toUpperCase() },
+                { titolo: "Codice", cella: (v) => v.voice_id, classe: "text-xs text-muted-foreground" },
+              ]}
+              comandi={(v) => (
+                <>
+                  {v.preview_url && (
+                    <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={inAscolto === v.id ? `Ferma ${v.name}` : `Ascolta ${v.name}`}
+                      onClick={() => inAscolto === v.id ? stopPreview() : playPreview(v.id, v.preview_url as string)}>
+                      {inAscolto === v.id ? <Square className="h-4 w-4 text-primary" /> : <Volume2 className="h-4 w-4" />}
+                    </Button>
+                  )}
+                  <Select value={v.use_case ?? "general"} onValueChange={(uso) => updateUseCaseMutation.mutate({ id: v.id, use_case: uso as "agent" | "narration" | "general" })}>
+                    <SelectTrigger aria-label={`Uso di ${v.name}`} className="h-8 w-28 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>{Object.entries(USE_CASE_LABELS).map(([k, nome]) => <SelectItem key={k} value={k}>{nome}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Switch aria-label={`Voce attiva: ${v.name}`} checked={v.is_active} onCheckedChange={(x) => handleToggleActive(v.id, x)} disabled={togglingId === v.id} />
+                </>
+              )}
+            />
+          )}
+        </CardContent>
+      </Card>
+    </>
   );
 }

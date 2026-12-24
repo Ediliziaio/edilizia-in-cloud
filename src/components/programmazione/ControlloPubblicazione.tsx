@@ -15,12 +15,14 @@ import { siSovrappongono,type Intervento,type MezzoGiorno,type Giornata } from "
 import {
   etichettaProblema,
   type AnteprimaGiornate,
+  type NomeDi,
 } from "@/lib/programmazione/salvataggi";
 export function ControlloPubblicazione(p: {
   cambio?: ReturnType<
     typeof import("@/lib/programmazione/sostituzioni").suggerisciCambio
   >;
   sostituisci?: (id: string) => void;
+  nomeDi?: NomeDi;
   letture?:{id:string;nome:string;visto?:string;app?:boolean}[];
   materiali?:Intervento[];
   mezzi?:MezzoGiorno[];
@@ -72,8 +74,9 @@ export function ControlloPubblicazione(p: {
   });
   const controlli: Controllo[] = [
     ...p.controlli,
-    ...(q.data?.problemi ?? []).map((x) => ({
-      testo: etichettaProblema(x),
+    // L'orario sbagliato di una scheda è già fra i controlli della pagina, con la stessa regola del server.
+    ...(q.data?.problemi ?? []).filter((x) => !(x.tipo === "orario_non_valido" && p.controlli.some((c) => c.blocco && c.id === x.interventoId))).map((x) => ({
+      testo: etichettaProblema(x, p.nomeDi),
       blocco: x.bloccante,
       id: x.interventoId,
     })),

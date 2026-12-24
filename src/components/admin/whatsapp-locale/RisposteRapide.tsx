@@ -99,9 +99,9 @@ export default function RisposteRapide({ onScegli, categoria = "risposta", etich
             <Zap className="mr-1.5 h-3.5 w-3.5" /> {etichetta}
           </Button>
         ) : (
-          <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full text-muted-foreground"
-            title="Template e risposte pronte">
-            <Zap className="h-5 w-5" />
+          <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-muted-foreground"
+            title="Template e risposte pronte" aria-label="Template e risposte pronte">
+            <Zap className="h-4 w-4" />
           </Button>
         )}
       </PopoverTrigger>
@@ -148,7 +148,7 @@ export default function RisposteRapide({ onScegli, categoria = "risposta", etich
                       <span className="block truncate text-[11px] text-muted-foreground">{r.testo}</span>
                     </button>
                     <Button variant="ghost" size="icon"
-                      className="h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+                      className="h-6 w-6 shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100" aria-label={`Elimina il template ${r.titolo}`}
                       onClick={() => { if (window.confirm(`Eliminare il template "${r.titolo}"?`)) elimina.mutate(r.id); }} title="Elimina">
                       <Trash2 className="h-3 w-3 text-muted-foreground" />
                     </Button>

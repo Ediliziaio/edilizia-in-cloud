@@ -7,10 +7,11 @@ import { abbinaColonne, decodificaTesto, preparaContatti, type CampoLead as Fiel
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { Avviso, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Upload, FileSpreadsheet, CheckCircle2, AlertTriangle, RotateCcw, ArrowRight, Tag, Loader2 } from "lucide-react";
+import { Upload, FileSpreadsheet, CheckCircle2, RotateCcw, ArrowRight, Tag, Loader2 } from "lucide-react";
 
 /**
  * Importatore liste lead (CSV o Excel) → marketing_contacts.
@@ -194,35 +195,8 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
   const stepIdx = phase === "idle" ? 0 : phase === "done" ? 2 : 1;
 
   return (
-    <section className="rounded-xl border border-border bg-card shadow-sm">
-      {/* header */}
-      <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <FileSpreadsheet className="h-4 w-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold leading-tight">Importa lista (CSV o Excel)</h3>
-          <p className="text-xs text-muted-foreground">I doppioni vengono riconosciuti da soli</p>
-        </div>
-        {/* stepper */}
-        <div className="hidden shrink-0 items-center gap-1.5 sm:flex xl:hidden">
-          {STEPS.map((s, i) => (
-            <div key={s} className="flex items-center gap-1.5">
-              <span
-                className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold ${
-                  i < stepIdx ? "bg-primary/15 text-primary" : i === stepIdx ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-                }`}
-              >
-                {i < stepIdx ? "✓" : i + 1}
-              </span>
-              <span className={`text-[11px] ${i === stepIdx ? "font-medium text-foreground" : "text-muted-foreground"}`}>{s}</span>
-              {i < STEPS.length - 1 && <span className="h-px w-4 bg-border" />}
-            </div>
-          ))}
-        </div>
-      </header>
-
-      <div className="space-y-4 p-4">
+    <Riquadro titolo="Importa lista (CSV o Excel)" icona={FileSpreadsheet} nota={phase === "idle" ? "I doppioni vengono riconosciuti da soli" : `${stepIdx + 1} di 3 · ${STEPS[stepIdx]}`}>
+      <div className="space-y-3">
         {/* IDLE — dropzone */}
         {phase === "idle" && (
           <>
@@ -233,13 +207,11 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
               onDragOver={(e) => { e.preventDefault(); if (!parsing) setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
               onDrop={onDrop}
-              className={`flex w-full flex-col items-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
+              className={`flex w-full flex-col items-center rounded-lg border border-dashed px-4 py-4 text-center transition-colors ${
                 dragOver ? "border-primary bg-primary/5" : "border-border hover:border-primary/40 hover:bg-muted/30"
               }`}
             >
-              <span className={`mb-2 flex h-10 w-10 items-center justify-center rounded-full transition-colors ${dragOver ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
-                {parsing ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
-              </span>
+              {parsing ? <Loader2 className="mb-1.5 h-5 w-5 animate-spin text-muted-foreground" /> : <Upload className="mb-1.5 h-5 w-5 text-muted-foreground" />}
               <p className="text-sm font-medium">
                 {parsing ? "Lettura del file…" : dragOver ? "Rilascia per caricare" : "Trascina un CSV o un Excel, oppure clicca"}
               </p>
@@ -254,12 +226,12 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
         {phase === "mapping" && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary" className="gap-1 font-normal"><FileSpreadsheet className="h-3 w-3" />{fileName}</Badge>
+              <span className="min-w-0 truncate text-[13px] font-medium" title={fileName}>{fileName}</span>
               <span className="text-xs text-muted-foreground tabular-nums">{rows.length.toLocaleString("it-IT")} righe · {headers.length} colonne</span>
             </div>
 
             <div>
-              <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Mappa le colonne</p>
+              <p className="mb-2 text-[11px] font-medium text-muted-foreground">Mappa le colonne</p>
               <div className="grid grid-cols-2 gap-x-3 gap-y-2">
                 {FIELDS.map(({ key, label }) => {
                   const mapped = !!mapping[key];
@@ -297,10 +269,7 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
             </label>
 
             {!hasContactCol && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>Mappa almeno <strong>Email</strong> o <strong>Telefono</strong>: i contatti senza recapito vengono scartati.</span>
-              </div>
+              <Avviso>Mappa almeno <strong>Email</strong> o <strong>Telefono</strong>: i contatti senza recapito vengono scartati.</Avviso>
             )}
 
             {preparati && hasContactCol && <Anteprima p={preparati} />}
@@ -329,25 +298,20 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
         {/* DONE */}
         {phase === "done" && result && (
           <div className="space-y-4">
-            {result.imported + result.reused > 0 && <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 dark:border-emerald-900 dark:bg-emerald-950">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                <CheckCircle2 className="h-5 w-5" />
-              </span>
-              <div>
-                <div className="text-sm font-semibold text-emerald-700">{result.imported.toLocaleString("it-IT")} nuovi · {result.reused.toLocaleString("it-IT")} dalla rubrica</div>
-                <div className="text-xs text-emerald-600/80">nella lista "{listTag.trim() || "import"}"</div>
-              </div>
-            </div>}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {result.imported + result.reused > 0 && <p className="flex items-start gap-2 text-[13px]">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+              <span><strong className="tabular-nums">{result.imported.toLocaleString("it-IT")} nuovi · {result.reused.toLocaleString("it-IT")} dalla rubrica</strong> nella lista «{listTag.trim() || "import"}»</span>
+            </p>}
+            <dl className="divide-y text-[13px]">
               <Stat label="Righe nel file" value={result.total} />
-              <Stat label="Nuovi" value={result.imported} tone="good" />
+              <Stat label="Nuovi" value={result.imported} />
               <Stat label="Già in rubrica" value={result.reused} />
-              <Stat label="Non salvate" value={daRiprovare.length + result.invalid} tone={daRiprovare.length + result.invalid ? "bad" : "default"} />
+              <Stat label="Non salvate" value={daRiprovare.length + result.invalid} tone={daRiprovare.length + result.invalid ? "bad" : undefined} />
               <Stat label="Senza recapito" value={result.skippedNoContact} />
               <Stat label="Email sbagliate" value={result.badEmail} />
               <Stat label="Doppioni nel file" value={result.skippedDupFile} />
-              <Stat label="Recapiti in conflitto" value={result.conflicts} tone={result.conflicts ? "bad" : "default"} />
-            </div>
+              <Stat label="Recapiti in conflitto" value={result.conflicts} tone={result.conflicts ? "bad" : undefined} />
+            </dl>
             {daRiprovare.length > 0 && <div role="alert" className="space-y-2 text-sm text-destructive">
               <p>{daRiprovare.length.toLocaleString("it-IT")} righe non salvate{motivoErrore && `: ${motivoErrore}`}.</p>
               <Button size="sm" variant="outline" onClick={() => void salva(daRiprovare, result)}>Riprova solo queste</Button>
@@ -357,7 +321,7 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
           </div>
         )}
       </div>
-    </section>
+    </Riquadro>
   );
 }
 
@@ -381,12 +345,11 @@ function Anteprima({ p }: { p: Preparati }) {
   );
 }
 
-function Stat({ label, value, tone = "default" }: { label: string; value: number; tone?: "default" | "good" | "bad" }) {
-  const cls = tone === "good" ? "text-emerald-600" : tone === "bad" && value > 0 ? "text-red-600" : "text-foreground";
+function Stat({ label, value, tone }: { label: string; value: number; tone?: "bad" }) {
   return (
-    <div className="rounded-lg border border-border bg-muted/20 px-2.5 py-2">
-      <div className={`text-lg font-bold tabular-nums ${cls}`}>{value.toLocaleString("it-IT")}</div>
-      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
+    <div className="flex justify-between gap-3 py-1">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className={cn("font-medium tabular-nums", tone && "text-destructive")}>{value.toLocaleString("it-IT")}</dd>
     </div>
   );
 }

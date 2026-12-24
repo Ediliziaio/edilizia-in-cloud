@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { StatoTesto } from "@/components/admin/settings/StatoTesto";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   Select,
   SelectContent,
@@ -20,10 +22,9 @@ import {
   Trash2,
   Loader2,
 } from "lucide-react";
-import { useEmailTest, type EmailTemplate, type EmailTestResult } from "@/hooks/useEmailTest";
-import { formatDistanceToNow } from "date-fns";
+import { useEmailTest, type EmailTemplate } from "@/hooks/useEmailTest";
+import { format, formatDistanceToNow } from "date-fns";
 import { it } from "date-fns/locale";
-import { format } from "date-fns";
 
 const TEMPLATE_LABELS: Record<EmailTemplate, string> = {
   plain: "Testo libero",
@@ -36,40 +37,6 @@ const DEFAULT_SUBJECTS: Record<EmailTemplate, string> = {
   welcome: "[TEST] Benvenuto in Edilizia in Cloud",
   notification: "[TEST] Notifica dalla piattaforma",
 };
-
-function HistoryRow({ result }: { result: EmailTestResult }) {
-  const timeAgo = formatDistanceToNow(new Date(result.sentAt), {
-    addSuffix: true,
-    locale: it,
-  });
-  const timeFormatted = format(new Date(result.sentAt), "HH:mm:ss", { locale: it });
-
-  return (
-    <div className="flex items-center gap-3 py-2 px-3 text-sm border-b last:border-0">
-      {result.success ? (
-        <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0" />
-      ) : (
-        <XCircle className="h-4 w-4 text-destructive shrink-0" />
-      )}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-medium text-xs truncate">{result.to}</span>
-          <Badge variant="outline" className="text-xs">
-            {TEMPLATE_LABELS[result.template]}
-          </Badge>
-        </div>
-        <p className="text-xs text-muted-foreground truncate">{result.subject}</p>
-        {result.error && (
-          <p className="text-xs text-destructive truncate">{result.error}</p>
-        )}
-      </div>
-      <div className="text-right shrink-0">
-        <p className="text-xs font-mono">{timeFormatted}</p>
-        <p className="text-xs text-muted-foreground">{timeAgo}</p>
-      </div>
-    </div>
-  );
-}
 
 // Validazione leggera lato client: evita invii a indirizzi palesemente
 // malformati (il controllo vero resta al provider).
@@ -120,20 +87,10 @@ export function EmailTestPanel() {
   };
 
   return (
-    <div className="space-y-4">
-      {/* Send form */}
+    <div className="space-y-3">
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Mail className="h-4 w-4" />
-            Test Invio Email
-          </CardTitle>
-          <CardDescription>
-            Invia un'email di test per verificare la configurazione del provider
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="email-test-to">Destinatario *</Label>
               <Input
@@ -200,53 +157,53 @@ export function EmailTestPanel() {
             className="w-full sm:w-auto"
           >
             {isSending ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <Send className="h-4 w-4 mr-2" />
+              <Send className="h-4 w-4" />
             )}
             {isSending ? "Invio in corso..." : "Invia email di test"}
           </Button>
         </CardContent>
       </Card>
 
-      {/* History */}
-      <Card>
-        <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Mail className="h-4 w-4" />
-              Ultimi test inviati
-              {history.length > 0 && (
-                <Badge variant="secondary" className="text-xs">
-                  {history.length}
-                </Badge>
-              )}
-            </CardTitle>
-            {history.length > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 text-xs"
-                onClick={clearHistory}
-              >
-                <Trash2 className="h-3 w-3 mr-1" />
-                Cancella
-              </Button>
-            )}
-          </div>
+      <Card className="overflow-hidden">
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <CardTitle>Ultimi test inviati{history.length > 0 && ` (${history.length})`}</CardTitle>
+          {history.length > 0 && (
+            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={clearHistory}>
+              <Trash2 className="mr-1 h-3 w-3" />
+              Cancella
+            </Button>
+          )}
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="!p-0">
           {history.length === 0 ? (
-            <div className="py-8 text-center text-muted-foreground">
-              <Mail className="h-8 w-8 mx-auto mb-2 opacity-30" />
-              <p className="text-sm">Nessun test inviato in questa sessione</p>
-            </div>
+            <StatoVuoto icona={Mail} titolo="Nessun test inviato in questa sessione" />
           ) : (
-            <div>
-              {history.map((result) => (
-                <HistoryRow key={result.id} result={result} />
-              ))}
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Quando</TableHead>
+                  <TableHead>Destinatario</TableHead>
+                  <TableHead>Esito</TableHead>
+                  <TableHead>Template</TableHead>
+                  <TableHead>Oggetto</TableHead>
+                  <TableHead>Errore</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {history.map((r) => (
+                  <TableRow key={r.id} className="whitespace-nowrap">
+                    <TableCell className="tabular-nums text-muted-foreground" title={formatDistanceToNow(new Date(r.sentAt), { addSuffix: true, locale: it })}>{format(new Date(r.sentAt), "HH:mm:ss")}</TableCell>
+                    <TableCell className="max-w-56 truncate font-medium" title={r.to}>{r.to}</TableCell>
+                    <TableCell>{r.success ? <StatoTesto icona={CheckCircle2}>Inviata</StatoTesto> : <StatoTesto icona={XCircle} tono="errore">Fallita</StatoTesto>}</TableCell>
+                    <TableCell className="text-muted-foreground">{TEMPLATE_LABELS[r.template]}</TableCell>
+                    <TableCell className="max-w-72 truncate" title={r.subject}>{r.subject}</TableCell>
+                    <TableCell className="max-w-72 truncate text-destructive" title={r.error}>{r.error || <span className="text-muted-foreground">—</span>}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>

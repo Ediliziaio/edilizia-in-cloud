@@ -10,7 +10,7 @@ import { useCompanyBase } from "@/hooks/useCompanyBase";
 import { useStradeGiri } from "@/hooks/useStradeGiri";
 import { coloreIntervento, TONO_SERA } from "@/components/programmazione/aspetto";
 import {
-  agendaPersone, esitoSera, finePresunta, giro, puntiDelGiro, siSovrappongono, viaggiDelGiro, type Giornata, type Intervento, type PersonaGiorno, type Punto,
+  agendaPersone, esitoSera, finePrevista, giro, orarioSbagliato, puntiDelGiro, siSovrappongono, siSovrappongonoDiSicuro, viaggiDelGiro, type Giornata, type Intervento, type PersonaGiorno, type Punto,
   type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
 
@@ -29,7 +29,7 @@ function posizione(i: Intervento): { left: number; width: number } | null {
   if (!i.inizio) return null;
   const m = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
   const da = Math.max(m(i.inizio), DALLE * 60);
-  const a = Math.min(i.fine ? m(i.fine) : finePresunta(i.inizio), ALLE * 60);
+  const a = Math.min(finePrevista(i), ALLE * 60);
   const tot = (ALLE - DALLE) * 60;
   return { left: ((da - DALLE * 60) / tot) * 100, width: Math.max(((a - da) / tot) * 100, 2.5) };
 }
@@ -99,7 +99,7 @@ export default function VistaPersone({ companyId, giornata, persone, squadraDell
                 <span className="min-w-0">
                   <span className={cn("block truncate text-xs font-medium", p.assenza ? "text-rose-700" : "text-slate-800")}>{p.nome} {p.cognome}</span>
                   <span className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                    <span className="truncate">{p.assenza ?? sq?.nome ?? p.mansione ?? ""}</span>
+                    <span className={cn("truncate", p.fuoriElenco && "text-orange-700")}>{p.assenza ?? p.fuoriElenco ?? sq?.nome ?? p.mansione ?? ""}</span>
                     <span className="shrink-0">{suoi.length} {suoi.length === 1 ? "uscita" : "uscite"}</span>
                     {km > 0 && <span className="inline-flex shrink-0 items-center gap-0.5" title={viaggi.stradale ? "Dalla sede e ritorno, sulla strada (senza traffico)" : "Dalla sede e ritorno, stima in linea d'aria × 1,3"}><Route className="h-2.5 w-2.5" aria-hidden="true" />{viaggi.stradale ? "" : "~"}{km.toLocaleString("it-IT")} km</span>}
                   </span>
@@ -107,12 +107,13 @@ export default function VistaPersone({ companyId, giornata, persone, squadraDell
               </div>
               <div className="space-y-1 px-3 pb-3 lg:hidden">
                 {suoi.map(i=>{
-                  const doppio=suoi.some(x=>x.id!==i.id&&siSovrappongono(i,x));
+                  const doppio=suoi.some(x=>x.id!==i.id&&siSovrappongono(i,x)), sbagliato=!!orarioSbagliato(i);
                   return <button key={i.id} type="button" onClick={()=>onApri(i.id)}
-                    className={cn("flex min-h-11 w-full flex-wrap items-center gap-x-3 rounded-lg border px-3 py-2 text-left text-sm",doppio||p.assenza?"border-rose-200 bg-rose-50 text-rose-900":"bg-slate-50")}>
+                    className={cn("flex min-h-11 w-full flex-wrap items-center gap-x-3 rounded-lg border px-3 py-2 text-left text-sm",doppio||sbagliato||p.assenza?"border-rose-200 bg-rose-50 text-rose-900":"bg-slate-50")}>
                     <span className="text-xs tabular-nums">{i.inizio?i.inizio+(i.fine?" – "+i.fine:""):"In giornata"}</span>
                     <strong className="break-words [overflow-wrap:anywhere]">{i.titolo}</strong>
-                    {doppio&&<span className="text-xs">Orari sovrapposti</span>}
+                    {sbagliato&&<span className="text-xs">Orario da correggere</span>}
+                    {doppio&&<span className="text-xs">{suoi.some(x=>x.id!==i.id&&siSovrappongonoDiSicuro(i,x))?"Orari sovrapposti":"Forse sovrapposti: manca un'ora di fine"}</span>}
                   </button>
                 })}
               </div>
@@ -181,13 +182,14 @@ function Blocco({ i, p, onApri, accavallato, stretto, className, style }: {
 }) {
   const colore = coloreIntervento(i);
   const esito = esitoSera(i, p.consuntivo);
+  const errato = orarioSbagliato(i);
   return (
     <button type="button" onClick={() => onApri(i.id)} style={{ ...style, borderLeftColor: colore }}
-      title={`${i.inizio ? `${i.inizio}${i.fine ? `–${i.fine}` : " (fine da indicare)"} · ` : ""}${i.titolo}${i.indirizzo ? ` · ${i.indirizzo}` : ""}${esito ? ` · ${TONO_SERA[esito].testo}` : ""}`}
+      title={`${i.inizio ? `${i.inizio}${i.fine ? `–${i.fine}` : " (fine da indicare)"} · ` : ""}${errato ? "Orario da correggere · " : ""}${i.titolo}${i.indirizzo ? ` · ${i.indirizzo}` : ""}${esito ? ` · ${TONO_SERA[esito].testo}` : ""}`}
       className={cn("flex min-w-0 items-center gap-1 overflow-hidden rounded-md border-l-[3px] bg-slate-50 px-1.5 py-0.5 text-left text-[10px] text-slate-700 ring-1 ring-slate-200 hover:bg-white hover:ring-slate-300",
         // Senza ora di fine la barra arriva alla fine presunta, tratteggiata e sfumata.
-        i.inizio && !i.fine && "border-y border-r border-dashed border-y-slate-300 border-r-slate-300 bg-gradient-to-r from-slate-50 to-transparent ring-0",
-        accavallato && "ring-2 ring-rose-400", className)}>
+        i.inizio && (!i.fine || errato) && "border-y border-r border-dashed border-y-slate-300 border-r-slate-300 bg-gradient-to-r from-slate-50 to-transparent ring-0",
+        (accavallato || errato) && "ring-2 ring-rose-400", className)}>
       {esito && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TONO_SERA[esito].classe)} aria-label={TONO_SERA[esito].testo} />}
       {stretto ? (
         // L'ora si legge dalla posizione sulla scala: qui solo il comune.

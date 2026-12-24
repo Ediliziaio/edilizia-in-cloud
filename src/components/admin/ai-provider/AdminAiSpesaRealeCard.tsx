@@ -14,10 +14,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { VisteElenco } from "@/components/orders/BarraElenco";
+import { cn } from "@/lib/utils";
 import { Wallet, TriangleAlert } from "lucide-react";
 
 /** Ricarico minimo accettabile sulla rivendita. Sotto, si vende troppo basso. */
@@ -75,13 +77,7 @@ export function AdminAiSpesaRealeCard() {
 
   if (isLoading) return <Skeleton className="h-56 w-full" />;
   if (error) {
-    return (
-      <Card className="border-destructive/40">
-        <CardContent className="p-4 text-sm text-destructive">
-          Impossibile leggere il registro chiamate AI: {(error as Error).message}
-        </CardContent>
-      </Card>
-    );
+    return <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">Impossibile leggere il registro chiamate AI: {(error as Error).message}</p>;
   }
 
   const righe = data ?? [];
@@ -96,114 +92,59 @@ export function AdminAiSpesaRealeCard() {
 
   const colore = (mult: number | null) =>
     mult == null ? "text-muted-foreground"
-      : mult < 1 ? "text-destructive font-bold"
-      : mult < MOLTIPLICATORE_MINIMO ? "text-amber-600 font-semibold"
-      : "text-emerald-700 font-semibold";
+      : mult < 1 ? "font-semibold text-destructive"
+      : mult < MOLTIPLICATORE_MINIMO ? "font-semibold text-orange-700 dark:text-orange-300"
+      : "text-emerald-700 dark:text-emerald-400";
+  const volte = (mult: number | null) => (mult != null ? `${mult.toFixed(1)}x` : "—");
 
   return (
-    <Card className="border-primary/30">
-      <CardHeader className="pb-2">
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Wallet className="h-4 w-4 text-primary" />
-            Spesa AI reale — dal registro addebiti
-          </CardTitle>
-          <div className="flex gap-1">
-            {PERIODI.map((p) => (
-              <Button
-                key={p.key}
-                size="sm"
-                variant={periodo === p.key ? "default" : "outline"}
-                className="h-7 text-xs"
-                onClick={() => setPeriodo(p.key)}
-              >
-                {p.label}
-              </Button>
+    <>
+      <NumeriPagina titolo="Spesa AI reale" icona={Wallet} numeri={righe.length === 0 ? [] : [
+        { nome: "Speso", valore: eur(speso), spiega: "Costo del provider, dal registro degli addebiti" },
+        { nome: "Addebitato ai clienti", valore: eur(incassato) },
+        { nome: "Margine", valore: eur(margine), tono: margine < 0 ? "critico" : undefined },
+        { nome: "Ricarico effettivo", valore: volte(multGlobale), tono: multGlobale == null || multGlobale >= MOLTIPLICATORE_MINIMO ? undefined : multGlobale < 1 ? "critico" : "attenzione", spiega: "Calcolato sugli addebiti realmente registrati, non sul markup dichiarato a listino" },
+        { nome: "Chiamate riuscite", valore: righe.length.toLocaleString("it-IT") },
+      ]} destra={<VisteElenco label="Periodo della spesa AI" valore={periodo} onCambia={setPeriodo} viste={PERIODI.map((p) => ({ id: p.key, nome: p.label }))} />} />
+
+      {righe.length === 0 ? (
+        <p className="rounded-xl border bg-card px-3 py-2 text-sm text-muted-foreground">Nessuna chiamata AI riuscita nel periodo scelto.</p>
+      ) : (
+        <>
+          {sottoSoglia.length > 0 && (
+            <p role="status" className="flex items-start gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-300">
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
+              <span><b>{sottoSoglia.length} tier sotto il {MOLTIPLICATORE_MINIMO}x</b> ({sottoSoglia.map((t) => t.nome).join(", ")}). Su questi stai rivendendo troppo vicino al costo.</span>
+            </p>
+          )}
+          <div className="grid items-start gap-3 lg:grid-cols-2">
+            {([["Per tier", perTier], ["Dove va la spesa (primi 8 compiti)", perTask]] as const).map(([titolo, voci]) => (
+              <Card key={titolo} className="overflow-hidden"><CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="whitespace-nowrap">
+                      <TableHead>{titolo}</TableHead>
+                      <TableHead className="text-right">Speso</TableHead>
+                      <TableHead className="text-right">Addebitato</TableHead>
+                      <TableHead className="text-right">Ricarico</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {voci.map((t) => (
+                      <TableRow key={t.nome} className="whitespace-nowrap">
+                        <TableCell className="max-w-60 truncate font-medium" title={t.nome}>{t.nome}</TableCell>
+                        <TableCell className="text-right tabular-nums">{eur4(t.speso)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{eur4(t.incassato)}</TableCell>
+                        <TableCell className={cn("text-right tabular-nums", colore(t.mult))}>{volte(t.mult)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent></Card>
             ))}
           </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {righe.length === 0 ? (
-          <div className="text-xs text-muted-foreground border rounded p-3 bg-muted/30">
-            Nessuna chiamata AI riuscita nel periodo scelto.
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-              <div className="p-2 rounded bg-rose-50 border border-rose-200">
-                <div className="text-[10px] text-muted-foreground">Speso (costo provider)</div>
-                <div className="font-bold text-rose-700">{eur(speso)}</div>
-              </div>
-              <div className="p-2 rounded bg-emerald-50 border border-emerald-200">
-                <div className="text-[10px] text-muted-foreground">Addebitato ai clienti</div>
-                <div className="font-bold text-emerald-700">{eur(incassato)}</div>
-              </div>
-              <div className="p-2 rounded bg-sky-50 border border-sky-200">
-                <div className="text-[10px] text-muted-foreground">Margine</div>
-                <div className="font-bold text-sky-700">{eur(margine)}</div>
-              </div>
-              <div className="p-2 rounded bg-violet-50 border border-violet-200">
-                <div className="text-[10px] text-muted-foreground">Ricarico effettivo</div>
-                <div className={`font-bold ${colore(multGlobale)}`}>
-                  {multGlobale != null ? `${multGlobale.toFixed(1)}x` : "—"}
-                </div>
-              </div>
-            </div>
-
-            <div className="text-[11px] text-muted-foreground">
-              {righe.length.toLocaleString("it-IT")} chiamate riuscite. Il ricarico è
-              calcolato sugli addebiti realmente registrati, non sul markup dichiarato
-              a listino.
-            </div>
-
-            {sottoSoglia.length > 0 && (
-              <div className="text-xs border rounded p-2 bg-amber-50 border-amber-300 flex items-start gap-2">
-                <TriangleAlert className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                <span>
-                  <strong>{sottoSoglia.length} tier sotto il {MOLTIPLICATORE_MINIMO}x</strong>{" "}
-                  ({sottoSoglia.map((t) => t.nome).join(", ")}). Su questi stai
-                  rivendendo troppo vicino al costo.
-                </span>
-              </div>
-            )}
-
-            <div className="grid md:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <div className="text-[11px] font-medium text-muted-foreground">Per tier</div>
-                {perTier.map((t) => (
-                  <div key={t.nome} className="text-xs border rounded p-2 flex items-center justify-between gap-2">
-                    <span className="truncate">{t.nome}</span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-muted-foreground">{eur4(t.speso)} → {eur4(t.incassato)}</span>
-                      <Badge variant="outline" className={`text-[10px] ${colore(t.mult)}`}>
-                        {t.mult != null ? `${t.mult.toFixed(1)}x` : "—"}
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-1">
-                <div className="text-[11px] font-medium text-muted-foreground">
-                  Dove va la spesa (primi 8 task)
-                </div>
-                {perTask.map((t) => (
-                  <div key={t.nome} className="text-xs border rounded p-2 flex items-center justify-between gap-2">
-                    <span className="truncate">{t.nome}</span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-muted-foreground">{eur4(t.speso)}</span>
-                      <Badge variant="outline" className={`text-[10px] ${colore(t.mult)}`}>
-                        {t.mult != null ? `${t.mult.toFixed(1)}x` : "—"}
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
+        </>
+      )}
+    </>
   );
 }

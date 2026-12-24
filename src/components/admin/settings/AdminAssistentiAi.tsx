@@ -189,7 +189,7 @@ function Collegamento({ assistente }: { assistente: AssistenteAi }) {
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {LIVELLO[c.livello] ?? c.livello}
-                  {c.invii && <span className="font-medium text-amber-700 dark:text-amber-400"> · invii reali</span>}
+                  {c.invii && <span className="font-medium text-orange-700 dark:text-orange-400"> · invii reali</span>}
                   {" · "}usato {quando(c.last_used_at)} · {c.chiamate_24h} {c.chiamate_24h === 1 ? "chiamata" : "chiamate"}/24h
                   {c.errori_24h > 0 && <span className="text-destructive"> · {c.errori_24h} {c.errori_24h === 1 ? "errore" : "errori"}</span>}
                 </p>
@@ -206,7 +206,7 @@ function Collegamento({ assistente }: { assistente: AssistenteAi }) {
       )}
 
       {soloAzienda && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+        <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-900 dark:border-orange-900 dark:bg-orange-950/30 dark:text-orange-200">
           {nome} oggi è collegato a un'azienda. Per portarlo nell'area superadmin revoca prima quel collegamento: altrimenti
           il consenso viene saltato e resta legato all'azienda.
         </p>
@@ -298,7 +298,7 @@ function AssistentePopup({ assistente, scheda }: { assistente: AssistenteAi; sch
         <TabsTrigger value="approvazioni" className="max-sm:px-1.5 max-sm:text-xs">
           Approvazioni
           {inAttesa > 0 && (
-            <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-[10px] font-medium tabular-nums text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">{inAttesa}</span>
+            <span className="ml-1.5 rounded-full bg-orange-100 px-1.5 text-[10px] font-medium tabular-nums text-orange-800 dark:bg-orange-950/60 dark:text-orange-300">{inAttesa}</span>
           )}
         </TabsTrigger>
         <TabsTrigger value="attivita" className="max-sm:px-1.5 max-sm:text-xs">Attività</TabsTrigger>

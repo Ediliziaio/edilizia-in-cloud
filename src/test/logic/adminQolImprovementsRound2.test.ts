@@ -81,26 +81,17 @@ describe("Admin QoL improvements — round 2", () => {
       expect(hubTabsSource).toContain("badgeTone?:");
     });
 
-    it("AdminFatturatoHub usa AdminHubTabs (DRY)", () => {
-      expect(fatturatoSource).toContain('import { AdminHubTabs');
-      // Niente più <nav role="tablist"> inline (è dentro il component ora)
-      expect(fatturatoSource).not.toContain('aria-label="Sezioni fatturato"\n          >');
-    });
-
-    it("AdminCustomerSuccessHub usa AdminHubTabs", () => {
-      expect(csHubSource).toContain('import { AdminHubTabs');
-    });
-
-    it("AdminAIHub usa AdminHubTabs", () => {
-      expect(aiHubSource).toContain('import { AdminHubTabs');
-    });
-
-    it("AdminOperazioniHub usa AdminHubTabs", () => {
-      expect(opHubSource).toContain('import { AdminHubTabs');
-    });
-
-    it("AdminSettingsSuperAdmins usa AdminHubTabs", () => {
-      expect(superAdminsSource).toContain('import { AdminHubTabs');
+    // Dal 24/12/2026 le pagine a schede dell'area superadmin hanno la cornice dell'area azienda.
+    it.each([
+      ["AdminFatturatoHub", fatturatoSource],
+      ["AdminCustomerSuccessHub", csHubSource],
+      ["AdminAIHub", aiHubSource],
+      ["AdminOperazioniHub", opHubSource],
+      ["AdminSettingsSuperAdmins", superAdminsSource],
+    ])("%s usa la cornice comune PaginaAzienda", (_nome, sorgente) => {
+      expect(sorgente).toContain('import { PaginaAzienda } from "@/components/shared/PaginaAzienda"');
+      expect(sorgente).toContain("<PaginaAzienda ");
+      expect(sorgente).not.toContain("AdminHubTabs");
     });
   });
 

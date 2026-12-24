@@ -1,7 +1,8 @@
 import { clientListHref } from "@/lib/admin/clientNavigation";
 import { useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronRight, Home } from "lucide-react";
+import { ArrowLeft, ChevronRight, Home } from "lucide-react";
+import ediliziaLogoSmall from "@/assets/edilizia-in-cloud-logo-small.webp";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -172,23 +173,25 @@ export function AdminBreadcrumb() {
 
   if (segments.length === 0) return null;
 
-  // Mobile: show only the last segment as page title — clean and compact
+  // Telefono: come nell'area azienda, freccia indietro nelle pagine interne, logo e sotto il nome della pagina.
   if (isMobile) {
     const lastSeg = segments[segments.length - 1];
-    const parentSeg = segments.length > 1 ? segments[segments.length - 2] : null;
+    // Dalle impostazioni si esce: le altre pagine sono nella riga sotto (AdminMobileSettingsNav).
+    const parentSeg = location.pathname.startsWith("/admin/impostazioni") ? { label: "Dashboard", href: "/admin" } : segments.length > 1 ? segments[segments.length - 2] : null;
     return (
-      <nav className="flex items-center gap-1.5 min-w-0" aria-label="Breadcrumb">
-        {parentSeg?.href ? (
-          <Link to={parentSeg.href} aria-label={parentSeg?.label ? `Torna a ${parentSeg.label}` : "Dashboard"} className="text-muted-foreground shrink-0 flex items-center">
-            <ChevronRight className="h-3.5 w-3.5 rotate-180" />
-          </Link>
-        ) : (
-          <Link to="/admin" aria-label={parentSeg?.label ? `Torna a ${parentSeg.label}` : "Dashboard"} className="text-muted-foreground shrink-0 flex items-center">
-            <Home className="h-3.5 w-3.5" />
+      <nav className="flex min-w-0 items-center gap-1" aria-label="Breadcrumb">
+        {parentSeg?.href && (
+          <Link to={parentSeg.href} aria-label={`Torna a ${parentSeg.label}`} className="-ml-1 flex size-10 shrink-0 items-center justify-center rounded-md text-foreground">
+            <ArrowLeft className="size-5" aria-hidden="true" />
           </Link>
         )}
-        <span className="text-sm font-semibold text-foreground truncate">
-          {lastSeg.label}
+        <span className="flex min-w-0 flex-col items-start leading-none">
+          <Link to="/admin" aria-label="Dashboard" className="tap-compact block">
+            <img src={ediliziaLogoSmall} alt="" className="block h-8 w-auto select-none" loading="eager" />
+          </Link>
+          <span aria-current="page" className="mt-1 block w-full truncate text-left text-[11px] font-semibold leading-none text-foreground">
+            {lastSeg.label}
+          </span>
         </span>
       </nav>
     );

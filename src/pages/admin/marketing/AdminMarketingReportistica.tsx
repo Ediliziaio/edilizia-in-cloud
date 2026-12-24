@@ -1,9 +1,9 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { BarChart3, Building2, Handshake, LayoutList, Loader2, Megaphone, RefreshCw, Users, Video } from "lucide-react";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
-import { AdminHubTabs } from "@/components/admin/AdminHubTabs";
+import { BarChart3, Building2, Handshake, LayoutList, Loader2, Megaphone, Users, Video } from "lucide-react";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { PlatformCompanyProvider } from "@/components/admin/PlatformCompanyProvider";
 import { confrontabile, nelPeriodo, numero, periodi, quante, quota, raggruppamenti, schemaReport, type Periodo, type Raggruppamento, type Report } from "@/components/admin/report-lead/dati";
 import { ReportLead } from "@/components/admin/report-lead/ReportLead";
@@ -17,10 +17,11 @@ import { Trattative } from "@/components/admin/report-vendita/Trattative";
 import { Videochiamate } from "@/components/admin/report-vendita/Videochiamate";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { TabsContent } from "@/components/ui/tabs";
 import { useAdminMarketing } from "@/hooks/useAdminMarketing";
 import { supabase } from "@/integrations/supabase/client";
 import { LISTE_IMPORTATE } from "@/lib/admin/dashboardCrm";
-import { cn } from "@/lib/utils";
 
 const ReportisticaPage = lazy(() => import("@/pages/azienda/ReportisticaPage"));
 
@@ -115,23 +116,20 @@ export default function AdminMarketingReportistica() {
   }
 
   return (
-    <div className="mx-auto max-w-[1500px] space-y-3 p-3 pb-20 sm:p-5 md:pb-5">
-      <AdminHeroHeader
-        icon={BarChart3} title="Report" subtitle="Dal primo contatto all’abbonamento." compact
-        numeri={sezione === "contatti" ? lead.data ? numeriContatti(lead.data, periodo, dentro) : [] : dati && conVendita ? numeriVendita(sezione, dati, periodo, dentro) : []}
-        actions={conLead && <Button type="button" variant="outline" size="sm" aria-label="Aggiorna" disabled={legge} onClick={rileggi}>
-          <RefreshCw aria-hidden="true" className={cn("h-4 w-4 sm:mr-1.5", legge && "animate-spin")} /><span className="max-sm:hidden">Aggiorna</span>
-        </Button>}
-      />
-      {/* Cambiando sezione restano periodo e percorso; «dividi per» ha voci diverse in ognuna e riparte. */}
-      <AdminHubTabs activeTab={sezione} tabs={[...sezioni]} ariaLabel="Sezioni del report" onChange={(v) => setParams((prima) => {
-        const nuovi = new URLSearchParams();
-        if (v !== "riepilogo") nuovi.set("sezione", v);
-        if (v !== "vendite") for (const nome of ["periodo", "percorso"]) { const valore = prima.get(nome); if (valore) nuovi.set(nome, valore); }
-        return nuovi;
-      }, { replace: true })} />
-
-      <section role="tabpanel" id={"hub-panel-" + sezione} aria-labelledby={"hub-tab-" + sezione} className="space-y-3">
+    <PaginaAzienda titolo="Report" icona={BarChart3}
+      azioni={conLead && <BottoneAggiorna inCorso={legge} onClick={rileggi} />}
+      schede={{
+        label: "Sezioni del report", voci: sezioni, scelta: sezione, fitta: true,
+        // Cambiando sezione restano periodo e percorso; «dividi per» ha voci diverse in ognuna e riparte.
+        onCambia: (v) => setParams((prima) => {
+          const nuovi = new URLSearchParams();
+          if (v !== "riepilogo") nuovi.set("sezione", v);
+          if (v !== "vendite") for (const nome of ["periodo", "percorso"]) { const valore = prima.get(nome); if (valore) nuovi.set(nome, valore); }
+          return nuovi;
+        }, { replace: true }),
+      }}>
+      <TabsContent value={sezione} className="mt-0 space-y-3">
+        <NumeriPagina titolo="Numeri del report" numeri={sezione === "contatti" ? lead.data ? numeriContatti(lead.data, periodo, dentro) : [] : dati && conVendita ? numeriVendita(sezione, dati, periodo, dentro) : []} />
         {sezione === "vendite" ? <>
           <p className="px-1 text-xs text-muted-foreground">Questi report leggono importo, venditore, preventivi e chiamate delle trattative: dove non sono compilati restano a zero.</p>
           <PlatformCompanyProvider><Suspense fallback={<Attesa />}><ReportisticaPage senzaTitolo /></Suspense></PlatformCompanyProvider>
@@ -142,8 +140,8 @@ export default function AdminMarketingReportistica() {
           </div>}
           {dati ? contenuto(dati) : !letture.some((q) => q.isError) && <div role="status" aria-label="Caricamento del report" className="space-y-2 rounded-xl border bg-card p-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-40 w-full" /></div>}
         </>}
-      </section>
-    </div>
+      </TabsContent>
+    </PaginaAzienda>
   );
 }
 

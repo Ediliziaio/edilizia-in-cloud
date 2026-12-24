@@ -1,43 +1,21 @@
 import { useMemo } from "react";
-import {
-  Activity,
-  ArrowRight,
-  Building2,
-  Coins,
-  Download,
-  Layers,
-  MousePointerClick,
-  ShieldAlert,
-  TrendingUp,
-  Trophy,
-  UserX,
-  Users,
-  Wallet,
-} from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ComposedChart,
-  LabelList,
-  Legend,
-  Line,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip as RTooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Activity, Building2, Download, Filter, Layers, TrendingUp, Trophy, Wallet } from "lucide-react";
+import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro } from "@/components/admin/ai-shared/Pezzi";
+import { Barrette } from "@/components/admin/crm-dashboard/Riquadro";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency, formatDateShort, formatRelativeTime } from "@/lib/formatters";
 import { exportToCSV } from "@/lib/csvExport";
+import { cn } from "@/lib/utils";
+import { NomePartner, StatoReferenza } from "./Pezzi";
+import { STATO_REFERENZA } from "./stati";
 import type {
   Referrer,
   ReferralClick,
@@ -61,16 +39,6 @@ interface Props {
   onDetail: (r: Referrer) => void;
 }
 
-const FUNNEL_LABEL: Record<string, string> = {
-  click: "Click",
-  registered: "Registrato",
-  active: "Attivo",
-  paying: "Pagante",
-  approved: "Approvato",
-  rejected: "Rifiutato",
-  expired: "Scaduto",
-};
-
 const EVENT_LABEL: Record<string, string> = {
   click: "Click sul link",
   register: "Registrazione",
@@ -81,51 +49,9 @@ const EVENT_LABEL: Record<string, string> = {
   conversion: "Conversione",
   paying: "Cliente pagante",
   approved: "Commissione approvata",
-  payout: "Payout",
+  payout: "Pagamento",
   reject: "Referenza rifiutata",
   rejected: "Referenza rifiutata",
-};
-
-// Palette esplicita: i token --chart-* non sono definiti in index.css, quindi
-// usiamo colori HSL letterali leggibili sia in light che dark.
-const COLOR = {
-  blue: "hsl(214 80% 50%)",
-  emerald: "hsl(160 84% 39%)",
-  emeraldDark: "hsl(160 84% 30%)",
-  lime: "hsl(90 62% 42%)",
-  amber: "hsl(38 92% 50%)",
-  violet: "hsl(262 83% 58%)",
-  rose: "hsl(347 77% 50%)",
-  slate: "hsl(215 16% 55%)",
-  cyan: "hsl(190 90% 42%)",
-};
-
-const STATUS_COLOR: Record<string, string> = {
-  click: COLOR.cyan,
-  registered: COLOR.blue,
-  active: COLOR.violet,
-  paying: COLOR.emerald,
-  // lime (non emeraldDark): distinguibile da "paying" anche per i daltonici
-  approved: COLOR.lime,
-  rejected: COLOR.rose,
-  expired: COLOR.slate,
-};
-
-const FUNNEL_COLORS = [COLOR.cyan, COLOR.blue, COLOR.violet, COLOR.emerald, COLOR.emeraldDark];
-
-const EVENT_COLOR: Record<string, string> = {
-  click: COLOR.cyan,
-  register: COLOR.blue,
-  registered: COLOR.blue,
-  activate: COLOR.violet,
-  active: COLOR.violet,
-  convert: COLOR.emerald,
-  conversion: COLOR.emerald,
-  paying: COLOR.emerald,
-  approved: COLOR.emeraldDark,
-  payout: COLOR.amber,
-  reject: COLOR.rose,
-  rejected: COLOR.rose,
 };
 
 const STATUS_ORDER = ["click", "registered", "active", "paying", "approved", "rejected", "expired"];
@@ -194,25 +120,25 @@ export function ReferralMegaDashboard({
     // Funnel cumulativo: ogni stadio include quelli successivi.
     const reached = (statuses: string[]) => conversions.filter((c) => statuses.includes(c.status)).length;
     const funnelRaw = [
-      { stage: "Click 90g", value: clicksTotal },
+      { stage: "Click (90 giorni)", value: clicksTotal },
       { stage: "Registrati", value: reached(["registered", "active", "paying", "approved"]) },
       { stage: "Attivi", value: reached(["active", "paying", "approved"]) },
       { stage: "Paganti", value: reached(["paying", "approved"]) },
       { stage: "Approvati", value: reached(["approved"]) },
     ];
-    // % rispetto ai click (primo stadio): la barra "Click" schiaccia le altre,
-    // quindi mostriamo il conteggio + % così i pochi paganti restano leggibili.
+    // Percentuale rispetto ai click: accanto a tanti click i pochi paganti restano leggibili.
     const funnelTop = funnelRaw[0].value || 1;
     const funnel = funnelRaw.map((f, i) => ({
-      ...f,
-      label: i === 0 ? String(f.value) : `${f.value} · ${Math.round((f.value / funnelTop) * 1000) / 10}%`,
+      nome: f.stage,
+      valore: f.value,
+      testo: i === 0 ? String(f.value) : `${f.value} · ${Math.round((f.value / funnelTop) * 1000) / 10}%`,
     }));
     const conversionRate = clicksTotal > 0 ? Math.round((payingTotal90d / clicksTotal) * 1000) / 10 : 0;
 
     // Distribuzione stati (tutte le referenze)
     const statusDist = STATUS_ORDER
-      .map((s) => ({ status: s, label: FUNNEL_LABEL[s] || s, value: conversions.filter((c) => c.status === s).length }))
-      .filter((x) => x.value > 0);
+      .map((s) => ({ nome: STATO_REFERENZA[s] || s, valore: conversions.filter((c) => c.status === s).length }))
+      .filter((x) => x.valore > 0);
 
     // Trend ultimi 6 mesi: nuove referenze + revenue
     const now = new Date();
@@ -231,22 +157,16 @@ export function ReferralMegaDashboard({
       months[idx].revenue += Number(c.revenue || 0);
     });
 
-    // Distribuzione per tier (partner attivi)
-    const tierMap = new Map<string, { name: string; icon: string; color: string; count: number }>();
+    // Partner attivi per livello
+    const tierMap = new Map<string, { nome: string; valore: number }>();
     activeReferrers.forEach((r) => {
       const t = r.referral_tiers;
       const key = t?.slug || "none";
-      const entry = tierMap.get(key) || {
-        name: t?.name || "Senza tier",
-        icon: t?.icon || "·",
-        color: t?.color || "hsl(215 16% 55%)",
-        count: 0,
-      };
-      entry.count += 1;
+      const entry = tierMap.get(key) || { nome: t?.name || "Senza livello", valore: 0 };
+      entry.valore += 1;
       tierMap.set(key, entry);
     });
-    const tierDist = [...tierMap.values()].sort((a, b) => b.count - a.count);
-    const maxTier = tierDist[0]?.count || 1;
+    const tierDist = [...tierMap.values()].sort((a, b) => b.valore - a.valore);
 
     // Pipeline payout
     const payoutPending = payouts.filter((p) => p.status === "pending");
@@ -280,7 +200,6 @@ export function ReferralMegaDashboard({
       statusDist,
       months,
       tierDist,
-      maxTier,
       payout: {
         pendingCount: payoutPending.length,
         pendingAmount: sumAmount(payoutPending),
@@ -301,7 +220,7 @@ export function ReferralMegaDashboard({
           azienda: (c.company_id && companyNameById.get(c.company_id)) || c.company_id || "-",
           partner: r?.name || "-",
           email_partner: r?.email || "-",
-          stato: FUNNEL_LABEL[c.status] || c.status,
+          stato: STATO_REFERENZA[c.status] || c.status,
           revenue: String(Number(c.revenue || 0)),
           commissione: String(Number(c.commission_amount || 0)),
           frode: c.fraud_status || "clear",
@@ -322,367 +241,100 @@ export function ReferralMegaDashboard({
     );
   };
 
-  const kpisPrimary = [
-    {
-      title: "Referenze totali",
-      value: String(stats.conversionsTotal),
-      sub: `${stats.payingTotal} paganti`,
-      icon: Building2,
-    },
-    {
-      title: "Revenue tracciata",
-      value: formatCurrency(stats.trackedRevenue),
-      sub: `MRR attivo ${formatCurrency(stats.totalMrr)}`,
-      icon: TrendingUp,
-    },
-    {
-      title: "Commissioni maturate",
-      value: formatCurrency(stats.totalEarned),
-      sub: `Pagate ${formatCurrency(stats.totalPaid)}`,
-      icon: Coins,
-    },
-    {
-      title: "Partner attivi",
-      value: String(stats.activeReferrers.length),
-      sub: `${referrers.length} totali`,
-      icon: Users,
-    },
-  ];
+  const vuoto = (testo: string) => <p className="py-6 text-center text-sm text-muted-foreground">{testo}</p>;
+  const { pendingCount, pendingAmount, approvedCount, approvedAmount, paidCount, paidAmount } = stats.payout;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold">Panoramica referral</h2>
-          <p className="text-sm text-muted-foreground">Tutte le statistiche di partner e referenze in un colpo d'occhio</p>
-        </div>
-        {/* Export nascosto su mobile (feedback_no_mobile_export). */}
-        <Button variant="outline" size="sm" onClick={exportAll} disabled={conversions.length === 0} className="hidden sm:inline-flex">
-          <Download className="mr-1.5 h-4 w-4" /> Esporta tutte le referenze
+    <div className="space-y-3">
+      {/* Le esportazioni non si offrono da telefono. */}
+      <ComandiPagina azioni={
+        <Button variant="outline" size="sm" onClick={exportAll} disabled={conversions.length === 0} className={cn(BOTTONE_SECONDARIO, "hidden sm:inline-flex")}>
+          <Download aria-hidden="true" /> Esporta tutte le referenze
         </Button>
-      </div>
+      } />
+
+      <NumeriPagina numeri={[
+        { nome: "Referenze", valore: stats.conversionsTotal, spiega: `${stats.payingTotal} paganti` },
+        { nome: "Ricavi", valore: formatCurrency(stats.trackedRevenue), spiega: `Ricavi tracciati dalle conversioni, con ${formatCurrency(stats.trackedCommission)} di commissioni` },
+        { nome: "MRR attivo", valore: formatCurrency(stats.totalMrr), spiega: "Canoni mensili delle aziende portate e attive" },
+        { nome: "Maturate", valore: formatCurrency(stats.totalEarned), spiega: `Commissioni maturate, ${formatCurrency(stats.totalPaid)} già pagate` },
+        { nome: "Da pagare", valore: formatCurrency(stats.toPay), tono: stats.toPay > 0 ? "attenzione" : undefined, spiega: "Vai ai pagamenti", onClick: () => onSelectTab("payouts") },
+        { nome: "Partner attivi", valore: stats.activeReferrers.length, spiega: `${referrers.length} in tutto` },
+        { nome: "Conversione", valore: `${stats.conversionRate}%`, spiega: `${stats.clicksTotal} click, ${stats.payingTotal} paganti` },
+        { nome: "Frodi", valore: stats.flaggedCount, tono: stats.flaggedCount > 0 ? "critico" : undefined, spiega: `Conversioni segnalate; ${fraudLogs.length} anomalie registrate` },
+      ]} />
 
       {stats.orphanCount > 0 && (
-        <button
-          type="button"
-          onClick={() => onSelectTab("referrers")}
-          className="flex w-full items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-left transition hover:bg-amber-100 dark:border-amber-900/50 dark:bg-amber-950/30 dark:hover:bg-amber-950/50"
-        >
-          <div className="flex items-center gap-3">
-            <UserX className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-            <div>
-              <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{stats.orphanCount} partner senza accesso al portale</p>
-              <p className="text-xs text-amber-700 dark:text-amber-400/80">Creati senza account collegato — reinvitali dalla scheda Partner</p>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-        </button>
+        <Avviso azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => onSelectTab("referrers")}>Apri i partner</Button>}>
+          <strong>{stats.orphanCount} partner senza accesso al portale</strong>: creati senza account collegato. Reinvitali dalla scheda Partner.
+        </Avviso>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {kpisPrimary.map((kpi) => (
-          <Card key={kpi.title}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">{kpi.title}</CardTitle>
-              <kpi.icon className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{kpi.value}</div>
-              <p className="text-xs text-muted-foreground">{kpi.sub}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Riquadro titolo="Dal click al cliente" icona={Filter}>
+          {stats.funnel.every((f) => f.valore === 0) ? vuoto("Nessun dato di percorso") : <Barrette righe={stats.funnel} />}
+        </Riquadro>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card className={stats.toPay > 0 ? "border-amber-300" : ""}>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Da pagare</CardTitle>
-            <Wallet className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(stats.toPay)}</div>
-            <Button variant="ghost" size="sm" className="h-7 px-0 text-xs" onClick={() => onSelectTab("payouts")}>
-              Vai ai payout <ArrowRight className="ml-1 h-3 w-3" />
-            </Button>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Conversion globale</CardTitle>
-            <MousePointerClick className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.conversionRate}%</div>
-            <p className="text-xs text-muted-foreground">{stats.clicksTotal} click → {stats.payingTotal} paganti</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Commissioni tracciate</CardTitle>
-            <Coins className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(stats.trackedCommission)}</div>
-            <p className="text-xs text-muted-foreground">Dalle conversioni</p>
-          </CardContent>
-        </Card>
-        <Card className={stats.flaggedCount > 0 ? "border-destructive/40" : ""}>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Segnalati frode</CardTitle>
-            <ShieldAlert className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.flaggedCount}</div>
-            <p className="text-xs text-muted-foreground">{fraudLogs.length} anomalie registrate</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Activity className="h-5 w-5 text-primary" /> Funnel di conversione
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {stats.funnel.every((f) => f.value === 0) ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">Nessun dato di funnel</p>
-            ) : (
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={stats.funnel} layout="vertical" margin={{ left: 10, right: 16 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
-                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} />
-                  <YAxis type="category" dataKey="stage" width={84} tick={{ fontSize: 12 }} />
-                  <RTooltip contentStyle={TOOLTIP_STYLE} formatter={(v: number) => [v, "Conteggio"]} />
-                  <Bar dataKey="value" radius={[0, 4, 4, 0]} minPointSize={2}>
-                    {stats.funnel.map((entry, i) => (
-                      <Cell key={entry.stage} fill={FUNNEL_COLORS[i % FUNNEL_COLORS.length]} />
-                    ))}
-                    {/* Etichetta conteggio + % sui click: gli stadi bassi
-                        (pochi paganti) restano leggibili anche se la barra è
-                        minuscola accanto a "Click 90g". */}
-                    <LabelList dataKey="label" position="right" style={{ fill: "hsl(var(--foreground))", fontSize: 11 }} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-primary" /> Andamento ultimi 6 mesi
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {stats.months.every((m) => m.referenze === 0 && m.revenue === 0) ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">Nessun dato negli ultimi 6 mesi</p>
-            ) : (
-            <ResponsiveContainer width="100%" height={260}>
-              <ComposedChart data={stats.months} margin={{ left: -8, right: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-                <YAxis yAxisId="left" allowDecimals={false} tick={{ fontSize: 12 }} />
-                <YAxis yAxisId="right" orientation="right" tickFormatter={compactEuro} tick={{ fontSize: 11 }} width={48} />
-                <RTooltip
-                  contentStyle={TOOLTIP_STYLE}
-                  formatter={(value: number, name) => name === "revenue" ? [formatCurrency(value), "Revenue"] : [value, "Referenze"]}
-                />
+        <Riquadro titolo="Andamento ultimi 6 mesi" icona={TrendingUp}>
+          {stats.months.every((m) => m.referenze === 0 && m.revenue === 0) ? vuoto("Nessun dato negli ultimi 6 mesi") : (
+            <ResponsiveContainer width="100%" height={200}>
+              <ComposedChart data={stats.months} margin={{ left: -20, right: 0, top: 4 }}>
+                <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
+                <YAxis yAxisId="left" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
+                <YAxis yAxisId="right" orientation="right" tickFormatter={compactEuro} tickLine={false} axisLine={false} tick={{ fontSize: 11 }} width={48} />
+                <RTooltip contentStyle={TOOLTIP_STYLE} formatter={(value: number, name) => [name === "Ricavi" ? formatCurrency(value) : value, name]} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar yAxisId="left" dataKey="referenze" name="Referenze" fill={COLOR.blue} radius={[4, 4, 0, 0]} />
-                <Line yAxisId="right" dataKey="revenue" name="revenue" stroke={COLOR.emerald} strokeWidth={2} dot={{ r: 3 }} />
+                <Bar yAxisId="left" dataKey="referenze" name="Referenze" fill="hsl(var(--primary))" maxBarSize={28} radius={[4, 4, 0, 0]} />
+                <Line yAxisId="right" dataKey="revenue" name="Ricavi" stroke="#ea580c" strokeWidth={2} dot={{ r: 3 }} />
               </ComposedChart>
             </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Distribuzione referenze per stato</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {stats.statusDist.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">Nessuna referenza</p>
-            ) : (
-              <ResponsiveContainer width="100%" height={260}>
-                <PieChart>
-                  <Pie
-                    data={stats.statusDist}
-                    dataKey="value"
-                    nameKey="label"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={56}
-                    outerRadius={88}
-                    paddingAngle={2}
-                  >
-                    {stats.statusDist.map((d) => (
-                      <Cell key={d.status} fill={STATUS_COLOR[d.status]} />
-                    ))}
-                  </Pie>
-                  <RTooltip contentStyle={TOOLTIP_STYLE} formatter={(v: number, n) => [v, n]} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                </PieChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Layers className="h-5 w-5 text-primary" /> Partner per tier
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {stats.tierDist.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">Nessun partner attivo</p>
-            ) : (
-              stats.tierDist.map((tier) => (
-                <div key={tier.name} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="flex items-center gap-2 font-medium">
-                      <span>{tier.icon}</span> {tier.name}
-                    </span>
-                    <span className="text-muted-foreground">{tier.count} partner</span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{ width: `${(tier.count / stats.maxTier) * 100}%`, backgroundColor: tier.color }}
-                    />
-                  </div>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="border-amber-200 dark:border-amber-900/50">
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-amber-700 dark:text-amber-400">Payout in attesa</CardTitle></CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(stats.payout.pendingAmount)}</div>
-            <p className="text-xs text-muted-foreground">{stats.payout.pendingCount} richieste</p>
-          </CardContent>
-        </Card>
-        <Card className="border-blue-200 dark:border-blue-900/50">
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-blue-700 dark:text-blue-400">Approvati / in corso</CardTitle></CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(stats.payout.approvedAmount)}</div>
-            <p className="text-xs text-muted-foreground">{stats.payout.approvedCount} payout</p>
-          </CardContent>
-        </Card>
-        <Card className="border-emerald-200 dark:border-emerald-900/50">
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-emerald-700 dark:text-emerald-400">Pagati</CardTitle></CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(stats.payout.paidAmount)}</div>
-            <p className="text-xs text-muted-foreground">{stats.payout.paidCount} payout</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Trophy className="h-5 w-5 text-primary" /> Top referenze per revenue
-          </CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => onSelectTab("conversions")}>
-            Tutte le conversioni <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {stats.topReferences.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">Nessuna referenza con revenue tracciata</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Azienda</TableHead>
-                    <TableHead>Partner</TableHead>
-                    <TableHead>Stato</TableHead>
-                    <TableHead className="text-right">Revenue</TableHead>
-                    <TableHead className="text-right">Commissione</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {stats.topReferences.map((c) => {
-                    const referrer = referrersById.get(c.referrer_id);
-                    return (
-                      <TableRow key={c.id}>
-                        <TableCell className="font-medium">
-                          {(c.company_id && companyNameById.get(c.company_id)) || "Azienda referral"}
-                        </TableCell>
-                        <TableCell>
-                          {referrer ? (
-                            <button className="text-left hover:underline" onClick={() => onDetail(referrer)}>
-                              {referrer.name}
-                            </button>
-                          ) : "-"}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={c.status === "paying" || c.status === "approved" ? "default" : "outline"}>
-                            {FUNNEL_LABEL[c.status] || c.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right font-semibold">{formatCurrency(Number(c.revenue || 0))}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(Number(c.commission_amount || 0))}</TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
           )}
-        </CardContent>
-      </Card>
+        </Riquadro>
+      </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Activity className="h-5 w-5 text-primary" /> Attività recente
-          </CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => onSelectTab("regia")}>
-            Apri regia <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {events.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">Nessuna attività registrata</p>
-          ) : (
-            <ol className="space-y-3">
-              {events.slice(0, 12).map((e) => {
-                const r = e.referrer_id ? referrersById.get(e.referrer_id) : undefined;
-                return (
-                  <li key={e.id} className="flex items-center gap-3 text-sm">
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: EVENT_COLOR[e.event_type] || COLOR.slate }}
-                    />
-                    <span className="font-medium">{EVENT_LABEL[e.event_type] || e.event_type}</span>
-                    {r ? (
-                      <button className="truncate text-left text-muted-foreground hover:underline" onClick={() => onDetail(r)}>
-                        {r.name}
-                      </button>
-                    ) : (
-                      <span className="truncate text-muted-foreground">{e.referral_code || "—"}</span>
-                    )}
-                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">{formatRelativeTime(e.created_at)}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </CardContent>
-      </Card>
+      <div className="grid gap-3 md:grid-cols-3">
+        <Riquadro titolo="Referenze per stato" icona={Building2}>
+          {stats.statusDist.length === 0 ? vuoto("Nessuna referenza") : <Barrette righe={stats.statusDist} />}
+        </Riquadro>
+        <Riquadro titolo="Partner per livello" icona={Layers}>
+          {stats.tierDist.length === 0 ? vuoto("Nessun partner attivo") : <Barrette righe={stats.tierDist} />}
+        </Riquadro>
+        <Riquadro titolo="Pagamenti" icona={Wallet}>
+          <Barrette righe={[
+            { nome: `In attesa (${pendingCount})`, valore: pendingAmount, testo: formatCurrency(pendingAmount) },
+            { nome: `Approvati o in corso (${approvedCount})`, valore: approvedAmount, testo: formatCurrency(approvedAmount) },
+            { nome: `Pagati (${paidCount})`, valore: paidAmount, testo: formatCurrency(paidAmount) },
+          ]} />
+        </Riquadro>
+      </div>
+
+      <Riquadro pieno titolo="Referenze con più ricavi" icona={Trophy}
+        azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => onSelectTab("conversions")}>Tutte le conversioni</Button>}>
+        {stats.topReferences.length === 0
+          ? <StatoVuoto icona={Trophy} titolo="Nessuna referenza con ricavi tracciati" />
+          : <ElencoTabella nome="Referenze con più ricavi" righe={stats.topReferences} chiave={(c) => c.id} colonne={[
+            { titolo: "Azienda", cella: (c) => (c.company_id && companyNameById.get(c.company_id)) || "Azienda referral" },
+            { titolo: "Partner", cella: (c) => <NomePartner partner={referrersById.get(c.referrer_id)} onApri={onDetail} /> },
+            { titolo: "Stato", telefono: "destra", cella: (c) => <StatoReferenza stato={c.status} /> },
+            { titolo: "Ricavi", numero: true, cella: (c) => formatCurrency(Number(c.revenue || 0)) },
+            { titolo: "Commissione", numero: true, cella: (c) => formatCurrency(Number(c.commission_amount || 0)) },
+          ]} />}
+      </Riquadro>
+
+      <Riquadro pieno titolo="Attività recente" icona={Activity}
+        azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => onSelectTab("regia")}>Apri la regia</Button>}>
+        {events.length === 0
+          ? <StatoVuoto icona={Activity} titolo="Nessuna attività registrata" />
+          : <ElencoTabella nome="Attività recente" righe={events.slice(0, 12)} chiave={(e) => e.id} colonne={[
+            { titolo: "Evento", cella: (e) => EVENT_LABEL[e.event_type] || e.event_type },
+            { titolo: "Partner", cella: (e) => {
+              const partner = e.referrer_id ? referrersById.get(e.referrer_id) : undefined;
+              return partner ? <NomePartner partner={partner} onApri={onDetail} /> : e.referral_code || "—";
+            } },
+            { titolo: "Quando", telefono: "destra", classe: "text-muted-foreground", cella: (e) => <span className="text-muted-foreground">{formatRelativeTime(e.created_at)}</span> },
+          ]} />}
+      </Riquadro>
     </div>
   );
 }

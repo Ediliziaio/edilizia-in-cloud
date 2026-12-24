@@ -252,7 +252,8 @@ export interface AddAssignmentPayload {
   } | null;
 }
 
-export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=false, letturaOperaiAdmin=false) {
+/** `conElenchi`: gli elenchi di operai e squadre da scegliere. Chi legge solo i numeri delle fasi non li chiede. */
+export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=false, letturaOperaiAdmin=false, conElenchi=true) {
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
@@ -351,7 +352,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
 
   const elencoOperai = useQuery({
     queryKey: ["employees_active", companyId, orderId, user?.id, letturaOperaiAdmin],
-    enabled: !!companyId && !!orderId && !!user?.id,
+    enabled: !!companyId && !!orderId && !!user?.id && conElenchi,
     queryFn: async () => {
       const risposta = await db.rpc("commessa_operai_assegnabili", {
         p_order_id: orderId, p_company_id: companyId,
@@ -379,7 +380,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
 
   const { data: externalTeams = [] } = useQuery({
     queryKey: ["external_teams_active", companyId],
-    enabled: !!companyId,
+    enabled: !!companyId && conElenchi,
     queryFn: async () => {
       const { data, error } = await db
         .from("external_teams")

@@ -73,7 +73,7 @@ export function PathPreviewPanel({ activity, onActivityChange, result, trackOpen
           <Toggle label="Ha aperto l'email?" value={activity.opened} onChange={(v) => onActivityChange({ ...activity, opened: v })} />
           <Toggle label="Ha risposto?" value={activity.replied} onChange={(v) => onActivityChange({ ...activity, replied: v })} />
           {activity.opened && !trackOpens && (
-            <p className="flex items-start gap-1.5 text-[10px] text-amber-600">
+            <p className="flex items-start gap-1.5 text-[11px] text-orange-600">
               <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
               Il tracking aperture è disattivo: in produzione l'apertura sarebbe sempre "non avvenuta", quindi il ramo reale può differire.
             </p>
@@ -82,8 +82,8 @@ export function PathPreviewPanel({ activity, onActivityChange, result, trackOpen
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase text-muted-foreground">Messaggi ricevuti</span>
-            <Badge variant="secondary" className="text-[10px]">{emails.length}</Badge>
+            <span className="text-[11px] font-semibold text-muted-foreground">Messaggi ricevuti</span>
+            <Badge variant="secondary" className="text-[11px]">{emails.length}</Badge>
           </div>
           {emails.length === 0 ? (
             <p className="rounded-lg border border-dashed bg-muted/20 p-3 text-center text-[11px] text-muted-foreground">
@@ -95,11 +95,11 @@ export function PathPreviewPanel({ activity, onActivityChange, result, trackOpen
               const Icon = cm.Icon;
               return (
                 <div key={em.nodeId} className="rounded-lg border bg-card p-2.5">
-                  <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                  <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <Icon className={`h-3 w-3 ${cm.color}`} />
                     <span className="font-semibold">#{i + 1}</span>
-                    <span className="text-muted-foreground/70">{cm.label}</span>
-                    <Badge variant="outline" className="ml-auto text-[9px]">G+{em.cumulativeDays}</Badge>
+                    <span className="text-muted-foreground">{cm.label}</span>
+                    <Badge variant="outline" className="ml-auto text-[11px]">G+{em.cumulativeDays}</Badge>
                   </div>
                   {/* l'oggetto esiste solo per l'email; whatsapp/sms mostrano solo il corpo. */}
                   {em.channel === "email" && (
@@ -114,7 +114,7 @@ export function PathPreviewPanel({ activity, onActivityChange, result, trackOpen
 
         <div className="rounded-lg border bg-muted/20 p-2 text-[11px]">
           {aborted ? (
-            <span className="flex items-center gap-1.5 text-amber-600">
+            <span className="flex items-center gap-1.5 text-orange-600">
               <AlertTriangle className="h-3.5 w-3.5" /> Percorso interrotto (ciclo rilevato): controlla i collegamenti.
             </span>
           ) : reachedEnd ? (
@@ -126,7 +126,7 @@ export function PathPreviewPanel({ activity, onActivityChange, result, trackOpen
               <CheckCircle2 className="h-3.5 w-3.5" /> Percorso valutato.
             </span>
           )}
-          <p className="mt-1 text-[10px] text-muted-foreground">
+          <p className="mt-1 text-[11px] text-muted-foreground">
             Nota: alla prima risposta la cadenza si ferma automaticamente (stop implicito), anche senza un nodo dedicato.
           </p>
         </div>

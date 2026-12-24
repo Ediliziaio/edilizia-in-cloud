@@ -53,10 +53,10 @@ function TicketBody({ ticket }: { ticket: TicketDetails }) {
 
 function TicketCard({ ticket, date }: { ticket: TicketDetails; date: string }) {
   return (
-    <article className="rounded-lg border border-blue-200 bg-card p-3.5 dark:border-blue-900 sm:p-4">
+    <article className="rounded-lg border bg-card p-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-        <MessageSquareText aria-hidden="true" className="h-4 w-4 text-blue-600 dark:text-blue-300" />
-        <span className="font-mono font-medium text-blue-700 dark:text-blue-300">{ticket.code}</span>
+        <MessageSquareText aria-hidden="true" className="h-4 w-4 text-orange-600" />
+        <span className="font-medium text-foreground">{ticket.code}</span>
         <time dateTime={date}>{format(new Date(date), "d MMM yyyy · HH:mm", { locale: it })}</time>
       </div>
       <h3 className="mt-1.5 break-words text-sm font-semibold">{ticket.title}</h3>
@@ -295,12 +295,12 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold" title={companyName}>{companyName}</h2>
+            <h2 className="truncate text-sm font-semibold" title={companyName}>{companyName}</h2>
             <p className="truncate text-xs text-muted-foreground">Chat aziendale · visibile agli utenti autorizzati</p>
           </div>
         </div>
         <Tabs value={tab} onValueChange={changeTab} className="flex min-h-0 flex-1 flex-col">
-          <div className="shrink-0 border-b bg-card px-4 py-2 sm:px-5">
+          <div className="shrink-0 border-b bg-card px-3 py-2">
             <TabsList aria-label="Dettaglio assistenza">
               <TabsTrigger value="chat">Conversazione</TabsTrigger>
               <TabsTrigger value="requests">Richieste{!chat.hasNextPage && requests.length > 0 ? " · " + requests.length : ""}</TabsTrigger>
@@ -310,7 +310,7 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
           <TabsContent value="chat" className="mt-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
             <div
               ref={chatScroll}
-              className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-muted/20 p-4 sm:p-5"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-muted/20 p-3 sm:p-4"
               onScroll={(event) => {
                 const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
                 stickToBottom.current = scrollHeight - scrollTop - clientHeight < 80;
@@ -340,7 +340,7 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
                             <p className="text-center text-xs text-muted-foreground">{message.message.slice("[Sistema]".length).trim()}</p>
                           ) : (
                             <div className={cn("flex", isAdmin && "justify-end")}>
-                              <div className={cn("min-w-0 max-w-[85%] rounded-xl border px-3 py-2 text-sm", isAdmin ? "border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950" : "bg-card")}>
+                              <div className={cn("min-w-0 max-w-[85%] rounded-xl border px-3 py-2 text-sm", isAdmin ? "border-orange-200 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40" : "bg-card")}>
                                 <SupportMessageBody text={message.message} />
                                 <time className="mt-1 block text-right text-xs text-muted-foreground" dateTime={message.created_at}>{format(date, "HH:mm")}</time>
                               </div>
@@ -378,7 +378,7 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
                 </div>
               )}
             </div>
-            <div className="flex shrink-0 items-end gap-2 bg-card p-3 sm:p-4">
+            <div className="flex shrink-0 items-end gap-2 bg-card p-3">
               <CannedResponsesPicker onSelect={(content) => setNewMessage((draft) => draft.trim() ? draft + "\n\n" + content : content)} />
               <Textarea
                 value={newMessage}
@@ -419,7 +419,7 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-sm font-medium">{details.title}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      <span className="font-mono">{details.code}</span>
+                      <span>{details.code}</span>
                       <span> · {format(new Date(message.created_at), "d MMM yyyy", { locale: it })}</span>
                     </p>
                   </div>

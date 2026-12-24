@@ -47,7 +47,7 @@ export default function AdminTeamChat() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {preparation.failed && (
-        <div role="alert" className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <div role="alert" className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">
           <p className="flex-1">Non è stato possibile preparare l’assistente personale. Puoi continuare a usare la chat del team.</p>
           <Button size="sm" variant="outline" onClick={preparation.retry}>Riprova</Button>
         </div>

@@ -16,7 +16,11 @@ import { BrandTrendChart } from "@/components/admin/BrandTrendChart";
 import { leggiTutto } from "@/components/admin/settings/letturaServizi";
 import { oggiLocale } from "@/components/admin/settings/formatoServizi";
 import { contiPerContratto, ricorrenteMese, sommaConti } from "@/components/admin/settings/contiServizi";
-import { Loader2, Package, TrendingUp, Wallet, Building2, Repeat, Users, PiggyBank, AlertTriangle } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { cn } from "@/lib/utils";
+import { Loader2, Package, Wallet, Users, AlertTriangle } from "lucide-react";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sb = () => supabase as any;
@@ -117,171 +121,110 @@ export function ServiziFatturatoTab() {
     return <div className="flex justify-center py-16 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" /></div>;
   }
   if (isError) {
-    return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-3 py-14 text-center">
-          <AlertTriangle className="h-9 w-9 text-amber-500/60" />
-          <p className="text-sm text-muted-foreground">Errore nel caricamento del fatturato servizi.</p>
-          <Button variant="outline" size="sm" onClick={() => refetch()}>Riprova</Button>
-        </CardContent>
-      </Card>
-    );
+    return <Card><CardContent className="p-0"><StatoVuoto icona={AlertTriangle} titolo="Errore nel caricamento del fatturato servizi." azione={<Button variant="outline" size="sm" onClick={() => refetch()}>Riprova</Button>} /></CardContent></Card>;
   }
 
-  const kpis = [
-    { l: "Fatturato servizi", v: eur(agg.dovuto), icon: TrendingUp, grad: "from-blue-500 to-indigo-500" },
-    { l: "Incassato", v: eur(agg.incassato), icon: Wallet, grad: "from-emerald-500 to-teal-400" },
-    { l: "Da incassare", v: eur(agg.daIncassare), icon: Package, grad: "from-orange-500 to-eic-amber" },
-    { l: "Provvigioni da pagare", v: eur(agg.provDaPagare), icon: Users, grad: "from-rose-500 to-red-400" },
-    { l: "Margine netto", v: eur(agg.margineNetto), icon: PiggyBank, grad: "from-teal-500 to-emerald-400" },
-    { l: "Ricorrente ~mese", v: eur(agg.mrr), icon: Repeat, grad: "from-violet-500 to-purple-400" },
-  ];
-
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        {kpis.map((k) => (
-          <Card key={k.l} className="relative overflow-hidden">
-            <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${k.grad}`} />
-            <CardContent className="p-4">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{k.l}</div>
-                  <div className="mt-1 text-2xl font-bold tabular-nums">{k.v}</div>
-                </div>
-                <div className={`grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br ${k.grad} text-white shadow-sm`}><k.icon className="h-4 w-4" /></div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+    <>
+      <NumeriPagina titolo="Servizi" icona={Package} numeri={[
+        { nome: "Fatturato", valore: eur(agg.dovuto) },
+        { nome: "Incassato", valore: eur(agg.incassato) },
+        { nome: "Da incassare", valore: eur(agg.daIncassare), tono: agg.daIncassare > 0 ? "attenzione" : undefined },
+        { nome: "Provvigioni da pagare", valore: eur(agg.provDaPagare), tono: agg.provDaPagare > 0 ? "attenzione" : undefined },
+        { nome: "Margine netto", valore: eur(agg.margineNetto), spiega: "Incassato meno provvigioni", tono: agg.margineNetto < 0 ? "critico" : undefined },
+        { nome: "Ricorrente al mese", valore: eur(agg.mrr), spiega: "Stima dai contratti attivi" },
+      ]} />
 
       {!agg.hasData ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-14 text-center">
-            <Wallet className="h-10 w-10 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">Nessun incasso servizi registrato.<br />Registra gli incassi dai Clienti Servizi per popolare questa vista.</p>
-            <Link to="/admin/marketing/clienti-servizio" className="text-sm font-medium text-primary underline">Vai ai Clienti Servizi →</Link>
-          </CardContent>
-        </Card>
+        <Card><CardContent className="p-0">
+          <StatoVuoto icona={Wallet} titolo="Nessun incasso servizi registrato." testo="Registra gli incassi dai Clienti Servizi per popolare questa vista."
+            azione={<Button asChild variant="outline" size="sm"><Link to="/admin/marketing/clienti-servizio">Vai ai Clienti Servizi</Link></Button>} />
+        </CardContent></Card>
       ) : (
         <>
-          <Card>
-            <CardContent className="p-4 sm:p-5">
-              <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><TrendingUp className="h-4 w-4" /> Andamento servizi · dovuto vs incassato</div>
-              <BrandTrendChart
-                data={agg.trend as unknown as Record<string, unknown>[]}
-                xKey="mese"
-                height={220}
-                bars={[{ key: "dovuto", name: "Fatturato", color: "hsl(217 91% 60%)" }]}
-                line={{ key: "incassato", name: "Incassato", color: "hsl(160 84% 39%)" }}
-                yFormatter={(v) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v)))}
-                valueFormatter={(v) => eur(v)}
-              />
-            </CardContent>
-          </Card>
+          <Card><CardContent className="p-3">
+            <h2 className="mb-2 text-sm font-semibold">Fatturato e incassato per mese</h2>
+            <BrandTrendChart
+              data={agg.trend as unknown as Record<string, unknown>[]}
+              xKey="mese"
+              height={220}
+              bars={[{ key: "dovuto", name: "Fatturato", color: "hsl(217 91% 60%)" }]}
+              line={{ key: "incassato", name: "Incassato", color: "hsl(160 84% 39%)" }}
+              yFormatter={(v) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v)))}
+              valueFormatter={(v) => eur(v)}
+            />
+          </CardContent></Card>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
-              <CardContent className="p-4 sm:p-5">
-                <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Users className="h-4 w-4" /> Top clienti · per incassato</div>
-                <div className="space-y-2.5">
-                  {agg.clienti.map((c, i) => {
-                    const pct = agg.incassato > 0 ? Math.round((c.incassato / agg.incassato) * 100) : 0;
-                    return (
-                      <div key={`${c.nome}-${i}`}>
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="truncate font-medium">{c.nome}</span>
-                          <span className="tabular-nums text-muted-foreground">{eur(c.incassato)} / <span className="text-foreground">{eur(c.dovuto)}</span></span>
-                        </div>
-                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400" style={{ width: `${pct}%` }} /></div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-4 sm:p-5">
-                <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><PiggyBank className="h-4 w-4" /> Per categoria</div>
-                <div className="space-y-2">
-                  {agg.categorie.map((c) => (
-                    <div key={c.nome} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
-                      <span>{c.nome}</span>
-                      <span className="tabular-nums text-muted-foreground">{eur(c.incassato)} / <span className="font-medium text-foreground">{eur(c.dovuto)}</span></span>
-                    </div>
-                  ))}
-                </div>
-                {(agg.provBaseFatturato > 0 || agg.provBaseIncassato > 0) && (
-                  <div className="mt-3 border-t pt-2 text-[11px] text-muted-foreground">
-                    Provvigioni per base · <span className="font-medium text-foreground tabular-nums">{eur(agg.provBaseFatturato)}</span> su fatturato · <span className="font-medium text-foreground tabular-nums">{eur(agg.provBaseIncassato)}</span> su incassato
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card>
-              <CardContent className="p-4 sm:p-5">
-                <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Package className="h-4 w-4" /> Per servizio</div>
-                <div className="space-y-2.5">
-                  {agg.servizi.map((s) => {
-                    const pct = agg.dovuto > 0 ? Math.round((s.dovuto / agg.dovuto) * 100) : 0;
-                    return (
-                      <div key={s.nome}>
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: s.colore ?? "hsl(var(--chart-1))" }} />{s.nome}</span>
-                          <span className="tabular-nums text-muted-foreground">{eur(s.incassato)} / <span className="font-medium text-foreground">{eur(s.dovuto)}</span></span>
-                        </div>
-                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                          <div className="h-full rounded-full" style={{ width: `${pct}%`, background: s.colore ?? "hsl(var(--chart-1))" }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-4 sm:p-5">
-                <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Building2 className="h-4 w-4" /> Incassato per società</div>
-                <div className="space-y-2">
-                  {agg.societa.map((s) => (
-                    <div key={s.nome} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
-                      <span>{s.nome}</span>
-                      <span className="tabular-nums font-medium">{eur(s.incassato)}</span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-4 sm:p-5">
-                <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Users className="h-4 w-4" /> Provvigioni per commerciale</div>
-                {agg.commerciali.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">Nessuna provvigione registrata.<br />Assegna un commerciale e la % negli Incassi.</p>
-                ) : (
-                  <div className="space-y-2">
+          <div className="grid items-start gap-3 lg:grid-cols-2">
+            <TabellaQuote titolo="Primi clienti per incassato" righe={agg.clienti} quota="incassato" totale={agg.incassato} />
+            <div className="space-y-3">
+            <TabellaQuote titolo="Servizio" righe={agg.servizi} quota="dovuto" totale={agg.dovuto} />
+            <TabellaQuote titolo="Categoria" righe={agg.categorie} />
+            <TabellaQuote titolo="Società" righe={agg.societa} />
+            <Card className="overflow-hidden"><CardContent className="p-0">
+              {agg.commerciali.length === 0 ? (
+                <StatoVuoto icona={Users} titolo="Nessuna provvigione registrata." testo="Assegna un commerciale e la % negli Incassi." />
+              ) : (
+                <Table>
+                  <TableHeader><TableRow className="whitespace-nowrap">
+                    <TableHead>Commerciale</TableHead>
+                    <TableHead className="text-right">Provvigioni</TableHead>
+                    <TableHead className="text-right">Da pagare</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
                     {agg.commerciali.map((c) => (
-                      <div key={c.nome} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
-                        <span className="inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5 text-muted-foreground" />{c.nome}</span>
-                        <span className="text-right tabular-nums">
-                          <span className="font-medium">{eur(c.tot)}</span>
-                          {c.daPagare > 0 && <span className="ml-1.5 rounded-full bg-rose-500/10 px-1.5 py-0.5 text-[11px] font-medium text-rose-600">{eur(c.daPagare)} da pagare</span>}
-                        </span>
-                      </div>
+                      <TableRow key={c.nome} className="whitespace-nowrap">
+                        <TableCell className="max-w-60 truncate font-medium" title={c.nome}>{c.nome}</TableCell>
+                        <TableCell className="text-right tabular-nums">{eur(c.tot)}</TableCell>
+                        <TableCell className={cn("text-right tabular-nums", c.daPagare > 0 && "font-medium text-orange-700 dark:text-orange-300")}>{c.daPagare > 0 ? eur(c.daPagare) : "—"}</TableCell>
+                      </TableRow>
                     ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                  </TableBody>
+                </Table>
+              )}
+              {(agg.provBaseFatturato > 0 || agg.provBaseIncassato > 0) && (
+                <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+                  Provvigioni per base: <span className="font-medium tabular-nums text-foreground">{eur(agg.provBaseFatturato)}</span> su fatturato, <span className="font-medium tabular-nums text-foreground">{eur(agg.provBaseIncassato)}</span> su incassato
+                </p>
+              )}
+            </CardContent></Card>
+            </div>
           </div>
         </>
       )}
-    </div>
+    </>
+  );
+}
+
+/** Incassato e fatturato per riga; con `quota`, anche il peso sul totale. */
+function TabellaQuote({ titolo, righe, quota, totale = 0 }: {
+  titolo: string;
+  righe: { nome: string; colore?: string | null; incassato: number; dovuto: number }[];
+  quota?: "incassato" | "dovuto";
+  totale?: number;
+}) {
+  return (
+    <Card className="overflow-hidden"><CardContent className="p-0">
+      <Table className="max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
+        <TableHeader><TableRow className="whitespace-nowrap">
+          <TableHead className="max-sm:whitespace-normal">{titolo}</TableHead>
+          <TableHead className="text-right">Incassato</TableHead>
+          <TableHead className="text-right">Fatturato</TableHead>
+          {quota && <TableHead className="text-right" title={quota === "incassato" ? "Sul totale incassato" : "Sul totale fatturato"}>Quota</TableHead>}
+        </TableRow></TableHeader>
+        <TableBody>
+          {righe.map((r, i) => (
+            <TableRow key={`${r.nome}-${i}`} className="whitespace-nowrap">
+              <TableCell className="max-w-60 truncate font-medium max-sm:max-w-28" title={r.nome}>
+                {r.colore && <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: r.colore }} aria-hidden="true" />}{r.nome}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{eur(r.incassato)}</TableCell>
+              <TableCell className="text-right tabular-nums">{eur(r.dovuto)}</TableCell>
+              {quota && <TableCell className="text-right tabular-nums text-muted-foreground">{totale > 0 ? Math.round((r[quota] / totale) * 100) : 0}%</TableCell>}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </CardContent></Card>
   );
 }

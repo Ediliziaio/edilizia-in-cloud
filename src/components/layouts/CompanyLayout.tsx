@@ -82,7 +82,7 @@ import { buildSettingsGroups, type SettingsNavGroup } from "@/lib/impostazioni/n
 import { filtraGruppiDelMenu } from "@/lib/impostazioni/indiceImpostazioni";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, useCallback, memo, type CSSProperties } from "react";
+import { Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, useCallback, memo } from "react";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useUnreadSupportCount } from "@/hooks/useUnreadSupportCount";
 import { Badge } from "@/components/ui/badge";
@@ -127,23 +127,11 @@ import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { MobileBottomNav } from "@/components/layouts/MobileBottomNav";
 import { PWAInstallBanner } from "@/components/ui/PWAInstallBanner";
 import { useAuditAccountantPageView } from "@/hooks/accountant/useAccountantAudit";
+import { LARGHEZZA_MENU, VOCE_MENU, VOCE_MENU_ATTIVA, VOCE_MENU_COMPATTA, VOCE_MENU_CONTEGGIO } from "@/components/layouts/stileMenu";
 import { COMPANY_APP_HOME } from "@/lib/auth/appHome";
 import { accountingHome, isCompanyPathAvailable } from "@/lib/companyManagementMode";
 import { COMMERCIALISTA_ALLOWED_URLS, paginaApertaAlCommercialista } from "@/lib/commercialistaPagine";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-
-/** Voci del menu laterale: righe da 32px, testo 13px, icone 16px (24/12/2026, dal mockup del titolare: prima
- *  28px e 11,5px, più fitte ma faticose da leggere). Passata al SidebarMenuButton, che la fonde con
- *  tailwind-merge sopra h-8/text-sm/size-4 di base: sul NavLink figlio non basterebbe,
- *  perché lo Slot concatena le classi e h-8 resterebbe. */
-const VOCE_MENU_COMPATTA = "h-8 text-[13px] [&>svg]:size-4";
-/** Colori e segno della voce aperta (fondo pesca, icona e barretta arancioni): `styles/cornice-azienda.css`. */
-const VOCE_MENU = "menu-voce flex items-center gap-3 rounded-lg px-3 py-1.5 text-[13px]";
-const VOCE_MENU_ATTIVA = "menu-voce-attiva";
-/** 240px: quanto serve ai nomi lunghi col testo a 13px (la misura di serie, 216px, è per il testo piccolo). */
-const LARGHEZZA_MENU = { "--sidebar-width": "15rem" } as CSSProperties;
-/** Conteggio accanto a una voce: pieno, tondo, uguale per tutte. */
-const VOCE_MENU_CONTEGGIO = "h-5 min-w-5 justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums";
 
 const SupportChatSheet = lazyWithRetry(() => import("./SupportChatSheet"));
 const SupportChannelDialog = lazyWithRetry(() => import("./SupportChannelDialog"));

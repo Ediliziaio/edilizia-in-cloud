@@ -878,13 +878,15 @@
           // Un solo tentativo. Conserva percorso, filtri e passaggio di sessione.
           // La cancellazione della cache offline resta un comando esplicito.
           url.searchParams.set('__recovery', Date.now().toString());
-          // Il fallback SPA può rispondere HTML 200 al posto del modulo.
+          // Aspetta che torni proprio il file che manca, poi ricarica: prima si ripartirebbe
+          // senza. Un file che manca risponde 404 (public/assets-cb3/404.html), o HTML 200
+          // se risponde ancora una versione di prima del 24/12/2026.
           // Aggiorna la cache HTTP senza eseguire il modulo due volte.
           var delays = [1200, 1800, 3000, 4500];
           var entry;
           try {
             var file = new URL(asset, location.href);
-            if (file.origin === location.origin && /^\/assets-(?:v|cb)\d+\/index-[\w-]+\.js$/.test(file.pathname)) {
+            if (file.origin === location.origin && /^\/assets-(?:v|cb)\d+\/[\w.+-]+\.js$/.test(file.pathname)) {
               entry = file.pathname;
             }
           } catch (e) {}

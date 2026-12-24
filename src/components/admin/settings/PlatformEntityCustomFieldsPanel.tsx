@@ -1,22 +1,26 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle, Building2, CheckCircle2, Layers, Lock, Search, Variable, X,
+  AlertTriangle, Building2, CheckCircle2, Layers, Lock, Variable,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
-import { Badge } from "@/components/ui/badge";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
 import { formatDateShort } from "@/lib/formatters";
 import { formatError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import {
   BUILTIN_FIELDS,
-  FOLDER_COLORS,
   FOLDER_LABELS,
   GROUP_OPTIONS,
   OBJECT_NAME_MAP,
@@ -28,6 +32,8 @@ import { readDefinitionPages } from "@/lib/custom-fields/federatedCatalogue";
 
 // Oggetti selezionabili (esclude "Tutto").
 const OBJECTS = GROUP_OPTIONS.filter((g) => g.value !== "all");
+
+const SCHEDE = ["manage", "coverage", "company", "system"];
 
 interface CompanyFieldRow {
   id: string;
@@ -46,12 +52,14 @@ function objectLabel(value: string): string {
   return OBJECT_NAME_MAP[value] ?? value;
 }
 
-function folderBadgeClass(folder: string): string {
-  return FOLDER_COLORS[folder] ?? "bg-muted text-muted-foreground";
-}
-
 export function PlatformEntityCustomFieldsPanel() {
-  const [tab, setTab] = useState("manage");
+  const [parametri, setParametri] = useSearchParams();
+  const tab = SCHEDE.find((id) => id === parametri.get("tab")) ?? "manage";
+  const setTab = (id: string) => setParametri((prima) => {
+    const p = new URLSearchParams(prima);
+    if (id === "manage") p.delete("tab"); else p.set("tab", id);
+    return p;
+  }, { replace: true });
   const [search, setSearch] = useState("");
   const [objectFilter, setObjectFilter] = useState("all");
   const [systemSearch, setSystemSearch] = useState("");
@@ -152,58 +160,39 @@ export function PlatformEntityCustomFieldsPanel() {
     });
   }, [systemSearch, systemObject]);
 
-  return (
-    <div className="space-y-4">
-      {/* ── KPI ─────────────────────────────────────────────────────── */}
-      <div className="grid gap-3 md:grid-cols-4">
-        <div className="rounded-md border p-4">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-muted-foreground">Campi creati dalle aziende</p>
-            <Variable className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <p className="text-2xl font-semibold">{companyFields.length}</p>
-          <p className="text-xs text-muted-foreground">{companiesUsing} aziende con campi custom</p>
-        </div>
-        <div className="rounded-md border p-4">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-muted-foreground">Oggetti totali</p>
-            <Layers className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <p className="text-2xl font-semibold">{OBJECTS.length}</p>
-          <p className="text-xs text-muted-foreground">{BUILTIN_FIELDS.length} campi di sistema</p>
-        </div>
-        <div className="rounded-md border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-emerald-700 dark:text-emerald-300">Con compilatore centrale</p>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          </div>
-          <p className="text-2xl font-semibold text-emerald-800 dark:text-emerald-200">{renderedCount}</p>
-          <p className="text-xs text-emerald-700/80 dark:text-emerald-300/80">Campi visibili nei form</p>
-        </div>
-        <div className={cn(
-          "rounded-md border p-4",
-          apiOnlyCount > 0 ? "border-amber-300 bg-amber-50/60 dark:border-amber-900/40 dark:bg-amber-950/20" : "",
-        )}>
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-amber-700 dark:text-amber-300">Senza compilatore centrale</p>
-            <AlertTriangle className="h-4 w-4 text-amber-600" />
-          </div>
-          <p className="text-2xl font-semibold text-amber-800 dark:text-amber-200">{apiOnlyCount}</p>
-          <p className="text-xs text-amber-700/80 dark:text-amber-300/80">Definizioni da collegare alle schede</p>
-        </div>
-      </div>
+  const oggetti = (
+    <SelectContent>
+      <SelectItem value="all">Tutti gli oggetti</SelectItem>
+      {OBJECTS.map((g) => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+    </SelectContent>
+  );
 
-      <Tabs value={tab} onValueChange={setTab} className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="manage">Gestione campi</TabsTrigger>
-          <TabsTrigger value="coverage">Copertura oggetti</TabsTrigger>
-          <TabsTrigger value="company">Campi aziende ({companyFields.length})</TabsTrigger>
-          <TabsTrigger value="system">Dizionario sistema ({BUILTIN_FIELDS.length})</TabsTrigger>
-        </TabsList>
+  return (
+    <PaginaAzienda titolo="Campi personalizzati" icona={Variable}
+      schede={{
+        label: "Sezioni campi personalizzati",
+        voci: [
+          { id: "manage", label: "Gestione campi", icon: Variable },
+          { id: "coverage", label: "Copertura oggetti", icon: Layers },
+          { id: "company", label: `Campi aziende (${companyFields.length})`, icon: Building2 },
+          { id: "system", label: `Dizionario sistema (${BUILTIN_FIELDS.length})`, icon: Lock },
+        ],
+        scelta: tab,
+        onCambia: setTab,
+      }}>
+        {/* La gestione ha i suoi numeri, che filtrano l'elenco. */}
+        {tab !== "manage" && (
+          <NumeriPagina titolo="Copertura" numeri={[
+            { nome: "Campi delle aziende", valore: companyFields.length, dettaglio: `${companiesUsing} aziende con campi custom` },
+            { nome: "Oggetti", valore: OBJECTS.length, dettaglio: `${BUILTIN_FIELDS.length} campi di sistema` },
+            { nome: "Con compilatore centrale", valore: renderedCount, spiega: "Campi visibili nei form" },
+            { nome: "Senza compilatore centrale", valore: apiOnlyCount, spiega: "Definizioni da collegare alle schede", tono: "attenzione" },
+          ]} />
+        )}
 
         {/* ── Gestione campi (CRUD esclusivo superadmin) ────────────── */}
-        <TabsContent value="manage" className="space-y-3">
-          <p className="text-sm text-muted-foreground">
+        <TabsContent value="manage" className="mt-0 space-y-3">
+          <p className="text-xs text-muted-foreground max-sm:hidden">
             Crea e gestisci i campi personalizzati <strong>esclusivi dell'area superadmin</strong>:
             variabili email per piattaforma, azienda cliente, piano/abbonamento, billing,
             partner/referral, vendite e supporto. I campi a livello contatto sono già risolti nelle
@@ -214,22 +203,22 @@ export function PlatformEntityCustomFieldsPanel() {
         </TabsContent>
 
         {/* ── Copertura ─────────────────────────────────────────────── */}
-        <TabsContent value="coverage" className="space-y-3">
-          <p className="text-sm text-muted-foreground">
+        <TabsContent value="coverage" className="mt-0 space-y-3">
+          <p className="text-xs text-muted-foreground">
             La presenza di una definizione non garantisce che sia compilabile nelle schede o risolvibile in tutti i testi.
             Gli oggetti senza compilatore centrale possono avere percorsi dedicati, come le schede tecniche del listino.
             Qui si misura soltanto il collegamento con i campi personalizzati centrali.
           </p>
           {objectsWithoutSystemFields.length > 0 && (
-            <div className="rounded-md border border-amber-300 bg-amber-50/60 p-3 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
+            <p className="text-xs text-orange-800 dark:text-orange-300">
               <strong>Oggetti senza campi di sistema seeded:</strong>{" "}
               {objectsWithoutSystemFields.map((g) => g.label).join(", ")}.
-            </div>
+            </p>
           )}
-          <div className="rounded-md border">
+          <Card className="overflow-hidden"><CardContent className="p-0">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/40">
+                <TableRow className="whitespace-nowrap">
                   <TableHead>Oggetto</TableHead>
                   <TableHead>Stato render</TableHead>
                   <TableHead className="text-right">Campi sistema</TableHead>
@@ -238,25 +227,19 @@ export function PlatformEntityCustomFieldsPanel() {
               </TableHeader>
               <TableBody>
                 {coverageRows.map((row) => (
-                  <TableRow key={row.value}>
+                  <TableRow key={row.value} className="whitespace-nowrap">
                     <TableCell className="font-medium">{row.label}</TableCell>
                     <TableCell>
-                      {row.rendered ? (
-                        <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
-                          <CheckCircle2 className="mr-1 h-3 w-3" /> Nelle schede
-                        </Badge>
-                      ) : (
-                        <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-                          <AlertTriangle className="mr-1 h-3 w-3" /> Da collegare
-                        </Badge>
-                      )}
+                      {row.rendered
+                        ? <span className="inline-flex items-center gap-1.5"><CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />Nelle schede</span>
+                        : <span className="inline-flex items-center gap-1.5 text-orange-800 dark:text-orange-300"><AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 text-orange-600" />Da collegare</span>}
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground">{row.systemCount}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{row.systemCount}</TableCell>
+                    <TableCell className="text-right tabular-nums">
                       {row.companyCount > 0 ? (
                         <span className={cn(
                           "font-semibold",
-                          !row.rendered ? "text-amber-700 dark:text-amber-300" : "",
+                          !row.rendered && "text-orange-700 dark:text-orange-300",
                         )}>
                           {row.companyCount}
                         </span>
@@ -268,47 +251,22 @@ export function PlatformEntityCustomFieldsPanel() {
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </CardContent></Card>
         </TabsContent>
 
         {/* ── Campi aziende ─────────────────────────────────────────── */}
-        <TabsContent value="company" className="space-y-3">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="relative w-full md:max-w-sm">
-              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cerca campo, azienda o oggetto"
-                className="pl-8 pr-8"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted"
-                  aria-label="Pulisci ricerca"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
+        <TabsContent value="company" className="mt-0 space-y-3">
+          <BarraElenco label="Cerca e filtra i campi delle aziende">
+            <CampoRicerca etichetta="Cerca campo, azienda o oggetto" placeholder="Cerca campo, azienda o oggetto" valore={search} onCambia={setSearch} />
             <Select value={objectFilter} onValueChange={setObjectFilter}>
-              <SelectTrigger className="w-[220px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti gli oggetti</SelectItem>
-                {OBJECTS.map((g) => (
-                  <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>
-                ))}
-              </SelectContent>
+              <SelectTrigger aria-label="Oggetto" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+              {oggetti}
             </Select>
-          </div>
-          <div className="rounded-md border">
+          </BarraElenco>
+          <Card className="overflow-hidden"><CardContent className="p-0">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/40">
+                <TableRow className="whitespace-nowrap">
                   <TableHead>Azienda</TableHead>
                   <TableHead>Campo</TableHead>
                   <TableHead>Oggetto</TableHead>
@@ -345,7 +303,7 @@ export function PlatformEntityCustomFieldsPanel() {
                   filteredCompanyFields.map((f) => {
                     const rendered = isObjectRendered(f.object_type);
                     return (
-                      <TableRow key={f.id}>
+                      <TableRow key={f.id} className="whitespace-nowrap">
                         <TableCell className="font-medium">
                           <span className="inline-flex items-center gap-1.5">
                             <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
@@ -359,7 +317,7 @@ export function PlatformEntityCustomFieldsPanel() {
                         <TableCell>
                           <span className="inline-flex items-center gap-1.5">
                             {objectLabel(f.object_type)}
-                            {!rendered && <span className="text-[10px] text-amber-600">(API)</span>}
+                            {!rendered && <span className="text-[10px] text-orange-700">(API)</span>}
                           </span>
                         </TableCell>
                         <TableCell className="text-muted-foreground">{f.field_type}</TableCell>
@@ -377,51 +335,26 @@ export function PlatformEntityCustomFieldsPanel() {
                 )}
               </TableBody>
             </Table>
-          </div>
+          </CardContent></Card>
         </TabsContent>
 
         {/* ── Dizionario sistema ────────────────────────────────────── */}
-        <TabsContent value="system" className="space-y-3">
-          <p className="text-sm text-muted-foreground">
+        <TabsContent value="system" className="mt-0 space-y-3">
+          <p className="text-xs text-muted-foreground">
             Catalogo completo dei campi di sistema disponibili per ogni oggetto. Sono le variabili
             sempre presenti (non eliminabili) che le aziende ritrovano nei template e nelle automazioni.
           </p>
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="relative w-full md:max-w-sm">
-              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={systemSearch}
-                onChange={(e) => setSystemSearch(e.target.value)}
-                placeholder="Cerca campo o variabile (es. contact.email)"
-                className="pl-8 pr-8"
-              />
-              {systemSearch && (
-                <button
-                  type="button"
-                  onClick={() => setSystemSearch("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted"
-                  aria-label="Pulisci ricerca"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
+          <BarraElenco label="Cerca e filtra i campi di sistema">
+            <CampoRicerca etichetta="Cerca campo o variabile" placeholder="Cerca campo o variabile (es. contact.email)" valore={systemSearch} onCambia={setSystemSearch} />
             <Select value={systemObject} onValueChange={setSystemObject}>
-              <SelectTrigger className="w-[220px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti gli oggetti</SelectItem>
-                {OBJECTS.map((g) => (
-                  <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>
-                ))}
-              </SelectContent>
+              <SelectTrigger aria-label="Oggetto" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+              {oggetti}
             </Select>
-          </div>
-          <div className="rounded-md border">
+          </BarraElenco>
+          <Card className="overflow-hidden"><CardContent className="p-0">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/40">
+                <TableRow className="whitespace-nowrap">
                   <TableHead>Campo</TableHead>
                   <TableHead>Oggetto</TableHead>
                   <TableHead>Cartella</TableHead>
@@ -437,7 +370,7 @@ export function PlatformEntityCustomFieldsPanel() {
                   </TableRow>
                 ) : (
                   filteredSystemFields.map((bf) => (
-                    <TableRow key={bf.id}>
+                    <TableRow key={bf.id} className="whitespace-nowrap">
                       <TableCell>
                         <span className="inline-flex items-center gap-2 font-medium">
                           <Lock className="h-3.5 w-3.5 text-muted-foreground" />
@@ -445,11 +378,7 @@ export function PlatformEntityCustomFieldsPanel() {
                         </span>
                       </TableCell>
                       <TableCell className="text-muted-foreground">{bf.object}</TableCell>
-                      <TableCell>
-                        <Badge variant="secondary" className={folderBadgeClass(bf.folder)}>
-                          {FOLDER_LABELS[bf.folder] ?? bf.folder}
-                        </Badge>
-                      </TableCell>
+                      <TableCell className="text-muted-foreground">{FOLDER_LABELS[bf.folder] ?? bf.folder}</TableCell>
                       <TableCell>
                         <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{bf.uniqueKey}</code>
                       </TableCell>
@@ -458,9 +387,8 @@ export function PlatformEntityCustomFieldsPanel() {
                 )}
               </TableBody>
             </Table>
-          </div>
+          </CardContent></Card>
         </TabsContent>
-      </Tabs>
-    </div>
+    </PaginaAzienda>
   );
 }

@@ -6,11 +6,15 @@ import type { ReactNode } from "react";
 import type { FiscalDocument } from "@/lib/fatturazione/fiscalWorkspace";
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
-const s = vi.hoisted(() => ({ rpc: [] as { fn: string; args: Record<string, unknown> }[], admin: true }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: s.admin, solaLettura: false }) }));
+const s = vi.hoisted(() => ({ rpc: [] as { fn: string; args: Record<string, unknown> }[], puoScrivere: true }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true, solaLettura: false }) }));
+vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c" }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: (fn: string, args: Record<string, unknown>) => { s.rpc.push({ fn, args }); return Promise.resolve({ data: { aggiornate: 2 }, error: null }); } },
+  supabase: { rpc: (fn: string, args: Record<string, unknown>) => {
+    // Chi può registrare lo dice il database (dal 22/12/2026), non il ruolo letto dalla pagina.
+    if (fn === "contabilita_puo_scrivere") return Promise.resolve({ data: s.puoScrivere, error: null });
+    s.rpc.push({ fn, args }); return Promise.resolve({ data: { aggiornate: 2 }, error: null }); } },
 }));
 import { DetraibilitaAcquisti } from "@/components/fatturazione/DetraibilitaAcquisti";
 import { fiscalRows } from "@/lib/fatturazione/fiscalWorkspace";
@@ -20,7 +24,7 @@ const doc = (id: string, nome: string, p: number | null = null): FiscalDocument 
   riepilogo_iva: [{ aliquota: "22", imponibile: "100", imposta: "22" }], ricezione_origine: "sdi", detraibilita_percentuale: p,
 });
 const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
-beforeEach(() => { s.rpc = []; s.admin = true; });
+beforeEach(() => { s.rpc = []; s.puoScrivere = true; });
 afterEach(cleanup);
 
 describe("IVA detraibile sugli acquisti", () => {
@@ -47,10 +51,11 @@ describe("IVA detraibile sugli acquisti", () => {
     expect(screen.getByRole("button", { name: "Applica a 1 fattura" })).toBeDisabled();
   });
 
-  it("senza permesso si vede lo stato ma non l'azione", () => {
-    s.admin = false;
+  it("senza permesso si vede lo stato ma non l'azione", async () => {
+    s.puoScrivere = false;
     wrap(<DetraibilitaAcquisti company="c" acquisti={[doc("a", "Telecom")]} />);
-    expect(screen.queryByRole("button", { name: "Imposta IVA non detraibile" })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Imposta IVA non detraibile" })).toBeNull());
+    expect(screen.getByText(/IVA detraibile/)).toBeInTheDocument();
   });
 
   it("nel registro la riga dice la percentuale", () => {

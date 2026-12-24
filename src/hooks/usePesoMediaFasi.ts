@@ -13,8 +13,11 @@ const db = supabase as any;
 
 export const chiavePesoMedia = (companyId: string | undefined) => ["peso-media-fasi", companyId] as const;
 
-/** Come l'azienda pesa le fasi nella media della commessa. Senza scelta: alla pari. */
-export function usePesoMediaFasi() {
+/**
+ * Come l'azienda pesa le fasi nella media della commessa. Senza scelta: alla pari.
+ * `abilitato`: finché è spento non legge e risponde «alla pari», come mentre carica.
+ */
+export function usePesoMediaFasi(abilitato = true) {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
@@ -22,7 +25,7 @@ export function usePesoMediaFasi() {
 
   const query = useQuery({
     queryKey: chiavePesoMedia(companyId),
-    enabled: !!companyId,
+    enabled: !!companyId && abilitato,
     staleTime: 60_000,
     queryFn: async (): Promise<PesoMedia> => {
       const { data, error } = await db.from("company_fasi_settings").select("peso_media").eq("company_id", companyId!).maybeSingle();

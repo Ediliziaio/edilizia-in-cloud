@@ -1,6 +1,6 @@
 /**
  * Console dei clienti marketing: un mese alla volta, in cima la lista di cosa
- * fare oggi (gli allarmi del motore di regole del manuale), poi una scheda per
+ * fare oggi (gli allarmi del motore di regole del manuale), poi una riga per
  * cliente con semaforo e soglie. «Aggiorna costi Meta» chiede a Meta la spesa
  * del mese; di notte lo fa da solo meta-ads-sync-insights. Tutto il resto
  * arriva già pronto dal database.
@@ -15,13 +15,15 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { NewTaskDialog } from "@/components/admin/tasks/NewTaskDialog";
-import { ClienteMarketingCard } from "./ClienteMarketingCard";
 import { CosaFareOggi, type AllarmeConCliente } from "./CosaFareOggi";
 import { CostiMeseDialog } from "./CostiMeseDialog";
 import { SchedaClienteMarketing } from "./SchedaClienteMarketing";
 import { SoglieDialog } from "./SoglieDialog";
+import { TabellaClientiMarketing } from "./TabellaClientiMarketing";
 import { dataBreve } from "./formato";
 import { useAggiornaSpesaMeta, type PeriodoRange } from "./useClientiMarketing";
 import { useChiudiAllarme, useMktConsole, useRicalcola } from "./useMktConsole";
@@ -229,74 +231,63 @@ export function ClientiMarketingPanel({ mese, meseOggi, oggi, periodo, onPeriodo
         />
       ) : (
       <>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className={cn("inline-flex items-center rounded-lg border transition-opacity", periodo && "opacity-50")} title={periodo ? "Il mese è la base per costi e provvigioni; i numeri qui sotto seguono il periodo scelto" : undefined}>
-          <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => onMese(spostaMese(mese, -1))} aria-label="Mese precedente"><ChevronLeft className="h-4 w-4" /></Button>
-          <span className="min-w-[10rem] px-2 text-center text-sm font-semibold capitalize">{leggibile}</span>
-          <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => onMese(spostaMese(mese, 1))} disabled={meseCorrente} aria-label="Mese successivo"><ChevronRight className="h-4 w-4" /></Button>
-        </div>
-        {!meseCorrente && <Button variant="ghost" size="sm" onClick={() => onMese(meseOggi)}>Mese in corso</Button>}
-        {/* Oltre al mese: oggi / ieri / ultimi giorni o un intervallo, per la spesa e i dati al volo del periodo. */}
-        <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border p-0.5">
-          <button type="button" onClick={() => { onPeriodo(null); setRangePers(undefined); }}
-            className={cn("rounded-md px-2.5 py-1 text-xs font-medium transition-colors", !periodo ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-            Mese
-          </button>
-          {CHIP_PRESET.map((p) => (
-            <button key={p.id} type="button" onClick={() => { onPeriodo(preset(p.id, oggi)); setRangePers(undefined); }}
-              className={cn("rounded-md px-2.5 py-1 text-xs font-medium transition-colors", periodo?.id === p.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-              {p.label}
-            </button>
-          ))}
-          <Popover open={calAperto} onOpenChange={setCalAperto}>
-            <PopoverTrigger asChild>
-              <button type="button"
-                className={cn("inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors", periodo?.id === "range" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-                <CalendarRange className="h-3.5 w-3.5" />
-                {periodo?.id === "range" ? periodo.etichetta : "Intervallo"}
-                {periodo?.id === "range" && <X className="h-3 w-3 opacity-70" onClick={(e) => { e.stopPropagation(); onPeriodo(null); setRangePers(undefined); }} />}
-              </button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="range"
-                numberOfMonths={2}
-                selected={rangePers}
-                defaultMonth={rangePers?.from ?? new Date(oggi.getFullYear(), oggi.getMonth() - 1, 1)}
-                onSelect={(r) => { setRangePers(r); if (r?.from) onPeriodo(periodoDaRange(r, oggi)); if (r?.from && r?.to) setCalAperto(false); }}
-                disabled={{ after: oggi }}
-              />
-            </PopoverContent>
-          </Popover>
-        </div>
-        {isFetching && !isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Aggiornamento in corso" />}
-        {motoreAttivo && (
-          <span className="text-xs text-muted-foreground">
-            {(["V", "G", "R", "N"] as const).filter((k) => semafori[k] > 0).map((k) => (
-              <span key={k} className="mr-2 inline-flex items-center gap-1">
-                <span className={`inline-block h-2 w-2 rounded-full ${k === "V" ? "bg-emerald-500" : k === "G" ? "bg-amber-500" : k === "R" ? "bg-rose-500" : "bg-slate-400"}`} />{semafori[k]} {SEMAFORO_ETICHETTA[k]}
+      <BarraElenco label="Periodo e filtri"
+        destra={<>
+          {isFetching && !isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Aggiornamento in corso" />}
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void aggiornaMeta()} disabled={aggiorna.isPending || conMeta === 0}
+            title={conMeta === 0 ? "Nessun cliente attivo con un account Meta scelto" : `Scarica da Meta la spesa di ${leggibile} per ${conMeta} client${conMeta === 1 ? "e" : "i"} (di notte succede da solo)`}>
+            {aggiorna.isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />} Aggiorna costi Meta
+          </Button>
+        </>}
+        sotto={(motoreAttivo || cessati > 0) && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {motoreAttivo && (["V", "G", "R", "N"] as const).filter((k) => semafori[k] > 0).map((k) => (
+              <span key={k} className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className={cn("inline-block h-2 w-2 rounded-full", k === "V" ? "bg-emerald-500" : k === "G" ? "bg-orange-400" : k === "R" ? "bg-rose-500" : "bg-slate-400")} />{semafori[k]} {SEMAFORO_ETICHETTA[k]}
               </span>
             ))}
-          </span>
+            {cessati > 0 && (
+              <button type="button" className="underline-offset-2 hover:underline" onClick={() => setMostraCessati((v) => !v)}>
+                {mostraCessati ? "nascondi i cessati" : `mostra anche ${cessati} cessat${cessati === 1 ? "o" : "i"}`}
+              </button>
+            )}
+          </div>
         )}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {cessati > 0 && (
-            <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:underline" onClick={() => setMostraCessati((v) => !v)}>
-              {mostraCessati ? "nascondi i cessati" : `mostra anche ${cessati} cessat${cessati === 1 ? "o" : "i"}`}
-            </button>
-          )}
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void aggiornaMeta()} disabled={aggiorna.isPending || conMeta === 0}
-            title={conMeta === 0 ? "Nessun cliente attivo con un account Meta scelto" : `Scarica da Meta la spesa di ${leggibile} per ${conMeta} client${conMeta === 1 ? "e" : "i"} (di notte succede da solo)`}>
-            {aggiorna.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Aggiorna costi Meta
-          </Button>
+        classeFiltri="max-sm:flex-wrap">
+        <div className={cn("inline-flex h-8 items-center rounded-lg border transition-opacity", periodo && "opacity-50")} title={periodo ? "Il mese è la base per costi e provvigioni; i numeri qui sotto seguono il periodo scelto" : undefined}>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onMese(spostaMese(mese, -1))} aria-label="Mese precedente"><ChevronLeft className="h-4 w-4" /></Button>
+          <span className="min-w-[7.5rem] px-1 text-center text-xs font-semibold capitalize">{leggibile}</span>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onMese(spostaMese(mese, 1))} disabled={meseCorrente} aria-label="Mese successivo"><ChevronRight className="h-4 w-4" /></Button>
         </div>
-      </div>
+        {!meseCorrente && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => onMese(meseOggi)}>Mese in corso</Button>}
+        {/* Oltre al mese: oggi / ieri / ultimi giorni o un intervallo, per la spesa e i dati al volo del periodo. */}
+        <VisteElenco label="Periodo" valore={periodo?.id ?? "mese"} viste={[{ id: "mese", nome: "Mese" }, ...CHIP_PRESET.map((p) => ({ id: p.id, nome: p.label }))]}
+          onCambia={(id) => { onPeriodo(id === "mese" || id === "range" ? null : preset(id, oggi)); setRangePers(undefined); }} />
+        <Popover open={calAperto} onOpenChange={setCalAperto}>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, periodo?.id === "range" && "border-orange-200 bg-orange-50 font-semibold")}>
+              <CalendarRange />{periodo?.id === "range" ? periodo.etichetta : "Intervallo"}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar
+              mode="range"
+              numberOfMonths={2}
+              selected={rangePers}
+              defaultMonth={rangePers?.from ?? new Date(oggi.getFullYear(), oggi.getMonth() - 1, 1)}
+              onSelect={(r) => { setRangePers(r); if (r?.from) onPeriodo(periodoDaRange(r, oggi)); if (r?.from && r?.to) setCalAperto(false); }}
+              disabled={{ after: oggi }}
+            />
+          </PopoverContent>
+        </Popover>
+        {periodo?.id === "range" && <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Togli l'intervallo" onClick={() => { onPeriodo(null); setRangePers(undefined); }}><X className="h-3.5 w-3.5" /></Button>}
+      </BarraElenco>
 
       {isLoading ? (
-        <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-44 w-full rounded-xl" />)}</div>
+        <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-full rounded-xl" />)}</div>
       ) : isError ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border py-14 text-center">
-          <AlertTriangle className="h-9 w-9 text-amber-500/60" />
+          <AlertTriangle className="h-9 w-9 text-orange-500/60" />
           <p className="text-sm text-muted-foreground">Non riesco a leggere i numeri dei clienti marketing.</p>
           <Button variant="outline" size="sm" onClick={refetch}>Riprova</Button>
         </div>
@@ -326,27 +317,24 @@ export function ClientiMarketingPanel({ mese, meseOggi, oggi, periodo, onPeriodo
               ricalcoloInCorso={ricalcola.isPending}
             />
           )}
-          {visibili.map((c) => (
-            <ClienteMarketingCard
-              key={c.service_client_id}
-              c={c}
-              metriche={motore.data?.metriche.get(c.service_client_id) ?? null}
-              meseCorrente={periodo ? false : meseCorrente}
-              meseLeggibile={leggibile}
-              etichettaPeriodo={periodo?.etichetta}
-              oggi={oggi}
-              entraInCorso={inCorso === c.company_id}
-              puoEntrare={permesso}
-              onEntra={(pagina) => void entra(c.company_id, pagina)}
-              onCosti={() => setCostiDi(c)}
-              onIncassi={() => onIncassi(c.service_client_id)}
-              onModifica={() => onModifica(c.service_client_id)}
-              onPromemoria={() => setPromemoriaDi(c)}
-              onSoglie={() => setSoglieDi(c)}
-              onReport={() => onReport(c.service_client_id)}
-              onScheda={() => onScheda(c.service_client_id)}
-            />
-          ))}
+          <TabellaClientiMarketing
+            righe={visibili}
+            metriche={motore.data?.metriche}
+            meseCorrente={meseCorrente}
+            meseLeggibile={leggibile}
+            etichettaPeriodo={periodo?.etichetta}
+            oggi={oggi}
+            inCorso={inCorso}
+            puoEntrare={permesso}
+            onEntra={(c, pagina) => void entra(c.company_id, pagina)}
+            onCosti={setCostiDi}
+            onIncassi={(c) => onIncassi(c.service_client_id)}
+            onModifica={(c) => onModifica(c.service_client_id)}
+            onPromemoria={setPromemoriaDi}
+            onSoglie={setSoglieDi}
+            onReport={(c) => onReport(c.service_client_id)}
+            onScheda={(c) => onScheda(c.service_client_id)}
+          />
         </div>
       )}
       </>

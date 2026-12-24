@@ -1,31 +1,19 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { escapeCsvCell } from "@/lib/csvExport";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Activity,
-  ClipboardList,
-  CreditCard,
-  MessageSquare,
-  Bell,
-  Loader2,
-  ChevronDown,
-  Download,
-} from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Activity, Download } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { AvvisoScheda } from "./AvvisoScheda";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Riquadro, SchedaInAttesa, TabellaScheda } from "./Riquadro";
+import { nomeCampo } from "./etichette";
 
 interface CompanyActivityTabProps {
   companyId: string;
@@ -46,8 +34,6 @@ interface TimelineEvent {
   action: string;
   details: string;
   date: string;
-  icon: typeof Activity;
-  color: string;
 }
 
 const PAGE_SIZE = 20;
@@ -200,10 +186,8 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           details:
             entry.field_name === "feature_overrides"
               ? "Disponibilità o limiti di una funzionalità"
-              : entry.field_name,
+              : nomeCampo(entry.field_name),
           date: entry.created_at,
-          icon: Activity,
-          color: "text-blue-600",
         });
       for (const entry of pick<{
         id: string;
@@ -216,8 +200,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           action: ACTION_LABELS[entry.action] ?? "White label modificato",
           details: "Marchio e dominio",
           date: entry.created_at,
-          icon: Activity,
-          color: "text-blue-600",
         });
       for (const entry of pick<{
         id: string;
@@ -232,8 +214,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
             action: "Invio email della piattaforma",
             details: entry.subject || "Senza oggetto",
             date: entry.sent_at,
-            icon: MessageSquare,
-            color: "text-amber-600",
           });
       for (const entry of pick<{
         id: string;
@@ -247,8 +227,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           action: "Contatto annotato",
           details: entry.oggetto || entry.tipo,
           date: entry.created_at,
-          icon: MessageSquare,
-          color: "text-amber-600",
         });
 
       (auditRes.data || []).forEach((e) => {
@@ -261,8 +239,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
             ? `${ACTION_LABELS[e.action] ?? e.action} — ${det.company_name}`
             : (ACTION_LABELS[e.action] ?? e.action),
           date: e.created_at,
-          icon: Activity,
-          color: "text-blue-600",
         });
       });
 
@@ -273,8 +249,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           action: ACTION_LABELS[e.event_type] ?? e.event_type,
           details: e.notes || `${e.old_status} → ${e.new_status}`,
           date: e.created_at,
-          icon: CreditCard,
-          color: "text-violet-600",
         });
       });
 
@@ -285,8 +259,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           action: "Ordine creato",
           details: `${e.order_code || ""} ${e.description || ""}`.trim(),
           date: e.created_at,
-          icon: ClipboardList,
-          color: "text-green-600",
         });
       });
 
@@ -297,8 +269,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           action: "Ticket",
           details: e.subject,
           date: e.created_at,
-          icon: MessageSquare,
-          color: "text-amber-600",
         });
       });
 
@@ -309,8 +279,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           action: e.notification_type,
           details: e.message || e.notification_type,
           date: e.created_at,
-          icon: Bell,
-          color: "text-red-600",
         });
       });
 
@@ -383,155 +351,57 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
     toast.success(`Esportati ${filtered.length} eventi`);
   };
 
-  return (
-    <div className="space-y-4">
-      {isError && (
-        <p role="alert">
-          Impossibile caricare il registro.{" "}
-          <Button variant="link" onClick={() => void refetch()}>
-            Riprova
-          </Button>
-        </p>
-      )}
-      {!!feed?.failedSources.length && (
-        <p role="alert" className="text-sm text-amber-700">
-          Registro parziale: fonti non disponibili (
-          {feed.failedSources.join(", ")}).{" "}
-          <Button variant="link" onClick={() => void refetch()}>
-            Riprova
-          </Button>
-        </p>
-      )}
-      {/* KPI strip — count per tipo, cliccabili per filtrare */}
-      <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
-        {(Object.keys(typeLabels) as EventType[]).map((type) => {
-          const count = counts[type] ?? 0;
-          const active = filter === type;
-          return (
-            <button
-              key={type}
-              type="button"
-              onClick={() => {
-                setFilter(type);
-                setLimit(PAGE_SIZE);
-              }}
-              className={cn(
-                "rounded-lg border p-3 text-left transition-colors",
-                active
-                  ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                  : "hover:bg-muted/50",
-              )}
-            >
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wide truncate">
-                {typeLabels[type]}
-              </p>
-              <p className="text-xl font-bold leading-tight mt-0.5">{count}</p>
-            </button>
-          );
-        })}
-      </div>
+  const riprova = <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void refetch()}>Riprova</Button>;
+  const scegli = (tipo: EventType) => { setFilter(tipo); setLimit(PAGE_SIZE); };
+  const quando = (e: TimelineEvent) => format(new Date(e.date), "dd/MM/yy HH:mm", { locale: it });
 
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Activity className="h-4 w-4 text-primary" />
-              Attività Recente
-            </CardTitle>
-            <div className="flex items-center gap-2">
-              <Select
-                value={filter}
-                onValueChange={(v) => {
-                  setFilter(v as EventType);
-                  setLimit(PAGE_SIZE);
-                }}
-              >
-                <SelectTrigger className="w-[150px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(typeLabels).map(([k, v]) => (
-                    <SelectItem key={k} value={k}>
-                      {v}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 hidden sm:inline-flex"
-                onClick={handleExportCsv}
-                disabled={filtered.length === 0}
-              >
-                <Download className="h-3.5 w-3.5 mr-1.5" />
-                CSV
-              </Button>
-            </div>
+  return (
+    <div className="space-y-3">
+      {isError && <AvvisoScheda tono="errore" azione={riprova}>Impossibile caricare il registro.</AvvisoScheda>}
+      {!!feed?.failedSources.length && (
+        <AvvisoScheda tono="errore" azione={riprova}>Registro parziale: fonti non disponibili ({feed.failedSources.join(", ")}).</AvvisoScheda>
+      )}
+      {!isError && (
+        <NumeriPagina titolo="Eventi" icona={Activity} inAttesa={isLoading} numeri={(Object.keys(typeLabels) as EventType[]).map((tipo) => ({
+          nome: typeLabels[tipo], valore: counts[tipo] ?? 0, attivo: filter === tipo, onClick: () => scegli(tipo),
+        }))} />
+      )}
+      <Riquadro titolo="Attività Recente" nota={filtered.length || undefined} destra={<>
+        <Select value={filter} onValueChange={(v) => scegli(v as EventType)}>
+          <SelectTrigger aria-label="Tipo di evento" className="h-8 w-40 text-xs"><SelectValue /></SelectTrigger>
+          <SelectContent>{Object.entries(typeLabels).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
+        </Select>
+        <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={handleExportCsv} disabled={filtered.length === 0}><Download />CSV</Button>
+      </>}>
+        {isLoading ? <SchedaInAttesa /> : isError ? (
+          <p className="p-3 text-sm text-muted-foreground">Registro non disponibile: riprova il caricamento.</p>
+        ) : visible.length === 0 ? (
+          <p className="p-3 text-sm text-muted-foreground">Nessuna attività registrata</p>
+        ) : (
+          <TabellaScheda
+            nome="Attività recente"
+            righe={visible}
+            chiave={(e) => e.id}
+            colonne={[
+              { nome: "Data", cella: quando, classe: "text-muted-foreground tabular-nums" },
+              { nome: "Tipo", cella: (e) => typeLabels[e.type] },
+              { nome: "Azione", cella: (e) => e.action, title: (e) => e.action, classe: "max-w-[16rem] truncate font-medium" },
+              { nome: "Dettaglio", cella: (e) => e.details, title: (e) => e.details, classe: "max-w-[18rem] truncate xl:max-w-[44rem]" },
+            ]}
+            telefono={(e) => (
+              <>
+                <p className="font-medium">{e.action}{typeLabels[e.type] !== e.action && ` · ${typeLabels[e.type]}`}</p>
+                <p className="text-xs text-muted-foreground">{quando(e)}{e.details !== e.action && ` · ${e.details}`}</p>
+              </>
+            )}
+          />
+        )}
+        {visible.length < filtered.length && (
+          <div className="border-t p-2 text-center">
+            <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setLimit((l) => l + PAGE_SIZE)}>Mostra altri ({filtered.length - visible.length} rimanenti)</Button>
           </div>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : isError ? (
-            <p className="text-sm text-muted-foreground py-8">
-              Registro non disponibile: riprova il caricamento.
-            </p>
-          ) : visible.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-8">
-              Nessuna attività registrata
-            </p>
-          ) : (
-            <div className="space-y-1">
-              {visible.map((event) => {
-                const Icon = event.icon;
-                return (
-                  <div
-                    key={event.id}
-                    className="flex items-start gap-3 py-2.5 border-b last:border-0"
-                  >
-                    <div className={`mt-0.5 ${event.color}`}>
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium truncate">
-                          {event.action}
-                        </span>
-                        <Badge variant="outline" className="text-xs shrink-0">
-                          {typeLabels[event.type]}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {event.details}
-                      </p>
-                    </div>
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">
-                      {format(new Date(event.date), "dd/MM/yy HH:mm", {
-                        locale: it,
-                      })}
-                    </span>
-                  </div>
-                );
-              })}
-              {visible.length < filtered.length && (
-                <div className="pt-3 text-center">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setLimit((l) => l + PAGE_SIZE)}
-                  >
-                    <ChevronDown className="h-4 w-4 mr-1" />
-                    Mostra altri ({filtered.length - visible.length} rimanenti)
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        )}
+      </Riquadro>
     </div>
   );
 }

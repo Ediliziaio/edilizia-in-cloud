@@ -128,6 +128,7 @@ import { subappaltiNonMaturati } from "@/lib/orders/numeriCommessa";
 import { RiepilogoAppaltoCommessa } from "@/components/orders/RiepilogoAppaltoCommessa";
 import { totaliCommessaAppalto, totaliDaSalClassici, type RigaPerTotali, type SalPerTotali } from "@/lib/appalto/rendiconto";
 import { useConteggiCommessa } from "@/hooks/useConteggiCommessa";
+import { useFinestraPigra } from "@/hooks/useFinestraPigra";
 import { useAvanzamentoCommessa } from "@/hooks/useAvanzamentoCommessa";
 import { OrderDetailNavigation } from "@/components/orders/OrderDetailNavigation";
 import { SezioniDiario } from "@/components/orders/SezioniDiario";
@@ -489,8 +490,13 @@ function OrderDetailInner() {
     },
   });
   const schedaPronta = !!id && !!companyId && (scheda.isSuccess || scheda.isError);
+  // Quello che si vede solo dentro una scheda o una finestra si legge quando serve: quando si apre, o appena il
+  // puntatore arriva sul suo pulsante. Aprendo la commessa si legge quello che si vede (24/12/2026).
+  const [inArrivo, setInArrivo] = useState<ReadonlySet<string>>(() => new Set());
+  const inAnticipo = (cosa: string) => setInArrivo(prima => prima.has(cosa) ? prima : new Set(prima).add(cosa));
   // Materiali è la scheda più pesante: si comincia a leggerla quando il puntatore ci arriva sopra.
   const anticipaScheda = (tab: string) => {
+    inAnticipo(tab);
     if (tab !== "articoli" || !schedaPronta) return;
     caricaMaterialiPerFase().catch((): void => undefined);
     void queryClient.prefetchQuery(letturaMaterialiPerFase(companyId, id));
@@ -503,8 +509,6 @@ function OrderDetailInner() {
   const schedaManutenzione = useSchedaDellaCommessa(id, inManutenzioni && !!permissions.canViewManutenzione);
   // Commessa di un'unità in vendita: caparre, acconti e saldi registrati sull'unità contano come incassato.
   const incassiUnita = useIncassiUnita(id);
-  const importiFinanziari=useQuery({queryKey:['commessa-importi-finanziari',companyId,id],enabled:!!companyId && !!id && permissions.canViewOrderAmounts,
-    queryFn:async()=>(await caricaImportiFinanziari(companyId!,[{id:id!}]))[0],staleTime:30000});
   const isNativeBilling = (effectiveCompany as { billing_mode?: string } | null | undefined)?.billing_mode === "native";
   // Fattura, proforma, DDT e note di credito dal sistema: lo stesso stato in testata e nella sezione (15/11/2026).
   const documentiBloccati = !isNativeBilling || permissions.solaLettura;
@@ -565,6 +569,10 @@ function OrderDetailInner() {
     staleTime: 120_000,
     gcTime: 10 * 60 * 1000,
   });
+
+  // I crediti delle commesse a misura: sulle altre il conto viene dalle rate, e questa lettura non serviva a niente.
+  const importiFinanziari=useQuery({queryKey:['commessa-importi-finanziari',companyId,id],enabled:!!companyId && !!id && permissions.canViewOrderAmounts && order?.order_type==='appaltatore_lavoro' && order.valorizzazione==='a_misura',
+    queryFn:async()=>(await caricaImportiFinanziari(companyId!,[{id:id!}]))[0],staleTime:30000});
 
   useCommessaCampoSync(id, companyId, !!order && !!user);
 
@@ -646,11 +654,6 @@ function OrderDetailInner() {
       return (data as { nome: string; modo_fatturazione: "per_commessa" | "mensile_cumulativa" } | null) ?? null;
     },
   });
-  // Numeri accanto alle sotto-schede (Diario 16, Collaudo 1, Ordini d'acquisto 3…):
-  // una sola richiesta, e solo a commessa caricata, così non compete con quelle
-  // che servono per vedere la pagina.
-  const { data: conteggiViste } = useConteggiCommessa(id, companyId, !!order);
-
   const variationsEnabled = permissions.canViewOrderAmounts || permissions.canViewMargins;
   const variations = useOrderVariations(id, effectiveCompany?.id, variationsEnabled && schedaPronta);
   // Solo se le varianti non sono mai arrivate (18/12/2026): una rilettura fallita dopo un salvataggio
@@ -660,6 +663,10 @@ function OrderDetailInner() {
   const { activeTab, activeCantiereView, sezioneDiario, activeEconomiaView, activeMaterialiView, activeCostiView, navigateTo } = useOrderDetailNavigation(
     !!order?.id && !orderLoading && !(variationsEnabled && (variations.isPending || varianteNonLetta)),
   );
+  const schedaServe = (tab: string) => activeTab === tab || inArrivo.has(tab);
+  // Numeri accanto alle sotto-schede (Diario 16, Collaudo 1, Ordini d'acquisto 3…): una sola richiesta, e solo
+  // quando si va in Cantiere o in Materiali, dove si vedono.
+  const { data: conteggiViste } = useConteggiCommessa(id, companyId, !!order && (schedaServe("cantiere") || schedaServe("articoli")));
   const { data: conteggioOfferte } = useConteggioRichiesteCommessa(id, companyId, activeTab === "articoli");
   const { data: bolleCommessa } = useBolleCommessa(id ?? "", activeTab === "articoli");
   const { data: fattureCommessa } = useFattureFornitoriCommessa(id ?? "", activeTab === "costi" && !!permissions.canViewCosts);
@@ -676,7 +683,7 @@ function OrderDetailInner() {
   const variantiDatate = useMemo(() => variantiApprovateDatate(variations.data ?? []), [variations.data]);
 
   // Fetch order installments from DB
-  const { data: dbInstallments = [], isPending: installmentsPending, isError: installmentsError, isLoadingError: rateNonLette, refetch: rileggiRate } = useQuery({
+  const { data: dbInstallments = [], isPending: rateInLettura, isError: installmentsError, isLoadingError: rateNonLette, refetch: rileggiRate } = useQuery({
     queryKey: [...queryKeys.orders.installments(id), "quote-v1"],
     queryFn: async () => {
       // Con la fattura interna della rata: numero e stato, per mostrarla.
@@ -697,6 +704,8 @@ function OrderDetailInner() {
     gcTime: 10 * 60 * 1000,
   });
 
+  // A misura gli incassi sono i crediti, non le rate: finché non sono arrivati i numeri sono in arrivo, non zero.
+  const installmentsPending = rateInLettura || importiFinanziari.isLoading;
   // Una lettura fallita non è «nessuna rata»: SAL e fatture aspettano, invece di ripiegare sugli importi vecchi dell'ordine.
   const statoRate = rateNonLette ? "errore" : installmentsPending ? "in_caricamento" : "pronto";
 
@@ -706,14 +715,18 @@ function OrderDetailInner() {
     enabled: !!id && !!companyId,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      const [qui, azienda, pubblico] = await Promise.all([
-        supabase.from("sal_records").select("id, installment_id", { count: "exact", head: !permissions.canViewOrderAmounts }).eq("company_id", companyId!).eq("order_id", id!),
+      const qui = await supabase.from("sal_records").select("id, installment_id", { count: "exact", head: !permissions.canViewOrderAmounts }).eq("company_id", companyId!).eq("order_id", id!);
+      // Se non si legge, la vista resta: meglio una vista in più che un SAL che non si trova.
+      if (qui.error) return { qui: 1, azienda: true, pubblico: false };
+      const legami = qui.count === qui.data?.length ? qui.data : null;
+      // Con un SAL la vista c'è di sicuro: le altre due domande servono solo quando qui non ce ne sono.
+      if ((qui.count ?? 0) > 0) return { legami, qui: qui.count ?? 0, azienda: true, pubblico: false };
+      const [azienda, pubblico] = await Promise.all([
         supabase.from("sal_records").select("id").eq("company_id", companyId!).limit(1),
         supabase.from("computo_uploads").select("id").eq("order_id", id!).eq("lavoro_pubblico", true).limit(1),
       ]);
-      // Se non si legge, la vista resta: meglio una vista in più che un SAL che non si trova.
-      if (qui.error || azienda.error) return { qui: 1, azienda: true, pubblico: false };
-      return { legami: qui.count === qui.data?.length ? qui.data : null, qui: qui.count ?? 0, azienda: (azienda.data ?? []).length > 0, pubblico: !pubblico.error && (pubblico.data ?? []).length > 0 };
+      if (azienda.error) return { qui: 1, azienda: true, pubblico: false };
+      return { legami, qui: 0, azienda: (azienda.data ?? []).length > 0, pubblico: !pubblico.error && (pubblico.data ?? []).length > 0 };
     },
   });
   const [contoAperto, setContoAperto] = useState<string | null>(null);
@@ -773,8 +786,9 @@ function OrderDetailInner() {
     return buildInstallmentsFromLegacy(order);
   }, [dbInstallments, order, permissions.canViewOrderAmounts]);
 
-  const { orderItems, orderItemsPending, orderItemsError, attachments, refetchAttachments } =
-    useDatiArticoliCommessa(id, !!user && !!order?.id && schedaPronta);
+  // Gli allegati degli articoli si vedono in Materiali e nella finestra «Documenti».
+  const { orderItems, orderItemsPending, orderItemsError, attachments, refetchAttachments, allegatiInCaricamento } =
+    useDatiArticoliCommessa(id, !!user && !!order?.id && schedaPronta, schedaServe("articoli") || filesOpen || inArrivo.has("documenti"));
 
   const archivioPipeline = usePipelineLocali(effectiveCompany?.id ?? "");
   const fasePipelineId = id ? archivioPipeline.fasiPerCommessa[id] : undefined;
@@ -849,7 +863,11 @@ function OrderDetailInner() {
   const incassiRiservati = !permissions.isLoading && !permissions.loadError && !permissions.canViewOrderAmounts && !permissions.canViewBilling;
   const fattureCommessaQuery = useFattureByOrdine(schedaPronta && !incassiRiservati ? id : undefined);
   const fattureCollegate = fattureCommessaQuery.data ?? [];
-  const fattureConInvio = useTrasmissioneFatture(companyId, id, fattureCollegate, permissions.canViewBilling);
+  const fattureConInvio = useTrasmissioneFatture(companyId, id, fattureCollegate, permissions.canViewBilling && schedaServe("finanza"));
+  // Le finestre che leggono dati propri: si montano quando servono, non con la pagina.
+  const finestraNote = useFinestraPigra(notesOpen);
+  const finestraFattura = useFinestraPigra(creaFatturaOpen || (permissions.canViewBilling && !documentiBloccati && schedaServe("finanza")));
+  const campiAggiuntivi = useFinestraPigra(false);
   const fattureSoloNative = fattureCommessaQuery.isSuccess && fattureCommessaQuery.ambito === "native";
   const quoteFattureIncerte = fattureCollegate.filter(f => f.quota_da_verificare);
   const totaliFatture = riepilogoFattureCommessa(fattureCollegate);
@@ -1169,7 +1187,8 @@ function OrderDetailInner() {
   const { data: haFlussoDaApplicare = false } = useQuery({
     queryKey: ["order-flusso-da-applicare", id, vertical],
     queryFn: () => flussoDaApplicare({ companyId: companyId!, orderId: id!, vertical }),
-    enabled: !!id && !!companyId && schedaPronta && permissions.canViewOrders,
+    // A commessa conclusa la voce non si propone: non serve nemmeno chiederlo.
+    enabled: !!id && !!companyId && schedaPronta && permissions.canViewOrders && !!order && !statoConclusivo(statuses, order.current_status_id),
     staleTime: 60_000,
   });
 
@@ -1661,6 +1680,7 @@ function OrderDetailInner() {
       onOpenOps={() => setOpsOpen(true)}
       onOpenFiles={() => setFilesOpen(true)}
       onOpenNotes={() => setNotesOpen(true)}
+      anticipa={{ files: () => inAnticipo("documenti"), notes: finestraNote.prepara, invoice: documentiBloccati ? undefined : finestraFattura.prepara }}
       onOpenFirma={() => setFirmaOpen(true)}
       onModifica={permissions.canEditOrders && !operationalIntervention ? modificaCommessa : undefined}
       onOpenRegistro={() => navigate(`/azienda/ordini/${id}/diario`)}
@@ -1997,9 +2017,9 @@ function OrderDetailInner() {
                   </RigaScheda>
                   {/* Come si misura e si fattura (28/11/2026): decide quali documenti l'app propone. */}
                   {id && !interna && <ModalitaLavoroCard orderId={id} puoModificare={permissions.canEditOrders} />}
-                  {id && <details className="group/campi">
-                    <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-sm font-semibold leading-5 [&::-webkit-details-marker]:hidden"><ListPlus className="h-4 w-4 text-orange-500" aria-hidden="true" />{t("Campi aggiuntivi della commessa")}<ChevronDown className="ml-auto h-4 w-4 text-[color:var(--blu)] transition-transform group-open/campi:rotate-180" aria-hidden="true" /></summary>
-                    <section className="px-4 pb-3"><p className="mb-2 text-xs text-muted-foreground">{t("Dati interni, senza modificare importi, contratto o documento cliente.")}</p><EntityCustomFieldsSection entityType="order" entityId={id} /></section>
+                  {id && <details className="group/campi" onToggle={(e) => { if (e.currentTarget.open) campiAggiuntivi.prepara(); }}>
+                    <summary onPointerEnter={campiAggiuntivi.prepara} onFocus={campiAggiuntivi.prepara} className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-sm font-semibold leading-5 [&::-webkit-details-marker]:hidden"><ListPlus className="h-4 w-4 text-orange-500" aria-hidden="true" />{t("Campi aggiuntivi della commessa")}<ChevronDown className="ml-auto h-4 w-4 text-[color:var(--blu)] transition-transform group-open/campi:rotate-180" aria-hidden="true" /></summary>
+                    <section className="px-4 pb-3"><p className="mb-2 text-xs text-muted-foreground">{t("Dati interni, senza modificare importi, contratto o documento cliente.")}</p>{campiAggiuntivi.montata && <EntityCustomFieldsSection entityType="order" entityId={id} />}</section>
                   </details>}
                 </div>
               </section>
@@ -2507,6 +2527,7 @@ function OrderDetailInner() {
         documenti={documentiCommessa}
         gestioneAllegati={isMobile ? { orderId: id!, orderCode: order.order_code, editable: permissions.canEditOrders } : undefined}
         items={displayItems}
+        inLettura={orderItems.length > 0 && allegatiInCaricamento}
         onOpenDocumento={handleOpenOrderDocument}
         formatDocType={formatAttachmentType}
         onDownloadFattura={handleDownloadFiscalDocument}
@@ -2515,12 +2536,12 @@ function OrderDetailInner() {
       />
 
       {/* Note interne collaborative: thread + chat team di commessa (@menzioni + notifiche) */}
-      <OrderNotesDialog
+      {finestraNote.montata && <OrderNotesDialog
         open={notesOpen}
         onOpenChange={setNotesOpen}
         orderId={id!}
         orderCode={order.order_code}
-      />
+      />}
 
       {/* Firma digitale (azione rapida): invio/gestione firma del cliente */}
       <Dialog open={firmaOpen} onOpenChange={setFirmaOpen}>
@@ -2621,7 +2642,7 @@ function OrderDetailInner() {
       {affidaDitteOpen && effectiveCompany?.id && id && (
         <AffidaContrattoDaCommessa orderId={id} companyId={effectiveCompany.id} onChiudi={() => setAffidaDitteOpen(false)} />
       )}
-      <CreaFatturaDialog
+      {finestraFattura.montata && <CreaFatturaDialog
         vatSplit={ivaMistaDaOrdine(order)}
         open={creaFatturaOpen}
         onApriBozza={setFatturaInEditor}
@@ -2642,7 +2663,7 @@ function OrderDetailInner() {
         }
         installments={displayInstallments}
         statoRate={statoRate}
-      />
+      />}
       <FatturazioneSpentaDialog open={fatturazioneSpenta} onOpenChange={setFatturazioneSpenta} puoAttivare={permissions.isAdmin} />
       {fatturaInEditor && <EditorFatturaCommessa key={fatturaInEditor} id={fatturaInEditor} onChiudi={chiudiEditorFattura} />}
 

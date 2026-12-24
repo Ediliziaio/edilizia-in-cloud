@@ -41,7 +41,8 @@ beforeEach(async()=>{
 
 
 
-it('independent concurrent private child commit cannot be removed by an earlier shared-contact delete snapshot',async()=>{
+// Due sessioni vere insieme: serve un PostgreSQL vero (il lavoro «commercial» su GitHub lo prepara), PGlite ne ha una sola.
+it.runIf(process.env.COMMERCIAL_NATIVE_PG==='1')('independent concurrent private child commit cannot be removed by an earlier shared-contact delete snapshot',async()=>{
  await owner();await q('DELETE FROM marketing_opportunities WHERE id=$1',[OPP]);
  const second=await nativeFactory!();
  try{

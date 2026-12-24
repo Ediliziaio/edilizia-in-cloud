@@ -50644,6 +50644,7 @@ const dizionario: Dizionario = {
   "Senza data, fuori piano: entrate {in} · uscite {out}. Importi esposti separatamente, non compensati.": "With no date, outside the plan: in {in} · out {out}. Amounts shown separately, not offset.",
   "Stime nel piano: entrate {in} · uscite {out}.": "Estimates in the plan: in {in} · out {out}.",
   "Storico insufficiente: il ritardo reale non è disponibile. Il grafico usa il piano puntuale, non un ritardo misurato di zero giorni.": "Not enough history: the real delay is not available. The chart uses the on-time plan, not a measured delay of zero days.",
+  "Gli acquisti ancora senza fattura non sono nelle uscite: per vederli serve il permesso «Costi» o «Acquisti».": "Purchases without an invoice yet are not included in outflows: to see them you need the «Costs» or «Purchasing» permission.",
   "Disponibilità oggi": "Cash position today",
   "Banca · al {data}": "Bank · at {data}",
   "Prima Nota · saldo fino a oggi": "Cash book · balance up to today",

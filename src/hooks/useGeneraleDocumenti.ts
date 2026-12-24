@@ -11,6 +11,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { ATTACHMENTS_BUCKET } from "@/components/orders/filePreviewUtils";
 import { cartellaSuggerita, percorsoDocumento, problemaFile, type CartellaDocumenti } from "@/lib/commesse/documentiCommessa";
+import { ambitoConsentito, ambitoVoce } from "@/lib/commesse/ambitoDocumento";
+import { usePermissions } from "@/hooks/usePermissions";
 import type { ModelloGenerale, RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import {
   calcolaChecklist, nomeVoceValido, nuovaChiavePersonale, oggiLocale, vociDelModello,
@@ -241,6 +243,7 @@ export function useAzioneDocumento(generaleId: string) {
 export function useCaricaDocumentoVoce(generaleId: string) {
   const { user } = useAuth();
   const companyId = useEffectiveCompanyId();
+  const permessi = usePermissions();
   const invalida = useInvalidaChecklist(generaleId);
   return useMutation({
     mutationFn: async (p: { orderId: string; voce: Pick<VoceDocumento, "id" | "nome">; file: File; scadenza: string | null }) => {
@@ -260,6 +263,7 @@ export function useCaricaDocumentoVoce(generaleId: string) {
       const { data, error: e2 } = await supabase.from("order_attachments").insert({
         order_id: p.orderId, file_name: p.file.name, file_url: percorso, file_type: tipo,
         file_size: p.file.size, uploaded_by: user.id, visible_to_customer: false, folder_id: folderId,
+        access_scope: ambitoConsentito(ambitoVoce(p.voce, p.file.name), permessi),
       } as never).select("id").single();
       if (e2 || !data) {
         await supabase.storage.from(ATTACHMENTS_BUCKET).remove([percorso]);

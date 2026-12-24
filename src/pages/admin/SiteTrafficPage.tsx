@@ -2,18 +2,23 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BrandPageHeader } from "@/components/admin/BrandPageHeader";
+import { TabsContent } from "@/components/ui/tabs";
+import { ElencoTabella, type ColonnaElenco } from "@/components/admin/ai-shared/ElencoTabella";
+import { Riquadro, Valori } from "@/components/admin/ai-shared/Pezzi";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { NumeriPagina, type NumeroPagina } from "@/components/admin/NumeriPagina";
+import { VisteElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { GoogleOrganicoChart } from "@/components/admin/site-traffic/GoogleOrganicoChart";
 import {
   DOMINIO_EIC, dominioSito, PERIODI_TRAFFICO, periodoTraffico, periodoConfrontoGoogle,
   useSitiGoogleMetriche, useConfrontoGoogle, useGoogleOrganicoGiornaliero,
 } from "@/hooks/useSitiGoogleMetriche";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
-import { ArrowUpRight, BarChart3, RefreshCw, LogIn, Compass, FileText, Inbox, CalendarDays } from "lucide-react";
+import { ArrowUpRight, BarChart3, CalendarDays, Compass, FileText, Globe, Inbox, LogIn, type LucideIcon } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -82,21 +87,9 @@ function confronto(pct: number | null): string {
   return `${pct > 0 ? "+" : ""}${numero.format(pct)}% sul periodo precedente`;
 }
 
-function Tessera({ etichetta, valore, dettaglio, tono = "neutro" }: {
-  etichetta: string; valore: string | number; dettaglio?: string;
-  tono?: "neutro" | "buono" | "attenzione";
-}) {
-  const colore = tono === "buono" ? "text-emerald-600"
-    : tono === "attenzione" ? "text-amber-600" : "text-foreground";
-  return (
-    <Card>
-      <CardContent className="p-3 md:p-4">
-        <p className="text-xs text-muted-foreground">{etichetta}</p>
-        <p className={`text-xl md:text-2xl font-semibold tabular-nums ${colore}`}>{typeof valore === "number" ? numero.format(valore) : valore}</p>
-        {dettaglio && <p className="text-[11px] text-muted-foreground mt-0.5">{dettaglio}</p>}
-      </CardContent>
-    </Card>
-  );
+/** Un numero col confronto sul periodo precedente. */
+function conConfronto(nome: string, valore: number, pct: number | null): NumeroPagina {
+  return { nome, valore: numero.format(valore), spiega: confronto(pct), variazione: pct ? { testo: `${pct > 0 ? "+" : ""}${numero.format(pct)}%`, su: pct > 0 } : undefined };
 }
 
 const METRICHE = {
@@ -105,6 +98,66 @@ const METRICHE = {
   viste: "Pagine viste",
 } as const;
 type Metrica = keyof typeof METRICHE;
+
+const SCHEDE = [
+  { id: "andamento", label: "Andamento", icon: CalendarDays },
+  { id: "pagine", label: "Pagine", icon: FileText },
+  { id: "fonti", label: "Fonti", icon: Compass },
+  { id: "richieste", label: "Richieste", icon: Inbox },
+  { id: "google", label: "Dati Google", icon: Globe },
+] as const;
+type Scheda = (typeof SCHEDE)[number]["id"];
+
+/** Da 80% in su la percentuale si nota. */
+const alta = (pct: number | null) => (pct === null ? "—" : <span className={pct >= 80 ? "font-medium text-orange-700 dark:text-orange-300" : undefined}>{pct}%</span>);
+const percorso = (p: string) => <span className="break-all font-mono text-xs md:break-normal">{p}</span>;
+
+const COLONNE_GIORNI: ColonnaElenco<Giorno>[] = [
+  { titolo: "Giorno", cella: (g) => format(giornoLocale(g.giorno), "EEE d MMM", { locale: it }) },
+  { titolo: "Visitatori", numero: true, cella: (g) => g.visitatori },
+  { titolo: "Visite", numero: true, cella: (g) => g.sessioni },
+  { titolo: "Pagine", numero: true, cella: (g) => g.viste },
+];
+const COLONNE_RICHIESTE: ColonnaElenco<Richiesta>[] = [
+  { titolo: "Quando", cella: (q) => format(new Date(q.quando), "d MMM, HH:mm", { locale: it }) },
+  { titolo: "Chi", cella: (q) => q.nome ?? "—" },
+  { titolo: "Da dove", cella: (q) => q.fonte },
+  { titolo: "Entrato da", cella: (q) => percorso(q.ingresso) },
+  { titolo: "Pagine viste", numero: true, cella: (q) => q.pagine ?? "—" },
+];
+const COLONNE_PAGINE: ColonnaElenco<Pagina>[] = [
+  { titolo: "Pagina", cella: (p) => percorso(p.pagina) },
+  { titolo: "Titolo", telefono: "intera", classe: "max-w-md truncate", suggerimento: (p) => p.titolo, cella: (p) => p.titolo ?? "—" },
+  { titolo: "Viste", numero: true, cella: (p) => p.viste },
+  { titolo: "Visitatori", numero: true, cella: (p) => p.visitatori },
+  { titolo: "Tempo tipico", numero: true, cella: (p) => durata(p.tempo_tipico_s) },
+  { titolo: "Uscite", numero: true, cella: (p) => alta(p.uscite_pct) },
+];
+const COLONNE_INGRESSI: ColonnaElenco<Ingresso>[] = [
+  { titolo: "Prima pagina", cella: (i) => percorso(i.pagina) },
+  { titolo: "Ingressi", numero: true, cella: (i) => i.ingressi },
+  { titolo: "Senza seguito", numero: true, cella: (i) => alta(i.senza_seguito_pct) },
+];
+const COLONNE_FONTI: ColonnaElenco<Fonte>[] = [
+  { titolo: "Fonte", cella: (f) => f.fonte },
+  { titolo: "Visite", numero: true, cella: (f) => f.sessioni },
+  { titolo: "Visitatori", numero: true, cella: (f) => f.visitatori },
+  { titolo: "Richieste", numero: true, cella: (f) => <span className={f.richieste > 0 ? "font-medium" : "text-muted-foreground"}>{f.richieste}</span> },
+];
+
+/** Una tabella della pagina col suo titolo, la spiegazione e la frase per quando è vuota. */
+function Elenco<T>({ titolo, icona, nota, vuoto, ...tabella }: {
+  titolo: string; icona: LucideIcon; nota: string; vuoto: string;
+  colonne: ColonnaElenco<T>[]; righe: T[]; chiave: (riga: T) => string;
+}) {
+  return (
+    <Riquadro titolo={titolo} icona={icona} nota={nota} pieno>
+      {tabella.righe.length === 0
+        ? <p className="p-4 text-center text-sm text-muted-foreground">{vuoto}</p>
+        : <ElencoTabella nome={titolo} {...tabella} />}
+    </Riquadro>
+  );
+}
 
 function DatiGoogleTraffico({ giorni }: { giorni: number }) {
   const [mostraTabella, setMostraTabella] = useState(false);
@@ -119,17 +172,12 @@ function DatiGoogleTraffico({ giorni }: { giorni: number }) {
   const statoFonte = (proprieta: string | null | undefined, conDati: boolean | undefined) =>
     !proprieta ? "Proprietà da associare" : conDati ? undefined : "Nessun dato per il periodo";
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 p-4">
-        <div>
-          <CardTitle className="text-base">Google · {DOMINIO_EIC}</CardTitle>
-          <p className="mt-1 text-sm text-muted-foreground">GA4 misura le visite. Search Console mostra la visibilità nella ricerca Google.</p>
-        </div>
-        <Button asChild size="sm" variant="outline">
-          <Link to={`/admin/siti?giorni=${giorni}&sito=${DOMINIO_EIC}&traffico=organico`}>Confronta tutti i siti <ArrowUpRight className="size-4" /></Link>
+    <Riquadro titolo={`Google · ${DOMINIO_EIC}`} icona={Globe} nota="GA4 misura le visite. Search Console mostra la visibilità nella ricerca Google."
+      azioni={
+        <Button asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}>
+          <Link to={`/admin/siti?giorni=${giorni}&sito=${DOMINIO_EIC}&traffico=organico`}>Confronta tutti i siti <ArrowUpRight /></Link>
         </Button>
-      </CardHeader>
-      <CardContent className="space-y-3 px-4 pb-4">
+      }>
         {isLoading && <Skeleton className="h-24 w-full" />}
         {isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
           Impossibile aggiornare i dati Google.
@@ -140,9 +188,9 @@ function DatiGoogleTraffico({ giorni }: { giorni: number }) {
         </p>}
         {data && !sito && <p className="text-sm text-muted-foreground">Il sito va aggiunto in «Siti e Google».</p>}
         {sito?.ga4_property_id && sito?.gsc_site_url && (
-          <section className="rounded-lg border bg-muted/25 p-4" aria-label="Confronto Google organico">
+          <section className="rounded-lg border p-3" aria-label="Confronto Google organico">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-semibold">Google organico</h3>
+              <h4 className="text-sm font-semibold">Google organico</h4>
               {confronto && <p className="text-xs text-muted-foreground">{periodoConfrontoGoogle(confronto)}</p>}
             </div>
             {organico.isLoading && <Skeleton className="mt-3 h-14 w-full" />}
@@ -154,16 +202,10 @@ function DatiGoogleTraffico({ giorni }: { giorni: number }) {
               <p className="mt-1.5 text-sm text-muted-foreground">Nessun giorno in comune nel periodo selezionato.</p>
             )}
             {confronto && (
-              <dl className="mt-3 grid grid-cols-2 gap-3">
-                <div className="rounded-md border bg-card p-2.5 sm:p-3">
-                  <dt className="text-xs text-muted-foreground">Clic Search Console</dt>
-                  <dd className="mt-1 text-2xl font-semibold tabular-nums">{numero.format(confronto.clic)}</dd>
-                </div>
-                <div className="rounded-md border bg-card p-2.5 sm:p-3">
-                  <dt className="text-xs text-muted-foreground">Sessioni organiche GA4</dt>
-                  <dd className="mt-1 text-2xl font-semibold tabular-nums">{numero.format(confronto.sessioni)}</dd>
-                </div>
-              </dl>
+              <Valori className="mt-2" voci={[
+                { nome: "Clic Search Console", valore: numero.format(confronto.clic) },
+                { nome: "Sessioni organiche GA4", valore: numero.format(confronto.sessioni) },
+              ]} />
             )}
             {andamento.isLoading && <Skeleton className="mt-4 h-64 w-full" />}
             {andamento.error?.code === "PGRST202" ? (
@@ -187,22 +229,15 @@ function DatiGoogleTraffico({ giorni }: { giorni: number }) {
               { label: "Search Console", stato: statoFonte(sito.gsc_site_url, gscConDati), valori: [{ label: "Clic dalla ricerca", valore: sito.clic }, { label: "Impressioni", valore: sito.impressioni }] },
             ].map(fonte => (
               <section key={fonte.label} className="rounded-lg border p-3">
-                <h3 className="font-medium">{fonte.label}</h3>
-                {fonte.stato ? <p className="mt-1 text-sm text-muted-foreground">{fonte.stato}</p> : (
-                  <dl className="mt-2 grid grid-cols-2 gap-2">
-                    {fonte.valori.map(({ label, valore }) => <div key={label}>
-                      <dt className="text-xs text-muted-foreground">{label}</dt>
-                      <dd className="text-xl font-semibold tabular-nums">{numero.format(valore)}</dd>
-                    </div>)}
-                  </dl>
-                )}
+                <h4 className="text-sm font-semibold">{fonte.label}</h4>
+                {fonte.stato ? <p className="mt-1 text-sm text-muted-foreground">{fonte.stato}</p>
+                  : <Valori className="mt-1.5" voci={fonte.valori.map(({ label, valore }) => ({ nome: label, valore: numero.format(valore) }))} />}
               </section>
             ))}
           </div>
         )}
         {sito?.ultimo_errore && <p className="break-words text-sm text-destructive">{sito.ultimo_errore}</p>}
-      </CardContent>
-    </Card>
+    </Riquadro>
   );
 }
 
@@ -210,6 +245,7 @@ export default function SiteTrafficPage() {
   const [parametri, setParametri] = useSearchParams();
   const queryClient = useQueryClient();
   const giorni = periodoTraffico(parametri.get("giorni"), 30);
+  const [scheda, setScheda] = useState<Scheda>(parametri.get("scheda") === "google" ? "google" : "andamento");
   const [metrica, setMetrica] = useState<Metrica>("visitatori");
   const [mostraNumeriGiorni, setMostraNumeriGiorni] = useState(false);
 
@@ -242,361 +278,102 @@ export default function SiteTrafficPage() {
   const intervalloEtichette = serie.length > 45 ? 13 : serie.length > 14 ? 4 : 0;
 
   return (
-    <div className="max-w-[1600px] min-w-0 space-y-4">
-      <BrandPageHeader compact icon={BarChart3} title="Traffico del sito"
-        subtitle={`Dati raccolti dal sito pubblico${data?.calcolato_il ? ` · Aggiornato alle ${ora.format(new Date(data.calcolato_il))}` : ""}`} />
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-2.5">
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Periodo del traffico">
-          {PERIODI_TRAFFICO.map(g => (
-            <Button key={g} size="sm" variant={g === giorni ? "secondary" : "ghost"} aria-pressed={g === giorni}
-              onClick={() => setParametri(prev => {
-                const next = new URLSearchParams(prev);
-                next.set("giorni", String(g));
-                return next;
-              }, { replace: true })}>{g} giorni</Button>
-          ))}
-        </div>
-        <Button variant="outline" size="sm" onClick={() => {
+    <PaginaAzienda titolo="Traffico del sito" icona={BarChart3}
+      azioni={<>
+        {data?.calcolato_il && <span className="text-xs text-muted-foreground max-sm:hidden">Aggiornato alle {ora.format(new Date(data.calcolato_il))}</span>}
+        <BottoneAggiorna etichetta="Aggiorna traffico" inCorso={isFetching} onClick={() => {
           void refetch();
           void queryClient.invalidateQueries({ queryKey: ["admin-siti-metriche", giorni] });
           void queryClient.invalidateQueries({ queryKey: ["admin-siti-confronto-google", giorni] });
           void queryClient.invalidateQueries({ queryKey: ["admin-sito-google-organico-giornaliero"] });
-        }} disabled={isFetching}>
-          <RefreshCw className={`size-4 ${isFetching ? "motion-safe:animate-spin" : ""}`} /> Aggiorna traffico
-        </Button>
-      </div>
-
+        }} />
+      </>}
+      schede={{ label: "Dettaglio del traffico", voci: SCHEDE, scelta: scheda, onCambia: (id) => setScheda(id as Scheda) }}>
       {error && (
-        <Card><CardContent role="alert" className="flex flex-wrap items-center gap-2 p-4 text-sm">
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/40 bg-card p-3 text-sm">
           <span className="text-destructive">Impossibile aggiornare i dati del traffico.</span>
           <Button size="sm" variant="outline" onClick={() => void refetch()} disabled={isFetching}>Riprova</Button>
-        </CardContent></Card>
-      )}
-
-      {isLoading && (
-        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
         </div>
       )}
+      <NumeriPagina titolo="Traffico" inAttesa={isLoading}
+        destra={<VisteElenco label="Periodo del traffico" valore={String(giorni)} viste={PERIODI_TRAFFICO.map((g) => ({ id: String(g), nome: `${g} giorni` }))}
+          onCambia={(g) => setParametri((prev) => {
+            const next = new URLSearchParams(prev);
+            next.set("giorni", g);
+            return next;
+          }, { replace: true })} />}
+        numeri={r ? [
+          conConfronto("Visitatori", r.visitatori, r.crescita_visitatori_pct),
+          conConfronto("Visite", r.sessioni, r.crescita_sessioni_pct),
+          conConfronto("Pagine viste", r.pagine_viste, r.crescita_viste_pct),
+          { nome: "Pagine a visita", valore: r.pagine_per_sessione === null ? "—" : numero.format(r.pagine_per_sessione) },
+          { nome: "Richieste", valore: numero.format(r.richieste), spiega: r.tasso_richiesta_pct !== null ? `${numero.format(r.tasso_richiesta_pct)} richieste ogni 100 visite` : "nessuna visita nel periodo" },
+          { nome: "Tempo tipico", valore: durata(r.tempo_tipico_pagina_s), spiega: `Tempo tipico su una pagina: ${r.viste_con_tempo > 0 ? `metà delle letture dura meno · su ${r.viste_con_tempo} viste` : "nessuna vista ancora misurata"}` },
+          { nome: "Una pagina sola", valore: unaPaginaPct === null ? "—" : `${unaPaginaPct}%`, spiega: `Visite di una pagina sola: ${r.sessioni_una_pagina} visite su ${r.sessioni}`, tono: unaPaginaPct !== null && unaPaginaPct > 70 ? "attenzione" : undefined },
+        ] : ["Visitatori", "Visite", "Pagine viste", "Richieste"].map((nome) => ({ nome, valore: "—" }))} />
 
-      {r && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Tessera etichetta="Visitatori" valore={r.visitatori}
-                   dettaglio={confronto(r.crescita_visitatori_pct)}
-                   tono={(r.crescita_visitatori_pct ?? 0) > 0 ? "buono" : "neutro"} />
-          <Tessera etichetta="Visite" valore={r.sessioni}
-                   dettaglio={`${r.pagine_per_sessione === null ? "—" : numero.format(r.pagine_per_sessione)} pagine a visita · ${confronto(r.crescita_sessioni_pct)}`}
-                   tono={(r.crescita_sessioni_pct ?? 0) > 0 ? "buono" : "neutro"} />
-          <Tessera etichetta="Pagine viste" valore={r.pagine_viste}
-                   dettaglio={confronto(r.crescita_viste_pct)}
-                   tono={(r.crescita_viste_pct ?? 0) > 0 ? "buono" : "neutro"} />
-          <Tessera etichetta="Richieste" valore={r.richieste}
-                   dettaglio={r.tasso_richiesta_pct !== null
-                     ? `${numero.format(r.tasso_richiesta_pct)} richieste ogni 100 visite`
-                     : "nessuna visita nel periodo"}
-                   tono={r.richieste > 0 ? "buono" : "neutro"} />
-        </div>
-      )}
-
-      <Tabs defaultValue={parametri.get("scheda") === "google" ? "google" : "andamento"}>
-        <TabsList aria-label="Dettaglio del traffico" className="h-auto w-full flex-wrap justify-start gap-0.5">
-          <TabsTrigger value="andamento">Andamento</TabsTrigger>
-          <TabsTrigger value="pagine">Pagine</TabsTrigger>
-          <TabsTrigger value="fonti">Fonti</TabsTrigger>
-          <TabsTrigger value="richieste">Richieste</TabsTrigger>
-          <TabsTrigger value="google">Dati Google</TabsTrigger>
-        </TabsList>
-        <TabsContent className="min-w-0 space-y-3" value="andamento">
-          {r && <div className="grid gap-3 sm:grid-cols-2">
-            <Tessera etichetta="Tempo tipico su una pagina" valore={durata(r.tempo_tipico_pagina_s)}
-                     dettaglio={r.viste_con_tempo > 0
-                       ? `metà delle letture dura meno · su ${r.viste_con_tempo} viste`
-                       : "nessuna vista ancora misurata"} />
-            <Tessera etichetta="Visite di una pagina sola"
-                     valore={unaPaginaPct === null ? "—" : `${unaPaginaPct}%`}
-                     dettaglio={`${r.sessioni_una_pagina} visite su ${r.sessioni}`}
-                     tono={unaPaginaPct !== null && unaPaginaPct > 70 ? "attenzione" : "neutro"} />
-          </div>}
-          {serie.length > 1 && (
-            <Card>
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4 pb-2 pt-4">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <CalendarDays className="h-4 w-4 text-muted-foreground" />
-                  Andamento giornaliero
-                </CardTitle>
-                <div className="flex flex-wrap gap-1" role="group" aria-label="Metrica del grafico">
-                  {(Object.keys(METRICHE) as Metrica[]).map(chiave => (
-                    <Button key={chiave} variant={chiave === metrica ? "secondary" : "ghost"} size="sm"
-                      aria-pressed={chiave === metrica} onClick={() => setMetrica(chiave)}>{METRICHE[chiave]}</Button>
-                  ))}
-                </div>
-                <Button variant="ghost" size="sm" className="h-7 text-xs"
-                        aria-expanded={mostraNumeriGiorni}
-                        onClick={() => setMostraNumeriGiorni((v) => !v)}>
-                  {mostraNumeriGiorni ? "Nascondi i numeri" : "Mostra i numeri"}
-                </Button>
-              </CardHeader>
-              <CardContent>
-                <div role="img"
-                     aria-label={`${METRICHE[metrica]} al giorno negli ultimi ${giorni} giorni, in ora italiana`}>
-                  <ResponsiveContainer width="100%" height={200}>
-                    <BarChart data={serie} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}
-                              barCategoryGap={serie.length > 45 ? 1 : 2}>
-                      <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="giorno" tickLine={false} axisLine={false}
-                             interval={intervalloEtichette}
-                             tickFormatter={(g: string) => format(giornoLocale(g), "d MMM", { locale: it })}
-                             tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40}
-                             tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                      <Tooltip
-                        cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }}
-                        labelFormatter={(g: string) => format(giornoLocale(g), "EEEE d MMMM", { locale: it })}
-                        formatter={(_valore: number, _nome: string, voce: { payload?: Giorno }) => [
-                          `${voce.payload?.visitatori ?? 0} visitatori · ${voce.payload?.sessioni ?? 0} visite · ${voce.payload?.viste ?? 0} pagine`,
-                          "",
-                        ]}
-                        separator=""
-                        contentStyle={{
-                          backgroundColor: "hsl(var(--card))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "8px",
-                          fontSize: "12px",
-                        }}
-                      />
-                      <Bar dataKey={metrica} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]}
-                           maxBarSize={28} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-2">
-                  Giorni in ora italiana.
-                </p>
-              </CardContent>
-              {mostraNumeriGiorni && (
-                <CardContent className="p-0 overflow-x-auto border-t">
-                  <table className="w-full text-sm">
-                    <thead className="border-b bg-muted/40">
-                      <tr className="text-left">
-                        <th className="p-2 font-medium">Giorno</th>
-                        <th className="p-2 font-medium text-right">Visitatori</th>
-                        <th className="p-2 font-medium text-right">Visite</th>
-                        <th className="p-2 font-medium text-right">Pagine</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[...serie].reverse().map((g) => (
-                        <tr key={g.giorno} className="border-b last:border-0">
-                          <td className="p-2 whitespace-nowrap">
-                            {format(giornoLocale(g.giorno), "EEE d MMM", { locale: it })}
-                          </td>
-                          <td className="p-2 text-right tabular-nums">{g.visitatori}</td>
-                          <td className="p-2 text-right tabular-nums">{g.sessioni}</td>
-                          <td className="p-2 text-right tabular-nums">{g.viste}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </CardContent>
-              )}
-            </Card>
-          )}
-
-        </TabsContent>
-        <TabsContent className="min-w-0" value="richieste">
-          {r && <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Inbox className="h-4 w-4 text-muted-foreground" />
-                Richieste dal sito
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b bg-muted/40">
-                  <tr className="text-left">
-                    <th className="p-2 font-medium">Quando</th>
-                    <th className="p-2 font-medium">Chi</th>
-                    <th className="p-2 font-medium">Da dove</th>
-                    <th className="p-2 font-medium hidden md:table-cell">Entrato da</th>
-                    <th className="p-2 font-medium text-right">Pagine viste</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {richieste.length === 0 && (
-                    <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">
-                      Nessuna richiesta arrivata dal sito nel periodo
-                    </td></tr>
-                  )}
-                  {richieste.map((q, i) => (
-                    <tr key={`${q.quando}-${i}`} className="border-b last:border-0">
-                      <td className="p-2 whitespace-nowrap">
-                        {format(new Date(q.quando), "d MMM, HH:mm", { locale: it })}
-                      </td>
-                      <td className="p-2">{q.nome ?? "—"}</td>
-                      <td className="p-2">{q.fonte}</td>
-                      <td className="p-2 font-mono text-xs hidden md:table-cell">{q.ingresso}</td>
-                      <td className="p-2 text-right tabular-nums">{q.pagine ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardContent>
-            <CardContent className="pt-3">
-              <p className="text-[11px] text-muted-foreground">
-                Le richieste sono ordinate per data di invio del modulo.
-              </p>
-            </CardContent>
-          </Card>}
-        </TabsContent>
-        <TabsContent className="min-w-0" value="pagine">
-          {r && <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <FileText className="h-4 w-4 text-muted-foreground" />
-                Pagine più viste
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b bg-muted/40">
-                  <tr className="text-left">
-                    <th className="p-2 font-medium">Pagina</th>
-                    <th className="p-2 font-medium text-right">Viste</th>
-                    <th className="p-2 font-medium text-right hidden md:table-cell">Visitatori</th>
-                    <th className="p-2 font-medium text-right">Tempo tipico</th>
-                    <th className="p-2 font-medium text-right">Uscite</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pagine.length === 0 && (
-                    <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">
-                      Nessuna pagina vista nel periodo
-                    </td></tr>
-                  )}
-                  {pagine.map((p) => (
-                    <tr key={p.pagina} className="border-b last:border-0">
-                      <td className="p-2">
-                        <span className="break-all font-mono text-xs">{p.pagina}</span>
-                        {p.titolo && (
-                          <span className="block text-[11px] text-muted-foreground break-words md:max-w-[420px]">
-                            {p.titolo}
-                          </span>
-                        )}
-                      </td>
-                      <td className="p-2 text-right tabular-nums">{p.viste}</td>
-                      <td className="p-2 text-right tabular-nums hidden md:table-cell">{p.visitatori}</td>
-                      <td className="p-2 text-right tabular-nums">{durata(p.tempo_tipico_s)}</td>
-                      <td className={`p-2 text-right tabular-nums ${
-                        (p.uscite_pct ?? 0) >= 80 ? "text-amber-600 font-medium" : ""
-                      }`}>
-                        {p.uscite_pct === null ? "—" : `${p.uscite_pct}%`}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardContent>
-            <CardContent className="pt-3 space-y-1.5">
-              <p className="text-[11px] text-muted-foreground">
-                <strong>Tempo tipico</strong> indica la mediana delle visualizzazioni misurate. <strong>Uscite</strong> indica quante volte la pagina è stata l’ultima della visita.
-              </p>
-            </CardContent>
-          </Card>}
-        </TabsContent>
-        <TabsContent className="min-w-0" value="fonti">
-          {r && <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <LogIn className="h-4 w-4 text-muted-foreground" />
-                  Pagine di ingresso
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0 overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="border-b bg-muted/40">
-                    <tr className="text-left">
-                      <th className="p-2 font-medium">Prima pagina</th>
-                      <th className="p-2 font-medium text-right">Ingressi</th>
-                      <th className="p-2 font-medium text-right">Senza seguito</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ingressi.length === 0 && (
-                      <tr><td colSpan={3} className="p-4 text-center text-muted-foreground">
-                        Nessun ingresso nel periodo
-                      </td></tr>
-                    )}
-                    {ingressi.map((i) => (
-                      <tr key={i.pagina} className="border-b last:border-0">
-                        <td className="p-2 break-all font-mono text-xs">{i.pagina}</td>
-                        <td className="p-2 text-right tabular-nums">{i.ingressi}</td>
-                        <td className={`p-2 text-right tabular-nums ${
-                          (i.senza_seguito_pct ?? 0) >= 80 ? "text-amber-600 font-medium" : ""
-                        }`}>
-                          {i.senza_seguito_pct === null ? "—" : `${i.senza_seguito_pct}%`}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </CardContent>
-              <CardContent className="pt-3">
-                <p className="text-[11px] text-muted-foreground">
-                  «Senza seguito» indica le visite terminate sulla pagina di ingresso.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Compass className="h-4 w-4 text-muted-foreground" />
-                  Origine delle visite
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0 overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="border-b bg-muted/40">
-                    <tr className="text-left">
-                      <th className="p-2 font-medium">Fonte</th>
-                      <th className="p-2 font-medium text-right">Visite</th>
-                      <th className="p-2 font-medium text-right hidden md:table-cell">Visitatori</th>
-                      <th className="p-2 font-medium text-right">Richieste</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {fonti.length === 0 && (
-                      <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">
-                        Nessuna visita nel periodo
-                      </td></tr>
-                    )}
-                    {fonti.map((f) => (
-                      <tr key={f.fonte} className="border-b last:border-0">
-                        <td className="p-2">{f.fonte}</td>
-                        <td className="p-2 text-right tabular-nums">{f.sessioni}</td>
-                        <td className="p-2 text-right tabular-nums hidden md:table-cell">{f.visitatori}</td>
-                        <td className={`p-2 text-right tabular-nums ${f.richieste > 0 ? "font-medium" : "text-muted-foreground"}`}>
-                          {f.richieste}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </CardContent>
-              <CardContent className="pt-3">
-                <p className="text-[11px] text-muted-foreground">
-                  La fonte è rilevata all’ingresso. «Diretto» include anche le visite senza fonte riconoscibile.
-                </p>
-              </CardContent>
-            </Card>
-          </div>}
-        </TabsContent>
-        <TabsContent className="min-w-0" value="google">
-          <DatiGoogleTraffico giorni={giorni} />
-        </TabsContent>
-      </Tabs>
-    </div>
+      <TabsContent value={scheda} className="mt-0 min-w-0 space-y-3">
+        {scheda === "andamento" && serie.length > 1 && (
+          <Riquadro titolo="Andamento giornaliero" icona={CalendarDays} nota="Giorni in ora italiana." azioni={<>
+            <VisteElenco label="Metrica del grafico" valore={metrica} onCambia={setMetrica} viste={(Object.keys(METRICHE) as Metrica[]).map((id) => ({ id, nome: METRICHE[id] }))} />
+            <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} aria-expanded={mostraNumeriGiorni} onClick={() => setMostraNumeriGiorni((v) => !v)}>
+              {mostraNumeriGiorni ? "Nascondi i numeri" : "Mostra i numeri"}
+            </Button>
+          </>}>
+            <div role="img"
+                 aria-label={`${METRICHE[metrica]} al giorno negli ultimi ${giorni} giorni, in ora italiana`}>
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={serie} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}
+                          barCategoryGap={serie.length > 45 ? 1 : 2}>
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted" />
+                  <XAxis dataKey="giorno" tickLine={false} axisLine={false}
+                         interval={intervalloEtichette}
+                         tickFormatter={(g: string) => format(giornoLocale(g), "d MMM", { locale: it })}
+                         tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40}
+                         tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                  <Tooltip
+                    cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }}
+                    labelFormatter={(g: string) => format(giornoLocale(g), "EEEE d MMMM", { locale: it })}
+                    formatter={(_valore: number, _nome: string, voce: { payload?: Giorno }) => [
+                      `${voce.payload?.visitatori ?? 0} visitatori · ${voce.payload?.sessioni ?? 0} visite · ${voce.payload?.viste ?? 0} pagine`,
+                      "",
+                    ]}
+                    separator=""
+                    contentStyle={{
+                      backgroundColor: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: "8px",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Bar dataKey={metrica} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]}
+                       maxBarSize={28} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            {mostraNumeriGiorni && <div className="-mx-3 -mb-3 border-t sm:-mx-4"><ElencoTabella nome="Numeri giorno per giorno" colonne={COLONNE_GIORNI} righe={[...serie].reverse()} chiave={(g) => g.giorno} /></div>}
+          </Riquadro>
+        )}
+        {scheda === "richieste" && r && (
+          <Elenco titolo="Richieste dal sito" icona={Inbox} nota="Le richieste sono ordinate per data di invio del modulo." vuoto="Nessuna richiesta arrivata dal sito nel periodo"
+            colonne={COLONNE_RICHIESTE} righe={richieste} chiave={(q) => `${q.quando}-${richieste.indexOf(q)}`} />
+        )}
+        {scheda === "pagine" && r && (
+          <Elenco titolo="Pagine più viste" icona={FileText} vuoto="Nessuna pagina vista nel periodo"
+            nota="«Tempo tipico» indica la mediana delle visualizzazioni misurate. «Uscite» indica quante volte la pagina è stata l’ultima della visita."
+            colonne={COLONNE_PAGINE} righe={pagine} chiave={(p) => p.pagina} />
+        )}
+        {scheda === "fonti" && r && (
+          <div className="grid min-w-0 items-start gap-3 xl:grid-cols-2">
+            <Elenco titolo="Pagine di ingresso" icona={LogIn} nota="«Senza seguito» indica le visite terminate sulla pagina di ingresso." vuoto="Nessun ingresso nel periodo"
+              colonne={COLONNE_INGRESSI} righe={ingressi} chiave={(i) => i.pagina} />
+            <Elenco titolo="Origine delle visite" icona={Compass} nota="La fonte è rilevata all’ingresso. «Diretto» include anche le visite senza fonte riconoscibile." vuoto="Nessuna visita nel periodo"
+              colonne={COLONNE_FONTI} righe={fonti} chiave={(f) => f.fonte} />
+          </div>
+        )}
+        {scheda === "google" && <DatiGoogleTraffico giorni={giorni} />}
+      </TabsContent>
+    </PaginaAzienda>
   );
 }

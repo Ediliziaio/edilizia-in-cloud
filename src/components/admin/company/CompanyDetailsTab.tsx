@@ -1,29 +1,15 @@
-import { useMemo, useState } from "react";
-import {
-  Card, CardContent, CardDescription, CardHeader, CardTitle,
-} from "@/components/ui/card";
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
 import { riempiCampi, type IndirizzoTrovato } from "@/lib/indirizzi/ricercaIndirizzi";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Separator } from "@/components/ui/separator";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  Form, FormControl, FormField, FormItem, FormLabel, FormMessage,
-} from "@/components/ui/form";
-import {
-  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  Building2, ReceiptText, MapPin, StickyNote, Loader2, Save, Download,
-  AlertTriangle, CheckCircle2, ExternalLink, Mail, Phone, Globe, Map,
-  Copy, Check, Sparkles,
-} from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { ExternalLink, Loader2, Save, Download, AlertTriangle, CheckCircle2, Mail, Phone, Globe, Map, Copy, Check } from "lucide-react";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ElencoDati, Riquadro } from "./Riquadro";
 import { CompanyLogoUploader } from "./CompanyLogoUploader";
 import { format, formatDistanceToNow, differenceInDays } from "date-fns";
 import { it } from "date-fns/locale";
@@ -33,13 +19,8 @@ import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import type { Company, CompanyStatus } from "@/types/auth";
 import { sectorLabels, sectors, statusConfig } from "@/lib/companyUtils";
 import type { UseFormReturn } from "react-hook-form";
-import {
-  validatePartitaIva, validateCodiceFiscale, validateCAP, validateProvincia,
-  validateSDI, validatePEC, validateEmail, validateWebsite, validatePhone,
-} from "@/lib/italianFiscalValidation";
-import {
-  getEffectivePaymentStatus, PAYMENT_STATUS_META,
-} from "@/lib/paymentStatus";
+import { validatePartitaIva, validateCodiceFiscale, validateCAP, validateProvincia, validateSDI, validatePEC, validateEmail, validateWebsite, validatePhone } from "@/lib/italianFiscalValidation";
+import { getEffectivePaymentStatus, PAYMENT_STATUS_META } from "@/lib/paymentStatus";
 import { cn } from "@/lib/utils";
 
 const CAMPI_SEDE = {
@@ -60,31 +41,40 @@ interface CompanyDetailsTabProps {
   onLogoUpdated?: () => void;
 }
 
-/**
- * Hint inline sotto un campo (warning/success). Render minimale, font 11px.
- */
-function ValidationHint({
-  hint, ok,
-}: {
-  hint?: string;
-  ok: boolean;
-}) {
-  if (ok && !hint) return null;
+type Esito = { ok: boolean; hint?: string };
+
+/** Avviso sotto un campo mentre si scrive: verde se torna, rosso se no. */
+function ValidationHint({ hint, ok }: Esito) {
   if (!hint) return null;
+  const Icona = ok ? CheckCircle2 : AlertTriangle;
   return (
-    <p
-      className={cn(
-        "text-[11px] mt-1 flex items-center gap-1",
-        ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive",
-      )}
-    >
-      {ok ? (
-        <CheckCircle2 className="h-3 w-3" />
-      ) : (
-        <AlertTriangle className="h-3 w-3" />
-      )}
-      {hint}
+    <p className={cn("mt-1 flex items-center gap-1 text-xs", ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")}>
+      <Icona className="h-3 w-3" />{hint}
     </p>
+  );
+}
+
+const maiuscolo = (v: string) => v.replace(/\s/g, "").toUpperCase();
+
+/** Un campo di testo del modulo. `pulisci` sistema quello che si è scritto quando si esce dal campo. */
+function CampoTesto({ form, name, label, esito, pulisci, className, ...input }: {
+  form: UseFormReturn<any>; name: string; label: string; esito?: Esito; pulisci?: (v: string) => string; className?: string;
+} & Pick<ComponentProps<typeof Input>, "type" | "placeholder" | "maxLength">) {
+  return (
+    <FormField control={form.control} name={name} render={({ field }) => (
+      <FormItem className={className}>
+        <FormLabel>{label}</FormLabel>
+        <FormControl>
+          <Input {...input} {...field} onBlur={(e) => {
+            const pulito = pulisci?.(e.target.value) ?? e.target.value;
+            if (pulito !== e.target.value) field.onChange(pulito);
+            field.onBlur();
+          }} />
+        </FormControl>
+        {esito && field.value && <ValidationHint {...esito} />}
+        <FormMessage />
+      </FormItem>
+    )} />
   );
 }
 
@@ -109,6 +99,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
       className="h-6 w-6"
       onClick={handleCopy}
       title={`Copia ${label}`}
+      aria-label={`Copia ${label}`}
     >
       {copied ? (
         <Check className="h-3 w-3 text-emerald-600" />
@@ -128,6 +119,7 @@ export function CompanyDetailsTab({
   const statusCfg = statusConfig[companyStatus] || statusConfig.trial;
 
   const [exporting, setExporting] = useState(false);
+  const [adesso] = useState(() => Date.now());
 
   // Watch live dei valori per validazione real-time. react-hook-form re-render
   // automatico → niente useState extra.
@@ -200,7 +192,7 @@ export function CompanyDetailsTab({
   const monthsSinceSignup = Math.max(
     1,
     Math.round(
-      (Date.now() - new Date(company.created_at).getTime()) /
+      (adesso - new Date(company.created_at).getTime()) /
         (30 * 24 * 60 * 60 * 1000),
     ),
   );
@@ -269,606 +261,139 @@ export function CompanyDetailsTab({
     }
   };
 
-  const legalAddress = buildAddressString("legal");
-  const opAddress = buildAddressString("operational");
+  /** Via con la ricerca, poi città, provincia e CAP: uguale per le due sedi. */
+  const campiSede = (sede: keyof typeof CAMPI_SEDE, prov: Esito, cap: Esito) => (
+    <div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-4">
+      <FormField control={form.control} name={CAMPI_SEDE[sede].via} render={({ field }) => (
+        <FormItem className="col-span-full">
+          <FormLabel>Indirizzo</FormLabel>
+          <FormControl>
+            <CampoIndirizzo placeholder="Via Roma, 1" name={field.name} value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} onScegli={scegliSede(sede)} />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )} />
+      <CampoTesto form={form} name={CAMPI_SEDE[sede].citta} label="Città" placeholder="Milano" className="col-span-2" />
+      <CampoTesto form={form} name={CAMPI_SEDE[sede].provincia} label="Provincia" placeholder="MI" maxLength={2} esito={prov} pulisci={maiuscolo} />
+      <CampoTesto form={form} name={CAMPI_SEDE[sede].cap} label="CAP" placeholder="20100" maxLength={5} esito={cap} />
+    </div>
+  );
+  const mappa = (sede: keyof typeof CAMPI_SEDE) => buildAddressString(sede) && (
+    <Button type="button" variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={() => openMaps(sede)}><Map />Maps</Button>
+  );
+  const giorno = (d: string) => format(new Date(d), "dd/MM/yyyy", { locale: it });
+  const dati: [string, ReactNode][] = [
+    ["Stato", statusCfg.label],
+    ["Pagamento", <span key="p" className="cursor-help" title={paymentMeta.description}>{paymentMeta.label}</span>],
+    ["Settore", sectorLabels[company.sector] || company.sector],
+    ["Piano", currentPlanName || "Nessuno"],
+    ["Cliente da", ageLabel],
+    ["Creata", giorno(company.created_at)],
+    ["Aggiornata", formatDistanceToNow(new Date(company.updated_at), { addSuffix: true, locale: it })],
+    ...(companyStatus === "trial" && company.trial_ends_at ? [["Scadenza trial", giorno(company.trial_ends_at)] as [string, ReactNode]] : []),
+    ...(company.vat_number ? [["P.IVA", <span key="v" className="flex items-center gap-1 tabular-nums">{company.vat_number}<CopyButton value={company.vat_number} label="P.IVA" /></span>] as [string, ReactNode]] : []),
+    ...(stats ? [["Ordini", stats.ordersCount], ["Clienti", stats.customersCount]] as [string, ReactNode][] : []),
+    ["Team", totalTeam],
+  ];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
-      {/* Form - 2/3 */}
-      <div className="lg:col-span-2">
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            {/* Identificazione */}
-            <Card>
-              <CardHeader className="pb-4">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-primary" />
-                  Identificazione
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField control={form.control} name="business_name" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Ragione Sociale</FormLabel>
-                      <FormControl><Input placeholder="Ragione sociale..." {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="name" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nome Commerciale *</FormLabel>
-                      <FormControl><Input {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField control={form.control} name="email" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email *</FormLabel>
-                      <FormControl><Input type="email" {...field} /></FormControl>
-                      {watchedEmail && <ValidationHint hint={v.email.hint} ok={v.email.ok} />}
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="phone" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Telefono</FormLabel>
-                      <FormControl><Input placeholder="+39..." {...field} /></FormControl>
-                      {watchedPhone && <ValidationHint hint={v.phone.hint} ok={v.phone.ok} />}
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                </div>
-                <FormField control={form.control} name="sector" render={({ field }) => (
-                  <FormItem className="sm:w-1/2">
-                    <FormLabel>Settore</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {sectors.map((s) => (
-                          <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="management_mode" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Profilo di gestione</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value || "complete"}>
-                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="complete">Completo · cantieri, personale e contabilità</SelectItem>
-                        <SelectItem value="accounting">Contabile · fatturazione e finanza</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <p className="text-xs text-muted-foreground">Semplifica menu e pagine della società. I permessi delle persone e il piano di abbonamento restano distinti.</p>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                {company.logo_url && (
-                  <div>
-                    <p className="text-sm font-medium mb-2">Logo attuale</p>
-                    <img width={64} height={64} loading="lazy" src={company.logo_url} alt="Logo" className="h-16 w-16 rounded-lg object-cover border" />
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Dati Fiscali */}
-            <Card>
-              <CardHeader className="pb-4">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <ReceiptText className="h-4 w-4 text-primary" />
-                  Dati Fiscali
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Necessari per fatturazione elettronica e documenti ufficiali.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField control={form.control} name="vat_number" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Partita IVA</FormLabel>
-                      <FormControl>
-                        {/* Auto-uppercase + trim spazi su blur */}
-                        <Input
-                          placeholder="12345678901"
-                          {...field}
-                          onBlur={(e) => {
-                            const cleaned = e.target.value
-                              .replace(/\s/g, "")
-                              .replace(/^IT/i, "")
-                              .toUpperCase();
-                            if (cleaned !== e.target.value) {
-                              field.onChange(cleaned);
-                            }
-                            field.onBlur();
-                          }}
-                        />
-                      </FormControl>
-                      {watchedVat && <ValidationHint hint={v.vat.hint} ok={v.vat.ok} />}
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="fiscal_code" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Codice Fiscale</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="RSSMRA85M01H501Z"
-                          {...field}
-                          onBlur={(e) => {
-                            const cleaned = e.target.value.replace(/\s/g, "").toUpperCase();
-                            if (cleaned !== e.target.value) field.onChange(cleaned);
-                            field.onBlur();
-                          }}
-                        />
-                      </FormControl>
-                      {watchedCF && <ValidationHint hint={v.cf.hint} ok={v.cf.ok} />}
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField control={form.control} name="pec" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>PEC</FormLabel>
-                      <FormControl><Input placeholder="azienda@pec.it" {...field} /></FormControl>
-                      {watchedPec && <ValidationHint hint={v.pec.hint} ok={v.pec.ok} />}
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="sdi_code" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Codice SDI</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="ABCDEFG"
-                          maxLength={7}
-                          {...field}
-                          onBlur={(e) => {
-                            const cleaned = e.target.value.replace(/\s/g, "").toUpperCase();
-                            if (cleaned !== e.target.value) field.onChange(cleaned);
-                            field.onBlur();
-                          }}
-                        />
-                      </FormControl>
-                      {watchedSdi && <ValidationHint hint={v.sdi.hint} ok={v.sdi.ok} />}
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                </div>
-                <FormField control={form.control} name="website" render={({ field }) => (
-                  <FormItem className="sm:w-1/2">
-                    <FormLabel>Sito Web</FormLabel>
-                    <FormControl><Input placeholder="https://www.esempio.it" {...field} /></FormControl>
-                    {watchedWebsite && <ValidationHint hint={v.website.hint} ok={v.website.ok} />}
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </CardContent>
-            </Card>
-
-            {/* Sede Legale */}
-            <Card>
-              <CardHeader className="pb-4">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-primary" />
-                    Sede Legale
-                  </CardTitle>
-                  {legalAddress && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 text-xs"
-                      onClick={() => openMaps("legal")}
-                    >
-                      <Map className="h-3 w-3 mr-1" />
-                      Maps
-                    </Button>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <FormField control={form.control} name="legal_address" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Indirizzo</FormLabel>
-                    <FormControl>
-                      <CampoIndirizzo
-                        placeholder="Via Roma, 1"
-                        name={field.name}
-                        value={field.value ?? ""}
-                        onChange={field.onChange}
-                        onBlur={field.onBlur}
-                        onScegli={scegliSede("legal")}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <FormField control={form.control} name="legal_city" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Città</FormLabel>
-                      <FormControl><Input placeholder="Milano" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="legal_province" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Provincia</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="MI"
-                          maxLength={2}
-                          {...field}
-                          onBlur={(e) => {
-                            const cleaned = e.target.value.replace(/\s/g, "").toUpperCase();
-                            if (cleaned !== e.target.value) field.onChange(cleaned);
-                            field.onBlur();
-                          }}
-                        />
-                      </FormControl>
-                      {watchedLegalProv && (
-                        <ValidationHint hint={v.legalProv.hint} ok={v.legalProv.ok} />
-                      )}
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="legal_postal_code" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>CAP</FormLabel>
-                      <FormControl><Input placeholder="20100" maxLength={5} {...field} /></FormControl>
-                      {watchedLegalCap && (
-                        <ValidationHint hint={v.legalCap.hint} ok={v.legalCap.ok} />
-                      )}
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Sede Operativa */}
-            <Card>
-              <CardHeader className="pb-4">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-primary" />
-                    Sede Operativa
-                  </CardTitle>
-                  <div className="flex items-center gap-2">
-                    {opAddress && !sameAsLegal && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 text-xs"
-                        onClick={() => openMaps("operational")}
-                      >
-                        <Map className="h-3 w-3 mr-1" />
-                        Maps
-                      </Button>
-                    )}
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        id="same-as-legal"
-                        checked={sameAsLegal}
-                        onCheckedChange={(val) => onSameAsLegalChange(!!val)}
-                      />
-                      <label htmlFor="same-as-legal" className="text-sm text-muted-foreground cursor-pointer">
-                        Uguale alla sede legale
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              </CardHeader>
-              {!sameAsLegal && (
-                <CardContent className="space-y-4">
-                  <FormField control={form.control} name="operational_address" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Indirizzo</FormLabel>
-                      <FormControl>
-                        <CampoIndirizzo
-                          placeholder="Via Roma, 1"
-                          name={field.name}
-                          value={field.value ?? ""}
-                          onChange={field.onChange}
-                          onBlur={field.onBlur}
-                          onScegli={scegliSede("operational")}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <FormField control={form.control} name="operational_city" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Città</FormLabel>
-                        <FormControl><Input placeholder="Milano" {...field} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="operational_province" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Provincia</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="MI"
-                            maxLength={2}
-                            {...field}
-                            onBlur={(e) => {
-                              const cleaned = e.target.value.replace(/\s/g, "").toUpperCase();
-                              if (cleaned !== e.target.value) field.onChange(cleaned);
-                              field.onBlur();
-                            }}
-                          />
-                        </FormControl>
-                        {watchedOpProv && (
-                          <ValidationHint hint={v.opProv.hint} ok={v.opProv.ok} />
-                        )}
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="operational_postal_code" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>CAP</FormLabel>
-                        <FormControl><Input placeholder="20100" maxLength={5} {...field} /></FormControl>
-                        {watchedOpCap && (
-                          <ValidationHint hint={v.opCap.hint} ok={v.opCap.ok} />
-                        )}
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                  </div>
-                </CardContent>
-              )}
-            </Card>
-
-            {/* Note */}
-            <Card>
-              <CardHeader className="pb-4">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <StickyNote className="h-4 w-4 text-primary" />
-                  Annotazioni amministrative
-                </CardTitle>
-                <CardDescription>Accordi e informazioni amministrative riservate. Per contatti e follow-up usa Note CRM.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <FormField control={form.control} name="notes" render={({ field }) => (
-                  <FormItem>
-                    <FormControl>
-                      <Textarea placeholder="Annotazioni interne sull'azienda..." rows={4} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </CardContent>
-            </Card>
-
-            {/* Save button */}
-            <div className="sticky bottom-4 z-10">
-              <Button type="submit" disabled={isSaving} className="w-full sm:w-auto shadow-lg">
-                {isSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-                Salva Modifiche
-              </Button>
+    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
+          <Riquadro titolo="Identificazione">
+            <div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-4">
+              <CampoTesto form={form} name="business_name" label="Ragione Sociale" placeholder="Ragione sociale..." />
+              <CampoTesto form={form} name="name" label="Nome Commerciale *" />
+              <CampoTesto form={form} name="email" label="Email *" type="email" esito={v.email} />
+              <CampoTesto form={form} name="phone" label="Telefono" placeholder="+39..." esito={v.phone} />
+              <FormField control={form.control} name="sector" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Settore</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                    <SelectContent>{sectors.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="management_mode" render={({ field }) => (
+                <FormItem className="xl:col-span-3">
+                  <FormLabel>Profilo di gestione</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value || "complete"}>
+                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                    <SelectContent>
+                      <SelectItem value="complete">Completo · cantieri, personale e contabilità</SelectItem>
+                      <SelectItem value="accounting">Contabile · fatturazione e finanza</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">Semplifica menu e pagine della società. I permessi delle persone e il piano di abbonamento restano distinti.</p>
+                  <FormMessage />
+                </FormItem>
+              )} />
             </div>
-          </form>
-        </Form>
-      </div>
+          </Riquadro>
 
-      {/* Sidebar Panoramica */}
-      <div className="space-y-6">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex flex-col items-center text-center space-y-4">
-              {company.logo_url ? (
-                <img width={80} height={80} loading="lazy"
-                  src={company.logo_url}
-                  alt={company.name}
-                  className="h-20 w-20 rounded-2xl object-cover shadow-sm"
-                />
-              ) : (
-                <div className="h-20 w-20 rounded-2xl bg-primary/10 flex items-center justify-center">
-                  <Building2 className="h-10 w-10 text-primary" />
-                </div>
-              )}
-              <div className="min-w-0 max-w-full">
-                <h3 className="font-semibold text-lg truncate">{company.name}</h3>
-                {company.business_name && (
-                  <p className="text-sm text-muted-foreground truncate">
-                    {company.business_name}
-                  </p>
-                )}
-                {/* Email + phone cliccabili */}
-                <div className="flex flex-col gap-0.5 items-center mt-1">
-                  <a
-                    href={`mailto:${company.email}`}
-                    className="text-sm text-muted-foreground hover:text-primary inline-flex items-center gap-1 max-w-full"
-                  >
-                    <Mail className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{company.email}</span>
-                  </a>
-                  {company.phone && (
-                    <a
-                      href={`tel:${company.phone.replace(/\s/g, "")}`}
-                      className="text-sm text-muted-foreground hover:text-primary inline-flex items-center gap-1"
-                    >
-                      <Phone className="h-3 w-3 shrink-0" />
-                      <span>{company.phone}</span>
-                    </a>
-                  )}
-                  {company.website && (
-                    <a
-                      href={
-                        company.website.startsWith("http")
-                          ? company.website
-                          : `https://${company.website}`
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-muted-foreground hover:text-primary inline-flex items-center gap-1 max-w-full"
-                    >
-                      <Globe className="h-3 w-3 shrink-0" />
-                      <span className="truncate">{company.website.replace(/^https?:\/\//, "")}</span>
-                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                    </a>
-                  )}
-                </div>
-              </div>
-              <div className="flex gap-2 flex-wrap justify-center">
-                <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
-                {/* Stato pagamento (riusa helper centrale) */}
-                <TooltipProvider delayDuration={150}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Badge
-                        variant="outline"
-                        className={cn("text-[10px] cursor-help", paymentMeta.className)}
-                      >
-                        {effectiveStatus === "comped" && (
-                          <Sparkles className="h-2.5 w-2.5 mr-1" />
-                        )}
-                        {paymentMeta.shortLabel}
-                      </Badge>
-                    </TooltipTrigger>
-                    <TooltipContent className="max-w-xs text-xs">
-                      {paymentMeta.description}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-                <Badge variant="secondary">
-                  {sectorLabels[company.sector] || company.sector}
-                </Badge>
-              </div>
+          <Riquadro titolo="Dati Fiscali" nota="Necessari per fatturazione elettronica e documenti ufficiali.">
+            <div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-5">
+              <CampoTesto form={form} name="vat_number" label="Partita IVA" placeholder="12345678901" esito={v.vat} pulisci={(s) => maiuscolo(s).replace(/^IT/, "")} />
+              <CampoTesto form={form} name="fiscal_code" label="Codice Fiscale" placeholder="RSSMRA85M01H501Z" esito={v.cf} pulisci={maiuscolo} />
+              <CampoTesto form={form} name="pec" label="PEC" placeholder="azienda@pec.it" esito={v.pec} />
+              <CampoTesto form={form} name="sdi_code" label="Codice SDI" placeholder="ABCDEFG" maxLength={7} esito={v.sdi} pulisci={maiuscolo} />
+              <CampoTesto form={form} name="website" label="Sito Web" placeholder="https://www.esempio.it" esito={v.website} />
             </div>
+          </Riquadro>
 
-            <Separator className="my-5" />
+          <div className="grid items-start gap-3 xl:grid-cols-2">
+            <Riquadro titolo="Sede Legale" destra={mappa("legal")}>{campiSede("legal", v.legalProv, v.legalCap)}</Riquadro>
+            <Riquadro titolo="Sede Operativa" destra={<>
+              {!sameAsLegal && mappa("operational")}
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                <Checkbox checked={sameAsLegal} onCheckedChange={(val) => onSameAsLegalChange(!!val)} />Uguale alla sede legale
+              </label>
+            </>}>{!sameAsLegal && campiSede("operational", v.opProv, v.opCap)}</Riquadro>
+          </div>
 
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Piano</span>
-                <span className="font-medium">{currentPlanName || "Nessuno"}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Cliente da</span>
-                <span className="font-medium">{ageLabel}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Creata</span>
-                <span className="font-medium">
-                  {format(new Date(company.created_at), "dd/MM/yyyy", { locale: it })}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Aggiornata</span>
-                <span className="font-medium">
-                  {formatDistanceToNow(new Date(company.updated_at), {
-                    addSuffix: true,
-                    locale: it,
-                  })}
-                </span>
-              </div>
-              {companyStatus === "trial" && company.trial_ends_at && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Scadenza trial</span>
-                  <span className="font-medium">
-                    {format(new Date(company.trial_ends_at), "dd/MM/yyyy", {
-                      locale: it,
-                    })}
-                  </span>
-                </div>
-              )}
-              {company.vat_number && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">P.IVA</span>
-                  <div className="flex items-center gap-1 min-w-0">
-                    <span className="font-medium font-mono text-xs truncate">
-                      {company.vat_number}
-                    </span>
-                    <CopyButton value={company.vat_number} label="P.IVA" />
-                  </div>
-                </div>
-              )}
-              {stats && (
-                <>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Ordini</span>
-                    <span className="font-medium">{stats.ordersCount}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Clienti</span>
-                    <span className="font-medium">{stats.customersCount}</span>
-                  </div>
-                </>
-              )}
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Team</span>
-                <span className="font-medium">{totalTeam}</span>
-              </div>
-            </div>
+          <Riquadro titolo="Annotazioni amministrative" nota="Accordi e informazioni amministrative riservate. Per contatti e follow-up usa Note CRM.">
+            <FormField control={form.control} name="notes" render={({ field }) => (
+              <FormItem className="p-3">
+                <FormControl><Textarea aria-label="Annotazioni amministrative" placeholder="Annotazioni interne sull'azienda..." rows={3} {...field} /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+          </Riquadro>
 
-            {/* Indicatore completezza dati fiscali */}
-            <div className="mt-4 pt-4 border-t">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs text-muted-foreground">
-                  Completezza dati fiscali
-                </span>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "text-[10px] h-4",
-                    fiscalCompleteness.pct === 100
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300"
-                      : fiscalCompleteness.pct >= 60
-                        ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 border-amber-300"
-                        : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border-rose-300",
-                  )}
-                >
-                  {fiscalCompleteness.pct}%
-                </Badge>
-              </div>
-              {fiscalCompleteness.missing.length > 0 && (
-                <p className="text-[11px] text-muted-foreground">
-                  Mancano: {fiscalCompleteness.missing.join(", ")}
-                </p>
+          <div className="sticky bottom-3 z-10 flex justify-end max-md:bottom-24">
+            <Button type="submit" size="sm" disabled={isSaving} className={BOTTONE_NUOVO}>
+              {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}Salva Modifiche
+            </Button>
+          </div>
+        </form>
+      </Form>
+
+      <div className="space-y-3">
+        <Riquadro titolo={company.name} nota={company.business_name}>
+          <div className="space-y-2 p-3 text-sm">
+            <div className="space-y-1 text-muted-foreground [&_a]:flex [&_a]:items-center [&_a]:gap-1.5 [&_a:hover]:text-foreground [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:shrink-0">
+              <a href={`mailto:${company.email}`}><Mail /><span className="truncate">{company.email}</span></a>
+              {company.phone && <a href={`tel:${company.phone.replace(/\s/g, "")}`}><Phone />{company.phone}</a>}
+              {company.website && (
+                <a href={company.website.startsWith("http") ? company.website : `https://${company.website}`} target="_blank" rel="noopener noreferrer">
+                  <Globe /><span className="truncate">{company.website.replace("https://", "").replace("http://", "")}</span><ExternalLink />
+                </a>
               )}
             </div>
+            <ElencoDati className="border-y" dati={[...dati, ["Completezza dati fiscali", (
+              <span key="c" className={cn(fiscalCompleteness.pct < 60 ? "text-destructive" : fiscalCompleteness.pct < 100 && "text-orange-700 dark:text-orange-300")}>{fiscalCompleteness.pct}%</span>
+            )]]} />
+            {fiscalCompleteness.missing.length > 0 && <p className="text-xs text-muted-foreground">Mancano: {fiscalCompleteness.missing.join(", ")}</p>}
+            {/* Export GDPR solo da computer: sul telefono niente esportazioni. */}
+            <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => void handleGDPRExport()} disabled={exporting}>
+              {exporting ? <Loader2 className="animate-spin" /> : <Download />}Esporta Dati Azienda (GDPR)
+            </Button>
+          </div>
+        </Riquadro>
 
-            <div className="pt-4 border-t mt-4">
-              <p className="text-xs text-muted-foreground mb-2">Conformità GDPR</p>
-              {/* Export GDPR nascosto su mobile (feedback_no_mobile_export): azione da desktop. */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void handleGDPRExport()}
-                disabled={exporting}
-                className="hidden sm:inline-flex"
-              >
-                {exporting ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                ) : (
-                  <Download className="h-4 w-4 mr-2" />
-                )}
-                Esporta Dati Azienda (GDPR)
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Feature 10 — Logo Upload */}
-        {onLogoUpdated && (
-          <CompanyLogoUploader company={company} onLogoUpdated={onLogoUpdated} />
-        )}
+        {onLogoUpdated && <CompanyLogoUploader company={company} onLogoUpdated={onLogoUpdated} />}
       </div>
     </div>
   );

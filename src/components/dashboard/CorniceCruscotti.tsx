@@ -133,7 +133,7 @@ export default function CorniceCruscotti() {
       {conTestata && (isMobile ? (
         <div className="mb-3"><TestataScheda titolo={t("Cruscotto")} icona={Gauge} altre={inModifica || aree.size === 0 ? undefined : [
           ...(puoModificare ? [{ etichetta: t("Modifica"), icona: Pencil, onSelect: () => setIndirizzo((x) => { x.set("modifica", "1"); return x; }) }] : []),
-          ...(scrivania ? [] : [{ etichetta: t("Aggiorna i dati"), icona: RefreshCw, onSelect: () => void queryClient.refetchQueries({ type: "active" }) }]),
+          ...(scrivania ? [] : [{ etichetta: t("Aggiorna i dati"), icona: RefreshCw, onSelect: (): void => { void queryClient.refetchQueries({ type: "active" }); } }]),
           ...(idCreata && puoModificare ? [{ etichetta: t("Elimina"), icona: Trash2, onSelect: () => setDaEliminare(true) }] : []),
           ...altre.map((d) => ({ etichetta: d.name, icona: LayoutDashboard, onSelect: () => vaiA(d.id), gruppo: t("Altre dashboard") })),
         ]} /></div>

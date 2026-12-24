@@ -67,7 +67,7 @@ export function OutreachAddEdge({
               transform: `translate(-50%, -50%) translate(${labelX}px,${labelY - 16}px)`,
               pointerEvents: "none",
             }}
-            className="nodrag nopan rounded bg-background/90 px-1 text-[9px] font-bold text-muted-foreground shadow-sm"
+            className="nodrag nopan rounded bg-background/90 px-1 text-[11px] font-bold text-muted-foreground shadow-sm"
           >
             {label}
           </div>

@@ -3,18 +3,17 @@ import { useSearchParams } from "react-router-dom";
 import { formatDistanceToNow, format } from "date-fns";
 import { it } from "date-fns/locale";
 import {
-  ShieldCheck, ShieldAlert, KeyRound, MonitorSmartphone, Ban, UserCog, Network,
+  Shield, ShieldCheck, ShieldAlert, KeyRound, MonitorSmartphone, Ban, UserCog, Network,
 } from "lucide-react";
-import { AdminHubTabs } from "@/components/admin/AdminHubTabs";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { IpAutorizzatiPanel } from "@/components/admin/settings/IpAutorizzatiPanel";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
+import { TabsContent } from "@/components/ui/tabs";
 
 interface Sicurezza {
   riepilogo: {
@@ -47,26 +46,9 @@ interface Sicurezza {
   calcolato_il: string;
 }
 
-function Tessera({
-  etichetta, valore, dettaglio, tono = "neutro",
-}: {
-  etichetta: string; valore: string | number; dettaglio?: string;
-  tono?: "neutro" | "buono" | "attenzione" | "critico";
-}) {
-  const colori = {
-    neutro: "text-foreground",
-    buono: "text-emerald-600 dark:text-emerald-400",
-    attenzione: "text-amber-600 dark:text-amber-400",
-    critico: "text-destructive",
-  }[tono];
-  return (
-    <div className="rounded-lg border bg-card p-3">
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{etichetta}</p>
-      <p className={`text-2xl font-semibold tabular-nums leading-tight ${colori}`}>{valore}</p>
-      {dettaglio && <p className="text-xs text-muted-foreground mt-0.5">{dettaglio}</p>}
-    </div>
-  );
-}
+const quantoFa = (data: string) => formatDistanceToNow(new Date(data), { addSuffix: true, locale: it });
+const motivi = (t: Sicurezza["tentativi_falliti"][number]) => (t.motivi ?? []).filter(Boolean).join(", ") || "—";
+const dispositivo = (s: Sicurezza["sessioni_attive"][number]) => [s.browser, s.sistema, s.dispositivo].filter(Boolean).join(" · ");
 
 /**
  * Sicurezza della piattaforma (F2-04).
@@ -95,24 +77,20 @@ export default function AdminSettingsSecurity() {
     );
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">Sicurezza</h1>
-        <p className="text-muted-foreground max-sm:hidden">
-          Accessi privilegiati, blocchi, sessioni e tentativi falliti su tutta la piattaforma
-        </p>
-      </div>
-      <AdminHubTabs<SchedaSicurezza>
-        activeTab={scheda}
-        onChange={cambiaScheda}
-        ariaLabel="Sezioni sicurezza"
-        tabs={[
+    <PaginaAzienda titolo="Sicurezza" icona={Shield}
+      schede={{
+        label: "Sezioni sicurezza",
+        voci: [
           { id: "situazione", label: "Situazione", icon: ShieldCheck },
           { id: "ip", label: "IP autorizzati", icon: Network },
-        ]}
-      />
-      {scheda === "situazione" ? <SituazioneSicurezza /> : <IpAutorizzatiPanel />}
-    </div>
+        ],
+        scelta: scheda,
+        onCambia: (id) => cambiaScheda(id as SchedaSicurezza),
+      }}>
+      <TabsContent value={scheda} className="mt-0 space-y-3">
+        {scheda === "situazione" ? <SituazioneSicurezza /> : <IpAutorizzatiPanel />}
+      </TabsContent>
+    </PaginaAzienda>
   );
 }
 
@@ -131,9 +109,9 @@ function SituazioneSicurezza() {
   const adminSenzaMfa = (data?.amministratori ?? []).filter((a) => !a.ha_mfa);
 
   return (
-    <div className="space-y-4">
+    <>
       {error && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="p-3 [&>svg]:left-3 [&>svg]:top-3">
           <ShieldAlert className="h-4 w-4" />
           <AlertDescription>
             {/* La funzione arriva con una migrazione: finché non è applicata,
@@ -145,16 +123,12 @@ function SituazioneSicurezza() {
         </Alert>
       )}
 
-      {isLoading && (
-        <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
-          {[...Array(8)].map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
-        </div>
-      )}
+      {isLoading && <Skeleton className="h-12 w-full" />}
 
       {r && (
         <>
           {adminSenzaMfa.length > 0 && (
-            <Alert variant="destructive">
+            <Alert variant="destructive" className="p-3 [&>svg]:left-3 [&>svg]:top-3">
               <ShieldAlert className="h-4 w-4" />
               <AlertDescription>
                 <strong>{adminSenzaMfa.length} {adminSenzaMfa.length === 1 ? "amministratore protegge" : "amministratori proteggono"} l'accesso
@@ -165,225 +139,120 @@ function SituazioneSicurezza() {
             </Alert>
           )}
 
-          <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
-            <Tessera
-              etichetta="Admin con 2FA"
-              valore={`${r.mfa_attivi}/${r.admin_totali}`}
-              dettaglio={r.mfa_attivi === 0 ? "nessuno protetto" : "secondo fattore attivo"}
-              tono={r.mfa_attivi === 0 ? "critico" : r.mfa_attivi < r.admin_totali ? "attenzione" : "buono"}
-            />
-            <Tessera
-              etichetta="Account bloccati"
-              valore={r.utenti_bloccati + r.account_lockati}
-              dettaglio={`${r.utenti_bloccati} manuali · ${r.account_lockati} automatici`}
-              tono={r.utenti_bloccati + r.account_lockati > 0 ? "attenzione" : "buono"}
-            />
-            <Tessera
-              etichetta="Tentativi falliti 24h"
-              valore={r.tentativi_falliti_24h}
-              dettaglio={`${r.con_tentativi_falliti} account con contatore aperto`}
-              tono={r.tentativi_falliti_24h > 20 ? "critico" : r.tentativi_falliti_24h > 0 ? "attenzione" : "buono"}
-            />
-            <Tessera
-              etichetta="Sessioni attive"
-              valore={r.sessioni_attive_24h}
-              dettaglio="nelle ultime 24 ore"
-            />
-            <Tessera
-              etichetta="Assistenze 7 giorni"
-              valore={r.impersonation_7g}
-              dettaglio="accessi per conto di un cliente"
-            />
-            <Tessera
-              etichetta="Aziende con IP allowlist"
-              valore={r.aziende_con_ip_allowlist}
-              dettaglio="accesso limitato a reti note"
-            />
-            <Tessera
-              etichetta="Utenti totali"
-              valore={r.utenti_totali}
-              dettaglio="profili sulla piattaforma"
-            />
-            <Tessera
-              etichetta="Ultimo calcolo"
-              valore={data?.calcolato_il ? format(new Date(data.calcolato_il), "HH:mm") : "—"}
-            />
-          </div>
+          <NumeriPagina titolo="Situazione" icona={ShieldCheck}
+            destra={data?.calcolato_il ? <span className="text-xs tabular-nums text-muted-foreground">Calcolato alle {format(new Date(data.calcolato_il), "HH:mm")}</span> : undefined}
+            numeri={[
+              {
+                nome: "Admin con 2FA", valore: `${r.mfa_attivi}/${r.admin_totali}`, spiega: "Amministratori con il secondo fattore attivo",
+                tono: r.mfa_attivi === 0 ? "critico" : r.mfa_attivi < r.admin_totali ? "attenzione" : undefined,
+              },
+              {
+                nome: "Account bloccati", valore: r.utenti_bloccati + r.account_lockati,
+                dettaglio: `${r.utenti_bloccati} manuali · ${r.account_lockati} automatici`,
+                tono: r.utenti_bloccati + r.account_lockati > 0 ? "attenzione" : undefined,
+              },
+              {
+                nome: "Tentativi falliti 24h", valore: r.tentativi_falliti_24h, dettaglio: `${r.con_tentativi_falliti} con contatore aperto`,
+                spiega: "Quanti accessi falliti nelle ultime 24 ore e su quanti account il contatore è aperto",
+                tono: r.tentativi_falliti_24h > 20 ? "critico" : r.tentativi_falliti_24h > 0 ? "attenzione" : undefined,
+              },
+              { nome: "Sessioni attive", valore: r.sessioni_attive_24h, spiega: "Nelle ultime 24 ore" },
+              { nome: "Assistenze 7 giorni", valore: r.impersonation_7g, spiega: "Accessi per conto di un cliente" },
+              { nome: "Aziende con IP allowlist", valore: r.aziende_con_ip_allowlist, spiega: "Accesso limitato a reti note" },
+              { nome: "Utenti totali", valore: r.utenti_totali, spiega: "Profili sulla piattaforma" },
+            ]} />
 
           {/* Da xl le tabelle brevi stanno affiancate invece di lasciare metà schermo vuota. */}
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-          <Card className="min-w-0">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <UserCog className="h-4 w-4 text-blue-500" />
+          <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2 [&>*:only-child]:col-span-full">
+          <Card className="min-w-0 overflow-hidden">
+            <CardHeader className="p-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <UserCog className="h-4 w-4 text-muted-foreground" />
                 Chi ha le chiavi della piattaforma
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
-              <Table className="min-w-[560px]">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Persona</TableHead>
-                    <TableHead>Ruolo</TableHead>
-                    <TableHead>Secondo fattore</TableHead>
-                    <TableHead>Ultimo accesso</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(data?.amministratori ?? []).map((a) => (
-                    <TableRow key={`${a.email}-${a.ruolo}`}>
-                      <TableCell>
-                        <p className="font-medium text-sm">{a.nome ?? a.email}</p>
-                        <p className="text-xs text-muted-foreground">{a.email}</p>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary" className="text-[10px]">{a.ruolo}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        {a.ha_mfa ? (
-                          <Badge className="text-[10px] gap-1 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-                            <ShieldCheck className="h-3 w-3" /> attivo
-                          </Badge>
-                        ) : (
-                          <Badge variant="destructive" className="text-[10px] gap-1">
-                            <KeyRound className="h-3 w-3" /> solo password
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {a.ultimo_accesso
-                          ? formatDistanceToNow(new Date(a.ultimo_accesso), { addSuffix: true, locale: it })
-                          : "mai"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <CardContent className="p-0">
+              <ElencoTabella nome="Chi ha le chiavi della piattaforma" righe={data?.amministratori ?? []} chiave={(a) => `${a.email}-${a.ruolo}`}
+                colonne={[
+                  { titolo: "Persona", cella: (a) => a.nome ?? "—", classe: "max-w-48 truncate", suggerimento: (a) => a.nome },
+                  { titolo: "Email", cella: (a) => a.email ?? "—", classe: "max-w-60 truncate", suggerimento: (a) => a.email },
+                  { titolo: "Ruolo", cella: (a) => a.ruolo, classe: "text-muted-foreground" },
+                  {
+                    titolo: "Secondo fattore", telefono: "destra",
+                    cella: (a) => a.ha_mfa
+                      ? <span className="inline-flex items-center gap-1.5"><ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />attivo</span>
+                      : <span className="inline-flex items-center gap-1.5 font-medium text-destructive"><KeyRound aria-hidden="true" className="h-3.5 w-3.5" />solo password</span>,
+                  },
+                  { titolo: "Ultimo accesso", cella: (a) => a.ultimo_accesso ? quantoFa(a.ultimo_accesso) : "mai", classe: "text-muted-foreground" },
+                ]} />
             </CardContent>
           </Card>
 
           {(data?.tentativi_falliti ?? []).length > 0 && (
-            <Card className="min-w-0">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <ShieldAlert className="h-4 w-4 text-amber-500" />
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="p-3">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                  <ShieldAlert className="h-4 w-4 text-muted-foreground" />
                   Tentativi di accesso falliti, ultimi 7 giorni
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-0 overflow-x-auto">
-                <Table className="min-w-[520px]">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Email</TableHead>
-                      <TableHead className="text-right">Tentativi</TableHead>
-                      <TableHead className="text-right">Indirizzi</TableHead>
-                      <TableHead>Ultimo</TableHead>
-                      <TableHead>Motivo</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data!.tentativi_falliti.map((t) => (
-                      <TableRow key={t.email}>
-                        <TableCell className="text-sm font-medium">{t.email}</TableCell>
-                        <TableCell className="text-right tabular-nums font-semibold">
-                          {t.tentativi}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums text-muted-foreground">
-                          {t.indirizzi_diversi}
-                        </TableCell>
-                        <TableCell className="text-xs whitespace-nowrap">
-                          {formatDistanceToNow(new Date(t.ultimo), { addSuffix: true, locale: it })}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {(t.motivi ?? []).filter(Boolean).join(", ")}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+              <CardContent className="p-0">
+                <ElencoTabella nome="Tentativi di accesso falliti" righe={data!.tentativi_falliti} chiave={(t) => t.email}
+                  colonne={[
+                    { titolo: "Email", cella: (t) => t.email },
+                    { titolo: "Tentativi", numero: true, cella: (t) => t.tentativi, classe: "font-semibold" },
+                    { titolo: "Indirizzi", numero: true, cella: (t) => t.indirizzi_diversi, classe: "text-muted-foreground" },
+                    { titolo: "Ultimo", cella: (t) => quantoFa(t.ultimo) },
+                    { titolo: "Motivo", cella: motivi, classe: "max-w-56 truncate text-muted-foreground", suggerimento: motivi },
+                  ]} />
               </CardContent>
             </Card>
           )}
 
           {(data?.bloccati ?? []).length > 0 && (
-            <Card className="min-w-0">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="p-3">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                   <Ban className="h-4 w-4 text-destructive" />
                   Account bloccati
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-0 overflow-x-auto">
-                <Table className="min-w-[520px]">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Persona</TableHead>
-                      <TableHead>Azienda</TableHead>
-                      <TableHead>Motivo</TableHead>
-                      <TableHead>Da</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data!.bloccati.map((b) => (
-                      <TableRow key={b.id}>
-                        <TableCell>
-                          <p className="text-sm font-medium">{b.nome ?? b.email}</p>
-                          <p className="text-xs text-muted-foreground">{b.email}</p>
-                        </TableCell>
-                        <TableCell className="text-sm">{b.azienda ?? "—"}</TableCell>
-                        <TableCell className="text-xs">{b.motivo ?? "blocco automatico"}</TableCell>
-                        <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
-                          {b.bloccato_il
-                            ? formatDistanceToNow(new Date(b.bloccato_il), { addSuffix: true, locale: it })
-                            : "—"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+              <CardContent className="p-0">
+                <ElencoTabella nome="Account bloccati" righe={data!.bloccati} chiave={(b) => b.id}
+                  colonne={[
+                    { titolo: "Persona", cella: (b) => b.nome ?? "—", classe: "max-w-48 truncate", suggerimento: (b) => b.nome },
+                    { titolo: "Email", cella: (b) => b.email ?? "—", classe: "max-w-60 truncate", suggerimento: (b) => b.email },
+                    { titolo: "Azienda", cella: (b) => b.azienda ?? "—" },
+                    { titolo: "Motivo", cella: (b) => b.motivo ?? "blocco automatico", classe: "max-w-64 truncate", suggerimento: (b) => b.motivo },
+                    { titolo: "Da", cella: (b) => b.bloccato_il ? quantoFa(b.bloccato_il) : "—", classe: "text-muted-foreground" },
+                  ]} />
               </CardContent>
             </Card>
           )}
           </div>
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
+          <Card className="overflow-hidden">
+            <CardHeader className="p-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                 <MonitorSmartphone className="h-4 w-4 text-muted-foreground" />
                 Sessioni aperte adesso
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
-              <Table className="min-w-[620px]">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Persona</TableHead>
-                    <TableHead>Azienda</TableHead>
-                    <TableHead>Indirizzo</TableHead>
-                    <TableHead>Dispositivo</TableHead>
-                    <TableHead>Attività</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(data?.sessioni_attive ?? []).map((s) => (
-                    <TableRow key={s.id}>
-                      <TableCell className="text-sm">{s.email ?? "—"}</TableCell>
-                      <TableCell className="text-sm">{s.azienda ?? "—"}</TableCell>
-                      <TableCell className="font-mono text-xs">{s.ip ?? "—"}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {[s.browser, s.sistema, s.dispositivo].filter(Boolean).join(" · ") || "—"}
-                      </TableCell>
-                      <TableCell className="text-xs whitespace-nowrap">
-                        {formatDistanceToNow(new Date(s.ultima_attivita), { addSuffix: true, locale: it })}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <CardContent className="p-0">
+              {(data?.sessioni_attive ?? []).length === 0
+                ? <p className="border-t px-3 py-4 text-center text-sm text-muted-foreground">Nessuna sessione aperta.</p>
+                : <ElencoTabella nome="Sessioni aperte adesso" righe={data!.sessioni_attive} chiave={(s) => s.id}
+                    colonne={[
+                      { titolo: "Persona", cella: (s) => s.email ?? "—" },
+                      { titolo: "Azienda", cella: (s) => s.azienda ?? "—" },
+                      { titolo: "Indirizzo", cella: (s) => s.ip ?? "—", classe: "font-mono text-xs" },
+                      { titolo: "Dispositivo", cella: (s) => dispositivo(s) || "—", classe: "max-w-72 truncate text-muted-foreground", suggerimento: dispositivo },
+                      { titolo: "Attività", cella: (s) => quantoFa(s.ultima_attivita) },
+                    ]} />}
             </CardContent>
           </Card>
         </>
       )}
-    </div>
+    </>
   );
 }

@@ -9,14 +9,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dato, RigaScheda, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -150,48 +151,47 @@ export default function RulesManager({ numbers }: { numbers: NumberOpt[] }) {
   }
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="flex items-center gap-2">
-          <Zap className="h-5 w-5" /> Regole automatiche
-        </CardTitle>
-        <Button size="sm" onClick={() => setEditing(emptyDraft())}>
-          <Plus className="mr-2 h-4 w-4" /> Nuova regola
-        </Button>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        <p className="text-sm text-muted-foreground">
-          Quando arriva un messaggio, le regole attive vengono applicate in ordine di priorità:
-          risposta automatica, tag/assegnazione, notifica o blocco. Valgono per tutte le chat;
-          cosa fare quando risponde il destinatario di una campagna si decide dentro la campagna.
-        </p>
-        {rulesQuery.isLoading ? (
-          <Skeleton className="h-20 w-full" />
-        ) : rules.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nessuna regola. Creane una per automatizzare le risposte.</p>
+    <>
+      <Riquadro
+        titolo="Regole automatiche"
+        icona={Zap}
+        nota={rules.length > 0 && `${rules.length}, in ordine di priorità`}
+        destra={<Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => setEditing(emptyDraft())}><Plus aria-hidden="true" /> Nuova regola</Button>}
+        tabella
+        inAttesa={rulesQuery.isLoading}
+        errore={rulesQuery.isError && "Le regole non sono state lette. Ricarica la pagina."}
+        piede="Quando arriva un messaggio si applicano le regole attive: risposta automatica, tag, notifica o blocco. Valgono per tutte le chat; cosa fare quando risponde il destinatario di una campagna si decide dentro la campagna."
+      >
+        {rules.length === 0 ? (
+          <p className="px-3 py-3 text-sm text-muted-foreground">Nessuna regola. Creane una per automatizzare le risposte.</p>
         ) : (
-          rules.map((r) => (
-            <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{r.name}</span>
-                  <Badge variant="outline" className="text-[10px]">{numberLabel(r.number_id)}</Badge>
-                  {r.block && <Badge variant="destructive" className="text-[10px]">blocco</Badge>}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {MATCH_LABELS[r.match_type]}{r.match_type !== "any" && r.match_keywords?.length ? ` “${r.match_keywords.join(", ")}”` : ""}
-                  {" → "}{actionsSummary(r)}
-                </p>
-              </div>
-              <div className="flex items-center gap-1">
-                <Switch checked={r.enabled} onCheckedChange={(v) => toggleRule.mutate({ id: r.id, enabled: v })} />
-                <Button variant="ghost" size="sm" onClick={() => setEditing(r)}><Pencil className="h-4 w-4" /></Button>
-                <Button variant="ghost" size="sm" onClick={() => { if (window.confirm("Eliminare questa regola?")) deleteRule.mutate(r.id); }}><Trash2 className="h-4 w-4" /></Button>
-              </div>
-            </div>
-          ))
+          <Table>
+            <TableHeader className="max-md:sr-only">
+              <TableRow><TableHead>Regola</TableHead><TableHead>Numero</TableHead><TableHead>Quando il messaggio</TableHead><TableHead>Cosa fa</TableHead><TableHead>Attiva</TableHead><TableHead><span className="sr-only">Azioni</span></TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
+              {rules.map((r) => {
+                const quando = `${MATCH_LABELS[r.match_type]}${r.match_type !== "any" && r.match_keywords?.length ? ` “${r.match_keywords.join(", ")}”` : ""}`;
+                return (
+                  <RigaScheda key={r.id}>
+                    <TableCell className="max-w-60 truncate font-medium max-md:col-span-2" title={r.name}>{r.name}</TableCell>
+                    <Dato nome="Numero" className="max-w-48 truncate max-md:col-span-2">{numberLabel(r.number_id)}</Dato>
+                    <Dato nome="Quando" className="max-w-72 truncate max-md:col-span-2 max-md:whitespace-normal" title={quando}>{quando}</Dato>
+                    <Dato nome="Cosa fa" className={cn("max-w-60 truncate max-md:col-span-2 max-md:whitespace-normal", r.block && "text-destructive")} title={actionsSummary(r)}>{actionsSummary(r)}</Dato>
+                    <Dato nome="Attiva"><Switch className="align-middle" aria-label={`Regola ${r.name} attiva`} checked={r.enabled} onCheckedChange={(v) => toggleRule.mutate({ id: r.id, enabled: v })} /></Dato>
+                    <TableCell className="md:w-px">
+                      <div className="flex justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Modifica la regola ${r.name}`} title="Modifica" onClick={() => setEditing(r)}><Pencil className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Elimina la regola ${r.name}`} title="Elimina" onClick={() => { if (window.confirm("Eliminare questa regola?")) deleteRule.mutate(r.id); }}><Trash2 className="h-4 w-4" /></Button>
+                      </div>
+                    </TableCell>
+                  </RigaScheda>
+                );
+              })}
+            </TableBody>
+          </Table>
         )}
-      </CardContent>
+      </Riquadro>
 
       {editing && (
         <RuleEditorDialog
@@ -202,7 +202,7 @@ export default function RulesManager({ numbers }: { numbers: NumberOpt[] }) {
           saving={saveRule.isPending}
         />
       )}
-    </Card>
+    </>
   );
 }
 
@@ -290,7 +290,7 @@ function RuleEditorDialog({
           </div>
 
           <div className="rounded-lg border p-3 space-y-3">
-            <p className="text-xs font-semibold uppercase text-muted-foreground">Azioni</p>
+            <p className="text-sm font-semibold">Azioni</p>
             <label className="flex items-center gap-2 text-sm">
               <Switch checked={d.block ?? false} onCheckedChange={(v) => set({ block: v })} />
               Blocca/ignora (spam) — ferma ogni altra azione

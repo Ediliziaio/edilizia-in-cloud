@@ -22,7 +22,7 @@ import { IconaMeteo } from "@/components/programmazione/IconaMeteo";
 import { coloreIntervento } from "@/components/programmazione/aspetto";
 import { weatherCodeToLabel, type WeatherDay } from "@/hooks/useWeatherForecast";
 import type { FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
-import { giornoDelCantiere, testoGiornoCantiere, type CommessaGiorno, type EsternoGiorno, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno } from "@/lib/programmazione/giornata";
+import { cantiereInCorso, giornoDellaCommessa, testoGiornoCantiere, type CommessaGiorno, type EsternoGiorno, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno } from "@/lib/programmazione/giornata";
 
 interface RigaRapportino {
   id: string;
@@ -157,8 +157,9 @@ export function SchedaLavoro({ aperto, onChiudi, onModifica, i, giorno, companyI
   modificabile: boolean;
 }) {
   const colore = coloreIntervento(i);
-  const g = commessa ? giornoDelCantiere(giorno, commessa.dal ?? null, commessa.al ?? null) : null;
-  const fatto = commessa?.avanzamento != null && commessa.avanzamento > 0 ? commessa.avanzamento : fasi.length ? fasi.reduce((t, f) => t + (f.percentuale ?? 0), 0) / fasi.length : null;
+  const cantiere = cantiereInCorso(i, commessa);
+  const g = giornoDellaCommessa(giorno, cantiere);
+  const fatto = cantiere?.avanzamento != null && cantiere.avanzamento > 0 ? cantiere.avanzamento : fasi.length ? fasi.reduce((t, f) => t + (f.percentuale ?? 0), 0) / fasi.length : null;
   const tempo = g?.di ? Math.min(100, Math.max(0, ((g.n - 1) / g.di) * 100)) : null;
   const mezzi = i.mezzi.map((id) => mezzoDi.get(id)).filter((m): m is MezzoGiorno => !!m);
   const esterni = (i.esterni ?? []).map((id) => esternoDi.get(id)).filter((e): e is EsternoGiorno => !!e);
@@ -230,13 +231,13 @@ export function SchedaLavoro({ aperto, onChiudi, onModifica, i, giorno, companyI
                   <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-800"><Users className="h-4 w-4 text-slate-400" aria-hidden="true" />Chi c'è oggi · {i.persone.length}{i.servono ? ` di ${i.servono}` : ""}</h4>
                   {i.persone.length === 0 && esterni.length === 0 ? <p className="text-sm text-orange-700">Nessuno assegnato.</p> : (
                     <ul className="space-y-1 text-sm">
-                      {i.persone.map((id) => { const p = personaDi.get(id); return p ? <li key={id} className="flex items-center gap-1.5"><span className="text-slate-800">{p.nome} {p.cognome}</span>{p.mansione && <span className="text-xs text-slate-400">· {p.mansione}</span>}{i.capoId === id && <Crown className="h-3.5 w-3.5 text-orange-500" aria-label="Capo" />}{p.assenza && <span className="text-xs text-rose-700">· {p.assenza.toLowerCase()}</span>}</li> : null; })}
-                      {esterni.map((e) => <li key={e.id} className="text-violet-800">{e.nome} <span className="text-xs text-slate-400">· subappalto</span></li>)}
+                      {i.persone.map((id) => { const p = personaDi.get(id); return p ? <li key={id} className="flex items-center gap-1.5"><span className="text-slate-800">{p.nome} {p.cognome}</span>{p.mansione && <span className="text-xs text-slate-400">· {p.mansione}</span>}{i.capoId === id && <Crown className="h-3.5 w-3.5 text-orange-500" aria-label="Capo" />}{p.assenza && <span className="text-xs text-rose-700">· {p.assenza.toLowerCase()}</span>}{p.fuoriElenco && <span className="text-xs text-orange-700">· {p.fuoriElenco}</span>}</li> : null; })}
+                      {esterni.map((e) => <li key={e.id} className="text-violet-800">{e.nome} <span className="text-xs text-slate-400">· subappalto</span>{e.fuoriElenco && <span className="text-xs text-orange-700"> · {e.fuoriElenco}</span>}</li>)}
                     </ul>
                   )}
                   {mezzi.length > 0 && (
                     <p className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 text-sm text-slate-700">
-                      <Truck className="h-4 w-4 text-slate-400" aria-hidden="true" />{mezzi.map((m) => m.nome).join(", ")}
+                      <Truck className="h-4 w-4 text-slate-400" aria-hidden="true" />{mezzi.map((m) => m.fuoriElenco ? `${m.nome} (${m.fuoriElenco})` : m.nome).join(", ")}
                     </p>
                   )}
                 </section>

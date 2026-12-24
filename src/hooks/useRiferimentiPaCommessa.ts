@@ -5,7 +5,8 @@
  * cliente è una PA e le «fonti»: CIG/CUP scritti sul contratto della commessa generale o sul
  * computo, da importare con un clic. Lo usa la Panoramica; lo userà la fattura (lotti 4-5).
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/queryKeys";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -36,9 +37,22 @@ export async function clienteEPa(companyId: string, customerId: string | null | 
   return anagraficaEPa(data);
 }
 
-export async function leggiRiferimentiPa(orderId: string): Promise<DatiRiferimentiPaCommessa> {
+interface CommessaPerPa { id: string; company_id: string; customer_id: string | null; riferimenti_pa_attivi: boolean | null }
+
+/**
+ * La commessa che la pagina ha appena letto e sta mostrando. Vale solo se è ancora fresca: scaduta, da rileggere o in
+ * rilettura (per esempio dopo «Modifica») non vale, e si chiede al server come sempre.
+ */
+function commessaDellaPagina(client: QueryClient, orderId: string): CommessaPerPa | undefined {
+  return client.getQueriesData<Partial<CommessaPerPa>>({ queryKey: queryKeys.orders.detail(orderId), type: "active", stale: false, fetchStatus: "idle" })
+    .map(([, riga]) => riga)
+    .find((riga): riga is CommessaPerPa => riga?.id === orderId && !!riga.company_id && riga.customer_id !== undefined && riga.riferimenti_pa_attivi !== undefined);
+}
+
+export async function leggiRiferimentiPa(orderId: string, giaLetta?: CommessaPerPa): Promise<DatiRiferimentiPaCommessa> {
   const [ordine, righe, contratto, computi] = await Promise.all([
-    supabase.from("orders").select("id, company_id, customer_id, riferimenti_pa_attivi").eq("id", orderId).maybeSingle(),
+    giaLetta ? { data: giaLetta, error: null }
+      : supabase.from("orders").select("id, company_id, customer_id, riferimenti_pa_attivi").eq("id", orderId).maybeSingle(),
     supabase.from("order_riferimenti_pa").select(COLONNE_RIFERIMENTO_PA).eq("order_id", orderId),
     supabase.from("generale_contratti").select("generale_id, riferimento, data_firma, cig, cup").eq("generale_id", orderId).maybeSingle(),
     supabase.from("computo_uploads").select("id, titolo, stazione_appaltante, cig, cup, created_at").eq("order_id", orderId).or("cig.not.is.null,cup.not.is.null"),
@@ -99,12 +113,14 @@ export async function salvaRiferimentiPa(orderId: string, bozze: BozzaRiferiment
   return piano;
 }
 
-export function useRiferimentiPaCommessa(orderId?: string | null) {
+/** `nellaPagina`: chi sta nella pagina della commessa, alla prima lettura, usa la commessa già a schermo. */
+export function useRiferimentiPaCommessa(orderId?: string | null, nellaPagina = false) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: chiaveRiferimentiPa(orderId),
     enabled: !!orderId,
-    queryFn: () => leggiRiferimentiPa(orderId!),
+    queryFn: () => leggiRiferimentiPa(orderId!,
+      nellaPagina && !queryClient.getQueryData(chiaveRiferimentiPa(orderId)) ? commessaDellaPagina(queryClient, orderId!) : undefined),
   });
   const salva = useMutation({
     mutationFn: ({ bozze, attivi }: { bozze: BozzaRiferimentoPa[]; attivi?: boolean }) =>

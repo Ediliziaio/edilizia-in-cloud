@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
-import { Filter, Search, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { SlidersHorizontal } from "lucide-react";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { FiltriAttivi } from "@/components/admin/FiltriAttivi";
+import { PULSANTE_BARRA } from "@/components/admin/vistePronteStile";
+import { BarraElenco } from "@/components/orders/BarraElenco";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -13,7 +15,7 @@ import type { AccountsOverview, CompanyGroup } from "@/hooks/superadmin/useCompa
 
 const SELECT = "h-10 w-full rounded-md border bg-background px-3 text-sm";
 
-export function UserFilters({ filtri, ricerca, onRicerca, overview, groups, onChange, onAzzera, viste, riepilogo }: {
+export function UserFilters({ filtri, ricerca, onRicerca, overview, groups, onChange, onAzzera, viste, destra, conteggio }: {
   filtri: FiltriDirectory;
   ricerca: string;
   onRicerca: (testo: string) => void;
@@ -22,7 +24,10 @@ export function UserFilters({ filtri, ricerca, onRicerca, overview, groups, onCh
   onChange: (modifica: { q?: string; azienda?: string; ruolo?: string; gruppo?: string }) => void;
   onAzzera: () => void;
   viste: ReactNode;
-  riepilogo: ReactNode;
+  /** Colonne, in fondo alla barra. */
+  destra: ReactNode;
+  /** Quante persone restano coi filtri scelti. */
+  conteggio: string;
 }) {
   const telefono = useIsMobile(640);
   const { azienda, ruolo, gruppo } = filtri;
@@ -56,9 +61,9 @@ export function UserFilters({ filtri, ricerca, onRicerca, overview, groups, onCh
   );
 
   const apri = (
-    <Button type="button" variant="outline" className="h-9 shrink-0 gap-2 px-3 max-sm:gap-1" aria-label={`Filtri utenti${attivi ? `, ${attivi} attivi` : ""}`}>
-      <Filter aria-hidden="true" className="h-4 w-4" />Filtri
-      {attivi > 0 && <Badge variant="secondary">{attivi}</Badge>}
+    <Button type="button" variant="outline" className={PULSANTE_BARRA} aria-label={`Filtri utenti${attivi ? `, ${attivi} attivi` : ""}`}>
+      <SlidersHorizontal aria-hidden="true" />Filtri
+      {attivi > 0 && <span className="rounded-full bg-orange-600 px-1.5 text-[10px] font-semibold leading-4 text-white">{attivi}</span>}
     </Button>
   );
 
@@ -74,56 +79,37 @@ export function UserFilters({ filtri, ricerca, onRicerca, overview, groups, onCh
   ].filter(Boolean) as Array<{ chiave: string; testo: string; togli: () => void }>;
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
+    <BarraElenco label="Ricerca e filtri utenti" classeFiltri={FILTRI_A_CAPO} destra={destra}
+      sotto={chip.length > 0 && <FiltriAttivi conteggio={conteggio} filtri={chip} onAzzera={onAzzera} />}>
+      <CampoRicerca rigaIntera etichetta="Cerca utenti" placeholder="Nome, email, telefono o ID…" valore={ricerca} onCambia={onRicerca} />
       {viste}
-      <div className="flex min-w-full flex-1 gap-2 sm:min-w-[380px]">
-        <div className="relative min-w-0 flex-1">
-          <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={ricerca} onChange={(e) => onRicerca(e.target.value)} aria-label="Cerca utenti"
-            placeholder="Nome, email, telefono o ID…" className="h-9 pl-10" />
-        </div>
-        {telefono ? (
-          <Sheet>
-            <SheetTrigger asChild>{apri}</SheetTrigger>
-            <SheetContent side="bottom" className="flex flex-col">
-              <SheetHeader>
-                <SheetTitle>Filtri utenti</SheetTitle>
-                <SheetDescription className="sr-only">Azienda, ruolo e gruppo aziendale</SheetDescription>
-              </SheetHeader>
-              <div className="flex-1 overflow-y-auto">{campi}</div>
-              <SheetFooter className="flex-row gap-2">
-                <Button type="button" variant="outline" className="h-11 flex-1" onClick={onAzzera}>Azzera</Button>
-                <SheetClose asChild><Button type="button" className="h-11 flex-1">Mostra risultati</Button></SheetClose>
-              </SheetFooter>
-            </SheetContent>
-          </Sheet>
-        ) : (
-          <Popover>
-            <PopoverTrigger asChild>{apri}</PopoverTrigger>
-            <PopoverContent align="end" aria-label="Filtri utenti" className="max-h-[70vh] w-96 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto">
-              {campi}
-              <div className="flex items-center justify-between border-t pt-3">
-                <Button type="button" variant="ghost" size="sm" onClick={onAzzera}>Azzera ricerca e filtri</Button>
-                <PopoverClose asChild><Button type="button" size="sm">Mostra risultati</Button></PopoverClose>
-              </div>
-            </PopoverContent>
-          </Popover>
-        )}
-        {riepilogo}
-      </div>
-      </div>
-      {chip.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {chip.map((c) => (
-            <Button key={c.chiave} type="button" variant="outline" size="sm" className="h-7 max-w-full gap-1 rounded-full border-blue-200 bg-blue-50 text-xs text-blue-900 hover:bg-blue-100 hover:text-blue-900"
-              aria-label={`Rimuovi filtro ${c.testo}`} title={c.testo} onClick={c.togli}>
-              <span className="truncate">{c.testo}</span><X aria-hidden="true" className="h-3 w-3 shrink-0" />
-            </Button>
-          ))}
-          <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={onAzzera}>Azzera filtri</Button>
-        </div>
+      {telefono ? (
+        <Sheet>
+          <SheetTrigger asChild>{apri}</SheetTrigger>
+          <SheetContent side="bottom" className="flex flex-col">
+            <SheetHeader>
+              <SheetTitle>Filtri utenti</SheetTitle>
+              <SheetDescription className="sr-only">Azienda, ruolo e gruppo aziendale</SheetDescription>
+            </SheetHeader>
+            <div className="flex-1 overflow-y-auto">{campi}</div>
+            <SheetFooter className="flex-row gap-2">
+              <Button type="button" variant="outline" className="h-11 flex-1" onClick={onAzzera}>Azzera</Button>
+              <SheetClose asChild><Button type="button" className="h-11 flex-1">Mostra risultati</Button></SheetClose>
+            </SheetFooter>
+          </SheetContent>
+        </Sheet>
+      ) : (
+        <Popover>
+          <PopoverTrigger asChild>{apri}</PopoverTrigger>
+          <PopoverContent align="start" aria-label="Filtri utenti" className="max-h-[70vh] w-96 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto">
+            {campi}
+            <div className="flex items-center justify-between border-t pt-3">
+              <Button type="button" variant="ghost" size="sm" onClick={onAzzera}>Azzera ricerca e filtri</Button>
+              <PopoverClose asChild><Button type="button" size="sm">Mostra risultati</Button></PopoverClose>
+            </div>
+          </PopoverContent>
+        </Popover>
       )}
-    </div>
+    </BarraElenco>
   );
 }

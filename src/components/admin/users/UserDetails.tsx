@@ -47,7 +47,7 @@ export function UserNumbers({ utente }: { utente: AdminUserRow }) {
       <Numero titolo="Sessioni attive" valore={utente.sessioni_attive}
         stile={utente.sessioni_attive > 0 ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : fermo} />
       <Numero titolo="Tentativi falliti" valore={utente.tentativi_falliti}
-        stile={utente.tentativi_falliti > 0 ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200" : fermo} />
+        stile={utente.tentativi_falliti > 0 ? "border-orange-300 bg-orange-50 text-orange-900 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200" : fermo} />
       <Numero titolo="Creato il" valore={dataBreve(utente.creato_il)} stile="border-violet-200 bg-violet-50 text-violet-900 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200" />
     </dl>
   );
@@ -59,7 +59,7 @@ export function UserBlockNotice({ utente }: { utente: AdminUserRow }) {
   return (
     <>
       {motivi.length > 0 && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+        <div className="rounded-md border border-orange-300 bg-orange-50 p-2.5 text-sm text-orange-950 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-100">
           <p className="text-xs font-semibold">Da controllare</p>
           {motivi.map((m) => <p key={m} className="break-words">{nomeMotivo(m).spiega}</p>)}
         </div>

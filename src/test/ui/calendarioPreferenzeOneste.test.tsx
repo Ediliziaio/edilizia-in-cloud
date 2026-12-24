@@ -1,5 +1,6 @@
 /**
  * Preferenze del calendario Google (09/10/2026): il dialogo dice quello che fa.
+ * Dal 14/12/2026 c'è anche «Mostra solo Occupato», che questa volta il motore rispetta davvero.
  *
  * Due comandi non facevano niente e sono usciti: «Crea contatti dagli invitati Google» (nessun codice creava
  * contatti) e «Mostra gli eventi Google come "Occupato"» (la sincronizzazione salva il titolo vero e i colleghi lo
@@ -34,6 +35,8 @@ function apri(props: Partial<React.ComponentProps<typeof GoogleCalendarSyncPrefs
   return onSave;
 }
 afterEach(cleanup);
+const importazione = () => screen.queryByRole("switch", { name: /Importa tutti gli eventi di Google/ });
+const soloOccupato = () => screen.getByRole("switch", { name: /Mostra solo «Occupato»/ });
 
 describe("Preferenze del calendario Google", () => {
   it("non ha più i due comandi che non facevano niente", () => {
@@ -42,7 +45,7 @@ describe("Preferenze del calendario Google", () => {
     expect(screen.queryByText(/Crea contatti dagli invitati/)).toBeNull();
     expect(screen.queryByText(/come "Occupato"/)).toBeNull();
     expect(screen.queryByText(/Mostra gli eventi Google/)).toBeNull();
-    expect(screen.getAllByRole("switch")).toHaveLength(1);
+    expect(screen.getAllByRole("switch")).toEqual([soloOccupato(), importazione()]);
   });
 
   it("al posto del finto «Occupato» dice cosa vedono i colleghi", () => {
@@ -66,18 +69,29 @@ describe("Preferenze del calendario Google", () => {
 
   it("l'importazione si sceglie solo se gli eventi di Google tornano nel gestionale", () => {
     apri({ direzione: "to_google" });
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(importazione()).toBeNull();
     cleanup();
     apri({ allowGoogleToImport: false });
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(importazione()).toBeNull();
+    // la protezione dei titoli invece resta sempre a portata di mano
+    expect(soloOccupato()).toBeInTheDocument();
   });
 
   it("salvando passa soltanto verso, modo e importazione: le due colonne senza lettore non si riscrivono", () => {
     const onSave = apri({ importGoogleEvents: false });
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(importazione()!);
     fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     expect(onSave).toHaveBeenCalledOnce();
     expect(onSave.mock.calls[0][0]).toEqual({ sync_mode: "two_way", sync_direction: "both", import_google_events_to_crm: true });
+  });
+
+  it("«Mostra solo Occupato» spegne l'importazione, cambia la frase sui colleghi e si salva solo se è cambiato", () => {
+    const onSave = apri();
+    fireEvent.click(soloOccupato());
+    expect(importazione()).toBeNull();
+    expect(screen.queryByText(FRASE_COLLEGHI)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(onSave.mock.calls[0][0]).toEqual({ event_privacy: "busy_only", sync_mode: "two_way", sync_direction: "both", import_google_events_to_crm: false });
   });
 
   it("scegliendo «Solo verso il calendario» l'importazione si spegne", () => {

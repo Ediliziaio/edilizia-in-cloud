@@ -392,7 +392,7 @@ export async function leggiPiano(db: Any, companyId: string, adessoMs: number = 
   let piano: PianoAzienda | null = null;
   try {
     const { data, error } = await db.from("companies")
-      .select("status, trial_ends_at, subscription_plans(is_full_plan, included_modules)").eq("id", companyId).maybeSingle();
+      .select("status, trial_ends_at, subscription_plans:subscription_plan_id(is_full_plan, included_modules)").eq("id", companyId).maybeSingle();
     if (!error && data) {
       const p = Array.isArray(data.subscription_plans) ? data.subscription_plans[0] : data.subscription_plans;
       // Senza piano collegato non si sa cosa comprende: si lascia passare (solo lo stato conta).

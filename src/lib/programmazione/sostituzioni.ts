@@ -9,8 +9,9 @@ export function suggerisciCambio(
   input: Parameters<typeof proponiRiempimento>[0],
   avvisi: Avviso[],
 ) {
+  // Se si accavallano solo perché manca un'ora di fine, prima si completa l'orario: non si cambia persona.
   const a = avvisi.find(
-    (x) => x.tipo === "assente" || x.tipo === "doppio_persona",
+    (x) => x.tipo === "assente" || (x.tipo === "doppio_persona" && !x.presunto),
   );
   if (!a || !(a.tipo === "assente" || a.tipo === "doppio_persona")) return;
   const id = a.tipo === "assente" ? a.interventoId : a.interventi[1];

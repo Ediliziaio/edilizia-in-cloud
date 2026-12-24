@@ -13,7 +13,8 @@ const db = supabase as any;
  * le schermate tengono il loro calcolo di sempre e non parte nessuna lettura in più.
  */
 export function useAvanzamentoCommessa(orderId: string | null | undefined) {
-  const { pesoMedia } = usePesoMediaFasi();
+  // Senza commessa il peso non serve a nessuno. La pagina la passa quando la scheda unica è arrivata, e il peso è lì dentro.
+  const { pesoMedia } = usePesoMediaFasi(!!orderId);
   const { data } = useQuery({
     queryKey: ["order-avanzamento", orderId],
     enabled: !!orderId && pesoMedia !== "uguale",

@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -31,13 +31,6 @@ const CATEGORY_LABELS: Record<string, string> = {
   utility:        "Utility",
   authentication: "Auth",
   service:        "Service",
-};
-
-const CATEGORY_COLORS: Record<string, string> = {
-  marketing:      "bg-blue-100 text-blue-800",
-  utility:        "bg-green-100 text-green-800",
-  authentication: "bg-purple-100 text-purple-800",
-  service:        "bg-gray-100 text-gray-800",
 };
 
 export function WhatsAppPricingConfig() {
@@ -209,120 +202,83 @@ export function WhatsAppPricingConfig() {
   const previewMarginPct = calculateMarginPercent(previewBilled, previewReal);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <MessageSquare className="h-4 w-4" /> Prezzi WhatsApp & Markup
-        </CardTitle>
-        <CardDescription>Costo reale per messaggio e prezzo addebitato alle aziende per categoria e paese.</CardDescription>
+    <Card className="overflow-hidden">
+      <CardHeader className="space-y-0.5 p-3">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold"><MessageSquare className="h-4 w-4" /> Prezzi WhatsApp & Markup</CardTitle>
+        <p className="text-xs text-muted-foreground">Costo reale per messaggio e prezzo addebitato alle aziende per categoria e paese.</p>
       </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Global Markup */}
-        <div className="bg-primary/5 border border-primary/20 rounded-lg p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold">Moltiplicatore Markup Globale</p>
-              <p className="text-xs text-muted-foreground">Applica a tutte le tariffe WhatsApp</p>
-            </div>
-            <Input
-              type="number" step={0.5} min={1}
-              value={globalMarkup}
-              onChange={(e) => setGlobalMarkup(e.target.value)}
-              className="w-24 text-center text-lg font-mono"
-            />
-          </div>
-          <div className="bg-background border rounded-lg px-3 sm:px-5 py-3 mt-4 grid grid-cols-3 gap-2 sm:gap-4 text-center">
-            <div>
-              <p className="text-xs text-muted-foreground">Costo reale</p>
-              <p className="text-sm font-mono">{formatEur(previewReal, 4)}/msg</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Moltiplicatore</p>
-              <p className="text-lg font-bold text-primary">× {previewMarkup}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Pagato dall'azienda</p>
-              <p className="text-xl font-extrabold">{formatEur(previewBilled, 4)}/msg</p>
-            </div>
-          </div>
-          <p className="text-xs text-primary font-mono mt-2">
-            Margine: {previewMarginPct}% · {formatEur(previewBilled - previewReal, 4)} per messaggio
-          </p>
-          <Button size="sm" className="mt-3" onClick={applyGlobalMarkup} disabled={isApplying}>
-            {isApplying ? "Applicazione in corso..." : "Applica Markup a Tutte le Tariffe"}
+      <CardContent className="p-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-3 py-2 text-xs">
+          <Label htmlFor="markup-whatsapp" className="text-xs" title="Applica a tutte le tariffe WhatsApp">Moltiplicatore markup globale</Label>
+          <Input
+            id="markup-whatsapp" type="number" step={0.5} min={1}
+            value={globalMarkup}
+            onChange={(e) => setGlobalMarkup(e.target.value)}
+            className="h-8 w-20 text-right text-xs tabular-nums"
+          />
+          <span className="tabular-nums text-muted-foreground">
+            Costo reale {formatEur(previewReal, 4)}/msg × {previewMarkup} = <strong className="text-foreground">{formatEur(previewBilled, 4)}/msg</strong> pagato dall'azienda
+            {" · "}margine {previewMarginPct}%, {formatEur(previewBilled - previewReal, 4)} per messaggio
+          </span>
+          <Button size="sm" variant="outline" className="ml-auto h-8 text-xs" onClick={applyGlobalMarkup} disabled={isApplying}>
+            {isApplying ? "Applicazione in corso..." : "Applica markup a tutte le tariffe"}
           </Button>
         </div>
-
-        {/* Pricing Table */}
         {isLoading ? (
-          <Skeleton className="h-[200px]" />
+          <Skeleton className="m-3 h-[200px]" />
         ) : (
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Provider / Label</TableHead>
-                  <TableHead>Categoria</TableHead>
-                  <TableHead>Paese</TableHead>
-                  <TableHead>Costo Reale (€/msg)</TableHead>
-                  <TableHead>Markup</TableHead>
-                  <TableHead>Costo Azienda (€/msg)</TableHead>
-                  <TableHead>Margine</TableHead>
-                  <TableHead>Stato</TableHead>
-                  <TableHead></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {editedPricing.map((row) => {
-                  const marginPct = calculateMarginPercent(row.cost_billed_per_unit, row.cost_real_per_unit);
-                  return (
-                    <TableRow key={row.id}>
-                      <TableCell>
-                        <p className="font-medium text-sm">{row.label || row.provider}</p>
-                        <p className="text-xs font-mono text-muted-foreground">{row.provider}</p>
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={`text-xs ${CATEGORY_COLORS[row.category] ?? "bg-gray-100 text-gray-800"}`}>
-                          {CATEGORY_LABELS[row.category] ?? row.category}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-xs font-mono">{row.country_code}</span>
-                      </TableCell>
-                      <TableCell>
-                        <Input type="number" step={0.00001} min={0}
-                          value={drafts[draftKey(row.id, "cost_real_per_unit")] ?? row.cost_real_per_unit}
-                          onChange={(e) => handleNumericChange(row.id, "cost_real_per_unit", e.target.value)}
-                          className="w-28 font-mono text-sm" />
-                      </TableCell>
-                      <TableCell>
-                        <Input type="number" step={0.5} min={1}
-                          value={drafts[draftKey(row.id, "markup_multiplier")] ?? row.markup_multiplier}
-                          onChange={(e) => handleNumericChange(row.id, "markup_multiplier", e.target.value)}
-                          className="w-16 font-mono text-sm" />
-                      </TableCell>
-                      <TableCell>
-                        <span className="font-mono text-sm font-semibold text-primary">
-                          {formatEur(row.cost_billed_per_unit, 6)}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary" className="text-xs">{marginPct}%</Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Switch checked={row.is_active} onCheckedChange={(v) => toggleActive(row, v)} />
-                      </TableCell>
-                      <TableCell>
-                        {dirtyRows.has(row.id) && (
-                          <Button size="sm" variant="ghost" onClick={() => savePricingRow(row)}>Salva</Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow className="whitespace-nowrap">
+                <TableHead>Tariffa</TableHead>
+                <TableHead>Provider</TableHead>
+                <TableHead>Categoria</TableHead>
+                <TableHead>Paese</TableHead>
+                <TableHead className="text-right">Costo reale (€/msg)</TableHead>
+                <TableHead className="text-right">Markup</TableHead>
+                <TableHead className="text-right">Costo azienda (€/msg)</TableHead>
+                <TableHead className="text-right">Margine</TableHead>
+                <TableHead>Attiva</TableHead>
+                <TableHead><span className="sr-only">Salva</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {editedPricing.map((row) => {
+                const marginPct = calculateMarginPercent(row.cost_billed_per_unit, row.cost_real_per_unit);
+                const nome = row.label || row.provider;
+                return (
+                  <TableRow key={row.id} className="whitespace-nowrap">
+                    <TableCell className="max-w-64 truncate font-medium" title={nome}>{nome}</TableCell>
+                    <TableCell className="text-muted-foreground">{row.provider}</TableCell>
+                    <TableCell>{CATEGORY_LABELS[row.category] ?? row.category}</TableCell>
+                    <TableCell className="text-muted-foreground">{row.country_code}</TableCell>
+                    <TableCell className="py-1 text-right">
+                      <Input type="number" step={0.00001} min={0} aria-label={`Costo reale di ${nome}`}
+                        value={drafts[draftKey(row.id, "cost_real_per_unit")] ?? row.cost_real_per_unit}
+                        onChange={(e) => handleNumericChange(row.id, "cost_real_per_unit", e.target.value)}
+                        className="ml-auto h-8 w-28 text-right text-xs tabular-nums" />
+                    </TableCell>
+                    <TableCell className="py-1 text-right">
+                      <Input type="number" step={0.5} min={1} aria-label={`Markup di ${nome}`}
+                        value={drafts[draftKey(row.id, "markup_multiplier")] ?? row.markup_multiplier}
+                        onChange={(e) => handleNumericChange(row.id, "markup_multiplier", e.target.value)}
+                        className="ml-auto h-8 w-16 text-right text-xs tabular-nums" />
+                    </TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{formatEur(row.cost_billed_per_unit, 6)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{marginPct}%</TableCell>
+                    <TableCell>
+                      <Switch checked={row.is_active} onCheckedChange={(v) => toggleActive(row, v)} aria-label={row.is_active ? `Disattiva ${nome}` : `Attiva ${nome}`} />
+                    </TableCell>
+                    <TableCell className="py-1 text-right">
+                      {dirtyRows.has(row.id) && (
+                        <Button size="sm" variant="ghost" className="h-8" onClick={() => savePricingRow(row)}>Salva</Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         )}
       </CardContent>
     </Card>

@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { bagnoConSigla, bagnoDaVerificare } from "../fixtures/bagnoDaVerificare";
 import { ConfrontoDocumentoPianta } from "@/components/planimetrie/ConfrontoDocumentoPianta";
 import { valoreSulDisegno, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
+import type { ArchivioRicalco } from "@/lib/planimetrie/ricalco";
 
 const VOCI = ["", "Profondità: 423 oppure 421,5 cm, da verificare", "Vano porta: 87 oppure 100,5 cm, da verificare", "Verso portafinestra non riconosciuto"];
 const vaiA = (n: number) => {
@@ -249,7 +250,7 @@ it("finché si parla della scala, accanto alla foto non compare la domanda dopo"
   expect(screen.getByRole("button", { name: "Indica dove si legge sulla foto" })).toBeInTheDocument();
 });
 
-it.each([[230, 38], [400, 40]])("su uno schermo basso porta in vista la risposta, mai oltre il titolo (fondo a %i)", (fondo, scorsa) => {
+it.each([[230, 38, ""], [250, 40, "18px"], [400, 40, "48px"]])("su uno schermo basso porta in vista la risposta, mai oltre il titolo: il resto lo cede la foto (fondo a %i)", (fondo, scorsa, cede) => {
   const riquadri = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const [top, bottom] = this.matches("[data-risposta]") ? [fondo - 32, fondo] : this.matches("section") ? [40, 500] : [0, 200];
     return { top, bottom, left: 0, right: 300, x: 0, y: top, width: 300, height: bottom - top, toJSON: () => ({}) };
@@ -258,10 +259,34 @@ it.each([[230, 38], [400, 40]])("su uno schermo basso porta in vista la risposta
     render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={bagnoConSigla()} onAggiorna={vi.fn()} /></QueryClientProvider>);
     const zona = screen.getByRole("heading", { name: "Verifica una voce alla volta" }).closest<HTMLElement>(".overflow-y-auto")!;
     expect(zona.scrollTop).toBe(scorsa);
+    expect(zona.closest("aside")!.style.getPropertyValue("--foto-cede")).toBe(cede);
     zona.scrollTop = 170;
     fireEvent.click(screen.getByRole("button", { name: "Voce successiva" }));
     expect(zona.scrollTop).toBe(scorsa);
   } finally { riquadri.mockRestore(); }
+});
+
+it.each([["sul telefono", 390, 2], ["con la finestra a metà schermo", 960, 2], ["da computer", 1440, 0]])("%s: la pagina porta le domande in vista all'apertura e quando arriva la foto, poi resta ferma", async (_dove, larghezza, volte) => {
+  const prima = window.innerWidth, scorri = Element.prototype.scrollIntoView, sposta = vi.fn();
+  Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: larghezza });
+  Element.prototype.scrollIntoView = sposta;
+  try {
+    const d = bagnoConSigla();
+    d.letturaDocumento!.sorgente = { percorso: "azienda/foglio.png", nome: "foglio.png" } as NonNullable<typeof d.letturaDocumento>["sorgente"];
+    const archivio = { url: async () => "blob:foglio" } as unknown as ArchivioRicalco;
+    render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={d} archivio={archivio} onAggiorna={vi.fn()} /></QueryClientProvider>);
+    expect(sposta).toHaveBeenCalledTimes(Math.min(volte, 1));
+    expect(await screen.findByRole("img", { name: "Foto originale da confrontare con la pianta" })).toBeInTheDocument();
+    expect(sposta).toHaveBeenCalledTimes(volte);
+    // passando da una domanda all'altra la pagina non si muove: chi guarda il disegno resta lì
+    fireEvent.click(screen.getByRole("button", { name: "Voce successiva" }));
+    fireEvent.click(screen.getByRole("button", { name: "Voce successiva" }));
+    expect(sposta).toHaveBeenCalledTimes(volte);
+    if (volte) expect(sposta.mock.contexts[0]).toBe(screen.getByRole("complementary", { name: "Confronto foto e pianta" }));
+  } finally {
+    Element.prototype.scrollIntoView = scorri;
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: prima });
+  }
 });
 
 it("il davanzale si corregge dalla sua domanda; i tratti troppo piccoli non diventano bottoni", () => {

@@ -142,16 +142,20 @@ describe("filtri del registro", () => {
     conQuery(<RegistroPagamenti contratti={contratti} incassi={incassi} eventi={[evento("a", ["ia"], giorno(-2)), evento("b", ["ib"], giorno(-7))]} conti={contiPerContratto(incassi, "2026-12")} servizi={[{ id: "l", nome: "Social", colore: null }]} meseCorrente="2026-12" isLoading={false} isError={false} nonAggiornato={!!props.nonAggiornato} onRiprova={nulla} onNuovo={nulla} onFatto={nulla} onNuovoServizio={nulla} onModifica={nulla} onIncassi={nulla} onStato={nulla} onChiudi={nulla} onElimina={nulla} onRinnova={nulla} />);
   };
   const nomi = () => screen.getAllByRole("rowheader").map((r) => r.textContent);
+  const scegli = (voce: string) => {
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Situazione del cliente" }), { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("option", { name: voce }));
+  };
 
   it("«Da sollecitare» lascia fuori chi è stato sentito da poco", () => {
     apri();
-    fireEvent.click(screen.getByRole("button", { name: "Da sollecitare 1" }));
+    scegli("Da sollecitare (1)");
     expect(nomi()).toEqual([expect.stringContaining("Sentito da tempo")]);
   });
 
   it("«In scadenza» mostra solo chi scade entro trenta giorni", () => {
     apri();
-    fireEvent.click(screen.getByRole("button", { name: "In scadenza 1" }));
+    scegli("In scadenza (1)");
     expect(nomi()).toEqual([expect.stringMatching(/Appena sentito.*scade tra 10 giorni/)]);
   });
 

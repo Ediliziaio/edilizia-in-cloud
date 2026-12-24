@@ -26,7 +26,7 @@ export function Avvisi({ avvisi }: { avvisi: Avviso[] }) {
         {(tutti ? avvisi : avvisi.slice(0, primi)).map((a) => (
           <li key={a.chiave}>
             <Link to={verso(a.dove)} className="flex items-center gap-2 px-4 py-2 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5">
-              <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", a.grave ? "bg-destructive" : "bg-amber-500")} />
+              <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", a.grave ? "bg-destructive" : "bg-orange-500")} />
               <span className="min-w-0 flex-1 lg:flex lg:gap-3">
                 <span className="block truncate font-medium lg:w-56 lg:shrink-0"><span className="sr-only">{a.grave ? "Fermo: " : "Attenzione: "}</span>{a.chi}</span>{" "}
                 <span className="block min-w-0 text-muted-foreground lg:truncate">{a.testo}</span>

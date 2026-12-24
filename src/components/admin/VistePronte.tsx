@@ -1,60 +1,46 @@
 import { ChevronDown } from "lucide-react";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { NON_SCELTA, PILLOLA, SCELTA } from "@/components/admin/vistePronteStile";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { PULSANTE_BARRA, PULSANTE_BARRA_SCELTO } from "@/components/admin/vistePronteStile";
 import { cn } from "@/lib/utils";
-import type { ReactNode } from "react";
 
 export interface VistaPronta<K extends string> {
   id: K;
   label: string;
   spiega?: string;
-  /** Classi del numero; a zero diventa grigio da solo. */
-  colore: string;
   /** Assente finché non è certo: mai uno zero inventato. */
   numero?: number | null;
 }
 
-function Conteggio({ numero, colore }: { numero?: number | null; colore: string }) {
-  if (numero == null) return null;
-  return <span className={cn("rounded-full px-1.5 text-[11px] font-semibold leading-5 tabular-nums", numero === 0 ? "bg-muted text-muted-foreground" : colore)}>{numero.toLocaleString("it-IT")}</span>;
-}
+const conta = (numero?: number | null) => (numero == null ? "" : numero.toLocaleString("it-IT"));
 
-/** Fila di viste pronte, ognuna col suo numero; quelle meno usate stanno in «Altre». Usata da Elenco clienti e Utenti. */
-export function VistePronte<K extends string>({ nome, viste, altre = [], scelta, onScegli, onApriAltre, children }: {
-  nome: string; viste: VistaPronta<K>[]; altre?: VistaPronta<K>[]; scelta: K | null; onScegli: (id: K) => void; onApriAltre?: () => void;
-  /** In coda alla fila, per esempio le viste salvate. */
-  children?: ReactNode;
+/**
+ * Le viste pronte di un elenco in una tendina, ognuna col suo numero (Elenco clienti e Utenti). Prima erano una fila di
+ * pillole colorate che prendeva mezza barra. `vuota` è la vista che non filtra niente: con quella il pulsante resta neutro.
+ */
+export function VistePronte<K extends string>({ nome, viste, altre = [], scelta, vuota, onScegli, onApri }: {
+  nome: string; viste: VistaPronta<K>[]; altre?: VistaPronta<K>[]; scelta: K | null; vuota: K; onScegli: (id: K) => void; onApri?: () => void;
 }) {
-  const dentro = altre.find((v) => v.id === scelta);
+  const attuale = [...viste, ...altre].find((v) => v.id === scelta);
+  const testo = attuale?.label ?? "Vista personalizzata";
+  const voci = (elenco: VistaPronta<K>[]) => elenco.map(({ id, label, spiega, numero }) => (
+    <DropdownMenuCheckboxItem key={id} checked={scelta === id} title={spiega} onCheckedChange={() => onScegli(id)}>
+      <span className="flex-1">{label}</span>{numero != null && <span className="ml-4 text-xs tabular-nums text-muted-foreground">{conta(numero)}</span>}
+    </DropdownMenuCheckboxItem>
+  ));
   return (
-    <nav aria-label={nome} className="flex max-w-full items-center gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-      {viste.map(({ id, label, spiega, colore, numero }) => (
-        <button key={id} type="button" title={spiega} aria-pressed={scelta === id} onClick={() => onScegli(id)}
-          aria-label={numero == null ? label : `${label} ${numero.toLocaleString("it-IT")}`}
-          className={cn(PILLOLA, scelta === id ? SCELTA : NON_SCELTA)}>
-          {label}
-          <Conteggio numero={numero} colore={colore} />
-        </button>
-      ))}
-      {altre.length > 0 && (
-        <DropdownMenu onOpenChange={(aperto) => { if (aperto) onApriAltre?.(); }}>
-          <DropdownMenuTrigger asChild>
-            <button type="button" className={cn(PILLOLA, dentro ? SCELTA : NON_SCELTA)} aria-label={dentro ? `Altre viste, scelta: ${dentro.label}` : "Altre viste"}>
-              {dentro?.label ?? "Altre"}<Conteggio numero={dentro?.numero} colore={dentro?.colore ?? ""} />
-              <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-[230px]">
-            {altre.map(({ id, label, spiega, colore, numero }) => (
-              <DropdownMenuCheckboxItem key={id} checked={scelta === id} title={spiega} onCheckedChange={() => onScegli(id)}>
-                <span className="flex-1">{label}</span><span className="ml-4"><Conteggio numero={numero} colore={colore} /></span>
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-      {scelta === null && <span className="sr-only">Vista personalizzata</span>}
-      {children}
-    </nav>
+    <DropdownMenu onOpenChange={(aperto) => { if (aperto) onApri?.(); }}>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="outline" className={cn(PULSANTE_BARRA, "max-sm:min-w-0 max-sm:flex-1", scelta !== vuota && PULSANTE_BARRA_SCELTO)} aria-label={`${nome}: ${testo}`} title={attuale?.spiega}>
+          <span className="truncate">{testo}</span>
+          {attuale?.numero != null && <span className="tabular-nums text-muted-foreground">{conta(attuale.numero)}</span>}
+          <ChevronDown aria-hidden="true" className="ml-auto opacity-50" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-[230px]">
+        {voci(viste)}
+        {altre.length > 0 && <><DropdownMenuSeparator />{voci(altre)}</>}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

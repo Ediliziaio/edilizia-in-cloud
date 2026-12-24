@@ -38,6 +38,7 @@ import { erroreAiPerUtente, erroreDaCorpo, type ErroreAiPerUtente } from "../_sh
 import { ESTENSIONI_COMPUTO_NATIVO, MAX_DOCUMENTO_OCR_BYTE, estensioneDocumento, limiteImportazioneDocumento, mimeDocumentoOcr } from "../../../shared/documenti/formati.ts";
 import { tipoFileDdt } from "../_shared/tipoFileDdt.ts";
 import { richiedeRevisioneSegmenti } from "../../../shared/documenti/segmentazione.ts";
+import { propostaSenzaImporti, type PropostaOrdine } from "../../../shared/documenti/proposteOrdine.ts";
 
 interface AnalyzeRequest {
   storage_bucket: string;
@@ -501,6 +502,12 @@ serve(async (req) => {
       });
     };
 
+    // Le analisi dei documenti sono dell'ufficio: il cliente del portale si ferma prima dell'archivio, del file e
+    // dell'AI. Gli altri permessi si guardano più sotto, solo per una lettura nuova.
+    const esterno = await clientUtente().rpc("utente_e_cliente_esterno");
+    if (esterno.error || typeof esterno.data !== "boolean") return errorResponse("Non è stato possibile verificare i permessi di analisi. Riprova tra poco.", 503, cors);
+    if (esterno.data) return errorResponse("Non hai il permesso di avviare questa analisi documentale.", 403, cors);
+
     if (cachedOnlyId !== undefined) {
       // L'ID non autorizza una lettura con service role: valgono anche le policy
       // d'ufficio/ruolo, come nel polling client. Nessun fallback alla nuova AI.
@@ -816,7 +823,9 @@ serve(async (req) => {
         headers: { Authorization: req.headers.get("Authorization") ?? "" },
       });
       if (linkerRes && typeof linkerRes === "object") {
-        await saveOwned({ related_entities: (linkerRes as { suggestions?: unknown[] }).suggestions ?? [] }, savedStatus);
+        // L'archivio delle analisi lo legge tutto l'ufficio: gli importi degli ordini non ci vanno, chiunque abbia caricato il file.
+        const proposte = (linkerRes as { suggestions?: PropostaOrdine[] }).suggestions ?? [];
+        await saveOwned({ related_entities: proposte.map(propostaSenzaImporti) }, savedStatus);
       }
     } catch (e) {
       if (e instanceof Response) throw e;

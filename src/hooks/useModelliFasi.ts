@@ -36,8 +36,8 @@ export function messaggioModello(e: unknown, cosa = "i modelli di fasi"): string
   return userErrorMessage(e);
 }
 
-/** I modelli di fasi dell'azienda. */
-export function useModelliFasi() {
+/** I modelli di fasi dell'azienda. `abilitato`: chi li mostra solo in una finestra li chiede quando la finestra serve. */
+export function useModelliFasi(abilitato = true) {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
@@ -45,7 +45,7 @@ export function useModelliFasi() {
 
   const query = useQuery({
     queryKey: chiaveModelliFasi(companyId),
-    enabled: !!companyId,
+    enabled: !!companyId && abilitato,
     staleTime: 60_000,
     queryFn: async (): Promise<ModelliAzienda> => {
       // Una lettura fallita deve restare distinguibile dall'assenza di modelli.

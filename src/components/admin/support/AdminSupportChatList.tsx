@@ -5,7 +5,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistance } from "date-fns";
 import { it } from "date-fns/locale";
-import { MessageCircle, Ticket, AlertTriangle, BarChart3, ChevronRight, Loader2, MoreHorizontal, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { MessageCircle, Ticket, AlertTriangle, BarChart3, ChevronRight, Loader2, MoreHorizontal, Plus, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import styles from "./SupportDesk.module.css";
@@ -15,12 +15,16 @@ import {
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent,
   DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDebounce } from "@/hooks/useDebounce";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { TendinaBarra } from "@/components/admin/TendinaBarra";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { AccantoPagina, ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { SupportFilters } from "./SupportFilters";
 import { SupportStats } from "./SupportStats";
 import {
@@ -312,88 +316,40 @@ export function AdminSupportChatList() {
 
   return (
     <>
-      <div className="mb-2 flex gap-2" role="group" aria-label="Canale assistenza">
-        <Button size="sm" variant={!threads ? "default" : "outline"} aria-pressed={!threads} onClick={() => setThreads(false)}>Chat generale</Button>
-        <Button size="sm" variant={threads ? "default" : "outline"} aria-pressed={threads} onClick={() => setThreads(true)}>Richieste per argomento{!threads && !!topics.data && <span className="rounded-full bg-primary/10 px-2 text-xs">{topics.data}</span>}</Button>
-      </div>
+      <AccantoPagina>
+        <VisteElenco<string> label="Canale assistenza" valore={threads ? "argomenti" : "chat"} onCambia={(id) => setThreads(id === "argomenti")}
+          viste={[{ id: "chat", nome: "Chat generale" }, { id: "argomenti", nome: `Richieste per argomento${!threads && topics.data ? ` (${topics.data})` : ""}` }]} />
+      </AccantoPagina>
       {threads ? <ThreadDesk key={user?.id} companies={companies ?? []} /> :
-    <section aria-label="Elenco ticket di assistenza" className={cn(styles.desk, "min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm")}>
+    <section aria-label="Elenco ticket di assistenza" className={cn(styles.desk, "min-w-0 space-y-3")}>
+      <ComandiPagina azioni={
+        <Button type="button" size="sm" variant="outline" className={BOTTONE_SECONDARIO} aria-label="Statistiche" aria-expanded={showStats} onClick={() => setShowStats((value) => !value)}>
+          <BarChart3 aria-hidden="true" /><span className="max-sm:hidden">Statistiche</span>
+        </Button>
+      } />
       {showStats && !isLoading && !hasError && <SupportStats conversations={conversations} messages={(messages ?? []).filter(m => isDemoCompanyId(m.company_id) === demo)} observedAt={observedAt} />}
 
-      <div className={styles.workspace} data-open={!!selected}>
-      <aside className={cn(styles.queue, "border-border")} aria-label="Coda assistenza">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/25 px-3 py-2 text-sm">
-        <span className="font-semibold">{demo ? "Prove" : "Conversazioni"}</span>
-        <div className="ml-auto flex rounded-lg bg-muted p-0.5" role="group" aria-label="Densità elenco">
-          {[true, false].map(one => (
-            <button type="button" key={String(one)} aria-pressed={compact === one} onClick={() => setCompact(one)}
-              className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-sm">
-              {one ? "1 riga" : "2 righe"}
-            </button>
-          ))}
-        </div>
-        <select aria-label="Apri chat aziendale" value="" className="h-8 w-full min-w-0 rounded-md border bg-background px-2 text-xs"
-          onChange={event => {
-            const company = companies?.find(c => c.id === event.target.value && isDemoCompanyId(c.id) === demo);
-            if (company) setSelected(conversations.find(c => c.companyId === company.id) ?? {
-              companyId: company.id, companyName: company.name, lastMessage: "", ticketPreview: supportMessagePreview(""),
-              lastMessageDate: null, unansweredByAdmin: false, status: "open", priority: "normal", resolvedAt: null, agingHours: 0,
-            });
-          }}>
-          <option value="">Apri chat con…</option>
-          {companies?.filter(c => isDemoCompanyId(c.id) === demo).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5 border-b px-2 py-2">
-        <div className="flex w-full items-center justify-between overflow-x-auto" role="group" aria-label="Vista ticket">
-          {queues.map(({ id, label }) => (
-            <Button
-              key={id}
-              type="button"
-              size="sm"
-              variant={id === queue ? "secondary" : "ghost"}
-              aria-pressed={id === queue}
-              className="h-8 gap-1 whitespace-nowrap px-1 text-xs"
-              onClick={() => { setQueue(id); setStatusFilter("all"); }}
-            >
-              {label}
-              {!isLoading && !hasError && <span className="rounded-full bg-muted-foreground/10 px-1 text-[11px] tabular-nums">{counts[id]}</span>}
-            </Button>
-          ))}
-        </div>
-        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-1">
-          <div className="relative w-full">
-            <Search aria-hidden="true" className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              aria-label="Cerca ticket"
-              placeholder="Azienda, codice o messaggio"
-              value={search}
-              onChange={(event) => {
-                const value = event.target.value;
-                setSearch(value);
-                if (supportTicketLookupCode(value)) setQueue("all");
-              }}
-              className="h-9 pl-9"
-            />
-          </div>
-          <Button size="sm" className="h-8 px-2 text-xs" variant={demo ? "secondary" : "outline"} aria-pressed={demo}
+      <div className={styles.barra} data-open={!!selected}>
+        <BarraElenco label="Filtra i ticket" classeFiltri={FILTRI_A_CAPO} destra={<>
+          <VisteElenco<string> label="Densità elenco" valore={compact ? "1" : "2"} onCambia={(id) => setCompact(id === "1")} viste={[{ id: "1", nome: "1 riga" }, { id: "2", nome: "2 righe" }]} />
+          <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" aria-pressed={demo}
             onClick={() => { setSelected(null); setDemo(!demo); resetFilters(); setQueue("active"); }}>{demo ? "Torna ai clienti" : "Demo"}</Button>
+        </>}>
+          <CampoRicerca rigaIntera etichetta="Cerca ticket" placeholder="Azienda, codice o messaggio" valore={search}
+            onCambia={(value) => { setSearch(value); if (supportTicketLookupCode(value)) setQueue("all"); }} />
+          <TendinaBarra etichetta="Vista ticket" valore={queue} onCambia={(id) => { setQueue(id as Queue); setStatusFilter("all"); }}>
+            {queues.map(({ id, label }) => <option key={id} value={id}>{label}{!isLoading && !hasError ? ` (${counts[id]})` : ""}</option>)}
+          </TendinaBarra>
           <Popover>
             <PopoverTrigger asChild>
-              <Button type="button" size="sm" variant="outline" className="h-8 gap-1 px-2 text-xs">
-                <SlidersHorizontal aria-hidden="true" className="h-4 w-4" /> Filtri
-                {advancedCount > 0 && <span className="text-xs tabular-nums">{advancedCount}</span>}
+              <Button type="button" size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 px-2.5 text-xs">
+                <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />Filtri{advancedCount > 0 && ` (${advancedCount})`}
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-72">
-              <label className="mb-4 block text-sm font-medium">Presa in carico
-                <select className="mt-1 block h-9 w-full rounded-md border bg-background px-2" value={owner} onChange={event => setOwner(event.target.value)}>
-                  <option value="all">Tutti</option>
-                  <option value="mine">In carico a me</option>
-                  <option value="free">Da assegnare</option>
-                </select>
-              </label>
+            <PopoverContent align="start" className="w-72">
               <SupportFilters
+                owner={owner}
+                onOwnerChange={setOwner}
                 statusFilter={statusFilter}
                 onStatusChange={(value) => { setStatusFilter(value); if (value !== "all") setQueue("all"); }}
                 priorityFilter={priorityFilter}
@@ -406,17 +362,24 @@ export function AdminSupportChatList() {
               <Button type="button" size="sm" variant="ghost" className="mt-3 px-1" onClick={resetFilters} disabled={!hasFilters}>Azzera filtri</Button>
             </PopoverContent>
           </Popover>
-          <Button
-            type="button"
-            size="sm"
-            variant={showStats ? "secondary" : "ghost"}
-            aria-expanded={showStats}
-            onClick={() => setShowStats((value) => !value)}
-            className="h-8 gap-1 px-2 text-xs"
-          >
-            <BarChart3 aria-hidden="true" className="h-4 w-4" /> Statistiche
-          </Button>
-        </div>
+          <TendinaBarra etichetta="Apri chat aziendale" valore="" className="lg:max-w-48" onCambia={(id) => {
+            const company = companies?.find(c => c.id === id && isDemoCompanyId(c.id) === demo);
+            if (company) setSelected(conversations.find(c => c.companyId === company.id) ?? {
+              companyId: company.id, companyName: company.name, lastMessage: "", ticketPreview: supportMessagePreview(""),
+              lastMessageDate: null, unansweredByAdmin: false, status: "open", priority: "normal", resolvedAt: null, agingHours: 0,
+            });
+          }}>
+            <option value="">Apri chat con…</option>
+            {companies?.filter(c => isDemoCompanyId(c.id) === demo).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </TendinaBarra>
+        </BarraElenco>
+      </div>
+
+      <div className={cn(styles.workspace, "overflow-hidden rounded-xl border bg-card")} data-open={!!selected}>
+      <aside className={cn(styles.queue, "border-border")} aria-label="Coda assistenza">
+      <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
+        <h2 className="text-sm font-semibold">{demo ? "Prove" : "Conversazioni"}</h2>
+        {hasFilters && !isLoading && !hasError && filtered.length > 0 && <p role="status" className="text-xs text-muted-foreground">{filtered.length} di {counts[queue]} ticket</p>}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -480,7 +443,7 @@ export function AdminSupportChatList() {
                         {age}{waiting && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
                       </span>
                       <span className="truncate text-xs text-muted-foreground">{preview.title}</span>
-                      {!compact && <span className={cn("justify-self-end rounded px-1.5 py-0.5 text-[10px] font-medium", waiting && ["urgent","high"].includes(priority) ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : !isSupportActive(status) ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>{label}</span>}
+                      {!compact && <span className={cn("justify-self-end text-[11px] font-medium", waiting && ["urgent","high"].includes(priority) ? "text-orange-700 dark:text-orange-300" : !isSupportActive(status) ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground")}>{label}</span>}
                     </span>
                   </button>
                     {!historicalMatch && <DropdownMenu>
@@ -524,10 +487,6 @@ export function AdminSupportChatList() {
             })}
         </div>
       )}
-      {hasFilters && !isLoading && !hasError && filtered.length > 0 && (
-        <div role="status" className="border-t px-4 py-2 text-xs text-muted-foreground">{filtered.length} di {counts[queue]} ticket</div>
-      )}
-
       </div>
       </aside>
       <Suspense fallback={<div role="status" className="p-5">Caricamento conversazione…</div>}>
@@ -552,10 +511,10 @@ export function AdminSupportChatList() {
           />
         ) : (
           <div className={cn(styles.empty, "flex-col items-center justify-center gap-3 bg-muted/20 p-5 text-center")}>
-            <MessageCircle className="h-9 w-9 text-primary" />
-            <h2 className="text-lg font-semibold">Seleziona una conversazione</h2>
+            <MessageCircle aria-hidden="true" className="h-7 w-7 text-orange-600" />
+            <h2 className="text-sm font-semibold">Seleziona una conversazione</h2>
             <p className="text-sm text-muted-foreground">Scegli un ticket o apri una chat con un’azienda.</p>
-            {filtered[0] && <Button variant="outline" onClick={() => setSelected(filtered[0])}>Apri {filtered[0].companyName}</Button>}
+            {filtered[0] && <Button size="sm" variant="outline" onClick={() => setSelected(filtered[0])}>Apri {filtered[0].companyName}</Button>}
           </div>
         )}
       </Suspense>

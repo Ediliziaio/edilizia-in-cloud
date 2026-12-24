@@ -1,60 +1,118 @@
-import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { MetricheFunzioni } from "@/components/admin/MetricheFunzioni";
+/**
+ * Operazioni → Sincronizzazioni: i registri dei lavori automatici. Il titolo e le schede li dà l'hub Operazioni; i quattro
+ * registri stanno accanto al titolo e nell'indirizzo (?registro=stripe: ci arriva la scheda Stripe di Integrazioni).
+ */
+import { useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { format, formatDistanceStrict } from "date-fns";
 import { it } from "date-fns/locale";
-import { RefreshCw, ChevronDown, ChevronRight, AlertTriangle, CreditCard, Mail } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AITabsList } from "@/components/admin/ai-shared/AITabsList";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { MetricheFunzioni } from "@/components/admin/MetricheFunzioni";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { colonnaTesto } from "@/components/admin/settings/colonnaTesto";
+import { LetturaFallita } from "@/components/admin/settings/LetturaFallita";
+import { StatoTesto } from "@/components/admin/settings/StatoTesto";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import {
-  Collapsible, CollapsibleContent, CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+import { Skeleton } from "@/components/ui/skeleton";
+import { supabase } from "@/integrations/supabase/client";
 
 type DateRange = "day" | "week" | "month";
+
+const GIORNI: Record<DateRange, number> = { day: 1, week: 7, month: 30 };
+const dal = (periodo: DateRange) => new Date(Date.now() - GIORNI[periodo] * 86_400_000).toISOString();
+
+const REGISTRI = [
+  { value: "sync", label: "Calendario Google" },
+  { value: "stripe", label: "Stripe" },
+  { value: "dunning", label: "Recupero pagamenti" },
+  { value: "edge", label: "Funzioni server" },
+];
+
+export default function SyncLogs() {
+  const [parametri, setParametri] = useSearchParams();
+  return (
+    <AITabsList tabs={REGISTRI} value={parametri.get("registro") ?? "sync"}
+      onValueChange={(registro) => setParametri((prima) => {
+        const dopo = new URLSearchParams(prima);
+        if (registro === "sync") dopo.delete("registro");
+        else dopo.set("registro", registro);
+        return dopo;
+      }, { replace: true })}
+      contents={{ sync: <CalendarioGoogle />, stripe: <StripeEventsTab />, dunning: <DunningAttemptsTab />, edge: <MetricheFunzioni /> }} />
+  );
+}
+
+// ─── Pezzi comuni ────────────────────────────────────
+
+function Tendina<T extends string>({ etichetta, valore, onCambia, voci }: { etichetta: string; valore: T; onCambia: (v: NoInfer<T>) => void; voci: Record<NoInfer<T>, string> }) {
+  return (
+    <Select value={valore} onValueChange={(v) => onCambia(v as T)}>
+      <SelectTrigger aria-label={etichetta} className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {(Object.entries(voci) as [T, string][]).map(([id, nome]) => <SelectItem key={id} value={id}>{nome}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+const PERIODI: Record<DateRange, string> = { day: "Ultimo giorno", week: "Ultima settimana", month: "Ultimo mese" };
+
+const Conteggio = ({ children }: { children: ReactNode }) => <span className="text-xs tabular-nums text-muted-foreground">{children}</span>;
+
+/** La scheda dell'elenco: caricamento, errore e vuoto sono gli stessi nei tre registri. */
+function Elenco({ lettura, errore, vuoto, children }: {
+  lettura: { isLoading: boolean; isError: boolean; error: unknown; refetch: () => unknown };
+  errore: string;
+  /** Scritto quando non c'è nessuna riga. */
+  vuoto: string | false;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="overflow-hidden">
+      <CardContent className="p-0">
+        {lettura.isLoading ? (
+          <div className="space-y-2 p-3">{[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+        ) : lettura.isError ? (
+          <LetturaFallita testo={errore} dettaglio={lettura.error instanceof Error ? lettura.error.message : "Riprova tra qualche secondo."} onRiprova={() => void lettura.refetch()} />
+        ) : vuoto ? <StatoVuoto icona={RefreshCw} titolo={vuoto} /> : children}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ─── Calendario Google ───────────────────────────────
+
 type StatusFilter = "all" | "running" | "completed" | "failed";
 
-const statusBadge = (status: string) => {
-  switch (status) {
-    case "running":
-      return <Badge className="bg-yellow-500/15 text-yellow-700 border-yellow-300">In corso</Badge>;
-    case "completed":
-      return <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-300">Completato</Badge>;
-    case "failed":
-      return <Badge variant="destructive">Fallito</Badge>;
-    default:
-      return <Badge variant="outline">{status}</Badge>;
-  }
-};
+interface EsitoUtente {
+  userId?: string;
+  user_id?: string;
+  error?: string;
+  pull?: { pulled?: number };
+  reconcile?: { created?: number; updated?: number; removed?: number };
+}
 
-function SyncLogs() {
+function StatoSync({ stato }: { stato: string }) {
+  if (stato === "running") return <StatoTesto tono="attenzione">In corso</StatoTesto>;
+  if (stato === "failed" || stato === "error") return <StatoTesto tono="errore">Fallito</StatoTesto>;
+  return <StatoTesto>{stato === "completed" ? "Completato" : stato}</StatoTesto>;
+}
+
+function CalendarioGoogle() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [dateRange, setDateRange] = useState<DateRange>("week");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  // ?registro=stripe: ci arriva la scheda Stripe di Integrazioni.
-  const [parametri] = useSearchParams();
-  const [activeTab, setActiveTab] = useState(parametri.get("registro") === "stripe" ? "stripe" : "sync");
-  const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set([activeTab]));
-  const onTabChange = (v: string) => {
-    setActiveTab(v);
-    setVisitedTabs((prev) => {
-      if (prev.has(v)) return prev;
-      const next = new Set(prev);
-      next.add(v);
-      return next;
-    });
-  };
-  const isMounted = (k: string) => visitedTabs.has(k);
 
-  const { data: logs = [], isLoading, isError, error, refetch, isFetching } = useQuery({
+  const lettura = useQuery({
     queryKey: ["sync-logs", statusFilter, dateRange],
     queryFn: async () => {
       let query = supabase
@@ -67,262 +125,79 @@ function SyncLogs() {
         query = query.eq("status", statusFilter);
       }
 
-      const now = new Date();
-      if (dateRange === "day") {
-        query = query.gte("started_at", new Date(now.getTime() - 86400000).toISOString());
-      } else if (dateRange === "week") {
-        query = query.gte("started_at", new Date(now.getTime() - 7 * 86400000).toISOString());
-      } else {
-        query = query.gte("started_at", new Date(now.getTime() - 30 * 86400000).toISOString());
-      }
-
-      const { data, error } = await query;
+      const { data, error } = await query.gte("started_at", dal(dateRange));
       if (error) throw error;
       return data;
     },
     refetchInterval: 30000,
     staleTime: 30_000,
   });
+  const { data: logs = [], isLoading, isError, isFetching, refetch } = lettura;
 
-  const getDuration = (row: any) => {
-    if (!row.completed_at) return "—";
-    return formatDistanceStrict(new Date(row.completed_at), new Date(row.started_at), { locale: it });
-  };
-
-  // Stats summary
-  if (isError) {
-    return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold hidden md:block">Sincronizzazioni</h1>
-          <p className="text-sm text-muted-foreground">Log di sincronizzazione Google Calendar</p>
-        </div>
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>Errore caricamento log</AlertTitle>
-          <AlertDescription className="flex items-center justify-between">
-            <span>Impossibile caricare i log di sincronizzazione. {error instanceof Error ? error.message : "Riprova tra qualche secondo."}</span>
-            <Button variant="outline" size="sm" onClick={() => refetch()}>
-              <RefreshCw className="h-4 w-4 mr-2" />
-              Riprova
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
-
-  const stats = {
-    total: logs.length,
-    completed: logs.filter((l: any) => l.status === "completed").length,
-    failed: logs.filter((l: any) => l.status === "failed" || l.status === "error").length,
-    running: logs.filter((l: any) => l.status === "running").length,
-    totalSynced: logs.reduce((acc: number, l: any) => acc + (l.connections_synced || 0), 0),
-    totalFailed: logs.reduce((acc: number, l: any) => acc + (l.connections_failed || 0), 0),
-  };
-  const successRate = stats.total > 0 ? Math.round(((stats.total - stats.failed) / stats.total) * 100) : 100;
+  const totale = logs.length;
+  const fallite = logs.filter((l) => l.status === "failed" || l.status === "error").length;
+  const riuscite = totale > 0 ? Math.round(((totale - fallite) / totale) * 100) : 100;
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      {/* il titolo lo dà l'hub Operazioni: qui solo le schede */}
-      <Tabs value={activeTab} onValueChange={onTabChange}>
-        <TabsList>
-          <TabsTrigger value="sync">Calendario Google</TabsTrigger>
-          <TabsTrigger value="stripe" className="gap-1">
-            <CreditCard className="h-3.5 w-3.5" />
-            Stripe
-          </TabsTrigger>
-          <TabsTrigger value="dunning" className="gap-1">
-            <Mail className="h-3.5 w-3.5" />
-            Recupero pagamenti
-          </TabsTrigger>
-          <TabsTrigger value="edge">Funzioni server</TabsTrigger>
-        </TabsList>
+    <>
+      <ComandiPagina azioni={<BottoneAggiorna onClick={() => void refetch()} inCorso={isFetching} />} />
 
-        <TabsContent value="sync" className="space-y-6 mt-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">Log di sincronizzazione Google Calendar</p>
-            </div>
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-              <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} />
-              Aggiorna
-            </Button>
-          </div>
+      <NumeriPagina titolo="Calendario Google" icona={RefreshCw} inAttesa={isLoading}
+        destra={<Tendina etichetta="Periodo" valore={dateRange} onCambia={setDateRange} voci={PERIODI} />}
+        numeri={isError ? [] : [
+          { nome: "Esecuzioni totali", valore: totale, spiega: "Al massimo le ultime 50" },
+          { nome: "Completate", valore: logs.filter((l) => l.status === "completed").length },
+          { nome: "Fallite", valore: fallite, tono: fallite > 0 ? "critico" : undefined },
+          { nome: "Sincronizzazioni", valore: logs.reduce((acc, l) => acc + (l.connections_synced || 0), 0) },
+          { nome: "Riuscite", valore: `${riuscite}%`, tono: riuscite >= 90 ? undefined : riuscite >= 70 ? "attenzione" : "critico" },
+        ]} />
 
-          {/* Stats strip */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <div className="rounded-lg border p-3 text-center">
-              <p className="text-2xl font-bold">{stats.total}</p>
-              <p className="text-xs text-muted-foreground">Esecuzioni totali</p>
-            </div>
-            <div className="rounded-lg border p-3 text-center">
-              <p className="text-2xl font-bold text-emerald-600">{stats.completed}</p>
-              <p className="text-xs text-muted-foreground">Completate</p>
-            </div>
-            <div className="rounded-lg border p-3 text-center">
-              <p className="text-2xl font-bold text-destructive">{stats.failed}</p>
-              <p className="text-xs text-muted-foreground">Fallite</p>
-            </div>
-            <div className="rounded-lg border p-3 text-center">
-              <p className="text-2xl font-bold">{stats.totalSynced}</p>
-              <p className="text-xs text-muted-foreground">Sincronizzazioni</p>
-            </div>
-            <div className="rounded-lg border p-3 text-center">
-              <p className={`text-2xl font-bold ${successRate >= 90 ? "text-emerald-600" : successRate >= 70 ? "text-yellow-600" : "text-destructive"}`}>
-                {successRate}%
-              </p>
-              <p className="text-xs text-muted-foreground">Riuscite</p>
-            </div>
-          </div>
+      <BarraElenco label="Filtra le esecuzioni" destra={!isError && <Conteggio>{totale} {totale === 1 ? "esecuzione" : "esecuzioni"} (ultime 50)</Conteggio>}>
+        <Tendina etichetta="Stato" valore={statusFilter} onCambia={setStatusFilter} voci={{ all: "Tutti gli stati", running: "In corso", completed: "Completati", failed: "Falliti" }} />
+      </BarraElenco>
 
-          <div className="flex gap-3">
-            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
-              <SelectTrigger className="w-[160px]">
-                <SelectValue placeholder="Stato" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti</SelectItem>
-                <SelectItem value="running">In corso</SelectItem>
-                <SelectItem value="completed">Completati</SelectItem>
-                <SelectItem value="failed">Falliti</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={dateRange} onValueChange={(v) => setDateRange(v as DateRange)}>
-              <SelectTrigger className="w-[160px]">
-                <SelectValue placeholder="Periodo" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="day">Ultimo giorno</SelectItem>
-                <SelectItem value="week">Ultima settimana</SelectItem>
-                <SelectItem value="month">Ultimo mese</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="rounded-md border overflow-x-auto">
-            <Table className="min-w-[700px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-8" />
-                  <TableHead>Data avvio</TableHead>
-                  <TableHead>Durata</TableHead>
-                  <TableHead>Stato</TableHead>
-                  <TableHead className="text-right">Trovate</TableHead>
-                  <TableHead className="text-right">Sincronizzate</TableHead>
-                  <TableHead className="text-right">Fallite</TableHead>
-                  <TableHead>Errore</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  <>
-                    {[1, 2, 3, 4, 5].map((i) => (
-                      <TableRow key={i}>
-                        <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                        <TableCell><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
-                        <TableCell><Skeleton className="h-4 w-28" /></TableCell>
-                        <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                        <TableCell><Skeleton className="h-4 w-10" /></TableCell>
-                        <TableCell><Skeleton className="h-4 w-10" /></TableCell>
-                        <TableCell><Skeleton className="h-4 w-10" /></TableCell>
-                        <TableCell><Skeleton className="h-4 w-16" /></TableCell>
-                      </TableRow>
-                    ))}
-                  </>
-                ) : logs.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                      Nessun log trovato
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  logs.map((log: any) => {
-                    const isOpen = expandedId === log.id;
-                    const results = log.results as any[] | null;
-                    return (
-                      <Collapsible key={log.id} open={isOpen} onOpenChange={() => setExpandedId(isOpen ? null : log.id)} asChild>
-                        <>
-                          <CollapsibleTrigger asChild>
-                            <TableRow className="cursor-pointer">
-                              <TableCell>
-                                {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                              </TableCell>
-                              <TableCell className="whitespace-nowrap">
-                                {format(new Date(log.started_at), "dd/MM/yyyy HH:mm:ss")}
-                              </TableCell>
-                              <TableCell>{getDuration(log)}</TableCell>
-                              <TableCell>{statusBadge(log.status)}</TableCell>
-                              <TableCell className="text-right">{log.connections_found}</TableCell>
-                              <TableCell className="text-right">{log.connections_synced}</TableCell>
-                              <TableCell className="text-right">{log.connections_failed}</TableCell>
-                              <TableCell className="max-w-[200px] truncate text-xs text-destructive">
-                                {log.error_message || "—"}
-                              </TableCell>
-                            </TableRow>
-                          </CollapsibleTrigger>
-                          <CollapsibleContent asChild>
-                            <TableRow>
-                              <TableCell colSpan={8} className="bg-muted/30 p-4">
-                                {results && results.length > 0 ? (
-                                  <div className="space-y-2">
-                                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Dettaglio per utente</p>
-                                    <div className="grid gap-2">
-                                      {results.map((r: any, i: number) => (
-                                        <div key={i} className="flex items-center gap-3 text-sm rounded-md border bg-background p-3">
-                                          <span className="font-medium">{(r.userId || r.user_id)?.slice(0, 8)}…</span>
-                                          {r.error ? (
-                                            <span className="text-destructive text-xs">{r.error}</span>
-                                          ) : (
-                                            <span className="text-muted-foreground text-xs">
-                                              Pull: {r.pull?.pulled ?? 0} | Created: {r.reconcile?.created ?? 0} | Updated: {r.reconcile?.updated ?? 0} | Removed: {r.reconcile?.removed ?? 0}
-                                            </span>
-                                          )}
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <p className="text-sm text-muted-foreground">Nessun dettaglio disponibile</p>
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          </CollapsibleContent>
-                        </>
-                      </Collapsible>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </TabsContent>
-
-        {/* Stripe Events Tab */}
-        <TabsContent value="stripe" className="space-y-4 mt-4">
-          {isMounted("stripe") && <StripeEventsTab />}
-        </TabsContent>
-
-        {/* Dunning Tab */}
-        <TabsContent value="dunning" className="space-y-4 mt-4">
-          {isMounted("dunning") && <DunningAttemptsTab />}
-        </TabsContent>
-
-        <TabsContent value="edge" className="space-y-4 mt-4">
-          {isMounted("edge") && <MetricheFunzioni />}
-        </TabsContent>
-      </Tabs>
-    </div>
+      <Elenco lettura={lettura} errore="Impossibile caricare i log di sincronizzazione." vuoto={totale === 0 && "Nessun log trovato"}>
+        <ElencoTabella<(typeof logs)[number]> nome="Sincronizzazioni di Google Calendar" righe={logs} chiave={(l) => l.id}
+          dettaglio={(l) => <EsitiPerUtente esiti={l.results as EsitoUtente[] | null} />}
+          colonne={[
+            { titolo: "Data avvio", cella: (l) => format(new Date(l.started_at), "dd/MM/yyyy HH:mm:ss"), classe: "tabular-nums" },
+            { titolo: "Durata", cella: (l) => l.completed_at ? formatDistanceStrict(new Date(l.completed_at), new Date(l.started_at), { locale: it }) : "—", classe: "text-muted-foreground" },
+            { titolo: "Stato", cella: (l) => <StatoSync stato={l.status} />, telefono: "destra" },
+            { titolo: "Trovate", cella: (l) => l.connections_found, numero: true },
+            { titolo: "Sincronizzate", cella: (l) => l.connections_synced, numero: true },
+            { titolo: "Fallite", cella: (l) => l.connections_failed, numero: true },
+            colonnaTesto("Errore", (l) => l.error_message),
+          ]} />
+      </Elenco>
+    </>
   );
 }
 
-// ─── Stripe Events Tab ────────────────────────────────────
+function EsitiPerUtente({ esiti }: { esiti: EsitoUtente[] | null }) {
+  if (!esiti?.length) return <p className="py-1 text-xs text-muted-foreground">Nessun dettaglio disponibile</p>;
+  return (
+    <ul aria-label="Dettaglio per utente" className="max-w-2xl divide-y rounded-lg border bg-background text-xs">
+      {esiti.map((r, i) => (
+        <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 whitespace-normal px-3 py-1.5">
+          <span className="font-medium">{(r.userId || r.user_id)?.slice(0, 8)}…</span>
+          {r.error ? <span className="break-words text-destructive">{r.error}</span> : (
+            <span className="tabular-nums text-muted-foreground">
+              Letti {r.pull?.pulled ?? 0} · Creati {r.reconcile?.created ?? 0} · Aggiornati {r.reconcile?.updated ?? 0} · Rimossi {r.reconcile?.removed ?? 0}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// ─── Eventi Stripe ───────────────────────────────────
 
 function StripeEventsTab() {
   const [statusFilter, setStatusFilter] = useState<"all" | "processed" | "error" | "processing">("all");
   const [dateRange, setDateRange] = useState<DateRange>("week");
 
-  const { data: events = [], isLoading, isFetching, refetch } = useQuery({
+  const lettura = useQuery({
     queryKey: ["stripe-events-log", statusFilter, dateRange],
     queryFn: async () => {
       let query = (supabase as any)
@@ -333,12 +208,7 @@ function StripeEventsTab() {
 
       if (statusFilter !== "all") query = query.eq("status", statusFilter);
 
-      const now = new Date();
-      if (dateRange === "day") query = query.gte("processed_at", new Date(now.getTime() - 86400000).toISOString());
-      else if (dateRange === "week") query = query.gte("processed_at", new Date(now.getTime() - 7 * 86400000).toISOString());
-      else query = query.gte("processed_at", new Date(now.getTime() - 30 * 86400000).toISOString());
-
-      const { data, error } = await query;
+      const { data, error } = await query.gte("processed_at", dal(dateRange));
       if (error) throw error;
       return (data ?? []) as Array<{
         id: string;
@@ -353,106 +223,46 @@ function StripeEventsTab() {
     refetchInterval: 60_000,
     staleTime: 30_000,
   });
-
+  const { data: events = [], isError, isFetching, refetch } = lettura;
   const errors = events.filter((e) => e.status === "error").length;
 
   return (
-    <div className="space-y-4">
+    <>
+      <ComandiPagina azioni={<BottoneAggiorna onClick={() => void refetch()} inCorso={isFetching} />} />
+
       {errors > 0 && (
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>{errors} eventi Stripe in errore</AlertTitle>
-          <AlertDescription>Verifica la configurazione del webhook Stripe.</AlertDescription>
-        </Alert>
+        <AvvisoErrori titolo={`${errors} ${errors === 1 ? "evento" : "eventi"} Stripe in errore`}>Verifica la configurazione del webhook Stripe.</AvvisoErrori>
       )}
 
-      <div className="flex items-center justify-between">
-        <div className="flex gap-3">
-          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
-            <SelectTrigger className="w-[140px]"><SelectValue placeholder="Stato" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutti</SelectItem>
-              <SelectItem value="processed">Processed</SelectItem>
-              <SelectItem value="error">Error</SelectItem>
-              <SelectItem value="processing">Processing</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={dateRange} onValueChange={(v) => setDateRange(v as DateRange)}>
-            <SelectTrigger className="w-[160px]"><SelectValue placeholder="Periodo" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="day">Ultimo giorno</SelectItem>
-              <SelectItem value="week">Ultima settimana</SelectItem>
-              <SelectItem value="month">Ultimo mese</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-          <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} />
-          Aggiorna
-        </Button>
-      </div>
+      <BarraElenco label="Filtra gli eventi Stripe" destra={!isError && <Conteggio>{events.length} {events.length === 1 ? "evento" : "eventi"} (ultimi 100)</Conteggio>}>
+        <Tendina etichetta="Stato" valore={statusFilter} onCambia={setStatusFilter} voci={{ all: "Tutti gli stati", processed: "Elaborati", error: "In errore", processing: "In elaborazione" }} />
+        <Tendina etichetta="Periodo" valore={dateRange} onCambia={setDateRange} voci={PERIODI} />
+      </BarraElenco>
 
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Tipo evento</TableHead>
-              <TableHead>Stripe ID</TableHead>
-              <TableHead>Stato</TableHead>
-              <TableHead>Data</TableHead>
-              <TableHead>Errore</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              [1, 2, 3, 4, 5].map((i) => (
-                <TableRow key={i}>
-                  {[1, 2, 3, 4, 5].map((j) => (
-                    <TableCell key={j}><Skeleton className="h-4 w-full" /></TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : events.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                  Nessun evento Stripe trovato
-                </TableCell>
-              </TableRow>
-            ) : events.map((e) => (
-              <TableRow key={e.id} className={e.status === "error" ? "bg-destructive/5" : ""}>
-                <TableCell className="font-mono text-xs">{e.event_type}</TableCell>
-                <TableCell className="font-mono text-xs text-muted-foreground">{e.stripe_event_id?.slice(0, 20)}…</TableCell>
-                <TableCell>
-                  {e.status === "processed" ? (
-                    <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-300">processed</Badge>
-                  ) : e.status === "error" ? (
-                    <Badge variant="destructive">error</Badge>
-                  ) : (
-                    <Badge variant="secondary">{e.status}</Badge>
-                  )}
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                  {format(new Date(e.processed_at), "dd/MM HH:mm:ss")}
-                </TableCell>
-                <TableCell className="max-w-[240px] truncate text-xs text-destructive">
-                  {e.error_message ?? "—"}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </div>
+      <Elenco lettura={lettura} errore="Impossibile caricare gli eventi Stripe." vuoto={events.length === 0 && "Nessun evento Stripe trovato"}>
+        <ElencoTabella<(typeof events)[number]> nome="Eventi Stripe" righe={events} chiave={(e) => e.id} colonne={[
+          { titolo: "Tipo evento", cella: (e) => e.event_type, classe: "font-mono text-xs" },
+          { titolo: "Stripe ID", cella: (e) => `${e.stripe_event_id?.slice(0, 20)}…`, classe: "font-mono text-xs text-muted-foreground", suggerimento: (e) => e.stripe_event_id },
+          {
+            titolo: "Stato",
+            cella: (e) => e.status === "error" ? <StatoTesto tono="errore">In errore</StatoTesto> : <StatoTesto>{e.status === "processed" ? "Elaborato" : e.status === "processing" ? "In elaborazione" : e.status}</StatoTesto>,
+            telefono: "destra",
+          },
+          { titolo: "Data", cella: (e) => format(new Date(e.processed_at), "dd/MM HH:mm:ss"), classe: "tabular-nums text-muted-foreground" },
+          colonnaTesto("Errore", (e) => e.error_message),
+        ]} />
+      </Elenco>
+    </>
   );
 }
 
-// ─── Dunning Attempts Tab ─────────────────────────────────
+// ─── Recupero pagamenti ──────────────────────────────
 
 function DunningAttemptsTab() {
   const [statusFilter, setStatusFilter] = useState<"all" | "sent" | "failed">("all");
   const [dateRange, setDateRange] = useState<DateRange>("week");
 
-  const { data: attempts = [], isLoading, isFetching, refetch } = useQuery({
+  const lettura = useQuery({
     queryKey: ["dunning-log", statusFilter, dateRange],
     queryFn: async () => {
       let query = (supabase as any)
@@ -463,12 +273,7 @@ function DunningAttemptsTab() {
 
       if (statusFilter !== "all") query = query.eq("status", statusFilter);
 
-      const now = new Date();
-      if (dateRange === "day") query = query.gte("sent_at", new Date(now.getTime() - 86400000).toISOString());
-      else if (dateRange === "week") query = query.gte("sent_at", new Date(now.getTime() - 7 * 86400000).toISOString());
-      else query = query.gte("sent_at", new Date(now.getTime() - 30 * 86400000).toISOString());
-
-      const { data, error } = await query;
+      const { data, error } = await query.gte("sent_at", dal(dateRange));
       if (error) throw error;
       return (data ?? []) as Array<{
         id: string;
@@ -485,108 +290,50 @@ function DunningAttemptsTab() {
     refetchInterval: 60_000,
     staleTime: 30_000,
   });
-
+  const { data: attempts = [], isError, isFetching, refetch } = lettura;
   const permanentFails = attempts.filter((a) => a.permanently_failed).length;
 
   return (
-    <div className="space-y-4">
+    <>
+      <ComandiPagina azioni={<BottoneAggiorna onClick={() => void refetch()} inCorso={isFetching} />} />
+
       {permanentFails > 0 && (
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>{permanentFails} email fallite definitivamente</AlertTitle>
-          <AlertDescription>
-            <a href="/admin/dunning" className="underline">Vai alla gestione dunning</a> per intervenire manualmente.
-          </AlertDescription>
-        </Alert>
+        <AvvisoErrori titolo={`${permanentFails} email ${permanentFails === 1 ? "fallita" : "fallite"} definitivamente`}>
+          <Link to="/admin/dunning" className="underline">Vai al recupero pagamenti</Link> per intervenire manualmente.
+        </AvvisoErrori>
       )}
 
-      <div className="flex items-center justify-between">
-        <div className="flex gap-3">
-          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
-            <SelectTrigger className="w-[140px]"><SelectValue placeholder="Stato" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutti</SelectItem>
-              <SelectItem value="sent">Inviato</SelectItem>
-              <SelectItem value="failed">Fallito</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={dateRange} onValueChange={(v) => setDateRange(v as DateRange)}>
-            <SelectTrigger className="w-[160px]"><SelectValue placeholder="Periodo" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="day">Ultimo giorno</SelectItem>
-              <SelectItem value="week">Ultima settimana</SelectItem>
-              <SelectItem value="month">Ultimo mese</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-          <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} />
-          Aggiorna
-        </Button>
-      </div>
+      <BarraElenco label="Filtra i tentativi" destra={!isError && <Conteggio>{attempts.length} {attempts.length === 1 ? "tentativo" : "tentativi"} (ultimi 100)</Conteggio>}>
+        <Tendina etichetta="Stato" valore={statusFilter} onCambia={setStatusFilter} voci={{ all: "Tutti gli stati", sent: "Inviato", failed: "Fallito" }} />
+        <Tendina etichetta="Periodo" valore={dateRange} onCambia={setDateRange} voci={PERIODI} />
+      </BarraElenco>
 
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Azienda</TableHead>
-              <TableHead>Tipo email</TableHead>
-              <TableHead>Stato</TableHead>
-              <TableHead>Inviato</TableHead>
-              <TableHead className="text-right">Tentativi</TableHead>
-              <TableHead>Errore</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              [1, 2, 3, 4].map((i) => (
-                <TableRow key={i}>
-                  {[1, 2, 3, 4, 5, 6].map((j) => (
-                    <TableCell key={j}><Skeleton className="h-4 w-full" /></TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : attempts.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                  Nessun tentativo dunning trovato
-                </TableCell>
-              </TableRow>
-            ) : attempts.map((a) => (
-              <TableRow key={a.id} className={a.permanently_failed ? "bg-destructive/5" : ""}>
-                <TableCell className="text-sm font-medium">
-                  {a.companies?.name ?? a.company_id.slice(0, 8)}
-                </TableCell>
-                <TableCell>
-                  <Badge variant="outline" className="font-mono text-xs">{a.dunning_day}</Badge>
-                </TableCell>
-                <TableCell>
-                  {a.permanently_failed ? (
-                    <Badge variant="destructive">Definitivo</Badge>
-                  ) : a.status === "sent" ? (
-                    <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-300">Inviato</Badge>
-                  ) : a.status === "failed" ? (
-                    <Badge variant="destructive">Fallito</Badge>
-                  ) : (
-                    <Badge variant="secondary">{a.status}</Badge>
-                  )}
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                  {a.sent_at ? format(new Date(a.sent_at), "dd/MM HH:mm", { locale: it }) : "—"}
-                </TableCell>
-                <TableCell className="text-right">
-                  {a.retry_count > 0 ? <Badge variant="secondary">{a.retry_count}×</Badge> : "—"}
-                </TableCell>
-                <TableCell className="max-w-[200px] truncate text-xs text-destructive">
-                  {a.error_message ?? "—"}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </div>
+      <Elenco lettura={lettura} errore="Impossibile caricare i tentativi di recupero." vuoto={attempts.length === 0 && "Nessun tentativo di recupero trovato"}>
+        <ElencoTabella<(typeof attempts)[number]> nome="Tentativi di recupero pagamenti" righe={attempts} chiave={(a) => a.id} colonne={[
+          { titolo: "Azienda", cella: (a) => a.companies?.name ?? a.company_id.slice(0, 8), classe: "max-w-64 truncate", suggerimento: (a) => a.companies?.name },
+          { titolo: "Tipo email", cella: (a) => a.dunning_day, classe: "font-mono text-xs text-muted-foreground" },
+          {
+            titolo: "Stato",
+            cella: (a) => a.permanently_failed || a.status === "failed"
+              ? <StatoTesto tono="errore">{a.permanently_failed ? "Fallito definitivamente" : "Fallito"}</StatoTesto>
+              : <StatoTesto>{a.status === "sent" ? "Inviato" : a.status}</StatoTesto>,
+            telefono: "destra",
+          },
+          { titolo: "Inviato", cella: (a) => a.sent_at ? format(new Date(a.sent_at), "dd/MM HH:mm", { locale: it }) : "—", classe: "tabular-nums text-muted-foreground" },
+          { titolo: "Tentativi", cella: (a) => a.retry_count > 0 ? a.retry_count : "—", numero: true },
+          colonnaTesto("Errore", (a) => a.error_message),
+        ]} />
+      </Elenco>
+    </>
   );
 }
 
-export default SyncLogs;
+function AvvisoErrori({ titolo, children }: { titolo: string; children: ReactNode }) {
+  return (
+    <Alert variant="destructive" className="p-3 [&>svg]:left-3 [&>svg]:top-3">
+      <AlertTriangle className="h-4 w-4" />
+      <AlertTitle className="text-sm leading-snug">{titolo}</AlertTitle>
+      <AlertDescription className="text-xs">{children}</AlertDescription>
+    </Alert>
+  );
+}

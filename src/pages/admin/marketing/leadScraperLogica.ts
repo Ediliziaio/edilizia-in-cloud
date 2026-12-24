@@ -53,11 +53,11 @@ export function entratiNellaLista(d: Record<string, number>): number {
 /** Stato di un contatto nell'Outreach: se è in più sequenze vince quello che dice di più. */
 const PRIORITA_OUTREACH = ["replied", "bounced", "opted_out", "active", "paused", "completed", "stopped"] as const;
 const ETICHETTE_OUTREACH: Record<string, { testo: string; cls: string }> = {
-  replied: { testo: "ha risposto", cls: "text-emerald-600" },
-  bounced: { testo: "rimbalzata", cls: "text-rose-600" },
-  opted_out: { testo: "opt-out", cls: "text-rose-600" },
-  active: { testo: "in sequenza", cls: "text-sky-600" },
-  paused: { testo: "in pausa", cls: "text-amber-600" },
+  replied: { testo: "ha risposto", cls: "text-emerald-700 dark:text-emerald-400" },
+  bounced: { testo: "rimbalzata", cls: "text-red-700 dark:text-red-400" },
+  opted_out: { testo: "opt-out", cls: "text-red-700 dark:text-red-400" },
+  active: { testo: "in sequenza", cls: "text-foreground" },
+  paused: { testo: "in pausa", cls: "text-orange-700 dark:text-orange-400" },
   completed: { testo: "sequenza finita", cls: "text-muted-foreground" },
   stopped: { testo: "fermata", cls: "text-muted-foreground" },
 };

@@ -74,7 +74,7 @@ describe("ponte config generica -> librerie di prompt dei moduli tecnici", () =>
 describe("foto condivise dei moduli tecnici: ogni modulo solo le sue", () => {
   const ammesse: Record<string, string[]> = {
     "porte-interne": listDoorReferencePaths().filter((p) => p.startsWith("doors/Porta-Interna") || p.startsWith("doors/Porta-Scorrevole") || p.startsWith("doors/Porta-Rasomuro")),
-    "porte-blindate": listDoorReferencePaths().filter((p) => p.startsWith("doors/Porta-Blindata")),
+    "porte-blindate": listDoorReferencePaths().filter((p) => p.startsWith("doors/Porta-Blindata") || p.startsWith("doors/Blindata-")),
     "pavimenti-esterni": listExteriorReferencePaths(),
     giardini: listGardenReferencePaths(),
     ristrutturazioni: [],

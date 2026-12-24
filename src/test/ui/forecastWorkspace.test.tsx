@@ -43,6 +43,7 @@ import { ForecastWorkspace } from "@/components/forecast/ForecastWorkspace";
 import { forecastFixture } from "@/test/fixtures/forecastDataset";
 import { exportToCSV } from "@/lib/csvExport";
 import type { ForecastDataset } from "@/hooks/useForecastLedger";
+import { impostaLetturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 const click = (element: HTMLElement) => {
   fireEvent.mouseDown(element, { button: 0, ctrlKey: false });
   fireEvent.click(element);
@@ -77,7 +78,10 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  impostaLetturaSenzaPrezzi(false);
+});
 
 describe("previsionale: schede e filtri comuni", () => {
   it("opens and dismisses chart movements in a side panel", () => {
@@ -238,6 +242,17 @@ describe("previsionale: schede e filtri comuni", () => {
     expect(screen.getByText(/Non si sono caricate: F24, Conti bancari/)).toBeVisible();
     click(screen.getByRole("button", { name: "Riprova il caricamento" }));
     expect(refresh).toHaveBeenCalledOnce();
+  });
+  it("dice a chi non vede i costi che gli acquisti senza fattura mancano dalle uscite", () => {
+    const frase = /Gli acquisti ancora senza fattura non sono nelle uscite/;
+    const view = mount();
+    expect(screen.queryByText(frase)).toBeNull();
+    view.unmount();
+    impostaLetturaSenzaPrezzi(true);
+    mount();
+    // Il primo è quello del riepilogo, in cima; più sotto ce n'è uno anche nelle finestre di liquidità.
+    click(screen.getAllByRole("button", { name: "Dati parziali" })[0]);
+    expect(screen.getByText(frase)).toBeVisible();
   });
   it("exports the active scenario and declares excluded amounts", () => {
     mount();

@@ -5,7 +5,8 @@
  *  - Apprendimento: north-star L1% + KPI del feedback loop (MP-03)
  *  - Regole di instradamento: editor regole deterministiche L1 (MP-05)
  *
- * Raggiunta da /azienda/email/ai (link nella sidebar email).
+ * Raggiunta da /azienda/email/ai (link nella sidebar email) e, dal superadmin, da /admin/email/ai: lì `cornicePagina`
+ * la mette nella cornice comune (titolo, ritorno alla casella e schede in testata).
  */
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -22,13 +23,35 @@ import { DeliverabilityPanel } from "@/components/email-ai/DeliverabilityPanel";
 import { SequenzeManager } from "@/components/email-ai/SequenzeManager";
 import { SilvioHub } from "@/components/silvio/SilvioHub";
 import { EmailPipelineStatus } from "@/components/email-ai/EmailPipelineStatus";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { backPath?: string } = {}) {
+export default function EmailAiSettingsPage({ backPath = "/azienda/email", cornicePagina = false }: { backPath?: string; cornicePagina?: boolean } = {}) {
   const t = useT();
   const telefono = useIsMobile();
   const navigate = useNavigate();
   const [scheda, setScheda] = useState("giornata");
+  const sezioni = [
+    { id: "giornata", label: t("Giornata"), icon: Sun, contenuto: <DigestCard /> },
+    { id: "silvio", label: "Silvio", icon: Bot, contenuto: <SilvioHub /> },
+    { id: "sequenze", label: t("Sequenze"), icon: Send, contenuto: <SequenzeManager /> },
+    { id: "apprendimento", label: t("Apprendimento"), icon: Brain, contenuto: <EmailLearningDashboard days={30} /> },
+    { id: "regole", label: t("Regole"), icon: Filter, contenuto: <EmailRulesSettings /> },
+    { id: "bonifica", label: t("Bonifica"), icon: Inbox, contenuto: <BonificaPanel /> },
+    { id: "recapito", label: t("Recapito"), icon: ShieldCheck, contenuto: <DeliverabilityPanel /> },
+    { id: "sistema", label: t("Sistema"), icon: Activity, contenuto: <EmailPipelineStatus /> },
+  ];
+  const pannelli = sezioni.map(({ id, contenuto }) => <TabsContent key={id} value={id} className="mt-0">{contenuto}</TabsContent>);
+
+  if (cornicePagina) return (
+    <PaginaAzienda titolo={t("AI della casella email")} icona={Bot}
+      azioni={<Button asChild variant="outline" size="sm"><Link to={backPath} aria-label={t("Torna alla casella")}><ArrowLeft className="h-3.5 w-3.5" /> {t("Email")}</Link></Button>}
+      schede={{ label: t("AI della casella email"), voci: sezioni.map(({ contenuto: _contenuto, ...voce }) => voce), scelta: scheda, onCambia: setScheda, fitta: true }}>
+      {pannelli}
+    </PaginaAzienda>
+  );
+
   return (
     <div className={telefono ? "eic-workspace space-y-3" : "mx-auto w-full max-w-5xl px-3 py-4 sm:px-4 sm:py-6"}>
       {telefono ? <TestataScheda titolo={t("AI della casella email")} icona={Brain} indietro={{ etichetta: t("Torna alla casella"), onClick: () => navigate(backPath) }} /> : <div className="mb-4 flex items-center gap-3">
@@ -48,65 +71,14 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { b
       </div>}
 
       <Tabs value={scheda} onValueChange={setScheda} className="w-full space-y-3 md:space-y-0">
-        {telefono ? <div className="eic-barra-fissa"><WorkspaceTabs label={t("AI della casella email")} selected={scheda} onCambia={setScheda} items={[{ id: "giornata", label: t("Giornata") }, { id: "silvio", label: "Silvio" }, { id: "sequenze", label: t("Sequenze") }, { id: "apprendimento", label: t("Apprendimento") }, { id: "regole", label: t("Regole") }, { id: "bonifica", label: t("Bonifica") }, { id: "recapito", label: t("Recapito") }, { id: "sistema", label: t("Sistema") }]} /></div>
-        : <TabsList className="mb-4 grid h-auto w-full max-w-4xl grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-8">
-          <TabsTrigger value="giornata" className="gap-1.5">
-            <Sun className="h-4 w-4" /> {t("Giornata")}
-          </TabsTrigger>
-          <TabsTrigger value="silvio" className="gap-1.5">
-            <Bot className="h-4 w-4" /> Silvio
-          </TabsTrigger>
-          <TabsTrigger value="sequenze" className="gap-1.5">
-            <Send className="h-4 w-4" /> {t("Sequenze")}
-          </TabsTrigger>
-          <TabsTrigger value="apprendimento" className="gap-1.5">
-            <Brain className="h-4 w-4" /> {t("Apprendimento")}
-          </TabsTrigger>
-          <TabsTrigger value="regole" className="gap-1.5">
-            <Filter className="h-4 w-4" /> {t("Regole")}
-          </TabsTrigger>
-          <TabsTrigger value="bonifica" className="gap-1.5">
-            <Inbox className="h-4 w-4" /> {t("Bonifica")}
-          </TabsTrigger>
-          <TabsTrigger value="recapito" className="gap-1.5">
-            <ShieldCheck className="h-4 w-4" /> {t("Recapito")}
-          </TabsTrigger>
-          <TabsTrigger value="sistema" className="gap-1.5">
-            <Activity className="h-4 w-4" /> {t("Sistema")}
-          </TabsTrigger>
-        </TabsList>}
-
-        <TabsContent value="giornata" className="mt-0">
-          <DigestCard />
-        </TabsContent>
-
-        <TabsContent value="silvio" className="mt-0">
-          <SilvioHub />
-        </TabsContent>
-
-        <TabsContent value="sequenze" className="mt-0">
-          <SequenzeManager />
-        </TabsContent>
-
-        <TabsContent value="apprendimento" className="mt-0">
-          <EmailLearningDashboard days={30} />
-        </TabsContent>
-
-        <TabsContent value="regole" className="mt-0">
-          <EmailRulesSettings />
-        </TabsContent>
-
-        <TabsContent value="bonifica" className="mt-0">
-          <BonificaPanel />
-        </TabsContent>
-
-        <TabsContent value="recapito" className="mt-0">
-          <DeliverabilityPanel />
-        </TabsContent>
-
-        <TabsContent value="sistema" className="mt-0">
-          <EmailPipelineStatus />
-        </TabsContent>
+        {telefono
+          ? <div className="eic-barra-fissa"><WorkspaceTabs label={t("AI della casella email")} selected={scheda} onCambia={setScheda} items={sezioni.map(({ id, label }) => ({ id, label }))} /></div>
+          : <TabsList className="mb-4 grid h-auto w-full max-w-4xl grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-8">
+            {sezioni.map(({ id, label, icon: Icona }) => (
+              <TabsTrigger key={id} value={id} className="gap-1.5"><Icona className="h-4 w-4" /> {label}</TabsTrigger>
+            ))}
+          </TabsList>}
+        {pannelli}
       </Tabs>
     </div>
   );

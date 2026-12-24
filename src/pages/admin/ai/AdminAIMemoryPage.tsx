@@ -4,7 +4,7 @@
  * Differenze rispetto a /azienda/impostazioni/ai-memoria:
  *   - Filtro company aggiuntivo (all / specifica) per super_admin
  *   - Stats aggregate cross-company nel header
- *   - Colonna "Azienda" mostrata in ogni memory card
+ *   - Colonna «Azienda» in ogni riga
  *   - Realtime subscription globale (no filtro company_id)
  *   - CRUD: company_id sempre obbligatorio (no default da effectiveCompany)
  *
@@ -31,9 +31,13 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { useAIHubNested } from "@/components/admin/ai-shared/AIHubNestedContext";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  Brain, Plus, Search, Trash2, Edit2, EyeOff, Eye, Sparkles, Building2,
+  Brain, Search, Trash2, Edit2, EyeOff, Eye,
 } from "lucide-react";
 
 interface MemoryRow {
@@ -65,7 +69,7 @@ const TYPE_LABEL: Record<MemoryRow["memory_type"], { label: string; color: strin
   fact:       { label: "Fatto",        color: "bg-blue-100 text-blue-700 border-blue-300" },
   preference: { label: "Preferenza",    color: "bg-violet-100 text-violet-700 border-violet-300" },
   decision:   { label: "Decisione",     color: "bg-emerald-100 text-emerald-700 border-emerald-300" },
-  pattern:    { label: "Pattern",       color: "bg-amber-100 text-amber-700 border-amber-300" },
+  pattern:    { label: "Pattern",       color: "bg-orange-100 text-orange-700 border-orange-300" },
   avoid:      { label: "Da evitare",    color: "bg-rose-100 text-rose-700 border-rose-300" },
 };
 
@@ -91,7 +95,6 @@ const EMPTY_FORM: FormData = {
 export default function AdminAIMemoryPage() {
   const qc = useQueryClient();
   const confirm = useConfirm();
-  const { isNested } = useAIHubNested();
   const [filterCompany, setFilterCompany] = useState<string>("all");
   const [filterPersona, setFilterPersona] = useState<string>("all");
   const [filterType, setFilterType] = useState<string>("all");
@@ -319,227 +322,98 @@ export default function AdminAIMemoryPage() {
   };
 
   return (
-    <div className={isNested ? "space-y-4" : "p-4 md:p-6 max-w-screen-xl mx-auto space-y-4"}>
-      {/* Header completo solo se non nested in AdminAIHub */}
-      {!isNested && (
-        <div className="flex items-start gap-3">
-          <div className="shrink-0 h-10 w-10 rounded-lg bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center">
-            <Brain className="h-5 w-5 text-violet-600 dark:text-violet-400" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight">Memoria AI Personas — Cross Company</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Vista super_admin: tutte le memorie delle 18 AI personas su TUTTE le aziende.
-              Aggiornamento in tempo reale.
-            </p>
-          </div>
-          <Button onClick={openCreate} className="gap-2" disabled={companies.length === 0}>
-            <Plus className="h-4 w-4" />
-            Aggiungi memoria
-          </Button>
-        </div>
-      )}
-      {/* Quando nested: solo il bottone azione + chiarimento contestuale */}
-      {isNested && (
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">
-            Vista cross-company: 18 AI personas clienti · update real-time
-          </p>
-          <Button onClick={openCreate} className="gap-2" disabled={companies.length === 0} size="sm">
-            <Plus className="h-4 w-4" />
-            Aggiungi memoria
-          </Button>
-        </div>
-      )}
+    <div className="space-y-3">
+      <ComandiPagina nuovo={{ etichetta: "Aggiungi memoria", breve: "Memoria", onClick: openCreate, disabled: companies.length === 0 }} />
 
-      {/* Stats cross-company */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-        <div className="rounded-lg border bg-card p-3">
-          <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Memorie totali</div>
-          <div className="text-2xl font-bold tabular-nums mt-0.5">{exactTotal ?? stats.total}</div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">
-            {stats.manual} manuali · {stats.auto} auto
-          </div>
-        </div>
-        <div className="rounded-lg border bg-card p-3">
-          <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Aziende attive</div>
-          <div className="text-2xl font-bold tabular-nums mt-0.5">{stats.companies}</div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">su {companies.length} totali</div>
-        </div>
-        <div className="rounded-lg border bg-card p-3">
-          <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Utilizzi totali</div>
-          <div className="text-2xl font-bold tabular-nums mt-0.5">{stats.hits}</div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">caricate nei prompt</div>
-        </div>
-        <div className="rounded-lg border bg-card p-3">
-          <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Top personas</div>
-          <div className="space-y-0.5 mt-1">
-            {stats.topPersonas.length === 0 ? (
-              <span className="text-xs text-muted-foreground">—</span>
-            ) : (
-              stats.topPersonas.map(([key, n]) => (
-                <div key={key} className="text-[11px] flex justify-between">
-                  <span className="truncate">{personas.find((p) => p.persona_key === key)?.display_name ?? key}</span>
-                  <span className="font-semibold tabular-nums ml-2">{n}</span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-        <div className="rounded-lg border bg-card p-3">
-          <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Tipo memorie</div>
-          <div className="flex flex-wrap gap-1 mt-1">
-            {Object.entries(stats.byType).filter(([, n]) => n > 0).map(([t, n]) => (
-              <Badge key={t} variant="outline" className={cn("text-[10px] h-5 px-1.5", TYPE_LABEL[t as MemoryRow["memory_type"]].color)}>
-                {TYPE_LABEL[t as MemoryRow["memory_type"]].label}: {n}
-              </Badge>
-            ))}
-            {stats.total === 0 && <span className="text-xs text-muted-foreground">—</span>}
-          </div>
-        </div>
-      </div>
+      <NumeriPagina titolo="Memoria degli assistenti" numeri={[
+        { nome: "Memorie", valore: exactTotal ?? stats.total, spiega: `${stats.manual} manuali · ${stats.auto} automatiche` },
+        { nome: "Aziende", valore: stats.companies, spiega: `su ${companies.length} totali` },
+        { nome: "Utilizzi", valore: stats.hits, spiega: "Volte in cui una memoria è stata usata in una risposta" },
+        ...Object.entries(stats.byType).filter(([, n]) => n > 0).map(([t, n]) => ({ nome: TYPE_LABEL[t as MemoryRow["memory_type"]].label, valore: n })),
+      ]} destra={stats.topPersonas.length > 0 && (
+        <span className="text-xs text-muted-foreground max-xl:hidden">Più attivi: {stats.topPersonas.map(([key, n]) => `${personas.find((p) => p.persona_key === key)?.display_name ?? key} ${n}`).join(" · ")}</span>
+      )} />
 
-      {/* Filters — su mobile diventano full-width stack; su sm+ inline */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
+      <BarraElenco label="Cerca e filtra le memorie" destra={
+        <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" aria-pressed={showDisabled} onClick={() => setShowDisabled((v) => !v)}>
+          {showDisabled ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{showDisabled ? "Nascondi spente" : "Mostra spente"}
+        </Button>
+      }>
+        <div className={RICERCA_ELENCO}>
+          <Search aria-hidden="true" className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input aria-label="Cerca nel contenuto" placeholder="Cerca nel contenuto…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
+        </div>
         <Select value={filterCompany} onValueChange={setFilterCompany}>
-          <SelectTrigger className="h-9 w-full sm:w-56">
-            <SelectValue placeholder="Tutte le aziende" />
-          </SelectTrigger>
+          <SelectTrigger aria-label="Azienda" className={TENDINA_STATO_BARRA}><SelectValue placeholder="Tutte le aziende" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tutte le aziende ({companies.length})</SelectItem>
-            {companies.map((c) => (
-              <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-            ))}
+            <SelectItem value="all">Tutte le aziende</SelectItem>
+            {companies.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={filterPersona} onValueChange={setFilterPersona}>
-          <SelectTrigger className="h-9 w-full sm:w-48">
-            <SelectValue placeholder="Tutte le personas" />
-          </SelectTrigger>
+          <SelectTrigger aria-label="Assistente" className={TENDINA_STATO_BARRA}><SelectValue placeholder="Tutti gli assistenti" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tutte le personas</SelectItem>
-            {personas.map((p) => (
-              <SelectItem key={p.persona_key} value={p.persona_key}>{p.display_name}</SelectItem>
-            ))}
+            <SelectItem value="all">Tutti gli assistenti</SelectItem>
+            {personas.map((p) => <SelectItem key={p.persona_key} value={p.persona_key}>{p.display_name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={filterType} onValueChange={setFilterType}>
-          <SelectTrigger className="h-9 w-full sm:w-40">
-            <SelectValue />
-          </SelectTrigger>
+          <SelectTrigger aria-label="Tipo" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tutti i tipi</SelectItem>
-            {Object.entries(TYPE_LABEL).map(([k, v]) => (
-              <SelectItem key={k} value={k}>{v.label}</SelectItem>
-            ))}
+            {Object.entries(TYPE_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v.label}</SelectItem>)}
           </SelectContent>
         </Select>
-        <div className="relative w-full sm:flex-1 sm:min-w-[180px]">
-          <Search className="h-4 w-4 absolute left-2 top-2.5 text-muted-foreground" />
-          <Input
-            placeholder="Cerca nel contenuto…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-8 h-9"
-          />
-        </div>
-        <Button
-          variant={showDisabled ? "default" : "outline"}
-          size="sm"
-          onClick={() => setShowDisabled((v) => !v)}
-          className="h-9 gap-1.5 w-full sm:w-auto"
-        >
-          {showDisabled ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-          Disabilitate
-        </Button>
-      </div>
+      </BarraElenco>
 
-      {/* List */}
       {isLoading ? (
-        <div className="space-y-2">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-20" />)}
-        </div>
+        <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>
       ) : filteredMemories.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            <Sparkles className="h-8 w-8 mx-auto mb-2 opacity-40" />
-            Nessuna memoria trovata con questi filtri.
-            {filterCompany === "all" && filterPersona === "all" && filterType === "all" && !search && (
-              <p className="mt-2">L'ecosistema è vuoto — nessuna AI persona ha ancora memorizzato nulla.</p>
-            )}
+            <Brain aria-hidden="true" className="mx-auto mb-2 h-8 w-8 opacity-40" />
+            {filterCompany === "all" && filterPersona === "all" && filterType === "all" && !search
+              ? "Nessun assistente ha ancora memorizzato qualcosa."
+              : "Nessuna memoria trovata con questi filtri."}
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-2">
-          {filteredMemories.map((m) => (
-            <Card key={m.id} className={cn("transition-opacity", !m.enabled && "opacity-50")}>
-              <CardContent className="p-3 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                      <Badge variant="outline" className={cn("text-[10px] h-5", TYPE_LABEL[m.memory_type].color)}>
-                        {TYPE_LABEL[m.memory_type].label}
-                      </Badge>
-                      <Badge variant="secondary" className="text-[10px] h-5 gap-1">
-                        <Building2 className="h-2.5 w-2.5" />
-                        {companyNameById.get(m.company_id) ?? m.company_id.slice(0, 8)}
-                      </Badge>
-                      <Badge variant="secondary" className="text-[10px] h-5">
-                        {personas.find((p) => p.persona_key === m.persona_key)?.display_name ?? m.persona_key}
-                      </Badge>
-                      {m.confidence !== null && (
-                        <Badge variant="outline" className="text-[10px] h-5">
-                          conf. {(m.confidence * 100).toFixed(0)}%
-                        </Badge>
-                      )}
-                      {m.hits_count > 0 && (
-                        <Badge variant="outline" className="text-[10px] h-5">
-                          🔥 {m.hits_count} hit
-                        </Badge>
-                      )}
-                      {m.source && m.source !== "user_explicit" && m.source !== "manual" && (
-                        <Badge variant="outline" className="text-[10px] h-5 bg-amber-50 text-amber-700">
-                          auto · {m.source}
-                        </Badge>
-                      )}
+        <div className="overflow-hidden rounded-xl border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Tipo</TableHead><TableHead>Azienda</TableHead><TableHead>Assistente</TableHead><TableHead>Contenuto</TableHead>
+                <TableHead className="text-right">Certezza</TableHead><TableHead className="text-right">Utilizzi</TableHead><TableHead>Origine</TableHead><TableHead className="text-right">Azioni</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredMemories.map((m) => (
+                <TableRow key={m.id} className={cn(!m.enabled && "opacity-50")}>
+                  <TableCell><Badge variant="outline" className={cn("h-5 text-[11px]", TYPE_LABEL[m.memory_type].color)}>{TYPE_LABEL[m.memory_type].label}</Badge></TableCell>
+                  <TableCell>{companyNameById.get(m.company_id) ?? m.company_id.slice(0, 8)}</TableCell>
+                  <TableCell>{personas.find((p) => p.persona_key === m.persona_key)?.display_name ?? m.persona_key}</TableCell>
+                  <TableCell className="max-w-[38rem]"><span className="block truncate" title={m.content}>{m.content}</span></TableCell>
+                  <TableCell className="text-right tabular-nums">{m.confidence !== null ? `${(m.confidence * 100).toFixed(0)}%` : "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{m.hits_count}</TableCell>
+                  <TableCell>{m.source && m.source !== "user_explicit" && m.source !== "manual" ? `Automatica · ${m.source}` : "Manuale"}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center justify-end gap-1">
+                      <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Modifica memoria" onClick={() => openEdit(m)}><Edit2 className="h-3.5 w-3.5" /></Button>
+                      <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={m.enabled ? "Disabilita" : "Riabilita"} title={m.enabled ? "Disabilita" : "Riabilita"} onClick={() => toggleMut.mutate({ id: m.id, enabled: !m.enabled })}>
+                        {m.enabled ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      </Button>
+                      <Button size="icon" variant="ghost" className="h-7 w-7 text-rose-600 hover:text-rose-700" aria-label="Elimina memoria"
+                        onClick={async () => {
+                          if (await confirm({ title: "Eliminare definitivamente questa memoria?", description: "L'azione è irreversibile.", confirmLabel: "Elimina", variant: "destructive" })) deleteMut.mutate(m.id);
+                        }}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
-                    <p className="text-sm leading-relaxed">{m.content}</p>
-                  </div>
-                  <div className="shrink-0 flex items-center gap-1">
-                    <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => openEdit(m)}>
-                      <Edit2 className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7"
-                      onClick={() => toggleMut.mutate({ id: m.id, enabled: !m.enabled })}
-                      title={m.enabled ? "Disabilita" : "Riabilita"}
-                    >
-                      {m.enabled ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7 text-rose-600 hover:text-rose-700"
-                      onClick={async () => {
-                        if (await confirm({
-                          title: "Eliminare definitivamente questa memoria?",
-                          description: "L'azione è irreversibile.",
-                          confirmLabel: "Elimina",
-                          variant: "destructive",
-                        })) {
-                          deleteMut.mutate(m.id);
-                        }
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       )}
 

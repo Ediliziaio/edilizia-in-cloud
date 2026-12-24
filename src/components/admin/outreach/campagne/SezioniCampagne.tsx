@@ -7,10 +7,10 @@
  * per dire quando finiscono davvero gli invii.
  */
 import { useMemo, useState } from "react";
-import { Send, AlertTriangle } from "lucide-react";
+import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Avviso } from "@/components/admin/crm-dashboard/Riquadro";
 import { CampagnaSelettore } from "./CampagnaSelettore";
 import { CampagnaPipeline } from "./CampagnaPipeline";
 import { CampagnaStatistiche } from "./CampagnaStatistiche";
@@ -20,30 +20,13 @@ import { useCampagneRitmo, stimaCampagna, type useCampagnaScelta } from "./useCa
 type Scelta = ReturnType<typeof useCampagnaScelta>;
 
 function Stato({ sc, onVaiSequenze }: { sc: Scelta; onVaiSequenze: () => void }) {
-  if (sc.riepilogo.isLoading) {
-    return (
-      <div className="flex gap-2.5">
-        {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-[118px] w-[260px] rounded-xl" />)}
-      </div>
-    );
-  }
-  if (sc.riepilogo.error) {
-    return (
-      <Card><CardContent className="flex items-center gap-3 p-5 text-sm text-muted-foreground">
-        <AlertTriangle className="h-5 w-5 shrink-0 text-destructive" /> Non riesco a leggere le campagne. Riprova tra poco.
-      </CardContent></Card>
-    );
-  }
+  if (sc.riepilogo.isLoading) return <Skeleton className="h-12 rounded-xl" />;
+  if (sc.riepilogo.error) return <Avviso ruolo="alert">Non riesco a leggere le campagne. Riprova tra poco.</Avviso>;
   return (
-    <Card className="border-dashed">
-      <CardContent className="flex flex-col items-start gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="font-medium text-foreground">Nessuna campagna ancora</p>
-          <p className="text-sm text-muted-foreground">Crea una sequenza e arruola una lista: qui vedrai dove sono i contatti, fase per fase.</p>
-        </div>
-        <Button onClick={onVaiSequenze} className="gap-2"><Send className="h-4 w-4" /> Vai alle sequenze</Button>
-      </CardContent>
-    </Card>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3">
+      <p className="text-[13px] text-muted-foreground"><strong className="font-medium text-foreground">Nessuna campagna ancora.</strong> Crea una sequenza e arruola una lista: qui vedrai dove sono i contatti, fase per fase.</p>
+      <Button size="sm" variant="outline" onClick={onVaiSequenze}><Send aria-hidden="true" /> Vai alle sequenze</Button>
+    </div>
   );
 }
 
@@ -58,7 +41,7 @@ export function PipelineCampagne({ companyId, sc, onVaiSequenze }: { companyId: 
   );
   if (!campagna) return <Stato sc={sc} onVaiSequenze={onVaiSequenze} />;
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <CampagnaSelettore campagne={sc.campagne} scelta={campagna.sequence_id} onCambia={(id) => id && sc.cambia(id)} />
       <CampagnaPipeline key={campagna.sequence_id} companyId={companyId} campagna={campagna} stima={stima} />
     </div>
@@ -84,7 +67,7 @@ export function StatisticheCampagne({ companyId, sc, onVaiSequenze }: { companyI
 
   if (sc.campagne.length === 0) return <Stato sc={sc} onVaiSequenze={onVaiSequenze} />;
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <CampagnaSelettore campagne={sc.campagne} scelta={campagna?.sequence_id ?? "tutte"} onCambia={sc.cambia} conTutte={sc.campagne.length > 1} />
       <CampagnaStatistiche companyId={companyId} campagna={campagna} campagne={sc.campagne} stime={stime} onScegli={(id) => sc.cambia(id)} />
       {/* Il recapito è del pool, non della campagna: risposte e bounce per casella e per server di destinazione. */}

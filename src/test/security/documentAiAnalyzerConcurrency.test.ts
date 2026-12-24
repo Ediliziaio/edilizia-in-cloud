@@ -8,6 +8,7 @@ import { erroreAiPerUtente, erroreDaCorpo } from "../../../supabase/functions/_s
 import * as formati from "../../../shared/documenti/formati";
 import { BUCKET_ANALISI_DOCUMENTI, valutaFile } from "../../../supabase/functions/_shared/storageAmmesso";
 import { richiedeRevisioneSegmenti, valutaSegmentazioneDocumento } from "../../../shared/documenti/segmentazione";
+import { propostaSenzaImporti, SPIEGAZIONE_SENZA_IMPORTI } from "../../../shared/documenti/proposteOrdine";
 import { tipoFileDdt } from "../../../supabase/functions/_shared/tipoFileDdt";
 
 type Row = Record<string, unknown>;
@@ -18,12 +19,12 @@ function deferred<T>() { let resolve!: (v: T) => void; const promise = new Promi
 function bench() {
   let handler!: (r: Request) => Promise<Response>, now = epoch, sequence = 0;
   const rows: Row[] = [], writes: Row[] = [];
-  let visibleToUser = true, onlyRead = false, permissionError = false, blocked = false, fieldOnly = false;
+  let visibleToUser = true, onlyRead = false, permissionError = false, blocked = false, fieldOnly = false, portalCustomer = false;
   let failure: string | null = null;
   const routerEntered = deferred<void>(), releaseRouter = deferred<void>();
   let blockRouter = false;
   let routerData: Row = { doc_type: "ddt", confidence: .9, next_action: { kind: "manual" }, key_fields: { mittente: "Fornitore" } };
-  let routerError: unknown = null, parserError: unknown = null;
+  let routerError: unknown = null, parserError: unknown = null, proposte: Row[] = [];
   const invoke = vi.fn(async (name: string) => {
     if (name === "document-ai-router") {
       routerEntered.resolve();
@@ -31,11 +32,11 @@ function bench() {
       return { data: routerData, error: routerError };
     }
     if (name === "ddt-ai-extract") return { data: {}, error: parserError };
-    return { data: { suggestions: [] }, error: null as null };
+    return { data: { suggestions: proposte }, error: null as null };
   });
   const download = vi.fn(async () => ({ data: new NodeBlob(["%PDF-1.7 local"]), error: null as null }));
   const paymentGate = vi.fn(async () => null);
-  const permissionCheck = vi.fn(async (name: string) => ({ data: name === "utente_sola_lettura" ? onlyRead : name === "utente_bloccato" ? blocked : fieldOnly, error: permissionError ? { message: "unavailable" } : null }));
+  const permissionCheck = vi.fn(async (name: string) => ({ data: name === "utente_sola_lettura" ? onlyRead : name === "utente_bloccato" ? blocked : name === "utente_e_cliente_esterno" ? portalCustomer : fieldOnly, error: permissionError ? { message: "unavailable" } : null }));
   const db = {
     rpc: permissionCheck,
     functions: { invoke },
@@ -70,7 +71,7 @@ function bench() {
   const code = ts.transpileModule(source.statements.filter(s => !ts.isImportDeclaration(s)).map(s => s.getText(source)).join("\n"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
   class Clock extends Date { static now() { return now; } }
   vm.runInNewContext(code, {
-    ...formati, BUCKET_ANALISI_DOCUMENTI, valutaFile, tipoFileDdt, richiedeRevisioneSegmenti, crypto: webcrypto, Response, console, Date: Clock,
+    ...formati, BUCKET_ANALISI_DOCUMENTI, valutaFile, tipoFileDdt, richiedeRevisioneSegmenti, propostaSenzaImporti, crypto: webcrypto, Response, console, Date: Clock,
     Deno: { env: { get: () => "local-test-config" } },
     createClient: () => ({ rpc: permissionCheck, from: (table: string) => visibleToUser ? db.from(table) : { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null as null, error: null as null }) }) }) }) } }),
     serve: (fn: typeof handler) => { handler = fn; }, getCorsHeaders: () => ({}),
@@ -83,7 +84,7 @@ function bench() {
   });
   const call = (companyId = company, cachedOnlyId?: string) => handler(new Request("https://local.test/analyzer", { method: "POST", body: JSON.stringify({ storage_bucket: "documenti-smart", storage_path: `${companyId}/ddt.pdf`, file_name: "ddt.pdf", company_id: companyId, ...(cachedOnlyId ? { cached_only_analysis_id: cachedOnlyId } : {}) }) }));
   const readOnly = (id: string) => handler(new Request("https://local.test/analyzer", { method: "POST", body: JSON.stringify({ company_id: company, cached_only_analysis_id: id }) }));
-  return { call, readOnly, permissionCheck, setReadOnly: (value: boolean) => { onlyRead = value; }, blockUser: () => { blocked = true; }, fieldOnlyUser: () => { fieldOnly = true; }, failPermission: () => { permissionError = true; }, download, paymentGate, hideFromUser: () => { visibleToUser = false; }, rows, writes, invoke, routerEntered: routerEntered.promise, release: () => releaseRouter.resolve(), block: () => { blockRouter = true; }, advance: (ms: number) => { now += ms; }, fail: (f: string | null) => { failure = f; }, router: (data: Row, error: unknown = null) => { routerData = data; routerError = error; }, parserError: (e: unknown) => { parserError = e; } };
+  return { call, readOnly, permissionCheck, setReadOnly: (value: boolean) => { onlyRead = value; }, blockUser: () => { blocked = true; }, fieldOnlyUser: () => { fieldOnly = true; }, portalCustomerUser: () => { portalCustomer = true; }, failPermission: () => { permissionError = true; }, download, paymentGate, hideFromUser: () => { visibleToUser = false; }, rows, writes, invoke, routerEntered: routerEntered.promise, release: () => releaseRouter.resolve(), block: () => { blockRouter = true; }, advance: (ms: number) => { now += ms; }, fail: (f: string | null) => { failure = f; }, router: (data: Row, error: unknown = null) => { routerData = data; routerError = error; }, parserError: (e: unknown) => { parserError = e; }, linker: (righe: Row[]) => { proposte = righe; } };
 }
 
 describe("Analyzer: claim atomico e concorrenza senza chiamate reali", () => {
@@ -190,6 +191,12 @@ describe("Analyzer: retry, isolamento e PDF multipli", () => {
     const response = await b.call(); expect(response.status).toBe(200);
     expect((await response.json()).structured_fields._document_segments).toMatchObject({ status: "single_document", requires_human_decision: false });
     expect(b.invoke.mock.calls.map(([n]) => n)).toEqual(["document-ai-router", "ddt-ai-extract", "document-ai-linker"]);
+  });
+  it("nell'archivio, che legge tutto l'ufficio, le proposte entrano senza il totale degli ordini", async () => {
+    const b = bench(); const resto = { entity_table: "purchase_orders", entity_id: "PO-A", scores: { combined: .91 }, rank: 1 };
+    b.linker([{ ...resto, label: "OdA PO-A · Fornitore · €2005,05", summary: { oda_number: "PO-A", supplier_name: "Fornitore", total_eur: 2005.05, status: "inviato" }, reasoning: "Vale 2005,05 euro, come il documento." }]);
+    expect((await b.call()).status).toBe(200);
+    expect(b.rows[0].related_entities).toEqual([{ ...resto, label: "OdA PO-A · Fornitore", summary: { oda_number: "PO-A", supplier_name: "Fornitore", total_eur: null, status: "inviato" }, reasoning: SPIEGAZIONE_SENZA_IMPORTI }]);
   });
 });
 
@@ -350,5 +357,26 @@ describe("Analyzer: RLS della cache e ruoli prima di nuova spesa", () => {
   it.each(["blocked", "field_only"])("utente %s non usa il worker di servizio per avviare una lettura", async role => {
     const b = bench(); if (role === "blocked") b.blockUser(); else b.fieldOnlyUser();
     expect((await b.call()).status).toBe(403); expect(b.rows).toHaveLength(0); expect(b.invoke).not.toHaveBeenCalled(); expect(b.paymentGate).not.toHaveBeenCalled();
+  });
+});
+
+describe("Analyzer: il cliente del portale si ferma prima dell'archivio, del file e dell'AI", () => {
+  it("una lettura nuova riceve 403 e non parte niente", async () => {
+    const b = bench(); b.portalCustomerUser();
+    expect((await b.call()).status).toBe(403);
+    expect(b.download).not.toHaveBeenCalled(); expect(b.invoke).not.toHaveBeenCalled(); expect(b.paymentGate).not.toHaveBeenCalled();
+    expect(b.rows).toHaveLength(0); expect(b.writes).toHaveLength(0);
+  });
+  it("riceve 403 anche per un'analisi già pronta, cercata col file o col suo ID", async () => {
+    const b = bench(); await b.call(); b.portalCustomerUser();
+    const calls = b.invoke.mock.calls.length, downloads = b.download.mock.calls.length, writes = b.writes.length;
+    for (const response of [await b.call(), await b.readOnly(analysisId)]) {
+      expect(response.status).toBe(403); expect(Object.keys(await response.json())).toEqual(["error"]);
+    }
+    expect(b.invoke).toHaveBeenCalledTimes(calls); expect(b.download).toHaveBeenCalledTimes(downloads); expect(b.writes).toHaveLength(writes);
+  });
+  it("se non si riesce a sapere chi chiama non si risponde nemmeno con un'analisi pronta", async () => {
+    const b = bench(); await b.call(); b.failPermission();
+    expect((await b.readOnly(analysisId)).status).toBe(503);
   });
 });

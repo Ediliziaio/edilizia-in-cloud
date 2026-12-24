@@ -5,8 +5,8 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Award, Wallet, Factory, Store, Loader2 } from "lucide-react";
+import { Store } from "lucide-react";
+import { Riquadro } from "./Riquadro";
 
 const eur = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(Math.round(n || 0));
 
@@ -48,43 +48,22 @@ export function CrmNetworksStrip() {
 
   const d = q.data;
   const items = [
-    { icon: Award, label: "Partner referral", value: d ? String(d.referralPartners) : "—", color: "hsl(262 83% 58%)" },
-    { icon: Wallet, label: "Commissione mese", value: d ? eur(d.commissioneMese) : "—", color: "hsl(160 84% 39%)" },
-    { icon: Factory, label: "Produttori", value: d ? String(d.produttori) : "—", color: "hsl(217 91% 60%)" },
-    { icon: Store, label: "Rivenditori", value: d ? String(d.rivenditori) : "—", hint: d && d.rivenditori ? `${d.rivenditoriAttivi} attivi` : undefined, color: "hsl(43 96% 56%)" },
+    { label: "Partner referral", value: d ? String(d.referralPartners) : "—" },
+    { label: "Commissione mese", value: d ? eur(d.commissioneMese) : "—" },
+    { label: "Produttori", value: d ? String(d.produttori) : "—" },
+    { label: "Rivenditori", value: d ? String(d.rivenditori) : "—", hint: d && d.rivenditori ? `${d.rivenditoriAttivi} attivi` : undefined },
   ];
 
   return (
-    <Card>
-      <CardContent className="p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <Store className="h-4 w-4" aria-hidden="true" /> Reti &amp; canali
-          <span className="ml-auto text-xs font-normal text-muted-foreground">oggi, indipendente dal periodo · dettaglio nel tab Partner</span>
-        </div>
-        {q.isLoading ? (
-          <div className="flex items-center justify-center py-6 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+    <Riquadro titolo="Reti e canali" icona={Store} nota="oggi, indipendente dal periodo · dettaglio nella scheda Partner" inAttesa={q.isLoading}>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-4">
+        {items.map((it) => (
+          <div key={it.label} className="min-w-0">
+            <dt className="truncate text-xs text-muted-foreground">{it.label}</dt>
+            <dd className="text-base font-semibold leading-tight tabular-nums">{it.value}{it.hint && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{it.hint}</span>}</dd>
           </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {items.map((it) => {
-              const Icon = it.icon;
-              return (
-                <div key={it.label} className="flex items-center gap-2.5 rounded-lg border p-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border" style={{ color: it.color }}>
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="truncate text-[11px] text-muted-foreground">{it.label}</div>
-                    <div className="text-lg font-bold leading-tight">{it.value}</div>
-                    {it.hint && <div className="text-[11px] text-muted-foreground">{it.hint}</div>}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+        ))}
+      </dl>
+    </Riquadro>
   );
 }

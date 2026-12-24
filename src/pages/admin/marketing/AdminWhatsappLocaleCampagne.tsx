@@ -24,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -34,12 +33,16 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Plus, Send, MessageCircle, AlertTriangle, Ban, WifiOff, ExternalLink, Loader2, ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
+import { Archive, Ban, Loader2, RotateCcw, Send, WifiOff } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Avviso, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import RisposteRapide from "@/components/admin/whatsapp-locale/RisposteRapide";
 import PipelineCampagna from "@/components/admin/whatsapp-locale/PipelineCampagna";
 import RisposteCampagna from "@/components/admin/whatsapp-locale/RisposteCampagna";
-import { CampagnaFlusso } from "@/components/admin/whatsapp-locale/CampagnaFlusso";
+import { CampagnaFlusso, TabellaCampagne } from "@/components/admin/whatsapp-locale/CampagnaFlusso";
 
 interface Riepilogo {
   id: string;
@@ -61,12 +64,7 @@ interface Riepilogo {
   avviata_at: string | null;
 }
 
-const STATO_NUMERO: Record<string, { label: string; className: string }> = {
-  connected: { label: "connesso", className: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" },
-  connecting: { label: "in connessione", className: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300" },
-  disconnected: { label: "disconnesso", className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
-  banned: { label: "BANNATO", className: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" },
-};
+const STATO_NUMERO: Record<string, string> = { connected: "connesso", connecting: "in connessione", disconnected: "disconnesso", banned: "bannato" };
 
 const IN_ARCHIVIO = new Set(["completata", "annullata"]);
 
@@ -166,7 +164,7 @@ export default function AdminWhatsappLocaleCampagne() {
 
   // Capacità del pool: senza numeri collegati una campagna non parte, e va
   // detto PRIMA di crearla invece di lasciarla ferma senza spiegazioni.
-  const { data: numeri = [] } = useQuery({
+  const { data: numeri = [], isSuccess: numeriLetti } = useQuery({
     queryKey: ["openwa-numeri-capacita"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -507,213 +505,122 @@ export default function AdminWhatsappLocaleCampagne() {
     onError: (e: Error) => toast.error("Operazione non riuscita", { description: e.message }),
   });
 
+  const attive = campagneOrdinate.filter((c) => !IN_ARCHIVIO.has(c.stato));
+  const archivio = campagneOrdinate.filter((c) => IN_ARCHIVIO.has(c.stato));
+  const riga = (c: Riepilogo) => (
+    <CampagnaFlusso
+      key={c.id}
+      c={c}
+      t={testiById[c.id]}
+      numeri={numeri}
+      capacitaGiorno={capacitaGiorno}
+      aperta={aperte.has(c.id)}
+      onToggle={() => apriChiudi(c.id)}
+      onDestinatari={() => setListaPer(c)}
+      // In archivio lo stato ammesso è uno solo e la bozza non c'è: cambiarlo o eliminarla lì non si può.
+      onStato={(stato) => {
+        if (stato === c.stato) return;
+        if (stato === "annullata") {
+          if (window.confirm(`Annullare "${c.nome}"? Gli invii si fermano per sempre; i dati restano.`)) annulla.mutate(c.id);
+          return;
+        }
+        if (stato === "in_corso") {
+          setAvvioPer(c);
+          return;
+        }
+        cambiaStato.mutate({ id: c.id, stato });
+      }}
+      onModifica={() => apriModifica(c)}
+      onProva={() => setProvaPer(c)}
+      onDuplica={() => duplica.mutate(c)}
+      onPipeline={() => setPipelinePer(c)}
+      onRisposte={() => setRispostePer(c)}
+      onProblemi={() => setErroriPer(c)}
+      onRiprova={() => riprovaFalliti.mutate(c.id)}
+      onElimina={() => {
+        if (window.confirm(`Eliminare la bozza "${c.nome}"? Sparisce anche la lista destinatari.`)) elimina.mutate(c.id);
+      }}
+      inCorso={{
+        duplica: duplica.isPending,
+        stato: cambiaStato.isPending || annulla.isPending,
+        riprova: riprovaFalliti.isPending,
+        elimina: elimina.isPending,
+      }}
+    />
+  );
+
   return (
-    <div className="space-y-4 p-1 sm:space-y-6">
-      {/* Intestazione compatta: titolo + una riga + azione a destra. */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold tracking-tight">Campagne</h2>
-          <p className="text-sm text-muted-foreground max-sm:hidden">
-            Messaggi a freddo con follow-up automatico. Il ritmo lo impongono i limiti dei numeri, non la campagna.
-          </p>
-        </div>
-        <Button onClick={() => setCreaAperto(true)} className="shrink-0">
-          <Plus className="h-4 w-4 sm:mr-2" /> <span className="max-sm:sr-only">Nuova campagna</span>
-        </Button>
-      </div>
+    <>
+      <ComandiPagina nuovo={{ etichetta: "Nuova campagna", breve: "Nuova", onClick: () => setCreaAperto(true) }} />
 
-      {/* Riepilogo: quattro numeri sulle campagne non archiviate. */}
-      {!isLoading && campagne.length > 0 && (
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-          {[
-            { label: "In corso", value: campagneAttive.length },
-            { label: "Da inviare", value: campagne.filter((c) => !IN_ARCHIVIO.has(c.stato)).reduce((s, c) => s + (c.da_inviare ?? 0), 0) },
-            // Come il «contattati» di ogni campagna (CampagnaFlusso): primo
-            // messaggio partito, che poi abbia avuto follow-up o risposta.
-            { label: "Contattati", value: campagne.reduce((s, c) => s + (c.inviati ?? 0) + (c.followup_inviati ?? 0) + (c.risposti ?? 0), 0) },
-            { label: "Risposte", value: campagne.reduce((s, c) => s + (c.risposti ?? 0), 0) },
-          ].map((k) => (
-            <Card key={k.label} className="px-3 py-2.5">
-              <div className="text-lg font-bold leading-tight tabular-nums">{k.value.toLocaleString("it-IT")}</div>
-              <div className="text-xs text-muted-foreground">{k.label}</div>
-            </Card>
+      <NumeriPagina
+        titolo="Campagne"
+        icona={Send}
+        inAttesa={isLoading}
+        numeri={[
+          { nome: "In corso", valore: campagneAttive.length },
+          { nome: "Da inviare", valore: campagne.filter((c) => !IN_ARCHIVIO.has(c.stato)).reduce((s, c) => s + (c.da_inviare ?? 0), 0).toLocaleString("it-IT") },
+          // Come il «contattati» di ogni campagna (CampagnaFlusso): primo
+          // messaggio partito, che poi abbia avuto follow-up o risposta.
+          { nome: "Contattati", valore: campagne.reduce((s, c) => s + (c.inviati ?? 0) + (c.followup_inviati ?? 0) + (c.risposti ?? 0), 0).toLocaleString("it-IT") },
+          { nome: "Risposte", valore: campagne.reduce((s, c) => s + (c.risposti ?? 0), 0).toLocaleString("it-IT") },
+          // La prima cosa da sapere prima di lanciare qualcosa.
+          ...(connessi.length > 0 ? [{ nome: "Invii rimasti oggi", valore: <>{residuoOggi.toLocaleString("it-IT")} <span className="text-xs font-normal text-muted-foreground">su {capacitaGiorno.toLocaleString("it-IT")}</span></>, spiega: "Il ritmo lo impongono i limiti dei numeri, non la campagna. Un numero appena collegato invia meno finché il warm-up non lo porta a regime.", tono: residuoOggi === 0 ? "attenzione" as const : undefined }] : []),
+        ]}
+      />
+
+      {/* Un numero bannato o caduto ferma gli invii in silenzio: qui deve urlare. */}
+      {(inProblema.length > 0 || (numeriLetti && connessi.length === 0)) && (
+        <Avviso
+          icona={inProblema.some((n) => n.stato === "banned") ? Ban : inProblema.length ? WifiOff : undefined}
+          className={connessi.length === 0 && inProblema.length > 0 ? "border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200 [&>svg]:text-red-600" : undefined}
+          azione={<Link to="/admin/marketing/whatsapp-locale/numeri" className="font-medium underline underline-offset-2">Vai ai numeri</Link>}
+        >
+          {inProblema.map((n) => (
+            <p key={n.id}>
+              <strong>{nomeNumero(n)}</strong>{" "}
+              {n.stato === "banned"
+                ? "è stato BANNATO da WhatsApp: non può più inviare né ricevere."
+                : "risulta disconnesso: riapri la sessione scansionando di nuovo il QR."}
+            </p>
           ))}
-        </div>
+          {inProblema.length === 0 && (
+            <p><strong>Nessun numero collegato.</strong> Le campagne restano ferme finché non colleghi almeno un numero da «Numeri e regole».</p>
+          )}
+          {inProblema.length > 0 && connessi.length === 0 && campagneAttive.length > 0 && (
+            <p className="font-semibold">
+              Nessun numero attivo: {campagneAttive.length === 1
+                ? `la campagna "${campagneAttive[0].nome}" è ferma`
+                : `${campagneAttive.length} campagne sono ferme`} finché non ricolleghi un numero.
+            </p>
+          )}
+        </Avviso>
       )}
 
-      {/* Un numero bannato o caduto ferma gli invii in silenzio: qui deve
-          urlare. Rosso se non resta nessun numero a coprire, ambra altrimenti. */}
-      {inProblema.length > 0 && (
-        <Card className={connessi.length === 0
-          ? "border-red-300 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/40"
-          : "border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/40"}>
-          <div className="flex items-start gap-3">
-            {inProblema.some((n) => n.stato === "banned")
-              ? <Ban className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
-              : <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />}
-            <div className="min-w-0 space-y-1 text-sm">
-              {inProblema.map((n) => (
-                <p key={n.id}>
-                  <strong>{nomeNumero(n)}</strong>{" "}
-                  {n.stato === "banned"
-                    ? "è stato BANNATO da WhatsApp: non può più inviare né ricevere."
-                    : "risulta disconnesso: riapri la sessione scansionando di nuovo il QR."}
-                </p>
-              ))}
-              {connessi.length === 0 && campagneAttive.length > 0 && (
-                <p className="font-semibold">
-                  Nessun numero attivo: {campagneAttive.length === 1
-                    ? `la campagna "${campagneAttive[0].nome}" è ferma`
-                    : `${campagneAttive.length} campagne sono ferme`} finché non ricolleghi un numero.
-                </p>
-              )}
-              <Button asChild size="sm" variant="outline" className="mt-1">
-                <Link to="/admin/marketing/whatsapp-locale/numeri">
-                  Vai ai numeri <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </Card>
-      )}
+      <Riquadro
+        titolo="Campagne"
+        icona={Send}
+        nota={numeri.length > 0 && <>Numeri: {numeri.map((n) => `${nomeNumero(n)} ${STATO_NUMERO[n.stato] ?? n.stato}`).join(", ")}</>}
+        tabella
+        inAttesa={isLoading}
+        vuoto={campagne.length === 0 && "Nessuna campagna. Creane una con «Nuova campagna», carica i destinatari da un filtro sui contatti e avviala."}
+      >
+        {attive.length > 0
+          ? <TabellaCampagne>{attive.map(riga)}</TabellaCampagne>
+          : <p className="px-3 py-4 text-center text-sm text-muted-foreground">Nessuna campagna da lavorare: sono tutte in archivio.</p>}
+      </Riquadro>
 
-      {/* Capacità: la prima cosa da sapere prima di lanciare qualcosa */}
-      <Card className="p-4">
-        <div className="flex items-center gap-3 flex-wrap">
-          <MessageCircle className="h-5 w-5 text-emerald-600 shrink-0" />
-          {connessi.length === 0 ? (
-            <div className="flex items-start gap-2 text-sm">
-              <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
-              <span>
-                <strong>Nessun numero collegato.</strong> Le campagne restano ferme finché non
-                colleghi almeno un numero da <em>Impostazioni → WhatsApp Locale</em>.
-              </span>
-            </div>
-          ) : (
-            <div className="min-w-0 space-y-2 text-sm">
-              <span>
-                <strong>{connessi.length}</strong> {connessi.length === 1 ? "numero attivo" : "numeri attivi"} ·
-                oggi restano <strong>{residuoOggi}</strong> {residuoOggi === 1 ? "invio" : "invii"} su {capacitaGiorno}
-                <span className="text-muted-foreground">
-                  {" "}— un numero appena collegato invia meno finché il warm-up non lo porta a regime.
-                </span>
-              </span>
-              {capacitaGiorno > 0 && (
-                <div className="flex h-2 w-full max-w-sm overflow-hidden rounded-full bg-muted"
-                  title={`${capacitaGiorno - residuoOggi} usati · ${residuoOggi} disponibili`}>
-                  <div className="h-full bg-emerald-600 transition-all"
-                    style={{ width: `${((capacitaGiorno - residuoOggi) / capacitaGiorno) * 100}%` }} />
-                </div>
-              )}
-              <div className="flex flex-wrap gap-1.5">
-                {numeri.map((n) => {
-                  const b = STATO_NUMERO[n.stato] ?? { label: n.stato, className: "bg-slate-100 text-slate-600" };
-                  return (
-                    <Badge key={n.id} variant="secondary" className={b.className}>
-                      {nomeNumero(n)} · {b.label}
-                    </Badge>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      </Card>
-
-      {isLoading ? (
-        <div className="space-y-3">{[0, 1].map((i) => <Skeleton key={i} className="h-28 w-full" />)}</div>
-      ) : campagne.length === 0 ? (
-        <Card className="p-10 text-center">
-          <Send className="h-10 w-10 mx-auto text-muted-foreground/40 mb-3" />
-          <p className="font-medium">Nessuna campagna</p>
-          <p className="text-sm text-muted-foreground mt-1">
-            Creane una, carica i destinatari da un filtro sui contatti e avviala.
-          </p>
-          <Button className="mt-4" onClick={() => setCreaAperto(true)}>
-            <Plus className="mr-2 h-4 w-4" /> Crea la prima campagna
-          </Button>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {campagneOrdinate.filter((c) => !IN_ARCHIVIO.has(c.stato)).map((c) => (
-            <CampagnaFlusso
-              key={c.id}
-              c={c}
-              t={testiById[c.id]}
-              numeri={numeri}
-              capacitaGiorno={capacitaGiorno}
-              aperta={aperte.has(c.id)}
-              onToggle={() => apriChiudi(c.id)}
-              onDestinatari={() => setListaPer(c)}
-              onStato={(stato) => {
-                if (stato === c.stato) return;
-                if (stato === "annullata") {
-                  if (window.confirm(`Annullare "${c.nome}"? Gli invii si fermano per sempre; i dati restano.`)) annulla.mutate(c.id);
-                  return;
-                }
-                if (stato === "in_corso") {
-                  setAvvioPer(c);
-                  return;
-                }
-                cambiaStato.mutate({ id: c.id, stato });
-              }}
-              onModifica={() => apriModifica(c)}
-              onProva={() => setProvaPer(c)}
-              onDuplica={() => duplica.mutate(c)}
-              onPipeline={() => setPipelinePer(c)}
-              onRisposte={() => setRispostePer(c)}
-              onProblemi={() => setErroriPer(c)}
-              onRiprova={() => riprovaFalliti.mutate(c.id)}
-              onElimina={() => {
-                if (window.confirm(`Eliminare la bozza "${c.nome}"? Sparisce anche la lista destinatari.`)) elimina.mutate(c.id);
-              }}
-              inCorso={{
-                duplica: duplica.isPending,
-                stato: cambiaStato.isPending || annulla.isPending,
-                riprova: riprovaFalliti.isPending,
-                elimina: elimina.isPending,
-              }}
-            />
-          ))}
-          {/* Completate e annullate sono archivio, non lavoro: chiuse in fondo. */}
-          {campagneOrdinate.some((c) => IN_ARCHIVIO.has(c.stato)) && (
-            <div className="pt-2">
-              <button
-                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-                onClick={() => setArchivioAperto((v) => !v)}
-              >
-                {archivioAperto ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                Archivio · {campagneOrdinate.filter((c) => IN_ARCHIVIO.has(c.stato)).length} completate o annullate
-              </button>
-              {archivioAperto && (
-                <div className="mt-2 space-y-3 opacity-80">
-                  {campagneOrdinate.filter((c) => IN_ARCHIVIO.has(c.stato)).map((c) => (
-                    <CampagnaFlusso
-                      key={c.id}
-                      c={c}
-                      t={testiById[c.id]}
-                      numeri={numeri}
-                      capacitaGiorno={capacitaGiorno}
-                      aperta={aperte.has(c.id)}
-                      onToggle={() => apriChiudi(c.id)}
-                      onDestinatari={() => setListaPer(c)}
-                      onStato={() => undefined}
-                      onModifica={() => apriModifica(c)}
-                      onProva={() => setProvaPer(c)}
-                      onDuplica={() => duplica.mutate(c)}
-                      onPipeline={() => setPipelinePer(c)}
-                      onRisposte={() => setRispostePer(c)}
-                      onProblemi={() => setErroriPer(c)}
-                      onRiprova={() => riprovaFalliti.mutate(c.id)}
-                      onElimina={() => undefined}
-                      inCorso={{ duplica: duplica.isPending, stato: false, riprova: riprovaFalliti.isPending, elimina: false }}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+      {/* Completate e annullate sono archivio, non lavoro: chiuse in fondo. */}
+      {archivio.length > 0 && (
+        <Riquadro
+          titolo="Archivio"
+          icona={Archive}
+          nota={`${archivio.length} completate o annullate`}
+          tabella={archivioAperto}
+          destra={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} aria-expanded={archivioAperto} onClick={() => setArchivioAperto((v) => !v)}>{archivioAperto ? "Chiudi" : "Apri"}</Button>}
+        >
+          {archivioAperto && <TabellaCampagne>{archivio.map(riga)}</TabellaCampagne>}
+        </Riquadro>
       )}
 
       {/* ── Conferma avvio campagna ── */}
@@ -741,7 +648,7 @@ export default function AdminWhatsappLocaleCampagne() {
                   parte nei giorni successivi, al ritmo dei limiti anti-ban.
                 </p>
                 {avvioPer && avvioPer.da_inviare === 0 && (
-                  <p className="text-amber-700 dark:text-amber-400">
+                  <p className="text-orange-700 dark:text-orange-400">
                     La lista non ha nessuno da contattare: carica prima i destinatari.
                   </p>
                 )}
@@ -969,7 +876,7 @@ export default function AdminWhatsappLocaleCampagne() {
                 onChange={(e) => setProvaNumero(e.target.value)} />
             </div>
             {provaPer && testiById[provaPer.id]?.messaggio && (
-              <div className="rounded-lg bg-emerald-600 px-3 py-2 text-sm text-white whitespace-pre-wrap">
+              <div className="rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap">
                 {testiById[provaPer.id].messaggio}
               </div>
             )}
@@ -1013,9 +920,9 @@ export default function AdminWhatsappLocaleCampagne() {
                   <div key={d.id} className="rounded-md border px-3 py-2 text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate font-medium">{chi}</span>
-                      <Badge variant={d.stato === "fallito" ? "destructive" : "secondary"} className="shrink-0 text-[10px]">
+                      <span className={d.stato === "fallito" ? "shrink-0 text-xs text-destructive" : "shrink-0 text-xs text-muted-foreground"}>
                         {d.stato === "fallito" ? `fallito · ${d.tentativi} tentativi` : "saltato"}
-                      </Badge>
+                      </span>
                     </div>
                     <p className="mt-0.5 text-xs text-muted-foreground">{d.ultimo_errore}</p>
                   </div>
@@ -1092,6 +999,6 @@ export default function AdminWhatsappLocaleCampagne() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
