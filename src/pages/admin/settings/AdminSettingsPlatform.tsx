@@ -7,7 +7,8 @@ import PlatformInfoTab from "@/components/admin/settings/PlatformInfoTab";
 import { PlatformBrandingTab } from "@/components/admin/settings/PlatformBrandingTab";
 import { PlatformAnalyticsTab } from "@/components/admin/settings/PlatformAnalyticsTab";
 import { RichiamoACaldoTab } from "@/components/admin/settings/RichiamoACaldoTab";
-import { AdminHubTabs } from "@/components/admin/AdminHubTabs";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { TabsContent } from "@/components/ui/tabs";
 import { Server, Palette, ChartBar, PhoneOutgoing } from "lucide-react";
 
 type SchedaPiattaforma = "generale" | "branding" | "analytics" | "richiamo";
@@ -31,30 +32,24 @@ export default function AdminSettingsPlatform() {
     );
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">Info Piattaforma</h1>
-        <p className="text-muted-foreground max-sm:hidden">
-          Numeri, manutenzione e stato dei servizi, branding e SEO, analytics, richiamo a caldo
-        </p>
-      </div>
-
-      <AdminHubTabs<SchedaPiattaforma>
-        activeTab={scheda}
-        onChange={cambiaScheda}
-        ariaLabel="Sezioni info piattaforma"
-        tabs={[
+    <PaginaAzienda titolo="Info piattaforma" icona={Server}
+      schede={{
+        label: "Sezioni info piattaforma",
+        voci: [
           { id: "generale", label: "Generale", icon: Server },
           { id: "branding", label: "Branding e SEO", icon: Palette },
           { id: "analytics", label: "Analytics", icon: ChartBar },
           { id: "richiamo", label: "Richiamo a caldo", icon: PhoneOutgoing },
-        ]}
-      />
-
-      {scheda === "generale" && <PlatformInfoTab />}
-      {scheda === "branding" && <PlatformBrandingTab />}
-      {scheda === "analytics" && <PlatformAnalyticsTab />}
-      {scheda === "richiamo" && <RichiamoACaldoTab />}
-    </div>
+        ],
+        scelta: scheda,
+        onCambia: (id) => cambiaScheda(id as SchedaPiattaforma),
+      }}>
+      <TabsContent value={scheda} className="mt-0 space-y-3">
+        {scheda === "generale" && <PlatformInfoTab />}
+        {scheda === "branding" && <PlatformBrandingTab />}
+        {scheda === "analytics" && <PlatformAnalyticsTab />}
+        {scheda === "richiamo" && <RichiamoACaldoTab />}
+      </TabsContent>
+    </PaginaAzienda>
   );
 }

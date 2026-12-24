@@ -6,13 +6,11 @@
  *   1. IntestazioneArea — titolo + una riga di spiegazione + azioni a destra.
  *      Da telefono la spiegazione sparisce (regola del progetto: niente testi
  *      descrittivi su mobile) e le azioni secondarie restano icone.
- *   2. RigaRiepilogo — le card con i numeri che contano, due per riga da
- *      telefono e fino a cinque su schermo largo: niente spazi vuoti.
+ *   2. RigaRiepilogo — i numeri che contano, su una fascia sola (NumeriPagina).
  *   3. StatoVuoto — cosa manca e cosa fare, non solo «nessun dato».
  */
 import type { LucideIcon } from "lucide-react";
-import { Link } from "react-router-dom";
-import { cn } from "@/lib/utils";
+import { NumeriPagina, type TonoNumero } from "@/components/admin/NumeriPagina";
 
 interface IntestazioneAreaProps {
   icona: LucideIcon;
@@ -43,69 +41,22 @@ export function IntestazioneArea({ icona: Icona, titolo, spiegazione, azioni, ba
   );
 }
 
-export type TonoRiepilogo = "neutro" | "buono" | "attenzione" | "critico" | "spento";
-
 export interface VoceRiepilogo {
   etichetta: string;
   valore: React.ReactNode;
   dettaglio?: React.ReactNode;
-  tono?: TonoRiepilogo;
+  tono?: TonoNumero;
   icona?: LucideIcon;
-  /** Link interno: la card porta al dettaglio. */
+  /** Link interno: il numero porta al dettaglio. */
   to?: string;
-  /** Oppure un'azione (es. filtro): la card diventa un pulsante. */
+  /** Oppure un'azione (es. filtro): il numero diventa un pulsante. */
   onClick?: () => void;
-  /** Filtro applicato: bordo evidenziato. */
+  /** Filtro applicato. */
   attivo?: boolean;
 }
 
-const COLORE_VALORE: Record<TonoRiepilogo, string> = {
-  neutro: "text-foreground",
-  buono: "text-emerald-600 dark:text-emerald-400",
-  attenzione: "text-amber-600 dark:text-amber-400",
-  critico: "text-destructive",
-  spento: "text-muted-foreground",
-};
-
-const COLONNE: Record<3 | 4 | 5 | 6, string> = {
-  3: "lg:grid-cols-3",
-  4: "lg:grid-cols-4",
-  5: "lg:grid-cols-5",
-  6: "lg:grid-cols-3 xl:grid-cols-6",
-};
-
-export function RigaRiepilogo({ voci, colonne = 4, className }: { voci: VoceRiepilogo[]; colonne?: 3 | 4 | 5 | 6; className?: string }) {
-  return (
-    <div className={cn("grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3", COLONNE[colonne], className)}>
-      {voci.map((v) => {
-        const Icona = v.icona;
-        const contenuto = (
-          <>
-            <div className="flex items-center gap-1.5">
-              {Icona && <Icona className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-              <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{v.etichetta}</p>
-            </div>
-            <p className={cn("mt-1 text-xl font-semibold leading-tight tabular-nums md:text-2xl", COLORE_VALORE[v.tono ?? "neutro"])}>{v.valore}</p>
-            {v.dettaglio && <p className="mt-0.5 truncate text-xs text-muted-foreground">{v.dettaglio}</p>}
-          </>
-        );
-        const base = cn(
-          "block min-w-0 rounded-lg border bg-card p-3 text-left",
-          (v.to || v.onClick) && "transition-colors hover:bg-muted/50",
-          v.attivo && "border-primary ring-1 ring-primary/40",
-        );
-        if (v.to) return <Link key={v.etichetta} to={v.to} className={base}>{contenuto}</Link>;
-        if (v.onClick) {
-          return (
-            <button key={v.etichetta} type="button" onClick={v.onClick} aria-pressed={v.attivo} className={base}>
-              {contenuto}
-            </button>
-          );
-        }
-        return <div key={v.etichetta} className={base}>{contenuto}</div>;
-      })}
-    </div>
-  );
+export function RigaRiepilogo({ voci, titolo, destra }: { voci: VoceRiepilogo[]; titolo?: string; destra?: React.ReactNode }) {
+  return <NumeriPagina titolo={titolo} destra={destra} numeri={voci.map(({ etichetta, ...voce }) => ({ nome: etichetta, ...voce }))} />;
 }
 
 export function StatoVuoto({ icona: Icona, titolo, testo, azione }: { icona: LucideIcon; titolo: string; testo?: string; azione?: React.ReactNode }) {

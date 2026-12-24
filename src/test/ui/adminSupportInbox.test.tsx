@@ -188,7 +188,7 @@ describe("Assistenza Clienti", () => {
     openInbox("/admin/cs?tab=cockpit&origine=dashboard");
     expect(await screen.findByText("Riepilogo clienti AI")).toBeVisible();
     expect(screen.getByRole("tab", { name: "Priorità clienti", selected: true })).toBeVisible();
-    fireEvent.click(screen.getByRole("tab", { name: "Ticket" }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Ticket" }), { button: 0 });
     expect(await screen.findByRole("textbox", { name: "Cerca ticket" })).toBeVisible();
     expect(screen.getByLabelText("URL della vista")).toHaveTextContent("?origine=dashboard");
   });

@@ -1,24 +1,17 @@
 /**
- * AITabsList — TabsList styling moderno per le 3 pagine admin AI
- *
- * Differenza vs default Tabs shadcn:
- * - Background trasparente, focus visibile
- * - Trigger active = gradient orange + bold + ombra
- * - Hover state colorato
- * - Layout responsive con scroll orizzontale su mobile
- * - Supporto badge counter (es. "Approvazioni · 5")
+ * Le sotto-sezioni delle pagine AI: accanto al titolo da computer, sotto la barra delle schede da telefono e tablet
+ * (`AccantoPagina`), con lo stesso selettore dell'area azienda (`VisteElenco`). Se sono tante scorrono di lato.
  */
 import { type LucideIcon } from "lucide-react";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
+import { AccantoPagina } from "@/components/shared/PaginaAzienda";
+import { cn } from "@/lib/utils";
 
 interface AITab {
   value: string;
   label: string;
-  icon: LucideIcon;
-  /** Numero da mostrare in badge (es. count items pending) */
+  icon?: LucideIcon;
+  /** Quanti elementi aspettano. */
   count?: number;
-  /** Colore del badge: default secondary, "danger" rosso, "success" verde */
   countTone?: "default" | "danger" | "success" | "warning";
 }
 
@@ -26,72 +19,40 @@ interface Props {
   tabs: AITab[];
   /** Mappa value → contenuto da renderizzare */
   contents: Record<string, React.ReactNode>;
-  /** Tab attivo controlled (ancestor gestisce ?tab= URL) */
-  value?: string;
-  /** Callback su cambio tab */
-  onValueChange?: (value: string) => void;
-  /** Default tab value (uncontrolled) */
-  defaultValue?: string;
+  /** La pagina tiene la sezione aperta nell'indirizzo (?tab=). */
+  value: string;
+  onValueChange: (value: string) => void;
 }
 
-export function AITabsList({ tabs, contents, value, onValueChange, defaultValue }: Props) {
-  const tabsProps = value !== undefined
-    ? { value, onValueChange }
-    : { defaultValue: defaultValue ?? tabs[0]?.value };
-
+export function AITabsList({ tabs, contents, value, onValueChange }: Props) {
+  const aperta = tabs.some((t) => t.value === value) ? value : tabs[0]?.value;
   return (
-    <Tabs {...tabsProps} className="space-y-5">
-      <div className="border-b sticky top-0 z-10 bg-background/95 backdrop-blur-sm -mx-4 md:-mx-6 px-4 md:px-6 -mt-2 pt-2">
-        {/* No flex-wrap su mobile → scroll orizzontale pulito. Su md+ resta multi-row se necessario */}
-        <TabsList className="h-auto p-0 bg-transparent gap-0.5 justify-start overflow-x-auto md:flex-wrap whitespace-nowrap [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
-          {tabs.map((t) => {
-            const Icon = t.icon;
+    <>
+      <AccantoPagina>
+        <div role="group" aria-label="Sotto-sezioni" className="flex max-w-full gap-0.5 overflow-x-auto rounded-lg bg-muted/50 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {tabs.map(({ value: id, label, count, countTone }) => {
+            const scelta = aperta === id;
             return (
-              <TabsTrigger
-                key={t.value}
-                value={t.value}
-                className="
-                  relative shrink-0 gap-2 px-3.5 py-2.5 text-sm font-medium
-                  data-[state=active]:bg-gradient-to-br
-                  data-[state=active]:from-orange-500
-                  data-[state=active]:to-rose-500
-                  data-[state=active]:text-white
-                  data-[state=active]:shadow-md
-                  data-[state=active]:font-semibold
-                  hover:bg-muted/60
-                  transition-all
-                  rounded-lg
-                "
-              >
-                <Icon className="h-4 w-4" />
-                <span>{t.label}</span>
-                {t.count !== undefined && t.count > 0 ? (
-                  <Badge
-                    variant="outline"
-                    className={`ml-1 h-5 px-1.5 text-[10px] font-semibold border-0 ${
-                      t.countTone === "danger"
-                        ? "bg-rose-500 text-white"
-                        : t.countTone === "warning"
-                          ? "bg-amber-500 text-white"
-                          : t.countTone === "success"
-                            ? "bg-emerald-500 text-white"
-                            : "bg-foreground/15 text-foreground data-[state=active]:bg-white/20 data-[state=active]:text-white"
-                    }`}
-                  >
-                    {t.count > 99 ? "99+" : t.count}
-                  </Badge>
-                ) : null}
-              </TabsTrigger>
+              <button key={id} type="button" aria-pressed={scelta} onClick={() => onValueChange(id)}
+                className={cn(
+                  "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-orange-500 max-sm:h-8",
+                  scelta
+                    ? "bg-orange-50 font-semibold text-[color:var(--blu)] ring-1 ring-inset ring-orange-100 dark:text-white"
+                    : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",
+                )}>
+                {label}
+                {!!count && count > 0 && (
+                  <span className={cn("inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums",
+                    countTone === "danger" || countTone === "warning" ? "bg-orange-500 text-white" : "bg-slate-200 text-slate-700 dark:bg-white/20 dark:text-white")}>
+                    {count > 99 ? "99+" : count}
+                  </span>
+                )}
+              </button>
             );
           })}
-        </TabsList>
-      </div>
-
-      {tabs.map((t) => (
-        <TabsContent key={t.value} value={t.value} className="mt-0 focus-visible:outline-none">
-          {contents[t.value]}
-        </TabsContent>
-      ))}
-    </Tabs>
+        </div>
+      </AccantoPagina>
+      <div className="space-y-3">{contents[aperta]}</div>
+    </>
   );
 }

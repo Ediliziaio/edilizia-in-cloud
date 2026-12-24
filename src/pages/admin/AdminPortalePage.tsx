@@ -4,7 +4,7 @@
  * Riusa PortalePage.tsx (5500+ righe di UI condivisa) con prop
  * `portalContext="admin"` per:
  *   - niente seed cantiere
- *   - hero header nascosto (qui sopra c'è già AdminHeroHeader)
+ *   - hero header nascosto (qui sopra c'è già PaginaAzienda)
  *   - tab Procedure/Accessi/Persone nascoste (azienda-edile specific)
  *   - niente sync localStorage (single source of truth: DB Supabase)
  *
@@ -25,7 +25,7 @@ import { GraduationCap } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PlatformCompanyProvider } from "@/components/admin/PlatformCompanyProvider";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AdminPortaleDistributionBar } from "@/components/admin/portale/AdminPortaleDistributionBar";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
@@ -65,12 +65,7 @@ function AdminPortaleInner() {
   });
 
   return (
-    <div className="space-y-4 pb-20 sm:space-y-6 sm:pb-0">
-      <AdminHeroHeader
-        icon={GraduationCap}
-        title="Portale Formazione"
-        subtitle="Crea corsi per il team interno e template da concedere alle aziende clienti."
-      />
+    <PaginaAzienda titolo="Portale Formazione" icona={GraduationCap}>
 
       {/* Barra distribuzione visibile solo quando esistono corsi da condividere */}
       {hasCourses && <AdminPortaleDistributionBar />}
@@ -78,7 +73,7 @@ function AdminPortaleInner() {
       <Suspense fallback={<PortaleSkeleton />}>
         <PortalePage portalContext="admin" />
       </Suspense>
-    </div>
+    </PaginaAzienda>
   );
 }
 
