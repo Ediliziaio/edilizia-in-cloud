@@ -43,7 +43,7 @@ import { eNotaDiCredito } from "@/lib/fatturazione/noteDiCredito";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ContatoriFiltro } from "./ContatoriFiltro";
 import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
-import { RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
+import { CELLA_VUOTA, RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
 import { useCostiCommessa } from "./OrderCostiCommessa";
 import { ChipConto, CercaCosti, FiltriPillola, NumeriCosti, Troncato } from "./VisteCosti";
 import { useDettagliCosti } from "./dettagliCostiCommessa";
@@ -383,12 +383,8 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true, vista }:
       return link ? <Link to={link} className="font-medium underline-offset-2 hover:underline">{testo}</Link> : <span className="font-medium">{testo}</span>;
     } },
     { titolo: t("Data"), cella: (r) => <span className="whitespace-nowrap">{dataIt(r.data)}</span> },
-    { titolo: t("Fornitore o cliente"), cella: (r) => r.controparte || r.ordine ? (
-      <div className="min-w-0">
-        {r.controparte && <span className="commessa-troncato" title={r.controparte}>{r.controparte}</span>}
-        {r.ordine && <span className="block whitespace-nowrap text-xs text-muted-foreground">{r.ordine}</span>}
-      </div>
-    ) : "—" },
+    { titolo: t("Fornitore o cliente"), cella: (r) => r.controparte ? <span className="commessa-troncato" title={r.controparte}>{r.controparte}</span> : "—" },
+    { titolo: t("Ordine"), soloSePiena: true, cella: (r) => r.ordine ? <span className="whitespace-nowrap">{r.ordine}</span> : CELLA_VUOTA },
     { titolo: t("Provenienza"), cella: (r) => <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${ORIGINE[r.origine].classe}`}>{t(ORIGINE[r.origine].testo)}</span> },
     { titolo: t("Materiali"), cella: (r) => <CellaMateriali materiali={r.materiali} /> },
     // Da quando la bolla nasce col prezzo (09/12/2026), il valore c'è: non mostrarlo
@@ -396,14 +392,13 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true, vista }:
     // Come nelle uscite di magazzino: è il costo d'acquisto, lo vede chi vede i costi o le fatture.
     ...(permessi.canViewCosts || permessi.canViewBilling
       ? [{ titolo: t("Valore"), destra: true, soloComputer: true, cella: (r: RigaBolla) => <CellaValore materiali={r.materiali} /> }] : []),
-    { titolo: t("Stato"), cella: (r) => r.verifica ? (
-      <div className="space-y-0.5">
-        <StatoBolla riga={r} orderId={orderId} puoCambiare={puoCaricare} onCambia={(updates) => updateDDT.mutate({ id: r.id, updates })} />
-        {r.motivo && (r.daFare !== "arrivo" ? <p className="text-xs text-muted-foreground">{t(r.motivo)}</p>
-          // Si conferma dalla bolla, riga per riga: il link apre la conferma già proposta.
-          : puoCaricare && r.link && <Link to={percorsoDocumentoGenerale(`${r.link}?conferma=1`, aspetto?.generaleId)} className="block text-xs font-medium text-primary underline-offset-2 hover:underline">{t(r.motivo)}</Link>)}
-      </div>
-    ) : <StatoPill tono="grigio">{t(r.stato)}</StatoPill> },
+    { titolo: t("Stato"), cella: (r) => r.verifica
+      ? <StatoBolla riga={r} orderId={orderId} puoCambiare={puoCaricare} onCambia={(updates) => updateDDT.mutate({ id: r.id, updates })} />
+      : <StatoPill tono="grigio">{t(r.stato)}</StatoPill> },
+    { titolo: t("Da fare"), soloSePiena: true, cella: (r) => !r.verifica || !r.motivo ? CELLA_VUOTA
+      : r.daFare !== "arrivo" ? <span className="text-xs text-muted-foreground">{t(r.motivo)}</span>
+        // Si conferma dalla bolla, riga per riga: il link apre la conferma già proposta.
+        : puoCaricare && r.link ? <Link to={percorsoDocumentoGenerale(`${r.link}?conferma=1`, aspetto?.generaleId)} className="text-xs font-medium text-primary underline-offset-2 hover:underline">{t(r.motivo)}</Link> : CELLA_VUOTA },
   ];
   return (
     <>

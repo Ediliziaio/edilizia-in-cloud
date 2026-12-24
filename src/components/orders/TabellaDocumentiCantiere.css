@@ -6,51 +6,7 @@
   display: none;
 }
 .documenti-cantiere > table {
-  min-width: calc(1010px + var(--colonne-accese, 0px));
-}
-/* Portatile col menu aperto e tablet: resta una tabella, con le colonne più strette. Prima sotto i
-   1000px le righe si impilavano sotto un'intestazione da tabella (24/12/2026). */
-@container documenti (680px <= width < 1010px) {
-  .documenti-cantiere > table {
-    min-width: calc(680px + var(--colonne-accese, 0px));
-    font-size: .8125rem;
-  }
-  .documenti-cantiere > table > :is(thead, tbody) > tr > :is(th, td) {
-    padding-inline: .375rem;
-  }
-  .documenti-cantiere > table > :is(thead, tbody) > tr > :first-child {
-    padding-left: .625rem;
-  }
-  .documenti-cantiere > table > tbody > tr > td:not([data-voce="azioni"]) {
-    padding-block: .375rem;
-  }
-  .documenti-cantiere [data-colonna="scelta"] { width: 2.125rem; }
-  .documenti-cantiere [data-colonna="data"] { width: 5.125rem; }
-  .documenti-cantiere [data-colonna="stato"] { width: 6.375rem; }
-  .documenti-cantiere [data-colonna="tipo"] { width: 6rem; }
-  .documenti-cantiere [data-colonna="cantiere"] { width: clamp(5.5rem, 14cqi, 9rem); }
-  .documenti-cantiere [data-colonna="cliente"] { width: clamp(5.5rem, 13cqi, 8.25rem); }
-  .documenti-cantiere [data-colonna="persone"] { width: clamp(5.25rem, 13cqi, 8.25rem); }
-  .documenti-cantiere [data-colonna="ore"] { width: 2.75rem; }
-  .documenti-cantiere [data-colonna="foto"] { width: 2.75rem; }
-  .documenti-cantiere [data-colonna="azioni"] { width: 6.125rem; }
-  .documenti-cantiere td[data-voce="azioni"] :is(button, a) { width: 1.875rem; height: 2rem; }
-  /* «Persone / presenze» va a capo invece di finire sotto «Ore». */
-  .documenti-cantiere > table > thead > tr > th span { white-space: normal; text-align: left; }
-  .documenti-cantiere td[data-voce="lavori"] > span { -webkit-line-clamp: 3; }
-}
-/* Tablet in piedi: lo spazio che resta va tutto a «Lavori eseguiti»; nomi e clienti vanno su due righe. */
-@container documenti (680px <= width < 860px) {
-  .documenti-cantiere [data-colonna="scelta"] { width: 2rem; }
-  .documenti-cantiere [data-colonna="data"] { width: 5.375rem; }
-  .documenti-cantiere [data-colonna="stato"] { width: 6.125rem; }
-  .documenti-cantiere [data-colonna="cantiere"] { width: 6.25rem; }
-  .documenti-cantiere [data-colonna="cliente"] { width: 5.25rem; }
-  .documenti-cantiere [data-colonna="persone"] { width: 5rem; }
-  .documenti-cantiere [data-colonna="ore"] { width: 2.375rem; }
-  .documenti-cantiere [data-colonna="foto"] { width: 2.5rem; }
-  .documenti-cantiere [data-colonna="azioni"] { width: 5.75rem; }
-  .documenti-cantiere > table > :is(thead, tbody) > tr > :is(th, td) { padding-inline: .25rem; }
+  min-width: calc(1240px + var(--colonne-accese, 0px));
 }
 @container documenti (width < 680px) {
   .documenti-cantiere > table,
@@ -89,6 +45,13 @@
   }
   .documenti-cantiere .etichetta-foto {
     display: inline;
+  }
+  /* Sul telefono ogni rapportino è una scheda: il testo può prendersi due righe. */
+  .documenti-cantiere .testo-documento {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
   }
 }
 /* Telefono: i nomi per ordinare stanno su una riga che scorre, invece che su tre (23/12/2026). */

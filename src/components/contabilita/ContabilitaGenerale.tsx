@@ -381,11 +381,11 @@ function PianoDeiConti({ companyId, conti, puoScrivere }: { companyId: string; c
                 <td className="p-2">
                   {c.descrizione}
                   {c.codice_standard ? <span className="ml-2 rounded bg-blue-50 px-1.5 text-xs font-normal text-blue-800" title={t("Lo usano le scritture dai documenti")}>{t("ruolo {codice_standard}", { codice_standard: String(c.codice_standard ?? "") })}</span> : null}
-                  {c.nota ? <p className="text-xs font-normal text-orange-700 dark:text-orange-300">{c.nota}</p> : null}
+                  {c.nota ? <span className="ml-2 text-xs font-normal text-orange-700 dark:text-orange-300">{c.nota}</span> : null}
                 </td>
                 <td className="p-2 text-muted-foreground">{t(NATURE.find((n) => n.value === c.natura)?.label ?? c.natura)}</td>
                 <td className="p-2 text-muted-foreground">{c.sezione_cee ? `${c.sezione_cee === "SPA" ? t("Attivo") : c.sezione_cee === "SPP" ? t("Passivo") : "C.E."} ${c.voce_cee ?? ""}` : ""}</td>
-                <td className="p-2 text-right">{puoScrivere ? <Button size="sm" variant="ghost" onClick={() => setModifica(c)}>{t("Modifica")}</Button> : null}</td>
+                <td className="px-2 py-1 text-right">{puoScrivere ? <Button size="sm" variant="ghost" className="h-7" onClick={() => setModifica(c)}>{t("Modifica")}</Button> : null}</td>
               </tr>
             ))}
           </tbody>

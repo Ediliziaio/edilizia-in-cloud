@@ -501,6 +501,8 @@ function TabellaFornitori({ righe, compatta = false, cerca = "", postoColonne }:
   // Colonne a scelta (07/12/2026); la vista compatta del riepilogo resta fissa.
   const colonneFornitori = useColonneTabella("analisi_acquisti_fornitori", [
     { chiave: "nome", etichetta: tr("Fornitore"), fissa: true, ancorata: "inizio" },
+    { chiave: "categoria", etichetta: tr("Categoria") },
+    { chiave: "documenti", etichetta: tr("Ordini e fatture") },
     { chiave: "ordinato", etichetta: tr("Ordinato") },
     { chiave: "fatturato", etichetta: tr("Fatturato") },
     { chiave: "nonFatturato", etichetta: tr("Ordinato non fatturato") },
@@ -520,6 +522,8 @@ function TabellaFornitori({ righe, compatta = false, cerca = "", postoColonne }:
             <TableRow>
               {inOrdine(chiavi, {
                 nome: <Intestazione {...intestazione} col="nome" destra={false}>{tr("Fornitore")}</Intestazione>,
+                categoria: <TableHead>{tr("Categoria")}</TableHead>,
+                documenti: <TableHead>{tr("Ordini e fatture")}</TableHead>,
                 ordinato: <Intestazione {...intestazione} col="ordinato">{tr("Ordinato")}</Intestazione>,
                 fatturato: <Intestazione {...intestazione} col="fatturato">{tr("Fatturato")}</Intestazione>,
                 nonFatturato: <Intestazione {...intestazione} col="ordinatoNonFatturato">{tr("Ordinato non fatturato")}</Intestazione>,
@@ -540,13 +544,10 @@ function TabellaFornitori({ righe, compatta = false, cerca = "", postoColonne }:
                 >
                   {inOrdine(chiavi, {
                   nome: <TableCell className="max-w-[260px]">
-                    <span className="block truncate font-medium">{r.nome}</span>
-                    {!compatta && (
-                      <span className="block truncate text-[11px] text-muted-foreground">
-                        {r.supplierId ? r.categoria ?? tr("{numeroOrdini} ordini · {numeroFatture} fatture", { numeroOrdini: String(r.numeroOrdini ?? ""), numeroFatture: String(r.numeroFatture ?? "") }) : tr("Non in anagrafica fornitori")}
-                      </span>
-                    )}
+                    <span className="block truncate font-medium" title={r.nome}>{r.nome}</span>
                   </TableCell>,
+                  categoria: <TableCell className="max-w-[220px] truncate text-xs text-muted-foreground">{r.supplierId ? r.categoria ?? "—" : tr("Non in anagrafica fornitori")}</TableCell>,
+                  documenti: <TableCell className="text-xs text-muted-foreground">{tr("{numeroOrdini} ordini · {numeroFatture} fatture", { numeroOrdini: String(r.numeroOrdini ?? ""), numeroFatture: String(r.numeroFatture ?? "") })}</TableCell>,
                   ordinato: <TableCell className="text-right tabular-nums">{r.ordinato ? formatCurrency(r.ordinato) : "—"}</TableCell>,
                   fatturato: <TableCell className="text-right tabular-nums">{r.fatturato ? formatCurrency(r.fatturato) : "—"}</TableCell>,
                   nonFatturato: <TableCell className="text-right tabular-nums">{r.ordinatoNonFatturato > 0.5 ? formatCurrency(r.ordinatoNonFatturato) : "—"}</TableCell>,
@@ -591,10 +592,7 @@ function TabellaCommesse({ dati, compatta = false }: { dati: AnalisiAcquistiDati
                     {c.codice || c.cliente ? nomeCommessa(c.codice, c.cliente) : t("Commessa senza codice")}
                   </Link>
                 ) : (
-                  <>
-                    <span className="block font-medium text-orange-700 dark:text-orange-300">{t("Senza commessa")}</span>
-                    <span className="block text-[11px] text-muted-foreground">{t("Ordini senza commessa e fatture non collegate a un ordine")}</span>
-                  </>
+                  <span className="font-medium text-orange-700 dark:text-orange-300" title={t("Ordini senza commessa e fatture non collegate a un ordine")}>{t("Senza commessa")}</span>
                 )}
               </TableCell>
               <TableCell className="text-right tabular-nums">{c.ordinato ? formatCurrency(c.ordinato) : "—"}</TableCell>

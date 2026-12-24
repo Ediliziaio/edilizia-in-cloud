@@ -62,7 +62,7 @@ interface SortableTaskRowProps {
   colonne?: readonly string[];
 }
 
-export const COLONNE_ATTIVITA = ["titolo", "collegamento", "assegnatario", "stato", "priorita", "scadenza", "categoria"] as const;
+export const COLONNE_ATTIVITA = ["titolo", "collegamento", "assegnatario", "stato", "priorita", "scadenza", "categoria", "creatore", "note"] as const;
 
 export function SortableTaskRow({
   branch, readOnly, compact, task, isSelected, scegliendo = false, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
@@ -182,18 +182,17 @@ export function SortableTaskRow({
           >
             {fatta ? <CheckCircle aria-hidden className="size-4" /> : <Circle aria-hidden className="size-4" />}
           </button>
-          <div className="min-w-0 flex-1">
+          {/* Una riga sola (24/12/2026): chi l'ha creata e la nota hanno la loro colonna. Il titolo prende la
+              larghezza della colonna senza allargarla: uno lungo si taglia, non spinge fuori le altre. */}
+          <div className="flex w-0 min-w-0 flex-1 items-center gap-2">
             <button type="button" title={task.title} dir="auto"
-              className={cn("line-clamp-2 w-full break-words rounded-sm text-start leading-snug hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", fatta && "line-through")}
+              className={cn("min-w-0 truncate rounded-sm text-start leading-snug hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", fatta && "line-through")}
               onClick={event => { event.stopPropagation(); onSelect(); }}>
               {compact ? compactTitle(task.title) : task.title}
             </button>
-            {/* Larga quanto la colonna ma senza allargarla: una nota lunga si taglia, non spinge fuori le altre colonne. */}
-            <div className="flex w-0 min-w-full items-center gap-2 text-xs text-muted-foreground empty:hidden">
+            <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground empty:hidden">
               {branch}
               {task.is_recurring && <span role="img" aria-label={t("Attività ricorrente")} title={t("Attività ricorrente")} className="shrink-0"><Repeat aria-hidden className="size-3" /></span>}
-              {!compact && creatorName && <span className="min-w-0 truncate">{t("Creata da {nome}", { nome: creatorName })}</span>}
-              {!compact && task.notes && <span className="min-w-0 flex-1 truncate">{task.notes}</span>}
             </div>
           </div>
         </div>
@@ -215,8 +214,10 @@ export function SortableTaskRow({
         {TASK_CATEGORY_LABELS[task.category] ? t(TASK_CATEGORY_LABELS[task.category]) : task.category}
       </TableCell>
         ),
+        creatore: <TableCell className="hidden max-w-[180px] truncate text-xs text-muted-foreground xl:table-cell">{creatorName || "—"}</TableCell>,
+        note: <TableCell className="hidden max-w-[320px] truncate text-xs text-muted-foreground xl:table-cell" title={task.notes || undefined}>{task.notes || "—"}</TableCell>,
         priorita: <TableCell onClick={ferma}><CellaPriorita task={task} attivo={!!azioni} cambia={cambia} /></TableCell>,
-        scadenza: <TableCell onClick={ferma}><CellaScadenza task={task} statuses={stati} attivo={!!azioni} cambia={cambia} /></TableCell>,
+        scadenza: <TableCell onClick={ferma}><CellaScadenza task={task} statuses={stati} attivo={!!azioni} cambia={cambia} inRiga /></TableCell>,
         stato: <TableCell onClick={ferma}><CellaStato task={task} statuses={stati} attivo={!!azioni} cambia={cambia} /></TableCell>,
       } as Record<string, React.ReactNode>)[k]}</Fragment>)}
       <TableCell className="w-10" onClick={ferma}>

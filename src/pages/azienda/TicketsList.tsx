@@ -1305,7 +1305,7 @@ function DesktopTicketRow({
   const isUrgent = ticket.priority === "urgente";
 
   return (
-    <TableRow tabIndex={0} onKeyDown={e=>{if(e.target===e.currentTarget && e.key==="Enter") apri(ticket.id)}} onClick={() => apri(ticket.id)} className={cn("cursor-pointer", isUrgent && "bg-red-50/50 dark:bg-red-950/10")}>
+    <TableRow tabIndex={0} onKeyDown={e=>{if(e.target===e.currentTarget && e.key==="Enter") apri(ticket.id)}} onClick={() => apri(ticket.id)} className="cursor-pointer">
       <TableCell onClick={(event) => event.stopPropagation()}>
         <Checkbox checked={selected} onCheckedChange={onToggleSelected} aria-label={t("Seleziona {subject}", { subject: String(ticket.subject ?? "") })} />
       </TableCell>
@@ -1342,7 +1342,7 @@ function DesktopTicketRow({
         scadenza: (
       <TableCell>
         <ScadenzaCell iso={scadenza} chiuso={TICKET_STATI_CHIUSI.includes(ticket.status as never)} />
-        {scadenza && scadenza.includes("T") && <time dateTime={scadenza} className="mt-0.5 block text-xs tabular-nums text-muted-foreground">{oraRomaHM(scadenza)}</time>}
+        {scadenza && scadenza.includes("T") && <time dateTime={scadenza} className="ml-1.5 text-xs tabular-nums text-muted-foreground">{oraRomaHM(scadenza)}</time>}
       </TableCell>
         ),
         stato: (

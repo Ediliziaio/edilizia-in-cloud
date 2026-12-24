@@ -83,7 +83,7 @@ export function AssegnaProtocolliIva({ righe, registri, lato, singolo = false }:
   const p = singolo ? presenti[0] : undefined;
   const s = p ? registri.perSezionale.get(p.sezionale_id) : undefined;
   if (singolo && !p && !registri.puoScrivere) return <span className="text-xs text-muted-foreground">{t("Non assegnato")}</span>;
-  return <><Button size="sm" variant={singolo ? "ghost" : "outline"} onClick={() => { setSezionale(sezionali.length === 1 ? sezionali[0].id : ""); setData(singolo ? documenti[0]?.periodDate ?? "" : ""); setAperto(true); }}>{singolo ? p ? `${s?.codice ?? ""} · ${p.numero}/${p.anno}` : t("Assegna protocollo") : t("Protocolla documenti filtrati")}</Button>
+  return <><Button size="sm" variant={singolo ? "ghost" : "outline"} className={singolo ? "h-7 px-2" : undefined} onClick={() => { setSezionale(sezionali.length === 1 ? sezionali[0].id : ""); setData(singolo ? documenti[0]?.periodDate ?? "" : ""); setAperto(true); }}>{singolo ? p ? `${s?.codice ?? ""} · ${p.numero}/${p.anno}` : t("Assegna protocollo") : t("Protocolla documenti filtrati")}</Button>
     <Dialog open={aperto} onOpenChange={v => { if (!assegna.isPending && !annulla.isPending) setAperto(v); }}><DialogContent>
       <DialogHeader><DialogTitle>{p ? t("Protocollo {numero}/{anno}", { numero: String(p.numero ?? ""), anno: String(p.anno ?? "") }) : t("Assegna protocolli IVA")}</DialogTitle><DialogDescription>{p ? t("{sezionale} · registrazione {data}", { sezionale: s?.nome ?? t("Sezionale"), data: p.data_registrazione.split("-").reverse().join("/") }) : mancanti.length === 1
           ? t("Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.", { n2: presenti.length })

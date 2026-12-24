@@ -263,8 +263,8 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
               .
             </p>
           )}
-          <div className="overflow-x-auto rounded-md border">
-            <Table className={compact ? "block" : "block lg:table"}>
+          <div className="overflow-x-auto rounded-md border bg-card">
+            <Table className={compact ? "tabella-libera block" : "block lg:table"}>
               <TableHeader className={compact ? "hidden" : "hidden lg:table-header-group"}>
                 <TableRow>
                   <TableHead>{t("Squadra")}</TableHead>

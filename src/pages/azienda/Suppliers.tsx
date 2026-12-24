@@ -24,7 +24,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   CLASSI_TABELLA,
-  DueRighe,
   euro,
   useRicordato,
   type MemoriaElenco,
@@ -314,10 +313,6 @@ function TabellaMovimenti({ fornitori, onApri }: { fornitori: SupplierWithStats[
   );
   const referente = (s: SupplierWithStats) =>
     s.contact_name ? `${s.contact_name}${s.contact_role ? ` · ${s.contact_role}` : ""}` : t("Referente da aggiungere");
-  const ordini = (s: SupplierWithStats) =>
-    s.oda_count ? `${s.oda_count} ${s.oda_count === 1 ? "ordine" : "ordini"}` : undefined;
-  const rate = (s: SupplierWithStats) =>
-    s.scadenze_aperte ? `${s.scadenze_aperte} ${s.scadenze_aperte === 1 ? "scadenza" : "scadenze"}` : undefined;
   const scaduto = (s: SupplierWithStats) =>
     (s.scaduto_importo ?? 0) > 0 ? <strong className="text-red-700">{formatCurrency(s.scaduto_importo ?? 0)}</strong> : "—";
 
@@ -344,36 +339,36 @@ function TabellaMovimenti({ fornitori, onApri }: { fornitori: SupplierWithStats[
     <Table className={CLASSI_TABELLA}>
       <TableHeader>
         <TableRow>
-          <TableHead className="w-[25%] max-lg:w-[36%]">{t("Nome del fornitore")}</TableHead>
-          <TableHead className="max-lg:hidden">{t("Categoria")}</TableHead>
-          <TableHead className="w-[13%] text-right max-lg:w-[22%]">Ordinato</TableHead>
-          <TableHead className="w-[13%] text-right max-lg:w-[22%]">Da pagare</TableHead>
-          <TableHead className="w-[12%] text-right max-lg:w-[20%]">Scaduto</TableHead>
-          <TableHead className="w-[13%] text-right max-xl:hidden">Prossima scadenza</TableHead>
+          <TableHead>{t("Nome del fornitore")}</TableHead>
+          <TableHead>{t("Referente")}</TableHead>
+          <TableHead>{t("Categoria")}</TableHead>
+          <TableHead>{t("Valutazione")}</TableHead>
+          <TableHead className="text-right">{t("Ordini")}</TableHead>
+          <TableHead className="text-right">{t("Ordinato")}</TableHead>
+          <TableHead className="text-right">{t("Da pagare")}</TableHead>
+          <TableHead className="text-right">{t("Scadenze")}</TableHead>
+          <TableHead className="text-right">{t("Scaduto")}</TableHead>
+          <TableHead className="text-right">{t("Prossima scadenza")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {fornitori.map((s) => (
           <TableRow key={s.id} className="cursor-pointer" onClick={suRiga(() => onApri(s.id))}>
             <TableCell>
-              <DueRighe
-                sopra={
-                  <span className="flex min-w-0 items-center gap-2">
-                    {nome(s)}
-                    {!s.is_active && <StatoFornitore attivo={false} testo={t("Inattivo")} />}
-                  </span>
-                }
-                sotto={referente(s)}
-              />
+              <span className="flex max-w-[20rem] items-center gap-2">
+                {nome(s)}
+                {!s.is_active && <StatoFornitore attivo={false} testo={t("Inattivo")} />}
+              </span>
             </TableCell>
-            <TableCell className="max-lg:hidden">
-              <span className="line-clamp-2 text-xs">{categorieFornitore(s).join(" · ") || "—"}</span>
-              <RatingStars rating={s.rating} />
-            </TableCell>
-            <TableCell><DueRighe destra sopra={s.oda_count ? formatCurrency(s.oda_total ?? 0) : "—"} sotto={ordini(s)} /></TableCell>
-            <TableCell><DueRighe destra sopra={s.scadenze_aperte ? <strong>{formatCurrency(s.scadenze_importo ?? 0)}</strong> : "—"} sotto={rate(s)} /></TableCell>
+            <TableCell className="text-xs text-muted-foreground">{s.contact_name ? referente(s) : "—"}</TableCell>
+            <TableCell className="max-w-[18rem] truncate text-xs">{categorieFornitore(s).join(" · ") || "—"}</TableCell>
+            <TableCell><RatingStars rating={s.rating} /></TableCell>
+            <TableCell className="text-right tabular-nums">{s.oda_count || "—"}</TableCell>
+            <TableCell className="text-right tabular-nums">{s.oda_count ? formatCurrency(s.oda_total ?? 0) : "—"}</TableCell>
+            <TableCell className="text-right font-semibold tabular-nums">{s.scadenze_aperte ? formatCurrency(s.scadenze_importo ?? 0) : "—"}</TableCell>
+            <TableCell className="text-right tabular-nums">{s.scadenze_aperte || "—"}</TableCell>
             <TableCell className="text-right tabular-nums">{scaduto(s)}</TableCell>
-            <TableCell className="text-right text-xs tabular-nums max-xl:hidden">{s.prossima_scadenza ? dataBreve(s.prossima_scadenza) : "—"}</TableCell>
+            <TableCell className="text-right text-xs tabular-nums">{s.prossima_scadenza ? dataBreve(s.prossima_scadenza) : "—"}</TableCell>
           </TableRow>
         ))}
       </TableBody>

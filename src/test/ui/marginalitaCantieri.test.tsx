@@ -176,8 +176,10 @@ describe("Marginalità cantieri", () => {
     ];
     apri();
     await waitFor(() => expect(codici()).toHaveLength(6));
-    expect(within(tabella()).getByText("Avanzamento 40% · proiezione a fine lavori 12.5%")).toBeTruthy();
-    expect(within(tabella()).queryByText(/Avanzamento 36%/)).toBeNull();
+    // Una colonna per dato (24/12/2026): prima stavano in una frase sotto lo stato.
+    expect(within(tabella()).getByText("40%")).toBeTruthy();
+    expect(within(tabella()).getByText("12,5%")).toBeTruthy();
+    expect(within(tabella()).queryByText("36%")).toBeNull();
   });
 
   it("non inventa la quota di struttura se l'azienda non ha dati né percentuale", async () => {

@@ -1976,7 +1976,7 @@ export default function FattureRicevutePage() {
                       setRiepilogoId(f.id);
                     }
                   }}
-                  className={`cursor-pointer [&>td]:py-1.5 ${ricevutaDaLeggere(f) ? "bg-blue-50/50 dark:bg-blue-950/20" : ""}`}
+                  className="cursor-pointer [&>td]:py-1.5"
                 >
                   {puoInBlocco && (
                     <TableCell className="w-8 pr-0">

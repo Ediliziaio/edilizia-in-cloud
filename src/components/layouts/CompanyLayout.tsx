@@ -5,6 +5,7 @@ import { CommercialAccessBoundary } from "@/components/commercial/CommercialAcce
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useSidebarOpenArea } from "@/hooks/useSidebarOpenArea";
 import { Link, Navigate, useNavigate, useLocation } from "react-router-dom";
+import { BarreTabelle } from "@/components/common/BarreTabelle";
 import { CompanyPageOutlet } from "./CompanyPageOutlet";
 import { RichiestaPushNativa } from "@/components/notifications/RichiestaPushNativa";
 import { DelegatedCompanyContent } from "@/components/accountant/DelegatedCompanyContent";
@@ -1886,6 +1887,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
               elemento resta raggiungibile sopra il vetro della bottom-nav. */}
           <main className={`flex-1 ${altezzaBloccata ? "min-h-0" : ""} overflow-y-auto overflow-x-hidden ${altezzaBloccata ? "" : "md:overflow-x-clip md:overflow-y-visible"} ${paddingMain} bg-muted/30`} id="main-content" aria-label={t("Contenuto principale")}>
             <RichiestaPushNativa />
+            <BarreTabelle />
             <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
               {/* Skeleton (non spinner) al cambio pagina: percezione di velocità sul primo paint mobile */}
               <Suspense fallback={

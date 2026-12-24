@@ -457,31 +457,10 @@ function RigaMateriale({
     ...info.ordini.map((o) => `${o.numero}${o.stato ? `: ${ODA_STATUS_LABELS[o.stato] ? t(ODA_STATUS_LABELS[o.stato]) : o.stato}` : ""}`),
     oltre ? t("Ordinati {ordinati} su {previsti} previsti", { ordinati: numero(m.ordinata), previsti: numero(m.quantity) }) : null,
   ].filter(Boolean).join("\n");
-
-  return (
-    // Sul telefono la riga è un blocco che va a capo (nome e ⋯ in alto, poi quantità, ordine, stato,
-    // importo); da lg in su è una riga di tabella con le colonne dell'intestazione.
-    <tr className="relative flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-2 pl-11 pr-3 hover:bg-muted/40 max-md:pl-3 max-lg:[&>td]:order-4 lg:table-row lg:p-0 lg:[&>td]:px-2 lg:[&>td]:py-1.5 lg:[&>td]:align-middle">
-      {(() => {
-        const celle: Record<string, ReactNode> = {
-          selezione: (
-      <td className="max-lg:absolute max-lg:left-3 max-lg:top-2.5 lg:!pl-3">
-        <Checkbox className="max-md:hidden" checked={selezionato} onCheckedChange={(v) => onSeleziona(!!v)} aria-label={t("Seleziona {nome}", { nome: m.name })} />
-      </td>
-          ),
-          materiale: (
-      <td className="min-w-0 flex-1 max-lg:!order-2 max-lg:basis-[calc(100%-3.75rem)]">
-        {etichettaFase}
-        {/* Il nome (due righe al massimo: tagliato alla prima non si riconosceva), poi fornitore e
-            dettagli su una riga sola (il resto al passaggio), poi quello che ne sa il cantiere. */}
-        <p className="line-clamp-2 break-words text-sm font-medium text-foreground" title={titolo ?? m.name}>
-          {titolo ?? m.name}
-          {!materiale && <span className="ml-2 rounded bg-muted px-1.5 text-[11px] font-normal text-muted-foreground">{ETICHETTA_NATURA[m.natura_riga ?? ""] ? t(ETICHETTA_NATURA[m.natura_riga ?? ""]) : m.natura_riga}</span>}
-        </p>
-        <div className="flex min-w-0 items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs text-muted-foreground [&>*]:shrink-0">
-          {materiale && (nomeFornitore
+  const fornitore = materiale && (nomeFornitore
             ? <span className="max-w-[12rem] truncate text-foreground/80">{nomeFornitore}</span>
-            : info.stato === "da_ordinare" ? <span>{t("Fornitore da scegliere")}</span> : null)}
+            : info.stato === "da_ordinare" ? <span>{t("Fornitore da scegliere")}</span> : null);
+  const dettagli = <>
           {m.specifiche && <span className="min-w-0 truncate !shrink">{m.specifiche}</span>}
           {descrizione && (
             <Suggerimento testo={descrizione} lato="bottom"><span tabIndex={0} className="min-w-0 truncate !shrink">{descrizione}</span></Suggerimento>
@@ -500,8 +479,37 @@ function RigaMateriale({
               </span>
             </Suggerimento>
           )}
-        </div>
+  </>;
+
+  return (
+    // Sul telefono la riga è un blocco che va a capo (nome e ⋯ in alto, poi quantità, ordine, stato,
+    // importo); da lg in su è una riga di tabella con le colonne dell'intestazione.
+    <tr className="relative flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-2 pl-11 pr-3 hover:bg-muted/40 max-md:pl-3 max-lg:[&>td]:order-4 lg:table-row lg:p-0 lg:[&>td]:px-2 lg:[&>td]:py-1.5 lg:[&>td]:align-middle">
+      {(() => {
+        const celle: Record<string, ReactNode> = {
+          selezione: (
+      <td className="max-lg:absolute max-lg:left-3 max-lg:top-2.5 lg:!pl-3">
+        <Checkbox className="max-md:hidden" checked={selezionato} onCheckedChange={(v) => onSeleziona(!!v)} aria-label={t("Seleziona {nome}", { nome: m.name })} />
+      </td>
+          ),
+          materiale: (
+      <td className="min-w-0 flex-1 max-lg:!order-2 max-lg:basis-[calc(100%-3.75rem)]">
+        {etichettaFase}
+        {/* Il nome, poi quello che ne sa il cantiere. Fornitore e dettagli hanno la loro colonna (24/12/2026);
+            sul telefono la riga va a capo e stanno sotto il nome, su una riga sola. */}
+        <p className="line-clamp-2 break-words text-sm font-medium text-foreground lg:!inline-block lg:align-middle" title={titolo ?? m.name}>
+          {titolo ?? m.name}
+          {!materiale && <span className="ml-2 rounded bg-muted px-1.5 text-[11px] font-normal text-muted-foreground">{ETICHETTA_NATURA[m.natura_riga ?? ""] ? t(ETICHETTA_NATURA[m.natura_riga ?? ""]) : m.natura_riga}</span>}
+        </p>
         {posa}
+      </td>
+          ),
+          fornitore: (
+      <td className="text-xs text-muted-foreground max-lg:max-w-[35%] max-lg:truncate">{fornitore || <span className="max-lg:hidden">—</span>}</td>
+          ),
+          dettagli: (
+      <td className="max-lg:min-w-0 max-lg:flex-1 max-lg:basis-[60%]">
+        <div className="flex max-w-[26rem] items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs text-muted-foreground [&>*]:shrink-0">{dettagli}</div>
       </td>
           ),
           quantita: (
@@ -865,6 +873,8 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const tab = useTabellaAScelta<MaterialeFase>("commessa_materiali", [
     { chiave: "selezione", titolo: t("Selezione"), prima: true, nascosta: true, classe: "w-9 py-1.5 pl-3" },
     { chiave: "materiale", titolo: t("Materiale"), prima: true, valore: (m) => m.name },
+    { chiave: "fornitore", titolo: t("Fornitore"), valore: (m) => (eMateriale(m) ? nomeFornitore(m.fornitore_id ?? m.supplier_id) : null) },
+    { chiave: "dettagli", titolo: t("Dettagli") },
     { chiave: "quantita", titolo: t("Q.tà"), destra: true, classe: "w-32", valore: (m) => Number(m.quantity) },
     { chiave: "ordine", titolo: t("Ordine / arrivo"), classe: "w-36 2xl:w-40", valore: (m) => (eMateriale(m) ? infoStato(m).ordini[0]?.numero ?? null : null) },
     { chiave: "stato", titolo: t("Stato"), classe: "w-36 2xl:w-40", valore: ordineStato },
@@ -1259,9 +1269,9 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
             )}
           </div>
         ) : (
-          <div className="overflow-hidden rounded-lg border bg-card">
+          <div className="overflow-x-auto rounded-xl border bg-card">
             <ColonneMateriali.Provider value={tab}>
-            <table className="block w-full text-sm lg:table lg:table-fixed">
+            <table className="block w-full text-sm lg:table">
               <caption className="sr-only">{vista === "fasi" ? t("Articoli della commessa per fase") : vista === "fornitori" ? t("Articoli della commessa per fornitore") : t("Articoli della commessa per disponibilità di magazzino")}</caption>
               <thead className="hidden border-b bg-muted/30 text-xs text-muted-foreground lg:table-header-group">
                 <tr>{tab.teste("px-2 py-1.5 font-medium")}</tr>

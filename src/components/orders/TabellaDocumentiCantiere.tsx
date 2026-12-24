@@ -106,11 +106,11 @@ export function TabellaDocumentiCantiere({
     { chiave: "stato", titolo: t("Stato"), valore: (d) => t(statoDocumento(d).label), classe: "w-[6.5rem] px-3 py-2 font-medium" },
     ...(conTipo ? [{ chiave: "tipo", titolo: t("Tipo"), valore: (d: DocumentoCantiere) => d.tipo, classe: "w-32 px-3 py-2 font-medium" }] : []),
     { chiave: "cantiere", titolo: t("Cantiere"), valore: (d) => commessaInColonna(d.riga.order), classe: "w-40 px-3 py-2 font-medium" },
-    { chiave: "cliente", titolo: t("Cliente"), valore: (d) => clienteCommessa(d.riga.order) || null, classe: "w-[8.25rem] px-3 py-2 font-medium" },
+    { chiave: "cliente", titolo: t("Cliente"), valore: (d) => clienteCommessa(d.riga.order) || null, classe: "w-48 px-3 py-2 font-medium" },
     { chiave: "descrizione_commessa", titolo: t("Descrizione commessa"), spenta: true, valore: (d) => d.riga.order?.description?.trim() || null, classe: "w-44 px-3 py-2 font-medium" },
     { chiave: "indirizzo", titolo: t("Indirizzo"), spenta: true, valore: (d) => (d.riga.order as RapportinoRiga["order"])?.work_address?.trim() || null, classe: "w-40 px-3 py-2 font-medium" },
     { chiave: "lavori", titolo: t("Lavori eseguiti"), valore: (d) => descrizioneDi(d), classe: "px-3 py-2 font-medium" },
-    { chiave: "persone", titolo: t("Persone / presenze"), valore: (d) => (d.tipo === "giornale" ? d.riga.personale_presente ?? null : personeDi(d.riga).length), classe: "w-[8.25rem] px-3 py-2 font-medium" },
+    { chiave: "persone", titolo: t("Persone / presenze"), valore: (d) => (d.tipo === "giornale" ? d.riga.personale_presente ?? null : personeDi(d.riga).length), classe: "w-60 px-3 py-2 font-medium" },
     { chiave: "ore", titolo: t("Ore"), destra: true, valore: (d) => (d.tipo === "giornale" ? null : oreDi(d.riga)), classe: "w-16 px-3 py-2 font-medium" },
     { chiave: "foto", titolo: t("Foto"), destra: true, valore: (d) => fotoDi(d) || null, classe: "w-14 px-3 py-2 font-medium" },
     { chiave: "azioni", titolo: t("Azioni"), ultima: true, classe: cn(azioniRiga ? "w-[7.25rem]" : "w-20", "px-3 py-2 font-medium") },
@@ -124,7 +124,7 @@ export function TabellaDocumentiCantiere({
           aria-label={t("Elenco rapportini")}
           className="w-full table-fixed border-collapse text-sm"
           // «Lavori eseguiti» prende lo spazio che resta: ogni colonna accesa allarga la tabella, o sparirebbe.
-          // Nello schermo medio la misura di partenza la abbassa il CSS: le colonne restano, si stringono.
+          // Una riga sola per rapportino (24/12/2026): se lo schermo è stretto la tabella scorre, non va a capo.
           style={{ "--colonne-accese": `${(tab.vede("descrizione_commessa") ? 180 : 0) + (tab.vede("indirizzo") ? 160 : 0) + (conTipo ? 90 : 0)}px` } as CSSProperties}
         >
           <thead className="border-b bg-slate-50 text-xs text-slate-500">
@@ -152,10 +152,10 @@ export function TabellaDocumentiCantiere({
               const cantiere = cantiereDi(d);
               const commessa = d.riga.order as RapportinoRiga["order"];
               const interoCantiere = [...new Set([commessaInColonna(commessa), clienteCommessa(commessa), commessa?.description?.trim()])].filter(Boolean).join(" · ");
-              const vistaCantiere = <span className="line-clamp-2 break-words">{commessaInColonna(commessa)}</span>;
+              const vistaCantiere = <span className="block truncate">{commessaInColonna(commessa)}</span>;
               const testoBreve = (voce: string, testo: string | null | undefined) => (
-                <td data-voce={voce} className={cn("break-words px-3 py-2 text-slate-600", !testo && "vuota")} title={testo || undefined}>
-                  <span className="whitespace-normal line-clamp-2">{testo || "—"}</span>
+                <td data-voce={voce} className={cn("px-3 text-slate-600", !testo && "vuota")} title={testo || undefined}>
+                  <span className="testo-documento block truncate">{testo || "—"}</span>
                 </td>
               );
               const descrizione = descrizioneDi(d) || t("Nessuna descrizione");
@@ -218,7 +218,7 @@ export function TabellaDocumentiCantiere({
                       <td data-voce="cantiere" className="min-w-0 px-3">
                         {d.tipo === "giornale" ? (
                           <Link
-                            className="block whitespace-normal py-2 font-medium text-slate-900 hover:underline"
+                            className="block py-2 font-medium text-slate-900 hover:underline"
                             title={interoCantiere}
                             aria-label={etichetta}
                             to={linkGiornale(d.riga)}
@@ -228,7 +228,7 @@ export function TabellaDocumentiCantiere({
                         ) : (
                           <button
                             type="button"
-                            className="block w-full whitespace-normal py-2 text-left font-medium text-slate-900 hover:underline"
+                            className="block w-full py-2 text-left font-medium text-slate-900 hover:underline"
                             title={interoCantiere}
                             aria-label={etichetta}
                             onClick={(e) => {
@@ -245,13 +245,13 @@ export function TabellaDocumentiCantiere({
                     descrizione_commessa: testoBreve("descrizione_commessa", commessa?.description?.trim()),
                     indirizzo: testoBreve("indirizzo", commessa?.work_address?.trim()),
                     lavori: (
-                      <td data-voce="lavori" className="break-words px-3 py-2 text-slate-700">
-                        <span className="whitespace-normal line-clamp-2" title={descrizione}>{descrizione}</span>
+                      <td data-voce="lavori" className="px-3 text-slate-700">
+                        <span className="testo-documento block truncate" title={descrizione}>{descrizione}</span>
                       </td>
                     ),
                     persone: (
-                      <td data-voce="persone" className="break-words px-3 py-2 text-xs text-slate-600" title={persone}>
-                        <span className="whitespace-normal line-clamp-2">{persone}</span>
+                      <td data-voce="persone" className="px-3 text-xs text-slate-600" title={persone}>
+                        <span className="testo-documento block truncate">{persone}</span>
                       </td>
                     ),
                     ore: (

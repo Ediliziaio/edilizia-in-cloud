@@ -252,7 +252,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const pill = "shrink-0 rounded px-1 text-[11px] font-normal";
   /** Riga di dettaglio: l'etichetta rientrata e il valore sotto la sua colonna. */
   const sotto = (key: string, label: ReactNode, col: "oggi" | "finire", valore: ReactNode, titolo?: string) => (
-    <tr key={key} className="bg-slate-50/70 text-muted-foreground dark:bg-muted/20" title={titolo}>
+    <tr key={key} className="text-muted-foreground" title={titolo}>
       <th scope="row" className="break-words py-1.5 pl-7 pr-2 text-left text-xs font-normal">{label}</th>
       {colonne === 3 ? (
         <td colSpan={2} className={cn(cella, "text-foreground")}>
@@ -408,7 +408,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     const contenuto = composizione || extra;
     const key = "totale-" + spiega;
     return <Fragment key={key}>
-    <tr className={cn("border-t", forte && (margineRiga && c.consuntivo != null && c.consuntivo >= 0 ? "border-t-2 border-emerald-200 bg-emerald-50/60 dark:bg-muted" : "border-t-2 border-slate-200 bg-slate-50 dark:bg-muted/20"))} title={nota}>
+    <tr className={cn("border-t", forte && (margineRiga && c.consuntivo != null && c.consuntivo >= 0 ? "border-t-2 border-emerald-200 dark:border-emerald-900" : "border-t-2 border-slate-200 dark:border-white/15"))} title={nota}>
       <th scope="row" className={cn("py-2.5 px-2 text-left", forte ? "font-semibold" : "font-medium")}>
         {contenuto ? espandi(key, label) : (
           <button type="button" className="pl-5 underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary"

@@ -560,7 +560,7 @@ function DraftDetail({ draft, primary, accent, textColor, t, marginPx, type }: {
     {t.layout === 'classic' && <h3 style={{ fontSize: type.h1, fontWeight: 700, marginBottom: 20 }}>{draft.title}</h3>}
     {t.show_client_details !== false && <div style={{ marginBottom: 24 }}><small style={{ color: '#64748b' }}>PREPARATO PER</small><p style={{ fontWeight: 600 }}>{draft.clientName}</p>{draft.clientAddress && <p>{draft.clientAddress}</p>}</div>}
     {draft.siteAddress && <p style={{ marginBottom: 16, fontSize: type.small }}>Cantiere: {draft.siteAddress}</p>}
-    <table aria-label="Lavorazioni confermate nel modello" style={{ width: '100%', borderCollapse: 'collapse', fontSize: type.body }}>
+    <table className="tabella-libera" aria-label="Lavorazioni confermate nel modello" style={{ width: '100%', borderCollapse: 'collapse', fontSize: type.body }}>
       <thead><tr style={{ backgroundColor: primary, color: t.header_text_color || '#fff' }}>{['Descrizione', 'Qtà / U.M.', 'Prezzo netto', 'Importo netto'].map((label, i) => <th key={label} style={{ padding: `${padding}px 7px`, textAlign: i ? 'right' : 'left' }}>{label}</th>)}</tr></thead>
       <tbody>{draft.rows.map((row, i) => <tr className="quote-template-row-motion" key={`${row.id}:${row.quantity}:${row.price}:${row.name}`} style={{ background: t.table_zebra !== false && i % 2 === 0 ? accent : undefined }}>
         <td style={{ ...cell, width: '53%', overflowWrap: 'anywhere' }}><strong>{row.name}</strong><p style={{ fontSize: type.small, whiteSpace: 'pre-wrap', marginTop: 5 }}>{row.description}</p></td>
@@ -615,7 +615,7 @@ function DetailBody({
 
   return (
     <div style={wrapperStyle}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: type.body }}>
+      <table className="tabella-libera" style={{ width: '100%', borderCollapse: 'collapse', fontSize: type.body }}>
         <thead>
           <tr style={{ backgroundColor: primary, color: '#FFFFFF' }}>
             <th style={{ padding: `${padding}px 8px`, textAlign: 'left', fontWeight: 600 }}>Descrizione</th>

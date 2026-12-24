@@ -620,6 +620,7 @@ function TabellaCantieri({ righe, conCosti, onScegli, postoColonne }: { postoCol
   // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
   const tab = useTabellaAScelta<Riga>("rapportini_per_cantiere", [
     { chiave: "cantiere", titolo: t("Cantiere"), valore: (c) => c.nome, prima: true },
+    { chiave: "codice", titolo: t("Codice"), valore: (c) => c.codice },
     { chiave: "ore", titolo: t("Ore"), valore: (c) => c.ore, classe: "w-56" },
     { chiave: "rapportini", titolo: t("Rapportini"), valore: (c) => c.rapportini, destra: true },
     { chiave: "giorni", titolo: t("Giorni"), valore: (c) => c.giorni, destra: true },
@@ -645,10 +646,12 @@ function TabellaCantieri({ righe, conCosti, onScegli, postoColonne }: { postoCol
                 cantiere: (
               <td className="max-w-[18rem] px-3 py-2">
                 <button type="button" className="block w-full text-left" onClick={() => onScegli(c.orderId)}>
-                  <span className="block truncate text-sm font-semibold text-slate-900 hover:underline">{c.nome}</span>
-                  {c.codice && <span className="block truncate text-xs text-slate-400">{c.codice}</span>}
+                  <span className="block truncate text-sm font-semibold text-slate-900 hover:underline" title={c.nome}>{c.nome}</span>
                 </button>
               </td>
+                ),
+                codice: (
+              <td className={cn(TD, "text-slate-500")}>{c.codice || "—"}</td>
                 ),
                 ore: (
               <td className={TD}>

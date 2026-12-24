@@ -140,13 +140,15 @@ const isViewMode = (v: string | null): v is ViewMode => !!v && VIEW_MODES.some((
 const VISTE_MOBILE: ViewMode[] = ["list", "agenda"];
 /** Larghezza di partenza e ordinamento di ogni colonna: lo spazio che resta va al titolo. */
 const TESTATE: Record<string, { ordina?: ColonnaOrdinabile; larghezza: string }> = {
-  titolo: { ordina: "title", larghezza: "task-grid-title w-full min-w-[200px]" },
+  titolo: { ordina: "title", larghezza: "task-grid-title w-full min-w-[280px]" },
   assegnatario: { ordina: "assignee", larghezza: "min-w-36 lg:min-w-44" },
   collegamento: { larghezza: "hidden xl:table-cell" },
   categoria: { larghezza: "hidden xl:table-cell" },
   priorita: { ordina: "priority", larghezza: "min-w-24" },
   scadenza: { ordina: "due_date", larghezza: "min-w-24" },
   stato: { ordina: "status", larghezza: "min-w-24 lg:min-w-28" },
+  creatore: { larghezza: "hidden xl:table-cell" },
+  note: { larghezza: "hidden xl:table-cell" },
 };
 /** I comandi sopra l'elenco: stessa altezza e stesso testo dell'agenda personale. */
 const comando = "h-8 shrink-0 gap-1.5 px-2.5 text-xs";
@@ -435,6 +437,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
     { chiave: "priorita", etichetta: tr("Priorità") },
     { chiave: "scadenza", etichetta: tr("Scadenza") },
     { chiave: "categoria", etichetta: tr("Categoria") },
+    ...(crmIndex ? [] : [{ chiave: "creatore", etichetta: tr("Creata da") }, { chiave: "note", etichetta: tr("Note") }]),
   ]);
   useTaskRefresh(embedded ? undefined : companyId,user?.id);
   const layout=useTableLayout(companyId+"-"+user?.id);

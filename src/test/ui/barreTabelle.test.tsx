@@ -1,0 +1,90 @@
+/**
+ * «Le tabelle tutte su una riga, con più colonne e la barra di trascinamento come nelle commesse» (24/12/2026).
+ * La barra la mette la cornice dell'area azienda: qui si prova dove compare, dove no e che non se ne vedano due.
+ */
+import "@testing-library/jest-dom/vitest";
+import { readFileSync } from "node:fs";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { useState, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BarreTabelle } from "@/components/common/BarreTabelle";
+import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
+
+let larga = 1800;
+beforeEach(() => {
+  vi.useFakeTimers();
+  larga = 1800;
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => larga);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => 900);
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  window.innerWidth = 1440;
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+const Pagina = ({ children }: { children: ReactNode }) => <><main id="main-content">{children}</main><BarreTabelle /></>;
+const Tabella = ({ classe }: { classe?: string }) => (
+  <div style={{ overflowX: "auto" }}><table className={classe}><tbody><tr><td>DEMO2-0150</td></tr></tbody></table></div>
+);
+const passa = () => act(async () => { await vi.advanceTimersByTimeAsync(300); });
+const barre = () => screen.queryAllByRole("scrollbar");
+
+describe("La barra di trascinamento sopra le tabelle larghe", () => {
+  it("compare in cima al riquadro quando le colonne non ci stanno", async () => {
+    render(<Pagina><Tabella /></Pagina>);
+    await passa();
+    expect(barre()).toHaveLength(1);
+    const riquadro = screen.getByRole("table").parentElement!;
+    expect(riquadro.firstElementChild).toHaveClass("posto-barra-tabella");
+    expect(riquadro.firstElementChild).toContainElement(barre()[0]);
+  });
+
+  it("non compare quando la tabella ci sta, né sul telefono", async () => {
+    larga = 900;
+    const { unmount } = render(<Pagina><Tabella /></Pagina>);
+    await passa();
+    expect(barre()).toHaveLength(0);
+    unmount();
+    larga = 1800; window.innerWidth = 390;
+    render(<Pagina><Tabella /></Pagina>);
+    await passa();
+    expect(barre()).toHaveLength(0);
+  });
+
+  it("lascia stare documenti ed editor", async () => {
+    render(<Pagina><Tabella classe="tabella-libera" /><div className="email-html"><Tabella /></div></Pagina>);
+    await passa();
+    expect(barre()).toHaveLength(0);
+  });
+
+  it("chi la barra se la mette da sé non ne riceve una seconda", async () => {
+    function ConBarra() {
+      const [riquadro, setRiquadro] = useState<HTMLElement | null>(null);
+      return <><BarraScorrimentoOrizzontale contenitore={riquadro} /><div ref={setRiquadro} style={{ overflowX: "auto" }}><table><tbody><tr><td>x</td></tr></tbody></table></div></>;
+    }
+    render(<Pagina><ConBarra /></Pagina>);
+    await passa();
+    expect(barre()).toHaveLength(1);
+    expect(document.querySelector(".posto-barra-tabella")).toBeNull();
+  });
+
+  it("se ne va insieme alla tabella", async () => {
+    const { rerender } = render(<Pagina><Tabella /></Pagina>);
+    await passa();
+    rerender(<Pagina><p>Nessuna riga</p></Pagina>);
+    await passa();
+    expect(barre()).toHaveLength(0);
+  });
+});
+
+describe("L'aspetto unico delle tabelle", () => {
+  const css = readFileSync("src/styles/cornice-azienda.css", "utf8");
+  it("sta nella cornice: fondo della scheda, una riga sola, e una via d'uscita per i documenti", () => {
+    expect(css).toMatch(/table:not\(\.tabella-libera[^{]*\)\) \{ background-color: hsl\(var\(--card\)\); \}/);
+    expect(css).toMatch(/:where\(td, th\) \{ white-space: nowrap; \}/);
+  });
+  it("nessun elenco principale colora le righe o la prima colonna", () => {
+    for (const f of ["components/scadenzario/ScadenzarioTable", "pages/azienda/TicketsList", "components/forecast/CostsTable", "components/manutenzione/ImpiantiTable"]) {
+      expect(readFileSync(`src/${f}.tsx`, "utf8")).not.toMatch(/<TableRow[^>]*bg-(red|amber|orange|blue)-50/);
+    }
+  });
+});

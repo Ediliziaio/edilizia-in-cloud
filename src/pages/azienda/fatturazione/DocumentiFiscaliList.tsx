@@ -1065,7 +1065,7 @@ function DocumentiFiscaliListInner() {
             );
           })}
         </div>
-        <div className={cn("overflow-hidden rounded-lg border", soloTabella)}>
+        <div className={cn("overflow-hidden rounded-xl border bg-card", soloTabella)}>
           <BarraScorrimentoOrizzontale contenitore={riquadroTabella} className="mx-3 my-2" />
           <div>
             {/* Una sola andata per sapere quali fatture sono già partite per email. */}
@@ -1086,7 +1086,8 @@ function DocumentiFiscaliListInner() {
                   <TableHead className="w-28">{tr("Stato")}</TableHead>
                   <TableHead>{tr("Cliente")}</TableHead>
                   {showColStorno && <TableHead className="w-36">{tr("Storna Fattura")}</TableHead>}
-                  <TableHead className="w-36">{tr("Data / Numero")}</TableHead>
+                  <TableHead>{tr("Numero")}</TableHead>
+                  <TableHead>{tr("Data")}</TableHead>
                   {showColScadenza && <TableHead className="w-40">{tr("Prox. Scadenza")}</TableHead>}
                   {showColFatturaCollegata && <TableHead className="w-36">{tr("Fattura Collegata")}</TableHead>}
                   <TableHead className="text-right w-28">{tr("Importo")}</TableHead>
@@ -1160,7 +1161,7 @@ function DocumentiFiscaliListInner() {
                       {/* Stato */}
                       <TableCell>
                         {isDdt && !isTrash ? (
-                          <div className="flex flex-wrap items-center gap-1"><StatoSaldoDocumento documento={doc} className="text-[10px]"/>
+                          <div className="flex items-center gap-1"><StatoSaldoDocumento documento={doc} className="text-[10px]"/>
                           <Badge className={cn("text-[10px]", ddtFatturato ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200")}>
                             {ddtFatturato ? tr("✓ Fatturato") : doc.ddt_fattura_id ? tr("Da fatturare · Bozza collegata") : tr("⏳ Da fatturare")}
                           </Badge></div>
@@ -1207,12 +1208,9 @@ function DocumentiFiscaliListInner() {
                         </TableCell>
                       )}
 
-                      {/* Data / Numero */}
-                      <TableCell>
-                        <span className="text-sm">{formatDateShort(doc.data_emissione)}</span>
-                        <br />
-                        <span className="text-xs text-muted-foreground font-mono">{doc.numero}</span>
-                      </TableCell>
+                      {/* Numero e data: una colonna ciascuno */}
+                      <TableCell className="text-sm tabular-nums">{doc.numero}</TableCell>
+                      <TableCell className="text-sm tabular-nums text-muted-foreground">{formatDateShort(doc.data_emissione)}</TableCell>
 
                       {/* Prox. Scadenza (fatture, proforma) */}
                       {showColScadenza && (

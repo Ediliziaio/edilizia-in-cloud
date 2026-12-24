@@ -213,18 +213,19 @@ export function PresenzeHrCalendar({ periodo, mese, oggi, giornoSelezionato, onA
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full table-fixed text-left text-sm lg:table-auto">
+                <table className="w-full text-left text-sm max-sm:table-fixed">
                   <caption className="sr-only">{t("Giornate HR per persona e data")}</caption>
                   <thead className="border-b bg-slate-50 text-xs font-medium text-slate-600">
                     <tr>
-                      <th scope="col" className="hidden px-4 py-2 lg:table-cell">{t("Giorno")}</th>
+                      <th scope="col" className="hidden px-4 py-2 sm:table-cell">{t("Giorno")}</th>
                       <th scope="col" className="px-3 py-2 sm:px-4">{t("Persona")}</th>
-                      <th scope="col" className="hidden px-3 py-2 lg:table-cell">{t("Causale")}</th>
-                      <th scope="col" className="hidden px-3 py-2 lg:table-cell">{t("Fonte")}</th>
+                      <th scope="col" className="hidden px-3 py-2 sm:table-cell">{t("Reparto")}</th>
+                      <th scope="col" className="hidden px-3 py-2 sm:table-cell">{t("Causale")}</th>
+                      <th scope="col" className="hidden px-3 py-2 sm:table-cell">{t("Fonte")}</th>
                       <th scope="col" className="w-16 whitespace-nowrap px-2 py-2 text-right sm:w-24">{t("Ore HR")}</th>
-                      <th scope="col" className="hidden whitespace-nowrap px-2 py-2 text-right lg:table-cell">{t("Ore di cantiere")}</th>
-                      <th scope="col" className="hidden px-2 py-2 text-right lg:table-cell">{t("Ore di assenza")}</th>
-                      <th scope="col" className="hidden px-2 py-2 text-right lg:table-cell">{t("Da coprire")}</th>
+                      <th scope="col" className="hidden whitespace-nowrap px-2 py-2 text-right sm:table-cell">{t("Ore di cantiere")}</th>
+                      <th scope="col" className="hidden px-2 py-2 text-right sm:table-cell">{t("Ore di assenza")}</th>
+                      <th scope="col" className="hidden px-2 py-2 text-right sm:table-cell">{t("Da coprire")}</th>
                       <th scope="col" className="w-14 px-1 py-2 text-right sm:pr-3"><span className="sr-only">{t("Dettaglio")}</span></th>
                     </tr>
                   </thead>
@@ -234,23 +235,24 @@ export function PresenzeHrCalendar({ periodo, mese, oggi, giornoSelezionato, onA
                       const verifica = giornataDaVerificare(row, oggi);
                       return (
                         <tr key={row.id} className="hover:bg-slate-50">
-                          <td className="hidden whitespace-nowrap px-4 py-2 font-medium lg:table-cell">{dataBreve(row.data)}</td>
+                          <td className="hidden whitespace-nowrap px-4 py-2 font-medium sm:table-cell">{dataBreve(row.data)}</td>
                           <th scope="row" className="break-words px-3 py-2 font-medium sm:px-4">
                             <span className="block">{nome(row) || t("Profilo senza nome")}</span>
-                            {row.profilo_reparto && <span className="block text-xs font-normal text-muted-foreground">{row.profilo_reparto}</span>}
-                            <span className="mt-1 flex flex-wrap items-center gap-1 text-xs font-normal lg:hidden">
+                            {row.profilo_reparto && <span className="block text-xs font-normal text-muted-foreground sm:hidden">{row.profilo_reparto}</span>}
+                            <span className="mt-1 flex flex-wrap items-center gap-1 text-xs font-normal sm:hidden">
                               <span className="text-slate-600">{dataBreve(row.data)}</span>
                               <span className={cn("rounded px-1.5 py-0.5", info.className)}>{t(info.label)}</span>
                             </span>
                           </th>
-                          <td className="hidden px-3 py-2 lg:table-cell">
+                          <td className="hidden px-3 py-2 text-xs text-muted-foreground sm:table-cell">{row.profilo_reparto || "—"}</td>
+                          <td className="hidden px-3 py-2 sm:table-cell">
                             <span className={cn("inline-block rounded px-2 py-1 text-xs", info.className)}>{t(info.label)}</span>
                           </td>
-                          <td className="hidden px-3 py-2 text-xs text-slate-600 lg:table-cell">{t(fonte(row))}</td>
+                          <td className="hidden px-3 py-2 text-xs text-slate-600 sm:table-cell">{t(fonte(row))}</td>
                           <td className="whitespace-nowrap px-2 py-2 text-right font-medium tabular-nums">{oreHr(row)}</td>
-                          <td className="hidden whitespace-nowrap px-2 py-2 text-right tabular-nums lg:table-cell">{oreCantiere(row)}</td>
-                          <td className="hidden px-2 py-2 text-right tabular-nums lg:table-cell">{ore(row.ore_assenza)}</td>
-                          <td className="hidden px-2 py-2 text-right tabular-nums lg:table-cell">{ore(mancanti(row))}</td>
+                          <td className="hidden whitespace-nowrap px-2 py-2 text-right tabular-nums sm:table-cell">{oreCantiere(row)}</td>
+                          <td className="hidden px-2 py-2 text-right tabular-nums sm:table-cell">{ore(row.ore_assenza)}</td>
+                          <td className="hidden px-2 py-2 text-right tabular-nums sm:table-cell">{ore(mancanti(row))}</td>
                           <td className="px-1 text-right sm:pr-3">
                             <Button size="icon" variant="ghost" className="h-11 w-11 lg:h-9 lg:w-9"
                               aria-label={t(verifica ? "Verifica {nome}, {giorno}" : "Apri {nome}, {giorno}", {

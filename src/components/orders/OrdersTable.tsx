@@ -135,6 +135,18 @@ function daIncassareConUnita(o: OrderWithDetails, mappa: MappaGenerali): number 
   return Math.max(0, getAmountDue(o) - listino - Math.max(0, inPiu) - permuta);
 }
 
+/** Barretta e percentuale accanto alla cifra, sulla stessa riga. */
+function Quota({ perc, titolo, barra, forte }: { perc: number; titolo: string; barra: string; forte?: boolean }) {
+  return (
+    <span className={`flex items-center gap-1.5 text-xs ${forte ? "font-medium text-red-700 dark:text-red-400" : "text-muted-foreground"}`} title={titolo}>
+      <span className="h-1.5 w-10 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        <span className={`block h-full rounded-full ${barra}`} style={{ width: `${Math.min(100, Math.max(0, perc))}%` }} />
+      </span>
+      {pct(perc)}
+    </span>
+  );
+}
+
 export const OrdersTable = React.memo(function OrdersTable({
   tabellaSuTablet = false,
   mostraImporti = true,
@@ -258,7 +270,7 @@ export const OrdersTable = React.memo(function OrdersTable({
   const virtualizer = useVirtualizer({
     count: righe.length,
     getScrollElement: () => (useVirtual ? tableBodyRef.current?.closest(".overflow-x-auto") as HTMLElement | null : null),
-    estimateSize: () => 52,
+    estimateSize: () => 44,
     overscan: 10,
     enabled: useVirtual,
   });
@@ -458,8 +470,8 @@ export const OrdersTable = React.memo(function OrdersTable({
       <BarraScorrimentoOrizzontale contenitore={scrollContainer} className="mx-3 my-2" />
       <div className="overflow-x-auto">
         {/* Celle compatte (audit UX 2026-09): il p-4 di default = 32px di sola
-            aria per riga; con gli a-capo le righe arrivavano a 93px. Ora ~52px,
-            in linea con l'estimateSize=52 del virtualizer (prima mentiva). */}
+            aria per riga. Dal 24/12/2026 ogni commessa sta su una riga sola: quello che
+            stava sotto la cifra (imponibile, scadenza, previsto) ha la sua colonna. */}
         {/* Sotto i 1280px celle più strette: la tabella deve stare nella pagina. */}
         <Table wrapperRef={setScrollContainer} className="text-[13px] [&_.text-sm]:text-[13px] [&_thead_th]:text-[13px] [&_thead_th]:h-10 [&_thead_th]:whitespace-nowrap [&_thead_th]:px-2 xl:[&_thead_th]:px-3 [&_tbody_td]:whitespace-nowrap [&_tbody_td]:px-2 xl:[&_tbody_td]:px-3 [&_tbody_td]:py-1.5">
           <TableHeader>
@@ -476,13 +488,18 @@ export const OrdersTable = React.memo(function OrdersTable({
               {visibleColumns.has("date") && <SortableTableHead key="date" column="created_at" label={t("Data")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
               <SortableTableHead key="description" column="description" label={t("Descrizione")} sortConfig={sortConfig} onSort={toggleSort} />
               {visibleColumns.has("customer") && <SortableTableHead key="customer" column="customer" label={t("Nome Cliente")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
-              {visibleColumns.has("totalIvato") && <SortableTableHead key="totalIvato" column="totalIvato" label={t("Contratto")} info={t("Quanto vale il lavoro, IVA inclusa. Sotto, lo stesso importo senza IVA.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("totalIvato") && <SortableTableHead key="totalIvato" column="totalIvato" label={t("Contratto")} info={t("Quanto vale il lavoro, IVA inclusa.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
               {visibleColumns.has("imponibile") && <SortableTableHead key="imponibile" column="total_amount" label={t("Imponibile")} info={t("Quanto vale il lavoro senza IVA.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
               {visibleColumns.has("collected") && <SortableTableHead key="collected" column="collected" label={t("Incassato")} info={t("Soldi già ricevuti dal cliente, IVA inclusa.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
-              {visibleColumns.has("due") && <SortableTableHead key="due" column="due" label={t("Da incassare")} info={t("Contratto meno incassato, IVA inclusa. Sotto, la prossima scadenza.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("due") && <SortableTableHead key="due" column="due" label={t("Da incassare")} info={t("Contratto meno incassato, IVA inclusa.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("next_due") && <TableHead key="next_due">{t("Prossima scadenza")}</TableHead>}
               {visibleColumns.has("variableCosts") && <SortableTableHead key="variableCosts" column="variableCosts" label={t("Costi variabili")} info={t("In grande i costi già sostenuti: materiali, ditte, persone e spese registrati sulla commessa, senza IVA. Sotto, quanto resta da sostenere rispetto al costo previsto nelle lavorazioni.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("expected_costs") && <TableHead key="expected_costs" className="text-right">{t("Costo previsto")}</TableHead>}
+              {visibleColumns.has("costs_to_go") && <TableHead key="costs_to_go" className="text-right">{t("Da sostenere")}</TableHead>}
               {visibleColumns.has("avanzamento") && <SortableTableHead key="avanzamento" column="avanzamento" label={t("Avanzamento")} info={t("Lavori: media delle lavorazioni. Incassato: sul contratto. Spesi: sul costo previsto. L'avviso compare quando lavori, incassi e costi non vanno di pari passo.")} sortConfig={sortConfig} onSort={toggleSort} />}
               {visibleColumns.has("margin") && <SortableTableHead key="margin" column="grossMargin" label={t("Contratto − costi")} info={t(TITOLO_CONTRATTO_MENO_COSTI)} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("earned") && <TableHead key="earned" className="text-right">{t("Maturato − costi")}</TableHead>}
+              {visibleColumns.has("expected_margin") && <TableHead key="expected_margin" className="text-right">{t("Margine previsto")}</TableHead>}
               {visibleColumns.has("deposit") && <SortableTableHead key="deposit" column="deposit" label={t("Acconti")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
               {visibleColumns.has("balance") && <SortableTableHead key="balance" column="balance" label={t("Saldo")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
               {visibleColumns.has("salesperson") && <SortableTableHead key="salesperson" column="salesperson" label={t("Venditore")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
@@ -607,13 +624,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                     </TableCell>
                   )}
                   <TableCell key="description" className="min-w-[160px] max-w-[240px] xl:max-w-[300px] 2xl:min-w-[220px]" title={order.description ?? undefined}>
-                    <span className="line-clamp-2 lg:line-clamp-1 whitespace-normal text-sm leading-5 text-slate-800">{order.description}</span>
-                    {visibleColumns.has("customer") && interna && <span className="block text-xs text-muted-foreground lg:hidden">{t("Commessa interna")}</span>}
-                    {visibleColumns.has("customer") && order.customer && (
-                      <span className="block truncate text-xs text-muted-foreground lg:hidden">
-                        {order.customer.first_name} {order.customer.last_name}
-                      </span>
-                    )}
+                    <span className="block truncate text-sm leading-5 text-slate-800">{order.description}</span>
                   </TableCell>
                   {visibleColumns.has("customer") && (
                     <TableCell key="customer" className="">
@@ -625,17 +636,14 @@ export const OrdersTable = React.memo(function OrdersTable({
                     </TableCell>
                   )}
                   {visibleColumns.has("totalIvato") && (
-                    <TableCell key="totalIvato" className="text-right" title={generale ? t("Somma delle commesse dentro") : undefined}>
+                    <TableCell key="totalIvato" className="text-right" title={generale ? t("Somma delle commesse dentro") : !interna && !libera && contrattoPattuito(order) > 0 ? t("imponibile {importo}", { importo: formatCurrency(contrattoPattuito(order)) }) : undefined}>
                       {interna ? <span className="text-muted-foreground">—</span> : libera ? (
                         <span className="text-muted-foreground" title={t("Prezzo di listino: l'unità non è ancora venduta")}>
-                          {formatCurrency(totalIvato)}<span className="block text-xs">{t("listino")}</span>
+                          {formatCurrency(totalIvato)}<span className="ml-1.5 text-xs">{t("listino")}</span>
                         </span>
                       ) : generale && (riga.figlie.length === 0 || nienteVenduto) ? "—" : <span className={generale ? "italic" : undefined}>{formatCurrency(totalIvato)}</span>}
                       {generale && listinoInVendita > 0 && (
-                        <span className="block text-xs text-muted-foreground">{t("in vendita {importo}", { importo: formatCurrency(listinoInVendita) })}</span>
-                      )}
-                      {!libera && !visibleColumns.has("imponibile") && (generale ? ricaviFiglie : contrattoPattuito(order)) > 0 && !(generale && nienteVenduto) && (
-                        <span className="mt-0.5 block text-xs text-muted-foreground">{t("imponibile {importo}", { importo: formatCurrency(generale ? ricaviFiglie : contrattoPattuito(order)) })}</span>
+                        <span className="ml-1.5 text-xs text-muted-foreground">{t("in vendita {importo}", { importo: formatCurrency(listinoInVendita) })}</span>
                       )}
                     </TableCell>
                   )}
@@ -646,65 +654,61 @@ export const OrdersTable = React.memo(function OrdersTable({
                   )}
                   {visibleColumns.has("collected") && (
                     <TableCell key="collected" className="text-right">
-                      <span className={collected > 0 ? "text-emerald-600 dark:text-emerald-400" : ""}>
-                        {interna ? "—" : formatCurrency(collected)}
+                      <span className="flex items-center justify-end gap-2">
+                        {incassatoPct != null && <Quota perc={incassatoPct} titolo={t("Incassato sul contratto")} barra="bg-emerald-500" />}
+                        <span className={collected > 0 ? "text-emerald-600 dark:text-emerald-400" : ""}>{interna ? "—" : formatCurrency(collected)}</span>
                       </span>
-                      {incassatoPct != null && (
-                        <span className="mt-1 flex items-center justify-end gap-1.5 text-xs text-muted-foreground" title={t("Incassato sul contratto")}>
-                          <span className="h-1.5 w-14 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                            <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, Math.max(0, incassatoPct))}%` }} />
-                          </span>
-                          {pct(incassatoPct)}
-                        </span>
-                      )}
                     </TableCell>
                   )}
                   {visibleColumns.has("due") && (
                     <TableCell key="due" className="text-right">
                       {(libera && due <= 0.01) || nienteVenduto ? (
-                        <span className="text-muted-foreground">—<span className="block text-xs">{libera ? t("Non venduta") : t("Niente di venduto")}</span></span>
+                        <span className="text-xs text-muted-foreground">{libera ? t("Non venduta") : t("Niente di venduto")}</span>
                       ) : (
                       <span className={interna ? "text-muted-foreground" : due > 0 ? "text-allerta-600 dark:text-allerta-400 font-medium" : "text-emerald-600 dark:text-emerald-400"}>
                         {interna ? "—" : formatCurrency(due)}
                       </span>
                       )}
-                      {due > 0.01 && <span className={`mt-0.5 block text-xs ${timing.overdueDays ? "font-medium text-red-700" : "text-muted-foreground"}`}>
-                        {timing.overdueDays ? t("Scaduto da {n} gg", { n: timing.overdueDays }) : timing.nextDate ? t("Scadenza {data}", { data: format(new Date(`${timing.nextDate}T00:00:00`), "dd/MM/yyyy") }) : t("Scadenza non indicata")}
-                      </span>}
+                    </TableCell>
+                  )}
+                  {visibleColumns.has("next_due") && (
+                    <TableCell key="next_due" className={timing.overdueDays && due > 0.01 ? "font-medium text-red-700 dark:text-red-400" : "text-muted-foreground"}>
+                      {interna || due <= 0.01 ? "—" : timing.overdueDays ? t("Scaduto da {n} gg", { n: timing.overdueDays }) : timing.nextDate ? format(new Date(`${timing.nextDate}T00:00:00`), "dd/MM/yyyy") : t("Scadenza non indicata")}
                     </TableCell>
                   )}
                   {visibleColumns.has("variableCosts") && (
                     <TableCell key="variableCosts" className="text-right">
-                      <span className={variableCosts > 0 ? "text-slate-800 dark:text-slate-200" : "text-muted-foreground"}>
-                        {costsState === "loading" ? "…" : costsState === "error" ? "—" : formatCurrency(variableCosts)}
+                      <span className="flex items-center justify-end gap-2">
+                        {spesiPct != null && <Quota perc={spesiPct} titolo={t("{perc} del previsto", { perc: pct(spesiPct) })} barra={variableCosts > (previsto ?? 0) + 0.01 ? "bg-red-500" : "bg-slate-400"} forte={variableCosts > (previsto ?? 0) + 0.01} />}
+                        <span className={variableCosts > 0 ? "text-slate-800 dark:text-slate-200" : "text-muted-foreground"}>
+                          {costsState === "loading" ? "…" : costsState === "error" ? "—" : formatCurrency(variableCosts)}
+                        </span>
                       </span>
-                      {costsState === "ready" && previsto != null && (
-                        previsto <= 0
-                          ? <span className="mt-0.5 block text-xs text-muted-foreground">{t("previsto non indicato")}</span>
-                          : <span
-                              className={`mt-0.5 block text-xs ${variableCosts > previsto + 0.01 ? "font-medium text-red-700" : "text-muted-foreground"}`}
-                              title={t("Costo previsto {importo}", { importo: formatCurrency(previsto) })}
-                            >
-                              {t("{perc} del previsto", { perc: pct(spesiPct ?? 0) })}
-                              {variableCosts < previsto - 0.01 && <span> · {t("da sostenere {importo}", { importo: formatCurrency(previsto - variableCosts) })}</span>}
-                              {previstoParziale && <span className="text-orange-700 dark:text-orange-300" title={t("Alcune lavorazioni non hanno ancora il costo previsto: il previsto è più alto di così.")}> · {t("previsto parziale")}</span>}
-                            </span>
-                      )}
+                    </TableCell>
+                  )}
+                  {visibleColumns.has("expected_costs") && (
+                    <TableCell key="expected_costs" className="text-right">
+                      {costsState !== "ready" || previsto == null ? <span className="text-muted-foreground">{costsState === "loading" ? "…" : "—"}</span>
+                        : previsto <= 0 ? <span className="text-xs text-muted-foreground">{t("previsto non indicato")}</span>
+                        : <>{previstoParziale && <span className="mr-1.5 text-xs text-orange-700 dark:text-orange-300" title={t("Alcune lavorazioni non hanno ancora il costo previsto: il previsto è più alto di così.")}>{t("previsto parziale")}</span>}{formatCurrency(previsto)}</>}
+                    </TableCell>
+                  )}
+                  {visibleColumns.has("costs_to_go") && (
+                    <TableCell key="costs_to_go" className="text-right text-muted-foreground">
+                      {costsState === "ready" && previsto != null && previsto > 0 ? formatCurrency(Math.max(0, previsto - variableCosts)) : "—"}
                     </TableCell>
                   )}
                   {visibleColumns.has("avanzamento") && (
                     <TableCell key="avanzamento" className="text-xs">
                       {!haLavorazioni && incassatoPct == null ? <span className="text-muted-foreground">—</span> : (
-                        <span className="block leading-5">
-                          <span className="block text-muted-foreground">
-                            {haLavorazioni && avanzamento != null ? t("Lavori {perc}", { perc: pct(avanzamento) }) : t("Lavori non pianificati")}
-                            {incassatoPct != null && <> · {t("Incassato {perc}", { perc: pct(incassatoPct) })}</>}
-                            {spesiPct != null && !previstoParziale && <> · {t("Spesi {perc}", { perc: pct(spesiPct) })}</>}
-                          </span>
+                        <span className="text-muted-foreground">
+                          {haLavorazioni && avanzamento != null ? t("Lavori {perc}", { perc: pct(avanzamento) }) : t("Lavori non pianificati")}
+                          {incassatoPct != null && !visibleColumns.has("collected") && <> · {t("Incassato {perc}", { perc: pct(incassatoPct) })}</>}
+                          {spesiPct != null && !previstoParziale && !visibleColumns.has("variableCosts") && <> · {t("Spesi {perc}", { perc: pct(spesiPct) })}</>}
                           {costiAvanti ? (
-                            <span className="block font-medium text-red-700" title={t("Hai speso più del previsto rispetto al lavoro fatto: rischio di sforare.")}>● {t("Costi avanti rispetto al lavoro")}</span>
+                            <span className="ml-2 font-medium text-red-700" title={t("Hai speso più del previsto rispetto al lavoro fatto: rischio di sforare.")}>● {t("Costi avanti rispetto al lavoro")}</span>
                           ) : incassiIndietro ? (
-                            <span className="block font-medium text-orange-700" title={t("Il lavoro è più avanti degli incassi: stai anticipando i soldi al cliente.")}>● {t("Lavoro avanti, incassi indietro")}</span>
+                            <span className="ml-2 font-medium text-orange-700" title={t("Il lavoro è più avanti degli incassi: stai anticipando i soldi al cliente.")}>● {t("Lavoro avanti, incassi indietro")}</span>
                           ) : null}
                         </span>
                       )}
@@ -718,30 +722,31 @@ export const OrdersTable = React.memo(function OrdersTable({
                         }`}>
                           {formatCurrency(grossMargin)} ({pct(marginPercent)})
                         </span>
-                      ) : marginePrevisto ? (
-                        <span className="text-muted-foreground" title={t("Imponibile meno costo previsto nelle lavorazioni. Diventa il margine vero quando i costi sono registrati.")}>
-                          {t("previsto {importo} ({perc})", { importo: formatCurrency(marginePrevisto.euro), perc: pct(marginePrevisto.perc) })}
-                          <span className="block text-xs text-amber-700 dark:text-amber-300">{t("Costi da completare")}</span>
-                        </span>
                       ) : (
                         <span className="inline-flex rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
                           {t("Costi da completare")}
                         </span>
                       )}
-                      {!interna && costsState === "ready" && marginReliable && sulFatto != null && (
-                        <span className={`mt-0.5 block text-xs ${sulFatto < 0 ? "font-medium text-red-700" : "text-muted-foreground"}`}
+                    </TableCell>
+                  )}
+                  {visibleColumns.has("earned") && (
+                    <TableCell key="earned" className="text-right">
+                      {!interna && costsState === "ready" && marginReliable && sulFatto != null ? (
+                        <span className={sulFatto < 0 ? "font-medium text-red-700 dark:text-red-400" : "text-muted-foreground"}
                           title={t("Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.", { n: String(Math.round(avanzamento ?? 0)) })}>
-                          {t("maturato − costi {importo}", { importo: formatCurrency(sulFatto) })}
+                          {formatCurrency(sulFatto)}
                         </span>
-                      )}
-                      {!interna && costsState === "ready" && marginReliable && marginePrevisto && (
-                        <span
-                          className={`mt-0.5 block text-xs ${marginPercent < marginePrevisto.perc - 5 ? "font-medium text-red-700" : "text-muted-foreground"}`}
-                          title={t("Margine previsto {importo}", { importo: formatCurrency(marginePrevisto.euro) })}
-                        >
-                          {t("previsto {perc}", { perc: pct(marginePrevisto.perc) })}
+                      ) : <span className="text-muted-foreground">—</span>}
+                    </TableCell>
+                  )}
+                  {visibleColumns.has("expected_margin") && (
+                    <TableCell key="expected_margin" className="text-right">
+                      {!interna && costsState === "ready" && marginePrevisto ? (
+                        <span className={marginReliable && marginPercent < marginePrevisto.perc - 5 ? "font-medium text-red-700 dark:text-red-400" : "text-muted-foreground"}
+                          title={t("Imponibile meno costo previsto nelle lavorazioni. Diventa il margine vero quando i costi sono registrati.")}>
+                          {formatCurrency(marginePrevisto.euro)} ({pct(marginePrevisto.perc)})
                         </span>
-                      )}
+                      ) : <span className="text-muted-foreground">—</span>}
                     </TableCell>
                   )}
                   {visibleColumns.has("deposit") && (

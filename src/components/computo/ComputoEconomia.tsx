@@ -197,7 +197,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
       <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium">{tTesto("Riepilogo per capitolo")} <span className="ml-1 text-xs font-normal text-muted-foreground">{capitoli.size === 1 ? tTesto("1 capitolo") : tTesto("{size} capitoli", { size: String(capitoli.size) })}</span></summary>
     <section aria-label={tTesto("Riepilogo per capitolo")} className="border-t">
       <div className="max-h-[420px] overflow-auto">
-      <table className="w-full min-w-[440px] table-fixed text-xs">
+      <table className="tabella-libera w-full min-w-[440px] table-fixed text-xs">
         <thead className="sticky top-0 z-10"><tr className="border-b bg-slate-50 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
           <th className="px-3 py-2 font-medium">{tTesto("Capitolo")}</th><th className="w-10 px-1 py-2 text-right font-medium">{tTesto("Voci")}</th><th className="w-16 px-1 py-2 text-right font-medium">{tTesto("Incidenza")}</th><th className="w-32 px-2 py-2 text-right font-medium">{tTesto("Importo")}</th>{vediMargini && <th className="w-16 px-2 py-2 text-right font-medium">{tTesto("Margine")}</th>}
         </tr></thead>

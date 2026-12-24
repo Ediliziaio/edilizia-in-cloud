@@ -161,7 +161,7 @@ export function ImpiantiTable({
               const cliente = [im.customer?.first_name, im.customer?.last_name].filter(Boolean).join(" ") || "—";
               const sel = !!selezionati?.has(im.id);
               return (
-                <TableRow key={im.id} onClick={() => onOpen(im.id)} className={cn("cursor-pointer", im.stato === "scaduta" && "bg-red-50/50 dark:bg-red-950/10")}>
+                <TableRow key={im.id} onClick={() => onOpen(im.id)} className="cursor-pointer">
                   {selezionabile && (
                     <TableCell onClick={(event) => event.stopPropagation()}>
                       <Checkbox checked={sel} onCheckedChange={() => onToggle?.(im.id)} aria-label={t("Seleziona {tipo_impianto}", { tipo_impianto: String(tipoLabel(im.tipo_impianto) ?? "") })} />

@@ -9,18 +9,22 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
  * quando il contenuto esce dallo schermo, si trascina col dito o col mouse, e un
  * clic sulla pista salta in quel punto.
  *
- * Si passa l'elemento che scorre (`contenitore`). Il suo PRIMO figlio deve essere
- * il contenuto largo (`w-max`): è lui che cambia larghezza quando una colonna si
- * comprime, e la barra si riallinea da sola.
+ * Si passa l'elemento che scorre (`contenitore`). La barra segue anche i suoi figli:
+ * è il contenuto largo che cambia misura quando una colonna si comprime.
+ *
+ * Nell'area azienda le tabelle non devono metterla da sé: ci pensa `BarreTabelle`
+ * (`automatica`). Chi la mette a mano segna il riquadro, così non ne compaiono due.
  */
 export function BarraScorrimentoOrizzontale({
   contenitore,
   className,
   mostraSempre = false,
+  automatica = false,
 }: {
   contenitore: HTMLElement | null;
   className?: string;
   mostraSempre?: boolean;
+  automatica?: boolean;
 }) {
   const t = useT();
   const [barra, setBarra] = useState({ visibile: false, sinistraPct: 0, larghezzaPct: 100 });
@@ -31,6 +35,8 @@ export function BarraScorrimentoOrizzontale({
     const el = contenitore;
     if (!el) return;
     const scorribile = el.scrollWidth > el.clientWidth + 4;
+    // Le colonne ferme mostrano il bordo solo quando sotto passa qualcosa (cornice-azienda.css).
+    el.toggleAttribute("data-scorsa", scorribile && el.scrollLeft > 2);
     const larghezzaPct = scorribile ? (el.clientWidth / el.scrollWidth) * 100 : 100;
     const sinistraPct = scorribile ? (el.scrollLeft / el.scrollWidth) * 100 : 0;
     setBarra((prec) =>
@@ -44,19 +50,22 @@ export function BarraScorrimentoOrizzontale({
 
   useEffect(() => {
     if (!contenitore) return;
+    if (!automatica) contenitore.setAttribute("data-barra-propria", "");
     aggiorna();
     contenitore.addEventListener("scroll", aggiorna, { passive: true });
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined") {
       ro = new ResizeObserver(aggiorna);
       ro.observe(contenitore);
-      if (contenitore.firstElementChild) ro.observe(contenitore.firstElementChild);
+      for (const figlio of contenitore.children) ro.observe(figlio);
     }
     return () => {
       contenitore.removeEventListener("scroll", aggiorna);
       ro?.disconnect();
+      if (!automatica) contenitore.removeAttribute("data-barra-propria");
+      contenitore.removeAttribute("data-scorsa");
     };
-  }, [contenitore, aggiorna]);
+  }, [contenitore, aggiorna, automatica]);
 
   const inizia = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {

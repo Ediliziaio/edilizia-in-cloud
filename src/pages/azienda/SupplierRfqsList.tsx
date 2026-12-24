@@ -702,7 +702,7 @@ export default function SupplierRfqsList() {
                     )}
                   >
                     {dataIt(r.scadenza_offerte)}
-                    {overdue(r) && <p className="text-xs">{t("Scaduta")}</p>}
+                    {overdue(r) && <span className="ml-1.5 text-xs">{t("Scaduta")}</span>}
                   </td>
                     ),
                     serve_entro: (

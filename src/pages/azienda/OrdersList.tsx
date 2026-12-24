@@ -127,11 +127,16 @@ const COLONNE_COMMESSE: ColonnaTabella[] = [
   // Accanto al cliente (24/12/2026): in fondo, con le colonne di serie, restava fuori dallo schermo.
   { chiave: "status", etichetta: "Stato", fissa: true },
   { chiave: "totalIvato", etichetta: "Contratto" },
-  { chiave: "imponibile", etichetta: "Imponibile", spentaDiSerie: true },
+  { chiave: "imponibile", etichetta: "Imponibile" },
   { chiave: "collected", etichetta: "Incassato" },
   { chiave: "due", etichetta: "Da incassare" },
+  { chiave: "next_due", etichetta: "Prossima scadenza" },
   { chiave: "variableCosts", etichetta: "Costi variabili" },
+  { chiave: "expected_costs", etichetta: "Costo previsto" },
+  { chiave: "costs_to_go", etichetta: "Da sostenere" },
   { chiave: "margin", etichetta: "Contratto − costi" },
+  { chiave: "earned", etichetta: "Maturato − costi" },
+  { chiave: "expected_margin", etichetta: "Margine previsto" },
   { chiave: "avanzamento", etichetta: "Avanzamento" },
   { chiave: "deposit", etichetta: "Acconti", spentaDiSerie: true },
   { chiave: "balance", etichetta: "Saldo", spentaDiSerie: true },
@@ -146,6 +151,10 @@ const COLONNE_COMMESSE: ColonnaTabella[] = [
   { chiave: "payments", etichetta: "Pagamenti", spentaDiSerie: true },
   { chiave: "pipeline", etichetta: "Pipeline" },
 ];
+/** Chi può vedere cosa: importi del contratto, costi, margini. */
+const COLONNE_IMPORTI = new Set(["totalIvato", "imponibile", "collected", "due", "next_due", "deposit", "balance", "payments", "avanzamento"]);
+const COLONNE_COSTI = new Set(["variableCosts", "expected_costs", "costs_to_go", "labor"]);
+const COLONNE_MARGINI = new Set(["margin", "earned", "expected_margin"]);
 const VECCHIE_COLONNE_COMMESSE = ["orders-visible-columns-v3", "orders-visible-columns-v2"] as const;
 const traduciColonneCommesse: TraduciPreferenza = (valore, chiave) => {
   if (!Array.isArray(valore) || !valore.every(v => typeof v === "string")) return null;
@@ -839,17 +848,15 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const orders = rawOrders;
 
   // Preferenze personali per azienda, con migrazione delle colonne scelte in precedenza.
-  const AMOUNT_COL_KEYS = new Set(["totalIvato", "imponibile", "collected", "due", "deposit", "balance", "payments", "avanzamento"]);
-  const COST_COL_KEYS = new Set(["variableCosts", "labor"]);
   const isColumnAllowed = (key: string) =>
-    (!AMOUNT_COL_KEYS.has(key) || orderPerms.canViewOrderAmounts) &&
-    (!COST_COL_KEYS.has(key) || orderPerms.canViewCosts) &&
-    (key !== "margin" || orderPerms.canViewMargins);
+    (!COLONNE_IMPORTI.has(key) || orderPerms.canViewOrderAmounts) &&
+    (!COLONNE_COSTI.has(key) || orderPerms.canViewCosts) &&
+    (!COLONNE_MARGINI.has(key) || orderPerms.canViewMargins);
   const unaSolaPipeline = !archivioTabella.caricamento && !archivioTabella.errore && archivioTabella.pipeline.length === 0;
   const definizioneColonne = useMemo(() => COLONNE_COMMESSE.filter(c =>
-    (!["totalIvato", "imponibile", "collected", "due", "deposit", "balance", "payments", "avanzamento"].includes(c.chiave) || orderPerms.canViewOrderAmounts) &&
-    (!["variableCosts", "labor"].includes(c.chiave) || orderPerms.canViewCosts) &&
-    (c.chiave !== "margin" || orderPerms.canViewMargins) &&
+    (!COLONNE_IMPORTI.has(c.chiave) || orderPerms.canViewOrderAmounts) &&
+    (!COLONNE_COSTI.has(c.chiave) || orderPerms.canViewCosts) &&
+    (!COLONNE_MARGINI.has(c.chiave) || orderPerms.canViewMargins) &&
     // Con una sola pipeline la colonna direbbe «Principale» su ogni riga.
     (c.chiave !== "pipeline" || !unaSolaPipeline)
   ), [orderPerms.canViewOrderAmounts, orderPerms.canViewCosts, orderPerms.canViewMargins, unaSolaPipeline]);
@@ -1154,7 +1161,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const { data: costiPrevisti } = useQuery({
     queryKey: ["orders-costo-previsto-v3", effectiveCompany?.id, idPrevisto],
     enabled: !!effectiveCompany?.id && idPrevisto.length > 0 && orderPerms.canViewCosts
-      && ["variableCosts", "margin", "avanzamento"].some((c) => visibleColumns.has(c)),
+      && ["variableCosts", "expected_costs", "costs_to_go", "margin", "earned", "expected_margin", "avanzamento"].some((c) => visibleColumns.has(c)),
     staleTime: 2 * 60 * 1000,
     meta: { silent: true },
     queryFn: () => leggiCostoPrevistoCommesse(idPrevisto),

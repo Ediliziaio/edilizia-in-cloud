@@ -301,10 +301,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
               paged.map((apt, idx) => (
                 <TableRow
                   key={apt.id}
-                  className={cn(
-                    "cursor-pointer transition-colors",
-                    idx % 2 === 1 ? "bg-muted/30 hover:bg-muted/60" : "hover:bg-muted/40"
-                  )}
+                  className="cursor-pointer transition-colors hover:bg-muted/40"
                   onClick={() => onClickAppointment(apt)}
                 >
                   <TableCell className="text-muted-foreground text-xs">

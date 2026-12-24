@@ -1618,6 +1618,8 @@ export default function ReputationManager() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>{tr("Campagna")}</TableHead>
+                      <TableHead>{tr("Segmento")}</TableHead>
+                      <TableHead>{tr("Destinatari")}</TableHead>
                       <TableHead>{tr("Canale")}</TableHead>
                       <TableHead>{tr("Invii")}</TableHead>
                       <TableHead>{tr("Click")}</TableHead>
@@ -1631,15 +1633,9 @@ export default function ReputationManager() {
                       const Icon = channelIcon[campaign.channel];
                       return (
                         <TableRow key={campaign.id}>
-                          <TableCell>
-                            <div>
-                              <p className="font-medium">{campaign.name}</p>
-                              <p className="text-xs text-muted-foreground">{campaign.segment}</p>
-                              {campaign.targetLabel && (
-                                <p className="mt-1 text-xs font-medium text-slate-600">{campaign.targetLabel}</p>
-                              )}
-                            </div>
-                          </TableCell>
+                          <TableCell><span className="block max-w-[20rem] truncate font-medium" title={campaign.name}>{campaign.name}</span></TableCell>
+                          <TableCell><span className="block max-w-[18rem] truncate text-xs text-muted-foreground" title={campaign.segment}>{campaign.segment || "—"}</span></TableCell>
+                          <TableCell className="text-xs text-slate-600">{campaign.targetLabel || "—"}</TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <Icon className="h-4 w-4 text-muted-foreground" />

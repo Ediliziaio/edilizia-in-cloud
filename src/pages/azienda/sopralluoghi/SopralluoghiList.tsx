@@ -357,6 +357,7 @@ export default function SopralluoghiList() {
   // resta quello della bacheca.
   const colonneSop = useTabellaAScelta<(typeof elenco)[number]>("sopralluoghi", [
     { chiave: "codice", titolo: t("Codice"), prima: true, valore: (s) => s.code },
+    { chiave: "tipo", titolo: t("Tipo"), valore: (s) => (s.tipo === "commerciale" ? 0 : 1) },
     { chiave: "cliente", titolo: t("Cliente"), valore: (s) => s.cliente_nome ?? null },
     { chiave: "fase", titolo: t("Fase"), valore: (s) => FASI.findIndex((f) => f.fase === fasePratica(s)) },
     { chiave: "data", titolo: t("Data e ora"), valore: (s) => s.scheduled_at ?? null },
@@ -707,9 +708,9 @@ export default function SopralluoghiList() {
                         >
                           {s.code}
                         </Link>
-                        <TipoSopralluogoBadge tipo={s.tipo} soloCommerciale />
                       </td>
                         ),
+                        tipo: <td><TipoSopralluogoBadge tipo={s.tipo} /></td>,
                         cliente: (
                       <td>
                         <Link

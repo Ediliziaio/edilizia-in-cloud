@@ -1291,7 +1291,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     if (inTabella) {
       // Vista compatta — riga singola
       return (
-        <div key={t.id} className={cn("group flex min-h-11 items-center gap-3 px-3 py-1 text-sm transition-colors", isDone && "text-muted-foreground", isSelected ? "bg-primary/5" : "hover:bg-muted/40")}>
+        <div key={t.id} className={cn("riga-attivita group flex min-h-11 items-center gap-3 px-3 py-1 text-sm transition-colors", isDone && "text-muted-foreground", isSelected ? "bg-primary/5" : "hover:bg-muted/40")}>
           {/* Un solo controllo a sinistra: in modalità selezione il checkbox,
               altrimenti il cerchio "completa". Mai entrambi insieme. */}
           {selectionMode && canManage ? (
@@ -1315,8 +1315,8 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
             </button>
           )}
           {!columns.priority && <span role="img" aria-label={tr("Priorità")+" · "+tr(cfg.label)} title={tr(cfg.label)} className={cn("size-2 shrink-0 rounded-full",pallino)} />}
-          <div className="min-w-0 flex-1">
-          {/* Title */}
+          {/* Una riga sola (24/12/2026): il titolo si taglia (intero al passaggio del mouse), il resto gli sta accanto. */}
+          <div className="riga-attivita-titolo flex min-w-0 items-center gap-2">
           <button draggable={!!calendarDrag && canManage && spostabile}
             onDragStart={event => {
               if (!calendarDrag || !event.currentTarget.draggable) return;
@@ -1327,9 +1327,9 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
               };
             }}
             onDragEnd={() => { if (calendarDrag) calendarDrag.current = null; }}
-            ref={initial?.id === t.id ? ritornoRef : undefined} type="button" dir="auto" title={t.title} className={`line-clamp-2 w-full break-words text-left leading-snug hover:text-primary ${isDone ? "line-through text-muted-foreground" : ""}`} onClick={() => openEdit(t)}>{t.title}</button>
-          {/* Seconda riga solo quando c'è qualcosa da dire: incarichi, messaggi, cliente collegato o area. */}
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground empty:hidden">
+            ref={initial?.id === t.id ? ritornoRef : undefined} type="button" dir="auto" title={t.title} className={`min-w-0 truncate text-left leading-snug hover:text-primary ${isDone ? "line-through text-muted-foreground" : ""}`} onClick={() => openEdit(t)}>{t.title}</button>
+          {/* Incarichi, messaggi, cliente collegato o area, quando ci sono. */}
+          <div className="flex min-w-0 max-w-[55%] shrink-0 items-center gap-x-2 whitespace-nowrap text-xs text-muted-foreground empty:hidden">
             {incarichi}
             {indicators}
             {colonnaCommessa && t.order_id && <span className="task-under-order max-w-full truncate">{t.order?.order_code || tr("Commessa")}</span>}
@@ -1349,7 +1349,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
           {colonnaPersona && <span className="task-col-person w-24 shrink-0 truncate text-xs" title={assigneeName ?? undefined}>{assigneeName || (t.assigned_to === user?.id ? tr("Io") : t.assigned_to ? "—" : tr("Da assegnare"))}</span>}
           {columns.status&&<span className="task-col-status flex w-24 shrink-0"><CellaStato task={t} statuses={taskStatuses} attivo={canManage && !blocked} cambia={cambiaRiga} /></span>}
           {columns.priority&&<span className="task-col-priority flex w-20 shrink-0"><CellaPriorita task={t} attivo={canManage && !blocked} cambia={cambiaRiga} /></span>}
-          <span className="flex w-20 shrink-0"><CellaScadenza task={t} statuses={taskStatuses} attivo={canManage && spostabile} cambia={cambiaRiga} /></span>
+          <span className="flex w-28 shrink-0"><CellaScadenza task={t} statuses={taskStatuses} attivo={canManage && spostabile} cambia={cambiaRiga} inRiga /></span>
           <div className="flex w-7 shrink-0 justify-end">{azioni}</div>
         </div>
       );
@@ -1434,14 +1434,14 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
       className={cn("inline-flex max-w-full items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", attiva && "font-semibold text-foreground")}>
       <span className="truncate">{tr(label)}</span>{attiva && <Freccia aria-hidden className="size-3 shrink-0" />}</button>;
   };
-  const tableHead = <div role="group" aria-label={tr("Ordina per")} className="sticky top-0 z-10 flex min-h-9 items-center gap-3 border-b bg-muted px-3 text-xs font-medium text-muted-foreground">
+  const tableHead = <div role="group" aria-label={tr("Ordina per")} className="riga-attivita testata-righe sticky top-0 z-10 flex min-h-9 items-center gap-3 border-b bg-muted px-3 text-xs font-medium text-muted-foreground">
     <span aria-hidden className="w-4 shrink-0" />
-    <span className="flex min-w-0 flex-1">{testa("title", "Attività")}</span>
+    <span className="riga-attivita-titolo flex min-w-0">{testa("title", "Attività")}</span>
     {colonnaCommessa && <span style={{width:columns.width}} className="task-col-order shrink-0">{testa("order", "Commessa")}</span>}
     {colonnaPersona && <span aria-hidden className="task-col-person w-24 shrink-0">{tr("Responsabile")}</span>}
     {columns.status && <span className="task-col-status w-24 shrink-0">{testa("status", "Stato")}</span>}
     {columns.priority && <span aria-hidden className="task-col-priority w-20 shrink-0"><span>{tr("Priorità")}</span></span>}
-    <span className="w-20 shrink-0">{testa("due", "Scadenza")}</span>
+    <span className="w-28 shrink-0">{testa("due", "Scadenza")}</span>
     <span aria-hidden className="w-7 shrink-0" />
   </div>;
 
@@ -1689,7 +1689,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
               {/* Aggiunta veloce: in tabella è la prima riga; sul telefono compare con «Nuova». */}
               {!table && (!isMobile || aggiuntaAperta || quickAddTitle) && <div className="rounded-lg border">{aggiuntaRapida}</div>}
               {/* Solo la tabella scorre da sé, sotto la sua testata; da telefono scorre la pagina. */}
-              <div ref={elencoRef} className={table ? "task-rows max-h-[max(560px,calc(100dvh-15rem))] overflow-y-auto rounded-xl border" : "scroll-mt-20 space-y-4"} aria-label={tr("Elenco attività")}>
+              <div ref={elencoRef} className={table ? "task-rows max-h-[max(560px,calc(100dvh-15rem))] overflow-y-auto rounded-xl border bg-card" : "scroll-mt-20 space-y-4"} aria-label={tr("Elenco attività")}>
               {table && visibleTasks.length > 0 && tableHead}
               {table && !solaLettura && <div className={visibleTasks.length > 0 ? "border-b" : undefined}>{aggiuntaRapida}</div>}
               {gruppi ? (
