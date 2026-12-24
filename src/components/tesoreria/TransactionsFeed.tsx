@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { ComandiPagina } from "@/components/shared/PaginaAzienda";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, type VoceAltre } from "@/components/orders/TestataScheda";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -622,6 +622,11 @@ function ScopedFeed({
         return formatDateIt(m.value_date);
     }
   }
+  const altre: VoceAltre[] = [
+    ...(perms.canReconcileBankTransactions && telefono ? [{ etichetta: tr("Trova corrispondenze"), icona: Sparkles, onSelect: (): void => void scan(), disabled: scanning }] : []),
+    ...(perms.canReconcileBankTransactions ? [{ etichetta: tr("Chiudi le spese bancarie"), icona: Receipt, onSelect: () => setSpeseBancarie(true) }] : []),
+    { etichetta: tr("Esporta risultati"), icona: Download, onSelect: () => void exportAll(), disabled: exporting || !!validation || !data.data?.count },
+  ];
   return (
     <div className="space-y-3">
       {/* I comandi stanno in alto accanto al titolo della pagina, come nelle altre (24/12/2026). */}
@@ -633,11 +638,7 @@ function ScopedFeed({
             {tr("Trova corrispondenze")}
           </Button>
         )}
-        altre={[
-          ...(perms.canReconcileBankTransactions && telefono ? [{ etichetta: tr("Trova corrispondenze"), icona: Sparkles, onSelect: () => void scan(), disabled: scanning }] : []),
-          ...(perms.canReconcileBankTransactions ? [{ etichetta: tr("Chiudi le spese bancarie"), icona: Receipt, onSelect: () => setSpeseBancarie(true) }] : []),
-          { etichetta: tr("Esporta risultati"), icona: Download, onSelect: () => void exportAll(), disabled: exporting || !!validation || !data.data?.count },
-        ]}
+        altre={altre}
         nuovo={perms.canReconcileBankTransactions && <Button size="sm" className={BOTTONE_NUOVO} onClick={() => setReconciling(true)}>{tr("Riconcilia")}</Button>}
       />
       <div className="eic-barra-elenco rounded-xl border bg-card p-2.5">

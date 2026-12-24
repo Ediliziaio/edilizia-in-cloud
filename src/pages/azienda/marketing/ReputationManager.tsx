@@ -26,6 +26,7 @@ import {
   ThumbsUp,
   TrendingUp,
   Wand2,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -135,7 +136,7 @@ interface ReputationEvent {
 }
 
 // Automazioni e integrazioni si impostano dal computer o dal tablet: sul telefono le schede sono tre.
-const tabs: Array<{ value: ReputationTab; label: string; icon: ComponentType<{ className?: string }>; soloComputer?: boolean }> = [
+const tabs: Array<{ value: ReputationTab; label: string; icon: LucideIcon; soloComputer?: boolean }> = [
   { value: "dashboard", label: "Dashboard", icon: TrendingUp },
   { value: "richieste", label: "Richieste", icon: Send },
   { value: "recensioni", label: "Recensioni", icon: Star },
