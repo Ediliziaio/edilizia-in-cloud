@@ -1410,7 +1410,7 @@ export function SurveyCreateForm({
           {summary}
         </aside>
       </div>
-      <footer className="sticky bottom-0 z-20 flex items-center justify-between gap-3 rounded-2xl border bg-white/95 p-3 shadow-sm backdrop-blur-sm supports-[backdrop-filter]:bg-white/90">
+      <footer className="sticky bottom-0 z-20 flex items-center justify-between gap-3 rounded-2xl border bg-white/95 p-3 shadow-sm backdrop-blur-sm md:max-xl:pr-20 supports-[backdrop-filter]:bg-white/90">
         <div className="min-w-0">
           {step > 1 ? (
             <Button

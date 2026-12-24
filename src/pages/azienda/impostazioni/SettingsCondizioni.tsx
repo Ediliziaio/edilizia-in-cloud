@@ -276,8 +276,8 @@ export default function SettingsCondizioni() {
                         <article key={ambito} className="flex gap-3 px-3 py-3 sm:px-4">
                           <Icona aria-hidden="true" className={cn("mt-0.5 h-5 w-5 shrink-0", predefinito ? "text-primary" : "text-muted-foreground/60")} />
                           <div className="min-w-0 flex-1 space-y-2">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
+                            <div className="flex items-start justify-between gap-2 max-sm:flex-wrap">
+                              <div className="min-w-0 max-sm:basis-full">
                                 <h3 className="text-sm font-medium" title={t(DOVE_SI_USA[ambito])}>{t(NOMI_AMBITI[ambito])}</h3>
                                 <p className="text-xs text-muted-foreground max-sm:hidden">{t(DOVE_SI_USA[ambito])}</p>
                               </div>
