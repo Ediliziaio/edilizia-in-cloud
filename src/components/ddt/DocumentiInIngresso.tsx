@@ -444,7 +444,7 @@ export function RiepilogoInviiWhatsApp({ invii, selezionato, onApri }: {
                   invio.duplicati_identici > 0 && `${invio.duplicati_identici} già in archivio`,
                   invio.da_riprovare > 0 && `${invio.da_riprovare} ${invio.da_riprovare === 1 ? "lettura" : "letture"} da riprovare`,
                 ].filter(Boolean).join(" · ")}
-                {invio.da_rimandare > 0 && <span className="ml-2 font-medium text-amber-800 dark:text-amber-300">{t("{da_rimandare} da rimandare", { da_rimandare: String(invio.da_rimandare ?? "") })}</span>}
+                {invio.da_rimandare > 0 && <span className="ml-2 font-medium text-orange-800 dark:text-orange-300">{t("{da_rimandare} da rimandare", { da_rimandare: String(invio.da_rimandare ?? "") })}</span>}
               </p>
             </div>
             {selezionato !== invio.id && invio.in_lettura + invio.da_controllare + invio.da_riprovare > 0 && (

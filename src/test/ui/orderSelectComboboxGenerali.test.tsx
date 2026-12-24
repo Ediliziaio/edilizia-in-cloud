@@ -121,3 +121,23 @@ it("un errore di lettura non viene presentato come elenco vuoto e permette di ri
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   expect(screen.getByText("Nessun ordine trovato")).toBeInTheDocument();
 });
+
+// 23/12/2026 — Il selettore parte dai «prossimi 30 giorni»: cercando per nome una commessa partita da mesi
+// rispondeva che non c'era. Chi scrive un nome sta cercando quella commessa, in tutte.
+it("scrivendo un nome si cerca in tutte le commesse, non solo nei prossimi 30 giorni", async () => {
+  m.righe = [riga("vecchia", "O-0007", { client_name: "Famiglia Demo", work_start_date: "2026-03-02" })];
+  m.generali = [];
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <OrderSelectCombobox companyId="c" value={undefined} onChange={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole("combobox", { name: "Commessa" }));
+  const perData = () => m.chiamate.filter(([k, a]) => k === "or" && String(a[0]).includes("work_start_date.gte")).length;
+  await waitFor(() => expect(perData()).toBeGreaterThan(0));
+  m.chiamate = [];
+  fireEvent.change(screen.getByPlaceholderText("Cerca per codice, cliente o indirizzo…"), { target: { value: "Famiglia" } });
+  await waitFor(() => expect(m.chiamate.some(([, a]) => String(a[0] ?? "").includes("Famiglia"))).toBe(true));
+  expect(perData()).toBe(0);
+  expect(await screen.findByText(/O-0007/)).toBeInTheDocument();
+});

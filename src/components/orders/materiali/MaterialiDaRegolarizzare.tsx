@@ -112,7 +112,7 @@ export function MaterialiDaRegolarizzare({ orderId }: { orderId: string }) {
   const agganci = new Map(daFare.map((r) => [id(r), scollegati.has(id(r)) ? null : giaAContratto.get(id(r)) ?? null] as const));
   const inverti = (k: string) => setScelti((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   return (
-    <section aria-label={t("Materiali da regolarizzare")} className="rounded-lg border border-amber-200 bg-amber-50/40 p-3 text-[13px]">
+    <section aria-label={t("Materiali da regolarizzare")} className="rounded-lg border border-orange-200 bg-card p-3 text-[13px]">
       {daFare.length > 0 && <>
         <h3 className="font-semibold text-slate-900">{t("Materiali da regolarizzare ({n})", { n: daFare.length })}</h3>
         <p className="text-xs text-muted-foreground">{t("I materiali restano qui anche senza documenti. Se la merce è già stata ricevuta, verifica i collegamenti prima di creare una bolla o uno scarico.")}</p>
@@ -150,7 +150,7 @@ export function MaterialiDaRegolarizzare({ orderId }: { orderId: string }) {
                   onClick={() => setScollegati((v) => { const n = new Set(v); n.delete(id(r)); return n; })}>{t("Rimettilo sulla riga")}</button>
               </span>
             ) : (
-              <span className="text-amber-700 dark:text-amber-400">
+              <span className="text-orange-800 dark:text-orange-300">
                 <span className="font-medium">{r.nome}</span>{" — "}{t("Il contratto lo prevedeva già: «{riga}». Lo mettiamo su quella riga, così non si paga due volte.", { riga: giaAContratto.get(id(r))!.name ?? giaAContratto.get(id(r))!.description ?? "" })}{" "}
                 <button type="button" className="font-medium text-foreground underline underline-offset-2"
                   onClick={() => setScollegati((v) => new Set(v).add(id(r)))}>{t("È un'altra cosa")}</button>
@@ -306,7 +306,7 @@ function ScaricaDalMagazzino({ orderId, righe, agganci, onChiudi }: { orderId: s
               <p className="text-[13px] font-medium sm:col-span-2">{r.nome} <span className="font-normal text-muted-foreground">· {r.quantita?.toLocaleString(intlCampo()) ?? "—"} {r.unita ?? ""}</span></p>
               <ScegliInElenco valore={prodottoDi(r)} opzioni={opzioni} etichetta={t("Cerca il prodotto per {nome}", { nome: r.nome })} onScegli={(v) => setProdotti((p) => ({ ...p, [id(r)]: v || " " }))} />
               <Input className="h-9" inputMode="numeric" aria-label={t("Pezzi di {nome}", { nome: r.nome })} value={pezzi[id(r)] ?? ""} onChange={(e) => setPezzi((p) => ({ ...p, [id(r)]: e.target.value }))} />
-              {erroreRiga(r) && <p role="status" className="text-xs text-amber-800 dark:text-amber-300 sm:col-span-2">{erroreRiga(r)}</p>}
+              {erroreRiga(r) && <p role="status" className="text-xs text-orange-800 dark:text-orange-300 sm:col-span-2">{erroreRiga(r)}</p>}
               {agganci.get(id(r)) && (
                 <p className="text-xs text-muted-foreground sm:col-span-2">
                   {t("Va sulla riga del contratto «{riga}».", { riga: agganci.get(id(r))!.name ?? agganci.get(id(r))!.description ?? "" })}

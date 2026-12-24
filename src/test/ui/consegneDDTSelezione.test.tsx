@@ -182,7 +182,8 @@ it("propone il residuo decimale della bolla senza cifre spurie", () => {
   m.consegne = [{ id: "k", riga_id: "r1", quantita: 0.1, tipo: "ingresso", destinazione: "cantiere", unita_misura: "sacchi" }];
   apri(ddt({ destinazione: "cantiere", order_id: "c1" }));
   selezionaRiga();
-  expect(screen.getByRole("textbox", { name: "Quantità consegnata Cemento" })).toHaveValue("0.2");
+  // Scritto all'italiana, come lo riscriverebbe la persona.
+  expect(screen.getByRole("textbox", { name: "Quantità consegnata Cemento" })).toHaveValue("0,2");
 });
 
 it('recupera dopo ricarica una risposta persa con lo stesso identificativo e consente poi una nuova consegna intenzionale', async () => {
@@ -205,14 +206,16 @@ it('recupera dopo ricarica una risposta persa con lo stesso identificativo e con
   expect(m.rpc.mock.calls[1][1]).toEqual(primo);
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Verifica conferma precedente' })).not.toBeInTheDocument());
   m.rpc.mockResolvedValueOnce({ data: { gia_registrata: false }, error: null });
+  // Qui gli articoli della commessa sono già letti: la spunta propone da sola «nuovo», il pulsante non serve.
   selezionaRiga();
-  fireEvent.click(screen.getByRole('button', { name: 'Crea nuovi articoli per le selezionate' }));
+  expect(screen.queryByRole('button', { name: 'Crea nuovi articoli per le selezionate' })).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole('textbox', { name: 'Quantità consegnata Cemento' }), { target: { value: '3' } });
   fireEvent.click(screen.getByRole('checkbox', { name: /Ho controllato quantità/ }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Conferma 1 consegna' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Conferma 1 consegna' }));
   await waitFor(() => expect(m.rpc).toHaveBeenCalledTimes(3));
   expect(m.rpc.mock.calls[2][1].p_id).not.toBe(primo.p_id);
+  expect(m.rpc.mock.calls[2][1].p_righe).toEqual([expect.objectContaining({ quantita: 3, crea_articolo: true })]);
 });
 
 it.each(['PT409', '40001'])('una proposta obsoleta con %s libera il tentativo e ricarica i dati', async (code) => {
@@ -236,7 +239,8 @@ it("«Seleziona tutte e proponi» basta per confermare: la riga senza articolo d
   // Il tasto aspetta gli articoli della commessa: senza, non saprebbe cosa proporre.
   await waitFor(() => expect(screen.getByRole("button", { name: "Seleziona tutte e proponi" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Seleziona tutte e proponi" }));
-  expect(screen.getByText(/Proposta: 0 su articoli esistenti, 1 articoli nuovi, 0 servizi o bancali/)).toBeInTheDocument();
+  // 23/12/2026: si dice solo quello che c'è, senza «0 su articoli esistenti» né «0 servizi».
+  expect(screen.getByText("Proposta: 1 articolo nuovo.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("checkbox", { name: /Ho controllato quantità/ }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Conferma 1 consegna" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Conferma 1 consegna" }));
@@ -247,6 +251,6 @@ it("«Seleziona tutte e proponi» basta per confermare: la riga senza articolo d
 
 it("arrivando dal caricamento la proposta è già pronta, senza clic", async () => {
   apri(ddt({ destinazione: "cantiere", order_id: "c1" }), true);
-  expect(await screen.findByText(/Proposta: 0 su articoli esistenti, 1 articoli nuovi/)).toBeInTheDocument();
+  expect(await screen.findByText("Proposta: 1 articolo nuovo.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Conferma 1 consegna/ })).toBeInTheDocument();
 });

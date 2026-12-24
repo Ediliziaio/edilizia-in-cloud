@@ -51,7 +51,7 @@ export function DividiPdfPannello({ pdf, onDiviso, onTogli }: {
         <span className="text-xs text-muted-foreground">{tr(gruppi.length === 1 ? "{pagine} pagine · {n} bolla" : "{pagine} pagine · {n} bolle", { pagine: pdf.miniature.length, n: gruppi.length })}</span>
       </div>
       {proposta.senzaTesto > 0 && (
-        <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300">
+        <p className="flex items-start gap-1.5 text-xs text-orange-800 dark:text-orange-300">
           <AlertTriangle aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
           {proposta.senzaTesto === pdf.miniature.length ? tr("È una scansione senza testo: ho tagliato a ogni pagina. Togli i tagli fra le pagine della stessa bolla.") : tr("Alcune pagine sono scansioni senza testo: ho tagliato a ogni pagina. Togli i tagli fra le pagine della stessa bolla.")}
         </p>
@@ -85,7 +85,7 @@ export function DividiPdfPannello({ pdf, onDiviso, onTogli }: {
         <Button type="button" variant="outline" size="sm" disabled={lavoro} onClick={onTogli}>{tr("Togli questo PDF")}</Button>
         <Button type="button" variant="outline" size="sm" disabled={lavoro} onClick={() => void dividi(false)}>{tr("Dividi e scarica senza lettura AI")}</Button>
         <Button type="button" size="sm" disabled={lavoro} onClick={() => void dividi()}>
-          {lavoro && <Loader2 aria-hidden="true" className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+          {lavoro && <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />}
           {gruppi.length === 1 ? tr("È una bolla sola: leggila") : tr("Dividi e leggi {n} bolle", { n: gruppi.length })}
         </Button>
       </div>

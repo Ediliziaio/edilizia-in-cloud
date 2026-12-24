@@ -22,7 +22,7 @@ function Piano({ companyId, orderId, nomeFase, soloDaVerificareIniziale, faseId,
     });
   }, [query.data]);
   if (query.isPending) return <p role="status" className="p-3 text-xs">{t("Aggiorno magazzino, ordini e date delle fasi…")}</p>;
-  if (query.isError) return <p role="alert" className="p-3 text-xs text-amber-800">{t("Non riesco a verificare le disponibilità.")} <button type="button" className="underline" onClick={() => query.refetch()}>{t("Riprova")}</button></p>;
+  if (query.isError) return <p role="alert" className="p-3 text-xs text-orange-800">{t("Non riesco a verificare le disponibilità.")} <button type="button" className="underline" onClick={() => query.refetch()}>{t("Riprova")}</button></p>;
   const daVerificare = chiaveInVerifica ? query.data?.esistenti.find(r => r.chiave_materiale === chiaveInVerifica) : undefined;
   const daDatare = chiaveData ? query.data?.esistenti.find(r => r.chiave_materiale === chiaveData) : undefined;
   return <><Button type="button" variant="ghost" size="sm" className="mb-2" disabled={query.isFetching} onClick={() => query.refetch()}>{query.isFetching ? t("Aggiornamento…") : t("Aggiorna disponibilità")}</Button>

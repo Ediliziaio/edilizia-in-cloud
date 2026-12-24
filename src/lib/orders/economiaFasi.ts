@@ -224,6 +224,43 @@ export function costoPrevistoRiga(r: Pick<RigaContrattoFase, "quantity" | "purch
  * d'acquisto emessi, più gli scarichi di magazzino (meno i resi, mai sotto
  * zero) delle righe che nessun acquisto copre, come in v_ordine_marginalita.
  */
+/**
+ * La merce di un ordine della commessa che passa dal magazzino è già pagata con l'ordine: il suo
+ * prelievo non si ripete. È la regola del margine nel database (20281019360000 e 20300125090000): per
+ * ogni articolo di magazzino si toglie dai prelievi netti quanto è entrato con un carico della
+ * commessa, al costo medio dei prelievi. Un carico iniziale non è mai un ricavo.
+ * Le righe coperte da un ordine restano come sono: il costo è nell'ordine, qui contano solo i resi. Ma
+ * la merce che è uscita su quelle righe È quella dell'ordine, e non copre anche un altro prelievo: 30 mq
+ * ordinati e posati sulla loro riga più 10 presi dalla scorta fanno 40 mq da pagare (20300125090200).
+ */
+function senzaMerceGiaOrdinata(movimenti: ReadonlyArray<MovimentoMagazzino>, coperte: ReadonlySet<string>): MovimentoMagazzino[] {
+  // Il database lo dice sempre (false = arrivo, true = rientro dal cantiere).
+  const iniziale = (m: MovimentoMagazzino) => m.movement_type === "carico" && m.rientro_commessa === false;
+  const coperta = (m: MovimentoMagazzino) => !!m.order_item_id && coperte.has(m.order_item_id);
+  // Passaggio di una quota da una riga all'altra: non è merce che rientra.
+  const divisione = (m: MovimentoMagazzino) => (m.notes ?? "").startsWith("Divisione tra le fasi:");
+  const perArticolo = new Map<string, { netto: number; daOrdine: number }>();
+  for (const m of movimenti) {
+    const chiave = m.stock_item_id ?? "";
+    const g = perArticolo.get(chiave) ?? { netto: 0, daOrdine: 0 };
+    const q = numero(m.quantity);
+    if (coperta(m)) {
+      if (m.movement_type === "scarico") g.daOrdine -= q;
+      else if (iniziale(m) || m.movement_type === "carico" && divisione(m)) g.daOrdine += q;
+    } else if (m.movement_type === "scarico") g.netto += q;
+    else if (iniziale(m)) g.daOrdine += m.order_item_id ? 0 : q;
+    else if (m.movement_type === "carico") g.netto -= q;
+    perArticolo.set(chiave, g);
+  }
+  return movimenti.flatMap((m) => {
+    if (iniziale(m)) return [];
+    if (coperta(m)) return [m];
+    const { netto, daOrdine } = perArticolo.get(m.stock_item_id ?? "") ?? { netto: 0, daOrdine: 0 };
+    if (netto <= 0 || daOrdine <= 0) return [m];
+    return [{ ...m, unit_cost: numero(m.unit_cost) * (1 - Math.min(daOrdine, netto) / netto) }];
+  });
+}
+
 export function costoConsuntivoRighe(
   acquisti: ReadonlyArray<RigaAcquisto>,
   movimenti: ReadonlyArray<MovimentoMagazzino>,
@@ -231,7 +268,7 @@ export function costoConsuntivoRighe(
   return valorizzaRighe(acquisti, movimenti).costo;
 }
 
-export function valorizzaRighe(acquisti: ReadonlyArray<RigaAcquisto>, movimenti: ReadonlyArray<MovimentoMagazzino>) {
+export function valorizzaRighe(acquisti: ReadonlyArray<RigaAcquisto>, registrati: ReadonlyArray<MovimentoMagazzino>) {
   let resiAcquisti = 0;
   const resiPerArticolo = new Map<string, number>();
   const costo = new Map<string, number>();
@@ -243,6 +280,7 @@ export function valorizzaRighe(acquisti: ReadonlyArray<RigaAcquisto>, movimenti:
     costo.set(a.order_item_id, (costo.get(a.order_item_id) ?? 0) + numero(a.line_total));
     quantitaOda.set(a.order_item_id, (quantitaOda.get(a.order_item_id) ?? 0) + numero(a.quantity));
   }
+  const movimenti = senzaMerceGiaOrdinata(registrati, coperte);
   // Le divisioni tra fasi neutralizzano lo scarico duplicato, non sono veri resi.
   const dettaglio = new Map<string, MovimentoMagazzino[]>();
   for (const m of movimenti) {
@@ -329,11 +367,13 @@ export function economiaFasi(input: {
   for (const c of input.registrazioniOda ?? []) di(c.phase_id).consuntivo.materiali += numero(c.importo);
 
   const consuntivoRighe = costoConsuntivoRighe(input.acquisti ?? [], input.movimenti ?? []);
+  const movimenti = senzaMerceGiaOrdinata(input.movimenti ?? [],
+    new Set((input.acquisti ?? []).flatMap((a) => a.order_item_id ? [a.order_item_id] : [])));
   // Quanto di ogni riga è stato comprato (ordini emessi) o preso dal magazzino, e quanto è rientrato:
   // la stessa base di costoConsuntivoRighe e di v_ordine_marginalita, non la quantità scritta sulla riga.
   const rientrati = new Map<string, number>();
   const scaricati = new Map<string, number>();
-  for (const m of input.movimenti ?? []) {
+  for (const m of movimenti) {
     if (!m.order_item_id) continue;
     const divisione = (m.notes ?? "").startsWith("Divisione tra le fasi:");
     if (m.movement_type === "scarico") scaricati.set(m.order_item_id, (scaricati.get(m.order_item_id) ?? 0) + numero(m.quantity));
@@ -352,7 +392,7 @@ export function economiaFasi(input: {
   // sulla commessa e su NESSUNA lavorazione, nemmeno «senza fase»: il totale e la somma delle fasi
   // non tornavano, e niente lo diceva (09/12/2026). La fase è quella che l'operaio ha dichiarato.
   const liberi = new Map<string, number>();
-  for (const m of input.movimenti ?? []) {
+  for (const m of movimenti) {
     if (m.order_item_id) continue;
     const valore = numero(m.quantity) * numero(m.unit_cost);
     const delta = m.movement_type === "scarico" ? valore : m.movement_type === "carico" ? -valore : 0;

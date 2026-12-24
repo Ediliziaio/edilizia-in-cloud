@@ -138,6 +138,8 @@ import {
 } from "@/lib/calendar/viewModes";
 
 import { cantieriMappa } from "@/components/calendar/mappa/dati";
+import { righeMagazzino } from "@/lib/magazzino/righeMagazzino";
+import { MERCE_PRONTA } from "@/types/warehouse";
 import { useDataMappaCalendario, useMappaCalendario } from "@/components/calendar/mappa/useMappaCalendario";
 import { preparaSfondoMappa } from "@/components/calendar/mappa/caricaSfondo";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -1121,16 +1123,13 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
       if (!effectiveCompany?.id) return [];
       const timeout = createTimeoutSignal(10_000, signal);
       try {
-        const query = supabase
-          .from("order_items")
-          .select(
-            "id, name, status, order_id, order:orders!inner(company_id, warehouse_arrival_date)",
-          )
-          .eq("order.company_id", effectiveCompany.id)
-          .not("order_id", "is", null)
-          .not("order.warehouse_arrival_date", "is", null)
-          .gte("order.warehouse_arrival_date", calendarRangeStart)
-          .lte("order.warehouse_arrival_date", calendarRangeEnd)
+        // Con lo stato che dicono ordini e bolle, e senza le lavorazioni: come nel Magazzino.
+        const query = righeMagazzino(
+          effectiveCompany.id,
+          "id, name, status, order_id",
+        )
+          .gte("warehouse_arrival_date", calendarRangeStart)
+          .lte("warehouse_arrival_date", calendarRangeEnd)
           .limit(2500)
           .abortSignal(timeout.signal);
         const { data, error } = await withClientTimeout(
@@ -1139,16 +1138,7 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
           10_000,
         );
         if (error) throw error;
-        return (
-          (data || []) as Array<
-            CalendarWarehouseItem & {
-              order?: {
-                company_id: string;
-                warehouse_arrival_date?: string | null;
-              };
-            }
-          >
-        ).map(({ order: _order, ...item }) => item);
+        return (data || []) as unknown as CalendarWarehouseItem[];
       } finally {
         timeout.dispose();
       }
@@ -1342,9 +1332,7 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
         pendingCount: 0,
         items: [],
       };
-      const isReady =
-        item.status === "in_magazzino" || item.status === "installato";
-      if (isReady) existing.readyCount++;
+      if (MERCE_PRONTA.includes(item.status ?? "")) existing.readyCount++;
       else existing.pendingCount++;
       if (existing.items.length < 10) {
         existing.items.push({
@@ -2777,7 +2765,7 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
                   {order.work_phases?.some(
                     (p) => !p.start_date && p.status !== "completata",
                   ) && (
-                    <p className="mt-1 text-[11px] text-amber-700">
+                    <p className="mt-1 text-[11px] text-orange-800">
                       {tr("{n} lavorazioni senza data", {
                         n: order.work_phases.filter(
                           (p) => !p.start_date && p.status !== "completata",

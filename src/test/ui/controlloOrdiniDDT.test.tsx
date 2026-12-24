@@ -13,6 +13,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   readonly: false,
   unita: "pz",
+  senzaOriginale: false,
   invoke: vi.fn(),
   rpc: vi.fn(),
 }));
@@ -82,7 +83,7 @@ vi.mock("@/hooks/useControlloOrdiniDDT", () => ({
 }));
 vi.mock("@/hooks/useConfrontoFattura", () => ({
   useOriginaliConfronto: () => ({
-    data: [{ id: "foto", nome: "Bolla originale.jpg" }],
+    data: m.senzaOriginale ? [] : [{ id: "foto", nome: "Bolla originale.jpg" }],
   }),
 }));
 vi.mock("@/components/fatturazione/OriginaliConfronto", () => ({
@@ -99,6 +100,7 @@ import type { DDTRicezione } from "@/hooks/useDDTRicezione";
 beforeEach(() => {
   m.readonly = false;
   m.unita = "pz";
+  m.senzaOriginale = false;
   m.invoke.mockReset();
   m.rpc.mockReset();
 });
@@ -152,6 +154,16 @@ it("dall’OdA mostra l’originale e l’ordine scelto prima di andare alle qua
   fireEvent.click(dialogo.getByRole("button", { name: "Vai alla conferma quantità" }));
   await waitFor(() => expect(onApriConsegne).toHaveBeenCalledOnce());
   expect(m.rpc).not.toHaveBeenCalled();
+});
+it("dall’OdA, se la bolla non ha un originale, si parte dalle sue righe", () => {
+  m.senzaOriginale = true;
+  mostra({ apertoDallaScheda: true, ordineIniziale: "oda", mostraOriginale: true });
+  const dialogo = within(screen.getByRole("dialog", { name: "Confronto DDT e ordini" }));
+  expect(dialogo.getByRole("tab", { name: "Righe della bolla" })).toHaveAttribute("aria-selected", "true");
+  expect(dialogo.getByText("1 voce")).toBeInTheDocument();
+  // L'altra linguetta resta: si può sempre guardare.
+  fireEvent.mouseDown(dialogo.getByRole("tab", { name: "PDF / foto originali" }), { button: 0, ctrlKey: false });
+  expect(dialogo.getByRole("tab", { name: "PDF / foto originali" })).toHaveAttribute("aria-selected", "true");
 });
 it("mostra la tapparella mancante anche se non appare nel DDT e apre il confronto con l’originale", () => {
   mostra();

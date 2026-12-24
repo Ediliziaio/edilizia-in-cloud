@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { destinazioneOda } from "@/lib/orders/dettagliDocumentoOda";
 import {
   destinazioneBollaNuova,
   destinazioneRiga,
@@ -34,6 +35,24 @@ describe("bolle senza magazzini (11/11/2026)", () => {
     expect(
       destinazioneBollaNuova({ scelta: "cantiere", sceltaToccata: true, commessaNota: false, nessunMagazzino: false }),
     ).toBe("magazzino");
+  });
+
+  it("finché non si sceglie vale la destinazione dell'ordine; ritiro e altro non dicono dove entra la merce", () => {
+    const base = { scelta: "magazzino" as const, sceltaToccata: false, commessaNota: true, nessunMagazzino: false };
+    expect(destinazioneBollaNuova({ ...base, dallOrdine: "cantiere" })).toBe("cantiere");
+    expect(destinazioneBollaNuova({ ...base, scelta: "cantiere", dallOrdine: "magazzino" })).toBe("magazzino");
+    expect(destinazioneBollaNuova({ ...base, dallOrdine: "cantiere", sceltaToccata: true })).toBe("magazzino");
+    expect(destinazioneBollaNuova({ ...base, dallOrdine: "cantiere", commessaNota: false })).toBe("magazzino");
+    expect(destinazioneBollaNuova({ ...base, dallOrdine: "magazzino", nessunMagazzino: true })).toBe("cantiere");
+    for (const dallOrdine of ["ritiro", "altro", null]) expect(destinazioneBollaNuova({ ...base, dallOrdine })).toBe("magazzino");
+  });
+
+  it("la destinazione dell'ordine è quella scritta sul documento, poi quella dei collegamenti", () => {
+    expect(destinazioneOda({ document_details: { destinazioneTipo: "cantiere" }, delivery_warehouse_id: "w", order_id: "c" })).toBe("cantiere");
+    expect(destinazioneOda({ document_details: { destinazioneTipo: "sulla luna" }, delivery_warehouse_id: "w", order_id: "c" })).toBe("magazzino");
+    expect(destinazioneOda({ order_id: "c" })).toBe("cantiere");
+    expect(destinazioneOda({ delivery_address: "Via Roma 1" })).toBe("altro");
+    expect(destinazioneOda({})).toBe("magazzino");
   });
 
   it("l'errore del database diventa un'indicazione solo per chi non ha magazzini", () => {

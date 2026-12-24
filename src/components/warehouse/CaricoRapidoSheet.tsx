@@ -82,6 +82,7 @@ import { ManualArticleAdder } from "./ManualArticleAdder";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 
 interface CaricoRapidoSheetProps {
   open: boolean;
@@ -949,8 +950,8 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                       <div className="flex items-center gap-2">
                         {w.name}
                         {w.is_default && (
-                          <span className="text-[9px] uppercase bg-muted px-1.5 py-0.5 rounded">
-                            {t("default")}
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                            {t("Predefinito")}
                           </span>
                         )}
                       </div>
@@ -987,7 +988,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             {manualSectionOpen && (
               <div className="px-3 pb-3 border-t border-muted-foreground/10 pt-3">
                 {!canProceedToScan ? (
-                  <p className="text-[11px] text-amber-600">
+                  <p className="text-[11px] text-orange-800">
                     {t("Scegli prima il magazzino qui sopra.")}
                   </p>
                 ) : (
@@ -1124,7 +1125,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
               )}
             </div>
             {receiveMode === "ddt" && !ddtFile && (
-              <Alert className="border-amber-200 bg-amber-50/70 text-amber-900">
+              <Alert className="border-orange-200 bg-card">
                 <Info className="h-4 w-4" />
                 <AlertDescription className="text-xs">
                   {t("Hai scelto “Carica DDT”: allega il DDT prima di continuare, poi registrerai i prodotti ricevuti.")}
@@ -1215,7 +1216,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             )}
           </div>
 
-          <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{t("Lotti, ubicazione e seriali (facoltativi)")}</summary><div className="mt-3 space-y-4">
+          <details className="rounded-lg border p-3"><RigaApribile className="text-sm font-medium">{t("Lotti, ubicazione e seriali (facoltativi)")}</RigaApribile><div className="mt-3 space-y-4">
           {/* B3 — Sezione di stoccaggio + scadenza lotto (entrata merce) */}
           {sections.length > 0 && (
             <div className="space-y-2">
@@ -1318,7 +1319,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                   {t("Carica seriali e prosegui")}
                 </Button>
                 {!canProceedToScan && (
-                  <p className="text-[10px] text-amber-600">{t("Scegli prima il magazzino qui sopra.")}</p>
+                  <p className="text-[10px] text-orange-800">{t("Scegli prima il magazzino qui sopra.")}</p>
                 )}
               </div>
             )}
@@ -1411,7 +1412,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             onClick={() => onOpenChange(false)}
             className="h-12 flex-1 sm:h-9"
           >
-            <ArrowLeft className="mr-2 h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" />
             {t("Annulla")}
           </Button>
           <Button
@@ -1420,7 +1421,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             className={cn(BOTTONE_NUOVO, "h-12 min-w-0 flex-[2] whitespace-normal text-[15px] leading-tight sm:h-9 sm:text-sm")}
           >
             {entries.length > 0 ? t("Controlla carico") : receiveMode === "manual" ? t("Aggiungi articoli") : continueLabel}
-            <ArrowRight className="ml-2 h-4 w-4" />
+            <ArrowRight className="h-4 w-4" />
           </Button>
         </DialogFooter>
       </DialogContent>

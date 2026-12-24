@@ -47,6 +47,7 @@ const ECCEZIONI: Record<string, string> = {
   "src/hooks/useCostiDirettiPerTipo.ts|company_costs": "costi ripartiti filtrati tramite allocations contenente l'order_id della commessa; controllo specifico sotto",
   "src/lib/orders/dossierEconomico.ts|company_costs": "costi ripartiti filtrati tramite allocations contenente l'order_id della commessa; controllo specifico sotto",
   "src/lib/orders/dossierEconomico.ts|purchase_order_items": "join purchase_orders!inner filtrato su purchase_orders.order_id; controllo specifico sotto",
+  "src/lib/orders/riepilogoCommessaDati.ts|purchase_order_items": "join order_items!inner filtrato su order_items.order_id; controllo specifico sotto",
   "src/components/settings/MarketingCalendarsConfig.tsx|marketing_calendars": "lo slug di prenotazione è unico in tutta la piattaforma",
   "src/components/users/UserActivityLogTab.tsx|user_audit_log": "registro di un utente preciso",
   "src/hooks/useRistrutturazioneProgetto.ts|rst_template_pdf": "controlla solo che la tabella esista",
@@ -177,6 +178,10 @@ describe("ogni elenco filtra l'azienda", () => {
     }
     const dossier = readFileSync(join(ROOT, "src/lib/orders/dossierEconomico.ts"), "utf8");
     expect(dossier).toMatch(/\.from\("purchase_order_items"\)\.select\("[^"\n]*purchase_orders!inner[^"\n]*"\)\s*\.eq\("purchase_orders.order_id", orderId\)/);
+    const riepilogo = readFileSync(join(ROOT, "src/lib/orders/riepilogoCommessaDati.ts"), "utf8");
+    const righe = [...riepilogo.matchAll(/\.from\("purchase_order_items"\)([\s\S]*?)\.range\(/g)];
+    expect(righe).toHaveLength(1);
+    expect(righe[0][1]).toMatch(/^\s*\.select\("[^"\n]*order_items!inner[^"\n]*"\)\s*\.eq\("order_items\.order_id", orderId\)/);
   });
 
   it("la lettura dei tipi del database trova le tabelle per azienda", () => {

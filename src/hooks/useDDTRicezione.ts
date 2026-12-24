@@ -266,6 +266,7 @@ export function useDDTRicezioneList(filters?: {
           )
           .eq("company_id", companyId!)
           .order("data_ricezione", { ascending: false })
+          .order("created_at", { ascending: false })
           .order("id");
 
         if (filters?.stato && filters.stato !== "all") {
@@ -583,6 +584,8 @@ export function useDDTRicezioneMutations(poId?: string | null) {
     mutationFn: async (params: {
       /** Caricando tante bolle insieme l'esito lo dice la finestra: niente messaggio per ognuna. */
       silenzioso?: boolean;
+      /** Chi chiama dice lui che è andata bene: si salta solo «DDT registrato», non errori né righe perse. */
+      senzaAvviso?: boolean;
       /** Import documentale: collega l’OdA senza ricevere il residuo dell’ordine. */
       soloDocumento?: boolean;
       /** «Salva e compila dopo» (12/11/2026): la bolla nasce col solo documento, il numero si scrive poi. */
@@ -745,7 +748,7 @@ export function useDDTRicezioneMutations(poId?: string | null) {
           description: "La testata è stata salvata. Apri il DDT e aggiungi le righe prima di registrare la merce.",
           duration: 12000,
         });
-      } else {
+      } else if (!params.senzaAvviso) {
         toast.success("DDT registrato");
       }
       invalidateAll();

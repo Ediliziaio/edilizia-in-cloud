@@ -95,7 +95,7 @@ export async function leggiProntezzaOperativa({companyId,giorno,orderIds,permess
     try{
       type Item=OperationalMaterial&{id:string;order_id:string};const items:Item[]=[];let truncated=false;
       for(let offset=0;offset<eligible.length;offset+=25){
-        const {data,error}=await supabase.from("order_items").select("id,order_id,name,quantity,unita_misura,stock_item_id,warehouse_supply_quantity,warehouse_reserved_quantity,fulfillment_status,measure_status,axis_selections,misure_da_ordinare,misure_preventivo,posizioni,order:orders!order_items_order_id_fkey!inner(company_id)")
+        const {data,error}=await supabase.from("order_items").select("id,order_id,name,quantity,quantity_received,unita_misura,stock_item_id,warehouse_supply_quantity,warehouse_reserved_quantity,fulfillment_status,measure_status,axis_selections,misure_da_ordinare,misure_preventivo,posizioni,order:orders!order_items_order_id_fkey!inner(company_id)")
           .eq("order.company_id",companyId).in("order_id",eligible.slice(offset,offset+25)).order("id").limit(501).setHeader("x-azienda-scheda",companyId).abortSignal(signal);
         if(error)throw error;truncated ||= (data??[]).length>500;items.push(...((data??[]).slice(0,500)as unknown as Item[]));
       }

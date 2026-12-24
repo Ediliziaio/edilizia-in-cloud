@@ -503,11 +503,11 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
       action={autorizzato && !soloSalId && richiestaComponi === undefined ? (
         <Button size="sm" variant="outline" disabled={!inAttesa.isSuccess || inAttesa.isFetching}
           onClick={() => setForm({ dal: proposto.dal, al: proposto.al, soloQuesta: !cumulativo && !!orderId, note: "" })}>
-          <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Prepara")} {t("Rendiconto").toLocaleLowerCase()}
+          <Plus className="h-3.5 w-3.5" /> {t("Prepara")} {t("Rendiconto").toLocaleLowerCase()}
         </Button>
       ) : undefined}
     >
-      {blocco && !soloSalId && <p role="status" className="mb-2 rounded-lg bg-amber-50 p-2 text-sm">{t(blocco)}</p>}
+      {blocco && !soloSalId && <p role="status" className="mb-2 text-sm font-medium">{t(blocco)}</p>}
       {create.length > 0 && <div tabIndex={-1} ref={documentoCreato} className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
         <strong role="status">{t(create.length === 1 ? "Bozza salvata" : "Bozze salvate")} · {create.length}</strong>
         <Button size="sm" variant="outline" onClick={() => mostraCreate([])}>{t("Torna all’elenco")}</Button>
@@ -537,7 +537,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
             return (
               <div key={s.id} className={cn(
                 "rounded-lg border p-3",
-                s.stato === "bozza" ? "border-amber-200 bg-amber-50/40" : "border-slate-200 bg-white",
+                s.stato === "bozza" ? "border-orange-200 bg-card" : "border-slate-200 bg-white",
               )}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -581,11 +581,11 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       </p>
                     )
                     : (
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50/60 px-2 py-1.5 text-xs text-amber-900">
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-orange-200 bg-card px-2 py-1.5 text-xs">
                         <span>{t("{importo} di ritenuta non sono nel registro: senza, nessuno ricorda di farseli restituire.", { importo: euro(s.ritenuta, true) })}</span>
                         <Button type="button" size="sm" variant="outline" className="h-7 bg-background px-2 text-[11px]"
                           disabled={registraRitenuta.isPending} onClick={() => registraRitenuta.mutate(s.id)}>
-                          {registraRitenuta.isPending ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+                          {registraRitenuta.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                           {t("Registra la ritenuta")}
                         </Button>
                       </div>
@@ -599,7 +599,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                     riga come questa la scheda direbbe «è diventato una
                     fattura» indicando il nulla. */}
                 {!s.documento_fiscale_id && s.stato === "fatturato" && (
-                  <div className="mt-2 rounded-md border border-amber-200 bg-amber-50/60 px-2 py-1.5 text-xs text-amber-900">
+                  <div className="mt-2 rounded-md border border-orange-200 bg-card px-2 py-1.5 text-xs">
                     {t("Nessuna fattura agganciata: o l'ha emessa il committente, o quella che c'era è stata staccata. Lo stato «fatturato» non torna indietro; se la fattura è tua, collegala.")}
                   </div>
                 )}
@@ -630,7 +630,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                           if (s.documenti_fiscali?.stato === "bozza") { scollega.mutate(s.id); return; }
                           setDaStaccare(s);
                         }}>
-                        <Unlink className="mr-1 h-3 w-3" /> {t("Stacca")}
+                        <Unlink className="h-3 w-3" /> {t("Stacca")}
                       </Button>
                     )}
                   </div>
@@ -643,39 +643,39 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       sempre, anche su una bozza e anche su un rendiconto chiuso. */}
                   <Button size="sm" variant="outline" disabled={isGenerating} onClick={() => stampa(s.id)}>
                     {isGenerating
-                      ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                      : <Printer className="mr-1.5 h-3.5 w-3.5" />}
+                      ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      : <Printer className="h-3.5 w-3.5" />}
                     {t("Stampa")}
                   </Button>
 
                   {puoModificare && s.stato === "bozza" && (
                     <>
                       <Button size="sm" variant="outline" onClick={() => setDaMandare(s)}>
-                        <Send className="mr-1.5 h-3.5 w-3.5" /> {t("Mandato al committente")}
+                        <Send className="h-3.5 w-3.5" /> {t("Mandato al committente")}
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => setDaAllungare(s)}>
-                        <CalendarPlus className="mr-1.5 h-3.5 w-3.5" /> {t("Aggiungi giornate")}
+                        <CalendarPlus className="h-3.5 w-3.5" /> {t("Aggiungi giornate")}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setDaAnnullare(s)}>
-                        <Trash2 className="mr-1.5 h-3.5 w-3.5 text-destructive" /> {t("Annulla")}
+                        <Trash2 className="h-3.5 w-3.5 text-destructive" /> {t("Annulla")}
                       </Button>
                     </>
                   )}
                   {puoModificare && s.stato === "approvato" && !s.documento_fiscale_id && s.accettato_come !== "firma_elettronica" && (
                     <Button size="sm" variant="ghost" onClick={() => setDaRiaprire(s)}>
-                      <Undo2 className="mr-1.5 h-3.5 w-3.5" /> {t("Annulla accettazione")}
+                      <Undo2 className="h-3.5 w-3.5" /> {t("Annulla accettazione")}
                     </Button>
                   )}
                   {puoModificare && s.stato === "inviato" && (
                     <>
                       <Button size="sm" variant="outline" onClick={() => setDaAccettare(s)}>
-                        <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> {t("Segna accettato")}
+                        <CheckCircle2 className="h-3.5 w-3.5" /> {t("Segna accettato")}
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => setDaFirmare(s)}>
-                        <Send className="mr-1.5 h-3.5 w-3.5" /> {t("Manda da firmare")}
+                        <Send className="h-3.5 w-3.5" /> {t("Manda da firmare")}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setDaRiportare(s)}>
-                        <Undo2 className="mr-1.5 h-3.5 w-3.5" /> {t("Riporta in bozza")}
+                        <Undo2 className="h-3.5 w-3.5" /> {t("Riporta in bozza")}
                       </Button>
                     </>
                   )}
@@ -692,19 +692,19 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                         <Button size="sm" variant="outline" disabled={preparaFattura.isPending || fatturazioneEsterna}
                           onClick={() => preparaFattura.mutate(s)}>
                           {preparaFattura.isPending
-                            ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                            : <Receipt className="mr-1.5 h-3.5 w-3.5" />}
+                            ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            : <Receipt className="h-3.5 w-3.5" />}
                           {t("Prepara la fattura")}
                         </Button>
                       )}
-                      {permessi.canViewBilling && fatturazioneEsterna && s.stato !== "fatturato" && <p className="text-xs text-amber-800">{t("Per usare l'editor serve la")} <Link className="underline" to="/azienda/impostazioni/fatturazione">{t("fatturazione nativa")}</Link>. {t("La modalità attuale è esterna.")}</p>}
+                      {permessi.canViewBilling && fatturazioneEsterna && s.stato !== "fatturato" && <p className="text-xs text-orange-800">{t("Per usare l'editor serve la")} <Link className="underline" to="/azienda/impostazioni/fatturazione">{t("fatturazione nativa")}</Link>. {t("La modalità attuale è esterna.")}</p>}
                       <Button size="sm" variant="ghost" onClick={() => setDaCollegare(s)}>
-                        <Link2 className="mr-1.5 h-3.5 w-3.5" /> {t("Collega una fattura già fatta")}
+                        <Link2 className="h-3.5 w-3.5" /> {t("Collega una fattura già fatta")}
                       </Button>
                       {s.stato === "approvato" && (
                         <Button size="sm" variant="ghost"
                           onClick={() => cambiaStato.mutate({ id: s.id, stato: "fatturato" })}>
-                          <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> {t("L'ha fatturato lui")}
+                          <CheckCircle2 className="h-3.5 w-3.5" /> {t("L'ha fatturato lui")}
                         </Button>
                       )}
                     </>
@@ -779,13 +779,13 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       {limitato && <p role="alert">{t("Il profilo consente solo la preparazione per singola commessa. Seleziona Prepara sulla commessa.")}</p>}
                     </div>}
                     {!anteprima.data.confermate && <p>{t("Nessuna riga confermata nel periodo.")}</p>}
-                    {anteprima.data.senzaPrezzo > 0 && <p role="alert" className="text-amber-800">
+                    {anteprima.data.senzaPrezzo > 0 && <p role="alert" className="text-orange-800">
                       {anteprima.data.senzaPrezzo} {t("senza prezzo")} · {t("Apri il giornaliero o la commessa e completa i prezzi.")}
                     </p>}
                     {anteprima.data.categorie.map(c => <div key={c.categoria} className="flex justify-between text-xs text-muted-foreground">
                       <span className="capitalize">{c.categoria}</span><span>{euro(c.importo, true)}</span>
                     </div>)}
-                    {anteprima.data.bozze > 0 && <p className="text-amber-700">{t("In bozza")} · {anteprima.data.bozze}</p>}
+                    {anteprima.data.bozze > 0 && <p className="text-orange-800">{t("In bozza")} · {anteprima.data.bozze}</p>}
                   </>}
               </div>
               <div>
@@ -797,7 +797,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           <DialogFooter>
             <Button variant="outline" disabled={componi.isPending} onClick={() => setForm(null)}>{t("Annulla")}</Button>
             <Button disabled={!autorizzato || limitato || !periodoValido || anteprima.isFetching || anteprima.isError || !anteprima.data?.confermate || !anteprima.data.versione || anteprima.data.senzaPrezzo > 0 || componi.isPending} onClick={() => form && componi.mutate(form)}>
-              {componi.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              {componi.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {multiplo ? t("Crea e salva le bozze") + " (" + gruppi.length + ")" : t("Crea e salva bozza")}
             </Button>
           </DialogFooter>

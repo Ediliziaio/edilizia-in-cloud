@@ -16,6 +16,7 @@ const stato = vi.hoisted(() => ({
     canViewOrders: true,
   } as Record<string, boolean>,
   materiali: [] as unknown[],
+  arrivati: [] as unknown[],
   rpc: vi.fn(),
   copertura: [] as unknown[],
   ordini: [] as unknown[],
@@ -83,7 +84,8 @@ vi.mock("@/integrations/supabase/client", () => {
         stato.rpc(nome, args);
         return Promise.resolve({
           data:
-            nome === "acquisti_materiali_da_ordinare" ? stato.materiali : null,
+            nome === "acquisti_materiali_da_ordinare" ? stato.materiali
+              : nome === "acquisti_materiali_arrivati" ? stato.arrivati : null,
           error: null,
         });
       },
@@ -201,6 +203,7 @@ describe("Commesse › Acquisti: la pipeline", () => {
       r1: { invitati: 3, risposte: 1, migliore: 900, fornitori: ["f1"] },
     };
     stato.materiali = [riga("a"), riga("b", { supplier_id: null })];
+    stato.arrivati = [];
     stato.rpc.mockReset();
   });
 
@@ -305,6 +308,22 @@ describe("Commesse › Acquisti: la pipeline", () => {
     await screen.findByRole("region", { name: "Commessa C-2028-001" });
     expect(screen.queryByText("Materiale a")).not.toBeInTheDocument();
     expect(screen.getByText("Materiale b")).toBeInTheDocument();
+  });
+
+  it("i materiali già arrivati senza un ordine, o presi dalla scorta, non sono da ordinare", async () => {
+    stato.materiali = [riga("a"), riga("b"), riga("c", { stock_item_id: "s" }), riga("d")];
+    stato.arrivati = [
+      { id: "a", quantity_received: 10, warehouse_supply_quantity: null },
+      { id: "b", quantity_received: 4, warehouse_supply_quantity: null },
+      { id: "c", quantity_received: 0, warehouse_supply_quantity: 10 },
+    ];
+    disegna();
+    await screen.findByRole("region", { name: "Commessa C-2028-001" });
+    expect(screen.queryByText("Materiale a")).not.toBeInTheDocument();
+    expect(screen.queryByText("Materiale c")).not.toBeInTheDocument();
+    // Arrivato in parte: il resto si ordina ancora.
+    expect(screen.getByText("Materiale b")).toBeInTheDocument();
+    expect(screen.getByText("Materiale d")).toBeInTheDocument();
   });
 
   it("seleziona la fase e crea gli ordini della commessa giusta", async () => {

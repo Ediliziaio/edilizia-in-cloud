@@ -34,7 +34,7 @@ import { useCambiaStatoCollegamenti, useVerificaCollegamenti, type FiltroVerific
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 
-const TONO_PROVA = { uguale: "text-emerald-700 dark:text-emerald-400", diverso: "text-destructive", mancante: "text-amber-700 dark:text-amber-400" };
+const TONO_PROVA = { uguale: "text-emerald-700 dark:text-emerald-400", diverso: "text-destructive", mancante: "text-orange-800 dark:text-orange-300" };
 
 export function MotivoPopover({ etichetta, descrizione, onConferma, disabilitato }: { etichetta: string; descrizione?: string; onConferma: (motivo: string) => void; disabilitato: boolean }) {
   const t = useT();
@@ -199,7 +199,7 @@ export function VerificaCollegamentiDialog({
       <DialogTrigger asChild>
         {trigger ?? (
           <Button variant="link" size="sm" className="h-auto min-h-0 p-0 text-xs">
-            <ListChecks className="mr-1 h-3.5 w-3.5" /> {t("Verifica collegamenti")}
+            <ListChecks className="h-3.5 w-3.5" /> {t("Verifica collegamenti")}
           </Button>
         )}
       </DialogTrigger>
@@ -253,7 +253,7 @@ export function VerificaCollegamentiDialog({
                 <Elenco
                   vuoto=""
                   titolo={
-                    <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
+                    <p className="text-sm font-medium text-orange-800 dark:text-orange-300">
                       {t("Da ricontrollare ({n}): collegati in passato senza conferma. Segna «verificato» quelli giusti, annulla quelli sbagliati.", { n: perScheda("collegati").filter(daRicontrollare).length })}
                     </p>
                   }

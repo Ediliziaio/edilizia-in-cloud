@@ -35,6 +35,27 @@ describe("stato cambiato a mano", () => {
     expect(scegliibili(statoMateriale(riga, [oda("ricevuto", 10, 10)]))).toEqual(["consegnato", "installato"]);
   });
 
+  it("arrivato senza ordine: non si torna a «Da ordinare», e non si cita un ordine che non c'è", () => {
+    const info = statoMateriale({ ...riga, quantity_received: 10 }, []);
+    expect(info).toMatchObject({ stato: "consegnato", arrivato: true, dettaglio: null });
+    expect(scegliibili(info)).toEqual(["consegnato", "installato"]);
+    expect(passiScegliibili(info, false)[0].motivo).toBe("La merce c'è già");
+  });
+
+  it("arrivato in parte senza ordine: il dettaglio dice quanto, e si sceglie ancora tutto", () => {
+    const info = statoMateriale({ ...riga, quantity_received: 4 }, []);
+    expect(info).toMatchObject({ stato: "da_ordinare", arrivato: false, dettaglio: "Arrivati 4 di 10" });
+    expect(scegliibili(info)).toEqual(["da_ordinare", "ordinato", "consegnato", "installato"]);
+  });
+
+  it("la parte presa dalla scorta non deve arrivare: «di quanti» conta il resto", () => {
+    const conScorta = { ...riga, stock_item_id: "s", warehouse_supply_quantity: 4 };
+    expect(statoMateriale({ ...conScorta, warehouse_supply_quantity: 10 }, [])).toMatchObject({ stato: "consegnato", arrivato: true });
+    expect(statoMateriale(conScorta, [oda("inviato", 3)]).dettaglio).toBe("Ordinati 3 di 6");
+    expect(statoMateriale(conScorta, [oda("parziale", 6, 2)]).dettaglio).toBe("Arrivati 2 di 6");
+    expect(statoMateriale(conScorta, [oda("ricevuto", 6, 6)]).stato).toBe("consegnato");
+  });
+
   it("l'attuale è segnato", () => {
     const info = statoMateriale({ ...riga, status: "installato" }, []);
     expect(passiScegliibili(info, false).filter((p) => p.attuale).map((p) => p.stato)).toEqual(["installato"]);

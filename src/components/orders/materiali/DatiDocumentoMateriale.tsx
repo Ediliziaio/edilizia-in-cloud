@@ -16,6 +16,6 @@ export function DatiDocumentoMateriale({ dati }: { dati?: DatiDocumentaliMateria
     {dati.specifiche.map(s => <p key={s} className="mt-1 text-muted-foreground">{s}</p>)}
     {dati.componenti_inclusi.length > 0 && <div className="mt-2"><p className="font-medium">{t("Componenti esplicitamente elencati nel lotto")}</p>
       <ul className="list-disc pl-4">{dati.componenti_inclusi.map((c, i) => <li key={i}>{c.quantita ?? t("Da quantificare")} {c.unita} · {c.descrizione}</li>)}</ul></div>}
-    {dati.dati_mancanti.length > 0 && <div className="mt-2 text-amber-800"><p className="font-medium">{t("Dati ancora mancanti")}</p><ul className="list-disc pl-4">{dati.dati_mancanti.map(s => <li key={s}>{s}</li>)}</ul></div>}
+    {dati.dati_mancanti.length > 0 && <div className="mt-2 text-orange-800"><p className="font-medium">{t("Dati ancora mancanti")}</p><ul className="list-disc pl-4">{dati.dati_mancanti.map(s => <li key={s}>{s}</li>)}</ul></div>}
   </details>;
 }

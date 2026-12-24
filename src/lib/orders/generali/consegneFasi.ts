@@ -1,4 +1,5 @@
 import { normalizzaUnita } from "@/lib/distinta/generaDistinta";
+import { STATI_RIGA_ARRIVATI } from "@/lib/distinta/statoMateriale";
 import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
 import { aggiungiGiorni } from "@/lib/orders/cronoprogramma";
 import { unitaMateriale, type ProcurementCoverage } from "@/lib/orders/materialProcurement";
@@ -75,7 +76,7 @@ export function consegneFasi(materiali: RigaFabbisognoFase[], coperture: Procure
     const fase = riga.phase_id && fasiAperte.get(riga.phase_id);
     const previsti = q(riga.quantity);
     if (!fase || fase.order_id !== riga.order_id || !previsti
-      || ["installato", "disponibile", "in_magazzino"].includes(riga.status ?? "")) continue;
+      || riga.status === "installato" || STATI_RIGA_ARRIVATI.includes(riga.status ?? "")) continue;
     const emessi = coperturaPerArticolo.get(riga.id) ?? [];
     const coerenti = emessi.filter(ordine => stessaUnita(ordine, riga));
     const unitaDaVerificare = coerenti.length !== emessi.length;

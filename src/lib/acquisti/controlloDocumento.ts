@@ -42,7 +42,7 @@ export const ESITO_LABEL: Record<Esito, string> = {
 
 export const ESITO_CLASSI: Record<Esito, string> = {
   verde: "bg-emerald-100 text-emerald-800",
-  giallo: "bg-amber-100 text-amber-800",
+  giallo: "bg-orange-100 text-orange-800",
   rosso: "bg-red-100 text-red-800",
   da_controllare: "bg-sky-100 text-sky-800",
 };

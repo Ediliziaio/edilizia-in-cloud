@@ -555,7 +555,7 @@ export function OrderEconomicsSummary({
                   })}
                 </ul>
               {controlWorkflow.isError && (
-                <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">{t("Le attività non sono disponibili; i controlli automatici restano attivi.")}</p>
+                <p className="mt-1 text-[11px] text-orange-800 dark:text-orange-300">{t("Le attività non sono disponibili; i controlli automatici restano attivi.")}</p>
               )}
               </>}
             />
@@ -572,7 +572,7 @@ export function OrderEconomicsSummary({
             struttura e margine netto (contoEconomicoCommessa). */}
         <div className="mt-3">
           {preventivo.isError && puoLeggereBudget && <button type="button" className="text-xs text-primary" onClick={()=>void preventivo.refetch()}>Budget del preventivo non disponibile · Riprova</button>}
-          {controlloPersonale && <p role="alert" className="mb-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900">{controlloPersonale}</p>}
+          {controlloPersonale && <p role="alert" className="mb-2 text-xs text-orange-800 font-medium">{controlloPersonale}</p>}
           {maturato.isError && <p role="alert">{t("Ripartizione SAL non disponibile. La differenza resta tra i costi da classificare.")}</p>}
           {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
             <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
@@ -633,7 +633,7 @@ export function OrderEconomicsSummary({
                   </p>
                 )}
 
-                {cassaIncerta ? <p className="text-sm text-amber-700">{t("Incassi da riconciliare · verifica fatture e note di credito")}</p> :
+                {cassaIncerta ? <p className="text-sm text-orange-800">{t("Incassi da riconciliare · verifica fatture e note di credito")}</p> :
                   indicatori.cassa ? <Flussi dati={indicatori}/> : permessi.canViewOrderAmounts &&
                     <p className="text-xs">Incassato {formatCurrency(cashColl)} · residuo contratto {formatCurrency(Math.max(0,cashTot-cashColl))}</p>}
               </>,
@@ -641,7 +641,7 @@ export function OrderEconomicsSummary({
                     {/* Merce consegnata e non ancora fatturata: fuori dal margine di proposito.
                         È una spesa già certa che il consuntivo non conosce finché la fattura non arriva. */}
                     {merceNonLetta && (
-                      <p role="alert" className="text-xs text-amber-700 dark:text-amber-400">
+                      <p role="alert" className="text-xs text-orange-800 dark:text-orange-300">
                         {t("Controllo merce non fatturata non disponibile")}{" · "}
                         <button type="button" className="underline" onClick={() => void rileggiMerce()}>{t("Riprova")}</button>
                       </p>
@@ -654,7 +654,7 @@ export function OrderEconomicsSummary({
                           ? t("(1 bolla, fuori dal margine)")
                           : t("({n} bolle, fuori dal margine)", { n: daFatturare.bolle })}</span>
                         {daFatturare.righeSenzaValore > 0 && (
-                          <>{" "}<span className="text-amber-700 dark:text-amber-400">
+                          <>{" "}<span className="text-orange-800 dark:text-orange-300">
                             {daFatturare.righeSenzaValore === 1
                               ? t("1 riga senza prezzo: il totale è per difetto.")
                               : t("{n} righe senza prezzo: il totale è per difetto.", { n: daFatturare.righeSenzaValore })}
@@ -668,7 +668,7 @@ export function OrderEconomicsSummary({
                         il materiale spariva da tutte e due le parti — non nel margine, non nell'attesa
                         (simulato su Demo 2 il 09/12/2026; sui dati veri erano 15 fatture, circa 21.300 €). */}
                     {!!daFatturare && daFatturare.importoFuori > 0 && (
-                      <p className="text-xs text-amber-700 dark:text-amber-400">
+                      <p className="text-xs text-orange-800 dark:text-orange-300">
                         {t("Fattura arrivata, ma il costo non è su questa commessa:")}{" "}
                         <strong>{formatCurrency(daFatturare.importoFuori)}</strong>
                         {" "}<span>{daFatturare.bolleFuori === 1
@@ -678,7 +678,7 @@ export function OrderEconomicsSummary({
                     )}
 
                     {quality.status !== "ready" && quality.issues.length > 0 && (
-                      <p className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+                      <p className="flex items-start gap-1.5 text-xs text-orange-800 dark:text-orange-300">
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>
                           <strong>{quality.label}</strong>: {quality.issues.map((issue) => issue.label).join(" · ")}.
@@ -708,13 +708,13 @@ export function OrderEconomicsSummary({
                 <p className="text-xs font-medium">{origineBudget}{conto.struttura.preventivo != null && " · " + formatCurrency(conto.struttura.preventivo)}</p>
                 {structure.isLoading && <Skeleton className="h-8" />}
                 {quality.canShowMargin && structure.data && storico?.totale == null && structure.data.fixedCostsMonthly === 0 && (
-                  <p className="mt-2 text-sm text-amber-800">{t("Nessuna spesa fissa residua in struttura. Verifica affitti, ufficio e magazzino prima di usare la stima.")}</p>
+                  <p className="mt-2 text-sm text-orange-800">{t("Nessuna spesa fissa residua in struttura. Verifica affitti, ufficio e magazzino prima di usare la stima.")}</p>
                 )}
                 {quality.canShowMargin && structure.data?.storico && (
                   <p className="mt-2 text-xs text-muted-foreground">
                     Stima sulle date lavori. {t("Retribuzioni del periodo, aliquote attuali. I mesi chiusi restano congelati.")} Spese fisse dalla data documento o scadenza.
                     In assenza di data iniziale il costo copre tutto il periodo.
-                    {structure.data.storico.esclusi > 0 && <strong className="text-amber-800"> Riparto parziale · {structure.data.storico.esclusi} commesse escluse per date mancanti o incoerenti.</strong>}
+                    {structure.data.storico.esclusi > 0 && <strong className="text-orange-800"> Riparto parziale · {structure.data.storico.esclusi} commesse escluse per date mancanti o incoerenti.</strong>}
                   </p>
                 )}
                 {quality.canShowMargin && structure.data && <AvvisiStruttura dati={structure.data} />}
@@ -738,7 +738,7 @@ export function OrderEconomicsSummary({
               margineDopo: permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin && (
                 <div className="ce23">
                     {!!structure.data?.storico?.esclusi && (
-                      <p className="my-1 text-xs text-amber-800">Riparto parziale · {structure.data.storico.esclusi} commesse escluse per date mancanti o incoerenti.</p>
+                      <p className="my-1 text-xs text-orange-800">Riparto parziale · {structure.data.storico.esclusi} commesse escluse per date mancanti o incoerenti.</p>
                     )}
                     <details>
                       <summary className="cursor-pointer text-xs font-medium">Simulazioni sul SAL confermato</summary>

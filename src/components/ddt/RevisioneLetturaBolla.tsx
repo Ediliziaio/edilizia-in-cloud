@@ -45,7 +45,7 @@ export function RevisioneLetturaBolla({lettura, testata, righe, onTestataChange,
   const incompleta = oggetto(oggetto(lettura).revisione).completa === false;
   const daControllare = incompleta || revisione.rilettura || revisione.problemi.length > 0 || revisione.proposte.length > 0;
   if (!daControllare && !alternative.length) return null;
-  return <section className={`space-y-2 rounded-lg border p-3 text-sm ${daControllare ? "border-amber-200 bg-amber-50/50" : "border-border bg-muted/20"}`} aria-label={t("Controllo della lettura")}>
+  return <section className={`space-y-2 rounded-lg border p-3 text-sm ${daControllare ? "border-orange-200 bg-card" : "border-border bg-muted/20"}`} aria-label={t("Controllo della lettura")}>
     <p className="font-medium">{t("Controllo della lettura")}</p>
     {incompleta && <p className="text-xs">{t("Lettura incompleta: confronta pagine e dati con l'originale prima di confermare.")}</p>}
     {revisione.rilettura && <p className="text-xs text-muted-foreground">{t("È stata eseguita una seconda lettura. Controlla le proposte sull'originale prima di applicarle.")}</p>}

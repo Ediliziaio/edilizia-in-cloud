@@ -257,9 +257,9 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
                 </p>
                 <Button onClick={() => setScannerOpen(true)} disabled={lookup.isPending || matcher.isPending}>
                   {(lookup.isPending || matcher.isPending) ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Camera className="h-4 w-4 mr-2" />
+                    <Camera className="h-4 w-4" />
                   )}
                   {t("Scansiona primo articolo")}
                 </Button>
@@ -340,8 +340,8 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
                         <div className="flex items-center gap-2">
                           {w.name}
                           {w.is_default && (
-                            <span className="text-[9px] uppercase bg-muted px-1.5 py-0.5 rounded">
-                              {t("default")}
+                            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                              {t("Predefinito")}
                             </span>
                           )}
                         </div>
@@ -356,7 +356,7 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
 
         <div className="border-t p-3 flex gap-2 shrink-0 bg-card">
           <Button variant="outline" onClick={() => onOpenChange(false)} className="flex-1">
-            <ArrowLeft className="h-4 w-4 mr-2" />
+            <ArrowLeft className="h-4 w-4" />
             {t("Annulla")}
           </Button>
           {step === "warehouse-pick" && (
@@ -366,7 +366,7 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
               className="flex-[2]"
             >
               {t("Inizia scansione")}
-              <ArrowRight className="h-4 w-4 ml-2" />
+              <ArrowRight className="h-4 w-4" />
             </Button>
           )}
         </div>
@@ -393,7 +393,7 @@ function OdaCandidateCard({ oda }: { oda: OdaMatch }) {
             {format(new Date(oda.expected_delivery_date), "dd MMM", { locale: dateFnsCampo() })}
           </span>
         )}
-        <span className="flex items-center gap-1 text-amber-700">
+        <span className="flex items-center gap-1 text-orange-800">
           <TrendingDown className="h-3 w-3" />
           {t("{pending} pending / {ordinati}", { pending: oda.quantity_pending, ordinati: oda.quantity_ordered })}
         </span>

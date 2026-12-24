@@ -71,7 +71,7 @@ export function ProposteOrdiniDDT({
       toast.error(t("Abbinamento non salvato"), { description: e.message }),
   });
   return (
-    <div className={compatto?"space-y-2":"space-y-3 rounded-xl border border-violet-100 bg-violet-50/30 p-3"}>
+    <div className={compatto?"space-y-2":"space-y-3 rounded-xl border bg-card p-3"}>
       <div className={`flex items-center justify-between gap-2 ${compatto ? "flex-nowrap" : "flex-wrap"}`}>
         <div className="min-w-0" title={t("L’AI confronta gli articoli; le quantità e gli arrivi restano da controllare.")}>
           <p className="text-xs font-medium">
@@ -96,9 +96,9 @@ export function ProposteOrdiniDDT({
           }}
         >
           {analisi.isPending ? (
-            <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
-            <Sparkles className="mr-1.5 h-4 w-4" />
+            <Sparkles className="h-4 w-4" />
           )}
           {t("Controlla con AI")}
         </Button>
@@ -145,12 +145,12 @@ export function ProposteOrdiniDDT({
                     })}
                   </div>
                 ) : (
-                  <p className="text-xs text-amber-800">
+                  <p className="text-xs text-orange-800">
                     {t("Articolo senza corrispondenza: controlla se è fuori ordine.")}
                   </p>
                 )}
                 {p.ordine_righe.length > 1 && (
-                  <p className="text-xs text-amber-800">
+                  <p className="text-xs text-orange-800">
                     {t("Più ordini possibili: scegli la destinazione della merce. Puoi ripartire le quantità in “Consegne e materiali”.")}
                   </p>
                 )}

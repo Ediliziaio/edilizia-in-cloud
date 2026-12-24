@@ -164,7 +164,7 @@ export function WarehouseValorizzazionePanel({ warehouseId = null, sottoViste }:
                           </Badge>
                         ) : (
                           <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                            {t("fallback")}
+                            {t("Costo medio")}
                           </Badge>
                         )}
                       </td>

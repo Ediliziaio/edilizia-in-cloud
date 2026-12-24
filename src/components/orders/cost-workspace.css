@@ -68,3 +68,7 @@
   .commessa-table td:has(> [data-vuoto]) { display: none; }
   .commessa-barra .commessa-pillole button { flex: 0 0 auto; }
 }
+
+/* Materiali (23/12/2026): nelle celle strette la riga non va a capo, ma un nome lungo sì: tagliato non si riconosce. */
+.commessa-nome-lungo { display: block; white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 640px) { .commessa-nome-lungo { min-width: 11rem; } }

@@ -66,6 +66,10 @@ it("mantiene distinte unità, resi e servizi", () => {
 });
 it("conserva le quantità legacy e chiarisce una consegna diretta senza magazzino", () => {
   expect(riepilogoQuantitaDDT({ quantita_ricevuta: 5 })).toBe("5");
+  // La consegna si salva con l'alias dell'unità: si legge come sulla bolla, con le migliaia.
+  const metri = { tipo: "ingresso" as const, destinazione: "magazzino" as const, quantita: 1248.5, unita_misura: "ml" };
+  expect(riepilogoQuantitaDDT({ consegne: [metri], righe_quantita: [{ quantita: 1248.5, unita_misura: "m" }] })).toBe("Magazzino: 1.248,5 m");
+  expect(riepilogoQuantitaDDT({ consegne: [metri] })).toBe("Magazzino: 1.248,5 ml");
   expect(
     magazziniConsegneDDT({
       destinazione: "cantiere",

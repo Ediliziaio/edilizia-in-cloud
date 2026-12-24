@@ -11,13 +11,12 @@
  *   - Input quantità + pulsante "Aggiungi"
  *   - Lista entries con possibilità di rimuovere/modificare quantità
  */
-import { cn } from "@/lib/utils";
-import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { useState, useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, X, Loader2, PackageCheck, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Label } from "@/components/ui/label";
 import {
   Command,
@@ -32,7 +31,10 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { termineDiRicerca } from "@/lib/ricercaPostgrest";
 import { normalizzaUnita } from "@/lib/prezzario/confronto";
-import { aumentoAcquisto, daConfezioni, erroreQuantitaMovimento, leggiQuantitaMovimento, leggiQuantitaNonNegativa } from "@/lib/magazzino/quantitaMovimento";
+import { aumentoAcquisto, daConfezioni, erroreQuantitaMovimento, quantitaScritta, quantitaScrittaOZero } from "@/lib/magazzino/quantitaMovimento";
+import { quantitaLeggibile } from "@/lib/distinta/statoMateriale";
+import { formatCurrency } from "@/lib/formatters";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { supabase } from "@/integrations/supabase/client";
 import type { BatchScanEntry } from "./BatchBarcodeScanner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -190,19 +192,19 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
     setContenuto("");
     setPrezzoCollo("");
     setPendingQty("1");
-    setPendingPrice(String(item.suggested_unit_cost ?? item.unit_cost ?? ""));
+    setPendingPrice(testoDelNumero(item.suggested_unit_cost ?? item.unit_cost));
     setPickerOpen(false);
   }, []);
 
   const handleAddEntry = useCallback(async () => {
     if (!pendingItem) return;
     if (adding) return;
-    const qty = leggiQuantitaMovimento(pendingQty);
+    const qty = quantitaScritta(pendingQty);
     const existingQuantity = entries.filter((e) => e.stockItemId === pendingItem.id).reduce((sum, e) => sum + e.quantity, 0);
     const error = erroreQuantitaMovimento(qty, pendingItem.tracking_mode === "serialized", incoming ? undefined : Math.max(0, availableFor(pendingItem) - existingQuantity));
     if (error || qty == null) { toast.error(error || tr("Quantità non valida")); return; }
 
-    const parsedPrice = showPurchasePrice && pendingPrice.trim() ? leggiQuantitaNonNegativa(pendingPrice) : undefined;
+    const parsedPrice = showPurchasePrice && pendingPrice.trim() ? quantitaScrittaOZero(pendingPrice) : undefined;
     if (parsedPrice === null) { toast.error(tr("Prezzo non valido")); return; }
     // v8.6.112 — Se l'item viene dal listino (no warehouse_stock yet),
     // crea lo stock_item al volo con i dati del listino.
@@ -319,7 +321,7 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
       );
       setSerialDraft((d) => ({ ...d, [entry.clientUuid]: "" }));
     },
-    [entries, onEntriesChange],
+    [entries, onEntriesChange, setSerialDraft],
   );
 
   const removeSerial = useCallback(
@@ -336,8 +338,8 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
     [entries, onEntriesChange],
   );
 
-  const priceInvalid = showPurchasePrice && !!pendingPrice.trim() && leggiQuantitaNonNegativa(pendingPrice) == null;
-  const quantityError = pendingItem ? erroreQuantitaMovimento(leggiQuantitaMovimento(pendingQty), pendingItem.tracking_mode === "serialized", incoming ? undefined : Math.max(0, availableFor(pendingItem) - entries.filter((e) => e.stockItemId === pendingItem.id).reduce((sum, e) => sum + e.quantity, 0))) : null;
+  const priceInvalid = showPurchasePrice && !!pendingPrice.trim() && quantitaScrittaOZero(pendingPrice) == null;
+  const quantityError = pendingItem ? erroreQuantitaMovimento(quantitaScritta(pendingQty), pendingItem.tracking_mode === "serialized", incoming ? undefined : Math.max(0, availableFor(pendingItem) - entries.filter((e) => e.stockItemId === pendingItem.id).reduce((sum, e) => sum + e.quantity, 0))) : null;
 
 
   if (!warehouseId) {
@@ -367,7 +369,7 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
                     <span className="truncate">{pendingItem.name}</span>
                   ) : (
                     <>
-                      <Plus className="h-3.5 w-3.5 mr-2 opacity-50 shrink-0" />
+                      <Plus className="h-3.5 w-3.5 opacity-50 shrink-0" />
                       <span className="text-muted-foreground truncate">
                         {tr("Cerca articolo per nome o codice…")}
                       </span>
@@ -457,7 +459,7 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
                                   <PackageCheck className="h-2.5 w-2.5 text-blue-600" />
                                   <span className="text-blue-700 dark:text-blue-300">
                                     {tr("Da listino · l'articolo verrà creato a magazzino")}
-                                    {showPurchasePrice && item.suggested_unit_cost != null ? ` · ${item.suggested_unit_cost.toFixed(2)}€` : ""}
+                                    {showPurchasePrice && item.suggested_unit_cost != null ? ` · ${formatCurrency(item.suggested_unit_cost)}` : ""}
                                   </span>
                                 </>
                               ) : (
@@ -465,7 +467,7 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
                                   <PackageCheck className={`h-2.5 w-2.5 ${noStock ? "text-destructive" : "text-emerald-600"}`} />
                                   <span className={noStock ? "text-destructive" : "text-muted-foreground"}>
                                     {incoming ? tr("Giacenza attuale:") : tr("Disponibile:")}{" "}
-                                    <span className="font-semibold tabular-nums">{incoming ? item.quantity : availableFor(item)}</span>{" "}
+                                    <span className="font-semibold tabular-nums">{quantitaLeggibile(incoming ? item.quantity : availableFor(item), item.unita_misura).numero}</span>{" "}
                                     {item.unita_misura || tr("unità")}
                                   </span>
                                   {noStock && (
@@ -494,25 +496,25 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
           <div className="space-y-1 flex-1 md:flex-none">
             <Label className="text-xs">{tr("Qtà")}</Label>
             <Input
-              type="number"
-              min="0"
-              step={pendingItem?.tracking_mode === "serialized" ? "1" : "any"}
+              type="text"
+              inputMode={pendingItem?.tracking_mode === "serialized" ? "numeric" : "decimal"}
               aria-label={tr("Quantità da aggiungere")}
               value={pendingQty}
               onChange={(e) => setPendingQty(e.target.value)}
               disabled={!pendingItem}
               className="h-11 text-right tabular-nums md:h-9"
-              max={incoming || !pendingItem ? undefined : availableFor(pendingItem)}
             />
           </div>
 
+          {/* Il pulsante pieno è quello che registra, in fondo alla finestra. */}
           <Button
             type="button"
+            variant="outline"
             onClick={handleAddEntry}
             disabled={!pendingItem || !!quantityError || priceInvalid || adding}
-            className={cn(BOTTONE_NUOVO, "h-11 shrink-0 flex-1 text-sm md:flex-none md:h-9")}
+            className="h-11 shrink-0 flex-1 gap-1.5 text-sm md:flex-none md:h-9"
           >
-            <Plus className="h-4 w-4 mr-1" />
+            <Plus className="h-4 w-4" />
             {tr("Aggiungi")}
           </Button>
         </div>
@@ -525,18 +527,16 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
         <div className="flex items-center gap-2">
           <Label className="text-xs shrink-0">{tr("Prezzo acquisto €")}</Label>
           <Input
-            type="number"
+            type="text"
             inputMode="decimal"
-            min="0"
-            step="0.01"
             value={pendingPrice}
             onChange={(e) => setPendingPrice(e.target.value)}
             placeholder={tr("dal listino")}
             className="h-11 w-32 text-right tabular-nums sm:h-9"
           />
           <span className="text-[11px] text-muted-foreground">
-            {pendingItem.source === "listino" ? tr("Prezzo di listino") : pendingItem.unit_cost == null ? tr("Prezzo da definire") : tr("Costo medio") + " " + pendingItem.unit_cost + " €"}
-            {!!aumento && <strong role="status" className="block text-amber-800">{tr("+{perc}% sul medio", { perc: String(aumento) })}</strong>}
+            {pendingItem.source === "listino" ? tr("Prezzo di listino") : pendingItem.unit_cost == null ? tr("Prezzo da definire") : tr("Costo medio") + " " + formatCurrency(pendingItem.unit_cost)}
+            {!!aumento && <strong role="status" className="block text-orange-800">{tr("+{perc}% sul medio", { perc: testoDelNumero(aumento) })}</strong>}
           </span>
         </div>
       )}
@@ -550,11 +550,11 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
             {showPurchasePrice && <label>{tr("Prezzo acquisto €")} / {tr("Unità della confezione")}<Input inputMode="decimal" value={prezzoCollo} onChange={e => setPrezzoCollo(e.target.value)} /></label>}
           </div>
           <p role="status" className="my-2">{conversione
-            ? `${conversione.quantita} ${tr("Pezzi")} · ${conversione.prezzo ? conversione.prezzo + " €/pz" : tr("Prezzo da definire")}`
+            ? `${testoDelNumero(conversione.quantita)} ${tr("Pezzi")} · ${conversione.prezzo ? conversione.prezzo + " €/pz" : tr("Prezzo da definire")}`
             : contenuto && tr("Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.")}</p>
           <Button type="button" disabled={!conversione} onClick={() => {
             if (!conversione) return;
-            setPendingQty(String(conversione.quantita));
+            setPendingQty(testoDelNumero(conversione.quantita));
             setPendingPrice(conversione.prezzo);
           }}>{tr("Applica")}</Button>
         </details>
@@ -563,14 +563,7 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
       {/* Lista entries aggiunte */}
       {entries.length > 0 && (
         <div className="rounded-lg border bg-muted/20 p-3 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {incoming ? tr("Articoli da caricare") : tr("Articoli da prelevare")} ({entries.length})
-            </span>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {tr("Quantità separate per articolo")}
-            </span>
-          </div>
+          {incoming && <p className="text-xs font-semibold">{tr("Articoli da caricare")} ({entries.length})</p>}
           <div className="space-y-1.5 max-h-[200px] overflow-y-auto">
             {entries.map((entry) => {
               const isSerialized = entry.trackingMode === "serialized";
@@ -587,35 +580,32 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
                         <span className="shrink-0 rounded bg-secondary px-1 text-[9px] font-semibold text-secondary-foreground">SN</span>
                       )}
                     </span>
-                    <Input
-                      type="number"
-                      min="0"
-                      step={isSerialized ? "1" : "any"}
+                    <CampoDecimale leggi={numeroScritto}
                       aria-label={tr("Quantità {articolo}", { articolo: entry.itemName || tr("articolo") })}
                       value={entry.quantity}
-                      onChange={(e) => handleUpdateQty(entry.clientUuid, leggiQuantitaMovimento(e.target.value) ?? 0)}
+                      onCommit={(n) => handleUpdateQty(entry.clientUuid, n ?? 0)}
                       disabled={qtyLocked}
                       title={qtyLocked ? tr("Quantità = numero di seriali inseriti") : undefined}
-                      className="h-7 w-16 text-right tabular-nums text-xs disabled:opacity-70"
+                      className="h-8 w-20 text-right tabular-nums text-sm disabled:opacity-70"
                     />
+                    <span className="w-9 shrink-0 truncate text-muted-foreground" title={entry.unitOfMeasure || undefined}>{entry.unitOfMeasure}</span>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="h-7 w-7 shrink-0"
+                      className="h-8 w-8 shrink-0"
                       onClick={() => handleRemoveEntry(entry.clientUuid)}
                       aria-label={tr("Rimuovi")}
                     >
-                      <X className="h-3 w-3 text-destructive" />
+                      <X className="h-3.5 w-3.5 text-destructive" />
                     </Button>
                   </div>
 
                   {showPurchasePrice && <div className="flex flex-wrap items-center gap-2">
                     <Label htmlFor={`prezzo-riga-${entry.clientUuid}`} className="text-xs">{tr("Prezzo unitario d’acquisto €")}</Label>
-                    <Input id={`prezzo-riga-${entry.clientUuid}`} aria-label={tr("Prezzo unitario {articolo}", { articolo: entry.itemName || tr("articolo") })} type="number" min="0" step="any" className="h-9 w-28 text-right" value={entry.purchasePrice ?? ""} onChange={event => {
-                      const value=event.target.value.trim();
-                      onEntriesChange(entries.map(row => row.clientUuid === entry.clientUuid ? {...row,purchasePrice:value === "" ? undefined : Number(value)} : row));
-                    }} />
+                    <CampoDecimale leggi={numeroScritto} id={`prezzo-riga-${entry.clientUuid}`} aria-label={tr("Prezzo unitario {articolo}", { articolo: entry.itemName || tr("articolo") })} className="h-9 w-28 text-right tabular-nums"
+                      value={entry.purchasePrice}
+                      onCommit={(n, illeggibile) => onEntriesChange(entries.map(row => row.clientUuid === entry.clientUuid ? { ...row, purchasePrice: illeggibile ? Number.NaN : n ?? undefined } : row))} />
                   </div>}
                   {/* Articoli serializzati: inserimento manuale dei codici univoci
                       (in alternativa allo scanner). 1 seriale = 1 pezzo. */}

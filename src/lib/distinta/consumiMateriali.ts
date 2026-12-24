@@ -133,6 +133,28 @@ export function bilancioPosa(quantita: number, unitaRiga: string | null | undefi
   };
 }
 
+/**
+ * I prelievi di magazzino registrati senza dire l'articolo, attribuiti alla riga il cui ordine ha riempito
+ * quella scorta. Se la scorta serve più righe, o l'unità è un'altra, non si indovina: restano fuori.
+ */
+export function prelieviPerArticolo(
+  prelievi: ReadonlyMap<string, { quantita: number; unita: string | null }> | undefined,
+  righe: ReadonlyArray<{ id: string; unita_misura?: string | null; stock_item_id?: string | null; scorte_ordini?: string[] }>,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!prelievi?.size) return out;
+  const diChi = new Map<string, Array<(typeof righe)[number]>>();
+  for (const r of righe) {
+    for (const s of new Set([...(r.scorte_ordini ?? []), ...(r.stock_item_id ? [r.stock_item_id] : [])])) diChi.set(s, [...(diChi.get(s) ?? []), r]);
+  }
+  for (const [scorta, p] of prelievi) {
+    const [riga, ...altre] = diChi.get(scorta) ?? [];
+    if (!riga || altre.length || unita(p.unita || "pz") !== unita(riga.unita_misura || "pz")) continue;
+    out.set(riga.id, arrotonda((out.get(riga.id) ?? 0) + p.quantita));
+  }
+  return out;
+}
+
 /** Il posato di ogni riga per fase, per dividere il costo tra le fasi (economiaFasi). */
 export function posaPerFaseDi(
   rapportini: RapportinoConMateriali[] | undefined,

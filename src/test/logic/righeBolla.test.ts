@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  aggiungiRiga, correggiRiga, numeroDaCampo, problemiBolla, rigaBollaVuota, togliRiga,
+  aggiungiRiga, correggiRiga, problemiBolla, rigaBollaVuota, togliRiga,
 } from "@/lib/ddt/righeBolla";
 import { bollaDaFile, compilaAMano, problemiBloccanti } from "@/lib/ddt/importBolle";
 import { filtraProposte } from "@/components/ddt/CampoConProposte";
@@ -18,10 +18,11 @@ describe("righe della bolla scritte a mano (12/11/2026)", () => {
     expect(tre.map((r) => r.posizione)).toEqual([1, 2, 3]);
     expect(togliRiga(tre, 0).map((r) => r.posizione)).toEqual([1, 2]);
   });
-  it("il campo numerico: vuoto è non so, la virgola vale il punto", () => {
-    expect(numeroDaCampo("")).toBeNull();
-    expect(numeroDaCampo("2,5")).toBe(2.5);
-    expect(numeroDaCampo("abc")).toBeNull();
+  it("un prezzo o una quantità che non si leggono fermano la bolla", () => {
+    const base = { numero: "1", data: "2026-11-12", destinazione: "magazzino" as const, orderId: null as string | null };
+    expect(problemiBolla({ ...base, righe: correggiRiga([riga()], 0, { prezzo_unitario: Number.NaN }) })).toEqual(["prezzo non valido nelle righe"]);
+    expect(problemiBolla({ ...base, righe: correggiRiga([riga()], 0, { quantita: Number.NaN }) })).toEqual(["quantità non valida nelle righe"]);
+    expect(problemiBolla({ ...base, righe: correggiRiga([riga()], 0, { prezzo_unitario: null }) })).toEqual([]);
   });
   it("una riga senza descrizione blocca, come farebbe il database", () => {
     expect(problemiBolla({ numero: "1", data: "2026-11-12", destinazione: "magazzino", orderId: null, righe: [rigaBollaVuota(1)] }))

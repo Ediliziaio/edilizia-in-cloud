@@ -103,7 +103,7 @@ export function OrdinaMerceDialog({ open, onOpenChange, ticketId, orderId, compa
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>{t("Ordina materiale per l'assistenza")}</DialogTitle></DialogHeader>
         <div className="space-y-3">
-          {ordineIncompleto && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t("L'ordine è già stato creato, ma l'assistenza non è stata aggiornata. Premi di nuovo Crea ordine per completare; non ricaricare la pagina prima di aver verificato l'ordine.")}</p>}
+          {ordineIncompleto && <p role="alert" className="rounded-lg border border-allerta-300 bg-allerta-50 p-3 text-sm text-allerta-900">{t("L'ordine è già stato creato, ma l'assistenza non è stata aggiornata. Premi di nuovo Crea ordine per completare; non ricaricare la pagina prima di aver verificato l'ordine.")}</p>}
           <div className="space-y-1.5">
             <Label className="text-xs">{t("Fornitore *")}</Label>
             <Select value={supplierId} onValueChange={setSupplierId} disabled={ordineIncompleto}>

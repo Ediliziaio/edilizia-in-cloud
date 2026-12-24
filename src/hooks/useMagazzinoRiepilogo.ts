@@ -20,6 +20,9 @@ export interface MagazzinoRiepilogo {
     in_magazzino: ConteggioRighe;
     ordinato: ConteggioRighe;
     da_ordinare: ConteggioRighe;
+    /** Le pastiglie dell'elenco: non ancora installati su commesse aperte, e attesi entro sette giorni. */
+    da_lavorare?: ConteggioRighe;
+    urgenti?: ConteggioRighe;
   };
   articoli: {
     n: number;

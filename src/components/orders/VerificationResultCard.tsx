@@ -74,9 +74,9 @@ const RESULT_CONFIG = {
   },
   partial_match: {
     icon: AlertTriangle,
-    color: "text-amber-600",
-    bg: "bg-amber-50 dark:bg-amber-950/20",
-    border: "border-amber-200 dark:border-amber-800",
+    color: "text-orange-800",
+    bg: "bg-orange-50 dark:bg-orange-950/50",
+    border: "border-orange-200 dark:border-orange-500/40",
     label: "Trovate discrepanze",
   },
   mismatch: {
@@ -90,7 +90,7 @@ const RESULT_CONFIG = {
 
 const SEVERITY_BADGE: Record<string, string> = {
   critical: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-  warning: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
+  warning: "bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300",
   info: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
 };
 
@@ -165,7 +165,7 @@ export function VerificationResultCard({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <CounterCard label={t("Verificati")} value={data.total_items_checked} color="text-foreground" />
         <CounterCard label={t("Corrispondenti")} value={data.items_matched} color="text-emerald-600" />
-        <CounterCard label={t("Discrepanze")} value={data.items_mismatched} color="text-amber-600" />
+        <CounterCard label={t("Discrepanze")} value={data.items_mismatched} color="text-orange-800" />
         <CounterCard label={t("Mancanti")} value={data.items_missing} color="text-red-600" />
       </div>
 

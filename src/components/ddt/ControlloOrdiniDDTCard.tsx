@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 import {
   Dialog,
   DialogContent,
@@ -37,6 +38,7 @@ import {
 } from "@/lib/ddt/controlloOrdini";
 import { documentiDb as db } from "@/lib/ddt/documentiPersistenti";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
+import { conSigla } from "@/lib/orders/conSigla";
 import { ProposteOrdiniDDT } from "./ProposteOrdiniDDT";
 import { CLASSE_DIALOG_CONFRONTO, RiepilogoConfronto, PannelliConfrontoMobile } from "@/components/acquisti/RiepilogoConfronto";
 import { OriginaliOrdineConfronto } from "@/components/acquisti/OriginaliOrdineConfronto";
@@ -45,7 +47,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 const numero = (n: number | null) =>
   n == null
     ? "—"
-    : Number(n).toLocaleString(intlCampo(), { maximumFractionDigits: 4 });
+    : Number(n).toLocaleString(intlCampo(), { maximumFractionDigits: 4, useGrouping: true });
 const etichette = {
   completa: "Completa",
   parziale: "Parziale",
@@ -70,7 +72,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
   const [pannelloMobile,setPannelloMobile]=useState("sinistra");
   const [ordineAttivo,setOrdineAttivo]=useState(ordineIniziale ?? "tutti");
   const [vistaOrdine,setVistaOrdine]=useState("righe");
-  const [vistaDDT,setVistaDDT]=useState(mostraOriginale ? "originale" : "righe");
+  const [vistaDDTScelta,setVistaDDT]=useState<string | null>(null);
   const [filtroRighe,setFiltroRighe]=useState("tutte");
   const [cerca, setCerca] = useState("");
   const [collega, setCollega] = useState(false);
@@ -101,6 +103,8 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
         }
       : undefined,
   );
+  // Aperto dall'ordine parte dall'originale; se la bolla non ne ha, dalle sue righe.
+  const vistaDDT = vistaDDTScelta ?? (mostraOriginale && originali.data?.length !== 0 ? "originale" : "righe");
   const candidati = useQuery<
     Array<{ id: string; oda_number: string; status: string }>
   >({
@@ -212,7 +216,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
             <col key={i} style={{ width: `${width}%` }} className={i >= 1 && i <= 3 ? "max-sm:hidden" : undefined} />
           ))}
         </colgroup>
-        <thead className="h-12 bg-slate-50 text-[11px] text-slate-600">
+        <thead className="h-9 bg-slate-50 text-[11px] text-slate-600">
           <tr>
             {[
               tTesto("Ordine / articolo"),
@@ -237,7 +241,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
               <td className="max-w-72 px-2 py-2">
                 <Link
                   to={`/azienda/ordini-acquisto/${r.purchase_order_id}`}
-                  className="block text-xs text-blue-700 hover:underline"
+                  className="flex items-center text-xs text-blue-700 hover:underline"
                 >
                   {r.oda_number}
                 </Link>
@@ -250,7 +254,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 <span className="text-xs text-muted-foreground">
                   {r.unit_of_measure || tTesto("Unità da verificare")}
                 </span>
-                {r.unitaDaVerificare && <p className="mt-1 text-xs text-amber-800">{tTesto("UM diverse o mancanti: verifica prima di confrontare le quantità.")}</p>}
+                {r.unitaDaVerificare && <p className="mt-1 text-xs text-orange-800">{tTesto("UM diverse o mancanti: verifica prima di confrontare le quantità.")}</p>}
               </td>
               <td className="px-2 text-right tabular-nums max-sm:hidden">
                 {numero(Number(r.quantity))}
@@ -266,13 +270,13 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 <span className="block text-xs text-muted-foreground">{tTesto("{accettataQui} accettati", { accettataQui: String(numero(r.accettataQui) ?? "") })}</span>
               </td>
               <td
-                className={`px-2 text-right font-semibold tabular-nums ${r.daRicevere ? "text-amber-800" : "text-emerald-700"}`}
+                className={`px-2 text-right font-semibold tabular-nums ${r.daRicevere ? "text-orange-800" : "text-emerald-700"}`}
               >
                 {numero(r.daRicevere)}
               </td>
               <td className="px-2 text-right">
                 <span
-                  className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${r.stato === "completa" ? "bg-emerald-50 text-emerald-800" : r.stato === "eccedenza" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}
+                  className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${r.stato === "completa" ? "bg-emerald-50 text-emerald-800" : r.stato === "eccedenza" ? "bg-red-50 text-red-800" : "bg-orange-50 text-orange-800"}`}
                 >
                   {tTesto(etichette[r.stato])}
                   {r.eccedenza ? ` +${numero(r.eccedenza)}` : ""}
@@ -299,7 +303,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 size="sm"
                 onClick={() => setCollega((v) => !v)}
               >
-                <Plus className="mr-1 h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" />
                 {tTesto("Collega ordine")}
               </Button>
             )}
@@ -329,7 +333,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs"
               >
                 <Link
-                  className="text-blue-700 hover:underline"
+                  className="inline-flex items-center text-blue-700 hover:underline"
                   to={`/azienda/ordini-acquisto/${o.id}`}
                 >
                   {o.oda_number}
@@ -428,7 +432,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
             {tabella}
             <p className="flex items-start gap-2 text-xs text-muted-foreground">
               {progresso.daCompletare ? (
-                <Package className="h-4 w-4 shrink-0 text-amber-700" />
+                <Package className="h-4 w-4 shrink-0 text-orange-600" />
               ) : (
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
               )}
@@ -455,8 +459,8 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
           <PannelliConfrontoMobile valore={pannelloMobile} onChange={setPannelloMobile} sinistra="DDT" destra={tTesto("Ordini e conferme")}/>
           <ConfrontoDocumentiLayout>
             <Tabs value={vistaDDT} onValueChange={setVistaDDT} className="contents">
-              <PannelloDocumento nome={`DDT ${ddt.numero_ddt}`} lato="sinistra" attivo={pannelloMobile==="sinistra"}
-                testata={<div className="space-y-2 border-b px-4 py-3 sm:px-5"><h3 className="text-sm font-semibold">DDT {ddt.numero_ddt}</h3><div className="flex h-8 items-center justify-between rounded-md border px-2 text-xs text-slate-600"><span>{ddt.data_ricezione?.split('-').reverse().join('/')}</span><span>{righe.data?.length??0} {tTesto("voci")}</span></div></div>}
+              <PannelloDocumento nome={conSigla("DDT", ddt.numero_ddt)} lato="sinistra" attivo={pannelloMobile==="sinistra"}
+                testata={<div className="space-y-2 border-b px-4 py-3 sm:px-5"><h3 className="text-sm font-semibold">{conSigla("DDT", ddt.numero_ddt)}</h3><div className="flex h-8 items-center justify-between rounded-md border px-2 text-xs text-slate-600"><span>{ddt.data_ricezione?.split('-').reverse().join('/')}</span><span>{tTesto(righe.data?.length===1?"{n} voce":"{n} voci",{n:righe.data?.length??0})}</span></div></div>}
                 viste={<div className="px-4 py-2 sm:px-5">                <TabsList className="h-8">
                   <TabsTrigger value="righe">{tTesto("Righe della bolla")}</TabsTrigger>
                   <TabsTrigger value="originale">
@@ -467,7 +471,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 <TabsContent value="righe" className="m-0 px-4 pb-4 sm:px-5">
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
-                      <thead className="h-12 bg-slate-50 text-xs">
+                      <thead className="h-9 bg-slate-50 text-xs">
                         <tr>
                           <th className="p-3 text-left">{tTesto("Articolo")}</th>
                           <th className="p-3 text-right">{tTesto("Quantità")}</th>
@@ -527,9 +531,9 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
           </ConfrontoDocumentiLayout>
           <div className="flex shrink-0 flex-wrap items-start gap-3 border-t bg-slate-50/60 px-5 py-2">
               <details className="max-h-32 min-w-52 overflow-auto rounded-lg border bg-white px-3 py-2 text-xs">
-                <summary className="cursor-pointer font-medium">
+                <RigaApribile className="font-medium">
                   {tTesto("Tutti i DDT di questi ordini ({n})", { n: controllo.data?.bolle.length ?? 0 })}
-                </summary>
+                </RigaApribile>
                 <ul className="mt-3 space-y-2">
                   {controllo.data?.bolle.map((b) => (
                     <li key={b.id}>
@@ -545,9 +549,9 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                     </li>
                   ))}
                 </ul>
-                <p className="mt-3 text-amber-900 lg:hidden">{tTesto(avvisoConsegne)}</p>
+                <p className="mt-3 text-orange-800 lg:hidden">{tTesto(avvisoConsegne)}</p>
               </details>
-              <p className="hidden min-w-0 flex-1 gap-2 text-[11px] text-amber-900 lg:flex">
+              <p className="hidden min-w-0 flex-1 gap-2 text-[11px] text-orange-800 lg:flex">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 {tTesto(avvisoConsegne)}
               </p>

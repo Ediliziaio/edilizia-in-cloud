@@ -132,7 +132,7 @@ export function CassaVerdettoBand({
             <NavyStatCard
               chiaro
               icon={HandCoins}
-              tone={esposizione.hasMovimenti && !clienteFinanzia ? "text-amber-300" : undefined}
+              tone={esposizione.hasMovimenti && !clienteFinanzia ? "text-orange-300" : undefined}
               onClick={onVaiEsposizione}
               value={
                 esposizione.hasMovimenti
@@ -161,7 +161,7 @@ export function CassaVerdettoBand({
         <NavyStatCard
           chiaro
           icon={CalendarClock}
-          tone={prossimaRata?.scaduta && daIncassare > 0 ? "text-amber-300" : undefined}
+          tone={prossimaRata?.scaduta && daIncassare > 0 ? "text-orange-300" : undefined}
           onClick={onVaiPagamenti}
           value={formatCurrencyCompact(daIncassare)}
           label={t("Da incassare")}
@@ -423,7 +423,7 @@ export function EsposizioneCommessa({
               </>
             )}
             {cassa.daSostenere != null && cassa.daSostenere > 0 && (
-              <p className={`text-[13px] ${cassa.copre ? "text-muted-foreground" : "text-amber-800"} ${cassa.daPagare > 0 ? "mt-1" : ""}`}>
+              <p className={`text-[13px] ${cassa.copre ? "text-muted-foreground" : "text-orange-800"} ${cassa.daPagare > 0 ? "mt-1" : ""}`}>
                 {cassa.copre
                   ? t("Dal preventivo mancano ancora {costi} di costi, e la cassa li copre.", { costi: formatCurrency(cassa.daSostenere) })
                   : t("Dal preventivo mancano ancora {costi} di costi: la cassa non basta, la differenza la metti tu.", { costi: formatCurrency(cassa.daSostenere) })}
@@ -453,7 +453,7 @@ export function EsposizioneCommessa({
         {avanzamentoPct != null && avanzamentoPct > 0 && cashTotalGross > 0 && (
           <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
             {avanzamentoPct - incassataPct >= 10 ? (
-              <TrendingDown className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+              <TrendingDown className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-500" />
             ) : null}
             <span>
               {t("Lavori")} <strong className="text-foreground">{alPct(avanzamentoPct, t)}</strong>{t(", incassato il")}{" "}

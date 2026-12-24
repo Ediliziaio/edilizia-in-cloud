@@ -86,7 +86,7 @@ async function withDependencies<
 const PRIORITY_COLORS: Record<string, string> = {
   bassa: "bg-muted text-muted-foreground",
   normale: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
-  alta: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
+  alta: "bg-allerta-100 text-allerta-700 dark:bg-allerta-900/30 dark:text-allerta-400",
   urgente: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
 };
 
@@ -501,7 +501,7 @@ export function LinkedTasks({
                       <User className="h-3 w-3 shrink-0" aria-hidden="true" /> <span className="min-w-0">{persona}</span>
                     </span>
                   ) : !task.ufficio?.nome && !isCompleted && (
-                    <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+                    <span className="inline-flex items-center gap-1 text-allerta-700 dark:text-allerta-400">
                       <User className="h-3 w-3 shrink-0" aria-hidden="true" /> {tr("Da assegnare")}
                     </span>
                   )}

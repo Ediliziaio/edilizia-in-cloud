@@ -4,7 +4,7 @@
  * Cards CLICCABILI: ognuna applica il filtro corrispondente (toggle on/off).
  * Elimina la duplicazione tra KPI cards e pill quick filter sotto.
  *
- * Cards: In Ritardo · In Magazzino · In Transito · Da Ordinare.
+ * Cards: In ritardo · In magazzino · In transito · Da ordinare.
  */
 
 
@@ -78,10 +78,10 @@ export default function WarehouseStats({ riepilogo, activeFilter, onCardClick, v
     onClick: () => handleClick(candidate),
   });
   const cards: Array<WarehouseMetricCard & { key: WarehouseOrderMetricKey }> = [
-    { key: "overdue", label: t("In Ritardo"), value: stats.overdue.count, accent: "red", hint: stats.overdue.count > 0 ? t("{commesse} · scaduti", { commesse: commesse(stats.overdue.orders) }) : t("nessun ritardo"), ...filtro({ kind: "quick", value: "overdue" }) },
-    { key: "in_magazzino", label: t("In Magazzino"), value: stats.inMagazzino.count, accent: "emerald", hint: valore(stats.inMagazzino, t("nessuna riga pronta")), ...filtro({ kind: "status", value: "in_magazzino" }) },
-    { key: "ordinato", label: t("In Transito"), value: stats.ordinati.count, accent: "blue", hint: valore(stats.ordinati, t("nessun arrivo")), ...filtro({ kind: "status", value: "ordinato" }) },
-    { key: "da_ordinare", label: t("Da Ordinare"), value: stats.daOrdinare.count, accent: "amber", hint: valore(stats.daOrdinare, t("lista vuota")), ...filtro({ kind: "status", value: "da_ordinare" }) },
+    { key: "overdue", label: t("In ritardo"), value: stats.overdue.count, accent: "red", hint: stats.overdue.count > 0 ? t("{commesse} · scaduti", { commesse: commesse(stats.overdue.orders) }) : t("nessun ritardo"), ...filtro({ kind: "quick", value: "overdue" }) },
+    { key: "in_magazzino", label: t("In magazzino"), value: stats.inMagazzino.count, accent: "emerald", hint: valore(stats.inMagazzino, t("nessuna riga pronta")), ...filtro({ kind: "status", value: "in_magazzino" }) },
+    { key: "ordinato", label: t("In transito"), value: stats.ordinati.count, accent: "blue", hint: valore(stats.ordinati, t("nessun arrivo")), ...filtro({ kind: "status", value: "ordinato" }) },
+    { key: "da_ordinare", label: t("Da ordinare"), value: stats.daOrdinare.count, accent: "amber", hint: valore(stats.daOrdinare, t("lista vuota")), ...filtro({ kind: "status", value: "da_ordinare" }) },
   ];
   return <WarehouseMetrics cards={[...cards.filter((card) => visible.has(card.key)), ...(altri ?? [])]} />;
 }

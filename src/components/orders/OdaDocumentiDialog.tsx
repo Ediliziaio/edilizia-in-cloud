@@ -73,7 +73,7 @@ export function OdaDocumentiDialog({ orderId, oda, onClose, mostraImporti }: {
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${ORIGINE[b.origine].classe}`}>{t(ORIGINE[b.origine].testo)}</span>
-                            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${b.attenzione ? "bg-amber-100 text-amber-800" : "bg-muted text-muted-foreground"}`}>{t(b.stato)}</span>
+                            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${b.attenzione ? "bg-orange-100 text-orange-800" : "bg-muted text-muted-foreground"}`}>{t(b.stato)}</span>
                           </div>
                         </div>
                       );

@@ -29,6 +29,37 @@ export interface SaldoCantiere {
   disponibili: number | null;
 }
 
+/**
+ * La merce presa dal magazzino senza dire per quale articolo della commessa (al netto dei rientri), per
+ * articolo di magazzino: i saldi del database contano solo i prelievi agganciati a una riga.
+ */
+async function prelieviSenzaRiga(companyId: string, orderId: string): Promise<Map<string, { quantita: number; unita: string | null }>> {
+  const netti = new Map<string, number>();
+  for (let da = 0; ; da += 500) {
+    const { data, error } = await db.from("warehouse_movements").select("id, stock_item_id, movement_type, quantity, notes")
+      .eq("company_id", companyId).eq("order_id", orderId).is("order_item_id", null)
+      .or("movement_type.eq.scarico,rientro_commessa.is.true").order("id").range(da, da + 499);
+    if (error) throw error;
+    for (const m of (data ?? []) as Array<{ stock_item_id: string; movement_type: string; quantity: number; notes: string | null }>) {
+      // Lo scarico nato dal rapportino approvato è insieme consegna e consumo: in cantiere non resta
+      // niente. Contato come sola consegna, 5 sacchi già usati risultavano «5 disponibili».
+      if (/^(Divisione tra le fasi:|Dal rapportino del )/.test(m.notes ?? "")) continue;
+      const q = Number(m.quantity) || 0;
+      netti.set(m.stock_item_id, (netti.get(m.stock_item_id) ?? 0) + (m.movement_type === "scarico" ? q : -q));
+    }
+    if ((data ?? []).length < 500) break;
+  }
+  const presi = [...netti].filter(([, q]) => q > 0);
+  const unita = new Map<string, string | null>();
+  for (let i = 0; i < presi.length; i += 100) {
+    const { data, error } = await db.from("warehouse_stock").select("id, unita_misura")
+      .eq("company_id", companyId).in("id", presi.slice(i, i + 100).map(([id]) => id));
+    if (error) throw error;
+    for (const s of (data ?? []) as Array<{ id: string; unita_misura: string | null }>) unita.set(s.id, s.unita_misura);
+  }
+  return new Map(presi.map(([id, quantita]) => [id, { quantita, unita: unita.get(id) ?? null }]));
+}
+
 export function useConsumiMateriali(orderId: string | null | undefined, leggiSaldi = false, aggiornaAllaApertura = false) {
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -40,16 +71,18 @@ export function useConsumiMateriali(orderId: string | null | undefined, leggiSal
     queryFn: async () => {
       const rapportini = await leggiRapportiniApprovati(companyId!, orderId!);
       const saldi = new Map<string, SaldoCantiere>();
+      let prelievi = new Map<string, { quantita: number; unita: string | null }>();
       if (leggiSaldi) {
         for (let da = 0; ; da += 500) {
           const { data, error } = await supabase.rpc("saldi_materiali_cantiere", { p_order_id: orderId! })
             .order("riga").range(da, da + 499);
-          if (error) return { rapportini, saldi: new Map<string, SaldoCantiere>(), erroreSaldi: true };
+          if (error) return { rapportini, saldi: new Map<string, SaldoCantiere>(), prelievi, erroreSaldi: true };
           for (const saldo of data ?? []) saldi.set(saldo.riga, saldo);
           if (!data || data.length < 500) break;
         }
+        prelievi = await prelieviSenzaRiga(companyId!, orderId!);
       }
-      return { rapportini, saldi, erroreSaldi: false };
+      return { rapportini, saldi, prelievi, erroreSaldi: false };
     },
   });
 }
@@ -92,7 +125,7 @@ export function useRientroMateriale(orderId: string) {
       return data as { quantita: number; rientrati: number; warehouse_id: string };
     },
     onSuccess: (r) => {
-      toast.success(`${Number(r.quantita).toLocaleString("it-IT")} ${r.quantita === 1 ? "rientrato" : "rientrati"} in magazzino. Il reso è collegato al prelievo di origine.`);
+      toast.success(`${Number(r.quantita).toLocaleString("it-IT", { useGrouping: true })} ${r.quantita === 1 ? "rientrato" : "rientrati"} in magazzino. Il reso è collegato al prelievo di origine.`);
       for (const k of [chiaveConsumi(orderId), ["materiali-per-fase", orderId], ["order-items", orderId], ["costi-materiali-fasi"],
         ["marginalita-cantieri"], ["marginalita-widget"], ["order-material-usage"], ["warehouses"], ["warehouse-stock"],
         // Il conto economico della commessa legge v_ordine_marginalita da qui (useOrderEconomicsBase).

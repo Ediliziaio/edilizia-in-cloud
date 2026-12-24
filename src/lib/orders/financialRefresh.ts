@@ -26,14 +26,16 @@ const prefixes = new Set([
 // Gli acquisti cambiano insieme documento, quantità, prezzi e conto economico.
 // Nessun polling globale: si avvisano le altre schede soltanto dopo un salvataggio.
 const purchasingPrefixes = new Set([
-  'warehouse', 'prelievi-rendiconto', 'campo-materiali-cantiere', 'fabbisogno-materiali', 'piano-acquisti-computo',
+  'warehouse', 'warehouse-purchase-items', 'orders-pipeline-goods', 'calendar-warehouse-items', 'order-material-usage', 'prelievi-rendiconto', 'campo-materiali-cantiere', 'fabbisogno-materiali', 'piano-acquisti-computo',
   'costi-materiali-fasi', 'material-procurement', 'material-procurement-unmapped', 'po-item-coverage', 'po-item-coverage-panel',
   'linked-purchase-orders', 'commessa-bolle-ddt', 'commessa-fatture-fornitori',
+  // I numeri accanto alle viste della commessa: contano gli stessi ordini.
+  'order-conteggi-viste',
   'generale-controllo-forniture', 'generale-materiali-operazione', 'generale-piano-reale', 'commessa-generale-riepilogo',
   'ddt-ricezione', 'ddt-consegne', 'ddt-controllo-ordini', 'ddt-righe-ordine', 'oda-residui-destinazioni', 'ddt-righe-ordini-citati',
   'operazioni-eccezioni', 'verifica-prima-pagamento',
   'ddt-fatture-collegate', 'ddt-fatture-fornitore', 'ddt-valorizzazioni', 'ddt-fattura-righe',
-  'fattura-collegamenti', 'fattura-ddt-riepilogo', 'fattura-collega-commesse', 'fattura-confronto', 'purchase-orders', 'purchase-order-items',
+  'fattura-collegamenti', 'fattura-ddt-riepilogo', 'fattura-collega-commesse', 'fattura-confronto', 'purchase-orders', 'purchase-order-items', 'purchase-order-detail',
   // Una destinazione DDT può aggiornare anche la ripartizione del costo della fattura.
   'company-costs', 'costs', 'scadenzario', 'fatture-ricevute', 'fattura-ricevuta-riepilogo',
   'order-items', 'order_items', 'materiali-per-fase', 'consumi-materiali', 'campo-materiali-gia-usati', 'materiali', 'oda-contabilita',

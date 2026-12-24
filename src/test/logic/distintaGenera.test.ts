@@ -275,6 +275,12 @@ describe("materiali divisi per fase di lavoro", () => {
     const r = riepilogoFase(s.map((stato) => ({ stato, quantity: 10, purchase_price: 1.5 })));
     expect(r).toEqual({ totale: 5, daOrdinare: 1, inCorso: 2, ordinati: 1, consegnati: 1, importo: 75 });
   });
+
+  it("gli stati scritti dal cantiere e dal fornitore non tornano «da ordinare»", () => {
+    const stato = (status: string) => statoAcquistoMateriale({ quantity: 10, status });
+    expect(["in_magazzino", "disponibile", "prenotato", "in_cantiere", "installato"].map(stato)).toEqual(Array(5).fill("consegnato"));
+    expect(["ordinato", "in_arrivo", "in_produzione", "in_lavorazione"].map(stato)).toEqual(Array(4).fill("ordinato"));
+  });
 });
 
  describe("BUG-90: prestazioni esplicitamente escluse dalla fornitura", () => {

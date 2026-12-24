@@ -411,7 +411,7 @@ export function ElencoCosti({
                                         (stato === "Pagata"
                                           ? "bg-emerald-50 text-emerald-800"
                                           : stato === "Parziale"
-                                            ? "bg-amber-50 text-amber-900"
+                                            ? "bg-orange-50 text-orange-800"
                                             : "bg-muted text-foreground")
                                       }
                                       onClick={() => seleziona(aperto ? null : { riga: ref, id: f.id })}
@@ -484,7 +484,7 @@ export function ElencoCosti({
         </div>
       )}
       {apri && !documenti && righe.some((r) => r.ordine) && (
-        <p className="text-amber-800">
+        <p className="text-orange-800">
           Nessuna fattura identificata per questi acquisti. Gli ordini sono riferimenti, gli importi derivano dai
           costi registrati.
         </p>
@@ -493,7 +493,7 @@ export function ElencoCosti({
         <p>Le righe senza importo descrivono i prodotti. Il costo è riportato nelle registrazioni dell’ordine.</p>
       )}
       {!!residuo && (
-        <p role="alert" className="text-amber-800">
+        <p role="alert" className="text-orange-800">
           Dettaglio parziale · differenza rispetto al costo ad oggi {euro(residuo / 100)} da verificare.
         </p>
       )}
@@ -636,7 +636,7 @@ export function FornitoriMateriali(props: React.ComponentProps<typeof ElencoCost
           </label>
         )}
         <span>Costi netti imputati alla commessa</span>
-        {!caricamento && (controlli.fase + controlli.fornitore + controlli.eccessi.length > 0) && <details className="text-amber-800 dark:text-amber-300" open={controlli.eccessi.length>0}>
+        {!caricamento && (controlli.fase + controlli.fornitore + controlli.eccessi.length > 0) && <details className="text-orange-800 dark:text-orange-300" open={controlli.eccessi.length>0}>
           <summary className="cursor-pointer">Verifica collegamenti{controlli.eccessi.length ? " · possibile duplicazione" : ""}</summary>
           {!!controlli.fase && <p>Righe senza fase verificabile · {controlli.fase}</p>}
           {!!controlli.fornitore && <p>Righe senza fornitore · {controlli.fornitore}</p>}
@@ -719,7 +719,7 @@ export function FornitoriMateriali(props: React.ComponentProps<typeof ElencoCost
                             (stato === "Pagata"
                               ? "bg-emerald-50 text-emerald-800"
                               : stato === "Parziale" || stato === "Da verificare"
-                                ? "bg-amber-50 text-amber-900"
+                                ? "bg-orange-50 text-orange-800"
                                 : "bg-muted")
                           }
                         >
@@ -795,7 +795,7 @@ export function FornitoriMateriali(props: React.ComponentProps<typeof ElencoCost
                                 ),
                               )}
                             {!f && r.ordine && !reso && (
-                              <span className="text-amber-800">Costo registrato senza fattura collegata</span>
+                              <span className="text-orange-800">Costo registrato senza fattura collegata</span>
                             )}
                           </div>
                           {docs

@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { loadOrderMaterialCoverage } from "@/hooks/useMaterialProcurement";
 import { readAllOrderRows } from "@/lib/orders/listScope";
-import { coperturaPerArticolo, planMaterial } from "@/lib/orders/materialProcurement";
+import { coperturaPerArticolo, fornitoreDellaRiga, planMaterial } from "@/lib/orders/materialProcurement";
 import { createMaterialPurchaseOrder } from "@/lib/orders/createMaterialPurchaseOrder";
 import { statoAcquistoMateriale, type StatoAcquistoMateriale } from "@/lib/distinta/fasiMateriali";
 import { statoMateriale, type InfoStatoMateriale } from "@/lib/distinta/statoMateriale";
@@ -34,6 +34,10 @@ export interface MaterialeFase {
   quantity: number;
   status: string | null;
   supplier_id: string | null;
+  /** Chi la fornisce davvero: quello dell'ordine, quando la riga è tutta ordinata. */
+  fornitore_id?: string | null;
+  /** Gli articoli di magazzino in cui è entrata la merce dei suoi ordini. */
+  scorte_ordini?: string[];
   purchase_price: number | null;
   prezzo_da_definire?: boolean;
   vat_rate: number | null;
@@ -47,6 +51,7 @@ export interface MaterialeFase {
   supplier_rfq_item_id: string | null;
   stock_item_id: string | null;
   warehouse_supply_quantity?: number | null;
+  quantity_received?: number | null;
   posizioni: { descrizione: string; misure?: string | null; quantita: number }[] | null;
   /** Calcolati dalla copertura degli ordini. */
   stato: StatoAcquistoMateriale;
@@ -97,7 +102,7 @@ export interface FaseMateriali {
 const COLONNE_MATERIALE =
   "id, order_id, name, description, quantity, status, supplier_id, purchase_price, prezzo_da_definire, vat_rate, phase_id, unita_misura, specifiche, origine_materiale, quantita_calcolata, origini, locale, supplier_rfq_item_id, stock_item_id, posizioni, position, " +
   "gruppo_id, riferimento, misure_preventivo, misure_da_ordinare, measure_status, natura_riga, article_template_id, product_code, scomposizione_id, prezzo_fonte, standard_cost, delivery_date, is_paid, deposit_paid, balance_paid, payment_method, " +
-  "deposit_amount, balance_amount, balance_expected_date, warehouse_supply_quantity";
+  "deposit_amount, balance_amount, balance_expected_date, warehouse_supply_quantity, quantity_received";
 
 export const chiaviMateriali = {
   commessa: (orderId: string) => ["materiali-per-fase", orderId] as const,
@@ -142,8 +147,10 @@ export function useMaterialiPerFase(orderId: string | undefined) {
       const scala = statoMateriale({ ...r, quantity: Number(r.quantity) }, collegate);
       return {
         ...r,
+        fornitore_id: fornitoreDellaRiga(r.supplier_id, collegate, piano.remaining),
+        scorte_ordini: [...new Set(collegate.flatMap((c) => c.stock_item_id ? [c.stock_item_id] : []))],
         quantity: Number(r.quantity),
-        stato: statoAcquistoMateriale({ ...r, drafted: piano.drafted, issued: piano.issued, received: piano.received }),
+        stato: statoAcquistoMateriale({ ...r, drafted: piano.drafted, issued: piano.issued, received: piano.arrivata }),
         scala,
         ordinabile: piano.canOrder && eMateriale(r),
         quantitaResidua: piano.remaining,
@@ -187,6 +194,7 @@ export function useAzioniMateriali(orderId: string, orderCode?: string | null) {
     qc.invalidateQueries({ queryKey: ["order-items", orderId] });
     qc.invalidateQueries({ queryKey: ["material-procurement"] });
     qc.invalidateQueries({ queryKey: ["acquisti-da-fare"] });
+    qc.invalidateQueries({ queryKey: ["order-conteggi-viste", orderId] });
   };
 
   const cambiaStato = useMutation({

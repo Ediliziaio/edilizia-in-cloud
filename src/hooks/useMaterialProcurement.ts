@@ -3,7 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { ProcurementItem, ProcurementCoverage } from "@/lib/orders/materialProcurement";
 
-const COLONNE_COPERTURA = "id, order_item_id, quantity, quantity_received, unit_of_measure, purchase_orders!inner(id, oda_number, status, issue_date, expected_delivery_date, actual_delivery_date)";
+const COLONNE_COPERTURA = "id, order_item_id, stock_item_id, quantity, quantity_received, unit_of_measure, purchase_orders!inner(id, oda_number, status, supplier_id, issue_date, expected_delivery_date, actual_delivery_date)";
 const PAGINA_COPERTURA = 500;
 
 /** Tutte le pagine di una lettura, con le quantità controllate: un errore non

@@ -1,3 +1,5 @@
+import { numeroScritto } from "@/lib/parseDecimalIT";
+
 /** La risposta non va registrata se il prezzo non è stato salvato. */
 export async function salvaPrezzoRdo({
   raw,
@@ -10,8 +12,8 @@ export async function salvaPrezzoRdo({
   salva: (value: number | null) => Promise<unknown>;
   registraRisposta?: () => Promise<unknown>;
 }) {
-  const value = raw.trim() === "" ? null : Number(raw);
-  if (value != null && (!Number.isFinite(value) || value < 0))
+  const value = numeroScritto(raw);
+  if (Number.isNaN(value))
     throw new Error(
       "Il prezzo deve essere positivo o zero, oppure vuoto se non disponibile.",
     );

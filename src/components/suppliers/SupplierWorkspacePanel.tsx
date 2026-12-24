@@ -24,7 +24,9 @@ import {
 import { fiscalDate } from "@/lib/fatturazione/fiscalInsights";
 import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Input } from "@/components/ui/input";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
@@ -116,7 +118,7 @@ export function SupplierWorkspacePanel({ supplierId }: { supplierId: string }) {
           </div>
           {workspace.canEdit && (
             <Button size="sm" onClick={() => setEditing(null)}>
-              <Plus className="mr-1 h-4 w-4" />
+              <Plus className="h-4 w-4" />
               {t("Aggiungi contratto")}
             </Button>
           )}
@@ -206,7 +208,7 @@ export function SupplierWorkspacePanel({ supplierId }: { supplierId: string }) {
                       variant="ghost"
                       onClick={() => void workspace.download(d).catch(fail)}
                     >
-                      <Download className="mr-1 h-4 w-4" />
+                      <Download className="h-4 w-4" />
                       {t("Scarica")}
                     </Button>
                   </div>
@@ -335,7 +337,7 @@ function PartnerRoleEditor({ workspace: w }: { workspace: Workspace }) {
                 to={`/azienda/subappaltatori/${relation.subappaltatore_id}`}
               >
                 {t("Apri scheda subappaltatore")}
-                <ArrowUpRight className="ml-1 h-4 w-4" />
+                <ArrowUpRight className="h-4 w-4" />
               </Link>
             </Button>
           )}
@@ -486,6 +488,7 @@ function ContractEditor({
     value: ContractDraft[K],
   ) => setDraft((prev) => ({ ...prev, [key]: value }));
   const save = async () => {
+    if (Number.isNaN(draft.amount)) { toast.error(t("Scrivi un importo valido, per esempio 1.234,50.")); return; }
     try {
       await w.saveContract.mutateAsync({ draft, existing });
       toast.success(t("Contratto salvato"));
@@ -598,18 +601,7 @@ function ContractEditor({
             </Label>
             <Label className="space-y-2">
               {t("Importo contrattuale (€)")}
-              <Input
-                type="number"
-                min={0}
-                step="0.01"
-                value={draft.amount ?? ""}
-                onChange={(e) =>
-                  set(
-                    "amount",
-                    e.target.value === "" ? null : Number(e.target.value),
-                  )
-                }
-              />
+              <CampoDecimale value={draft.amount} leggi={numeroScritto} onCommit={(n, illeggibile) => set("amount", illeggibile ? Number.NaN : n)} />
               <span className="block text-xs font-normal text-muted-foreground">
                 {t("Facoltativo. Specifica nelle condizioni se IVA inclusa/esclusa e periodicità.")}
               </span>

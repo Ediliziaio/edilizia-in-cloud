@@ -81,7 +81,7 @@ export function OrderWorkspaceNav<T extends string>({
           );
         })}
       </nav>
-      {description && !senzaDescrizione && <p className="commessa-section-description">{t(description)}</p>}
+      {description && !senzaDescrizione && <p className="commessa-section-description" title={t(description)}>{t(description)}</p>}
     </div>
     </LayoutGroup></MotionConfig>
   );

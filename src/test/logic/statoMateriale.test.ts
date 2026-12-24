@@ -72,6 +72,7 @@ describe("scala unica dello stato di un materiale", () => {
     const c = contaStati(["da_ordinare", "in_bozza_oda", "in_bozza_oda", "installato"]);
     expect(c).toMatchObject({ totale: 4, da_ordinare: 1, in_bozza_oda: 2, ordinato: 0, installato: 1 });
     expect(riassuntoStati(c)).toBe("1 da ordinare · 2 in bozza d'ordine · 1 installato");
+    expect(riassuntoStati({ ...c, da_ordinare: 0, in_bozza_oda: 0, consegnato: 3, installato: 2 })).toBe("3 consegnati · 2 installati");
     expect(faseCompleta(c)).toBe(false);
     expect(faseCompleta(contaStati(["consegnato", "installato"]))).toBe(true);
     expect(faseCompleta(contaStati([]))).toBe(false);

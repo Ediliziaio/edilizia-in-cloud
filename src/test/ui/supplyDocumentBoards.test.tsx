@@ -197,6 +197,8 @@ function counter(extra: Partial<ContatoriRichiesta> = {}): ContatoriRichiesta {
     inAttesa: 2,
     attesaDal: "2026-10-10",
     migliore: 100,
+    daCompletare: null,
+    totali: {},
     fornitori: ["s1"],
     ...extra,
   };
@@ -409,6 +411,63 @@ describe("DDT", () => {
     expect(screen.getAllByText("DDT-c").length).toBeGreaterThan(0);
     expect(screen.getAllByText("DDT-d").length).toBeGreaterThan(0);
     expect(screen.queryByText("DDT-b")).not.toBeInTheDocument();
+  });
+  it("la merce già confermata non resta fra gli «Attesi»: contatori, filtri, colonne ed esportazione dicono la stessa cosa", async () => {
+    state.company = "co";
+    const ingresso = { tipo: "ingresso", destinazione: "cantiere", quantita: 5, unita_misura: "mq" } as const;
+    state.ddt = [
+      ddt("arrivata", "atteso", { consegne: [ingresso] }),
+      ddt("meta", "atteso", { consegne: [ingresso] }),
+      ddt("ferma", "atteso"),
+      ddt("rotta", "atteso", { consegne: [ingresso], has_damages: true }),
+    ];
+    const rpc = vi.spyOn(documentiDb, "rpc").mockImplementation(((nome: string) => Promise.resolve({ error: null, data: nome !== "ddt_stato_conferma" ? [] : [
+      { ddt_id: "arrivata", righe: 2, righe_aperte: 0 },
+      { ddt_id: "meta", righe: 2, righe_aperte: 1 },
+      { ddt_id: "ferma", righe: 1, righe_aperte: 1 },
+      { ddt_id: "rotta", righe: 1, righe_aperte: 0 },
+    ] })) as unknown as typeof documentiDb.rpc);
+    open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_vista=pipeline&ddt_ambito=all");
+    const colonna = (nome: string) => within(screen.getByRole("region", { name: `Colonna ${nome}` }));
+    expect(await colonna("Verificati").findByText("DDT-arrivata")).toBeInTheDocument();
+    expect(colonna("Attesi").getByText("DDT-ferma")).toBeInTheDocument();
+    expect(colonna("Attesi").queryByText("DDT-arrivata")).not.toBeInTheDocument();
+    // Un danno segnalato resta una non conformità anche a merce entrata tutta.
+    expect(colonna("Non conformi / danni").getByText("DDT-rotta")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Elenco" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Stato DDT" })); fireEvent.click(screen.getByRole("option", { name: "Attesi" }));
+    expect(screen.getAllByText("DDT-ferma").length).toBeGreaterThan(0);
+    expect(screen.queryByText("DDT-arrivata")).not.toBeInTheDocument();
+    expect(screen.queryByText("DDT-meta")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("combobox", { name: "Stato DDT" })); fireEvent.click(screen.getByRole("option", { name: "Parziali" }));
+    expect(screen.getAllByText("DDT-meta").length).toBeGreaterThan(0);
+    // Il passaggio di stato parte comunque da quello scritto nella bolla.
+    fireEvent.click(screen.getByRole("combobox", { name: "Stato DDT" })); fireEvent.click(screen.getByRole("option", { name: "Tutti gli stati" }));
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Gestisci stato DDT DDT-arrivata: Arrivato" }), { button: 0, ctrlKey: false });
+    // «Verificati» si può scegliere: la merce è arrivata, ma nella bolla nessuno l'ha ancora scritto.
+    expect(await screen.findByRole("menuitem", { name: "Verificati" })).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByRole("menuitem", { name: "Attesi" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ricevuti da verificare" }));
+    expect(state.transition).toHaveBeenCalledWith(expect.objectContaining({ id: "arrivata", status: "atteso", stage: "atteso" }), "ricevuto");
+    rpc.mockRestore();
+  });
+  it("se non si riesce a leggere cosa è arrivato lo dice, invece di scrivere «Atteso»", async () => {
+    state.company = "co";
+    state.ddt = [ddt("forse", "atteso"), ddt("vista", "verificato")];
+    let rotta = true;
+    const rpc = vi.spyOn(documentiDb, "rpc").mockImplementation(((nome: string) => Promise.resolve(
+      nome !== "ddt_stato_conferma" ? { error: null, data: [] }
+        : rotta ? { error: { message: "rete" }, data: null } : { error: null, data: [{ ddt_id: "forse", righe: 1, righe_aperte: 0 }] },
+    )) as unknown as typeof documentiDb.rpc);
+    open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_vista=elenco&ddt_ambito=all");
+    const avviso = await screen.findByText(/Non riesco a leggere quali bolle sono già arrivate/, undefined, { timeout: 8000 });
+    expect(screen.getByRole("button", { name: "Gestisci stato DDT DDT-forse: Stato non letto" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Gestisci stato DDT DDT-vista: Verificato" })).toBeInTheDocument();
+    rotta = false;
+    fireEvent.click(within(avviso).getByRole("button", { name: "Riprova" }));
+    expect(await screen.findByRole("button", { name: "Gestisci stato DDT DDT-forse: Arrivato" })).toBeInTheDocument();
+    expect(screen.queryByText(/Non riesco a leggere quali bolle/)).not.toBeInTheDocument();
+    rpc.mockRestore();
   });
   it("mantiene i filtri nelle due viste e azzera ricerca, stato e pagina", () => {
     state.ddt = [

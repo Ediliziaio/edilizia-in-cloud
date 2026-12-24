@@ -25,8 +25,20 @@ function valoreAsse(m, asse) {
   return v == null ? null : Number(v);
 }
 
+// src/lib/orders/copertoSenzaOrdine.ts
+var positiva = (valore) => {
+  const n = Number(valore);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+function copertoSenzaOrdine(riga, ricevutoDagliOrdini, unitaDiverse) {
+  return {
+    arrivato: unitaDiverse ? 0 : Math.round(Math.max(0, positiva(riga.quantity_received) - ricevutoDagliOrdini) * 1e6) / 1e6,
+    daScorta: riga.stock_item_id ? positiva(riga.warehouse_supply_quantity) : 0
+  };
+}
+
 // src/lib/orders/materialProcurement.ts
-var CAMPI_MATERIALE_ODA = "id, name, quantity, purchase_price, prezzo_da_definire, prezzo_fonte, vat_rate, supplier_id, stock_item_id, warehouse_supply_quantity, status, posizioni, unita_misura, origini, product_code, riferimento, specifiche, measure_status, misure_preventivo, misure_da_ordinare, axis_selections, orders!inner(company_id)";
+var CAMPI_MATERIALE_ODA = "id, name, quantity, quantity_received, purchase_price, prezzo_da_definire, prezzo_fonte, vat_rate, supplier_id, stock_item_id, warehouse_supply_quantity, status, posizioni, unita_misura, origini, product_code, riferimento, specifiche, measure_status, misure_preventivo, misure_da_ordinare, axis_selections, orders!inner(company_id)";
 var daListinoFornitoreSuMisura = (item) => item.axis_selections?._fornitura_su_misura === "listino_fornitore";
 function chiaveMisureAcquisto(misure) {
   const l = valoreAsse(misure, "larghezza_mm");
@@ -58,10 +70,11 @@ function planMaterial(item, rows) {
   const received = roundQty(active.filter((r) => ODA_STATI_EMESSI.includes(r.purchase_orders.status)).reduce((n, r) => n + Number(r.quantity_received), 0));
   const covered = roundQty(active.reduce((n, r) => n + Number(r.quantity), 0));
   const required = Number(item.quantity);
-  const daScorta = item.stock_item_id && positive(item.warehouse_supply_quantity) ? Number(item.warehouse_supply_quantity) : 0;
-  const remaining = positive(required) ? roundQty(Math.max(0, required - covered - daScorta)) : 0;
   const unitaScritta = (item.unita_misura ?? "").trim().toLowerCase();
   const unitaOrdine = active.map((r) => (r.unit_of_measure ?? "").trim().toLowerCase()).find((u) => u && u !== unitaMateriale(item));
+  const { arrivato: senzaOrdine, daScorta } = copertoSenzaOrdine(item, received, !!unitaOrdine);
+  const remaining = positive(required) ? roundQty(Math.max(0, required - covered - daScorta - senzaOrdine)) : 0;
+  const arrivata = roundQty(received + senzaOrdine + daScorta);
   const ordini = [...new Map(active.map((r) => [r.purchase_orders.id, { id: r.purchase_orders.id, oda_number: r.purchase_orders.oda_number }])).values()];
   let review = null;
   if (!positive(required)) review = "Quantit\xE0 prevista non valida";
@@ -73,7 +86,7 @@ function planMaterial(item, rows) {
     review = `Unit\xE0 di misura diversa: ordine in \xAB${unitaOrdine}\xBB, articolo in \xAB${unitaScritta || "pz"}\xBB`;
   } else if (distintaIncoerente(item)) {
     review = "La distinta non coincide con la quantit\xE0 prevista";
-  } else if (item.posizioni?.length && (covered > 0 || daScorta > 0) && remaining > 0) {
+  } else if (item.posizioni?.length && (covered > 0 || daScorta > 0 || senzaOrdine > 0) && remaining > 0) {
     review = "Distinta parzialmente coperta: verifica le posizioni nell\u2019OdA";
   } else if ((!item.stock_item_id || daScorta > 0) && remaining > 0 && item.status && item.status !== "da_ordinare" && covered === 0) {
     review = "Stato avanzato senza OdA collegato: verifica prima di riordinare";
@@ -88,7 +101,10 @@ function planMaterial(item, rows) {
     remaining,
     review,
     ordini,
-    ricevuto: positive(required) && received >= required,
+    /** Arrivato senza un ordine, e in tutto quanto ce n'è (ordini, bolle senza ordine, scorta). */
+    senzaOrdine,
+    arrivata,
+    ricevuto: positive(required) && arrivata >= required,
     overOrdered: positive(required) && roundQty(covered + daScorta) > roundQty(required),
     canOrder: !!item.id && (!item.stock_item_id || daScorta > 0) && remaining > 0 && !review
   };

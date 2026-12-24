@@ -237,7 +237,9 @@ export function quantitaTotale(righe: DDTRigaNuova[]): number | null {
 export function importoRiga(r: Pick<DDTRigaNuova, "importo" | "quantita" | "prezzo_unitario">): number | null {
   if (r.importo != null) return r.importo;
   if (r.quantita == null || r.prezzo_unitario == null) return null;
-  return Math.round(r.quantita * r.prezzo_unitario * 100) / 100;
+  const importo = Math.round(r.quantita * r.prezzo_unitario * 100) / 100;
+  // Una cifra che non si legge è NaN: non è un importo da mostrare né da sommare.
+  return Number.isFinite(importo) ? importo : null;
 }
 
 /** Quanto vale la merce di questa bolla. NULL se nessuna riga è valorizzata. */

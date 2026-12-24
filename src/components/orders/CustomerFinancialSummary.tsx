@@ -58,20 +58,20 @@ export function CustomerFinancialSummary({
           const bankTaxableBase = totalWithVat / (1 + IVA_SCORPORO_BANCA);
           const bankWithholding = ritenutaSuLordo(totalWithVat);
           return (
-            <div className="mt-2 p-2 rounded bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1">
-              <p className="text-xs font-medium text-amber-800 dark:text-amber-200 flex items-center gap-1">
+            <div className="mt-2 p-2 rounded bg-card border border-orange-200 space-y-1">
+              <p className="text-xs font-medium text-orange-800 dark:text-orange-300 flex items-center gap-1">
                 <Building2 className="h-3 w-3" />
                 {t("Ritenuta Bonus Edilizio")}
               </p>
               <div className="flex justify-between text-xs">
-                <span className="text-amber-700 dark:text-amber-300">{t("Imponibile bancario (÷ 1.22)")}</span>
-                <span className="text-amber-800 dark:text-amber-200">{formatCurrency(bankTaxableBase)}</span>
+                <span className="text-orange-800 dark:text-orange-300">{t("Imponibile bancario (÷ 1.22)")}</span>
+                <span className="text-orange-800 dark:text-orange-300">{formatCurrency(bankTaxableBase)}</span>
               </div>
               <div className="flex justify-between text-xs font-semibold">
-                <span className="text-amber-700 dark:text-amber-300">{t("Ritenuta 11%")}</span>
-                <span className="text-amber-800 dark:text-amber-200">{formatCurrency(bankWithholding)}</span>
+                <span className="text-orange-800 dark:text-orange-300">{t("Ritenuta 11%")}</span>
+                <span className="text-orange-800 dark:text-orange-300">{formatCurrency(bankWithholding)}</span>
               </div>
-              <p className="text-[10px] text-amber-600 dark:text-amber-400">
+              <p className="text-[10px] text-orange-800 dark:text-orange-300">
                 {t("Importo trattenuto dalla banca — recuperabile in dichiarazione")}
               </p>
             </div>

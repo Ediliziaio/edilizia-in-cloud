@@ -3,14 +3,14 @@ import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import {cleanup, render, screen, within} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import type {DocumentoQuantitaDDT} from "@/lib/ddt/riepilogoConsegne";
-const state = vi.hoisted(() => ({rows: [] as Record<string, unknown>[], selections: [] as string[], filters: [] as unknown[][]}));
+const state = vi.hoisted(() => ({rows: [] as Record<string, unknown>[], selections: [] as string[], filters: [] as unknown[][], conferma: [] as {ddt_id: string; righe: number; righe_aperte: number}[]}));
 vi.mock("@/integrations/supabase/client", () => ({supabase: {from: () => {
   const q = {
     select: (fields: string) => {state.selections.push(fields); return q;},
     eq: (...args: unknown[]) => {state.filters.push(args); return q;}, order: () => q,
     then: (resolve: (r: {data: Record<string, unknown>[]; error: null}) => void) => resolve({data: state.rows, error: null}),
   }; return q;
-}}}));
+}, rpc: () => Promise.resolve({data: state.conferma, error: null})}}));
 vi.mock("@/contexts/AuthContext", () => ({useAuth: () => ({effectiveCompany: {id: "azienda"}})}));
 vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canEditWarehouse: false, canEditPurchases: false})}));
 vi.mock("@/hooks/use-mobile", () => ({useIsMobile: () => false}));
@@ -21,7 +21,7 @@ vi.mock("@/components/ddt/BolleInBloccoDialog", () => ({BolleInBloccoDialog: ():
 vi.mock("react-router-dom", async original => ({...(await original<typeof import("react-router-dom")>()), useNavigate: () => vi.fn()}));
 import {WarehouseDDTTab} from "@/components/warehouse/WarehouseDDTTab";
 import {QuantitaDDTCollegato} from "@/pages/azienda/PurchaseOrderDetail";
-beforeEach(() => {state.rows = []; state.selections = []; state.filters = [];});
+beforeEach(() => {state.rows = []; state.selections = []; state.filters = []; state.conferma = [];});
 afterEach(cleanup);
 const righe = [{quantita: 5, unita_misura: "kg"}, {quantita: 2, unita_misura: "pz"}];
 function mostraMagazzino(row: Record<string, unknown>) {
@@ -40,6 +40,12 @@ it("nel magazzino usa le consegne confermate per i documenti a ricezione esplici
   mostraMagazzino({ricezione_esplicita: true, righe_quantita: righe, consegne: [{tipo: "ingresso", destinazione: "magazzino", quantita: 3.5, unita_misura: "mq"}]});
   const row = (await screen.findByText("DDT-MISTO")).closest("tr")!;
   expect(within(row).getByText("Magazzino: 3,5 mq")).toBeInTheDocument(); expect(within(row).queryByText("5 kg · 2 pz")).not.toBeInTheDocument();
+});
+it("nel magazzino la bolla con la merce confermata non è più «attesa»", async () => {
+  state.conferma = [{ddt_id: "misto", righe: 2, righe_aperte: 0}];
+  mostraMagazzino({stato: "atteso", righe_quantita: righe, consegne: [{tipo: "ingresso", destinazione: "magazzino", quantita: 5, unita_misura: "kg"}]});
+  const row = (await screen.findByText("DDT-MISTO")).closest("tr")!;
+  expect(await within(row).findByText("Arrivato")).toBeInTheDocument(); expect(within(row).queryByText(/atteso/i)).not.toBeInTheDocument();
 });
 it.each([0,308])("nel DDT collegato all'ordine non presenta %i come totale di unità diverse", scalar => {
   const ddt: DocumentoQuantitaDDT = {quantita_ricevuta: scalar, righe_quantita: righe};

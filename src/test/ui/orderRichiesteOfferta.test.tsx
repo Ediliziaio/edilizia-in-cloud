@@ -52,6 +52,23 @@ describe("Richieste d'offerta della commessa", () => {
     expect(screen.getByText("2 in attesa")).toBeInTheDocument();
     expect(screen.getByTitle("Migliore offerta")).toBeInTheDocument();
   });
+  it("con le offerte in mano non resta un trattino: dice cosa manca, o quanto costa quella scelta", () => {
+    stato.rfqs = [
+      { id: "a", order_id: "o1", titolo: "Colla", rfq_number: "RDO-1", status: "in_valutazione" },
+      { id: "b", order_id: "o1", titolo: "Gres", rfq_number: "RDO-2", status: "aggiudicata", supplier_id_aggiudicato: "s1" },
+      { id: "c", order_id: "o1", titolo: "Fughe", rfq_number: "RDO-3", status: "inviata" },
+    ];
+    stato.contatori = {
+      a: { invitati: 2, risposte: 2, inAttesa: 0, migliore: null, daCompletare: "Trasporto da definire", totali: { s1: 900, s2: 950 } },
+      b: { invitati: 2, risposte: 2, inAttesa: 0, migliore: null, daCompletare: "Trasporto da definire", totali: { s1: 1468.75, s2: 1500 } },
+      c: { invitati: 1, risposte: 0, inAttesa: 1, migliore: null, daCompletare: null, totali: {} },
+    };
+    mostra();
+    expect(screen.getByTitle("Trasporto da definire")).toHaveTextContent("Da verificare");
+    expect(screen.getByTitle("Aggiudicata")).toHaveTextContent(/1\.468,75/);
+    expect(screen.queryByText(/900|950|1\.500/)).toBeNull();
+    expect(screen.getAllByTitle("Trasporto da definire")).toHaveLength(1);
+  });
   it("il prezzo non si vede senza il permesso dei costi", () => {
     stato.permessi = { canEditOrders: true, canViewCosts: false };
     stato.rfqs = [{ id: "a", order_id: "o1", titolo: "Infissi", rfq_number: "RDO-1", status: "inviata" }];

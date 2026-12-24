@@ -30,6 +30,7 @@ import { CAUSALI_TRASPORTO, causalePerDestinatario } from "@/lib/ddt/causaliTras
 import { datiTrasportoDdt, type UscitaPerDdt } from "@/lib/magazzino/usciteDdt";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { cn } from "@/lib/utils";
 
 export function CreaDdtDaUscitaDialog({
@@ -96,7 +97,7 @@ function Modulo({
         else void generaPdf(res.documento_id);
       }
     } catch (e) {
-      toast.error(t("DDT non creato"), { description: (e as Error).message });
+      toast.error(t("DDT non creato"), { description: messaggioErrore(e) });
     }
   };
 
@@ -159,7 +160,7 @@ function Modulo({
           {appenaRegistrata ? t("Più tardi") : t("Annulla")}
         </Button>
         <Button className={cn(BOTTONE_NUOVO, "h-9 text-sm")} onClick={conferma} disabled={crea.isPending}>
-          {crea.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <FileText className="h-4 w-4 mr-2" />}
+          {crea.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
           {t("Crea il DDT")}
         </Button>
       </DialogFooter>

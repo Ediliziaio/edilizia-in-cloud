@@ -6,11 +6,12 @@
 
 import { Badge } from "@/components/ui/badge";
 import {
-  Clock, Hourglass, Package, PackageCheck, ShieldCheck, AlertTriangle,
+  CircleHelp, Clock, Hourglass, Package, PackageCheck, ShieldCheck, AlertTriangle,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DDTStato } from "@/hooks/useDDTRicezione";
+import { inAttesaDiArrivo, type ArrivoBolla } from "@/lib/ddt/arrivoBolla";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface StatoMeta {
@@ -39,8 +40,8 @@ export const DDT_STATO_META: Record<DDTStato, StatoMeta> = {
     label: "Parziale",
     icon: Package,
     className:
-      "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900",
-    dotColor: "bg-amber-500",
+      "bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-500/40",
+    dotColor: "bg-orange-500",
   },
   ricevuto: {
     label: "Da verificare",
@@ -65,8 +66,20 @@ export const DDT_STATO_META: Record<DDTStato, StatoMeta> = {
   },
 };
 
+/** La merce confermata dice più di «Atteso», che in testata resta scritto anche dopo. */
+const META_ARRIVO: Record<Exclude<ArrivoBolla, null>, StatoMeta> = {
+  tutta: { ...DDT_STATO_META.verificato, label: "Arrivato", icon: PackageCheck },
+  in_parte: { ...DDT_STATO_META.parziale, label: "Arrivato in parte" },
+  in_lettura: { ...DDT_STATO_META.attesa, label: "Lettura…" },
+  non_letto: { ...DDT_STATO_META.attesa, label: "Stato non letto", icon: CircleHelp },
+};
+export const metaStatoDDT = (stato: DDTStato, arrivo?: ArrivoBolla): StatoMeta =>
+  arrivo && inAttesaDiArrivo(stato) ? META_ARRIVO[arrivo] : DDT_STATO_META[stato] ?? DDT_STATO_META.atteso;
+
 interface DDTStatusBadgeProps {
   stato: DDTStato;
+  /** Quanto della merce è già stato confermato (`arrivoBolla`). */
+  arrivo?: ArrivoBolla;
   size?: "sm" | "md";
   withIcon?: boolean;
   className?: string;
@@ -74,12 +87,13 @@ interface DDTStatusBadgeProps {
 
 export function DDTStatusBadge({
   stato,
+  arrivo,
   size = "md",
   withIcon = true,
   className,
 }: DDTStatusBadgeProps) {
   const t = useT();
-  const meta = DDT_STATO_META[stato] ?? DDT_STATO_META.atteso;
+  const meta = metaStatoDDT(stato, arrivo);
   const Icon = meta.icon;
 
   return (

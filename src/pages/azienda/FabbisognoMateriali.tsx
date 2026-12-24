@@ -7,8 +7,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowRight, CalendarClock, CalendarOff, Search, Settings2, Warehouse, ListFilter, Check, Lightbulb, Loader2, PackageSearch, ShoppingCart } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { AlertTriangle, ArrowRight, Search, Settings2, Warehouse, Check, Lightbulb, Loader2, PackageSearch, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -18,6 +18,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useFabbisognoMateriali, useImpostaDataFabbisogno, useOrdinaDalFabbisogno } from "@/hooks/useFabbisognoMateriali";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { EccezioniOperative } from "@/components/operazioni/EccezioniOperative";
 import { ScortaCondivisa } from "@/components/acquisti/ScortaCondivisa";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -31,15 +36,17 @@ import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { VerificaDatiMaterialeDialog } from "@/components/orders/materiali/VerificaDatiMateriale";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
+/** Il colore sta sul conteggio del gruppo, le righe restano neutre. */
 const COLORE: Record<Urgenza, string> = {
-  ritardo: "border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200",
-  settimana: "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200",
-  mese: "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200",
+  ritardo: "border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200",
+  settimana: "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-500/40 dark:bg-orange-950/50 dark:text-orange-300",
+  mese: "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200",
   dopo: "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200",
-  senza_data: "border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300",
-  da_verificare: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200",
+  senza_data: "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200",
+  da_verificare: "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-500/40 dark:bg-orange-950/50 dark:text-orange-300",
 };
 
 const numero = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 });
@@ -93,6 +100,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
   const puoScegliere = canManagePurchasing || canEditOrders;
   const [scelti, setScelti] = useState<Set<string>>(new Set());
   const telefono = useIsMobile(640);
+  const navigate = useNavigate();
   const [limiti, setLimiti] = useState<Record<string, number>>({});
   const limiteGruppo = telefono ? 12 : 25;
   const filtriAttivi = !!ricerca || commessa !== "tutte" || fornitore !== "tutti" || vista !== "tutte";
@@ -106,10 +114,10 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
     setRicerca(""); setVista("tutte"); setCommessa("tutte"); setFornitore("tutti"); cambiaFiltro();
   };
   const indicatori = [
-    { id: "acquisti", nome: "Da ordinare", n: base.length - conta("da_verificare"), icona: ShoppingCart, tinta: "text-blue-700 bg-blue-50" },
-    { id: "ritardo", nome: "In ritardo", n: conta("ritardo"), icona: CalendarClock, tinta: "text-red-700 bg-red-50" },
-    { id: "senza_data", nome: "Senza data", n: conta("senza_data"), icona: CalendarOff, tinta: "text-slate-600 bg-slate-100" },
-    { id: "da_verificare", nome: "Da verificare", n: conta("da_verificare"), icona: AlertTriangle, tinta: "text-amber-700 bg-amber-50" },
+    { id: "acquisti", nome: "Da ordinare", n: base.length - conta("da_verificare"), tono: "blue" },
+    { id: "ritardo", nome: "In ritardo", n: conta("ritardo"), tono: "red" },
+    { id: "senza_data", nome: "Senza data", n: conta("senza_data"), tono: "blue" },
+    { id: "da_verificare", nome: "Da verificare", n: conta("da_verificare"), tono: "orange" },
   ] as const;
   const { effectiveCompany } = useAuth();
   const qc = useQueryClient();
@@ -228,10 +236,10 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
     <div className={cn("flex flex-wrap items-center gap-2", !orderId && "ml-auto")}>
             <span className="text-sm text-muted-foreground">{tutteScelte.length === 1 ? t("1 selezionato") : t("{n} selezionati", { n: tutteScelte.length })}{senzaFornitoreScelte ? " · " + t("{senzaFornitoreScelte} senza fornitore", { senzaFornitoreScelte: String(senzaFornitoreScelte ?? "") }) : ""}</span>
             {canViewWarehouse && effectiveCompany?.id && <ScortaCondivisa key={effectiveCompany.id} azienda={effectiveCompany.id} righe={tutteScelte} />}
-            {tutteScelte.some(r => r.verifica_acquisto?.stato === "da_verificare") && <span className="text-xs text-amber-800">{t("{n} da completare · escluse dall'ordine", { n: tutteScelte.filter(r => r.verifica_acquisto?.stato === "da_verificare").length })}</span>}
-            <Button size="sm" variant="ghost" onClick={() => setScelti(new Set())}>{t("Togli")}</Button>
+            {tutteScelte.some(r => r.verifica_acquisto?.stato === "da_verificare") && <span className="text-xs text-orange-800">{t("{n} da completare · escluse dall'ordine", { n: tutteScelte.filter(r => r.verifica_acquisto?.stato === "da_verificare").length })}</span>}
+            <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setScelti(new Set())}>{t("Togli")}</Button>
             <Select value="" onValueChange={(id) => assegna.mutate({ ids: tutteScelte.map((r) => r.order_item_id), supplierId: id })} disabled={assegna.isPending}>
-              <SelectTrigger className="h-9 w-52" aria-label={t("Assegna il fornitore ai materiali selezionati")}>
+              <SelectTrigger className="h-8 w-48 bg-card text-xs" aria-label={t("Assegna il fornitore ai materiali selezionati")}>
                 <SelectValue placeholder={assegna.isPending ? t("Assegno…") : t("Assegna fornitore…")} />
               </SelectTrigger>
               <SelectContent>
@@ -239,96 +247,82 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
               </SelectContent>
             </Select>
             {puoOrdinare && (
-              <Button size="sm" onClick={() => setConferma(true)} disabled={ordina.isPending || righeScelte.length === 0}
+              <Button size="sm" className="h-8 text-xs" onClick={() => setConferma(true)} disabled={ordina.isPending || righeScelte.length === 0}
                 title={righeScelte.length === 0 ? t("Completa i dati tecnici e assegna il fornitore alle righe da ordinare") : undefined}>
-                {ordina.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <ShoppingCart className="mr-1 h-4 w-4" aria-hidden />}
+                {ordina.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ShoppingCart className="h-4 w-4" aria-hidden />}
                 {righeScelte.length === 0 ? t("Crea la bozza d'ordine") : bozze.length === 1 ? t("Crea la bozza d'ordine") : t("Crea {n} bozze d'ordine", { n: bozze.length })}
               </Button>
             )}
           </div>
   ) : null;
 
-  return (
-    <div className={cn("min-w-0 space-y-4", !inFinestra && "mx-auto max-w-[1600px]")}>
-      {!inFinestra && <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t("Fabbisogno materiali")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("Controlla cosa manca in cantiere e prepara le bozze per i fornitori.")}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canViewWarehouse && <Button asChild size="sm" variant="outline"><Link to="/azienda/magazzino"><Warehouse className="mr-2 size-4" />{t("Magazzino")}</Link></Button>}
-          {canViewWarehouse && <Button asChild size="sm" variant="outline"><Link to="/azienda/magazzino?scorta=minima"><ShoppingCart className="mr-2 size-4" />{t("Sotto scorta")}</Link></Button>}
-          <Button asChild variant="outline" size="sm"><Link to="/azienda/impostazioni/acquisti-materiali"><Settings2 className="mr-2 size-4" />{t("Consegne e promemoria")}</Link></Button>
-        </div>
-      </header>}
-
+  const scegliVista = (id: typeof vista) => { setVista(vista === id ? "tutte" : id); cambiaFiltro(); };
+  const contenuto = (
+    <>
       {!orderId && <div className="space-y-3">
-        <div role="group" aria-label={t("Filtra per priorità")} className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
-          {indicatori.map(({ id, nome, n, icona: Icon, tinta }) => (
-            <button type="button" key={id} aria-label={t(nome) + " " + (isLoading || isError ? "—" : n)} aria-pressed={vista === id} disabled={isLoading || isError}
-              onClick={() => { setVista(vista === id ? "tutte" : id); cambiaFiltro(); }}
-              className={cn("flex items-center gap-2 rounded-xl border bg-card p-3 text-left shadow-sm transition hover:border-blue-400 focus-visible:ring-2 sm:gap-3 sm:p-4", vista === id && "border-blue-600 bg-blue-50/50 ring-1 ring-blue-600 dark:bg-blue-950")}>
-              <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tinta)}><Icon className="size-5" aria-hidden /></span>
-              <span className="min-w-0"><span className="block text-xs font-medium text-muted-foreground sm:text-sm">{t(nome)}</span>
-                <strong className="block text-xl tabular-nums tracking-tight sm:text-2xl">{isLoading || isError ? "—" : n}</strong></span>
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5 shadow-sm">
-          <div className="relative min-w-0 flex-[1_1_240px]">
-            <Search aria-hidden className="absolute left-3 top-3 size-4 text-muted-foreground" />
-            <Input type="search" className="h-10 pl-9" placeholder={t("Cerca materiale, commessa o fase…")} aria-label={t("Cerca nel fabbisogno")}
+        {telefono ? (
+          <KpiMobili voci={indicatori.map(({ id, nome, n, tono }) => ({
+            label: t(nome), valore: isLoading || isError ? "—" : n, attivo: vista === id, onClick: isLoading || isError ? undefined : () => scegliVista(id),
+            tono: n > 0 && tono !== "blue" ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
+          }))} />
+        ) : (
+          <OperationalSummary compatto fascia label={t("Filtra per priorità")} title={t("Riepilogo")} icon={PackageSearch}>
+            {indicatori.map(({ id, nome, n, tono }) => (
+              <OperationalSummaryMetric key={id} label={t(nome)} value={isError ? "—" : n} tone={tono} isLoading={isLoading} active={vista === id} onClick={isError ? undefined : () => scegliVista(id)} />
+            ))}
+          </OperationalSummary>
+        )}
+        <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap" sotto={vista === "da_verificare" && verifiche.length > 0 ? (
+          <div role="group" aria-label={t("Da verificare")} className="mt-2 flex flex-wrap items-center gap-1.5">
+            {(["aperte", "concluse"] as const).map(stato => (
+              <Button key={stato} size="sm" className="h-7 px-2.5 text-xs" aria-pressed={ambito === stato}
+                aria-label={stato === "aperte" ? t("In corso") + " " + (verifiche.length - concluse) : t("Consegnati o installati") + " " + concluse} variant={ambito === stato ? "scelta" : "outline"}
+                onClick={() => { cambiaFiltro(); setAmbito(ambito === stato ? null : stato); }}>
+                {stato === "aperte" ? t("In corso") : t("Consegnati o installati")}
+                <span className="tabular-nums">{stato === "aperte" ? verifiche.length - concluse : concluse}</span>
+              </Button>
+            ))}
+            <span aria-hidden className="mx-1 h-4 w-px bg-border max-sm:hidden" />
+            {(Object.keys(cause) as Array<keyof typeof cause>).map(k => {
+              const n = perStato.filter(r => motivoVerifica(r) === k).length;
+              return n > 0 && <Button key={k} size="sm" className="h-7 rounded-full px-2.5 text-xs" aria-pressed={motivo === k} variant={motivo === k ? "scelta" : "outline"}
+                onClick={() => { setMotivo(motivo === k ? null : k); setScelti(new Set()); setLimiti({}); }}>
+                {cause[k]} <span className="tabular-nums">{n}</span>
+              </Button>;
+            })}
+          </div>
+        ) : undefined}>
+          <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+            <Search aria-hidden className="absolute left-3 top-2 h-4 w-4 text-muted-foreground" />
+            <Input type="search" className="h-8 pl-9 text-xs" placeholder={t("Cerca materiale, commessa o fase…")} aria-label={t("Cerca nel fabbisogno")}
               value={ricerca} onChange={e => { setRicerca(e.target.value); cambiaFiltro(); }} />
           </div>
-        {<Select value={commessa} onValueChange={v => { setCommessa(v); cambiaFiltro(); }}>
-          <SelectTrigger className="h-10 w-48 max-sm:w-full" aria-label={t("Commessa")}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="tutte">{t("Tutte le commesse")}</SelectItem>
-            {commesse.map(([id, codice]) => <SelectItem key={id} value={id}>{codice}</SelectItem>)}
-          </SelectContent>
-        </Select>}
-        <Select value={fornitore} onValueChange={v => { setFornitore(v); cambiaFiltro(); }}>
-          <SelectTrigger className="h-10 w-48 max-sm:w-full" aria-label={t("Fornitore")}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="tutti">{t("Tutti i fornitori")}</SelectItem>
-            {fornitori.map(([id, nome]) => <SelectItem key={id} value={id}>{id === "_nessuno" ? t("Senza fornitore") : nome}</SelectItem>)}
-          </SelectContent>
-        </Select>
-          {filtriAttivi && <Button variant="ghost" size="sm" onClick={azzera}>{t("Azzera filtri")}</Button>}
-        </div>
-        {vista === "da_verificare" && verifiche.length > 0 && (
-          <section aria-label={t("Da verificare")} className="space-y-2 rounded-xl border bg-card p-3">
-            <div className="flex flex-wrap gap-2">
-              {(["aperte", "concluse"] as const).map(stato => (
-                <Button key={stato} size="sm" aria-pressed={ambito === stato}
-                  aria-label={stato === "aperte" ? t("In corso") + " " + (verifiche.length - concluse) : t("Consegnati o installati") + " " + concluse} variant={ambito === stato ? "scelta" : "outline"}
-                  onClick={() => { cambiaFiltro(); setAmbito(ambito === stato ? null : stato); }}>
-                  {stato === "aperte" ? t("In corso") : t("Consegnati o installati")}
-                  <span className="ml-2 tabular-nums">{stato === "aperte" ? verifiche.length - concluse : concluse}</span>
-                </Button>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {(Object.keys(cause) as Array<keyof typeof cause>).map(k => {
-                const n = perStato.filter(r => motivoVerifica(r) === k).length;
-                return n > 0 && <button key={k} type="button" aria-pressed={motivo === k}
-                  className="rounded-full border px-3 py-1.5 text-xs font-medium hover:bg-muted aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-orange-50 dark:aria-pressed:bg-orange-500/15 aria-pressed:text-orange-700 dark:aria-pressed:text-orange-300"
-                  onClick={() => { setMotivo(motivo === k ? null : k); setScelti(new Set()); setLimiti({}); }}>
-                  {cause[k]} <strong className="ml-1 tabular-nums">{n}</strong>
-                </button>;
-              })}
-            </div>
-          </section>
-        )}
+          <Select value={commessa} onValueChange={v => { setCommessa(v); cambiaFiltro(); }}>
+            <SelectTrigger className="h-8 w-44 text-xs max-sm:w-auto max-sm:flex-1" aria-label={t("Commessa")}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="tutte">{t("Tutte le commesse")}</SelectItem>
+              {commesse.map(([id, codice]) => <SelectItem key={id} value={id}>{codice}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={fornitore} onValueChange={v => { setFornitore(v); cambiaFiltro(); }}>
+            <SelectTrigger className="h-8 w-44 text-xs max-sm:w-auto max-sm:flex-1" aria-label={t("Fornitore")}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="tutti">{t("Tutti i fornitori")}</SelectItem>
+              {fornitori.map(([id, nome]) => <SelectItem key={id} value={id}>{id === "_nessuno" ? t("Senza fornitore") : nome}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 px-2.5 text-xs" onClick={azzera}>{t("Azzera filtri")}</Button>}
+        </BarraElenco>
         {!isLoading && !isError && <div aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-2"><ListFilter className="size-4" />{filtrate.length === 1 ? t("1 riga") : t("{n} righe", { n: filtrate.length })} · {vista === "tutte" ? t("Tutte le priorità") : t(indicatori.find(i => i.id === vista)!.nome)}</span>
+          <span>{filtrate.length === 1 ? t("1 riga") : t("{n} righe", { n: filtrate.length })} · {vista === "tutte" ? t("Tutte le priorità") : t(indicatori.find(i => i.id === vista)!.nome)}</span>
           {puoScegliere && !tutteScelte.length && filtrate.some(selezionabile) && <span>{t("Seleziona le righe per assegnare un fornitore o creare una bozza.")}</span>}
         </div>}
-        {barraScelta && <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:bg-blue-950">{barraScelta}</div>}
       </div>}
+      {/* Resta in vista mentre si scorre: si spuntano righe lontane e si ordina senza tornare su. */}
+      {!orderId && barraScelta && <div className="sticky top-14 z-10 rounded-lg border border-orange-200 bg-orange-50/95 px-2.5 py-1.5 shadow-sm backdrop-blur dark:border-orange-800 dark:bg-orange-950/95">{barraScelta}</div>}
       {effectiveCompany?.id && (orderId ? <EccezioniOperative key={effectiveCompany.id + orderId}
         companyId={effectiveCompany.id} tipo="cantiere" commessaId={orderId} /> :
-        <details className="text-sm"><summary className="cursor-pointer font-medium text-muted-foreground">{t("Attività sui materiali a rischio")}</summary>
+        <details className="text-sm"><RigaApribile className="justify-start font-medium text-muted-foreground">{t("Attività sui materiali a rischio")}</RigaApribile>
           <EccezioniOperative key={effectiveCompany.id} companyId={effectiveCompany.id} tipo="cantiere" />
         </details>)}
 
@@ -374,7 +368,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
       ) : orderId ? (
         <>
         {puoScegliere && storicoFornitori.isError && (
-          <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <p role="alert" className="rounded-md border border-orange-200 bg-card px-3 py-2 text-xs">
             {t("Non riesco a leggere listini e ordini: i fornitori proposti non sono disponibili.")}{" "}
             <button type="button" className="font-medium underline underline-offset-2" onClick={() => storicoFornitori.refetch()}>{t("Riprova")}</button>
           </p>
@@ -394,15 +388,15 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
             const sceglibili = visibili.filter(selezionabile);
             const tutti = sceglibili.length > 0 && sceglibili.every((r) => scelti.has(r.order_item_id));
             return (
-              <section key={g.chiave} aria-labelledby={`fabbisogno-${g.chiave}`} className="overflow-hidden rounded-xl border bg-card shadow-sm">
-                <h2 id={`fabbisogno-${g.chiave}`} className={cn("flex flex-wrap items-center gap-2 rounded-t-lg border-b px-3 py-2 text-sm font-semibold", g.colore || "bg-muted/40")}>
+              <section key={g.chiave} aria-labelledby={`fabbisogno-${g.chiave}`} className="overflow-hidden rounded-lg border bg-card">
+                <h2 id={`fabbisogno-${g.chiave}`} className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-3 py-2 text-sm font-semibold">
                   {puoScegliere && sceglibili.length > 0 && (
                     <Checkbox checked={tutti} onCheckedChange={(v) => sceltaGruppo(visibili, v === true)}
                       aria-label={t("Seleziona i materiali visibili da ordinare · {titolo}", { titolo: String(g.titolo ?? "") })} />
                   )}
-                  {g.titolo} <span className="rounded-full bg-background/80 px-2 py-0.5 text-xs tabular-nums">{g.righe.length}</span>
+                  {g.titolo} <span className={cn("rounded-full border px-2 text-xs font-medium tabular-nums", g.colore)}>{g.righe.length}</span>
                   {g.ritardo > 0 && <span className="rounded-full bg-red-100 px-2 text-xs font-medium text-red-800 dark:bg-red-950 dark:text-red-200">{t("{ritardo} in ritardo", { ritardo: String(g.ritardo ?? "") })}</span>}
-                  {g.settimana > 0 && <span className="rounded-full bg-amber-100 px-2 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t("{settimana} entro 7 giorni", { settimana: String(g.settimana ?? "") })}</span>}
+                  {g.settimana > 0 && <span className="rounded-full bg-orange-50 px-2 text-xs font-medium text-orange-800 dark:bg-orange-950/50 dark:text-orange-300">{t("{settimana} entro 7 giorni", { settimana: String(g.settimana ?? "") })}</span>}
                 </h2>
                 <div aria-hidden className="hidden grid-cols-[1rem_minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,1fr)_10rem] gap-3 border-b bg-muted/30 px-4 py-2 text-xs font-medium text-muted-foreground lg:grid">
                   <span /><span>{t("Materiale e commessa")}</span><span>{t("Quantità residua")}</span>
@@ -423,13 +417,24 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
           })}
         </>
       )}
-    </div>
+    </>
+  );
+  if (inFinestra) return <div className="min-w-0 space-y-4">{contenuto}</div>;
+  return (
+    <PaginaAzienda titolo={t("Fabbisogno materiali")} icona={PackageSearch}
+      azioni={canViewWarehouse ? <>
+        <Button asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}><Link to="/azienda/magazzino"><Warehouse aria-hidden="true" />{t("Magazzino")}</Link></Button>
+        <Button asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}><Link to="/azienda/magazzino?scorta=minima"><ShoppingCart aria-hidden="true" />{t("Sotto scorta")}</Link></Button>
+      </> : undefined}
+      altre={[{ etichetta: t("Consegne e promemoria"), icona: Settings2, onSelect: () => navigate("/azienda/impostazioni/acquisti-materiali") }]}>
+      {contenuto}
+    </PaginaAzienda>
   );
 }
 
 const COLORE_DATA: Record<Urgenza, string> = {
-  ritardo: "text-red-700 dark:text-red-300", settimana: "text-amber-700 dark:text-amber-300", mese: "text-foreground",
-  dopo: "text-muted-foreground", senza_data: "text-muted-foreground", da_verificare: "text-violet-700 dark:text-violet-300",
+  ritardo: "text-red-700 dark:text-red-300", settimana: "text-orange-800 dark:text-orange-300", mese: "text-foreground",
+  dopo: "text-muted-foreground", senza_data: "text-muted-foreground", da_verificare: "text-orange-800 dark:text-orange-300",
 };
 const piuGiorni = (iso: string, g: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + g); return d.toLocaleDateString("en-CA"); };
 
@@ -468,7 +473,7 @@ function VistaPerFasi({ righe, tutte, oggi, scelti, cambia, sceltaGruppo, puoSce
     if (f.ritardo) return { testo: `${tr("{totRitardo} in ritardo", { totRitardo: f.ritardo })} · ${quanti}`, colore: "text-red-700 dark:text-red-300" };
     const p = primaScadenza(f.righe);
     const quando = !p ? tr("senza data") : p <= oggi ? tr("entro oggi") : tr("entro {data}", { data: data(p) });
-    return { testo: `${quando} · ${quanti}`, colore: f.settimana ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground" };
+    return { testo: `${quando} · ${quanti}`, colore: f.settimana ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground" };
   };
   const inizio = attiva.righe.map((r) => r.data_serve).filter((d): d is string => !!d).sort()[0] ?? null;
   const ritardo = attiva.righe.filter((r) => urgenza(r, oggi) === "ritardo");
@@ -499,9 +504,9 @@ function VistaPerFasi({ righe, tutte, oggi, scelti, cambia, sceltaGruppo, puoSce
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
         {tr(fasi.length === 1 ? "{n} materiali da gestire in {fasi} fase" : "{n} materiali da gestire in {fasi} fasi", { n: righe.length, fasi: fasi.length })}
-        {righe.some(r => r.verifica_acquisto?.stato === "da_verificare") && <span className="ml-2 text-amber-800">{tr("· {n} da completare prima dell'acquisto", { n: righe.filter(r => r.verifica_acquisto?.stato === "da_verificare").length })}</span>}
+        {righe.some(r => r.verifica_acquisto?.stato === "da_verificare") && <span className="ml-2 text-orange-800">{tr("· {n} da completare prima dell'acquisto", { n: righe.filter(r => r.verifica_acquisto?.stato === "da_verificare").length })}</span>}
         {totRitardo > 0 && <> · <span className="text-red-700 dark:text-red-300">{tr("{totRitardo} in ritardo", { totRitardo: String(totRitardo ?? "") })}</span></>}
-        {totSettimana > 0 && <> · <span className="text-amber-700 dark:text-amber-300">{tr("{totSettimana} entro 7 giorni", { totSettimana: String(totSettimana ?? "") })}</span></>}
+        {totSettimana > 0 && <> · <span className="text-orange-800 dark:text-orange-300">{tr("{totSettimana} entro 7 giorni", { totSettimana: String(totSettimana ?? "") })}</span></>}
         {complete.length > 0 && <> · <span className="text-emerald-700 dark:text-emerald-300">{complete.length === 1 ? tr("{n} fase già ordinata", { n: 1 }) : tr("{n} fasi già ordinate", { n: complete.length })}</span></>}
       </p>
       <div className="grid gap-3 rounded-lg border sm:grid-cols-[14rem_minmax(0,1fr)]">
@@ -569,16 +574,16 @@ function VistaPerFasi({ righe, tutte, oggi, scelti, cambia, sceltaGruppo, puoSce
                   {puoScegliere && sc.length > 0 && (
                     <Checkbox checked={tutti} onCheckedChange={(v) => sceltaGruppo(rr, v === true)} aria-label={tr("Seleziona: {fornitore}", { fornitore: fornitore || tr("senza fornitore") })} />
                   )}
-                  <span className={fornitore ? "" : "text-amber-700 dark:text-amber-300"}>{fornitore || tr("Senza fornitore")} · {rr.length}</span>
+                  <span className={fornitore ? "" : "text-orange-800 dark:text-orange-300"}>{fornitore || tr("Senza fornitore")} · {rr.length}</span>
                 </p>
                 {proposte.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-muted/50 px-2.5 py-1.5 text-xs">
-                    <Lightbulb className="h-3.5 w-3.5 text-amber-600" aria-hidden />
+                    <Lightbulb className="h-3.5 w-3.5 text-orange-600" aria-hidden />
                     <span className="text-muted-foreground">{tr("Da chi comprarli:")}</span>
                     {proposte.slice(0, 4).map(([id, p]) => (
                       <Button key={id} size="sm" variant="outline" className="h-6 px-2 text-xs" disabled={assegnando}
                         onClick={() => assegnaSuggerito(p.ids, id)} title={tr("Assegna {fornitore} a {n} materiali di questa fase", { fornitore: String(p.fornitore ?? ""), n: p.ids.length })}>
-                        {p.fornitore} · {p.ids.length} <ArrowRight className="ml-1 h-3 w-3" aria-hidden /> {tr("Assegna")}
+                        {p.fornitore} · {p.ids.length} <ArrowRight className="h-3 w-3" aria-hidden /> {tr("Assegna")}
                       </Button>
                     ))}
                   </div>
@@ -635,11 +640,11 @@ function RigaCompatta({ r, oggi, puoDatare, scelta, differenza, proposti = [], a
           {proposto && (
             <span className="block truncate text-[11px] text-muted-foreground"
               title={[`${proposto.fornitore}: ${proposto.motivo}`, proposto.mancano.length ? `Manca: ${proposto.mancano.join("; ")}` : null].filter(Boolean).join("\n")}>
-              <span className={proposto.livello === "stesso_articolo" ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}>{proposto.fornitore}</span>
+              <span className={proposto.livello === "stesso_articolo" ? "text-emerald-700 dark:text-emerald-300" : "text-orange-800 dark:text-orange-300"}>{proposto.fornitore}</span>
               {" · "}{proposto.motivo}{proposto.mancano.length > 0 && ` · ${t("manca: {cosa}", { cosa: proposto.mancano[0] })}`}{proposti.length > 1 && ` · ${t(proposti.length === 2 ? "+{n} altro" : "+{n} altri", { n: proposti.length - 1 })}`}
             </span>
           )}
-          {r.unita_diversa && <span className="flex items-center gap-1 text-[11px] text-violet-700 dark:text-violet-300"><AlertTriangle className="h-3 w-3" aria-hidden /> {t("Ordine in un'altra unità")}</span>}
+          {r.unita_diversa && <span className="flex items-center gap-1 text-[11px] text-orange-800 dark:text-orange-300"><AlertTriangle className="h-3 w-3" aria-hidden /> {t("Ordine in un'altra unità")}</span>}
           <VerificaNelFabbisogno r={r} />
         </span>
         <span className="whitespace-nowrap text-right tabular-nums text-xs">{r.residuo > 0 ? `${numero(r.residuo)} ${unita}` : r.eccedenza > 0 ? `+${numero(r.eccedenza)} ${unita}` : ""}</span>
@@ -658,9 +663,9 @@ function RigaCompatta({ r, oggi, puoDatare, scelta, differenza, proposti = [], a
                 <li key={p.supplier_id} className="flex items-start justify-between gap-3 px-2 py-1.5">
                   <span className="min-w-0">
                     <span className="font-medium text-foreground">{p.fornitore}</span>
-                    <span className={cn("ml-2", p.livello === "stesso_articolo" ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300")}>{ETICHETTA_LIVELLO[p.livello]}</span>
+                    <span className={cn("ml-2", p.livello === "stesso_articolo" ? "text-emerald-700 dark:text-emerald-300" : "text-orange-800 dark:text-orange-300")}>{ETICHETTA_LIVELLO[p.livello]}</span>
                     <span className="block">{p.motivo}{p.consegna_giorni != null ? ` · ${t("consegna {giorni} gg", { giorni: p.consegna_giorni })}` : ""}{p.ordine_minimo ? ` · ${t("ordine minimo {importo} €", { importo: numero(p.ordine_minimo) })}` : ""}</span>
-                    {p.mancano.length > 0 && <span className="block text-amber-800 dark:text-amber-300">{t("Manca: {voce}", { voce: p.mancano.join("; ") })}</span>}
+                    {p.mancano.length > 0 && <span className="block text-orange-800 dark:text-orange-300">{t("Manca: {voce}", { voce: p.mancano.join("; ") })}</span>}
                   </span>
                   {assegna && <Button type="button" size="sm" variant="outline" className="h-6 shrink-0 px-2 text-xs" onClick={() => assegna(p.supplier_id)}>{t("Assegna")}</Button>}
                 </li>
@@ -681,11 +686,11 @@ function VerificaNelFabbisogno({ r }: { r: RigaFabbisogno }) {
   const t = useT();
   const [aperta, setAperta] = useState(false);
   const { canEditOrders } = usePermissions();
-  if (manodoperaDaVerificare(r)) return <span className="text-xs text-amber-800">{t("Possibile manodopera. Verifica la voce in commessa prima di acquistare materiali.")}</span>;
+  if (manodoperaDaVerificare(r)) return <span className="text-xs text-orange-800">{t("Possibile manodopera. Verifica la voce in commessa prima di acquistare materiali.")}</span>;
   if (r.verifica_acquisto?.stato !== "da_verificare") return null;
-  return <span className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-amber-800">
+  return <span className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-orange-800">
     <span>{t("Quantità o prodotto da confermare")}</span>
-    {canEditOrders && r.dati_verifica && <Button type="button" variant="ghost" size="sm" className="h-6 px-1.5 text-[11px] text-amber-800" onClick={() => setAperta(true)} aria-label={t("Completa dati di {nome}", { nome: r.name })}>{t("Completa i dati")}</Button>}
+    {canEditOrders && r.dati_verifica && <Button type="button" variant="ghost" size="sm" className="h-6 px-1.5 text-[11px] text-orange-800" onClick={() => setAperta(true)} aria-label={t("Completa dati di {nome}", { nome: r.name })}>{t("Completa i dati")}</Button>}
     {aperta && r.dati_verifica && <VerificaDatiMaterialeDialog m={r.dati_verifica} aperto onAperto={setAperta} />}
   </span>;
 }
@@ -716,21 +721,21 @@ function Riga({ r, oggi, puoDatare, scelta, inCommessa }: {
         <VerificaNelFabbisogno r={r} />
         <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
           {inCommessa ? "" : `${r.commessa ?? "—"}${r.fase ? ` · ${r.fase}` : ""} · `}
-          {r.fornitore ? r.fornitore : <span className="text-amber-700 dark:text-amber-300">{t("senza fornitore")}</span>}
+          {r.fornitore ? r.fornitore : <span className="text-orange-800 dark:text-orange-300">{t("senza fornitore")}</span>}
         </p>
       </div>
       <div className="text-xs text-muted-foreground max-lg:col-span-2 max-lg:empty:hidden">
         {r.residuo > 0 ? (
           <span>{u === "da_verificare" ? t("Da verificare") : t("Da ordinare")} <strong className="tabular-nums text-foreground">{numero(r.residuo)} {unita}</strong>{r.residuo !== r.previsto ? <>{" "}{t("su {previsto}", { previsto: String(numero(r.previsto) ?? "") })}</> : null}</span>
         ) : r.eccedenza > 0 ? (
-          <span className="text-violet-700 dark:text-violet-300">{t("Ordinati {eccedenza} {unita} in più del previsto", { eccedenza: String(numero(r.eccedenza) ?? ""), unita: String(unita ?? "") })}</span>
+          <span className="text-orange-800 dark:text-orange-300">{t("Ordinati {eccedenza} {unita} in più del previsto", { eccedenza: String(numero(r.eccedenza) ?? ""), unita: String(unita ?? "") })}</span>
         ) : null}
         {r.unita_diversa && (
-          <span className="flex items-center gap-1 text-violet-700 dark:text-violet-300"><AlertTriangle className="h-3 w-3" aria-hidden /> {t("Ordine in un'altra unità: verifica")}</span>
+          <span className="flex items-center gap-1 text-orange-800 dark:text-orange-300"><AlertTriangle className="h-3 w-3" aria-hidden /> {t("Ordine in un'altra unità: verifica")}</span>
         )}
       </div>
       <div className="min-w-0 text-xs tabular-nums">
-        {u === "da_verificare" ? <span className="font-medium text-amber-700 dark:text-amber-300">{r.unita_diversa ? t("Confronta le unità") : r.eccedenza > 0 ? t("Controlla l’eccedenza") : r.stato === "ordinato" ? t("Verifica il residuo dell’ordine") : r.stato === "in_bozza_oda" ? t("Verifica la bozza") : t("Controlla la voce")}</span>
+        {u === "da_verificare" ? <span className="font-medium text-orange-800 dark:text-orange-300">{r.unita_diversa ? t("Confronta le unità") : r.eccedenza > 0 ? t("Controlla l’eccedenza") : r.stato === "ordinato" ? t("Verifica il residuo dell’ordine") : r.stato === "in_bozza_oda" ? t("Verifica la bozza") : t("Controlla la voce")}</span>
           : <p title={testoLimite(r.ordina_entro, oggi)} className={cn("font-semibold", u === "ritardo" && "text-red-700 dark:text-red-300")}>
             <span className="lg:hidden">{t("Ordina entro")} </span>{r.ordina_entro ? new Date(r.ordina_entro+"T12:00:00").toLocaleDateString(intlCampo(), {day:"2-digit", month:"short", year:"numeric"}) : t("Data da definire")}
           </p>}
@@ -740,7 +745,7 @@ function Riga({ r, oggi, puoDatare, scelta, inCommessa }: {
         <Badge variant="outline" className="whitespace-nowrap bg-muted/40 font-normal">{stato}</Badge>
         {!inCommessa && (
           <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs">
-            <Link to={linkMateriali(r)}>{t("Apri")} <ArrowRight className="ml-1 h-3 w-3" aria-hidden /></Link>
+            <Link to={linkMateriali(r)}>{t("Apri")} <ArrowRight className="h-3 w-3" aria-hidden /></Link>
           </Button>
         )}
       </div>

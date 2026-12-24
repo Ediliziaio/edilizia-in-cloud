@@ -85,7 +85,7 @@ function DatePickerField({ label, date, onDateChange, disabled = false }: {
           )}
           disabled={disabled}
         >
-          <CalendarIcon className="mr-1 h-3 w-3" />
+          <CalendarIcon className="h-3 w-3" />
           {date ? format(date, "dd/MM/yyyy", { locale: dateFnsCampo() }) : label}
         </Button>
       </PopoverTrigger>
@@ -161,12 +161,12 @@ function PaymentStatusRow({ label, amount, paid, paidDate, expectedDate, onPaidC
   };
 
   return (
-    <div className={`flex flex-col gap-2 p-3 rounded-lg border ${scaduta ? 'bg-red-50 border-red-200 dark:bg-red-950/20 dark:border-red-900' : inPreavviso ? 'bg-amber-50 border-amber-300 dark:bg-amber-950/20 dark:border-amber-900' : 'bg-muted/30'}`}>
+    <div className={`flex flex-col gap-2 p-3 rounded-lg border ${scaduta ? 'bg-red-50 border-red-200 dark:bg-red-950/20 dark:border-red-900' : inPreavviso ? 'border-orange-200 bg-card' : 'bg-muted/30'}`}>
       <div className="flex justify-between items-center gap-2">
         <span className="font-medium flex items-center gap-2 min-w-0">
           <span className="truncate">{label}</span>
           {inPreavviso && (
-            <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+            <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold text-orange-800 dark:bg-orange-950/50 dark:text-orange-300">
               <AlertTriangle className="h-3 w-3" />
               {giorni !== null && giorni <= 1 ? t("Domani") : t("Tra {n} giorni", { n: String(giorni) })}
             </span>
@@ -192,7 +192,7 @@ function PaymentStatusRow({ label, amount, paid, paidDate, expectedDate, onPaidC
               onClick={() => handleStatusChange('non_pagato')}
               className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
                 status === 'non_pagato'
-                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                  ? 'bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300'
                   : 'text-muted-foreground hover:bg-muted'
               }`}
             >
@@ -601,7 +601,7 @@ export function FinancialSummary({
           value={rawAmountInputs[inst.position] ?? ""}
           onChange={(e) => setRawAmountInputs(prev => ({ ...prev, [inst.position]: e.target.value }))}
           onBlur={() => handleInstallmentAmountBlur(inst.position)}
-          className="pl-8" placeholder="0.00"
+          className="pl-8" placeholder="0,00"
           disabled={readOnly}
         />
       </div>
@@ -810,25 +810,25 @@ export function FinancialSummary({
             const bankTaxableBase = totalWithVat / (1 + IVA_SCORPORO_BANCA);
             const bankWithholding = ritenutaSuLordo(totalWithVat);
             return (
-              <div className="mt-2 p-2 rounded bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1">
-                <p className="text-xs font-medium text-amber-800 dark:text-amber-200 flex items-center gap-1">
+              <div className="mt-2 space-y-1 rounded-md border bg-card p-2">
+                <p className="flex items-center gap-1 text-xs font-medium">
                   <Building2 className="h-3 w-3" />
                   {t("Ritenuta Bonus Edilizio")}
                 </p>
                 <div className="flex justify-between text-xs">
-                  <span className="text-amber-700 dark:text-amber-300">{t("Imponibile bancario (÷ {divisore})", { divisore: (1 + IVA_SCORPORO_BANCA).toFixed(2).replace(".", ",") })}</span>
-                  <span className="text-amber-800 dark:text-amber-200">{formatCurrency(bankTaxableBase)}</span>
+                  <span className="text-muted-foreground">{t("Imponibile bancario (÷ {divisore})", { divisore: (1 + IVA_SCORPORO_BANCA).toFixed(2).replace(".", ",") })}</span>
+                  <span className="tabular-nums">{formatCurrency(bankTaxableBase)}</span>
                 </div>
                 <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-amber-700 dark:text-amber-300">{t("Ritenuta 11%")}</span>
-                  <span className="text-amber-800 dark:text-amber-200">{formatCurrency(bankWithholding)}</span>
+                  <span className="text-muted-foreground">{t("Ritenuta 11%")}</span>
+                  <span className="tabular-nums">{formatCurrency(bankWithholding)}</span>
                 </div>
                 {/* Il numero che interessa davvero: quanto entra in cassa */}
-                <div className="flex justify-between text-sm font-bold border-t border-amber-200 dark:border-amber-800 pt-1 mt-1">
-                  <span className="text-amber-900 dark:text-amber-100">{t("Incasso netto (dopo ritenuta)")}</span>
-                  <span className="text-amber-900 dark:text-amber-100">{formatCurrency(totalWithVat - bankWithholding)}</span>
+                <div className="mt-1 flex justify-between border-t pt-1 text-sm font-bold">
+                  <span>{t("Incasso netto (dopo ritenuta)")}</span>
+                  <span className="tabular-nums">{formatCurrency(totalWithVat - bankWithholding)}</span>
                 </div>
-                <p className="text-[10px] text-amber-600 dark:text-amber-400">
+                <p className="text-[11px] text-muted-foreground">
                   {t("Ritenuta trattenuta dalla banca — recuperabile in dichiarazione")}
                 </p>
               </div>
@@ -838,7 +838,7 @@ export function FinancialSummary({
 
         {paymentType === 'standard' ? (
           <>
-            {avvisoRateContratto && <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{avvisoRateContratto}</p>}
+            {avvisoRateContratto && <p role="alert" className="rounded-md border border-orange-200 bg-card p-3 text-sm">{avvisoRateContratto}</p>}
             {/* Number of installments selector */}
             {!readOnly && !salPayment && (
               <div className="space-y-2">
@@ -856,13 +856,13 @@ export function FinancialSummary({
                   {/* Una rata alla volta: il menu «numero rate» rifaceva il piano da capo e
                       buttava via nomi, importi ed eventi scritti a mano. */}
                   <Button type="button" variant="outline" size="sm" onClick={aggiungiRata}>
-                    <Plus className="mr-1.5 h-3.5 w-3.5" />{t("Aggiungi una rata")}
+                    <Plus className="h-3.5 w-3.5" />{t("Aggiungi una rata")}
                   </Button>
                 </div>
                 {invoiceLinksError && <p role="alert" className="text-xs text-destructive">
                   {t("Non riesco a verificare i documenti collegati. Prima di cambiare il piano, controlla le fatture e le bozze in «Fatture al cliente».")}
                 </p>}
-                {hasLinkedInvoices && <p role="status" className="text-xs text-amber-700">
+                {hasLinkedInvoices && <p role="status" className="text-xs text-orange-800">
                   {t("La commessa ha documenti collegati. Cambiando numero o importi delle rate, verifica e riconcilia i collegamenti in «Fatture al cliente»: i documenti restano nell’elenco, ma non vengono ridimensionati automaticamente sul nuovo piano.")}
                 </p>}
                 {(() => {
@@ -948,7 +948,7 @@ export function FinancialSummary({
                     setRawFinancingCostInput(echo);
                     onFinancingCostChange?.(echo);
                   }}
-                  className="pl-8" placeholder="0.00"
+                  className="pl-8" placeholder="0,00"
                   disabled={readOnly}
                 />
               </div>

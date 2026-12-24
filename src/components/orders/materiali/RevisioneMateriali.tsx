@@ -29,8 +29,8 @@ export function RevisioneMateriali({ materiali }: { materiali: MaterialeFase[] }
   const avanza = () => setSessione(s => s && s.indice + 1 < s.voci.length ? { ...s, indice: s.indice + 1 } : null);
   if (!pendenti.length && !sessione && !confermati && !rimandati) return null;
   return <>
-    <section className={"grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 rounded-xl border p-3 sm:flex sm:items-center " + (pendenti.length ? "border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/20" : "border-emerald-200 bg-emerald-50/50")} aria-label={t("Revisione dei dati mancanti")}>
-      {pendenti.length ? <ClipboardCheck className="h-5 w-5 shrink-0 text-amber-700" aria-hidden /> : <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" aria-hidden />}
+    <section className={"grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 rounded-xl border p-3 sm:flex sm:items-center " + (pendenti.length ? "border-orange-200 bg-card" : "border-emerald-200 bg-emerald-50/50")} aria-label={t("Revisione dei dati mancanti")}>
+      {pendenti.length ? <ClipboardCheck className="h-5 w-5 shrink-0 text-orange-800" aria-hidden /> : <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" aria-hidden />}
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{pendenti.length ? t(pendenti.length === 1 ? "{n} articolo da completare" : "{n} articoli da completare", { n: pendenti.length }) : t("Revisione completata")}</p>
         <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{pendenti.length ? t("Verifica un articolo alla volta, con le fonti a fianco. Segue i filtri attivi.") : t("Le quantità confermate entrano nel ricalcolo del piano acquisti.")}</p>

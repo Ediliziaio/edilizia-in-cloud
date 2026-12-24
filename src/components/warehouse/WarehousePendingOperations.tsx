@@ -80,7 +80,7 @@ function PendingOperationsSession() {
   }
   if (!pending.length && !resolved) return null;
   return <>
-    <section aria-label={t("Operazioni da verificare")} className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 print:hidden">
+    <section aria-label={t("Operazioni da verificare")} className="rounded-xl border border-orange-200 bg-card p-4 print:hidden">
       {pending.length > 0 && <>
         <h2 className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4" />{t("Operazioni da verificare")}</h2>
         <p className="mt-1 text-sm">{t("Una registrazione non ha ancora un esito confermato. Verificala prima di ripetere il lavoro.")}</p>

@@ -375,7 +375,7 @@ function AllegatiPerTicket({
       <CardContent>
         {mancanti.length > 0 && !uploadMutation.isPending && (
           <div
-            className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+            className="mb-3 rounded-md border border-allerta-200 bg-allerta-50 p-3 text-sm text-allerta-900"
             role="status"
           >
             <p className="font-medium">{t("Allegati da completare")}</p>

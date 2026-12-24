@@ -133,6 +133,26 @@ describe("Prepara articoli per fornitore", () => {
     monta();await screen.findByText("Silicone bianco");await screen.findByText("Finestra PVC");await screen.findByText("Viti 4x40");
     expect(screen.queryByRole("tab")).toBeNull();
   });
+  it("dal magazzino si prelevano anche mezzi metri quadri, ma i pezzi restano interi", async()=>{
+    dati.tabelle.warehouse_stock=[
+      {id:"mq",name:"Gres 60x60",quantity:22.5,unita_misura:"mq",unit_cost:23.5,tracking_mode:"fungible",warehouse:{id:"w",name:"Sede"}},
+      {id:"pz",name:"Silicone bianco",quantity:4,unita_misura:"pz",unit_cost:3,tracking_mode:"fungible",warehouse:{id:"w",name:"Sede"}},
+    ];
+    const p=monta();
+    fireEvent.click(await screen.findByText("Gres 60x60"));
+    scrivi(screen.getByLabelText("Quantità"),"22,6");
+    fireEvent.click(screen.getByRole("button",{name:"Preleva"}));
+    expect(screen.getByRole("alert")).toHaveTextContent("22,5 mq");
+    expect(p.onPrendiDaMagazzino).not.toHaveBeenCalled();
+    scrivi(screen.getByLabelText("Quantità"),"2,5");
+    fireEvent.click(screen.getByRole("button",{name:"Preleva"}));
+    expect(p.onPrendiDaMagazzino).toHaveBeenCalledWith(expect.objectContaining({id:"mq"}),2.5);
+    fireEvent.click(await screen.findByText("Silicone bianco"));
+    scrivi(screen.getByLabelText("Quantità"),"1,5");
+    fireEvent.click(screen.getByRole("button",{name:"Preleva"}));
+    expect(screen.getByRole("alert")).toHaveTextContent("numero intero");
+    expect(p.onPrendiDaMagazzino).toHaveBeenCalledTimes(1);
+  });
   it("più articoli dello stesso fornitore si preparano insieme, senza salvataggi intermedi", async()=>{
     dati.tabelle.article_templates=[{id:"a",name:"Cemento",supplier_id:"fornitore-a",standard_cost:10,vat_rate:22},{id:"b",name:"Lastre",supplier_id:"fornitore-a",standard_cost:20,vat_rate:22}];
     const p=monta();fireEvent.click(await screen.findByText("Cemento"));fireEvent.click(screen.getByRole("option",{name:/Lastre/}));
@@ -178,6 +198,15 @@ describe("Prepara articoli per fornitore", () => {
     const p=monta();fireEvent.click(await screen.findByText("Articolo nuovo"));fireEvent.click(screen.getByRole("button",{name:"Salva preparazione"}));
     await waitFor(()=>expect(p.onSalvaPreparazione).toHaveBeenCalled());expect(chiamate(p.onSalvaPreparazione)[0][0][0]).toMatchObject({prezzo_da_definire:true,purchase_price:0});
   });
+  it("il prezzo scritto nei dettagli resta premendo «Aggiungi»: la riga non è più da definire",async()=>{
+    dati.tabelle.article_templates=[{id:"a",name:"Articolo nuovo",standard_cost:null,supplier_id:null}];
+    const p=monta();fireEvent.click(await screen.findByText("Articolo nuovo"));fireEvent.click(screen.getByRole("button",{name:"Dettagli"}));
+    // All'italiana: «1.250,50» è milleduecentocinquanta e cinquanta, «62,5» la quantità.
+    scrivi(screen.getByLabelText("Costo cad. €"),"1.250,50");scrivi(screen.getByLabelText("Quantità"),"62,5");
+    fireEvent.click(screen.getByRole("button",{name:"Aggiungi"}));fireEvent.click(screen.getByRole("button",{name:"Salva preparazione"}));
+    await waitFor(()=>expect(p.onSalvaPreparazione).toHaveBeenCalled());
+    expect(chiamate(p.onSalvaPreparazione)[0][0][0]).toMatchObject({prezzo_da_definire:false,purchase_price:1250.5,quantity:62.5});
+  });
   it("beni manuali con profondità e note entrano nella preparazione prima del salvataggio",async()=>{
     dati.tabelle.article_families=[];const p=monta();await screen.findByText("Silicone bianco");scrivi(cerca(),"Cassonetto speciale");
     fireEvent.click(await screen.findByText("Aggiungi «Cassonetto speciale» su misura, con le posizioni"));
@@ -195,6 +224,14 @@ describe("Prepara articoli per fornitore", () => {
     dati.tabelle.article_templates=[{id:"a",name:"Cemento",standard_cost:10,supplier_id:"fornitore-a"}];
     monta();fireEvent.click(await screen.findByText("Cemento"));fireEvent.click(screen.getByRole("button",{name:"Aggiungi riga libera"}));
     expect(screen.getByRole("region",{name:"Fornitura senza fornitore"})).toBeVisible();expect(screen.getByRole("region",{name:"Fornitura Fornitore A"})).toBeVisible();
+  });
+  it("la riga libera si scrive subito: il cursore va nel nome; dall'elenco torna alla ricerca",async()=>{
+    dati.tabelle.article_templates=[{id:"a",name:"Cemento",standard_cost:10,supplier_id:null}];
+    monta();fireEvent.click(await screen.findByText("Cemento"));
+    await waitFor(()=>expect(cerca()).toHaveFocus());
+    fireEvent.click(screen.getByRole("button",{name:"Aggiungi riga libera"}));
+    await waitFor(()=>expect(screen.getAllByLabelText("Articolo / posizione").at(-1)).toHaveFocus());
+    expect(screen.getAllByLabelText("Articolo / posizione").at(-1)).toHaveValue("");
   });
   it("i prezzi da documenti sono visibili separatamente dalle nuove stime",()=>{
     monta({articoli:[{id:"x",name:"Articolo ordinato",quantity:2,position:0,status:"ordinato",supplier_id:"fornitore-a",purchase_price:120,prezzo_fonte:"ordine",costo_stimato_iniziale:100}]});

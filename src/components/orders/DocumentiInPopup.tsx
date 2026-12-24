@@ -83,7 +83,8 @@ export function DocumentiInPopup({ orderId, children, conScadenze = false }: { o
               </a>
             </div>
             {conScadenze && ["documento", "importata"].includes(documento.tipo) && <ScadenzeDocumentoConcordate documentoId={documento.id} />}
-            <div className="min-h-0 flex-1 overflow-y-auto p-4 max-sm:p-3">
+            {/* Un documento nuovo riparte dall'inizio: senza chiave teneva lo scorrimento di quello prima. */}
+            <div key={documento.id} className="min-h-0 flex-1 overflow-y-auto p-4 max-sm:p-3">
               <ContestoDocumentoPopup value={dentro}>
                 <ErrorBoundary title={t("Documento non disponibile")}>
                   <Suspense fallback={<div role="status" className="flex justify-center p-10"><Loader2 className="h-6 w-6 animate-spin" aria-label={t("Caricamento")} /></div>}>
