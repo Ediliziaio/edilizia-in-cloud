@@ -39,7 +39,7 @@ export function PianoAcquistiComputo({ righe, nomeFase, vociDaScomporre = 0, ogg
   const filtra = (f: Filtro) => { setFiltro(f); setScelti(new Set()); };
   const gruppi = [
     { id: "comprare" as const, nome: t("Da comprare"), icona: Package, righe: righe.filter(r => r.nuovoOrdine !== null && r.nuovoOrdine > 0), colore: "text-primary" },
-    { id: "verificare" as const, nome: t("Da completare"), icona: AlertCircle, righe: righe.filter(inVerifica), colore: "text-amber-700" },
+    { id: "verificare" as const, nome: t("Da completare"), icona: AlertCircle, righe: righe.filter(inVerifica), colore: "text-orange-800" },
     { id: "coperti" as const, nome: t("Senza nuovo ordine"), icona: CheckCircle2, righe: righe.filter(r => r.nuovoOrdine === 0), colore: "text-emerald-700" },
     { id: "date" as const, nome: t("Senza data"), icona: CalendarClock, righe: righe.filter(senzaData), colore: "text-muted-foreground" },
   ];
@@ -67,7 +67,7 @@ export function PianoAcquistiComputo({ righe, nomeFase, vociDaScomporre = 0, ogg
       {(filtro !== "tutti" || cerca) && <Button type="button" size="sm" variant="ghost" onClick={() => { filtra("tutti"); setCerca(""); }}>{t("Azzera filtri")}</Button>}
     </div>
     <p className="text-xs leading-5 text-muted-foreground">{t("Quantità al netto di ordini e disponibilità. Il magazzino proposto va riservato alla commessa; le righe da completare richiedono una verifica prima dell'acquisto.")}</p>
-    {vociDaScomporre > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">{t("Piano parziale: {n} voci richiedono ancora la scomposizione dei materiali.", { n: vociDaScomporre })}</p>}
+    {vociDaScomporre > 0 && <p className="rounded-lg border border-orange-200 bg-card p-3 text-xs">{t("Piano parziale: {n} voci richiedono ancora la scomposizione dei materiali.", { n: vociDaScomporre })}</p>}
     {!righe.length ? <p>{t("Non ci sono ancora materiali nel piano. Inseriscili dal computo o aggiungili nella commessa.")}</p> : !visibili.length ? <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">{t("Nessun materiale con questi filtri.")}</p> :
       <div className="overflow-hidden rounded-xl border bg-card">
       <table className="block w-full text-left lg:table">
@@ -93,13 +93,13 @@ export function PianoAcquistiComputo({ righe, nomeFase, vociDaScomporre = 0, ogg
               materiale: (
             <td className="col-span-2 min-w-0 lg:max-w-sm lg:p-3"><p className="line-clamp-2 text-sm font-medium leading-5" title={r.materiale.descrizione}>{r.materiale.descrizione}</p>
               <p className="mt-1 text-xs text-muted-foreground">{nomeFase(r.materiale.phase_id)}</p>
-              {r.trasferimento && <p className="mt-1 text-xs text-amber-800">{t("Verifica se puoi trasferire {quota} da altri cantieri. Dopo il trasferimento resterebbero da acquistare {residuo}.", {
+              {r.trasferimento && <p className="mt-1 text-xs text-orange-800">{t("Verifica se puoi trasferire {quota} da altri cantieri. Dopo il trasferimento resterebbero da acquistare {residuo}.", {
                 quota: numero(r.trasferimento.quantita) + " " + r.materiale.unita_misura,
                 residuo: numero(r.trasferimento.residuo) + " " + r.materiale.unita_misura,
               })}</p>}
               {(avvisi.length > 0 || r.materiale.dati_documentali || (specifiche && !ripetute)) && <details className="mt-2 text-xs"><summary className="cursor-pointer text-muted-foreground">{inVerifica(r) ? t("Cosa manca e fonti") : t("Dettagli e fonti")}</summary>
                 {specifiche && !ripetute && <p className="mt-2 leading-5 text-muted-foreground">{specifiche}</p>}
-                {avvisi.length > 0 && <ul className="mt-2 space-y-1.5 leading-5 text-amber-800">{avvisi.map(a => <li key={a}>{a}</li>)}</ul>}
+                {avvisi.length > 0 && <ul className="mt-2 space-y-1.5 leading-5 text-orange-800">{avvisi.map(a => <li key={a}>{a}</li>)}</ul>}
                 <DatiDocumentoMateriale dati={r.materiale.dati_documentali} />
               </details>}
             </td>
@@ -115,8 +115,8 @@ export function PianoAcquistiComputo({ righe, nomeFase, vociDaScomporre = 0, ogg
               ),
               comprare: (
             <td className="tabular-nums lg:p-3 lg:text-right"><span className="mb-1 block text-[11px] text-muted-foreground lg:hidden">{t("Da comprare")}</span>
-              <strong className={cn("text-sm", stato && (inVerifica(r) || r.inRitardo || r.inBozza || r.giacenze.length ? "text-amber-800" : "text-emerald-700"))}>{stato ?? quantita(r.daComprare)}</strong>
-              {!!r.inRitardo && <p className="mt-1 text-amber-800">{quantita(r.inRitardo)} · {t("Arrivo previsto dopo la data di utilizzo")}</p>}
+              <strong className={cn("text-sm", stato && (inVerifica(r) || r.inRitardo || r.inBozza || r.giacenze.length ? "text-orange-800" : "text-emerald-700"))}>{stato ?? quantita(r.daComprare)}</strong>
+              {!!r.inRitardo && <p className="mt-1 text-orange-800">{quantita(r.inRitardo)} · {t("Arrivo previsto dopo la data di utilizzo")}</p>}
               {r.inBozza > 0 && <p className="mt-1 text-muted-foreground">{t("{n} già in bozza: completa l'ordine esistente", { n: numero(r.inBozza) })}</p>}
               {r.acquisto && r.nuovoOrdine! > 0 && <p className="mt-1 text-muted-foreground">{t("Nuovo ordine: {quantita} {unita}", { quantita: numero(r.acquisto.quantita), unita: r.acquisto.unita })}</p>}
             </td>
@@ -125,9 +125,9 @@ export function PianoAcquistiComputo({ righe, nomeFase, vociDaScomporre = 0, ogg
             <td className="col-span-2 lg:min-w-40 lg:p-3"><div className="flex flex-col items-start gap-2">
               {inVerifica(r) ? <>{onCompleta && r.materiale.verifica_acquisto?.stato === "da_verificare"
                 ? <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => onCompleta(r.chiave)}>{t("Completa i dati")}</Button>
-                : <p className="text-amber-800">{t("Verifica disponibilità e unità prima di ordinare.")}</p>}</>
+                : <p className="text-orange-800">{t("Verifica disponibilità e unità prima di ordinare.")}</p>}</>
                 : r.nuovoOrdine! <= 0 ? <p className="text-emerald-700">{r.giacenze.length ? t("Riserva la merce proposta prima di procedere.") : t("Nessun nuovo ordine")}</p> : <>
-                  {r.ordinaEntro ? <p className={cn("font-medium", r.ordinaEntro < oggi && "text-red-700")}>{r.ordinaEntro < oggi ? t("Ordina entro {data} · In ritardo", { data: data(r.ordinaEntro) }) : t("Ordina entro {data}", { data: data(r.ordinaEntro) })}</p> : <p className="text-amber-800">{t("Manca la data della fase")}</p>}
+                  {r.ordinaEntro ? <p className={cn("font-medium", r.ordinaEntro < oggi && "text-red-700")}>{r.ordinaEntro < oggi ? t("Ordina entro {data} · In ritardo", { data: data(r.ordinaEntro) }) : t("Ordina entro {data}", { data: data(r.ordinaEntro) })}</p> : <p className="text-orange-800">{t("Manca la data della fase")}</p>}
                   <p className="text-muted-foreground">{r.fonteAnticipo === "fornitore" ? t("{n} giorni · dal fornitore", { n: r.anticipo }) : t("{n} giorni · stima da confermare", { n: r.anticipo })}</p>
                 </>}
               {r.dataServe && <p className="text-muted-foreground">{t("Serve il {data}", { data: data(r.dataServe) })}</p>}

@@ -5,6 +5,8 @@ import { usePipelineLocali } from "@/lib/orders/pipelineLocali";
 import { mostraPipelinePrincipale } from "@/lib/orders/pipelinePrincipale";
 import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
 import { letturaMaterialiPerFase } from "@/hooks/useMaterialiPerFase";
+import { useMaterialProcurement } from "@/hooks/useMaterialProcurement";
+import { articoliPerAvvisi } from "@/lib/orders/avvisiMateriali";
 import { incassoParzialeDaVerificare } from "@/lib/fatturazione/incassoDaVerificare";
 import type { PropostaCommessaMappa } from "@/components/calendar/mappa/servizio";
 import { articoliPerEditor, useDatiArticoliCommessa, useScritturaArticoliCommessa } from "@/hooks/useArticoliCommessaEditor";
@@ -35,13 +37,13 @@ import { useSchedaDellaCommessa } from "@/hooks/useManutenzioniNelleCommesse";
 import { FeatureRoute } from "@/components/auth/FeatureRoute";
 import { avanzamentoFasi, seminaSchedaCommessa, type SchedaCommessa } from "@/lib/orders/schedaCommessa";
 import { DuplicaLavoroDialog } from "@/components/orders/DuplicaLavoroDialog";
-import { useState, useMemo, useCallback, useRef, lazy, Suspense } from "react";
+import { useState, useMemo, useCallback, useRef, lazy, Suspense, type ReactNode } from "react";
 import { useParams, useNavigate, Link, useLocation, useSearchParams } from "react-router-dom";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
-import { AlertTriangle, BellRing, BookOpen, ChevronDown, ClipboardList, StickyNote, ListPlus, AlertCircle, Package, Receipt, HardHat, Truck, FileText, FileWarning, ArrowRight, MoreHorizontal } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AlertTriangle, BellRing, BookOpen, ChevronDown, ClipboardList, StickyNote, ListPlus, AlertCircle, Package, Receipt, Truck, FileText, FileWarning, MoreHorizontal } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { OrderSurveysCard } from "@/components/orders/OrderSurveysCard";
 import { OrderMaterialUsageCard } from "@/components/orders/OrderMaterialUsageCard";
 import { OrderWarehouseExitsCard } from "@/components/orders/OrderWarehouseExitsCard";
@@ -1243,7 +1245,15 @@ function OrderDetailInner() {
     }));
     return conDataEffettiva;
   }, [order, displayInstallments, agreedAmount, permissions.canViewOrderAmounts]);
-  const orderAlerts = useMemo(() => order ? getOrderAlerts(t, order, displayItems, resolvedInstallments) : [], [t, order, displayItems, resolvedInstallments]);
+  const ordiniArticoli = useMaterialProcurement(displayItems, activeTab === "panoramica" && displayItems.length > 0, companyId);
+  const orderAlerts = useMemo<OrderAlert[]>(() => {
+    if (!order) return [];
+    // Finché gli ordini non sono letti non si avvisa di niente: «da ordinare» potrebbe essere merce già arrivata.
+    const avvisi = getOrderAlerts(t, order, ordiniArticoli.data ? articoliPerAvvisi(displayItems, ordiniArticoli.data) : [], resolvedInstallments);
+    return ordiniArticoli.isError
+      ? [...avvisi, { type: "info", title: `${t("Materiali")} · ${t("Stato non letto")}`, description: t("Riprova tra poco."), icon: <AlertCircle className="h-4 w-4" /> }]
+      : avvisi;
+  }, [t, order, displayItems, ordiniArticoli.data, ordiniArticoli.isError, resolvedInstallments]);
 
   const handleAttachmentsRefresh = () => { refetchAttachments(); };
 
@@ -1439,7 +1449,7 @@ function OrderDetailInner() {
   }
 
   if (order.deleted_at) {
-    return <section className="m-4 rounded-xl border border-amber-300 bg-amber-50 p-6" aria-label={t("Commessa nel cestino")}>
+    return <section className="m-4 rounded-xl border border-orange-200 bg-card p-6" aria-label={t("Commessa nel cestino")}>
       <h1 className="text-xl font-semibold">{order.order_code} · {t("Commessa nel cestino")}</h1>
       <p className="mt-2" dir="auto">{order.description}</p>
       <p className="mt-3 text-sm">{t("Questa commessa è stata cestinata. Le azioni operative e i solleciti sono sospesi. Documenti e storico restano conservati; per riprendere il lavoro ripristina la commessa dal cestino.")}</p>
@@ -1504,29 +1514,34 @@ function OrderDetailInner() {
   const avvisoQuoteFatture = incassiRiservati ? <p role="status" className="px-1 text-sm text-muted-foreground">{t("Rate, fatture e incassi li vede chi ha il permesso «Venduto e importi».")}</p>
     : fattureSoloNative ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{t("Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.")}</p>
     : fattureCommessaQuery.isPending || pianoRateVerifica.isPending || pianoRateVerifica.isFetching || statoRate === "in_caricamento" ? vistaInCaricamento : <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border bg-card px-4 py-2.5 text-sm">
-    <p className="min-w-0 flex-1 basis-80">{t(incassoSenzaAttribuzione ? "Un incasso di una fattura condivisa non è attribuibile con certezza a questa commessa. I totali non sono disponibili." : !pianoRateAffidabile ? "Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli." : importiFattureIncompleti && quoteFattureIncerte.length === 0 ? "Importi di alcune fatture da verificare." : "I totali degli incassi non sono disponibili: verifica la ripartizione delle fatture tra le commesse.")}{!pianoRateAffidabile && !incassoSenzaAttribuzione && permissions.canViewBilling && <> {t("Finché non è a posto non si creano fatture nuove.")}</>}</p>
+    <p className="min-w-0 flex-1 basis-80">{t(incassoSenzaAttribuzione ? "Un incasso di una fattura condivisa non è attribuibile con certezza a questa commessa. I totali non sono disponibili." : !pianoRateAffidabile ? "Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli." : importiFattureIncompleti && quoteFattureIncerte.length === 0 ? "Importi di alcune fatture da verificare." : fattureCommessaQuery.isError && quoteFattureIncerte.length === 0 ? "Fatture non disponibili. Riprova." : "I totali degli incassi non sono disponibili: verifica la ripartizione delle fatture tra le commesse.")}{!pianoRateAffidabile && !incassoSenzaAttribuzione && permissions.canViewBilling && <> {t("Finché non è a posto non si creano fatture nuove.")}</>}</p>
     {!pianoRateAffidabile && !incassoSenzaAttribuzione && <Button variant="outline" size="sm" className="h-8" onClick={() => { void pianoRateVerifica.refetch(); if (rateNonLette) void rileggiRate(); }}>{t("Riprova")}</Button>}
     {quoteFattureIncerte.length > 0 && <div className="flex basis-full flex-wrap gap-x-4 gap-y-1">{quoteFattureIncerte.map(f => <Link key={f.id} className="font-medium underline" to={`/azienda/documenti/${f.id}/dettaglio`}>{t("Apri fattura {numero}", { numero: f.numero })}</Link>)}</div>}
     {fattureCommessaQuery.isError && !incassoSenzaAttribuzione && <Button variant="outline" size="sm" className="h-8" onClick={() => void fattureCommessaQuery.refetch()}>{t("Riprova fatture")}</Button>}
   </div>;
   // Un comando per la fattura e un menu per gli altri documenti (22/12/2026). «Crea fattura» c'è sempre, per chi
   // ha «Fatturazione»: se la fatturazione del gestionale è spenta il clic dice perché e porta ad accenderla.
-  const azioniFattureCliente = (<div className="flex flex-wrap gap-2">
+  // `altre` sono gli strumenti occasionali della sezione: stanno nello stesso menu, non in un pulsante ciascuno (23/12/2026).
+  const azioniFattureCliente = (altre?: ReactNode) => (<div className="flex flex-wrap items-center gap-2">
+    {(permissions.canViewBilling || permissions.canEditOrders || permissions.canViewWarehouse) && (documentiBloccati && !altre ? null :
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm"><MoreHorizontal className="h-3.5 w-3.5" aria-hidden /><span className="max-sm:sr-only">{altre ? t("Altro") : t("Altri documenti")}</span></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {!documentiBloccati && <>
+            {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaProformaOpen(true)}><FileText className="mr-2 h-3.5 w-3.5" />Proforma</DropdownMenuItem>)}
+            <DropdownMenuItem onSelect={() => setCreaDDTOpen(true)}><Truck className="mr-2 h-3.5 w-3.5" />DDT</DropdownMenuItem>
+            {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaNotaCreditoOpen(true)}><FileWarning className="mr-2 h-3.5 w-3.5" />{t("Nota di credito")}</DropdownMenuItem>)}
+            {altre && <DropdownMenuSeparator />}
+          </>}
+          {altre}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )}
     {permissions.canViewBilling && (
       <Button size="sm" disabled={permissions.solaLettura} title={documentiBloccati ? motivoDocumentiBloccati : undefined}
         onClick={() => isNativeBilling ? setCreaFatturaOpen(true) : setFatturazioneSpenta(true)}><Receipt className="h-4 w-4" />{t("Crea fattura")}</Button>
-    )}
-    {(permissions.canViewBilling || permissions.canEditOrders || permissions.canViewWarehouse) && (documentiBloccati ? null :
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm"><MoreHorizontal className="mr-1 h-3.5 w-3.5" />{t("Altri documenti")}</Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaProformaOpen(true)}><FileText className="mr-2 h-3.5 w-3.5" />Proforma</DropdownMenuItem>)}
-          <DropdownMenuItem onSelect={() => setCreaDDTOpen(true)}><Truck className="mr-2 h-3.5 w-3.5" />DDT</DropdownMenuItem>
-          {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaNotaCreditoOpen(true)}><FileWarning className="mr-2 h-3.5 w-3.5" />{t("Nota di credito")}</DropdownMenuItem>)}
-        </DropdownMenuContent>
-      </DropdownMenu>
     )}
   </div>);
 
@@ -2006,7 +2021,7 @@ function OrderDetailInner() {
           </TabsContent>
 
           {/* Materiali: acquisti, consegne, uscite e matricole. Le lavorazioni sono in Cantiere. */}
-          <TabsContent value="articoli" className="order-detail-tab-panel space-y-4 mt-4">
+          <TabsContent value="articoli" className="commessa-cost-workspace order-detail-tab-panel space-y-4 mt-4">
             {permissions.canEditOrders && effectiveCompany?.id && <LegacyWorkReview items={orderItems} orderId={id!} companyId={effectiveCompany.id} showAmounts={permissions.canViewOrderAmounts} />}
             <div id="materiali-workspace" className="commessa-subnav-sticky scroll-mt-24 space-y-2">
               <OrderWorkspaceNav senzaDescrizione label={t("Viste dei materiali")} views={MATERIALI_VIEWS} value={activeMaterialiView} onChange={materialiView => navigateTo({ tab: "articoli", materialiView })} counts={{ articoli: displayItems.length, offerte: conteggioOfferte, acquisti: conteggiViste?.ordiniAcquisto, bolle: bolleCommessa?.length }} />
@@ -2047,61 +2062,25 @@ function OrderDetailInner() {
                 <OrderMeasureControl orderId={id!} onProponiVariante={() => navigateTo({ tab: "finanza", economiaView: "varianti" })} />
               </ErrorBoundary>
             </div>
-            {/* Riepilogo del tab: quanto vale in tutto quello che si compra.
-                Prima i costi erano solo riga per riga (6.200 + 3.500 + 1.700…)
-                e il totale si trovava unicamente nel Conto economico, sopra i
-                tab: chi lavorava qui non aveva mai il quadro d'insieme. */}
-            {permissions.canViewCosts &&
-              displayItems.length > 0 &&
-              (() => {
-                const tot = displayItems.reduce(
-                  (sum, i) =>
-                    sum +
-                    (Number(i.purchase_price) || 0) * (Number(i.quantity) || 0),
-                  0,
-                );
-                return (
-                  <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-2xl border bg-card px-4 py-3 max-sm:gap-x-3 max-sm:px-3 max-sm:py-2 md:hidden">
-                    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-                      <span className="text-muted-foreground">
-                        <strong className="text-foreground">
-                          {displayItems.length}
-                        </strong>{" "}
-                        {t("articoli")}
-                      </span>
-                    </div>
-                    <div className="text-sm">
-                      <span className="text-muted-foreground">
-                        <span className="max-sm:hidden">{t("Costo sulle righe articolo")}</span>
-                        <span className="sm:hidden">{t("Costo")}</span>{" "}
-                      </span>
-                      <strong className="tabular-nums">
-                        {formatCurrency(tot)}
-                      </strong>
-                    </div>
-                  </div>
-                );
-              })()}
+            {/* Quanti sono e quanto costano: da computer lo dice già la barra dell'elenco (conteggio e
+                totale); da telefono quella barra non c'è, e lo si legge qui sotto. */}
+            {permissions.canViewCosts && displayItems.length > 0 && (
+              <p className="flex items-baseline justify-between gap-3 px-1 text-sm text-muted-foreground md:hidden">
+                <span>{t(displayItems.length === 1 ? "{n} articolo" : "{n} articoli", { n: displayItems.length })}</span>
+                <span>{t("Costo")} <strong className="tabular-nums text-foreground">{formatCurrency(displayItems.reduce(
+                  (somma, i) => somma + (Number(i.purchase_price) || 0) * (Number(i.quantity) || 0), 0))}</strong></span>
+              </p>
+            )}
 
-            <div className="flex justify-end">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  navigateTo({
-                    tab: "cantiere",
-                    section: "section-lavorazioni",
-                  })
-                }
-              >
-                <HardHat className="mr-2 h-4 w-4" /> {t("Lavorazioni e manodopera in Cantiere")} <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </div>
+            <Button variant="link" size="sm" className="h-auto px-1 text-[13px] text-muted-foreground"
+              onClick={() => navigateTo({ tab: "cantiere", section: "section-lavorazioni" })}>
+              {t("Lavorazioni e manodopera in Cantiere")}
+            </Button>
             </>}
             {activeMaterialiView === "magazzino" && <div id="section-magazzino" className="space-y-4 scroll-mt-24">
               <OrderMaterialUsageCard orderId={id!} showCosts={permissions.canViewCosts} />
-              {!permissions.isLoading && permissions.canViewWarehouse && companyId && id && <OrderWarehouseExitsCard companyId={companyId} orderId={id} />}
               <OrderUsciteCard orderId={id!} canViewCosts={permissions.canViewCosts} />
+              {!permissions.isLoading && permissions.canViewWarehouse && companyId && id && <OrderWarehouseExitsCard companyId={companyId} orderId={id} />}
               <OrderSerialsTrackingCard orderId={id!} orderItems={materialItems} />
             </div>}
             {activeMaterialiView === "bolle" && <div id="section-bolle" className="space-y-4 scroll-mt-24">
@@ -2218,14 +2197,14 @@ function OrderDetailInner() {
             {/* Lo stato in una lettura (01/11/2026): i quattro numeri, poi le rate del cliente, poi i SAL
                 emessi. Blocca prezzo e bonus in fondo; IVA, ritenute, provvigioni e «Chi finanzia il
                 cantiere» in Margini e costi; le uscite in Fatture e costi. */}
-            {!incassiAffidabili ? <>{!fattureSoloNative && avvisoQuoteFatture}{!fattureCommessaQuery.isError && !fattureCommessaQuery.isPending && <FattureCommessaCard documents={fattureCollegate} installments={displayInstallments} onRetry={() => { void fattureCommessaQuery.refetch(); }} onDownload={handleDownloadFiscalDocument} actions={azioniFattureCliente} pianoIncerto={!pianoRateAffidabile} soloNative={fattureSoloNative} avvisoSopra={!fattureSoloNative} />}</> : <QuadroPagamentiCommessa
+            {!incassiAffidabili ? <>{!fattureSoloNative && avvisoQuoteFatture}{!fattureCommessaQuery.isError && !fattureCommessaQuery.isPending && <FattureCommessaCard documents={fattureCollegate} installments={displayInstallments} onRetry={() => { void fattureCommessaQuery.refetch(); }} onDownload={handleDownloadFiscalDocument} actions={azioniFattureCliente()} pianoIncerto={!pianoRateAffidabile} soloNative={fattureSoloNative} avvisoSopra={!fattureSoloNative} />}</> : <QuadroPagamentiCommessa
               orderId={id!}
               mostraIncassi={permissions.canViewOrderAmounts}
               mostraUscite={permissions.canViewCosts}
               onApriUscite={() => navigateTo({ tab: "costi", costiView: "tutte" })}
               conIva={false}
               vistaUnificata
-              documenti={(permissions.canViewOrderAmounts || permissions.canViewBilling) ? <div id="section-fatturazione" className="scroll-mt-24"><FattureCommessaCard documents={fattureCollegate} installments={displayInstallments} loading={fattureCommessaQuery.isPending} error={fattureCommessaQuery.isError} onRetry={() => { void fattureCommessaQuery.refetch(); }} onDownload={handleDownloadFiscalDocument} actions={azioniFattureCliente} /></div> : undefined}
+              documenti={(permissions.canViewOrderAmounts || permissions.canViewBilling) ? <div id="section-fatturazione" className="scroll-mt-24"><FattureCommessaCard documents={fattureCollegate} installments={displayInstallments} loading={fattureCommessaQuery.isPending} error={fattureCommessaQuery.isError} onRetry={() => { void fattureCommessaQuery.refetch(); }} onDownload={handleDownloadFiscalDocument} actions={azioniFattureCliente()} /></div> : undefined}
               incassi={permissions.canViewOrderAmounts ? () => (
                 <div id="section-pagamenti" className="scroll-mt-24">
                   <span id="section-fatturazione" className="block scroll-mt-24" />

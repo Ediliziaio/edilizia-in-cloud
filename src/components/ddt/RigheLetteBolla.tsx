@@ -1,6 +1,7 @@
 import { verificaPiva } from "../../../supabase/functions/_shared/controlliDocumento";
 import type { DDTRigaNuova } from "@/hooks/useDDTRicezione";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 const valore = (v: unknown) =>
   typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
 const oggetto = (v: unknown): Record<string, unknown> =>
@@ -41,7 +42,7 @@ export function RigheLetteBolla({
         <p className="text-xs text-muted-foreground">{t("P.IVA letta: {partita_iva}", { partita_iva: String(valore(mittente.partita_iva) ?? "") })}</p>
       )}
       {verificaPiva(mittente.partita_iva) === "non_valida" && (
-        <p role="alert" className="text-xs font-medium text-amber-800">
+        <p role="alert" className="text-xs font-medium text-orange-800">
           {t("Partita IVA letta incompleta o non valida: controllala sul documento prima di scegliere il fornitore.")}
         </p>
       )}
@@ -58,16 +59,14 @@ export function RigheLetteBolla({
       )}
       {note && (
         <details className="rounded-md bg-muted/40 p-2 text-xs">
-          <summary className="cursor-pointer font-medium">
-            {t("Annotazioni sul documento")}
-          </summary>
+          <RigaApribile className="font-medium">{t("Annotazioni sul documento")}</RigaApribile>
           <p className="mt-2 whitespace-pre-wrap text-muted-foreground">
             {note}
           </p>
         </details>
       )}
       <details className="rounded-md border bg-background p-2">
-        <summary className="cursor-pointer text-xs font-medium">{t("Controlla le righe lette ({n}) · {nomeFile}", { n: righe.length, nomeFile: String(nomeFile ?? "") })}</summary>
+        <RigaApribile className="text-xs font-medium">{t("Controlla le righe lette ({n}) · {nomeFile}", { n: righe.length, nomeFile: String(nomeFile ?? "") })}</RigaApribile>
         <p className="my-2 text-xs text-muted-foreground">
           {t("Confronta articoli, unità e quantità con l’originale. Un prezzo assente resta da definire.")}
         </p>

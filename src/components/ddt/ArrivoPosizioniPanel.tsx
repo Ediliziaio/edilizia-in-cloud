@@ -17,6 +17,8 @@ import {
   ESITI, abbinaRigheBolla, contiPosizione, descriviMisure, statoPosizione,
   type EsitoArrivo, type PosizioneArrivo,
 } from "@/lib/arrivi/arrivoPosizioni";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -34,7 +36,7 @@ interface Spunta {
 const TONI: Record<ReturnType<typeof statoPosizione>["tono"], string> = {
   ok: "bg-green-100 text-green-800",
   attenzione: "bg-red-100 text-red-800",
-  attesa: "bg-amber-100 text-amber-800",
+  attesa: "bg-orange-50 text-orange-800",
   neutro: "bg-muted text-muted-foreground",
 };
 
@@ -42,7 +44,7 @@ const SCELTA: Record<EsitoArrivo, string> = {
   arrivata: "border-green-600 bg-green-600 text-white",
   danneggiata: "border-red-600 bg-red-600 text-white",
   sbagliata: "border-red-600 bg-red-600 text-white",
-  mancante: "border-amber-600 bg-amber-600 text-white",
+  mancante: "border-orange-600 bg-orange-600 text-white",
 };
 
 function linkFoto(path: string) {
@@ -99,7 +101,7 @@ export function ArrivoPosizioniPanel({ odaId, ddtId, nascondiSeVuoto, inCantiere
       }
       const massimo = esito === "mancante" ? c.libero : c.arrivabili;
       return { ...s, [p.poi_id]: {
-        esito, quantita: String(massimo || 1), nota: s[p.poi_id]?.nota ?? "", foto: s[p.poi_id]?.foto ?? [],
+        esito, quantita: testoDelNumero(massimo || 1), nota: s[p.poi_id]?.nota ?? "", foto: s[p.poi_id]?.foto ?? [],
         sostitutivo: false, collega: !!proposte[p.poi_id],
       } };
     });
@@ -107,14 +109,14 @@ export function ArrivoPosizioniPanel({ odaId, ddtId, nascondiSeVuoto, inCantiere
 
   const pezzoGiusto = (p: PosizioneArrivo) => {
     const c = contiPosizione(p);
-    setSpunte(s => ({ ...s, [p.poi_id]: { esito: "arrivata", quantita: String(c.problemi), nota: "", foto: [], sostitutivo: true, collega: !!proposte[p.poi_id] } }));
+    setSpunte(s => ({ ...s, [p.poi_id]: { esito: "arrivata", quantita: testoDelNumero(c.problemi), nota: "", foto: [], sostitutivo: true, collega: !!proposte[p.poi_id] } }));
   };
 
   const tuttoArrivato = () => setSpunte(s => {
     const nuovo = { ...s };
     for (const p of daSpuntare) {
       const c = contiPosizione(p);
-      if (c.arrivabili > 0) nuovo[p.poi_id] = { esito: "arrivata", quantita: String(c.arrivabili), nota: "", foto: [], sostitutivo: false, collega: !!proposte[p.poi_id] };
+      if (c.arrivabili > 0) nuovo[p.poi_id] = { esito: "arrivata", quantita: testoDelNumero(c.arrivabili), nota: "", foto: [], sostitutivo: false, collega: !!proposte[p.poi_id] };
     }
     return nuovo;
   });
@@ -144,7 +146,7 @@ export function ArrivoPosizioniPanel({ odaId, ddtId, nascondiSeVuoto, inCantiere
     const righe: RigaSpunta[] = Object.entries(spunte).map(([poi_id, s]) => ({
       poi_id,
       esito: s.esito,
-      quantita: Number(s.quantita.replace(",", ".")),
+      quantita: numeroScritto(s.quantita) ?? Number.NaN,
       nota: s.nota.trim() || undefined,
       foto: s.foto,
       sostitutivo: s.sostitutivo,
@@ -246,9 +248,9 @@ export function ArrivoPosizioniPanel({ odaId, ddtId, nascondiSeVuoto, inCantiere
               {s && (
                 <div className="space-y-2">
                   {Number(p.quantita) > 1 && (
-                    <label className="flex items-center justify-between gap-2 text-sm">
+                    <label className="flex flex-wrap items-center justify-between gap-x-2 text-sm [&>.campo-numero-motivo]:basis-full [&>.campo-numero-motivo]:text-right">
                       <span>{t("Quanti")}{p.unita && p.unita !== "pz" ? ` ${p.unita}` : ` ${t("pezzi")}`}</span>
-                      <input inputMode="decimal" value={s.quantita} onChange={e => cambia(p.poi_id, { quantita: e.target.value })}
+                      <CampoNumeroIT testo={s.quantita} onTesto={quantita => cambia(p.poi_id, { quantita })}
                         aria-label={t("Quanti pezzi per {nome}", { nome: String(nome ?? "") })} className="h-11 w-20 rounded-lg border bg-background px-2 text-center text-base" />
                     </label>
                   )}

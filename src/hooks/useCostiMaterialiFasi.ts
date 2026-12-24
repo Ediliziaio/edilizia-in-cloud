@@ -52,9 +52,9 @@ export function useCostiMaterialiFasi(orderId: string | null | undefined, abilit
           .from("warehouse_movements")
           .select("order_item_id, phase_id, movement_type, quantity, unit_cost, rientro_commessa, notes, stock_item_id, lot_number, costo_provvisorio")
           .eq("company_id", companyId).eq("order_id", orderId)
-          .in("movement_type", ["carico", "scarico"])
-          // gli arrivi da ordine d'acquisto non sono rientri della commessa
-          .or("movement_type.eq.scarico,rientro_commessa.is.true").order("id").range(from, to)),
+          // Anche i carichi degli ordini della commessa: dicono quale merce prelevata è già pagata
+          // con l'ordine (economiaFasi). Come costo o come rientro non contano mai.
+          .in("movement_type", ["carico", "scarico"]).order("id").range(from, to)),
         leggiRapportiniApprovati(companyId!, orderId!),
         readAllOrderRows<CostoDdt>((from, to) => supabase
           .rpc("costi_fase_ddt_diretto", { p_order_id: orderId! })

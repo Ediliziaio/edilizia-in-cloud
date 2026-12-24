@@ -39,6 +39,14 @@ function scheda(order = ordine, showAmounts = true) {
   </PipelineDragScope></MemoryRouter>);
 }
 
+it("materiali: quelli in cantiere sono pronti, quelli non ancora letti non sono «Nessun articolo»", () => {
+  const { unmount } = scheda({ ...ordine, order_items: [{ id: "a", status: "in_cantiere", quantity: 1 }, { id: "b", status: "da_ordinare", quantity: 1 }] });
+  expect(screen.getByText("1/2 pronti")).toBeInTheDocument();
+  unmount();
+  scheda({ ...ordine, order_items: null });
+  expect(screen.queryByText("Nessun articolo")).toBeNull();
+});
+
 it("mostra il cestino soltanto quando l'azione è autorizzata e non apre la commessa", () => {
   const elimina = vi.fn();
   render(<MemoryRouter><PipelineDragScope><OrdersPipelineCard order={ordine} stage="firmato" onDelete={elimina} /></PipelineDragScope></MemoryRouter>);

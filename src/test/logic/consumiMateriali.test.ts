@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bilancioPosa, consumiPerArticolo, STATI_DICHIARATI } from "@/lib/distinta/consumiMateriali";
+import { bilancioPosa, consumiPerArticolo, prelieviPerArticolo, STATI_DICHIARATI } from "@/lib/distinta/consumiMateriali";
 
 const unita = new Map<string, string | null>([["cem", "sacco"], ["corpo", "a corpo"], ["pz", null]]);
 const r = (stato: string, ...mat: Record<string, unknown>[]) => ({ stato, materiali_usati: mat });
@@ -87,6 +87,12 @@ describe("stato per chi va in cantiere", () => {
     expect(statoInCantiere({ status: "ordinato" }, [{ quantity: 10, quantity_received: 4 }])).toBe("arrivato_in_parte");
     expect(statoInCantiere({ status: "ordinato" }, [{ quantity: 10, quantity_received: 0 }])).toBe("non_arrivato");
     expect(statoInCantiere({ status: null }, [])).toBe("non_arrivato");
+    // Arrivato con una bolla senza ordine, nato in cantiere o già a magazzino.
+    expect(statoInCantiere({ status: "da_ordinare", quantity: 10, quantity_received: 10 }, [])).toBe("arrivato");
+    expect(statoInCantiere({ status: "da_ordinare", quantity: 10, quantity_received: 4 }, [])).toBe("arrivato_in_parte");
+    expect(statoInCantiere({ status: "in_cantiere", quantity: 10 }, [])).toBe("arrivato");
+    expect(statoInCantiere({ status: "da_ordinare", quantity: 10, stock_item_id: "s", warehouse_supply_quantity: 10 }, [])).toBe("arrivato");
+    expect(statoInCantiere({ status: "da_ordinare", quantity: 10, warehouse_supply_quantity: 10 }, [])).toBe("non_arrivato");
   });
 });
 
@@ -171,4 +177,18 @@ it("32/94 · confezioni e conf. coincidono, un nome uguale non fonde articoli e 
   expect(c.componenti.get("B|confezione")?.quantita).toBe(2);
   expect(c.componenti.get("A|pz")?.quantita).toBe(2);
   expect(c.posati).toBe(0);
+});
+
+describe("prelievi registrati senza dire l'articolo", () => {
+  const gres = { id: "gres", unita_misura: "mq", stock_item_id: null as string | null, scorte_ordini: ["s1"] };
+  const presi = new Map([["s1", { quantita: 10, unita: "m²" }], ["altro", { quantita: 4, unita: "pz" }]]);
+
+  it("vanno alla riga il cui ordine ha riempito quella scorta", () => {
+    expect([...prelieviPerArticolo(presi, [gres])]).toEqual([["gres", 10]]);
+  });
+  it("con due righe sulla stessa scorta, o un'unità diversa, non si indovina", () => {
+    expect(prelieviPerArticolo(presi, [gres, { ...gres, id: "altra" }]).size).toBe(0);
+    expect(prelieviPerArticolo(presi, [{ ...gres, unita_misura: "scatola" }]).size).toBe(0);
+    expect(prelieviPerArticolo(undefined, [gres]).size).toBe(0);
+  });
 });

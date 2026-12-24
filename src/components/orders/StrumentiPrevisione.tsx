@@ -63,7 +63,7 @@ export function Indicatori({
                 (nome === "Budget utilizzato" &&
                   p.costiDiretti.budget != null &&
                   (p.costiDiretti.consuntivo ?? 0) > p.costiDiretti.budget)
-                  ? "text-amber-800"
+                  ? "text-orange-800"
                   : "tabular-nums"
               }
             >
@@ -73,7 +73,7 @@ export function Indicatori({
         ))}
       </div>
       {(dati.budgetIncompleto || dati.consegneAperte || p.vociDaStimare.length > 0) && (
-        <p className="mt-1 text-xs text-amber-800" role="status">
+        <p className="mt-1 text-xs text-orange-800" role="status">
           Previsione provvisoria
           {dati.budgetIncompleto && " · budget incompleto"}
           {dati.consegneAperte && (
@@ -110,7 +110,7 @@ export function Flussi({ dati }: { dati: IndicatoriCommessa }) {
           {nome}
           <div className="h-1.5 rounded bg-muted">
             <div
-              className={i ? "h-full rounded bg-orange-500" : "h-full rounded bg-teal-600"}
+              className={i ? "h-full rounded bg-orange-500" : "h-full rounded bg-blue-600"}
               style={{ width: Math.max(0, (100 * valore) / max) + "%" }}
             />
           </div>
@@ -121,7 +121,7 @@ export function Flussi({ dati }: { dati: IndicatoriCommessa }) {
         Da incassare {euro(q.daIncassare)} · da pagare {euro(q.daPagare)} · saldo {euro(q.cassa)}
       </p>
       {(q.incassoScaduto > 0 || q.pagamentoScaduto > 0) && (
-        <p className="text-amber-800">
+        <p className="text-orange-800">
           Scaduti · incassi {euro(q.incassoScaduto)} · pagamenti {euro(q.pagamentoScaduto)}
         </p>
       )}

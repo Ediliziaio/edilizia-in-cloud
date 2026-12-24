@@ -42,7 +42,7 @@ it("la conferma ODA rispetta il residuo e somma tutta la quantità scelta", asyn
 it("accetta la virgola decimale e non permette di superare un residuo frazionario", async () => {
   const changed = vi.fn();
   render(<BatchBarcodeScanner open onOpenChange={vi.fn()} mode="oda_receive" confirmEachScan initialEntries={[entry(0.25)]} onEntriesChange={changed} allowedOdaItems={[{stockItemId: "s", odaItemId: "line", qtyPending: 1}]} />);
-  const input = await search(); expect(input).toHaveValue("0.75");
+  const input = await search(); expect(input).toHaveValue("0,75");
   fireEvent.change(input, {target: {value: "0,8"}}); expect(screen.getByRole("button", {name: "Conferma e aggiungi"})).toBeDisabled();
   fireEvent.change(input, {target: {value: "0,75"}}); fireEvent.click(screen.getByRole("button", {name: "Conferma e aggiungi"}));
   await waitFor(() => expect(changed).toHaveBeenLastCalledWith([expect.objectContaining({quantity: 1})]));

@@ -24,7 +24,7 @@ export function VerificaDatiMateriale({ m }: { m: MaterialeFase }) {
   const [aperto, setAperto] = useState(false);
   if (verificaDelMateriale(m)?.stato !== "da_verificare") return null;
   return <>
-    <Button size="sm" variant="ghost" aria-label={t("Completa dati tecnici")} className="h-7 gap-1 rounded-md px-2 text-[11px] font-medium text-amber-800 hover:bg-amber-50 hover:text-amber-900" onClick={() => setAperto(true)}>{t("Verifica dati")}<ArrowUpRight className="h-3 w-3" aria-hidden /></Button>
+    <Button size="sm" variant="ghost" aria-label={t("Completa dati tecnici")} className="h-7 gap-1 rounded-md px-2 text-[11px] font-medium text-orange-800 hover:bg-orange-100 hover:text-orange-800" onClick={() => setAperto(true)}>{t("Verifica dati")}<ArrowUpRight className="h-3 w-3" aria-hidden /></Button>
     {aperto && <VerificaDatiMaterialeDialog m={m} aperto={aperto} onAperto={setAperto} />}
   </>;
 }
@@ -105,7 +105,7 @@ export function VerificaDatiMaterialeDialog({ m, aperto, onAperto, onConfermata,
   };
   return <Dialog open={aperto} onOpenChange={chiudi}><DialogContent className="flex max-h-[92dvh] max-w-4xl flex-col gap-0 overflow-hidden p-0">
       <DialogHeader className="border-b px-5 py-4 text-left">
-        <div className="flex items-start gap-3 pr-6"><span className="rounded-xl bg-amber-50 p-2.5 text-amber-700"><FileCheck className="h-5 w-5" aria-hidden /></span>
+        <div className="flex items-start gap-3 pr-6"><span className="rounded-xl bg-orange-50 p-2.5 text-orange-800"><FileCheck className="h-5 w-5" aria-hidden /></span>
           <div className="min-w-0">{avanzamento && <p className="mb-1 text-xs font-medium text-primary">{tr("Articolo {posizione} di {totale}", { posizione: avanzamento.posizione, totale: avanzamento.totale })}</p>}
             <DialogTitle>{tr("Verifica del materiale")}</DialogTitle><DialogDescription className="mt-1 line-clamp-2 text-sm" dir="auto">{m.name}</DialogDescription></div>
         </div>
@@ -125,12 +125,12 @@ export function VerificaDatiMaterialeDialog({ m, aperto, onAperto, onConfermata,
             <div className={(indicazioniAperte ? "" : "hidden ") + "space-y-4 md:block"}>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr("Cosa completare")}</p>
             <ol className="space-y-4" aria-label={tr("Come completare il materiale")}>{guida.azioni.map((a, i) => <li key={a.titolo} className="flex gap-2.5">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-100 text-[11px] font-semibold text-amber-900">{i + 1}</span>
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-50 text-[11px] font-semibold text-orange-800">{i + 1}</span>
               <div><p className="text-xs font-semibold">{a.titolo}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{a.dettaglio}</p>
                 <p className="mt-1 text-[11px] font-medium text-primary">{a.fonte}</p></div></li>)}</ol>
             <DatiDocumentoMateriale dati={guida.dati} />
             <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">{tr("Dettagli della segnalazione")}</summary>
-              <ul className="mt-2 space-y-2 text-amber-900">{verifica.motivi.map(t => <li key={t}>{t}</li>)}</ul></details>
+              <ul className="mt-2 space-y-2 text-orange-800">{verifica.motivi.map(t => <li key={t}>{t}</li>)}</ul></details>
             </div>
           </aside>
           <fieldset disabled={salvando} className="min-w-0 space-y-4 p-5">

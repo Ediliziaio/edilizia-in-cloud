@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { readAllOrderRows } from "@/lib/orders/listScope";
 import { autonomiaScorta, intervalloScorta, type RapportoScorta } from "@/lib/magazzino/autonomiaScorta";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 import type { StockItem } from "@/types/warehouse";
 
 export function ConsumiScorta({ item, disponibile }: {item: StockItem; disponibile?: number | null}) {
@@ -29,7 +30,7 @@ export function ConsumiScorta({ item, disponibile }: {item: StockItem; disponibi
   const dati = query.data;
   const numero = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 4 }) + " " + um;
   return <details onToggle={e => setAperto(e.currentTarget.open)} className="rounded-xl border bg-card p-3 text-sm">
-    <summary className="cursor-pointer font-semibold">{t("Consumi e autonomia")}</summary>
+    <RigaApribile className="font-semibold">{t("Consumi e autonomia")}</RigaApribile>
     <p className="my-2 text-xs text-muted-foreground">{t("Solo consumi da magazzino nei rapportini approvati, fino a ieri. Gli arrivi futuri sono esclusi.")}</p>
     {query.isError ? <p role="alert">{t("Dati non disponibili")} <button type="button" className="underline" onClick={()=>void query.refetch()}>{t("Riprova")}</button></p>
       : !dati || query.isFetching ? <p role="status">{t("Caricamento…")}</p> : <>

@@ -16,7 +16,7 @@ export const RDO_STATUS_LABELS: Record<string, string> = {
 export const RDO_STATUS_COLORS: Record<string, string> = {
   bozza: "bg-muted text-muted-foreground",
   inviata: "bg-blue-100 text-blue-800",
-  in_valutazione: "bg-amber-100 text-amber-800",
+  in_valutazione: "bg-orange-100 text-orange-800",
   aggiudicata: "bg-emerald-100 text-emerald-800",
   chiusa: "bg-slate-100 text-slate-600",
   annullata: "bg-destructive/10 text-destructive",
@@ -36,5 +36,5 @@ export const RDO_FORNITORE_COLORS: Record<string, string> = {
   inviata: "bg-blue-100 text-blue-800",
   risposta: "bg-emerald-100 text-emerald-800",
   rifiutata: "bg-slate-200 text-slate-600",
-  scaduta: "bg-amber-100 text-amber-800",
+  scaduta: "bg-orange-100 text-orange-800",
 };

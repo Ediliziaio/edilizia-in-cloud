@@ -168,7 +168,7 @@ export function AssignSerialsDialog({
               )}
               <span>
                 {t("Target:")} <strong>{targetCount}</strong> {t("· Assegnati:")}{" "}
-                <strong className={isComplete ? "text-emerald-600" : "text-amber-600"}>
+                <strong className={isComplete ? "text-emerald-600" : "text-orange-800"}>
                   {alreadyAssignedCount}
                 </strong>{" "}
                 {t("· Mancanti:")} <strong>{remaining}</strong>
@@ -197,7 +197,7 @@ export function AssignSerialsDialog({
                 size="sm"
                 onClick={() => setScannerOpen(true)}
               >
-                <ScanLine className="h-4 w-4 mr-1" />
+                <ScanLine className="h-4 w-4" />
                 {t("Scannerizza")}
               </Button>
             </div>
@@ -272,7 +272,7 @@ export function AssignSerialsDialog({
                             u.status === "shipped" || u.status === "installed"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : u.status === "reserved"
-                                ? "bg-amber-50 text-amber-700 border-amber-200"
+                                ? "bg-orange-50 text-orange-800 border-orange-200"
                                 : ""
                           }
                         >
@@ -312,7 +312,7 @@ export function AssignSerialsDialog({
               disabled={pendingUnique.length === 0 || assignMutation.isPending}
             >
               {assignMutation.isPending && (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
               )}
               {t("Conferma")} {pendingUnique.length > 0 ? `(${pendingUnique.length})` : ""}
             </Button>

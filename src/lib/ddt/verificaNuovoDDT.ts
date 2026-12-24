@@ -1,3 +1,5 @@
+import { numeroScritto } from "@/lib/parseDecimalIT";
+
 /** Controlli del riepilogo prima di creare la bolla o i suoi movimenti. */
 export function erroreVerificaDDT({
   data,
@@ -19,8 +21,8 @@ export function erroreVerificaDDT({
     date.toISOString().slice(0, 10) !== data
   )
     return "Indica una data di ricezione valida.";
-  const qty = quantita.trim() === "" ? 0 : Number(quantita);
-  if (!Number.isFinite(qty) || qty < 0)
+  const qty = numeroScritto(quantita) ?? 0;
+  if (Number.isNaN(qty))
     return "La quantità ricevuta non può essere negativa o non valida.";
   for (let i = 0; i < righe.length; i++) {
     const r = righe[i];

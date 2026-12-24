@@ -79,11 +79,14 @@ function regoleModificate(): Regola[] {
   return regole;
 }
 
-/** La guardia: per ogni regola [impronta censita, impronta nuova]. */
+/**
+ * La guardia: per ogni regola [impronta censita, impronta nuova]. Una terza impronta (11/11/2026,
+ * ricostruzione del database da zero) è un'altra versione di partenza accettata: qui non serve.
+ */
 function guardia(): Map<string, [string, string]> {
   const blocco = sql.slice(sql.indexOf("v_regole constant jsonb"), sql.indexOf("v_chiave text;"));
   return new Map(
-    [...blocco.matchAll(/'([a-z_]+\|[^']+)', jsonb_build_array\('([0-9a-f]{32})', '([0-9a-f]{32})'\)/g)].map(
+    [...blocco.matchAll(/'([a-z_]+\|[^']+)', jsonb_build_array\('([0-9a-f]{32})', '([0-9a-f]{32})'(?:, '[0-9a-f]{32}')?\)/g)].map(
       (m) => [m[1], [m[2], m[3]]] as [string, [string, string]],
     ),
   );

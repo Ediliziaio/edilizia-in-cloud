@@ -11,5 +11,5 @@ it('rimuove soltanto la scansione selezionata anche quando le righe non hanno id
  const change=setup();fireEvent.click(screen.getAllByRole('button',{name:'Rimuovi'})[0]);expect(change).toHaveBeenCalledWith([entries[1]]);
 });
 it('modifica la quantità della sola scansione selezionata',()=>{
- const change=setup();fireEvent.change(screen.getAllByRole('spinbutton').at(-1)!,{target:{value:'3'}});expect(change).toHaveBeenCalledWith([entries[0],{...entries[1],quantity:3}]);
+ const change=setup();fireEvent.change(screen.getByLabelText('Quantità b'),{target:{value:'3'}});expect(change).toHaveBeenCalledWith([entries[0],{...entries[1],quantity:3}]);
 });

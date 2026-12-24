@@ -66,6 +66,20 @@ describe("bolle: stato di verifica e materiali", () => {
     expect(statoVerificaBolla("cantiere", { stato: "registrato" })).toBe("verificata");
     expect(statoVerificaBolla("cantiere", { stato: "rifiutato" })).toBe("rifiutata");
   });
+  // 23/12/2026: la conferma della consegna non tocca la testata, e la bolla restava «Attesa» a merce entrata.
+  it("a merce confermata la bolla è arrivata, in parte o tutta; chi l'ha verificata o contestata resta", () => {
+    expect(statoVerificaBolla("fornitore", { stato: "atteso" }, "in_parte")).toBe("in_parte");
+    expect(statoVerificaBolla("fornitore", { stato: "atteso" }, "tutta")).toBe("arrivata");
+    expect(statoVerificaBolla("fornitore", { stato: "atteso", has_damages: true }, "tutta")).toBe("non_conforme");
+    expect(statoVerificaBolla("fornitore", { stato: "verificato" }, "in_parte")).toBe("verificata");
+  });
+  it("finché la merce non è confermata tutta, dice cosa resta da fare", () => {
+    expect(cosaManca("fornitore", { stato: "atteso", purchase_order_id: "o" }, { arrivo: null, righe: 2 })).toEqual({ daFare: "arrivo", motivo: "Conferma cosa è arrivato" });
+    expect(cosaManca("fornitore", { stato: "atteso", purchase_order_id: "o" }, { arrivo: "in_parte", righe: 2 })).toEqual({ daFare: "arrivo", motivo: "Conferma il resto della merce" });
+    expect(cosaManca("fornitore", { stato: "atteso", purchase_order_id: "o" }, { arrivo: "tutta", righe: 2 }).daFare).toBeNull();
+    // Una bolla caricata senza righe non ha merce da confermare.
+    expect(cosaManca("fornitore", { stato: "atteso", purchase_order_id: "o" }, { arrivo: null, righe: 0 }).daFare).toBeNull();
+  });
   it("legge le righe scritte da chi le ha scritte, e salta quelle senza nome", () => {
     expect(materialiDaRighe([{ descrizione: "Cavo", quantita: 3, unita: "m" }, { name: "Vite", quantity: "2" }, { quantita: 1 }, null])).toEqual([
       { nome: "Cavo", quantita: 3, unita: "m", valore: null }, { nome: "Vite", quantita: 2, unita: null, valore: null },

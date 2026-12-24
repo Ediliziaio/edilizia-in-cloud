@@ -205,9 +205,9 @@ export function WarehouseAssignmentsDialog({
             disabled={!newUserId || isAssigning}
           >
             {isAssigning ? (
-              <Loader2 className="h-4 w-4 mr-1 animate-spin" aria-hidden="true" />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
-              <UserPlus className="h-4 w-4 mr-1" aria-hidden="true" />
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
             )}
             {t("Aggiungi")}
           </Button>
@@ -243,7 +243,7 @@ export function WarehouseAssignmentsDialog({
                           {row.is_primary_manager && (
                             <Badge variant="secondary" className="gap-1">
                               <Star
-                                className="h-3 w-3 fill-amber-500 text-amber-500"
+                                className="h-3 w-3 fill-orange-500 text-orange-500"
                                 aria-hidden="true"
                               />
                               {t("Responsabile")}

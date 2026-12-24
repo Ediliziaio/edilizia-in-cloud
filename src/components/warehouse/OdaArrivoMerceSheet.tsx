@@ -27,6 +27,7 @@ import { Sheet, SheetHeader, SheetTitle, SheetDescription } from "@/components/u
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DialogContentOperativo, SheetContentOperativo as SheetContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { Button } from "@/components/ui/button";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,6 +48,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { NewDDTDialog } from "@/components/ddt/NewDDTDialog";
 import { CollegaRicezioneDdt } from "@/components/warehouse/CollegaRicezioneDdt";
+import { quantitaConUnita, quantitaLeggibile } from "@/lib/distinta/statoMateriale";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 
 interface ArticoloMagazzino {
   id: string;
@@ -64,6 +67,9 @@ interface RigaOda {
   quantity_received: number | null;
   stock_item_id: string | null;
 }
+
+/** «62,5», non «62.5»: la quantità da sola, scritta come nel resto dell'app. */
+const cifra = (n: number) => quantitaLeggibile(n, null).numero;
 
 function oggiIso(): string {
   return format(new Date(), "yyyy-MM-dd");
@@ -98,7 +104,8 @@ export function OdaArrivoMerceSheet({
   const permissions = usePermissions();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [modalitaDdt, setModalitaDdt] = useState(false);
+  // «subito»: la bolla è l'unica strada, quindi si parte da lì e chiuderla chiude la finestra.
+  const [modalitaDdt, setModalitaDdt] = useState<false | "scelta" | "subito">(false);
   const [quantita, setQuantita] = useState<Record<string, string>>({});
   const [numeroBolla, setNumeroBolla] = useState("");
   const [dataBolla, setDataBolla] = useState(oggiIso());
@@ -161,7 +168,7 @@ export function OdaArrivoMerceSheet({
   // Il carico di magazzino resta facoltativo (Ke Bei e altri non tengono il
   // magazzino), ma quando gli articoli ci sono abbinarli è l'unico modo perché
   // il movimento porti con sé la commessa invece di essere un carico anonimo.
-  const { data: magazzini = [] } = useQuery({
+  const { data: magazzini = [], isLoading: magazziniInLettura, isSuccess: magazziniLetti } = useQuery({
     queryKey: ["oda-arrivo-magazzini", companyId],
     enabled: open && !!companyId && !warehouseId,
     staleTime: 5 * 60_000,
@@ -180,7 +187,7 @@ export function OdaArrivoMerceSheet({
 
   const magazzinoId = warehouseId ?? magazzinoScelto ?? magazzini[0]?.id ?? null;
 
-  const { data: articoli = [] } = useQuery({
+  const { data: articoli = [], isLoading: articoliInLettura, isSuccess: articoliLetti } = useQuery({
     queryKey: ["oda-arrivo-articoli", companyId, magazzinoId],
     enabled: open && !!companyId && !!magazzinoId,
     staleTime: 5 * 60_000,
@@ -224,9 +231,23 @@ export function OdaArrivoMerceSheet({
     [daRicevere, abbinamenti],
   );
 
+  // La ricezione senza DDT carica solo articoli già collegati al magazzino scelto. Senza magazzino, o
+  // senza un articolo collegato, il modulo era un vicolo cieco: si compilava tutto e l'invio falliva.
+  // La strada che c'è sempre è la bolla, che va anche in cantiere (23/12/2026).
+  const inLettura = isLoading || magazziniInLettura || articoliInLettura || elencoSuMisura.isLoading;
+  const collegate = daRicevere.filter((r) => !!r.stock_item_id && abbinamenti[r.id]?.id === r.stock_item_id).length;
+  const forseInAltroMagazzino = !warehouseId && magazzini.length > 1 && daRicevere.some((r) => !!r.stock_item_id);
+  const soloBolla = !inLettura && daRicevere.length > 0
+    && (magazzinoId ? articoliLetti && collegate === 0 && !forseInAltroMagazzino : magazziniLetti);
+  // Dentro la finestra si arriva subito alla bolla, senza un passaggio in più. Deciso una volta: una
+  // rilettura in sottofondo non deve smontare la bolla mentre la si compila.
+  if (open && popup && soloBolla && !!onOpenDdt && elencoSuMisura.isSuccess && suMisura.size === 0 && !richiestaPendente && !modalitaDdt) setModalitaDdt("subito");
+
   // Nessuna inizializzazione via effect: finché una riga non viene toccata il
   // campo mostra il residuo, che è il caso normale («è arrivato tutto»).
-  const valoreRiga = (id: string) => quantita[id] ?? String(residuo[id] ?? 0);
+  const valoreRiga = (id: string) => quantita[id] ?? testoDelNumero(residuo[id] ?? 0);
+  /** `NaN` se quello che c'è scritto non si legge. */
+  const arrivati = (id: string) => numeroScritto(valoreRiga(id)) ?? 0;
 
   const chiudi = (v: boolean) => {
     if (!v) {
@@ -239,11 +260,11 @@ export function OdaArrivoMerceSheet({
     onOpenChange(v);
   };
 
-  const righeSelezionate = daRicevere.filter((r) => Number(quantita[r.id] ?? residuo[r.id] ?? 0) > 0).length;
-  const mancaQualcosa = daRicevere.some((r) => Number(quantita[r.id] ?? residuo[r.id] ?? 0) < (residuo[r.id] ?? 0));
+  const righeSelezionate = daRicevere.filter((r) => arrivati(r.id) > 0).length;
+  const mancaQualcosa = daRicevere.some((r) => arrivati(r.id) < (residuo[r.id] ?? 0));
 
   const tuttoArrivato = () =>
-    setQuantita(Object.fromEntries(daRicevere.map((r) => [r.id, String(residuo[r.id] ?? 0)])));
+    setQuantita(Object.fromEntries(daRicevere.map((r) => [r.id, testoDelNumero(residuo[r.id] ?? 0)])));
   const azzera = () => setQuantita(Object.fromEntries(daRicevere.map((r) => [r.id, "0"])));
 
   /** Legge la bolla e riempie le quantità che riesce ad abbinare. */
@@ -298,17 +319,17 @@ export function OdaArrivoMerceSheet({
 
   const registra = useMutation({
     mutationFn: async () => {
-      if (richiestaPendente || sessionStorage.getItem(chiaveRichiesta)) throw new Error("Verifica prima la ricezione precedente.");
-      if (!user?.id || !permissions.canEditWarehouse || permissions.solaLettura) throw new Error("Non hai il permesso di registrare carichi in magazzino.");
+      if (richiestaPendente || sessionStorage.getItem(chiaveRichiesta)) throw new Error(t("Verifica prima la ricezione precedente."));
+      if (!user?.id || !permissions.canEditWarehouse || permissions.solaLettura) throw new Error(t("Non hai il permesso di registrare carichi in magazzino."));
       if (!magazzinoId) throw new Error(t("Seleziona il magazzino di destinazione"));
       if (daRicevere.some((r) => {
-        const n = Number(quantita[r.id] ?? residuo[r.id] ?? 0);
+        const n = arrivati(r.id);
         return !Number.isFinite(n) || n < 0 || n > (residuo[r.id] ?? 0);
       })) throw new Error("Controlla le quantità: non possono essere negative o superare il residuo dell'ordine.");
       const payload = daRicevere
         .map((r) => ({
           item_id: r.id,
-          quantity: Number(quantita[r.id] ?? residuo[r.id] ?? 0) || 0,
+          quantity: arrivati(r.id) || 0,
           // Solo se c'è un magazzino e la riga è stata riconosciuta: la RPC
           // carica la giacenza e attribuisce il movimento alla commessa.
           stock_item_id: magazzinoId ? abbinamenti[r.id]?.id ?? null : null,
@@ -404,13 +425,28 @@ export function OdaArrivoMerceSheet({
     onError: (e) => toast.error("Ricezione non verificata", { description: userErrorMessage(e, e instanceof Error ? e.message : undefined) }),
   });
 
-  const avviso = daRicevere.length > 0
+  const avviso = soloBolla
+    ? t("L'arrivo di questi articoli si registra dalla bolla: parte con le righe già pronte.")
+    : daRicevere.length > 0
     ? t("Le quantità sono già quelle che mancavano. Se è arrivato tutto conferma, altrimenti correggi solo la riga che non torna.")
     : null;
-  const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || richiestaPendente || !!numeroBolla.trim() || righeSelezionate === 0 || !user?.id || !permissions.canEditWarehouse || permissions.solaLettura} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{mancaQualcosa ? "Conferma ricezione parziale senza DDT" : "Conferma ricezione senza DDT"}</Button>;
+  const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || richiestaPendente || !!numeroBolla.trim() || righeSelezionate === 0 || !user?.id || !permissions.canEditWarehouse || permissions.solaLettura} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{mancaQualcosa ? t("Conferma ricezione parziale senza DDT") : t("Conferma ricezione senza DDT")}</Button>;
+  const apriBolla = !onOpenDdt ? null : popup ? () => setModalitaDdt("scelta") : onOpenDdt;
+  const azioneBolla = apriBolla
+    ? <Button className="w-full min-h-11" onClick={apriBolla}>{t("Registra la bolla")}</Button>
+    : popup
+      ? <p className="text-xs text-muted-foreground">{t("Per registrarla serve il permesso di caricare le bolle.")}</p>
+      : <Button asChild className="w-full min-h-11"><Link to={`/azienda/ordini-acquisto/${odaId}?arrivo=1`}>{t("Registra la bolla")}</Link></Button>;
+  const azione = inLettura || daRicevere.length === 0 ? null : soloBolla ? azioneBolla : azioneRegistra;
   const corpo = (
     <>
-        {richiestaPendente && <div role="alert" className="mt-3 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm"><p>Una ricezione precedente non ha un esito confermato. Riprendi la stessa richiesta per verificare senza registrarla due volte.</p><Button type="button" variant="outline" disabled={riprendi.isPending || !permissions.canEditWarehouse || permissions.solaLettura} onClick={() => riprendi.mutate()}>Verifica la ricezione precedente</Button></div>}
+        {richiestaPendente && <div role="alert" className="mt-3 space-y-2 rounded-lg border border-orange-200 bg-card p-3 text-sm"><p>{t("Una ricezione precedente non ha un esito confermato. Riprendi la stessa richiesta per verificare senza registrarla due volte.")}</p><Button type="button" variant="outline" disabled={riprendi.isPending || !permissions.canEditWarehouse || permissions.solaLettura} onClick={() => riprendi.mutate()}>{t("Verifica la ricezione precedente")}</Button></div>}
+        {elencoSuMisura.isError && (
+          <p role="alert" className="mt-3 rounded-lg border border-orange-200 bg-card p-3 text-sm">
+            {t("Non riesco a leggere quali posizioni sono su misura: quelle si spuntano una per una, non da qui.")}{" "}
+            <button type="button" className="font-medium underline" onClick={() => void elencoSuMisura.refetch()}>{t("Riprova")}</button>
+          </p>
+        )}
         {inline && suMisura.size > 0 && <div className="mt-3"><ArrivoPosizioniPanel odaId={odaId} compatto /></div>}
         {!inline && suMisura.size > 0 && (
           <div className="mt-3 space-y-2 rounded-lg border p-3 text-sm">
@@ -421,7 +457,7 @@ export function OdaArrivoMerceSheet({
           </div>
         )}
 
-        {isLoading ? (
+        {inLettura ? (
           <div className="flex justify-center py-10">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
@@ -433,13 +469,27 @@ export function OdaArrivoMerceSheet({
                 : t("Su questo ordine è già arrivato tutto.")}
             </p>
           )
+        ) : soloBolla ? (
+          <div className="mt-4 space-y-2">
+            {suMisura.size > 0 && <h3 className="text-sm font-semibold">{t("Gli altri articoli")}</h3>}
+            <ul className="divide-y rounded-lg border text-sm">
+              {daRicevere.map((r) => (
+                <li key={r.id} className="flex items-baseline justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0">{r.description || t("Riga senza descrizione")}</span>
+                  <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">
+                    {t("mancano {quantita}", { quantita: quantitaConUnita(residuo[r.id] ?? 0, r.unit_of_measure) })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : (
           <div className="mt-4 space-y-4">
             {!mostraDocumento && <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3 text-sm">
               <p className="font-semibold text-slate-900">{t("Hai ricevuto anche un DDT?")}</p>
               <p className="mt-1 text-xs text-slate-600">{popup ? t("Carica o compila la bolla collegata a questo ordine, poi verifica e conferma le quantità arrivate.") : t("Registra la bolla oppure apri i DDT già collegati. Se la merce è già stata registrata, collega la ricezione senza creare un altro carico.")}</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                {onOpenDdt && <Button type="button" size="sm" variant="outline" onClick={popup ? () => setModalitaDdt(true) : onOpenDdt}>{popup ? t("Carica o compila DDT") : t("Registra DDT")}</Button>}
+                {onOpenDdt && <Button type="button" size="sm" variant="outline" onClick={popup ? () => setModalitaDdt("scelta") : onOpenDdt}>{popup ? t("Carica o compila DDT") : t("Registra DDT")}</Button>}
                 {!popup && onShowDdt && <Button type="button" size="sm" variant="ghost" onClick={onShowDdt}>{t("Vedi DDT collegati")}</Button>}
               </div>
             </div>}
@@ -447,14 +497,14 @@ export function OdaArrivoMerceSheet({
               <p className="text-sm font-semibold text-slate-900">{t("Ricezione senza DDT")}</p>
               <p className="text-xs text-muted-foreground">{t("Usa questo modulo se la merce arriva senza bolla. Registra solo articoli già collegati all’ordine nel magazzino selezionato; per consegne in cantiere o articoli con matricola usa il relativo percorso dedicato.")}</p>
             </div>
-            {numeroBolla.trim() && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">Per registrare una bolla usa Documenti in ingresso. Questo pannello registra solo ricezioni senza DDT.</p>}
+            {numeroBolla.trim() && <p role="alert" className="rounded-lg border border-orange-200 bg-card p-3 text-sm">{t("Per registrare una bolla usa Documenti in ingresso. Questo pannello registra solo ricezioni senza DDT.")}</p>}
             {inline && suMisura.size > 0 && <h3 className="text-sm font-semibold">{t("Gli altri articoli")}</h3>}
             <div className="flex flex-wrap items-center gap-2">
               {mancaQualcosa && <Button size="sm" variant="outline" onClick={tuttoArrivato}>
                 {t("È arrivato tutto")}
               </Button>}
               {daRicevere.length > 1 && <Button size="sm" variant="ghost" onClick={azzera}>
-                <RotateCcw className="mr-1 h-3.5 w-3.5" /> {t("Azzera")}
+                <RotateCcw className="h-3.5 w-3.5" /> {t("Azzera")}
               </Button>}
             </div>
 
@@ -462,7 +512,7 @@ export function OdaArrivoMerceSheet({
             <div className="space-y-2">
               {daRicevere.map((r) => {
                 const res = residuo[r.id] ?? 0;
-                const val = Number(valoreRiga(r.id)) || 0;
+                const val = arrivati(r.id) || 0;
                 const parziale = val > 0 && val < res;
                 return (
                   <div
@@ -473,20 +523,18 @@ export function OdaArrivoMerceSheet({
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{r.description || t("Riga senza descrizione")}</p>
                         <p className="text-xs text-muted-foreground">
-                          {t("Ordinati {quantita} {unita}", { quantita: Number(r.quantity), unita: r.unit_of_measure || t("pz") })}
-                          {Number(r.quantity_received ?? 0) > 0 && <>{" "}{t("· già arrivati {valore}", { valore: Number(r.quantity_received) })}</>}
+                          {t("Ordinati {quantita} {unita}", { quantita: cifra(Number(r.quantity)), unita: r.unit_of_measure || t("pz") })}
+                          {Number(r.quantity_received ?? 0) > 0 && <>{" "}{t("· già arrivati {valore}", { valore: cifra(Number(r.quantity_received)) })}</>}
                           {` ${t("· mancano")} `}
-                          <strong>{res}</strong>
+                          <strong>{cifra(res)}</strong>
                         </p>
                       </div>
                       <Input
-                        type="number"
-                        aria-label={t("Quantità arrivata di {description}", { description: String(r.description ?? "") })}
-                        min="0"
-                        max={res}
-                        step="any"
+                        type="text"
                         inputMode="decimal"
-                        className="h-9 w-24 shrink-0 text-right"
+                        aria-label={t("Quantità arrivata di {description}", { description: String(r.description ?? "") })}
+                        aria-invalid={Number.isNaN(arrivati(r.id)) || arrivati(r.id) > res}
+                        className="h-9 w-24 shrink-0 text-right tabular-nums aria-[invalid=true]:border-destructive"
                         value={valoreRiga(r.id)}
                         onChange={(e) => setQuantita((p) => ({ ...p, [r.id]: e.target.value }))}
                       />
@@ -500,8 +548,8 @@ export function OdaArrivoMerceSheet({
                     {val > 0 && val <= res && (
                       <p className="mt-2 text-xs font-medium text-slate-700">
                         {t("Dopo questa ricezione: {ricevuti} {unita} ricevuti · {residuo} {unita} da ricevere", {
-                          ricevuti: Number(r.quantity_received ?? 0) + val,
-                          residuo: res - val,
+                          ricevuti: cifra(Number(r.quantity_received ?? 0) + val),
+                          residuo: cifra(res - val),
                           unita: r.unit_of_measure || t("pz"),
                         })}
                       </p>
@@ -512,7 +560,7 @@ export function OdaArrivoMerceSheet({
             </div>
 
             {mostraDocumento && <details className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
-              <summary className="cursor-pointer font-medium text-slate-700">{t("Hai un DDT o una bolla?")}</summary>
+              <RigaApribile className="font-medium text-slate-700">{t("Hai un DDT o una bolla?")}</RigaApribile>
               <div className="mt-3 space-y-3">
               <p className="text-xs text-muted-foreground">{t("Registra il DDT nel flusso documentale. Se la merce è già stata registrata, potrai collegarla senza creare un altro carico.")}</p>
               {onOpenDdt ? <Button type="button" size="sm" variant="outline" onClick={onOpenDdt}>{t("Registra DDT")}</Button> : <Button asChild size="sm" variant="outline"><Link to={`/azienda/ordini-acquisto/${odaId}`}>{t("Apri l'ordine per registrare il DDT")}</Link></Button>}
@@ -523,9 +571,9 @@ export function OdaArrivoMerceSheet({
                 onClick={() => fileRef.current?.click()}
               >
                 {analisiInCorso ? (
-                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Camera className="mr-1 h-3.5 w-3.5" />
+                  <Camera className="h-3.5 w-3.5" />
                 )}
                 {t("Foto bolla")}
               </Button>
@@ -566,12 +614,12 @@ export function OdaArrivoMerceSheet({
 
             {magazzinoId && righeAbbinate === 0 && articoli.length > 0 && (
               <p className="text-xs text-muted-foreground">
-                Nessuna riga è abbinata in modo univoco a un articolo del magazzino scelto. Verifica gli articoli prima di registrare.
+                {t("Nessuna riga è abbinata in modo univoco a un articolo del magazzino scelto. Verifica gli articoli prima di registrare.")}
               </p>
             )}
 
             <details className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
-              <summary className="cursor-pointer font-medium text-slate-700">{t("Data e note")}: {dataBolla.split("-").reverse().join("/")}</summary>
+              <RigaApribile className="font-medium text-slate-700">{t("Data e note")}: {dataBolla.split("-").reverse().join("/")}</RigaApribile>
               <div className="mt-3 space-y-3">
               <div className="space-y-1">
                 <Label htmlFor={`arrivo-data-${odaId}`} className="text-xs">{t("Data")}</Label>
@@ -594,7 +642,7 @@ export function OdaArrivoMerceSheet({
             <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
               <span>{t("In arrivo ora")}</span>
               <span className="flex items-center gap-2 font-semibold">
-                {righeSelezionate} / {daRicevere.length} righe
+                {daRicevere.length === 1 ? t("1 riga") : t("{n} di {tot} righe", { n: righeSelezionate, tot: daRicevere.length })}
                 {mancaQualcosa && <Badge className="bg-blue-100 text-blue-800">{t("arrivo parziale")}</Badge>}
               </span>
             </div>
@@ -612,7 +660,7 @@ export function OdaArrivoMerceSheet({
           <DialogTitle className="flex items-center gap-2"><PackageCheck className="h-5 w-5 text-primary" aria-hidden="true" />{t("Registra arrivo merce")}</DialogTitle>
           <DialogDescription>{modalitaDdt ? t("Carica il DDT e verifica gli articoli prima di registrarlo.") : avviso}</DialogDescription>
         </DialogHeader>
-        <div className="commessa-modal-body">{modalitaDdt ? <NewDDTDialog incorporata open prefillPurchaseOrderId={odaId} restaQui onOpenChange={(v) => { if (!v) setModalitaDdt(false); }} onCreated={() => {
+        <div className="commessa-modal-body">{modalitaDdt ? <NewDDTDialog incorporata open prefillPurchaseOrderId={odaId} restaQui merceArrivata onOpenChange={(v) => { if (v) return; if (modalitaDdt === "subito") chiudi(false); else setModalitaDdt(false); }} onCreated={() => {
           void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.detail(odaId) });
           void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.items(odaId) });
           void queryClient.invalidateQueries({ queryKey: ["ddt-ricezione", odaId] });
@@ -620,7 +668,7 @@ export function OdaArrivoMerceSheet({
           aggiornaSaldi(queryClient, companyId);
           chiudi(false);
         }} /> : corpo}</div>
-        {!modalitaDdt && !isLoading && daRicevere.length > 0 && <div className="shrink-0 border-t pt-3">{azioneRegistra}</div>}
+        {!modalitaDdt && azione && <div className="shrink-0 border-t pt-3">{azione}</div>}
       </DialogContentOperativo>
     </Dialog>;
   }
@@ -640,7 +688,7 @@ export function OdaArrivoMerceSheet({
           </Button>
         </div>
         <div className="commessa-modal-body">{corpo}</div>
-        {!isLoading && daRicevere.length>0 && <div className="shrink-0 border-t pt-3">{azioneRegistra}</div>}
+        {azione && <div className="shrink-0 border-t pt-3">{azione}</div>}
       </section>
     );
   }
@@ -666,7 +714,7 @@ export function OdaArrivoMerceSheet({
         </SheetHeader>
 
         <div className="commessa-modal-body">{corpo}</div>
-        {!isLoading && daRicevere.length>0 && <div className="shrink-0 border-t pt-3">{azioneRegistra}</div>}
+        {azione && <div className="shrink-0 border-t pt-3">{azione}</div>}
       </SheetContent>
     </Sheet>
   );

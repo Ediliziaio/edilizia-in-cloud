@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 vi.mock("@/components/orders/ControlloDocumentoCard", () => ({ ControlloDocumentoCard: (): null => null }));
 vi.mock("@/components/acquisti/StoricoAcquistiCard",()=>({StoricoAcquistiCard:():null=>null}));
-const m = vi.hoisted(() => ({aggiungi:vi.fn().mockResolvedValue(undefined),conferma:vi.fn(), cambiaStato:vi.fn(), ricevuti:0,vociListino:[] as Array<Record<string, unknown>>, status:"confermato", canEdit:true, canWarehouse:true, orderId:"commessa-1" as string | null, orderUpdate:vi.fn(), update:vi.fn().mockResolvedValue(undefined), pdf:vi.fn(), download:vi.fn(), error:vi.fn()}));
+const m = vi.hoisted(() => ({aggiungi:vi.fn().mockResolvedValue(undefined),conferma:vi.fn(), cambiaStato:vi.fn(), ricevuti:0,bolle:[] as unknown[],vociListino:[] as Array<Record<string, unknown>>, status:"confermato", canEdit:true, canWarehouse:true, orderId:"commessa-1" as string | null, orderUpdate:vi.fn(), update:vi.fn().mockResolvedValue(undefined), pdf:vi.fn(), download:vi.fn(), error:vi.fn()}));
 vi.mock("@/lib/documentiOperativi/pdf", () => ({generaPdfOperativo:m.pdf}));
 vi.mock("@/components/orders/generali/vendita/scarica", () => ({scaricaBlob:m.download}));
 vi.mock("@/components/ui/confirm-dialog", () => ({useConfirm: () => m.conferma}));
@@ -13,7 +13,7 @@ vi.mock("@/contexts/AuthContext", () => ({useAuth: () => ({user:{id:"utente"},ef
 vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canEditOrders:m.canEdit,canEditWarehouse:m.canWarehouse})}));
 vi.mock("@/components/warehouse/CollegaRicezioneDdt", () => ({CollegaRicezioneDdt: (p: {abilitato:boolean; odaId:string}) => p.abilitato ? <button>Collega DDT {p.odaId}</button> : null}));
 vi.mock("@/hooks/useListinoFornitore", () => ({useVociListinoFornitore: () => ({voci:m.vociListino})}));
-vi.mock("@tanstack/react-query", () => ({useQuery: () => ({data:[] as unknown[]}),useQueryClient: () => ({invalidateQueries:vi.fn()})}));
+vi.mock("@tanstack/react-query", () => ({useQuery: (o?: {queryKey?: unknown[]}) => ({data:(o?.queryKey?.[0]==="ddt-ricezione" ? m.bolle : []) as unknown[]}),useQueryClient: () => ({invalidateQueries:vi.fn()})}));
 vi.mock("@/hooks/usePurchaseOrders", () => ({
  usePurchaseOrders: () => ({updateStatus:{mutate:m.cambiaStato},update:{mutate:m.orderUpdate,mutateAsync:vi.fn()}}),
  usePurchaseOrderDetail: () => ({order:{id:"oda-vulcano",company_id:"vulcano",order_id:m.orderId,status:m.status,oda_number:"ODA-2026-0005",issue_date:"2026-11-06",suppliers:{name:"KLASSE SRL"},subtotal:5198.4,total:6342.05},isLoading:false,isItemsLoading:false,
@@ -25,7 +25,7 @@ vi.mock("@/components/orders/OdaNoteCard", () => ({OdaNoteCard: (): null => null
 vi.mock("@/components/orders/VerifyPurchaseOrderDialog", () => ({VerifyPurchaseOrderDialog: (): null => null}));
 vi.mock("@/components/orders/VerificationHistoryCard", () => ({VerificationHistoryCard: (): null => null}));
 vi.mock("@/components/ddt/NewDDTDialog", () => ({NewDDTDialog: (): null => null}));
-vi.mock("@/components/ddt/DDTStatusBadge", () => ({DDTStatusBadge: (): null => null}));
+vi.mock("@/components/ddt/DDTStatusBadge", () => ({DDTStatusBadge: (): null => null, metaStatoDDT: () => ({label:"Arrivata"})}));
 vi.mock("@/components/orders/OdaAccountingCard", () => ({OdaAccountingCard: (): null => null}));
 vi.mock("@/components/orders/OdaImpattoCommessaCard", () => ({OdaImpattoCommessaCard: (): null => null}));
 vi.mock("@/components/orders/CommessaCombobox", () => ({CommessaCombobox: (): null => null}));
@@ -33,7 +33,7 @@ vi.mock("@/components/orders/OdaDocumentoCard", () => ({OdaDocumentoCard: (): nu
 vi.mock("@/components/documentiOperativi/DocumentoInvioDialog", () => ({DocumentoInvioDialog: (): null => null}));
 import PurchaseOrderDetail from "@/pages/azienda/PurchaseOrderDetail";
 afterEach(cleanup);
-beforeEach(() => {m.ricevuti=0;m.vociListino=[];m.status="confermato";m.canEdit=true;m.canWarehouse=true;m.orderId="commessa-1";m.orderUpdate.mockReset();m.cambiaStato.mockClear();m.update.mockClear();m.pdf.mockReset().mockResolvedValue(new Blob(["%PDF-test"],{type:"application/pdf"}));m.download.mockReset();m.error.mockReset();});
+beforeEach(() => {m.ricevuti=0;m.bolle=[];m.vociListino=[];m.status="confermato";m.canEdit=true;m.canWarehouse=true;m.orderId="commessa-1";m.orderUpdate.mockReset();m.cambiaStato.mockClear();m.update.mockClear();m.pdf.mockReset().mockResolvedValue(new Blob(["%PDF-test"],{type:"application/pdf"}));m.download.mockReset();m.error.mockReset();});
 const apri = () => render(<MemoryRouter><PurchaseOrderDetail /></MemoryRouter>);
 function azioneMenu(nome:string){
  fireEvent.keyDown(screen.getByRole('button',{name:'Altre azioni'}),{key:'ArrowDown'});
@@ -45,8 +45,8 @@ it.each(["inviato","confermato","parziale"])("l’ordine %s si può modificare d
  apri();
  expect(screen.queryByLabelText("Quantità", {exact:true})).not.toBeInTheDocument();
  azioneMenu("Modifica ordine");
- expect(screen.getByLabelText("Quantità", {exact:true})).toHaveValue(2880);
- expect(screen.getByLabelText("Prezzo di acquisto")).toHaveValue(1.81);
+ expect(screen.getByLabelText("Quantità", {exact:true})).toHaveValue("2880");
+ expect(screen.getByLabelText("Prezzo di acquisto")).toHaveValue("1,81");
  expect(screen.getByRole("button", {name:/Aggiungi/})).toBeInTheDocument();
  fireEvent.click(screen.getByRole("button", {name:"Torna all’ordine"}));
  expect(screen.queryByLabelText("Quantità", {exact:true})).not.toBeInTheDocument();
@@ -58,6 +58,12 @@ it("un ordine ricevuto permette il collegamento DDT senza nuova ricezione", () =
  m.status="ricevuto";m.ricevuti=2880;apri();
  expect(screen.getByRole("button",{name:"Collega DDT oda-vulcano"})).toBeInTheDocument();
  expect(screen.queryByRole("button",{name:"Arrivata merce"})).not.toBeInTheDocument();
+});
+it.each([["parziale", 1200, true], ["ricevuto", 2880, false]])("ordine %s con una bolla già registrata: la prossima si registra dal menu solo se manca merce", (status, ricevuti, possibile) => {
+ m.status=status as string;m.ricevuti=ricevuti as number;m.bolle=[{id:"ddt-1",numero_ddt:"15",data_ricezione:"2026-11-10",stato:"ricevuto",arrivo:"tutta"}];apri();
+ fireEvent.keyDown(screen.getByRole("button",{name:"Altre azioni"}),{key:"ArrowDown"});
+ if (possibile) expect(screen.getByRole("menuitem",{name:"Registra DDT"})).toBeInTheDocument();
+ else expect(screen.queryByRole("menuitem",{name:"Registra DDT"})).not.toBeInTheDocument();
 });
 it("non offre il collegamento DDT a chi non può modificare il magazzino", () => {
  m.status="ricevuto";m.canWarehouse=false;apri();
@@ -89,7 +95,7 @@ it("se la generazione fallisce mostra l’errore e permette di riprovare", async
 });
 
 it("l’acquisto per magazzino può essere scollegato dalla commessa dal riquadro info",()=>{
- apri();fireEvent.click(screen.getByRole("button",{name:"Acquisto per magazzino / materiali di consumo"}));
+ apri();fireEvent.click(screen.getByRole("button",{name:"Togli dalla commessa: è per il magazzino"}));
  expect(m.orderUpdate).toHaveBeenCalledWith({id:"oda-vulcano",updates:{order_id:null,delivery_address:null,document_details:{destinazioneTipo:"magazzino"}}},expect.any(Object));
 });
 it("un ordine senza commessa è un acquisto generico valido",()=>{
@@ -132,7 +138,7 @@ it("mantiene le righe parziali e nasconde quelle ricevute nel filtro residui", (
   fireEvent.click(screen.getByRole("button", { name: "Solo righe da ricevere" }));
   const riga = articoli().getByRole("row", { name: /TEGOLE SELECTUM NERO 12 BANCALI/ });
   const colonnaRicevuto = articoli().getByRole("columnheader", { name: "Ricevuto" }) as HTMLTableCellElement;
-  expect(within(riga).getAllByRole("cell")[colonnaRicevuto.cellIndex].textContent).toBe((2880).toLocaleString("it-IT"));
+  expect(within(riga).getAllByRole("cell")[colonnaRicevuto.cellIndex].textContent).toBe("2.880");
   expect(within(riga).queryByLabelText("Quantità ricevuta")).not.toBeInTheDocument();
 });
 

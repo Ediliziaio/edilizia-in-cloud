@@ -40,16 +40,20 @@ export function destinazioneRiga(opts: {
  * La destinazione che vale davvero per una bolla nuova: «in cantiere» solo se la
  * commessa è nota (il database rifiuta il cantiere senza commessa); senza
  * magazzini, con la commessa nota, il cantiere è la scelta di partenza.
+ * Finché non si sceglie vale la destinazione scritta sull'ordine: proporre sempre
+ * il magazzino caricava in giacenza la merce ordinata per il cantiere (23/12/2026).
  */
 export function destinazioneBollaNuova(opts: {
   scelta: DestinazioneMerce;
   sceltaToccata: boolean;
   commessaNota: boolean;
   nessunMagazzino: boolean;
+  dallOrdine?: string | null;
 }): DestinazioneMerce {
   if (!opts.commessaNota) return "magazzino";
-  if (opts.nessunMagazzino && !opts.sceltaToccata) return "cantiere";
-  return opts.scelta;
+  if (opts.sceltaToccata) return opts.scelta;
+  if (opts.nessunMagazzino) return "cantiere";
+  return opts.dallOrdine === "cantiere" || opts.dallOrdine === "magazzino" ? opts.dallOrdine : opts.scelta;
 }
 
 /** Il messaggio da mostrare quando la conferma della consegna non riesce. */

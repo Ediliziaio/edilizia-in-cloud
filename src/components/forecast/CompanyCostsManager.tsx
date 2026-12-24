@@ -745,6 +745,8 @@ export default function CompanyCostsManager({
           availableYears={data.availableYears}
           fixedCostsTrend={data.fixedCostsTrend}
           breakEvenData={data.breakEvenData}
+          breakEvenNonLetto={data.breakEvenNonLetto}
+          onRiprovaBreakEven={data.riprovaBreakEven}
           rateFinanziamenti={data.rateFinanziamenti}
           circolante={data.circolante}
           mediaUsciteMensili={(() => {

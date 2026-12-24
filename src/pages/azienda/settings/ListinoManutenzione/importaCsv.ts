@@ -10,7 +10,7 @@
 import Papa from "papaparse";
 import type { SchedaManutenzione } from "../SettingsTariffe/schede";
 import type { CategoriaIntervento, ListinoPrezzo, TipoImpianto, TipoIntervento } from "./types";
-import { CATEGORIE_INTERVENTO, IVA_OPTIONS, UNITA_LABEL, UNITA_OPTIONS } from "./constants";
+import { CATEGORIE_INTERVENTO, IVA_MANUTENZIONE_PCT, IVA_OPTIONS, UNITA_LABEL, UNITA_OPTIONS } from "./constants";
 
 export interface ImpiantoDaFile { nome: string; icona?: string | null; ordine?: number | null; attivo?: boolean }
 export interface InterventoDaFile { nome: string; categoria?: CategoriaIntervento; durata_stimata_h?: number | null; attivo?: boolean }
@@ -191,7 +191,7 @@ export function pianoImportazione(
     const prezzo = numeroDaTesto(val(r, "prezzo"));
     if (prezzo == null) return scarta("manca il prezzo");
     if (Number.isNaN(prezzo) || prezzo < 0) return scarta(`prezzo non valido «${val(r, "prezzo")}»`);
-    const iva = numeroDaTesto(val(r, "iva")) ?? 22;
+    const iva = numeroDaTesto(val(r, "iva")) ?? IVA_MANUTENZIONE_PCT;
     if (!(IVA_OPTIONS as readonly number[]).includes(iva)) return scarta(`IVA non valida «${val(r, "iva")}»: ${IVA_OPTIONS.join(", ")}`);
     const unita = val(r, "unita") ? unitaDaTesto(val(r, "unita")) : "intervento";
     if (!unita) return scarta(`unità sconosciuta «${val(r, "unita")}»: ${UNITA_OPTIONS.map((u) => UNITA_LABEL[u]).join(", ")}`);

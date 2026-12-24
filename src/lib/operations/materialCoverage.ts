@@ -56,7 +56,8 @@ export function operationalMaterialCoverage(
     || (item.warehouse_supply_quantity != null && !validQuantity(item.warehouse_supply_quantity))
     || (item.warehouse_reserved_quantity != null && !validQuantity(item.warehouse_reserved_quantity))) return { ...result, reasons: ["invalid_quantity"] };
   const plan = planMaterial(item, [...rows]);
-  if (![plan.daScorta, plan.remaining, plan.drafted, plan.issued, plan.received].every(validQuantity) || plan.daScorta > item.quantity) return { ...result, reasons: ["invalid_quantity"] };
+  const supplierReceived = round(plan.received + plan.senzaOrdine);
+  if (![plan.daScorta, plan.remaining, plan.drafted, plan.issued, supplierReceived].every(validQuantity) || plan.daScorta > item.quantity) return { ...result, reasons: ["invalid_quantity"] };
   if (plan.review) return { ...result, reasons: ["native_review"] };
   // Native reservations are effective only while fulfillment_status='received'.
   // warehouse_supply_quantity includes reserved OR already issued stock. A reduced
@@ -82,10 +83,10 @@ export function operationalMaterialCoverage(
       if (!reasons.includes("delivery_late")) reasons.push("delivery_late");
     }
   }
-  if (plan.received > 0) reasons.push("supplier_receipt_not_site_delivery");
+  if (supplierReceived > 0) reasons.push("supplier_receipt_not_site_delivery");
   return { ...result, state: "verified", reasons, quantities: {
     required: item.quantity, plannedFromStock: plan.daScorta, reserved, stockOutsideReservation,
-    purchaseDrafted: plan.drafted, purchaseIssued: plan.issued, supplierReceived: plan.received,
+    purchaseDrafted: plan.drafted, purchaseIssued: plan.issued, supplierReceived,
     procurementRemaining: plan.remaining,
   } };
 }

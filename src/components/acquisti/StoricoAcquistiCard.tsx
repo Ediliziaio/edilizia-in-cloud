@@ -96,7 +96,8 @@ export function StoricoAcquistiCard({
         </h2>
         <Button
           size="sm"
-          variant="ghost"
+          variant="outline"
+          className="h-7 text-xs"
           disabled={q.isFetching}
           onClick={() => void q.refetch()}
         >

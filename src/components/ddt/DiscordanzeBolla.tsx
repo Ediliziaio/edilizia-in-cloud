@@ -72,16 +72,16 @@ export function DiscordanzeBolla({ ddtId }: { ddtId: string }) {
   );
 
   return (
-    <section aria-label={t("Bolla e fattura non tornano")} className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 text-xs text-amber-950">
+    <section aria-label={t("Bolla e fattura non tornano")} className="mt-2 rounded-lg border border-orange-200 bg-card text-xs">
       {righe.length > 0 && (
-        <header className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-amber-200 px-2.5 py-1.5">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+        <header className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-orange-200 px-2.5 py-1.5">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-orange-600" aria-hidden="true" />
           <span className="font-medium">
             {aperte.length === 0
               ? t("Bolla e fattura: in attesa della nota di credito")
               : t("Bolla e fattura non tornano")}
           </span>
-          {fatture.length === 1 && <span className="text-amber-800">· {link(fatture[0][1])}</span>}
+          {fatture.length === 1 && <span className="text-orange-800">· {link(fatture[0][1])}</span>}
           {aperte.length > 0 && (
             <span className="ml-auto font-semibold tabular-nums">
               {totale >= 0 ? t("{e} in più", { e: euro(totale) }) : t("{e} in meno", { e: euro(-totale) })}
@@ -90,7 +90,7 @@ export function DiscordanzeBolla({ ddtId }: { ddtId: string }) {
         </header>
       )}
       {righe.length > 0 && (
-        <ul className="divide-y divide-amber-200/70">
+        <ul className="divide-y divide-orange-200/70">
           {righe.map((r) => {
             const d = decisione(r);
             const inAttesa = d?.esito === "nota_chiesta";
@@ -101,13 +101,13 @@ export function DiscordanzeBolla({ ddtId }: { ddtId: string }) {
                   <span className="min-w-0 flex-1 truncate font-medium" title={r.descrizione}>{r.descrizione}</span>
                   <span className={`shrink-0 font-semibold tabular-nums ${diff > 0 ? "text-red-700" : "text-emerald-700"}`}>{segno(diff)}</span>
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-amber-900/80">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-orange-800">
                   <span className="tabular-nums">{confronto(r)}</span>
                   {fatture.length > 1 && <span>· {link(r.numero_fattura)}</span>}
                   <span className="ml-auto flex items-center gap-1">
                     {inAttesa ? (
                       <>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 font-medium text-amber-900">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-1.5 py-0.5 font-medium text-orange-800">
                           <Mail className="h-3 w-3" aria-hidden="true" />
                           {t("Nota chiesta il {d}", { d: data(d.deciso_il) })}
                         </span>
@@ -137,7 +137,7 @@ export function DiscordanzeBolla({ ddtId }: { ddtId: string }) {
         </ul>
       )}
       {aperte.length > 0 && (
-        <p className="border-t border-amber-200 px-2.5 py-1.5 text-[11px] text-amber-800">
+        <p className="border-t border-orange-200 px-2.5 py-1.5 text-[11px] text-orange-800">
           {totale < 0
             ? t("Il resto può arrivare in un'altra fattura: se no, va chiesto.")
             : aperte.every((r) => r.tipo === "prezzo")
@@ -146,7 +146,7 @@ export function DiscordanzeBolla({ ddtId }: { ddtId: string }) {
         </p>
       )}
       {accettate.length > 0 && (
-        <div className={`px-2.5 py-1.5 text-[11px] text-muted-foreground ${righe.length > 0 ? "border-t border-amber-200" : ""}`}>
+        <div className={`px-2.5 py-1.5 text-[11px] text-muted-foreground ${righe.length > 0 ? "border-t border-orange-200" : ""}`}>
           <button type="button" className="underline underline-offset-2" onClick={() => setMostraAccettate((v) => !v)} aria-expanded={mostraAccettate}>
             {accettate.length === 1 ? t("1 differenza accettata") : t("{n} differenze accettate", { n: accettate.length })}
           </button>
@@ -180,7 +180,7 @@ function BottoneAzione({ children, icona, ...p }: ButtonHTMLAttributes<HTMLButto
     <button
       type="button"
       {...p}
-      className="inline-flex h-6 items-center gap-1 rounded-md border border-amber-300 bg-white px-1.5 font-medium text-amber-950 hover:bg-amber-100 disabled:opacity-50"
+      className="inline-flex h-6 items-center gap-1 rounded-md border border-orange-200 bg-white px-1.5 font-medium text-orange-800 hover:bg-orange-100 disabled:opacity-50"
     >
       {icona}
       {children}

@@ -28,6 +28,7 @@ import { useEdificiPriorita } from "@/hooks/useDettagliPrioritaOperazione";
 import { useConsegneFasiOperazione } from "@/hooks/useMaterialiOperazione";
 import { DDTStatusBadge, DDT_STATO_META } from "@/components/ddt/DDTStatusBadge";
 import type { DDTStato } from "@/hooks/useDDTRicezione";
+import { useArrivoBolle } from "@/hooks/useStatoConfermaBolle";
 import { dataBreve } from "../piano/formato";
 import { CronoprogrammaOperazione } from "./CronoprogrammaOperazione";
 import { DaSeguireOperazione } from "./DaSeguireOperazione";
@@ -515,7 +516,7 @@ export function MovimentiOperazione({
               { chiave: "corriere", etichetta: "Corriere", ordina: "corriere", cella: (x) => <TestoRegistro valore={x.corriere} /> },
               { chiave: "ricevuto_da", etichetta: "Ricevuto da", ordina: "ricevuto_da_nome", cella: (x) => <TestoRegistro valore={x.ricevuto_da_nome} /> },
               { chiave: "stato", etichetta: "Stato", ordina: "stato", cella: (x) => x.stato && x.stato in DDT_STATO_META
-                ? <DDTStatusBadge stato={x.stato as DDTStato} size="sm" /> : parola(x.stato) },
+                ? <StatoBolla id={x.id} stato={x.stato as DDTStato} haConsegne={!!x.consegne?.length} /> : parola(x.stato) },
             ]}
           />
       )}
@@ -705,7 +706,7 @@ function CostiOperazione({
     { chiave: "residuo", etichetta: "Residuo", destra: true, ordina: "residuo", classe: "whitespace-nowrap", cella: (x) => {
       const v = p(x);
       return v.residuo > 0.005
-        ? <span className={cn("font-medium", v.stato === "scaduto" ? "text-destructive" : "text-amber-700")}>{formatCurrency(v.residuo)}</span>
+        ? <span className={cn("font-medium", v.stato === "scaduto" ? "text-destructive" : "text-orange-800")}>{formatCurrency(v.residuo)}</span>
         : <span className="text-muted-foreground/60">—</span>;
     } },
     { chiave: "scadenza", etichetta: "Scadenza", ordina: "scadenza", spentaDiSerie: true, classe: "whitespace-nowrap", cella: (x) => dataBreve(p(x).scadenza) },
@@ -832,6 +833,11 @@ function Riquadro({
       )}
     </div>
   );
+}
+
+/** In testata resta «atteso» anche a merce confermata: lo stato si dice come nell'elenco delle bolle. */
+function StatoBolla({ id, stato, haConsegne }: { id: string; stato: DDTStato; haConsegne: boolean }) {
+  return <DDTStatusBadge stato={stato} arrivo={useArrivoBolle().arrivoDi(id, haConsegne)} size="sm" />;
 }
 
 function StatoRegistro({ children, tono }: { children: React.ReactNode; tono?: "blu" | "verde" | "arancio" | "rosso" }) {

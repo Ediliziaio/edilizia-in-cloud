@@ -80,7 +80,7 @@ export function RiepilogoAppaltoCommessa({
 
   const tonoMargine = marg.margine === null ? "text-[color:var(--blu)]"
     : marg.margine < 0 ? "text-red-700 dark:text-red-300"
-      : totali.righeSenzaCosto > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300";
+      : totali.righeSenzaCosto > 0 ? "text-orange-800 dark:text-orange-300" : "text-emerald-700 dark:text-emerald-300";
 
   // Il margine non c'è ancora: si dice, invece di un trattino. Il perché sta nella nota sotto. Coi SAL invece
   // qui non arriverà mai (i costi non ci passano): resta il trattino.
@@ -101,7 +101,7 @@ export function RiepilogoAppaltoCommessa({
             value={caricamento ? "…" : euro(totali.rendicontato, true)}
             hint={accordo.nota}
             icon={FileText}
-            tone={accordo.allarme ? "text-amber-700 dark:text-amber-300" : undefined}
+            tone={accordo.allarme ? "text-orange-800 dark:text-orange-300" : undefined}
             onClick={onApriRendiconto}
           />
           <Riquadro
@@ -111,7 +111,7 @@ export function RiepilogoAppaltoCommessa({
               ? (totali.inBozza > 0 ? t("Quota nuova, non ancora emessa") : t("Nessuna bozza aperta"))
               : totali.inBozza > 0 ? t("{importo} ancora in bozza", { importo: euro(totali.inBozza, true) }) : t("Lavoro fatto che il committente non ha visto")}
             icon={Hourglass}
-            tone={(daSal ? totali.inBozza : totali.daRendicontare) > 0 ? "text-amber-700 dark:text-amber-300" : undefined}
+            tone={(daSal ? totali.inBozza : totali.daRendicontare) > 0 ? "text-orange-800 dark:text-orange-300" : undefined}
             onClick={onApriRendiconto}
           />
         </>}

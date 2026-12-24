@@ -3,10 +3,15 @@ import { Package, ShoppingCart, Truck, CheckCircle2 } from "lucide-react";
 
 export type OrderItemStatus = "da_ordinare" | "ordinato" | "in_arrivo" | "in_magazzino" | "in_cantiere" | "prenotato" | "installato";
 
+/** La merce c'è: in magazzino, già in cantiere, messa da parte per la commessa o posata. */
+export const MERCE_PRONTA: readonly string[] = ["in_magazzino", "in_cantiere", "prenotato", "installato"] satisfies OrderItemStatus[];
+
 export interface WarehouseItem {
   stock_item_id?: string | null;
   unita_misura?: string | null;
   warehouse_reserved_quantity?: number | null;
+  /** Quanto ne manca da comprare, tolto quello già ordinato, arrivato o preso dalla scorta. */
+  da_comprare?: number | null;
   id: string;
   name: string;
   description: string | null;
@@ -29,10 +34,19 @@ export interface WarehouseItem {
     company_id: string;
     current_status_id: string | null;
     customer: {
-      first_name: string;
-      last_name: string;
-    };
+      first_name: string | null;
+      last_name: string | null;
+      business_name?: string | null;
+    } | null;
+    /** Il nome scritto sulla commessa, quando il cliente non ha una scheda collegata. */
+    client_name?: string | null;
   };
+}
+
+/** Il cliente della commessa: la sua scheda o, se manca, il nome scritto sulla commessa. Vuoto se non c'è nessuno. */
+export function clienteDellaMerce(ordine: Partial<Pick<WarehouseItem["order"], "customer" | "client_name">> | null | undefined): string {
+  const c = ordine?.customer;
+  return c?.business_name?.trim() || `${c?.first_name ?? ""} ${c?.last_name ?? ""}`.trim() || ordine?.client_name?.trim() || "";
 }
 
 export interface OrderWithItems {
@@ -43,49 +57,26 @@ export interface OrderWithItems {
   items: WarehouseItem[];
 }
 
+/** Arancione da fare, blu in corso, verde merce che c'è, grigio finito. `accento` è la barretta in testa alla colonna della Pipeline. */
+const DA_FARE = { color: "text-orange-700", bgColor: "bg-orange-50/50 dark:bg-orange-950/20", accento: "bg-orange-400" };
+const IN_CORSO = { color: "text-blue-700", bgColor: "bg-blue-50/50 dark:bg-blue-950/20", accento: "bg-blue-400" };
+const PRONTA = { color: "text-emerald-700", bgColor: "bg-emerald-50/50 dark:bg-emerald-950/20", accento: "bg-emerald-500" };
+const FINITA = { color: "text-muted-foreground", bgColor: "bg-muted/30", accento: "bg-slate-300" };
+
 export const STATUS_CONFIG: Record<OrderItemStatus, {
   label: string;
   color: string;
   bgColor: string;
+  accento: string;
   icon: typeof Package;
 }> = {
-  da_ordinare: {
-    label: "Da Ordinare",
-    color: "text-amber-600",
-    bgColor: "bg-amber-50/50 dark:bg-amber-950/20",
-    icon: ShoppingCart,
-  },
-  ordinato: {
-    label: "Ordinato",
-    color: "text-blue-600",
-    bgColor: "bg-blue-50/50 dark:bg-blue-950/20",
-    icon: Truck,
-  },
-  in_arrivo: {
-    label: "In Arrivo",
-    color: "text-indigo-600",
-    bgColor: "bg-indigo-50/50 dark:bg-indigo-950/20",
-    icon: Truck,
-  },
-  in_magazzino: {
-    label: "In Magazzino",
-    color: "text-green-600",
-    bgColor: "bg-green-50/50 dark:bg-green-950/20",
-    icon: Package,
-  },
-  in_cantiere: {label:"In Cantiere",color:"text-teal-700",bgColor:"bg-teal-50/50 dark:bg-teal-950/20",icon:CheckCircle2},
-  prenotato: {
-    label: "Prenotato",
-    color: "text-purple-600",
-    bgColor: "bg-purple-50/50 dark:bg-purple-950/20",
-    icon: Package,
-  },
-  installato: {
-    label: "Installato",
-    color: "text-muted-foreground",
-    bgColor: "bg-muted/30",
-    icon: CheckCircle2,
-  },
+  da_ordinare: { label: "Da ordinare", ...DA_FARE, icon: ShoppingCart },
+  ordinato: { label: "Ordinato", ...IN_CORSO, icon: Truck },
+  in_arrivo: { label: "In arrivo", ...IN_CORSO, icon: Truck },
+  in_magazzino: { label: "In magazzino", ...PRONTA, icon: Package },
+  in_cantiere: { label: "In cantiere", ...PRONTA, icon: CheckCircle2 },
+  prenotato: { label: "Prenotato", ...PRONTA, icon: Package },
+  installato: { label: "Installato", ...FINITA, icon: CheckCircle2 },
 };
 
 export const COST_CATEGORIES = ["Materiali", "Magazzino", "Attrezzature", "Consumabili", "Altro"];

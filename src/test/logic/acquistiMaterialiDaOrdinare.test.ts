@@ -15,6 +15,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 const NOME = "20281023120000_acquisti_materiali_da_ordinare_lettura.sql";
 const percorso = [`supabase/migrations/${NOME}`, `supabase/migrations-pending/${NOME}`].find((p) => existsSync(p))!;
 const migrazione = readFileSync(percorso, "utf8");
+/** Le due quantità che non passano da un ordine: l'ultima parte della migrazione del Magazzino. */
+const DAL_MAGAZZINO = "supabase/migrations/20300125090300_magazzino_stato_vero_della_merce.sql";
+const arrivati = readFileSync(DAL_MAGAZZINO, "utf8").split(/^(?=-- 5\. )/m)[1];
 const migrazioni = [
   "supabase/migrations/20281023011000_materiali_per_fase_base_dati.sql",
   "supabase/migrations/20281023012000_materiali_per_fase_validazione_e_acquisti.sql",
@@ -46,6 +49,8 @@ create role anon; create role authenticated; create role service_role;
 create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.user',true),'')::uuid$$;
 create type app_role as enum ('super_admin','company_admin','company_staff','customer');
+create schema private;
+grant usage on schema private to authenticated, service_role;
 create table companies(id uuid primary key);
 create table profiles(id uuid primary key, company_id uuid, is_blocked boolean default false);
 create table user_roles(id uuid primary key default gen_random_uuid(), user_id uuid, role app_role);
@@ -66,6 +71,9 @@ create function get_effective_company_id() returns uuid language sql stable secu
        select 1 from multi_company_access m where m.user_id = auth.uid()
           and m.company_id = nullif(current_setting('test.azienda', true), '')::uuid and m.status = 'active')),
     (select company_id from profiles where id = auth.uid()))$$;
+create function user_can_access_company(p_company_id uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select has_role(auth.uid(), 'super_admin') or p_company_id = get_user_company_id(auth.uid()) or exists (
+    select 1 from multi_company_access m where m.user_id = auth.uid() and m.company_id = p_company_id and m.status = 'active')$$;
 -- Come in produzione per «solo le commesse assegnate» (il magazzino non serve qui).
 create function can_see_order(_order_id uuid, _assigned_to uuid, _warehouse_id uuid default null) returns boolean
   language plpgsql stable security definer as $$
@@ -93,7 +101,7 @@ create table order_items(id uuid primary key default gen_random_uuid(), order_id
   supplier_id uuid, purchase_price numeric default 0, unit_price numeric default 0, discount numeric default 0, vat_rate numeric default 22,
   stock_item_id uuid, posizioni jsonb, article_template_id uuid, categoria text,
   phase_id uuid references order_work_phases(id) on delete set null, quantity_received integer default 0,
-  natura_riga text not null default 'materiale');
+  warehouse_supply_quantity numeric, natura_riga text not null default 'materiale');
 alter table order_items enable row level security;
 alter table orders enable row level security;
 alter table order_work_phases enable row level security;
@@ -159,6 +167,7 @@ beforeAll(async () => {
   await db.exec("begin;" + migrazione + ";commit;");
   // Idempotente: una seconda applicazione non deve fallire.
   await db.exec("begin;" + migrazione + ";commit;");
+  for (const _ of [1, 2]) await db.exec("begin;" + arrivati + ";commit;");
 }, 120_000);
 afterAll(async () => db?.close());
 beforeEach(async () => { await db.exec("begin;" + seme); });
@@ -256,6 +265,51 @@ describe("acquisti_materiali_da_ordinare", () => {
     await db.exec("savepoint prova");
     await expect(q(`select * from acquisti_materiali_da_ordinare($1)`, [A])).rejects.toThrow(/permission denied/);
     await db.exec("rollback to savepoint prova");
+  });
+});
+
+// 23/12/2026: merce arrivata con una bolla senza ordine, o presa dalla scorta, restava «Da ordinare» in Commesse › Acquisti.
+describe("acquisti_materiali_arrivati", () => {
+  const arrivi = async (azienda = A) =>
+    (await q<{ nome: string; ricevuta: string | null; scorta: string | null }>(`select m.name as nome, a.quantity_received as ricevuta, a.warehouse_supply_quantity as scorta
+       from acquisti_materiali_arrivati($1) a left join acquisti_materiali_da_ordinare($1) m using (id) order by 1`, [azienda]))
+      .map((r) => [r.nome, r.ricevuta == null ? null : Number(r.ricevuta), r.scorta == null ? null : Number(r.scorta)]);
+  beforeEach(async () => {
+    await sistema();
+    // Arrivano anche righe che l'ufficio acquisti non vede: la bozza, il cestino, l'altra azienda.
+    await db.exec(`update order_items set quantity_received = 30 where name in ('Cavo FS17', 'Malta', 'Materiale nel cestino', 'Materiale di B');
+      update order_items set warehouse_supply_quantity = 12.5 where name = 'Tubo multistrato';`);
+  });
+
+  it("solo le due quantità, e solo delle righe che la pagina già riceve", async () => {
+    await come(ACQUISTI);
+    expect(await q(`select id from order_items`)).toHaveLength(0);
+    expect(await arrivi()).toEqual([["Cavo FS17", 30, null], ["Tubo multistrato", 0, 12.5]]);
+    expect(Object.keys((await q(`select * from acquisti_materiali_arrivati($1)`, [A]))[0]).sort()).toEqual(["id", "quantity_received", "warehouse_supply_quantity"]);
+  });
+
+  it("chi non legge i materiali non legge nemmeno queste", async () => {
+    for (const chi of [NESSUNO, CLIENTE, ESTRANEO]) {
+      await come(chi);
+      expect(await arrivi()).toEqual([]);
+    }
+    await come(ASSEGNATI);
+    expect(await arrivi()).toEqual([["Tubo multistrato", 0, 12.5]]);
+    for (const chi of [ADMIN, VEDE, SUPER]) {
+      await come(chi);
+      expect(await arrivi()).toHaveLength(2);
+    }
+    await come(null);
+    await db.exec("savepoint prova");
+    await expect(q(`select * from acquisti_materiali_arrivati($1)`, [A])).rejects.toThrow(/permission denied/);
+    await db.exec("rollback to savepoint prova");
+  });
+
+  it("passando a mano gli id di un'altra azienda non esce niente", async () => {
+    const [diB] = await q<{ id: string }>(`select id from order_items where name = 'Materiale di B'`);
+    await come(ACQUISTI);
+    expect(await q(`select * from private.materiali_quantita_arrivate($1, array[$2::uuid])`, [B, diB.id])).toEqual([]);
+    expect(await q(`select * from private.materiali_quantita_arrivate($1, array[$2::uuid])`, [A, diB.id])).toEqual([]);
   });
 });
 

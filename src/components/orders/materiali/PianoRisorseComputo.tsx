@@ -111,7 +111,7 @@ function RisorseDelComputo({ companyId, orderId, computoId, faseId, noleggi }: {
   const permessi = usePermissions();
   const voci = useVociComputo(computoId, true);
   const query = usePianoRisorseComputo(companyId, orderId, computoId, voci.data);
-  if (voci.isError || query.isError) return <p role="alert" className="text-sm text-amber-800">{t("Non riesco a leggere il piano risorse.")} <button className="underline" onClick={() => { void voci.refetch(); void query.refetch(); }}>{t("Riprova")}</button></p>;
+  if (voci.isError || query.isError) return <p role="alert" className="text-sm text-orange-800">{t("Non riesco a leggere il piano risorse.")} <button className="underline" onClick={() => { void voci.refetch(); void query.refetch(); }}>{t("Riprova")}</button></p>;
   if (!query.data) return <p role="status" className="text-xs">{t("Preparo risorse e collegamenti alle fasi…")}</p>;
   return <EditorRisorse key={`${computoId}:${query.data.salvato?.revisione ?? 0}`} companyId={companyId} orderId={orderId} computoId={computoId}
     userId={user?.id ?? ""} puoModificare={!!user && !!permessi.canEditOrders} dati={query.data} faseIniziale={faseId} noleggi={noleggi} />;

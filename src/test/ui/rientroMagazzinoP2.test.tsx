@@ -10,7 +10,7 @@ beforeEach(() => { state.mutate.mockReset(); state.canEditWarehouse = true; });
 describe("Resi del servizio aggiornato", () => {
   it("mantiene la frazione e invia solo dopo la conferma", () => {
     render(<RientroMagazzinoDialog orderId="o" riga={riga} onClose={vi.fn()} />);
-    expect(screen.getByLabelText("Quanti rientrano")).toHaveValue("2.75");
+    expect(screen.getByLabelText("Quanti rientrano")).toHaveValue("2,75");
     fireEvent.change(screen.getByLabelText("Quanti rientrano"), { target: { value: "1,25" } });
     fireEvent.click(screen.getByRole("button", { name: "Controlla reso" }));
     expect(state.mutate).not.toHaveBeenCalled();

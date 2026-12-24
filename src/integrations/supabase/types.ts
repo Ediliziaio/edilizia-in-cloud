@@ -29638,6 +29638,7 @@ export type Database = {
           management_mode: string
           manutenzione_code_prefix: string
           max_failed_attempts: number
+          mcp_collegamenti_in_pausa: boolean
           messaging_beta_enabled: boolean
           monthly_orders_target: number | null
           monthly_revenue_target: number | null
@@ -29817,6 +29818,7 @@ export type Database = {
           management_mode?: string
           manutenzione_code_prefix?: string
           max_failed_attempts?: number
+          mcp_collegamenti_in_pausa?: boolean
           messaging_beta_enabled?: boolean
           monthly_orders_target?: number | null
           monthly_revenue_target?: number | null
@@ -29996,6 +29998,7 @@ export type Database = {
           management_mode?: string
           manutenzione_code_prefix?: string
           max_failed_attempts?: number
+          mcp_collegamenti_in_pausa?: boolean
           messaging_beta_enabled?: boolean
           monthly_orders_target?: number | null
           monthly_revenue_target?: number | null
@@ -66085,6 +66088,7 @@ export type Database = {
           ore_straordinario_50: number | null
           pdf_url: string | null
           ritenute_irpef: number | null
+          scadenza_id: string | null
           source_rapportini_ids: string[] | null
           stato: string
           updated_at: string
@@ -66125,6 +66129,7 @@ export type Database = {
           ore_straordinario_50?: number | null
           pdf_url?: string | null
           ritenute_irpef?: number | null
+          scadenza_id?: string | null
           source_rapportini_ids?: string[] | null
           stato?: string
           updated_at?: string
@@ -66165,6 +66170,7 @@ export type Database = {
           ore_straordinario_50?: number | null
           pdf_url?: string | null
           ritenute_irpef?: number | null
+          scadenza_id?: string | null
           source_rapportini_ids?: string[] | null
           stato?: string
           updated_at?: string
@@ -66232,6 +66238,13 @@ export type Database = {
             columns: ["employee_id"]
             isOneToOne: false
             referencedRelation: "employees_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hr_cedolini_scadenza_id_fkey"
+            columns: ["scadenza_id"]
+            isOneToOne: false
+            referencedRelation: "scadenze"
             referencedColumns: ["id"]
           },
         ]
@@ -164074,6 +164087,21 @@ export type Database = {
       e_super_admin_dentro: { Args: { p_azienda: string }; Returns: boolean }
       economia_commesse: {
         Args: { p_ids: string[] }
+        Returns: unknown[]
+        SetofOptions: {
+          from: "*"
+          to: "office_order_economics_base"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      economia_commesse_azienda: {
+        Args: {
+          p_company_id: string
+          p_dal?: string
+          p_ids?: string[]
+          p_interne?: boolean
+        }
         Returns: unknown[]
         SetofOptions: {
           from: "*"

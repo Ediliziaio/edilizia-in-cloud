@@ -17,10 +17,10 @@ export type StatoRigaFornitore =
 export const STATO_RIGA_FORNITORE: Record<StatoRigaFornitore, { etichetta: string; colore: string }> = {
   da_inviare: { etichetta: "Da inviare", colore: "bg-muted text-muted-foreground" },
   in_attesa: { etichetta: "In attesa", colore: "bg-blue-100 text-blue-800" },
-  sollecitare: { etichetta: "Da sollecitare", colore: "bg-amber-100 text-amber-800" },
+  sollecitare: { etichetta: "Da sollecitare", colore: "bg-orange-100 text-orange-800" },
   ha_risposto: { etichetta: "Ha risposto", colore: "bg-emerald-100 text-emerald-800" },
   ha_declinato: { etichetta: "Ha declinato", colore: "bg-slate-200 text-slate-600" },
-  scaduta: { etichetta: "Scaduta", colore: "bg-amber-100 text-amber-800" },
+  scaduta: { etichetta: "Scaduta", colore: "bg-orange-100 text-orange-800" },
 };
 
 /** Giorni di silenzio dopo i quali, senza una scadenza, conviene sollecitare. */

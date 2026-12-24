@@ -235,8 +235,8 @@ export function CollegamentiDDTCard({
             <Link2 className="h-4 w-4 text-primary" /> {t("Collegamenti")}
           </CardTitle>
           {modificabile && datiPronti && qualcosaModificabile && !bozza && (
-            <Button size="sm" variant="ghost" onClick={apriModifica}>
-              <Edit3 className="h-3.5 w-3.5 sm:mr-1" />
+            <Button size="sm" variant="ghost" className="-mr-3" onClick={apriModifica}>
+              <Edit3 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t("Modifica")}</span>
             </Button>
           )}
@@ -265,7 +265,7 @@ export function CollegamentiDDTCard({
                 <ul className="space-y-0.5">
                   {ordini.map((o) => (
                     <li key={o.id} className="flex items-center gap-1.5">
-                      <Link to={`/azienda/ordini-acquisto/${o.id}`} className="font-medium text-primary hover:underline">
+                      <Link to={`/azienda/ordini-acquisto/${o.id}`} className="inline-flex items-center font-medium text-primary hover:underline">
                         {o.oda_number}
                       </Link>
                       <span className="text-xs text-muted-foreground">{o.status}</span>
@@ -282,7 +282,7 @@ export function CollegamentiDDTCard({
                 // Il nome letto dall'AI resta in vista finché non si sceglie il fornitore (25/11/2026):
                 // prima dopo la registrazione si vedeva solo «Da indicare» e il nome sulla bolla spariva.
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="text-amber-800">{t("Non in rubrica: {fornitoreLetto}", { fornitoreLetto })}</span>
+                  <span className="text-orange-800">{t("Non in rubrica: {fornitoreLetto}", { fornitoreLetto })}</span>
                   {modificabile && datiPronti && qualcosaModificabile && !blocco.fornitore && <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={apriModifica}>{t("Scegli il fornitore")}</button>}
                 </span>
               ) : <Vuoto>{t("Da indicare")}</Vuoto>}
@@ -294,11 +294,11 @@ export function CollegamentiDDTCard({
                 <ul className="space-y-0.5">
                   {commesse.map((c) => (
                     <li key={c.id} className="flex flex-wrap items-center gap-1.5">
-                      <Link to={`/azienda/ordini/${c.id}`} className="font-medium text-primary hover:underline">
+                      <Link to={`/azienda/ordini/${c.id}`} className="inline-flex items-center font-medium text-primary hover:underline">
                         {c.codice || t("Commessa")}
                       </Link>
                       {c.principale && ddt.orders?.deleted_at && (
-                        <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-800">
+                        <Badge variant="outline" className="border-orange-200 bg-orange-50 text-[10px] text-orange-800">
                           {t("nel cestino")}
                         </Badge>
                       )}
@@ -415,7 +415,7 @@ function Voce({ icona: Icona, etichetta, children }: { icona: ElementType; etich
     <div className="flex items-start gap-2 py-2 first:pt-0 last:pb-0">
       <Icona className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
-        <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">{etichetta}</dt>
+        <dt className="text-xs text-muted-foreground">{etichetta}</dt>
         <dd className="mt-0.5 min-w-0 break-words">{children}</dd>
       </div>
     </div>
@@ -468,7 +468,7 @@ function FormCollegamenti({
       <div className="space-y-1">
         <Label className="text-xs" htmlFor="ddt-collega-ordine">{t("Ordine al fornitore")}</Label>
         {blocco.ordine ? (
-          <><p className="font-mono text-sm font-medium">{ddt.purchase_orders?.oda_number ?? t("Nessuno")}</p><Bloccato motivo={blocco.ordine} /></>
+          <><p className="text-sm font-medium">{ddt.purchase_orders?.oda_number ?? t("Nessuno")}</p><Bloccato motivo={blocco.ordine} /></>
         ) : (
           <>
             <UniformSelect
@@ -538,10 +538,10 @@ function FormCollegamenti({
       </div>
       <div className="flex justify-end gap-2 pt-1">
         <Button type="button" size="sm" variant="ghost" onClick={onAnnulla}>
-          <X className="mr-1 h-3.5 w-3.5" /> {t("Annulla")}
+          <X className="h-3.5 w-3.5" /> {t("Annulla")}
         </Button>
         <Button type="button" size="sm" onClick={onSalva}>
-          {inCorso ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Save className="mr-1 h-3.5 w-3.5" /> {t("Salva")}</>}
+          {inCorso ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Save className="h-3.5 w-3.5" /> {t("Salva")}</>}
         </Button>
       </div>
     </fieldset>

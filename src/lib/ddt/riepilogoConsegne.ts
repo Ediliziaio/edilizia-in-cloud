@@ -1,4 +1,4 @@
-import {formattaQuantitaPerUnita, type RigaQuantitaDDT} from "./quantitaPerUnita";
+import {formattaQuantitaPerUnita, quantitaPerUnita, type RigaQuantitaDDT} from "./quantitaPerUnita";
 import {normalizzaUnitaConfronto} from "./unitaConfronto";
 export interface ConsegnaRiepilogo {
   tipo: "ingresso" | "reso" | "servizio";
@@ -28,6 +28,8 @@ export function riepilogoQuantitaDDT(d: DocumentoQuantitaDDT): string {
       maximumFractionDigits: 6,
     });
   const gruppi = new Map<string, { nome: string; um: string; q: number }>();
+  // La consegna si salva con l'alias («ml»): si legge come sta scritta sulle righe della bolla («m»).
+  const scritte = new Map(quantitaPerUnita(d.righe_quantita ?? []).map((g) => [g.unita, g.scritta]));
   for (const c of d.consegne ?? []) {
     const nome =
       c.tipo === "servizio"
@@ -43,7 +45,7 @@ export function riepilogoQuantitaDDT(d: DocumentoQuantitaDDT): string {
     [...gruppi.values()]
       .map(
         (g) =>
-          `${g.nome}: ${g.q.toLocaleString("it-IT", { maximumFractionDigits: 6 })} ${g.um}`,
+          `${g.nome}: ${g.q.toLocaleString("it-IT", { maximumFractionDigits: 6, useGrouping: true })} ${scritte.get(g.um) || g.um}`,
       )
       .join(" · ") || "Consegne da confermare"
   );

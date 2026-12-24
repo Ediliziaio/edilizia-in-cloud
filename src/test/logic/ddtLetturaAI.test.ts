@@ -165,6 +165,7 @@ describe("I totali della merce", () => {
     expect(importoRiga({ importo: null, quantita: 12.5, prezzo_unitario: 4.2 })).toBe(52.5);
     expect(importoRiga({ importo: null, quantita: null, prezzo_unitario: 4.2 })).toBeNull();
     expect(importoRiga({ importo: null, quantita: 3, prezzo_unitario: null })).toBeNull();
+    expect(importoRiga({ importo: null, quantita: Number.NaN, prezzo_unitario: 4.2 })).toBeNull();
   });
 
   it("il totale della merce usa la stessa regola, riga per riga", () => {

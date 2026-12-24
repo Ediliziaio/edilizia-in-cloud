@@ -29,6 +29,7 @@ import {
   type EsitoCosto, type PosizioneBozza, type StatoMisure,
 } from "@/lib/orders/gruppiSuMisura";
 import { riferimentoSuccessivo } from "@/lib/preventivo/posizioni";
+import { testoDelNumero } from "@/lib/parseDecimalIT";
 import { daListinoFornitoreSuMisura } from "@/lib/orders/materialProcurement";
 import { valoreAsse } from "@/lib/surveys/misureRilievo";
 import type { AxisValue, FamilyAxis, FamilyWithAxes, AxisSelection } from "@/types/articleFamily";
@@ -84,12 +85,12 @@ function daRiga(r: OrderItem, indice: number): PosizioneBozza {
     chiave: nuovaChiave(),
     id: `riga-${indice}`,
     riferimento: r.riferimento ?? "",
-    larghezza: String(valoreAsse(r.misure_preventivo, "larghezza_mm") ?? ""),
-    altezza: String(valoreAsse(r.misure_preventivo, "altezza_mm") ?? ""),
-    profondita: r.misure_preventivo?.profondita_mm ? String(r.misure_preventivo.profondita_mm) : "",
+    larghezza: testoDelNumero(valoreAsse(r.misure_preventivo, "larghezza_mm")),
+    altezza: testoDelNumero(valoreAsse(r.misure_preventivo, "altezza_mm")),
+    profondita: r.misure_preventivo?.profondita_mm ? testoDelNumero(r.misure_preventivo.profondita_mm) : "",
     dettagli: r.description ?? "",
     pezzi: String(r.quantity),
-    costo: r.purchase_price != null && !r.prezzo_da_definire && (r.purchase_price > 0 || !!r.prezzo_fonte) && (dalListino || COSTI_DA_TENERE.has(r.prezzo_fonte ?? "") || !r.family_id) ? String(r.purchase_price) : "",
+    costo: r.purchase_price != null && !r.prezzo_da_definire && (r.purchase_price > 0 || !!r.prezzo_fonte) && (dalListino || COSTI_DA_TENERE.has(r.prezzo_fonte ?? "") || !r.family_id) ? testoDelNumero(r.purchase_price) : "",
     bloccata: dalListino || (!!r.status && r.status !== "da_ordinare"),
   };
 }
@@ -123,7 +124,7 @@ export function FormSuMisura(props: Props) {
     return <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />{t("Carico il prodotto…")}</p>;
   }
   if (familyId && isError) {
-    return <p role="alert" className="py-6 text-sm text-amber-800">{t("Non riesco a leggere il prodotto dal listino.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>;
+    return <p role="alert" className="py-6 text-sm text-orange-800">{t("Non riesco a leggere il prodotto dal listino.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>;
   }
   return family ? <ConListino {...props} family={family} /> : <Tabella {...props} family={null} selezioni={null} scelte={[]} calcola={null} />;
 }
@@ -194,7 +195,7 @@ function Tabella({
   const tr = useT();
   const inModifica = !!righeEsistenti?.length;
   const [posizioni, setPosizioni] = useState<PosizioneBozza[]>(() => {
-    if (!righeEsistenti?.length) return [{ ...posizioneVuota("P1"), costo: prodotto.costoIniziale != null ? String(prodotto.costoIniziale) : "", pezzi: String(prodotto.pezziIniziali ?? 1) }];
+    if (!righeEsistenti?.length) return [{ ...posizioneVuota("P1"), costo: testoDelNumero(prodotto.costoIniziale), pezzi: String(prodotto.pezziIniziali ?? 1) }];
     const esistenti = righeEsistenti.map(daRiga);
     // `copiaDi` è una riga del gruppo: la copia riparte da lì, ma è una posizione nuova.
     if (!copiaDi) return esistenti;
@@ -346,7 +347,7 @@ function Tabella({
           </Select>
         </div>
       </div>
-      {fornitoreDiverso && <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900">{tr("Hai cambiato fornitore: verifica i costi delle posizioni. Il prezzo calcolato dal listino precedente non viene riutilizzato.")}</p>}
+      {fornitoreDiverso && <p role="status" className="rounded-md border border-orange-200 bg-card p-2 text-sm">{tr("Hai cambiato fornitore: verifica i costi delle posizioni. Il prezzo calcolato dal listino precedente non viene riutilizzato.")}</p>}
       {assi}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {calcola && canViewCosts && (

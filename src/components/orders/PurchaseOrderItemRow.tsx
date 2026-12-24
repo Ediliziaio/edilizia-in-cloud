@@ -6,6 +6,7 @@ import type { ResiduiDestinazioniRiga } from "@/hooks/useControlloOrdiniDDT";
 import { ArticleCombobox, type ArticleTemplateData } from "./ArticleCombobox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/formatters";
 import { economiaOda } from "@/lib/orders/economiaOda";
 import { valoriArticoloAcquisto } from "@/lib/orders/articoloAcquisto";
@@ -16,6 +17,8 @@ import {
 } from "@/lib/listino/listinoFornitore";
 import { giornoItaliano } from "@/lib/listino/validitaListino";
 import { useInputDraft } from "@/hooks/useInputDraft";
+import { prezzoNelCampo } from "@/lib/orders/prezzoNelCampo";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { OfficeSelect } from "./OfficeSelect";
 import { DestinazioniRigaOdaDialog } from "./DestinazioniRigaOdaDialog";
 import {
@@ -44,6 +47,7 @@ export function PurchaseOrderItemRow({
   quantitaBloccata = false,
   inversioneContabile = false,
   senzaPrezzi = false,
+  conSconti = true,
   showReceived,
   onUpdate,
   onDelete,
@@ -60,6 +64,8 @@ export function PurchaseOrderItemRow({
   inversioneContabile?: boolean;
   /** Chi non vede i costi: niente colonne di prezzo, invece di «0,00 €». */
   senzaPrezzi?: boolean;
+  /** La colonna dello sconto: in lettura c'è solo se almeno una riga dell'ordine ne ha uno. */
+  conSconti?: boolean;
   showReceived: boolean;
   onUpdate: (patch: Patch) => Promise<unknown>;
   onDelete: () => void;
@@ -70,13 +76,13 @@ export function PurchaseOrderItemRow({
 }) {
   const tr = useT();
   const [desc, setDesc] = useInputDraft(item.description);
-  const [qty, setQty] = useInputDraft(String(item.quantity));
+  const [qty, setQty] = useInputDraft(testoDelNumero(item.quantity));
   const [destinazioniAperte, setDestinazioniAperte] = useState(false);
   const destinazioni = item.destinazioni_previste ?? [];
   const riepilogoDestinazioni = destinazioni.map(d =>
-    `${d.nome ?? (d.tipo === "commessa" ? tr("Commessa") : tr("Magazzino"))} · ${d.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 3 })}`,
+    `${d.nome ?? (d.tipo === "commessa" ? tr("Commessa") : tr("Magazzino"))} · ${d.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 3, useGrouping: true })}`,
   ).join(" / ");
-  const quantitaLocale = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 3 });
+  const quantitaLocale = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 3, useGrouping: true });
   const [um, setUm] = useInputDraft(unitaNormalizzata(item.unit_of_measure) || "pz");
   const [pendingText, setPendingText] = useInputDraft(
     item.price_pending ? "yes" : "no",
@@ -84,10 +90,10 @@ export function PurchaseOrderItemRow({
   const pending = pendingText === "yes";
   const setPending = (value: boolean) => setPendingText(value ? "yes" : "no");
   const [price, setPrice] = useInputDraft(
-    item.price_pending ? "" : String(item.unit_price),
+    item.price_pending ? "" : prezzoNelCampo(item.unit_price),
   );
-  const [disc, setDisc] = useInputDraft(String(item.discount_percent));
-  const [fixed,setFixed] = useInputDraft(String(item.discount_fixed ?? 0));
+  const [disc, setDisc] = useInputDraft(testoDelNumero(item.discount_percent));
+  const [fixed,setFixed] = useInputDraft(testoDelNumero(item.discount_fixed ?? 0));
   const [vat, setVat] = useInputDraft(aliquotaNormalizzata(item.vat_rate));
   const [savingCount, setSavingCount] = useState(0);
   const saving = savingCount > 0;
@@ -121,13 +127,14 @@ export function PurchaseOrderItemRow({
   }, [vociFornitore, item.sku, desc, um]);
   const prezzoListino = daListino?.prezzo ?? null;
   const rollbackPrezzo = () => {
-    setPrice(item.price_pending ? "" : String(item.unit_price));
+    setPrice(item.price_pending ? "" : prezzoNelCampo(item.unit_price));
     setPending(!!item.price_pending);
   };
   const salvaPrezzo = () => {
-    const attesa = price.trim() === "";
-    const n = attesa ? 0 : Number(price);
-    if (!Number.isFinite(n) || n < 0) {
+    const scritto = numeroScritto(price);
+    const attesa = scritto === null;
+    const n = scritto ?? 0;
+    if (Number.isNaN(n)) {
       toast.error(
         tr("Il prezzo deve essere positivo o zero, oppure vuoto se da confermare."),
       );
@@ -135,6 +142,8 @@ export function PurchaseOrderItemRow({
       return;
     }
     setPending(attesa);
+    // Si rivede il prezzo com'è stato capito: «1.250» diventa «1.250,00».
+    if (!attesa) setPrice(prezzoNelCampo(n));
     if (attesa !== !!item.price_pending || n !== item.unit_price)
       void save({ unit_price: n, price_pending: attesa }, rollbackPrezzo);
   };
@@ -150,10 +159,10 @@ export function PurchaseOrderItemRow({
               : 22,
         };
     const attesa = !t || !(t.standard_cost > 0);
-    const quantita = qty.trim() && Number(qty) > 0 ? Number(qty) : 1;
-    setQty(String(quantita));
+    const quantita = numeroScritto(qty) || 1;
+    setQty(testoDelNumero(quantita));
     setDesc(name);
-    setPrice(attesa ? "" : String(v.unit_price));
+    setPrice(attesa ? "" : prezzoNelCampo(v.unit_price));
     setPending(attesa);
     setDisc("0");
     setUm(v.unit_of_measure);
@@ -173,43 +182,47 @@ export function PurchaseOrderItemRow({
       () => {
         setDesc(item.description);
         rollbackPrezzo();
-        setDisc(String(item.discount_percent));
+        setDisc(testoDelNumero(item.discount_percent));
         setUm(item.unit_of_measure || "pz");
         setVat(aliquotaNormalizzata(item.vat_rate));
       },
     );
   };
   const salvaNumero = (
-    campo: "quantity" | "discount_percent" | "vat_rate",
+    campo: "quantity" | "discount_percent",
     value: string,
     set: (s: string) => void,
     min: number,
     max = Infinity,
   ) => {
-    const n = Number(value);
-    if (!value.trim() || !Number.isFinite(n) || n < min || n > max) {
-      set(String(item[campo]));
+    const n = numeroScritto(value);
+    if (n === null || Number.isNaN(n) || n < min || n > max) {
+      set(testoDelNumero(item[campo]));
       toast.error(
         campo === "quantity"
           ? item.quantity_received > 0
-            ? tr("La quantità non può essere inferiore ai {n} pezzi già ricevuti.", { n: item.quantity_received })
+            ? tr("La quantità non può essere inferiore ai {n} pezzi già ricevuti.", { n: quantitaLocale(item.quantity_received) })
             : tr("Indica una quantità maggiore di zero.")
           : tr("Indica una percentuale tra 0 e 100."),
       );
       return;
     }
+    set(testoDelNumero(n));
     if (n !== item[campo])
-      void save({ [campo]: n }, () => set(String(item[campo])));
+      void save({ [campo]: n }, () => set(testoDelNumero(item[campo])));
   };
   let totaleMostrato=item.line_total;
-  if(isEditable&&qty.trim()!==""&&price.trim()!==""){
-    try{totaleMostrato=economiaOda([{...item,quantity:Number(qty),unit_price:Number(price),discount_percent:Number(disc),discount_fixed:Number(fixed)}]).righe[0].line_total;}
+  const [quantitaScritta,prezzoScritto]=[numeroScritto(qty),numeroScritto(price)];
+  if(isEditable&&quantitaScritta!==null&&prezzoScritto!==null){
+    try{totaleMostrato=economiaOda([{...item,quantity:quantitaScritta,unit_price:prezzoScritto,discount_percent:numeroScritto(disc)??0,discount_fixed:numeroScritto(fixed)??0}]).righe[0].line_total;}
     catch{/* Un valore incompleto non sostituisce l'importo salvato. */}
   }
   const prezzoInAttesa = isEditable ? pending : !!item.price_pending;
+  // In lettura le cifre stanno sotto il loro titolo, a destra; in modifica il margine lo fa il campo.
+  const cifra = isEditable ? "p-1" : "whitespace-nowrap p-2 text-right tabular-nums";
   return (
     <tr className="border-b align-top" aria-label={tr("Articolo {nome}", { nome: desc })}>
-      <td className="min-w-[260px] p-1 pl-2">
+      <td className={cn("p-1 pl-2", isEditable ? "min-w-[240px]" : "min-w-[180px]")}>
         {isEditable && !(item.quantity_received > 0) ? (
           <><ArticleCombobox
             value={desc}
@@ -219,9 +232,9 @@ export function PurchaseOrderItemRow({
             placeholder={tr("Cerca articolo o scrivi una nuova voce…")}
           />
           <details className="mt-1 px-2 text-xs">
-            <summary className="cursor-pointer text-primary">Modifica testo su più righe</summary>
+            <summary className="cursor-pointer list-none text-primary hover:underline [&::-webkit-details-marker]:hidden">{tr("Modifica testo su più righe")}</summary>
             <textarea className="mt-2 w-full rounded-md border p-2 text-sm" rows={4} value={desc}
-              aria-label="Descrizione completa" disabled={saving}
+              aria-label={tr("Descrizione completa")} disabled={saving}
               onChange={e => setDesc(e.currentTarget.value)}
               onKeyDown={e => { e.stopPropagation(); if (e.key === "Escape") setDesc(item.description); }}
               onBlur={e => {
@@ -232,7 +245,7 @@ export function PurchaseOrderItemRow({
               }} />
           </details></>
         ) : (
-          <span className="block whitespace-pre-line p-2">{item.description}</span>
+          <span className="block whitespace-pre-line px-2 py-1">{item.description}</span>
         )}
         {item.misure_testo && (
           <span className="block whitespace-pre-line px-2 pb-1 text-xs text-slate-600">{item.misure_testo}</span>
@@ -254,7 +267,7 @@ export function PurchaseOrderItemRow({
             onSave={onUpdate} onClose={() => setDestinazioniAperte(false)} />
         )}
         {item.ripartito && (
-          <span className="ml-2 inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800" title={tr("Prezzo ricavato da un'offerta a corpo, ripartita sui mq delle posizioni")}>
+          <span className="ml-2 inline-block rounded bg-orange-50 px-1.5 py-0.5 text-[11px] font-medium text-orange-800" title={tr("Prezzo ricavato da un'offerta a corpo, ripartita sui mq delle posizioni")}>
             {tr("Ripartito")}
           </span>
         )}
@@ -268,26 +281,25 @@ export function PurchaseOrderItemRow({
           </span>
         )}
       </td>
-      <td className="p-1">
+      <td className={cifra}>
         {isEditable ? (
           <Input
             aria-label={tr("Quantità")}
             title={quantitaBloccata ? tr("Quantità già ricevuta: correggi la ricezione per modificarla.") : destinazioni.length ? tr("Modifica la quantità dalle destinazioni dell’articolo.") : undefined}
             disabled={quantitaBloccata || destinazioni.length > 0}
-            type="number"
-            min={Math.max(0.001, item.quantity_received || 0)}
-            step="any"
+            type="text"
+            inputMode="decimal"
             value={qty}
             onChange={(e) => setQty(e.target.value)}
             onBlur={() => salvaNumero("quantity", qty, setQty, Math.max(0.001, item.quantity_received || 0))}
-            className="h-8 w-16 text-right text-sm"
+            className="h-8 w-20 text-right text-sm tabular-nums"
           />
         ) : (
-          item.quantity
+          `${quantitaLocale(item.quantity)} ${item.unit_of_measure || "pz"}`
         )}
       </td>
-      <td className="p-1">
-        {isEditable ? (
+      {isEditable && (
+        <td className="p-1">
           <OfficeSelect
             label={tr("Unità di misura")}
             disabled={item.quantity_received > 0}
@@ -299,32 +311,29 @@ export function PurchaseOrderItemRow({
                   setUm(unitaNormalizzata(item.unit_of_measure) || "pz"),
                 );
             }}
-            className="h-8 w-24 px-2 text-sm [&_.spiega]:hidden"
+            className="h-8 w-20 px-2 text-sm [&_.spiega]:hidden"
             options={opzioniUnita(um).map(voceMenu)}
           />
-        ) : (
-          item.unit_of_measure || "pz"
-        )}
-      </td>
+        </td>
+      )}
       {showReceived && (
         <>
         <td className="whitespace-nowrap p-2 text-right tabular-nums">
-          {(item.quantity_received ?? 0).toLocaleString(intlCampo(), { maximumFractionDigits: 4 })}
+          {(item.quantity_received ?? 0).toLocaleString(intlCampo(), { maximumFractionDigits: 4, useGrouping: true })}
         </td>
         <td className="whitespace-nowrap p-2 text-right tabular-nums">
-          {Math.max(0, item.quantity - (item.quantity_received ?? 0)).toLocaleString(intlCampo(), { maximumFractionDigits: 4 })}
+          {Math.max(0, item.quantity - (item.quantity_received ?? 0)).toLocaleString(intlCampo(), { maximumFractionDigits: 4, useGrouping: true })}
         </td>
         </>
       )}
       {!senzaPrezzi && <>
-      <td className="p-1">
+      <td className={cifra}>
         {isEditable ? (
           <div className="min-w-32">
             <Input
               aria-label={tr("Prezzo di acquisto")}
-              type="number"
-              min="0"
-              step="0.01"
+              type="text"
+              inputMode="decimal"
               value={price}
               placeholder={tr("Da confermare")}
               onChange={(e) => {
@@ -332,15 +341,15 @@ export function PurchaseOrderItemRow({
                 if (e.target.value !== "") setPending(false);
               }}
               onBlur={salvaPrezzo}
-              className="h-8 w-full text-right text-sm"
+              className="h-8 w-full text-right text-sm tabular-nums"
             />
             {prezzoListino !== null &&
-              (pending || Math.abs(prezzoListino - Number(price)) > 0.004) && (
+              (pending || Math.abs(prezzoListino - (prezzoScritto || 0)) > 0.004) && (
                 <button
                   className="mt-1 block text-[11px] text-primary hover:underline"
                   type="button"
                   onClick={() => {
-                    setPrice(String(prezzoListino));
+                    setPrice(prezzoNelCampo(prezzoListino));
                     setPending(false);
                     void save(
                       { unit_price: prezzoListino, price_pending: false },
@@ -353,50 +362,50 @@ export function PurchaseOrderItemRow({
                 </button>
               )}
             {prezzoListino !== null && daListino?.scadutoIl && (
-              <span className="mt-0.5 block text-[11px] text-amber-700">
+              <span className="mt-0.5 block text-[11px] text-orange-800">
                 {tr("Listino scaduto il {data}: controlla il prezzo col fornitore.", { data: giornoItaliano(daListino.scadutoIl) })}
               </span>
             )}
           </div>
         ) : item.price_pending ? (
-          <span className="text-xs text-amber-700">{tr("Da confermare")}</span>
+          <span className="text-xs text-orange-800">{tr("Da confermare")}</span>
         ) : (
           formatCurrency(item.unit_price)
         )}
       </td>
-      <td className="p-1">
+      {conSconti && <td className={cifra}>
         {isEditable ? (
           <Input
             aria-label={tr("Sconto percentuale")}
-            type="number"
-            min="0"
-            max="100"
+            type="text"
+            inputMode="decimal"
             value={disc}
             disabled={pending}
             onChange={(e) => setDisc(e.target.value)}
             onBlur={() =>
               salvaNumero("discount_percent", disc, setDisc, 0, 100)
             }
-            className="h-8 w-14 text-right text-sm"
+            className="h-8 w-20 text-right text-sm tabular-nums"
           />
         ) : item.discount_percent ? (
-          `${item.discount_percent}%`
+          `${testoDelNumero(item.discount_percent)}%`
         ) : (
           "—"
         )}
         {isEditable && !(item.quantity_received > 0) && <div className="mt-1 space-y-1">
-          <Input aria-label={tr("Sconto riga in euro")} title={tr("Sconto riga in euro")} inputMode="decimal" value={fixed} className="h-8 w-20 text-right text-xs" disabled={pending || saving}
+          <Input aria-label={tr("Sconto riga in euro")} title={tr("Sconto riga in euro")} inputMode="decimal" value={fixed} className="h-8 w-20 text-right text-xs tabular-nums" disabled={pending || saving}
             onChange={e=>setFixed(e.target.value)} onBlur={()=>{
-              const n=Number(fixed.replace(',','.'));
-              if(!Number.isFinite(n)||n<0){setFixed(String(item.discount_fixed ?? 0));return;}
-              if(n!==Number(item.discount_fixed ?? 0))void save({discount_fixed:n},()=>setFixed(String(item.discount_fixed ?? 0)));
+              const salvato=Number(item.discount_fixed ?? 0),n=numeroScritto(fixed) ?? 0;
+              if(Number.isNaN(n)){setFixed(testoDelNumero(salvato));toast.error(tr("Numero non valido"));return;}
+              setFixed(testoDelNumero(n));
+              if(n!==salvato)void save({discount_fixed:n},()=>setFixed(testoDelNumero(salvato)));
             }}/>
-          <label className="block text-xs"><input type="checkbox" checked={!!item.discount_excluded} disabled={saving} onChange={e=>void save({discount_excluded:e.target.checked},()=>{})}/>{tr("Escludi dallo sconto finale")}</label>
+          <label className="flex items-start gap-1.5 text-left text-[11px] leading-tight text-muted-foreground"><input type="checkbox" className="mt-px" checked={!!item.discount_excluded} disabled={saving} onChange={e=>void save({discount_excluded:e.target.checked},()=>{})}/>{tr("Escludi dallo sconto finale")}</label>
         </div>}
         {!isEditable && Number(item.discount_fixed)>0 && <span className="block text-xs">−{formatCurrency(Number(item.discount_fixed))}</span>}
         {Number(item.global_discount_amount)>0 && <span className="block text-xs text-muted-foreground">{tr("Sconto finale")}: −{formatCurrency(Number(item.global_discount_amount))}</span>}
-      </td>
-      <td className="p-1">
+      </td>}
+      <td className={cifra}>
         {inversioneContabile ? (
           <span className="text-xs text-slate-600">{tr("Inv. cont.")}</span>
         ) : isEditable ? (
@@ -417,9 +426,9 @@ export function PurchaseOrderItemRow({
           `${item.vat_rate}%`
         )}
       </td>
-      <td className="whitespace-nowrap p-2 text-right font-medium">
+      <td className={cn("whitespace-nowrap p-2 text-right font-medium", !isEditable && "sm:pr-4")}>
         {prezzoInAttesa ? (
-          <span className="text-xs text-amber-700">{tr("Da confermare")}</span>
+          <span className="text-xs text-orange-800">{tr("Da confermare")}</span>
         ) : totaleMostrato == null || !Number.isFinite(totaleMostrato) ? (
           "—"
         ) : (
@@ -446,7 +455,7 @@ export function PurchaseOrderItemRow({
                 onChange={(e) => {
                   const p = e.target.checked;
                   setPending(p);
-                  setPrice(p ? "" : "0");
+                  setPrice(p ? "" : prezzoNelCampo(0));
                   void save(
                     { unit_price: 0, price_pending: p },
                     rollbackPrezzo,

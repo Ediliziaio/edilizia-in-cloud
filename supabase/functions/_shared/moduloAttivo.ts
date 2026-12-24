@@ -20,7 +20,7 @@ export async function moduloAttivo(db: Any, companyId: string, featureKey: strin
     return vero(ov.access_level, ov.is_enabled);
   }
   const { data: comp, error: companyError } = await db.from("companies")
-    .select("subscription_plan_id, subscription_plans(slug)").eq("id", companyId).maybeSingle();
+    .select("subscription_plan_id, subscription_plans:subscription_plan_id(slug)").eq("id", companyId).maybeSingle();
   if (companyError || !comp) throw new Error("Azienda del modulo non verificabile.");
   const planId = comp?.subscription_plan_id ?? null;
   const planSlug = comp?.subscription_plans?.slug ?? null;

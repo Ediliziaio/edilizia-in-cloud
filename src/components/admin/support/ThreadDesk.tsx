@@ -708,7 +708,7 @@ function ThreadProfile({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("companies")
-        .select("email,phone,status,trial_ends_at,subscription_plans(name)")
+        .select("email,phone,status,trial_ends_at,subscription_plans:subscription_plan_id(name)")
         .eq("id", ticket.company_id)
         .single();
       if (error) throw error;

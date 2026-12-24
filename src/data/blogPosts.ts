@@ -53,6 +53,245 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261224-acconto-lavori-incassi-materiali",
+  "slug": "acconto-lavori-edili-incassi-prima-ordine-materiali",
+  "title": "Acconto nei lavori edili: come organizzare gli incassi prima di ordinare i materiali",
+  "excerpt": "Prima di scegliere una percentuale di acconto, allinea pagamenti ai fornitori, incassi attesi e riserva di liquidità. Due calendari ipotetici per capire dove manca la cassa.",
+  "category": "Finanza",
+  "tags": [
+    "guida generale",
+    "acconto lavori edili",
+    "gestione incassi cantiere",
+    "ordini materiali",
+    "piano di cassa"
+  ],
+  "publishedAt": "2026-12-24",
+  "readTime": 12,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/acconto-lavori-edili-incassi-prima-ordine-materiali.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo generato con IA. L’impresa e i numeri degli esempi sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "Quanto acconto chiedere per un lavoro edile? Prima di scegliere una percentuale, ricostruisci i pagamenti che dovrai sostenere prima del prossimo incasso realistico. Se i materiali si pagano all'ordine, il cliente ha una scadenza successiva alla consegna e la squadra va pagata nel frattempo, il cantiere può assorbire liquidità anche quando il preventivo prevede un margine positivo. La decisione più utile non parte quindi da una percentuale standard, ma dal punto in cui gli impegni di cassa precedono gli incassi e dalla disponibilità che l'impresa può effettivamente destinare al lavoro."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/acconto-lavori-edili-incassi-prima-ordine-materiali.jpg",
+      "alt": "Scrivania di un’impresa edile con registro delle scadenze, calcolatrice e campioni di materiali.",
+      "caption": "Illustrazione originale generata con IA: non raffigura un’impresa reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Un'impresa di ristrutturazioni vende un insieme di attività che si sviluppano in fasi. Prima ancora di posare un pavimento può dover prenotare il materiale, versare un deposito al fornitore, assicurarsi un mezzo per lo scarico e coordinare gli artigiani. Alcune di queste uscite dipendono dalla conferma dell'ordine; altre maturano mentre il cantiere è aperto. Non hanno necessariamente la stessa data della fattura al cliente.",
+      "heading": "La domanda giusta non è quanto chiedono le altre imprese, ma quando escono i soldi"
+    },
+    {
+      "type": "section",
+      "body": "Il preventivo deve raccontare il prezzo e il perimetro del lavoro. Il piano degli incassi, invece, deve aiutare l'impresa a capire quando sarà disponibile il denaro che serve per completarlo. Si tratta di due documenti che devono dialogare, non di due modalità alternative di stimare il lavoro. Una commessa apparentemente conveniente può creare un problema finanziario se ogni fornitore viene pagato prima che il cliente abbia versato le somme previste."
+    },
+    {
+      "type": "section",
+      "body": "La [Camera di commercio di Torino](https://www.to.camcom.it/book/export/html/6019), nella guida al progetto imprenditoriale, distingue il preventivo finanziario dal budget di cassa: il secondo mette in sequenza le entrate e le uscite monetarie. Il metodo vale come riferimento organizzativo anche per costruire un calendario di breve periodo. Non stabilisce quale acconto imporre a un cliente né autorizza una specifica condizione contrattuale; offre piuttosto un modo per verificare la disponibilità nei momenti in cui serve."
+    },
+    {
+      "type": "section",
+      "body": "Parti da ciò che è scritto nel preventivo accettato. Per ogni fase annota quali lavorazioni comprende, cosa deve essere consegnato, quando è prevista la conferma e quale somma è collegata alla fase secondo gli accordi. Il cliente potrebbe aver accettato oggi una spesa che sarà esigibile soltanto quando il lavoro sarà in un determinato stato. Una richiesta di pagamento o una fattura, da sole, non dimostrano che il denaro sia sul conto.",
+      "heading": "Separa quantità vendute, importi maturati e denaro incassato"
+    },
+    {
+      "type": "section",
+      "body": "Mantieni separati almeno tre stati: importo previsto, pagamento richiesto e pagamento effettivamente accreditato. Registra anche chi controlla l'avvenuto incasso. Se la persona che conferma l'ordine è diversa da chi tiene il calendario finanziario, serve una comunicazione che dica se il pagamento è stato verificato o se si tratta ancora di un'attesa. Una ricevuta dichiarata dal cliente può aiutare a ricostruire il passaggio, ma non equivale automaticamente a disponibilità bancaria."
+    },
+    {
+      "type": "section",
+      "body": "La distinzione tra dato economico e monetario è ben visibile anche nell'[OIC 10 sul rendiconto finanziario](https://www.fondazioneoic.eu/wp-content/uploads/2026/01/2016-12-OIC-10-Rendiconto-finanziario.pdf), documento contabile di riferimento che illustra come i crediti e i debiti commerciali possano creare differenze tra risultato economico e flussi monetari. Qui interessa il principio gestionale, non la scelta del trattamento contabile: non confondere ricavi con incassi, costi imputati con uscite effettuate."
+    },
+    {
+      "type": "section",
+      "body": "Non limitarti all'importo totale della fornitura. Per i materiali più onerosi chiedi al fornitore quali importi servono per riservare la produzione, quando l'ordine diventa vincolante, quale somma è richiesta prima della consegna e quale parte resta eventualmente da saldare. Se hai una quotazione valida solo entro una certa data, registrala come condizione distinta. Una scadenza commerciale non è una data di consegna.",
+      "heading": "Prima di confermare i materiali: raccogli le vere condizioni del fornitore"
+    },
+    {
+      "type": "section",
+      "body": "Per una fornitura di serramenti, per esempio, potresti avere una conferma di misure e finiture da completare prima dell'avvio della produzione. Il materiale è diverso da un prodotto disponibile a magazzino: dopo la personalizzazione, la possibilità di rinviare la consegna o modificare la quantità dipende dagli accordi con il produttore. Registra anche le eventuali condizioni per resi, modifiche e annullamenti. Se una condizione non è documentata, chiedi conferma prima di includerla nel piano."
+    },
+    {
+      "type": "section",
+      "body": "Per un intervento di tinteggiatura, invece, una parte della spesa potrebbe essere sostenuta in più momenti piuttosto che in un'unica fornitura. La somma iniziale può quindi essere relativamente più contenuta, ma non per questo trascurabile. La differenza fra i due tipi di lavoro sta nella distribuzione degli impegni e nella reversibilità dell'ordine, non nella categoria commerciale del cliente."
+    },
+    {
+      "type": "section",
+      "body": "Per ogni impegno prepara una riga con un identificativo della commessa, un riferimento al documento che lo giustifica, la somma attesa, il giorno o la finestra, lo stato e un responsabile del prossimo controllo. Metti gli incassi e le uscite nella stessa sequenza temporale, mantenendo distinto il segno. Per gli importi non ancora certi, annota l'ipotesi anziché trattarla come un pagamento già avvenuto.",
+      "heading": "Costruisci un calendario minimo prima di impegnare l'impresa"
+    },
+    {
+      "type": "section",
+      "body": "La [Camera di commercio di Verona](https://www.vr.camcom.it/tutelare-impresa-e-consumatore/composizione-negoziata-per-la-soluzione-della-crisi-dimpresa/formazione-crisi-di-impresa/attivita-formativa-2025/webinar-cciaa-verona-14-aprile-25.pdf/%40%40download/file/Webinar%20CCIAA%20Verona%2014%20aprile%2025.pdf) propone materiali formativi sul budget di cassa per piccole imprese in cui l'orizzonte e la granularità dipendono anche dalla tempestività con cui si raccolgono le informazioni. Per una commessa con forniture ravvicinate, guardare solo la fine del mese può nascondere una difficoltà concentrata in una settimana. Usa una sequenza giornaliera per gli ordini imminenti e una vista settimanale per aggiornare il quadro successivo."
+    },
+    {
+      "type": "section",
+      "body": "Non serve costruire un sistema contabile parallelo: bastano informazioni coerenti, date attendibili e una regola comune per il saldo progressivo. Il saldo della riga precedente si somma all'entrata e si riduce dell'uscita corrente. Le date non ancora confermate rimangono riconoscibili. Se incasso e pagamento cadono lo stesso giorno, considera anche l'ordine con cui possono avvenire: una disponibilità attesa nel pomeriggio non copre necessariamente un bonifico che deve essere eseguito al mattino."
+    },
+    {
+      "type": "section",
+      "body": "Immagina un intervento con un corrispettivo complessivo di 24.000 euro, tre incassi e uscite operative previste per 18.000 euro. Per semplicità, le somme dell'esempio sono importi monetari ipotetici da incassare e pagare; non sono imponibili, non calcolano IVA, imposte o contributi e non rappresentano costi standard di una ristrutturazione. Supponiamo che l'impresa possa destinare al lavoro una disponibilità iniziale libera di 2.000 euro, verificata dopo gli altri impegni.",
+      "heading": "Un esempio completo: prezzo positivo, cassa negativa nel mezzo"
+    },
+    {
+      "type": "section",
+      "body": "La prima ipotesi prevede 8.000 euro di acconto prima dell'ordine, 10.000 euro al giorno 18 e i restanti 6.000 euro al giorno 35, secondo condizioni da concordare. Il giorno 1 entrano i primi 8.000 euro e subito dopo escono 8.000 euro per prenotare la fornitura principale. Il saldo passa da 2.000 a 10.000 e torna a 2.000 euro. Il primo passaggio sembra coperto."
+    },
+    {
+      "type": "section",
+      "body": "Il giorno 7 occorrono altri 3.500 euro per una fornitura complementare e il saldo simulato scende a meno 1.500 euro. Il giorno 14 escono 2.500 euro per la squadra e le attività programmate: il minimo diventa meno 4.000 euro. Soltanto il giorno 18 l'incasso di 10.000 euro riporta il saldo a 6.000. Il giorno 25 un ultimo pagamento di 4.000 euro lo riduce a 2.000, e il saldo finale del giorno 35 aggiunge 6.000 euro portandolo a 8.000."
+    },
+    {
+      "type": "section",
+      "body": "L'aritmetica è utile per leggere la situazione. Le entrate previste complessivamente sono 24.000, le uscite previste 18.000, ma il capitale impegnato raggiunge un punto non coperto di 4.000 euro rispetto alla disponibilità simulata. I 6.000 euro di differenza tra entrate e uscite non sono un utile netto: mancano altri costi aziendali e gli eventuali oneri fiscali, e le scadenze potrebbero cambiare. Mostrano solo perché il risultato monetario finale non spiega il problema del giorno 14."
+    },
+    {
+      "type": "section",
+      "body": "Ora simula, prima di concludere l'accordo con il cliente, una diversa distribuzione: 12.000 euro prima del primo ordine, 7.000 euro al giorno 12 a una fase identificabile e 5.000 euro al giorno 35. Il prezzo complessivo resta identico, così come le quattro uscite. È una possibilità numerica da valutare, non una regola del settore o una percentuale consigliata a tutte le imprese.",
+      "heading": "Prova una seconda sequenza senza cambiare il prezzo del lavoro"
+    },
+    {
+      "type": "section",
+      "body": "Dopo il primo incasso e il pagamento di 8.000 euro, il saldo iniziale di 2.000 euro diventa 6.000. Al giorno 7 diminuisce a 2.500, al giorno 12 sale a 9.500, al giorno 14 scende a 7.000, al giorno 25 a 3.000 e al giorno 35 raggiunge nuovamente 8.000 euro. Il saldo minimo, includendo la disponibilità iniziale, è 2.000 euro. In questo scenario non compare il buco simulato, ma soltanto perché gli incassi arrivano nei tempi ipotizzati."
+    },
+    {
+      "type": "section",
+      "body": "L'esempio consente anche di fare una prova di ritardo. Se il secondo incasso slittasse dal giorno 12 al giorno 26, il saldo del giorno 14 arriverebbe a zero; al giorno 25, con l'uscita di 4.000 euro ancora programmata, scenderebbe a meno 4.000. Il giorno 26 tornerebbe positivo a 3.000. Questo è il motivo per cui una condizione che sulla carta copre i pagamenti va confrontata anche con una sequenza prudente e con la reale possibilità di riprogrammare le attività."
+    },
+    {
+      "type": "table",
+      "heading": "I saldi delle due ipotesi, in euro",
+      "headers": [
+        "Giorno",
+        "Prima ipotesi",
+        "Seconda ipotesi"
+      ],
+      "rows": [
+        [
+          "Iniziale",
+          "2.000",
+          "2.000"
+        ],
+        [
+          "1",
+          "2.000",
+          "6.000"
+        ],
+        [
+          "7",
+          "−1.500",
+          "2.500"
+        ],
+        [
+          "12",
+          "−1.500",
+          "9.500"
+        ],
+        [
+          "14",
+          "−4.000",
+          "7.000"
+        ],
+        [
+          "18",
+          "6.000",
+          "7.000"
+        ],
+        [
+          "25",
+          "2.000",
+          "3.000"
+        ],
+        [
+          "35",
+          "8.000",
+          "8.000"
+        ]
+      ]
+    },
+    {
+      "type": "section",
+      "body": "Accanto al saldo minimo atteso, stabilisci una riserva gestionale da rispettare sulla base della situazione della tua impresa. Non è un numero valido per tutti. Un'impresa che lavora prevalentemente per ordini ripetuti e documentati ha una struttura di impegni diversa da un'impresa che compra materiali speciali prima di avviare un cantiere. Conta anche la concentrazione delle uscite in una giornata e quali disponibilità sono già necessarie ad altre commesse.",
+      "heading": "Come scegliere una riserva senza confonderla con il margine"
+    },
+    {
+      "type": "section",
+      "body": "L'idea di riserva non è aggiungere automaticamente una maggiorazione alla richiesta di pagamento del cliente. È verificare la conseguenza di una consegna che si anticipa, di una spesa aggiuntiva già prevedibile o di un incasso che ritarda. Se la riserva è troppo bassa per la sequenza, puoi rivedere il piano di lavoro o gli accordi con i fornitori e con il cliente, rispettando le condizioni pattuite. Non promettere una data di consegna che non hai verificato né modificare unilateralmente una condizione già accettata."
+    },
+    {
+      "type": "section",
+      "body": "Il budget di una commessa non va isolato dalla tesoreria dell'azienda. Immagina due cantieri che prevedono entrambi di usare gli stessi 2.000 euro liberi nello stesso periodo: se li attribuisci integralmente a entrambi, la simulazione appare rassicurante ma conta due volte la stessa liquidità. Una vista aggregata delle scadenze serve a identificare gli incroci tra commesse, ad esempio un pagamento a un fornitore e il saldo di un altro lavoro nello stesso giorno."
+    },
+    {
+      "type": "section",
+      "body": "Quando consegni il preventivo, descrivi le condizioni di pagamento con lo stesso livello di precisione delle lavorazioni. Un acconto alla conferma, un successivo versamento collegato a una fase documentabile e un saldo finale sono concetti diversi. Il cliente deve poter capire quale passaggio è collegato a ciascuna scadenza, a quale importo e a quali eventuali condizioni. Evita indicazioni che richiamano semplicemente una percentuale senza spiegare la fase di riferimento.",
+      "heading": "Dalla simulazione alle condizioni che il cliente può capire"
+    },
+    {
+      "type": "section",
+      "body": "Per preparare una proposta comprensibile, confronta il totale delle rate con il prezzo concordato e chiarisci per quale versione del preventivo valgono gli importi. Se cambia una fornitura o viene aggiunto un lavoro, non sommare automaticamente il nuovo importo a una rata stabilita per la versione precedente. Il piano andrà aggiornato insieme agli accordi e verificato con chi segue la documentazione della commessa."
+    },
+    {
+      "type": "section",
+      "body": "Anche parole apparentemente simili possono avere significati giuridici e fiscali diversi. Un acconto, un deposito, una caparra e un pagamento per uno stato di avanzamento non vanno scambiati sulla base del solo nome scritto in un foglio di calcolo. Questa guida non stabilisce quale formulazione contrattuale o trattamento fiscale adottare: per quelli serve verificare il caso concreto con i professionisti competenti. Nel calendario interessa sapere che cosa è stato concordato, quale somma si attende e come viene seguita."
+    },
+    {
+      "type": "section",
+      "body": "I dati del giorno della firma non rimarranno validi per tutta la durata del cantiere. Se il fornitore anticipa una consegna, cambia una data o conferma un importo diverso da quello previsto, occorre aggiornare la riga relativa. È utile mantenere una traccia della modifica: data iniziale, nuova data, motivazione, riferimento alla conferma e azione successiva. Questo evita che il calendario continui a mostrare una sequenza che non appartiene più al lavoro reale.",
+      "heading": "Usa l'aggiornamento degli ordini come segnale, non come previsione certa"
+    },
+    {
+      "type": "section",
+      "body": "Se invece l'ufficio registra un pagamento cliente inferiore a quello atteso, evidenzia l'importo effettivamente ricevuto, il residuo e lo stato documentale. Non cancellare l'impegno rimanente dalla previsione semplicemente perché un movimento è arrivato. La guida di Edilizia in Cloud sugli [ordini ai fornitori e il controllo delle quantità](/blog/modificare-ordine-fornitore-quantita-conferma/) tratta un'altra decisione che può incidere sul calendario: distinguere ciò che si chiede di modificare da ciò che il fornitore ha effettivamente confermato."
+    },
+    {
+      "type": "section",
+      "body": "Quando il nuovo dato cambia il saldo previsto, chi segue la commessa deve averne notizia prima di autorizzare il passo successivo. Non è sufficiente archiviare la fattura se la persona incaricata dell'ordine continua a basarsi sul saldo precedente. Un controllo breve e periodico, focalizzato sulle prossime uscite significative, può essere più utile di una verifica mensile che scopre il problema quando l'impegno è già stato assunto."
+    },
+    {
+      "type": "section",
+      "body": "Riprendi la data prevista di conferma dell'ordine e confrontala con la data di incasso realisticamente disponibile. Verifica la versione del preventivo, il riepilogo delle rate, le condizioni del fornitore e quale importo rimarrà libero dopo il pagamento. Controlla se nei giorni immediatamente successivi sono previste altre uscite collegate al lavoro oppure già impegnate dall'azienda. Se il calendario non quadra, identifica la decisione da discutere e chi deve prenderla, non nascondere lo scostamento modificando una data senza riscontro.",
+      "heading": "Un controllo operativo alla vigilia di ogni ordine importante"
+    },
+    {
+      "type": "section",
+      "body": "Se utilizzi un gestionale, le evidenze dovrebbero essere ricostruibili seguendo il percorso commerciale e operativo. Nella pagina [Gestione commesse](/funzionalita/gestione-commesse/) di Edilizia in Cloud puoi esplorare il collegamento tra preventivi, documenti della commessa, costi e ordini. La verifica da fare in una dimostrazione, prima di decidere come organizzare il tuo ufficio, è come ritrovare le condizioni di pagamento, distinguere somme attese e accreditate e associare correttamente i documenti alla fase di lavoro."
+    },
+    {
+      "type": "section",
+      "body": "Il risultato non deve essere una percentuale sempre più alta da proporre al cliente. Deve essere un calendario che puoi spiegare con documenti e date, aggiornare quando cambia una condizione e condividere con chi prende decisioni sui materiali. Se vuoi esaminare questo percorso sul tuo processo di lavoro, puoi [richiedere una demo di Edilizia in Cloud](/demo/), partendo da un preventivo rappresentativo e dalle domande che il tuo ufficio si pone prima di inviare un ordine."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Quanto acconto chiedere per un lavoro edile?",
+      "a": "Non esiste una percentuale gestionale valida per ogni cantiere. Parti dalle somme da pagare prima del prossimo incasso realistico, dalla disponibilità libera dell’impresa e da una riserva motivata, poi valuta condizioni documentate e concordate con il cliente."
+    },
+    {
+      "q": "Un cantiere con margine positivo può creare una mancanza di liquidità?",
+      "a": "Sì. Se le uscite precedono gli incassi, il saldo progressivo può diventare negativo anche quando il totale previsto degli incassi supera i pagamenti. Verifica le date, il saldo minimo e possibili ritardi."
+    },
+    {
+      "q": "Quando aggiornare il calendario degli incassi di una commessa?",
+      "a": "Quando cambia una condizione documentata, la data o l’importo di un pagamento, una conferma del fornitore o una fase concordata. Mantieni separati importi attesi, richieste e somme effettivamente accreditate."
+    }
+  ]
+},
+{
   "id": "eic-20261223-scadenzario-fornitori-parziale",
   "slug": "scadenzario-fornitori-pagamento-parziale-verifica-rata",
   "title": "Scadenzario fornitori nel gestionale: come verificare un pagamento parziale",

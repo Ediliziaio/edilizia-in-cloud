@@ -7,7 +7,6 @@ import { useReorderPreview, daRiassortire } from "@/hooks/warehouse/useReorderPr
 import { useScopedStorage } from "@/hooks/warehouse/useScopedStorage";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
-  AlertTriangle,
   CheckCircle2,
   ClipboardList,
   MoreHorizontal,
@@ -16,9 +15,7 @@ import {
   Search,
   Trash2,
   Truck,
-  
   ShoppingCart,
-  
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -57,15 +54,17 @@ import { useWarehouses } from "@/hooks/useWarehouses";
 import { useAcquistiAMano } from "@/hooks/warehouse/useAcquistiAMano";
 import type { ManualPurchaseItem } from "@/lib/magazzino/acquistiAMano";
 import { formatCurrency } from "@/lib/formatters";
+import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { cn } from "@/lib/utils";
 import { KpiMobili } from "@/components/mobile/FiltriMobile";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
-import { STATUS_CONFIG } from "@/types/warehouse";
+import { STATUS_CONFIG, clienteDellaMerce } from "@/types/warehouse";
 import type { OrderItemStatus, StockItem, WarehouseItem } from "@/types/warehouse";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { format } from "date-fns";
 
 type PurchaseStatus = Extract<OrderItemStatus, "da_ordinare" | "ordinato" | "in_arrivo" | "in_magazzino">;
 type PaymentState = "paid" | "partial" | "unpaid" | "unknown";
@@ -81,6 +80,12 @@ type PurchaseRow = {
   source: "manual" | "stock" | "commessa";
   name: string;
   quantity: number;
+  unit?: string | null;
+  /** Il previsto, quando da comprare ne resta solo una parte. */
+  prevista?: number;
+  /** Già ordinata, ma non tutta: quanto manca da ordinare e quanto costa. */
+  mancante?: number;
+  costoMancante?: number | null;
   supplierId: string | null;
   warehouseId: string | null;
   status: PurchaseStatus;
@@ -133,23 +138,40 @@ const SOURCE_LABELS: Record<PurchaseRow["source"], string> = {
   commessa: "Commessa",
 };
 
+const PRIORITY_LABELS: Record<PurchaseRow["priority"], string> = { alta: "Alta", media: "Media", bassa: "Bassa" };
+
 const PRIORITY_STYLES: Record<PurchaseRow["priority"], string> = {
   alta: "border-red-200 bg-red-50 text-red-700",
-  media: "border-amber-200 bg-amber-50 text-amber-700",
+  media: "border-slate-200 bg-slate-50 text-slate-700",
   bassa: "border-slate-200 bg-slate-50 text-slate-700",
 };
 
+/**
+ * Le stesse colonne per testata e righe. Sono elastiche: a larghezze fisse, su uno schermo da 1440 punti
+ * «Entro» e «Azioni» uscivano dal riquadro e non si raggiungevano. Sotto i 1280 i dati stanno a coppie.
+ */
+const COLONNE = {
+  conAzioni: "xl:grid-cols-[1.25rem_minmax(0,1.8fr)_7rem_5rem_6.5rem_minmax(0,1.1fr)_minmax(0,1.5fr)_5.5rem_2.25rem]",
+  solaLettura: "xl:grid-cols-[minmax(0,1.8fr)_7rem_5rem_6.5rem_minmax(0,1.1fr)_minmax(0,1.5fr)_5.5rem]",
+};
+
+function giorno(data: string): string {
+  // Senza l'ora, «2026-07-15» sarebbe mezzanotte di Londra: in altri fusi diventerebbe il giorno prima.
+  const d = new Date(data.length === 10 ? `${data}T00:00:00` : data);
+  return Number.isNaN(d.getTime()) ? data : format(d, "d MMM yyyy", { locale: dateFnsCampo() });
+}
+
 const STATUS_BADGE_STYLES: Record<PurchaseStatus, string> = {
-  da_ordinare: "border-amber-200 bg-amber-50 text-amber-700",
+  da_ordinare: "border-orange-200 bg-orange-50 text-orange-800",
   ordinato: "border-blue-200 bg-blue-50 text-blue-700",
-  in_arrivo: "border-indigo-200 bg-indigo-50 text-indigo-700",
+  in_arrivo: "border-blue-200 bg-blue-50 text-blue-700",
   in_magazzino: "border-emerald-200 bg-emerald-50 text-emerald-700",
 };
 
 const PAYMENT_BADGE_STYLES: Record<PaymentState, string> = {
   paid: "border-emerald-200 bg-emerald-50 text-emerald-700",
   partial: "border-blue-200 bg-blue-50 text-blue-700",
-  unpaid: "border-amber-200 bg-amber-50 text-amber-700",
+  unpaid: "border-orange-200 bg-orange-50 text-orange-800",
   unknown: "border-slate-200 bg-slate-50 text-slate-600",
 };
 
@@ -309,7 +331,7 @@ export default function WarehousePurchaseListTab({
     if (item.paymentTerm === "acconto_saldo" || item.paymentTerm === "30_70") {
       return `${t(item.depositPaid ? "Acconto {importo} pagato" : "Acconto {importo} da pagare", { importo: formatCurrency(deposit) })} · ${t(item.balancePaid ? "Saldo {importo} pagato" : "Saldo {importo} da pagare", { importo: formatCurrency(balance) })}`;
     }
-    return item.paid ? (item.paidDate ? t("Pagato il {data}", { data: item.paidDate }) : t("Pagato")) : t("Pagamento non registrato");
+    return item.paid ? (item.paidDate ? t("Pagato il {data}", { data: giorno(item.paidDate) }) : t("Pagato")) : t("Pagamento non registrato");
   }, [t]);
 
   const renderWarehouseArrivalSelect = (
@@ -388,12 +410,13 @@ export default function WarehousePurchaseListTab({
           source: "stock",
           name: item.name,
           quantity: suggestedQty,
+          unit: item.unit,
           supplierId: item.supplierId ?? null,
           warehouseId: item.warehouseId ?? warehouseFilter ?? null,
           status: "da_ordinare",
           priority: currentQty <= 0 ? "alta" : "media",
           dueDate: null,
-          notes: `Disponibili ${currentQty} / soglia ${minQty}` + (v3 ? ` · In bozze / ordini ${item.incoming}` : ""),
+          notes: `Disponibili ${formattaQuantitaMovimento(currentQty)} / soglia ${formattaQuantitaMovimento(minQty)}` + (v3 ? ` · In bozze / ordini ${formattaQuantitaMovimento(item.incoming)}` : ""),
           estimatedCost: unitCost > 0 ? unitCost * suggestedQty : null,
           isPaid: false,
           paymentState: "unknown",
@@ -404,20 +427,25 @@ export default function WarehousePurchaseListTab({
       });
 
     const commessaRows = items
-      .filter((item) => PURCHASE_STATUSES.includes(item.status as PurchaseStatus))
+      .filter((item) => item.status !== "in_magazzino" && PURCHASE_STATUSES.includes(item.status as PurchaseStatus))
       .map((item): PurchaseRow => {
         const dueDate = item.order.expected_date ?? item.order.work_start_date ?? null;
         const daysUntil = getDaysUntil(dueDate);
-        const quantity = Number(item.quantity ?? 1);
+        const prevista = Number(item.quantity ?? 1);
+        const mancante = Number(item.da_comprare ?? 0);
+        const daOrdinare = item.status === "da_ordinare";
+        // Da ordinare: si compra solo quello che manca, non tutto il previsto.
+        const quantity = daOrdinare && mancante > 0 ? mancante : prevista;
         const unitCost = Number(item.purchase_price ?? 0);
-        const customerName = item.order.customer
-          ? `${item.order.customer.first_name ?? ""} ${item.order.customer.last_name ?? ""}`.trim()
-          : "";
+        const customerName = clienteDellaMerce(item.order);
         return {
           id: `commessa-${item.id}`,
           source: "commessa",
           name: item.name,
           quantity,
+          ...(quantity < prevista ? { prevista } : {}),
+          ...(!daOrdinare && mancante > 0 ? { mancante, costoMancante: unitCost > 0 ? unitCost * mancante : null } : {}),
+          unit: item.unita_misura,
           supplierId: item.supplier_id,
           warehouseId: item.destination_warehouse_id ?? warehouseFilter ?? null,
           status: PURCHASE_STATUSES.includes(item.status as PurchaseStatus) ? item.status as PurchaseStatus : "da_ordinare",
@@ -454,11 +482,11 @@ export default function WarehousePurchaseListTab({
             item.notes,
             item.paymentMethod ? `Metodo: ${PAYMENT_METHODS.find((method) => method.value === item.paymentMethod)?.label ?? item.paymentMethod}` : "",
             item.paymentTerm ? `Condizioni: ${PAYMENT_TERMS.find((term) => term.value === item.paymentTerm)?.label ?? item.paymentTerm}` : "",
-            item.orderDate ? `Ordinato: ${item.orderDate}` : "",
-            item.arrivalDate ? `Arrivo: ${item.arrivalDate}` : "",
-            item.expectedPaymentDate ? `Pagamento previsto: ${item.expectedPaymentDate}` : "",
-            (item.paymentTerm === "acconto_saldo" || item.paymentTerm === "30_70") && item.depositExpectedDate ? `Acconto previsto: ${item.depositExpectedDate}` : "",
-            (item.paymentTerm === "acconto_saldo" || item.paymentTerm === "30_70") && item.balanceExpectedDate ? `Saldo previsto: ${item.balanceExpectedDate}` : "",
+            item.orderDate ? `Ordinato: ${giorno(item.orderDate)}` : "",
+            item.arrivalDate ? `Arrivo: ${giorno(item.arrivalDate)}` : "",
+            item.expectedPaymentDate ? `Pagamento previsto: ${giorno(item.expectedPaymentDate)}` : "",
+            (item.paymentTerm === "acconto_saldo" || item.paymentTerm === "30_70") && item.depositExpectedDate ? `Acconto previsto: ${giorno(item.depositExpectedDate)}` : "",
+            (item.paymentTerm === "acconto_saldo" || item.paymentTerm === "30_70") && item.balanceExpectedDate ? `Saldo previsto: ${giorno(item.balanceExpectedDate)}` : "",
             Number(item.vatRate ?? 0) > 0 ? `IVA ${Number(item.vatRate ?? 0)}%` : "",
           ].filter(Boolean).join(" · "),
           estimatedCost,
@@ -484,7 +512,8 @@ export default function WarehousePurchaseListTab({
     return rows.filter((row) => {
       if (dismissedRowIds.has(row.id)) return false;
       const matchesSource = sourceFilter === "all" || row.source === sourceFilter;
-      const matchesStatus = statusFilter === "all" || row.status === statusFilter;
+      // Ordinata solo in parte: il resto è ancora da ordinare, e chi cerca quello lo deve trovare.
+      const matchesStatus = statusFilter === "all" || row.status === statusFilter || (statusFilter === "da_ordinare" && !!row.mancante);
       const matchesPayment = paymentFilter === "all" || row.paymentState === paymentFilter;
       const matchesQuery =
         !normalizedQuery ||
@@ -497,15 +526,15 @@ export default function WarehousePurchaseListTab({
   }, [dismissedRowIds, paymentFilter, query, rows, sourceFilter, statusFilter, supplierNameById, warehouseNameById]);
 
   const totals = useMemo(() => {
-    const urgent = rows.filter((row) => row.priority === "alta").length;
-    const estimated = rows.reduce((sum, row) => sum + (row.status === "da_ordinare" ? row.estimatedCost ?? 0 : 0), 0);
+    const urgent = rows.filter((row) => row.priority === "alta" && row.status !== "in_magazzino").length;
+    const estimated = rows.reduce((sum, row) => sum + (row.status === "da_ordinare" ? row.estimatedCost ?? 0 : row.costoMancante ?? 0), 0);
     const toPay = arrotondaCentesimi(manualItems.reduce((sum, item) => sum + importiAcquisto(item).residuo, 0));
     return {
-      total: rows.length,
+      total: rows.filter((row) => row.status === "da_ordinare" || row.mancante).length,
       urgent,
       stock: rows.filter((row) => row.source === "stock").length,
-      ordered: rows.filter((row) => row.status === "ordinato" || row.status === "in_arrivo").length,
-      arrived: rows.filter((row) => row.status === "in_magazzino").length,
+      ordered: rows.filter((row) => row.source === "manual" && (row.status === "ordinato" || row.status === "in_arrivo")).length,
+      arrived: rows.filter((row) => row.source === "manual" && row.status === "in_magazzino").length,
       estimated,
       toPay,
     };
@@ -732,11 +761,11 @@ export default function WarehousePurchaseListTab({
       {manualError && <p role="alert">{t("Dati non disponibili")} <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button></p>}
       {dismissedRowIds.size > 0 && <Button variant="outline" size="sm" onClick={() => setDismissedRowIds(new Set())}>{t("Mostra tutti gli articoli")}</Button>}
       {protocol.isError || candidates.isError ? (
-        <div role="alert" className="rounded-lg border border-amber-300 p-3 text-sm">
+        <div role="alert" className="rounded-lg border border-orange-200 p-3 text-sm">
           {t("Impossibile verificare il fabbisogno.")} <Button size="sm" variant="outline"
             onClick={() => { if (protocol.isError) void protocol.refetch(); else void candidates.refetch(); }}>{t("Riprova")}</Button>
         </div>
-      ) : !candidates.isSuccess && <p role="status">{t("Verifica giacenze e ordini aperti…")}</p>}
+      ) : !candidates.isSuccess && <p role="status" className="text-xs text-muted-foreground">{t("Verifica giacenze e ordini aperti…")}</p>}
       <ComandiPagina azioni={comandi} nuovo={!readOnly && { etichetta: t("Aggiungi acquisto"), breve: t("Aggiungi"), onClick: openAddDialog }} />
       {telefono ? (
         <KpiMobili voci={[
@@ -1360,7 +1389,7 @@ export default function WarehousePurchaseListTab({
                 </div>
 
                 {editingItem.status === "in_magazzino" && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                  <div className="rounded-lg border border-orange-200 bg-card p-3 text-sm">
                     {t("Merce arrivata: registra il DDT/carico per farla entrare nell'inventario reale.")}
                   </div>
                 )}
@@ -1478,10 +1507,8 @@ export default function WarehousePurchaseListTab({
         <div className="overflow-hidden rounded-lg border bg-background">
           <div
             className={cn(
-              "hidden border-b bg-muted/50 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground xl:grid xl:items-center xl:gap-4",
-              readOnly
-                ? "xl:grid-cols-[minmax(280px,1.45fr)_118px_80px_150px_220px_210px_145px]"
-                : "xl:grid-cols-[36px_minmax(280px,1.45fr)_118px_80px_150px_220px_210px_145px_72px]",
+              "hidden border-b bg-muted/50 px-4 py-2 text-xs font-medium text-muted-foreground xl:grid xl:items-center xl:gap-3",
+              readOnly ? COLONNE.solaLettura : COLONNE.conAzioni,
             )}
           >
             {!readOnly && (
@@ -1493,8 +1520,8 @@ export default function WarehousePurchaseListTab({
             )}
             <span>{t("Articolo")}</span>
             <span>{t("Stato")}</span>
-            <span>{t("Q.tà")}</span>
-            <span>{t("Importo")}</span>
+            <span className="text-right">{t("Q.tà")}</span>
+            <span className="text-right">{t("Importo")}</span>
             <span>{t("Pagamento")}</span>
             <span>{t("Fornitore / arrivo")}</span>
             <span>{t("Entro")}</span>
@@ -1520,16 +1547,14 @@ export default function WarehousePurchaseListTab({
                       }
                     }}
                     className={cn(
-                      "grid gap-4 border-l-4 border-l-slate-200 p-4 transition-colors hover:border-l-blue-500 hover:bg-slate-50/50 xl:items-center",
-                      readOnly
-                        ? "xl:grid-cols-[minmax(280px,1.45fr)_118px_80px_150px_220px_210px_145px]"
-                        : "xl:grid-cols-[36px_minmax(280px,1.45fr)_118px_80px_150px_220px_210px_145px_72px]",
+                      "relative grid gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-slate-50/50 xl:items-center",
+                      readOnly ? cn("grid-cols-2", COLONNE.solaLettura) : cn("grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)]", COLONNE.conAzioni),
                       canEditRow && "cursor-pointer",
-                      selected && "border-l-blue-600 bg-blue-50/60 hover:bg-blue-50",
+                      selected && "bg-blue-50/60 hover:bg-blue-50",
                     )}
                   >
                     {!readOnly && (
-                      <div className="flex items-center" onClick={(event) => event.stopPropagation()}>
+                      <div className="flex items-start pt-0.5 xl:items-center xl:pt-0" onClick={(event) => event.stopPropagation()}>
                         <Checkbox
                           disabled={row.source === "stock"}
                           checked={selected}
@@ -1538,30 +1563,26 @@ export default function WarehousePurchaseListTab({
                         />
                       </div>
                     )}
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-semibold" title={row.name}>
+                    <div className={cn("col-span-2 min-w-0 xl:col-auto", !readOnly && "max-xl:pr-10")}>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className="min-w-0 truncate text-sm font-semibold" title={row.name}>
                           {row.name}
                         </p>
-                        <Badge variant="outline">{t(SOURCE_LABELS[row.source])}</Badge>
-                        <Badge variant="outline" className={PRIORITY_STYLES[row.priority]}>
-                          {row.priority}
+                        <Badge variant="outline" className={cn("px-1.5 py-0 text-[11px] font-medium", PRIORITY_STYLES[row.priority])} title={t("Priorità")}>
+                          {t(PRIORITY_LABELS[row.priority])}
                         </Badge>
-                        {row.priority === "alta" && <AlertTriangle className="h-4 w-4 text-red-600" aria-hidden="true" />}
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground">{t(row.meta)}</p>
-                      {row.source === "commessa" && (
-                        <p className="mt-1 inline-flex max-w-full items-center rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
-                          <span className="truncate">
-                            {t("Commessa collegata: {codice}", { codice: row.orderCode ?? t("senza codice") })}
-                            {row.customerName ? ` · ${row.customerName}` : ""}
-                          </span>
-                        </p>
-                      )}
-                      {row.notes && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{row.notes}</p>}
+                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground" title={row.source === "manual" ? row.notes || undefined : undefined}>
+                        <span title={t(row.meta)}>{t(SOURCE_LABELS[row.source])}</span>
+                        {row.source === "commessa" && row.orderId
+                          ? <> · <Link to={linkMateriali({ order_id: row.orderId, phase_id: null })} className="underline-offset-2 hover:underline">
+                              {[row.orderCode ?? t("senza codice"), row.customerName].filter(Boolean).join(" · ")}
+                            </Link></>
+                          : row.notes ? <> · {row.notes}</> : null}
+                      </p>
                     </div>
 
-                    <div>
+                    <div className={cn("min-w-0", !readOnly && "col-start-2", "xl:col-auto")}>
                       <p className="mb-1 text-xs font-medium text-muted-foreground xl:hidden">{t("Stato")}</p>
                       {readOnly || row.source === "stock" ? (
                         <Badge variant="outline" className={cn("text-[11px] leading-none", STATUS_BADGE_STYLES[row.status])}>
@@ -1573,7 +1594,7 @@ export default function WarehousePurchaseListTab({
                             value={row.status}
                             onValueChange={(value) => updateRowStatus(row, value as PurchaseStatus)}
                           >
-                            <SelectTrigger className="h-8 w-full min-w-0 border-amber-200 bg-amber-50 px-2 text-[12px] leading-none text-amber-700">
+                            <SelectTrigger className={cn("h-8 w-full min-w-0 px-2 text-xs leading-none", STATUS_BADGE_STYLES[row.status])}>
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -1588,43 +1609,55 @@ export default function WarehousePurchaseListTab({
                       )}
                     </div>
 
-                    <div>
+                    <div className="xl:text-right">
                       <p className="mb-1 text-xs font-medium text-muted-foreground xl:hidden">{t("Quantità")}</p>
-                      <p className="text-lg font-semibold tabular-nums">{row.quantity}</p>
+                      <p className="text-sm font-semibold tabular-nums">
+                        {formattaQuantitaMovimento(row.quantity)}{row.unit ? <span className="text-xs font-normal text-muted-foreground"> {row.unit}</span> : null}
+                      </p>
+                      {row.prevista != null && <p className="text-[11px] tabular-nums text-muted-foreground">
+                        {t("su {quantita} {unita}", { quantita: formattaQuantitaMovimento(row.prevista), unita: row.unit ?? "" }).trim()}
+                      </p>}
+                      {row.mancante != null && <p className="text-[11px] font-medium tabular-nums text-orange-800 dark:text-orange-300">
+                        {t("Da ordinare {quantita} {unita}", { quantita: formattaQuantitaMovimento(row.mancante), unita: row.unit ?? "" }).trim()}
+                      </p>}
                     </div>
 
-                    <div>
+                    <div className={cn(!readOnly && "col-start-2", "xl:col-auto xl:text-right")}>
                       <p className="mb-1 text-xs font-medium text-muted-foreground xl:hidden">{t("Importo")}</p>
-                      <p className="text-base font-bold text-slate-950 tabular-nums">
+                      <p className="text-sm font-semibold tabular-nums">
                         {!mostraCosti ? "—" : row.estimatedCost !== null ? formatCurrency(row.estimatedCost) : t("Da stimare")}
                       </p>
                       {mostraCosti && row.source === "manual" && <p className="text-[11px] text-muted-foreground">{t("IVA incl.")}</p>}
                     </div>
 
-                    <div className="rounded-md border bg-muted/20 p-3 xl:bg-transparent xl:p-0 xl:border-0">
+                    <div className="min-w-0">
                       <p className="mb-1 text-xs font-medium text-muted-foreground xl:hidden">{t("Pagamento")}</p>
-                      <Badge variant="outline" className={PAYMENT_BADGE_STYLES[row.paymentState]}>
-                        {t(row.paymentLabel)}
-                      </Badge>
-                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{row.paymentDetail}</p>
+                      {row.paymentState === "unknown" ? (
+                        <p className="text-xs text-muted-foreground first-letter:uppercase">{t(row.paymentDetail || row.paymentLabel)}</p>
+                      ) : (
+                        <>
+                          <Badge variant="outline" className={cn("px-1.5 py-0 text-[11px] font-medium", PAYMENT_BADGE_STYLES[row.paymentState])}>
+                            <span className="inline-block first-letter:uppercase">{t(row.paymentLabel)}</span>
+                          </Badge>
+                          <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{t(row.paymentDetail)}</p>
+                        </>
+                      )}
                     </div>
 
-                    <div className="min-w-0">
+                    <div className={cn("min-w-0", !readOnly && "col-start-2", "xl:col-auto")}>
                       <p className="mb-1 text-xs font-medium text-muted-foreground xl:hidden">{t("Fornitore / arrivo")}</p>
-                      <p className="truncate text-sm font-semibold">
+                      <p className="line-clamp-2 break-words text-sm font-medium" title={row.supplierId ? supplierNameById.get(row.supplierId) : undefined}>
                         {row.supplierId ? supplierNameById.get(row.supplierId) ?? t("Fornitore") : t("Fornitore da decidere")}
                       </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
                         {row.warehouseId ? warehouseNameById.get(row.warehouseId) ?? t("Magazzino") : t("Magazzino da decidere")}
                       </p>
                     </div>
 
                     <div>
                       <p className="mb-1 text-xs font-medium text-muted-foreground xl:hidden">{t("Entro")}</p>
-                      <p className={cn("text-sm font-semibold", isOverdue && "text-red-600")}>
-                        {row.dueDate
-                          ? row.dueDate
-                          : t("Non definito")}
+                      <p className={cn("whitespace-nowrap text-sm", isOverdue && "font-medium text-red-600")}>
+                        {row.dueDate ? giorno(row.dueDate) : t("Non definito")}
                       </p>
                       {daysUntil !== null && (
                         <p className={cn("text-xs text-muted-foreground", isOverdue && "text-red-600")}>
@@ -1634,13 +1667,14 @@ export default function WarehousePurchaseListTab({
                     </div>
 
                     {!readOnly && (
-                      <div className="flex justify-start xl:justify-end" onClick={(event) => event.stopPropagation()}>
+                      <div className="flex justify-end max-xl:absolute max-xl:right-3 max-xl:top-3" onClick={(event) => event.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
                             type="button"
                             variant="outline"
                             size="icon"
+                            className="h-8 w-8"
                             aria-label={t("Azioni per {name}", { name: String(row.name ?? "") })}
                           >
                             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />

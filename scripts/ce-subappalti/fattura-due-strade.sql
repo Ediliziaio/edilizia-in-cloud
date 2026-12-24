@@ -37,6 +37,7 @@ begin
     jsonb_build_object('purchase_order_id',altro,'importo',100)));
   perform public.contabilizza_fattura_ricevuta(fattura);
   select company_cost_id into strict costo from public.fatture_ricevute where id=fattura;
+  reset role; -- il costo degli ordini è un conto interno: chi è collegato non lo chiama da sé
   select sum(importo) into base from public.marginalita_costo_oda(commessa);
 
   -- Stessa nota, due tipi: stesso effetto. Prima del doppio legame, che coprirebbe la differenza.
@@ -48,8 +49,8 @@ begin
         values(az,'CE22-NOTA','2026-12-02',tipo,'Fornitore sintetico',500,110,610,'letta',true,
           (select purchase_order_id from public.company_costs where id=costo_nota)) returning id into nota;
       perform public.contabilizza_fattura_ricevuta(nota);
-      select sum(importo) into dopo from public.marginalita_costo_oda(commessa);
       reset role;
+      select sum(importo) into dopo from public.marginalita_costo_oda(commessa);
       select sum(importo) into aggregato from public.marginalita_costo_oda() where order_id=commessa;
       if aggregato is distinct from dopo then raise exception 'A15 % aggregato: % invece di %', tipo, aggregato, dopo; end if;
       raise exception using errcode='ZZ001', message=dopo::text;
@@ -78,9 +79,9 @@ begin
      or (select count(*) from public.fattura_ricevuta_ordini where fattura_id=fattura)<>2 then
     raise exception 'A10: il doppio legame non si è creato, la prova non prova più niente';
   end if;
-  select sum(importo) into dopo from public.marginalita_costo_oda(commessa);
   select costo_acquisti into vista from public.v_ordine_marginalita where id=commessa;
   reset role;
+  select sum(importo) into dopo from public.marginalita_costo_oda(commessa);
   select sum(importo) into aggregato from public.marginalita_costo_oda() where order_id=commessa;
   if dopo is distinct from base then raise exception 'A10: stessa fattura contata due volte, % invece di %', dopo, base; end if;
   if aggregato is distinct from base then raise exception 'A10 aggregato: % invece di %', aggregato, base; end if;

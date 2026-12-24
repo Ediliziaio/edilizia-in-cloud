@@ -7,7 +7,7 @@ import { verificaDelMateriale } from "./verificaAcquisto";
 export type VistaArticoli = "fasi" | "fornitori" | "magazzino";
 export interface GruppoArticoli { id: string; nome: string; articoli: string[] }
 export type ArticoloNavigazione = Pick<MaterialeFase, "id" | "name" | "supplier_id" | "stock_item_id" | "unita_misura">
-  & Partial<Pick<MaterialeFase, "article_template_id" | "origini" | "natura_riga" | "product_code">>;
+  & Partial<Pick<MaterialeFase, "article_template_id" | "origini" | "natura_riga" | "product_code" | "fornitore_id">>;
 
 /** Cerca anche nei codici e nelle misure che l'utente vede aprendo la fonte. */
 export function corrispondeRicercaArticolo(m: Pick<MaterialeFase, "name" | "description" | "specifiche" | "origini" | "posizioni" | "locale" | "riferimento" | "product_code">, ricerca: string) {
@@ -67,9 +67,10 @@ export function gruppiNavigazioneArticoli(fasi: { id: string | null; nome: strin
   const gruppi = new Map<string, { id: string; nome: string; articoli: Set<string> }>();
   for (const m of fasi.flatMap(f => f.materiali).filter(eMateriale)) {
     const gruppoScorta = vista === "magazzino" ? inMagazzino(m) : null;
-    const id = vista === "fornitori" ? m.supplier_id ?? "_senza_fornitore"
+    const fornitore = m.fornitore_id ?? m.supplier_id;
+    const id = vista === "fornitori" ? fornitore ?? "_senza_fornitore"
       : gruppoScorta === "disponibili" && liberoNelPiano?.(m.id) === 0 ? "pianificati" : gruppoScorta ?? "assenti";
-    const nome = vista === "fornitori" ? fornitoreDi.get(id) ?? (m.supplier_id ? "Fornitore non disponibile" : "Fornitore da scegliere")
+    const nome = vista === "fornitori" ? fornitoreDi.get(id) ?? (fornitore ? "Fornitore non disponibile" : "Fornitore da scegliere")
       : ({ associati: "Già associati al magazzino", disponibili: "Con disponibilità", pianificati: "Nessuna quota suggerita",
         assenti: "Nessuna disponibilità trovata", verificare: "Disponibilità da verificare" }[id] ?? id);
     const g = gruppi.get(id) ?? { id, nome, articoli: new Set<string>() };

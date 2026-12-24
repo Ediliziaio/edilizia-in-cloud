@@ -175,9 +175,9 @@ function provvigioneNetta(sp: any, imponibile: number, incassato: number): numbe
 const ITEM_STATUS_MAP: Record<string, { label: string; style: any }> = {
   da_ordinare: { label: "Da ordinare", style: {} },
   ordinato: { label: "Ordinato", style: {} },
-  in_produzione: { label: "In Produzione", style: {} },
-  in_arrivo: { label: "In Arrivo", style: {} },
-  in_magazzino: { label: "In Magazzino", style: {} },
+  in_produzione: { label: "In produzione", style: {} },
+  in_arrivo: { label: "In arrivo", style: {} },
+  in_magazzino: { label: "In magazzino", style: {} },
   installato: { label: "Installato", style: { color: C.green } },
 };
 
@@ -643,7 +643,9 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
                 // Una lavorazione non si ordina: «Da ordinare» su di lei sarebbe falso.
                 const statusInfo = item.natura_riga === "lavorazione"
                   ? { label: "Lavorazione", style: {} }
-                  : ITEM_STATUS_MAP[item.status] ?? ITEM_STATUS_MAP.da_ordinare;
+                  : dati?.statiArticoli
+                    ? { label: dati.statiArticoli[item.id] ?? "—", style: item.status === "installato" ? ITEM_STATUS_MAP.installato.style : {} }
+                    : ITEM_STATUS_MAP[item.status] ?? ITEM_STATUS_MAP.da_ordinare;
                 const supplier = dati?.fornitoriArticoli[item.id] ?? item.supplier?.name ?? item.supplier_name ?? "—";
                 return (
                   <View key={idx} style={rowStyle} wrap={false}>

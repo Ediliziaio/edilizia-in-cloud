@@ -87,7 +87,7 @@ export function DopoIlSalvataggio({ open, onOpenChange, materiali, companyId, or
                   {mostraPrezzi && (
                     <span className="shrink-0 text-right tabular-nums">
                       <span className="block font-medium text-slate-900">{euro(g.totale)}</span>
-                      {g.senzaPrezzo > 0 && <span className="block text-[11px] text-amber-700">{t("{n} senza prezzo", { n: g.senzaPrezzo })}</span>}
+                      {g.senzaPrezzo > 0 && <span className="block text-[11px] text-orange-800">{t("{n} senza prezzo", { n: g.senzaPrezzo })}</span>}
                     </span>
                   )}
                   {fatto && <span className="shrink-0 text-[11px] font-medium text-emerald-700">{t("Creato")}</span>}
@@ -109,7 +109,7 @@ export function DopoIlSalvataggio({ open, onOpenChange, materiali, companyId, or
           <Button variant="ghost" size="sm" className="mr-auto" onClick={() => onOpenChange(false)}>{t("Non ora")}</Button>
           {gruppi.length > 0 && (
             <Button size="sm" disabled={!daCreare.length || creando} onClick={crea}>
-              {creando ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden /> : <ShoppingCart className="mr-1.5 h-3.5 w-3.5" aria-hidden />}
+              {creando ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <ShoppingCart className="h-3.5 w-3.5" aria-hidden />}
               {creando ? t("Creo gli ordini…") : daCreare.length === 1 ? t("Crea l'ordine in bozza") : t("Crea {n} ordini in bozza", { n: daCreare.length })}
             </Button>
           )}

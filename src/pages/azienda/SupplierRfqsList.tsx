@@ -1,6 +1,7 @@
 import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { rfqSearchFields } from "@/lib/acquisti/documentSearchFields";
 import { PurchasingSearchError, useSupplierRfqSearchContents } from "@/hooks/usePurchasingSearchContents";
+import { MiglioreOfferta } from "@/components/acquisti/MiglioreOfferta";
 import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useOperationalDeletion } from "@/hooks/useOperationalDeletion";
@@ -64,7 +65,6 @@ import { RDO_STATUS_LABELS, RDO_STATUS_COLORS } from "@/lib/rdoStatus";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { TestataScheda, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { exportToCSV } from "@/lib/csvExport";
-import { formatCurrency } from "@/lib/formatters";
 import {
   inOperationalPeriod,
   operationalPeriod,
@@ -95,7 +95,7 @@ const STAGES = [
     id: "in_valutazione",
     label: "In valutazione",
     hint: "Confronta prezzi e condizioni",
-    accent: "border-t-amber-500",
+    accent: "border-t-orange-500",
   },
   {
     id: "aggiudicata",
@@ -313,7 +313,7 @@ export default function SupplierRfqsList() {
           {t("{risposte}/{invitati} risposte", { risposte: c?.risposte ?? 0, invitati: c?.invitati ?? 0 })}
         </span>
         {wait > 3 && (
-          <span className="ml-2 text-amber-700">{t("In attesa da {wait} giorni", { wait: String(wait ?? "") })}</span>
+          <span className="ml-2 text-orange-800">{t("In attesa da {wait} giorni", { wait: String(wait ?? "") })}</span>
         )}
       </div>
     );
@@ -322,7 +322,7 @@ export default function SupplierRfqsList() {
     <article
       className={cn(
         "rounded-lg border border-slate-200 bg-white p-2 shadow-sm",
-        overdue(r) && "border-amber-300",
+        overdue(r) && "border-orange-200",
       )}
     >
       <PipelineCardHeading>
@@ -358,7 +358,7 @@ export default function SupplierRfqsList() {
       <p
         className={cn(
           "flex items-center gap-1 text-xs",
-          overdue(r) ? "text-amber-700" : "text-muted-foreground",
+          overdue(r) ? "text-orange-800" : "text-muted-foreground",
         )}
       >
         <CalendarClock className="h-3.5 w-3.5" />
@@ -372,11 +372,11 @@ export default function SupplierRfqsList() {
           {t("Termine di risposta superato")}
         </p>
       )}
-      {perm.canViewCosts && contatori[r.id]?.migliore != null && (
+      {perm.canViewCosts && (contatori[r.id]?.risposte ?? 0) > 0 && (
         <p className="mt-3 text-xs">
           {t("Migliore offerta")}{" "}
           <strong className="float-right tabular-nums">
-            {formatCurrency(contatori[r.id].migliore!)}
+            <MiglioreOfferta richiesta={r} contatori={contatori[r.id]} />
           </strong>
         </p>
       )}
@@ -523,7 +523,7 @@ export default function SupplierRfqsList() {
           </Select>
           {!!active && (
             <Button size="sm" variant="ghost" onClick={clear}>
-              <X className="mr-1 h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" />
               {t("Azzera ({n})", { n: active })}
             </Button>
           )}
@@ -569,7 +569,7 @@ export default function SupplierRfqsList() {
               })
             }
           >
-            <AlertTriangle className="mr-1 h-3.5 w-3.5" />
+            <AlertTriangle className="h-3.5 w-3.5" />
             {t("Risposta scaduta ({n})", { n: base.filter(overdue).length })}
           </Button>
         </div>
@@ -698,7 +698,7 @@ export default function SupplierRfqsList() {
                   <td
                     className={cn(
                       "p-3 whitespace-nowrap",
-                      overdue(r) && "text-amber-700",
+                      overdue(r) && "text-orange-800",
                     )}
                   >
                     {dataIt(r.scadenza_offerte)}
@@ -715,9 +715,7 @@ export default function SupplierRfqsList() {
                     ),
                     migliore: (
                     <td className="whitespace-nowrap p-3 text-right tabular-nums">
-                      {contatori[r.id]?.migliore != null
-                        ? formatCurrency(contatori[r.id].migliore!)
-                        : "—"}
+                      <MiglioreOfferta richiesta={r} contatori={contatori[r.id]} />
                     </td>
                     ),
                     stato: (

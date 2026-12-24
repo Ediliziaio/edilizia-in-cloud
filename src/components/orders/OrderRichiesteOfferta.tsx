@@ -8,6 +8,7 @@ import { Link } from "react-router-dom";
 import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
 import { ChevronDown, FileQuestion, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { MiglioreOfferta } from "@/components/acquisti/MiglioreOfferta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,12 +21,12 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { rfqKeys, useSupplierRfqs, type SupplierRfq } from "@/hooks/useSupplierRfqs";
 import { supabase } from "@/integrations/supabase/client";
 import { acquistabile } from "@/lib/distinta/statiFase";
-import { formatCurrency } from "@/lib/formatters";
+import { quantitaConUnita } from "@/lib/distinta/statoMateriale";
 import { RDO_STATUS_COLORS, RDO_STATUS_LABELS } from "@/lib/rdoStatus";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { ContatoriFiltro } from "./ContatoriFiltro";
-import { RiquadroCommessa, TabellaCommessa, type ColonnaTabella } from "./TabellaCommessa";
+import { CELLA_VUOTA, RiquadroCommessa, TabellaCommessa, type ColonnaTabella } from "./TabellaCommessa";
 
 const dataIt = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "");
 
@@ -36,7 +37,8 @@ export function OrderRichiesteOfferta({ orderId, orderCode, commesse }: {
 }) {
   const t = useT();
   const perm = usePermissions();
-  const { rfqs, contatori, isLoading, isError } = useSupplierRfqs();
+  const naviga = useNavigaDocumento();
+  const { rfqs, contatori, isLoading, isError } = useSupplierRfqs(commesse ? commesse.map(c => c.id) : [orderId]);
   const [nuova, setNuova] = useState(false);
   const [filtro, setFiltro] = useState<string | null>(null);
   const puoCreare = !perm.solaLettura && (perm.canManagePurchasing || perm.canEditOrders || perm.isAdmin);
@@ -47,39 +49,41 @@ export function OrderRichiesteOfferta({ orderId, orderCode, commesse }: {
   const filtri: Record<string, (r: SupplierRfq) => boolean> = {
     aperte: (r) => aperte.includes(r.status),
     attesa: (r) => (contatori[r.id]?.inAttesa ?? 0) > 0,
-    offerte: (r) => (contatori[r.id]?.risposte ?? 0) > 0,
+    offerte: (r) => aperte.includes(r.status) && (contatori[r.id]?.risposte ?? 0) > 0,
     aggiudicate: (r) => r.status === "aggiudicata",
   };
   const conta = (chiave: string) => dellaCommessa.filter(filtri[chiave]).length;
   const visibili = filtro && filtri[filtro] && conta(filtro) > 0 ? dellaCommessa.filter(filtri[filtro]) : dellaCommessa;
+  // «2 fornitori» e «2 offerte» non si spezzano, ma a tabella stretta vanno uno sotto l'altro.
+  const insieme = (testo: string) => testo.replace(/ /g, "\u00a0");
   const colonne: ColonnaTabella<SupplierRfq>[] = [
-    { titolo: t("Numero"), principale: true, cella: (r) => <Link to={`/azienda/richieste-offerta/${r.id}`} className="font-mono font-medium underline-offset-2 hover:underline">{r.rfq_number}</Link> },
+    { titolo: t("Numero"), principale: true, cella: (r) => <Link to={`/azienda/richieste-offerta/${r.id}`} className="font-medium underline-offset-2 hover:underline">{r.rfq_number}</Link> },
     ...(commessePerId ? [{ titolo: t("Commessa"), cella: (r: SupplierRfq) => {
       const c = commessePerId.get(r.order_id ?? "");
       return c ? <span title={c.nome}>{c.codice ?? c.nome}</span> : "—";
     } }] : []),
     { titolo: t("Data"), cella: (r) => <span className="whitespace-nowrap">{dataIt(r.created_at)}</span> },
-    { titolo: t("Cosa serve"), cella: (r) => <Link to={`/azienda/richieste-offerta/${r.id}`} className="underline-offset-2 hover:underline">{r.titolo}</Link> },
+    { titolo: t("Cosa serve"), cella: (r) => <Link to={`/azienda/richieste-offerta/${r.id}`} className="commessa-nome-lungo underline-offset-2 hover:underline">{r.titolo}</Link> },
     { titolo: t("Fornitori"), cella: (r) => {
       const c = contatori[r.id];
-      return c ? <div className="text-xs text-muted-foreground"><p className="whitespace-nowrap">{t(c.invitati === 1 ? "{n} fornitore" : "{n} fornitori", { n: c.invitati })} · {t(c.risposte === 1 ? "{n} offerta" : "{n} offerte", { n: c.risposte })}</p>{c.inAttesa > 0 && <p>{t("{n} in attesa", { n: c.inAttesa })}</p>}</div> : <span className="text-muted-foreground">—</span>;
+      return c ? <div className="whitespace-normal text-xs text-muted-foreground"><p>{`${insieme(t(c.invitati === 1 ? "{n} fornitore" : "{n} fornitori", { n: c.invitati }))} · ${insieme(t(c.risposte === 1 ? "{n} offerta" : "{n} offerte", { n: c.risposte }))}`}</p>{c.inAttesa > 0 && <p className="whitespace-nowrap">{t("{n} in attesa", { n: c.inAttesa })}</p>}</div> : <span className="text-muted-foreground">—</span>;
     } },
     { titolo: t("Stato"), cella: (r) => (
       <Link to={`/azienda/richieste-offerta/${r.id}`} title={t("Apri per gestirla")} aria-label={t("Gestisci la richiesta {numero}", { numero: r.rfq_number })}>
         <Badge className={cn("whitespace-nowrap border-0 text-xs", RDO_STATUS_COLORS[r.status])}>{RDO_STATUS_LABELS[r.status] ? t(RDO_STATUS_LABELS[r.status]) : r.status}<ChevronDown className="ml-1 h-3 w-3" aria-hidden="true" /></Badge>
       </Link>
     ) },
-    { titolo: t("Risposta entro"), cella: (r) => <span className="whitespace-nowrap">{r.scadenza_offerte && r.status !== "aggiudicata" ? dataIt(r.scadenza_offerte) : "—"}</span> },
-    ...(perm.canViewCosts ? [{ titolo: t("Migliore offerta"), destra: true, cella: (r: SupplierRfq) => <span className="font-medium" title={t("Migliore offerta")}>{contatori[r.id]?.migliore != null ? formatCurrency(contatori[r.id].migliore!) : "—"}</span> }] : []),
+    { titolo: t("Risposta entro"), soloSePiena: true, cella: (r) => r.scadenza_offerte && r.status !== "aggiudicata" ? <span className="whitespace-nowrap">{dataIt(r.scadenza_offerte)}</span> : CELLA_VUOTA },
+    ...(perm.canViewCosts ? [{ titolo: t("Migliore offerta"), destra: true, cella: (r: SupplierRfq) => <MiglioreOfferta richiesta={r} contatori={contatori[r.id]} /> }] : []),
     { titolo: t("Azioni"), destra: true, senzaEtichetta: true, cella: (r) => r.purchase_order_id ? <Link to={`/azienda/ordini-acquisto/${r.purchase_order_id}`} className="whitespace-nowrap text-xs underline underline-offset-2">{t("Vedi l’ordine")}</Link> : null },
   ];
 
   return (
     <>
       <RiquadroCommessa vista
-        icona={<FileQuestion className="h-5 w-5 text-primary" aria-hidden="true" />}
+        icona={<FileQuestion aria-hidden="true" />}
         titolo={t("Richieste d’offerta")} conteggio={dellaCommessa.length}
-        azioni={puoCreare ? <Button size="sm" onClick={() => setNuova(true)}><Plus className="mr-1.5 h-4 w-4" />{commesse ? t("Nuova richiesta sulla generale") : t("Nuova richiesta")}</Button> : undefined}
+        azioni={puoCreare ? <Button size="sm" onClick={() => setNuova(true)}><Plus className="h-4 w-4" />{commesse ? t("Nuova richiesta sulla generale") : t("Nuova richiesta")}</Button> : undefined}
         numeri={dellaCommessa.length > 0 ? (
           <ContatoriFiltro etichetta={t("Richieste per stato")} attivo={filtro} onScegli={setFiltro} voci={[
             { chiave: "aperte", etichetta: t("Aperte"), valore: conta("aperte") },
@@ -96,7 +100,8 @@ export function OrderRichiesteOfferta({ orderId, orderCode, commesse }: {
         ) : dellaCommessa.length === 0 ? (
           <p className="commessa-empty text-sm text-muted-foreground">{commesse ? t("Nessuna richiesta d’offerta sull’operazione.") : t("Nessuna richiesta d’offerta per questa commessa.")}</p>
         ) : (
-          <TabellaCommessa etichetta={t("Richieste d’offerta")} colonne={colonne} righe={visibili} chiave={(r) => r.id} />
+          <TabellaCommessa etichetta={t("Richieste d’offerta")} colonne={colonne} righe={visibili} chiave={(r) => r.id}
+            onRiga={(r) => naviga(`/azienda/richieste-offerta/${r.id}`)} />
         )}
       </RiquadroCommessa>
       {nuova && <NuovaRichiesta orderId={orderId} orderCode={orderCode} onChiudi={() => setNuova(false)} />}
@@ -109,7 +114,7 @@ function NuovaRichiesta({ orderId, orderCode, onChiudi }: { orderId: string; ord
   const navigate = useNavigaDocumento();
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
-  const { create } = useSupplierRfqs();
+  const { create } = useSupplierRfqs([orderId]);
   const { suppliers } = useOperationalSuppliers();
   const { fasi, isLoading } = useMaterialiPerFase(orderId);
   const azioni = useAzioniMateriali(orderId, orderCode);
@@ -185,8 +190,8 @@ function NuovaRichiesta({ orderId, orderCode, onChiudi }: { orderId: string; ord
               : daChiedere.map(m => (
                 <label key={m.id} className="flex items-center gap-2 text-sm">
                   <Checkbox checked={articoli.has(m.id)} onCheckedChange={() => setArticoli(inverti(articoli, m.id))} />
-                  <span className="min-w-0 flex-1 truncate">{m.name}{m.supplier_rfq_item_id ? <span className="ml-1 text-xs text-amber-700">{t("già chiesto")}</span> : null}</span>
-                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{m.quantity} {m.unita_misura || t("pz")}</span>
+                  <span className="min-w-0 flex-1 truncate">{m.name}{m.supplier_rfq_item_id ? <span className="ml-1 text-xs text-orange-800">{t("già chiesto")}</span> : null}</span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{quantitaConUnita(m.quantity, m.unita_misura)}</span>
                 </label>
               ))}
           </fieldset>
@@ -206,7 +211,7 @@ function NuovaRichiesta({ orderId, orderCode, onChiudi }: { orderId: string; ord
         <DialogFooter>
           <Button variant="ghost" onClick={onChiudi} disabled={occupato}>{t("Annulla")}</Button>
           <Button onClick={() => void crea()} disabled={!titolo.trim() || occupato}>
-            {occupato && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{t("Crea richiesta")}
+            {occupato && <Loader2 className="h-4 w-4 animate-spin" />}{t("Crea richiesta")}
           </Button>
         </DialogFooter>
       </DialogContent>

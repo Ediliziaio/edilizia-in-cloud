@@ -43,7 +43,7 @@ export function statoMateriali(totale: number, pronti: number, daOrdinare: numbe
   if (totale === 0) {
     return { testo: "Nessun articolo", tono: "neutro", dettaglio: "Alla commessa non sono stati aggiunti articoli o materiali." };
   }
-  const base = `${pronti} su ${totale} articoli sono pronti (in magazzino, prenotati o già installati).`;
+  const base = `${pronti} su ${totale} articoli sono pronti (in magazzino, in cantiere, prenotati o già installati).`;
   if (pronti >= totale) return { testo: `${pronti}/${totale} pronti`, tono: "ok", dettaglio: base };
   return {
     testo: `${pronti}/${totale} pronti`,

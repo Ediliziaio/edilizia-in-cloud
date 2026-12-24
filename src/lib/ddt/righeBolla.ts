@@ -52,14 +52,6 @@ export function togliRiga(righe: ReadonlyArray<DDTRigaNuova>, i: number): DDTRig
   return righe.filter((_, j) => j !== i).map((r, j) => ({ ...r, posizione: j + 1 }));
 }
 
-/** Il campo numerico come lo scrive la persona: vuoto è «non so», la virgola vale il punto. */
-export function numeroDaCampo(valore: string): number | null {
-  const t = valore.trim().replace(",", ".");
-  if (t === "") return null;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : null;
-}
-
 export interface TestataBolla {
   numero: string;
   /** YYYY-MM-DD */

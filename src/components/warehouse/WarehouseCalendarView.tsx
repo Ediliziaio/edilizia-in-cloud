@@ -24,8 +24,11 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { WEEK_DAYS_IT } from "@/lib/calendarUtils";
-import type { WarehouseItem, OrderWithItems } from "@/types/warehouse";
+import { clienteDellaMerce, MERCE_PRONTA, type WarehouseItem, type OrderWithItems } from "@/types/warehouse";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+
+const COLORE_PUNTO = { pronto: "bg-emerald-500", ordinato: "bg-blue-500", daOrdinare: "bg-orange-500" };
+const Punto = ({ tono }: { tono: keyof typeof COLORE_PUNTO }) => <span aria-hidden="true" className={cn("inline-block h-2 w-2 shrink-0 rounded-full", COLORE_PUNTO[tono])} />;
 
 interface CalendarOrderGroup extends OrderWithItems {
   expectedDate: string; // override: non-null in calendar context
@@ -56,7 +59,7 @@ export default function WarehouseCalendarView({ items }: WarehouseCalendarViewPr
         orderMap.set(orderId, {
           orderId,
           orderCode: item.order.order_code,
-          customerName: `${item.order.customer?.first_name ?? ""} ${item.order.customer?.last_name ?? ""}`.trim() || "Cliente non disponibile",
+          customerName: clienteDellaMerce(item.order),
           expectedDate,
           items: [],
           readyCount: 0,
@@ -66,7 +69,7 @@ export default function WarehouseCalendarView({ items }: WarehouseCalendarViewPr
 
       const order = orderMap.get(orderId)!;
       order.items.push(item);
-      if (item.status === "in_magazzino" || item.status === "installato") {
+      if (MERCE_PRONTA.includes(item.status)) {
         order.readyCount++;
       } else {
         order.pendingCount++;
@@ -176,23 +179,19 @@ export default function WarehouseCalendarView({ items }: WarehouseCalendarViewPr
                               className={cn(
                                 "text-xs p-1 rounded truncate cursor-pointer hover:opacity-80",
                                 order.pendingCount > 0
-                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
+                                  ? "bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300"
                                   : "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
                               )}
                             >
                               <div className="font-medium truncate">
                                 {order.orderCode || t("Ordine")}
                               </div>
-                              <div className="flex gap-1">
+                              <div className="flex gap-2">
                                 {order.readyCount > 0 && (
-                                  <span className="text-green-600">
-                                    🟢{order.readyCount}
-                                  </span>
+                                  <span className="inline-flex items-center gap-1 tabular-nums"><Punto tono="pronto" />{order.readyCount}</span>
                                 )}
                                 {order.pendingCount > 0 && (
-                                  <span className="text-amber-600">
-                                    🟠{order.pendingCount}
-                                  </span>
+                                  <span className="inline-flex items-center gap-1 tabular-nums"><Punto tono="daOrdinare" />{order.pendingCount}</span>
                                 )}
                               </div>
                             </div>
@@ -201,19 +200,13 @@ export default function WarehouseCalendarView({ items }: WarehouseCalendarViewPr
                         <TooltipContent side="right" className="max-w-[250px]">
                           <div className="space-y-1">
                             <p className="font-medium">
-                              {order.orderCode || t("Ordine")} - {order.customerName === "Cliente non disponibile" ? t("Cliente non disponibile") : order.customerName}
+                              {[order.orderCode || t("Ordine"), order.customerName].filter(Boolean).join(" · ")}
                             </p>
                             <p className="text-xs text-muted-foreground">{t("{readyCount} pronti, {pendingCount} in attesa", { readyCount: String(order.readyCount ?? ""), pendingCount: String(order.pendingCount ?? "") })}</p>
                             <div className="text-xs">
                               {order.items.slice(0, 5).map((item) => (
-                                <div key={item.id} className="flex items-center gap-1">
-                                  <span>
-                                    {item.status === "in_magazzino" || item.status === "installato"
-                                      ? "🟢"
-                                      : item.status === "ordinato"
-                                      ? "🔵"
-                                      : "🟠"}
-                                  </span>
+                                <div key={item.id} className="flex items-center gap-1.5">
+                                  <Punto tono={MERCE_PRONTA.includes(item.status) ? "pronto" : item.status === "da_ordinare" ? "daOrdinare" : "ordinato"} />
                                   <span className="truncate">{item.name}</span>
                                 </div>
                               ))}
@@ -242,19 +235,19 @@ export default function WarehouseCalendarView({ items }: WarehouseCalendarViewPr
             <span>{t("Tutti pronti")}</span>
           </div>
           <div className="flex items-center gap-1">
-            <span className="w-3 h-3 rounded bg-amber-100 dark:bg-amber-900/30"></span>
+            <span className="w-3 h-3 rounded bg-orange-50 dark:bg-orange-950/50"></span>
             <span>{t("Articoli in attesa")}</span>
           </div>
           <div className="flex items-center gap-1">
-            <span>🟢</span>
+            <Punto tono="pronto" />
             <span>{t("Pronto")}</span>
           </div>
           <div className="flex items-center gap-1">
-            <span>🔵</span>
+            <Punto tono="ordinato" />
             <span>{t("Ordinato")}</span>
           </div>
           <div className="flex items-center gap-1">
-            <span>🟠</span>
+            <Punto tono="daOrdinare" />
             <span>{t("Da ordinare")}</span>
           </div>
         </div>

@@ -22,6 +22,8 @@ export interface ColonnaTabella<T> {
   principale?: boolean;
   /** Da telefono la colonna non si mostra (detto già dal titolo o dai totali in cima). */
   soloComputer?: boolean;
+  /** Da telefono la riga sparisce quando non c'è niente da dire («—» o `CELLA_VUOTA`): da computer resta il trattino. */
+  soloSePiena?: boolean;
   /** Da telefono senza etichetta a sinistra (per i bottoni: «Azioni» accanto a «Registra pagamento» non dice niente). */
   senzaEtichetta?: boolean;
   /**
@@ -108,6 +110,9 @@ function TabellaAScelta<T>({ nome, ordinamentoIniziale, colonne, righe, barra, v
   );
 }
 
+/** Il trattino di una cella senza valore. */
+export const CELLA_VUOTA = <span className="text-muted-foreground">—</span>;
+
 function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
   etichetta: string; colonne: ColonnaTabella<T>[]; righe: T[]; chiave: (riga: T) => string;
   /** La testa di una colonna, se diversa da quella semplice (le colonne che ordinano). */
@@ -141,24 +146,29 @@ function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
               className={cn("hover:bg-muted/40 max-sm:flex max-sm:flex-col max-sm:py-2", onRiga && "cursor-pointer")}
               onClick={onRiga ? (e) => {
                 const bersaglio = e.target;
-                if (bersaglio instanceof Element
-                  && e.currentTarget.contains(bersaglio)
-                  && bersaglio.closest("button, a, input, select, textarea, label, summary, [role='button'], [role='combobox']")) return;
+                // I menu e le finestre aperti da un comando della riga stanno fuori dalla riga, ma il loro
+                // clic risale fin qui: scegliere uno stato apriva anche il documento (23/12/2026).
+                if (!(bersaglio instanceof Element) || !e.currentTarget.contains(bersaglio)
+                  || bersaglio.closest("button, a, input, select, textarea, label, summary, [role='button'], [role='combobox']")) return;
                 onRiga(r);
               } : undefined}>
-              {colonne.map(c => (
+              {colonne.map(c => {
+                const valore = c.cella(r);
+                const vuota = c.soloSePiena && (valore === "—" || valore === CELLA_VUOTA);
+                return (
                 <td key={c.chiave ?? c.titolo} data-etichetta={c.titolo}
                   className={cn("px-2 py-2.5 align-top sm:first:pl-2",
                     c.destra && "text-right tabular-nums",
                     c.principale
                       ? "max-sm:order-first max-sm:block max-sm:px-0 max-sm:py-0.5 max-sm:text-left max-sm:font-semibold"
-                      : "max-sm:flex max-sm:items-start max-sm:justify-between max-sm:gap-3 max-sm:px-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:font-normal max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-etichetta)] max-sm:empty:hidden",
+                      : "max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:px-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:font-normal max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-etichetta)] max-sm:empty:hidden",
                     // Dopo la regola sopra: cn() tiene l'ultima classe in conflitto (max-sm:flex / max-sm:hidden).
                     c.senzaEtichetta && "max-sm:justify-end max-sm:before:hidden",
-                    c.soloComputer && "max-sm:hidden")}>
-                  {c.cella(r)}
+                    (c.soloComputer || vuota) && "max-sm:hidden")}>
+                  {valore}
                 </td>
-              ))}
+                );
+              })}
             </tr>
           ))}
         </tbody>
@@ -194,7 +204,7 @@ export function RiquadroCommessa({ icona, titolo, descrizione, conteggio, riassu
         <TestataSezione icona={icona} titolo={titolo} livello={vista ? "h2" : "h3"} conteggio={conteggio} avvisi={avvisi} sotto={riassunto}
           azioni={azioni} etichettaAzioni={etichettaAzioni} dettoSopra={vista} />
         {aspetto && descrizione && <p className="generale-operativo-description">{descrizione}</p>}
-        {numeri && <div className="commessa-card-numeri">{numeri}</div>}
+        {numeri && <div className="commessa-card-numeri empty:!hidden">{numeri}</div>}
       </CardHeader>
       {children && <CardContent className="commessa-card-body p-3 pt-0 sm:px-4 sm:pb-4">{children}</CardContent>}
     </Card>

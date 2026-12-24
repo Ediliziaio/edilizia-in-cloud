@@ -25,4 +25,12 @@ describe("l'arancione degli stati non segue il marchio", () => {
     }
     expect(getTicketStatusColor("aperto").text).not.toBe(getTicketStatusColor("risolto").text);
   });
+
+  it("nessuno stato di una richiesta di assistenza è giallo o viola", () => {
+    for (const stato of TICKET_STATI) {
+      const tinta = Number(/^hsl\((\d+) /.exec(getTicketStatusColor(stato.value).text)?.[1] ?? 0);
+      expect(tinta >= 40 && tinta <= 70, `${stato.value} giallo`).toBe(false);
+      expect(tinta >= 225 && tinta <= 340, `${stato.value} viola`).toBe(false);
+    }
+  });
 });

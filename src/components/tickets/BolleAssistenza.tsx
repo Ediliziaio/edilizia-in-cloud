@@ -36,7 +36,7 @@ export function BolleAssistenza({ companyId, ticketId, canUpload, canViewOrders 
    return { ordini, bolle };
  } });
  if (query.isLoading) return <p role="status">Caricamento bolle…</p>;
- if (query.isError) return <p role="alert" className="rounded-lg border border-amber-300 p-3 text-sm dark:border-amber-500/40">Non riesco a caricare le bolle. <Button variant="link" onClick={() => void query.refetch()}>Riprova</Button></p>;
+ if (query.isError) return <p role="alert" className="rounded-lg border border-allerta-300 p-3 text-sm dark:border-allerta-500/40">Non riesco a caricare le bolle. <Button variant="link" onClick={() => void query.refetch()}>Riprova</Button></p>;
  return <Card><CardContent className="space-y-3 p-4"><h3 className="font-semibold">Bolle e DDT dell'assistenza</h3><p className="text-sm text-muted-foreground">Sono mostrate le bolle collegate agli ordini d'acquisto di questa assistenza. Se nel caricamento scegli un altro ordine, la bolla non comparirà qui.</p>
  {canUpload && <div className="flex flex-wrap items-end gap-2"><label className="text-sm">Ordine d'acquisto<select className="ml-2 h-10 rounded-md border bg-white px-2 dark:bg-white/5" value={oda} onChange={(e) => setOda(e.target.value)}><option value="">Seleziona ordine</option>{query.data?.ordini.map((o) => <option key={o.id} value={o.id}>{o.oda_number || "Ordine in bozza"}</option>)}</select></label><Button type="button" size="sm" disabled={!oda} onClick={() => setAperto(true)}>Carica bolla</Button></div>}
  {!query.data?.ordini.length && <p className="text-sm text-muted-foreground">Crea prima un ordine d'acquisto per collegare una bolla all'assistenza.</p>}

@@ -37,7 +37,8 @@ function StatoOrdiniMateriale({ riga }: { riga: RegistroMateriale }) {
   const t = useT();
   const parziale = !riga.piano.review && riga.acquisto.stato === "ordinato" && riga.piano.issued > 0
     && riga.piano.issued < Number(riga.quantity);
-  const stato = riga.piano.daScorta > 0 && riga.acquisto.stato === "da_ordinare"
+  const soloScorta = riga.piano.daScorta > 0 && !riga.piano.covered && !riga.piano.senzaOrdine && riga.acquisto.stato !== "installato";
+  const stato = soloScorta
     ? (riga.piano.remaining > 0 ? t("Scorta parziale") : t("Da scorta"))
     : parziale ? t("Ordinato in parte") : riga.stock_item_id && riga.acquisto.stato === "da_ordinare"
     ? t("Da magazzino") : t(ETICHETTA_STATO_MATERIALE[riga.acquisto.stato]);
@@ -174,7 +175,7 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
     { chiave: "previsti", titolo: t("Previsti"), destra: true, valore: (r) => Number(r.quantity) || 0 },
     { chiave: "bozza", titolo: t("In bozza"), destra: true, valore: (r) => r.piano.drafted },
     { chiave: "ordinati", titolo: t("Ordinati"), destra: true, valore: (r) => r.piano.issued },
-    { chiave: "arrivati", titolo: t("Arrivati"), destra: true, valore: (r) => (r.acquisto.unitaDaVerificare ? null : r.piano.received) },
+    { chiave: "arrivati", titolo: t("Arrivati"), destra: true, valore: (r) => (r.acquisto.unitaDaVerificare ? null : r.piano.received + r.piano.senzaOrdine) },
     ...(quote ? [
       { chiave: "riservati", titolo: t("Riservati o prelevati"), destra: true, valore: (r: RegistroMateriale) => quote.get(r.id)?.riservata ?? null },
       { chiave: "libero", titolo: t("Libero suggerito"), destra: true, valore: (r: RegistroMateriale) => quote.get(r.id)?.suggerita ?? null },
@@ -288,7 +289,7 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
             previsti: <td className="text-right tabular-nums">{quantita(Number(riga.quantity) || 0, riga)}</td>,
             bozza: <td className="text-right tabular-nums">{quantita(riga.piano.drafted, riga)}</td>,
             ordinati: <td className="text-right tabular-nums">{quantita(riga.piano.issued, riga)}</td>,
-            arrivati: <td className="text-right tabular-nums">{riga.acquisto.unitaDaVerificare ? "—" : quantita(riga.piano.received, riga)}</td>,
+            arrivati: <td className="text-right tabular-nums">{riga.acquisto.unitaDaVerificare ? "—" : quantita(riga.piano.received + riga.piano.senzaOrdine, riga)}</td>,
             riservati: <td className="text-right tabular-nums">
                 {giacenza?.riservata ? t("{quantita} riservati", { quantita: quantita(giacenza.riservata, riga) }) : "—"}
                 {!!giacenza?.prelevata && <span className="block text-[11px] text-muted-foreground">{t("{quantita} prelevati", { quantita: quantita(giacenza.prelevata, riga) })}</span>}

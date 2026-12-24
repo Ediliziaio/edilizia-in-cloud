@@ -296,7 +296,7 @@ export function ArticoliCSVImportDialog({ trigger, warehouseId = null, onComplet
       {!hideTrigger && <DialogTrigger asChild>
         {trigger ?? (
           <Button variant="outline" size="sm">
-            <Upload className="mr-2 h-4 w-4" />
+            <Upload className="h-4 w-4" />
             {t("Importa CSV/XLSX")}
           </Button>
         )}
@@ -434,7 +434,7 @@ export function ArticoliCSVImportDialog({ trigger, warehouseId = null, onComplet
             </div>
 
             {invalidCount > 0 && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <div className="flex items-start gap-2 rounded-xl border border-orange-200 bg-card p-3 text-xs">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>{t("{invalidCount} righe verranno saltate per errori (es. nome mancante o numero non valido). Solo le {validCount} righe valide saranno importate.", { invalidCount: String(invalidCount ?? ""), validCount: String(validCount ?? "") })}</p>
               </div>
@@ -448,7 +448,7 @@ export function ArticoliCSVImportDialog({ trigger, warehouseId = null, onComplet
                 disabled={validCount === 0 || importMutation.isPending}
                 onClick={() => importMutation.mutate()}
               >
-                {importMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {importMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {t("Importa {validCount} articoli", { validCount })}
               </Button>
             </DialogFooter>

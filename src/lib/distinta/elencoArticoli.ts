@@ -25,6 +25,8 @@ export interface RigaElenco {
   status?: string | null;
   stock_item_id?: string | null;
   supplier_id?: string | null;
+  /** Chi la fornisce davvero (l'ordine), quando si sa. */
+  fornitore_id?: string | null;
   position?: number | null;
 }
 
@@ -51,8 +53,8 @@ export function ordinaRighe<T extends RigaElenco>(
   }
   // Fornitore: quelli senza fornitore in fondo.
   return copia.sort((a, b) => {
-    const fa = nomeFornitore(a.supplier_id ?? null);
-    const fb = nomeFornitore(b.supplier_id ?? null);
+    const fa = nomeFornitore(a.fornitore_id ?? a.supplier_id ?? null);
+    const fb = nomeFornitore(b.fornitore_id ?? b.supplier_id ?? null);
     if (!fa !== !fb) return fa ? -1 : 1;
     return (fa ?? "").localeCompare(fb ?? "", "it") || perPosizione(a, b);
   });

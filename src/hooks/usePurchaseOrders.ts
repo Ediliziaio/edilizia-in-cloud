@@ -101,7 +101,12 @@ export interface PurchaseOrderItem {
   created_at: string;
 }
 
-export function usePurchaseOrders() {
+/**
+ * L'elenco degli ordini dell'azienda e i comandi per crearli e salvarli.
+ * `elenco: false` per chi vuole solo i comandi (la pagina di un ordine): l'elenco è tutto l'archivio con le
+ * righe, e si rileggeva a ogni apertura e a ogni salvataggio senza che nessuno lo guardasse (23/12/2026).
+ */
+export function usePurchaseOrders({ elenco = true }: { elenco?: boolean } = {}) {
   const { effectiveCompany } = useAuth();
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
@@ -120,7 +125,7 @@ export function usePurchaseOrders() {
         .range(da, a) as unknown as PromiseLike<{ data: PurchaseOrder[] | null; error: unknown }>);
       return rows;
     },
-    enabled: !!companyId,
+    enabled: !!companyId && elenco,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });

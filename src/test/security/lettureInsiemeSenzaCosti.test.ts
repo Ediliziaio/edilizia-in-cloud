@@ -48,6 +48,12 @@ describe("Letture d'insieme senza costi", () => {
     expect(corpo).not.toMatch(COSTI);
   });
 
+  it("le righe del Magazzino hanno un costo solo, vuoto per chi non li vede", () => {
+    const corpo = ultimaDefinizione("magazzino_righe");
+    expect(corpo).toMatch(/case when \(select public\.utente_senza_costi_ufficio\(\)\) then null else oi\.purchase_price end/);
+    expect(corpo.match(/purchase_price|\bstandard_cost|costo_stimato|deposit_amount|balance_amount|prezzo_prima_ordine|preparazione_prezzo|oi\.\*/g)).toEqual(["purchase_price"]);
+  });
+
   it("il riepilogo di magazzino azzera i due valori", () => {
     const corpo = ultimaDefinizione("magazzino_riepilogo");
     expect(corpo.match(/case when \(select public\.utente_senza_costi_ufficio\(\)\) then 0/g)).toHaveLength(2);

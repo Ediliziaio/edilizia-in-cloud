@@ -256,9 +256,6 @@ export const queryKeys = {
     items: (companyId: string | undefined, ...filters: any[]) =>
       ["warehouse", "items", companyId, ...filters] as const,
     itemsAll: ["warehouse", "items"] as const,
-    badgeCounts: (companyId: string | undefined, ...rest: any[]) =>
-      ["warehouse", "badge-counts", companyId, ...rest] as const,
-    badgeCountsAll: ["warehouse", "badge-counts"] as const,
     stockNames: (companyId: string | undefined) =>
       ["warehouse", "stock-names", companyId] as const,
     stock: (companyId: string | undefined) =>

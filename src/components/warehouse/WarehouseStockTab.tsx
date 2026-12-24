@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/select";
 import { exportToCSV } from "@/lib/csvExport";
 import { formatCurrency } from "@/lib/formatters";
+import { valoreGiacenza } from "@/lib/magazzino/valoreGiacenza";
 import { logger } from "@/utils/logger";
 import { StockItemDialog } from "./StockItemDialog";
 import { StockMovementDialog } from "./StockMovementDialog";
@@ -882,7 +883,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                     onClick={handleBatchMove}
                     disabled={!batchTargetSection || batchMoveMutation.isPending}
                   >
-                    <MoveRight className="h-4 w-4 mr-1" />
+                    <MoveRight className="h-4 w-4" />
                     {t("Sposta")}
                   </Button>
                 </>
@@ -892,7 +893,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                 size="sm"
                 onClick={() => { setSelectedIds(new Set()); setBatchTargetSection(""); }}
               >
-                <X className="h-4 w-4 mr-1" />
+                <X className="h-4 w-4" />
                 {t("Deseleziona")}
               </Button>
             </CardContent>
@@ -1020,7 +1021,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                 onClick={() => setStockPage(Math.max(0, stockPage - 1))}
                 disabled={stockPage === 0}
               >
-                <ChevronLeft className="h-4 w-4 mr-1" />
+                <ChevronLeft className="h-4 w-4" />
                 {t("Precedente")}
               </Button>
               <Button
@@ -1030,7 +1031,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                 disabled={stockPage >= stockTotalPages - 1}
               >
                 {t("Successiva")}
-                <ChevronRight className="h-4 w-4 ml-1" />
+                <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
           </div>
@@ -1306,15 +1307,17 @@ const DraggableStockRow = memo(function DraggableStockRow({
     onHistory();
   };
   const disponibile = Number(item.quantity_available ?? item.quantity);
+  const valore = valoreGiacenza(item);
+  const notaProvvisorio = valore.provvisorio && <span className="mr-1 text-[11px] text-muted-foreground" title={t("Prezzo provvisorio: si conferma con la fattura del fornitore")}>{t("provvisorio")}</span>;
   const um = item.unita_misura || "";
   return (
     <TableRow
       ref={setNodeRef}
       onClick={apriDallaRiga}
-      className={cn("group cursor-pointer [&>td]:whitespace-nowrap [&>td]:px-2 [&>td]:py-1.5 [&>td]:text-sm", isLow && "bg-amber-50/50 dark:bg-amber-950/10", isDragging && "opacity-40")}
+      className={cn("group cursor-pointer [&>td]:whitespace-nowrap [&>td]:px-2 [&>td]:py-1.5 [&>td]:text-sm", isDragging && "opacity-40")}
     >
       {/* Casella e nome fermi a sinistra: se la tabella scorre di lato, il nome resta in vista. */}
-      <TableCell className={cn("sticky left-0 z-10 w-8 group-hover:bg-muted", isLow ? "bg-amber-50" : "bg-card")}>
+      <TableCell className={"sticky left-0 z-10 w-8 bg-card group-hover:bg-muted"}>
         {!readOnly && (
           <Checkbox
             checked={isSelected}
@@ -1323,7 +1326,7 @@ const DraggableStockRow = memo(function DraggableStockRow({
           />
         )}
       </TableCell>
-      <TableCell className={cn("sticky left-8 z-10 shadow-[1px_0_0_hsl(var(--border))] group-hover:bg-muted", isLow ? "bg-amber-50" : "bg-card")}>
+      <TableCell className={"sticky left-8 z-10 bg-card shadow-[1px_0_0_hsl(var(--border))] group-hover:bg-muted"}>
         <div className="warehouse-stock-name flex items-center gap-1.5">
           {!readOnly && hasSections && <button type="button" className="shrink-0 cursor-grab text-muted-foreground active:cursor-grabbing" aria-label={t("Trascina {name}", { name: String(item.name ?? "") })} {...listeners} {...attributes}><GripVertical className="h-3.5 w-3.5" /></button>}
           <button type="button" className="min-w-0 truncate text-left font-medium text-foreground hover:text-primary hover:underline" onClick={onHistory}
@@ -1366,10 +1369,10 @@ const DraggableStockRow = memo(function DraggableStockRow({
         {inArrivo && inArrivo.quantita > 0 ? <InArrivoNota inArrivo={inArrivo} /> : <span className="text-xs text-muted-foreground">—</span>}
       </TableCell>}
       {optionalColumns.includes("threshold") && <TableCell className="text-right tabular-nums text-muted-foreground">{item.min_stock_level ? formattaQuantitaMovimento(item.min_stock_level) : "—"}</TableCell>}
-      {canViewCosts && optionalColumns.includes("unit_cost") && <TableCell className="text-right tabular-nums">{item.prezzo_da_definire ? <span className="text-xs text-amber-700">{t("Da definire")}</span> : formatCurrency(item.unit_cost)}</TableCell>}
-      {canViewCosts && optionalColumns.includes("total_value") && <TableCell className="text-right tabular-nums">{item.prezzo_da_definire ? <span className="text-xs text-muted-foreground">{t("Da valorizzare")}</span> : formatCurrency(item.unit_cost * item.quantity)}</TableCell>}
+      {canViewCosts && optionalColumns.includes("unit_cost") && <TableCell className="whitespace-nowrap text-right tabular-nums">{valore.costo == null ? <span className="text-xs text-orange-800">{t("Da definire")}</span> : <>{notaProvvisorio}{formatCurrency(valore.costo)}</>}</TableCell>}
+      {canViewCosts && optionalColumns.includes("total_value") && <TableCell className="whitespace-nowrap text-right tabular-nums">{valore.valore == null ? <span className="text-xs text-muted-foreground">{t("Da valorizzare")}</span> : <>{notaProvvisorio}{formatCurrency(valore.valore)}</>}</TableCell>}
       {optionalColumns.includes("supplier") && <TableCell className="max-w-[140px] truncate" title={supplierName}>{supplierName || <span className="text-muted-foreground">—</span>}</TableCell>}
-      <TableCell><Badge variant={isLow ? "outline" : "secondary"} className={cn("px-1.5 py-0 text-[11px] font-medium", isLow ? "border-amber-300 bg-amber-50 text-amber-800" : disponibile > 0 ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>{isLow ? t("Sotto scorta") : disponibile > 0 ? t("Disponibile") : t("Non disponibile")}</Badge></TableCell>
+      <TableCell><Badge variant={isLow ? "outline" : "secondary"} className={cn("px-1.5 py-0 text-[11px] font-medium", isLow ? "border-orange-200 bg-orange-50 text-orange-800" : disponibile > 0 ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>{isLow ? t("Sotto scorta") : disponibile > 0 ? t("Disponibile") : t("Non disponibile")}</Badge></TableCell>
       <TableCell className="text-right">
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={t("Azioni {name}", { name: String(item.name ?? "") })}><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
@@ -1435,6 +1438,7 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
   const unita = item.unita_misura || t("unità");
   const impegnato = Number(item.quantity_reserved ?? 0);
   const disponibile = Number(item.quantity_available ?? item.quantity);
+  const valore = valoreGiacenza(item);
   const dettagli = [
     impegnato > 0 ? t("{n} disponibili", { n: formattaQuantitaMovimento(disponibile) }) : null,
     impegnato > 0 ? t("{n} impegnati", { n: formattaQuantitaMovimento(impegnato) }) : null,
@@ -1442,7 +1446,7 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
     item.tracking_mode === "serialized" ? t("con seriali") : null,
   ].filter(Boolean).join(" · ");
   return (
-    <li className={cn("flex items-center gap-2 py-2 pl-3 pr-1", isLow && "bg-amber-50/60 dark:bg-amber-950/10")}>
+    <li className="flex items-center gap-2 py-2 pl-3 pr-1">
       {!readOnly && (
         <Checkbox
           checked={isSelected}
@@ -1452,20 +1456,20 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
         />
       )}
       <button type="button" className="min-w-0 flex-1 text-left" onClick={onHistory} aria-label={t("Dettaglio {name}", { name: String(item.name ?? "") })}>
-        <span className="block truncate text-sm font-medium">{item.name}</span>
+        <span className="line-clamp-2 text-sm font-medium leading-snug">{item.name}</span>
         {(dettagli || inArrivo) && (
-          <span className={cn("block truncate text-xs", isLow ? "text-amber-700 dark:text-amber-500" : "text-muted-foreground")}>
+          <span className={cn("block truncate text-xs", isLow ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
             {dettagli}{dettagli && inArrivo ? " · " : ""}{inArrivo ? t("{valore} in arrivo", { valore: formattaQuantitaMovimento(Number(inArrivo.quantita)) }) : ""}
           </span>
         )}
       </button>
       <div className="shrink-0 text-right">
-        <p className={cn("whitespace-nowrap text-sm font-semibold tabular-nums", isLow && "text-amber-700 dark:text-amber-500")}>
+        <p className={cn("whitespace-nowrap text-sm font-semibold tabular-nums", isLow && "text-orange-800 dark:text-orange-300")}>
           {formattaQuantitaMovimento(Number(item.quantity))} <span className="text-xs font-normal text-muted-foreground">{unita}</span>
         </p>
         {canViewCosts && (
           <p className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
-            {item.prezzo_da_definire ? t("da valorizzare") : formatCurrency(item.unit_cost * item.quantity)}
+            {valore.valore == null ? t("da valorizzare") : <>{valore.provvisorio && `${t("provvisorio")} `}{formatCurrency(valore.valore)}</>}
           </p>
         )}
       </div>

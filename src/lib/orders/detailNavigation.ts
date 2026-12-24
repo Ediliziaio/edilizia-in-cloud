@@ -29,8 +29,8 @@ export const ECONOMIA_VIEWS = [
 ] as const;
 export type EconomiaView = typeof ECONOMIA_VIEWS[number]["value"] | "documenti"; // Compatibilità con i collegamenti salvati.
 export const MATERIALI_VIEWS = [
-  { value: "articoli", label: "Articoli e misure", description: "Materiali divisi per fase, validazione del tecnico, acquisti e verifica delle misure." },
-  { value: "offerte", label: "Richieste d’offerta", description: "Prezzi chiesti ai fornitori per questa commessa, prima dell’ordine." },
+  { value: "articoli", label: "Articoli e misure", description: "Cosa serve alla commessa, fase per fase, e a che punto è." },
+  { value: "offerte", label: "Richieste d’offerta", description: "Prezzi chiesti ai fornitori, prima dell’ordine." },
   { value: "acquisti", label: "Ordini d’acquisto", description: "Ordini ai fornitori collegati a questa commessa." },
   { value: "bolle", label: "Bolle e DDT", description: "Bolle dei fornitori, foto dal cantiere e DDT fatti al cliente." },
   { value: "magazzino", label: "Magazzino e seriali", description: "Movimenti dei materiali, matricole e garanzie." },

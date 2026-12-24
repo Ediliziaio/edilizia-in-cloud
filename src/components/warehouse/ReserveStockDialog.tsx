@@ -8,7 +8,7 @@ import { useWarehouseOperation, useWarehouseProtocol } from "@/hooks/warehouse/u
 import { useReturnCandidates } from "@/hooks/warehouse/useReturnCandidates";
 import { supabase } from "@/integrations/supabase/client";
 import { readAllOrderRows } from "@/lib/orders/listScope";
-import { leggiQuantitaNonNegativa, formattaQuantitaMovimento as fmt } from "@/lib/magazzino/quantitaMovimento";
+import { quantitaScrittaOZero, formattaQuantitaMovimento as fmt } from "@/lib/magazzino/quantitaMovimento";
 import { unitaConsumoConfrontabile } from "@/lib/distinta/consumiMateriali";
 import type { StockItem } from "@/types/warehouse";
 import { OrderSelectCombobox } from "./OrderSelectCombobox";
@@ -75,7 +75,7 @@ export function ReserveStockDialog({ items, initialItem, warehouseNames = {}, on
   const issued = returns.data?.filter((r) => r.orderItemId === line?.id)
     .reduce((sum, r) => sum + Math.max(0, r.usciti - r.rientrati), 0) ?? 0;
   const maxQuantity = line ? Math.max(0, Math.min(Number(line.quantity) - issued, available + ownReserved)) : 0;
-  const q = leggiQuantitaNonNegativa(quantity);
+  const q = quantitaScrittaOZero(quantity);
   const whole = item?.tracking_mode === "serialized" || unitaConsumoConfrontabile(item?.unita_misura) === "pz";
   const loading = stock.isLoading || lines.isLoading || returns.isLoading || protocol.isLoading || stock.isFetching || lines.isFetching || returns.isFetching;
   const historicalUnknown = returns.data?.some((r) => (r.orderItemId === line?.id || r.id === line?.id) && r.verified === false) ?? false;
@@ -106,7 +106,7 @@ export function ReserveStockDialog({ items, initialItem, warehouseNames = {}, on
         <div className="space-y-2"><Label>{t("Commessa")}</Label><OrderSelectCombobox companyId={companyId} value={orderId} ariaLabel={t("Commessa della prenotazione")} filtroIniziale="all" onChange={(id, order) => { setOrderId(id); setOrderCode(order.order_code); setLineId(""); setQuantity(""); setError(null); }} /></div>
         {lines.data && lines.data.length > 1 && <div className="space-y-2"><Label htmlFor="reserve-line">{t("Riga materiali della commessa")}</Label><Select value={lineId} onValueChange={(id) => { setLineId(id); setQuantity(""); }}><SelectTrigger id="reserve-line"><SelectValue placeholder={t("Scegli la riga da prenotare")} /></SelectTrigger><SelectContent>{lines.data.map((row) => <SelectItem key={row.id} value={row.id}>{row.name} · {fmt(Number(row.quantity))} {item?.unita_misura}</SelectItem>)}</SelectContent></Select></div>}
         {!!orderId && !!stockId && lines.data?.length === 0 && !lines.isLoading && <p className="rounded-lg border p-3 text-sm">{t("Questo articolo non è ancora nei materiali della commessa.")} <Link className="text-primary underline" to={`/azienda/ordini/${orderId}`}>{t("Apri la commessa e associalo alla riga materiali")}</Link>{", "}{t("poi riapri la prenotazione.")}</p>}
-        {quantityProblem && <p role="status" className="text-sm text-amber-800">{quantityProblem}</p>}
+        {quantityProblem && <p role="status" className="text-sm text-orange-800">{quantityProblem}</p>}
         {line && <div className="space-y-2"><Label htmlFor="reserve-quantity">{t("Totale da tenere prenotato ({unita})", { unita: item?.unita_misura || t("unità") })}</Label><Input id="reserve-quantity" inputMode={whole ? "numeric" : "decimal"} value={quantity} onChange={(e) => { setQuantity(e.target.value); setError(null); }} aria-invalid={!!quantityProblem} placeholder={t("Inserisci la quantità")} aria-describedby="reserve-quantity-help" /><p id="reserve-quantity-help" className="text-xs text-muted-foreground">{t("Già prenotati su questa riga: {prenotati}. Massimo prenotabile: {massimo}. Inserisci 0 per liberare l’impegno.", { prenotati: fmt(ownReserved), massimo: fmt(maxQuantity) })}{whole ? ` ${t("Per questo articolo servono quantità intere.")}` : ` ${t("Sono ammesse quantità frazionarie.")}`}</p></div>}
       </div>}
       {loading && <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" />{t("Verifica quantità e materiali…")}</p>}
@@ -116,7 +116,7 @@ export function ReserveStockDialog({ items, initialItem, warehouseNames = {}, on
       {unavailable && <Alert variant="destructive"><AlertDescription>{t("Non è possibile verificare quantità o materiali.")} <Button variant="outline" size="sm" onClick={() => { void stock.refetch(); void lines.refetch(); void returns.refetch(); void protocol.refetch(); }}>{t("Riprova verifica")}</Button></AlertDescription></Alert>}
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {!canWrite && <p role="alert" className="text-sm text-destructive">{t("Servono i permessi di modifica del Magazzino e delle commesse.")}</p>}
-      <DialogFooter>{saved ? <Button onClick={onClose}>{t("Chiudi")}</Button> : <><Button variant="outline" disabled={operation.isPending} onClick={() => review ? setReview(false) : onClose()}>{review ? t("Modifica dati") : t("Annulla")}</Button><Button disabled={!valid || operation.isPending} onClick={() => review ? void confirm() : setReview(true)}>{operation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{review ? t("Conferma prenotazione") : t("Controlla prenotazione")}</Button></>}</DialogFooter>
+      <DialogFooter>{saved ? <Button onClick={onClose}>{t("Chiudi")}</Button> : <><Button variant="outline" disabled={operation.isPending} onClick={() => review ? setReview(false) : onClose()}>{review ? t("Modifica dati") : t("Annulla")}</Button><Button disabled={!valid || operation.isPending} onClick={() => review ? void confirm() : setReview(true)}>{operation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{review ? t("Conferma prenotazione") : t("Controlla prenotazione")}</Button></>}</DialogFooter>
     </DialogContent>
   </Dialog>;
 }

@@ -80,7 +80,7 @@ export function ArrivoProblemi({ elenco }: { elenco: ElencoArrivo }) {
                 <input type="checkbox" className="h-5 w-5" checked={spuntato(x)}
                   onChange={e => setScelta(s => ({ ...s, [x.id]: e.target.checked }))} />
                 <span className="min-w-0">{nomeRiga(x)}: {x.esito}{Number(x.quantita) > 1 ? ` (${Number(x.quantita)})` : ""}{x.stato === "riordinato" ? ` ${t("· già riordinato")}` : ""}</span>
-                {x.reclamo_inviato_il && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">{t("Reclamo inviato il {valore}", { valore: new Date(x.reclamo_inviato_il).toLocaleDateString(intlCampo()) })}</span>}
+                {x.reclamo_inviato_il && <span className="shrink-0 rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-800">{t("Reclamo inviato il {valore}", { valore: new Date(x.reclamo_inviato_il).toLocaleDateString(intlCampo()) })}</span>}
               </label>
             </li>
           ))}
@@ -91,10 +91,10 @@ export function ArrivoProblemi({ elenco }: { elenco: ElencoArrivo }) {
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button type="button" variant="outline" className="min-h-11 flex-1" disabled={scelti.length === 0}
             onClick={preparaReclamo}>
-            <Mail className="mr-2 h-4 w-4" aria-hidden="true" />{t("Scrivi il reclamo")}
+            <Mail className="h-4 w-4" aria-hidden="true" />{t("Scrivi il reclamo")}
           </Button>
           <Button type="button" className="min-h-11 flex-1" disabled={daRiordinare.length === 0} onClick={() => setChiediRiordino(true)}>
-            <RotateCw className="mr-2 h-4 w-4" aria-hidden="true" />{t("Riordina solo questi")}
+            <RotateCw className="h-4 w-4" aria-hidden="true" />{t("Riordina solo questi")}
           </Button>
         </div>
       )}
@@ -124,7 +124,7 @@ export function ArrivoProblemi({ elenco }: { elenco: ElencoArrivo }) {
           </DialogHeader>
           <div className="space-y-2">
             <Button type="button" className="min-h-12 w-full" disabled={riordina.isPending} onClick={() => riordinaOra(true)}>
-              {riordina.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}{t("Li sostituisce gratis il fornitore")}
+              {riordina.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{t("Li sostituisce gratis il fornitore")}
             </Button>
             <Button type="button" variant="outline" className="min-h-12 w-full" disabled={riordina.isPending} onClick={() => riordinaOra(false)}>
               {t("Si pagano, allo stesso prezzo")}

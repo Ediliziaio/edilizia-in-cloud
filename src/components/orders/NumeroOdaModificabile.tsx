@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { messaggioErroreNumeroOda } from "@/lib/acquisti/numerazioneOda";
+import { conSigla } from "@/lib/orders/conSigla";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function NumeroOdaModificabile({ odaId, companyId, numero, puoModificare }: {
@@ -57,7 +58,7 @@ export function NumeroOdaModificabile({ odaId, companyId, numero, puoModificare 
   if (!inModifica) {
     return (
       <span className="inline-flex max-w-full items-start gap-1">
-        <span className="min-w-0 break-all">OdA {numero}</span>
+        <span className="min-w-0 break-all">{conSigla("OdA", numero)}</span>
         {puoModificare && (
           <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground"
             aria-label={t("Cambia il numero dell'ordine")} title={t("Cambia il numero")} onClick={apri}>

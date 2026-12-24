@@ -449,7 +449,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
       });
       const errCount = Array.isArray(res.errors) ? res.errors.length : 0;
       (errCount ? toast.warning : toast.success)(tr("Uscita {numero} registrata", { numero: res.numero }), {
-        description: [tr("{n} articoli scaricati", { n: res.created_movements }), res.updated_units ? tr("{n} seriali", { n: res.updated_units }) : "", errCount ? tr("{n} avvisi", { n: errCount }) : ""].filter(Boolean).join(" · ") + ".",
+        description: [tr(res.created_movements === 1 ? "{n} articolo scaricato" : "{n} articoli scaricati", { n: res.created_movements }), res.updated_units ? tr(res.updated_units === 1 ? "{n} seriale" : "{n} seriali", { n: res.updated_units }) : "", errCount ? tr(errCount === 1 ? "{n} avviso" : "{n} avvisi", { n: errCount }) : ""].filter(Boolean).join(" · ") + ".",
       });
       setRegistrata({
         id: res.uscita_id,
@@ -657,7 +657,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
                       <div className="flex items-center gap-2">
                         {w.name}
                         {w.is_default && (
-                          <span className="text-[9px] uppercase bg-muted px-1.5 py-0.5 rounded">{tr("default")}</span>
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{tr("Predefinito")}</span>
                         )}
                       </div>
                     </SelectItem>
@@ -767,7 +767,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
                             <div className="flex flex-col items-start gap-0.5">
                               <span className="font-medium">{s.ragione_sociale}</span>
                               <span className="text-[10px] text-muted-foreground">
-                                {s.piva ? `P.IVA ${s.piva}` : <span className="text-amber-600">{tr("⚠ P.IVA mancante")}</span>}
+                                {s.piva ? `P.IVA ${s.piva}` : <span className="text-orange-800">{tr("⚠ P.IVA mancante")}</span>}
                                 {s.indirizzo ? ` · ${s.indirizzo}` : ""}
                               </span>
                             </div>
@@ -799,7 +799,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
           {outcomeUnknown && <Alert variant="destructive"><AlertDescription>{tr("Esito da verificare: controlla la scheda Uscite prima di registrare nuovamente il prelievo.")}</AlertDescription></Alert>}
         </div>
 
-        <DialogFooter className="shrink-0 border-t p-3 bg-card flex-col sm:flex-col gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <DialogFooter className="shrink-0 border-t px-4 py-3 bg-card flex-col gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-col sm:space-x-0 sm:px-5">
           {missingReason && (
             <p className="w-full text-center text-[11px] text-muted-foreground">
               {tr("Per registrare manca:")} <strong className="text-foreground">{missingReason}</strong>

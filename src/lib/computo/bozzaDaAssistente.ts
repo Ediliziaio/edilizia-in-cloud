@@ -71,7 +71,8 @@ export function preparaComputoMcp(d: Richiesta, articoli: Articolo[]) {
     b.condizioni = "Validità dell’offerta in giorni " + d.validita_giorni;
   }
   b.ivaModalita = "applicata";
-  b.ivaAliquota = String(d.iva_predefinita ?? 22);
+  // Se non è indicata resta quella con cui nasce ogni computo (`bozzaVuota`).
+  if (d.iva_predefinita != null) b.ivaAliquota = String(d.iva_predefinita);
   if (d.sconto_percentuale) {
     b.sconto = {
       tipo: "percentuale",

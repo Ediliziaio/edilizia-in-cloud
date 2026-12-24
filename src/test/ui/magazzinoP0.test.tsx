@@ -27,10 +27,10 @@ describe("Magazzino P0: riepilogo e dettaglio", () => {
     const click = vi.fn();
     const { rerender } = render(<WarehouseStats riepilogo={riepilogo.righe} activeFilter={{ kind: "all" }} onCardClick={click} canViewCosts={false} />);
     expect(screen.queryByText(/€/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "In Magazzino 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "In magazzino 2" }));
     expect(click).toHaveBeenLastCalledWith({ kind: "status", value: "in_magazzino" });
     rerender(<WarehouseStats riepilogo={riepilogo.righe} activeFilter={{ kind: "status", value: "in_magazzino" }} onCardClick={click} canViewCosts={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "In Magazzino 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "In magazzino 2" }));
     expect(click).toHaveBeenLastCalledWith({ kind: "all" });
   });
   it("rispetta le preferenze e il permesso sui costi per le card inventario", () => {

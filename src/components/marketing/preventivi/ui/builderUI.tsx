@@ -53,6 +53,8 @@ interface QuotePageHeaderProps {
   azioniSottoTitolo?: boolean;
   /** Testata bassa, con stato e cliente sulla stessa riga sotto il titolo. */
   compatta?: boolean;
+  /** Senza riquadro, con l'icona e il titolo delle pagine dell'area azienda (`PaginaAzienda`). */
+  pagina?: boolean;
 }
 
 export function QuotePageHeader({
@@ -71,6 +73,7 @@ export function QuotePageHeader({
   numeroSoloDaComputer,
   azioniSottoTitolo,
   compatta = false,
+  pagina = false,
 }: QuotePageHeaderProps) {
   const dettagli = <>
     {numero && <span className={cn("font-mono bg-slate-100 text-slate-800 font-semibold px-2 py-0.5 rounded text-[11px]", numeroSoloDaComputer && "max-sm:hidden")}>{numero}</span>}
@@ -82,6 +85,7 @@ export function QuotePageHeader({
       className={cn(
         "rounded-2xl border border-slate-200 bg-white px-3 sm:px-6 pt-3 sm:pt-5 pb-3 sm:pb-5 shadow-sm",
         compatta && "rounded-xl px-3 py-2 sm:px-3 sm:py-2",
+        pagina && "rounded-none border-0 bg-transparent p-0 shadow-none sm:p-0",
         className,
       )}
     >
@@ -91,16 +95,17 @@ export function QuotePageHeader({
         </div>
       )}
       <div className={cn("flex items-start justify-between gap-3 sm:gap-4 flex-wrap", azioniInRiga && "max-sm:flex-nowrap max-sm:items-center", azioniSottoTitolo && "flex-col")}>
-        <div className={cn("flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1 sm:min-w-[18rem]", titoloSoloDaComputer && "max-sm:hidden")}>
+        <div className={cn("flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1 sm:min-w-[18rem]", pagina && "items-center gap-2 sm:gap-2", titoloSoloDaComputer && "max-sm:hidden")}>
           {leading && <div className="shrink-0 self-center">{leading}</div>}
-          {icon && (
+          {icon && pagina && <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:!hidden">{icon}</span>}
+          {icon && !pagina && (
             // Sul telefono il quadratino-icona non dice niente e toglie spazio al titolo.
             <div className={cn("h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(249,115,22,0.3)] max-sm:hidden", compatta && "sm:h-9 sm:w-9")}>
               {icon}
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className={cn("text-lg sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight", compatta && "text-base sm:text-lg", azioniSottoTitolo ? "whitespace-normal break-words" : "truncate")}>
+            <h1 className={cn("text-lg sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight", compatta && "text-base sm:text-lg", pagina && "text-lg sm:text-xl", azioniSottoTitolo ? "whitespace-normal break-words" : "truncate")}>
               {title}
             </h1>
             {compatta && (conDettagli || subtitle) && <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">{dettagli}{subtitle && <span className="min-w-0 max-w-full">{subtitle}</span>}</div>}

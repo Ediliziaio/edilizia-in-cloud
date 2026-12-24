@@ -33,7 +33,7 @@ const STATO_INGRESSO: Record<TicketFase, string> = {
 
 const TONO_BADGE: Record<string, string> = {
   blue: "bg-blue-100 text-blue-700", amber: "bg-transparent text-allerta-800 border-allerta-300 dark:text-allerta-300 dark:border-allerta-500/40",
-  purple: "bg-tinta-purple-100 text-tinta-purple-700", indigo: "bg-teal-100 text-teal-700",
+  purple: "bg-transparent text-cyan-700 border-cyan-300 dark:text-cyan-300 dark:border-cyan-500/40", indigo: "bg-teal-100 text-teal-700",
   orange: "bg-orange-100 text-orange-700", green: "bg-green-100 text-green-700",
   slate: "bg-slate-100 text-slate-700",
 };

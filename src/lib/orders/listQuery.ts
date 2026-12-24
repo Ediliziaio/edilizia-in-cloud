@@ -147,7 +147,6 @@ export async function readOrdersPage(
           status:order_statuses!orders_current_status_id_fkey(name, color),
           installments:order_installments(position, type, amount, is_paid, paid_date, expected_date, fattura:documenti_fiscali(id, importo_pagato)),
           variazioni:ordini_variazione(status, impatto_economico, offline_signed_on, firmato_il, approval_recorded_at, richiesto_il, created_at),
-          order_items(id, status, quantity),
           order_employees(employee:employees(id, first_name, last_name)),
           order_external_teams(external_team:external_teams(id, name, kind))
         `;

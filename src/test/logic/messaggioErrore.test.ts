@@ -46,6 +46,11 @@ describe("messaggioErrore", () => {
       .toBe("Fornitore già presente. È collegato a The Building Store srl.");
   });
 
+  it("il profilo fiscale mancante dice cosa fare, senza il codice interno dell'azienda", () => {
+    const testo = messaggioErrore({ message: "Anagrafica azienda non trovata per company_id: d2000000-0000-4000-a000-000000000002", code: "P0001", details: null, hint: null });
+    expect(testo).toBe("Mancano i dati fiscali della tua azienda: completali in Impostazioni → Fatturazione → Azienda.");
+  });
+
   it("un Error dà il suo messaggio", () => {
     expect(messaggioErrore(new Error("Commessa non trovata"))).toBe("Commessa non trovata");
   });

@@ -157,7 +157,7 @@ export function ArrivoMerceEntryDialog({
         onClick={() => scegli(o.id)}
         className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-muted/50 sm:flex"
       >
-        <span className="truncate text-sm font-semibold sm:w-28 sm:shrink-0">{o.oda_number || t("Ordine senza numero")}</span>
+        <span className="whitespace-nowrap text-sm font-semibold sm:min-w-28 sm:shrink-0">{o.oda_number || t("Ordine senza numero")}</span>
         <span className="col-span-2 row-start-2 min-w-0 flex-1 truncate text-sm text-muted-foreground">
           {o.fornitore || "—"}
           {o.commessa && <> · {t("Commessa {commessa}", { commessa: String(o.commessa ?? "") })}</>}
@@ -171,7 +171,7 @@ export function ArrivoMerceEntryDialog({
         {o.senzaRighe ? (
           <Badge variant="outline" className="w-fit shrink-0 px-1.5 py-0 text-[11px] font-normal text-muted-foreground">{t("senza righe")}</Badge>
         ) : (
-          <Badge variant="outline" className={`w-fit shrink-0 px-1.5 py-0 text-[11px] font-medium ${o.status === "parziale" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+          <Badge variant="outline" className={`w-fit shrink-0 px-1.5 py-0 text-[11px] font-medium ${o.status === "parziale" ? "border-orange-200 bg-orange-50 text-orange-800" : "border-border bg-muted text-foreground"}`}>
             {t("{righeMancanti} da ricevere", { righeMancanti: String(o.righeMancanti ?? "") })}
           </Badge>
         )}

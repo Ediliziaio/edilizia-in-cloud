@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
@@ -33,9 +33,16 @@ function Editor({ apriSezione }: { apriSezione?: (sezione: string) => void }) {
 const salvato = () => JSON.parse(screen.getByTestId("salvato").textContent ?? "{}");
 
 describe("editor Serramenti: le pagine nell'ordine delle pagine", () => {
-  it("le quattro pagine che promettono sono accese e chiedono di rileggerle", () => {
+  it("le pagine accese che promettono chiedono di rileggerle; documenti e diario partono spente (15/12/2026) e lo chiedono da accese", () => {
     render(<Editor />);
-    expect(screen.getAllByText(/Promette qualcosa al cliente: rileggila/)).toHaveLength(4);
+    const promesse = () => screen.getAllByText(/Promette qualcosa al cliente: rileggila/);
+    expect(promesse()).toHaveLength(2);
+    for (const nome of ["Documenti consegnati", "Diario fotografico"]) {
+      let riga = screen.getByText(nome).parentElement!;
+      while (!within(riga).queryByRole("button", { name: /^(Mostra|Nascondi) pagina$/ })) riga = riga.parentElement!;
+      fireEvent.click(within(riga).getByRole("button", { name: "Mostra pagina" }));
+    }
+    expect(promesse()).toHaveLength(4);
   });
 
   it("la matita porta alla sezione della pagina, senza toccare niente", () => {

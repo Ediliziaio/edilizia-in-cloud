@@ -197,7 +197,7 @@ export function TicketPagamentoCard({ ticketId, ticket, companyId, canEdit = tru
                 ? <Badge className="bg-blue-100 text-blue-700">{t("Scadenza collegata")}</Badge>
               : pagato
               ? <Badge className="bg-green-100 text-green-700">{t("Incassato")}</Badge>
-              : <Badge className="bg-amber-100 text-amber-700">{t("Da incassare")}</Badge>
+              : <Badge className="bg-allerta-100 text-allerta-700">{t("Da incassare")}</Badge>
           )}
         </div>
 
@@ -307,7 +307,7 @@ export function TicketPagamentoCard({ ticketId, ticket, companyId, canEdit = tru
               </Link>
             </Button>
           ) : fatturaDaCollegare ? (
-            <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm" role="alert">
+            <div className="space-y-2 rounded-lg border border-allerta-300 bg-allerta-50 p-3 text-sm" role="alert">
               <p>{collegamentoCompletato ? t("Fattura collegata. Aggiornamento della scheda in corso.") : t("La fattura è stata creata, ma non è ancora collegata all'intervento. Non crearne un'altra.")}</p>
               <div className="flex flex-wrap gap-2"><Button asChild size="sm" variant="outline"><Link to={`/azienda/documenti/${fatturaDaCollegare}`}>{t("Apri fattura creata")}</Link></Button>{!collegamentoCompletato && <Button size="sm" variant="outline" disabled={collegamentoInCorso} onClick={async () => { setCollegamentoInCorso(true); try { await collegaFattura(fatturaDaCollegare); toast.success(t("Fattura collegata")); } catch { toast.error(t("Collegamento non riuscito. Riprova o apri la fattura creata.")); } finally { setCollegamentoInCorso(false); } }}>{t("Riprova collegamento")}</Button>}</div>
             </div>

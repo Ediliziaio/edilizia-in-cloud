@@ -37,7 +37,7 @@ export function FornituraOrdineCard({
         <h2 id="fornitura-oda-titolo" className="flex items-center gap-2 text-sm font-semibold">
           <PackageCheck className="size-4 text-primary" aria-hidden="true" /> {t("Fornitura")}
         </h2>
-        {quantita.righe > 0 && (
+        {!compatto && quantita.righe > 0 && (
           <span className="text-xs text-muted-foreground">
             {quantita.completa ? t("Tutte le righe ricevute") : t("{complete} di {righe} righe ricevute per intero", { complete: String(quantita.complete ?? ""), righe: String(quantita.righe ?? "") })}
           </span>
@@ -86,7 +86,7 @@ export function FornituraOrdineCard({
               <th scope="row" className="px-3 py-1.5 text-left font-medium sm:px-4">{q.um}</th>
               <td className="px-3 py-1.5 text-right">{numero.format(q.ordinate)}</td>
               <td className="px-3 py-1.5 text-right">{numero.format(q.ricevute)}</td>
-              <td className={`px-3 py-1.5 text-right font-semibold sm:px-4 ${q.residue > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}>{numero.format(q.residue)}</td>
+              <td className={`px-3 py-1.5 text-right font-semibold sm:px-4 ${q.residue > 0 ? "text-orange-800 dark:text-orange-300" : "text-emerald-700 dark:text-emerald-300"}`}>{numero.format(q.residue)}</td>
             </tr>)}</tbody>
           </table>
         </div>)}

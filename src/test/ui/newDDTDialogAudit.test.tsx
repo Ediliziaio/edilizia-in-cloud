@@ -121,7 +121,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     fireEvent.change(screen.getByLabelText("Quantità ricevuta"), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Registra DDT" })).toBeEnabled());
-    expect(screen.getByLabelText("Quantità ricevuta")).toHaveValue(3);
+    expect(screen.getByLabelText("Quantità ricevuta")).toHaveValue("3");
     expect(m.close).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
     await waitFor(() => expect(m.close).toHaveBeenCalledWith(false));
@@ -170,7 +170,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     expect(await screen.findByDisplayValue("Coppi")).toBeInTheDocument();
     expect(m.prepara.mock.calls[0][0].map((f: File) => f.name)).toEqual(["pagina1.jpg","pagina2.jpg"]);
     expect(m.invoke).toHaveBeenCalledWith("ddt-ai-extract", {body: expect.objectContaining({mime_type:"application/pdf",file_name:"bolla-tutte-le-pagine.pdf"})});
-    expect(screen.getByLabelText("Prezzo riga 1")).toHaveValue(1.2);
+    expect(screen.getByLabelText("Prezzo riga 1")).toHaveValue("1,2");
     expect(screen.getByRole("checkbox", { name: "Carica in magazzino" })).not.toBeChecked();
     fireEvent.click(screen.getByRole("checkbox", { name: "Carica in magazzino" }));
     if (!(screen.getByLabelText("Numero bolla") as HTMLInputElement).value)
@@ -244,6 +244,28 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     expect(m.carica).not.toHaveBeenCalled();
   });
 
+  // 23/12/2026 — «Arrivata merce» chiudeva con «Bolla caricata» anche quando in magazzino non era entrato niente.
+  it.each([
+    ["articolo nuovo per il magazzino", { stato: "niente", righe: 0, escluse: [{ riga_id: "r", descrizione: "Tubo", motivo: "articolo da riconoscere" }] }, true, "/azienda/ddt/d"],
+    ["senza la spunta", null, true, "/azienda/ddt/d"],
+    ["entrata tutta", { stato: "caricato", righe: 1, escluse: [] }, true, "/"],
+    ["dalla vista Bolle si resta lì", { stato: "niente", righe: 0, escluse: [{ riga_id: "r", descrizione: "Tubo", motivo: "articolo da riconoscere" }] }, false, "/"],
+  ])("da «Arrivata merce» si finisce sulla conferma se la merce non è entrata: %s", async (_caso, esito, merceArrivata, arrivo) => {
+    if (esito) m.carica.mockResolvedValue(esito);
+    function Indirizzo() { return <output aria-label="Indirizzo attuale">{useLocation().pathname}</output>; }
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><Indirizzo /><NewDDTDialog open restaQui merceArrivata={merceArrivata} onOpenChange={m.close} onCreated={m.created} /></MemoryRouter></QueryClientProvider>);
+    compila();
+    fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "B-2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi riga" }));
+    fireEvent.change(screen.getByLabelText("Descrizione riga 1"), { target: { value: "Tubo" } });
+    fireEvent.change(screen.getByLabelText("Quantità riga 1"), { target: { value: "2" } });
+    if (esito) fireEvent.click(screen.getByRole("checkbox", { name: "Carica in magazzino" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+    await waitFor(() => expect(m.close).toHaveBeenCalledWith(false));
+    expect(m.created).toHaveBeenCalledWith("d");
+    await waitFor(() => expect(screen.getByLabelText("Indirizzo attuale").textContent).toBe(arrivo));
+  });
+
   it("apre il DDT incompleto senza caricare la merce se le righe non sono state salvate", async () => {
     m.create.mockResolvedValue({ id: "d", righeIncomplete: true });
     function Indirizzo() { return <output aria-label="Indirizzo attuale">{useLocation().pathname}</output>; }
@@ -283,9 +305,9 @@ it("una bolla con pezzi, mq, metri e confezioni si salva per righe senza un tota
   fireEvent.click(screen.getByRole("button",{name:"Carica foto finta"}));
   fireEvent.click(screen.getByRole("switch",{name:"Leggi con l'AI"}));compila();
   await screen.findByDisplayValue("Tasselli");
-  expect(screen.queryByRole("spinbutton",{name:"Quantità ricevuta"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox",{name:"Quantità ricevuta"})).not.toBeInTheDocument();
   const riepilogo=screen.getByLabelText("Quantità ricevuta per unità");
-  expect(riepilogo).toHaveTextContent("1000 pz");expect(riepilogo).toHaveTextContent("12,5 mq");
+  expect(riepilogo).toHaveTextContent("1.000 pz");expect(riepilogo).toHaveTextContent("12,5 mq");
   expect(riepilogo).toHaveTextContent("0,75 ml");expect(riepilogo).toHaveTextContent("2 conf");
   expect(screen.queryByDisplayValue("1015.25")).not.toBeInTheDocument();
   const salva=screen.getByRole("button",{name:"Registra DDT"});expect(salva).toBeEnabled();fireEvent.click(salva);

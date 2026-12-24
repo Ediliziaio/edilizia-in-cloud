@@ -24,7 +24,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 const SEV_COLORS: Record<SeveritaScadenza, string> = {
   scaduto:    "bg-rose-100 text-rose-800 border-rose-300",
   urgente:    "bg-allerta-50 text-allerta-800 border-allerta-200",
-  attenzione: "bg-amber-50 text-amber-800 border-amber-200",
+  attenzione: "bg-orange-50 text-orange-800 border-orange-200",
   ok:         "bg-muted/30 text-muted-foreground",
 };
 
@@ -50,7 +50,7 @@ export function LottiScadenzaAlert({ compact = false }: Props) {
   if (q.isLoading) {
     return compact ? null : <Skeleton className="h-32 w-full rounded-2xl" />;
   }
-  if (q.isError) return <div role="alert" className="rounded-lg border border-amber-200 p-3 text-sm">{t("Scadenze dei lotti non verificate.")} <Button size="sm" variant="outline" onClick={() => void q.refetch()}>{t("Riprova scadenze")}</Button></div>;
+  if (q.isError) return <div role="alert" className="rounded-lg border border-orange-200 p-3 text-sm">{t("Scadenze dei lotti non verificate.")} <Button size="sm" variant="outline" onClick={() => void q.refetch()}>{t("Riprova scadenze")}</Button></div>;
   if (!q.data) return null;
 
   const { kpi, lotti } = q.data;
@@ -60,11 +60,11 @@ export function LottiScadenzaAlert({ compact = false }: Props) {
   if (compact) {
     if (!haCriticita || dismissed) return null;
     return (
-      <Card className="rounded-2xl border-amber-300 bg-amber-50">
+      <Card className="rounded-2xl border-orange-200 bg-card">
         <CardContent className="flex items-start gap-3 p-3">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
           <div className="flex-1">
-            <p className="text-sm font-semibold text-amber-900">
+            <p className="text-sm font-semibold text-orange-800">
               {kpi.scaduti > 0 && (
                 <span className="text-rose-800">{t("{scaduti} lotti scaduti", { scaduti: String(kpi.scaduti ?? "") })}</span>
               )}
@@ -73,14 +73,14 @@ export function LottiScadenzaAlert({ compact = false }: Props) {
                 <span>{t("{urgenti} in scadenza nei prossimi 7 giorni", { urgenti: String(kpi.urgenti ?? "") })}</span>
               )}
             </p>
-            <p className="text-xs text-amber-800">
+            <p className="text-xs text-orange-800">
               {t("Valore a rischio:")} <strong>{canViewCosts&&kpi.valore_a_rischio!=null?formatCurrency(kpi.valore_a_rischio):t("Non disponibile")}</strong>
             </p>
           </div>
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 shrink-0 text-amber-700"
+            className="h-7 w-7 shrink-0 text-orange-800"
             onClick={() => setDismissed(true)}
             aria-label={t("Nascondi avviso")}
           >
@@ -124,18 +124,18 @@ export function LottiScadenzaAlert({ compact = false }: Props) {
             </p>
           </CardContent>
         </Card>
-        <Card className={cn("rounded-2xl border-0", kpi.urgenti > 0 ? "bg-amber-50" : "bg-muted/30")}>
+        <Card className={cn("rounded-2xl border-0", kpi.urgenti > 0 ? "bg-orange-50" : "bg-muted/30")}>
           <CardContent className="p-4">
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("≤ 7 giorni")}</p>
-            <p className={cn("mt-1 text-2xl font-bold tabular-nums", kpi.urgenti > 0 && "text-amber-700")}>
+            <p className={cn("mt-1 text-2xl font-bold tabular-nums", kpi.urgenti > 0 && "text-orange-800")}>
               {kpi.urgenti}
             </p>
           </CardContent>
         </Card>
-        <Card className={cn("rounded-2xl border-0", kpi.attenzione > 0 ? "bg-amber-50" : "bg-muted/30")}>
+        <Card className={cn("rounded-2xl border-0", kpi.attenzione > 0 ? "bg-orange-50" : "bg-muted/30")}>
           <CardContent className="p-4">
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("≤ 30 giorni")}</p>
-            <p className={cn("mt-1 text-2xl font-bold tabular-nums", kpi.attenzione > 0 && "text-amber-700")}>
+            <p className={cn("mt-1 text-2xl font-bold tabular-nums", kpi.attenzione > 0 && "text-orange-800")}>
               {kpi.attenzione}
             </p>
           </CardContent>
@@ -199,7 +199,7 @@ export function LottiScadenzaAlert({ compact = false }: Props) {
                           "px-3 py-2 text-right tabular-nums font-semibold",
                           l.giorni_residui < 0 && "text-rose-700",
                           l.giorni_residui >= 0 && l.giorni_residui <= 7 && "text-allerta-700",
-                          l.giorni_residui > 7 && l.giorni_residui <= 30 && "text-amber-700",
+                          l.giorni_residui > 7 && l.giorni_residui <= 30 && "text-orange-800",
                         )}
                       >
                         {l.giorni_residui < 0 ? t("{valore}g fa", { valore: Math.abs(l.giorni_residui) }) : `${l.giorni_residui}g`}
