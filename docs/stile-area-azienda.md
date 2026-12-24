@@ -114,17 +114,32 @@ Prima ogni sotto-scheda aveva la sua testata: titoli da 15, 16, 18 e 24 punti, p
 forme, avvisi gialli. Ora Cantiere, Materiali, Costi ed Economia usano i pezzi di `components/orders/SezioneCommessa.tsx`:
 
 1. **`TestataSezione`** — icona arancione, titolo da 15 in grassetto, conteggio, cosa manca (parole da toccare con
-   `CLASSE_AVVISO_IN_RIGA`) e a destra i pulsanti da 36, il principale per ultimo. `RiquadroCommessa` la mette da sé;
+   `CLASSE_AVVISO_IN_RIGA`) e a destra i pulsanti da 32, il principale per ultimo. `RiquadroCommessa` la mette da sé;
    `vista` (o `dettoSopra`) dice che è il riquadro principale: da telefono il titolo resta solo per chi ascolta.
 2. **`NumeriSezione`** — una striscia sola. Blu; arancione (`daFare`) se c'è da fare; rosso (`urgente`) se è scaduto o perso.
 3. **Ricerca, filtri, strumenti**, in quest'ordine: `CercaSezione`, `FiltriSezione` (con `modi` è la scelta fra due viste),
-   poi «Colonne». Un filtro che conta zero non si mostra; «Tutti» sì.
+   poi «Colonne», in alto a destra. «Tutti/Tutte» è sempre il primo filtro e si mostra sempre; un filtro che conta zero no.
 4. **Elenco**, oppure una riga sola tratteggiata (`EmptyRow` / `.commessa-empty`) con cosa fare: mai un riquadro alto e vuoto.
 
 La frase che spiega la vista sta sotto al titolo, non accanto alle schede: la passa `OrderViewTransition` (`descrizione`) e
-la testata la scrive solo se non ha già un `sotto`. I pulsanti hanno tutti carattere da 14 e peso 500, anche quelli solo
+la testata la scrive solo se non ha già un `sotto`. I pulsanti sono alti 32, con carattere da 12 e peso 500, anche quelli solo
 icona (con il bordo); se non stanno accanto al titolo vanno a capo a sinistra. Il titolo sta sempre alla stessa altezza:
 35 pixel sotto la barra delle schede, a 768 come a 1440.
+
+**Elenchi e tendine (24/12/2026).** Un elenco è una tabella (`TabellaCommessa`): ogni riga sta tutta su una riga e, se non ci
+sta, si trascina di lato. Vale anche per il giornale dei lavori. Le lavorazioni non hanno più l'elenco delle fasi di fianco:
+la fase si sceglie dalla tendina «Fase da vedere». Le tendine sono `OfficeSelect`, mai quella del browser; lo stato è una
+`StatoPill`.
+
+**La finestra «Organizza il lavoro» (24/12/2026).** Chi la apre deve sapere sempre tre cose: su cosa sta lavorando, cosa
+manca, cosa succede se salva.
+- L'indice a sinistra dice «nessuno» accanto alle fasi che non fa nessuno.
+- Con più lavorazioni spuntate una riga dice «Quello che fai qui vale per 3 lavorazioni» e «Solo questa» la restringe. Le
+  schede che valgono per una sola lavorazione lo dicono.
+- Assegnare è in tre passi numerati (`.passo-lavoro`): chi, quando, cosa viene salvato. Si assegna solo in «Chi lavora».
+- **Il pulsante che salva sta nel piede** (`AzioniLavorazioni`), sempre nello stesso punto. Se è spento, accanto c'è
+  scritto il motivo («Scegli almeno una persona o una squadra»): mai un pulsante grigio e muto.
+- Codice, menu e «Apri la fase» stanno in testata (`AzioniTestata`), non dentro la scheda.
 
 Una vista nuova parte da questi pezzi e non aggiunge classi di aspetto. Niente fondi gialli né viola, neanche per
 l'intelligenza artificiale. Un totale già scritto nella barra non si ripete in fondo all'elenco.

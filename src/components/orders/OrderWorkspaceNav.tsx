@@ -15,6 +15,7 @@ export function OrderWorkspaceNav<T extends string>({
   onChange,
   counts,
   senzaDescrizione,
+  spenta,
 }: {
   label: string;
   views: readonly { value: T; label: string; description: string }[];
@@ -24,6 +25,8 @@ export function OrderWorkspaceNav<T extends string>({
   counts?: Partial<Record<T, number | null | undefined>>;
   /** La descrizione della vista sta sotto al titolo del riquadro (OrderViewTransition): qui non si ripete. */
   senzaDescrizione?: boolean;
+  /** Mentre si salva non si cambia vista. */
+  spenta?: boolean;
 }) {
   const isMobile = useIsMobile();
   const t = useT();
@@ -33,7 +36,7 @@ export function OrderWorkspaceNav<T extends string>({
   const description = views.find((view) => view.value === value)?.description;
   // Telefono: la tendina basta, senza riga sotto né spazio in più (06/10/2026).
   if (isMobile) return <nav data-order-navigation aria-label={t(label)} className="min-h-0">
-    <UniformSelect aria-label={t(label)} value={value} onChange={event => {
+    <UniformSelect aria-label={t(label)} value={value} disabled={spenta} onChange={event => {
       const selected = views.find(view => view.value === event.target.value);
       if (selected) onChange(selected.value);
     }} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base font-medium text-blue-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600">
@@ -57,6 +60,7 @@ export function OrderWorkspaceNav<T extends string>({
             <button
               key={view.value}
               type="button"
+              disabled={spenta}
               aria-current={value === view.value ? "page" : undefined}
               onClick={() => onChange(view.value)}
               className={cn(

@@ -277,14 +277,14 @@ export function StrumentiPrevisione({
   const [aperto, apri] = useState(false);
   const [stato, set] = useState<"ok" | "attesa" | "errore">("ok");
   return (
-    <div className="flex items-center gap-3 text-xs text-primary">
-      <button type="button" className="inline-flex items-center gap-1" onClick={() => apri(true)}>
-        <SlidersHorizontal size={14} />
+    <div className="flex items-center gap-2 text-xs">
+      <button type="button" className="tap-compact inline-flex h-8 items-center gap-1.5 rounded-md border px-3 font-medium hover:bg-muted" onClick={() => apri(true)}>
+        <SlidersHorizontal size={14} aria-hidden />
         Scenari
       </button>
       <button
         type="button"
-        className="inline-flex items-center gap-1"
+        className="tap-compact inline-flex h-8 items-center gap-1.5 rounded-md border px-3 font-medium hover:bg-muted disabled:opacity-60"
         disabled={stato === "attesa"}
         onClick={() => {
           set("attesa");
@@ -294,7 +294,7 @@ export function StrumentiPrevisione({
           );
         }}
       >
-        <Download size={14} />
+        <Download size={14} aria-hidden />
         Excel
       </button>
       {stato === "errore" && <span role="alert">Esportazione non riuscita</span>}

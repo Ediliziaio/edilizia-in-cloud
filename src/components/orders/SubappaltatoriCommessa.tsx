@@ -197,7 +197,8 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere, colonneExtra }
             barra={<>
               <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca ditta o contratto")} />
               {/* Con una ditta sola i filtri non filtrano niente. */}
-              {righe.length > 1 && <FiltriPillola etichetta={t("Ditte per stato")} attivo={filtro} onScegli={setFiltro} voci={filtri} />}
+              {righe.length > 1 && <FiltriPillola etichetta={t("Ditte per stato")} attivo={filtro ?? "tutte"} onScegli={(c) => setFiltro(c === "tutte" ? null : c as typeof filtro)}
+                voci={[{ chiave: "tutte", etichetta: t("Tutte"), valore: righe.length, sempre: true }, ...filtri]} />}
             </>}
             vuoto={<p role="status" className="commessa-empty text-sm text-muted-foreground">{t("Nessun risultato")}</p>}
             onRiga={apriRiga} colonne={inserisciDopo(colonne, "conto_costo", colonneExtra)} />

@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { format } from "date-fns";
-import { GiornaleCard } from "@/components/orders/GiornaleCard";
+import { GiornaleCard, GiornaleTabella } from "@/components/orders/GiornaleCard";
 import { EntityCustomFieldsSection } from "@/components/shared/EntityCustomFieldsSection";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { useFotoGiornaleFirmate } from "@/hooks/useFotoGiornaleFirmate";
@@ -956,6 +956,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
             )}
           </CardContent>
         </Card>
+      ) : orderIdFisso ? (
+        <GiornaleTabella righe={entries as Parameters<typeof GiornaleTabella>[0]["righe"]} onApri={openEdit} />
       ) : (
         <div className="space-y-3">
           {entries.map((entry: any) => (

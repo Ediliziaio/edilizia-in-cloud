@@ -136,7 +136,7 @@ import { useOrderDetailNavigation } from "@/hooks/useOrderDetailNavigation";
 import { CantiereViewNav, VISTE_SOLO_SCHERMO_GRANDE } from "@/components/orders/CantiereViewNav";
 import { OrderWorkspaceNav } from "@/components/orders/OrderWorkspaceNav";
 import { OrderDisclosure } from "@/components/orders/OrderDisclosure";
-import { mostraSalAlCliente, ECONOMIA_VIEWS, MATERIALI_VIEWS, COSTI_VIEWS, isOrderDetailTab, type CantiereView, type OrderDetailSection } from "@/lib/orders/detailNavigation";
+import { mostraSalAlCliente, CANTIERE_VIEWS, ECONOMIA_VIEWS, MATERIALI_VIEWS, COSTI_VIEWS, isOrderDetailTab, type CantiereView, type OrderDetailSection } from "@/lib/orders/detailNavigation";
 import { mostraRendicontoAlCommittente } from "@/lib/orders/modalitaLavoro";
 import { ModalitaLavoroCard } from "@/components/orders/ModalitaLavoroCard";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
@@ -1868,7 +1868,7 @@ function OrderDetailInner() {
           chiusa={commessaFinita}
           statoControllo={statoCommessa}
           // Il semaforo dei tempi non dice niente su una commessa già finita.
-          tempi={phaseProgress && phaseProgress.total > 0 && phaseProgress.done === phaseProgress.total ? null : <OrderScheduleBadge orderId={id!} className="-my-px line-clamp-1 block rounded px-1.5 py-0 text-[10px] leading-3" />}
+          tempi={phaseProgress && phaseProgress.total > 0 && phaseProgress.done === phaseProgress.total ? null : <OrderScheduleBadge orderId={id!} className="-my-px block truncate whitespace-nowrap rounded px-1.5 py-0 text-[10px] leading-3" />}
         />}
         {contractLink.data?.workflow_kind === "contratto" && <ContractCosts key={id} contractId={id!} financeConfirmed={!contractFinancePending} />}
         {contractLink.data?.workflow_kind === "intervento" && <ContractInterventions key={id} orderId={id!} />}
@@ -2357,7 +2357,7 @@ function OrderDetailInner() {
                 nascoste={visteNascoste}
               />
             </div>
-            <OrderViewTransition viewKey={vistaCantiere}>
+            <OrderViewTransition viewKey={vistaCantiere} descrizione={t(CANTIERE_VIEWS.find(v => v.value === vistaCantiere)?.description ?? "")}>
             <Suspense fallback={vistaInCaricamento}>
             {vistaCantiere === "lavorazioni" && <>
             <div id="section-lavorazioni" className="scroll-mt-24">

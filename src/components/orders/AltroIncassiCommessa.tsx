@@ -30,7 +30,7 @@ export function AltroIncassiCommessa({ orderId, vatRate, hasBuildingBonus, custo
           </div>
         </>
       )}
-      <button type="button" className="px-1 text-xs font-medium text-primary hover:underline" onClick={onIvaRitenute}>
+      <button type="button" className="px-3 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:px-4" onClick={onIvaRitenute}>
         {t("IVA e ritenute di garanzia sono in Margini e costi")} <span aria-hidden="true">→</span>
       </button>
     </div>

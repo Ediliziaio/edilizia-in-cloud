@@ -213,15 +213,15 @@ export function CantiereLogistica({ orderId, showSiteEquipment = true }: { order
   const conTutti = (mezzi?.con_le_persone ?? []).filter((m) => m.fasi === null);
 
   return (
-    <section aria-label={t("Indirizzo e indicazioni")} className="space-y-2.5 rounded-xl border bg-background p-3 sm:p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 grow basis-full items-start gap-2 sm:basis-56">
-          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+    <section aria-label={t("Indirizzo e indicazioni")} className="space-y-2.5 rounded-2xl border bg-card p-3 sm:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 grow basis-full items-center gap-2.5 sm:basis-56">
+          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300"><MapPin className="size-4" /></span>
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold">{t("Indirizzo del cantiere")}</h3>
+            <h3 className="text-[15px] font-bold leading-6">{t("Indirizzo del cantiere")}</h3>
             {indirizzo.isError ? <p role="alert" className="text-sm text-muted-foreground">{t("Indirizzo non disponibile.")} <button type="button" onClick={() => void indirizzo.refetch()} className="underline">{t("Riprova")}</button></p>
-              : <p dir="auto" className="mt-0.5 break-words text-sm">{indirizzo.isPending ? t("Carico l’indirizzo…") : cantiere?.indirizzo ?? t("Da inserire")}</p>}
-            {cantiere?.indirizzo && <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+              : <p dir="auto" className="break-words text-[13px]">{indirizzo.isPending ? t("Carico l’indirizzo…") : cantiere?.indirizzo ?? t("Da inserire")}</p>}
+            {cantiere?.indirizzo && <p className="text-xs tabular-nums text-muted-foreground">
               {strada ? <>{t("Stima dalla sede")} · <b className="font-medium text-foreground">{kmIt(strada.km)} km{tempo && ` · ${tempo}`}</b> {t("di sola andata")}</>
                 : !sede ? t("Imposta la sede operativa per stimare la distanza.")
                   : cantiere.lat == null || cantiere.lng == null ? t("Imposta la posizione sulla mappa per stimare la distanza.")

@@ -1,9 +1,12 @@
-/* Presentazione comune di commesse cliente, appalti e generali. */
-.commessa-workspace {
+/* Presentazione comune di commesse cliente, appalti e generali. `.finestra-lavoro` è «Organizza il lavoro»: sta in un
+   portale, fuori dalla pagina, e senza questa classe non prenderebbe né i colori né le misure delle schede. */
+.commessa-workspace, .finestra-lavoro {
   --commessa-ink: hsl(214 52% 23%);
   --commessa-muted: hsl(215 18% 41%);
   --commessa-accent: hsl(22 88% 39%);
   --commessa-line: hsl(215 22% 88%);
+}
+.commessa-workspace {
   /* Quanto è largo il margine di <main>: le fasce ferme arrivano fino al bordo dello schermo. */
   --commessa-margine: 12px;
   min-width: 0;
@@ -108,7 +111,7 @@
 @media (max-width: 639.98px) { .commessa-workspace .commessa-main-tabs [role="tab"][data-state="active"] { background: var(--scelta-fondo, #fff7ed); border-color: var(--scelta-bordo, #fed7aa); font-weight: 700; } }
 @media (min-width: 640px) {
   .commessa-workspace .commessa-main-tabs [role="tab"]:not([data-state="active"]) { font-weight: 600; }
-  .commessa-workspace :is(.commessa-main-tabs [role="tab"]:not([data-state="active"]), .commessa-sub-navigation button:not([aria-current="page"])):hover { background: rgb(100 116 139 / 0.09); color: hsl(var(--foreground)); }
+  :is(.commessa-workspace, .finestra-lavoro) :is(.commessa-main-tabs [role="tab"]:not([data-state="active"]), .commessa-sub-navigation button:not([aria-current="page"])):hover { background: rgb(100 116 139 / 0.09); color: hsl(var(--foreground)); }
 }
 .commessa-workspace .commessa-main-tabs [role="tab"]:focus-visible { outline: 1px solid var(--commessa-accent); outline-offset: -1px; --tw-ring-shadow: 0 0 #0000; --tw-ring-offset-shadow: 0 0 #0000; }
 .commessa-workspace .commessa-primary-action:focus-visible {
@@ -164,7 +167,6 @@
   .commessa-fascia-ferma,
   .commessa-subnav-sticky { background: none; backdrop-filter: none; }
   :is(.commessa-fascia-ferma, .commessa-subnav-sticky)::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-  .commessa-subnav-sticky::before { background: hsl(var(--background) / .4); }
 }
 .commessa-section-toolbar {
   display: flex;
@@ -174,8 +176,9 @@
   gap: 8px 16px;
   min-width: 0;
 }
-.commessa-sub-navigation { gap: 4px; padding: 4px; border: 1px solid var(--vetro-bordo, #e2e8f0); border-radius: 12px; }
-.commessa-workspace .commessa-sub-navigation button {
+/* Larga quanto la barra delle schede (24/12/2026): prima finiva dopo l'ultima voce, e in ogni scheda in un punto diverso. */
+.commessa-sub-navigation { flex: 1 1 auto; gap: 4px; padding: 4px; border: 1px solid var(--vetro-bordo, #e2e8f0); border-radius: 12px; }
+:is(.commessa-workspace, .finestra-lavoro) .commessa-sub-navigation button {
   border: 0;
   border-radius: 7px;
   height: 36px;
@@ -185,14 +188,14 @@
   font-size: 13px;
   font-weight: 500;
 }
-.commessa-workspace .commessa-sub-navigation button[aria-current="page"] { color: var(--blu, #1b3f6b); font-weight: 700; }
+:is(.commessa-workspace, .finestra-lavoro) .commessa-sub-navigation button[aria-current="page"] { color: var(--blu, #1b3f6b); font-weight: 700; }
 .commessa-sub-navigation .eic-scheda-testo::after { font-weight: 700; }
 /* Il pezzo di bordo sotto la vista aperta è più grosso: dice dove si è anche quando la barra è ferma in alto. */
 .commessa-sub-navigation button[aria-current="page"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -5px; height: 3px; border-radius: 2px; background: rgb(var(--brand-accent, 249 115 22)); }
 /* Nove viste nel Cantiere: da 1024 a 1400px si stringono i rientri, così restano su una riga sola. */
 @media (min-width: 1024px) and (max-width: 1399.98px) {
   .commessa-sub-navigation { gap: 1px; padding-inline: 3px; }
-  .commessa-workspace .commessa-sub-navigation button { padding-inline: 6px; gap: 4px; }
+  :is(.commessa-workspace, .finestra-lavoro) .commessa-sub-navigation button { padding-inline: 6px; gap: 4px; font-size: 12.5px; }
 }
 /* La frase sta a destra delle schede; se non ci sta intera non va a capo in una riga sua, sparisce (resta a chi usa
    un lettore di schermo): il segnaposto vuoto occupa la prima riga e la manda sotto, fuori dall'altezza. */
@@ -208,12 +211,12 @@
   max-width: 100%;
 }
 .commessa-workspace :where(.bg-card) { box-shadow: 0 1px 3px hsl(215 30% 20% / .035); }
-.dark .commessa-workspace {
+.dark :is(.commessa-workspace, .finestra-lavoro) {
   --commessa-ink: hsl(212 45% 90%);
   --commessa-muted: hsl(215 20% 72%);
   --commessa-line: hsl(215 20% 26%);
 }
-.dark .commessa-workspace :is(.commessa-sub-navigation button[aria-current="page"], .commessa-main-tabs [role="tab"][data-state="active"]) { color: #fff; }
+.dark :is(.commessa-workspace, .finestra-lavoro) :is(.commessa-sub-navigation button[aria-current="page"], .commessa-main-tabs [role="tab"][data-state="active"]) { color: #fff; }
 @media (max-width: 767px) {
   .commessa-heading-row { flex-wrap: wrap; gap: 12px; }
   .commessa-heading-copy { flex-basis: 100%; }
@@ -248,3 +251,97 @@
 }
 
 .commessa-workspace .commessa-summary-icon { background: var(--scelta-fondo, #fff7ed); color: var(--scelta-testo, #c2410c); box-shadow: none; }
+
+/* Riquadri che si aprono: la stessa freccia dappertutto, al posto del triangolo nero del browser (24/12/2026).
+   Chi disegna la sua freccia usa `list-none` e resta fuori. */
+:is(.commessa-workspace, .finestra-lavoro) summary.cursor-pointer:not(.list-none) { list-style: none; }
+:is(.commessa-workspace, .finestra-lavoro) summary.cursor-pointer:not(.list-none)::-webkit-details-marker { display: none; }
+:is(.commessa-workspace, .finestra-lavoro) summary.cursor-pointer:not(.list-none)::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  background: currentColor;
+  opacity: .6;
+  -webkit-mask: var(--freccia-richiudibile) center / contain no-repeat;
+  mask: var(--freccia-richiudibile) center / contain no-repeat;
+  --freccia-richiudibile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+}
+:is(.commessa-workspace, .finestra-lavoro) details[open] > summary.cursor-pointer:not(.list-none)::before { transform: rotate(90deg); }
+:is(.commessa-workspace, .finestra-lavoro) summary.cursor-pointer:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: 6px; }
+
+/* Lavorazioni (24/12/2026): la tabella si trascina di lato e la voce resta ferma a sinistra. I fondi delle righe sono
+   pieni, perché sotto la colonna ferma passano le altre. */
+.distinta-riga { background: hsl(var(--card)); }
+.distinta-fase { background: color-mix(in srgb, hsl(var(--muted)) 62%, hsl(var(--card))); }
+@media (min-width: 768px) {
+  .distinta-tabella { min-width: var(--larghezza-distinta); }
+  .distinta-riga:hover { background: var(--riga-sotto-mano, hsl(var(--muted))); }
+  .distinta-fase:hover { background: hsl(var(--muted)); }
+  :is(.distinta-riga, .distinta-fase, .testata-righe) > :is(.distinta-casella, .distinta-voce) { position: sticky; z-index: 2; align-self: stretch; display: flex; align-items: center; background: inherit; }
+  :is(.distinta-riga, .distinta-fase, .testata-righe) > .distinta-casella { left: 0; margin-left: -.625rem; padding-left: .625rem; }
+  :is(.distinta-riga, .distinta-fase, .testata-righe) > .distinta-voce { left: 1.875rem; margin-left: -.75rem; padding-left: .75rem; }
+  [data-scorsa] .distinta-voce { box-shadow: 1px 0 0 hsl(var(--border)), 10px 0 12px -10px rgb(var(--brand-navy, 27 63 107) / .28); }
+}
+
+/* Una misura sola per i pulsanti dentro le schede (24/12/2026): ne convivevano sei, da 28 a 40 px, con tre caratteri.
+   Valgono le misure delle testate di pagina: 32 px, 12 punti. Quelli piccoli dentro una riga restano come sono. */
+@media (min-width: 640px) {
+  :is(.commessa-workspace [role="tabpanel"], .finestra-lavoro) [data-ui="button"]:is(.h-8, .h-9, .h-10):not([class~="w-8"], [class~="w-9"], [class~="w-10"], [data-variant="link"]) {
+    height: 2rem;
+    min-height: 2rem;
+    padding: 0 .625rem;
+    gap: .375rem;
+    font-size: .75rem;
+  }
+  :is(.commessa-workspace [role="tabpanel"], .finestra-lavoro) [data-ui="button"]:is(.h-8, .h-9, .h-10):not([data-variant="link"]) > svg { width: .875rem; height: .875rem; margin-inline: 0; }
+  :is(.commessa-workspace [role="tabpanel"], .finestra-lavoro) [data-ui="button"]:is(.w-8, .w-9, .w-10):is(.h-8, .h-9, .h-10) { width: 2rem; height: 2rem; min-height: 2rem; }
+}
+
+/* Tendine, date e scelte delle barre: alte come i pulsanti accanto. */
+@media (min-width: 640px) {
+  :is(.commessa-workspace [role="tabpanel"], .finestra-lavoro) :is([role="combobox"], select):is(.h-8, .h-9, .h-10) { height: 2rem; min-height: 2rem; padding-block: 0; border-radius: .375rem; font-size: .75rem; box-shadow: none; }
+  :is(.commessa-workspace [role="tabpanel"], .finestra-lavoro) input:is([type="date"], [type="month"]):is(.h-8, .h-9, .h-10) { height: 2rem; min-height: 2rem; font-size: .8125rem; }
+}
+.scelta-modi [role="tab"][data-state="active"] { border: 1px solid rgb(254 215 170); background: rgb(255 247 237); color: rgb(194 65 12); font-weight: 600; box-shadow: none; }
+.dark .scelta-modi [role="tab"][data-state="active"] { border-color: rgb(249 115 22 / .4); background: rgb(249 115 22 / .15); color: rgb(253 186 116); }
+
+/* «Organizza il lavoro» (24/12/2026): un pezzo per volta, tutti della stessa forma. Le schede sono basse 32 px perché
+   sopra c'è già il nome della lavorazione; i campi hanno la misura dei pulsanti accanto. */
+.finestra-lavoro .commessa-sub-navigation button { height: 32px; min-height: 32px; padding-block: 4px; }
+.finestra-lavoro .commessa-sub-navigation button:disabled { opacity: .55; }
+@media (min-width: 640px) {
+  .finestra-lavoro input:not([type="checkbox"], [type="radio"], [type="file"], [type="search"]) { height: 2rem; min-height: 2rem; font-size: .8125rem; }
+}
+/* La finestra è già un riquadro: dentro niente ombre. */
+.finestra-lavoro .bg-card, .finestra-lavoro [data-ui="card"] { box-shadow: none; }
+/* I campi si leggono sempre in nero, anche dentro un'etichetta grigia; quelli bloccati restano leggibili, su fondo spento. */
+.finestra-lavoro :is(input, select, textarea) { color: hsl(var(--foreground)); }
+.finestra-lavoro [role="combobox"]:disabled { opacity: 1; background: hsl(var(--muted) / .6); color: hsl(var(--foreground)); }
+/* In fondo: prima il motivo, poi «Chiudi», per ultimo il pulsante che salva. */
+.finestra-lavoro-azioni, .finestra-lavoro-azioni > div { display: contents; }
+.finestra-lavoro-azioni [data-motivo] { order: -1; }
+/* Le date di una fase su due righe allineate: previste sopra, reali sotto. */
+.finestra-lavoro .date-fase { display: grid; grid-template-columns: 6.5rem repeat(2, max-content) 1fr; align-items: center; gap: .5rem 1rem; }
+.finestra-lavoro .date-fase > .titolo-date { grid-column: 1; width: auto; margin: 0; border: 0; padding: 0; font-size: .75rem; font-weight: 600; text-transform: none; letter-spacing: 0; color: hsl(var(--foreground)); }
+.finestra-lavoro .date-fase > label > span { min-width: 3.25rem; }
+.finestra-lavoro .date-fase > .tempi-fase { grid-column: 2 / -1; margin: 0; border: 0; padding: 0; justify-self: start; }
+/* Tablet: l'indice toglie spazio alla scheda; il titolo sale sopra le sue due date e il ritardo va a capo. */
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .finestra-lavoro .date-fase { grid-template-columns: repeat(2, max-content) 1fr; gap: .375rem .75rem; }
+  .finestra-lavoro .date-fase > :is(.titolo-date, .tempi-fase) { grid-column: 1 / -1; }
+  .finestra-lavoro .date-fase > label > span { min-width: 0; }
+  .finestra-lavoro .date-fase > .tempi-fase { white-space: normal; }
+}
+@media (max-width: 639.98px) {
+  .finestra-lavoro .date-fase { grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .finestra-lavoro .date-fase > :is(.titolo-date, .tempi-fase, .freccia-date) { grid-column: 1 / -1; }
+  .finestra-lavoro .date-fase > .freccia-date { display: none; }
+}
+/* I passi di «Nuova assegnazione»: chi, quando, controlla e salva. */
+:is(.passo-lavoro, fieldset) + .passo-lavoro { border-top: 1px solid hsl(var(--border)); }
+.passo-lavoro-numero { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; flex: none; border-radius: 999px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); font-size: .6875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.passo-lavoro[data-fatto] .passo-lavoro-numero { background: rgb(var(--brand-navy, 27 63 107)); color: #fff; }

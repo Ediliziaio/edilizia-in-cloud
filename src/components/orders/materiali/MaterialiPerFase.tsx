@@ -26,7 +26,7 @@ import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { CalendarClock,
+import { ArrowUpDown, CalendarClock,
   AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FileCheck, FileSearch, History,
   Layers, Library, MoreHorizontal, Package, Paperclip, PenLine, Pencil, Plus, Send, ShoppingCart, Sparkles, Trash2, Undo2, Warehouse,
 } from "lucide-react";
@@ -73,6 +73,7 @@ import {
 import { ODA_STATI_EMESSI, ODA_STATUS_LABELS } from "@/lib/odaStatus";
 import { OrderItemsList, STATUS_CONFIG, statusConfig, type OrderItem, type OrderItemStatus, type RichiestaArticolo } from "@/components/orders/OrderItemsList";
 import { CercaSezione, FiltriSezione, TestataSezione } from "@/components/orders/SezioneCommessa";
+import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { OrderItemAttachments } from "@/components/orders/OrderItemAttachments";
 import { openAttachmentInTab } from "@/components/orders/filePreviewUtils";
 import { formatCurrency } from "@/lib/formatters";
@@ -703,7 +704,8 @@ function SezioneFase({
             {pillola && (
               <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", COLORE_PILLOLA[pillola])}>{t(ETICHETTA_PILLOLA[pillola])}</span>
             )}
-            <div className="ml-auto flex items-center gap-1">
+            {/* Resta in vista anche quando la tabella si trascina di lato. */}
+            <div className="ml-auto flex items-center gap-1 lg:sticky lg:right-3">
               {strumenti}
               {principale && (
                 <Button size="sm" className="tap-compact h-8 px-2.5 text-xs sm:h-7" variant={principale === "valida" ? "default" : "outline"} onClick={() => esegui(principale)}>
@@ -1032,7 +1034,6 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
     <TooltipProvider delayDuration={250}>
       <div className="space-y-2" id="materiali-per-fase">
         <VariazioniVariante orderId={orderId} puoDecidere={permessi.canValidateBom} />
-        <MaterialiDaRegolarizzare orderId={orderId} />
         {(consumi.isError || consumi.data?.erroreSaldi) && <p role="status">{t("Saldi del cantiere non disponibili. Riprova prima di registrare un rientro.")}</p>}
         {permessi.canEditOrders && <MaterialiDaConfermare orderId={orderId} fasi={fasi.map((f) => ({ id: f.id, nome: f.nome }))}
           faseIniziale={faseProposteIniziale} aperto={confermaProposti} onAperto={setConfermaProposti} />}
@@ -1047,26 +1048,29 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                 <Sparkles className="h-4 w-4" aria-hidden /> {t("Genera dal computo")}
               </Button>
             )}
-            <Button size="sm" variant="outline" className="tap-compact max-md:hidden md:max-lg:px-2.5" title={t("Tavole")} onClick={() => setTavole(true)}>
-              <Layers className="h-4 w-4" aria-hidden /><span className="md:max-lg:sr-only">{t("Tavole")}</span>
-            </Button>
             {/* Cosa ordinare ed entro quando, solo di questa commessa (17/11/2026). */}
             {/* Telefono: solo l'icona, così le tre azioni stanno su una riga (collaudo 23/11/2026). */}
             {/* Dal telefono no (decisione del founder, 23/11/2026): il fabbisogno si usa da tablet e computer. */}
             <Button size="sm" variant="outline" className="tap-compact max-sm:hidden" onClick={() => setFabbisogno(true)} aria-label={t("Fabbisogno: cosa ordinare ed entro quando")} title={t("Fabbisogno")}>
               <CalendarClock className="h-4 w-4" aria-hidden /><span className="max-lg:sr-only">{t("Fabbisogno")}</span>
             </Button>
-            <Suggerimento testo={t("Scomposizioni: da una voce di computo ai suoi materiali")}>
-              <Button size="icon" variant="outline" className="tap-compact h-9 w-9 max-md:hidden" asChild>
-                <Link to="/azienda/scomposizioni" aria-label={t("Scomposizioni")}><Library className="h-4 w-4" aria-hidden /></Link>
-              </Button>
-            </Suggerimento>
+            {/* Tavole e scomposizioni servono di rado: in «⋯», così i pulsanti stanno sulla riga del titolo (24/12/2026). */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" className="tap-compact h-9 px-2.5 max-md:hidden" aria-label={t("Altri strumenti")}><MoreHorizontal className="h-4 w-4" aria-hidden /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem onSelect={() => setTavole(true)}><Layers className="mr-2 h-4 w-4" aria-hidden />{t("Tavole")}</DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/azienda/scomposizioni" title={t("Scomposizioni: da una voce di computo ai suoi materiali")}><Library className="mr-2 h-4 w-4" aria-hidden />{t("Scomposizioni")}</Link></DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             {puoScrivere && (
               <Button size="sm" className="tap-compact" onClick={() => nuovo(null)}>
                 <Plus className="h-4 w-4" aria-hidden /> {t("Aggiungi articolo")}
               </Button>
             )}
             </>} />
+          <MaterialiDaRegolarizzare orderId={orderId} />
 
         <div className={cn("grid min-w-0 gap-3", !navigazioneInRiga && "grid-cols-[15rem_minmax(0,1fr)]")}>
           {!navigazioneInRiga && navigazione}
@@ -1076,6 +1080,24 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
               {navigazioneInRiga && navigazione}
               <CercaSezione valore={cercaArticoli} onCambia={(v) => { setCercaArticoli(v); setSelezione(new Set()); }}
                 etichetta={t("Cerca negli articoli della commessa")} suggerimento={t("Cerca un articolo, una misura o un codice…")} />
+              {tutteRighe.length > 0 && <div className="flex items-center gap-2 max-md:hidden">
+                {vista === "fasi" && <OfficeSelect label={t("Provenienza")} className="h-8 w-36 text-xs" value={filtro} onValueChange={(v) => { setFiltro(v as FiltroFonte); setSelezione(new Set()); }}
+                  options={[{ value: "tutti", label: `${t("Provenienza")}: ${t("Tutti").toLowerCase()}` }, { value: "giacenza", label: t("Da giacenza") }, { value: "fornitore", label: t("Da fornitore") }]} />}
+                <span id="materiali-ordina" className="sr-only">{t("Ordina per")}</span>
+                <Select value={ordine} onValueChange={(v) => setOrdine(v as Ordinamento)}>
+                  <SelectTrigger className="h-8 w-32 bg-card text-xs" aria-labelledby="materiali-ordina" title={t("Ordina per")}><ArrowUpDown className="mr-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden /><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(ETICHETTA_ORDINAMENTO) as Ordinamento[]).map((o) => <SelectItem key={o} value={o}>{t(ETICHETTA_ORDINAMENTO[o])}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Button size="sm" variant="outline" className="tap-compact h-8 w-8 px-0" aria-label={tutteAperte ? t("Chiudi tutte") : t("Apri tutte")} title={tutteAperte ? t("Chiudi tutte") : t("Apri tutte")}
+                  onClick={() => apriTutteLeViste(!tutteAperte)}>
+                  {tutteAperte ? <ChevronsDownUp className="h-3.5 w-3.5" aria-hidden /> : <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden />}
+                </Button>
+                <span className="hidden lg:inline-flex"><SceltaColonne colonne={tab.scelta} compatto /></span>
+              </div>}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 empty:hidden">
               {filtriStato}
               {(daCompletareNelGruppo > 0 || soloDaCompletare) && <Button type="button" size="sm" variant={soloDaCompletare ? "secondary" : "outline"} aria-pressed={soloDaCompletare}
                 onClick={() => { setSoloDaCompletare(v => !v); setFiltroStato(null); setFiltro("tutti"); setSelezione(new Set()); }}>
@@ -1086,51 +1108,30 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                 apriTutteLeViste(true);
               }}>{t("Seleziona da ordinare ({n})", { n: daOrdinareVisibili.length })}</Button>}
               {filtriAttivi && <Button type="button" size="sm" variant="ghost" onClick={azzeraFiltri}>{t("Azzera filtri")}</Button>}
+              {tutteRighe.length > 0 && <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2 text-xs empty:hidden max-md:hidden">
+                {vuote > 0 && (
+                  <button type="button" className="tap-compact text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" aria-pressed={mostraVuote} onClick={() => setMostraVuote(!mostraVuote)}>
+                    {mostraVuote ? t("Nascondi le fasi senza materiali") : t("Mostra fasi senza materiali ({n})", { n: vuote })}
+                  </button>
+                )}
+                {canViewCosts && permessi.canEditOrders && proposteDaScrivere.length > 0 && (
+                  <Button size="sm" variant="outline" className="tap-compact h-8 bg-card" disabled={applicaPrezzi.isPending}
+                    title={t("Scrive sui materiali senza prezzo il prezzo proposto (listino, ultimo acquisto o scomposizione)")}
+                    onClick={() => applicaPrezzi.mutate(proposteDaScrivere.map((m) => ({ id: m.id, prezzo: proposte.get(m.id)! })))}>
+                    {t("Usa i prezzi proposti ({n})", { n: proposteDaScrivere.length })}
+                  </Button>
+                )}
+                {canViewCosts && stima.totale > 0 && (
+                  <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+                    {stima.senzaPrezzo > 0 ? t("Parziale") : stima.proposto > 0 ? t("Stima") : t("Totale")}{" "}<strong className="font-semibold text-foreground">{formatCurrency(stima.totale)}</strong>
+                    {stima.senzaPrezzo > 0 ? " · " + t("{n} senza prezzo", { n: stima.senzaPrezzo }) : ""}
+                  </span>
+                )}
+              </div>}
             </div>
             {permessi.canEditOrders && <RevisioneMateriali key={"revisione:" + orderId} materiali={articoliVisibili.filter(m => puoModificareMateriali(faseDi(m)?.validazione?.stato ?? null, permessi)
               && infoStato(m).stato === "da_ordinare" && !infoStato(m).ordini.length && !m.stock_item_id && !m.supplier_rfq_item_id)} />}
             {gruppoScelto && <p className="text-sm"><strong>{gruppoScelto.nome}</strong><span className="ml-2 text-xs text-muted-foreground">{t(articoliVisibili.length === 1 ? "{n} articolo in vista" : "{n} articoli in vista", { n: articoliVisibili.length })}</span></p>}
-        {tutteRighe.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-xs max-md:hidden">
-            {vista === "fasi" && <FiltriSezione<FiltroFonte> modi etichetta={t("Provenienza")} scelto={filtro} onScegli={(v) => { setFiltro(v); setSelezione(new Set()); }}
-              voci={[{ valore: "tutti", nome: t("Tutti") }, { valore: "giacenza", nome: t("Da giacenza") }, { valore: "fornitore", nome: t("Da fornitore") }]} />}
-            <label className="inline-flex items-center gap-1.5 text-muted-foreground">
-              <span id="materiali-ordina">{t("Ordina per")}</span>
-              <Select value={ordine} onValueChange={(v) => setOrdine(v as Ordinamento)}>
-                <SelectTrigger className="h-8 w-32 bg-card text-xs" aria-labelledby="materiali-ordina"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(ETICHETTA_ORDINAMENTO) as Ordinamento[]).map((o) => <SelectItem key={o} value={o}>{t(ETICHETTA_ORDINAMENTO[o])}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </label>
-            <Button size="sm" variant="ghost" className="tap-compact h-8 px-2 text-xs"
-              onClick={() => apriTutteLeViste(!tutteAperte)}>
-              {tutteAperte ? <ChevronsDownUp className="h-3.5 w-3.5" aria-hidden /> : <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden />}
-              {tutteAperte ? t("Chiudi tutte") : t("Apri tutte")}
-            </Button>
-            {vuote > 0 && (
-              <Button size="sm" variant="ghost" className="tap-compact h-8 px-2 text-xs" aria-pressed={mostraVuote} onClick={() => setMostraVuote(!mostraVuote)}>
-                {mostraVuote ? t("Nascondi le fasi senza materiali") : t("Mostra fasi senza materiali ({n})", { n: vuote })}
-              </Button>
-            )}
-            <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
-            {canViewCosts && stima.totale > 0 && (
-              <span className="text-muted-foreground tabular-nums">
-                {stima.senzaPrezzo > 0 ? t("Parziale") : stima.proposto > 0 ? t("Stima") : t("Totale")}{" "}<strong className="font-semibold text-foreground">{formatCurrency(stima.totale)}</strong>
-                {stima.senzaPrezzo > 0 ? " · " + t("{n} senza prezzo", { n: stima.senzaPrezzo }) : ""}
-              </span>
-            )}
-            {canViewCosts && permessi.canEditOrders && proposteDaScrivere.length > 0 && (
-              <Button size="sm" variant="outline" className="tap-compact h-8 bg-card" disabled={applicaPrezzi.isPending}
-                title={t("Scrive sui materiali senza prezzo il prezzo proposto (listino, ultimo acquisto o scomposizione)")}
-                onClick={() => applicaPrezzi.mutate(proposteDaScrivere.map((m) => ({ id: m.id, prezzo: proposte.get(m.id)! })))}>
-                {t("Usa i prezzi proposti ({n})", { n: proposteDaScrivere.length })}
-              </Button>
-            )}
-            <span className="hidden lg:inline-flex"><SceltaColonne colonne={tab.scelta} compatto /></span>
-            </div>
-          </div>
-        )}
 
         {unitaDaVerificare.length > 0 && (
           <div role="status" className="rounded-xl border px-3 py-1.5 text-xs text-orange-800 dark:text-orange-300">
@@ -1322,7 +1323,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                         <span className="font-semibold">{g.nome}</span>
                       </button>
                       <BarraFase conteggio={conteggioGruppo} /><span className="text-xs tabular-nums text-muted-foreground">{t(g.righe.length === 1 ? "{n} materiale" : "{n} materiali", { n: g.righe.length })} · {riassuntoStati(conteggioGruppo, t)}</span>
-                      {puoComprare && daOrdinare.length > 0 && <Button type="button" size="sm" variant="outline" className="ml-auto h-7 gap-1 text-xs"
+                      {puoComprare && daOrdinare.length > 0 && <Button type="button" size="sm" variant="outline" className="ml-auto h-7 gap-1 text-xs lg:sticky lg:right-3"
                         onClick={() => { setSelezione(new Set(daOrdinare.map(m => m.id))); setAperte(new Map(aperte).set(g.chiave, true)); }}>
                         <ShoppingCart className="h-3.5 w-3.5" aria-hidden />{t("Ordina")}</Button>}
                     </div>

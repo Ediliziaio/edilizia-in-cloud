@@ -7,8 +7,10 @@ import { FiltriSezione } from "./SezioneCommessa";
 export interface VoceContatore { chiave: string; etichetta: string; valore: number; avviso?: boolean }
 
 /** I numeri in cima alle viste dei materiali: si leggono a colpo d'occhio e un clic filtra l'elenco sotto. */
-export function ContatoriFiltro({ voci, attivo, onScegli, etichetta, className }: {
+export function ContatoriFiltro({ voci, attivo, onScegli, etichetta, className, tutti, totale }: {
   voci: VoceContatore[]; attivo: string | null; onScegli: (chiave: string | null) => void; etichetta: string; className?: string;
+  /** Il primo filtro, «Tutti» o «Tutte»: c'è sempre, così si vede cosa è scelto e si torna indietro da lì. */
+  tutti?: string; totale?: number;
 }) {
   const t = useT();
   const aspetto = useAspettoOperativo();
@@ -16,8 +18,8 @@ export function ContatoriFiltro({ voci, attivo, onScegli, etichetta, className }
   if (!aspetto) {
     const mostrate = voci.filter((v) => v.valore > 0 || v.chiave === attivo);
     if (!mostrate.length) return null;
-    return <FiltriSezione etichetta={etichetta} className={className} scelto={attivo ?? ""} onScegli={(chiave) => onScegli(attivo === chiave ? null : chiave)}
-      voci={mostrate.map((v) => ({ valore: v.chiave, nome: v.etichetta, n: v.valore, daFare: v.avviso }))} />;
+    return <FiltriSezione etichetta={etichetta} className={className} scelto={attivo ?? ""} onScegli={(chiave) => onScegli(!chiave || attivo === chiave ? null : chiave)}
+      voci={[{ valore: "", nome: tutti ?? t("Tutti"), n: totale }, ...mostrate.map((v) => ({ valore: v.chiave, nome: v.etichetta, n: v.valore, daFare: v.avviso }))]} />;
   }
   return (
     <div className="commessa-filter-group generale-operativo-filters" data-has-counts={voci.some(v => v.valore > 0)}>

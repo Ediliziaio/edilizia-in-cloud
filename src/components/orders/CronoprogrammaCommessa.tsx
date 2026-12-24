@@ -503,7 +503,7 @@ export function CronoprogrammaCommessa({
   return cornice(
     <div className="space-y-3">
       {/* Da telefono solo il Gantt: PDF, scale e filtri sono da scrivania. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 max-md:hidden">
+      <div className="max-md:hidden">
         {!isMobile && <BarraSezione>
           <FiltriSezione modi etichetta={tr("Periodo del grafico")} scelto={periodo} onScegli={setPeriodo}
             voci={[{ valore: "previsto", nome: tr("Periodo previsto") }, { valore: "confronto", nome: tr("Previsto e reale") }]} />
@@ -512,7 +512,7 @@ export function CronoprogrammaCommessa({
               label={tr("Scala del cronoprogramma")}
               value={scala}
               onValueChange={v => setScala(v as typeof scala)}
-              className="inline-flex h-9 w-auto min-w-[11rem]"
+              className="inline-flex h-8 w-auto min-w-[10rem] text-xs"
               options={[
                 { value: "adatta", label: tr("Adatta al riquadro") },
                 { value: "mesi", label: tr("Mesi") },
@@ -521,14 +521,15 @@ export function CronoprogrammaCommessa({
             />
           </label>}
           <Button size="sm" variant="outline" onClick={() => setVista(vista === "tabella" ? "grafico" : "tabella")}>{vista === "tabella" ? tr("Grafico") : tr("Tabella")}</Button>
-          {vista === "grafico" && <span className="text-xs text-muted-foreground">{tr("Periodo visualizzato: {da} → {a} · giorni di calendario", { da: lunga(asse.da), a: lunga(asse.a) })}</span>}
-        </BarraSezione>}
-        <div className="flex flex-wrap gap-2">
-          {!isMobile && vista === "grafico" && !riepilogo.tutteChiuse && oggi >= asse.da && oggi <= asse.a && <Button size="sm" variant="ghost" onClick={() => {
+          {vista === "grafico" && !riepilogo.tutteChiuse && oggi >= asse.da && oggi <= asse.a && <Button size="sm" variant="outline" onClick={() => {
             const el = grafico.current;
             if (el) el.scrollLeft = Math.max(0, (giorniTra(asse.da, oggi) / asse.giorni) * (el.scrollWidth - COLONNA_PX) - (el.clientWidth - COLONNA_PX) / 2);
           }}>{tr("Vai a oggi")}</Button>}
-        </div>
+          {vista === "grafico" && (() => {
+            const testo = tr("Periodo visualizzato: {da} → {a} · giorni di calendario", { da: lunga(asse.da), a: lunga(asse.a) });
+            return <span className="min-w-40 flex-1 truncate text-right text-xs text-muted-foreground" title={testo}>{testo}</span>;
+          })()}
+        </BarraSezione>}
       </div>
 
       {vista === "grafico" && <>
