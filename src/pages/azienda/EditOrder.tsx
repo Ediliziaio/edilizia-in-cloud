@@ -1125,7 +1125,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-6 md:pb-20">
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Main Form */}
           <QuoteCard title={t("Dettagli Commessa")} icon={<ClipboardList className="h-4 w-4" />}>
@@ -1584,7 +1584,9 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         )}
 
         {/* Actions */}
-        <div className="flex justify-end gap-3 sticky bottom-0 bg-gradient-to-t from-slate-50 via-slate-50 to-transparent pt-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+        {/* Come in Nuova Commessa: dal computer in basso a destra, a fianco del pulsante di Silvio (prima ci finiva sotto);
+            dal telefono in fondo al modulo, senza una fascia bianca che copre i campi. */}
+        <div className="z-20 flex justify-end gap-3 rounded-xl border border-slate-200 bg-white p-3 md:fixed md:bottom-4 md:right-24 md:px-3 md:py-2 md:shadow-lg">
           <Button type="button" variant="outline" onClick={() => navigate(`/azienda/ordini/${id}`)}>
             {t("Annulla")}
           </Button>
