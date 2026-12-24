@@ -40,9 +40,11 @@ import {
 import { cn } from "@/lib/utils";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { oggiRoma } from "@/hooks/useOperai";
+import { useRisorseMostrate } from "@/hooks/useRisorseMostrate";
 import {
   chiaveMeteo, conflittoDiVersione, leggiBozza, useBozzaGiornata, useGiornatePreparate, useCercaCommesse, useFasiCommesse, useFasiAssistenze, useMeteoPunti, usePuntiCommesse, type FaseGiorno,
 } from "@/hooks/useProgrammazioneGiornata";
+import { testoCantieriFuori, testoConclusi } from "@/lib/programmazione/lavoriAperti";
 import { elencoFonti, riprovabile, testoLettura, testoSalvataggio, tipoErrore } from "@/lib/programmazione/errori";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import VistaPersone from "@/components/programmazione/VistaPersone";
@@ -81,6 +83,8 @@ import { ProntezzaPanel, type AzioneMotivo } from "@/components/operations/Pront
 import type { MotivoProntezza } from "@/lib/operations/readiness";
 import { Avatar, Trascinabile, Zona, ZONA_ELENCO, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
 import { BinarioGiorni, Lavagna } from "@/components/programmazione/VistaLavagna";
+import { ContatoreTesto } from "@/components/programmazione/ContatoreTesto";
+import { MAX_TITOLO } from "@/lib/programmazione/limitiTesto";
 import { SchedaLavoro } from "@/components/programmazione/SchedaLavoro";
 import { NuovaPersonaVeloce } from "@/components/programmazione/NuovaPersonaVeloce";
 
@@ -123,6 +127,8 @@ export default function ProgrammazioneGiornata() {
 
   /** Le letture che non rispondono, per nome: la pagina va avanti ma lo dice. */
   const fontiFerme = dati.fontiFerme ?? [];
+  /** Che cosa la proposta ha lasciato fuori: oltre il tetto, o perché la commessa è finita. */
+  const cantieriFuori = dati.cantieriFuori ?? null, cantieriConclusi = dati.cantieriConclusi ?? [];
 
   const [trascinato, setTrascinato] = useState<Trascinato | null>(null);
   const [scelto, setScelto] = useState<Trascinato | null>(null);
@@ -172,7 +178,11 @@ export default function ProgrammazioneGiornata() {
   );
 
   const personaDi = useMemo(() => new Map(persone.map((p) => [p.id, p])), [persone]);
-  const commessaDi = useMemo(() => new Map(dati.commesse.map((c) => [c.id, c])), [dati.commesse]);
+  const proposteDi = useMemo(() => new Map(dati.commesse.map((c) => [c.id, c])), [dati.commesse]);
+  // In giornata può esserci una commessa che non si propone: aggiunta a mano, o chiusa dopo averla preparata.
+  const nonProposte = useMemo(() => caricamento ? [] : [...new Set((giornata?.interventi ?? []).map((i) => i.orderId).filter((id): id is string => !!id && !proposteDi.has(id)))], [caricamento, giornata, proposteDi]);
+  const altreCommesse = usePuntiCommesse(companyId, nonProposte).data;
+  const commessaDi = useMemo(() => altreCommesse?.size ? new Map([...altreCommesse, ...proposteDi]) : proposteDi, [altreCommesse, proposteDi]);
   const mezzoDi = useMemo(() => new Map(mezzi.map((m) => [m.id, m])), [mezzi]);
   const squadraDi = useMemo(() => {
     const out = new Map<string, SquadraGiorno>();
@@ -197,6 +207,7 @@ export default function ProgrammazioneGiornata() {
   const conNote = !!config && (vista === "note" || vista === "ibrida" || (vista === "lavagna" && origine === "manuale"));
   const inserisciNota = useRef<((nome: string) => void) | null>(null);
   const vistaDellaGiornata = ["note","ibrida","lavagna", "giorno", "persone", "mappa"].includes(vista);
+  const puoAggiungere = modificabile && ["lavagna", "ibrida", "note", "giorno"].includes(vista);
   const ordiniProntezza = useMemo(() => [...new Map((giornata?.giorno === giorno ? giornata.interventi : [])
     .filter((i): i is Intervento & { orderId: string } => !!i.orderId)
     .map(i => [i.orderId, { id: i.orderId, label: i.codice || i.titolo || "Commessa" }])).values()], [giornata, giorno]);
@@ -306,14 +317,12 @@ export default function ProgrammazioneGiornata() {
       annulla: () => { if (modificabile && ["lavagna", "ibrida", "note", "giorno"].includes(vista)) dati.annulla(); },
       rifai: () => { if (modificabile && ["lavagna", "ibrida", "note", "giorno"].includes(vista)) dati.rifai(); },
       giorno: (n: number) => setGiorno((g) => spostaGiorno(g, n)),
-      nuovo: () => { if (modificabile && ["lavagna", "ibrida", "note", "giorno"].includes(vista)) setNuovoAperto(true); },
+      nuovo: () => { if (puoAggiungere) setNuovoAperto(true); },
     };
   });
 
-  const fuoriCalendario = useMemo(() => [...new Set((giornata?.interventi ?? []).filter((i) => !i.punto && i.orderId && !commessaDi.has(i.orderId)).map((i) => i.orderId!))], [giornata, commessaDi]);
-  const puntiExtra = usePuntiCommesse(companyId, fuoriCalendario).data;
   const puntoDi = useCallback((i: Intervento): Punto | null =>
-    i.punto ?? (i.orderId ? commessaDi.get(i.orderId)?.punto ?? puntiExtra?.get(i.orderId) ?? null : null), [commessaDi, puntiExtra]);
+    i.punto ?? (i.orderId ? commessaDi.get(i.orderId)?.punto ?? null : null), [commessaDi]);
   const punti = (giornata?.interventi ?? []).map(puntoDi).filter((x): x is Punto => !!x);
   const meteo = useMeteoPunti(punti, giorno);
 
@@ -338,6 +347,9 @@ export default function ProgrammazioneGiornata() {
   const daCompletare = useMemo(() => new Set(persone.filter((p) => p.daCompletare).map((p) => p.id)), [persone]);
   const elencoAvvisi = useMemo(() => (giornata ? calcolaAvvisi(giornata, assenti, senzaDocumenti, abilitazioniDi, daCompletare) : []), [giornata, assenti, senzaDocumenti, abilitazioniDi, daCompletare]);
   const esternoDi = useMemo(() => new Map(dati.esterni.map((e) => [e.id, e])), [dati.esterni]);
+  /** Le stesse mappe più chi è in giornata ma non è più negli elenchi: si mostra, e si può togliere. */
+  const mostrate = useRisorseMostrate(companyId, caricamento || dati.elenchiInArrivo ? null : giornata, { personaDi, mezzoDi, esternoDi },
+    { completo: dati.elencoCompleto ?? false, fermi: fontiFerme, aggiorna: dati.aggiornaElenchi });
   const risorseCondivisione = useMemo(() => {
     const interventi = giornataCondivisione?.interventi ?? [];
     const idsPersone = new Set(interventi.flatMap(i => i.persone));
@@ -558,6 +570,10 @@ export default function ProgrammazioneGiornata() {
     return { etichetta: squadra ? "Assegna squadra" : "Sistema", esegui: () => { setVista("lavagna"); setSchedaId(lavoro.id); } };
   };
   const meteoDi = (i: Intervento) => { const pt = puntoDi(i); return pt ? meteo.get(chiaveMeteo(pt)) : undefined; };
+  /** Chiusa o annullata dopo averla messa in giornata. Nei giorni passati non si dice: allora il cantiere era aperto. */
+  const commessaChiusa = (i: Intervento) => i.tipo === "commessa" && giorno >= oggiR && !!i.orderId && !!commessaDi.get(i.orderId)?.chiusa;
+  /** Fino a quando si può ripetere il lavoro: su una commessa chiusa il server non lo accetta più. */
+  const fineLavoriDi = (i: Intervento) => { const c = i.orderId ? commessaDi.get(i.orderId) : undefined; return c && !c.chiusa ? c.al ?? null : null; };
   const aggiungiCommessa = (c: Parameters<typeof interventoDaCommessa>[0], scelte?: ScelteIntervento) => {
     if (!modificabile) return;
     const nuovo = interventoDaCommessa(c, scelte);
@@ -588,7 +604,7 @@ export default function ProgrammazioneGiornata() {
 
   /** Copia l'intervento sui prossimi giorni lavorativi: n giorni, o fino alla fine prevista della commessa (al massimo 40). */
   const fissaFinoAFine = async (i: Intervento, quanti: number | "fine") => {
-    const al = i.orderId ? commessaDi.get(i.orderId)?.al ?? null : null;
+    const al = fineLavoriDi(i);
     if (quanti === "fine" && !al) {
       toast.info("Questa commessa non ha una data di fine lavori.", { description: "Mettila nella commessa, oppure scegli un numero di giorni." });
       return;
@@ -685,7 +701,7 @@ export default function ProgrammazioneGiornata() {
   const vuoti = elencoAvvisi.filter((a) => a.tipo === "vuoto").length;
 
   const rapida=!!config && ["lavagna","note","ibrida","persone"].includes(vista) && !!giornata && !caricamento;
-  const verifiche=config && giornata && (rapida||controllo===scopeCondivisione) ? controlliPubblicazione(giornata,elencoAvvisi,personaDi,mezzoDi,puntoDi,prontezza.byOrder):[];
+  const verifiche=config && giornata && (rapida||controllo===scopeCondivisione) ? controlliPubblicazione(giornata,elencoAvvisi,mostrate.personaDi,mostrate.mezzoDi,puntoDi,prontezza.byOrder):[];
   const cambio=config && giornata && controllo===scopeCondivisione && giornataVerificabile && !config.nascosti?.includes("suggerimenti") ? suggerisciCambio({
     giornata,persone,senzaDocumenti,puntoDi,squadraDi:new Map(persone.map(p=>[p.id,squadraDellaPersona.get(p.id)?.id??null]))
   },elencoAvvisi):undefined;
@@ -925,6 +941,16 @@ export default function ProgrammazioneGiornata() {
             Non riesco a leggere le lavorazioni delle commesse: le schede le mostrano vuote.
           </p>
         )}
+        {vistaDellaGiornata && cantieriFuori && (
+          <p role="status" className="flex items-start gap-1.5 px-1 text-[11px] text-amber-700">
+            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+            <span className="min-w-0">
+              {testoCantieriFuori(cantieriFuori.quanti)}{" "}
+              {puoAggiungere && <button type="button" onClick={() => setNuovoAperto(true)} className={AZIONE_IN_RIGA}>Cerca e aggiungi</button>}
+            </span>
+          </p>
+        )}
+        {vistaDellaGiornata && cantieriConclusi.length > 0 && <p className="px-1 text-[11px] text-slate-500">{testoConclusi(cantieriConclusi)}</p>}
 
         {/* Sul telefono era una pastiglia tonda sopra il menu in basso: il testo
             ci girava dentro e copriva i pulsanti. Qui è una barra piena, alzata
@@ -951,9 +977,9 @@ export default function ProgrammazioneGiornata() {
 
         {modificabile && rinvio && rinvio.scope===scopeCondivisione && giornata && giornataVerificabile && (dati.server?.versione??0)===rinvio.versione &&
           <SpostaLavori risorse={i=>[
-              ...i.persone.map(id=>{const x=personaDi.get(id);return x?[x.nome,x.cognome].join(" "):"Persona da verificare"}),
-              ...i.mezzi.map(id=>{const m=mezzoDi.get(id);return m?[m.nome,m.targa].filter(Boolean).join(" "):"Mezzo da verificare"}),
-              ...(i.esterni??[]).map(id=>esternoDi.get(id)?.nome??"Squadra esterna")
+              ...i.persone.map(id=>{const x=mostrate.personaDi.get(id);return x?[x.nome,x.cognome].join(" ").trim():"Persona da verificare"}),
+              ...i.mezzi.map(id=>{const m=mostrate.mezzoDi.get(id);return m?[m.nome,m.targa].filter(Boolean).join(" "):"Mezzo da verificare"}),
+              ...(i.esterni??[]).map(id=>mostrate.esternoDi.get(id)?.nome??"Squadra esterna")
             ].join(" · ")} nuova={rinvio.nuova} previsioni={rinvio.previsioni} meteoData={(i,data)=>{
             const punto=puntoDi(i),m=punto&&meteo.perData?.(chiaveMeteo(punto),data);
             return m?(allertaMeteo(m)||"Precipitazioni")+" · "+m.precip.toLocaleString("it-IT")+" mm":"";
@@ -963,8 +989,8 @@ export default function ProgrammazioneGiornata() {
           }}/>}
         {config && modificabile && giornata && controllo===scopeCondivisione && <ControlloPubblicazione
           letture={dati.server?.stato==="pubblicata"&&!dati.server.modificata_dopo?Array.from(new Set(giornata.interventi.flatMap(i=>i.persone))).map(id=>{
-            const x=personaDi.get(id);
-            return {id,nome:x?[x.nome,x.cognome].join(" "):"Persona non in elenco",visto:visti[id],app:x?.haApp};
+            const x=mostrate.personaDi.get(id);
+            return {id,nome:x?[x.nome,x.cognome].join(" ").trim():"Persona non in elenco",visto:visti[id],app:x?.haApp};
           }):undefined}
           materiali={giornata.interventi.filter(i=>i.orderId&&prontezza.byOrder[i.orderId]?.motivi?.some(m=>m.fonte==="materiali"&&m.livello!=="info"))}
           mezzi={mezzi} sostituisciMezzo={(id,prima,dopo)=>{
@@ -1011,7 +1037,7 @@ export default function ProgrammazioneGiornata() {
             onApriGiorno={g => { setGiorno(g); setVista("lavagna",g); }} onVerificaGiorni={dati.verificaAltriGiorni} onSalvaGiorni={dati.salvaAltriGiorni} />
         </Suspense>}
         {vista === "persone" && giornata && (
-          <VistaPersone companyId={companyId} giornata={giornata} persone={persone} squadraDellaPersona={squadraDellaPersona} puntoDi={puntoDi} onApri={apri} />
+          <VistaPersone companyId={companyId} giornata={giornata} persone={[...mostrate.personaDi.values()]} squadraDellaPersona={squadraDellaPersona} puntoDi={puntoDi} onApri={apri} />
         )}
         {vista === "mappa" && (
           <Suspense fallback={<div className="h-[28rem] animate-pulse rounded-xl bg-slate-50" />}>
@@ -1072,9 +1098,10 @@ export default function ProgrammazioneGiornata() {
               merceDi={(i) => (i.orderId ? mercePerCommessa.get(i.orderId) ?? [] : [])}
               infoDi={(i) => ({
                 commessa: i.orderId ? commessaDi.get(i.orderId) : undefined,
+                chiusa: commessaChiusa(i),
                 meteo: meteoDi(i),
                 capoCommessa: i.orderId ? dati.capi.get(i.orderId) ?? null : null,
-                fineLavori: i.orderId ? commessaDi.get(i.orderId)?.al ?? null : null,
+                fineLavori: fineLavoriDi(i),
                 allegati: allegatiDi.get(i.id)?.filter((c) => !staccati.has(c.id)) ?? [],
                 capoProposto: capoMancante(i, i.orderId ? dati.capi.get(i.orderId) ?? null : null, squadre),
               })}
@@ -1086,9 +1113,9 @@ export default function ProgrammazioneGiornata() {
                 onStacca: (id) => { setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); },
               })}
               appenaAggiunto={appenaAggiunto}
-              personaDi={personaDi}
-              mezzoDi={mezzoDi}
-              esternoDi={esternoDi}
+              personaDi={mostrate.personaDi}
+              mezzoDi={mostrate.mezzoDi}
+              esternoDi={mostrate.esternoDi}
               assenti={assenti}
               senzaDocumenti={senzaDocumenti}
               visti={visti}
@@ -1162,7 +1189,7 @@ export default function ProgrammazioneGiornata() {
 
           <div className="min-w-0 space-y-2">
             {giornata && !caricamento ? (
-              <VistaGiorno companyId={companyId} puntoDi={puntoDi} giornata={giornata} personaDi={personaDi} attiva={!!scelto} onTocca={toccaIntervento} onApri={apri}
+              <VistaGiorno companyId={companyId} puntoDi={puntoDi} giornata={giornata} personaDi={mostrate.personaDi} attiva={!!scelto} onTocca={toccaIntervento} onApri={apri}
                 onNodoGriglia={(n) => { grigliaGiorno.current = n; }}
                 onCambia={(id, patch) => cambia((g) => aggiorna(g, id, patch))} />
             ) : (
@@ -1179,7 +1206,7 @@ export default function ProgrammazioneGiornata() {
           <SchedaLavoro aperto onChiudi={() => setSchedaId(null)} onModifica={() => setDettaglioId(i.id)}
             i={i} giorno={giorno} companyId={companyId} commessa={i.orderId ? commessaDi.get(i.orderId) : undefined}
             fasi={fasiVisibiliPerIntervento(i, i.orderId ? fasiPerCommessa.get(i.orderId) ?? [] : [], fasiAssistenze.data ?? [])}
-            meteo={meteoDi(i)} personaDi={personaDi} mezzoDi={mezzoDi} esternoDi={esternoDi}
+            meteo={meteoDi(i)} personaDi={mostrate.personaDi} mezzoDi={mostrate.mezzoDi} esternoDi={mostrate.esternoDi}
             merce={i.orderId ? mercePerCommessa.get(i.orderId) ?? [] : []} modificabile={modificabile} />
         );
       })()}
@@ -1191,9 +1218,9 @@ export default function ProgrammazioneGiornata() {
             aperto onChiudi={() => setDettaglioId(null)}
             i={i} giorno={giorno} commessa={i.orderId ? commessaDi.get(i.orderId) : undefined}
             fasi={fasiVisibiliPerIntervento(i, i.orderId ? fasiPerCommessa.get(i.orderId) ?? [] : [], fasiAssistenze.data ?? [])}
-            meteo={meteoDi(i)} personaDi={personaDi} mezzoDi={mezzoDi} esternoDi={esternoDi} squadraDellaPersona={squadraDellaPersona}
+            meteo={meteoDi(i)} personaDi={mostrate.personaDi} mezzoDi={mostrate.mezzoDi} esternoDi={mostrate.esternoDi} squadraDellaPersona={squadraDellaPersona}
             squadre={squadre} assenti={assenti} senzaDocumenti={senzaDocumenti} visti={visti} merce={i.orderId ? mercePerCommessa.get(i.orderId) ?? [] : []}
-            avvisi={elencoAvvisi} capoCommessa={i.orderId ? dati.capi.get(i.orderId) ?? null : null} fineLavori={i.orderId ? commessaDi.get(i.orderId)?.al ?? null : null}
+            avvisi={elencoAvvisi} capoCommessa={i.orderId ? dati.capi.get(i.orderId) ?? null : null} fineLavori={fineLavoriDi(i)}
             onCambia={(patch) => cambia((g) => aggiorna(g, i.id, patch))}
             onTogliRisorsa={(r) => cambia((g) => sposta(g, r, i.id, null))}
             onTogli={() => { setDettaglioId(null); cambia((g) => togliIntervento(g, i.id)); }}
@@ -1239,7 +1266,7 @@ export default function ProgrammazioneGiornata() {
       </Suspense>}
       {copiaSett && companyId && (
         <CopiaSettimana key={`copia-settimana-${lunediDi(giorno)}`} onChiudi={() => setCopiaSett(false)} giorno={giorno} attuale={giornata} leggiGiorno={dati.leggiGiorno}
-          ancoraAperta={(orderId, g) => { const c = commessaDi.get(orderId); return !c || (!c.chiusa && !(c.al && c.al < g)); }}
+          companyId={companyId} commessaDi={commessaDi}
           salva={async (giornate, versioni) => { await dati.salvaAltriGiorni(giornate, { versioni }); }}
           onFatto={(n, primo) => toast.success(`Settimana copiata: ${n} ${n === 1 ? "giorno" : "giorni"}`, { description: "Controlla assenze e orari giorno per giorno prima di pubblicare.", action: { label: "Vai", onClick: () => setGiorno(primo) } })} />
       )}
@@ -1683,12 +1710,14 @@ export function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabas
 type GiornataLetta = Giornata & { versione?: number };
 
 /** Copia la settimana del giorno aperto su una delle prossime: un giorno sull'altro, lunedì su lunedì. */
-function CopiaSettimana({ onChiudi, giorno, attuale, leggiGiorno, ancoraAperta, salva, onFatto }: {
+function CopiaSettimana({ onChiudi, giorno, attuale, leggiGiorno, companyId, commessaDi, salva, onFatto }: {
   onChiudi: () => void;
   giorno: string;
   attuale: Giornata | null;
   leggiGiorno: (giorno: string) => Promise<GiornataLetta | null>;
-  ancoraAperta: (orderId: string, giorno: string) => boolean;
+  companyId: string;
+  /** Le commesse del giorno aperto; quelle degli altri giorni si leggono qui. */
+  commessaDi: Map<string, CommessaGiorno>;
   salva: (g: Giornata[], versioni: Record<string, number>) => Promise<void>;
   onFatto: (n: number, primo: string) => void;
 }) {
@@ -1708,7 +1737,14 @@ function CopiaSettimana({ onChiudi, giorno, attuale, leggiGiorno, ancoraAperta, 
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- si legge una volta per settimana aperta
   }, [sorgenti]);
-  const caricamento = letti === null;
+  const daLeggere = useMemo(() => [...new Set(sorgenti.flatMap((g) => letti?.get(g)?.interventi ?? []).map((i) => i.orderId).filter((id): id is string => !!id && !commessaDi.has(id)))], [sorgenti, letti, commessaDi]);
+  const altre = usePuntiCommesse(companyId, daLeggere);
+  const caricamento = letti === null || altre.isLoading;
+  /** Se una commessa non si riesce a leggere la si tiene: è il server che la rifiuta, e dice qual è. */
+  const ancoraAperta = (orderId: string, g: string) => {
+    const c = commessaDi.get(orderId) ?? altre.data?.get(orderId);
+    return !c || (!c.chiusa && !(c.al && c.al < g));
+  };
   // Il giorno aperto conta con le modifiche non ancora salvate.
   const giornate: Giornata[] = sorgenti.map((g) => g === attuale?.giorno ? attuale : letti?.get(g) ?? { giorno: g, interventi: [] });
   const giaPronti = new Set(arrivi.filter((g) => (letti?.get(g)?.interventi.length ?? 0) > 0));
@@ -1999,6 +2035,7 @@ function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto:
         </> : <>
         <label htmlFor={titoloAttivitaId} className="mb-1.5 block text-sm font-medium text-slate-700">Cosa devi fare?</label>
         <Input id={titoloAttivitaId} aria-label="Descrivi l’attività" value={testoAttivita} onChange={e => setTestoAttivita(e.target.value)} placeholder="Es. Ritiro materiali per il cantiere…" className="min-h-10 text-sm" />
+        <ContatoreTesto testo={testoAttivita} max={MAX_TITOLO} />
         <p className="mt-3 text-xs font-medium text-slate-500">Scegli il tipo · orari e note nel passaggio successivo</p>
         {daRitirare.length > 0 && (
           <div className="mt-1.5 border-t border-slate-100 pt-1.5">

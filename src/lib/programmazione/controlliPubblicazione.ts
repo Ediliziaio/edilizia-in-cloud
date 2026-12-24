@@ -67,6 +67,15 @@ export function controlliPubblicazione(
       esiti.push({ id: i.id, blocco, testo: i.titolo + " · " + testo });
     if (i.tipo === "commessa" && i.persone.length >= 2 && !i.capoId)
       avvisa("Caposquadra da scegliere");
+    // Chi non è più negli elenchi arriva col suo nome e il motivo: va tolto prima di pubblicare, quindi si dice chi è.
+    for (const id of i.persone) {
+      const motivo = persone.get(id)?.fuoriElenco;
+      if (motivo) avvisa(nome(id) + " (" + motivo + ")", true);
+    }
+    for (const id of i.mezzi) {
+      const mezzo = mezzi.get(id);
+      if (mezzo?.fuoriElenco) avvisa(mezzo.nome + " (" + mezzo.fuoriElenco + ")", true);
+    }
     if (i.persone.some((id) => !persone.has(id)))
       avvisa("Persona non disponibile", true);
     if (i.mezzi.some((id) => !mezzi.has(id)))

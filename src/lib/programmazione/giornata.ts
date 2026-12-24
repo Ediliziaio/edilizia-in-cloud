@@ -139,6 +139,8 @@ export interface PersonaGiorno {
    * (di solito una persona aggiunta al volo dalla programmazione). Per la sicurezza va verificata.
    */
   daCompletare?: boolean;
+  /** È in giornata ma non più negli elenchi: che cosa dirne accanto al nome («non più attivo»…). Vedi `useRisorseMostrate`. */
+  fuoriElenco?: string;
 }
 
 export interface Consuntivo {
@@ -220,6 +222,7 @@ export interface MezzoGiorno {
   /** Attrezzatura (betoniera, trabattello…) e non mezzo con targa. */
   attrezzatura?: boolean;
   stato?: string;
+  fuoriElenco?: string;
 }
 
 /** Squadra esterna o subappaltatore (external_teams). */
@@ -228,6 +231,7 @@ export interface EsternoGiorno {
   nome: string;
   colore: string | null;
   telefono: string | null;
+  fuoriElenco?: string;
 }
 
 /** Merce che arriva quel giorno (ordini ai fornitori). */
@@ -255,7 +259,7 @@ export interface CommessaGiorno {
   avanzamento?: number | null;
   telefono?: string | null;
   punto?: Punto | null;
-  /** Completata, chiusa o annullata (stessa regola dell'app di cantiere). */
+  /** Completata (anche solo per fase), chiusa o annullata: vedi `commessaFinita`. Non si propone, ma in giornata può esserci. */
   chiusa?: boolean;
 }
 
@@ -300,7 +304,8 @@ export function interventoDaCommessa(c: CommessaGiorno, extra: Partial<Intervent
 /**
  * La giornata di partenza: un intervento per ogni commessa in calendario quel
  * giorno, con dentro chi ci è previsto con la squadra e i mezzi assegnati.
- * Chi è assente non viene messo da nessuna parte.
+ * Chi è assente non viene messo da nessuna parte; chi era previsto su una
+ * commessa ormai chiusa resta libero.
  */
 export function proponiGiornata(input: {
   giorno: string;
@@ -313,7 +318,7 @@ export function proponiGiornata(input: {
   capi?: Map<string, string>;
 }): Giornata {
   const perCommessa = new Map<string, Intervento>();
-  for (const c of input.commesse) perCommessa.set(c.id, interventoDaCommessa(c));
+  for (const c of input.commesse) if (!c.chiusa) perCommessa.set(c.id, interventoDaCommessa(c));
   const squadraDi = new Map(input.squadre.map((s) => [s.id, s]));
 
   for (const p of input.persone) {
@@ -524,6 +529,16 @@ export function giornoDelCantiere(giorno: string, dal: string | null, al: string
   const n = g(giorno) - g(dal) + 1;
   const di = al ? g(al) - g(dal) + 1 : null;
   return { n: Math.max(n, 0), di, ritardo: di != null && n > di ? n - di : 0, traGiorni: n < 1 ? 1 - n : 0 };
+}
+
+/** La commessa di cui si può dire a che punto è: un'assistenza su un cantiere finito non ha né percentuale né giorni. */
+export function cantiereInCorso(i: Intervento, c: CommessaGiorno | undefined): CommessaGiorno | undefined {
+  return c?.chiusa && i.tipo !== "commessa" ? undefined : c;
+}
+
+/** Il giorno di cantiere della commessa. Una commessa chiusa non è più in ritardo: dopo la fine non si conta. */
+export function giornoDellaCommessa(giorno: string, c: CommessaGiorno | undefined): ReturnType<typeof giornoDelCantiere> {
+  return !c || (c.chiusa && (!c.al || giorno > c.al)) ? null : giornoDelCantiere(giorno, c.dal ?? null, c.al ?? null);
 }
 
 /** «Giorno 3 di 10», «In ritardo di 4 gg», «Inizia tra 2 gg». */

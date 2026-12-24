@@ -215,7 +215,7 @@ function Blocco({ i, personaDi, attiva, onTocca, onApri, compatto, accavallato, 
       {!compatto && i.indirizzo && <p className="flex items-center gap-0.5 truncate text-[10px] text-slate-500"><MapPin className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />{i.indirizzo}</p>}
       <span className={cn("flex -space-x-1", compatto ? "" : "mt-0.5")}>
         {persone.slice(0, 6).map((p) => (
-          <span key={p.id} className="flex h-4 w-4 items-center justify-center rounded-full text-[7px] font-bold text-white ring-1 ring-white" style={{ backgroundColor: p.colore || "#64748B" }} title={`${p.nome} ${p.cognome}`}>
+          <span key={p.id} className="flex h-4 w-4 items-center justify-center rounded-full text-[7px] font-bold text-white ring-1 ring-white" style={{ backgroundColor: p.colore || "#64748B" }} title={[`${p.nome} ${p.cognome}`.trim(), p.fuoriElenco].filter(Boolean).join(" · ")}>
             {`${p.nome?.[0] ?? ""}${p.cognome?.[0] ?? ""}`.toUpperCase()}
           </span>
         ))}

@@ -16,10 +16,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { IconaMeteo } from "@/components/programmazione/IconaMeteo";
 import { coloreIntervento, TONO_SERA } from "@/components/programmazione/aspetto";
+import { ContatoreTesto } from "@/components/programmazione/ContatoreTesto";
+import { MAX_NOTA } from "@/lib/programmazione/limitiTesto";
 import { weatherCodeToLabel, type WeatherDay } from "@/hooks/useWeatherForecast";
 import type { FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
 import {
-  ABILITAZIONI, capoMancante, esitoSera, giornoDelCantiere, testoGiornoCantiere,
+  ABILITAZIONI, cantiereInCorso, capoMancante, esitoSera, giornoDellaCommessa, testoGiornoCantiere,
   type Avviso, type CommessaGiorno, type EsternoGiorno, type Intervento, type MerceGiorno,
   type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
@@ -65,7 +67,7 @@ export function DettaglioIntervento({
   onSalvaSquadra: () => void;
 }) {
   const aperte = fasi.filter((f) => f.stato !== "completata" || f.id === i.faseId);
-  const g = commessa ? giornoDelCantiere(giorno, commessa.dal ?? null, commessa.al ?? null) : null;
+  const g = giornoDellaCommessa(giorno, cantiereInCorso(i, commessa));
   const capoProposto = capoMancante(i, capoCommessa, squadre);
   const miei = avvisi.filter((a) => "interventoId" in a ? a.interventoId === i.id : a.interventi.includes(i.id));
   const mancaAbilitazione = miei.filter((a) => a.tipo === "abilitazione").map((a) => (a as { manca: string }).manca);
@@ -253,18 +255,19 @@ export function DettaglioIntervento({
                         {capo && <Crown className="ml-1 inline h-3 w-3 text-orange-500" aria-label="Capocantiere" />}
                       </span>
                       <span className="block truncate text-[10px] text-slate-400">
-                        {[squadraDellaPersona.get(id)?.nome, p.ruolo === "altro" ? "ufficio" : p.ruolo, p.haApp ? null : "senza app"].filter(Boolean).join(" · ")}
+                        {p.fuoriElenco ? p.mansione : [squadraDellaPersona.get(id)?.nome, p.ruolo === "altro" ? "ufficio" : p.ruolo, p.haApp ? null : "senza app"].filter(Boolean).join(" · ")}
                       </span>
                     </span>
+                    {p.fuoriElenco && <span className="shrink-0 rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-900">{p.fuoriElenco}</span>}
                     {assenti.has(id) && <span className="shrink-0 rounded bg-rose-100 px-1 text-[10px] font-medium text-rose-700">{p.assenza ?? "assente"}</span>}
                     {senzaDocumenti.has(id) && <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-500" aria-label="Documenti scaduti" />}
                     {p.consuntivo?.rapportino && <FileText className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-label="Rapportino arrivato" />}
                     {visti[id] && !p.consuntivo && <span className="shrink-0 text-[10px] text-sky-600">ha visto</span>}
                     {esito && <span className={cn("h-2 w-2 shrink-0 rounded-full", TONO_SERA[esito].classe)} title={TONO_SERA[esito].testo} />}
-                    <button type="button" onClick={() => onCambia({ capoId: capo ? null : id })}
+                    {!p.fuoriElenco && <button type="button" onClick={() => onCambia({ capoId: capo ? null : id })}
                       className="shrink-0 rounded p-1 text-slate-400 hover:bg-white hover:text-orange-600" title={capo ? "Togli capocantiere" : "Fai capocantiere"}>
                       <Crown className="h-3.5 w-3.5" />
-                    </button>
+                    </button>}
                     <button type="button" onClick={() => onTogliRisorsa({ tipo: "persona", id })}
                       className="shrink-0 rounded p-1 text-slate-400 hover:bg-white hover:text-rose-600" title="Togli dall'intervento">
                       <X className="h-3.5 w-3.5" />
@@ -276,6 +279,7 @@ export function DettaglioIntervento({
                 <li key={id} className="flex items-center gap-2 rounded-md bg-violet-50 px-2 py-1 text-xs text-violet-900">
                   <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{esternoDi.get(id)?.nome ?? "Subappaltatore"}</span>
+                  {esternoDi.get(id)?.fuoriElenco && <span className="shrink-0 rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-900">{esternoDi.get(id)!.fuoriElenco}</span>}
                   {esternoDi.get(id)?.telefono && <a href={`tel:${esternoDi.get(id)!.telefono!.replace(/\s/g, "")}`} className="shrink-0 underline">{esternoDi.get(id)!.telefono}</a>}
                   <button type="button" onClick={() => onCambia({ esterni: (i.esterni ?? []).filter((x) => x !== id) })}
                     className="shrink-0 rounded p-1 hover:text-rose-600" title="Togli"><X className="h-3.5 w-3.5" /></button>
@@ -295,6 +299,7 @@ export function DettaglioIntervento({
                   <Truck className="h-3 w-3" aria-hidden="true" />
                   {mezzoDi.get(id)?.nome ?? "Mezzo"}
                   {mezzoDi.get(id)?.targa && <span className="text-amber-700/70">{mezzoDi.get(id)!.targa}</span>}
+                  {mezzoDi.get(id)?.fuoriElenco && <span className="font-medium">· {mezzoDi.get(id)!.fuoriElenco}</span>}
                   <button type="button" onClick={() => onTogliRisorsa({ tipo: "mezzo", id })} className="rounded p-0.5 hover:text-rose-600" title="Togli">
                     <X className="h-3 w-3" />
                   </button>
@@ -341,6 +346,7 @@ export function DettaglioIntervento({
         <Sezione titolo="Cosa sapere">
           <Textarea rows={3} value={i.note ?? ""} onChange={(e) => onCambia({ note: e.target.value || null })}
             placeholder="Chiavi dal portiere, scala B, chiamare prima…" className="resize-none text-xs" aria-label="Note dell'intervento" />
+          <ContatoreTesto testo={i.note ?? ""} max={MAX_NOTA} />
           <p className="text-[10px] text-slate-400">Le note le legge chi esce, nell'app di cantiere.</p>
         </Sezione>
 

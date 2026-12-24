@@ -10,7 +10,7 @@ import { inizializza } from "@/lib/programmazione/modalita";
  * c'è (migrazione non applicata) si lavora nel solo browser.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useAuth } from "@/contexts/AuthContext";
@@ -26,7 +26,7 @@ import { salvaGiornate, verificaGiornate, type OpzioniSalvaGiornate } from "@/li
 import { RETE_ASSENTE, riprovabile, tipoErrore } from "@/lib/programmazione/errori";
 import { avviaIntervalloVisibile } from "@/lib/intervalloVisibile";
 import { isTransientTimeoutError } from "@/lib/userErrorMessage";
-import { commessaChiusa, STATI_COMMESSA_CHIUSA } from "@/lib/campo/cantieriAperti";
+import { commessaFinita, fasiCheChiudono, filtroCommesseAperte, MAX_IN_CALENDARIO, MAX_SENZA_FINE, STATI_TICKET_FUORI } from "@/lib/programmazione/lavoriAperti";
 import {
   abilitazioniDaTitoli, aggiungiMinuti, chiaveNome, personeConSquadra, giornoOraRoma, proponiGiornata, type EsternoGiorno, type Intervento, type MerceGiorno, ruoloPersona, spostaGiorno, stessiInterventi, type CommessaGiorno, type Punto, type UscitaGiorno, type Giornata, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
@@ -49,14 +49,14 @@ export interface FaseGiorno {
  * Il nome vero del cliente si legge dal profilo collegato (come fa l'elenco
  * Commesse), e quelli vecchi restano come ripiego.
  */
-const STATI_CHIUSI_FILTRO = STATI_COMMESSA_CHIUSA.join(",");
-
-export const SELECT_COMMESSA = "id, order_code, status, client_name, client_company, client_phone, description, work_address, indirizzo_lavori, work_start_time, work_start_date, work_end_date, percentuale_avanzamento, work_lat, work_lng, customer_id, cliente:profiles!orders_customer_id_fkey(first_name, last_name, business_name, phone)";
+export const SELECT_COMMESSA = "id, order_code, status, current_status_id, fulfillment_status, client_name, client_company, client_phone, description, work_address, indirizzo_lavori, work_start_time, work_start_date, work_end_date, percentuale_avanzamento, work_lat, work_lng, customer_id, cliente:profiles!orders_customer_id_fkey(first_name, last_name, business_name, phone)";
 
 export type RigaCommessa = {
   id: string;
   order_code: string | null;
   status?: string | null;
+  current_status_id?: string | null;
+  fulfillment_status?: string | null;
   client_name: string | null;
   client_company: string | null;
   description: string | null;
@@ -84,7 +84,8 @@ export function punto(lat: number | null | undefined, lng: number | null | undef
   return typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0) ? { lat, lng } : null;
 }
 
-export function commessaDaRiga(r: RigaCommessa): CommessaGiorno {
+/** `fasiChiuse`: le fasi dell'azienda che chiudono una commessa; senza, vale il solo vecchio stato. */
+export function commessaDaRiga(r: RigaCommessa, fasiChiuse: readonly string[] = []): CommessaGiorno {
   return {
     id: r.id,
     codice: r.order_code,
@@ -97,7 +98,7 @@ export function commessaDaRiga(r: RigaCommessa): CommessaGiorno {
     avanzamento: r.percentuale_avanzamento,
     telefono: r.client_phone || r.cliente?.phone || null,
     punto: punto(r.work_lat, r.work_lng),
-    chiusa: commessaChiusa(r.status),
+    chiusa: commessaFinita(r, fasiChiuse),
   };
 }
 
@@ -121,6 +122,45 @@ function righeDi<T>(r: { data: T[] | null; error: unknown }): T[] {
   if (tipoErrore(r.error) === "permesso") return [];
   throw r.error;
 }
+
+/**
+ * Le fasi che chiudono una commessa. Si leggono una volta sola per tutta la pagina: la chiave è quella delle fasi in
+ * Impostazioni, così cambiarle si vede subito. Se non rispondono è un errore di chi le chiede, non «nessuna fase»:
+ * si tornerebbe a proporre lavori finiti senza dirlo. Chi non le può leggere lavora con il vecchio stato.
+ */
+const fasiChiuseDi = (client: QueryClient, companyId: string): Promise<string[]> => client.fetchQuery({
+  queryKey: ["order-statuses", companyId, "programmazione"],
+  queryFn: async () => fasiCheChiudono(righeDi(await supabase.from("order_statuses").select("id, position, is_support_phase")
+    .eq("company_id", companyId).order("position", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).setHeader("x-azienda-scheda", companyId))),
+  staleTime: 10 * 60_000,
+  ...FONTE,
+});
+
+/** Le commesse dell'azienda, con le colonne che servono: i filtri li aggiunge chi chiama. */
+const commesseDi = (companyId: string, colonne: string, opzioni?: { count: "exact"; head: true }) =>
+  dbLibero.from("orders").select(colonne, opzioni).eq("company_id", companyId).is("deleted_at", null).setHeader("x-azienda-scheda", companyId);
+
+/**
+ * I cantieri che il calendario fa durare fra `dal` e `al`, dal primo a finire, poi quelli ancora aperti che una fine non
+ * ce l'hanno, dall'ultimo iniziato. Dei primi si leggono anche i conclusi: non si propongono, ma la pagina dice quali sono.
+ */
+const cantieriFra = (companyId: string, colonne: string, fasi: string[], dal: string, al: string) => commesseDi(companyId, colonne)
+  .lte("work_start_date", al)
+  .or(`work_end_date.gte.${dal},and(work_end_date.is.null,${filtroCommesseAperte(fasi)})`)
+  .order("work_end_date", { ascending: true, nullsFirst: false }).order("work_start_date", { ascending: false }).order("id");
+/** Quante righe si leggono per un giorno: più dei tetti, così quasi sempre si sa chi resta fuori senza chiederlo a parte. */
+const RIGHE_DEL_GIORNO = 300;
+
+/** Fra le righe di `cantieriFra`, i cantieri da proporre in un giorno: quelli in calendario e quelli senza una fine. */
+function daProporre(righe: RigaCommessa[], giorno: string, fasi: string[]): [RigaCommessa[], RigaCommessa[]] {
+  const aperti = righe.filter((r) => !!r.work_start_date && r.work_start_date <= giorno && !commessaFinita(r, fasi));
+  return [
+    aperti.filter((r) => !!r.work_end_date && r.work_end_date >= giorno).slice(0, MAX_IN_CALENDARIO),
+    aperti.filter((r) => !r.work_end_date).slice(0, MAX_SENZA_FINE),
+  ];
+}
+
+const NESSUNO: string[] = [];
 
 /** La prima lettura. Dopo un errore react-query torna «in caricamento» a ogni tentativo: la pagina sparirebbe ogni volta. */
 const primaLettura = (q: Lettura) => q.isLoading && !q.isFetched;
@@ -152,39 +192,47 @@ function usePersoneTutte(companyId: string | null) {
   });
 }
 
-/** Commesse con il cantiere aperto quel giorno, più quelle dove una squadra è prevista. */
+export interface CommesseDelGiorno {
+  commesse: CommessaGiorno[];
+  /** Cantieri aperti rimasti fuori dai tetti (`null`: ce ne sono, ma non si è riusciti a contarli). */
+  fuori: { quanti: number | null } | null;
+  /** Chi ci si aspetterebbe quel giorno, per calendario o perché ci va qualcuno, ma la commessa è conclusa o annullata. */
+  conclusi: string[];
+}
+
+/** Commesse aperte con il cantiere in corso quel giorno, più quelle dove una squadra è prevista (anche chiuse: non si propongono, ma si sa che cosa sono). */
 function useCommesseDelGiorno(companyId: string | null, giorno: string, previste: string[]) {
   const auth = useAuth();
   const permissions = usePermissions();
   const chiavePreviste = [...previste].sort().join(",");
   return useQuery({
     queryKey: ["programmazione", "commesse", companyId, giorno, chiavePreviste, auth.user?.id, auth.role, auth.viewAsUserId, auth.viewAsRole, JSON.stringify(permissions)],
-    queryFn: async () => {
-      const [inCalendario, conSquadra] = await Promise.all([
-        supabase
-          .from("orders")
-          .select(SELECT_COMMESSA)
-          .eq("company_id", companyId!)
-          .is("deleted_at", null)
-          .neq("status", "completato")
-          .lte("work_start_date", giorno)
-          .or(`work_end_date.gte.${giorno},and(work_end_date.is.null,work_start_date.eq.${giorno})`)
-          .order("work_start_time", { ascending: true, nullsFirst: false })
-          .limit(200),
-        previste.length
-          ? supabase.from("orders").select(SELECT_COMMESSA).eq("company_id", companyId!).is("deleted_at", null).in("id", previste)
-          : Promise.resolve({ data: [] as RigaCommessa[], error: null }),
+    queryFn: async ({ client }): Promise<CommesseDelGiorno> => {
+      const fasi = await fasiChiuseDi(client, companyId!);
+      const [delGiorno, conSquadra] = await Promise.all([
+        cantieriFra(companyId!, SELECT_COMMESSA, fasi, giorno, giorno).limit(RIGHE_DEL_GIORNO),
+        previste.length ? commesseDi(companyId!, SELECT_COMMESSA).in("id", previste) : { data: [], error: null },
       ]);
-      if (inCalendario.error) throw inCalendario.error;
-      if (conSquadra.error) throw conSquadra.error;
-      const visti = new Set<string>();
-      const out: CommessaGiorno[] = [];
-      for (const r of [...(inCalendario.data ?? []), ...(conSquadra.data ?? [])] as RigaCommessa[]) {
-        if (visti.has(r.id)) continue;
-        visti.add(r.id);
-        out.push(commessaDaRiga(r));
+      for (const r of [delGiorno, conSquadra]) if (r.error) throw r.error;
+      const righe = (delGiorno.data ?? []) as RigaCommessa[], assegnate = (conSquadra.data ?? []) as RigaCommessa[];
+      const [inCalendario, senzaFine] = daProporre(righe, giorno, fasi);
+      inCalendario.sort((a, b) => (a.work_start_time ?? "99").localeCompare(b.work_start_time ?? "99"));
+      const viste = [...new Map([...inCalendario, ...assegnate, ...senzaFine].map((r) => [r.id, r])).values()];
+
+      const delCalendario = (r: RigaCommessa) => !!r.work_start_date && r.work_start_date <= giorno && (!r.work_end_date || r.work_end_date >= giorno);
+      let aperti: number | null = righe.filter((r) => !commessaFinita(r, fasi)).length;
+      if (righe.length >= RIGHE_DEL_GIORNO) {
+        const { count, error } = await commesseDi(companyId!, "id", { count: "exact", head: true }).lte("work_start_date", giorno)
+          .or(`work_end_date.gte.${giorno},work_end_date.is.null`).or(filtroCommesseAperte(fasi));
+        aperti = error ? null : count;
       }
-      return out;
+      const quanti = aperti == null ? null : Math.max(0, aperti - viste.filter((r) => delCalendario(r) && !commessaFinita(r, fasi)).length);
+      const conclusi = new Map([...righe, ...assegnate].map((r) => [r.id, commessaDaRiga(r, fasi)] as const).filter(([, c]) => c.chiusa));
+      return {
+        commesse: viste.map((r) => commessaDaRiga(r, fasi)),
+        fuori: quanti === 0 ? null : { quanti },
+        conclusi: [...conclusi.values()].map((c) => c.cliente || c.descrizione || c.codice || "Commessa"),
+      };
     },
     enabled: !!companyId && auth.effectiveCompany?.id === companyId && !!auth.user?.id && permissions.canViewOrders && !permissions.isLoading && !permissions.loadError,
     refetchOnMount: "always",
@@ -305,7 +353,8 @@ type RigaSopralluogo = {
   id: string; code: string | null; address: string | null; address_number: string | null; city: string | null;
   latitude: number | null; longitude: number | null;
   scheduled_at: string | null; duration_minutes: number | null; notes: string | null; order_id: string | null; technician_id: string | null;
-  order: { order_code: string | null; client_name: string | null; client_company: string | null } | null;
+  contact_id: string | null; client_id: string | null;
+  order: { order_code: string | null; client_name: string | null; client_company: string | null; cliente?: RigaCommessa["cliente"] } | null;
   survey_assignees: { user_id: string }[] | null;
 };
 type RigaAssistenza = {
@@ -329,6 +378,27 @@ async function nomiDegliUtenti(ids: (string | null)[]): Promise<Map<string, Nome
 }
 
 /**
+ * Da chi si va per un sopralluogo senza commessa: il contatto del CRM o il cliente in anagrafica (sopralluogo → nome).
+ * Senza, la scheda diceva solo «Sopralluogo». Di contorno: se non si legge, il sopralluogo resta in giornata.
+ */
+async function clientiDeiSopralluoghi(companyId: string, righe: readonly RigaSopralluogo[]): Promise<Map<string, string>> {
+  const unici = (ids: (string | null)[]) => [...new Set(ids.filter((x): x is string => !!x))];
+  const contatti = unici(righe.map((s) => s.contact_id)), clienti = unici(righe.map((s) => s.client_id));
+  const [daCrm, daAnagrafica] = await Promise.all([
+    contatti.length ? supabase.from("marketing_contacts").select("id, first_name, last_name, company_name").eq("company_id", companyId).in("id", contatti) : { data: [] },
+    clienti.length ? supabase.from("profiles").select("id, first_name, last_name, business_name").in("id", clienti) : { data: [] },
+  ]);
+  const nomi = new Map<string, string | null | undefined>([
+    ...(daCrm.data ?? []).map((c) => [c.id, `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim() || c.company_name?.trim()] as const),
+    ...(daAnagrafica.data ?? []).map((c) => [c.id, nomeDelCliente({ ...c, phone: null })] as const),
+  ]);
+  return new Map(righe.flatMap((s) => {
+    const nome = nomi.get(s.contact_id ?? "") || nomi.get(s.client_id ?? "") || nomeDelCliente(s.order?.cliente);
+    return nome ? [[s.id, nome] as const] : [];
+  }));
+}
+
+/**
  * Sopralluoghi e assistenze (interventi tecnici) in programma quel giorno, con
  * i nomi di chi ci va. Le persone si abbinano al Personale per nome: il legame
  * persona↔account (hr_profili.user_id) lo legge solo l'amministratore.
@@ -341,14 +411,17 @@ function useUsciteDelGiorno(companyId: string | null, giorno: string) {
       const [da, a] = finestraUtc(giorno);
       const righe = righeDi(await supabase
         .from("surveys")
-        .select("id, code, address, address_number, city, latitude, longitude, scheduled_at, duration_minutes, notes, order_id, technician_id, order:orders!surveys_order_id_fkey(order_code, client_name, client_company), survey_assignees(user_id)")
+        .select("id, code, address, address_number, city, latitude, longitude, scheduled_at, duration_minutes, notes, order_id, technician_id, contact_id, client_id, order:orders!surveys_order_id_fkey(order_code, client_name, client_company, cliente:profiles!orders_customer_id_fkey(first_name, last_name, business_name)), survey_assignees(user_id)")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .neq("status", "cancelled")
         .gte("scheduled_at", da)
         .lt("scheduled_at", a)
         .limit(200)) as unknown as RigaSopralluogo[];
-      const nomi = await nomiDegliUtenti(righe.flatMap((s) => [s.technician_id, ...(s.survey_assignees ?? []).map((x) => x.user_id)]));
+      const [nomi, clienti] = await Promise.all([
+        nomiDegliUtenti(righe.flatMap((s) => [s.technician_id, ...(s.survey_assignees ?? []).map((x) => x.user_id)])),
+        clientiDeiSopralluoghi(companyId!, righe),
+      ]);
       const out: UscitaGrezza[] = [];
       for (const s of righe) {
         if (!s.scheduled_at) continue;
@@ -358,7 +431,7 @@ function useUsciteDelGiorno(companyId: string | null, giorno: string) {
         out.push({
           id: s.id,
           tipo: "sopralluogo",
-          titolo: s.order?.client_company || s.order?.client_name || "Sopralluogo",
+          titolo: s.order?.client_company || s.order?.client_name || clienti.get(s.id) || "Sopralluogo",
           codice: s.code ?? s.order?.order_code ?? null,
           orderId: s.order_id,
           indirizzo: [[s.address, s.address_number].filter(Boolean).join(" "), s.city].filter(Boolean).join(", ") || null,
@@ -384,7 +457,7 @@ function useUsciteDelGiorno(companyId: string | null, giorno: string) {
         .from("tickets")
         .select("id, subject, indirizzo_intervento, data_intervento_prevista, durata_ore, lat_intervento, lng_intervento, order_id, assigned_to, squadra_id, tipo, customer:profiles!tickets_customer_id_fkey(first_name, last_name)")
         .eq("company_id", companyId!)
-        .not("status", "in", "(risolto,chiuso)")
+        .not("status", "in", STATI_TICKET_FUORI)
         .gte("data_intervento_prevista", da)
         .lt("data_intervento_prevista", a)
         .limit(200)) as unknown as RigaAssistenza[];
@@ -515,23 +588,23 @@ function useCapiCommesse(companyId: string | null, orderIds: string[]) {
   });
 }
 
-/** Posizione delle commesse aggiunte a mano (non in calendario quel giorno). */
+/**
+ * Le commesse che stanno in giornata ma non fra quelle del giorno: aggiunte a mano, oppure chiuse dopo averla preparata.
+ * Dà le stesse informazioni delle altre (posizione, date, cliente) e dice se la commessa intanto è stata chiusa.
+ */
 export function usePuntiCommesse(companyId: string | null, ids: string[]) {
   const chiave = [...ids].sort().join(",");
   return useQuery({
     queryKey: ["programmazione", "punti", companyId, chiave],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("orders").select("id, work_lat, work_lng").eq("company_id", companyId!).in("id", ids);
+    queryFn: async ({ client }): Promise<Map<string, CommessaGiorno>> => {
+      const [fasi, { data, error }] = await Promise.all([fasiChiuseDi(client, companyId!), commesseDi(companyId!, SELECT_COMMESSA).in("id", ids)]);
       if (error) throw error;
-      const out = new Map<string, Punto>();
-      for (const r of data ?? []) {
-        const pt = punto(r.work_lat, r.work_lng);
-        if (pt) out.set(r.id, pt);
-      }
-      return out;
+      return new Map(((data ?? []) as RigaCommessa[]).map((r) => [r.id, commessaDaRiga(r, fasi)]));
     },
     enabled: !!companyId && ids.length > 0,
-    staleTime: 10 * 60_000,
+    // Aggiungendone una cambia la chiave: finché non risponde restano quelle di prima, invece di sparire tutte.
+    placeholderData: (prima, letta) => letta?.queryKey[2] === companyId ? prima : undefined,
+    staleTime: 60_000,
   });
 }
 
@@ -561,7 +634,9 @@ export function useCercaCommesse(testo: string, { enabled: requested = true, pag
   const cercaCliente = !!q && !!permissions.canViewCustomers;
   const queryResult = useQuery({
     queryKey: ["programmazione", "cerca", companyId, auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, JSON.stringify(permissions), q, paginaSicura, statoSicuro, sogliaRecenti],
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal, client }) => {
+      signal.throwIfAborted();
+      const fasi = await fasiChiuseDi(client, companyId!);
       signal.throwIfAborted();
       // Stessa tecnica di embed vuoto dell'elenco Commesse: il filtro cliente
       // resta sul server, senza lookup troncati o lunghe liste UUID nell'URL.
@@ -579,8 +654,8 @@ export function useCercaCommesse(testo: string, { enabled: requested = true, pag
       if (cercaCliente) query = query
         .eq("cliente_cerca.company_id", companyId!)
         .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,business_name.ilike.%${q}%`, { referencedTable: "cliente_cerca" });
-      // La stessa regola dell'app di cantiere (commessaChiusa): completate, chiuse e annullate non sono cantieri aperti.
-      const aperti = `or(status.is.null,status.not.in.(${STATI_CHIUSI_FILTRO}))`;
+      // La stessa regola della proposta e del server: completate (anche solo per fase), chiuse e annullate non sono cantieri aperti.
+      const aperti = filtroCommesseAperte(fasi);
       if (q) {
         const pezzi = [
           `order_code.ilike.%${q}%`,
@@ -593,12 +668,12 @@ export function useCercaCommesse(testo: string, { enabled: requested = true, pag
         ];
         // Un solo OR della risorsa principale: ricerca e stato devono essere AND.
         query = query.or(statoSicuro === "aperti" ? `and(${aperti},or(${pezzi.join(",")}))` : pezzi.join(","));
-      } else if (statoSicuro === "aperti") query = query.or(`status.is.null,status.not.in.(${STATI_CHIUSI_FILTRO})`);
+      } else if (statoSicuro === "aperti") query = query.or(aperti);
       const { data, error } = await query;
       signal.throwIfAborted();
       if (error) throw error;
       const righe = (data ?? []) as unknown as RigaCommessa[];
-      return { righe: righe.slice(0, CERCA_COMMESSE_PER_PAGINA).map(commessaDaRiga), hasNext: righe.length > CERCA_COMMESSE_PER_PAGINA };
+      return { righe: righe.slice(0, CERCA_COMMESSE_PER_PAGINA).map((r) => commessaDaRiga(r, fasi)), hasNext: righe.length > CERCA_COMMESSE_PER_PAGINA };
     },
     enabled,
     staleTime: 0, gcTime: 0, retry: false, refetchOnMount: "always", refetchOnWindowFocus: "always",
@@ -783,7 +858,7 @@ export function useDatiGiornata(giorno: string) {
 
   const caricamento = [oggi, tutte, squadreQ, mezziQ, commesseQ, usciteQ.sopralluoghi, usciteQ.assistenze, serverQ].some(primaLettura);
 
-  const commesse = useMemo(() => commesseQ.data ?? [], [commesseQ.data]);
+  const commesse = useMemo(() => commesseQ.data?.commesse ?? [], [commesseQ.data]);
   const capiQ = useCapiCommesse(companyId, commesse.map((c) => c.id));
 
   const fonti: [nome: string, lettura: Lettura][] = [
@@ -835,7 +910,16 @@ export function useDatiGiornata(giorno: string) {
   const server = negato ? null : serverQ.data ?? null;
   const esterni = useMemo(() => esterniQ.data ?? [], [esterniQ.data]);
   const merce = useMemo(() => merceQ.data ?? [], [merceQ.data]);
-  return { companyId, persone, squadre, mezzi, esterni, merce, capi, utenteDi, conAbilitazioni: !!extraQ.data, conCosti: !!extraQ.data && [...extraQ.data.values()].some((x) => x.costoOrario != null), commesse, uscite, caricamento, errore, server, erroreServer, nelDatabase: !erroreServer && !!serverQ.data,
+  return { companyId, persone, squadre, mezzi, esterni, merce, capi, utenteDi, conAbilitazioni: !!extraQ.data, conCosti: !!extraQ.data && [...extraQ.data.values()].some((x) => x.costoOrario != null), commesse, cantieriFuori: commesseQ.data?.fuori ?? null, cantieriConclusi: commesseQ.data?.conclusi ?? NESSUNO,
+    /** `false`: l'elenco è quello dei soli operai del giorno, e chi non c'è può essere uno che questa persona non vede. */
+    elencoCompleto: !!tutte.data?.length,
+    /** I subappaltatori non fermano la pagina: finché non sono arrivati non si sa chi manca dall'elenco. */
+    elenchiInArrivo: primaLettura(esterniQ),
+    /** Rilegge persone, mezzi e subappaltatori presi da più di un minuto. */
+    aggiornaElenchi: () => Promise.all([oggi, tutte, mezziQ, esterniQ]
+      .filter((q) => Date.now() - Math.max(q.dataUpdatedAt, q.errorUpdatedAt) > 60_000)
+      .map((q) => q.refetch({ cancelRefetch: false }))),
+    uscite, caricamento, errore, server, erroreServer, nelDatabase: !erroreServer && !!serverQ.data,
     /** La giornata vive nel database, anche nel momento in cui non si riesce a leggerla. */
     condivisa: serverQ.data !== null && !negato,
     fontiFerme, usciteNonLette, riprovaLetture: () => richiedi(rotte), rilettura: rotte.some((q) => q.isFetching) };
@@ -911,7 +995,7 @@ export function useBozzaGiornata(giorno: string) {
   const qc = useQueryClient();
   const chiave = `${companyId ?? ""}:${giorno}:${ambito}`;
   // La storia (annulla / rifai) sta nello stato stesso: una modifica = una voce.
-  const [stato, setStato] = useState<{ chiave: string; g: Giornata; daBozza: boolean; passato: Giornata[]; futuro: Giornata[] } | null>(null);
+  const [stato, setStato] = useState<{ chiave: string; g: Giornata; daBozza: boolean; daProposta: boolean; passato: Giornata[]; futuro: Giornata[] } | null>(null);
   // Uno stato per giorno: un altro giorno che si rimanda da sé non deve far dire «Salvo…» a quello aperto.
   const [salvataggi, segnaSalvataggio] = useState<ReadonlyMap<string, StatoSalvataggio>>(() => new Map());
   const setSalvataggio = useCallback((nuovo: StatoSalvataggio, k: string) => segnaSalvataggio((m) => m.get(k) === nuovo ? m : new Map(m).set(k, nuovo)), []);
@@ -967,6 +1051,10 @@ export function useBozzaGiornata(giorno: string) {
     return ()=>window.removeEventListener("storage",aggiorna);
   },[companyId,config,nelDatabase,giorno,inCorso,pubblicando,qc,chiave,ambito]);
   const daBozza = mia ? mia.daBozza : !!(salvata && (!salvata.parziale || origine !== "automatica"));
+  const propostaInUso = origine === "automatica" && (!salvata || !!salvata.parziale);
+  // Che cosa la proposta ha lasciato fuori interessa finché si lavora su di lei, anche dopo la prima modifica:
+  // riaperta domani, questa è una giornata preparata da qualcuno e non deve più niente alla proposta.
+  const daProposta = mia ? mia.daProposta : propostaInUso;
 
   /** Manda una giornata al database, una richiesta alla volta. `vista`: la versione da cui era partita, se è un nuovo tentativo. */
   const invia = useCallback((g: Giornata, vista?: number): Promise<unknown> => {
@@ -1126,9 +1214,9 @@ export function useBozzaGiornata(giorno: string) {
       if (g === base) return s;
       if(opzioni?.conferma) conferme.current.set(g,opzioni.conferma);
       persisti(g);
-      return { chiave, g, daBozza: true, passato: opzioni?.azzeraStoria ? [] : [...(mio?.passato ?? []), base].slice(-60), futuro: [] };
+      return { chiave, g, daBozza: true, daProposta: mio ? mio.daProposta : propostaInUso, passato: opzioni?.azzeraStoria ? [] : [...(mio?.passato ?? []), base].slice(-60), futuro: [] };
     });
-  }, [chiave, companyId, iniziale, persisti]);
+  }, [chiave, companyId, iniziale, persisti, propostaInUso]);
 
   const annulla = useCallback(() => {
     setStato((s) => {
@@ -1152,7 +1240,7 @@ export function useBozzaGiornata(giorno: string) {
     if (!companyId || !proposta) return;
     localStorage.removeItem(CHIAVE_BOZZA(companyId, giorno));
     localStorage.removeItem(CHIAVE_IN_ATTESA(companyId, giorno));
-    setStato((s) => ({ chiave, g: proposta, daBozza: false, passato: s?.chiave === chiave ? [...s.passato, s.g] : giornata ? [giornata] : [], futuro: [] }));
+    setStato((s) => ({ chiave, g: proposta, daBozza: false, daProposta: true, passato: s?.chiave === chiave ? [...s.passato, s.g] : giornata ? [giornata] : [], futuro: [] }));
     if (condivisa) { daSalvare.current = proposta; void salvaOra().catch((): void => undefined); }
   }, [chiave, companyId, giorno, proposta, condivisa, salvaOra, giornata]);
 
@@ -1297,7 +1385,7 @@ export function useBozzaGiornata(giorno: string) {
   const erroreDelGiorno = erroriVisibili.get(chiave) ?? null;
   const statoDelGiorno: StatoSalvataggio = erroreDelGiorno ? (conflittoDiVersione(erroreDelGiorno) ? "conflitto" : "errore")
     : inCorso ? "in_corso" : recupero ? "errore" : "salvato";
-  return { ...dati, config, modificata: !!mia, erroreSalvataggio: erroreDelGiorno, riprova, rileggi, propostaAttiva:!mia && (!salvata || !!salvata.parziale) && origine==="automatica", caricamentoConfig:read.isLoading, erroreConfig:read.isError, suggerimenti: proposta?.interventi ?? [], giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno, pubblica, pubblicando, ricarica, tieniLaMia, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
+  return { ...dati, config, modificata: !!mia, erroreSalvataggio: erroreDelGiorno, riprova, rileggi, propostaAttiva: !mia && propostaInUso, cantieriFuori: daProposta ? dati.cantieriFuori : null, cantieriConclusi: daProposta ? dati.cantieriConclusi : NESSUNO, caricamentoConfig:read.isLoading, erroreConfig:read.isError, suggerimenti: proposta?.interventi ?? [], giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno, pubblica, pubblicando, ricarica, tieniLaMia, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
 }
 
 /**
@@ -1414,9 +1502,9 @@ function giornoRoma(istante: string): string {
 
 /**
  * Quanti cantieri la proposta metterebbe in ciascun giorno di un intervallo, per i giorni non ancora preparati.
- * Stesse fonti della proposta (manodopera_oggi + useCommesseDelGiorno + useUsciteDelGiorno): commesse in
- * calendario, commesse con persone o squadre assegnate in quel periodo, sopralluoghi e assistenze.
- * Cinque letture per tutto l'intervallo, non una per giorno. Non conta le assenze: è un «da preparare»,
+ * Stesse fonti e stessa regola della proposta (manodopera_oggi + useCommesseDelGiorno + useUsciteDelGiorno): commesse
+ * aperte in calendario con gli stessi tetti, commesse con persone o squadre assegnate in quel periodo, sopralluoghi e
+ * assistenze. Poche letture per tutto l'intervallo, non una per giorno. Non conta le assenze: è un «da preparare»,
  * non il numero esatto che si troverà aprendo il giorno.
  */
 export function useProposteGiorni(companyId: string | null, dal: string, al: string) {
@@ -1424,31 +1512,40 @@ export function useProposteGiorni(companyId: string | null, dal: string, al: str
     queryKey: ["programmazione", "proposte-giorni", companyId, dal, al],
     enabled: !!companyId,
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<Record<string, { n: number; commesse: string[] }>> => {
+    queryFn: async ({ client }): Promise<Record<string, { n: number; commesse: string[] }>> => {
       const da = `${spostaGiorno(dal, -1)}T00:00:00Z`;
       const a = `${spostaGiorno(al, 2)}T00:00:00Z`;
+      const fasi = await fasiChiuseDi(client, companyId!);
       const [ord, sop, ass, inc, squ] = await Promise.all([
-        supabase.from("orders").select("id, work_start_date, work_end_date").eq("company_id", companyId!).is("deleted_at", null)
-          .neq("status", "completato").lte("work_start_date", al)
-          .or(`work_end_date.gte.${dal},and(work_end_date.is.null,work_start_date.gte.${dal})`).limit(500),
+        cantieriFra(companyId!, "id, status, current_status_id, fulfillment_status, work_start_date, work_end_date", fasi, dal, al).limit(1000),
         supabase.from("surveys").select("id, scheduled_at").eq("company_id", companyId!).is("deleted_at", null)
           .neq("status", "cancelled").gte("scheduled_at", da).lt("scheduled_at", a).limit(500),
         supabase.from("tickets").select("id, data_intervento_prevista").eq("company_id", companyId!)
-          .not("status", "in", "(risolto,chiuso)").gte("data_intervento_prevista", da).lt("data_intervento_prevista", a).limit(500),
+          .not("status", "in", STATI_TICKET_FUORI).gte("data_intervento_prevista", da).lt("data_intervento_prevista", a).limit(500),
         supabase.from("order_campo_assignments").select("order_id, data_inizio, data_fine_prevista").eq("company_id", companyId!)
           .or(`data_inizio.is.null,data_inizio.lte.${al}`).or(`data_fine_prevista.is.null,data_fine_prevista.gte.${dal}`).limit(1000),
         supabase.from("squadre_commesse").select("order_id, dal, al").eq("company_id", companyId!)
           .or(`dal.is.null,dal.lte.${al}`).or(`al.is.null,al.gte.${dal}`).limit(1000),
       ]);
       if (ord.error) throw ord.error;
-      const out: Record<string, { n: number; commesse: string[] }> = {};
+      const righe = (ord.data ?? []) as RigaCommessa[];
       const periodi = [
         ...(inc.error ? [] : inc.data ?? []).map((x) => ({ id: x.order_id as string, dal: x.data_inizio as string | null, al: x.data_fine_prevista as string | null })),
         ...(squ.error ? [] : squ.data ?? []).map((x) => ({ id: x.order_id as string, dal: x.dal as string | null, al: x.al as string | null })),
       ];
+      // Un incarico non dice se la commessa è ancora aperta: di quelle fuori dal calendario lo si va a guardare.
+      const note = new Map(righe.map((r) => [r.id, r]));
+      const daGuardare = [...new Set(periodi.map((x) => x.id))].filter((id) => id && !note.has(id));
+      for (let n = 0; n < daGuardare.length; n += 100) {
+        const { data, error } = await commesseDi(companyId!, "id, status, current_status_id, fulfillment_status").in("id", daGuardare.slice(n, n + 100));
+        if (error) throw error;
+        for (const r of (data ?? []) as RigaCommessa[]) note.set(r.id, r);
+      }
+      const aperte = new Set([...note.values()].filter((r) => !commessaFinita(r, fasi)).map((r) => r.id));
+      const out: Record<string, { n: number; commesse: string[] }> = {};
       for (let g = dal; g <= al; g = spostaGiorno(g, 1)) {
-        const commesse = new Set((ord.data ?? []).filter((o) => !!o.work_start_date && o.work_start_date <= g && (o.work_end_date ? o.work_end_date >= g : o.work_start_date === g)).map((o) => o.id));
-        for (const x of periodi) if (x.id && (!x.dal || x.dal <= g) && (!x.al || x.al >= g)) commesse.add(x.id);
+        const commesse = new Set(daProporre(righe, g, fasi).flat().map((r) => r.id));
+        for (const x of periodi) if (aperte.has(x.id) && (!x.dal || x.dal <= g) && (!x.al || x.al >= g)) commesse.add(x.id);
         out[g] = { n: commesse.size, commesse: [...commesse] };
       }
       // Sopralluoghi e assistenze: una fonte che non si legge (permessi, modulo spento) non ferma il conteggio.

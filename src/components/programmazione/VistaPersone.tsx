@@ -99,7 +99,7 @@ export default function VistaPersone({ companyId, giornata, persone, squadraDell
                 <span className="min-w-0">
                   <span className={cn("block truncate text-xs font-medium", p.assenza ? "text-rose-700" : "text-slate-800")}>{p.nome} {p.cognome}</span>
                   <span className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                    <span className="truncate">{p.assenza ?? sq?.nome ?? p.mansione ?? ""}</span>
+                    <span className={cn("truncate", p.fuoriElenco && "text-amber-700")}>{p.assenza ?? p.fuoriElenco ?? sq?.nome ?? p.mansione ?? ""}</span>
                     <span className="shrink-0">{suoi.length} {suoi.length === 1 ? "uscita" : "uscite"}</span>
                     {km > 0 && <span className="inline-flex shrink-0 items-center gap-0.5" title={viaggi.stradale ? "Dalla sede e ritorno, sulla strada (senza traffico)" : "Dalla sede e ritorno, stima in linea d'aria × 1,3"}><Route className="h-2.5 w-2.5" aria-hidden="true" />{viaggi.stradale ? "" : "~"}{km.toLocaleString("it-IT")} km</span>}
                   </span>

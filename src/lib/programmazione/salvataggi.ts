@@ -13,6 +13,26 @@ export const etichettaProblema = (p: ProblemaGiornate) => `${p.giorno}: ${({
   sovrapposizione: "orari sovrapposti per la stessa persona", orario_non_valido: "orario da correggere",
 } as Record<string, string>)[p.tipo] ?? "programmazione da verificare"}`;
 
+/** I primi problemi con il nome del lavoro: «cantiere concluso» da solo non dice quale togliere. */
+function elencoProblemi(problemi: ProblemaGiornate[], giornate: Giornata[]): string {
+  const righe = [...new Set(problemi.map(p => {
+    const lavoro = giornate.find(g => g.giorno === p.giorno)?.interventi.find(i => i.id === p.interventoId)?.titolo;
+    return `${etichettaProblema(p)}${lavoro ? ` («${lavoro}»)` : ""}`;
+  }))];
+  return `${righe.slice(0, 5).join("; ")}${righe.length > 5 ? `; e altri ${righe.length - 5}` : ""}`;
+}
+
+/** Il server ricontrolla anche dopo l'anteprima: se rifiuta, manda gli stessi problemi nel dettaglio dell'errore. */
+function rifiutoSpiegato(error: unknown, giornate: Giornata[]): unknown {
+  const { code, details } = (error ?? {}) as { code?: string; details?: unknown };
+  if (code !== "22023" || typeof details !== "string") return error;
+  try {
+    const problemi = JSON.parse(details) as ProblemaGiornate[];
+    const bloccanti = Array.isArray(problemi) ? problemi.filter(p => p?.bloccante) : [];
+    return bloccanti.length ? Object.assign(new Error(`Nessuna giornata modificata. ${elencoProblemi(bloccanti, giornate)}`), { code, details }) : error;
+  } catch { return error; }
+}
+
 function versioniValide(value: unknown, giornate: Giornata[]): value is Record<string, number> {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
@@ -36,7 +56,7 @@ export async function salvaGiornate(db: RpcGiornate, companyId: string, giornate
   if (!versioni) {
     const anteprima = await verificaGiornate(db, companyId, giornate);
     const problemi = anteprima.problemi.filter(p => p.bloccante);
-    if (problemi.length) throw new Error(`Nessuna giornata modificata. ${[...new Set(problemi.map(etichettaProblema))].join("; ")}`);
+    if (problemi.length) throw new Error(`Nessuna giornata modificata. ${elencoProblemi(problemi, giornate)}`);
     versioni = anteprima.versioni;
   }
   if (!versioniValide(versioni, giornate)) throw new Error("Mancano le versioni delle giornate. Riapri l’anteprima.");
@@ -46,7 +66,7 @@ export async function salvaGiornate(db: RpcGiornate, companyId: string, giornate
     p_company_id: companyId, p_giornate: giornate, p_versioni: versioni,
     p_richiesta: opzioni.richiesta ?? crypto.randomUUID(),
   });
-  if (error) throw error;
+  if (error) throw rifiutoSpiegato(error, giornate);
   const esito = data as EsitoGiornate | null;
   if (!esito || !versioniValide(esito.versioni, giornate)) throw new Error("Esito non verificabile: ricarica prima di ripetere la modifica.");
   return esito;
