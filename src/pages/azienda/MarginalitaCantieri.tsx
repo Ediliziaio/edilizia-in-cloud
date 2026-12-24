@@ -988,7 +988,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             <span className="hidden sm:inline">{t("Aggiorna dati")}</span>
           </Button>
         }
-        altre={[{ gruppo: t("Esporta"), etichetta: t("Esporta vista CSV"), icona: FileDown, onSelect: exportFilteredCsv, disabled: isLoading || !!error || filtered.length === 0 }]}
+        altre={[{ gruppo: t("Esporta"), soloComputer: true, etichetta: t("Esporta vista CSV"), icona: FileDown, onSelect: exportFilteredCsv, disabled: isLoading || !!error || filtered.length === 0 }]}
       />
 
       {(structure.error || marginSettingsError) && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

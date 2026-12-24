@@ -422,7 +422,7 @@ export default function SupplierRfqsList() {
           sfumato (era alta 40px) e, nel «⋯», l'esportazione che qui mancava. */}
       <TestataScheda
         icona={FileQuestion} titolo={t("Richieste d’offerta")}
-        altre={filtered.length > 0 ? [{ gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv }] : undefined}
+        altre={filtered.length > 0 ? [{ gruppo: t("Esporta"), soloComputer: true, etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv }] : undefined}
         nuovo={{ etichetta: t("Nuova richiesta"), onClick: () => setNewOpen(true), disabled: !canCreate }}
       />
       <OperationalSummary compatto fascia label={t("Riepilogo richieste d’offerta")} title={t("Le richieste ai fornitori")} icon={FileQuestion} error={isError} note={t("Richieste aperte, risposte e aggiudicazioni nel perimetro corrente.")}>

@@ -187,7 +187,9 @@ export function OrderCostiCommessaCard({ orderId, puoModificare, colonneExtra, v
   const [filtro, setFiltro] = useState<string | null>(null);
   const [ricerca, setRicerca] = useState("");
   // Sotto i 1536 px il tipo (detto già dal conto) parte spento: si riaccende da «Colonne».
-  const stretto = useIsMobile(1536);
+  // Da telefono «Colonne» non c'è: ci sono tutte, e la tabella si trascina.
+  const telefono = useIsMobile();
+  const stretto = useIsMobile(1536) && !telefono;
   const [pagamentiDi, setPagamentiDi] = useState<string | null>(null);
   const [allegaA, setAllegaA] = useState<string | null>(null);
   const inputAllega = useRef<HTMLInputElement>(null);

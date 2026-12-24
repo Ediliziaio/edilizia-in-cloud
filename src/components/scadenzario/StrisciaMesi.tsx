@@ -89,7 +89,7 @@ export function StrisciaMesi({ anno, mesi, inErrore, meseScelto, annoScelto, onM
           return (
             <button key={n} type="button" data-mese={n} aria-pressed={scelto} title={titolo(`${nomeMese(anno, n, "long")} ${anno}`, m)}
               aria-label={titolo(`${nomeMese(anno, n, "long")} ${anno}`, m)} onClick={() => onMese(n)}
-              className={cn("flex min-w-[4.6rem] lg:min-w-[4.1rem] flex-1 max-sm:min-w-[25%] max-sm:flex-none max-sm:basis-1/4 max-sm:snap-start flex-col justify-center border-r px-1.5 py-1 text-left transition-colors hover:bg-accent/50",
+              className={cn("flex min-w-[4.6rem] lg:min-w-[4.1rem] flex-1 max-sm:min-w-[25%] max-sm:flex-none max-sm:basis-1/4 max-[379px]:min-w-[33.34%] max-sm:snap-start flex-col justify-center border-r px-1.5 py-1 text-left transition-colors hover:bg-accent/50",
                 n === meseOggi && !scelto && "bg-accent/40", scelto && "bg-orange-50 shadow-[inset_0_-2px_0] shadow-orange-500 dark:bg-orange-950/40")}>
               <span className={cn("text-[10px] font-semibold uppercase leading-3", scelto ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground")}>{nomeMese(anno, n, "short").slice(0, 3)}</span>
               {cifre(m)}

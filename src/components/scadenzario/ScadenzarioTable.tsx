@@ -182,7 +182,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                     {s.description}
                   </button>
                 ) : <p className="break-words text-sm font-semibold leading-tight max-sm:truncate">{s.description}</p>}
-                <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
+                <p className="mt-0.5 truncate max-sm:line-clamp-2 max-sm:whitespace-normal text-[11px] leading-tight text-muted-foreground">
                   {dueDate ? format(dueDate, "dd/MM", { locale: dateFnsCampo() }) : tTesto("Senza data")}
                   {/* Il ritardo subito dopo la data: in coda, con un nome di commessa lungo, veniva tagliato. */}
                   {isOverdue && <span className="font-medium text-destructive">{" · "}{tTesto("da {giorni} gg", { giorni: Math.abs(daysLeft) })}</span>}

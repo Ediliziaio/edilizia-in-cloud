@@ -336,9 +336,9 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
         <Passo numero={2} titolo={t("Periodo previsto")} fatto={!!periodo && valido && !mancanoDate} manca={mancanoDate || (!!periodo && !valido)}
           nota={mancanoDate ? t("Manca una data") : periodo ? giorni ? t(giorni === 1 ? "1 giorno di lavoro" : "{n} giorni di lavoro", { n: giorni }) : undefined : t("Facoltativo")}>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="min-w-0 space-y-1 text-xs text-muted-foreground max-sm:flex-1">{t("Dal")}<Input aria-label={t("Dal")} className="w-full min-w-0 text-foreground sm:w-40" type="date" value={dal} onChange={(e) => setDal(e.target.value)} /></label>
-            <label className="min-w-0 space-y-1 text-xs text-muted-foreground max-sm:flex-1">{t("Al")}<Input aria-label={t("Al")} className="w-full min-w-0 text-foreground sm:w-40" type="date" min={dal || undefined} value={al} onChange={(e) => setAl(e.target.value)} /></label>
-            <label className="space-y-1 text-xs text-muted-foreground">{t("Ore al giorno per persona")}<Input className="text-foreground sm:w-28" inputMode="decimal" value={oreGiorno} onChange={(e) => { setOreGiorno(e.target.value); setQuoteScritte({}); }} /></label>
+            <label className="min-w-0 space-y-1 text-xs text-muted-foreground max-sm:flex-[1_1_40%]">{t("Dal")}<Input aria-label={t("Dal")} className="w-full min-w-0 text-foreground sm:w-40" type="date" value={dal} onChange={(e) => setDal(e.target.value)} /></label>
+            <label className="min-w-0 space-y-1 text-xs text-muted-foreground max-sm:flex-[1_1_40%]">{t("Al")}<Input aria-label={t("Al")} className="w-full min-w-0 text-foreground sm:w-40" type="date" min={dal || undefined} value={al} onChange={(e) => setAl(e.target.value)} /></label>
+            <label className="space-y-1 text-xs text-muted-foreground max-sm:basis-full">{t("Ore al giorno per persona")}<Input className="text-foreground sm:w-28" inputMode="decimal" value={oreGiorno} onChange={(e) => { setOreGiorno(e.target.value); setQuoteScritte({}); }} /></label>
             <p className="min-w-0 basis-56 text-xs text-muted-foreground sm:flex-1 sm:pb-2">{calendario.sabato ? t("Calendario di cantiere · sabato incluso · festività escluse") : t("Calendario di cantiere · lunedì–venerdì · festività escluse")}</p>
           </div>
           {mostraDateFase && <label className="flex w-fit cursor-pointer items-center gap-2 text-[13px]">

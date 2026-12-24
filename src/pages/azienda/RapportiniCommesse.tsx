@@ -355,7 +355,7 @@ function Pagina({ companyId }: { companyId?: string }) {
         nuovo={canEditOrders ? <ScriviRapportiniScegliCommessa /> : undefined}
         altre={!isMobile && !isLoading && !isError && documenti.length > 0 ? [
           ...(perPdf.length ? [{ gruppo: t("Esporta"), etichetta: `${t("Rapportini")} · PDF (${perPdf.length})`, icona: FileText, onSelect: () => setPdfAperto(true) }] : []),
-          { gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv },
+          { gruppo: t("Esporta"), soloComputer: true, etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv },
         ] : undefined}
         azioni={<>
           {isFetching && !isLoading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label={t("Aggiornamento")} />}
