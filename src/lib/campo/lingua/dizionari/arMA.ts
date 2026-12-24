@@ -50643,6 +50643,7 @@ const dizionario: Dizionario = {
   "Senza data, fuori piano: entrate {in} · uscite {out}. Importi esposti separatamente, non compensati.": "بلا تاريخ، خارج البلان: دخلات {in} · خروجات {out}. المبالغ مبانين بوحدهم، ماشي مقابلين.",
   "Stime nel piano: entrate {in} · uscite {out}.": "التقديرات فالبلان: دخلات {in} · خروجات {out}.",
   "Storico insufficiente: il ritardo reale non è disponibile. Il grafico usa il piano puntuale, non un ritardo misurato di zero giorni.": "التاريخ ماكافيش: التأخير الحقيقي ماهو متوفر. الرسم كيستعمل البلان فوقتو، ماشي تأخير مقاس بصفر يوم.",
+  "Gli acquisti ancora senza fattura non sono nelle uscite: per vederli serve il permesso «Costi» o «Acquisti».": "الشرايات اللي مازال بلا فاتورة ما محسوباش فالخروجات: باش تشوفها خاصك الرخصة «التكاليف» ولا «الشرايات».",
   "Disponibilità oggi": "المتوفر اليوم",
   "Banca · al {data}": "البنك · حتى {data}",
   "Prima Nota · saldo fino a oggi": "Prima Nota · الرصيد حتى اليوم",

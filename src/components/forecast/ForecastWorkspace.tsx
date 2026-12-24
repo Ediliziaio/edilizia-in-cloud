@@ -53,6 +53,7 @@ import {
 } from "@/lib/finance/forecastLedger";
 import type { ForecastDataset } from "@/hooks/useForecastLedger";
 import { incassiScaduti } from "@/lib/finance/incassiScaduti";
+import { letturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 import { cn } from "@/lib/utils";
 import {
   compareForecastScenarios,
@@ -812,7 +813,9 @@ export function ForecastWorkspace({
   const incassato = f.tab === "incassato";
   // Quello che manca ai numeri sta accanto ai numeri: due parole, il resto si apre (23/12/2026).
   const ritardoIgnoto = f.scenario === "reale" && delay.days === null;
-  const mancanze = (bankNote || data.opening.warning || ritardoIgnoto || incomplete) ? (
+  // Chi non vede i costi non riceve i prezzi d'acquisto: ordini e materiali senza fattura mancano dalle uscite, e lo si dice.
+  const senzaAcquisti = letturaSenzaPrezzi();
+  const mancanze = (bankNote || data.opening.warning || ritardoIgnoto || incomplete || senzaAcquisti) ? (
     <AvvisoInRiga testo={incomplete ? <span role="alert">{tr("Previsione incompleta.")}</span> : tr("Dati parziali")}>
       {(bankNote || data.opening.warning) && (
         <p>
@@ -827,6 +830,11 @@ export function ForecastWorkspace({
           {tr(
             "Storico insufficiente: il ritardo reale non è disponibile. Il grafico usa il piano puntuale, non un ritardo misurato di zero giorni.",
           )}
+        </p>
+      )}
+      {senzaAcquisti && (
+        <p>
+          {tr("Gli acquisti ancora senza fattura non sono nelle uscite: per vederli serve il permesso «Costi» o «Acquisti».")}
         </p>
       )}
       {issues}
