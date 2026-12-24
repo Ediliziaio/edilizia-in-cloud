@@ -1,20 +1,21 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { seguiLuce } from "@/lib/luceVetro";
 import { cn } from "@/lib/utils";
 import "@/components/ui/fish-agent-pipeline.css";
 
-/** Una voce della barra di vetro: stesso aspetto delle schede delle altre pagine, qualunque sia il suo ruolo. */
-export function VoceBarra({ scelta, className, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { scelta: boolean }) {
+/** Una voce della barra di vetro: stesso aspetto delle schede delle altre pagine, qualunque sia il suo ruolo.
+ *  Il riferimento serve a «Altre viste»: il menu si apre agganciato al suo pulsante. */
+export const VoceBarra = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { scelta: boolean }>(function VoceBarra({ scelta, className, children, ...props }, ref) {
   return (
-    <button type="button" data-state={scelta ? "active" : "inactive"} {...props}
+    <button ref={ref} type="button" data-state={scelta ? "active" : "inactive"} {...props}
       className={cn("eic-workspace-tab relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 max-sm:h-9 max-sm:rounded-lg max-sm:px-2.5 sm:py-2",
         scelta && "max-sm:bg-orange-50 max-sm:ring-1 max-sm:ring-inset max-sm:ring-orange-100 dark:max-sm:bg-orange-500/15", className)}>
       {scelta && <span aria-hidden="true" className="eic-workspace-tab-marker" />}
       {children}
     </button>
   );
-}
+});
 
 /**
  * La barra di vetro di Programmazione: a sinistra le viste, a destra il giorno. Resta ferma in alto mentre si scorrono
