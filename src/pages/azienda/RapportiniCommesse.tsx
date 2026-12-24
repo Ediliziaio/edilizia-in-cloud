@@ -177,7 +177,7 @@ export default function RapportiniCommesse() {
       <TestataConSezioni titolo={t("Rapportini")} icona={NotebookPen} sezioni={<>
         {selettore}
         {puoAssistenze && (
-          <OfficeSelect label={t("Origine dei documenti")} value={origine} className="h-8 w-32 text-xs max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
+          <OfficeSelect label={t("Origine dei documenti")} value={origine} className="h-8 w-32 text-xs sm:max-[819px]:w-[7.5rem] max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
             options={[{ value: "commesse", label: t("Commesse") }, { value: "assistenze", label: t("Assistenze") }, ...(canViewManutenzione ? [{ value: "manutenzioni", label: t("Manutenzioni") }] : [])]}
             onValueChange={(v) => setParams((prev) => {
               const next = new URLSearchParams(prev);
