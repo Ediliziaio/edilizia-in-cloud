@@ -11,7 +11,7 @@
 
 import { annoItaliano, dataItalianaBreve } from "./dataItaliana.ts";
 import { leggiValoriContratto, formattaValoriContratto } from './campiContratto.ts';
-import { senzaPuntoDoppio } from "./punteggiatura.ts";
+import { senzaPuntoDoppio, senzaFrammentoVuoto, SEGNAPOSTO_VUOTO } from "./punteggiatura.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SupabaseClient = any;
@@ -217,19 +217,21 @@ const FRASE_PAGAMENTI_DI_PRIMA = /Il pagamento avviene secondo il piano concorda
 export function substituteMergeTags(text: string | null | undefined, ctx: MergeContext): string {
   if (!text) return "";
   // L'editor tiene il campo anche in un attributo del tag: lì un valore con le virgolette romperebbe l'HTML.
-  return text.replace(/\sdata-merge-field="[^"]*"/g, "").replace(FRASE_PAGAMENTI_DI_PRIMA, "{{preventivo.frase_pagamenti}}").replace(TAG_RE, (match, key: string, offset: number, tutto: string) => {
+  // Un segnaposto senza valore lascia un marcatore, e `senzaFrammentoVuoto` porta via con esso la
+  // preposizione rimasta sola: «presso {{cantiere.indirizzo}}.» non diventa «presso .».
+  return senzaFrammentoVuoto(text.replace(/\sdata-merge-field="[^"]*"/g, "").replace(FRASE_PAGAMENTI_DI_PRIMA, "{{preventivo.frase_pagamenti}}").replace(TAG_RE, (match, key: string, offset: number, tutto: string) => {
     const parts = key.split(".");
-    if (parts.length !== 2) return ""; // formato non valido
+    if (parts.length !== 2) return SEGNAPOSTO_VUOTO; // formato non valido
     const [group, field] = parts;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const groupObj = (ctx as any)[group];
-    if (!groupObj || typeof groupObj !== "object") return "";
+    if (!groupObj || typeof groupObj !== "object") return SEGNAPOSTO_VUOTO;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const value = (groupObj as any)[field];
-    if (value === null || value === undefined) return "";
+    if (value === null || value === undefined || String(value) === "") return SEGNAPOSTO_VUOTO;
     // «{{azienda.ragione_sociale}}.» con «… s.r.l.»: un punto solo (10/11/2026).
     return senzaPuntoDoppio(String(value), tutto.slice(offset + match.length));
-  });
+  }));
 }
 
 /**
