@@ -28,7 +28,7 @@ const FILE = trova("supabase/migrations-pending", "supabase/migrations");
 const MIGRAZIONE = readFileSync(FILE, "utf8"), RITORNO = readFileSync(trova("supabase/rollback"), "utf8");
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const [AZIENDA, ALTRA, CASA, BAGNO, TETTO, CLIENTE, VENDITORE] = [1, 2, 11, 12, 13, 31, 41].map(id);
+const [AZIENDA, CASA, BAGNO, TETTO, CLIENTE, VENDITORE, ESTRANEO] = [1, 11, 12, 13, 31, 41, 99].map(id);
 
 const PAGINE = ["can_view_orders", "can_view_dashboard", "can_view_customers", "can_view_cruscotto", "can_view_controllo_gestione", "can_view_scadenzario"];
 const [IMPORTI, COSTI, MARGINI] = ["can_view_order_amounts", "can_view_costs", "can_view_margins"];
@@ -38,8 +38,8 @@ const persone = {
   "solo Costi": { id: id(22), permessi: [...PAGINE, COSTI], costi: true },
   Commerciale: { id: id(23), permessi: [...PAGINE, IMPORTI], importi: true },
   Pieno: { id: id(24), permessi: [...PAGINE, IMPORTI, COSTI, MARGINI], importi: true, costi: true, margini: true },
-  titolare: { id: id(25), permessi: [], importi: true, costi: true, margini: true, titolare: true },
-  "cliente del portale": { id: CLIENTE, permessi: [], esterna: true },
+  titolare: { id: id(25), permessi: [] as string[], importi: true, costi: true, margini: true, titolare: true },
+  "cliente del portale": { id: CLIENTE, permessi: [] as string[], esterna: true },
 } satisfies Record<string, Persona>;
 type Nome = keyof typeof persone;
 const nomi = Object.keys(persone) as Nome[];
@@ -133,6 +133,8 @@ const SERVIZIO = [
      execute 'create view public.orders_visibili with (security_invoker = true) as select ' || viste || ' from public.orders o';
      execute 'create view public.commesse_valore_pattuito with (security_invoker = true) as select ' || pattuito || ' from public.orders_visibili o where o.deleted_at is null and o.order_type <> ''interna''';
    end $$;
+   create view public.ordini_variazione_visibili with (security_invoker = true) as select v.id, v.company_id, v.order_id, v.titolo, v.status, v.created_at,
+     case when coalesce((private.office_company_rights(v.company_id) ->> 'amounts')::boolean, false) then v.impatto_economico end as impatto_economico from public.ordini_variazione v;
    create view public.v_rate_commesse_unificate with (security_invoker = true) as
      select o.company_id, o.id as order_id, o.client_name, i.label, i.amount, i.is_paid, i.paid_date, i.expected_date, 'rate_db'::text as fonte
        from public.order_installments i join public.orders_visibili o on o.id = i.order_id;
@@ -194,6 +196,7 @@ const DOMANDE: { nome: string; sql: string; venduto?: false; costi?: true; margi
   { nome: "numeri della dashboard", sql: una(`get_dashboard_kpis('${AZIENDA}', now() - interval '1 year', now(), null)`), costi: true, margini: true },
   { nome: "rate da incassare", sql: righe(`cruscotto_rate_da_incassare('${AZIENDA}')`) },
   { nome: "rate incassate", sql: righe(`cruscotto_rate_incassi('${AZIENDA}')`) },
+  { nome: "rate del previsionale", sql: righe(`previsionale_rate_commesse('${AZIENDA}')`) },
   { nome: "incassato dell'azienda", sql: una(`incassato_rate_periodo('${AZIENDA}', date '2020-01-01', date '2099-12-31')`) },
   { nome: "incassato della propria azienda", sql: una("incassato_rate_periodo(date '2020-01-01', date '2099-12-31')") },
   { nome: "incassi di una commessa", sql: una(`commessa_incassi('${CASA}')`) },
@@ -267,7 +270,11 @@ const fotografia = async (corpi = true) => (await db.query<{ riga: string }>(`
   union all select 'colonna ' || attname || ' ' || attacl::text from pg_attribute where attrelid = 'public.customer_ltv_snapshots'::regclass and attacl is not null
   ${corpi ? "union all select signature || md5(original_definition) from private.commercial_rpc_versions union all select funzione || body_md5 from private.commessa_importi_lettori_verificati" : ""} order by 1`)).rows.map(r => r.riga);
 
-let prima: Record<string, Risposte>, dopo: Record<string, Risposte>, servizioPrima: Risposte, fotoPrima: string[], fotoDopo: string[], attributiPrima: string[];
+/** Gli avvisi del bot sono l'unica funzione a cui la migrazione cambia i permessi, e il ritorno non la riapre. */
+const AVVISI = [{ nome: "v", sql: una(`bot_avvisi_valuta('${AZIENDA}')`) }];
+const senzaBot = (righe: string[]) => righe.filter(riga => !/bot_avvisi_valuta|_rpc_64275\(/.test(riga));
+
+let prima: Record<string, Risposte>, dopo: Record<string, Risposte>, servizioPrima: Risposte, servizioBot: unknown, estraneoBot: unknown, fotoPrima: string[], fotoDopo: string[], attributiPrima: string[];
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(BASE);
@@ -280,6 +287,7 @@ beforeAll(async () => {
     insert into private.commessa_importi_lettori_verificati select 'private.' || proname, 'verificata', date '2026-01-01', md5(prosrc) from pg_proc where proname like 'commercial_rls_rpc_%' and prosrc ~ '\\morders\\M';`);
   fotoPrima = await fotografia(); attributiPrima = await fotografia(false);
   prima = await tutti(); servizioPrima = await servizio();
+  servizioBot = (await servizio(AVVISI)).v; estraneoBot = (await chiede("authenticated", ESTRANEO, AVVISI)).v;
   await applica(MIGRAZIONE);
   dopo = await tutti(); fotoDopo = await fotografia();
 });
@@ -381,10 +389,23 @@ describe("il valore dei clienti salvato", () => {
   });
 });
 
+describe("gli avvisi del bot", () => {
+  it("davano a chiunque avesse un accesso le rate scadute con nome e importo: ora li legge solo il servizio", async () => {
+    const scadute = (servizioBot as { fatture_scadute: Risposte[] }).fatture_scadute;
+    expect(scadute.map(r => [r.client_name, r.amount])).toEqual([["Carla Rossi", 9007]]);
+    expect(estraneoBot).toEqual(servizioBot);
+    expect((await servizio(AVVISI)).v).toEqual(servizioBot);
+    for (const regole of ["no", "si"]) {
+      for (const nome of nomi) expect((await come(nome, regole, "", AVVISI)).v, nome).toMatch(/^42501 /);
+      expect((await chiede("authenticated", ESTRANEO, AVVISI, regole)).v).toMatch(/^42501 /);
+    }
+  });
+});
+
 describe("la migrazione", () => {
   it("cambia solo i testi: proprietario, permessi e firma di ogni funzione restano", async () => {
-    const attributi = await fotografia(false);
-    expect(attributi.filter(riga => !/^(tabella|colonna) /.test(riga))).toEqual(attributiPrima.filter(riga => !/^(tabella|colonna) /.test(riga)));
+    const funzioni = (righe: string[]) => senzaBot(righe).filter(riga => !/^(tabella|colonna) /.test(riga));
+    expect(funzioni(await fotografia(false))).toEqual(funzioni(attributiPrima));
     expect(fotoDopo).not.toEqual(fotoPrima);
   });
 
@@ -399,9 +420,9 @@ describe("la migrazione", () => {
     await applica(MIGRAZIONE);
     expect(await fotografia()).toEqual(fotoDopo);
     await applica(RITORNO);
-    expect(await fotografia()).toEqual(fotoPrima);
+    expect(senzaBot(await fotografia())).toEqual(senzaBot(fotoPrima));
     await applica(RITORNO);
-    expect(await fotografia()).toEqual(fotoPrima);
+    expect(senzaBot(await fotografia())).toEqual(senzaBot(fotoPrima));
     await applica(MIGRAZIONE);
     expect(await fotografia()).toEqual(fotoDopo);
   });
@@ -414,18 +435,23 @@ describe("la migrazione", () => {
       await db.exec(altra);
       await expect(db.exec(MIGRAZIONE)).rejects.toThrow(/Versione inattesa di/);
     } finally { await db.exec("rollback"); }
-    expect(await fotografia()).toEqual(fotoPrima);
+    expect(senzaBot(await fotografia())).toEqual(senzaBot(fotoPrima));
     await applica(MIGRAZIONE);
   });
 
   it("nessuna migrazione successiva riscrive una di queste funzioni senza il controllo", () => {
-    const protette = [...new Set([...MIGRAZIONE.matchAll(/^\s*\('public\.(\w+)\(/gm)].map(m => m[1]))];
-    expect(protette.length).toBeGreaterThan(15);
+    // Le fonti dello Scadenzario non chiamano il controllo: tengono in elenco le rate con l'importo vuoto, e i totali non le saltano.
+    const altre: Record<string, RegExp> = { scadenzario_fonti: /amount is null or/, scadenzario_totali: /fonte_commessa/, scadenzario_riepilogo_fonti: /fonte_commessa/ };
+    const protette = [...new Set([...MIGRAZIONE.matchAll(/^\s*\('public\.(\w+)\(/gm)].map(m => m[1])), ...Object.keys(altre)];
+    expect(protette).toEqual(expect.arrayContaining(["cruscotto_trend_12m", "cruscotto_indicatori", "get_metric", "previsionale_rate_commesse"]));
+    expect(protette.length).toBeGreaterThan(20);
+    for (const [nome, segno] of Object.entries(altre)) expect(MIGRAZIONE.match(segno), nome).not.toBeNull();
     const versione = (file: string) => file.match(/\/(\d{14})_/)?.[1] ?? "";
     for (const file of elenca("supabase/migrations", "supabase/migrations-pending").filter(f => f.endsWith(".sql") && versione(f) > versione(FILE))) {
       const testo = readFileSync(file, "utf8");
       for (const m of testo.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?(\w+)\s*\([\s\S]*?\bas\s+(\$\w*\$)([\s\S]*?)\2/gi))
-        if (protette.includes(m[1])) expect(/private\.vede_totali\(|commercial_(?:guard|rls)_rpc_/.test(m[3]), `${file}: ${m[1]} senza private.vede_totali`).toBe(true);
+        if (protette.includes(m[1])) expect((altre[m[1]] ?? /private\.vede_totali\(|commercial_(?:guard|rls)_rpc_/).test(m[3]), `${file}: ${m[1]} senza il controllo sui totali`).toBe(true);
+      expect(testo, `${file} riapre bot_avvisi_valuta al browser`).not.toMatch(/grant\s[^;]*bot_avvisi_valuta[^;]*\bto\b[^;]*\b(?:public|anon|authenticated)\b/i);
     }
   });
 });

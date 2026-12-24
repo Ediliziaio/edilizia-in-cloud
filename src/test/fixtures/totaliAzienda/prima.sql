@@ -24,18 +24,18 @@ create table public.marketing_pipeline_stages (id uuid, pipeline_id uuid, compan
 create table public.metric_catalog (id text, name text, description text, category text, value_type text, default_aggregation text, allowed_aggregations text[], allowed_dimensions text[], sql_template text, requires_role text, is_active boolean, created_at timestamp with time zone);
 create table public.movimenti_cassa_native (id uuid, company_id uuid, documento_id uuid, tipo text, data_movimento date, importo numeric(15,2), metodo text, riferimento text, note text, created_at timestamp with time zone);
 create table public.note_credito_storni (id uuid, company_id uuid, nota_id uuid, fattura_id uuid, company_cost_id uuid, importo numeric(14,2), imponibile numeric(14,2), created_at timestamp with time zone);
-create table public.order_external_teams (id uuid, order_id uuid, total_cost numeric, payment_date date, is_paid boolean, paid_date date, notes text, created_at timestamp with time zone, vat_rate numeric);
+create table public.order_external_teams (id uuid, order_id uuid, total_cost numeric, payment_date date, is_paid boolean, paid_date date, notes text, created_at timestamp with time zone, vat_rate numeric, quantita numeric);
 create table public.order_installments (id uuid, order_id uuid, "position" integer, label text, type text, amount numeric, is_paid boolean, paid_date date, expected_date date, created_at timestamp with time zone, invoice_id uuid, documento_fiscale_id uuid);
 create table public.order_items (id uuid, order_id uuid, name text, description text, quantity numeric(14,4), status text, "position" integer, created_at timestamp with time zone, updated_at timestamp with time zone, supplier_id uuid, purchase_price numeric, vat_rate numeric, is_paid boolean, paid_date date, payment_method text, deposit_amount numeric, deposit_paid boolean, balance_amount numeric, balance_paid boolean, balance_paid_date date, balance_expected_date date, notes text, categoria text, fulfillment_status text, riferimento text);
 create table public.order_status_history (id uuid, order_id uuid, status_id uuid, changed_at timestamp with time zone);
 create table public.order_statuses (id uuid, company_id uuid, name text, color text, "position" integer, created_at timestamp with time zone, is_support_phase boolean);
-create table public.orders (id uuid, company_id uuid, customer_id uuid, current_status_id uuid, description text, total_amount numeric(10,2), deposit_amount numeric(10,2), balance_amount numeric(10,2), expected_date date, created_at timestamp with time zone, updated_at timestamp with time zone, deposit_2_amount numeric, financing_amount numeric, payment_type text, warehouse_arrival_date date, work_start_date date, work_end_date date, vat_rate numeric, deposit_paid boolean, deposit_2_paid boolean, balance_paid boolean, balance_paid_date date, balance_expected_date date, order_code text, financing_paid boolean, financing_cost numeric, assigned_to uuid, percentuale_avanzamento integer, client_name text, client_company text, indirizzo_lavori text, status text, deleted_at timestamp with time zone, deleted_by uuid, next_action text, next_action_date date, client_address text, created_by uuid, fulfillment_status text, workflow_kind text, fv_progetto_id uuid, order_type text, work_address text);
+create table public.orders (id uuid, company_id uuid, customer_id uuid, current_status_id uuid, description text, total_amount numeric(10,2), deposit_amount numeric(10,2), balance_amount numeric(10,2), expected_date date, created_at timestamp with time zone, updated_at timestamp with time zone, deposit_2_amount numeric, financing_amount numeric, payment_type text, warehouse_arrival_date date, work_start_date date, work_end_date date, vat_rate numeric, deposit_paid boolean, deposit_2_paid boolean, balance_paid boolean, balance_paid_date date, balance_expected_date date, order_code text, financing_paid boolean, financing_cost numeric, assigned_to uuid, percentuale_avanzamento integer, client_name text, client_company text, indirizzo_lavori text, status text, deleted_at timestamp with time zone, deleted_by uuid, next_action text, next_action_date date, quote_number text, client_address text, created_by uuid, fulfillment_status text, workflow_kind text, fv_progetto_id uuid, order_type text, work_address text);
 create table public.ordine_margine_stato (order_id uuid, company_id uuid, margine numeric(14,2), margine_perc numeric, semaforo text, ultima_causa text);
 create table public.ordini_variazione (id uuid, company_id uuid, order_id uuid, titolo text, descrizione text, impatto_economico numeric(10,2), status text, created_by uuid, created_at timestamp with time zone);
 create table public.prima_nota_entries (id uuid, company_id uuid, direction text, category text, description text, amount numeric(12,2), payment_method text, invoice_id uuid, order_id uuid, supplier_id uuid, cost_id uuid, scadenza_id uuid, auto_source text, notes text, created_by uuid, created_at timestamp with time zone, updated_at timestamp with time zone, documento_fiscale_id uuid, installment_id uuid);
 create table public.profiles (id uuid, company_id uuid, first_name text, last_name text, email text, phone text, created_at timestamp with time zone, updated_at timestamp with time zone, notes text, city text, deleted_at timestamp with time zone, deleted_by uuid);
 create table public.purchase_orders (id uuid, company_id uuid, supplier_id uuid, status text, issue_date date, order_id uuid, subtotal numeric(12,2), total numeric(12,2), payment_method text, notes text, created_by uuid, created_at timestamp with time zone, updated_at timestamp with time zone, sent_at timestamp with time zone);
-create table public.quotes (id uuid, company_id uuid, status text, contact_id uuid, client_name text, client_company text, client_address text, client_fiscal_code text, client_vat_number text, title text, description text, notes text, expires_at timestamp with time zone, subtotal numeric(12,2), total numeric(12,2), sent_at timestamp with time zone, viewed_at timestamp with time zone, created_by uuid, assigned_to uuid, created_at timestamp with time zone, updated_at timestamp with time zone, indirizzo_lavori text, financing_amount numeric(12,2), deleted_at timestamp with time zone, deleted_by uuid, payment_method text, source text, customer_id uuid);
+create table public.quotes (id uuid, company_id uuid, quote_number text, status text, contact_id uuid, client_name text, client_company text, client_address text, client_fiscal_code text, client_vat_number text, title text, description text, notes text, expires_at timestamp with time zone, subtotal numeric(12,2), total numeric(12,2), sent_at timestamp with time zone, viewed_at timestamp with time zone, signed_at timestamp with time zone, refused_at timestamp with time zone, created_by uuid, assigned_to uuid, created_at timestamp with time zone, updated_at timestamp with time zone, indirizzo_lavori text, financing_amount numeric(12,2), deleted_at timestamp with time zone, deleted_by uuid, payment_method text, source text, customer_id uuid);
 create table public.rate_fornitori (id uuid, company_id uuid, company_cost_id uuid, fattura_ricevuta_id uuid, numero integer, scadenza date, importo numeric(14,2), metodo text, stato text, pagata_il date, nota text, created_at timestamp with time zone, updated_at timestamp with time zone);
 create table public.salespeople (id uuid, company_id uuid, first_name text, last_name text, email text, phone text, is_active boolean, created_at timestamp with time zone, updated_at timestamp with time zone, compensation_mode text, notes text);
 create table public.scadenze (id uuid, company_id uuid, tipo text, direction text, description text, amount numeric(12,2), due_date date, status text, paid_amount numeric(12,2), paid_date date, payment_method text, invoice_id uuid, order_id uuid, supplier_id uuid, cost_id uuid, contact_id uuid, notes text, is_recurring boolean, recurrence_rule text, created_by uuid, created_at timestamp with time zone, updated_at timestamp with time zone, order_item_id uuid, prima_nota_entry_id uuid, alert_days_before integer, alert_sent_at timestamp with time zone, is_auto_generated boolean, auto_source text, email_id uuid, email_documento_estratto_id uuid, is_previsionale boolean, ticket_id uuid, rata_numero integer, fattura_ricevuta_id uuid);
@@ -43,7 +43,7 @@ create table public.scadenze_date_concordate (scadenza_id uuid, company_id uuid,
 create table public.scadenze_saldi_operativi (id uuid, company_id uuid, tipo text, direction text, description text, amount numeric(12,2), due_date date, status text, paid_amount numeric(12,2), paid_date date, payment_method text, invoice_id uuid, order_id uuid, supplier_id uuid, cost_id uuid, contact_id uuid, notes text, is_recurring boolean, recurrence_rule text, created_by uuid, created_at timestamp with time zone, updated_at timestamp with time zone, order_item_id uuid, prima_nota_entry_id uuid, alert_days_before integer, alert_sent_at timestamp with time zone, is_auto_generated boolean, auto_source text, email_id uuid, email_documento_estratto_id uuid, is_previsionale boolean, ticket_id uuid, rata_numero integer, fattura_ricevuta_id uuid, piano_nc_da_verificare boolean, credit_note_applied boolean, fattura_netto_canonico numeric, fattura_incassato_canonico numeric);
 create table public.suppliers (id uuid, company_id uuid, name text, created_at timestamp with time zone, vat_rate numeric, city text, email text, phone text, notes text, payment_method text, is_active boolean, updated_at timestamp with time zone, tipo text);
 create table public.tickets (id uuid, order_id uuid, company_id uuid, customer_id uuid, status text, created_at timestamp with time zone, updated_at timestamp with time zone, assigned_to uuid, category text, fonte text, tipo text, titolo text, descrizione text, created_by uuid, scadenza_id uuid, documento_fiscale_id uuid);
-create table public.v_cg_lavori_in_corso (company_id uuid, order_id uuid, client_name text, status text, maturato numeric, fatturato numeric, lavori_in_corso numeric, anticipi numeric);
+create table public.v_cg_lavori_in_corso (company_id uuid, order_id uuid, quote_number text, client_name text, status text, maturato numeric, fatturato numeric, lavori_in_corso numeric, anticipi numeric);
 create table public.v_ordine_marginalita (id uuid, company_id uuid, order_code text, description text, preventivo_totale numeric, work_start_date date, work_end_date date, created_at timestamp with time zone, cliente_nome text, consuntivo numeric, margine numeric, margine_perc numeric, percentuale_avanzamento numeric);
 create table public.warehouse_stock (id uuid, company_id uuid, name text, description text, quantity numeric, vat_rate numeric, supplier_id uuid, min_stock_level integer, created_at timestamp with time zone, updated_at timestamp with time zone);
 create table public.whatsapp_messages (id uuid, company_id uuid, direction text, from_phone text, to_phone text, created_at timestamp with time zone, contact_id uuid);
@@ -96,14 +96,20 @@ END
 $function$;
 CREATE OR REPLACE FUNCTION public.commessa_varianti_approvate(p_order uuid)
  RETURNS numeric
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE
  SET search_path TO 'public'
 AS $function$
-  select coalesce(sum(coalesce(v.impatto_economico, 0)), 0)
-    from public.ordini_variazione v
-   where v.order_id = p_order and v.status = 'approvato'
-$function$;
+begin
+ if current_user in ('authenticated', 'anon') then
+  return (select coalesce(sum(coalesce(v.impatto_economico, 0)), 0)
+            from public.ordini_variazione_visibili v
+           where v.order_id = p_order and v.status = 'approvato');
+ end if;
+ return (select coalesce(sum(coalesce(v.impatto_economico, 0)), 0)
+           from public.ordini_variazione v
+          where v.order_id = p_order and v.status = 'approvato');
+end $function$;
 CREATE OR REPLACE FUNCTION public.documento_segno(p_tipo text)
  RETURNS integer
  LANGUAGE sql
@@ -204,6 +210,144 @@ AS $function$
 $function$;
 
 -- Le funzioni: la pubblica, la porta (guard), la copia ufficiale (raw) e quella coi permessi di chi chiama (rls).
+CREATE OR REPLACE FUNCTION public.bot_avvisi_valuta(p_company_id uuid, p_regole jsonb DEFAULT '{}'::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+AS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_64275($1,$2); END IF;IF private.commercial_rpc_restricted($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_raw_rpc_64275($1,$2); ELSE RETURN public.commercial_guard_rpc_64275($1,$2); END IF;END $function$;
+revoke all on function public.bot_avvisi_valuta(uuid,jsonb) from public; grant execute on function public.bot_avvisi_valuta(uuid,jsonb) to authenticated, service_role;
+CREATE OR REPLACE FUNCTION public.commercial_guard_rpc_64275(p_company_id uuid, p_regole jsonb DEFAULT '{}'::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ BEGIN  PERFORM private.commercial_rpc_assert_legacy($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]);RETURN private.commercial_raw_rpc_64275($1,$2); END $function$;
+revoke all on function public.commercial_guard_rpc_64275(uuid,jsonb) from public; grant execute on function public.commercial_guard_rpc_64275(uuid,jsonb) to authenticated, service_role;
+CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_64275(p_company_id uuid, p_regole jsonb DEFAULT '{}'::jsonb)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with cfg as (
+    select
+      coalesce((p_regole->>'fattura_scaduta')::boolean, true)  as f_fatt,
+      coalesce((p_regole->>'preventivo_fermo')::boolean, true)  as f_prev,
+      coalesce((p_regole->>'sotto_scorta')::boolean, true)      as f_scorta,
+      greatest(coalesce((p_regole->>'preventivo_giorni')::int, 3), 1) as prev_giorni
+  )
+  select jsonb_build_object(
+    'fatture_scadute', case when (select f_fatt from cfg) then coalesce((
+      select jsonb_agg(x) from (
+        select i.id, o.order_code, o.client_name, i.label, i.amount,
+               (current_date - i.expected_date) as giorni
+        from public.order_installments i
+        join public.orders o on o.id = i.order_id
+        where o.company_id = p_company_id and o.deleted_at is null
+          and coalesce(i.is_paid, false) = false
+          and i.expected_date is not null and i.expected_date < current_date
+        order by i.amount desc
+        limit 8
+      ) x
+    ), '[]'::jsonb) else '[]'::jsonb end,
+
+    'preventivi_fermi', case when (select f_prev from cfg) then coalesce((
+      select jsonb_agg(y) from (
+        select q.id, q.quote_number, q.client_name, q.total,
+               (current_date - q.viewed_at::date) as giorni
+        from public.quotes q
+        where q.company_id = p_company_id and q.deleted_at is null
+          and q.viewed_at is not null and q.signed_at is null and q.refused_at is null
+          and coalesce(q.status,'') not in ('accettata','accettato','convertita','rifiutata','refused','scaduta','scaduto')
+          and q.viewed_at::date <= current_date - (select prev_giorni from cfg)
+        order by (current_date - q.viewed_at::date) desc
+        limit 8
+      ) y
+    ), '[]'::jsonb) else '[]'::jsonb end,
+
+    'sotto_scorta', case when (select f_scorta from cfg) then (
+      select jsonb_build_object(
+        'n', count(*),
+        'items', coalesce(jsonb_agg(jsonb_build_object('nome', nome, 'quantita', q, 'minimo', m))
+                          filter (where rn <= 6), '[]'::jsonb)
+      )
+      from (
+        select coalesce(w.name, 'articolo') as nome,
+               coalesce(w.quantity, 0) as q,
+               coalesce(w.min_stock_level, 0) as m,
+               row_number() over (order by (coalesce(w.min_stock_level,0) - coalesce(w.quantity,0)) desc) as rn
+        from public.warehouse_stock w
+        where w.company_id = p_company_id
+          and coalesce(w.quantity, 0) < coalesce(w.min_stock_level, 0)
+          and coalesce(w.min_stock_level, 0) > 0
+      ) z
+    ) else jsonb_build_object('n', 0, 'items', '[]'::jsonb) end
+  );
+$function$;
+revoke all on function private.commercial_raw_rpc_64275(uuid,jsonb) from public; grant execute on function private.commercial_raw_rpc_64275(uuid,jsonb) to authenticated;
+CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_64275(p_company_id uuid, p_regole jsonb DEFAULT '{}'::jsonb)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  with cfg as (
+    select
+      coalesce((p_regole->>'fattura_scaduta')::boolean, true)  as f_fatt,
+      coalesce((p_regole->>'preventivo_fermo')::boolean, true)  as f_prev,
+      coalesce((p_regole->>'sotto_scorta')::boolean, true)      as f_scorta,
+      greatest(coalesce((p_regole->>'preventivo_giorni')::int, 3), 1) as prev_giorni
+  )
+  select jsonb_build_object(
+    'fatture_scadute', case when (select f_fatt from cfg) then coalesce((
+      select jsonb_agg(x) from (
+        select i.id, o.order_code, o.client_name, i.label, i.amount,
+               (current_date - i.expected_date) as giorni
+        from public.order_installments i
+        join public.orders o on o.id = i.order_id
+        where o.company_id = p_company_id and o.deleted_at is null
+          and coalesce(i.is_paid, false) = false
+          and i.expected_date is not null and i.expected_date < current_date
+        order by i.amount desc
+        limit 8
+      ) x
+    ), '[]'::jsonb) else '[]'::jsonb end,
+
+    'preventivi_fermi', case when (select f_prev from cfg) then coalesce((
+      select jsonb_agg(y) from (
+        select q.id, q.quote_number, q.client_name, q.total,
+               (current_date - q.viewed_at::date) as giorni
+        from public.quotes q
+        where q.company_id = p_company_id and q.deleted_at is null
+          and q.viewed_at is not null and q.signed_at is null and q.refused_at is null
+          and coalesce(q.status,'') not in ('accettata','accettato','convertita','rifiutata','refused','scaduta','scaduto')
+          and q.viewed_at::date <= current_date - (select prev_giorni from cfg)
+        order by (current_date - q.viewed_at::date) desc
+        limit 8
+      ) y
+    ), '[]'::jsonb) else '[]'::jsonb end,
+
+    'sotto_scorta', case when (select f_scorta from cfg) then (
+      select jsonb_build_object(
+        'n', count(*),
+        'items', coalesce(jsonb_agg(jsonb_build_object('nome', nome, 'quantita', q, 'minimo', m))
+                          filter (where rn <= 6), '[]'::jsonb)
+      )
+      from (
+        select coalesce(w.name, 'articolo') as nome,
+               coalesce(w.quantity, 0) as q,
+               coalesce(w.min_stock_level, 0) as m,
+               row_number() over (order by (coalesce(w.min_stock_level,0) - coalesce(w.quantity,0)) desc) as rn
+        from public.warehouse_stock w
+        where w.company_id = p_company_id
+          and coalesce(w.quantity, 0) < coalesce(w.min_stock_level, 0)
+          and coalesce(w.min_stock_level, 0) > 0
+      ) z
+    ) else jsonb_build_object('n', 0, 'items', '[]'::jsonb) end
+  );
+$function$;
+revoke all on function private.commercial_rls_rpc_64275(uuid,jsonb) from public; grant execute on function private.commercial_rls_rpc_64275(uuid,jsonb) to authenticated, service_role;
 CREATE OR REPLACE FUNCTION public.calculate_order_salesperson_commission(p_order_id uuid, p_salesperson_id uuid, p_commission_type text, p_commission_value numeric)
  RETURNS numeric
  LANGUAGE plpgsql
@@ -895,7 +1039,7 @@ begin
     select o.id, o.created_at, o.work_end_date, o.expected_date, o.current_status_id, o.status, o.fulfillment_status,
            coalesce(o.percentuale_avanzamento, 0) as percentuale_avanzamento,
            coalesce(o.total_amount, 0)
-             + coalesce((select sum(coalesce(v.impatto_economico, 0)) from ordini_variazione v
+             + coalesce((select sum(coalesce(v.impatto_economico, 0)) from ordini_variazione_visibili v
                           where v.order_id = o.id and v.status = 'approvato'), 0) as venduto
       from public.orders_visibili o
      where o.company_id = p_company_id and o.deleted_at is null
@@ -1184,7 +1328,7 @@ begin
   vend as (
     select to_char(date_trunc('month', o.created_at at time zone 'Europe/Rome'), 'YYYY-MM') as k,
            sum(coalesce(o.total_amount, 0)
-               + coalesce((select sum(coalesce(v.impatto_economico, 0)) from public.ordini_variazione v
+               + coalesce((select sum(coalesce(v.impatto_economico, 0)) from public.ordini_variazione_visibili v
                             where v.order_id = o.id and v.status = 'approvato'), 0)) as v
     from public.orders_visibili o, bounds b
     where o.company_id = p_company_id and o.deleted_at is null
@@ -2928,13 +3072,6 @@ BEGIN PERFORM private.commercial_assert_legacy_report(public.get_my_company_id()
 END 
 $function$;
 revoke all on function public.get_metric(text,jsonb,text,text) from public; grant execute on function public.get_metric(text,jsonb,text,text) to authenticated, service_role;
-CREATE OR REPLACE FUNCTION public.incassato_rate_periodo(p_company_id uuid, p_da date, p_a date)
- RETURNS numeric
- LANGUAGE plpgsql
- STABLE
- SET search_path TO ''
-AS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_1129838($1,$2,$3); END IF;IF private.commercial_rpc_restricted($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_rls_rpc_1129838($1,$2,$3); ELSE RETURN public.commercial_guard_rpc_1129838($1,$2,$3); END IF;END $function$;
-revoke all on function public.incassato_rate_periodo(uuid,date,date) from public; grant execute on function public.incassato_rate_periodo(uuid,date,date) to authenticated, service_role;
 CREATE OR REPLACE FUNCTION public.incassato_rate_periodo(p_da date, p_a date)
  RETURNS numeric
  LANGUAGE plpgsql
@@ -2942,13 +3079,13 @@ CREATE OR REPLACE FUNCTION public.incassato_rate_periodo(p_da date, p_a date)
  SET search_path TO ''
 AS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_956219($1,$2); END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_rls_rpc_956219($1,$2); ELSE RETURN public.commercial_guard_rpc_956219($1,$2); END IF;END $function$;
 revoke all on function public.incassato_rate_periodo(date,date) from public; grant execute on function public.incassato_rate_periodo(date,date) to authenticated, service_role;
-CREATE OR REPLACE FUNCTION public.commercial_guard_rpc_1129838(p_company_id uuid, p_da date, p_a date)
+CREATE OR REPLACE FUNCTION public.incassato_rate_periodo(p_company_id uuid, p_da date, p_a date)
  RETURNS numeric
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
+ STABLE
  SET search_path TO ''
-AS $function$ BEGIN  PERFORM private.commercial_rpc_assert_legacy($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]);RETURN private.commercial_raw_rpc_1129838($1,$2,$3); END $function$;
-revoke all on function public.commercial_guard_rpc_1129838(uuid,date,date) from public; grant execute on function public.commercial_guard_rpc_1129838(uuid,date,date) to authenticated, service_role;
+AS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_1129838($1,$2,$3); END IF;IF private.commercial_rpc_restricted($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_rls_rpc_1129838($1,$2,$3); ELSE RETURN public.commercial_guard_rpc_1129838($1,$2,$3); END IF;END $function$;
+revoke all on function public.incassato_rate_periodo(uuid,date,date) from public; grant execute on function public.incassato_rate_periodo(uuid,date,date) to authenticated, service_role;
 CREATE OR REPLACE FUNCTION public.commercial_guard_rpc_956219(p_da date, p_a date)
  RETURNS numeric
  LANGUAGE plpgsql
@@ -2956,24 +3093,13 @@ CREATE OR REPLACE FUNCTION public.commercial_guard_rpc_956219(p_da date, p_a dat
  SET search_path TO ''
 AS $function$ BEGIN  PERFORM private.commercial_rpc_assert_legacy(NULL::uuid,ARRAY[]::uuid[]);RETURN private.commercial_raw_rpc_956219($1,$2); END $function$;
 revoke all on function public.commercial_guard_rpc_956219(date,date) from public; grant execute on function public.commercial_guard_rpc_956219(date,date) to authenticated, service_role;
-CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_1129838(p_company_id uuid, p_da date, p_a date)
+CREATE OR REPLACE FUNCTION public.commercial_guard_rpc_1129838(p_company_id uuid, p_da date, p_a date)
  RETURNS numeric
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-begin
-  perform public.assert_company_access(p_company_id);
-  if auth.uid() is null or public.utente_bloccato()
-     or not (coalesce(public.has_permission_for_company(auth.uid(), 'can_view_orders', p_company_id), false)
-             or coalesce(public.puo_vedere_costi(auth.uid(), p_company_id), false)
-             or coalesce(public.has_permission_for_company(auth.uid(), 'can_view_cruscotto', p_company_id), false)) then
-    raise exception 'Non puoi vedere gli incassi di questa azienda.' using errcode = '42501';
-  end if;
-  return coalesce((select round(sum(x.importo), 2) from public.rate_incassi(p_company_id) x
-                    where x.data between p_da and p_a), 0);
-end $function$;
-revoke all on function private.commercial_raw_rpc_1129838(uuid,date,date) from public;
+ SET search_path TO ''
+AS $function$ BEGIN  PERFORM private.commercial_rpc_assert_legacy($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]);RETURN private.commercial_raw_rpc_1129838($1,$2,$3); END $function$;
+revoke all on function public.commercial_guard_rpc_1129838(uuid,date,date) from public; grant execute on function public.commercial_guard_rpc_1129838(uuid,date,date) to authenticated, service_role;
 CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_956219(p_da date, p_a date)
  RETURNS numeric
  LANGUAGE plpgsql
@@ -2992,24 +3118,24 @@ begin
                     where x.data between p_da and p_a), 0);
 end $function$;
 revoke all on function private.commercial_raw_rpc_956219(date,date) from public;
-CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_956219(p_da date, p_a date)
+CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_1129838(p_company_id uuid, p_da date, p_a date)
  RETURNS numeric
  LANGUAGE plpgsql
- STABLE
+ STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare v_company uuid := public.get_my_company_id();
 begin
-  if auth.uid() is null or v_company is null or public.utente_bloccato()
-     or not (coalesce(public.has_permission_for_company(auth.uid(), 'can_view_orders', v_company), false)
-             or coalesce(public.puo_vedere_costi(auth.uid(), v_company), false)
-             or coalesce(public.has_permission_for_company(auth.uid(), 'can_view_cruscotto', v_company), false)) then
+  perform public.assert_company_access(p_company_id);
+  if auth.uid() is null or public.utente_bloccato()
+     or not (coalesce(public.has_permission_for_company(auth.uid(), 'can_view_orders', p_company_id), false)
+             or coalesce(public.puo_vedere_costi(auth.uid(), p_company_id), false)
+             or coalesce(public.has_permission_for_company(auth.uid(), 'can_view_cruscotto', p_company_id), false)) then
     raise exception 'Non puoi vedere gli incassi di questa azienda.' using errcode = '42501';
   end if;
-  return coalesce((select round(sum(x.importo), 2) from private.rate_incassi(v_company) x
+  return coalesce((select round(sum(x.importo), 2) from public.rate_incassi(p_company_id) x
                     where x.data between p_da and p_a), 0);
 end $function$;
-revoke all on function private.commercial_rls_rpc_956219(date,date) from public; grant execute on function private.commercial_rls_rpc_956219(date,date) to authenticated, service_role;
+revoke all on function private.commercial_raw_rpc_1129838(uuid,date,date) from public;
 CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_1129838(p_company_id uuid, p_da date, p_a date)
  RETURNS numeric
  LANGUAGE plpgsql
@@ -3028,6 +3154,90 @@ begin
                     where x.data between p_da and p_a), 0);
 end $function$;
 revoke all on function private.commercial_rls_rpc_1129838(uuid,date,date) from public; grant execute on function private.commercial_rls_rpc_1129838(uuid,date,date) to authenticated, service_role;
+CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_956219(p_da date, p_a date)
+ RETURNS numeric
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+declare v_company uuid := public.get_my_company_id();
+begin
+  if auth.uid() is null or v_company is null or public.utente_bloccato()
+     or not (coalesce(public.has_permission_for_company(auth.uid(), 'can_view_orders', v_company), false)
+             or coalesce(public.puo_vedere_costi(auth.uid(), v_company), false)
+             or coalesce(public.has_permission_for_company(auth.uid(), 'can_view_cruscotto', v_company), false)) then
+    raise exception 'Non puoi vedere gli incassi di questa azienda.' using errcode = '42501';
+  end if;
+  return coalesce((select round(sum(x.importo), 2) from private.rate_incassi(v_company) x
+                    where x.data between p_da and p_a), 0);
+end $function$;
+revoke all on function private.commercial_rls_rpc_956219(date,date) from public; grant execute on function private.commercial_rls_rpc_956219(date,date) to authenticated, service_role;
+CREATE OR REPLACE FUNCTION public.previsionale_rate_commesse(p_company_id uuid)
+ RETURNS TABLE(id uuid, order_id uuid, amount numeric, label text, type text, expected_date date, is_paid boolean, paid_date date, invoice_id uuid, documento_fiscale_id uuid, order_code text, order_deleted_at timestamp with time zone, client_name text, client_company text)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+AS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN QUERY SELECT * FROM public.commercial_guard_rpc_1201551($1);RETURN; END IF;IF private.commercial_rpc_restricted($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN QUERY SELECT * FROM private.commercial_rls_rpc_1201551($1); RETURN; ELSE RETURN QUERY SELECT * FROM public.commercial_guard_rpc_1201551($1);RETURN; END IF;END $function$;
+revoke all on function public.previsionale_rate_commesse(uuid) from public; grant execute on function public.previsionale_rate_commesse(uuid) to authenticated, service_role;
+CREATE OR REPLACE FUNCTION public.commercial_guard_rpc_1201551(p_company_id uuid)
+ RETURNS TABLE(id uuid, order_id uuid, amount numeric, label text, type text, expected_date date, is_paid boolean, paid_date date, invoice_id uuid, documento_fiscale_id uuid, order_code text, order_deleted_at timestamp with time zone, client_name text, client_company text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ BEGIN  PERFORM private.commercial_rpc_assert_legacy($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]);RETURN QUERY SELECT * FROM private.commercial_raw_rpc_1201551($1); RETURN; END $function$;
+revoke all on function public.commercial_guard_rpc_1201551(uuid) from public; grant execute on function public.commercial_guard_rpc_1201551(uuid) to authenticated, service_role;
+CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_1201551(p_company_id uuid)
+ RETURNS TABLE(id uuid, order_id uuid, amount numeric, label text, type text, expected_date date, is_paid boolean, paid_date date, invoice_id uuid, documento_fiscale_id uuid, order_code text, order_deleted_at timestamp with time zone, client_name text, client_company text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  perform public.assert_company_access(p_company_id);
+  if not public.ai_is_service_role()
+     and not coalesce(public.has_permission_for_company(auth.uid(), 'can_view_orders', p_company_id), false)
+     and not coalesce(public.has_permission_for_company(auth.uid(), 'can_view_forecast', p_company_id), false)
+     and not coalesce(public.has_permission_for_company(auth.uid(), 'can_view_controllo_gestione', p_company_id), false)
+     and not coalesce(public.has_permission_for_company(auth.uid(), 'can_view_cruscotto', p_company_id), false)
+     and not coalesce(public.user_can_read_accountant_company(p_company_id), false) then
+    raise exception 'Non puoi vedere le rate di questa azienda' using errcode = '42501';
+  end if;
+  return query
+    select i.id, i.order_id, i.amount::numeric, i.label::text, i.type::text, i.expected_date::date,
+           i.is_paid, i.paid_date::date, i.invoice_id, i.documento_fiscale_id,
+           o.order_code::text, o.deleted_at, o.client_name::text, o.client_company::text
+      from public.order_installments i
+      join public.orders o on o.id = i.order_id
+     where o.company_id = p_company_id;
+end
+$function$;
+revoke all on function private.commercial_raw_rpc_1201551(uuid) from public;
+CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_1201551(p_company_id uuid)
+ RETURNS TABLE(id uuid, order_id uuid, amount numeric, label text, type text, expected_date date, is_paid boolean, paid_date date, invoice_id uuid, documento_fiscale_id uuid, order_code text, order_deleted_at timestamp with time zone, client_name text, client_company text)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+begin
+  perform public.assert_company_access(p_company_id);
+  if not public.ai_is_service_role()
+     and not coalesce(public.has_permission_for_company(auth.uid(), 'can_view_orders', p_company_id), false)
+     and not coalesce(public.has_permission_for_company(auth.uid(), 'can_view_forecast', p_company_id), false)
+     and not coalesce(public.has_permission_for_company(auth.uid(), 'can_view_controllo_gestione', p_company_id), false)
+     and not coalesce(public.has_permission_for_company(auth.uid(), 'can_view_cruscotto', p_company_id), false)
+     and not coalesce(public.user_can_read_accountant_company(p_company_id), false) then
+    raise exception 'Non puoi vedere le rate di questa azienda' using errcode = '42501';
+  end if;
+  return query
+    select i.id, i.order_id, i.amount::numeric, i.label::text, i.type::text, i.expected_date::date,
+           i.is_paid, i.paid_date::date, i.invoice_id, i.documento_fiscale_id,
+           o.order_code::text, o.deleted_at, o.client_name::text, o.client_company::text
+      from public.order_installments i
+      join public.orders o on o.id = i.order_id
+     where o.company_id = p_company_id;
+end
+$function$;
+revoke all on function private.commercial_rls_rpc_1201551(uuid) from public; grant execute on function private.commercial_rls_rpc_1201551(uuid) to authenticated, service_role;
 CREATE OR REPLACE FUNCTION public.riepilogo_mattino(p_company_id uuid, p_giorni_preventivo integer DEFAULT 7)
  RETURNS jsonb
  LANGUAGE plpgsql
